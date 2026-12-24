@@ -1,20 +1,24 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
-import { api } from "@/state/store";
 import { t } from "@/lib/i18n";
-import type { EmailConnectAnswer, EmailServerFields, EmailStatus } from "../../../../packages/shared/email";
-import { KitActions, KitBody, KitButton, KitCard, KitField, KitLink, KitRow, KitStatus, KitText } from "./connect-apps/detail-kit";
 import { friendlyError } from "@/lib/plain-error";
+import { sendSealed } from "@/lib/sealed-send";
+import { useDeviceApi } from "@/lib/other-device";
+import { EMAIL_ACCOUNTS_MAX, emailSealTarget, type EmailConnectAnswer, type EmailServerFields, type EmailStatus } from "../../../../packages/shared/email";
+import { Pill } from "./connect-apps/AppRow";
+import { AccountRow, AddRow, FormField, Note, SubmitRow } from "./connect-apps/detail-kit";
+import { gmailBoxes, type Mailboxes } from "./connect-apps/use-mailboxes";
+import { Group } from "./connect-apps/window-parts";
 
-const field = "h-8 w-full min-w-0 rounded-lg bg-inset px-2.5 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none focus:ring-1 focus:ring-focus";
+const LABELLED = "flex min-w-0 flex-col justify-end gap-1 text-[12px] leading-4 text-ink-secondary";
 
 /** Where a mail server is, for when it can't be found from the address. */
-export function EmailServerInputs({ value, onChange, className = field }: { value: EmailServerFields; onChange: (next: EmailServerFields) => void; className?: string }) {
+export function EmailServerInputs({ value, onChange, className }: { value: EmailServerFields; onChange: (next: EmailServerFields) => void; className: string }) {
   const text = (name: "imapHost" | "smtpHost" | "username", label: string) => (
-    <input type="text" autoComplete="off" spellCheck={false} dir="ltr" aria-label={label} placeholder={label} value={value[name] ?? ""} onChange={(event) => onChange({ ...value, [name]: event.target.value })} className={className} />
+    <label className={LABELLED}>{label}<input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" value={value[name] ?? ""} onChange={(event) => onChange({ ...value, [name]: event.target.value })} className={className} /></label>
   );
   const port = (name: "imapPort" | "smtpPort", label: string) => (
-    <input type="number" min={1} max={65535} autoComplete="off" dir="ltr" aria-label={label} placeholder={label} value={value[name] ?? ""} onChange={(event) => { const { [name]: _gone, ...rest } = value; onChange(event.target.value ? { ...rest, [name]: Number(event.target.value) } : rest); }} className={className} />
+    <label className={LABELLED}>{label}<input type="number" min={1} max={65535} autoComplete="off" dir="ltr" value={value[name] ?? ""} onChange={(event) => { const { [name]: _gone, ...rest } = value; onChange(event.target.value ? { ...rest, [name]: Number(event.target.value) } : rest); }} className={className} /></label>
   );
   return (
     <div data-email-server-fields className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
@@ -25,112 +29,83 @@ export function EmailServerInputs({ value, onChange, className = field }: { valu
   );
 }
 
-/** Email on its Connect Apps page: any mailbox on any mail host, connected with an address and a password. Guided, it is
- * the form under a step-by-step guide (Gmail's app password): open from the start, lined up with the steps. */
-export function EmailCard({ refreshKey = 0, onConnection, guided = false }: {
-  refreshKey?: number;
-  guided?: boolean;
-  /** true once connected, false otherwise, null until the server has answered */
-  onConnection?: (connected: boolean | null) => void;
-}) {
-  const [status, setStatus] = useState<EmailStatus | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [open, setOpen] = useState(false);
+export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Mailboxes; say: (result: string | null) => void; gmailOnly?: boolean }) {
+  const { status, failed, reload, show } = mailboxes;
+  const request = useDeviceApi();
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [address, setAddress] = useState("");
   const [password, setPassword] = useState("");
   const [server, setServer] = useState<EmailServerFields>({});
   const [needsServer, setNeedsServer] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const answer = await api("/api/email") as EmailStatus;
-      setStatus(answer);
-      setLoadFailed(false);
-    } catch { setLoadFailed(true); }
-  }, []);
-  useEffect(() => { void load(); }, [load, refreshKey]);
-  useEffect(() => { onConnection?.(status ? status.state === "connected" : null); }, [status, onConnection]);
+  const passwordLabel = t(gmailOnly ? "connectApps.way.appPassword" : "email.password");
 
   const connect = async () => {
     if (busy) return;
+    const missing = !address.trim() ? t("email.address") : !password ? passwordLabel : null;
+    if (missing) { setError(t("connectApps.field.required", { field: missing })); return; }
     setBusy(true);
     setError(null);
-    setDone(null);
+    say(null);
     try {
-      const answer = await api("/api/email/accounts", { method: "POST", body: JSON.stringify({ address: address.trim(), password, ...server }) }) as EmailConnectAnswer;
+      const mailbox = { address: address.trim(), ...server };
+      const answer = await sendSealed("email.connect", emailSealTarget(mailbox), { password }, (sealed) =>
+        request<EmailConnectAnswer>("/api/email/accounts", { method: "POST", body: JSON.stringify({ ...mailbox, sealed }) }), request);
       if (!answer.ok) {
         setError(answer.error);
         if (answer.needsServer) setNeedsServer(true);
         return;
       }
       setPassword("");
-      setOpen(false);
+      setAdding(false);
       setNeedsServer(false);
       setServer({});
       setAddress("");
-      setDone(answer.sending.ok ? t("email.connected", { count: answer.inbox.messages }) : t("email.connectedNoSending", { count: answer.inbox.messages }));
-      await load();
+      say(t(answer.sending.ok ? "email.connected" : "email.connectedNoSending", { count: answer.inbox.messages }));
+      await reload();
     } catch (cause) {
       setError(friendlyError(cause));
     } finally { setBusy(false); }
   };
 
-  const disconnect = async (mailbox: string) => {
-    setDone(null);
-    try { setStatus(await api(`/api/email/accounts/${encodeURIComponent(mailbox)}`, { method: "DELETE" }) as EmailStatus); }
-    catch (cause) { setError(friendlyError(cause)); }
-  };
-
   if (status?.state === "unavailable") return null;
-  const accounts = status?.accounts ?? [];
-  const connected = accounts.length > 0;
-  const formShown = open || (guided && status !== null && !connected);
+  if (status === null) {
+    return (
+      <Group>
+        {failed ? <div className="ca-row" data-one=""><Pill label={t("connectApps.retry")} onClick={() => void reload()} /></div> : <Note>{t("common.checking")}</Note>}
+      </Group>
+    );
+  }
+  const accounts = gmailOnly ? gmailBoxes(status.accounts) : status.accounts;
+  const formShown = adding || !accounts.length;
+  const full = status.accounts.length >= EMAIL_ACCOUNTS_MAX;
 
   return (
-    <KitBody data-app-tile="email" data-email-state={status?.state ?? "loading"} data-guided={guided && !connected ? "" : undefined}>
-      {status === null && (loadFailed
-        ? <KitActions><KitButton variant="secondary" onClick={() => void load()}>{t("connectors.action.retry")}</KitButton></KitActions>
-        : <KitStatus>{t("common.checking")}</KitStatus>)}
-      {status !== null && !formShown && !guided && <KitText>{t("email.help")}</KitText>}
-      {connected && (
-        <div className="ca-kit-card">
-          <KitCard label={t("connectApps.accounts")} count={accounts.length}>
-            {accounts.map((account) => (
-              <KitRow key={account.address} title={account.address} detail={account.problem}>
-                <button type="button" className="ca-link" data-tone="danger" aria-label={t("email.disconnect", { address: account.address })} onClick={() => void disconnect(account.address)}>
-                  {t("connectors.disconnect")}
-                </button>
-              </KitRow>
-            ))}
-          </KitCard>
-        </div>
-      )}
-      {done && <KitStatus tone="ok">{done}</KitStatus>}
-      {error && <KitStatus tone="danger">{error}</KitStatus>}
-      {status !== null && !formShown && (
-        <KitActions>
-          <KitButton variant={connected ? "secondary" : "primary"} onClick={() => { setOpen(true); setError(null); }}>
-            {connected ? t("email.addAnother") : t("connectors.action.connect")}
-          </KitButton>
-        </KitActions>
+    <div data-app-tile="email" data-email-state={status.state}>
+      {accounts.length > 0 && (
+        <Group title={t("connectApps.email.mailboxes")}>
+          {accounts.map((account) => (
+            <AccountRow key={account.address} name={account.address} hint={account.problem ?? t(account.smtpHost ? "connectApps.email.readsAndSends" : "connectApps.email.readsOnly")}
+              tone={account.problem || !account.smtpHost ? "warn" : undefined} leaving={t("connectApps.email.leaving")} disconnectLabel={t("email.disconnect", { address: account.address })}
+              onDisconnect={async () => { say(null); show(await request<EmailStatus>(`/api/email/accounts/${encodeURIComponent(account.address)}`, { method: "DELETE" })); }} />
+          ))}
+          {!adding && <AddRow name={t("email.addAnother")} hint={t("connectApps.email.count", { count: status.accounts.length, max: EMAIL_ACCOUNTS_MAX })} busy={full} onAdd={() => { setAdding(true); setError(null); say(null); }} />}
+        </Group>
       )}
       {formShown && (
-        <form data-email-form className="ca-kit" style={{ alignSelf: "stretch" }} onSubmit={(event) => { event.preventDefault(); void connect(); }}>
-          {!guided && <KitText>{t("email.help")}</KitText>}
-          <KitField label={t("email.address")} type="email" autoComplete="off" spellCheck={false} dir="ltr" value={address} onChange={(event) => setAddress(event.target.value)} />
-          <KitField label={guided ? t("connectApps.way.appPassword") : t("email.password")} type="password" autoComplete="new-password" spellCheck={false} dir="ltr" value={password} onChange={(event) => setPassword(event.target.value)} />
-          {needsServer && <EmailServerInputs value={server} onChange={setServer} className="ca-kit-input" />}
-          <KitActions>
-            <KitButton type="submit" disabled={busy || !address.trim() || !password}>{busy ? t("connectApps.connecting") : t("connectors.action.connect")}</KitButton>
-            {(!guided || connected) && <KitButton variant="secondary" disabled={busy} onClick={() => { setOpen(false); setError(null); }}>{t("common.cancel")}</KitButton>}
-          </KitActions>
-          {busy && <KitStatus>{t("email.checking")}</KitStatus>}
-          {!needsServer && !busy && !guided && <KitLink onClick={() => setNeedsServer(true)}>{t("email.typeServer")}</KitLink>}
-        </form>
+        <Group>
+          <form data-email-form="" onSubmit={(event) => { event.preventDefault(); void connect(); }}>
+            <div className="ca-form">
+              <FormField label={t("email.address")} type="email" dir="ltr" value={address} onChange={(event) => setAddress(event.target.value)} />
+              <FormField label={passwordLabel} type="password" autoComplete="new-password" dir="ltr" value={password} onChange={(event) => setPassword(event.target.value)} />
+              {needsServer && <div className="ca-form-field"><EmailServerInputs value={server} onChange={setServer} className="ca-input" /></div>}
+              {!needsServer && !gmailOnly && <button type="button" className="ca-link" onClick={() => setNeedsServer(true)}>{t("email.typeServer")}</button>}
+            </div>
+            <SubmitRow hint={t("email.help")} problem={error} busy={busy} busyHint={t("email.checking")} label={t("connectors.action.connect")} onCancel={adding ? () => { setAdding(false); setError(null); } : undefined} />
+          </form>
+        </Group>
       )}
-    </KitBody>
+    </div>
   );
 }

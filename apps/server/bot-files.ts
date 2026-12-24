@@ -83,7 +83,7 @@ export function createBotFiles(deps: BotFilesDeps) {
   const ownRoot = join(deps.dataDir, "workspaces");
   const knownBytes = (bot: BotFiles) => total(bot.chats.map((chat) => ({ bytes: chat.contents?.bytes ?? 0 }))) + (bot.ownFolder?.bytes ?? 0);
 
-  async function report(): Promise<BotFilesReport> {
+  async function report(waitMs = deps.listingWaitMs ?? LISTING_WAIT_MS): Promise<BotFilesReport> {
     const names = new Map(deps.bots().map((bot) => [bot.id, bot.name]));
     const botIds = [...new Set([...names.keys(), ...await idFolders(chatsRoot)])].filter((id) => ID.test(id));
     const found = await Promise.all(botIds.map(async (botId) => ({
@@ -93,14 +93,15 @@ export function createBotFiles(deps: BotFilesDeps) {
     })));
     const listed = found.filter((bot) => bot.own || bot.chatIds.length > 0);
     const paths = [deps.scratchRoot, ...listed.flatMap((bot) => [...(bot.own ? [bot.own] : []), ...bot.chatIds.map((chatId) => join(chatsRoot, bot.botId, chatId))])];
-    await sizes.measureWithin(paths, deps.listingWaitMs ?? LISTING_WAIT_MS);
+    await sizes.measureWithin(paths, waitMs);
 
     const bots: BotFiles[] = await Promise.all(listed.map(async (bot) => {
       const chats: BotFilesChat[] = await Promise.all(bot.chatIds.map(async (chatId) => {
         const path = join(chatsRoot, bot.botId, chatId);
         const chat = deps.chatOwning(bot.botId, chatId);
         const lastUsedAt = chat?.lastUsedAt ?? (await lstat(path).catch(() => null))?.mtimeMs ?? 0;
-        return { chatId, ...(chat ? { title: chat.title } : {}), lastUsedAt, contents: sizes.contents(path) };
+        const contents = sizes.contents(path);
+        return { chatId, ...(chat ? { title: chat.title } : {}), lastUsedAt, contents, ...(contents && sizes.measuring(path) ? { measuring: true } : {}) };
       }));
       chats.sort((a, b) => (b.contents?.bytes ?? -1) - (a.contents?.bytes ?? -1));
       return { botId: bot.botId, name: names.get(bot.botId), ownFolder: bot.own ? { path: bot.own, bytes: sizes.contents(bot.own)?.bytes } : null, chats };

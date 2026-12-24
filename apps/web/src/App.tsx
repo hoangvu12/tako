@@ -9,7 +9,6 @@ import { openBot, StoreProvider, useStore } from "@/state/store";
 import { nextShortcutBot, shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { useWelcomeIncoming, useWelcomeViewer, WelcomeGate, welcomeSettledHere } from "@/components/onboarding/WelcomeGate";
 import { IslandIntroHost } from "@/components/onboarding/IslandIntroHost";
-import { CloudTimeZoneSync } from "@/components/CloudTimeZone";
 import { useWarmChatImages } from "@/components/use-warm-chat-images";
 import { useBehindWelcome, type WelcomeViewer } from "@/lib/onboarding";
 import { LiveCallHost } from "@/components/LiveCallHost";
@@ -21,6 +20,7 @@ import { useMacEmpty } from "@/lib/bots-elsewhere";
 import { openPlaceSetup } from "@/lib/place-setup";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { parseComputerHelp } from "@/lib/computer-control";
+import { FrameMeter } from "@/components/FrameMeter";
 import { Sidebar } from "@/components/Sidebar";
 import { ChatView } from "@/components/ChatView";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
@@ -35,15 +35,12 @@ import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
 import { AppNotices } from "@/components/AppNotices";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
 import { EgressFallbackNotice } from "@/components/EgressFallbackNotice";
-import { LiveConnectionStrip } from "@/components/LiveConnectionStrip";
 import { ConfigFileStrip } from "@/components/ConfigFileStrip";
 import { useTeamChats } from "@/state/team-chats";
 import { needsYouVersion, useTeamPeopleLoader } from "@/state/team-people";
 import { inboxVersion, useInboxLoader } from "@/state/inbox";
-import { DesktopCapabilitiesProvider, useCaptionChrome, narrowPastLights, useDesktopCapabilities, windowFramed } from "@/components/DesktopCapabilities";
+import { DesktopCapabilitiesProvider, roomForWindowButtons, useCaptionChrome, useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
-import { WindowFrameBar } from "@/components/WindowFrameBar";
-import { cn } from "@/lib/cn";
 import { NoEngines } from "@/components/NoEngines";
 import { useEndClosedScreens } from "@/components/device-screen/use-end-closed-screens";
 import { ComputerLingerHost } from "@/components/bot-panel/computer-linger";
@@ -60,7 +57,6 @@ import { minWidthBesideSidebar } from "@/lib/column-widths";
 import { readLastConversation } from "@/lib/last-conversation";
 import { setSidebarHasRoom } from "@/lib/sidebar-preferences";
 import { frontTab } from "@/state/right-side";
-import { PanelPlaceholder } from "@/components/bot-panel/PanelPlaceholder";
 import { TitleTooltips } from "@/components/TitleTooltips";
 import { botCycleStep, shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
 import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
@@ -213,7 +209,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
 
   useEffect(() => {
     if (!state.connected) return;
-    void preloadConnectedApps(false, true).catch(() => {});
+    void preloadConnectedApps({ background: true }).catch(() => {});
   }, [state.connected]);
 
   useEffect(() => preloadScreens(location.hostname, import.meta.env.DEV), []);
@@ -250,18 +246,18 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     });
   }, [dispatch]);
 
-  const framed = windowFramed(capabilities);
-  const pastLights = narrowPastLights(capabilities);
+  useLayoutEffect(() => {
+    for (const [name, room] of Object.entries(roomForWindowButtons(capabilities.windowChrome))) document.documentElement.style.setProperty(name, room);
+  }, [capabilities.windowChrome]);
+
   const strips = <>
-    <LiveConnectionStrip connected={state.connected} hydrated={state.hydrated === true} />
     <ConfigFileStrip />
     <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
     <EgressFallbackNotice />
   </>;
   return (
-    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={{ ...pastLights, "--beside-sidebar": `${minWidthBesideSidebar(sideOpen ? side.size : null)}px` } as CSSProperties}>
-      <WindowFrameBar />
-      {!framed && <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>}
+    <div className="flex h-full flex-col">
+      <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>
       <div className="relative flex min-h-0 flex-1">
       <button
         type="button"
@@ -274,13 +270,9 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         <Menu size={18} className="max-md:hidden" />
         <ChevronLeft size={20} aria-hidden="true" className="hidden max-md:block" />
       </button>
-      {/* A framed window shows the app, its sidebar and the chat or page, as one square pane under the top bar, running to
-          the window's right and bottom edges. */}
-      <div data-window-card={framed ? "" : undefined} {...behindWelcome}
-        className={framed ? "relative flex min-w-0 flex-1 flex-col overflow-hidden bg-app" : "contents"}>
-      {framed && strips}
-      <div className={framed ? "relative flex min-h-0 flex-1" : "contents"}>
+      <div data-app-behind-welcome className="contents" {...behindWelcome}>
       <Sidebar
+        beside={minWidthBesideSidebar(sideOpen)}
         open={drawerOpen}
         onClose={() => {
           setDrawerOpen(false);
@@ -288,7 +280,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         }}
       />
       <div data-canvas-stage className="relative flex min-w-0 flex-1">
-        <div className="contents" inert={sideCovers}>
+        <div className="contents" inert={sideCovers} style={sideOpen ? { "--caption-room": "0px" } as CSSProperties : undefined}>
         {noEngines ? (
           <NoEngines />
         ) : bot ? (
@@ -297,12 +289,11 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           <AppEmptyMain loading={loading} notice={state.notice} say={wakingLine && t(wakingLine)} />
         )}
         </div>
-        <SideColumn glidesWithin={chatId} open={sideOpen} size={side.size} width={side.draggedWidths[side.size]} coversChat={sideCovers}>
-          {loadingBot && front?.kind === "bot" ? <PanelPlaceholder onClose={() => dispatch({ type: "closeSide", chatId })} /> : <RightSide bot={bot} chatId={chatId} />}
+        <SideColumn glidesWithin={chatId} open={sideOpen} width={side.draggedWidth} coversChat={sideCovers}>
+          <RightSide bot={bot} loading={loadingBot} chatId={chatId} />
         </SideColumn>
       </div>
       <AnimatePresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>
-      </div>
       </div>
       <AnimatePresence>{state.appSettingsOpen && <SettingsModal key="settings" />}</AnimatePresence>
       <BootCover busy={loading.busy && !bot && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
@@ -333,9 +324,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       />
       </div>
       {/* Last child on purpose: Blink resolves -webkit-app-region in DOM order, so no-drag buttons must follow every drag region. */}
-      <WindowCaptionButtons
-        visible={capabilities.windowChrome === "win-caption" && Boolean(window.duskDesktop?.windowControls)}
-      />
+      <WindowCaptionButtons />
     </div>
   );
 }
@@ -348,11 +337,11 @@ function Application({ children }: { children?: ReactNode }) {
       <StoreProvider>
         <ThreadRefsProvider>
           <Shell viewer={viewer} />
+          <FrameMeter />
         </ThreadRefsProvider>
         <WelcomeGate viewer={viewer} />
         <BotsElsewhere />
         <IslandIntroHost />
-        <CloudTimeZoneSync viewer={viewer} />
         {liveCallEnabled() && <LiveCallHost />}
         <AmbientPublisher />
         {children}

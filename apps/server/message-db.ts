@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 
@@ -11,12 +11,13 @@ import type { UsageTrigger } from "./usage-ledger.ts";
 import { ensureTrackedTasks } from "./tracked-tasks-schema.ts";
 import { ensureThreadResultLog } from "./thread-result-log.ts";
 import { ensureFactStore, ensureLibraryStore, ensureMemoryIndex } from "./message-db-memory-index.ts";
-import { MessageSearchWorker } from "./message-search-worker.ts";
+import { currentMessageDb, messageSearchWorker, preparedStatement } from "./message-db-connection.ts";
 import { readableJson, rowToMessage, threadPreviewRows, threadRowsBefore, type ThreadRows, type ThreadTailRows } from "./message-db-rows.ts";
 import { afterLatestReset, searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
 import { ensureMessageSearchIndex, ensureRecallIndex } from "./message-text-index.ts";
 import { rollbackKeeping } from "./sqlite-rollback.ts"; import { closedOnThrow, openAtStart, ownerOnly } from "./message-db-recover.ts"; import { ensureRoom } from "./disk-room.ts";
 import type { Notification, NotificationLogEntry } from "../../packages/shared/notification.ts";
+export { closeMessageDb, closeMessageSearch } from "./message-db-connection.ts";
 export type { SearchHit } from "./message-search-query.ts";
 export type { ThreadRows, ThreadTailRows } from "./message-db-rows.ts"; import { missingMediaRows, setMediaRow } from "./message-media-rows.ts";
 
@@ -26,15 +27,6 @@ const DB_FILE = () => join(DATA_DIR, "messages.db");
 const WORK_KINDS = "kind IN ('activity', 'digest', 'options')";
 const CARD_KINDS = "kind IN ('secret', 'signin', 'connector')";
 const FAILED_CALL = "kind = 'activity' AND instr(json, '\"ok\":false') > 0";
-
-let handle: DatabaseSync | null = null;
-let handlePath: string | null = null;
-let handleCheckedAt = 0;
-let statements = new Map<string, StatementSync>();
-/** SQLite keeps writing to a database file deleted under it without an error, so the file is looked for again this often. */
-const FILE_RECHECK_MS = 1_000;
-let searchWorker: MessageSearchWorker | null = null;
-let closingSearch: Promise<void> = Promise.resolve();
 
 function open(): DatabaseSync {
   mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
@@ -120,20 +112,7 @@ const UPSERT_MESSAGE =
 
 const ACTIVE_LEAF = "SELECT active_leaf_id FROM thread_state WHERE thread_id = ?";
 function db(): DatabaseSync {
-  const file = DB_FILE();
-  if (handle && handlePath === file && Date.now() - handleCheckedAt < FILE_RECHECK_MS) return handle;
-  if (handle && handlePath === file && existsSync(file)) {
-    handleCheckedAt = Date.now();
-    return handle;
-  }
-  try {
-    handle?.close();
-  } catch {}
-  statements = new Map();
-  handle = open();
-  handlePath = file;
-  handleCheckedAt = Date.now();
-  return handle;
+  return currentMessageDb(DB_FILE(), open);
 }
 
 /** The open database for the memory fact store (memory-facts.ts), which keeps its own statements. */
@@ -148,12 +127,8 @@ export function conversationsDb(): DatabaseSync {
   return db();
 }
 
-/** One prepared statement per SQL text for the life of the open database. */
 function prepared(sql: string): StatementSync {
-  const database = db();
-  let statement = statements.get(sql);
-  if (!statement) statements.set(sql, statement = database.prepare(sql));
-  return statement;
+  return preparedStatement(db(), sql);
 }
 
 let transactionDepth = 0;
@@ -720,6 +695,11 @@ export function optionCardsForTools(tools: readonly string[]): Array<{ threadId:
   return rows.map((row) => ({ threadId: row.thread_id, messageId: row.id }));
 }
 
+export function threadsWithSuggestion(kind: string, text: string): string[] {
+  const rows = db().prepare("SELECT DISTINCT thread_id FROM messages WHERE kind = 'text' AND text = ? AND json_extract(json, '$.setupSuggestion.kind') = ?").all(text, kind) as Array<{ thread_id: string }>;
+  return rows.map((row) => row.thread_id);
+}
+
 export function appDocRefs(): string[] {
   const rows = db().prepare("SELECT json_extract(json, '$.app.doc') AS doc FROM messages WHERE kind = 'app' UNION SELECT h.value FROM messages m, json_each(m.json, '$.app.history') h WHERE m.kind = 'app'").all() as Array<{ doc: unknown }>;
   return rows.flatMap((row) => (typeof row.doc === "string" && row.doc ? [row.doc] : []));
@@ -738,8 +718,7 @@ export function searchMessages(query: string, limit = 40, threadId?: string): Se
 export function searchMessagesAsync(query: string, limit = 40, threadId?: string): Promise<SearchHit[]> {
   if (!query.trim()) return Promise.resolve([]);
   db(); // The owner initializes/migrates the schema before any read-only scan.
-  searchWorker ??= new MessageSearchWorker(DB_FILE());
-  return searchWorker.search(query, limit, threadId);
+  return messageSearchWorker(DB_FILE()).search(query, limit, threadId);
 }
 
 export interface RecallHit {
@@ -959,22 +938,4 @@ export function indexedMemoryFiles(botId: string): MemoryFileStat[] {
     // SAFETY: the SELECT names exactly these three NOT NULL columns
     .all(botId) as Array<{ path: string; mtime_ms: number; bytes: number }>;
   return rows.map((row) => ({ path: row.path, mtimeMs: row.mtime_ms, bytes: row.bytes }));
-}
-
-/** Await before maintenance replaces the database or shutdown releases its lease. */
-export async function closeMessageSearch(): Promise<void> {
-  const worker = searchWorker;
-  searchWorker = null;
-  if (worker) closingSearch = Promise.all([closingSearch, worker.close()]).then(() => {});
-  await closingSearch;
-}
-
-export function closeMessageDb(): void {
-  void closeMessageSearch();
-  try {
-    handle?.close();
-  } catch {}
-  handle = null;
-  handlePath = null;
-  statements = new Map();
 }

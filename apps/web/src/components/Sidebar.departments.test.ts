@@ -33,7 +33,7 @@ vi.mock("./MenuMotion", () => ({
 }));
 vi.mock("./DesktopCapabilities", async () => {
   const { initialDesktopCapabilities } = await import("@/lib/desktop");
-  return { useDesktopCapabilities: () => ({ capabilities: initialDesktopCapabilities() }), windowFramed: () => false };
+  return { useDesktopCapabilities: () => ({ capabilities: initialDesktopCapabilities() }) };
 });
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 vi.mock("@/state/store", async (importOriginal) => {
@@ -64,7 +64,7 @@ function nodes(value: ReactNode): ReactElement<Props>[] {
 }
 function render() {
   fixture.index = 0;
-  const root = Sidebar({ open: false, onClose: () => {} }) as ReactElement<Props>;
+  const root = Sidebar({ beside: 300, open: false, onClose: () => {} }) as ReactElement<Props>;
   return [root, ...nodes(root.props.children)];
 }
 const rows = () => render().filter((node) => node.type === BotListItem).map((node) => node.props as unknown as RowProps);

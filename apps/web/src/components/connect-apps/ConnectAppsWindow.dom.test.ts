@@ -29,7 +29,7 @@ import { ConnectAppsWindow } from "./ConnectAppsWindow";
 import { markConnectAppsReturn } from "../SidebarTemplates";
 import { ApiError } from "@/state/api";
 import { cancelAppSignIn } from "@/lib/app-sign-in";
-import { noteConnectedAccounts } from "@/lib/connected-apps";
+import { noteConnectedAccounts, preloadConnectedApps } from "@/lib/connected-apps";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -44,6 +44,8 @@ const APPS: AppListing[] = [
     { name: "limit", label: "Page size", kind: "number", required: false },
   ] }] }),
   listing("hackernews", "Hacker News", "other", { ways: [{ kind: "none" }] }),
+  listing("zendesk", "Zendesk", "customer support", { ways: [{ kind: "sign-in", fields: [{ name: "subdomain", label: "Subdomain", kind: "text", required: true }] }] }),
+  listing("imap", "IMAP", "communication", { ways: [{ kind: "key", fields: [{ name: "host", label: "Host", kind: "text", required: true }] }] }),
   listing("jira", "Jira", "productivity", { ways: [{ kind: "key", fields: [{ name: "token", label: "API token", kind: "secret", required: true }] }] }),
 ];
 const ACTIONS: Record<string, AppActionListing[]> = {
@@ -56,7 +58,7 @@ const ACTIONS: Record<string, AppActionListing[]> = {
 };
 const account = (id: string, app: string, patch: Partial<ConnectedAccount> = {}): ConnectedAccount => ({ id, app, label: "Work", way: "sign-in", connectedAt: 1, ...patch });
 const SLACK = account("acc_1", "slack", { label: "Acme", identity: "ada@acme.test" });
-const STRIPE_SERVER = { id: "stripe", source: "remote-mcp", label: "Stripe", description: "Payments", categories: ["finance"], domain: "stripe.com", logo: null, url: "https://mcp.stripe.com", auth: "oauth" };
+const STRIPE_SERVER = { id: "stripe_mcp", source: "remote-mcp", label: "Stripe", description: "Payments", categories: ["finance"], domain: "stripe.com", logo: null, url: "https://mcp.stripe.com", auth: "oauth" };
 const RETURN_PAGE = "https://secrets.activepieces.com";
 
 const home = {
@@ -75,7 +77,6 @@ async function serve(path: string, init?: RequestInit): Promise<unknown> {
   if (init?.method && init.method !== "GET") home.sent.push({ path: `${init.method} ${path}`, body });
   const signIn = /^\/api\/connectors\/apps\/(\w+)\/sign-in$/.exec(path)?.[1];
   if (signIn) return { handle: "h1", url: `https://login.example/${signIn}`, page: "/api/connectors/sign-in-page/s1" };
-  if (path === "/api/app-skills") return { skills: [{ id: "0123456789abcdef", name: "invoice-chaser", description: "Chase unpaid invoices" }] };
   if (path === "/api/connectors/sign-ins/h1") {
     if (typeof body.address === "string" && !body.address.includes("code=")) throw new ApiError("That address has no sign-in in it.", 400, { error: "That address has no sign-in in it." });
     if (body.code || body.address) home.answer = { status: "connected", account: home.connect("asana") };
@@ -100,8 +101,9 @@ async function serve(path: string, init?: RequestInit): Promise<unknown> {
   if (path === "/api/connectors/account-choices") return home.choices;
   const choice = /^\/api\/connectors\/(\w+)\/account-choice$/.exec(path)?.[1];
   if (choice) {
-    if (body.botId) home.choices = { ...home.choices, bots: { ...home.choices.bots, [String(body.botId)]: { [choice]: String(body.accountId) } } };
-    else home.choices = { ...home.choices, defaults: { [choice]: String(body.accountId) } };
+    const picked: Record<string, string> = body.accountId ? { [choice]: String(body.accountId) } : {};
+    if (body.botId) home.choices = { ...home.choices, bots: { ...home.choices.bots, [String(body.botId)]: picked } };
+    else home.choices = { ...home.choices, defaults: picked };
     return home.choices;
   }
   if (path === "/api/app-tokens") return { accounts: [], native: { github: false, notion: false, linear: false, googledrive: false, dropbox: false } };
@@ -119,7 +121,21 @@ const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const shownText = (element: Element) => [...element.querySelectorAll("span:not([aria-hidden])")].map((span) => span.textContent).join("") || element.textContent;
 const button = (name: string, within: ParentNode = dialog()) => [...within.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.textContent?.trim() === name || element.getAttribute("aria-label") === name || shownText(element) === name);
 const titles = () => [...dialog().querySelectorAll("section h3")].map((heading) => heading.textContent);
+const headings = () => [...dialog().querySelectorAll("h1, h2")].map((heading) => heading.textContent);
 const appRow = (id: string) => dialog().querySelector<HTMLElement>(`[data-app-row="${id}"]`)!;
+const listedApps = () => [...dialog().querySelectorAll<HTMLElement>("[data-app-row]")].map((row) => row.dataset.appRow);
+const sideItem = (name: string) => [...dialog().querySelectorAll<HTMLButtonElement>("nav button")].find((item) => item.querySelector("span")?.textContent === name)!;
+const goTo = async (name: string) => { await act(async () => { sideItem(name).click(); }); };
+const searchField = () => dialog().querySelector<HTMLInputElement>('[role="searchbox"]')!;
+const key = (target: Element, name: string) => act(async () => { target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
+const picker = (name: string) => dialog().querySelector<HTMLButtonElement>(`[role="combobox"][aria-label="${name}"]`)!;
+const choose = async (name: string, option: string) => {
+  await act(async () => { picker(name).click(); });
+  const list = document.getElementById(picker(name).getAttribute("aria-controls")!)!;
+  const found = [...list.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === option)!;
+  await act(async () => { found.click(); });
+  await flush();
+};
 const flush = () => act(async () => { if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0); else await new Promise((resolve) => setTimeout(resolve, 0)); });
 const press = async (name: string, within?: ParentNode) => {
   const found = button(name, within);
@@ -136,13 +152,20 @@ const labelled = (name: string) => {
   if (!label) throw new Error(`no field "${name}" in: ${dialog().textContent}`);
   return document.getElementById(label.htmlFor) as HTMLInputElement;
 };
+const unfold = async (name: string) => {
+  await act(async () => { [...dialog().querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].find((one) => one.textContent?.startsWith(name))!.click(); });
+};
 const alerts = () => [...dialog().querySelectorAll('[role="alert"]')].map((line) => line.textContent).filter(Boolean);
 const open = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
   act(() => root.unmount());
   root = createRoot(document.body.appendChild(document.createElement("div")));
+  await draw(page);
+};
+const draw = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
   await act(async () => { root.render(createElement(ConnectAppsWindow, { page, nonce: ++nonce, onClose, onTemplates: vi.fn() })); });
   await flush();
 };
+const comeBack = async () => { await act(async () => { window.dispatchEvent(new Event("focus")); }); await flush(); };
 const comeBackWith = (code: string, from: { origin?: string; source?: unknown } = {}) => act(async () => {
   const event = new MessageEvent("message", { data: { code } });
   Object.defineProperties(event, { origin: { value: from.origin ?? RETURN_PAGE }, source: { value: from.source ?? popup } });
@@ -196,18 +219,29 @@ describe("the Connect Apps window", () => {
     expect(scrim().hasAttribute("data-handoff")).toBe(true);
   });
 
-  it("opens on what is connected, then every app once, each row saying what its app does", () => {
+  it("opens on your apps with their accounts, then the popular ones to connect", () => {
     expect(dialog().getAttribute("aria-label")).toBe("Connect apps");
-    expect(button("Your plugins")?.textContent).toContain("1 connected");
-    expect(titles().slice(0, 2)).toEqual(["Connected", "Apps"]);
-    expect(dialog().querySelector("#ca-section-connected")?.closest("section")?.querySelector('[data-app-row="slack"]')?.textContent).toContain("Connected");
-    expect(dialog().querySelectorAll('[data-app-row="slack"]')).toHaveLength(1);
-    expect(dialog().querySelectorAll('[data-app-row="stripe"]'), "a vendor's own server and the list share a row").toHaveLength(1);
+    expect(sideItem("Your apps").textContent).toBe("Your apps1");
+    expect(titles()).toEqual(["Connected", "Popular"]);
+    expect(listedApps()[0]).toBe("slack");
+    expect(appRow("slack").textContent).toContain("ada@acme.test");
+    expect(appRow("slack").textContent).toContain("1 account");
+    expect(button("Connect Slack")).toBeUndefined();
     expect(button("Connect Outlook", appRow("outlook"))).toBeDefined();
+  });
+
+  it("lists every app once under All apps, saying what each does", async () => {
+    await goTo("All apps");
+    const ids = listedApps();
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(sideItem("All apps").textContent).toBe(`All apps${ids.length}`);
+    expect(ids.filter((id) => id?.startsWith("stripe")), "a vendor's own server and the list share a row").toEqual(["stripe"]);
+    expect(ids.filter((id) => id === "linear"), "our own card and the list share a row").toHaveLength(1);
     expect(appRow("attio").textContent).toContain("A CRM built for you");
   });
 
   it("offers no Connect for an app that needs no sign-in", async () => {
+    await goTo("All apps");
     expect(appRow("hackernews").textContent).toContain("Included");
     expect(button("Connect Hacker News", appRow("hackernews"))).toBeUndefined();
     await open({ kind: "detail", id: "hackernews" });
@@ -218,6 +252,7 @@ describe("the Connect Apps window", () => {
     await open({ kind: "detail", id: "linear" });
     expect(button("Connect Linear")).toBeDefined();
     expect(dialog().querySelector("[data-token-app]")).toBeNull();
+    expect(button("Other ways to connect"), "a pasted token is not another way").toBeUndefined();
     await open({ kind: "detail", id: "trello" });
     expect(dialog().querySelector("[data-token-app='trello'] [data-guide-step='paste'] input")).not.toBeNull();
   });
@@ -230,15 +265,25 @@ describe("the Connect Apps window", () => {
     expect(dialog().querySelector("[data-token-app]")).toBeNull();
     expect(button("Other ways to connect"), "the key is the one way").toBeUndefined();
     await type(labelled("API token"), "right");
-    await press("Connect Jira");
+    await press("Connect");
     expect(home.sent.map((one) => one.path)).toEqual(["POST /api/connectors/apps/jira/key"]);
   });
 
-  it("keeps a token connected before to disconnect, with the list's way beside it and no second token", async () => {
-    withTokenApps({ accounts: [{ id: "a1a1a1a1a1a1a1a1", app: "jira", label: "Old board", server: "jira", via: "token", connectedAt: "2026-11-13T00:00:00Z" }], native: {} });
+  it("keeps a token connected before, takes one more beside it, and offers the list's way too", async () => {
+    const board = (id: string, label: string) => ({ id: id.repeat(16), app: "jira", label, server: `jira-${id}`, via: "token", connectedAt: "2026-11-13T00:00:00Z" });
+    const status = { accounts: [board("a", "Old board")], native: {} };
+    const added: unknown[] = [];
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === "/api/app-tokens/jira") { added.push(JSON.parse(String(init?.body))); status.accounts = [...status.accounts, board("b", "New board")]; }
+      return path.startsWith("/api/app-tokens") ? status : serve(path, init);
+    });
     await open({ kind: "detail", id: "jira" });
-    expect(button("Disconnect Old board")).toBeDefined();
-    expect(button("Add another account")).toBeUndefined();
+    await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-token-app='jira'] [data-add-account]")!.click(); });
+    const form = dialog().querySelector<HTMLFormElement>("[data-token-app='jira'] form")!;
+    for (const field of form.querySelectorAll("input")) await type(field, "acme");
+    await press("Connect", form);
+    expect(added).toEqual([{ fields: { site: "acme", email: "acme", token: "acme" } }]);
+    expect([button("Disconnect Old board"), button("Disconnect New board")]).not.toContain(undefined);
     await press("Other ways to connect");
     await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-way='key'] button")!.click(); });
     expect(labelled("API token")).not.toBeNull();
@@ -254,42 +299,25 @@ describe("the Connect Apps window", () => {
 
   it("leads with the maker's own server, but with the list's way for a person who comes from a bot's card", async () => {
     await open({ kind: "detail", id: "stripe" });
-    expect(button("Connect Stripe")).toBeUndefined();
+    expect(dialog().querySelector("[data-app-page='stripe']")?.textContent).toContain("Stripe's own server");
     await open({ kind: "detail", id: "stripe", forBot: true });
     await press("Connect Stripe");
     expect(home.sent.map((one) => one.path)).toEqual(["POST /api/connectors/apps/stripe/sign-in"]);
   });
 
-  it("shows one category from its chip and goes back to All from it again", async () => {
-    await act(async () => { button("Design")!.click(); });
-    expect(titles()).toEqual(["Design"]);
-    expect(button("Design")!.getAttribute("aria-pressed")).toBe("true");
-    await act(async () => { button("Communication")!.click(); });
-    expect(titles(), "a category's Connected apps come first").toEqual(["Connected", "Communication"]);
-    await act(async () => { button("Communication")!.click(); });
+  it("shows one category from the side, the connected apps first", async () => {
+    await goTo("Design");
+    expect(listedApps()).toEqual(["figma"]);
+    expect(sideItem("Design").getAttribute("aria-current")).toBe("page");
+    await goTo("Communication");
     expect(titles()[0]).toBe("Connected");
+    expect(listedApps()[0]).toBe("slack");
+    await goTo("Your apps");
+    expect(titles()).toEqual(["Connected", "Popular"]);
   });
 
-  it("keeps the chips and the pane mounted when the tab changes, and plays no page animation", async () => {
-    const chips = dialog().querySelector('[data-marketplace-chips]')!;
-    const pane = dialog().querySelector(".ca-pane")!;
-    const design = button("Design")!;
-    await act(async () => { design.click(); });
-    await act(async () => { button("Communication")!.click(); });
-    await act(async () => { button("All")!.click(); });
-    expect(dialog().querySelector('[data-marketplace-chips]'), "the chip row is the same element").toBe(chips);
-    expect(dialog().querySelector(".ca-pane"), "the pane is the same element").toBe(pane);
-    expect(button("Design"), "a chip is the same element").toBe(design);
-    expect(pane.hasAttribute("data-nav"), "no slide or page fade between tabs").toBe(false);
-  });
-
-  it("offers nothing on the phone that only opens the computer's settings: 1Password's vault choices, its token, and skills", async () => {
+  it("offers nothing on the phone that only the computer can do: a Connect in a row, 1Password's vault choices and its token", async () => {
     const manage = "Choose which bots use each vault in settings";
-    const search = async () => {
-      await open({ kind: "home" });
-      await type(dialog().querySelector<HTMLInputElement>('[role="combobox"]')!, "in");
-      return [...dialog().querySelectorAll('[role="listbox"] [role="group"]')].map((group) => group.getAttribute("aria-label"));
-    };
     const onePassword = async (status: OnePasswordStatus) => { fixture.onePassword = status; await open({ kind: "detail", id: "1password" }); };
     const vaults: OnePasswordStatus = { connected: true, vaults: [{ id: "v1", title: "Shared", items: 3, bots: "all" }], items: 3 };
 
@@ -298,145 +326,133 @@ describe("the Connect Apps window", () => {
     document.documentElement.dataset.mobileApp = "ios";
     await onePassword(vaults);
     expect(button(manage)).toBeUndefined();
-    expect(button("Disconnect")).toBeDefined();
+    expect(button("Disconnect 1Password")).toBeDefined();
     await onePassword({ connected: false });
     expect(dialog().textContent).toContain("Connect 1Password on your computer. Then your bots can use it here too.");
     expect(dialog().querySelector('input[type="password"]')).toBeNull();
 
-    expect(await search()).toEqual(["Plugins", "Categories"]);
-    await open({ kind: "yours" });
-    expect(dialog().textContent).not.toMatch(/invoice-chaser|skill/i);
-    delete document.documentElement.dataset.mobileApp;
-    await open({ kind: "yours" });
-    expect(button("Open invoice-chaser"), "the computer keeps it").toBeDefined();
+    await open({ kind: "home" });
+    expect(button("Connect Outlook")).toBeUndefined();
+    expect(button("Open Outlook")).toBeDefined();
   });
 
-  it("finds apps, skills and categories as you type, and opens the one Enter picks", async () => {
-    const input = dialog().querySelector<HTMLInputElement>('[role="combobox"]')!;
-    await act(async () => {
-      input.focus();
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      setter.call(input, "in");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    const groups = [...dialog().querySelectorAll('[role="listbox"] [role="group"]')].map((group) => group.getAttribute("aria-label"));
-    expect(groups).toEqual(["Plugins", "Skills", "Categories"]);
-    expect(dialog().querySelector('[role="option"]')?.textContent).toContain("Linear");
-    await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
-    expect(input.getAttribute("aria-activedescendant")).toBe("ca-option-0");
-    await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  it("filters the apps in place as you type, and opens the first one on Enter", async () => {
+    await type(searchField(), "linear");
+    expect(listedApps()).toEqual(["linear"]);
+    await key(searchField(), "Enter");
     expect(dialog().querySelector("[data-app-page]")?.getAttribute("data-app-page")).toBe("linear");
-    await act(async () => { button("Back")!.click(); });
+    await press("Back");
     expect(dialog().querySelector("[data-app-page]")).toBeNull();
+    expect(searchField().value, "the search is still there to go on from").toBe("linear");
   });
 
-  it("says Reconnect, not Connect, for a token app whose sign-in was refused, and opens its page ready to sign in in its place", async () => {
+  it("walks from the search into its rows and back with the arrow keys", async () => {
+    await type(searchField(), "lin");
+    searchField().focus();
+    await key(searchField(), "ArrowDown");
+    expect(document.activeElement).toBe(button("Open Linear"));
+    await key(document.activeElement!, "ArrowUp");
+    expect(document.activeElement).toBe(searchField());
+    await key(searchField(), "ArrowUp");
+    expect(document.activeElement, "the list ends here").toBe(searchField());
+  });
+
+  it("offers Tako's own Email and a server of your own when no app is called that", async () => {
+    await type(searchField(), "zzyzx");
+    expect(dialog().textContent).toContain("No app called “zzyzx”");
+    expect(listedApps()).toEqual(["email", "custom-mcp"]);
+    await press("Clear search");
+    expect(searchField().value).toBe("");
+    expect(titles()).toEqual(["Connected", "Popular"]);
+  });
+
+  it("says Sign in again, not Connect, for a token app whose sign-in was refused, and opens its page ready to sign in in its place", async () => {
     const stale = { id: "a1a1a1a1a1a1a1a1", app: "trello", label: "Acme board", server: "trello", via: "token", connectedAt: "2026-11-13T00:00:00Z", needsReconnect: true };
-    const base = fixture.api.getMockImplementation()!;
-    fixture.api.mockImplementation(async (path: string, init?: unknown) => (path === "/api/app-tokens" ? { accounts: [stale], native: {} } : base(path, init)));
-    act(() => root.unmount());
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "home" }, nonce: 3, onClose, onTemplates: vi.fn() })); });
-    await flush();
-    const row = dialog().querySelector<HTMLElement>('[data-app-row="trello"]')!;
-    expect(row.querySelector(".ca-row-subtitle")?.textContent).toBe("Needs reconnecting");
-    const pill = row.querySelector<HTMLButtonElement>(".ca-pill")!;
-    expect(pill.textContent).toContain("Reconnect");
-    await act(async () => { pill.click(); });
-    await flush();
+    withTokenApps({ accounts: [stale], native: {} });
+    await open({ kind: "home" });
+    expect(appRow("trello").textContent).toContain("Sign-in ran out");
+    await press("Sign in again to Trello");
     const page = dialog().querySelector("[data-token-app='trello']")!;
-    expect(page.querySelector("[data-needs-reconnect]")?.textContent).toBe("Needs reconnecting");
+    expect(page.textContent).toContain("Sign-in ran out, so bots can't use it.");
     expect(page.querySelector("[data-guide-step='paste'] input"), "a new token goes in its place").not.toBeNull();
   });
 
-  it("folds a token app's token into its one other-ways toggle when it can also sign in", async () => {
-    const base = fixture.api.getMockImplementation()!;
-    fixture.api.mockImplementation(async (path: string, init?: unknown) => (path === "/api/app-tokens" ? { accounts: [], native: { trello: true } } : base(path, init)));
-    act(() => root.unmount());
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "detail", id: "trello" }, nonce: 4, onClose, onTemplates: vi.fn() })); });
-    await flush();
+  it("folds a token app's token into its one other-ways line when it can also sign in", async () => {
+    withTokenApps({ accounts: [], native: { trello: true } });
+    await open({ kind: "detail", id: "trello" });
     const page = () => dialog().querySelector("[data-token-app='trello']")!;
     expect(page().querySelector("[data-guide-step='sign-in']"), "the sign-in leads").not.toBeNull();
-    expect([...dialog().querySelectorAll("button")].filter((one) => /instead/.test(one.textContent ?? "")), "no second switch").toHaveLength(0);
-    const toggles = dialog().querySelectorAll<HTMLButtonElement>("[data-other-ways] > button");
-    expect(toggles).toHaveLength(1);
-    await act(async () => { toggles[0]!.click(); });
-    const row = dialog().querySelector<HTMLElement>("[data-ways] [data-way='token']")!;
-    expect(row.querySelector("span")?.textContent).toBe("Your own token");
-    await act(async () => { row.querySelector<HTMLButtonElement>(".ca-pill")!.click(); });
+    await press("Other ways to connect");
+    await press("Connect, Your own token");
     expect(page().querySelector("[data-guide-step='paste'] input"), "the token steps take over").not.toBeNull();
-    expect(dialog().querySelector("[data-ways] [data-way='token'] span")?.textContent, "and the sign-in waits behind the toggle").toBe("Sign in with Trello");
+    expect(button("Connect, Sign in with Trello"), "and the sign-in waits in its place").toBeDefined();
   });
 
-  it("waits for the MCP server list before it draws home, so connected servers lead from the first frame", async () => {
-    act(() => root.unmount());
+  it("waits for the MCP server list before it draws home, so what is connected is all there from the first frame", async () => {
     fixture.mcpServers = null;
-    fixture.accounts = [];
-    const props = { page: { kind: "home" } as const, nonce: 8, onClose, onTemplates: vi.fn() };
-    const render = () => root.render(createElement(ConnectAppsWindow, props));
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { render(); });
-    await flush();
+    await open({ kind: "home" });
+    expect(listedApps()).toEqual([]);
     fixture.mcpServers = [{ name: "notes", enabled: true }];
-    await act(async () => { render(); });
-    await flush();
-    expect(titles()[0]).toBe("Connected");
-    expect(dialog().querySelector("#ca-section-connected")?.closest("section")?.querySelector('[data-app-row="mcp:notes"]')).not.toBeNull();
+    await draw({ kind: "home" });
+    expect(listedApps()[0]).toBe("slack");
+    expect(dialog().querySelector("[data-own-servers]")?.textContent).toBe("Your own MCP servers1");
   });
 
-  it("adds any MCP server from the Custom MCP row", async () => {
-    const custom = dialog().querySelector('[data-app-row="custom-mcp"]')!;
-    expect(custom.textContent).toContain("Custom MCP");
-    await act(async () => { custom.querySelector<HTMLButtonElement>(".ca-pill")!.click(); });
-    expect(dialog().querySelector("[data-detail-hero-title]")?.textContent).toBe("Custom MCP");
-  });
-
-  it.each(["notes", "broken"])("lists every custom MCP server on Your plugins, the ones that are off too, and opens Custom MCP from %s", async (opened) => {
-    act(() => root.unmount());
+  it("opens the servers page from your own servers, from the row that adds one, and from one a search finds", async () => {
+    const serversPage = () => dialog().querySelector("[data-own-servers-page]");
     fixture.mcpServers = [{ name: "notes", enabled: true }, { name: "broken", enabled: false }];
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "yours" }, nonce: 7, onClose, onTemplates: vi.fn() })); });
-    await flush();
-    expect(dialog().querySelector('[data-app-row="mcp:notes"]')?.textContent).toContain("Connected");
-    const off = dialog().querySelector('[data-app-row="mcp:broken"]');
-    expect(off?.textContent, "a server that failed its test is still listed, as off").toContain("Off");
-    await act(async () => { dialog().querySelector<HTMLElement>(`[data-app-row="mcp:${opened}"] :is(button, [role=button])`)!.click(); });
-    expect(dialog().querySelector("[data-detail-hero-title]")?.textContent).toBe("Custom MCP");
+    await open({ kind: "home" });
+    await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-own-servers]")!.click(); });
+    expect(serversPage()).not.toBeNull();
+    await press("Back");
+    await type(searchField(), "own mcp");
+    await press("Add, Your own MCP server");
+    expect(serversPage()).not.toBeNull();
+    await press("Back");
+    await type(searchField(), "broken");
+    expect(appRow("mcp:broken").textContent, "a server that failed its test is still found, as off").toContain("Off");
+    await press("Open broken");
+    expect(serversPage()).not.toBeNull();
   });
 
-  it("lists a saved server at a vendor's own address as off on Your plugins, as a moved bot's Stripe is", async () => {
-    act(() => root.unmount());
+  it("lists a saved server at a vendor's own address as off among your apps, as a moved bot's Stripe is", async () => {
     fixture.mcpServers = [{ name: "stripe", type: "http", url: "https://mcp.stripe.com", headerKeys: [], enabled: false }];
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "yours" }, nonce: 8, onClose, onTemplates: vi.fn() })); });
-    await flush();
-    const row = dialog().querySelector('[data-app-row="stripe"]');
-    expect(row?.textContent).toContain("Stripe");
-    expect(row?.textContent).toContain("Off");
-    expect(dialog().textContent).not.toContain("Nothing installed yet");
+    await open({ kind: "home" });
+    expect(appRow("stripe").textContent).toContain("Off");
+    expect(sideItem("Your apps").textContent).toBe("Your apps2");
   });
 
-  it("closes on Escape, and the search's Escape only closes its results", async () => {
-    const input = dialog().querySelector<HTMLInputElement>('[role="combobox"]')!;
-    await act(async () => {
-      input.focus();
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      setter.call(input, "sla");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    expect(dialog().querySelector('[role="listbox"]')).toBeNull();
+  it("waits in the row of the account being signed in to again, also when that began in the list", async () => {
+    const server = (name: string) => ({ name, type: "http", url: "https://mcp.stripe.com", headerKeys: [], enabled: true, auth: "needs-sign-in" });
+    fixture.mcpServers = [server("stripe"), server("stripe-2")];
+    fixture.api.mockImplementation((path: string, init?: RequestInit) => path === "/api/mcp/servers/stripe/sign-in" ? new Promise(() => {}) : serve(path, init));
+    await open({ kind: "home" });
+    await press("Sign in again to Stripe");
+    await press("Open Stripe");
+    const row = (name: string) => dialog().querySelector(`[data-remote-account='${name}']`)?.textContent;
+    expect(row("stripe")).toContain("Waiting for Stripe");
+    expect(row("stripe-2")).toContain("Sign-in ran out");
+    expect(dialog().querySelector("[data-accounts]")?.textContent.match(/Waiting for Stripe/g)).toHaveLength(1);
+  });
+
+  it("closes on Escape, and the search's Escape only clears it", async () => {
+    searchField().focus();
+    await type(searchField(), "sla");
+    await key(searchField(), "Escape");
+    expect(searchField().value).toBe("");
     expect(onClose).not.toHaveBeenCalled();
-    await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    await type(searchField(), "lin");
+    button("Open Linear")!.focus();
+    await key(document.activeElement!, "Escape");
+    expect(searchField().value, "from a row too").toBe("");
+    expect(document.activeElement).toBe(searchField());
+    expect(onClose).not.toHaveBeenCalled();
+    await key(searchField(), "Escape");
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("closes on Escape when focus has dropped out of the window, as on Gmail's page after Connect", async () => {
-    act(() => root.unmount());
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "detail", id: "gmail" }, nonce: 6, onClose, onTemplates: vi.fn() })); });
-    await flush();
+    await open({ kind: "detail", id: "gmail" });
     (document.activeElement as HTMLElement | null)?.blur();
     expect(document.activeElement).toBe(document.body);
     await act(async () => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
@@ -449,7 +465,7 @@ describe("signing in to an app", () => {
     await press("Connect Asana", appRow("asana"));
     expect(home.sent).toEqual([{ path: "POST /api/connectors/apps/asana/sign-in", body: {} }]);
     expect(popup.at).toEqual(["https://login.example/asana"]);
-    expect(dialog().textContent).toContain("Finish signing in to Asana on the page that opened.");
+    expect(dialog().textContent).toContain("Waiting for Asana");
     expect(dialog().textContent, "asked for only when nothing comes back").not.toContain("Address of the last page");
     await comeBackWith("c0de");
     await flush();
@@ -489,7 +505,7 @@ describe("signing in to an app", () => {
     }
   });
 
-  it("shows a sign-in that was finished elsewhere, says why one failed, and offers Retry", async () => {
+  it("shows a sign-in that was finished elsewhere, says why one failed, and offers another try", async () => {
     vi.useFakeTimers();
     try {
       await press("Connect Asana", appRow("asana"));
@@ -497,7 +513,7 @@ describe("signing in to an app", () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
       expect(alerts()).toEqual(["Asana said no."]);
       home.answer = { status: "waiting" };
-      await press("Retry");
+      await press("Try again");
       home.answer = { status: "connected", account: home.connect("asana") };
       await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
       expect(dialog().querySelector("[data-account='acc_asana']")).not.toBeNull();
@@ -512,7 +528,7 @@ describe("signing in to an app", () => {
       await press("Connect Asana", appRow("asana"));
       await act(async () => { await vi.advanceTimersByTimeAsync(15 * 60_000 + 5_000); });
       expect(alerts()).toEqual(["The sign-in ran out of time. Try again."]);
-      expect(button("Retry")).toBeDefined();
+      expect(button("Try again")).toBeDefined();
     } finally {
       vi.useRealTimers();
     }
@@ -523,7 +539,7 @@ describe("signing in to an app", () => {
     await press("Connect Asana", appRow("asana"));
     expect(alerts()).toEqual(["The sign-in page was blocked. Open it again."]);
     vi.stubGlobal("open", () => popup);
-    await press("Open page again");
+    await press("Open again");
     expect(alerts()).toEqual([]);
   });
 
@@ -535,34 +551,71 @@ describe("signing in to an app", () => {
     expect(home.sent).toHaveLength(1);
   });
 
+  describe("to an app that asks for fields first", () => {
+    const connectAs = async (subdomain: string) => { await type(labelled("Subdomain"), subdomain); await press("Connect"); };
+
+    it("keeps what was typed for another try, also after leaving the page", async () => {
+      await open({ kind: "detail", id: "zendesk" });
+      await connectAs("acme");
+      home.answer = { status: "failed", message: "Zendesk said no." };
+      await comeBack();
+      await draw({ kind: "home" });
+      await draw({ kind: "detail", id: "zendesk" });
+      expect(alerts()).toEqual(["Zendesk said no."]);
+      home.answer = { status: "waiting" };
+      home.sent = [];
+      await press("Connect");
+      expect(home.sent).toEqual([{ path: "POST /api/connectors/apps/zendesk/sign-in", body: { values: { subdomain: "acme" } } }]);
+    });
+
+    it("closes the form once connected, and opens an empty one for the next account", async () => {
+      await open({ kind: "detail", id: "zendesk" });
+      await connectAs("acme");
+      home.answer = { status: "connected", account: home.connect("zendesk") };
+      await comeBack();
+      expect(dialog().querySelector("[data-account='acc_zendesk']")).not.toBeNull();
+      home.answer = { status: "waiting" };
+      await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-add-account]")!.click(); });
+      await type(dialog().querySelector<HTMLInputElement>("[data-accounts] input")!, "Side job");
+      await press("Continue");
+      expect(labelled("Subdomain").value).toBe("");
+      await connectAs("side");
+      expect(home.sent.at(-1)?.body).toEqual({ label: "Side job", values: { subdomain: "side" } });
+      home.answer = { status: "connected", account: home.connect("zendesk", { id: "acc_side", label: "Side job" }) };
+      await comeBack();
+      expect([...dialog().querySelectorAll<HTMLElement>("[data-account]")].map((row) => row.dataset.account)).toEqual(["acc_zendesk", "acc_side"]);
+      expect(dialog().querySelector("form")).toBeNull();
+    });
+  });
+
   it("signs in again in the refused account's place", async () => {
     fixture.accounts = [{ ...SLACK, needsReconnect: true }];
     await open({ kind: "detail", id: "slack" });
-    expect(dialog().querySelector("[data-account='acc_1']")?.textContent).toContain("Needs reconnecting");
-    await press("Reconnect Acme to Slack");
+    expect(dialog().querySelector("[data-account='acc_1']")?.textContent).toContain("Sign-in ran out, so bots can't use it.");
+    await press("Sign in again to Slack as Acme");
     expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/apps/slack/sign-in", body: { replaces: "acc_1" } });
   });
 });
 
 describe("connecting with a key", () => {
   it("asks for the app's own fields, checks them, keeps what was typed when the app says no, and connects", async () => {
-    await press("Connect Attio", appRow("attio"));
+    await open({ kind: "detail", id: "attio" });
     expect(dialog().querySelector<HTMLAnchorElement>("a[href='https://app.attio.com/keys']")?.textContent).toBe("your keys");
-    await press("Connect Attio");
+    await press("Connect");
     expect(home.sent).toEqual([]);
     expect(dialog().textContent).toContain("Fill in Workspace.");
     expect(document.activeElement, "the first field to fix").toBe(labelled("Workspace"));
     await type(labelled("Workspace"), " acme ");
     await type(labelled("Access token"), "wrong");
     await type(labelled("Page size (optional)"), "ten");
-    await press("Connect Attio");
+    await press("Connect");
     expect(dialog().textContent).toContain("Page size must be a number.");
     await type(labelled("Page size (optional)"), "10");
-    await press("Connect Attio");
+    await press("Connect");
     expect(alerts()).toEqual(["Attio didn't accept that key."]);
     expect(labelled("Workspace").value).toBe(" acme ");
     await type(labelled("Access token"), "right");
-    await press("Connect Attio");
+    await press("Connect");
     expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/apps/attio/key", body: { values: { workspace: "acme", token: "right", limit: 10 } } });
     expect(dialog().querySelector("[data-account='acc_attio']")).not.toBeNull();
   });
@@ -570,58 +623,161 @@ describe("connecting with a key", () => {
   it("keeps the form and what was typed when the answer names no account", async () => {
     act(() => { noteConnectedAccounts([]); });
     fixture.api.mockImplementation(async (path: string, init?: RequestInit) => path.endsWith("/attio/key") ? {} : serve(path, init));
-    await press("Connect Attio", appRow("attio"));
+    await open({ kind: "detail", id: "attio" });
     await type(labelled("Workspace"), "acme");
     await type(labelled("Access token"), "right");
-    await press("Connect Attio");
+    await press("Connect");
     expect(alerts()).toHaveLength(1);
     expect(labelled("Workspace").value).toBe("acme");
+  });
+});
+
+describe("IMAP, which Tako's own Email took the place of", () => {
+  const connectedImap = (patch: Partial<ConnectedAccount> = {}) => { fixture.accounts = [SLACK, account("acc_imap", "imap", { label: "Shop mail", way: "key", ...patch })]; };
+
+  it("is in no list and no search for a person who never connected it; a link to it opens Email", async () => {
+    await goTo("All apps");
+    expect(listedApps()).not.toContain("imap");
+    await type(searchField(), "imap");
+    expect(listedApps()[0]).toBe("email");
+    expect(listedApps()).not.toContain("imap");
+    await open({ kind: "detail", id: "imap" });
+    expect(headings()).toContain("Email");
+  });
+
+  it("stays among your apps once connected, and its page leads to Email and out, not to more of it", async () => {
+    connectedImap();
+    await open({ kind: "home" });
+    expect(appRow("imap").textContent).toContain("Shop mail");
+    await press("Open IMAP");
+    expect(dialog().textContent).toContain("This connection keeps working until you disconnect it.");
+    expect(dialog().textContent).not.toContain("Add another account");
+    await press("Disconnect Shop mail from IMAP");
+    await press("Disconnect Shop mail from IMAP");
+    expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_imap", body: {} }]);
+    expect(headings(), "gone from the list, so its place is Email's").toContain("Email");
+  });
+
+  it("sends a person whose IMAP password ran out to Email, not to another try", async () => {
+    connectedImap({ needsReconnect: true });
+    await open({ kind: "detail", id: "imap" });
+    expect(button("Sign in again to IMAP as Shop mail")).toBeUndefined();
+    expect(dialog().textContent).toContain("It reads, sends, moves and marks mail.");
+    expect(dialog().textContent).not.toContain("keeps working");
+    await press("Open Email");
+    expect(headings()).toContain("Email");
+    await open({ kind: "home" });
+    expect(appRow("imap").textContent).not.toContain("Sign in again");
+    await press("Open Email, IMAP");
+    expect(headings()).toContain("Email");
   });
 });
 
 describe("an app's accounts", () => {
   it("says what disconnecting does before it does it, then the account is gone", async () => {
     await open({ kind: "detail", id: "slack" });
-    expect(dialog().querySelector("[data-account='acc_1']")?.textContent).toContain("ada@acme.test");
+    const acme = () => dialog().querySelector("[data-account='acc_1']");
+    expect(acme()?.textContent).toContain("ada@acme.test");
     await press("Disconnect Acme from Slack");
     expect(home.sent).toEqual([]);
-    expect(dialog().textContent).toContain("To end the access at Slack too, remove Activepieces from the connected apps in your Slack account.");
-    await press("Disconnect", dialog().querySelector("[data-account='acc_1'] [role=group]")!);
+    expect(acme()?.textContent).toContain("Bots can't use it until you connect one again.");
+    await press("Cancel");
+    expect(acme()?.textContent).toContain("ada@acme.test");
+    await press("Disconnect Acme from Slack");
+    await press("Disconnect Acme from Slack");
     expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_1", body: {} }]);
-    expect(dialog().querySelector("[data-account='acc_1']")).toBeNull();
+    expect(acme()).toBeNull();
     expect(button("Connect Slack")).toBeDefined();
+    expect(dialog().textContent, "what is left to do there, once it is gone here").toContain("Also remove Activepieces at Slack.");
   });
 
-  it("names a second account, sets the default and picks one per bot, and asks to pick again when a bot's is gone", async () => {
-    fixture.bots = [{ id: "scout", name: "Scout", modelSelection: { instanceId: "claude" } }];
-    fixture.accounts = [SLACK, account("acc_2", "slack", { label: "Home", connectedAt: 2 })];
+  it("no longer says what is left to do at the app once it is connected again", async () => {
     await open({ kind: "detail", id: "slack" });
-    const pick = () => dialog().querySelector<HTMLSelectElement>("[data-account-bot='scout'] select")!;
-    expect(pick().selectedOptions[0]?.textContent, "the first one connected").toBe("Default (Acme)");
-    await press("Make Home the default account");
-    expect(pick().selectedOptions[0]?.textContent).toBe("Default (Home)");
-    await act(async () => { pick().value = "acc_1"; pick().dispatchEvent(new Event("change", { bubbles: true })); });
-    await flush();
-    expect(home.choices).toEqual({ defaults: { slack: "acc_2" }, bots: { scout: { slack: "acc_1" } } });
     await press("Disconnect Acme from Slack");
-    await press("Disconnect", dialog().querySelector("[data-account='acc_1'] [role=group]")!);
-    expect(dialog().querySelector("[data-account-bot='scout']")?.textContent).toContain("Its account is gone");
-    await press("Add another account");
-    await type(dialog().querySelector<HTMLInputElement>("[data-accounts] input")!, "Side job");
-    await press("Continue");
-    expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/apps/slack/sign-in", body: { label: "Side job" } });
+    await press("Disconnect Acme from Slack");
+    await press("Connect Slack");
+    home.answer = { status: "connected", account: home.connect("slack") };
+    await comeBack();
+    expect(dialog().querySelector("[data-account='acc_slack']")).not.toBeNull();
+    expect(dialog().textContent).not.toContain("Also remove Activepieces at Slack.");
+  });
+
+  it("asks in the phone app's own sheet before it disconnects there", async () => {
+    document.documentElement.dataset.mobileApp = "ios";
+    await open({ kind: "detail", id: "slack" });
+    const sheet = () => dialog().querySelector<HTMLElement>('[role="dialog"]')!;
+    await press("Disconnect Acme from Slack");
+    expect(sheet().textContent).toContain("Bots can't use it until you connect one again. Also remove Activepieces at Slack.");
+    expect(home.sent).toEqual([]);
+    await press("Disconnect", sheet());
+    expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_1", body: {} }]);
+    expect(dialog().querySelector("[data-account='acc_1']")).toBeNull();
+  });
+
+  describe("two of one app", () => {
+    const uses = (bot: string) => picker(`Account ${bot} uses for Slack`).textContent;
+    const newBots = "Account new bots use for Slack";
+    beforeEach(async () => {
+      fixture.bots = [["scout", "Scout"], ["pepper", "Pepper"], ["basil", "Basil"]].map(([id, name]) => ({ id, name, modelSelection: { instanceId: "claude" } }));
+      fixture.accounts = [SLACK, account("acc_2", "slack", { label: "Home", connectedAt: 2 })];
+      await open({ kind: "detail", id: "slack" });
+    });
+
+    it("lets each bot pick one, and sends the pick for the ones made later as that and nothing more", async () => {
+      expect(["Scout", "Pepper", "Basil"].map(uses), "the first one connected").toEqual(["Acme", "Acme", "Acme"]);
+      await choose("Account Pepper uses for Slack", "Home");
+      expect(["Scout", "Pepper", "Basil"].map(uses)).toEqual(["Acme", "Home", "Acme"]);
+      home.sent = [];
+      await choose(newBots, "Home");
+      expect(picker(newBots).textContent).toBe("Home");
+      expect(home.sent).toEqual([{ path: "PUT /api/connectors/slack/account-choice", body: { accountId: "acc_2" } }]);
+    });
+
+    it("moves a bot off an account that goes, and says so first", async () => {
+      await choose("Account Pepper uses for Slack", "Home");
+      await press("Disconnect Home from Slack");
+      expect(dialog().querySelector("[data-account='acc_2']")?.textContent).toContain("Pepper goes back to Acme.");
+      home.sent = [];
+      await press("Disconnect Home from Slack");
+      expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_2", body: {} }]);
+      expect(dialog().textContent, "it was told where it goes").not.toContain("Its account is gone");
+    });
+
+    it("gives new bots the next account when the one they use goes", async () => {
+      await press("Disconnect Acme from Slack");
+      expect(dialog().querySelector("[data-account='acc_1']")?.textContent).toContain("Bots on it use Home from now on.");
+      await press("Disconnect Acme from Slack");
+      expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_1", body: {} }, { path: "PUT /api/connectors/slack/account-choice", body: { accountId: "acc_2" } }]);
+    });
+
+    it("asks to pick again for a bot whose account is gone", async () => {
+      home.choices = { defaults: {}, bots: { pepper: { slack: "acc_gone" } } };
+      await open({ kind: "detail", id: "slack" });
+      expect(uses("Pepper")).toBe("Pick an account");
+      expect(dialog().querySelector("[data-account-bot='pepper']")?.textContent).toContain("Its account is gone");
+    });
+
+    it("adds one more by name", async () => {
+      await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-add-account]")!.click(); });
+      await type(dialog().querySelector<HTMLInputElement>("[data-accounts] input")!, "Side job");
+      await press("Continue");
+      expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/apps/slack/sign-in", body: { label: "Side job" } });
+    });
   });
 });
 
 describe("what an app can do", () => {
   it("keeps reads, changes and deletes apart", async () => {
     await open({ kind: "detail", id: "slack" });
+    expect(dialog().querySelectorAll("[data-ability]"), "folded until asked for").toHaveLength(0);
+    await unfold("What bots can do with Slack");
     const groups = [...dialog().querySelectorAll("[data-app-abilities] [role=group]")].map((group) => [group.getAttribute("aria-label"), [...group.querySelectorAll("[data-ability]")].map((row) => row.textContent)]);
     expect(groups).toEqual([["Read", ["Find a person"]], ["Create and change", ["Send a message"]], ["Delete", ["Delete a message"]]]);
   });
 
   it("opens a long list on its first twelve, and a search looks through all of them", async () => {
     await open({ kind: "detail", id: "attio" });
+    await unfold("What bots can do with Attio");
     const abilities = () => [...dialog().querySelectorAll("[data-ability]")].map((row) => row.textContent);
     expect(abilities()).toHaveLength(12);
     const search = dialog().querySelector<HTMLInputElement>("[data-app-abilities] input[type=search]")!;
@@ -638,17 +794,40 @@ describe("connected apps that could not be read", () => {
     home.offline = true;
     await open({ kind: "home" });
     expect(dialog().textContent).toContain("Home is offline");
-    expect(dialog().textContent).not.toContain("0 connected");
+    expect(sideItem("Your apps").textContent).toBe("Your apps");
+    expect(dialog().textContent).not.toContain("Nothing connected yet");
     home.offline = false;
     await press("Try again");
-    expect(button("Your plugins")?.textContent).toContain("1 connected");
+    expect(sideItem("Your apps").textContent).toBe("Your apps1");
     expect(dialog().textContent).not.toContain("Home is offline");
+  });
+
+  it("offers no way to connect on an app's own page while Home is offline, only Try again", async () => {
+    home.offline = true;
+    await open({ kind: "detail", id: "attio" });
+    expect(dialog().textContent).toContain("Home is offline");
+    expect(dialog().querySelector("form")).toBeNull();
+    expect(button("Connect")).toBeUndefined();
+    home.offline = false;
+    await press("Try again");
+    expect(labelled("Workspace")).toBeDefined();
+  });
+
+  it("says so too after a sign-in that failed, in place of its Try again", async () => {
+    await press("Connect Asana", appRow("asana"));
+    home.answer = { status: "failed", message: "Asana said no." };
+    await comeBack();
+    expect(alerts()).toEqual(["Asana said no."]);
+    home.offline = true;
+    await act(async () => { await preloadConnectedApps({ force: true }); });
+    expect(dialog().textContent).toContain("Home is offline");
+    expect(dialog().textContent).not.toContain("Asana said no.");
   });
 
   it.each([["failed", () => { throw new ApiError("no", 500, {}); }], ["came back without a list", () => ({})]])("says it could not check when the read %s", async (_, answer) => {
     fixture.api.mockImplementation(async (path: string, init?: RequestInit) => path === "/api/connectors/accounts" ? answer() : serve(path, init));
     await open({ kind: "home" });
     expect(dialog().textContent).toContain("Couldn't check your apps");
-    expect(dialog().textContent).not.toContain("0 connected");
+    expect(dialog().textContent).not.toContain("Nothing connected yet");
   });
 });

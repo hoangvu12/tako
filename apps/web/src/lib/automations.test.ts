@@ -152,7 +152,10 @@ describe("status: Working, Paused, Needs you", () => {
   });
 
   it("needs you when signed out, out of credit, out of time, waiting on an answer, or failing again and again", () => {
-    expect(automationStatus(automation([run("failed", at(0, 9), { error: "Claude is signed out. Run claude auth login." })]))).toMatchObject({ state: "needs-you", fix: "sign-in", reason: "It's signed out. Sign in again so it can run." });
+    expect(automationStatus(automation([run("failed", at(0, 9), { error: "Claude is signed out. Run claude auth login." })]))).toMatchObject({ state: "needs-you", fix: "sign-in", reason: "Claude is signed out" });
+    expect(automationStatus(automation([run("failed", at(0, 9), { error: "This bot's AI is signed out. Sign in again in Settings → Models." })]))).toMatchObject({ state: "needs-you", fix: "sign-in", reason: "Your AI is signed out" });
+    expect(automationStatus(automation([run("failed", at(0, 9), { error: "Google Sheets is signed out (its sign-in expired or was revoked), so this did not run." })]))).toMatchObject({ state: "needs-you", fix: "reconnect", reason: "Google Sheets is signed out" });
+    expect(automationStatus(automation([run("failed", at(0, 9), { error: "The Gmail sign-in expired or was revoked. Reconnect Gmail." })]))).toMatchObject({ state: "needs-you", fix: "reconnect", reason: "Gmail is signed out" });
     expect(automationStatus(automation([run("failed", at(0, 9), { error: "Out of credit: quota exceeded" })]))).toMatchObject({ state: "needs-you", fix: "usage" });
     expect(automationStatus(automation([run("failed", at(0, 9), { error: "Stopped after reaching the 15-minute run limit" })]))).toMatchObject({ state: "needs-you", fix: "edit" });
     expect(automationStatus(automation([run("waiting", at(0, 9), { attention: "Approve the reply?" })]))).toMatchObject({ state: "needs-you", fix: "answer" });
@@ -241,7 +244,7 @@ describe("order and the grey line", () => {
 
   it("writes recent runs as a time, a mark and one line", () => {
     expect(runLine(run("completed", at(0, 9, 2), { output: "3 emails overnight.\nMore detail." }), NOW)).toEqual({ when: "today 9:02 AM", mark: "✓", text: "3 emails overnight." });
-    expect(runLine(run("failed", at(-1, 9), { error: "token expired, sign in again" }), NOW)).toMatchObject({ mark: "✗", text: "It's signed out. Sign in again so it can run." });
+    expect(runLine(run("failed", at(-1, 9), { error: "token expired, sign in again" }), NOW)).toMatchObject({ mark: "✗", text: "Your AI is signed out" });
   });
 
   it("puts an engine's own failure words plainly, as the chat's card does, and keeps them as the line's detail", () => {

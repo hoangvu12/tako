@@ -2,6 +2,7 @@ import { cn } from "@/lib/cn";
 import { missingDevicesText } from "@/lib/missing-devices";
 import type { DeviceName } from "../../../../packages/shared/device-link";
 import { CloudOff } from "../icons";
+import { rowCls } from "./ListRows";
 
 export function MissingDevicesLine({ devices, className }: { devices: readonly DeviceName[] | undefined; className?: string }) {
   if (!devices?.length) return null;
@@ -12,3 +13,5 @@ export function MissingDevicesLine({ devices, className }: { devices: readonly D
     </p>
   );
 }
+
+export const MissingDevicesRow = ({ devices }: { devices: readonly DeviceName[] }) => <div className={rowCls}><MissingDevicesLine devices={devices} className="p-0" /></div>;

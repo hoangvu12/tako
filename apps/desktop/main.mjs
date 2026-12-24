@@ -36,9 +36,9 @@ import { serverChildLaunch } from "./server-child-launch.mjs"; import { answerHa
 import { waitForLocalStartup } from "./local-startup.mjs";
 import { packageUrlFromCommandLine, packageUrlFromDeepLink } from "./package-link.mjs";
 import { chatLinkFrom, chatLinkFromCommandLine } from "./chat-link.mjs"; import { installDesktopNotifications } from "./desktop-notifications.mjs";
-import { FRAME_BY_DEFAULT, widenedBounds, windowBackground, windowChromeOptions } from "./window-chrome.mjs";
+import { widenedBounds, windowBackground, windowChromeOptions } from "./window-chrome.mjs";
 import { createAllWindowsClosedQuit } from "./window-all-closed.mjs";
-import { createStartupScreen, expectedLoadMs, rememberLoad, startupDark } from "./startup-screen.mjs";
+import { createStartupScreen, expectedLoadMs, readStartupTheme, rememberLoad, startupDark } from "./startup-screen.mjs";
 import { createStartupTrace } from "./startup-trace.mjs";
 import { devUserDataDir } from "./dev-defaults.mjs";
 import { createDevServerChild, devOwnServerWanted, devServerConflictMessage, watchServerSource } from "./dev-server-child.mjs"; import { desktopLogDir } from "./dev-log-dir.mjs";
@@ -210,7 +210,7 @@ function askToOpenLinkHere(win, drop) {
   // the link's workspace is the chosen one already, only not on screen yet
   if (!activeRemote(environmentsState)) return;
   if (linkHomeAsk) return;
-  linkHomeAsk = dialog.showMessageBox(win, { type: "question", buttons: ["Open this computer", "Not now"], defaultId: 0, cancelId: 1, noLink: true,
+  linkHomeAsk = dialog.showMessageBox(win, { title: "Tako", type: "question", buttons: ["Open this computer", "Not now"], defaultId: 0, cancelId: 1, noLink: true,
     message: "Open this link on this computer?", detail: `The window shows ${active?.name ?? "another server"} now; it stays there unless you choose Open this computer.` })
     .then(({ response }) => {
       if (response === 0) return workspaceMenuAction(() => switchEnvironment(LOCAL_ID));
@@ -287,7 +287,7 @@ let desktopDataDirLease = null;
 let runningDataDir = null;
 /** The folder `pnpm dev:app`'s own harness child runs on (it holds its own lease). */
 let localSwitchInFlight = false;
-let desktopPrefs = null, windowFrameMade = null;
+let desktopPrefs = null;
 const utilityServerExits = new WeakMap();
 const UTILITY_SERVER_STOP_TIMEOUT_MS = 6_500;
 const UTILITY_SERVER_BOOT_STOP_TIMEOUT_MS = 30_000;
@@ -576,7 +576,7 @@ function showsLocalPage(win) {
 function serverFailurePage(win, { starting = false } = {}) {
   if (!win || win.isDestroyed()) return;
   serverUnavailableWindows.add(win);
-  void win.loadURL(buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, starting })).catch(() => {});
+  void win.loadURL(buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, starting, dark: appIsDark() })).catch(() => {});
 }
 
 /** Try again on the failure page: the server starts once more in this same app; the page comes back if it fails again. */
@@ -921,7 +921,7 @@ function openDesktopViewer(owner, rawUrl, rawTitle, contextId) {
     }
   });
   notifyDesktopViewer(true);
-  loadWithOneRetry(viewer, url.toString(), desktopViewerErrorPage, (line) => slog(`desktop viewer: ${line}`));
+  loadWithOneRetry(viewer, url.toString(), (retryUrl) => desktopViewerErrorPage(retryUrl, appIsDark()), (line) => slog(`desktop viewer: ${line}`));
   return true;
 }
 
@@ -1049,7 +1049,7 @@ installWorkspaceReconnectIpc({ ipcMain, reconnect: workspaceReconnect });
 // the action's own answer, or false once it threw and the error was shown
 async function workspaceMenuAction(action) {
   try { return await action(); } catch (error) {
-    await dialog.showMessageBox({ type: "error", message: "Could not update servers", detail: error.message });
+    await dialog.showMessageBox({ title: "Tako", type: "error", message: "Could not update servers", detail: error.message });
     return false;
   }
 }
@@ -1251,7 +1251,7 @@ async function addServerFromClipboard() {
   try {
     return await connectHostedWorkspace(clipboard.readText());
   } catch (error) {
-    await dialog.showMessageBox({ type: "info", message: "Could not connect to the server", detail: `${error.message}\nYou can also choose Connect to a server… to enter an address in Settings.` });
+    await dialog.showMessageBox({ title: "Tako", type: "info", message: "Could not connect to the server", detail: `${error.message}\nYou can also choose Connect to a server… to enter an address in Settings.` });
     return false;
   }
 }
@@ -1266,7 +1266,7 @@ async function connectHostedWorkspace(input, name) {
   }
   const host = new URL(link.origin).host;
   const { response } = await dialog.showMessageBox({
-    type: "question",
+    title: "Tako", type: "question",
     buttons: ["Connect", "Cancel"],
     defaultId: 0,
     cancelId: 1,
@@ -1297,7 +1297,7 @@ function askRemoteMicrophone(origin) {
   if (!remoteMicrophoneAsks.has(origin)) {
     const ask = (async () => {
       const options = {
-        type: "question",
+        title: "Tako", type: "question",
         buttons: ["Allow", "Don’t allow"],
         defaultId: 1,
         cancelId: 1,
@@ -1320,7 +1320,7 @@ async function forgetEnvironment(id, purge = false, confirmed = false) {
   if (env.kind === "local" && environmentsState.activeId === id) return { ok: false, error: "active" };
   if (env.kind !== "local" && !confirmed) {
     const { response } = await dialog.showMessageBox({
-      type: "warning",
+      title: "Tako", type: "warning",
       buttons: ["Forget", "Cancel"],
       defaultId: 1,
       cancelId: 1,
@@ -1361,7 +1361,7 @@ async function forgetEnvironment(id, purge = false, confirmed = false) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
   } catch (error) {
     slog(`forget server: logout skipped (${error?.message ?? error})`);
-    await dialog.showMessageBox({ type: "warning", message: "Connection forgotten; server sign-out could not be confirmed", detail: "Revoke this desktop’s session on that server when it is reachable again." });
+    await dialog.showMessageBox({ title: "Tako", type: "warning", message: "Connection forgotten; server sign-out could not be confirmed", detail: "Revoke this desktop’s session on that server when it is reachable again." });
   }
   try {
     // Not cookies: Chromium's cookie storage is host-wide, not port-scoped, so other saved servers would sign out.
@@ -1418,7 +1418,7 @@ function newMainWindow(restored) {
     icon: APP_ICON,
     backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
     autoHideMenuBar: process.platform !== "darwin",
-    ...windowChromeOptions(process.platform, windowFrameMade = desktopPrefs?.windowFrame() ?? FRAME_BY_DEFAULT),
+    ...windowChromeOptions(process.platform),
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
@@ -1506,7 +1506,7 @@ function createWindow() {
     const shown = win.webContents.getURL();
     if (shown.startsWith("data:")) return;
     slog(`main window page ${details.reason}; showing the reopen page`);
-    void win.loadURL(windowCrashedPage(shown || rendererOrigin())).catch(() => {});
+    void win.loadURL(windowCrashedPage(shown || rendererOrigin(), appIsDark())).catch(() => {});
   });
   win.webContents.on("will-redirect", guardNavigation);
   // No page may embed the local server, or any saved server, in this preload-bearing window.
@@ -1602,11 +1602,11 @@ function createWindow() {
   const remote = activeRemote(environmentsState);
   if (!serverReady && (desktopRemoteAccess || (app.isPackaged && !remote))) serverUnavailableWindows.add(win);
   if (desktopRemoteAccess) {
-    win.loadURL(serverReady ? `http://127.0.0.1:${SERVER_PORT}` : buildErrorPage({ reason: serverFailure, logDir: LOG_DIR }));
+    win.loadURL(serverReady ? `http://127.0.0.1:${SERVER_PORT}` : buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, dark: appIsDark() }));
   } else if (remote) {
     void localUiReady.then(() => win.loadURL(remote.origin)).catch(() => {});
   } else if (app.isPackaged) {
-    win.loadURL(serverReady ? `http://127.0.0.1:${SERVER_PORT}` : buildErrorPage({ reason: serverFailure, logDir: LOG_DIR }));
+    win.loadURL(serverReady ? `http://127.0.0.1:${SERVER_PORT}` : buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, dark: appIsDark() }));
   } else {
     win.loadURL(DEV_URL);
   }
@@ -1659,8 +1659,8 @@ ipcMain.handle("desktop:reveal-file", localOnly("desktop:reveal-file", async (_e
 ipcMain.handle("desktop:open-html", localOnly("desktop:open-html", (_event, source, name) => openHtmlCopy(source, name, { dir: path.join(app.getPath("userData"), "open-html"), open: (file) => shell.openPath(file) })));
 ipcMain.handle("desktop:open-logs", localOnly("desktop:open-logs", () => openLogsFolder(LOG_DIR, { open: (folder) => shell.openPath(folder) })));
 const startupThemeFile = () => path.join(app.getPath("userData"), "startup-theme.json");
-function readStartupTheme() {
-  try { return JSON.parse(fs.readFileSync(startupThemeFile(), "utf8")); } catch { return null; }
+function appIsDark() {
+  return startupDark({ systemDark: nativeTheme.shouldUseDarkColors, saved: readStartupTheme(startupThemeFile()) });
 }
 let startupThemeSaved = null;
 function rememberStartupTheme(light) {
@@ -1927,8 +1927,8 @@ if (!desktopRemoteAccess) installVaultCopyMain({ ...placeSync, ipcMain, isLocal:
 trailMain = installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, logDir: LOG_DIR, writer: trailWriter, report: gatherLogs,
   accept: event => senderIsLocal(event) || Boolean(activePageOrigin(event)) });
 const railList = () => railPlaces({ saved: environmentsState });
-// The accounts sheet's page over the window, and the frame's traffic lights (chrome-rail.mjs).
-const chromeRail = createChromeRail({ createView: options => new WebContentsView(options), preload: path.join(__dirname, "preload.cjs"), log: slog, prefs: () => desktopPrefs,
+// The accounts sheet's page over the window (chrome-rail.mjs).
+const chromeRail = createChromeRail({ createView: options => new WebContentsView(options), preload: path.join(__dirname, "preload.cjs"), log: slog,
   args: () => [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess), "--dusk-current-local-origin=1", `--dusk-app-version=${app.getVersion()}`],
   url: () => `${rendererOrigin()}${CHROME_RAIL_PATH}` });
 chromeRail.install(ipcMain);
@@ -1976,7 +1976,7 @@ installUserPresence({ ipcMain, guard: workspaceOnly, dialog, systemPreferences, 
 ipcMain.handle("dialog:confirm", localWorkspaceOnly("dialog:confirm", async (_event, message) => {
   if (typeof message !== "string" || !message.trim() || message.length > 4096 || !mainWindow || mainWindow.isDestroyed()) return false;
   const { response } = await dialog.showMessageBox(mainWindow, {
-    type: "warning",
+    title: "Tako", type: "warning",
     message,
     buttons: ["OK", "Cancel"],
     defaultId: 1,
@@ -2036,7 +2036,6 @@ ipcMain.handle("desktop:capabilities", (event) =>
     platform: process.platform,
     env: process.env,
     packaged: app.isPackaged,
-    frame: windowFrameNow(),
   }),
 );
 
@@ -2102,11 +2101,9 @@ ipcMain.handle("approvals:set-trusted-mode", localOnly("approvals:set-trusted-mo
   return trustedApprovalMode.request(serverProc, botId, mode, options);
 }));
 
-// Electron fixes a Windows window's title bar when the window is made; on macOS the choice applies at once.
-const windowFrameNow = () => (process.platform === "win32" ? windowFrameMade : null) ?? desktopPrefs?.windowFrame() ?? FRAME_BY_DEFAULT;
 function broadcastDesktopCapabilities() {
   const build = (remote, placeSpeech = false) =>
-    desktopCapabilities({ remote, placeSpeech, platform: process.platform, env: process.env, packaged: app.isPackaged, frame: windowFrameNow() });
+    desktopCapabilities({ remote, placeSpeech, platform: process.platform, env: process.env, packaged: app.isPackaged });
   const local = build(false);
   chromeRail.send("desktop:capabilities-changed", local);
   const built = {};
@@ -2149,7 +2146,7 @@ app.whenReady().then(async () => {
     isHidden: () => desktopTray?.isHidden() ?? false,
     onShow: (win) => desktopTray?.windowShown(win),
     onFinished: () => { startupScreen = null; },
-    dark: startupDark({ systemDark: nativeTheme.shouldUseDarkColors, saved: readStartupTheme() }),
+    dark: appIsDark(),
     expectedMs: expectedLoadMs(readStartupLoads()),
     onLoaded: rememberStartupLoad,
   });
@@ -2217,9 +2214,8 @@ app.whenReady().then(async () => {
   savedSecretsKey = await ensureSavedSecretsKey(() => secureCredentialState?.read() ?? secureCredentials, (derive) => updateSecureCredentialDocument(derive));
   desktopRemoteAccess = desktopCompanionAccess(secureCredentials);
   startupTrace.mark("credentials");
-  desktopPrefs = createDesktopPrefs({ ...jsonFile(path.join(app.getPath("userData"), "desktop-prefs.json")), frameByDefault: FRAME_BY_DEFAULT });
+  desktopPrefs = createDesktopPrefs(jsonFile(path.join(app.getPath("userData"), "desktop-prefs.json")));
   registerDesktopPrefs({ ipcMain, prefs: desktopPrefs, localConfig: jsonFile(path.join(desktopDataDir(), "config.json")).read,
-    frame: { made: () => windowFrameMade, restarts: process.platform === "win32", changed: broadcastDesktopCapabilities },
     languageChanged: (language, sender) => {
       for (const win of appWindows()) if (!win.isDestroyed() && win.webContents !== sender) win.webContents.send("desktop-language:changed", language);
       chromeRail.send("desktop-language:changed", language);

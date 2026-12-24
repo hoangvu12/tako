@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { BUNDLED_FONTS } from "../../packages/shared/design-drawing/fonts.ts";
 import { CANVAS, CARD, CLOSE, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
 
@@ -70,7 +70,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     const under = (at: { x: number; y: number }, from: typeof before) => [(at.x - from.x) / from.zoom, (at.y - from.y) / from.zoom] as const;
     const pointer = { x: surface.x + 260, y: surface.y + 300 };
     await app.wheel(pointer, { y: -300 }, true);
-    await expect.poll(zoom).toBeGreaterThan(before.zoom * 1.5);
+    await expect.poll(zoom).toBeCloseTo(before.zoom * Math.exp(0.66), 3);
     const zoomed = await view();
     expect(under(pointer, zoomed)[0]).toBeCloseTo(under(pointer, before)[0], -0.5);
     expect(under(pointer, zoomed)[1]).toBeCloseTo(under(pointer, before)[1], -0.5);
@@ -88,6 +88,49 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
 
   }, 120_000);
 
+  describe("zooming with a wheel", () => {
+    let middle: { x: number; y: number };
+    let first: number;
+    beforeEach(async () => {
+      await app.load();
+      await open();
+      const { x, y, width, height } = await app.box(SURFACE);
+      middle = { x: x + width / 2, y: y + height / 2 };
+      first = await zoom();
+    });
+    const zoomsOnTheWayTo = async (target: number, deltaY: number) => {
+      const from = await zoom();
+      await app.evaluate(`{ const left = (id) => document.querySelector("[data-canvas-screen=" + id + "]").getBoundingClientRect().left, zooms = window.__zooms = [], look = () => { zooms.push((left("trip") - left("today")) / ${TODAY_TO_TRIP}); if (window.__zooms === zooms) requestAnimationFrame(look); }; look(); }`);
+      await app.wheel(middle, { y: deltaY }, true);
+      await expect.poll(zoom).toBeCloseTo(target, 3);
+      const seen: number[] = await app.evaluate("window.__zooms");
+      return seen.filter((one) => one > from * 1.002 && one < target * 0.998);
+    };
+
+    it("glides where a mouse's notches lead, and follows a trackpad's quick pinch at once", async () => {
+      const notched = first * Math.exp(0.66);
+      expect(await zoomsOnTheWayTo(notched, -300)).not.toEqual([]);
+      await delay(400);
+      expect(await zoomsOnTheWayTo(notched * Math.exp(0.2), -20)).toEqual([]);
+    }, 120_000);
+
+    it("takes a small step into a glide", async () => {
+      await app.wheel(middle, { y: -100 }, true);
+      await app.wheel(middle, { y: -5 }, true);
+      await expect.poll(zoom).toBeCloseTo(first * Math.exp(0.22 + 0.05), 3);
+    }, 120_000);
+
+    it("moves all the while large steps keep coming", async () => {
+      const steps: Promise<void>[] = [];
+      for (let sent = 0; sent < 30; sent++) {
+        steps.push(app.wheel(middle, { y: -60 }, true));
+        await delay(16);
+      }
+      await Promise.all(steps);
+      expect(await zoom()).toBeGreaterThan(first * 2);
+    }, 120_000);
+  });
+
   it.each([["comfortable", 288], ["avatars", 80]] as const)("takes half of the room the sidebar leaves, and leaves the sidebar as the person has it: %s", async (sidebar, own) => {
     await app.load({ sidebar });
     await open();
@@ -103,6 +146,30 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.reload();
     expect(await visible(CANVAS)).toBe(true);
     expect(await width("[data-sidebar]")).toBe(own);
+  }, 120_000);
+
+  it("stays fitted to its room in full screen and back, until the person moves the view", async () => {
+    await app.load();
+    await open();
+    const turnsFullScreen = async () => {
+      await app.click("[data-side-expand]");
+      await app.settled();
+      await delay(500);
+    };
+    const half = await zoom();
+    await turnsFullScreen();
+    const whole = await zoom();
+    expect(whole).toBeGreaterThan(half * 1.2);
+    await app.click("[data-canvas-fit]");
+    await delay(500);
+    expect(await zoom()).toBeCloseTo(whole, 3);
+    await turnsFullScreen();
+    expect(await zoom()).toBeCloseTo(half, 3);
+
+    const { x, y } = await app.box(SURFACE);
+    await app.wheel({ x: x + 200, y: y + 200 }, { y: 90 });
+    await turnsFullScreen();
+    expect(await zoom()).toBeCloseTo(half, 3);
   }, 120_000);
 
   it("keeps half of the room as the person turns the sidebar", async () => {
@@ -270,7 +337,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.click(CARD);
     await expect.poll(async () => (await app.box("[data-side-column]")).x).toBe(864);
     await app.click(CLOSE);
-    await expect.poll(() => width("main")).toBe(832);
+    await expect.poll(() => width("main")).toBe(576);
     await app.slowTo(1);
     expect(await width("[data-sidebar]")).toBe(288);
   }, 120_000);

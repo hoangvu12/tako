@@ -30,10 +30,6 @@ export function partOfDay(hour: number): string {
   return "night";
 }
 
-export function personTimeZone(told: string | undefined): string {
-  return told || hostTimeZone();
-}
-
 export const MID_CHAT_NOTE = " Mid-conversation: do not greet by time of day.";
 
 /** `greeting` false: mid-conversation, so the line names no part of the day a model would answer with "good afternoon". */

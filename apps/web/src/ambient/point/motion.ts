@@ -15,6 +15,21 @@ export const bump = (button: Element) => button.animate([
 
 export const shake = (shell: Element) => shell.animate({ translate: ["0", "-9px", "8px", "-6px", "4px", "-2px", "0"] }, 420);
 
+interface Placed {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export function glide(point: Element, shell: Element, { from, to, onEnd }: { from: Placed; to: Placed; onEnd: () => void }): Animation[] {
+  const timing = { duration: 170, easing: css(SOFT) };
+  const between = (side: keyof Placed) => [`${from[side]}px`, `${to[side]}px`];
+  const moving = point.animate({ left: between("left"), top: between("top") }, timing);
+  moving.onfinish = onEnd;
+  return [moving, shell.animate({ width: between("width"), height: between("height") }, timing)];
+}
+
 export interface Seat {
   left: number;
   top: number;

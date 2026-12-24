@@ -1,12 +1,12 @@
 // The person's mailboxes: connecting one (find its servers, prove it reads a real header, keep the password sealed),
 // what the app shows of them, and a guard over where they connect. Shared by the Apps card, the card in a chat and a
 // move from the person's computer.
-import { EMAIL_SLUG, type EmailAccountView, type EmailConnectAnswer, type EmailConnectRequest, type EmailStatus } from "../../../packages/shared/email.ts";
+import { EMAIL_ACCOUNTS_MAX, EMAIL_SLUG, type EmailAccountView, type EmailConnectAnswer, type EmailConnectRequest, type EmailStatus } from "../../../packages/shared/email.ts";
 import { secretForms } from "../login-store.ts";
 import { HELD_SECRET_MASK } from "../redact.ts";
 import { EmailError, openGuard, testMailbox, testSending, type EmailGuard } from "./client.ts";
 import { discoverMailServers, liveDiscoverDeps, type DiscoverDeps, type MailCandidates } from "./discover.ts";
-import { EmailStore, MAX_EMAIL_ACCOUNTS, type EmailAccount, type EmailServer } from "./store.ts";
+import { EmailStore, type EmailAccount, type EmailServer } from "./store.ts";
 
 const ADDRESS = /^[^\s@<>()",;:]{1,200}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/iu;
 const HOST = /^[a-z0-9.-]{1,253}$/iu;
@@ -86,7 +86,7 @@ export function createEmailService(deps: EmailServiceDeps) {
       if (!password) return { ok: false, error: "Enter the password for this mailbox." };
       for (const host of [request.imapHost, request.smtpHost]) if (host?.trim() && !HOST.test(host.trim())) return { ok: false, error: "A mail server is a name like mail.example.com.", needsServer: true };
       const existing = store.get(address);
-      if (!existing && store.list().length >= MAX_EMAIL_ACCOUNTS) return { ok: false, error: `You can connect at most ${MAX_EMAIL_ACCOUNTS} mailboxes.` };
+      if (!existing && store.list().length >= EMAIL_ACCOUNTS_MAX) return { ok: false, error: `You can connect at most ${EMAIL_ACCOUNTS_MAX} mailboxes.` };
       const deadline = now() + FIND_MS;
       const found = typed(request) ?? await discoverMailServers(address, discover);
       if (existing && !request.imapHost?.trim()) {

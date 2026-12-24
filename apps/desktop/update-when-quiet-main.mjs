@@ -18,7 +18,6 @@ async function answer(response) {
  * }} deps
  */
 export function quietSignals({ focused = () => false, powerMonitor, window, lastInput, local, busy }) {
-  const timeout = () => AbortSignal.timeout(10_000);
   return {
     locked: () => powerMonitor.getSystemIdleState(1) === "locked",
     idleMs: () => powerMonitor.getSystemIdleTime() * 1000,
@@ -31,11 +30,9 @@ export function quietSignals({ focused = () => false, powerMonitor, window, last
     },
     busy,
     async work() {
-      const held = await answer(local("/api/move/freeze", { signal: timeout() }));
+      const held = await answer(local("/api/updates/busy", { signal: AbortSignal.timeout(10_000) }));
       if (!held) throw new Error("This computer's server did not say what it is doing.");
-      if (typeof held.busy === "string") return held.what ?? "bot";
-      if ((await answer(local("/api/live/call", { signal: timeout() })))?.call) return "call";
-      return null;
+      return held.busy[0] ?? null;
     },
     /** Looks at once when the screen locks: a laptop may sleep soon after. */
     watch(look) {

@@ -18,7 +18,7 @@ import { GoneScreens } from "./GoneScreens";
 import { screenAt } from "./hit";
 import { stepBack } from "./picks";
 import type { DesignView } from "./renderer";
-import { useCanvasView } from "./use-canvas-view";
+import { useCanvasView, type FittedTo } from "./use-canvas-view";
 import { usePlayedDesign, type PlayedDesign } from "./use-played-design";
 import { useRenderer } from "./use-renderer";
 import { whyUnread } from "./why-unread";
@@ -79,7 +79,7 @@ function useEscape(threadId: string | null, designId: string) {
   }, [threadId, designId]);
 }
 
-const canvasLeftAt = keptWhileTabIsOpen<{ view: DesignView; look: DesignLook | undefined }>();
+const canvasLeftAt = keptWhileTabIsOpen<{ view: DesignView; fittedTo: FittedTo | null; look: DesignLook | undefined }>();
 
 function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: DesignTab; name: string; picksGoTo: string | null }) {
   const { play, design, now, problem } = played;
@@ -96,16 +96,16 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
 
   useLayoutEffect(() => {
     if (!boxes.size || (shownFor.current && shownFor.current.look === look)) return;
-    const left = canvasLeftAt.get(id);
+    const left = canvasLeftAt.get(id), stays = left?.look === look ? left : undefined;
     const named = look?.screens.flatMap(({ id }) => boxes.get(id) ?? []) ?? [];
     const first = named.length ? named : [...boxes.values()];
     if (shownFor.current) canvas.fitAll(first);
-    else if (left && left.look === look) canvas.showView(left.view);
-    else canvas.showAtOnce(first);
+    else if (stays && !stays.fittedTo) canvas.showView(stays.view);
+    else canvas.showAtOnce(stays?.fittedTo ?? { boxes: first });
     shownFor.current = { look };
   });
   useEffect(() => {
-    if (view) canvasLeftAt.set(id, { view, look });
+    if (view) canvasLeftAt.set(id, { view, fittedTo: canvas.fittedTo.current, look });
   }, [id, view, look]);
   useLayoutEffect(() => {
     if (design && renderer && view) renderer.draw(design, view);

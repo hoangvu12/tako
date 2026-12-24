@@ -6,7 +6,9 @@ import { initialState } from "@/state/store";
 
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ state: initialState, dispatch: vi.fn() }) }));
 
-import { APP_FACES, POPULAR_APPS, SidebarConnectApps, appFaces } from "./SidebarConnectApps";
+import { APP_FACES, ConnectAppsButton, POPULAR_APPS, appFaces, useSidebarApps } from "./SidebarConnectApps";
+
+const SidebarConnectApps = ({ circle = false }: { circle?: boolean }) => createElement(ConnectAppsButton, { circle, apps: useSidebarApps() });
 
 const card = (slug: string) => ({ slug, label: slug, logo: `https://logos.example/${slug}.png`, domain: null });
 

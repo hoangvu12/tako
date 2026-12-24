@@ -2,16 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import { formatCost } from "@/lib/usage-trace";
 import { api } from "@/state/store";
-import type { AllowanceReport, BatteryReport, DailyUsageReport, RoutineForecast, SpendCapInput, UsagePeriod } from "../../../../packages/shared/spend";
+import type { AllowanceReport, RoutineForecast, SpendCapInput } from "../../../../packages/shared/spend";
 import type { RoutineSchedule } from "../../../../packages/shared/routines";
-import { formatTokens } from "@/lib/usage";
 import type { RoutinePause } from "../../../../packages/shared/routines";
 import { deviceHourCycle } from "@/lib/format-time";
 
 export type { AllowanceReport, BatteryReport, BatteryRow, DailyUsageReport, DailyUsageSeries, RoutineForecast } from "../../../../packages/shared/spend";
 
-export const fetchBattery = (): Promise<BatteryReport> => api("/api/usage/battery");
-export const fetchDaily = (days: number): Promise<DailyUsageReport> => api(`/api/usage/daily?days=${days}&tz=${new Date().getTimezoneOffset()}`);
 export const fetchForecast = (routineId: string): Promise<RoutineForecast> => api(`/api/routines/${encodeURIComponent(routineId)}/forecast`);
 export const saveCap = (input: SpendCapInput): Promise<unknown> => api("/api/usage/caps", { method: "PUT", body: JSON.stringify(input) });
 export const setSaver = (on: boolean): Promise<AllowanceReport> => api("/api/usage/allowance/saver", { method: "POST", body: JSON.stringify({ on }) });
@@ -46,26 +43,10 @@ export function useLoadedState<T>(load: () => Promise<T>, version: unknown): { v
   return { value, failed, retry: () => setAttempt((n) => n + 1) };
 }
 
-/** "About 168 runs a week · about $3.20 a week · 12% of your week", saying only what is known. */
-export function forecastLine(forecast: RoutineForecast): string {
-  const parts: string[] = [];
-  if (forecast.runsPerWeek !== null) parts.push(forecast.runsPerWeek === 1 ? t("routines.cost.runs.one") : t("routines.cost.runs", { count: String(forecast.runsPerWeek) }));
-  if (forecast.weekUsd !== null) parts.push(t("routines.cost.week", { amount: formatCost(forecast.weekUsd) }));
-  else parts.push(t("routines.cost.noPrice"));
-  if (forecast.shareOfWeek !== null) parts.push(t("routines.cost.share", { percent: sharePercent(forecast.shareOfWeek) }));
-  return parts.join(" · ");
-}
-
 export function pauseLine(pause: RoutinePause): string {
   return pause.by === "cap"
     ? t("routines.paused.cap", { amount: formatCost(pause.capUsd) })
     : t("routines.paused.failures", { error: pause.error });
-}
-
-/** "12 runs · $0.40", or tokens while nothing it used has a price. */
-export function periodLine(period: UsagePeriod): string {
-  const runs = period.runs === 1 ? t("routines.usage.run.one") : t("routines.usage.runs", { count: String(period.runs) });
-  return `${runs} · ${period.usd > 0 ? formatCost(period.usd) : t("routines.usage.tokens", { count: formatTokens(period.tokens) })}`;
 }
 
 const LESS_OFTEN_MINUTES = [15, 30, 60, 120, 240, 480, 1440] as const;

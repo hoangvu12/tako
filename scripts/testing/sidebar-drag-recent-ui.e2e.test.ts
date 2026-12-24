@@ -1,4 +1,4 @@
-// Dragging a bot into another section while the sidebar sorts bots by recent activity (the default), in the real
+// Dragging a bot into another section while the sidebar sorts bots by recent activity, in the real
 // sidebar against a disposable fake-engine server, with real pointer input from a headless Chrome. DUSK_SIDEBAR_DRAG_SHOTS=<prefix>
 // also writes <prefix>-lifted.png and <prefix>-dropped.png.
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -36,7 +36,7 @@ const shots = process.env.DUSK_SIDEBAR_DRAG_SHOTS;
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
     await send("Page.navigate", { url: `${ui.previewUrl}?skin=daylight` });
     await until(`document.querySelector('[data-sidebar-bot-row="${ids.Echo}"]')`);
-    expect(await evaluate(`localStorage.getItem("duskbot.sidebarBotOrder")`), "the default order").toBeNull();
+    await evaluate(`localStorage.setItem("duskbot.sidebarBotOrder", "recent"); window.dispatchEvent(new Event("dusk-sidebar-bot-order"))`);
     await delay(800);
 
     const centre = async (name: string) => await evaluate(`(() => { const box = document.querySelector('[data-sidebar-bot-row="${ids[name]}"]').getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; })()`) as { x: number; y: number };

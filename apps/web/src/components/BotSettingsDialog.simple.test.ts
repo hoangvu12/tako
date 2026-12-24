@@ -113,7 +113,6 @@ const { PAGES, sectionTarget } = await import("./bot-panel/page-registry");
 const { isModalPage, pendingPanelModal, takePanelModalRequest } = await import("./bot-panel/modals/panel-modal");
 const { openBotSettings } = await import("./bot-panel/panel-link");
 const { SegmentedTabs } = await import("./ui/SegmentedTabs");
-const { PanelShareMenu } = await import("./bot-panel/PanelShareMenu");
 const { VOICE_LANGUAGES, VOICE_SPEEDS } = await import("./bot-panel/voice-prefs");
 const { LocalComputerAutoWarning } = await import("./LocalComputerAutoWarning");
 const { BotRoutines } = await import("./routines/BotRoutines");
@@ -253,13 +252,10 @@ beforeEach(() => {
 });
 
 describe("the bot panel in Simple mode", () => {
-  it("has Share and a close button on top, the hero, four tabs: Details, Computer, Designs and Advanced", () => {
+  it("has the hero and three tabs: Details, Designs and Advanced", () => {
     const bot = makeBot();
     const rendered = panel(bot);
-    expect(ofType(rendered, PanelShareMenu)!.props.bot).toBe(bot);
     expect(has(rendered, "data-panel-gear")).toBe(false);
-    click(find(rendered, "aria-label", "Close panel"));
-    expect(onClose).toHaveBeenCalled();
     const hero = ofType(rendered, PanelHero)!;
     expect(hero.props.bot).toBe(bot);
     expect(hero.props.patch).toBe(patch);
@@ -286,7 +282,6 @@ describe("the bot panel in Simple mode", () => {
     const settings = panel(bot);
     expect(shown(settings)).toEqual({ tab: "advanced", page: undefined });
     expect(ofType(settings, AdvancedTab)!.props.bot).toBe(bot);
-    expect(ofType(settings, PanelShareMenu)).toBeDefined();
     (ofType(settings, AdvancedTab)!.props.onOpen as (page: string) => void)("apps");
     const apps = panel(bot);
     expect(header(apps)).toEqual({ back: "Advanced", title: "Apps it can use" });
@@ -537,7 +532,7 @@ describe("the Details tab", () => {
   it("says what routines are while the bot has none, and lists them once it has some", () => {
     const empty = botTab(makeBot());
     expect(empty.html).toContain(">Routines are recurring tasks this bot runs on a schedule. Ask it in chat to set one up.<");
-    expect(empty.html).not.toContain("data-art-state");
+    expect(empty.html).not.toContain("data-empty-picture");
     expect(empty.html).not.toContain('data-panel-action="new-routine"');
     fixture.storeState = { ...fixture.storeState, routines: [routine()] };
     const some = botTab(makeBot());
@@ -545,16 +540,13 @@ describe("the Details tab", () => {
     expect(some.html).toContain(">Routines<");
   });
 
-  it("lists each routine in the order it was made, with its switch and its schedule in plain words, each opening a sheet", () => {
+  it("lists each routine in the order it was made, with its switch and its schedule in plain words", () => {
     fixture.storeState = { ...fixture.storeState, routines: [routine({ id: "r2", name: "Paused one", enabled: false, createdAt: 2 }), routine(), routine({ id: "r3", name: "Another", botId: "other", createdAt: 3 })] };
     const rendered = botTab(makeBot());
     expect([...rendered.html.matchAll(/data-panel-routine="([^"]+)"/g)].map((match) => match[1])).toEqual(["r1", "r2"]);
     expect(switches(rendered.html)).toBe(2);
     expect(rendered.html).toContain(">Paused<");
     expect(rendered.html).toContain(">Every weekday at 9 AM<");
-    expect(rendered.html).toContain('aria-haspopup="dialog"');
-    const routines = rendered.html.slice(0, rendered.html.indexOf('data-panel-card="model"'));
-    expect(routines).not.toContain("aria-expanded=\"false\"");
     expect(rendered.html).not.toContain('data-panel-action="new-routine"');
   });
 
@@ -607,6 +599,7 @@ describe("the Bot settings page", () => {
     expect(backups([])).toBe("None");
     expect(backups([{ instanceId: "codex", model: "gpt-6" }])).toBe("1 set up");
     for (const fallback of [undefined, [], [{ instanceId: "codex", model: "gpt-6" }]]) {
+      fresh();
       expect(botTab(makeBot(fallback ? { fallback } : {})).html).not.toContain('data-panel-row="backup-model"');
     }
   });
@@ -630,7 +623,7 @@ describe("the Library", () => {
     const rendered = library(makeBot());
     expect(rendered.html).toContain('data-panel-empty="library"');
     expect(rendered.html).toContain(">Pages, files, and apps this bot makes in this conversation show up here. For one from an earlier conversation, ask Scout or search with Ctrl+K.<");
-    expect(rendered.html).not.toContain("data-art-state");
+    expect(rendered.html).not.toContain("data-empty-picture");
     expect(rendered.html).not.toContain("Nothing made yet");
     for (const gone of ["memory", "skills", "folder"]) expect(has(rendered, "data-panel-page", gone), gone).toBe(false);
   });
@@ -932,7 +925,6 @@ describe("the drill-in pages", () => {
     fixture.apps = { phase: "ready", apps: [], connectedSlugs: [] };
     const empty = body("apps");
     expect(empty.html).toContain("No apps connected yet");
-    expect(empty.html).toContain('data-art-state="apps"');
     click(find(empty, "data-panel-link", "add-app"));
     expect((fixture.dispatch as ReturnType<typeof vi.fn>).mock.calls).toEqual([
       [{ type: "togglePlugins", open: true, surface: "apps" }],

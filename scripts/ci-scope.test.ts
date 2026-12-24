@@ -314,7 +314,7 @@ describe("Windows on a pull request", () => {
 
   it.each([
     "apps/server/index.ts", "apps/web/src/components/WindowFrame.tsx", "apps/server/darwin.ts", "apps/server/twin.ts", "scripts/verify-sidebar.ts",
-    "scripts/testing/rail-preview.tsx", "scripts/control-dusk.ts", ".github/workflows/self-hosted.yml", "tsconfig.json", "apps/server/delta-context.e2e.test.ts",
+    "scripts/testing/sidebar-preview.tsx", "scripts/control-dusk.ts", ".github/workflows/self-hosted.yml", "tsconfig.json", "apps/server/delta-context.e2e.test.ts",
   ])("waits for main for %s alone", (file) => {
     expect(reason([file])).toBeNull();
   });

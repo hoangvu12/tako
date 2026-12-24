@@ -16,7 +16,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 import { CommandPalette, openCommandPalette } from "./CommandPalette";
 
 const ada = { id: "ada", threadId: "t-new", name: "Ada", title: "", description: "", color: "blue", notifications: false, unread: false, busy: false, messages: [],
-  section: "", modelSelection: { instanceId: "claude", model: "fake" } } as unknown as Bot;
+  section: "", tasks: [{ threadId: "t-tax", title: "Quarterly tax papers", createdAt: 1, updatedAt: 1 }], projects: [{ id: "p1", name: "lighthouse-site" }], modelSelection: { instanceId: "claude", model: "fake" } } as unknown as Bot;
 const hit = (threadId: string, task: string, snippet = "The Kestrel invoice code is KX-4471."): SearchHit => ({ botId: "ada", name: "Ada", threadId, task, messageId: `m-${threadId}`, role: "user", kind: "text",
   at: 1, snippet, matchStart: snippet.indexOf("KX-4471"), matchLength: 7, onActivePath: true });
 
@@ -36,15 +36,25 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+function search(words: string) {
+  const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+  flushSync(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, words);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+it("finds a bot by one of its thread titles and by a project folder, as the bot list's search does", () => {
+  flushSync(() => root.render(createElement(CommandPalette)));
+  flushSync(() => openCommandPalette());
+  const finds = (words: string) => { search(words); return document.querySelector("[data-palette-row='bot:ada']") !== null; };
+  expect(["tax papers", "lighthouse", "nowhere to be found"].map(finds)).toEqual([true, true, false]);
+});
+
 it("names the conversation each message result is in, so two of a bot's chats with the same words can be told apart", async () => {
   flushSync(() => root.render(createElement(CommandPalette)));
   flushSync(() => openCommandPalette());
-  const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-  flushSync(() => {
-    setter.call(input, "KX-4471");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  search("KX-4471");
   await vi.waitFor(() => expect(document.querySelectorAll("[data-palette-row^='msg:']")).toHaveLength(3));
   const rows = [...document.querySelectorAll("[data-palette-row^='msg:']")].map((row) => row.textContent);
   expect(rows[0]).toContain("Ada · Invoices for November");

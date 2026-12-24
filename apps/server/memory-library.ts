@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { localDay } from "./local-time.ts";
 import { factIdentity, foldForMatch } from "./memory-entries.ts";
 import { memoryStoreDb } from "./message-db.ts";
 
@@ -371,10 +372,8 @@ export function renderFile(facts: readonly LibraryFact[]): string {
   if (!facts.length) return "";
   const head = facts[0]!;
   const title = head.name ?? head.path;
-  return `# ${title}\n\n${facts.map((fact) => `- ${dayOf(fact.learnedAt)} · ${fact.text}${fact.writerName && head.type === "user_profile" ? ` (by ${fact.writerName})` : ""}`).join("\n")}\n`;
+  return `# ${title}\n\n${facts.map((fact) => `- ${localDay(fact.learnedAt)} · ${fact.text}${fact.writerName && head.type === "user_profile" ? ` (by ${fact.writerName})` : ""}`).join("\n")}\n`;
 }
-
-export const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 export function keepQuarantined(scopes: readonly Scope[], id: string): LibraryFact | null {
   const fact = factsIn(scopes, ["quarantine"]).find((one) => one.id === id);

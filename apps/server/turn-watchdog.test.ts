@@ -402,7 +402,7 @@ describe("the stall handler", () => {
       store: { messagesFor: () => messages, activePath: () => messages, appendMessage: (_threadId: string, row: unknown) => { appended.push(row); } },
       stoppedTurnRow, console: { warn: () => {} },
       turnResourceOwners: new Map(), directTurnGenerationByThread: new Map([["t1", "gen-1"]]), directRequestOwners: new Map(),
-      localVmThreadTargets: new Map(), liveTurnByThread: new Map([["t1", "turn-1"]]), turnUsage: new Map(), turnContext: new Map(),
+      localVmThreadTargets: new Map(), liveTurnByThread: new Map([["t1", "turn-1"]]), turnUsage: new Map(), threadContexts: { saveReported() {} },
       cancelDirectTurnDispatch() {}, revokeInternalCapabilitiesForThread() {}, repeats: { settle() {} },
       botForThread: () => ({ id: "eli" }), activeRoutineRunForThread: () => undefined,
       runningTurnInstance: () => ({ adapter: { interruptTurn: async () => {}, forceStop: (threadId: string) => { killed.push(threadId); } } }),

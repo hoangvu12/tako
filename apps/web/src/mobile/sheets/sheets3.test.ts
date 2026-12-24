@@ -1,55 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { AppEntry } from "@/components/connect-apps/catalog";
 import type { NotificationLogEntry } from "../../../../../packages/shared/notification";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { AppFace, CATEGORY_SHOWN, connectedApps, connectPageFor, groupApps } from "./ConnectorsSheet";
 import { stackByOwner } from "./NotificationsSheet";
 import { searchSnippetText } from "./SearchSheet";
 import { readableWorkspace, settingsIdentity } from "./SettingsSheet";
 import { vaultView } from "./VaultSheet";
 import { recedeStyle } from "../Sheet";
-
-const app = (id: string, categories: AppEntry["categories"], kind: AppEntry["kind"] = "app"): AppEntry => ({ id, kind, label: id, description: "", categories, icon: {} });
-
-describe("connected apps", () => {
-  it("knows what is connected, each app once", () => {
-    const entries = [app("gmail", ["communication"]), app("slack", ["communication"]), app("zoho", ["productivity"]), app("misc", [])];
-    expect(connectedApps(entries, new Set(["zoho", "gmail"])).map((entry) => entry.id)).toEqual(["gmail", "zoho"]);
-    expect(connectedApps(entries, new Set())).toEqual([]);
-  });
-
-  const entries = [
-    app("gmail", ["communication"]),
-    app("slack", ["communication"]),
-    app("zoho", ["productivity"]),
-    app("zulip", ["communication"]),
-    ...Array.from({ length: 8 }, (_, i) => app(`tool${i}`, ["data"])),
-    app("misc", []),
-  ];
-
-  it("leads with what's connected, then the popular apps to add, then categories, each app once", () => {
-    const groups = groupApps(entries, new Set(["zoho"]));
-    expect(groups.map((group) => group.key)).toEqual(["connected", "popular", "communication", "data", "other"]);
-    expect(groups[0].entries.map((entry) => entry.id)).toEqual(["zoho"]);
-    expect(groups[1].entries.map((entry) => entry.id)).toEqual(["gmail", "slack"]);
-    const ids = groups.flatMap((group) => group.entries.map((entry) => entry.id));
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it("shows a category's first few until it is expanded, and files apps with no category under other", () => {
-    const data = groupApps(entries, new Set()).find((group) => group.key === "data")!;
-    expect(data.entries).toHaveLength(CATEGORY_SHOWN);
-    expect(data.total).toBe(8);
-    expect(groupApps(entries, new Set(), new Set(["data"])).find((group) => group.key === "data")!.entries).toHaveLength(8);
-    expect(groupApps(entries, new Set()).find((group) => group.key === "other")!.entries.map((entry) => entry.id)).toEqual(["misc"]);
-  });
-
-  it("opens an app's own page to connect or manage it; a server of your own opens the custom server page", () => {
-    expect(connectPageFor(app("gmail", []))).toEqual({ kind: "detail", id: "gmail" });
-    expect(connectPageFor(app("mcp:mine", [], "custom"))).toEqual({ kind: "detail", id: "custom-mcp" });
-  });
-});
 
 describe("settings header", () => {
   it("never shows a host and port, a URL or an IP as the subtitle", () => {
@@ -96,21 +51,5 @@ describe("page behind a sheet", () => {
     expect(recedeStyle(0)).toBeNull();
     expect(recedeStyle(1)?.transform).toContain("scale(0.9300)");
     expect(recedeStyle(1)?.borderRadius).toBe("14.0px");
-  });
-});
-
-describe("connected apps tile", () => {
-  const face = (icon: AppEntry["icon"]) => renderToStaticMarkup(createElement(AppFace, { entry: { label: "GitHub", icon } }));
-
-  it("draws only the logo when the app has one, never its initial under it", () => {
-    const html = face({ image: "data:image/svg+xml,logo", padded: true });
-    expect(html).toContain("<img");
-    expect(html).not.toMatch(/>G</);
-  });
-
-  it("draws the initial only when there is no logo", () => {
-    const html = face({});
-    expect(html).not.toContain("<img");
-    expect(html.match(/>G</g)).toHaveLength(1);
   });
 });

@@ -1,0 +1,103 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import type { ConnectedAccount } from "../../../../packages/shared/connected-apps";
+import type { Message } from "@/state/store";
+import { cancelAppSignIn } from "@/lib/app-sign-in";
+import { preloadConnectedApps } from "@/lib/connected-apps";
+import { setLocale } from "@/lib/i18n";
+import { ConnectorCard } from "./ConnectorCard";
+import { connectAppsState } from "./connect-apps/open";
+
+const field = (name: string, kind = "text") => ({ name, label: name, kind, required: true });
+const listings = [
+  { id: "desk", label: "Desk", about: "", categories: [], ways: [{ kind: "key", fields: [field("host"), field("username"), field("password", "secret")] }], actions: 1 },
+  { id: "imap", label: "IMAP", about: "", categories: [], ways: [{ kind: "key", fields: [] }], actions: 1 },
+  { id: "gmail", label: "Gmail", about: "", categories: [], ways: [{ kind: "sign-in", fields: [] }], actions: 1 },
+];
+let sent: Array<{ path: string; body: unknown }>, refuse: string | null, connected: ConnectedAccount[] | null, host: HTMLElement, root: Root;
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  setLocale("en");
+  sent = []; refuse = null; connected = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path.endsWith("/api/connectors/apps")) return Response.json(listings);
+    if (path.endsWith("/api/connectors/accounts")) return connected ? Response.json({ accounts: connected }) : Response.json({ error: "no" }, { status: 500 });
+    if (!/\/(key|sign-in)$/.test(path)) return Response.json({ connected: false });
+    sent.push({ path, body: JSON.parse(String(init?.body)) });
+    if (path.endsWith("/sign-in")) return Response.json({ handle: "h1", url: "https://login.example/gmail", page: "/api/connectors/sign-in-page/s1" });
+    return refuse ? Response.json({ error: refuse }, { status: 400 }) : Response.json({ account: { id: "a1", app: "desk", label: "shop", way: "key", connectedAt: 1 } });
+  });
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(() => { act(() => { cancelAppSignIn(); root.unmount(); }); host.remove(); vi.unstubAllGlobals(); });
+
+async function show(slug: string, label: string, connector: Partial<NonNullable<Message["connector"]>> = {}) {
+  const message: Message = { id: slug, role: "bot", kind: "connector", at: 1,
+    connector: { slug, label, description: `Connect ${label} so the bot can continue`, status: "required", resumeKey: "r1", ...connector } };
+  await act(async () => root.render(createElement(ConnectorCard, { botId: "atlas", threadId: "thread", message })));
+}
+const press = (label: string) => act(async () => { [...host.querySelectorAll("button")].find((button) => button.textContent === label)!.click(); });
+async function type(name: string, value: string) {
+  const input = host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+it("takes an app's own fields and key in the card, for the account the bot named", async () => {
+  await show("desk", "Desk", { alias: "shop" });
+  expect(host.textContent).toContain("shop");
+  expect(host.textContent).not.toMatch(/browser|sign in|connection page/i);
+  await press("Connect");
+  await type("host", "desk.example");
+  await type("username", "ada@example.test");
+  await type("password", "wrong");
+  refuse = "Desk didn't take this password.";
+  await press("Connect");
+  expect(host.querySelector("[role=alert]")?.textContent).toBe(refuse);
+  expect(host.querySelector<HTMLInputElement>("input[name=host]")!.value).toBe("desk.example");
+  refuse = null;
+  await type("password", "right");
+  await press("Connect");
+  expect(sent.at(-1)).toEqual({ path: "/api/connectors/apps/desk/key", body: { label: "shop", values: { host: "desk.example", username: "ada@example.test", password: "right" } } });
+  expect(host.querySelector("input")).toBeNull();
+});
+
+it("a card for IMAP leads to Tako's own Email, which took its place", async () => {
+  await show("imap", "IMAP");
+  expect(host.textContent).toContain("New mailboxes connect in Tako's own Email");
+  await press("Open Email");
+  expect(connectAppsState()).toMatchObject({ open: true, page: { kind: "detail", id: "email" } });
+});
+
+it("says that Gmail's sign-in opens in the browser", async () => {
+  await show("gmail", "Gmail");
+  expect(host.textContent).toContain("Opens Gmail's sign-in in your browser.");
+});
+
+it.each<[string, ConnectedAccount[] | null]>([
+  ["stopped working", [{ id: "a7", app: "gmail", label: "shop", way: "sign-in", connectedAt: 1, needsReconnect: true }]],
+  ["was disconnected since", []],
+  ["is not known here, as the accounts could not be read", null],
+])("signs in again for the account the bot asked about when it %s", async (_, accounts) => {
+  vi.stubGlobal("open", () => null);
+  connected = accounts;
+  await preloadConnectedApps({ force: true });
+  await show("gmail", "Gmail", { alias: "shop", account: "a7" });
+  await press("Connect");
+  expect(sent).toEqual([{ path: "/api/connectors/apps/gmail/sign-in", body: { label: "shop", replaces: "a7" } }]);
+});
+
+it("names the account once connected, unless it only repeats the app", async () => {
+  await show("gmail", "Gmail", { status: "connected", connectedAs: "ada@example.test" });
+  expect(host.textContent).toContain("Connected as ada@example.test");
+  await show("imap", "IMAP", { status: "connected", connectedAs: "IMAP" });
+  expect(host.textContent).not.toContain("Connected as");
+});

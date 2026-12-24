@@ -13,6 +13,7 @@ import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { api, useStore, type Bot, type Message } from "@/state/store";
 import { ASK_CARD_LIFT, ASK_CARD_RING, ASK_CHOICE, ChoiceLetter, moveChoiceFocus, returnFocusToComposer } from "./AskCard";
+import { ELEVATED_FLOAT } from "./elevated";
 import { friendlyError } from "@/lib/plain-error";
 
 const blank = (bot: Pick<Bot, "soul" | "description">): boolean => !bot.soul?.trim() && !bot.description?.trim();
@@ -59,7 +60,8 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
   const bot = state.bots.find((candidate) => candidate.id === botId);
   if (closed || message.setupOffer !== true || !bot) return null;
   const selection = bot.tasks?.find((task) => task.threadId === threadId)?.modelSelection ?? bot.modelSelection;
-  const capable = state.instances.find((instance) => instance.instanceId === selection?.instanceId)?.capabilities?.agentsMcp === true;
+  const listArrived = state.instances.length > 0;
+  const capable = !listArrived || state.instances.find((instance) => instance.instanceId === selection?.instanceId)?.capabilities?.agentsMcp === true;
   // The first line written here settles the card; it is the card's answer when it set the bot up.
   const first = transcript.find((line) => line.role === "user");
   // a phone has no room for a card the person skipped by writing something else
@@ -180,7 +182,7 @@ function WaitingChip({ bot, threadId }: { bot: Bot; threadId: string }) {
   };
   return (
     <div data-setup-request className="mb-2 flex">
-      <span className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-ink/[0.06] ps-2.5 pe-1 text-[13px] text-ink-secondary">
+      <span className={cn("inline-flex h-7 max-w-full items-center gap-1.5 rounded-full ps-2.5 pe-1 text-[13px] text-ink-secondary", ELEVATED_FLOAT)}>
         <Sparkles size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
         <bdi dir="auto" className="min-w-0 truncate">{t("composer.setupRequest.waiting", { name: bot.name })}</bdi>
         <button type="button" data-setup-request-cancel="" onClick={stop} disabled={stopping}

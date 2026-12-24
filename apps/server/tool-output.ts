@@ -1,7 +1,7 @@
 import { lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { AGENT_TOOLS_DIR, DELETED_CHATS_DIR, formatted, plainDir, PREVIEW_BYTES, publish, READ_FILE_TOOL, saveOutputIn, type SaveOptions, type ToolOutput, utf8Prefix } from "./tool-output-file.ts";
+import { AGENT_TOOLS_DIR, DELETED_CHATS_DIR, formatted, plainDir, PREVIEW_BYTES, publish, READ_FILE_TOOL, savedOutputName, saveOutputIn, type SaveOptions, type ToolOutput, utf8Prefix } from "./tool-output-file.ts";
 import { TASK_WORKSPACES_DIR } from "./workspace.ts";
 
 export interface Owner { botId: string; threadId: string }
@@ -9,7 +9,6 @@ export interface Owner { botId: string; threadId: string }
 const OWNER_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const FILE_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.txt$/;
 const PICTURE_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$/;
-const MANAGED_PATH = /(?:^|[\\/])agent-tools[\\/]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.txt)$/;
 
 export function agentToolsDir(owner: Owner): string {
   if (![owner.botId, owner.threadId].every((id) => OWNER_ID.test(id))) throw new Error("Invalid bot or thread id for a chat's outputs.");
@@ -23,7 +22,7 @@ export function saveToolOutput(owner: Owner, text: string, options: SaveOptions 
 export const savePictureOutput = (owner: Owner, png: Uint8Array): string => publish(agentToolsDir(owner), png, "png");
 
 export function managedOutputPath(owner: Owner, path: string): string | null {
-  const name = MANAGED_PATH.exec(path.trim())?.[1] ?? (FILE_NAME.test(path.trim()) ? path.trim() : null);
+  const name = savedOutputName(path);
   if (!name || ![owner.botId, owner.threadId].every((id) => OWNER_ID.test(id))) return null;
   return join(TASK_WORKSPACES_DIR, owner.botId, owner.threadId, AGENT_TOOLS_DIR, name);
 }
@@ -58,14 +57,16 @@ export function savedOutputBytes(owner: Owner, path: string): number | null {
 
 export function readToolOutput(owner: Owner, path: string, range: ReadRange = {}): { text: string; isError?: boolean } {
   const saved = savedOutputText(owner, path);
-  if (saved.isError) return saved;
-  const content = saved.text;
+  return saved.isError ? saved : { text: linesOf(saved.text, range) };
+}
+
+export function linesOf(content: string, range: ReadRange): string {
   const lines = content.split("\n");
   if (content.endsWith("\n")) lines.pop();
   const total = lines.length;
   const offset = range.offset ?? 1;
   const first = offset < 0 ? Math.max(1, total + offset + 1) : offset;
-  if (first > total) return { text: `[Line ${first} is past the end: the file has ${formatted(total)} lines.]` };
+  if (first > total) return `[Line ${first} is past the end: the file has ${formatted(total)} lines.]`;
   const limit = range.limit ?? READ_DEFAULT_LINES;
   const parts: string[] = [];
   let used = 0;
@@ -78,7 +79,7 @@ export function readToolOutput(owner: Owner, path: string, range: ReadRange = {}
       if (parts.length) break;
       const piece = utf8Prefix(text, PREVIEW_BYTES - 16);
       const column = (range.column ?? 1) + piece.length;
-      return { text: `${String(line).padStart(6)}\t${piece}\n[Line ${line} goes on: read again with offset ${line} and column ${column}.]` };
+      return `${String(line).padStart(6)}\t${piece}\n[Line ${line} goes on: read again with offset ${line} and column ${column}.]`;
     }
     parts.push(row);
     used += size;
@@ -87,7 +88,7 @@ export function readToolOutput(owner: Owner, path: string, range: ReadRange = {}
   const footer = last < total
     ? `[Lines ${first}–${last} of ${formatted(total)}. Continue with offset ${last + 1}.]`
     : `[End of file: ${formatted(total)} lines.]`;
-  return { text: `${parts.join("\n")}\n${footer}` };
+  return `${parts.join("\n")}\n${footer}`;
 }
 
 function removeThreadOutputs(threadId: string): void {

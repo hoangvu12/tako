@@ -7,7 +7,7 @@ import type { UsageGroup, UsageSummary } from "../usage-ledger.ts";
 import { addTotals, emptyTotals } from "../usage-trace/build.ts";
 
 export interface DeviceName { id: string; name: string }
-export interface From<T> { device: DeviceName; answer: T }
+export interface From<T> { device: DeviceName; answer: T; partFrom?: number }
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 const orNull = (a: number | null, b: number | null) => (a === null && b === null ? null : (a ?? 0) + (b ?? 0));
@@ -52,8 +52,12 @@ export function mergeDaily(all: Array<From<DailyUsageReport>>): DailyUsageReport
   const basis = all.some(({ answer }) => answer.basis === "usd") ? "usd" : "tokens";
   const bots = new Map<string, DailyUsageSeries>();
   const rest: DailyUsageSeries[] = [];
+  const onOwnDays = ({ answer }: From<DailyUsageReport>) => answer.series.map((one) => {
+    const values = days.map((day) => one.values[answer.days.indexOf(day)] ?? 0);
+    return { ...one, values, total: sum(values) };
+  });
   const added = (a: DailyUsageSeries, b: DailyUsageSeries) => ({ ...a, values: a.values.map((value, index) => value + (b.values[index] ?? 0)), total: a.total + b.total });
-  for (const series of all.flatMap(({ answer }) => (answer.basis === basis ? answer.series : []))) {
+  for (const series of all.flatMap((part) => (part.answer.basis === basis ? onOwnDays(part) : []))) {
     if (series.botId === null) rest.push(series);
     else bots.set(series.key, bots.has(series.key) ? added(bots.get(series.key)!, series) : series);
   }
@@ -72,7 +76,7 @@ export function mergeTraces(firstRootToPageEnd: Array<From<TraceList>>, { offset
   const roots = firstRootToPageEnd.flatMap(({ answer }) => answer.roots).sort((a, b) => b.startedAt - a.startedAt);
   const end = offset + limit;
   const { from, to } = firstRootToPageEnd[0]!.answer;
-  return { from, to, totals, roots: roots.slice(offset, end), ...(roots.length > end || firstRootToPageEnd.some(({ answer }) => answer.next !== undefined) ? { next: end } : {}) };
+  return { from, to, totals, roots: roots.slice(offset, end), ...(roots.length > end || firstRootToPageEnd.some(({ answer, partFrom }) => answer.next !== undefined && partFrom === undefined) ? { next: end } : {}) };
 }
 
 export function mergeSearch(all: Array<From<{ hits: Array<{ messageId: string; at: number }> }>>, limit: number) {
@@ -83,8 +87,8 @@ export function mergeSearch(all: Array<From<{ hits: Array<{ messageId: string; a
 export function mergeBotFiles([own, ...others]: Array<From<BotFilesReport>>) {
   return {
     ...own!.answer,
-    bots: [own!, ...others].flatMap(({ device, answer }) => answer.bots.map((bot) => ({ ...bot, device }))),
-    measuring: [own!, ...others].some(({ answer }) => answer.measuring),
+    bots: [own!, ...others].flatMap(({ device, answer, partFrom }) => answer.bots.map((bot) => ({ ...bot, device, ...(partFrom === undefined ? {} : { partFrom }) }))),
+    measuring: [own!, ...others].some(({ answer, partFrom }) => answer.measuring && partFrom === undefined),
   };
 }
 

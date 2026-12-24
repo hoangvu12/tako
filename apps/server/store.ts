@@ -92,7 +92,7 @@ const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow:
 const TASK_PATCH_FIELDS = [
   "title", "projectId", "modelSelection", "fallback", "approvalMode", "autoApprove", "alwaysAllow",
   "unread", "lastReadMessageId", "rewound", "archivedAt", "pinned", "pinnedMessageId", "resumeCursors", "lastInstanceId", "cwd",
-  "routineRunId", "background", "side", "parent", "subagent", "surface", "surfaceSource", "snoozedUntil", "modelChosen", "link", "linkAuto", "appliedCompactionId", "setupRequest", "botApi", "chatGroup", "outside", "compactIdle", "cacheExpiresAt",
+  "routineRunId", "background", "side", "parent", "subagent", "surface", "surfaceSource", "snoozedUntil", "modelChosen", "link", "linkAuto", "appliedCompactionId", "setupRequest", "botApi", "chatGroup", "outside", "compactIdle", "cacheExpiresAt", "usage", "lastContextModel",
 ] as const satisfies readonly (keyof TaskRecord)[];
 export type TaskPatch = Partial<Pick<TaskRecord, typeof TASK_PATCH_FIELDS[number]>>;
 
@@ -156,7 +156,7 @@ export interface HostedThreads {
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
 /** Task fields every turn rewrites (store.saveBotsLater). */
-const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt"]);
+const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt", "usage", "lastContextModel"]);
 const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");
 const ASKED_AT_FILLED = join(DATA_DIR, "asked-at-filled");
 
@@ -1490,7 +1490,7 @@ export class Store {
   addTaskUsage(
     botId: string,
     threadId: string,
-    turn: { input?: number; output?: number; cachedInput?: number; costUsd: number | null; context?: { tokens?: number; window?: number } },
+    turn: { input?: number; output?: number; cachedInput?: number; costUsd: number | null; context?: { tokens?: number; window?: number; model?: string } },
   ): TaskUsage | null {
     const task = this.taskByThread(botId, threadId);
     if (!task) return null;
@@ -1505,7 +1505,7 @@ export class Store {
     const nextCachedInput = Math.min(clean(prev.cachedInput), prevInput)
       + Math.min(clean(turn.cachedInput), turnInput);
     const contextTokens = clean(turn.context?.tokens);
-    const contextWindow = clean(turn.context?.window);
+    const contextWindow = clean(turn.context?.window); if (contextTokens > 0) task.lastContextModel = turn.context?.model;
     task.usage = {
       input: prevInput + turnInput,
       output: prev.output + clean(turn.output),

@@ -10,7 +10,7 @@ import type { SkillSource } from "../../../../../packages/shared/setup-import";
 import { Icon } from "../Icon";
 import { Card, CheckRow, FormDialog, FormField, LabelAction, NoteRow, pillPrimaryCls, useSubPage } from "../ListRows";
 import { ClaudeMark, CodexMark, GeminiMark, PiMark } from "../ProviderIcons";
-import { ArtState } from "../ui/Art";
+import { EmptyNote } from "../ui/TakoPicture";
 import { textFieldCls } from "../ui/GrokDialog";
 import { SearchField } from "../ui/SearchField";
 import { SteadyLabel } from "../ui/SteadyLabel";
@@ -77,7 +77,7 @@ export function ImportSkills({ found, request }: { found: Read<{ skills: Importa
     <>
       {skills.length >= SEARCH_FROM && <SearchField value={query} onChange={setQuery} label={t("appSkills.search")} />}
       {note && <Card><NoteRow tone="warn">{note}</NoteRow></Card>}
-      {skills.length === 0 && !note && <Card><ArtState art="cap" title={t("appSkills.import.nothing.title")} className="py-6">{t("appSkills.import.nothing.hint")}</ArtState></Card>}
+      {skills.length === 0 && !note && <Card><EmptyNote tako={{ look: "book" }} title={t("appSkills.import.nothing.title")} className="py-6">{t("appSkills.import.nothing.hint")}</EmptyNote></Card>}
       {skills.length > 0 && shown.length === 0 && <NoMatches query={query} onClear={() => setQuery("")} />}
       {byApp(shown).map(([app, ofApp]) => {
         const ids = ofApp.map((skill) => skill.id), all = ids.every((id) => ticked.ids.has(id));

@@ -297,11 +297,12 @@ export function ComputerPanel({
   useEffect(() => {
     vmReadinessAttempts.current = 0;
   }, [bot.id, bot.computer]);
-  const vmSupported = Boolean(
+  const enginesUnknown = state.instances.length === 0;
+  const vmSupported = enginesUnknown || Boolean(
     selectedInstance?.snapshot.state === "available" &&
       selectedInstance.capabilities?.computerMcp,
   );
-  const cloudSupported = canWorkOnCloud(cloudEngineOf(selectedInstance));
+  const cloudSupported = enginesUnknown || canWorkOnCloud(cloudEngineOf(selectedInstance));
   useEffect(() => {
     let alive = true;
     const target = `${connectionKey}:${bot.vpsAlias ?? ""}:${bot.section ?? ""}:${state.config?.vps?.sshAlias ?? ""}`;

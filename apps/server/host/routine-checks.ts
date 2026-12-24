@@ -15,7 +15,6 @@ import {
 } from "./check-plan.ts";
 import { afterRuns, nextHop } from "../routine-chain.ts";
 import { checkedPrompt, watchPrompt, type CheckItems } from "./check-prompts.ts";
-import type { InboxTriage } from "./inbox-triage.ts";
 import { isQuiet, localMinute, type QuietHours } from "./proactive-prefs.ts";
 
 const MINUTE = 60_000;
@@ -76,12 +75,6 @@ export interface CheckReport {
   waiting?: number | true;
   /** Mail and meetings that need an AI this bot's engine cannot fence, so they were not sorted. */
   unfenced?: boolean;
-  /** The helper models sort the mail here, whatever the engine: only meeting prep needs a fenced AI. */
-  helpersSort?: boolean;
-  /** Whether Gmail is connected, and the person's address once read: the add-a-key suggestion's cue. */
-  gmail?: { connected: boolean; address?: string };
-  /** Emails the helper models picked for the brief, with a why built in plain code. */
-  picked?: Array<{ email: EmailHeader; why: string; needsReply: boolean }>;
 }
 
 export interface AppTrouble { app: ReadApp; why: ReadTrouble }
@@ -98,8 +91,6 @@ export interface RoutineChecksDeps {
   /** The person's recent dismissals of mail from these senders, newest first. */
   dismissedFrom(): string[];
   report(report: CheckReport): void | Promise<void>;
-  /** The helper models' inbox triage (apps/server/host/inbox-triage.ts); absent or not ready means an AI run sorts mail. */
-  inbox?: Pick<InboxTriage, "ready" | "triage">;
   /** The bot is working (a turn of its own runs): a proactive check then skips its reads. Absent, always idle. */
   busy?(botId: string): boolean;
   /** The person's quiet hours (host/proactive-prefs.ts): no proactive check falls inside them. */
@@ -158,8 +149,6 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
   items(key: string): { mail: EmailHeader[]; prep: Array<{ key: string; event: CalendarEvent }> } | null;
   pendingKeys(): string[];
   forget(routineId: string): void;
-  /** The person's own Gmail address, once a check has read it. */
-  address(): string | undefined;
 } {
   const file = join(deps.dataDir, CHECKS_FILE);
   const now = deps.now ?? Date.now;
@@ -321,22 +310,7 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
         const plan = planMail({ now: at, emails });
         pending.mailbox = entry.address;
         const advanced = unreadBeyondLimit || listTruncated ? undefined : at;
-        const helpers = brief && deps.inbox?.ready() === true;
-        if (helpers) report.helpersSort = true;
-        const picked = helpers && plan.batch.length ? await deps.inbox!.triage(plan.batch, deps.dismissedFrom()) : null;
-        if (picked) {
-          // Sorted with no AI turn: every email of the batch is judged, and the picks become brief rows.
-          report.picked = picked.flatMap((pick) => {
-            const email = plan.batch.find((one) => one.id === pick.id);
-            return email ? [{ email, why: pick.why, needsReply: pick.needsReply }] : [];
-          });
-          entry.judged = keepNewest([...new Set([...(entry.judged ?? []), ...plan.batch.map((email) => email.id), ...plan.quiet.map((email) => email.id)])], MAX_JUDGED);
-          // Mail an earlier run still holds keeps the cursor back, so a failed run's mail is read again.
-          const heldMail = Object.values(entry.pending ?? {}).some((one) => one.mail.length > 0);
-          if (advanced !== undefined && !heldMail) entry.mailCursor = advanced;
-        } else if (helpers && plan.batch.length && !aiAllowed) {
-          // The helper models did not answer this time and no fenced AI may sort: the mail waits for the next check.
-        } else if (plan.batch.length && aiAllowed) {
+        if (plan.batch.length && aiAllowed) {
           items.mail = plan.batch;
           pending.mail = [...plan.batch.map((email) => email.id), ...plan.quiet.map((email) => email.id)];
           pending.replies = plan.batch.map((email) => ({ threadId: email.threadId, to: addressOf(email.from) }));
@@ -366,7 +340,6 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
       } else if (!finished.length) entry.runsCursor = at;
     }
 
-    if (session) report.gmail = { connected: session.apps.gmail === "ready", ...(entry.address ? { address: entry.address } : {}) };
     if (trouble.length) report.trouble = trouble;
     let run: RoutineCheckResult["run"];
     const work = brief ? items.mail.length + items.prep.length : items.mail.length + items.prep.length + items.runs.length;
@@ -416,7 +389,6 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
       save();
     },
     items: (key) => handed.get(key) ?? null,
-    address: () => Object.values(state.routines).find((entry) => entry.address)?.address,
     pendingKeys: () => Object.values(state.routines).flatMap((entry) => Object.keys(entry.pending ?? {})),
     forget(routineId) {
       if (!state.routines[routineId]) return;

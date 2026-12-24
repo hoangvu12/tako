@@ -1,5 +1,5 @@
 import { Crown, Loader2, Phone } from "../icons";
-import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { memo, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import { busyOnRow } from "@/lib/bot-row";
 import { cn } from "@/lib/cn";
@@ -10,7 +10,6 @@ import { openListedBot } from "./open-listed-bot";
 import { useChiefStepOpen } from "@/lib/default-bot";
 
 import { BotAvatar } from "./Avatar";
-import { botTooltip } from "./BotModelBadge";
 import { liveBadgeFor } from "./LiveCallPill";
 import { pinnedCircleDragClass, pinnedCircleDragHandlers, usePinnedCircleDrag, type PinnedCircleDragProps } from "./PinnedCircleThreads";
 import { useBotMarkState } from "./mascot-presence";
@@ -29,7 +28,7 @@ const RING = "ring-2 ring-[var(--tile)]";
 type TileProps = BotRowProps & PinnedCircleDragProps & { primary?: boolean };
 
 export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, drag, dragging, drop, prevId, nextId, ...row }: TileProps) {
-  const { bot, selected, deleting, mascotMotion, pendingQueued, instances, liveCall, dispatch, onMenu, renameRequest } = row;
+  const { bot, selected, deleting, mascotMotion, pendingQueued, liveCall, dispatch, onMenu, renameRequest } = row;
   const liveMedia = useLiveMedia();
   const remoteClient = typeof window !== "undefined" && window.duskDesktop?.remoteClient?.active === true;
   const [renaming, setRenaming] = useState(false);
@@ -37,7 +36,6 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
   const { unread, noticing } = useBotUnread(bot);
   const markState = useBotMarkState({ ...bot, busy: busyOnRow(bot) });
   const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
-  const tooltip = botTooltip(bot, instances);
   const status = bot.deviceOffline ? t("otherDevice.offline.row", { device: bot.device?.name ?? "" }) : waiting ? t("sidebar.preview.waiting") : working ? t("chat.activity.working") : teammateWait ? teammateWaitLabel : queued ? t("task.queued") : "";
   const label = [bot.name, bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : "", onLiveCall ? t("call.live.badge") : "", status, unread ? t("task.unread") : ""].filter(Boolean).join(" · ");
   const reorder = pinnedCircleDragHandlers(bot.id, { drag, dragging, prevId, nextId });
@@ -74,7 +72,6 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
       aria-current={selected && !renaming ? "page" : undefined}
       aria-busy={deleting || undefined}
       aria-keyshortcuts={drag ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-      title={tooltip}
       {...reorder}
       onClick={(event: MouseEvent) => { if (!renaming && !(event.target instanceof HTMLInputElement)) open(); }}
       onKeyDown={onKeyDown}
@@ -128,7 +125,6 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
         <RenameTitle
           value={bot.name}
           editRequest={renameRequest}
-          title={tooltip}
           onCommit={rename}
           onEditingChange={setRenaming}
           className="min-w-0 truncate text-center text-[13px] font-medium leading-4 text-ink"
@@ -147,44 +143,11 @@ export function SidebarNoBots() {
   return <p data-sidebar-empty="" className="px-5 pt-4 text-[13px] leading-[18px] text-ink-tertiary">{t("onboarding.shell.noBots")}</p>;
 }
 
-/** How much of the grid's right end Search and New take in a framed window's corner (Sidebar's corner row). */
-const CORNER_CLEAR = 60;
-
-/** Whether the tiles' first row, as laid out, ends before the corner's buttons: the sidebar's width and the number of
- * tiles decide it. */
-export function tilesClearCorner(tiles: { top: number; right: number }[], gridRight: number): boolean {
-  if (!tiles.length) return false;
-  const top = tiles[0]!.top;
-  return Math.max(...tiles.filter((tile) => Math.abs(tile.top - top) < 1).map((tile) => tile.right)) <= gridRight - CORNER_CLEAR;
-}
-
-/** While the tiles clear the corner they rise beside its buttons (styles.css); else they start under them. */
-function useBesideCorner(corner: boolean, count: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [beside, setBeside] = useState(false);
-  useLayoutEffect(() => {
-    const grid = ref.current;
-    if (!corner || !grid) { setBeside(false); return; }
-    const measure = () => {
-      const tiles = [...grid.querySelectorAll<HTMLElement>("[data-sidebar-tile]")].map((tile) => tile.getBoundingClientRect());
-      setBeside(tilesClearCorner(tiles, grid.getBoundingClientRect().right));
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, [corner, count]);
-  return { ref, beside };
-}
-
-export function SidebarTileGrid({ primary, pinned, row, corner = false }: { primary: Bot | null; pinned: Bot[]; row: (bot: Bot) => BotRowProps; corner?: boolean }) {
+export function SidebarTileGrid({ primary, pinned, row }: { primary: Bot | null; pinned: Bot[]; row: (bot: Bot) => BotRowProps }) {
   const order = usePinnedCircleDrag(pinned);
-  const besideCorner = useBesideCorner(corner, (primary ? 1 : 0) + order.ranked.length);
   if (!primary && order.ranked.length === 0) return null;
   return (
-    <div ref={besideCorner.ref} data-sidebar-tiles="" data-beside-corner={besideCorner.beside ? "" : undefined}
-      className="flex max-h-[40vh] flex-wrap justify-center gap-1 overflow-y-auto px-2 pb-4 pt-2.5" {...order.frameProps}>
+    <div data-sidebar-tiles="" className="flex max-h-[40vh] flex-wrap justify-center gap-1 overflow-y-auto px-2 pb-4 pt-2.5" {...order.frameProps}>
       {primary && <SidebarBotTile {...row(primary)} primary />}
       {order.ranked.map((bot) => <SidebarBotTile key={bot.id} {...row(bot)} {...order.dragProps(bot)} />)}
       <span role="status" className="sr-only">{order.moved}</span>

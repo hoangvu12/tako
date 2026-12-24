@@ -73,11 +73,9 @@ export function createAccountsOnHome(deps: { store: AppAccountStore; actions: Ap
     return [...secretsIn(values, (key) => secretFields.has(key)), ...secretsIn(withoutRefreshTokens(signIn?.tokens ?? {}), (key) => /(?:^|_)token$/u.test(key))];
   }
 
-  function toReplace({ app, replaces }: NewAppAccount): StoredAccount | undefined {
-    if (replaces === undefined) return undefined;
-    const old = store.get(replaces);
-    if (old?.app !== app) throw new AppConnectError("That account isn't connected any more. Connect the app again.", 404);
-    return old;
+  function refuseAnotherAppsAccount({ app, replaces }: NewAppAccount): void {
+    const old = replaces === undefined ? undefined : store.get(replaces);
+    if (old && old.app !== app) throw new AppConnectError("That account is another app's.", 404);
   }
 
   function keep(wanted: NewAppAccount, made: Pick<StoredAccount, "way" | "values" | "signIn">, identity: string | undefined): StoredAccount {
@@ -107,7 +105,7 @@ export function createAccountsOnHome(deps: { store: AppAccountStore; actions: Ap
     const { app, values = {} } = wanted;
     const way = listing(app)?.ways.find((one) => one.kind !== "sign-in");
     if (!way) throw new AppConnectError("This app can't be connected with a key.", 404);
-    toReplace(wanted);
+    refuseAnotherAppsAccount(wanted);
     const missing = way.kind === "key" ? way.fields.find((field) => field.required && (values[field.name] ?? "") === "") : undefined;
     if (missing) throw new AppConnectError(`Fill in "${missing.label}" first.`);
     const made = { way: way.kind, values };
@@ -121,7 +119,7 @@ export function createAccountsOnHome(deps: { store: AppAccountStore; actions: Ap
     const { app, values = {} } = account;
     const spec = actions.signInSpec(app);
     if (!spec) throw new AppConnectError("This app has no sign-in.", 404);
-    toReplace(account);
+    refuseAnotherAppsAccount(account);
     const [handle, state, verifier] = [randomBytes(16).toString("hex"), randomBytes(16).toString("hex"), randomBytes(48).toString("base64url")];
     const clientId = await service.clientId(spec.package);
     const { url, tokenUrl } = signInAddress({ spec, clientId, values, fields: fieldsOf(app, "sign-in"), state, verifier });

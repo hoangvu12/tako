@@ -16,6 +16,9 @@ export interface DirectoryApp {
   auth?: "oauth" | "none";
 }
 
+export const appServerWorks = (app: DirectoryApp, server: { enabled: boolean; auth?: "signed-in" | "needs-sign-in" }): boolean =>
+  server.enabled && (app.auth === "none" || server.auth === "signed-in");
+
 export interface DirectoryAnswer {
   apps: DirectoryApp[];
 }

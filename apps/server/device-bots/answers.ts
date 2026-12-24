@@ -1,11 +1,12 @@
 import type { IncomingMessage } from "node:http";
 
-import type { WireDevice } from "../../../packages/shared/device-link.ts";
+import { READ_PARAM, type MissingDevices, type ReadHow, type UnheardDevice, type WireDevice } from "../../../packages/shared/device-link.ts";
 import type { Holders } from "./places.ts";
 import { READ_MS, within } from "./reads.ts";
 import { changeSections } from "./sections.ts";
 import { whyNotOnline } from "../device-link/link.ts";
 import { onJsonBody, peekBody } from "../harness/http.ts";
+import { ownerOrAdmin } from "../request-auth.ts";
 import { PASS, type RouteContext } from "../routes/table.ts";
 import { mergeAccountChoices, mergeBattery, mergeBotFiles, mergeCsv, mergeDaily, mergeSearch, mergeTraces, mergeUsage, type DeviceName, type From } from "./merge.ts";
 import type { TraceList } from "../../../packages/shared/usage-trace.ts";
@@ -15,11 +16,20 @@ type Handler = (ctx: RouteContext, holders: Holders) => Promise<typeof PASS | vo
 type Json = Record<string, unknown>;
 
 const TRACES_PER_READ = 100;
+const LAST_PARTS = 200;
+const LAST_PART_MS = 24 * 60 * 60_000;
 const NOBODY: Holders = new Map();
 const EXPORT_BYTES = 8 * 1024 * 1024;
 const names = (devices: readonly DeviceName[]) => devices.map(({ id, name }) => ({ id, name }));
 const parsed = (answer: DeviceAnswer): Json => JSON.parse(answer.bytes.toString("utf8")) as Json;
 export const ids = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []);
+
+function pathOf({ path, url }: RouteContext, { read, without = [] }: { read?: ReadHow; without?: string[] } = {}): string {
+  const query = new URLSearchParams(url.searchParams);
+  for (const param of [READ_PARAM, ...without]) query.delete(param);
+  if (read) query.set(READ_PARAM, read);
+  return query.size ? `${path}?${query}` : path;
+}
 
 export const mayHaveGoneThrough = (name: string) => `${name} did not answer, so this may or may not have gone through. Check before trying again.`;
 
@@ -43,6 +53,7 @@ export function createAnswers(deps: {
   forward(deviceId: string, ctx: RouteContext): Promise<void>;
 }) {
   const moveAskedOf = new Map<string, string>();
+  const lastParts = new Map<string, { answer: unknown; at: number }>();
   const holderOrSelf = (botId: string) => deps.botHolder(botId) ?? deps.self().id;
   const deviceFollowingMove = (botId: string, starts: boolean) => {
     const device = (starts ? undefined : moveAskedOf.get(botId)) ?? holderOrSelf(botId);
@@ -50,9 +61,32 @@ export function createAnswers(deps: {
     return device;
   };
 
-  async function fromOthers<T>(read: (deviceId: string) => Promise<T | null>): Promise<{ answers: Array<From<T>>; missing: DeviceName[] }> {
-    const all = await Promise.all(deps.others().map(async (device) => ({ device, answer: device.online ? await within(read(device.id).catch(() => null), READ_MS) : null })));
-    return { answers: all.flatMap(({ device, answer }) => (answer === null || answer === "late" ? [] : [{ device: { id: device.id, name: device.name }, answer }])), missing: names(all.filter(({ answer }) => answer === null || answer === "late").map(({ device }) => device)) };
+  function keepPart(key: string, answer: unknown): void {
+    lastParts.delete(key);
+    lastParts.set(key, { answer, at: Date.now() });
+    if (lastParts.size > LAST_PARTS) lastParts.delete(lastParts.keys().next().value!);
+  }
+
+  async function fromOthers<T>(ctx: RouteContext, read: (deviceId: string) => Promise<T | null>, partOf = pathOf(ctx)): Promise<{ answers: Array<From<T>> } & Required<Pick<MissingDevices, "missingDevices">> & MissingDevices> {
+    const how = ctx.url.searchParams.get(READ_PARAM);
+    const answers: Array<From<T>> = [], missingDevices: UnheardDevice[] = [], notAskedYet: UnheardDevice[] = [];
+    const asked = await Promise.all(deps.others().map(async ({ id, name, online }) => {
+      const later = online && how === "known";
+      return { device: { id, name }, later, answer: online && !later ? await within(read(id).catch(() => null), READ_MS) : null };
+    }));
+    for (const { device, later, answer } of asked) {
+      const key = `${device.id} ${partOf}`;
+      if (answer !== null && answer !== "late") {
+        if (how) keepPart(key, answer);
+        answers.push({ device, answer });
+        continue;
+      }
+      const kept = how ? lastParts.get(key) : undefined;
+      const last = kept && Date.now() - kept.at < LAST_PART_MS ? kept : undefined;
+      if (last) answers.push({ device, answer: last.answer as T, partFrom: last.at });
+      (later ? notAskedYet : missingDevices).push({ ...device, ...(last ? { partFrom: last.at } : {}) });
+    }
+    return { answers, missingDevices, ...(notAskedYet.length ? { notAskedYet } : {}) };
   }
   const readJson = <T>(path: string) => async (deviceId: string): Promise<T | null> => {
     const answer = await deps.ask(deviceId, "GET", path);
@@ -65,8 +99,8 @@ export function createAnswers(deps: {
 
   const merged = <T>(merge: (all: Array<From<T>>, ctx: RouteContext) => object): Handler => async (ctx) => {
     if (!deps.others().length) return PASS;
-    const { answers, missing } = await fromOthers(readJson<T>(`${ctx.path}${ctx.url.search}`));
-    onJsonBody(ctx.res, (body) => ("error" in (body as object) ? body : { ...merge([{ device: deps.self(), answer: body as T }, ...answers], ctx), missingDevices: missing }));
+    const { answers, ...unheard } = await fromOthers(ctx, readJson<T>(pathOf(ctx, ctx.url.searchParams.has(READ_PARAM) ? { read: "known" } : {})));
+    onJsonBody(ctx.res, (body) => ("error" in (body as object) ? body : { ...merge([{ device: deps.self(), answer: body as T }, ...answers], ctx), ...unheard }));
     return PASS;
   };
   const accountChoices = merged<Parameters<typeof mergeAccountChoices>[0][number]["answer"]>((all) => mergeAccountChoices(all, holderOrSelf));
@@ -113,7 +147,7 @@ export function createAnswers(deps: {
       const path = `${ctx.path}${ctx.url.search}`;
       const own = await deps.own(ctx, "GET", path);
       if (own.status !== 200) return relay(ctx, own);
-      const { answers, missing } = await fromOthers(async (deviceId) => {
+      const { answers, missingDevices: missing } = await fromOthers(ctx, async (deviceId) => {
         const answer = await deps.ask(deviceId, "GET", path);
         return answer.status === 200 ? answer.bytes.toString("utf8") : null;
       });
@@ -127,13 +161,14 @@ export function createAnswers(deps: {
       if (!deps.others().length) return PASS;
       const offset = Number(ctx.url.searchParams.get("offset") ?? 0), limit = Number(ctx.url.searchParams.get("limit") ?? 50);
       if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > TRACES_PER_READ) return PASS;
-      const own = await firstRoots((path) => deps.own(ctx, "GET", path), ctx.url.searchParams, offset + limit);
+      const query = new URL(pathOf(ctx), ctx.url).searchParams;
+      const own = await firstRoots((path) => deps.own(ctx, "GET", path), query, offset + limit);
       if ("bytes" in own) return relay(ctx, own);
-      const { answers, missing } = await fromOthers(async (deviceId) => {
-        const list = await firstRoots((path) => deps.ask(deviceId, "GET", path), ctx.url.searchParams, offset + limit);
+      const { answers, ...unheard } = await fromOthers(ctx, async (deviceId) => {
+        const list = await firstRoots((path) => deps.ask(deviceId, "GET", path), query, offset + limit);
         return "bytes" in list ? null : list;
-      });
-      return ctx.json(ctx.res, 200, { ...mergeTraces([{ device: deps.self(), answer: own }, ...answers], { offset, limit }), missingDevices: missing });
+      }, pathOf(ctx, { without: ["offset", "limit"] }));
+      return ctx.json(ctx.res, 200, { ...mergeTraces([{ device: deps.self(), answer: own }, ...answers], { offset, limit }), ...unheard });
     },
 
     trace: async (ctx) => {
@@ -141,7 +176,7 @@ export function createAnswers(deps: {
       const path = `${ctx.path}${ctx.url.search}`;
       const own = await deps.own(ctx, "GET", path);
       if (own.status !== 404) return relay(ctx, own);
-      const { answers, missing } = await fromOthers(readJson<Json>(path));
+      const { answers, missingDevices: missing } = await fromOthers(ctx, readJson<Json>(path));
       if (answers[0]) return ctx.json(ctx.res, 200, answers[0].answer);
       if (!missing.length) return relay(ctx, own);
       return ctx.json(ctx.res, 404, { error: `No device that answered has this trace. ${deps.others().filter((device) => missing.some(({ id }) => id === device.id)).map(whyNotOnline).join(" ")}` });
@@ -159,7 +194,7 @@ export function createAnswers(deps: {
 
     presence: async (ctx) => {
       const { threadId } = await bodyOf(ctx.req);
-      const holder = typeof threadId === "string" ? deps.threadElsewhere(threadId) : undefined;
+      const holder = typeof threadId === "string" && ownerOrAdmin(ctx.auth) ? deps.threadElsewhere(threadId) : undefined;
       if (holder) void deps.ask(holder, ctx.method, ctx.path, await peekBody(ctx.req)).catch(() => {});
       return PASS;
     },

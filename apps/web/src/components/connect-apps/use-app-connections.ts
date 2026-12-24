@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { appListingsNow, loadAppListings } from "@/lib/app-listings";
 import { cancelAppSignIn, startAppSignIn, useAppSignIn, type AppSignInFlow, type AppSignInRequest } from "@/lib/app-sign-in";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
 import { preloadConnectedApps, useConnectedApps, type ConnectedAppsState } from "@/lib/connected-apps";
-import type { AppListing, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
+import { offeredApps, type AppListing, type ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 
 export type AppPhase =
   | { kind: "checking" }
@@ -53,19 +55,21 @@ export function appPhase(listing: AppListing, accounts: readonly ConnectedAccoun
 }
 
 export function useAppConnections(): AppConnections {
-  const [listings, setListings] = useState(appListingsNow);
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const [everyApp, setEveryApp] = useState(appListingsNow);
   const [listFailed, setListFailed] = useState(false);
   const [reloads, setReloads] = useState(0);
   const { state, accounts } = useConnectedApps();
   const flow = useAppSignIn();
+  const listings = useMemo(() => everyApp && offeredApps(everyApp, accounts), [everyApp, accounts]);
 
   useEffect(() => {
     let alive = true;
     setListFailed(false);
-    void preloadConnectedApps(true);
-    loadAppListings().then((list) => { if (alive) setListings(list); }, () => { if (alive) setListFailed(true); });
+    void preloadConnectedApps({ force: true, device });
+    loadAppListings().then((list) => { if (alive) setEveryApp(list); }, () => { if (alive) setListFailed(true); });
     return () => { alive = false; };
-  }, [reloads]);
+  }, [reloads, device]);
 
   const reload = () => setReloads((count) => count + 1);
   useEffect(() => {
@@ -85,7 +89,7 @@ export function useAppConnections(): AppConnections {
     accountsOf,
     isConnected: (app) => accountsOf(app).some((account) => !account.needsReconnect),
     phaseOf: (listing) => appPhase(listing, accountsOf(listing.id), state, flow),
-    signIn: (request) => void startAppSignIn(request),
+    signIn: (request) => void startAppSignIn(request, device),
     cancel: cancelAppSignIn,
     reload,
   };

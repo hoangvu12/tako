@@ -3,7 +3,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type Server } from "node:http";
 
-import { handoffPage } from "../desktop/pixel-page.mjs";
+import { standalonePage } from "../desktop/standalone-page.mjs";
 
 import { MCP_CLIENT_ID, MCP_CLIENT_METADATA_FIRST, MCP_CLIENT_METADATA_PORT } from "../../packages/shared/mcp-client-metadata.ts";
 import type { McpServerSpec } from "./contracts.ts";
@@ -654,13 +654,13 @@ export class McpOAuthManager {
       if (request.headers.host !== expected.host || !request.url?.startsWith("/")) throw new Error("host");
       callback = new URL(request.url, flow.redirectUri);
     } catch {
-      send(request, response, 400, "Invalid sign-in callback. Return to Tako and try again.");
+      sendPageOrPlainText(request, response, 400, "Invalid sign-in callback. Return to Tako and try again.");
       return;
     }
     const answer = request.method === "GET"
       ? await this.answer(flow, callback)
       : { status: 400, text: "Invalid or expired sign-in. Return to Tako and try again." };
-    send(request, response, answer.status, answer.text);
+    sendPageOrPlainText(request, response, answer.status, answer.text);
   }
 
   /** Words fit for a plain page: never the code or the server's own text. */
@@ -669,7 +669,7 @@ export class McpOAuthManager {
       await this.acceptCallback(flow, callback);
       return flow.status.phase === "failed"
         ? { status: 400, text: `${flow.status.message} You can close this tab.` }
-        : { status: 200, text: "Signed in. You can close this tab and return to Tako." };
+        : { status: 200, text: "You can close this tab and return to Tako." };
     } catch (error) {
       return { status: error instanceof McpSignInError ? error.status : 400, text: "Invalid or expired sign-in. Return to Tako and try again." };
     }
@@ -786,20 +786,20 @@ export async function withMcpSignIn(
 
 const escapeHtml = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-/** A browser gets the pixel sign-in page; anything else (tests, the cloud relay) keeps the plain sentence. */
-function send(request: import("node:http").IncomingMessage, response: import("node:http").ServerResponse, status: number, text: string): void {
+function sendPageOrPlainText(request: import("node:http").IncomingMessage, response: import("node:http").ServerResponse, status: number, text: string): void {
   if (!/\btext\/html\b/.test(String(request.headers.accept ?? ""))) {
     response.writeHead(status).end(text);
     return;
   }
   const done = status === 200;
+  const title = done ? "You're signed in" : "That sign-in didn't finish";
   response.writeHead(status, {
     "Content-Type": "text/html; charset=utf-8",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
-  }).end(handoffPage({
-    title: done ? "signed in" : "sign-in didn't finish",
-    mood: done ? "ok" : "oops",
-    content: `<h1>${done ? "you&#39;re signed in!" : "that sign-in didn&#39;t finish"}</h1><p>${escapeHtml(text)}</p>`,
+  }).end(standalonePage({
+    title,
+    tako: done ? "happy" : "crying",
+    content: `<h1>${title}</h1><p>${escapeHtml(text)}</p>`,
   }));
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type Bot, type Message } from "@/state/store";
 import { ApiError } from "@/state/api";
@@ -6,32 +6,38 @@ import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import type { LocaleKey } from "@/locales";
 import { AUTHORIZATION_LINK_MS, reserveConnectionPage, reusableConnectionUrl, type PendingAuthorization } from "@/lib/connector-oauth";
-import { clearSettledSignIn, startAppSignIn, reopenAppSignIn, useAppSignIn } from "@/lib/app-sign-in";
+import { cancelAppSignIn, clearSettledSignIn, startAppSignIn, reopenAppSignIn, useAppSignIn } from "@/lib/app-sign-in";
 import { useConnectedApps } from "@/lib/connected-apps";
 import { appListingsNow, loadAppListings } from "@/lib/app-listings";
-import { appLogoAddress } from "@/lib/site-icon";
-import { connectsInOneClick, connectsOnlyOnComputer } from "./connect-apps/use-app-connections";
+import { REPLACED_BY_EMAIL } from "../../../../packages/shared/connected-apps";
+import { ConnectWay } from "./connect-apps/AppConnect";
+import { listingIcon } from "./connect-apps/native-entries";
+import { connectsInOneClick, connectsOnlyOnComputer, signInWay } from "./connect-apps/use-app-connections";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
 import { cn } from "@/lib/cn";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
 import { CardHint } from "./CardHint";
 import { ServiceTile } from "./ServiceIcon";
-import { appLogo } from "./connect-apps/logos";
 import { openConnectApps } from "./connect-apps/open";
+import { EMAIL_SLUG } from "../../../../packages/shared/email";
 import { Icon } from "./Icon";
 import { friendlyError } from "@/lib/plain-error";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useOtherDevice } from "@/lib/other-device";
 
 const STATUS_CHECK_MS = 4_000;
 const STATUS_WATCH_MS = AUTHORIZATION_LINK_MS + 2 * 60 * 1_000;
 
-export function ConnectorCard({ botId, threadId, message, hideNote = false }: { botId: string; color?: Bot["color"]; threadId: string; message: Message; hideNote?: boolean }) {
+export function ConnectorCard({ botId, threadId, message }: { botId: string; color?: Bot["color"]; threadId: string; message: Message }) {
   const connector = message.connector!;
+  const elsewhere = useOtherDevice();
   const answerFailed = useAnswerFailed();
   const gone = connector.dismissed || connector.superseded;
   const isMcp = connector.source === "mcp";
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | { key: LocaleKey } | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [filling, setFilling] = useState(false);
   const [authorization, setAuthorization] = useState<(PendingAuthorization & { target: string }) | null>(null);
   const polling = useRef(false);
   const opening = useRef<ReturnType<typeof reserveConnectionPage> | null>(null);
@@ -48,6 +54,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     setLocalError(null);
     setRefusal(null);
     setAuthorization(null);
+    setFilling(false);
     return () => {
       opening.current?.cancel();
       opening.current = null;
@@ -94,9 +101,11 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     };
   }, [checkStatus, gone, waiting]);
 
+  const device = elsewhere?.id ?? THIS_DEVICE;
   const signIn = useAppSignIn();
   const flow = !isMcp && signIn && signIn.request.app === connector.slug && (signIn.request.label ?? undefined) === (connector.alias ?? undefined) ? signIn : null;
-  const { accounts } = useConnectedApps();
+  const { accounts, state } = useConnectedApps();
+  const replaces = connector.account;
   const arrived = isMcp ? "" : accounts.filter((account) => account.app === connector.slug && !account.needsReconnect).map((account) => account.id).join();
   useEffect(() => {
     if (!arrived || gone || connector.status === "connected") return;
@@ -106,15 +115,16 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
 
   if (gone) return null;
 
-  const openApp = () => openConnectApps({ kind: "detail", id: connector.slug, forBot: connector.status !== "connected" });
+  const openApp = () => openConnectApps({ kind: "detail", id: connector.slug, forBot: connector.status !== "connected" }, elsewhere ?? undefined);
 
   const notSent = (showInCard: () => void) => answerFailed({ botId, threadId, messageId: message.id }, showInCard);
 
   const connectApp = async () => {
     if (flow?.step === "waiting") { if (flow.askAddress) openApp(); else reopenAppSignIn(); return; }
     setLocalError(null);
-    if (!listing || !connectsInOneClick(listing)) { openApp(); return; }
-    const started = await startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}) });
+    if (!listing) { openApp(); return; }
+    if (!connectsInOneClick(listing)) { setFilling(true); return; }
+    const started = await startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}), ...(replaces ? { replaces } : {}) }, device);
     if (!started) notSent(() => {});
   };
 
@@ -181,13 +191,16 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   const error = localError ?? (flow?.popupBlocked ? { key: "connectors.card.popupBlocked" as const } : flow?.step === "failed" ? flow.problem : undefined) ?? connector.error;
   const stopped = connector.stopped === true;
 
-  const logo = appLogo(connector.slug, connector.label);
-  const tile = (
-    <ServiceTile size={44} card={logo
-      ? { label: connector.label, image: logo.src, padded: logo.padded, background: logo.background, scale: logo.scale }
-      : { label: connector.label, logo: isMcp ? null : appLogoAddress(connector.slug), padded: true }} />
-  );
+  const { logo, ...icon } = listingIcon({ id: connector.slug, label: connector.label });
+  const tile = <ServiceTile size={44} card={{ label: connector.label, ...icon, logo: isMcp ? null : logo }} />;
   const errorLine = error && <p role="alert" className="px-4 pb-3 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
+
+  if (!isMcp && REPLACED_BY_EMAIL.has(connector.slug) && !connected) {
+    return (
+      <ConnectorFrame state="settled" label={connector.label} tile={tile} description={t("connectApps.replaced")}
+        actions={<button type="button" onClick={() => openConnectApps({ kind: "detail", id: EMAIL_SLUG }, elsewhere ?? undefined)} className={CONNECTOR_SECONDARY}>{t("connectApps.replaced.open")}</button>} />
+    );
+  }
 
   if ((stopped || notOffered) && !connected) {
     return (
@@ -202,7 +215,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
         label={connector.label}
         tile={tile}
         title={connector.resumed ? t("connectors.card.resumed") : t("connectors.card.paused")}
-        description={`${t("connectors.card.connected")}${connector.resumed ? ` · ${t("connectors.card.continuing")}` : stopped ? ` · ${t("chat.turnStopped")}` : ""}`}
+        description={`${connector.connectedAs && connector.connectedAs !== connector.label ? t("connectors.card.connectedAs", { account: connector.connectedAs }) : t("connectors.card.connected")}${connector.resumed ? ` · ${t("connectors.card.continuing")}` : stopped ? ` · ${t("chat.turnStopped")}` : ""}`}
         actions={<>
           {!connector.resumed && !stopped && (
             <button type="button" onClick={() => void resume()} disabled={busy} className={CONNECTOR_SECONDARY}>{t("connectors.card.continueTask")}</button>
@@ -215,16 +228,18 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     );
   }
 
+  const oneClick = listing !== undefined && connectsInOneClick(listing);
+  const form = listing && filling && !authorizing ? listing : null;
   return (
     <ConnectorFrame
       state="pending"
       label={connector.label}
       tile={tile}
       name={isMcp ? t("connectors.card.signInTo", { label: connector.label }) : connector.label}
-      description={authorizing ? t("connectors.card.waiting") : connector.description}
-      note={hideNote || onComputer ? undefined : t(isMcp ? "connectors.card.mcpSignInHint" : "connectors.card.signInHint")}
+      description={authorizing ? t("connectors.card.waiting") : connector.alias ?? connector.description}
+      note={onComputer ? undefined : isMcp ? t("connectors.card.mcpSignInHint") : listing && t(oneClick ? "connectApps.signIn.about" : "connectors.card.fieldsHint", { name: connector.label })}
       actions={<>
-        {!onComputer && <button
+        {!onComputer && !form && <button
           type="button"
           onClick={() => void (isMcp ? connect() : connectApp())}
           disabled={busy || flow?.step === "opening" || flow?.step === "finishing"}
@@ -241,10 +256,16 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
         </button>
       </>}
     >
-      <div className="px-4 pb-3 empty:hidden"><CardHint id="spot.connector" /></div>
+      {(isMcp || oneClick) && <div className="px-4 pb-3 empty:hidden"><CardHint id="spot.connector" /></div>}
+      {form && (
+        <div className="ca-embed">
+          <ConnectWay listing={form} way={signInWay(form) ? "sign-in" : "key"} target={{ label: connector.alias, replaces: replaces ? { id: replaces } : undefined }}
+            connections={{ state, flow, signIn: (request) => void startAppSignIn(request, device), cancel: cancelAppSignIn }} onDone={() => setFilling(false)} />
+        </div>
+      )}
       {onComputer && <p className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{t("connectApps.key.onComputer", { name: connector.label })}</p>}
       {refusal && <p role="status" className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{refusal}</p>}
-      {errorLine}
+      {!form && errorLine}
       {flow?.askAddress && (
         <button type="button" onClick={openApp} className="mx-4 mb-3 self-start text-[12px] leading-4 tracking-[0.015em] text-ink/[0.68] underline">{t("connectApps.address.open")}</button>
       )}
@@ -267,8 +288,8 @@ const CONNECTOR_PRIMARY = cn(CONNECTOR_BUTTON, "bg-ink text-app hover:bg-[color-
 const CONNECTOR_SECONDARY = cn(CONNECTOR_BUTTON, "bg-ink/[0.06] text-ink hover:bg-ink/10");
 const CONNECTOR_DISMISS = "-me-1 flex size-7 shrink-0 items-center justify-center rounded-full text-ink/[0.56] transition-colors duration-[120ms] ease-out hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus pointer-coarse:size-9";
 
-/** Grok's in-chat connector card: a 24px-round white sheet on a half-pixel ring, the app's 44px tile, its name and what
- * it is for, the action at the end, and a 12px note under the sheet. */
+const breakingAfterAt = (text: string) => text.split("@").map((part, at) => at ? <Fragment key={at}>@<wbr />{part}</Fragment> : part);
+
 function ConnectorFrame({ state, label, tile, name, title, description, actions, note, children }: {
   state: "pending" | "settled";
   label: string;
@@ -283,17 +304,17 @@ function ConnectorFrame({ state, label, tile, name, title, description, actions,
   return (
     <div role="group" aria-label={label} data-tour={state === "pending" ? "connector" : undefined} data-ask-card={state} className="w-full max-w-[560px] rounded-[24px] text-start">
       <section className={cn("flex flex-col rounded-[24px]", ASK_CARD_RING, ASK_CARD_LIFT)}>
-        <div className="flex items-center gap-2.5 p-4">
+        <div className="flex flex-wrap items-center gap-2.5 p-4">
           {tile}
-          <div className="min-w-0 flex-1 py-0.5" title={title}>
+          <div className="min-w-0 grow basis-28 py-0.5" title={title}>
             <p className="m-0 truncate text-[14px] font-medium leading-5 tracking-[0.01em] text-ink"><bdi dir="auto">{name ?? label}</bdi></p>
-            <div className="text-[14px] leading-5 tracking-[0.01em] text-ink/[0.68]">{description}</div>
+            <div className="text-[14px] [overflow-wrap:anywhere] leading-5 tracking-[0.01em] text-ink/[0.68]">{breakingAfterAt(description)}</div>
           </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          {actions && <div className="ms-auto flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
         {children}
+        {note && <p className="m-0 px-4 pb-4 text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56]">{note}</p>}
       </section>
-      {note && <p className="m-0 px-4 py-2.5 text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56]">{note}</p>}
     </div>
   );
 }

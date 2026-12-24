@@ -51,7 +51,7 @@ export function DesignsTab({ bot }: { bot: Bot }) {
               <button type="button" onClick={() => readDesigns(bot.id)} className={cn(buttonCls, "mx-2 mb-1 self-start")}>{t("common.tryAgain")}</button>
             </Card>
           )}
-          {shows === "empty" && <PanelEmpty data-panel-empty="designs" art="notebook" title={t("design.list.empty")}>{t("design.list.emptyHint", { name: bot.name })}</PanelEmpty>}
+          {shows === "empty" && <PanelEmpty data-panel-empty="designs" tako={{ look: "glasses" }} title={t("design.list.empty")}>{t("design.list.emptyHint", { name: bot.name })}</PanelEmpty>}
           {Array.isArray(read) && read.length > 0 && (
             <Designs botId={bot.id} designs={read} editable={bot.yourAccess !== "view"} onOpen={open} onRename={setRenaming} onDelete={setDeleting} />
           )}

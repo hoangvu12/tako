@@ -11,7 +11,6 @@ const fixture = vi.hoisted(() => ({
   density: "comfortable" as SidebarDensity,
   advanced: true,
   windowChrome: undefined as "mac-inset" | "win-caption" | "native" | undefined,
-  windowFrame: undefined as boolean | undefined,
   hostLabel: undefined as string | undefined,
 }));
 
@@ -24,21 +23,20 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   useDesktopCapabilities: () => {
     const capabilities = initialDesktopCapabilities();
     const host = { ...capabilities.host, label: fixture.hostLabel ?? capabilities.host.label };
-    return { capabilities: { ...capabilities, host, windowChrome: fixture.windowChrome, windowFrame: fixture.windowFrame }, ready: true };
+    return { capabilities: { ...capabilities, host, windowChrome: fixture.windowChrome }, ready: true };
   },
 }));
 
 import { Sidebar } from "./Sidebar";
 
 const render = () => renderToStaticMarkup(
-  createElement(StoreProvider, null, createElement(Sidebar, { open: true, onClose: () => {} })),
+  createElement(StoreProvider, null, createElement(Sidebar, { beside: 300, open: true, onClose: () => {} })),
 );
 
 beforeEach(() => {
   fixture.density = "comfortable";
   fixture.advanced = true;
   fixture.windowChrome = undefined;
-  fixture.windowFrame = undefined;
   fixture.hostLabel = undefined;
   vi.stubGlobal("window", { innerWidth: 1280, location: { protocol: "http:", search: "" } });
   setLocale("en");
@@ -56,7 +54,7 @@ describe("sidebar header", () => {
     const html = render();
     expect(html).not.toContain('aria-label="Inbox"');
     expect(html).not.toContain('aria-label="Active threads"');
-    expect(html).toContain(density === "icons" ? 'aria-label="New or share"' : 'aria-label="New bot"');
+    expect(html).toContain('aria-label="New or share"');
     expect(html).toContain(density === "icons" ? 'aria-label="Expand sidebar" aria-expanded="false"' : 'aria-label="Collapse sidebar" aria-expanded="true"');
     expect(html, "the edge that is dragged, open or as avatars, so the avatars are never a dead end").toMatch(/role="separator" aria-label="Resize sidebar"/);
   });
@@ -70,15 +68,10 @@ describe("sidebar top row", () => {
   });
   const topRow = (html: string) => {
     const start = html.indexOf("data-sidebar-top-row");
-    const end = html.includes('aria-label="New or share"') ? html.indexOf('aria-label="New or share"') : html.indexOf('aria-label="New bot"');
+    const end = html.indexOf('aria-label="New or share"');
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     return html.slice(start, end);
-  };
-  const classesOf = (html: string, attribute: string) => {
-    const match = new RegExp(`${attribute}(?:="[^"]*")? class="([^"]*)"`).exec(html);
-    expect(match, attribute).not.toBeNull();
-    return match![1].split(" ");
   };
   const order = (row: string) => ({
     lights: row.indexOf("data-traffic-light-space"),
@@ -87,26 +80,18 @@ describe("sidebar top row", () => {
     buttons: row.indexOf("data-sidebar-top-buttons"),
   });
 
-  it.each(["mac-inset", "win-caption"] as const)("in Simple mode on %s keeps only the top corner: plain search and + at its right end, no drag region, no server pill, nothing on the edge", (windowChrome) => {
-    fixture.advanced = false;
+  it.each(["mac-inset", "win-caption"] as const)("on %s has the sidebar button first, then search and + at its right end, in a row that drags the window", (windowChrome) => {
     fixture.windowChrome = windowChrome;
     desktop();
     const html = render();
     const row = topRow(html);
-    expect(row, "the bot tiles rise into the rest of the corner: no drag region, no clicks but the buttons'").toMatch(/^data-sidebar-top-row="corner" class="[^"]*\bpointer-events-none\b[^"]*\bh-\[34px\][^"]*\bitems-start\b[^"]*">/);
-    expect(classesOf(row, "data-sidebar-top-row")).toEqual(expect.arrayContaining(["justify-end", "px-1.5", "pt-1.5"]));
-    expect(html).not.toContain("switch server:");
+    expect(row).toContain("-webkit-app-region:drag");
     const { lights, slot, buttons } = order(row);
-    expect(lights).toBe(-1);
+    expect(lights > -1, "room for the traffic lights").toBe(windowChrome === "mac-inset");
+    const names = [...html.slice(html.indexOf("data-sidebar-top-row")).matchAll(/<button[^>]*?aria-label="([^"]*)"/g)].map(([, name]) => name);
+    expect(names.slice(0, 3)).toEqual(["Collapse sidebar", "Search", "New or share"]);
+    expect(row.indexOf('aria-label="Collapse sidebar"')).toBeLessThan(slot);
     expect(buttons).toBeGreaterThan(slot);
-    expect(classesOf(row, "data-sidebar-top-buttons")).toEqual(expect.arrayContaining(["shrink-0", "pointer-events-auto"]));
-    expect(row.slice(buttons).match(/<button/g)).toHaveLength(2);
-    expect(row).toMatch(/data-sidebar-search-toggle="true" aria-label="Search" aria-expanded="false" title="Search" class="[^"]*\bsize-7\b[^"]*\brounded-lg\b[^"]*\btext-ink-secondary\b/);
-    expect(row, "no round box round either").not.toContain("bg-composer");
-    expect(html).toMatch(/aria-label="New or share" class="[^"]*\bsize-7\b[^"]*\brounded-lg\b/);
-    expect(html).not.toContain("data-sidebar-edge-toggle");
-    expect(html).not.toContain('title="Active threads"');
-    expect(html).not.toContain("data-sidebar-search-pill");
   });
 
   it("draws no window buttons in a browser, where the browser has its own", () => {
@@ -117,39 +102,18 @@ describe("sidebar top row", () => {
     expect(buttons).toBeGreaterThan(spacer);
   });
 
-  it("collapses Simple mode to a narrow rail: no search and no feedback, and + above Apps and the account at the foot", () => {
-    fixture.advanced = false;
+  it("folded, stacks search and + under the sidebar button, and leaves Apps and the account at the foot", () => {
     fixture.density = "icons";
     fixture.windowChrome = "mac-inset";
     desktop();
     const html = render();
-    const top = html.slice(html.indexOf("data-sidebar-top-row"), html.indexOf("data-sidebar-rail-footer"));
-    expect(top).not.toContain("data-traffic-light-space");
-    expect(top).not.toContain("data-sidebar-top-buttons");
-    expect(top).not.toContain("data-sidebar-rail-top");
-    expect(top).not.toContain('aria-label="New or share"');
-    expect(html).not.toContain('aria-label="Search bots and messages"');
-    const foot = html.slice(html.indexOf("data-sidebar-rail-footer"));
-    const at = (marker: string) => {
-      const index = foot.indexOf(marker);
-      expect(index, marker).toBeGreaterThan(-1);
-      return index;
-    };
-    expect(html).not.toContain("data-sidebar-edge-toggle");
-    const positions = [
-      at('aria-label="New or share"'),
-      at('data-sidebar-nav="apps"'),
-      at("data-sidebar-account"),
-    ];
-    expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(foot).toMatch(/aria-label="New or share" class="(?=[^"]*\bsize-10\b)(?=[^"]*\brounded-full\b)/);
-    expect(foot).toMatch(/data-tour="nav-apps" data-sidebar-nav="apps"[^>]*aria-label="Connect apps"[^>]*class="[^"]*\bh-10\b[^"]*\bmin-w-10\b[^"]*">(<[^>]*>)*<svg [^>]*class="[^"]*\bui-icon\b[^"]*" data-icon-name="grid-plus"/);
-    expect(foot).not.toContain('data-sidebar-nav="automations"');
-    expect(foot).not.toContain('data-sidebar-nav="team-map"');
-    expect(html).not.toContain("switch server:");
+    const foot = html.indexOf("data-sidebar-rail-footer");
+    const names = (part: string) => [...part.matchAll(/<button[^>]*?aria-label="([^"]*)"/g)].map(([, name]) => name);
+    expect(names(html.slice(html.indexOf("data-sidebar-top-row"), foot)).slice(0, 3)).toEqual(["Expand sidebar", "Search", "New or share"]);
+    expect(names(html.slice(foot))[0]).toBe("Connect apps");
+    expect(html.indexOf("data-sidebar-account")).toBeGreaterThan(html.indexOf('data-sidebar-nav="apps"'));
     expect(html.match(/aria-label="New or share"/g)).toHaveLength(1);
   });
-
 });
 
 describe("the window's rail of places", () => {

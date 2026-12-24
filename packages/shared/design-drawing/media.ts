@@ -36,6 +36,8 @@ function layerArea({ backgroundSize = "auto auto", backgroundPosition = "0% 0%" 
   return placedAt(backgroundPosition, area, w, given.h ?? w * own.h / own.w);
 }
 
+const sharpWidth = (at: Area, own: { w: number; h: number }) => Math.max(at.w, at.h * own.w / own.h);
+
 export function createMedia(pen: Pen, files: DrawingFiles) {
   const { CK, canvas, withPaint, kept } = pen;
   const CAPS = { butt: CK.StrokeCap.Butt, round: CK.StrokeCap.Round, square: CK.StrokeCap.Square };
@@ -90,16 +92,17 @@ export function createMedia(pen: Pen, files: DrawingFiles) {
   return {
     drawImage(node: DesignNode, shape: Shape): void {
       const { src, objectFit = "fill", objectPosition = "50% 50%" } = node as DesignValues;
-      const image = files.image(src!);
-      if (image) within(rounded(shape), () => drawOnce(image, objectFit === "fill" ? shape : fitted(objectFit, imageSize(src!), shape, objectPosition)));
+      const own = imageSize(src!), at = objectFit === "fill" ? shape : fitted(objectFit, own, shape, objectPosition);
+      const image = files.image(src!, sharpWidth(at, own));
+      if (image) within(rounded(shape), () => drawOnce(image, at));
     },
     drawBackgroundImage(node: DesignNode, box: Box): void {
       const { backgroundImage, backgroundRepeat = "repeat" } = node as DesignValues;
-      const file = backgroundImage && imageOfLayer(backgroundImage);
-      const image = file && files.image(file);
-      if (!image) return;
-      const tile = layerArea(node as DesignValues, imageSize(file), box.inner), area = box.outer;
-      if (tile.w <= 0 || tile.h <= 0) return;
+      if (!backgroundImage) return;
+      const file = imageOfLayer(backgroundImage), own = imageSize(file), area = box.outer;
+      const tile = layerArea(node as DesignValues, own, box.inner);
+      const image = files.image(file, sharpWidth(tile, own));
+      if (!image || tile.w <= 0 || tile.h <= 0) return;
       const across = backgroundRepeat === "repeat" || backgroundRepeat === "repeat-x", down = backgroundRepeat === "repeat" || backgroundRepeat === "repeat-y";
       const covers = tile.x <= area.x && tile.y <= area.y && tile.x + tile.w >= area.x + area.w && tile.y + tile.h >= area.y + area.h;
       within(rounded(backgroundShape(pen, box)), () => {

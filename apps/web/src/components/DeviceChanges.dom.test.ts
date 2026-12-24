@@ -27,7 +27,7 @@ import { FolderPathDialog } from "./bot-panel/modals/FolderModal";
 import { InboxAnswer } from "./inbox/InboxAnswer";
 import type { InboxRow } from "../../../../packages/shared/inbox";
 import { useBotApps } from "./bot-settings/useBotApps";
-import { WebhookEditor } from "./WebhookTrigger";
+import { RoutineTab } from "./right-side/RoutineTab";
 import { BotRoutines } from "./routines/BotRoutines";
 import { StoragePane } from "./storage/StoragePane";
 import { SelectPill } from "./ui/SelectPill";
@@ -52,7 +52,8 @@ let asked: string[];
 let dispatched: Action[];
 beforeEach(() => {
   setLocale("en");
-  answers = { "GET /api/auth/session": { kind: "loopback" }, "GET /api/devices": { devices: [] }, "GET /api/instances": { instances: [] } };
+  answers = { "GET /api/auth/session": { kind: "loopback" }, "GET /api/devices": { devices: [] }, "GET /api/instances": { instances: [] },
+    "GET /api/routines/r1/forecast": { runsPerWeek: 7, perRunUsd: null, weekUsd: null, shareOfWeek: null, warnings: [], runCosts: {}, spentUsd: 0, usage: { week: { runs: 0, usd: 0, tokens: 0 }, month: { runs: 0, usd: 0, tokens: 0 } } } };
   asked = [];
   dispatched = [];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
@@ -146,27 +147,16 @@ describe("what was open in a bot's screen when its device went offline", () => {
     expect(text()).not.toContain("laptop-c is offline");
   });
 
-  it("a routine being edited can be left but not saved", async () => {
-    const list = (bot: Bot) => inScreen(bot, createElement(BotRoutines, { bot }));
-    answers["GET /api/routines"] = { routines: [routine], runs: [] };
-    await show(list(juniper), { routines: [routine] });
-    await click(document.querySelector<HTMLElement>("[aria-haspopup=dialog]")!);
-    await press("Edit");
-    expect(usable(button("Save"))).toBe(true);
-    await show(list(away), { routines: [routine], bots: [atlas, away] });
-    expect([...document.querySelectorAll("form input, form textarea"), button("Save"), button("Test")].some(usable)).toBe(false);
-    await press("Cancel");
-    expect(document.querySelector("form")).toBeNull();
-  });
-
-  it("an automation's editor can be left but not saved", async () => {
-    const onClose = vi.fn();
-    await show(inScreen(away, createElement(WebhookEditor, { bots: [away], onClose, onCredential() {} })), { bots: [away] });
-    expect(usable(document.querySelector("textarea")!)).toBe(false);
+  it("a routine's tab keeps its place, says why it can't be changed, and can be changed again once the device is back", async () => {
+    const tab = createElement(RoutineTab, { tab: { kind: "routine", botId: juniper.id, routineId: routine.id, name: routine.name } });
+    const controls = () => [button("Runs"), button("Run now"), button("Turn “Morning summary” on or off"), document.querySelector("textarea")!];
+    await show(tab, { routines: [routine] });
+    expect(controls().every(usable)).toBe(true);
+    await show(tab, { routines: [routine], bots: [atlas, away] });
+    expect(controls().some(usable)).toBe(false);
     expect(text()).toContain("laptop-c is offline");
-    const ways = [...document.querySelectorAll<HTMLButtonElement>("button")].filter((one) => (one.getAttribute("aria-label") ?? one.textContent) === "Cancel");
-    for (const way of ways) await click(way);
-    expect(onClose).toHaveBeenCalledTimes(2);
+    await show(tab, { routines: [routine] });
+    expect(controls().every(usable)).toBe(true);
   });
 
   it("a question can be left but not confirmed", async () => {
@@ -286,13 +276,13 @@ describe("what was open in a bot's screen when its device went offline", () => {
     expect(dispatched).toContainEqual({ type: "error", message: "Juniper is answering." });
   });
 
-  it("a routine on the phone can't be run or copied", async () => {
+  it("a routine on the phone can't be run or changed", async () => {
     const sheet = createElement(RoutinesSheet, { sheet: { kind: "routines" }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} } as unknown as Parameters<typeof RoutinesSheet>[0]);
     await show(sheet, { routines: [routine] });
     await press(/Morning summary/);
-    expect([button("Run now"), button("Duplicate")].map(usable)).toEqual([true, true]);
+    expect([button("Run now"), button("Runs")].map(usable)).toEqual([true, true]);
     await show(sheet, { routines: [routine], bots: [atlas, away] });
-    expect([button("Run now"), button("Duplicate")].map(usable)).toEqual([false, false]);
+    expect([button("Run now"), button("Runs")].map(usable)).toEqual([false, false]);
   });
 });
 
@@ -317,14 +307,16 @@ it("turns off the weekly cap of an offline device's bot only", async () => {
 });
 
 it("lists the connected apps on whichever device a bot moves to, and only that device's email, also when it can't be read", async () => {
-  answers["GET /api/connectors/accounts"] = { accounts: [{ id: "acc_1", app: "slack", label: "Work", way: "sign-in", connectedAt: 1 }] };
+  const connected = (app: string) => ({ accounts: [{ id: app, app, label: "Work", way: "sign-in", connectedAt: 1 }] });
+  answers["GET /api/connectors/accounts?onDevice=laptop-c"] = connected("slack");
+  answers["GET /api/connectors/accounts?onDevice=server-a"] = connected("notion");
   answers["GET /api/email?onDevice=laptop-c"] = { state: "connected" };
   answers["GET /api/email?onDevice=server-a"] = "down";
   function Apps({ bot }: { bot: Bot }) { const { phase, apps } = useBotApps(bot); return createElement("p", null, `${phase}: ${apps.map((app) => app.label).join()}`); }
   await show(createElement(Apps, { bot: juniper }));
   expect(text()).toBe("ready: Email,Slack");
   await show(createElement(Apps, { bot: { ...juniper, device: SERVER } }));
-  expect(text()).toBe("ready: Slack");
+  expect(text()).toBe("ready: Notion");
 });
 
 it.each<[string, () => ReactNode, string]>([

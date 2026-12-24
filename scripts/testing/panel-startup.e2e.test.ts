@@ -4,7 +4,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../control-dusk.ts";
 import { closeBrowserSession } from "../../apps/server/browser-engine.ts";
 import { agentBrowser, ensureUiBrowser, sessionEnv } from "./control-dusk-ui.ts";
-import { mountPreview } from "./preview-fixture.ts";
+import { fixtureApi, mountPreview } from "./preview-fixture.ts";
 
 // a real Chrome needs the sandbox the renderer smoke job sets up (Ubuntu 24.04 blocks it elsewhere), so it runs there
 const enabled = process.env.DUSK_UI_E2E === "1";
@@ -19,6 +19,10 @@ it.skipIf(!enabled)("paints the saved panel mascot with the first chat while eng
   let env: ReturnType<typeof sessionEnv> | undefined;
   try {
     await runControlDusk(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
+    const api = fixtureApi(fixture.info.url);
+    const pepper = (await api("GET", "/api/bots")).bots.find((bot: { name: string }) => bot.name === "Pepper");
+    await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
+    await api("PATCH", `/api/bots/${pepper.id}`, { computer: "cloud" });
     preview = await mountPreview(fixture, { entry: "/scripts/testing/panel-startup-preview.tsx", route: "/__panel-startup.html", title: "Isolated panel startup", logLevel: "error", hmr: false, extraRoutes: [
       // GET /api/boot carries the engine status inside the chat's own reply, so it can't be held apart; a 404 here is
       // a server without that route, where the app reads the chat and the engine status separately
@@ -29,7 +33,7 @@ it.skipIf(!enabled)("paints the saved panel mascot with the first chat while eng
     ] });
     env = sessionEnv({ home: fixture.info.dataDir, session: `ps-${fixture.info.pid}`, chrome: tools.chrome });
     const browser = (args: string[], timeout?: number) => agentBrowser(tools.binary, env!, args, timeout);
-    await browser(["open", preview.previewUrl], 120_000);
+    await browser(["open", `${preview.previewUrl}?bot=${pepper.id}`], 120_000);
     const until = async (expression: string) => {
       const end = Date.now() + 15_000;
       for (;;) {
@@ -49,10 +53,12 @@ it.skipIf(!enabled)("paints the saved panel mascot with the first chat while eng
     expect(engineReads).toBeGreaterThan(0);
     // the boot cover closes its ring and fades once the first chat paints; a click waits for it like a person does
     await until("!document.querySelector('[data-boot-cover]:not([data-boot-cover=fading])')");
-    await browser(["click", '[data-panel-tab="computer"]']);
+    await browser(["click", "[data-side-plus]"]);
+    await until("Boolean(document.querySelector('[data-side-offer=computer]'))");
+    await browser(["click", "[data-side-offer=computer]"]);
+    await expect.poll(() => computerReads, { timeout: 15_000 }).toBeGreaterThan(0);
     // opening the tab wakes the computer: the grey waking mascot shows while its status is held, with no control write
     await until("Boolean(document.querySelector('[data-panel-screen] [data-computer-waking] [data-waking-mascot]'))");
-    expect(computerReads).toBeGreaterThan(0);
     expect(held.size).toBeGreaterThan(0);
     expect(controlWrites).toBe(0);
     const evidence = { fixture: fixture.info, firstChat: probe, pendingEngineReads: engineReads, pendingComputerReads: computerReads, controlWrites };

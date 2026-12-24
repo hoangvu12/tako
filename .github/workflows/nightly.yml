@@ -167,6 +167,21 @@ jobs:
           DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
         run: node scripts/testing/ci-retry-summary.mjs
 
+  mail:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/nightly-tree
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+      - working-directory: src
+        run: pnpm test:mail
+
   windows:
     needs: prepare
     if: needs.prepare.outputs.build == 'true'

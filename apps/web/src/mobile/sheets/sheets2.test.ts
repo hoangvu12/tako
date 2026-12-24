@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { AppEntry } from "@/components/connect-apps/catalog";
-import { appIsAdded } from "./ConnectorsSheet";
 import { botOpensTo } from "@/state/thread-navigation";
 import { phoneIdentity } from "./SettingsSheet";
 import { swipeOffset, swipeRestingPosition } from "./SwipeRow";
@@ -21,19 +19,6 @@ describe("swipe row release", () => {
     expect(swipeOffset(-1000, 132)).toBeLessThan(-132);
     expect(swipeOffset(1000, 132)).toBeGreaterThan(0);
     expect(swipeOffset(1000, 132)).toBeLessThan(48);
-  });
-});
-
-describe("merged app connections", () => {
-  const entry: AppEntry = { id: "notion", kind: "remote", label: "Notion", description: "", categories: [], icon: {}, app: "notion_mcp", remote: "notion-remote", aliases: ["notion_io"] };
-
-  it("recognises each provider and alias as the same connected app", () => {
-    for (const id of ["notion", "notion_mcp", "notion-remote", "notion_io"]) expect(appIsAdded(entry, new Set([id]))).toBe(true);
-  });
-
-  it("does not treat a different app or an empty inventory as connected", () => {
-    expect(appIsAdded(entry, new Set(["slack"]))).toBe(false);
-    expect(appIsAdded(entry, new Set())).toBe(false);
   });
 });
 

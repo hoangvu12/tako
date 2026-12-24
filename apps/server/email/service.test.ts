@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { EMAIL_ACCOUNTS_MAX } from "../../../packages/shared/email.ts";
 import { EmailError, openGuard } from "./client.ts";
 import type { DiscoverDeps } from "./discover.ts";
 import { createEmailService } from "./service.ts";
-import { MAX_EMAIL_ACCOUNTS } from "./store.ts";
 
 const PASSWORD = "fake-mailbox-password-1";
 const dirs: string[] = [];
@@ -94,8 +94,8 @@ describe("connecting a mailbox", () => {
     expect(await email.connect({ address: "not an address", password: PASSWORD })).toMatchObject({ ok: false });
     expect(await email.connect({ address: "me@shop.example", password: "" })).toMatchObject({ ok: false });
     expect(await email.connect({ address: "me@shop.example", password: PASSWORD, imapHost: "bad host;x" })).toMatchObject({ ok: false, needsServer: true });
-    for (let n = 0; n < MAX_EMAIL_ACCOUNTS; n++) expect((await email.connect({ address: `m${n}@shop.example`, password: PASSWORD })).ok).toBe(true);
-    expect(await email.connect({ address: "more@shop.example", password: PASSWORD })).toMatchObject({ ok: false, error: expect.stringContaining(String(MAX_EMAIL_ACCOUNTS)) });
+    for (let n = 0; n < EMAIL_ACCOUNTS_MAX; n++) expect((await email.connect({ address: `m${n}@shop.example`, password: PASSWORD })).ok).toBe(true);
+    expect(await email.connect({ address: "more@shop.example", password: PASSWORD })).toMatchObject({ ok: false, error: expect.stringContaining(String(EMAIL_ACCOUNTS_MAX)) });
     expect((await email.connect({ address: "m0@shop.example", password: `${PASSWORD}-new` })).ok, "the same address is replaced").toBe(true);
   });
 

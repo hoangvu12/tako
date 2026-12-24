@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { ArtState } from "./ui/Art";
+import { EmptyNote } from "./ui/TakoPicture";
 import { Loader2 } from "../icons";
 
 import type { LoginBots, LoginSummary, OnePasswordStatus, OnePasswordVault } from "../../../../packages/shared/logins";
@@ -235,7 +235,7 @@ export function LoginsSettings() {
             <SearchField value={query} onChange={setQuery} label={t("settings.vault.search")} className="w-[180px] max-w-full max-sm:flex-1" />
           </div>
         </div>
-        {nothing ? <ArtState data-art-state="vault" art="key" title={t("settings.docs.vault.empty")}>{t("settings.docs.vault.emptyBody")}</ArtState> : <>
+        {nothing ? <EmptyNote tako={{ look: "shades" }} title={t("settings.docs.vault.empty")}>{t("settings.docs.vault.emptyBody")}</EmptyNote> : <>
           {(logins !== null || !!shownSecrets.length) && <div aria-busy={busy} data-settings-rows="" className={SIMPLE_CARD}>
             {logins !== null && shown.length + shownSecrets.length === 0 && <NoteRow>{words ? t("settings.vault.noMatch") : t("settings.vault.noneHere")}</NoteRow>}
             {!!shown.length && (
@@ -514,7 +514,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
       body: t("settings.logins.onePassword.disconnectBody"),
       confirmLabel: t("settings.logins.onePassword.disconnect"),
     });
-    if (sure) await run("disconnect", disconnectOnePassword);
+    if (sure) await run("disconnect", () => disconnectOnePassword());
   };
   const connect = (event: FormEvent) => {
     event.preventDefault();
@@ -554,7 +554,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
                 </ul>
               )}
               <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.refresh")}
-                value={busy === "refresh" ? <Loader2 size={13} className="animate-spin" /> : undefined} onClick={() => void run("refresh", refreshOnePassword)} />
+                value={busy === "refresh" ? <Loader2 size={13} className="animate-spin" /> : undefined} onClick={() => void run("refresh", () => refreshOnePassword())} />
               <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void disconnect()} />
           </>
         </SettingsRows>

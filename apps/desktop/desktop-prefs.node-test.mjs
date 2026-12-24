@@ -103,7 +103,7 @@ function desktopMain({ page = event => event.page, config = () => WELCOMED, reco
 
 test("every page of this desktop's window reads and records the same notices; nothing else is answered", async () => {
   const main = desktopMain();
-  assert.deepEqual(main.channels, ["desktop-notices:state", "desktop-notices:seen", "desktop-profile:system-name", "desktop-profile:login-name", "desktop-language:set", "window-frame:state", "window-frame:set"]);
+  assert.deepEqual(main.channels, ["desktop-notices:state", "desktop-notices:seen", "desktop-profile:system-name", "desktop-profile:login-name", "desktop-language:set"]);
   for (const page of ["local", "server"]) assert.deepEqual(await main.ask("desktop-notices:state", page), { seen: [] });
   await main.ask("desktop-notices:seen", "server", POPUP);
   assert.deepEqual(await main.ask("desktop-notices:state", "local"), { seen: [POPUP] });
@@ -241,7 +241,7 @@ test("production wiring: main answers this computer's page and the active saved 
   localOrigin.setLocalOrigin(LOCAL);
   const sent = [], window = name => ({ isDestroyed: () => name === "closed", webContents: { send: (...message) => sent.push([name, ...message]) } });
   const windows = [window("team"), window("home"), window("closed")];
-  let switched = async id => { calls.push(["switch", id]); }, loads = true, broadcasts = 0;
+  let switched = async id => { calls.push(["switch", id]); }, loads = true;
   const context = vm.createContext({
     registerDesktopPrefs: value => { options = value; }, createDesktopPrefs: store => ({ store }), jsonFile: file => ({ read: () => file, write: () => {} }), ipcMain: {},
     path: { join: (...parts) => parts.join("/") }, app: { getPath: () => "/user-data" }, desktopDataDir: () => "/home/.duskbot",
@@ -251,16 +251,12 @@ test("production wiring: main answers this computer's page and the active saved 
     appWindows: () => windows, BrowserWindow: { getAllWindows: () => windows }, chromeRail: { send: (...told) => sent.push(["rail", ...told]) },
     rendererOrigin: () => LOCAL,
     serverReady: true, LOCAL_ID: "local", switchEnvironment: id => switched(id),
-    process: { platform: "win32" }, FRAME_BY_DEFAULT: true, windowFrameMade: false, broadcastDesktopCapabilities: async () => { broadcasts++; },
     // main's own: a failed switch shows its dialog and resolves.
     workspaceMenuAction: async action => { try { await action(); } catch { calls.push("dialog"); } },
   });
   vm.runInContext(main.slice(start, end), context);
   assert.equal(options.prefs.store.read(), "/user-data/desktop-prefs.json");
   assert.equal(options.localConfig(), "/home/.duskbot/config.json", "This computer's own workspace, whichever server the window shows");
-  assert.deepEqual([options.frame.made(), options.frame.restarts], [false, true], "Windows: the frame its window was made with, until a restart");
-  options.frame.changed();
-  assert.equal(broadcasts, 1, "the pages hear the frame change");
   assert.equal(options.page({ sender: { mainFrame: localFrame }, senderFrame: localFrame }), "local");
   assert.equal(options.page({ sender: contents, senderFrame: serverFrame }), "server");
   assert.equal(options.page({ sender: contents, senderFrame: { url: `${VPS}/` } }), null, "a frame inside the server's page");
@@ -279,12 +275,11 @@ test("production wiring: main answers this computer's page and the active saved 
   assert.equal(await early(`${LOCAL}/`), true); assert.deepEqual(held, [`${LOCAL}/`], "this computer's page waits until its server is confirmed, so it never opens unpaired");
 });
 
-test("a railHidden kept by an older release is dropped on the next save: the window has no rail to hide", () => {
+test("what an older release kept about the window's rail and frame is dropped on the next save", () => {
   let saved = { railHidden: true, windowFrame: false };
   const prefs = createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); } });
-  assert.equal("railHidden" in prefs, false);
-  prefs.setWindowFrame(true);
-  assert.equal("railHidden" in saved, false);
+  prefs.setTalkShortcut(true);
+  assert.deepEqual(saved, { seen: [], talkShortcut: true });
 });
 
 test("the talk shortcut is off until turned on, with ⌃⌥Space as its key, and the choice survives a restart", () => {
@@ -322,46 +317,4 @@ test("registerDesktopPrefs works on the store main hands it", async () => {
     page: () => "local" });
   await handlers.get("desktop-notices:seen")({}, POPUP);
   assert.deepEqual(prefs.seen(), [POPUP]);
-});
-
-test("the window draws its own frame until the person turns it off, and the choice survives a restart", () => {
-  let saved = null, writes = 0;
-  const prefs = createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); writes++; } });
-  assert.equal(prefs.windowFrame(), true);
-  prefs.setWindowFrame(true);
-  assert.equal(writes, 0, "turning on a frame that is on writes nothing");
-  prefs.setWindowFrame(false);
-  assert.equal(createDesktopPrefs({ read: () => saved, write: () => {} }).windowFrame(), false);
-  prefs.setWindowFrame("off");
-  assert.equal(createDesktopPrefs({ read: () => saved, write: () => {} }).windowFrame(), true, "only false turns it off");
-  assert.equal(createDesktopPrefs({ read: () => ({ windowFrame: "no" }), write: () => {} }).windowFrame(), true);
-});
-
-test("on macOS the window has no frame of its own until the person turns one on, as Grok Bot's has none", () => {
-  let saved = null, writes = 0;
-  const prefs = createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); writes++; }, frameByDefault: false });
-  assert.equal(prefs.windowFrame(), false);
-  prefs.setWindowFrame(false);
-  assert.equal(writes, 0, "turning off a frame that is off writes nothing");
-  prefs.setWindowFrame(true);
-  assert.equal(createDesktopPrefs({ read: () => saved, write: () => {}, frameByDefault: false }).windowFrame(), true);
-});
-
-test("Settings reads and changes the window's frame on any page of the window; on Windows the change waits for a restart", async () => {
-  const prefs = createDesktopPrefs({ read: () => null, write: () => {} });
-  const handlers = new Map();
-  let made = true, changes = 0, asking = "server";
-  const register = (restarts) => registerDesktopPrefs({ prefs, ipcMain: { handle: (c, h) => handlers.set(c, h), on: () => {} }, read: () => null, write: () => {},
-    page: () => asking, frame: { made: () => made, restarts, changed: () => { changes++; } } });
-  register(false);
-  assert.deepEqual(await handlers.get("window-frame:state")({}), { on: true, restart: false });
-  assert.deepEqual(await handlers.get("window-frame:set")({}, false), { on: false, restart: false }, "macOS: at once");
-  assert.equal(changes, 1, "the pages hear it");
-  register(true);
-  assert.deepEqual(await handlers.get("window-frame:state")({}), { on: false, restart: true }, "Windows: the window was made with its frame");
-  assert.deepEqual(await handlers.get("window-frame:set")({}, true), { on: true, restart: false }, "back as it was made: nothing to restart");
-  made = null;
-  assert.deepEqual(await handlers.get("window-frame:set")({}, false), { on: false, restart: false }, "no window yet");
-  asking = null;
-  assert.throws(() => handlers.get("window-frame:set")({}, true), /only available in this app's window/);
 });

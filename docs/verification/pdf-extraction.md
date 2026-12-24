@@ -1,26 +1,23 @@
-# PDF extraction and library files
+# Reading documents and library files
 
 Run against disposable homes and loopback providers:
 
 ```sh
-pnpm exec vp test run apps/server/pdf-text.test.ts apps/server/pdf-extract.e2e.test.ts apps/server/routes/helper-tools.test.ts apps/server/app-skill-turns.e2e.test.ts apps/server/host/app-skills.test.ts apps/server/bot-box/box.test.ts
+pnpm exec vp test run apps/server/pdf-text.test.ts apps/server/document-reading.e2e.test.ts apps/server/routes/document-text.test.ts apps/server/app-skill-turns.e2e.test.ts apps/server/host/app-skills.test.ts apps/server/bot-box/box.test.ts
 pnpm exec vp test run apps/server/drivers/claude.test.ts -t 'assigned read-only skill mounts'
 pnpm exec vp test run apps/server/drivers/acp/shared-process.test.ts
 node scripts/bundle-server.mjs
 node scripts/smoke-packaged-server.mjs
 ```
 
-The supported agents `extract` tool reads an uploaded PDF referenced by the
-current conversation or a PDF in the bot's working folder. It converts the
-text layer locally with bundled PDF.js, then sends that text to the configured
-extraction model. No Poppler, external command, native canvas package or extra
-installation is required. Typed extraction still needs the existing Decision
-and extraction setup; fixtures use a synthetic loopback model and never call
-a real provider.
+The agents `read_file` tool reads a PDF, Office or text file attached to the
+current conversation or kept in the bot's working folder, a page of numbered
+lines at a time. A PDF's text layer is converted locally with bundled PDF.js and
+each page starts with its number. No key, model, Poppler, external command,
+native canvas package or extra installation is required.
 
-The HTTP fixture uploads a genuine two-page PDF, invokes that supported tool
-with a real turn capability, and checks both pages and Unicode in the model's
-input. It also rejects an unreferenced upload, a file outside the bot's folders
+The HTTP fixture uploads a genuine two-page PDF, calls that tool with a real
+turn capability, and checks both pages and Unicode in the answer. It also rejects an unreferenced upload, a file outside the bot's folders
 and an expired capability. Parser checks cover a password-protected file,
 corrupt input, a document without readable text, Chinese character maps,
 oversized input/output, page limits, cancellation and the worker deadline.
@@ -28,10 +25,7 @@ Scanned documents need page images; this does not provide OCR.
 
 The parser starts only when called, in a dedicated worker: at most two jobs,
 25 MiB input, 500 pages, 256 KiB decoded text, a ten-second deadline and V8 heap
-limits of 128 MiB old generation plus 16 MiB young generation. The helper's
-normal text/schema/body limits still apply: text past 200,000 characters or the
-256 KB request body is cut, and the tool's answer tells the model only the
-start was read. A PDF whose decoded text passes 256 KiB is refused, since its
+limits of 128 MiB old generation plus 16 MiB young generation. A PDF whose decoded text passes 256 KiB is refused, since its
 parser stops there. Cancellation terminates the worker before its slot is
 released.
 

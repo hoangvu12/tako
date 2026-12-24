@@ -1,3 +1,4 @@
+import { FrameReadout } from "./FrameMeter";
 import { useBotPanel } from "@/hooks/use-bot-panel";
 import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { usePhoneLayout } from "@/lib/use-media-query";
@@ -58,6 +59,7 @@ import { WeeklyLimitLine } from "./usage/WeeklyLimitLine";
 import { ChatHeadRole, chiefOfStaffBadge } from "./BotRole";
 import { RIGHT_SIDE_ID } from "./bot-panel/side-panel"; import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { ParentThread, SubagentReadOnly } from "./ChildThreads";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated";
+import { LiveConnectionStrip } from "./LiveConnectionStrip";
 import { ModelPicker } from "./ModelPicker";
 import { ChatHeaderMenu, ChatMoreMenu } from "./ChatMoreMenu"; import { TeamOwnHelperHeader, TeamPrivateFirstLine, TeamPrivateHeader, TeamSharedHeader } from "./TeamPrivateChatsLine";
 import { useChatFindRequests } from "@/lib/chat-find";
@@ -486,7 +488,8 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
           simpleHead ? "px-5 pt-2.5 pb-2.5 max-md:pl-[var(--narrow-lead,3.5rem)] max-md:pr-3" : "px-5 py-3 pl-11 md:pl-5 max-md:pl-[var(--narrow-lead,3.5rem)] max-md:pr-3",
         )}
       >
-        <div data-chathead-row className={cn("items-center justify-between", phone ? "flex gap-2" : cn(HEAD_COLUMNS, !simpleHead && "@max-[30rem]/chathead:flex @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:gap-y-1"))}>
+        <div data-chathead-row className={cn("relative items-center justify-between", phone ? "flex gap-2" : cn(HEAD_COLUMNS, !simpleHead && "@max-[30rem]/chathead:flex @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:gap-y-1"))}>
+        {simpleHead && <FrameReadout />}
         <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1" : "col-start-2 justify-self-center", !phone && !simpleHead && "@max-[30rem]/chathead:basis-full", simpleHead && phone && "justify-center")} style={headerNoDragStyle}>
           {simpleHead ? (
             <ChatHeadPill
@@ -528,7 +531,7 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
         </div>
         <div
           data-chathead-controls
-          className={cn("flex shrink-0 items-center gap-2", !phone && "col-start-3 justify-self-end", !phone && !simpleHead && "@max-[30rem]/chathead:ml-auto @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:justify-end")}
+          className={cn("mr-[calc(max(var(--caption-room,0px),0.75rem)-0.75rem)] flex shrink-0 items-center gap-2", !phone && "col-start-3 justify-self-end", !phone && !simpleHead && "@max-[30rem]/chathead:ml-auto @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:justify-end")}
         >
           {!simpleHead && !bot.deviceOffline && (bot.busy || (bot.waitingForTeammates && !bot.waitingOnStarted)) && !stopCut && (
             <button
@@ -579,7 +582,9 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
           dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { pinnedMessageId: "" } })
         }
       />
-
+      {!besideTheChat && !phoneApp() && <div className="pointer-events-none relative h-0">
+        <div className="absolute inset-x-4 top-1 flex justify-center"><LiveConnectionStrip connected={state.connected} hydrated={state.hydrated === true} /></div>
+      </div>}
       </GlassBar>
 
       <div

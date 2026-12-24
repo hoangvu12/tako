@@ -919,6 +919,7 @@ describe("PiDriver turns (fake CLI)", () => {
     // input counts every prompt token, cached ones included, as the other drivers do.
     expect((done as { usage: unknown }).usage).toEqual({ input: 257, output: 3, cachedInput: 220 });
     expect((done as { cost: number }).cost).toBeCloseTo(0.0025, 10);
+    expect(recorder.events.flatMap((e) => e.type === "thread.token-usage.updated" ? [e.contextTokens] : [])).toEqual([125, 132]);
   });
 
   it("books a model call's cost when the turn is stopped while its tool runs", async () => {

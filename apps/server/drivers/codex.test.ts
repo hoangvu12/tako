@@ -807,6 +807,14 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(dividers()).toEqual(["started", "ended"]);
   });
 
+  it("says how much the chat holds after Codex compacted it", async () => {
+    await create({ mode: "compacted" });
+    await instance.adapter.sendTurn({ threadId: "t-compacted-size", text: "go on" });
+    await recorder.until((event) => event.type === "turn.completed");
+    expect(recorder.events.flatMap((event) => event.type === "thread.token-usage.updated" ? [event.contextTokens] : [])).toEqual([undefined, 7]);
+    expect(recorder.events.find((event) => event.type === "context.compaction" && event.phase === "ended")).toMatchObject({ tokensAfter: 9_000 });
+  });
+
   it("marks an overflow after Codex compacted the thread in the same turn, so no second summary follows", async () => {
     await create({ mode: "compacted-overflow" });
     await instance.adapter.sendTurn({ threadId: "t-compacted-overflow", text: "go on" });

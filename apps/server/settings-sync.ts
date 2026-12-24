@@ -42,7 +42,6 @@ const FIELDS = [
   "onboarding.hintsSeen", "onboarding.reelSeen",
   "anthropic.everyClaudeBot",
   "tts.provider", "tts.voice", "tts.model", "tts.fishModel",
-  "decider.enabled", "decider.provider", "decider.gatewayModel", "decider.gatewayApi", "decider.gatewayBaseUrl", "decider.workersAiAccountId", "decider.workersAiBaseUrl",
   "live.provider", "live.azureEndpoint", "live.azureDeployment", "live.voice", "live.readTypedReplies", "live.idleMinutes",
   "imageGen.provider", "imageGen.customUrl", "imageGen.customModel",
   "openaiCompat.model", "openaiCompat.provider",
@@ -86,7 +85,7 @@ export interface SettingsSyncDeps {
   /** Saves a settings patch as Settings would, with every check and effect a save has. */
   saveConfig(patch: Record<string, unknown>): Promise<Applied>;
   /** Which account each app uses by default, when it has more than one. */
-  appAccounts?: { defaults(): Record<string, string>; set(slug: string, accountId: string | null): void };
+  appAccounts?: { defaults(): Record<string, string>; set(slug: string, accountId: string | null): Promise<unknown> };
   place: { id: string; label: string };
   /** A setting changed here, by hand or from another place. */
   changed?(): void;
@@ -193,9 +192,10 @@ export function createSettingsSync(deps: SettingsSyncDeps) {
       if (!(ownPrefs() as readonly string[]).includes(name)) return refuse(400, "not a setting that follows the person");
       if (value !== null && value !== undefined && typeof value !== "string") return refuse(400, "a preference is text");
       if (typeof value === "string") state.ui[name] = value; else delete state.ui[name];
+      write(state);
     } else if (/^app\.[a-z0-9_-]{1,80}\.account$/u.test(key)) {
       if (!deps.appAccounts || (value !== null && value !== undefined && typeof value !== "string")) return refuse(400, "send an account id");
-      try { deps.appAccounts.set(key.slice(4, -8), typeof value === "string" ? value : null); } catch (error) { return refuse(400, (error as Error).message); }
+      try { await deps.appAccounts.set(key.slice(4, -8), typeof value === "string" ? value : null); } catch (error) { return refuse(400, (error as Error).message); }
     } else if ((ENDPOINTS as readonly string[]).includes(key)) {
       if (local(at(deps.config(), key))) return refuse(409, "This place reaches its own address.");
       if (local(value)) return refuse(400, "An address only one place reaches stays there.");
@@ -209,7 +209,6 @@ export function createSettingsSync(deps: SettingsSyncDeps) {
     if (!done.ok) return done;
     // the change made here is the one made there, at the time it was made there
     const after = read();
-    after.ui = state.ui;
     settle(after);
     after.seen[key] = { digest: settingDigest(key, current(after).get(key)), at: when };
     write(after);

@@ -17,7 +17,7 @@ const intros = (store: Store, bot: BotRecord) => (bot.tasks ?? []).flatMap((task
 const boot = (store: Store) => ensureDefaultBot(store, { dataDir: DATA_DIR });
 /** Who the daily brief comes from, as the server picks it. */
 const briefChief = (store: Store) => createBrief({ store, dataDir: DATA_DIR, watching: () => true, mainThread: (id) => store.bot(id)?.threadId,
-  threadBusy: () => false, notify: () => {}, runs: () => [], needsYou: () => [], engineName: () => "Claude", hostTimeZone: () => "UTC", language: () => undefined, session: async () => null,
+  threadBusy: () => false, notify: () => {}, runs: () => [], needsYou: () => [], engineName: () => "Claude", timeZone: () => "UTC", language: () => undefined, session: async () => null,
   failRun: () => {}, keep: () => {}, items: () => null }).chief();
 /** A new install from before Dusk was marked: its first bot was Dusk in silver, made its Chief. */
 function seededBefore(store: Store): BotRecord {

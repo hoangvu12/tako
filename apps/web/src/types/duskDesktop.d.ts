@@ -55,9 +55,6 @@ const __APP_VERSION__: string;
     windowChrome: "mac-inset" | "win-caption" | "native";
     /** This page is another computer's server, shown in this app. */
     remote?: boolean;
-    /** The page draws the window's frame: false once the person turned it off. Absent on an older app, whose window
-     * draws it. */
-    windowFrame?: boolean;
     dictation: {
       available: boolean;
       engine: "apple-speech" | "windows-speech" | "fish-audio" | "none";
@@ -329,12 +326,6 @@ const __APP_VERSION__: string;
       focusWindow?(): Promise<boolean>;
       /** Recolor the native window chrome for a skin; absent on older builds. */
       applySkin?(skin: string): Promise<boolean>;
-      /** The window's own frame, this desktop's choice (Settings → Appearance). Absent on an older app. */
-      windowFrame?: {
-        state(): Promise<import("../../../desktop/desktop-prefs.mjs").WindowFrameState>;
-        /** From the person's click on another server's page. */
-        set(on: boolean): Promise<import("../../../desktop/desktop-prefs.mjs").WindowFrameState>;
-      };
       /** The renderer-drawn Windows caption buttons; absent outside the
        * frameless Windows shell (macOS/Linux/browser keep native chrome). */
       windowControls?: {
@@ -415,7 +406,7 @@ const __APP_VERSION__: string;
       appMenuEntry?: { state(): Promise<{ available: boolean; on: boolean }>; set(on: boolean): Promise<{ available: boolean; on: boolean }> };
       /** Save a provider credential through Electron's OS-backed store. */
       setCredential?(
-        name: "xaiApiKey" | "opencodeGoApiKey" | "ttsKey" | "fishAudioKey" | "geminiTtsKey" | "deepgramKey" | "cartesiaKey" | "assemblyAiKey" | "jevApiKey" | "openrouterDeciderKey" | "gatewayDeciderKey" | "workersAiToken" | "openaiImageApiKey" | "customImageApiKey" | "openaiLiveKey" | "tregApiKey",
+        name: "xaiApiKey" | "opencodeGoApiKey" | "ttsKey" | "fishAudioKey" | "geminiTtsKey" | "deepgramKey" | "cartesiaKey" | "assemblyAiKey" | "openaiImageApiKey" | "customImageApiKey" | "openaiLiveKey" | "tregApiKey",
         value: string,
       ): Promise<ConfigStatus>;
     };

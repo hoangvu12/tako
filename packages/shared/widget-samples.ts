@@ -132,7 +132,7 @@ export const WIDGET_SAMPLES: Record<string, unknown> = {
     meta: "$42.10",
     children: [{
       type: "Table",
-      children: [cells(true, "Bot", "Runs", "Cost"), cells(false, "Scout", "38", "$21.40"), cells(false, "Chief of Staff", "7", "$9.85"), cells(false, "Kiwi", "52", "$6.35"), cells(false, "Jev", "11", "$4.50")],
+      children: [cells(true, "Bot", "Runs", "Cost"), cells(false, "Scout", "38", "$21.40"), cells(false, "Chief of Staff", "7", "$9.85"), cells(false, "Kiwi", "52", "$6.35"), cells(false, "Nori", "11", "$4.50")],
     }],
   },
 

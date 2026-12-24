@@ -31,7 +31,7 @@ it("asks for the connected apps once, and answers a refused session's later read
   api.mockRejectedValue(refusal());
   const { preloadConnectedApps } = await import("@/lib/connected-apps");
   expect(await preloadConnectedApps()).toEqual({ state: "refused", accounts: [] });
-  expect(await preloadConnectedApps(true)).toEqual({ state: "refused", accounts: [] });
+  expect(await preloadConnectedApps({ force: true })).toEqual({ state: "refused", accounts: [] });
   expect(api).toHaveBeenCalledTimes(1);
 });
 

@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
-import { Art, type ArtName } from "@/components/ui/Art";
+import { TakoPicture, type TakoPictureProps } from "@/components/ui/TakoPicture";
 import { MausAvatar } from "@/components/Avatar";
 import type { MausColor } from "@/lib/mascot";
 import { spring } from "./motion";
 
-/** A single mascot standing in for the art, for the moments that are about a bot rather than a thing. */
 export function PixelMascot({ color = "blue", size = 64 }: { color?: MausColor; size?: number }) {
   return <MausAvatar color={color} size={size} state="idle" label="" />;
 }
@@ -17,12 +16,8 @@ export function LoadingMascot({ size = 56, color = "green" }: { size?: number; c
   return <span aria-hidden className="inline-flex shrink-0"><MausAvatar color={color} size={size} state="loading" trackPointer={false} label="" /></span>;
 }
 
-/**
- * The phone's one empty, error and waiting state: a small picture, a short title, a line that says what to do, and at
- * most one action. Used everywhere a list has nothing in it or a load failed, so they all read the same.
- */
-export function EmptyState({ art, mascot, title, body, action, secondary, tone = "empty", className }: {
-  art?: ArtName;
+export function EmptyState({ tako, mascot, title, body, action, secondary, tone = "empty", className }: {
+  tako?: TakoPictureProps;
   mascot?: MausColor;
   title: string;
   body?: ReactNode;
@@ -41,7 +36,7 @@ export function EmptyState({ art, mascot, title, body, action, secondary, tone =
       transition={{ ...spring.settle, opacity: { duration: 0.2 } }}
       className={cn("mx-auto flex w-full max-w-[300px] flex-col items-center px-6 py-10 text-center", className)}
     >
-      {art ? <Art name={art} size={88} /> : mascot ? <PixelMascot color={mascot} /> : null}
+      {tako ? <TakoPicture size={96} {...tako} /> : mascot ? <PixelMascot color={mascot} /> : null}
       <h2 className="mt-5 text-[18px] font-semibold leading-6 text-ink">{title}</h2>
       {body && <p className="mt-1.5 text-[15px] leading-[22px] text-ink-secondary">{body}</p>}
       {action && (

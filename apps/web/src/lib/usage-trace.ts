@@ -1,23 +1,23 @@
 import { api } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { toolStepLabel } from "@/lib/tool-step-label";
+import { toLocalDateInput } from "@/lib/routine-calendar";
 import { formatUsd, hasFiniteCost } from "@/lib/usage";
-import type { TraceDetail, TraceGroup, TraceList, TraceNode, TraceRootSummary, TraceTool, TraceTurn } from "../../../../packages/shared/usage-trace.ts";
+import type { TraceDetail, TraceGroup, TraceNode, TraceRootSummary, TraceTool, TraceTurn } from "../../../../packages/shared/usage-trace.ts";
 
 export type UsagePeriod = "today" | "week" | "month" | "lastMonth" | "days30";
 export const USAGE_PERIODS: readonly UsagePeriod[] = ["today", "week", "month", "lastMonth", "days30"];
 
-const DAY_MS = 24 * 60 * 60_000;
-const day = (date: Date) => date.toISOString().slice(0, 10);
+const day = (date: Date) => toLocalDateInput(date.getTime());
 
 export function usagePeriodRange(period: UsagePeriod, now = new Date()): { from: string; to: string } {
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth();
+  const year = now.getFullYear();
+  const month = now.getMonth();
   if (period === "today") return { from: day(now), to: day(now) };
-  if (period === "week") return { from: day(new Date(now.getTime() - 6 * DAY_MS)), to: day(now) };
-  if (period === "month") return { from: day(new Date(Date.UTC(year, month, 1))), to: day(now) };
-  if (period === "lastMonth") return { from: day(new Date(Date.UTC(year, month - 1, 1))), to: day(new Date(Date.UTC(year, month, 0))) };
-  return { from: day(new Date(now.getTime() - 29 * DAY_MS)), to: day(now) };
+  if (period === "week") return { from: day(new Date(year, month, now.getDate() - 6)), to: day(now) };
+  if (period === "month") return { from: day(new Date(year, month, 1)), to: day(now) };
+  if (period === "lastMonth") return { from: day(new Date(year, month - 1, 1)), to: day(new Date(year, month, 0)) };
+  return { from: day(new Date(year, month, now.getDate() - 29)), to: day(now) };
 }
 
 /** A cost as the trace prints it: a sliver of a cent reads "<$0.001", never "$0.000". */
@@ -30,8 +30,8 @@ export function usageExportHref(range: { from: string; to: string }): string {
   return `/api/usage.csv?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
 }
 
-export function fetchTraces(range: { from: string; to: string }, offset = 0): Promise<TraceList> {
-  return api(`/api/usage/traces?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&offset=${offset}&limit=50`);
+export function tracesPath(range: { from: string; to: string }, offset: number): string {
+  return `/api/usage/traces?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&offset=${offset}&limit=50`;
 }
 
 export function fetchTrace(id: string, at?: number): Promise<TraceDetail> {

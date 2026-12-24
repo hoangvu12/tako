@@ -48,8 +48,6 @@ export interface BriefWords {
   homeOfflineNote: string;
   unsorted: string;
   unsortedNote: Name;
-  unpreparedMeetings: string;
-  unpreparedNote: Name;
   isAsking: Name;
 }
 
@@ -99,8 +97,6 @@ const en: BriefWords = {
   homeOfflineNote: "I'll read your email and calendar again once it's back.",
   unsorted: "I didn't sort email or prepare meetings",
   unsortedNote: (name) => `That needs a Claude model as ${name}'s AI. Your day, reminders and clashes still show here.`,
-  unpreparedMeetings: "I didn't prepare meetings",
-  unpreparedNote: (name) => `That needs a Claude model as ${name}'s AI. Your email is still sorted, and your day, reminders and clashes show here.`,
   isAsking: (bot) => `${bot} is asking you`,
 };
 
@@ -152,8 +148,6 @@ const ptBr: BriefWords = {
   homeOfflineNote: "Volto a ler seu e-mail e sua agenda quando ele voltar.",
   unsorted: "Não organizei os e-mails nem preparei as reuniões",
   unsortedNote: (name) => `Para isso, a IA de ${name} precisa ser um modelo Claude. Seu dia, lembretes e conflitos continuam aparecendo aqui.`,
-  unpreparedMeetings: "Não preparei as reuniões",
-  unpreparedNote: (name) => `Para isso, a IA de ${name} precisa ser um modelo Claude. Seus e-mails continuam organizados, e seu dia, lembretes e conflitos aparecem aqui.`,
   isAsking: (bot) => `${bot} está perguntando a você`,
 };
 
@@ -205,8 +199,6 @@ const es: BriefWords = {
   homeOfflineNote: "Volveré a leer tu correo y tu calendario cuando se conecte.",
   unsorted: "No ordené el correo ni preparé las reuniones",
   unsortedNote: (name) => `Para eso, la IA de ${name} debe ser un modelo Claude. Tu día, los recordatorios y los solapamientos se siguen mostrando aquí.`,
-  unpreparedMeetings: "No preparé las reuniones",
-  unpreparedNote: (name) => `Para eso, la IA de ${name} debe ser un modelo Claude. Tu correo sigue ordenado, y tu día, los recordatorios y los solapamientos se muestran aquí.`,
   isAsking: (bot) => `${bot} te está preguntando algo`,
 };
 
@@ -258,8 +250,6 @@ const de: BriefWords = {
   homeOfflineNote: "Ich lese deine E-Mails und deinen Kalender wieder, sobald es zurück ist.",
   unsorted: "Ich habe keine E-Mails sortiert und keine Termine vorbereitet",
   unsortedNote: (name) => `Dafür braucht ${name} ein Claude-Modell als KI. Dein Tag, deine Erinnerungen und Terminüberschneidungen werden hier weiterhin angezeigt.`,
-  unpreparedMeetings: "Ich habe keine Termine vorbereitet",
-  unpreparedNote: (name) => `Dafür braucht ${name} ein Claude-Modell als KI. Deine E-Mails werden weiterhin sortiert, und dein Tag, deine Erinnerungen und Terminüberschneidungen werden hier angezeigt.`,
   isAsking: (bot) => `${bot} fragt dich etwas`,
 };
 
@@ -311,8 +301,6 @@ const fr: BriefWords = {
   homeOfflineNote: "Je relirai vos e-mails et votre agenda dès son retour.",
   unsorted: "Je n’ai ni trié les e-mails ni préparé les réunions",
   unsortedNote: (name) => `${name} doit utiliser un modèle Claude comme IA. Votre journée, vos rappels et les chevauchements restent affichés ici.`,
-  unpreparedMeetings: "Je n'ai pas préparé les réunions",
-  unpreparedNote: (name) => `${name} doit utiliser un modèle Claude comme IA. Vos e-mails restent triés, et votre journée, vos rappels et les chevauchements s'affichent ici.`,
   isAsking: (bot) => `${bot} vous pose une question`,
 };
 
@@ -362,8 +350,6 @@ const ja: BriefWords = {
   homeOfflineNote: "オンラインに戻ったら、メールとカレンダーをまた確認します。",
   unsorted: "メールの整理と会議の準備は行っていません",
   unsortedNote: (name) => `${name}のAIにはClaudeモデルが必要です。今日の予定、リマインダー、重なりは引き続きここに表示されます。`,
-  unpreparedMeetings: "会議の準備は行っていません",
-  unpreparedNote: (name) => `${name}のAIにはClaudeモデルが必要です。メールは引き続き整理され、今日の予定、リマインダー、重なりはここに表示されます。`,
   isAsking: (bot) => `${bot}が質問しています`,
 };
 
@@ -413,8 +399,6 @@ const zh: BriefWords = {
   homeOfflineNote: "它恢复在线后，我会继续读取你的邮件和日历。",
   unsorted: "我没有整理邮件，也没有准备会议",
   unsortedNote: (name) => `需要将 ${name} 的 AI 设为 Claude 模型。你的日程、提醒和时间冲突仍会显示在这里。`,
-  unpreparedMeetings: "我没有准备会议",
-  unpreparedNote: (name) => `需要将 ${name} 的 AI 设为 Claude 模型。你的邮件仍会整理，你的日程、提醒和时间冲突会显示在这里。`,
   isAsking: (bot) => `${bot} 正在向你提问`,
 };
 
@@ -464,8 +448,6 @@ const zhTw: BriefWords = {
   homeOfflineNote: "它恢復連線後，我會繼續讀取你的郵件和行事曆。",
   unsorted: "我沒有整理郵件，也沒有準備會議",
   unsortedNote: (name) => `需要將 ${name} 的 AI 設為 Claude 模型。你的行程、提醒和時間重疊仍會顯示在這裡。`,
-  unpreparedMeetings: "我沒有準備會議",
-  unpreparedNote: (name) => `需要將 ${name} 的 AI 設為 Claude 模型。你的郵件仍會整理，你的行程、提醒和時間重疊會顯示在這裡。`,
   isAsking: (bot) => `${bot} 正在問你問題`,
 };
 
@@ -517,8 +499,6 @@ const hi: BriefWords = {
   homeOfflineNote: "उसके वापस आते ही आपका ईमेल और कैलेंडर फिर से पढ़ा जाएगा।",
   unsorted: "मैंने ईमेल नहीं छाँटे और मीटिंग की तैयारी नहीं की",
   unsortedNote: (name) => `इसके लिए ${name} के AI के रूप में Claude मॉडल चाहिए। आपका दिन, रिमाइंडर और टकराव यहाँ दिखते रहेंगे।`,
-  unpreparedMeetings: "मैंने मीटिंग की तैयारी नहीं की",
-  unpreparedNote: (name) => `इसके लिए ${name} के AI के रूप में Claude मॉडल चाहिए। आपके ईमेल अब भी छाँटे जा रहे हैं, और आपका दिन, रिमाइंडर और टकराव यहाँ दिखते हैं।`,
   isAsking: (bot) => `${bot} आपसे कुछ पूछ रहा है`,
 };
 
@@ -573,8 +553,6 @@ const uk: BriefWords = {
   homeOfflineNote: "Я знову читатиму вашу пошту й календар, щойно він повернеться.",
   unsorted: "Пошту не розібрано, зустрічі не підготовлено",
   unsortedNote: (name) => `Для цього потрібна модель Claude як ШІ бота «${name}». Ваш день, нагадування та накладання подій і надалі показуються тут.`,
-  unpreparedMeetings: "Зустрічі не підготовлено",
-  unpreparedNote: (name) => `Для цього потрібна модель Claude як ШІ бота «${name}». Пошта й далі розбирається, а ваш день, нагадування та накладання подій показуються тут.`,
   isAsking: (bot) => `${bot} ставить вам запитання`,
 };
 
@@ -624,8 +602,6 @@ const vi: BriefWords = {
   homeOfflineNote: "Tôi sẽ đọc lại email và lịch của bạn khi thiết bị đó hoạt động trở lại.",
   unsorted: "Tôi chưa sắp xếp email hay chuẩn bị cuộc họp",
   unsortedNote: (name) => `Để làm việc đó, AI của ${name} phải là mô hình Claude. Lịch hôm nay, lời nhắc và lịch trùng vẫn hiện ở đây.`,
-  unpreparedMeetings: "Tôi chưa chuẩn bị cuộc họp",
-  unpreparedNote: (name) => `Để làm việc đó, AI của ${name} phải là mô hình Claude. Email của bạn vẫn được sắp xếp, còn lịch hôm nay, lời nhắc và lịch trùng hiện ở đây.`,
   isAsking: (bot) => `${bot} đang hỏi bạn`,
 };
 
@@ -675,8 +651,6 @@ const tr: BriefWords = {
   homeOfflineNote: "Geri geldiğinde e-postanı ve takvimini yeniden okuyacağım.",
   unsorted: "E-postaları ayıklamadım, toplantıları hazırlamadım",
   unsortedNote: (name) => `Bunun için ${name} adlı botun yapay zekâsı bir Claude modeli olmalı. Bugünkü programın, hatırlatıcılar ve çakışmalar burada görünmeye devam eder.`,
-  unpreparedMeetings: "Toplantıları hazırlamadım",
-  unpreparedNote: (name) => `Bunun için ${name} adlı botun yapay zekâsı bir Claude modeli olmalı. E-postaların ayıklanmaya devam ediyor; bugünkü programın, hatırlatıcılar ve çakışmalar burada görünür.`,
   isAsking: (bot) => `${bot} sana bir şey soruyor`,
 };
 
@@ -726,8 +700,6 @@ const ko: BriefWords = {
   homeOfflineNote: "다시 연결되면 이메일과 캘린더를 계속 읽을게요.",
   unsorted: "이메일 정리와 회의 준비를 하지 못했어요",
   unsortedNote: (name) => `그러려면 ${name}의 AI가 Claude 모델이어야 해요. 오늘 일정, 미리 알림, 일정 충돌은 계속 여기에 표시돼요.`,
-  unpreparedMeetings: "회의 준비를 하지 못했어요",
-  unpreparedNote: (name) => `그러려면 ${name}의 AI가 Claude 모델이어야 해요. 이메일은 계속 정리되고, 오늘 일정, 미리 알림, 일정 충돌은 여기에 표시돼요.`,
   isAsking: (bot) => `${bot}이(가) 묻고 있어요`,
 };
 

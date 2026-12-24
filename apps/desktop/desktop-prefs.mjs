@@ -45,25 +45,31 @@ export function writeFileDurably(file, data, files = fs) {
 const parseChat = value => value && typeof value === "object" && typeof value.botId === "string" && typeof value.threadId === "string"
   && CHAT_ID.test(value.botId) && CHAT_ID.test(value.threadId) ? { botId: value.botId, threadId: value.threadId } : null;
 
+function parsePointChatSize(value) {
+  const { width, height } = value && typeof value === "object" ? value : {};
+  return { ...(width > 0 && Number.isFinite(width) ? { width } : {}), ...(height > 0 && Number.isFinite(height) ? { height } : {}) };
+}
+
 function parse(raw) {
   const record = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const seen = Array.isArray(record.seen) ? DESKTOP_NOTICES.filter(id => record.seen.includes(id)) : [];
   const quickAsks = record.quickAsks && typeof record.quickAsks === "object" && !Array.isArray(record.quickAsks)
     ? Object.fromEntries(Object.entries(record.quickAsks).flatMap(([server, chat]) => { const parsed = parseChat(chat); return parsed ? [[server, parsed]] : []; }))
     : {};
+  const pointChatSize = parsePointChatSize(record.pointChatSize);
   return { seen, ...(typeof record.analytics === "boolean" ? { analytics: record.analytics } : {}),
     ...(isLanguage(record.language) ? { language: record.language } : {}),
     ...(typeof record.talkShortcut === "boolean" ? { talkShortcut: record.talkShortcut } : {}),
     ...(isTalkKey(record.talkKey) ? { talkKey: record.talkKey } : {}),
     ...(typeof record.pointShortcut === "boolean" ? { pointShortcut: record.pointShortcut } : {}),
     ...(isPointKey(record.pointKey) ? { pointKey: record.pointKey } : {}),
+    ...(Object.keys(pointChatSize).length ? { pointChatSize } : {}),
     ...(typeof record.screensShared === "boolean" ? { screensShared: record.screensShared } : {}),
-    ...(typeof record.windowFrame === "boolean" ? { windowFrame: record.windowFrame } : {}),
     ...(Object.keys(quickAsks).length ? { quickAsks } : {}) };
 }
 
 /** A record that cannot be written is still kept for this launch. */
-export function createDesktopPrefs({ read, write, frameByDefault = true }) {
+export function createDesktopPrefs({ read, write }) {
   let record = null;
   const current = () => {
     if (record) return record;
@@ -101,6 +107,8 @@ export function createDesktopPrefs({ read, write, frameByDefault = true }) {
     setPointKey(id) {
       if (isPointKey(id)) save({ ...current(), pointKey: id });
     },
+    pointChatSize: () => ({ ...current().pointChatSize }),
+    setPointChatSize(size) { save({ ...current(), pointChatSize: parsePointChatSize(size) }); },
     quickAsksChat(server) {
       const quickAsks = current().quickAsks;
       return quickAsks && Object.hasOwn(quickAsks, server) ? { ...quickAsks[server] } : null;
@@ -109,16 +117,10 @@ export function createDesktopPrefs({ read, write, frameByDefault = true }) {
       const parsed = typeof server === "string" ? parseChat(chat) : null;
       if (parsed) save({ ...current(), quickAsks: { ...current().quickAsks, [server]: parsed } });
     },
-    /** Whether the window draws its own frame: `frameByDefault` until the person turns it on or off. */
-    windowFrame: () => (typeof current().windowFrame === "boolean" ? current().windowFrame : frameByDefault),
-    setWindowFrame(on) {
-      const windowFrame = on !== false;
-      if (current().windowFrame !== windowFrame && (typeof current().windowFrame === "boolean" || windowFrame !== frameByDefault)) save({ ...current(), windowFrame });
-    },
   };
 }
 
-export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page, localConfig = () => null, languageChanged = () => {}, frame = null, systemName = accountFullName, loginName = () => os.userInfo().username }) {
+export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page, localConfig = () => null, languageChanged = () => {}, systemName = accountFullName, loginName = () => os.userInfo().username }) {
   let prefs = given ?? null;
   const store = () => prefs ??= createDesktopPrefs({ read, write });
   const from = (channel, pages, handler) => (event, ...args) => {
@@ -153,14 +155,5 @@ export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page,
     }
     return store().language() === language;
   });
-  // Every page of this desktop's window reads and sets the frame; a server's page sets it only from the person's click,
-  // which the preload checks.
-  const frameState = () => ({ on: store().windowFrame(), restart: Boolean(frame?.restarts) && frame.made() !== null && frame.made() !== store().windowFrame() });
-  ipcMain.handle("window-frame:state", from("window-frame:state", ANY, () => frameState()));
-  ipcMain.handle("window-frame:set", from("window-frame:set", ANY, (_, on) => {
-    store().setWindowFrame(on === true);
-    try { frame?.changed(); } catch {}
-    return frameState();
-  }));
   return null;
 }

@@ -603,8 +603,6 @@ describe("agents-proxy MCP surface", () => {
       "use_secret",
       "request_sign_in",
       "fill_login",
-      "decide",
-      "extract",
       "message_person",
       "tell_me_about",
       "commitment",
@@ -710,10 +708,9 @@ describe("agents-proxy MCP surface", () => {
     const readNames = [
       "set_status", "send_message", "read_file",
       "submit_output", "assignment_status", "list_bots", "get_bot", "usage_limits", "list_documents", "read_design", "list_threads", "read_thread", "list_engines", "list_models",
-      "list_team_setup", "list_team_library", "decide", "extract", "list_devices",
+      "list_team_setup", "list_team_library", "list_devices",
       "session_search", "trigger_info", "list_waits", "skills_list",
     ];
-    const openWorld = new Set(["decide", "extract"]);
     expect(list.result.tools.filter((tool: any) => tool.annotations?.readOnlyHint)
       .map((tool: any) => tool.name)).toEqual(readNames);
     for (const tool of list.result.tools) {
@@ -722,7 +719,7 @@ describe("agents-proxy MCP surface", () => {
           readOnlyHint: true,
           destructiveHint: false,
           idempotentHint: true,
-          openWorldHint: openWorld.has(tool.name),
+          openWorldHint: false,
         });
       } else {
         expect(tool.annotations).toBeUndefined();

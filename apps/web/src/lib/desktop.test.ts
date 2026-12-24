@@ -1,15 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-function capabilities(windowFrame: boolean): DesktopCapabilities {
+function capabilities(label: string): DesktopCapabilities {
   return {
     host: {
       platform: "linux",
-      label: "Ubuntu",
+      label,
       session: "x11",
       packaged: true,
     },
     windowChrome: "native",
-    windowFrame,
     dictation: {
       available: false,
       engine: "none",
@@ -38,10 +37,10 @@ describe("desktop capability cache", () => {
     });
     const desktop = await import("./desktop");
     const pending = desktop.loadDesktopCapabilities();
-    const newer = capabilities(false);
+    const newer = capabilities("newer");
 
     desktop.cacheDesktopCapabilities(newer);
-    resolveInitial(capabilities(true));
+    resolveInitial(capabilities("older"));
 
     await expect(pending).resolves.toBe(newer);
     await expect(desktop.loadDesktopCapabilities()).resolves.toBe(newer);

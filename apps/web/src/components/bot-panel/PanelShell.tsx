@@ -3,12 +3,11 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { botAccentScope } from "@/lib/bot-accent";
 import { EASE_OUT, PANEL_PUSH, SWAP } from "@/lib/motion-presets";
-import { MotionDiv, MotionSpan } from "../ui/SheetMotion";
+import { MotionDiv } from "../ui/SheetMotion";
 import { t } from "@/lib/i18n";
 import type { Bot, BotSettingsSection } from "@/state/store";
 import { Icon } from "../Icon";
 import { OfflineLine, OffWhileOffline } from "../OfflineDevice";
-import { useCaptionChrome } from "../DesktopCapabilities";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { TabBoundary } from "./TabBoundary";
 import { panelTabs, phoneApp, screenViewAllowed } from "@/lib/store-app";
@@ -39,16 +38,14 @@ interface LeftAt { tab: PanelTab; stack: SimplePageId[]; section: BotSettingsSec
 const panelLeftAt = new Map<string, LeftAt>();
 const scrolledTo = new Map<string, number>();
 
-export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, lead, onClose }: {
+export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onClose }: {
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
   linkedSection: BotSettingsSection | null;
   /** Each request to show the bot's computer lands on the Computer tab, even when the panel was already open. */
   computerRequest?: number;
-  lead?: ReactNode;
-  onClose?: () => void;
+  onClose: () => void;
 }) {
-  const { dragProps } = useCaptionChrome();
   const link = usePanelLink();
   const [left] = useState(() => {
     const at = phoneApp() ? undefined : panelLeftAt.get(bot.id);
@@ -273,7 +270,22 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, lea
   );
 
   const pageView = page === null ? null : (
-    <div data-panel-page-view={page} className="pt-1">
+    <div data-panel-page-view={page}>
+      <div className="sticky top-0 z-[1] -mx-4 flex h-11 items-center bg-app px-3">
+        <button
+          type="button"
+          data-panel-back
+          aria-label={t("botPanel.backTo", { place: backLabel })}
+          title={backLabel}
+          onClick={back}
+          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink/[0.66] transition-[background-color,color] duration-[120ms] ease-[ease-out] hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          <Icon name="chevron-left" size={14} />
+        </button>
+        <span data-panel-page-title className="pointer-events-none absolute left-1/2 max-w-[60%] -translate-x-1/2 truncate text-[13px] font-medium leading-[18px]">
+          {t(PAGES[page].title, { name: bot.name })}
+        </span>
+      </div>
       {PAGES[page].intro && <p className="mx-3 mb-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t(PAGES[page].intro, { name: bot.name })}</p>}
       <OfflineLine name={bot.name} />
       <OffWhileOffline>
@@ -320,49 +332,14 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, lea
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       <span id="bot-settings-title" className="sr-only">{bot.name}</span>
-      <div {...dragProps} data-panel-bar className="relative ms-2 flex h-[60px] shrink-0 items-center gap-2 p-3 ps-1">
-        {page === null && lead}
-        {(phone || page === null) && (
-          <span className="ms-auto flex items-center gap-2">
-            <PanelShareMenu bot={bot} />
-          </span>
-        )}
-        {/* the back button fades in with a page and out without one; the title crossfades between pages */}
-        {!phone && (
-          <>
-            <AnimatePresence initial={false}>
-              {page !== null && (
-                <MotionSpan key="back" className="flex shrink-0" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: HEAD_IN }} exit={{ opacity: 0, transition: HEAD_OUT }}>
-                  <button
-                    type="button"
-                    data-panel-back
-                    aria-label={t("botPanel.backTo", { place: backLabel })}
-                    title={backLabel}
-                    onClick={back}
-                    className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink/[0.66] transition-[background-color,color] duration-[120ms] ease-[ease-out] hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                  >
-                    <Icon name="chevron-left" size={14} />
-                  </button>
-                </MotionSpan>
-              )}
-            </AnimatePresence>
-            <AnimatePresence initial={false}>
-              {page !== null && (
-                <MotionSpan key={page} data-panel-page-title className="pointer-events-none absolute left-1/2 top-1/2 max-w-[60%] -translate-x-1/2 -translate-y-1/2 truncate text-[13px] font-medium leading-[18px]"
-                  initial={{ opacity: 0 }} animate={{ opacity: 1, transition: HEAD_IN }} exit={{ opacity: 0, transition: HEAD_OUT }}>
-                  {t(PAGES[page].title, { name: bot.name })}
-                </MotionSpan>
-              )}
-            </AnimatePresence>
-            {page !== null && <span className="ms-auto" />}
-          </>
-        )}
-        {onClose && (
+      {phone && (
+        <div data-panel-bar className="relative ms-2 flex h-[60px] shrink-0 items-center justify-end gap-2 p-3 ps-1">
+          <PanelShareMenu bot={bot} />
           <button type="button" onClick={onClose} aria-label={t("botPanel.closePanel")} title={t("botPanel.closePanel")} className={roundButtonCls}>
             <Icon name="close" size={16} />
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {phone ? (
@@ -444,8 +421,6 @@ function PhonePanelStack({ stack, index, bot, derived, onOpen, onPopTo, editingI
   );
 }
 
-const HEAD_IN = { duration: 0.15, ease: EASE_OUT } as const;
-const HEAD_OUT = { duration: 0.12, ease: EASE_OUT } as const;
 const AVATAR_SCRIM_IN = { duration: 0.16, ease: EASE_OUT } as const;
 const AVATAR_POP_IN = { type: "spring", stiffness: 520, damping: 36, mass: 0.85, opacity: { duration: 0.15, ease: EASE_OUT } } as const;
 const AVATAR_POP_OUT = { duration: 0.13, ease: EASE_OUT } as const;

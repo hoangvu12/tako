@@ -19,27 +19,26 @@ import { proactiveOwner } from "./proactive-owner.ts";
 import { localMinute } from "./proactive-prefs.ts";
 import { CHECKS_FILE } from "./routine-checks.ts";
 
-// Dusk owns the proactive side: the "Keep an eye on my day" routine, the brief and the add-a-key suggestion. Each
-// `start()` reads the store, the routines and the proactive files from disk, as the server does when it starts.
 const selection = () => ({ instanceId: "claude", model: "claude-sonnet-5" });
 const ada: EmailHeader = { id: "m1", threadId: "t1", at: 0, from: "Ada <ada@x.test>", subject: "Q3 numbers", preview: "Can you send them?" };
 const OWNER = { person: "p_owner0000000000000000", name: "Amit" };
 
 function start(options: { frozen?: boolean } = {}) {
   const store = new Store(selection);
+  const { reads, google } = googleReads({ bot: (id) => store.bot(id) });
   const notified: Notification[] = [];
   let routines: RoutineManager | null = null;
   const proactive = createProactive({
-    store, cfg: {} as AppConfig, dataDir: DATA_DIR, frozen: () => options.frozen ?? false, routines: () => routines, cloud: false,
-    reads: googleReads({ bot: (id) => store.bot(id) }).reads,
+    store, cfg: {} as AppConfig, dataDir: DATA_DIR, frozen: () => options.frozen ?? false, routines: () => routines,
+    reads,
     registry: { get: () => ({ driverKind: "claudeAgent", adapter: {} as never }) },
     mainThread: (botId) => store.bot(botId)?.threadId, threadBusy: () => false, notify: (notification) => { if (notification) notified.push(notification); },
-    engineName: () => "Claude", needsYou: () => [], hostTimeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {},
+    engineName: () => "Claude", needsYou: () => [], timeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {},
   });
   routines = new RoutineManager({ file: join(DATA_DIR, "routines.json"), botState: () => "ready", createTask: () => ({ threadId: "t" }), startTurn: async () => {}, checks: proactive.checks });
   const manager = routines;
   return {
-    store, proactive, routines: manager, notified,
+    store, proactive, routines: manager, notified, google,
     briefing: () => manager.listRoutines().filter((routine) => routine.deliver === "brief"),
     on: () => manager.listRoutines().filter((routine) => routine.deliver === "brief" && routine.enabled),
   };
@@ -61,6 +60,14 @@ const watchRun = (routine: Routine, fields: Partial<RoutineRun>): RoutineRun => 
 async function turnOn(place: ReturnType<typeof start>): Promise<Routine> {
   expect(await place.proactive.ensureWatch()).toBeTruthy();
   return place.briefing().find((routine) => routine.name === WATCH_NAME)!;
+}
+
+async function findsImportant(place: ReturnType<typeof start>, watch: Routine, email: EmailHeader, why: string, needsReply: boolean): Promise<void> {
+  place.google.mails = [{ ...email, at: Date.now(), snippet: email.preview }];
+  const { run } = await place.proactive.checks.check(watch, { manual: true });
+  const { threadId } = place.store.createTask(watch.botId!, WATCH_NAME, false)!;
+  place.store.appendMessage(threadId, { role: "bot", kind: "text", text: JSON.stringify({ important: [{ id: email.id, why, needsReply }], prep: [] }), turnId: "turn-1" });
+  await place.proactive.brief.consume(watchRun(watch, { checkKey: run!.key, threadId }), "turn-1");
 }
 
 /** An install from before Dusk owned the watch: its Chief made it, and Dusk joined later. */
@@ -102,7 +109,7 @@ describe("Dusk keeps an eye on the day", () => {
 
   it("on an existing install, the Chief's watch moves to Dusk once, exactly as the person left it", async () => {
     const { first, clive, watch } = await existingInstall();
-    await first.proactive.brief.report({ routine: watch, at: Date.now(), picked: [{ email: ada, why: "Ada needs the numbers.", needsReply: true }] });
+    await findsImportant(first, watch, ada, "Ada needs the numbers.", true);
     expect(briefCards(first.store, clive)).toHaveLength(1);
     first.routines.update(watch.id, { prompt: "Watch for Ada.", enabled: false });
     const checksState = JSON.stringify({ version: 1, routines: { [watch.id]: { mailCursor: 1_000, judged: ["m0", "m1"], runsCursor: 2_000 } } });
@@ -147,7 +154,7 @@ describe("Dusk keeps an eye on the day", () => {
 
   it("finishes a handover a restart cut short, without a second watch", async () => {
     const { first, clive, watch } = await existingInstall();
-    await first.proactive.brief.report({ routine: watch, at: Date.now(), picked: [{ email: ada, why: "Ada needs the numbers.", needsReply: true }] });
+    await findsImportant(first, watch, ada, "Ada needs the numbers.", true);
     expect(json(BRIEF_FILE).home.botId).toBe(clive.id);
     const maus = ensureDefaultBot(first.store, { dataDir: DATA_DIR })!;
     // The routine was moved, and the server stopped before the brief and watch.json followed.
@@ -208,26 +215,23 @@ describe("Dusk keeps an eye on the day", () => {
     expect(frozen.briefing().map((routine) => routine.botId)).toEqual([clive.id]);
   });
 
-  it("posts the brief, its notification, the presence answer and the add-a-key card to Dusk hidden from the sidebar", async () => {
+  it("posts the brief, its notification and the presence answer to Dusk hidden from the sidebar", async () => {
     const { first, clive, watch } = await existingInstall();
-    await first.proactive.brief.report({ routine: watch, at: Date.now(), picked: [{ email: { ...ada, id: "m0" }, why: "Earlier today.", needsReply: false }] });
+    await findsImportant(first, watch, { ...ada, id: "m0" }, "Earlier today.", false);
     expect(briefCards(first.store, clive)).toHaveLength(1);
     const maus = ensureDefaultBot(first.store, { dataDir: DATA_DIR })!;
     first.store.patchBot(maus.id, { sidebarHidden: true, welcomed: true });
     const after = start();
     await after.proactive.ensureWatch();
     const moved = after.briefing()[0]!;
-    await after.proactive.brief.report({ routine: moved, at: Date.now(), picked: [{ email: ada, why: "Ada needs the numbers.", needsReply: true }] });
+    await findsImportant(after, moved, ada, "Ada needs the numbers.", true);
     const hidden = after.store.bot(maus.id)!;
     expect(hidden.sidebarHidden).toBe(true);
     expect(briefCards(after.store, hidden)).toHaveLength(1);
     expect(briefCards(after.store, hidden)[0]!.text).toContain("Tell me if you'd like me to stop, or what to watch for.");
     expect(briefCards(after.store, after.store.bot(clive.id)!), "today's earlier card stays with the Chief").toHaveLength(1);
     expect(after.notified.at(-1)).toMatchObject({ kind: "brief", botId: maus.id, threadId: hidden.threadId });
-    expect(await after.proactive.brief.active("desktop", "UTC")).toMatchObject({ open: { botId: maus.id, threadId: hidden.threadId } });
-    await after.proactive.checks.check(moved, { manual: true });
-    expect(after.store.messagesFor(hidden.threadId).filter((message) => message.setupSuggestion?.kind === "helperKey")).toHaveLength(1);
-    expect(after.store.messagesFor(clive.threadId).filter((message) => message.setupSuggestion?.kind === "helperKey")).toEqual([]);
+    expect(await after.proactive.brief.active("desktop")).toMatchObject({ open: { botId: maus.id, threadId: hidden.threadId } });
     expect(watch.id).toBe(moved.id);
   });
 
@@ -238,7 +242,7 @@ describe("Dusk keeps an eye on the day", () => {
     const watch = await turnOn(place);
     expect(place.proactive.prefs.rule("quiet", "00:00 to 23:59", "person")).toBe("saved");
     const quiet = localMinute(Date.now(), "UTC") < 23 * 60 + 59;
-    await place.proactive.brief.report({ routine: watch, at: Date.now(), picked: [{ email: ada, why: "Ada needs the numbers.", needsReply: true }] });
+    await findsImportant(place, watch, ada, "Ada needs the numbers.", true);
     const owner = proactiveOwner(place.store)!;
     expect(briefCards(place.store, owner)).toHaveLength(1);
     expect(place.notified.filter((one) => one.kind === "brief")).toHaveLength(quiet ? 0 : 1);

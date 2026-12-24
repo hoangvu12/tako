@@ -5,6 +5,7 @@ import { dirname, join, relative } from "node:path";
 import { writeFileAtomic } from "./atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
 import { parseGeneral } from "./general-memory.ts";
+import { localDay } from "./local-time.ts";
 import { factIdentity, isExpired, parseMemoryEntries, RULE_PREFIX, standingRule } from "./memory-entries.ts";
 import { factsOf, syncWorkspaceFacts } from "./memory-facts.ts";
 import {
@@ -296,7 +297,7 @@ export function applyProfileImport(plan: ReturnType<typeof planProfileImport>, a
   return { ok: true, report };
 }
 
-const entryLine = (fact: StoredFact) => `- ${new Date(fact.learnedAt).toISOString().slice(0, 10)} · ${fact.type === "behavior" ? RULE_PREFIX : ""}${fact.text}`;
+const entryLine = (fact: StoredFact) => `- ${localDay(fact.learnedAt)} · ${fact.type === "behavior" ? RULE_PREFIX : ""}${fact.text}`;
 
 function legacyTopicFor(fact: StoredFact): string {
   const slug = (fact.name ?? fact.type).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "notes";
@@ -318,7 +319,7 @@ export function restoreLegacy(scope: Scope, deps: { dataDir: string; sealer: Sea
   const writes = changes.filter((change) => change.op === "write");
   const forgets = changes.filter((change) => change.op === "forget");
   for (const { fact } of writes) {
-    if (fact.type === "user_profile") about = `${about ?? ""}${about && !about.endsWith("\n") ? "\n" : ""}- ${new Date(fact.learnedAt).toISOString().slice(0, 10)} · learned by ${fact.writer ?? "a bot"} · ${fact.text}\n`;
+    if (fact.type === "user_profile") about = `${about ?? ""}${about && !about.endsWith("\n") ? "\n" : ""}- ${localDay(fact.learnedAt)} · learned by ${fact.writer ?? "a bot"} · ${fact.text}\n`;
     else if (fact.type === "behavior") {
       append("MEMORY.md", entryLine(fact), null);
       rules.push({ ident: factIdentity(RULE_PREFIX + fact.text), message_id: "restored", created_at: fact.learnedAt });

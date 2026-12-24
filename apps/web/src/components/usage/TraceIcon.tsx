@@ -8,7 +8,7 @@ import type { Bot } from "@/state/store";
 import type { TraceToolIcon } from "../../../../../packages/shared/usage-trace";
 import { BotAvatar } from "../Avatar";
 import { loadAppCards } from "../bot-settings/useBotApps";
-import { ServiceIcon, type AppCard } from "../ServiceIcon";
+import { ServiceTile, type AppCard } from "../ServiceIcon";
 
 const ICONS: Record<Exclude<TraceToolIcon, "app">, GlyphIcon> = {
   search: Search, web: Globe, browser: Globe, computer: Monitor, phone: Smartphone, files: FileText, terminal: SquareTerminal,
@@ -45,7 +45,7 @@ export function ToolIcon({ icon, app, catalog, error = false }: { icon: TraceToo
     const card = catalog.get(app);
     return (
       <span className={BOX}>
-        <ServiceIcon key={`${card?.logo}:${card?.domain}`} card={{ logo: card?.logo ?? null, domain: card?.domain ?? null, label: card?.label ?? app }} className="size-4 rounded-[4px]" />
+        <ServiceTile card={{ logo: card?.logo, domain: card?.domain, label: card?.label ?? app }} size={16} />
       </span>
     );
   }

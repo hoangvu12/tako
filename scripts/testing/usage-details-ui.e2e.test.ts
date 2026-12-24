@@ -101,14 +101,14 @@ if (!enabled) console.log("skipping usage details UI: set DUSK_UI_E2E=1 to insta
       if (phone) await ui("press", "--keys", "Escape");
     }
 
-    // Usage in that menu opens Settings at Usage & billing.
+    // Usage in that menu opens Settings at Usage.
     await viewport(390);
     await ui("click", "--name", "More");
     const snapshot = await ui("snapshot", "--interactive");
     const usage = Object.entries(snapshot.refs as Record<string, { name: string; role: string }>).find(([, entry]) => entry.role === "menuitem" && entry.name.startsWith("Usage"))!;
     await ui("click", "--ref", `@${usage[0]}`);
     await expect.poll(async () => (await ui("snapshot")).snapshot as string, { timeout: 10_000 }).toContain('dialog "Settings"');
-    expect(await evaluate("[...document.querySelectorAll('[role=dialog] h2')].some(heading => heading.textContent.trim() === 'Usage & billing')")).toBe(true);
+    expect(await evaluate("[...document.querySelectorAll('[role=dialog] h2')].some(heading => heading.textContent.trim() === 'Usage')")).toBe(true);
     await ui("screenshot", "--out", `${handle.logPath}.settings-390.png`);
     await ui("press", "--keys", "Escape");
     await expect.poll(() => evaluate("Boolean(document.querySelector('[role=dialog]'))")).toBe(false);
@@ -162,7 +162,7 @@ if (!enabled) console.log("skipping usage details UI: set DUSK_UI_E2E=1 to insta
       expect(layout.menu.left).toBeGreaterThanOrEqual(0);
       expect(layout.menu.right).toBeLessThanOrEqual(width);
       expect(layout.menu.bottom).toBeLessThanOrEqual(900);
-      expect(layout.items).toEqual(["duplicate", "copy", "download", "usage"]);
+      expect(layout.items).toEqual(["copy", "download", "usage"]);
       expect(layout.usage).toContain("$0.01");
       geometry.push(layout);
       await ui("screenshot", "--out", `${handle.logPath}.panel-menu-${width}.png`);
@@ -185,14 +185,14 @@ if (!enabled) console.log("skipping usage details UI: set DUSK_UI_E2E=1 to insta
     await ui("press", "--keys", "Escape");
     await expect.poll(menuOpen).toBe(false);
 
-    // Usage opens Settings at Usage & billing.
+    // Usage opens Settings at Usage.
     await openPanelMenu(ui, "Pepper");
     await clickByName(ui, /^Usage/, "menuitem");
     await expect.poll(async () => (await ui("snapshot")).snapshot as string, { timeout: 10_000 }).toContain('dialog "Settings"');
-    expect(await evaluate("[...document.querySelectorAll('[role=dialog] h2')].some(heading => heading.textContent.trim() === 'Usage & billing')")).toBe(true);
+    expect(await evaluate("[...document.querySelectorAll('[role=dialog] h2')].some(heading => heading.textContent.trim() === 'Usage')")).toBe(true);
     await ui("screenshot", "--out", `${handle.logPath}.settings-1100.png`);
     await ui("press", "--keys", "Escape");
-    await expect.poll(() => evaluate("[...document.querySelectorAll('[role=dialog] h2')].some(heading => heading.textContent.trim() === 'Usage & billing')")).toBe(false);
+    await expect.poll(() => evaluate("[...document.querySelectorAll('[role=dialog] h2')].some(heading => heading.textContent.trim() === 'Usage')")).toBe(false);
 
     const consoleResult = await ui("console");
     expect((consoleResult.messages ?? []).filter((row: { type?: string }) => row.type === "error")).toEqual([]);

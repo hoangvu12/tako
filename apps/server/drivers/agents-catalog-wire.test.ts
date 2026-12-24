@@ -85,7 +85,7 @@ const BUDGET_BASELINE: Record<string, number> = {
   "default+dusk": 89016,
   "skills+voice+dusk": 92739,
   "default+no-computer-pick": 86743,
-  "default+opened": 67012,
+  "default+opened": 64939,
 };
 
 const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';

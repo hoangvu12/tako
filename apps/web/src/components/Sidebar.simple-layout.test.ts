@@ -33,7 +33,7 @@ vi.mock("./MenuMotion", () => ({
 }));
 vi.mock("./DesktopCapabilities", async () => {
   const { initialDesktopCapabilities } = await import("@/lib/desktop");
-  return { useDesktopCapabilities: () => ({ capabilities: initialDesktopCapabilities() }), windowFramed: () => false };
+  return { useDesktopCapabilities: () => ({ capabilities: initialDesktopCapabilities() }) };
 });
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
@@ -49,8 +49,6 @@ import { SidebarResizeHandle } from "./SidebarResizeHandle";
 import { SidebarTileGrid } from "./SidebarTiles";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
-import { SidebarSearchPill, SidebarSearchToggle } from "./SidebarSimpleTop";
-import { SidebarRailSeparator, SimpleRailFooter } from "./SidebarSimpleRail";
 
 const bot = (id: string, extra: Partial<Bot> = {}): Bot => ({
   id, threadId: `${id}-thread`, name: id, title: "", description: "", notifications: true,
@@ -67,7 +65,7 @@ function nodes(value: ReactNode): ReactElement<Props>[] {
 function render() {
   fixture.index = 0;
   fixture.effects = [];
-  const root = Sidebar({ open: false, onClose: () => {} }) as ReactElement<Props>;
+  const root = Sidebar({ beside: 300, open: false, onClose: () => {} }) as ReactElement<Props>;
   return { root, tree: [root, ...nodes(root.props.children)] };
 }
 const sectionOrder = (tree: ReactElement<Props>[]) => tree.map((node) => node.props["data-sidebar-section-id"]).filter(Boolean);
@@ -237,13 +235,11 @@ describe("Simple-mode sidebar layout", () => {
     expect(headers(tree)).toEqual([]);
   });
 
-  it("opens the search palette from the round search button, as grok's Search does, with no pill in the sidebar", () => {
-    const toggle = () => render().tree.find((node) => node.type === SidebarSearchToggle)!.props as Parameters<typeof SidebarSearchToggle>[0];
+  it("opens the search palette from the round search button, as grok's Search does, with the list as it was", () => {
     const opened = vi.fn();
     window.addEventListener("dusk:open-command-palette", opened);
-    toggle().onToggle();
+    (render().tree.find((node) => node.props["aria-label"] === "Search")!.props.onClick as () => void)();
     expect(opened).toHaveBeenCalledOnce();
-    expect(render().tree.some((node) => node.type === SidebarSearchPill)).toBe(false);
     expect(listedBots(render().tree)).toHaveLength(3);
   });
 
@@ -265,23 +261,16 @@ describe("Simple-mode sidebar layout", () => {
     expect(sectionOrder(tree)).toEqual([userSectionId("Work"), BOTS_SECTION_ID]);
     expect(listedBots(tree)).toEqual(["dodo", "atlas", "bea"]);
     expect(headers(tree)).toEqual([]);
-    expect(tree.filter((node) => node.type === SidebarRailSeparator)).toHaveLength(1);
-    expect(tree.some((node) => node.type === SidebarSearchToggle)).toBe(false);
+    expect(tree.filter((node) => node.props["data-sidebar-rail-separator"] !== undefined)).toHaveLength(1);
     expect(edge(tree)?.avatars, "the rail keeps its edge, to drag it open again").toBe(true);
     expect(edge(tree)?.avatarsWidth).toBe(80);
-    expect(tree.some((node) => node.props["data-sidebar-top-buttons"] !== undefined)).toBe(false);
   });
 
-  it("puts the same + menu at the foot of the rail, opening upward, and dragging its edge out opens it again", () => {
+  it("keeps the same + menu on the rail, opening beside it, and dragging its edge out opens it again", () => {
     setSidebarDensity("icons");
-    const plusSlot = () => render().tree.find((node) => node.type === SimpleRailFooter)!.props.plus as ReactElement<Props>;
-    const top = () => nodes(plusSlot());
+    const top = () => render().tree;
     const plus = () => top().find((node) => node.type === "button" && node.props["aria-label"] === "New or share")!;
-    expect(plus().props.className).toEqual(expect.stringContaining("size-10"));
     (plus().props.onClick as () => void)();
-    const menu = top().find((node) => /\bmin-w-\[200px\]/.test(node.props.className ?? ""))!;
-    expect(menu.props.className).toEqual(expect.stringContaining("left-full bottom-0"));
-    expect(menu.props.className).toEqual(expect.stringContaining("rounded-[var(--radius-menu)]"));
     const item = (label: string) => top().find((node) => node.type === "button" && nodes(node.props.children).concat(node).some((part) => Children.toArray(part.props.children).includes(label)));
     expect(item("Create department"), "Simple makes a department from its bots, by dragging one onto another or from a bot's menu").toBeUndefined();
     expect(item("New chat"), "a new conversation starts from the bot panel").toBeUndefined();
@@ -289,23 +278,12 @@ describe("Simple-mode sidebar layout", () => {
     expect(item("Templates")).toBeDefined();
     edge(render().tree)!.onAvatars(false);
     expect(fixture.storage.get(SIDEBAR_DENSITY_KEY)).toBe("comfortable");
-    expect(render().tree.some((node) => node.type === SimpleRailFooter)).toBe(false);
   });
 
-  it("New Bot makes a bot at once in both modes, Chief of Staff or not: Simple's + is grok's New Bot, Advanced keeps its menu", () => {
-    fixture.state = { ...fixture.state, bots: [bot("atlas", { chiefOfStaff: true }), bot("bea")] };
-    const plus = render().tree.find((node) => node.type === "button" && node.props["aria-label"] === "New bot")!;
-    expect(plus.props.title).toBe("New bot");
-    (plus.props.onClick as () => void)();
+  it("New bot in the + menu makes a bot at once", () => {
+    const button = (label: string) => render().tree.find((node) => node.type === "button" && (node.props["aria-label"] === label || nodes(node.props.children).concat(node).some((part) => Children.toArray(part.props.children).includes(label))))!;
+    (button("New or share").props.onClick as () => void)();
+    (button("New bot").props.onClick as () => void)();
     expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([{ type: "newBot" }]);
-    fixture.dispatch.mockClear();
-    fixture.values = [];
-  });
-
-  it("keeps no search button on the rail", () => {
-    setSidebarDensity("icons");
-    const searchButton = (tree: ReactElement<Props>[]) => tree.some((node) => node.type === "button" && node.props["aria-label"] === "Search bots and messages");
-    expect(searchButton(render().tree)).toBe(false);
-    expect(render().tree.some((node) => node.type === SimpleRailFooter)).toBe(true);
   });
 });

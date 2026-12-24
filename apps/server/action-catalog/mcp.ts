@@ -30,7 +30,7 @@ export const MCP: readonly Action[] = [
   action("connector.accounts", "GET /api/connectors/accounts", "See connected app accounts", {}, { risk: "everyday" }),
   action("connector.disconnect", "DELETE /api/connectors/accounts/:accountId", "Disconnect an app account", {}, { risk: "approval" }),
   action("connector.account-choices", "GET /api/connectors/account-choices", "See default app accounts", {}, { risk: "everyday" }),
-  action("connector.set-account-choice", "PUT /api/connectors/:slug/account-choice", "Pick the default account for an app", { accountId: z.string().nullable(), botId: z.string().optional() }, { risk: "approval" }),
+  action("connector.set-account-choice", "PUT /api/connectors/:slug/account-choice", "Pick the account an app's new bots use, or one bot's", { accountId: z.string().nullable(), botId: z.string().optional() }, { risk: "approval" }),
   action("app-token.connect", "POST /api/app-tokens/:app", "Connect an app with a personal token", { token: z.string() }, { risk: "approval", personOnly: "Connect apps → the app" }),
   action("app-token.device-start", "POST /api/app-tokens/:app/device", "Connect an app by device code", {}, { risk: "approval" }),
   action("app-token.device-poll", "GET /api/app-tokens/device/:handle", "Check a device-code sign-in", {}, { risk: "approval" }),

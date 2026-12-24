@@ -3,6 +3,7 @@ import { ExternalLink } from "../icons";
 import { t } from "@/lib/i18n";
 import { openExternalLink } from "@/lib/app-links";
 import { CodexMark } from "./ProviderIcons";
+import { WindowCaptionButtons } from "./WindowCaptionButtons";
 
 export const CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage";
 
@@ -44,6 +45,7 @@ export function ChatGptPlanStatus({ instanceId, welcome = true }: { instanceId: 
       <form method="dialog" onSubmit={(event) => { event.preventDefault(); dismiss(); }}>
         <button type="submit" className="mt-5 w-full rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-app">{t("onboarding.spot.gotIt")}</button>
       </form>
+      <WindowCaptionButtons />
     </dialog>}
   </>;
 }

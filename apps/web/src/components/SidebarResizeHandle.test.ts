@@ -70,18 +70,14 @@ describe("a drag of the sidebar's edge", () => {
     await mount();
     await pointer("pointerdown", 320);
     expect(edge().getAttribute("data-sidebar-resize"), "the edge is marked while it is dragged").toBe("dragging");
-    expect(document.body.style.cursor, "the whole page shows the resize cursor").toBe("col-resize");
-    expect(document.body.style.userSelect).toBe("none");
     await pointer("pointermove", 260);
     expect(width()).toBe("260px");
     await pointer("pointermove", 100);
     expect(seen).toEqual([true]);
     expect(width(), "back to the width it had").toBe("320px");
-    await pointer("pointerup", 100);
+    await pointer("lostpointercapture", 100);
     expect(localStorage.getItem(SIDEBAR_WIDTH_KEY)).toBe("320");
     expect(edge().getAttribute("data-sidebar-resize")).toBe("");
-    expect(document.body.style.cursor, "and lets it go when the drag ends").toBe("");
-    expect(document.body.style.userSelect).toBe("");
   });
 
   it("out of the column of avatars, opens the sidebar at its last width, then follows the pointer past that edge, and keeps where it is left", async () => {
@@ -98,7 +94,7 @@ describe("a drag of the sidebar's edge", () => {
     expect(width(), "the pointer hasn't reached the open sidebar's edge").toBe("300px");
     await pointer("pointermove", 340);
     expect(width()).toBe("340px");
-    await pointer("pointerup", 340);
+    await pointer("lostpointercapture", 340);
     expect(localStorage.getItem(SIDEBAR_WIDTH_KEY)).toBe("340");
   });
 
@@ -110,7 +106,7 @@ describe("a drag of the sidebar's edge", () => {
     await pointer("pointermove", 220);
     expect(seen).toEqual([true, false]);
     expect(width()).toBe("320px");
-    await pointer("pointerup", 220);
+    await pointer("lostpointercapture", 220);
     expect(localStorage.getItem(SIDEBAR_WIDTH_KEY)).toBe("320");
   });
 
@@ -119,7 +115,7 @@ describe("a drag of the sidebar's edge", () => {
     await mount();
     await pointer("pointerdown", 320);
     await pointer("pointermove", 280);
-    await pointer("pointerup", 280);
+    await pointer("lostpointercapture", 280);
     expect(seen).toEqual([]);
     expect(localStorage.getItem(SIDEBAR_WIDTH_KEY)).toBe("280");
   });

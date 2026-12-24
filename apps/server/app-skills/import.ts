@@ -37,15 +37,18 @@ const importedFromThere = (one: AppSkill, found: Found) => one.origins.some((ori
 const sameTextAndName = (one: AppSkill, found: Found) => one.revision === found.revision && one.name.startsWith(found.name);
 
 const isNews = (skill: AppSkill, origin: SkillOrigin, revision: string | null | undefined) => Boolean(revision) && revision !== origin.importedRevision && revision !== skill.revision;
+const asImported = ({ device, path, importedRevision }: SkillOrigin) => `${device}\0${path}\0${importedRevision}`;
 const changedHere = (skill: AppSkill) => !skill.origins.some((origin) => origin.importedRevision === skill.revision);
 
 export interface SkillImportDeps {
   link: Pick<DeviceLink, "id" | "devices" | "call" | "handle">;
   machine?(): SetupMachine;
 }
+type SkillUpdates = Map<string, NonNullable<AppSkillWire["update"]>>;
 export type UpdateRefusal = { error: string; changedHere?: true };
 
 export function createSkillImport({ link, machine: machineNow = thisMachine }: SkillImportDeps) {
+  const lastRead = new Map<string, string | null | undefined>();
   const online = () => [link.id, ...link.devices().filter((device) => !device.self && device.online).map((device) => device.id)];
 
   function foundHere(): Found[] {
@@ -70,6 +73,14 @@ export function createSkillImport({ link, machine: machineNow = thisMachine }: S
   async function original({ device, app, path }: Place & { device: string }): Promise<Original | null> {
     if (device === link.id) return originalsHere([{ app, path }])[0]!;
     return link.call(device, originalRoute, { app, path }).catch(() => null);
+  }
+
+  function knownUpdates(): SkillUpdates {
+    const devices = online();
+    return new Map(appSkills().flatMap((skill) => {
+      const origin = skill.origins.find((one) => devices.includes(one.device) && isNews(skill, one, lastRead.get(asImported(one))));
+      return origin ? [[skill.id, { app: origin.app, changedHere: changedHere(skill) }]] : [];
+    }));
   }
 
   link.handle(foundRoute, async () => ({ skills: foundHere() }));
@@ -102,19 +113,18 @@ export function createSkillImport({ link, machine: machineNow = thisMachine }: S
       return { skills, failed, filesLeftOut };
     },
 
-    async updates(): Promise<Map<string, NonNullable<AppSkillWire["update"]>>> {
-      const held = appSkills(), changed = new Set<SkillOrigin>();
+    knownUpdates,
+
+    async updates(): Promise<SkillUpdates> {
+      const origins = appSkills().flatMap((skill) => skill.origins);
       await Promise.all(online().map(async (device) => {
-        const there = held.flatMap((skill) => skill.origins.filter((origin) => origin.device === device).map((origin) => ({ skill, origin })));
+        const there = origins.filter((origin) => origin.device === device);
         if (!there.length) return;
-        const places = there.map(({ origin: { app, path } }) => ({ app, path }));
-        const revisions = device === link.id ? originalRevisionsHere(places) : (await link.call(device, revisionsRoute, { places }, { timeoutMs: ANSWER_MS }).catch(() => null))?.revisions ?? [];
-        there.forEach(({ skill, origin }, at) => { if (isNews(skill, origin, revisions[at])) changed.add(origin); });
+        const places = there.map(({ app, path }) => ({ app, path }));
+        const revisions = device === link.id ? originalRevisionsHere(places) : (await link.call(device, revisionsRoute, { places }, { timeoutMs: ANSWER_MS }).catch(() => null))?.revisions;
+        if (revisions) there.forEach((origin, at) => lastRead.set(asImported(origin), revisions[at]));
       }));
-      return new Map(held.flatMap((skill) => {
-        const origin = skill.origins.find((one) => changed.has(one));
-        return origin ? [[skill.id, { app: origin.app, changedHere: changedHere(skill) }]] : [];
-      }));
+      return knownUpdates();
     },
 
     async update(id: string, evenIfChanged = false): Promise<AppSkill | UpdateRefusal> {

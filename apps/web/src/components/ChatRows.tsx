@@ -63,7 +63,7 @@ import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { unreadMessageIds } from "@/lib/unread-divider";
 import { type TranscriptLookups } from "@/lib/transcript-derivations"; import { DaySeparator } from "./DaySeparator";
 import { withoutCitationMarkers } from "@/lib/citations";
-import { splitReplyBlocks } from "@/lib/formatted-reply";
+import { splitReplyBlocks, type ReplyBlock } from "@/lib/formatted-reply"; import { usePullRequestCards } from "@/lib/pull-requests"; import { PullRequestBlock } from "./PullRequestCard";
 import { otherSpeaker } from "@/lib/own-profile";
 import { SettledChangeEvent, showsSettledChange } from "./ApprovalCard";
 import { emojiOnly, EMOJI_ONLY_TEXT, joinedCorners, needsStamp, quietRow, simpleRowLayout, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_BUBBLE_TEXT, SIMPLE_STACKED, SIMPLE_USER_BUBBLE, type BubbleJoin } from "./chat-bubble";
@@ -179,10 +179,10 @@ const Bubble = memo(function Bubble({
   );
   const join: BubbleJoin = { above: joinAbove, below: joinBelow };
   const fresh = !emerging && message.at > openedAt && !isSettledRow(message.id);
-  const reply = useReplySegments(conversational && !user && !peer && !replyTarget && message.kind === "text", text);
+  const cards = usePullRequestCards(user || peer ? "" : text, threadId), reply = useReplySegments(conversational && !user && !peer && !replyTarget && message.kind === "text", text, cards);
   const split = reply.segments.length > 1;
-  const blocks = useMemo(() => !user && !peer && !split && text ? splitReplyBlocks(text) : null, [user, peer, split, text]);
-  const tabled = Boolean(blocks?.some((block) => block.kind === "table"));
+  const blocks = useMemo(() => !user && !peer && !split && text ? splitReplyBlocks(text, cards) : null, [user, peer, split, text, cards]);
+  const lifted = Boolean(blocks?.some((block) => block.kind !== "prose"));
   const webhookView = user ? webhookMessageView(text) : null;
   const cited = user && !webhookView ? withoutCitationMarkers(text) : text;
   const attachments = user && !webhookView ? splitTranscriptAttachments(cited) : null;
@@ -220,11 +220,11 @@ const Bubble = memo(function Bubble({
     );
   }
 
-  const mediaSplit = Boolean(!user && !split && !tabled && text.trim() && (voiceNotes.length > 0 || generatedPaths.length + linkedFiles.length > 0 || (group && group.images.length + group.files.length > 0)));
-  const bigEmoji = !webhookView && !replyTarget && !hasAttachments && !split && !tabled && !mediaSplit && !collapsible && emojiOnly(visibleText);
+  const mediaSplit = Boolean(!user && !split && !lifted && text.trim() && (voiceNotes.length > 0 || generatedPaths.length + linkedFiles.length > 0 || (group && group.images.length + group.files.length > 0)));
+  const bigEmoji = !webhookView && !replyTarget && !hasAttachments && !split && !lifted && !mediaSplit && !collapsible && emojiOnly(visibleText);
   const floatReactions = Boolean(message.reactions?.length && !split && !attachmentsOnly && !webhookView);
   const mediaReactions = floatReactions && mediaSplit;
-  const reactionsOnBubble = floatReactions && !mediaSplit && !tabled;
+  const reactionsOnBubble = floatReactions && !mediaSplit && !lifted;
   const mediaChips = mediaReactions && <ReactionChips float threadId={threadId} message={message} bots={bots} align="start" canReact={canReact} />;
   const togglePin = () =>
     dispatch({ type: "updateTask", botId, threadId, patch: { pinnedMessageId: pinned ? "" : message.id } });
@@ -235,6 +235,9 @@ const Bubble = memo(function Bubble({
       {text && speaking && <SpeakButton text={text} botId={botId} messageId={message.id} voiceId={voiceId} tts={tts} localVoice={localVoice} className={cn(messageActionClass, "text-accent")} />}
     </MessageActions>
   );
+
+  const drawBlock = (block: ReplyBlock) => block.kind === "pull" ? <PullRequestBlock address={block.pull} message={{ threadId, messageId: message.id }} />
+    : <ChatMarkdown text={block.text} sourceStart={block.start} mentionPeers={mentionPeers} mentionPerson={mentionPerson} message={{ threadId, messageId: message.id }} delivered={group?.delivered} />;
 
   return (
     <div {...{ [MESSAGE_ROW]: "", ...(entrance ? { [OWN_ENTRANCE]: "" } : {}) }} data-sent-at={message.at || undefined} data-arrival={fresh ? (user ? "end" : "start") : undefined} className={cn("group relative flex w-full flex-col", (reactionsOnBubble || (mediaReactions && !group)) && "pt-[26px]", user ? "items-end" : "items-start", join?.above && SIMPLE_STACKED)}>
@@ -262,22 +265,22 @@ const Bubble = memo(function Bubble({
           ref={(el) => { own.current.bubble = el; }}
           data-chat-bubble="simple"
           className={cn(
-            tabled ? "w-full" : "w-fit",
-            !tabled && SIMPLE_BUBBLE_MAX,
+            lifted || cards.size > 0 ? "w-full" : "w-fit",
+            !lifted && SIMPLE_BUBBLE_MAX,
             emerging && "turn-answer",
             bigEmoji
               ? EMOJI_ONLY_TEXT
               : user && webhookView
               ? cn("overflow-hidden rounded-[18px] border border-accent/25 bg-card text-ink", SIMPLE_BUBBLE_TEXT)
-              : attachmentsOnly || split || tabled || mediaSplit
+              : attachmentsOnly || split || lifted || mediaSplit
                 ? cn("text-ink", SIMPLE_BUBBLE_TEXT, mediaSplit && "flex flex-col items-start gap-1")
                 : user
                   ? cn("whitespace-pre-wrap [overflow-wrap:anywhere] text-ink", SIMPLE_USER_BUBBLE, ownBubbleStyle && "user-bubble-colored antialiased")
                   : SIMPLE_BOT_BUBBLE,
-            join && !split && !attachmentsOnly && !tabled && !mediaSplit && joinedCorners(user ? "end" : "start", join),
+            join && !split && !attachmentsOnly && !lifted && !mediaSplit && joinedCorners(user ? "end" : "start", join),
           )}
           data-emoji-only={bigEmoji ? "" : undefined}
-          data-bubble-group={attachmentsOnly || split || tabled || mediaSplit ? "" : undefined}
+          data-bubble-group={attachmentsOnly || split || lifted || mediaSplit ? "" : undefined}
           data-quotable={user ? undefined : ""}
           data-sending={user && message.id.startsWith("optimistic-") ? t("chat.sending") : undefined}
           style={user && !webhookView && !attachmentsOnly && !bigEmoji ? ownBubbleStyle : undefined}
@@ -344,11 +347,11 @@ const Bubble = memo(function Bubble({
                 : <AttachmentGallery media={message.media} images={attached.pictures} files={linkedFiles} message={{ threadId, messageId: message.id }} eager={eagerAttachments} />)}
               {split ? (
                 <ConversationalReply join={join} segments={reply.segments} firstNew={reply.firstNew}
-                  renderSegment={(segment) => <ChatMarkdown text={segment.text} sourceStart={segment.start} mentionPeers={mentionPeers} mentionPerson={mentionPerson} message={{ threadId, messageId: message.id }} delivered={group?.delivered} />} />
-              ) : tabled && blocks ? (
+                  renderSegment={drawBlock} />
+              ) : lifted && blocks ? (
                 <ReplyBlocks blocks={blocks} join={join} tray={botActions}
                   chips={floatReactions && <ReactionChips float threadId={threadId} message={message} bots={bots} align="start" canReact={canReact} />}
-                  render={(block) => <ChatMarkdown text={block.text} sourceStart={block.start} mentionPeers={mentionPeers} mentionPerson={mentionPerson} message={{ threadId, messageId: message.id }} delivered={group?.delivered} />} />
+                  render={drawBlock} />
               ) : text && mediaSplit ? (
                 <div data-chat-bubble="simple" className={cn("w-fit max-w-full", SIMPLE_BOT_BUBBLE, join && joinedCorners("start", join))}><ChatMarkdown text={text} mentionPeers={mentionPeers} mentionPerson={mentionPerson} message={{ threadId, messageId: message.id }} delivered={group?.delivered} /></div>
               ) : text ? (
@@ -361,7 +364,7 @@ const Bubble = memo(function Bubble({
           )}
           {reactionsOnBubble && <ReactionChips float threadId={threadId} message={message} bots={bots} align={user ? "end" : "start"} canReact={canReact} />}
         </div>
-        {!tabled && botActions}
+        {!lifted && botActions}
       </div>
       {delivery && <div data-chat-app-delivery="" className="mt-1 px-1 text-[11px] text-ink-tertiary">{delivery}</div>}
       <time dateTime={new Date(message.at).toISOString()} className="chat-row-ts" aria-label={new Date(message.at).toLocaleTimeString()}>{formatTime(message.at)}</time>
@@ -513,7 +516,6 @@ export const MessagesList = memo(function MessagesList({
   }
   const focusedId = focus && !focus.consumed ? focus.messageId : null;
   const unreadIds = useMemo(() => unreadMessageIds(messages, unreadDividerId), [messages, unreadDividerId]);
-  const connectorNoteMessageId = useMemo(() => messages.findLast((one) => one.connector)?.id, [messages]);
   let dividerPlaced = false;
   const layout = useMemo(() => simpleRowLayout(items, { botId, showToolCalls, unreadIds }), [items, unreadIds, showToolCalls, botId]);
   const joins = useMemo(() => {
@@ -583,7 +585,7 @@ export const MessagesList = memo(function MessagesList({
             case "signin":
               return m.signIn ? <SignInRequestCard botId={botId} botName={botName} color={botColor} threadId={threadId} message={m} /> : null;
             case "connector":
-              return m.connector ? <ConnectorCard botId={botId} color={botColor} threadId={threadId} message={m} hideNote={m.id !== connectorNoteMessageId} /> : null;
+              return m.connector ? <ConnectorCard botId={botId} color={botColor} threadId={threadId} message={m} /> : null;
             case "options":
               if (m.card && settledCardGoes(m)) return showsSettledChange(m.card) ? <SettledChangeEvent message={m} threadId={threadId} /> : null;
               return optionsCardRow({ message: m, transcript, botId, botName, botColor: bots.find((one) => one.id === m.inbox?.from.botId)?.color ?? botColor, threadId, asker: bots.find((one) => one.id === (m.inbox?.from.botId ?? botId)) });

@@ -1,6 +1,6 @@
 // Real server: a messages.db that is no database at all must not stop it from starting, every time.
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, openSync, readdirSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
@@ -18,6 +18,7 @@ it("starts on a damaged messages.db, keeps the damaged file, and chats work afte
   };
   try {
     await waitForExit(fixture.child, { signal: "SIGTERM" });
+    for (const suffix of ["-wal", "-shm"]) rmSync(join(dataDir, `messages.db${suffix}`), { force: true });
     writeFileSync(join(dataDir, "messages.db"), "not a database ".repeat(500));
     const log = openSync(logPath, "a", 0o600);
     server = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {

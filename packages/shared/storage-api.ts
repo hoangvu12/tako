@@ -37,11 +37,15 @@ export interface BotFilesChat {
   lastUsedAt: number;
   /** absent while the folder has never been measured */
   contents?: BotFilesContents;
+  /** `contents` is from before, and the folder is being measured again */
+  measuring?: true;
 }
 export interface BotFiles {
   botId: string;
   /** the Device these folders are on, on a list of several Devices; the same bot can have folders on more than one */
   device?: DeviceName;
+  /** the Device did not answer now: this is what it said then (epoch ms) */
+  partFrom?: number;
   /** absent when the bot was removed and its folders remain */
   name?: string;
   /** the bot's own folder (memory, skills, notes), which no route here deletes; `bytes` absent until measured */

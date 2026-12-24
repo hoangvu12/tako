@@ -9,8 +9,10 @@ export const EMAIL_MCP_SERVER = "email";
 export const EMAIL_CREDENTIAL = "email";
 
 export const EMAIL_READ_TOOL_NAMES = ["EMAIL_LIST_MAILBOXES", "EMAIL_LIST_MESSAGES", "EMAIL_SEARCH_MESSAGES", "EMAIL_READ_MESSAGE"] as const;
-export const EMAIL_TOOL_NAMES = [...EMAIL_READ_TOOL_NAMES, "EMAIL_SEND_MESSAGE"] as const;
+export const EMAIL_TOOL_NAMES = [...EMAIL_READ_TOOL_NAMES, "EMAIL_MOVE_MESSAGES", "EMAIL_ARCHIVE_MESSAGES", "EMAIL_MARK_MESSAGES", "EMAIL_SEND_MESSAGE"] as const;
 export type EmailToolName = (typeof EMAIL_TOOL_NAMES)[number];
+
+export const EMAIL_ACCOUNTS_MAX = 10;
 
 /** Where a mailbox's mail server is, when the person types it. */
 export interface EmailServerFields {
@@ -25,6 +27,10 @@ export interface EmailConnectRequest extends EmailServerFields {
   address: string;
   password: string;
 }
+
+/** What a mailbox's password is sealed for, so a relay can't have it tried at another mail server. */
+export const emailSealTarget = ({ address, imapHost, imapPort, smtpHost, smtpPort, username }: Omit<EmailConnectRequest, "password">): string[] =>
+  [address, imapHost, imapPort, smtpHost, smtpPort, username].map((part) => String(part ?? "").trim());
 
 export interface EmailAccountView {
   address: string;

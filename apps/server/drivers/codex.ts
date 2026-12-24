@@ -25,7 +25,7 @@ import { ChatGptPlanAuthController } from "./chatgpt-plan-auth.ts";
 import { captureCliTree, cliVersionReader, describeSpawnFailure, execCli, killCliTree, spawnCli, waitForExit } from "../procs.ts";
 import { CodexAppServerPool, codexSpawnKey, codexWarmEnabled, type CodexUsageTotal } from "./codex-app-server-pool.ts";
 import { codexSkillsOff } from "./codex-skills.ts";
-import { codexCommands } from "./codex-commands.ts"; import { createEngineCommands } from "./engine-commands.ts";
+import { compactedSize, noteCompactedSize } from "./codex-context.ts"; import { codexCommands } from "./codex-commands.ts"; import { createEngineCommands } from "./engine-commands.ts";
 import { codexLaunch, codexLaunchSlot, codexRpcTimeoutMs, keepStopping, RELAUNCH_EXIT_WAIT_MS, spawnHoldingSlot, tryCodexLaunchSlot } from "./codex-process.ts";
 import { isReservedMcpEnvEntry } from "../mcp-registry.ts";
 import { HARNESS_SET_MCP_ENV } from "../mcp-app-catalog.ts";
@@ -399,7 +399,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       sideQuestion?: (question: string, history: readonly SideExchange[], signal: AbortSignal) => Promise<string>;
       turnId: string;
       asks: Map<string, CodexAsk>;
-      pid?: number;
+      pid?: number; compactedTo?: number;
     }
     const active = new Map<string, Turn>();
     const engineCommands = createEngineCommands(), shellCommands = codexCommands(engineCommands);
@@ -407,7 +407,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       const duskThreadId = server.threads.get(nativeThreadId)?.duskThreadId;
       if (!duskThreadId) return;
       if (phase === "ended") forgetCodexVolatile(duskThreadId, nativeThreadId);
-      emit({ ...base(duskThreadId, active.get(duskThreadId)?.turnId), type: "context.compaction", phase });
+      emit({ ...base(duskThreadId, active.get(duskThreadId)?.turnId), type: "context.compaction", phase, ...compactedSize(phase, active.get(duskThreadId)) });
     } });
 
     const emit = (event: RuntimeEvent) => {
@@ -1233,14 +1233,14 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
               state.usage = { input: last.inputTokens ?? 0, output: last.outputTokens ?? 0, ...(typeof last.cachedInputTokens === "number" ? { cachedInput: last.cachedInputTokens } : {}) };
             }
             if (t) {
-              const window = p.tokenUsage?.modelContextWindow;
+              const window = p.tokenUsage?.modelContextWindow; noteCompactedSize(last, active.get(threadId));
               emit({
                 ...base(threadId, turnId),
                 type: "thread.token-usage.updated",
                 input: t.inputTokens ?? 0,
                 output: t.outputTokens ?? 0, ...(typeof t.reasoningOutputTokens === "number" ? { reasoning: t.reasoningOutputTokens } : {}),
                 ...(typeof t.cachedInputTokens === "number" ? { cachedInput: t.cachedInputTokens } : {}),
-                ...(last && typeof last.inputTokens === "number" ? { contextTokens: last.inputTokens } : {}),
+                ...(last?.inputTokens ? { contextTokens: last.inputTokens } : {}),
                 ...(typeof window === "number" && window > 0 ? { contextWindow: window } : {}),
               });
             }

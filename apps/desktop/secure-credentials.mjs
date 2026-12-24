@@ -107,7 +107,7 @@ function writeConfig(configPath, config) {
   fs.renameSync(temporary, configPath);
 }
 
-const RETIRED_CREDENTIALS = ["assemblyAiApiKey", "composioApiKey"];
+const RETIRED_CREDENTIALS = ["assemblyAiApiKey", "composioApiKey", "jevApiKey", "openrouterDeciderKey", "gatewayDeciderKey", "workersAiToken"];
 
 export async function dropRetiredCredentials({ credentials, save, log }) {
   if (!RETIRED_CREDENTIALS.some((name) => Object.hasOwn(credentials, name))) return credentials;

@@ -91,12 +91,12 @@ export function runCheckScript(command: string, options: { env?: NodeJS.ProcessE
     env.TMPDIR = scratch;
   }
   const home = existsSync(env.HOME!) ? realpathSync(env.HOME!) : env.HOME!;
-  const [file, args] = windows ? ["cmd.exe", ["/d", "/s", "/c", command]]
+  const [file, args] = windows ? ["cmd.exe", ["/d", "/s", "/c", `"${command}"`]]
     : seatbelt ? [SANDBOX_EXEC, ["-p", sandboxProfile(scratch!, home), "/bin/sh", "-c", command]]
       : bwrap ? [bwrap, bwrapArgs(scratch!, home, command)]
         : ["/bin/sh", ["-c", command]];
   return collect(() => spawn(file, args, {
-    cwd: options.cwd ?? scratch ?? env.HOME, env, stdio: ["ignore", "pipe", "pipe"], detached: !windows, windowsHide: true,
+    cwd: options.cwd ?? scratch ?? env.HOME, env, stdio: ["ignore", "pipe", "pipe"], detached: !windows, windowsHide: true, windowsVerbatimArguments: true,
   }), options.timeoutMs ?? SCRIPT_TIMEOUT_MS);
 }
 

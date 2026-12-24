@@ -1,7 +1,9 @@
-import type { CanvasKit, Surface } from "canvaskit-wasm";
+import type { CanvasKit, Image, Surface } from "canvaskit-wasm";
 import type { Design } from "../../../../../packages/shared/design/design";
 import type { Texts } from "../../../../../packages/shared/design-drawing/text";
 import type { DesignRenderer, DesignView, RendererOptions } from "./renderer";
+import type { PixelWidth } from "./renderer-files";
+import type { PlaceNodes } from "./renderer-layouts";
 import { areaShown, touch, type PixelSize, type Place } from "./renderer-place";
 import { createScreens } from "./renderer-screens";
 import { openGraphics } from "./renderer-surface";
@@ -56,9 +58,15 @@ export interface Frames extends Omit<DesignRenderer, "parts"> {
   drawAgainWith(files: ReadonlySet<string>): void;
 }
 
-export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning, onScreenBoxesChanged?: RendererOptions["onScreenBoxesChanged"]): Frames {
+export interface FrameNeeds extends RendererOptions {
+  placeNodes: PlaceNodes;
+  imageOf(file: string, pixelWidth: number): Image | undefined;
+  onImages(botId: string, pixelWidths: ReadonlyMap<string, PixelWidth>, isMoving: boolean): void;
+}
+
+export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning, { onImages, onScreenBoxesChanged, ...drawing }: FrameNeeds): Frames {
   const shown = canvas.getContext("bitmaprenderer")!;
-  const screens = createScreens(CK, texts);
+  const screens = createScreens(CK, texts, drawing);
   const tiles = createTiles(CK, screens.pictureOf);
   let graphics = openGraphics(CK, replaceGraphics);
   let size = pixelsOf(canvas);
@@ -97,6 +105,7 @@ export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElemen
     const isTiled = isAccelerated && tuning.tiled(size);
     const { cells, area: needed } = isTiled ? tiles.cover(place, size, isZooming ? 2 ** Math.ceil(Math.log2(scale) - MOST_ZOOM_STRETCH_LOG2) : scale) : { cells: [], area };
     while (!screens.areDone(smallPixels, needed) && haveTime()) screens.drawNext(surface, smallPixels, needed);
+    while (!isMoving && !screens.haveRightImages(scale, area) && haveTime()) screens.drawNextWithRightImages(scale, area);
     const changed = screens.takeChangedAreas();
     const replaced = tiles.forgetUnder(changed);
     for (const cell of cells) {
@@ -105,7 +114,7 @@ export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElemen
     }
     tiles.keepLastShown(share * COVERS.tiles);
 
-    const isComplete = !isMoving && screens.areDone(smallPixels, needed) && cells.every(tiles.has);
+    const isComplete = !isMoving && screens.areDone(smallPixels, needed) && screens.haveRightImages(scale, area) && cells.every(tiles.has);
     const hasChanged = steps > 0 || changed.some((box) => touch(box, area));
     if (isMoving || hasChanged) busyAt = now;
     const showsTiles = isTiled && !(isComplete && now - busyAt >= REST_MS);
@@ -120,6 +129,7 @@ export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElemen
       }
     }
     was = { isZooming, showsTiles };
+    onImages(design.botId, screens.imagePixelWidthsAt(scale, area), isMoving);
     while (isComplete && !screens.areDone(smallPixels) && haveTime()) screens.drawNext(surface, smallPixels);
     return { isNew, isDone: isComplete && !showsTiles && screens.areDone(smallPixels) };
   }
@@ -128,7 +138,7 @@ export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElemen
     cancelAnimationFrame(next);
     if (!frame || !size.width || !size.height) return;
     const now = frame;
-    screens.use(now.design);
+    screens.use(now.design, now.view.zoom * devicePixelRatio);
     let progress = { isNew: false, isDone: true };
     const bytesForSkia = tuning.mostGraphicsBytes(size) - tiles.bytes() - screens.smallPictureBytes();
     const image = graphics.paint(size, bytesForSkia, (surface) => (progress = work(surface, now)).isNew);

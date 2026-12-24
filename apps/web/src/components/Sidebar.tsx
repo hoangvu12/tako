@@ -7,26 +7,25 @@ import { api, useStore, formatTime, visibleMessages, openBot, openThread, type A
 import { SidebarWorkingStep, SidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
 import { awayFromMainThread } from "@/state/thread-navigation";
 import { listedMessages, openListedBot } from "./open-listed-bot";
-import { apartThread } from "../../../../packages/shared/wire";
 import { useMainThreadLine } from "./main-thread-line";
 import { liveCallEnabled, llmThreadTitlesEnabled } from "@/lib/feature-flags";
 
 import { BotAvatar } from "./Avatar";
 import { hoverGaze } from "./mascot-engine";
 import { usePhoneDrawer } from "./SidebarDrawer";
-import { botTooltip } from "./BotModelBadge"; import { SidebarBotRole } from "./BotRole";
+import { SidebarBotRole } from "./BotRole";
 import { useBotMarkState } from "./mascot-presence";
 import { markMoves } from "@/tako/director";
 import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
 import { cn } from "@/lib/cn";
 import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
-import { botPreview, lastLine, waitingLine, withNewerPreview } from "./sidebar-preview";
+import { botMatches, botPreview, lastLine, waitingLine, withNewerPreview } from "./sidebar-preview";
 import { activeLocale, t } from "@/lib/i18n";
 import { localizedRelativeTime } from "@/lib/relative-time";
 import type { LocaleKey } from "@/locales";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { useDesktopCapabilities, windowFramed } from "./DesktopCapabilities";
+import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { MIN_QUERY, SearchResults } from "./SearchResults";
 import { TeamLibraryPanel } from "./lazy-screens";
 import { warmTeamCatalog } from "@/lib/team-catalog-cache";
@@ -58,9 +57,8 @@ import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
 import { SidebarMoreUnreads } from "./SidebarMoreUnreads";
 import { onOpenTemplates } from "./SidebarTemplates";
-import { PHONE_TOP_BUTTON, SIMPLE_CORNER_BUTTON, SIMPLE_ROW_FOCUS, SIMPLE_TOP_BUTTON, SIMPLE_TOP_TOGGLE, SidebarSearchPill, SidebarSearchToggle } from "./SidebarSimpleTop"; import { SidebarSyncing } from "./SidebarSyncing";
+import { PHONE_TOP_BUTTON, SIMPLE_ROW_FOCUS, SIMPLE_TOP_BUTTON, SIMPLE_TOP_TOGGLE } from "./SidebarSimpleTop"; import { SidebarSyncing } from "./SidebarSyncing";
 import { isSidebarToggle } from "@/lib/keyboard-shortcuts";
-import { SidebarRailSeparator, SimpleRailFooter } from "./SidebarSimpleRail";
 import { SidebarArchivedSection } from "./SidebarArchived";
 import { useBotUnread } from "./unread-notice";
 import { useRelativeNow } from "./SidebarThreadRow";
@@ -88,9 +86,8 @@ export { PinnedBotCircle, PinnedCircleThreadSection } from "./PinnedCircleThread
 export { ArchivedBotRow, ArchivedBotsPanel, archivedDeleteAllCopy, botConfirmCopy, type BotConfirmKind } from "./ArchivedBotsPanel";
 import { friendlyError } from "@/lib/plain-error";
 import { useActivityReorder, useRailMorph } from "./sidebar-motion";
-import { openRowRevealer } from "@/lib/sidebar-reveal";
+import { useOpenRowReveal } from "@/lib/sidebar-reveal";
 
-/** The centre of macOS's traffic lights (14px tall) with the window's frame off, where the window puts them at 16,16. */
 export const MAC_TRAFFIC_LIGHT_CENTER_Y = 23;
 
 const SECTION_LABEL_KEYS: Record<string, LocaleKey> = {
@@ -286,11 +283,11 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
             )}
           />
         )}
-        {!simpleRow && waiting && <span data-testid="waiting-dot" role="status" aria-label={t("sidebar.preview.waiting")} title={t("sidebar.preview.waiting")}
+        {!simpleRow && waiting && <span data-testid="waiting-dot" role="status" aria-label={t("sidebar.preview.waiting")}
           className={cn("absolute -right-0.5 -bottom-0.5 flex items-center justify-center overflow-hidden rounded-full border-2 border-panel bg-warning font-black text-panel", iconOnly ? "size-5 text-[14px]" : "size-4 text-[12px]")}><span aria-hidden="true">!</span></span>}
-        {!simpleRow && teammateWait && <span data-testid="teammate-wait-dot" role="status" aria-label={teammateWaitLabel} title={teammateWaitLabel}
+        {!simpleRow && teammateWait && <span data-testid="teammate-wait-dot" role="status" aria-label={teammateWaitLabel}
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-accent", iconOnly ? "size-3" : "size-2.5")} />}
-        {!simpleRow && !teammateWait && !waiting && !working && queued && <span data-testid="queued-dot" role="status" aria-label={t("task.queued")} title={t("task.queued")}
+        {!simpleRow && !teammateWait && !waiting && !working && queued && <span data-testid="queued-dot" role="status" aria-label={t("task.queued")}
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-ink-secondary", iconOnly ? "size-3" : "size-2.5")} />}
         {main && simpleRow && !rowActivity && (
           <span data-testid="main-bot-star" className="absolute bottom-0 right-0 flex size-[9.6px] items-center justify-center rounded-full bg-[#f59312] text-white shadow-none ring-[1.6px] ring-[var(--row)]">
@@ -299,16 +296,12 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
         )}
         {bot.chiefOfStaff && iconOnly && (
           <span className="absolute -left-1 -top-1 flex rounded-full bg-raised p-[3px]">
-            <Crown size={11} strokeWidth={2.25} className="shrink-0 text-accent" role="img" aria-label={t("sidebar.bot.chiefOfStaff")} data-testid="chief-crown">
-              <title>{t("sidebar.bot.chiefOfStaff")}</title>
-            </Crown>
+            <Crown size={11} strokeWidth={2.25} className="shrink-0 text-accent" role="img" aria-label={t("sidebar.bot.chiefOfStaff")} data-testid="chief-crown" />
           </span>
         )}
         {onLiveCall && iconOnly && (
           <span className="absolute -right-1 -top-1 flex rounded-full bg-panel p-0.5">
-            <Phone className="size-3 shrink-0 text-success" role="img" aria-label={t("call.live.badge")} data-testid="live-call-badge">
-              <title>{t("call.live.badge")}</title>
-            </Phone>
+            <Phone className="size-3 shrink-0 text-success" role="img" aria-label={t("call.live.badge")} data-testid="live-call-badge" />
           </span>
         )}
       </span>
@@ -396,7 +389,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   return (
     <>
     <div className={cn("group relative", iconOnly && "mx-auto w-[52px]", drag && !renaming && "select-none", botRowDropClass(dragging))} data-bot-reorder-row={drag ? bot.id : undefined} data-bot-lifted={dragging || undefined}
-      {...(drag && !renaming ? drag.row(bot.id) : {})} title={iconOnly ? botTooltip(bot, instances) : undefined}>
+      {...(drag && !renaming ? drag.row(bot.id) : {})} title={iconOnly ? bot.name : undefined}>
       {/* Keep this wrapper mounted: replacing it remounts RenameTitle and leaves the row stuck in rename mode. */}
       <div
         role={renaming ? undefined : "button"}
@@ -447,7 +440,8 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   );
 });
 
-export function Sidebar({ open, onClose }: {
+export function Sidebar({ open, onClose, beside }: {
+  beside: number;
   open: boolean;
   onClose: () => void;
 }) {
@@ -459,11 +453,7 @@ export function Sidebar({ open, onClose }: {
   const sidebarRef = useRef<HTMLElement>(null);
   const drawer = usePhoneDrawer({ phone, open, onClose, ref: sidebarRef });
   const openRowId = state.activeView === "chat" ? state.selectedId : null;
-  const rowCount = state.bots.length;
-  const [revealOpenRow] = useState(openRowRevealer);
-  useEffect(() => {
-    revealOpenRow(sidebarRef.current, openRowId);
-  }, [revealOpenRow, openRowId, rowCount]);
+  const notePressedRow = useOpenRowReveal(sidebarRef, openRowId, state.bots.length);
   // a plain aside on a wide screen; only the phone's drawer is a motion element, which follows a drag
   // SAFETY: off a phone no motion prop is passed (drawer.props is null), so the plain aside sees only DOM props
   const Aside = (phone ? motion.aside : "aside") as typeof motion.aside;
@@ -503,17 +493,10 @@ export function Sidebar({ open, onClose }: {
   const simpleDesk = simple && !phone;
   const rail = density === "icons";
   const sizing = useSidebarWidth({ sidePanelOpen: false, sidebarRef });
-  const [searchOpen, setSearchOpen] = useState(false);
-  const searchShown = searchOpen || query !== "";
-  const searchToggleRef = useRef<HTMLButtonElement>(null);
-  const closeSearch = () => { setSearchOpen(false); setQuery(""); searchToggleRef.current?.focus(); };
+  useEffect(() => { if (!phone) setQuery(""); }, [phone]);
   const pinnedCircles = usePinnedCircles();
   const universalPins = useUniversalPins();
   const [pinnedCircleThreadsCollapsed, setPinnedCircleThreadsCollapsed] = useState(true);
-
-  useEffect(() => {
-    if (density === "icons") setQuery("");
-  }, [density]);
 
   const morph = useRailMorph(sidebarRef);
   const { toggle: toggleCollapsed } = useSidebarToggle();
@@ -585,11 +568,7 @@ export function Sidebar({ open, onClose }: {
     }
   };
 
-  // A framed window (WindowFrameBar) holds the traffic lights in its top bar, so the top row keeps
-  // no room for them; in Simple it is only the corner holding Search and New, with the bot tiles beside it. With the
-  // frame off on macOS, the traffic lights sit in the top row's corner.
-  const framed = windowFramed(capabilities), corner = framed && simpleDesk;
-  const lights = capabilities.windowChrome === "mac-inset" && !framed;
+  const lights = capabilities.windowChrome === "mac-inset";
   // macOS draws the traffic lights from 16 to 76px: a rail holding them is wide enough to keep them inside it
   const railWidth = 80;
   const draggableChrome = capabilities.windowChrome !== "native";
@@ -614,15 +593,7 @@ export function Sidebar({ open, onClose }: {
 
   const matchingBots = state.bots
     .filter((b) => !b.hidden)
-    .filter(
-      (b) =>
-        !q ||
-        b.name.toLowerCase().includes(q) ||
-        (b.title ?? "").toLowerCase().includes(q) ||
-        botPreview(b, visibleMessages(b), state.instances).toLowerCase().includes(q) ||
-        b.tasks?.some((task) => !apartThread(task) && task.title.toLowerCase().includes(q)) ||
-        b.projects?.some((folder) => folder.name.toLowerCase().includes(q)),
-    );
+    .filter((b) => !q || botMatches(b, visibleMessages(b), state.instances, q));
   const viewerEmail = useViewerEmail();
   const parts = partitionSidebarBots(botDrag.preview(matchingBots), { viewerEmail, welcoming: useWelcomingBot() });
   const mainBotId = myDefaultBot(state.bots, viewerEmail)?.id ?? parts.unsectionedChief?.id ?? parts.sectionChiefs[0]?.id;
@@ -703,33 +674,25 @@ export function Sidebar({ open, onClose }: {
     rows[next]?.focus();
   };
   const plusItem = cn(MENU_ITEM, "text-ink hover:bg-menu-hover");
-  // grok's + is New Bot itself, no menu
-  const grokPlus = simpleDesk && !corner;
   const plusControl = teamSettingsAllowed !== false && (
-    <div ref={plusMenuRef} className="contents">
-    {grokPlus ? <button
+    <div ref={plusMenuRef} className="relative">
+    <button
       ref={importReturnRef}
       type="button"
-      onClick={() => dispatch({ type: "newBot" })}
-      aria-label={t("sidebar.grok.newBot")}
-      title={t("sidebar.grok.newBot")}
-      className={SIMPLE_TOP_BUTTON}
-    >
-      <Icon name="plus" size={16} />
-    </button> : <button
-      ref={importReturnRef}
+      data-morph="sidebar-new"
+      aria-expanded={plusOpen}
       onClick={() => setPlusOpen((o) => !o)}
       aria-label={remoteClient ? t("sidebar.new") : t("sidebar.newOrShare")}
-      className={phone ? PHONE_TOP_BUTTON : corner ? SIMPLE_CORNER_BUTTON : SIMPLE_TOP_BUTTON}
+      className={phone ? PHONE_TOP_BUTTON : SIMPLE_TOP_BUTTON}
       title={remoteClient ? t("sidebar.new") : t("sidebar.newOrShare")}
     >
-      {!phone && !corner ? <Icon name="plus" size={16} /> : <Plus size={corner ? 18 : 20} strokeWidth={phone ? 2 : 1.5} />}
-    </button>}
+      {phone ? <Plus size={20} strokeWidth={2} /> : <Icon name="plus" size={16} />}
+    </button>
     {plusMotion.shown && (
       <>
         <div role="menu" aria-label={remoteClient ? t("sidebar.new") : t("sidebar.newOrShare")} onKeyDown={navigateThreadMenu} className={cn(
           "absolute z-40 w-max min-w-[200px] overflow-hidden", MENU_SHEET,
-          rail ? "left-full bottom-0 ml-3" : "right-0 top-full mt-1.5",
+          rail ? "left-full top-0 ml-3" : "right-0 top-full mt-1.5",
           plusMotion.className,
         )} {...plusMotion.exitProps}>
           <button
@@ -762,12 +725,12 @@ export function Sidebar({ open, onClose }: {
       tabIndex={-1}
       aria-label={t("sidebar.aria")}
       data-native-view-overlay
-      data-sidebar
+      data-sidebar data-tip-side={rail ? "right" : undefined}
       onClick={(event) => {
         // The phone's list covers the whole screen: choosing the bot that is already open has to dismiss it too.
         if (phone && open && event.target instanceof Element && !(event.target instanceof HTMLInputElement) && event.target.closest("[data-sidebar-bot-row], [data-sidebar-hero]")) onClose();
       }}
-      style={{ ...drawer.props?.style, ["--sidebar-width" as string]: `${sizing.width}px` } as MotionStyle}
+      style={{ ...drawer.props?.style, ["--beside-sidebar" as string]: `${beside}px`, ["--sidebar-width" as string]: `${sizing.width}px` } as MotionStyle}
       className={cn(
         "relative flex h-full shrink-0 flex-col border-r-[0.5px] border-transparent bg-panel",
         sizing.resizing && !sizing.snapping ? "transition-none" : "transition-[width] duration-[calc(500ms*var(--motion-scale,1))] ease-(--dusk-spring-soft) motion-reduce:transition-none",
@@ -783,37 +746,34 @@ export function Sidebar({ open, onClose }: {
       <GlassScrollFrame className="flex-1" fade>
       <GlassBar edge="top">
       <div
-        data-sidebar-top-row={corner ? "corner" : true}
+        data-sidebar-top-row
         className={cn(
-          "flex items-center",
-          // The corner is no drag region and takes no clicks but its buttons': the tiles rise into the rest of it.
-          density === "icons" ? cn("flex-col items-start pl-5 pr-2", lights ? "gap-1 pt-3.5 pb-2" : framed ? "pt-1" : "pt-3 pb-2") : corner ? "pointer-events-none relative h-[34px] items-start justify-end px-1.5 pt-1.5" : simpleDesk ? "relative h-[60px] items-start pl-5 pr-4 pt-3" : "relative pl-4 pr-2",
-          density !== "icons" && !simpleDesk && !lights && "h-12 max-md:h-16",
+          "flex",
+          rail ? cn("flex-col gap-2.5 pb-2 pl-5", lights ? "pt-3.5" : "pt-2.5") : simpleDesk ? "h-[60px] items-center pl-5 pr-4" : "items-center pl-4 pr-[var(--caption-room,0.5rem)]",
+          phone && !lights && "h-12 max-md:h-16",
         )}
-        style={corner ? undefined : density !== "icons" && lights && !simpleDesk ? { ...windowDragStyle, height: MAC_TRAFFIC_LIGHT_CENTER_Y * 2 } : windowDragStyle}
+        style={phone && lights ? { ...windowDragStyle, height: MAC_TRAFFIC_LIGHT_CENTER_Y * 2 } : windowDragStyle}
       >
         {phone ? (
           <div className="shrink-0" style={windowNoDragStyle}><SidebarProfileMenu iconOnly circle /></div>
         ) : lights ? (
           // The traffic lights span 16-76px of the window; nothing clickable starts before 88px, with the window's rail
           // beside the page or not.
-          <div aria-hidden="true" data-traffic-light-space className={density === "icons" ? "h-5 w-full" : "w-[72px] shrink-0 md:w-[calc(72px_-_var(--rail-beside,0px))]"} />
+          <div aria-hidden="true" data-traffic-light-space className={rail ? "h-3.5" : "w-[72px] shrink-0 md:w-[calc(72px_-_var(--rail-beside,0px))]"} />
         ) : null}
-        {!phone && !framed && <SidebarToggle iconSize={16} className={SIMPLE_TOP_TOGGLE} style={windowNoDragStyle} />}
+        {!phone && <SidebarToggle iconSize={16} className={SIMPLE_TOP_TOGGLE} style={windowNoDragStyle} />}
         {density !== "icons" && <div data-sidebar-top-slot className="flex min-w-0 flex-1 items-center justify-end pe-1.5">
           <SidebarSyncing state={state} />
         </div>}
-        {!rail && <div
-          data-sidebar-top-buttons
-          className={cn("relative flex shrink-0 items-center", corner ? "pointer-events-auto" : simpleDesk ? "gap-2" : "gap-1 pl-0.5")}
-          style={windowNoDragStyle}
-        >
-          {simpleDesk && <SidebarSearchToggle ref={searchToggleRef} corner={corner} open={searchShown} onToggle={() => (corner ? searchShown ? closeSearch() : setSearchOpen(true) : openCommandPalette())} />}
+        <div data-sidebar-top-buttons className={cn("flex w-fit shrink-0 gap-2", rail && "flex-col")} style={windowNoDragStyle}>
+          {!phone && <button type="button" data-sidebar-search-toggle data-morph="sidebar-search" onClick={openCommandPalette}
+            aria-label={t("sidebar.grok.search")} title={t("sidebar.grok.search")} className={SIMPLE_TOP_BUTTON}>
+            <Icon name="search" size={16} />
+          </button>}
           {plusControl}
-        </div>}
+        </div>
       </div>
 
-      {!phone && simple && searchShown && <SidebarSearchPill query={query} onQuery={setQuery} onClose={closeSearch} />}
       {universalPins && pinnedBots.length > 0 && !simpleDesk && (
         <div
           data-sidebar-universal-pins=""
@@ -835,7 +795,7 @@ export function Sidebar({ open, onClose }: {
         </div>
       )}
 
-      {tiles && <SidebarTileGrid primary={null} pinned={pinnedBots} row={botRow} corner={corner} />}
+      {tiles && <SidebarTileGrid primary={null} pinned={pinnedBots} row={botRow} />}
       {simpleDesk && !tiles && <SidebarNoBots />}
       </GlassBar>
 
@@ -845,8 +805,8 @@ export function Sidebar({ open, onClose }: {
           setSidebarDensity(avatars ? "icons" : "comfortable");
         })} style={windowNoDragStyle} />}
 
-      <GlassScroller className={cn("scroll-pt-6", rail ? "scroll-pb-6 [scrollbar-gutter:stable_both-edges]" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
-        <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onKeyDown={walkRows}
+      <GlassScroller scrollbar={!rail} className={cn("scroll-pt-6", rail ? "scroll-pb-6" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
+        <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onClickCapture={notePressedRow} onKeyDownCapture={notePressedRow} onKeyDown={walkRows}
           onFocus={simpleDesk ? (event) => { const id = event.target instanceof HTMLElement ? event.target.dataset.sidebarBotRow : undefined; if (id) setRowStop(id); } : undefined}>
           {matchingBots.length === 0 && q && q.length < MIN_QUERY && (
             <div className="px-3 py-6 text-center text-[13px] text-ink-secondary">{t("sidebar.noMatch", { query })}</div>
@@ -895,7 +855,7 @@ export function Sidebar({ open, onClose }: {
                   "gap-1",
                 )}
               >
-                {rail && index > 0 && <SidebarRailSeparator />}
+                {rail && index > 0 && <div aria-hidden="true" data-sidebar-rail-separator="" className="mx-auto my-1.5 h-px w-8 shrink-0 bg-hairline/70" />}
                 {layout.dropLine(id, "before")}
                 {density !== "icons" && !headless && (
                   <SidebarSectionHeader
@@ -941,7 +901,7 @@ export function Sidebar({ open, onClose }: {
           {needsYouAt === sectionIds.length && needsYouList}
           {nothingListed && <SidebarEmpty canAdd={teamSettingsAllowed !== false} />}
           {simpleDesk && !q && <SidebarArchivedSection bots={state.bots} />}
-          <SearchResults query={query} onLanded={() => { setQuery(""); setSearchOpen(false); }} />
+          <SearchResults query={query} onLanded={() => setQuery("")} />
           {showPinnedCircleThreads && (
             <PinnedCircleThreadSection
               bots={pinnedBots}
@@ -964,10 +924,7 @@ export function Sidebar({ open, onClose }: {
         iconOnly={density === "icons"}
       />}
 
-      {rail ? <SimpleRailFooter
-        archived={archivedEntry}
-        plus={<div className="relative flex" style={windowNoDragStyle}>{plusControl}</div>}
-      /> : phone ? <SidebarPhoneBar query={query} onQuery={setQuery} /> : <SidebarFooter archived={archivedEntry} />}
+      {phone && !rail ? <SidebarPhoneBar query={query} onQuery={setQuery} /> : <SidebarFooter rail={rail} archived={archivedEntry} />}
       </GlassBar>
       </GlassScrollFrame>
 

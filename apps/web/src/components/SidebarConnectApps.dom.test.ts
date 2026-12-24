@@ -11,7 +11,9 @@ vi.mock("@/state/store", async (original) => ({ ...await original<typeof import(
 vi.mock("@/lib/connected-apps", () => ({ connectedAppIds: (accounts: Array<{ app: string }>) => accounts.map((account) => account.app), preloadConnectedApps: async () => ({ state: "ready", accounts: inventory.apps.map((app) => ({ app })) }) }));
 vi.mock("./bot-settings/useBotApps", () => ({ loadAppCards: async () => new Map([["github", { slug: "github", label: "GitHub", logo: null, domain: "github.com" }]]) }));
 
-import { SidebarConnectApps } from "./SidebarConnectApps";
+import { ConnectAppsButton, useSidebarApps } from "./SidebarConnectApps";
+
+const SidebarConnectApps = ({ circle }: { circle: boolean }) => createElement(ConnectAppsButton, { circle, apps: useSidebarApps() });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -8,6 +8,9 @@ export const DRAG_FROM = 4;
 const ARROW_STEP = 64;
 const ZOOM_STEP = 1.35;
 const SCREEN_ZOOM = 1.5;
+const LARGEST_PINCH_STEP = 25;
+
+export interface FittedTo { boxes: DesignBox[]; largest?: number }
 
 const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
 
@@ -19,7 +22,8 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
   const live = useRef<DesignView | null>(null);
   const size = useRef({ width: 0, height: 0 });
   const frame = useRef(0);
-  const heading = useRef<DesignView | null>(null);
+  const glide = useRef<{ target: DesignView; shownAt: number } | null>(null);
+  const fittedTo = useRef<FittedTo | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const pressed = useRef<{ x: number; y: number } | null>(null);
 
@@ -29,29 +33,39 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
   };
   const stop = () => {
     cancelAnimationFrame(frame.current);
-    heading.current = null;
+    glide.current = null;
   };
+  const measure = () => {
+    const { clientWidth: width, clientHeight: height } = surface.current!;
+    size.current = { width, height };
+  };
+  const viewOf = ({ boxes, largest }: FittedTo) => fit(boxes, size.current, largest);
   const move = (change: (view: DesignView) => DesignView) => {
     stop();
+    fittedTo.current = null;
     if (live.current) show(change(live.current));
   };
   const glideTo = (target: DesignView) => {
+    const from = live.current, began = glide.current?.shownAt ?? performance.now();
     stop();
-    const from = live.current;
     if (!from || motionReduced()) { show(target); return; }
-    heading.current = target;
-    const began = performance.now();
+    glide.current = { target, shownAt: began };
     const step = (now: number) => {
       const t = Math.min(1, Math.max(0, (now - began) / GLIDE_MS));
       show(t < 1 ? between(from, target, easeOutQuart(t)) : target);
+      glide.current = t < 1 ? { target, shownAt: Math.max(began, now) } : null;
       if (t < 1) frame.current = requestAnimationFrame(step);
-      else heading.current = null;
     };
     frame.current = requestAnimationFrame(step);
   };
-  const zoomBy = (factor: number) => {
-    const from = heading.current ?? live.current;
-    if (from) glideTo(zoomAt(from, { x: size.current.width / 2, y: size.current.height / 2 }, factor));
+  const zoomBy = (factor: number, point = { x: size.current.width / 2, y: size.current.height / 2 }) => {
+    const from = glide.current?.target ?? live.current;
+    fittedTo.current = null;
+    if (from) glideTo(zoomAt(from, point, factor));
+  };
+  const fitTo = (next: FittedTo) => {
+    fittedTo.current = next;
+    glideTo(viewOf(next));
   };
   const at = (event: { clientX: number; clientY: number }) => {
     const box = surface.current!.getBoundingClientRect();
@@ -61,22 +75,26 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
   useEffect(() => stop, []);
   useLayoutEffect(() => {
     const el = surface.current!;
-    size.current = { width: el.clientWidth, height: el.clientHeight };
+    measure();
     const watch = new ResizeObserver(() => {
-      const next = { width: el.clientWidth, height: el.clientHeight };
-      if (next.width === size.current.width && next.height === size.current.height) return;
       const from = size.current;
-      size.current = next;
-      move((now) => resized(now, from, next));
+      measure();
+      const to = size.current;
+      if (to.width === from.width && to.height === from.height) return;
+      if (fittedTo.current) glideTo(viewOf(fittedTo.current));
+      else move((now) => resized(now, from, to));
     });
     watch.observe(el);
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
       const dx = event.deltaX * pixels, dy = event.deltaY * pixels;
-      // a trackpad's pinch arrives as a wheel with ctrl held, in steps of a few pixels
-      if (event.ctrlKey || event.metaKey) move((now) => zoomAt(now, at(event), Math.exp(-dy * (Math.abs(dy) < 40 ? 0.01 : 0.0022))));
-      else move((now) => (event.shiftKey && !dx ? pan(now, -dy, 0) : pan(now, -dx, -dy)));
+      if (event.ctrlKey || event.metaKey) {
+        // a trackpad's pinch arrives as a wheel with ctrl held, in steps of a few pixels
+        const step = -dy * (Math.abs(dy) < 40 ? 0.01 : 0.0022);
+        if (glide.current || Math.abs(dy) > LARGEST_PINCH_STEP) zoomBy(Math.exp(step), at(event));
+        else move((now) => zoomAt(now, at(event), Math.exp(step)));
+      } else move((now) => (event.shiftKey && !dx ? pan(now, -dy, 0) : pan(now, -dx, -dy)));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
@@ -94,10 +112,16 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
   return {
     view,
     dragging,
+    fittedTo,
     showView: (left: DesignView) => { stop(); show(left); },
-    showAtOnce: (boxes: DesignBox[]) => { stop(); show(fit(boxes, size.current)); },
-    fitAll: (boxes: DesignBox[]) => glideTo(fit(boxes, size.current)),
-    goTo: (box: DesignBox) => glideTo(fit([box], size.current, SCREEN_ZOOM)),
+    showAtOnce: (next: FittedTo) => {
+      stop();
+      measure();
+      fittedTo.current = next;
+      show(viewOf(next));
+    },
+    fitAll: (boxes: DesignBox[]) => fitTo({ boxes }),
+    goTo: (box: DesignBox) => fitTo({ boxes: [box], largest: SCREEN_ZOOM }),
     zoomIn: () => zoomBy(ZOOM_STEP),
     zoomOut: () => zoomBy(1 / ZOOM_STEP),
     pointAt: (event: { clientX: number; clientY: number }) => {

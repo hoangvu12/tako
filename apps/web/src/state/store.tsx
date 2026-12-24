@@ -76,7 +76,7 @@ import type { ComputerStart } from "@/lib/computer-start";
 import { browserPartFromFrame, type BrowserPart } from "@/lib/browser-part";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { answerResponse, dismissResponse } from "@/lib/card-answer";
-import { forgetLiveTurns, forgetStopPress, noteRuntimeTurn, sendStop } from "@/lib/stop-turn"; import { forgetTurnStatuses } from "@/state/turn-status"; import { forgetLiveReplies } from "@/state/live-reply";
+import { forgetLiveTurns, forgetStopPress, noteRuntimeTurn, sendStop } from "@/lib/stop-turn"; import { forgetTurnStatuses } from "@/state/turn-status"; import { forgetLiveReplies } from "@/state/live-reply"; import { dropContextsTheRecordReplaces, forgetLiveContexts } from "@/state/live-context";
 import { readLastConversation, rememberConversation } from "@/lib/last-conversation";
 import { rememberBotSection, withLastBotSection } from "@/lib/last-bot-section";
 import { hasUnreadNotification, withdrawNotifications } from "@/lib/notify";
@@ -245,7 +245,7 @@ export interface TaskUsage {
   costUsd: number | null;
   turns: number;
   lastTurn?: { input: number; output: number; cachedInput?: number; costUsd: number | null };
-  context?: { tokens: number; window?: number };
+  context?: { tokens?: number; window?: number };
 }
 
 export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded" | "skillsOn" | "skillsOff"> {
@@ -398,7 +398,7 @@ export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
+  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "localVm" | "opencodeGo" | "tts" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
 >;
 
 export type { EngineInstall } from "./engine-install";
@@ -465,8 +465,7 @@ export interface AppState {
   routines: Routine[];
   routineRuns: RoutineRun[];
   routinesLoadState: "loading" | "ready" | "error"; routineRunsSince: number | null; routinesMissing: DeviceName[];
-  /** The routine the bot panel opens next, and whether straight into its form. */
-  routinesFocus: { routineId?: string; edit?: boolean; nonce: number };
+  phoneRoutineFocus: { routineId?: string; nonce: number };
   webhooks: WebhookTrigger[];
   webhookAttempts: WebhookAttempt[];
   webhookIngress: WebhookIngressStatus | null;
@@ -560,7 +559,7 @@ export type Action =
   | { type: "sharedList"; gap: SharedListGap }
   | { type: "botsOrdered"; botIds: string[] }
   | { type: "sectionDeleted"; section: string; sections: string[] }
-  | { type: "openRoutine"; routineId: string; botId?: string; edit?: boolean }
+  | { type: "openRoutine"; routineId: string; botId?: string }
   | { type: "showChat" }
   | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number; missingDevices?: DeviceName[] }
   | { type: "routinesLoadFailed" } | { type: "routineRunsLoaded"; runs: RoutineRun[]; from?: number; to?: number }
@@ -764,7 +763,7 @@ const firstShownId = (bots: readonly Bot[]): string => bots.find((bot) => !bot.h
 const lostRow = (row: Bot | undefined): LostRow | undefined => row?.device && { name: row.name, device: row.device.name };
 
 export function reducer(state: AppState, action: Action): AppState {
-  return settleRightSide(state, reduceWithSideThread(state, action, reduceOpenChats), action);
+  return settleRightSide(state, reduceWithSideThread(state, action, reduceOpenChats));
 }
 
 function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
@@ -904,10 +903,10 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "botQueues":
       return reconcileSnapshotQueues(replaceBotQueues(state, action.queues), state.bots);
     case "openRoutine": {
-      // a routine lives in its bot's panel: open it there, on the Details tab
-      const botId = action.botId ?? state.routines.find((routine) => routine.id === action.routineId)?.botId ?? state.webhooks.find((webhook) => webhook.id === action.routineId)?.botId;
-      if (!botId) return state;
-      const focused = { ...state, activeView: "chat" as const, routinesFocus: { routineId: action.routineId, edit: action.edit, nonce: state.routinesFocus.nonce + 1 } };
+      const { routineId } = action, known = [...state.routines, ...state.webhooks].find((one) => one.id === routineId), botId = action.botId ?? known?.botId;
+      if (!botId || !state.bots.some((bot) => bot.id === botId && !bot.hidden)) return state;
+      if (state.rightSide) return { ...reducer(state.selectedId === botId ? state : reducer(state, { type: "select", id: botId }), { type: "openTab", tab: { kind: "routine", botId, routineId, name: known?.name ?? "" } }), activeView: "chat", appSettingsOpen: false };
+      const focused = { ...state, activeView: "chat" as const, phoneRoutineFocus: { routineId, nonce: state.phoneRoutineFocus.nonce + 1 } };
       return reducer(focused, { type: "toggleSettings", open: true, section: "routines", botId });
     }
     case "showChat":
@@ -1614,7 +1613,7 @@ export const initialState: AppState = {
   routines: [],
   routineRuns: [], routineRunsSince: null, routinesMissing: [],
   routinesLoadState: "loading",
-  routinesFocus: { nonce: 0 },
+  phoneRoutineFocus: { nonce: 0 },
   webhooks: [],
   webhookAttempts: [],
   webhookIngress: null,
@@ -2792,7 +2791,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "threadActive", threadId: frame.threadId, activeLeafId: frame.activeLeafId });
           break;
         case "bot": {
-          const bot = clearDeviceOfOwnBot(frame.bot as BotAnnouncement);
+          const bot = clearDeviceOfOwnBot(frame.bot as BotAnnouncement); dropContextsTheRecordReplaces(bot.tasks);
           const selected = stateRef.current.bots.find((candidate) => candidate.id === bot.id);
           const shown = selected?.switchingTo ?? selected?.threadId;
           const selectedTask = bot.tasks?.find((task) => task.threadId === shown);
@@ -2917,7 +2916,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         publishMissedFrames();
         // Frames buffered before a non-resumable stream belong to an abandoned generation, and so do the turns they named.
         pendingFrames.splice(0);
-        forgetLiveTurns(); forgetTurnStatuses(); forgetLiveReplies();
+        forgetLiveTurns(); forgetTurnStatuses(); forgetLiveReplies(); forgetLiveContexts();
         return hydrate();
       },
       onFrame: (frame) => {

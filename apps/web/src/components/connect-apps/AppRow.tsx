@@ -1,92 +1,74 @@
-import type { ReactNode } from "react";
+import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
 import { Icon, type IconName } from "../Icon";
-import { ServiceTile } from "../ServiceIcon";
+import { ServiceTile, tileRadius } from "../ServiceIcon";
 import type { AppEntry } from "./catalog";
 
-export function AppTile({ entry, size = 40 }: { entry: Pick<AppEntry, "label" | "icon">; size?: number }) {
-  const { glyph, glyphPaint, ...art } = entry.icon;
-  if (glyph) return <GlyphTile name={glyph} size={size} paint={glyphPaint} />;
-  return <ServiceTile card={{ label: entry.label, ...art }} size={size} />;
+export function AppTile({ entry, size }: { entry: Pick<AppEntry, "label" | "icon">; size: number }) {
+  const { glyph, ...art } = entry.icon;
+  return glyph ? <GlyphTile {...glyph} size={size} /> : <ServiceTile card={{ label: entry.label, ...art }} size={size} />;
 }
 
-/** A glyph in a tile: white on the app's paint, as Grok draws its own apps, or quiet ink on the plain tile. */
-export function GlyphTile({ name, size, paint }: { name: IconName; size: number; paint?: string }) {
+function GlyphTile({ name, paint, size }: { name: IconName; paint: string; size: number }) {
   return (
-    <span aria-hidden="true" className="ca-glyph-tile" data-painted={paint ? "" : undefined}
-      style={{ width: size, height: size, borderRadius: Math.round(size * 0.28), background: paint }}>
-      <Icon name={name} size={Math.round(size * (paint ? 0.55 : 0.45))} />
+    <span aria-hidden="true" className="ca-glyph-tile" style={{ width: size, height: size, borderRadius: tileRadius(size), background: paint }}>
+      <Icon name={name} size={Math.round(size * 0.55)} />
     </span>
   );
 }
 
-/** What sits at a row's end: a Connect pill that keeps its width through Connecting…, or the quiet Connected mark. */
-export type RowAction =
-  | { kind: "button"; label: string; busy?: boolean; pending?: boolean; disabled?: boolean; title?: string; onClick: () => void; onCancel?: () => void }
-  | { kind: "connected" }
-  | { kind: "status"; label: string; tone: "connected" | "attention" | "quiet" }
-  | { kind: "none" };
+export interface PillAction extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
+  label: string;
+  widthReservedFor?: readonly string[];
+  tone?: "primary" | "danger" | "quiet";
+  [mark: `data-${string}`]: string | undefined;
+}
 
-export function ConnectedMark() {
+export function Pill({ label, widthReservedFor = [], tone, ...button }: PillAction) {
   return (
-    <span className="ca-added">
-      <Icon name="check" size={12} />
-      {t("apps.connected")}
+    <button type="button" className="ca-pill" data-tone={tone} {...button}>
+      {[...new Set([label, ...widthReservedFor])].map((word) => <span key={word} aria-hidden={word === label ? undefined : true}>{word}</span>)}
+    </button>
+  );
+}
+
+export type HintTone = "warn" | "danger";
+
+export interface RowState { hint?: string; tone?: HintTone; value?: string; action?: PillAction }
+
+export function RowWords({ name, hint, tone, hintId }: { name: ReactNode; hint?: ReactNode; tone?: HintTone; hintId?: string }) {
+  return (
+    <span className="ca-row-main">
+      <span className="ca-row-name">{name}</span>
+      {hint && <span id={hintId} className="ca-row-hint" data-tone={tone}>{hint}</span>}
     </span>
   );
 }
 
-/** Stops an app's connect where it is: anything that says Connecting… can always be left. */
-export function CancelLink({ onCancel }: { onCancel: () => void }) {
-  return <button type="button" className="ca-link ca-cancel" data-cancel="" onClick={onCancel}>{t("common.cancel")}</button>;
-}
+const RowArrow = () => <Icon name="chevron-right" size={16} className="ca-row-arrow" />;
 
-export function RowPill({ action, name }: { action: Extract<RowAction, { kind: "button" }>; name: string }) {
-  const labels = [action.label, t("connectApps.connecting")];
-  const shown = action.busy || action.pending ? labels[1] : labels[0];
+export function AppRow({ entry, state, tile, dimmed = false, onOpen }: { entry: AppEntry; state: RowState; tile: number; dimmed?: boolean; onOpen: () => void }) {
+  const id = useId();
   return (
-    <>
-      {action.onCancel && (action.busy || action.pending) && <CancelLink onCancel={action.onCancel} />}
-      <button
-        type="button"
-        data-size="sm"
-        className="ca-pill"
-        disabled={action.busy || action.disabled}
-        data-pending={action.pending ? "" : undefined}
-        aria-busy={action.busy || action.pending || undefined}
-        aria-label={shown !== labels[0] ? undefined : action.label === t("connectors.action.connect") ? t("connectApps.connectAria", { name }) : undefined}
-        title={action.title}
-        onClick={action.onClick}
-      >
-        {labels.map((label) => <span key={label} aria-hidden={label === shown ? undefined : true}>{label}</span>)}
+    <div className="ca-row" data-app-row={entry.id} data-dimmed={dimmed ? "" : undefined}>
+      <button type="button" className="ca-row-open" aria-label={t("connectApps.open", { name: entry.label })} aria-describedby={`${id}-hint ${id}-value`} onClick={onOpen}>
+        <AppTile entry={entry} size={tile} />
+        <RowWords name={entry.label} hint={state.hint} tone={state.tone} hintId={`${id}-hint`} />
       </button>
-    </>
-  );
-}
-
-export function AppRow({ entry, subtitle, action, onOpen, children }: {
-  entry: AppEntry;
-  subtitle?: string;
-  action: RowAction;
-  onOpen: () => void;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="ca-row" data-app-row={entry.id}>
-      <button type="button" className="ca-row-open" aria-label={t("connectApps.open", { name: entry.label })} onClick={onOpen}>
-        <AppTile entry={entry} />
-        <span className="ca-row-main">
-          <span className="ca-row-name">{entry.label}</span>
-          {subtitle && <span className="ca-row-subtitle">{subtitle}</span>}
-        </span>
-      </button>
-      <span className="ca-row-trail">
-        {action.kind === "button" && <RowPill action={action} name={entry.label} />}
-        {action.kind === "connected" && <ConnectedMark />}
-        {action.kind === "status" && <span className="ca-status" role="status" data-status={action.tone}>{action.label}</span>}
-        {children}
-      </span>
+      {state.value && <span id={`${id}-value`} className="ca-row-value">{state.value}</span>}
+      {state.action && <Pill {...state.action} />}
+      <RowArrow />
     </div>
+  );
+}
+
+export function LinkRow({ label, value, onOpen, ...rest }: { label: string; value?: string; onOpen: () => void } & Record<`data-${string}`, string | undefined>) {
+  return (
+    <button type="button" className="ca-row ca-row-link" data-one="" onClick={onOpen} {...rest}>
+      <RowWords name={label} />
+      {value && <span className="ca-row-value">{value}</span>}
+      <RowArrow />
+    </button>
   );
 }

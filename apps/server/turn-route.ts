@@ -112,7 +112,7 @@ function saverRoute(input: RouteInput, keep: RouteResult): RouteResult {
 /** Routines, webhooks, peer turns, card continuations and unattended runs pass `automated`. */
 export function routeDirectTurn(
   bot: { replyStyle?: ReplyStyle; modelSelection: ModelSelection },
-  task: { modelSelection?: ModelSelection; usage?: { context?: { tokens: number } } },
+  task: { modelSelection?: ModelSelection; usage?: { context?: { tokens?: number } } },
   path: readonly { role: string; kind?: string }[],
   message: { text: string; images: readonly unknown[] },
   instance: { models?: ModelCatalog; quickModelsUsable?: () => boolean; adapter: { capabilities: { effortLevels?: readonly EffortLevel[]; effortPerTurn?: boolean } } },

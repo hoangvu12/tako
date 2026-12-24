@@ -78,11 +78,13 @@ describe("trace helpers", () => {
     expect(html).toContain("$15.00");
   });
 
-  it("picks calendar periods in UTC days", () => {
-    const now = new Date(Date.UTC(2026, 9, 22, 15));
+  it("picks calendar periods in the person's days", () => {
+    vi.stubEnv("TZ", "Asia/Ho_Chi_Minh");
+    const now = new Date(Date.UTC(2026, 9, 21, 18));
     expect(usagePeriodRange("today", now)).toEqual({ from: "2026-10-22", to: "2026-10-22" });
     expect(usagePeriodRange("week", now)).toEqual({ from: "2026-10-16", to: "2026-10-22" });
     expect(usagePeriodRange("lastMonth", now)).toEqual({ from: "2026-09-01", to: "2026-09-30" });
+    vi.unstubAllEnvs();
   });
 
   it("draws the waterfall with its stat strip, Live badge, time and cost labels, badges and a red error", () => {

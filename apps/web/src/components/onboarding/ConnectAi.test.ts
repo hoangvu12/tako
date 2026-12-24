@@ -297,7 +297,7 @@ describe("connecting an AI on the first screen", () => {
     expect(dialog.style.maxHeight).toBe("");
     const css = readFileSync(join(import.meta.dirname, "../../styles/settings.css"), "utf8");
     const phone = css.slice(css.indexOf("@media (max-width: 639.98px)"));
-    expect(css.slice(0, css.indexOf("@media (max-width: 639.98px)"))).toMatch(/\.settings-dialog\[data-connect-ai\] \{ width: min\(520px, 100vw - 32px\); max-height: min\(680px, 100vh - 32px\); \}/);
+    expect(css.slice(0, css.indexOf("@media (max-width: 639.98px)"))).toMatch(/\.settings-dialog\[data-connect-ai\] \{ width: min\(520px, 100vw - 32px\); max-height: min\(680px, 100vh - 2 \* var\(--dialog-edge, 16px\)\); \}/);
     expect(phone).toMatch(/\.settings-dialog\[data-connect-ai\] \{ width: 100%; max-height: none; \}/);
     expect(phone).toMatch(/\.settings-dialog\[data-connect-ai\] \.settings-close \{ top: calc\(var\(--m-safe-top, env\(safe-area-inset-top\)\)/);
   });

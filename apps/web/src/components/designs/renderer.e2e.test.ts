@@ -1,7 +1,8 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { setTimeout as delay } from "node:timers/promises";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { BUNDLED_FONTS } from "../../../../../packages/shared/design-drawing/fonts";
 import { PHOTO } from "../../../../../packages/shared/design-drawing/testing/media-samples";
 import { sampleFile, writeSampleFiles } from "../../../../../packages/shared/design-drawing/testing/sample-files";
@@ -9,9 +10,10 @@ import { ALLOWED_DIFFERENCES, SAMPLES } from "../../../../../packages/shared/des
 import { CHROME_PATH, openHeadlessChrome, type HeadlessPage } from "../../../../../scripts/testing/headless-chrome";
 import { decodePng } from "../../../../../scripts/testing/png";
 import { mountPreview, type MountedPreview, type PreviewRoute } from "../../../../../scripts/testing/preview-fixture";
-import { pictureOf } from "../../../../server/designs/picture";
+import { imageLook, pictureOf } from "../../../../server/designs/picture";
 import { LATE_FONT, LATE_PHOTO, PLACE_OF_LATE_PHOTO } from "./testing/late-files";
 import type { RendererPage } from "./testing/renderer-page";
+import { SVG_LOGO, SVG_LOGO_MARKUP, svgLogoDesign } from "./testing/svg-logo";
 
 const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
 if (!enabled) console.info("skipping the design renderer e2e: no Chrome at DUSK_CDP_CHROME");
@@ -19,6 +21,7 @@ const names = Object.keys(SAMPLES);
 const CURVES = new Set(["icons", "paths", "placedMedia", "dressedMedia"]);
 const NO_SERVER = "http://127.0.0.1:1";
 const GEIST_MONO = join(import.meta.dirname, "../../../../../node_modules", BUNDLED_FONTS["geist-mono-latin"]!);
+const svgLogo = enabled ? (await imageLook({ svg: SVG_LOGO_MARKUP }))!.svgAsPng! : null;
 const missing = new Set<string>();
 let held: Promise<void> | undefined;
 
@@ -28,8 +31,9 @@ function holdFiles(): () => void {
   return letCome;
 }
 
-function fileNamed(name: string): Buffer | null {
+function fileNamed(name: string): Uint8Array | null {
   if (missing.has(name)) return null;
+  if (name === SVG_LOGO) return svgLogo;
   if (name === LATE_FONT) return readFileSync(GEIST_MONO);
   return sampleFile(name === LATE_PHOTO ? PHOTO : name);
 }
@@ -69,6 +73,7 @@ describe.skipIf(!enabled).each([
   beforeAll(async () => {
     preview = await mountPreview({ info: { url: NO_SERVER } }, { entry: "/apps/web/src/components/designs/testing/renderer-page.ts", route: "/__design-renderer.html", title: "Designs", logLevel: "silent", hmr: false, extraRoutes: [SAMPLE_ROUTE] });
     writeSampleFiles(folder);
+    writeFileSync(join(folder, SVG_LOGO), svgLogo!);
     chrome = await openHeadlessChrome(profile, [`--force-device-scale-factor=${ratio}`, "--window-size=1400,1400", ...flags]);
     await chrome.send("Page.enable");
     await chrome.send("Page.navigate", { url: preview.previewUrl });
@@ -114,6 +119,78 @@ describe.skipIf(!enabled).each([
     const pictures = [shown.toString("base64"), bytes.toString("base64")] as const;
     if (CURVES.has(name)) expect(await call("misplaced", ...pictures)).toBeLessThan(0.0001);
     else expect(await call("difference", ...pictures)).toBeLessThan(ALLOWED_DIFFERENCES.betweenDrawings[name] ?? 0.002);
+  });
+
+  it.each([1, 8])("shows a logo that was an SVG as the server pictures it at %i times its size", async (zoom) => {
+    const shown = await drawn("svgLogo", zoom);
+    const { bytes } = await pictureOf(svgLogoDesign, { screens: svgLogoDesign.screens, maxSide: 100 * zoom * ratio, folder });
+    expect(await call("difference", shown.toString("base64"), bytes.toString("base64"))).toBeLessThan(0.002);
+  });
+
+  describe("a large image", () => {
+    const picture = async () => (await chrome.capture({ x: 0, y: 0, width: 1200, height: 900 })).toString("base64");
+
+    beforeEach(async () => {
+      await call("close");
+      await call("open");
+    });
+
+    it.each([{ zooms: [0.16, 1, 0.9] }, { zooms: [0.3, 0.07] }])("looks the same after zooms $zooms as opened there", async ({ zooms }) => {
+      for (const zoom of zooms) {
+        await call("zoomLargeLogo", zoom);
+        await call("settled");
+      }
+      expect(await call("differenceFromLargeLogoOpenedAt", zooms.at(-1)!)).toBeLessThan(0.0005);
+    });
+
+    it("is there at every zoom when it came just after a zoom", async () => {
+      const letCome = holdFiles();
+      await call("zoomLargeLogo", 0.16);
+      const zoomedIn = call("zoomLargeLogo", 1);
+      await delay(200);
+      letCome();
+      await zoomedIn;
+      await call("settled");
+      await call("zoomLargeLogo", 0.7);
+      await call("settled");
+      expect(await call("differenceFromLargeLogoOpenedAt", 0.7)).toBeLessThan(0.0005);
+    });
+
+    it("stays sharp after zooming out while its smaller size is on its way", async () => {
+      for (const zoom of [0.16, 1]) {
+        await call("zoomLargeLogo", zoom);
+        await call("settled");
+      }
+      const letCome = holdFiles();
+      await call("zoomLargeLogo", 0.5);
+      const meanwhile = await picture();
+      letCome();
+      await call("settled");
+      expect(await call("difference", meanwhile, await picture())).toBeLessThan(0.0005);
+    });
+
+    it("comes by itself after its worker could not be loaded", async () => {
+      await call("zoomLargeLogo", 1);
+      await call("settled");
+      const whole = await picture();
+      await call("close");
+      await call("open");
+      await call("loseNextWorker");
+      await call("zoomLargeLogo", 1);
+      await call("settled");
+      expect(await call("difference", await picture(), whole)).toBeGreaterThan(0.1);
+      await expect.poll(async () => call("difference", await picture(), whole), { timeout: 10_000, interval: 500 }).toBeLessThan(0.0005);
+    });
+
+    it("leaves no worker running when the Design is closed before it came", async () => {
+      const letCome = holdFiles();
+      await call("zoomLargeLogo", 1);
+      await call("close");
+      letCome();
+      await call("settled");
+      expect(await call("runningWorkers")).toBe(0);
+      await call("open");
+    });
   });
 
   // Chrome rounds an unset line height to the screen's pixels, so its lines sit elsewhere at other ratios

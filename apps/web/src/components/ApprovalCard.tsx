@@ -255,7 +255,7 @@ export function AppActionLogo({ card, size = 20 }: { card: Pick<OptionCardData, 
   const logo = appLogo(action.app);
   return (
     <ServiceTile size={size} card={logo
-      ? { label: action.app, image: logo.src, padded: logo.padded, background: logo.background, scale: logo.scale }
+      ? { label: action.app, image: logo.src, padded: logo.padded }
       : { label: action.app, domain: action.domain ?? null, padded: true }} />
   );
 }

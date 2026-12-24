@@ -198,7 +198,7 @@ describe("a reply to a widget", () => {
     const row = widgetRow(WIDGET_SAMPLES.spendTable);
     const answer = message({ id: "u1", role: "user", text: "Looks right", replyToId: row.id });
     expect(transcriptText(answer, new Map([[row.id, row]]), "Milind")).toBe(
-      "[answering Assistant's widget: “**Spend by bot** · Last 7 days · $42.10 Bot | Runs | Cost Scout | 38 | $21.40 Chief of Staff | 7 | $9.85 Kiwi | 52 | $6.35 Jev | 11 | $4.50”]\nLooks right",
+      "[answering Assistant's widget: “**Spend by bot** · Last 7 days · $42.10 Bot | Runs | Cost Scout | 38 | $21.40 Chief of Staff | 7 | $9.85 Kiwi | 52 | $6.35 Nori | 11 | $4.50”]\nLooks right",
     );
     const plain = message({ id: "m9", text: "Original answer" });
     expect(transcriptText({ ...answer, replyToId: plain.id }, new Map([[plain.id, plain]]), "Milind")).toBe("[replying to Assistant: “Original answer”]\nLooks right");

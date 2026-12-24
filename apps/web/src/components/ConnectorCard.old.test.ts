@@ -7,7 +7,7 @@ import type { Message } from "@/state/store";
 import { setLocale } from "@/lib/i18n";
 import { ConnectorCard } from "./ConnectorCard";
 
-const listing = { id: "gmail", label: "Gmail", about: "", categories: [], ways: [{ kind: "sign-in" }], actions: 1 };
+const listing = { id: "gmail", label: "Gmail", about: "", categories: [], ways: [{ kind: "sign-in", fields: [] }], actions: 1 };
 vi.stubGlobal("fetch", async (input: RequestInfo | URL) => Response.json(String(input).includes("/api/connectors/apps") ? [listing] : { connected: false }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

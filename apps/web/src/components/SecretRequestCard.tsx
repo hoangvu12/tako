@@ -263,10 +263,7 @@ function SecretRequestCardBody({
         <form onSubmit={(event) => void save(event)}>
           <TakesOfferedSecret cardId={message.id} onTake={setValue} />
           {email && (
-            <div className="mb-2 flex flex-col gap-2">
-              <input type="email" autoComplete="off" spellCheck={false} dir="ltr" value={address} onChange={(event) => setAddress(event.target.value)} placeholder={t("secretCard.emailAddress")} disabled={saving} aria-label={t("secretCard.emailAddress")} className={cn(CARD_FIELD, "w-full")} />
-              {needsServer && <EmailServerInputs value={server} onChange={setServer} className={cn(CARD_FIELD, "w-full")} />}
-            </div>
+            <input type="email" autoComplete="off" spellCheck={false} dir="ltr" value={address} onChange={(event) => setAddress(event.target.value)} placeholder={t("secretCard.emailAddress")} disabled={saving} aria-label={t("secretCard.emailAddress")} className={cn(CARD_FIELD, "mb-2 w-full")} />
           )}
           {login && (
             <input type="text" name="username" autoComplete="off" spellCheck={false} dir="ltr" value={username} onChange={(event) => setUsername(event.target.value)}
@@ -285,6 +282,7 @@ function SecretRequestCardBody({
             aria-label={login ? t("secretCard.password") : secret.label}
             className={cn(CARD_FIELD, "w-full")}
           />
+          {needsServer && <div className="mt-2"><EmailServerInputs value={server} onChange={setServer} className={cn(CARD_FIELD, "w-full")} /></div>}
           {login && (
             <input type="password" name="totp" autoComplete="off" spellCheck={false} dir="ltr" value={totp} onChange={(event) => setTotp(event.target.value)}
               placeholder={t("logins.totp")} disabled={saving} aria-label={t("logins.totp")} title={t("logins.totpHint")} maxLength={2048} className={cn(CARD_FIELD, "mt-2 w-full")} />

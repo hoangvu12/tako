@@ -1,8 +1,7 @@
 import type { CanvasKit } from "canvaskit-wasm";
-import type { Design, DesignNode } from "../design/design.ts";
+import type { DesignNode } from "../design/design.ts";
 import { zIndexOf } from "./drawing.ts";
-import { layOut, type PlacedNode } from "./layout.ts";
-import type { Texts } from "./text.ts";
+import type { PlacedNode } from "./layout.ts";
 import { turnOf } from "./turns.ts";
 import type { DesignValues } from "./values.ts";
 
@@ -15,7 +14,7 @@ export interface SeenPart {
   childrenBackToFront: SeenPart[];
 }
 
-export function partsOf(CK: CanvasKit, texts: Texts, design: Design, screen: string): SeenPart {
+export function partsOf(CK: CanvasKit, screen: PlacedNode): SeenPart {
   const { Matrix } = CK;
 
   function see(placed: PlacedNode, around: number[]): SeenPart {
@@ -28,16 +27,11 @@ export function partsOf(CK: CanvasKit, texts: Texts, design: Design, screen: str
     return {
       node,
       cornersOnCanvas: [corner(x, y), corner(x + w, y), corner(x + w, y + h), corner(x, y + h)],
-      cutsOff: node.id === screen || (node as DesignValues).overflow === "hidden",
+      cutsOff: placed === screen || (node as DesignValues).overflow === "hidden",
       childrenBackToFront: children.filter((child) => (child.node as DesignValues).opacity !== 0).toSorted((a, b) => zIndexOf(a) - zIndexOf(b)).map((child) => see(child, matrix)),
     };
   }
 
-  try {
-    const placed = layOut(design, screen, texts.measure);
-    const { left = 0, top = 0 } = placed.node as { left?: number; top?: number };
-    return see(placed, Matrix.translated(left, top));
-  } finally {
-    texts.freeParagraphs();
-  }
+  const { left = 0, top = 0 } = screen.node as { left?: number; top?: number };
+  return see(screen, Matrix.translated(left, top));
 }

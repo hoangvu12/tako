@@ -13,6 +13,7 @@ import { EMAIL_CREDENTIAL } from "../../../packages/shared/email.ts";
 import { requestCustomSecret, requestEmailCard, requestLoginCard, useSecret } from "./agents-call-credentials.ts";
 
 import { isoSecond } from "../../../packages/shared/device-link.ts";
+import { localDay, localMinute } from "../local-time.ts";
 import { peerName } from "../peer-roster.ts";
 import { callCardTool, CARD_TOOL_NAMES } from "./agents-call-cards.ts";
 import { callTriggerTool, TRIGGER_TOOL_NAMES } from "./agents-call-triggers.ts";
@@ -21,12 +22,11 @@ import { harnessClientFromEnv } from "./agents-client.ts";
 import type { HarnessClient, Json } from "./agents-client.ts";
 import { humanCheckAnswer, signInBefore } from "./sign-in-answers.ts";
 import { savedAgentResult, TOOL_OUTPUT_PATH } from "./agents-result.ts";
-import { READ_FILE_TOOL } from "../tool-output-file.ts";
+import { READ_FILE_TOOL, savedOutputName } from "../tool-output-file.ts";
 import { attachablePath } from "./box-attach.ts";
 import { outOfBounds } from "./agents-schema.ts";
 import { callResearchTool, RESEARCH_TOOL_NAMES } from "./agents-research-tools.ts";
 import { callReadPages, READ_PAGES_TOOL } from "./agents-read-pages.ts";
-import { callHelperTool, HELPER_TOOL_NAMES } from "./agents-helper-tools.ts";
 import { ASSIGNMENT_CONTROL_TOOL, callAssignmentControl } from "./agents-assignments.ts";
 import { callDeviceTool, DEVICE_TOOL_NAMES } from "./agents-device-tools.ts";
 import { callUsageLimitsTool, USAGE_LIMITS_TOOL } from "./agents-usage-tool.ts";
@@ -221,9 +221,7 @@ function recallWhen(at: unknown, dateOnly: boolean): string {
   if (typeof at !== "number" || !Number.isFinite(at)) return "";
   const said = new Date(at);
   if (!Number.isFinite(said.getTime())) return "";
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const day = `${said.getFullYear()}-${pad(said.getMonth() + 1)}-${pad(said.getDate())}`;
-  return dateOnly ? day : `${day} ${pad(said.getHours())}:${pad(said.getMinutes())}`;
+  return dateOnly ? localDay(at) : localMinute(at);
 }
 
 const RECALL_FORMAT = { when: recallWhen, speaker: recallSpeaker };
@@ -283,7 +281,6 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (CARD_TOOL_NAMES.has(name)) return callCardTool(name, args, context);
   if (RESEARCH_TOOL_NAMES.has(name)) return callResearchTool(name, args, context);
   if (name === READ_PAGES_TOOL) return callReadPages(args);
-  if (HELPER_TOOL_NAMES.has(name)) return callHelperTool(name, args, context);
   if (name === ASSIGNMENT_CONTROL_TOOL) return callAssignmentControl(args, context);
   if (DEVICE_TOOL_NAMES.has(name)) return callDeviceTool(name, args, context);
   if (DUSK_TOOL_NAMES.has(name)) return callDuskTool(name, args, context);
@@ -310,7 +307,12 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === READ_THREAD_TOOL || name === STOP_THREAD_TOOL) return callWorkerThread(name === READ_THREAD_TOOL ? "read" : "stop", args, context);
   if (name === READ_FILE_TOOL) {
     if (typeof args.path !== "string" || (["offset", "limit", "column"] as const).some((key) => args[key] !== undefined && !Number.isSafeInteger(args[key]))) {
-      return { text: "read_file takes the saved file's path and whole-number offset, limit and column.", isError: true };
+      return { text: "read_file takes the file's path and whole-number offset, limit and column.", isError: true };
+    }
+    if (savedOutputName(args.path) === null) {
+      const { path, offset, limit, column } = args;
+      const { ok, body } = await apiResponse("/api/internal/document-text", { method: "POST", body: JSON.stringify({ path, offset, limit, column }), signal: AbortSignal.timeout(60_000) });
+      return { text: String(body.text ?? body.error ?? "Could not read that file."), ...(ok ? {} : { isError: true }) };
     }
     const query = new URLSearchParams({ path: String(args.path) });
     for (const key of ["offset", "limit", "column"] as const) if (typeof args[key] === "number") query.set(key, String(args[key]));

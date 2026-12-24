@@ -49,7 +49,7 @@ export function sealKeySigningInput(key: Pick<CardSealKey, "keyId" | "x" | "y">,
 export const SEALED_VALUE_INFO = "dusk bot sealed value v1";
 
 /** Where a sealed login, token or key may be opened: a relay cannot move it to another purpose or target. */
-export type SealPurpose = "login.create" | "login.update" | "login.card" | "onepassword.connect" | "config" | "model-provider" | "vault.secret" | "card.secret" | "key.test" | "instance.key";
+export type SealPurpose = "login.create" | "login.update" | "login.card" | "onepassword.connect" | "config" | "model-provider" | "vault.secret" | "card.secret" | "key.test" | "instance.key" | "email.connect";
 
 export const vaultLabelKey = (label: string): string => label.trim().toLowerCase();
 export const VAULT_SECRET_TARGET = (label: string): string[] => [vaultLabelKey(label)];
@@ -65,8 +65,8 @@ export function sealedValueAAD(keyId: string, purpose: SealPurpose, target: read
 export const CONFIG_SECRET_PATHS = [
   "xai.key", "mistral.key", "cerebras.key", "treg.key", "groq.key", "greenference.key", "meta.key", "deepseek.key",
   "anthropic.key", "openaiCompat.key", "openai.key", "openrouter.key", "opencodeGo.apiKey",
-  "tts.key", "tts.fishKey", "tts.geminiKey", "decider.key", "decider.openrouterKey", "decider.workersAiToken",
-  "decider.gatewayKey", "imageGen.key", "imageGen.customApiKey", "live.key",
+  "tts.key", "tts.fishKey", "tts.geminiKey",
+  "imageGen.key", "imageGen.customApiKey", "live.key",
 ] as const;
 export const CONFIG_SECRET_MAPS = ["opencodeGo.providerKeys"] as const;
 

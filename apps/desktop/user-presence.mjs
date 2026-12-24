@@ -105,7 +105,7 @@ export function installUserPresence({ ipcMain, guard, dialog, systemPreferences,
       const win = parent();
       if (!win) return false;
       const { response } = await dialog.showMessageBox(win, {
-        type: "question", message: "Confirm it's you", detail: `Tako wants to ${reason}.`,
+        title: "Tako", type: "question", message: "Confirm it's you", detail: `Tako wants to ${reason}.`,
         buttons: ["Continue", "Cancel"], defaultId: 1, cancelId: 1,
       });
       return response === 0;

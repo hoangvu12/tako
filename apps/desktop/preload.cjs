@@ -79,7 +79,7 @@ function railKeepsItsSize() {
 if (typeof window !== "undefined") {
   for (const type of ["resize", "DOMContentLoaded"]) window.addEventListener(type, railKeepsItsSize);
 }
-const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "windowFrame", "ambient", "point", "desktopBots", "requireUserPresence", "trail"]);
+const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "ambient", "point", "desktopBots", "requireUserPresence", "trail"]);
 const PLACE_PAGE = ["appUpdate", "vaultCopy", "callActive", "speechStart", "speechStop", "speechFinish", "onSpeechTranscript", "onSpeechEnd", "onSpeechLevel", "voiceInput", "spellingKnows"];
 function placePage() {
   try { return ipcRenderer.sendSync("place:page") === true; } catch { return false; }
@@ -151,14 +151,13 @@ const bridge = {
     takeLook: () => { try { return ipcRenderer.sendSync("workspaces:switch-look-take") ?? null; } catch { return null; } },
     arrived: () => { try { return ipcRenderer.sendSync("workspaces:switch-arrived") === true; } catch { return false; } },
   },
-  // The page in the window says whether it draws the window's frame, so main puts the traffic lights in its top bar. The
-  // sheet's page (this app's /rail, over the window while the accounts sheet is open) asks for the keyboard and hears the
-  // skin of the page under it.
-  // `state`, `setHidden`, `onState` and `onFramed` are stubs for pages of older releases (bridge-contract.json): there is
-  // never a rail to hide.
+  // The sheet's page (this app's /rail, over the window while the accounts sheet is open) asks for the keyboard and hears
+  // the skin of the page under it.
+  // `state`, `drawsFrame`, `setHidden`, `onState` and `onFramed` are stubs for pages of older releases
+  // (bridge-contract.json): there is never a rail to hide, and the window has no frame to draw.
   rail: {
     state: () => Promise.resolve({ available: false, hidden: false }),
-    drawsFrame: (drawn) => ipcRenderer.invoke("rail:draws-frame", drawn !== false),
+    drawsFrame: () => Promise.resolve(),
     setHidden: () => Promise.resolve({ available: false, hidden: false }),
     onState: () => () => {},
     ...(isLocalPage ? {
@@ -224,13 +223,6 @@ const bridge = {
       ipcRenderer.on("desktop-bots:stop", handler);
       return () => ipcRenderer.removeListener("desktop-bots:stop", handler);
     },
-  },
-  // The window's own frame, this desktop's choice for every page of its window; a server's page changes it only from the
-  // person's click.
-  windowFrame: {
-    state: () => ipcRenderer.invoke("window-frame:state"),
-    set: (on) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("window-frame:set", on === true) : Promise.reject(new Error("Choose to turn the window frame on or off.")),
   },
   getCapabilities: () => ipcRenderer.invoke("desktop:capabilities"),
   onCapabilitiesChanged: (cb) => {

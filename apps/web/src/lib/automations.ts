@@ -279,9 +279,18 @@ const SIGNED_OUT = /sign(ed)?[ -]?(in|out)\b|log(ged)?[ -]?(in|out)\b|unauthori[
 const OUT_OF_CREDIT = /credit|quota|billing|payment|insufficient|out of tokens|usage limit|rate.?limit|\b429\b|limit (reached|exceeded)|plan limit/i;
 const OUT_OF_TIME = /run limit|time limit|timed out|minute limit/i;
 
+const SIGNED_OUT_NAME = /^\s*(?:The (?=.* sign-in expired))?([\p{L}\p{N}][\p{L}\p{N} .&-]{0,40}?) (?:is signed out|sign-in expired)/iu;
+const SIGNED_OUT_APP = /\b(?:re)?connect\b|expired or was revoked/i;
+
+function signedOut(error: string): { reason: string; fix: AutomationFix } {
+  const name = SIGNED_OUT_NAME.exec(error)?.[1], isApp = SIGNED_OUT_APP.test(error);
+  if (isApp && !name) return { reason: runReason(error.trim()), fix: "reconnect" };
+  return { reason: t("model.backup.signedOut", { engine: name ?? t("failedReply.yourAi") }), fix: isApp ? "reconnect" : "sign-in" };
+}
+
 function ownerFix(run: RoutineRun): { reason: string; fix: AutomationFix } | null {
   const error = `${run.error ?? ""} ${run.goalStatus === "limit-reached" ? "run limit" : ""}`;
-  if (SIGNED_OUT.test(error)) return { reason: t("automations.reason.signIn"), fix: "sign-in" };
+  if (SIGNED_OUT.test(error)) return signedOut(error);
   if (OUT_OF_TIME.test(error)) return { reason: t("automations.reason.timeLimit"), fix: "edit" };
   if (OUT_OF_CREDIT.test(error)) return { reason: t("automations.reason.usage"), fix: "usage" };
   return null;

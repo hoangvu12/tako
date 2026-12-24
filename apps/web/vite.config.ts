@@ -103,7 +103,12 @@ export default defineConfig({
     rollupOptions: {
       input: { index: page("./index.html"), ...Object.fromEntries(PAGES.map((name) => [name, page(`./${WINDOWS}/${name}.html`)])) },
       treeshake,
-      output: { manualChunks },
+      output: {
+        codeSplitting: {
+          groups: [{ name: manualChunks }],
+          inlineChunks: { maxSize: 16 * 1024 },
+        },
+      },
     },
   },
   define: {

@@ -1,16 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
 import { cn } from "@/lib/cn";
+import { isAsking, useDeviceParts } from "@/lib/device-parts";
 import { activeLocale, t } from "@/lib/i18n";
+import { useLastOrder } from "@/lib/kept-rows";
 import { missingDevicesText } from "@/lib/missing-devices";
 import { MASCOT_INK } from "@/lib/mascot";
 import { EASE } from "@/lib/motion-presets";
-import { fetchDaily, type DailyUsageReport, type DailyUsageSeries } from "@/lib/spend";
+import type { DailyUsageReport, DailyUsageSeries } from "@/lib/spend";
 import { formatTokens } from "@/lib/usage";
 import { formatCost } from "@/lib/usage-trace";
 import { useStore, type Bot } from "@/state/store";
 import { BotAvatar } from "../Avatar";
+import { DevicesHeard } from "../DevicesHeard";
 import { Card as RowsCard } from "../ListRows";
 import { LoadFailedRow } from "./LoadFailedRow";
 
@@ -51,19 +54,6 @@ const dayDate = (day: string) => new Date(`${day}T12:00:00`);
 const shortDay = (day: string) => dayDate(day).toLocaleDateString(activeLocale(), { month: "short", day: "numeric" });
 const longDay = (day: string) => dayDate(day).toLocaleDateString(activeLocale(), { weekday: "short", month: "short", day: "numeric" });
 
-function useDaily(version: number) {
-  const [report, setReport] = useState<DailyUsageReport | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let current = true;
-    setFailed(false);
-    fetchDaily(DAYS).then((next) => { if (current) setReport(next); }, () => { if (current) setFailed(true); });
-    return () => { current = false; };
-  }, [version, attempt]);
-  return { report, failed, retry: () => setAttempt((n) => n + 1) };
-}
-
 function colorOf(series: DailyUsageSeries, bots: readonly Bot[]): string {
   const bot = series.botId ? bots.find((one) => one.id === series.botId) : undefined;
   return bot ? MASCOT_INK[bot.color] ?? MASCOT_INK.blue : OTHER;
@@ -75,15 +65,30 @@ function SeriesMark({ bot, color }: { bot: Bot | undefined; color: string }) {
     : <span aria-hidden="true" className="mx-[3px] size-2 shrink-0 rounded-full" style={{ background: color }} />;
 }
 
+const legendCls = "m-0 mt-2 flex min-h-5 list-none flex-wrap gap-x-4 gap-y-1.5 p-0 pb-1";
+const legendItemCls = "flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-ink-secondary";
+const legendNameCls = "max-w-[10rem] truncate";
+const nameOf = (one: DailyUsageSeries) => (one.botId ? one.name : t("usage.graph.other", { count: String(one.bots ?? 0) }));
+
+const HeldNames = ({ names }: { names: readonly string[] }) => names.map((name) => (
+  <li key={`held ${name}`} aria-hidden="true" className={cn(legendItemCls, "invisible")}><span className="size-3.5 shrink-0" /><span className={legendNameCls}>{name}</span></li>
+));
+
 /** Each bot's use per day over the last two weeks: one line in its mascot's colour, the busiest washed underneath.
  * The pointer or the arrow keys pick a day and name what each bot used on it. */
 export function UsageGraph({ version = 0 }: { version?: number }) {
   const { state } = useStore();
-  const { report, failed, retry } = useDaily(version);
+  const { value: report, failed, retry } = useDeviceParts<DailyUsageReport>(`/api/usage/daily?days=${DAYS}&tz=${new Date().getTimezoneOffset()}`, version);
   const reduce = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(560);
   const [at, setAt] = useState<number | null>(null);
+  const asking = isAsking(report);
+  const hadToAsk = useRef(false);
+  if (asking) hadToAsk.current = true;
+  const names = report?.series.map(nameOf) ?? [];
+  const lastNames = useLastOrder("dusk-usage-legend", report && !asking ? names : null);
+  const heldNames = !report || hadToAsk.current ? lastNames.filter((name) => !names.includes(name)) : [];
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -96,10 +101,10 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
 
   const amount = (value: number) => (report?.basis === "tokens" ? formatTokens(Math.round(value)) : formatCost(value));
   const action = report && report.total > 0
-    ? <span className="tabular-nums text-ink-secondary">{t("usage.graph.total", { amount: amount(report.total) })}</span>
+    ? <><DevicesHeard of={report} /><span className="shrink-0 tabular-nums text-ink-secondary">{t("usage.graph.total", { amount: amount(report.total) })}</span></>
     : undefined;
 
-  if (failed && !report) {
+  if (failed) {
     return (
       <RowsCard label={t("usage.graph.title")} data-settings-block="usage-graph">
         <LoadFailedRow text={t("usage.graph.failed")} onRetry={retry} />
@@ -109,7 +114,10 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
   if (!report) {
     return (
       <RowsCard label={t("usage.graph.title")} data-settings-block="usage-graph">
-        <div aria-busy="true" aria-label={t("common.checking")} className="m-1 animate-pulse rounded-[9px] bg-ink/[0.035]" style={{ height: H }} />
+        <div className="px-[var(--row-x,8px)] pb-1 pt-2">
+          <div aria-busy="true" aria-label={t("common.checking")} className="animate-pulse rounded-[9px] bg-ink/[0.035]" style={{ height: H }} />
+          <ul aria-hidden="true" className={legendCls}><HeldNames names={heldNames} /></ul>
+        </div>
       </RowsCard>
     );
   }
@@ -117,6 +125,7 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
   const { days, series } = report;
   const bots = state.bots;
   const empty = report.total <= 0;
+  const nothing = asking ? t("common.checking") : report.missingDevices?.length ? missingDevicesText(report.missingDevices) : t("usage.graph.empty");
   const max = niceMax(Math.max(0, ...series.flatMap((one) => one.values)));
   const iw = w - PAD.left - PAD.right, ih = H - PAD.top - PAD.bottom;
   const x = (i: number) => PAD.left + (days.length <= 1 ? iw / 2 : (i / (days.length - 1)) * iw);
@@ -135,7 +144,6 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
     setAt((current) => Math.max(0, Math.min(days.length - 1, (current ?? days.length - 1) + (event.key === "ArrowRight" ? 1 : -1))));
   };
   const colors = series.map((one) => colorOf(one, bots));
-  const nameOf = (one: DailyUsageSeries) => (one.botId ? one.name : t("usage.graph.other", { count: String(one.bots ?? 0) }));
   const tipW = 196;
   const tipLeft = at === null ? 0 : x(at) + 14 + tipW > w ? x(at) - 14 - tipW : x(at) + 14;
   const shown = at === null ? [] : series.map((one, i) => ({ one, i })).filter(({ one }) => (one.values[at] ?? 0) > 0).sort((a, b) => b.one.values[at]! - a.one.values[at]!);
@@ -149,7 +157,7 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
           className="relative rounded-[9px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           tabIndex={empty ? -1 : 0}
           role="group"
-          aria-label={empty ? report.missingDevices?.length ? missingDevicesText(report.missingDevices) : t("usage.graph.empty") : t("usage.graph.label", { amount: amount(report.total) })}
+          aria-label={empty ? nothing : t("usage.graph.label", { amount: amount(report.total) })}
           onPointerMove={pick}
           onPointerLeave={() => setAt(null)}
           onKeyDown={key}
@@ -189,7 +197,7 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
             )}
           </svg>
           {empty && (
-            <p className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 px-6 text-center text-[13px] leading-[18px] text-ink-secondary">{report.missingDevices?.length ? missingDevicesText(report.missingDevices) : t("usage.graph.empty")}</p>
+            <p className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 px-6 text-center text-[13px] leading-[18px] text-ink-secondary">{nothing}</p>
           )}
           <p className="sr-only" aria-live="polite">
             {at !== null ? `${longDay(days[at]!)}: ${t("usage.graph.dayTotal", { amount: amount(report.totals[at] ?? 0) })}. ${shown.map(({ one }) => `${nameOf(one)} ${amount(one.values[at] ?? 0)}`).join(", ")}` : ""}
@@ -212,14 +220,15 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
             </div>
           )}
         </div>
-        {!empty && (
-          <ul aria-label={t("usage.graph.legend")} className="m-0 mt-2 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 pb-1">
+        {empty && !heldNames.length ? <div className="mt-2 h-5" /> : (
+          <ul aria-label={t("usage.graph.legend")} className={legendCls}>
             {series.map((one, i) => (
-              <li key={one.key} className={cn("flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-ink-secondary")}>
+              <li key={one.key} className={legendItemCls}>
                 <SeriesMark bot={one.botId ? bots.find((bot) => bot.id === one.botId) : undefined} color={colors[i]!} />
-                <span className="max-w-[10rem] truncate">{nameOf(one)}</span>
+                <span className={legendNameCls}>{nameOf(one)}</span>
               </li>
             ))}
+            <HeldNames names={heldNames} />
           </ul>
         )}
       </div>

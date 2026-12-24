@@ -1,4 +1,4 @@
-import { AudioLines, Fingerprint, Image, LockKeyhole, Phone, Search, Server, Zap, type GlyphIcon } from "../../icons";
+import { AudioLines, Fingerprint, Image, LockKeyhole, Phone, Search, Server, type GlyphIcon } from "../../icons";
 import type { AppSettingsSection, ConfigStatus, InstanceInfo } from "@/state/store";
 import type { SavedKey } from "@/state/config-status";
 import { liveCallEnabled } from "@/lib/feature-flags";
@@ -7,7 +7,7 @@ import type { LocaleKey } from "@/locales";
 import { providerOfInstance } from "../../../../../packages/shared/model-providers";
 import type { ProviderIconPreset } from "../../../../../packages/shared/provider-icon";
 
-export type KeySectionId = "ai" | "servers" | "voice" | "computers" | "apps" | "helpers";
+export type KeySectionId = "ai" | "servers" | "voice" | "computers" | "apps" | "pictures";
 
 export const KEY_SECTIONS: ReadonlyArray<{ id: KeySectionId; titleKey: LocaleKey; purposeKey: LocaleKey }> = [
   { id: "ai", titleKey: "keys.section.ai", purposeKey: "keys.section.ai.purpose" },
@@ -15,7 +15,7 @@ export const KEY_SECTIONS: ReadonlyArray<{ id: KeySectionId; titleKey: LocaleKey
   { id: "voice", titleKey: "keys.section.voice", purposeKey: "keys.section.voice.purpose" },
   { id: "computers", titleKey: "keys.section.computers", purposeKey: "keys.section.computers.purpose" },
   { id: "apps", titleKey: "keys.section.apps", purposeKey: "keys.section.apps.purpose" },
-  { id: "helpers", titleKey: "keys.section.helpers", purposeKey: "keys.section.helpers.purpose" },
+  { id: "pictures", titleKey: "keys.section.pictures", purposeKey: "keys.section.pictures.purpose" },
 ];
 
 export type TestableProvider = "anthropic" | "openai" | "openrouter" | "openaiCompat" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "treg";
@@ -43,7 +43,7 @@ export interface KeyTarget {
 export type KeyId =
   | "openai" | "anthropic" | "xai" | "openrouter" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "opencodeGo" | "opencodeProviders"
   | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "elevenlabs" | "fishAudio" | "geminiTts" | "deepgram" | "cartesia" | "assemblyAi" | "openaiVoice" | "groqWhisper" | "onePassword" | "treg"
-  | "jev" | "openrouterHelper" | "gatewayHelper" | "imageOpenai" | "imageCustom";
+  | "imageOpenai" | "imageCustom";
 
 export type KeyMark = { driverKind: string; preset?: ProviderIconPreset } | { icon: GlyphIcon };
 
@@ -170,27 +170,12 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     words: ["treg", "research", "x", "twitter", "companies", "people", "funding", "news"], mark: { icon: Search }, kind: "key",
     target: { ...providerKey("treg", { slot: "tregApiKey", placeholder: "…", placeholderKey: "keys.treg.placeholder", href: "https://treg.to", test: "treg" }),
       saved: (config) => flag(config.treg) } },
-  { id: "jev", section: "helpers", labelKey: "decider.key.label", purposeKey: "keys.purpose.jev", name: "Jev", env: ["DUSK_JEV_API_KEY"],
-    words: ["jev", "typesafe", "decisions", "extraction", "helper"], mark: { icon: Zap }, kind: "key",
-    target: { patch: (value) => ({ decider: { key: value } }), slot: "jevApiKey", verifiedOnSave: true,
-      saved: (config) => flag(config.savedKeys?.jevApiKey ?? { configured: config.helpers?.own.jev === true }),
-      placeholder: "…", placeholderKey: "decider.key.placeholder", href: "https://typesafe.ai" } },
-  { id: "openrouterHelper", section: "helpers", labelKey: "keys.label.openrouterHelper", purposeKey: "keys.purpose.openrouterHelper", name: "OpenRouter", env: ["DUSK_OPENROUTER_DECIDER_KEY"],
-    words: ["openrouter", "decisions", "helper"], mark: provider("openai-compat", "openrouter"), kind: "key",
-    target: { patch: (value) => ({ decider: { openrouterKey: value } }), slot: "openrouterDeciderKey", verifiedOnSave: true,
-      saved: (config) => flag(config.savedKeys?.openrouterDeciderKey ?? { configured: config.helpers?.own.openrouter === true }),
-      placeholder: "sk-or-v1-…", href: "https://openrouter.ai/keys", shape: /^sk-or-/ } },
-  { id: "gatewayHelper", section: "helpers", labelKey: "keys.label.gatewayHelper", purposeKey: "keys.purpose.gatewayHelper", name: "Vercel AI Gateway", env: ["DUSK_GATEWAY_DECIDER_KEY"],
-    words: ["vercel", "ai gateway", "gateway", "jev", "decisions", "helper"], mark: { icon: Zap }, kind: "key",
-    target: { patch: (value) => ({ decider: { gatewayKey: value } }), slot: "gatewayDeciderKey", verifiedOnSave: true,
-      saved: (config) => flag(config.savedKeys?.gatewayDeciderKey ?? { configured: config.helpers?.own.gateway === true }),
-      placeholder: "…", href: "https://vercel.com/ai-gateway" } },
-  { id: "imageOpenai", section: "helpers", labelKey: "keys.label.imageOpenai", purposeKey: "keys.purpose.imageOpenai", name: "OpenAI", env: ["DUSK_OPENAI_IMAGE_KEY"],
+  { id: "imageOpenai", section: "pictures", labelKey: "keys.label.imageOpenai", purposeKey: "keys.purpose.imageOpenai", name: "OpenAI", env: ["DUSK_OPENAI_IMAGE_KEY"],
     words: ["openai", "image", "images", "pictures", "avatar", "gpt image"], mark: { icon: Image }, kind: "key",
     target: { patch: (value) => ({ imageGen: { key: value } }), slot: "openaiImageApiKey",
       saved: (config) => flag(config.savedKeys?.openaiImageApiKey ?? { configured: config.imageGen?.openaiConfigured === true }),
       placeholder: "sk-…", href: "https://platform.openai.com/api-keys", shape: OPENAI_SHAPE } },
-  { id: "imageCustom", section: "helpers", labelKey: "keys.label.imageCustom", purposeKey: "keys.purpose.imageCustom", name: "Custom", env: ["DUSK_CUSTOM_IMAGE_KEY"],
+  { id: "imageCustom", section: "pictures", labelKey: "keys.label.imageCustom", purposeKey: "keys.purpose.imageCustom", name: "Custom", env: ["DUSK_CUSTOM_IMAGE_KEY"],
     words: ["image", "images", "pictures", "avatar", "custom"], mark: { icon: Fingerprint }, kind: "elsewhere", whereKey: "keys.where.pictures",
     status: (config) => flag(config.savedKeys?.customImageApiKey ?? { configured: config.imageGen?.customKeyConfigured === true }) },
 ];

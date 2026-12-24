@@ -35,7 +35,6 @@ const MAPPINGS: Array<[ConfigCredentialTargetId, CredentialConfig]> = [
 describe("credential request allowlist", () => {
   it("accepts only declared own ids", () => {
     expect(isCredentialTargetId("xaiApiKey")).toBe(true);
-    expect(isCredentialTargetId("jevApiKey")).toBe(false);
     expect(isCredentialTargetId("boxToken")).toBe(false);
     expect(isCredentialTargetId(CUSTOM_SECRET_TARGET)).toBe(false);
     expect(isCredentialTargetId("__proto__")).toBe(false);

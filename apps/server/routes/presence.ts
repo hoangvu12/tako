@@ -1,17 +1,16 @@
-import { validZone } from "../host/check-plan.ts";
 import type { PresenceAnswer } from "../host/brief.ts";
 import type { RequestAuth } from "../request-auth.ts";
+import { knownTimeZone } from "../time-zone.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface PresenceRouteDeps {
   isOwner(auth: RequestAuth): boolean;
-  active(source: "desktop" | "phone", timeZone?: string, language?: string): Promise<PresenceAnswer>;
+  active(source: "desktop" | "phone", timeZone: string | null, language?: string): Promise<PresenceAnswer>;
   heard?(auth: RequestAuth, language: string): void;
   /** The conversation open in the app while the person was active: it is the one in front of them. */
   sawChat?(auth: RequestAuth, threadId: string): void;
 }
 
-const IANA_ZONE = /^(?:UTC|[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)+)$/;
 const LANGUAGE_TAG = /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/i;
 const THREAD_ID = /^[\w-]{1,100}$/;
 
@@ -23,12 +22,11 @@ export function createPresenceRoutes(deps: PresenceRouteDeps): RouteHandler {
     const body: unknown = await readBody(req, 4096);
     const given = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
     const source = given.source === "phone" ? "phone" : "desktop";
-    const timeZone = typeof given.timeZone === "string" && given.timeZone.length <= 128 && IANA_ZONE.test(given.timeZone) ? validZone(given.timeZone) : undefined;
     const language = typeof given.language === "string" && LANGUAGE_TAG.test(given.language) ? given.language.toLowerCase() : undefined;
     if (language && deps.isOwner(auth)) deps.heard?.(auth, language);
     if (typeof given.threadId === "string" && THREAD_ID.test(given.threadId)) deps.sawChat?.(auth, given.threadId);
     // A guest's activation is not the person's: answered, never recorded.
     if (!deps.isOwner(auth)) return json(res, 200, { ok: true, returned: false });
-    return json(res, 200, { ok: true, ...(await deps.active(source, timeZone, language)) });
+    return json(res, 200, { ok: true, ...(await deps.active(source, knownTimeZone(given.timeZone), language)) });
   };
 }

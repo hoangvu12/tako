@@ -18,6 +18,7 @@ export interface UsageState {
 
 export interface SessionReport {
   context?: { contextTokens: number; contextWindow?: number };
+  compacted?: true;
   /** One finished tool step to show. */
   step?: { title: string; input?: string };
 }
@@ -114,8 +115,9 @@ export function readSessionReport(
       const marker = hermesCompaction(update._meta, reported.compressionDepth) ?? hermesCompaction(meta, reported.compressionDepth);
       if (!marker) return {};
       reported.compressionDepth = marker.depth;
-      if (marker.compacted) turn.usageCompacted = true;
-      return {};
+      if (!marker.compacted) return {};
+      turn.usageCompacted = true;
+      return { compacted: true };
     }
     case "plan": {
       // ACP sends the whole list on every update; a line that reads the same is not shown again.

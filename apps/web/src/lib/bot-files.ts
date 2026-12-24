@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { activeLocale } from "@/lib/i18n";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { apiOf } from "@/lib/device-api";
+import { isAsking, readPath } from "@/lib/device-parts";
 import { api } from "@/state/api";
+import type { ReadHow } from "../../../../packages/shared/device-link";
 import type { BotFiles, BotFilesCleaned, BotFilesReport } from "../../../../packages/shared/storage-api";
 
 export type { BotFiles, BotFilesChat, BotFilesContents, BotFilesRefusal, BotFilesReport } from "../../../../packages/shared/storage-api";
@@ -20,6 +22,8 @@ export function formatSize(bytes: number): string {
 
 export const botBytes = (bot: BotFiles) => bot.chats.reduce((sum, chat) => sum + (chat.contents?.bytes ?? 0), 0) + (bot.ownFolder?.bytes ?? 0);
 
+export const isSized = ({ chats, ownFolder }: BotFiles) => chats.every((chat) => chat.contents) && (!ownFolder || ownFolder.bytes !== undefined);
+
 export const filesKey = ({ botId, device }: BotFiles) => (device ? `${device.id}/${botId}` : botId);
 
 export const cleanChatFolder = ({ botId, device }: BotFiles, chatId: string) =>
@@ -32,13 +36,20 @@ export function useBotFiles(): { report: BotFilesReport | null; failed: boolean;
   useEffect(() => {
     let current = true;
     let timer: number | undefined;
-    const load = () => api<BotFilesReport>("/api/storage/bot-files").then((next) => {
+    const load = async (how: ReadHow): Promise<void> => {
+      const next = await api<BotFilesReport>(readPath("/api/storage/bot-files", how));
       if (!current) return;
       setReport(next);
       setFailed(false);
-      if (next.measuring) timer = window.setTimeout(load, POLL_MS);
-    }).catch(() => { if (current) setFailed(true); });
-    void load();
+      if (how === "known" && (next.measuring || isAsking(next))) return load("now");
+      if (next.measuring) timer = window.setTimeout(() => start("now"), POLL_MS);
+    };
+    const start = (how: ReadHow) => void load(how).catch(() => {
+      if (!current) return;
+      setReport((shown) => (isAsking(shown) ? null : shown));
+      setFailed(true);
+    });
+    start(version ? "now" : "known");
     return () => { current = false; window.clearTimeout(timer); };
   }, [version]);
   return { report, failed, reload: useCallback(() => setVersion((n) => n + 1), []) };

@@ -25,7 +25,7 @@ const AS_WRITTEN = /^(npm|pnpm|npx|opencode|noVNC|px|bytes|sha256|localhost)\b/;
 
 /** lowercase values that are ids or typed examples, not words a person reads: the host's "browser" id, and the examples in
  * an MCP server's name field and a webhook's event field */
-const ALLOWED = new Set(["apps/web/src/lib/desktop.ts browser", "apps/web/src/components/McpServerEditor.tsx github", "apps/web/src/components/WebhookTrigger.tsx push, workflow_run"]);
+const ALLOWED = new Set(["apps/web/src/lib/desktop.ts browser", "apps/web/src/components/McpServerEditor.tsx github", "apps/web/src/components/routines/WebhookSettings.tsx push, workflow_run"]);
 
 /** The allow list and the skip pattern are written with "/", so a path compared against them is too. */
 const relativeToRoot = (file: string) => relative(ROOT, file).split(sep).join("/");

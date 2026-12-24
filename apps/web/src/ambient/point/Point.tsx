@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { useReducedMotion } from "motion/react";
 import { ArrowUp, ArrowUpRight, Plus, X } from "../../icons";
 import { randomUuid } from "@/lib/random-uuid";
 import { useRowMoments } from "../rows";
 import { say } from "../say";
-import { usePointerRegion } from "../shared";
 import type { AmbientBot, AmbientSnapshot } from "../types";
+import { Frame } from "./Frame";
 import { Hint } from "./Hint";
 import { LevelMark } from "./LevelMark";
 import { bump, CLOSE_MS, nod, shake, ZOOM, type Seat } from "./motion";
+import { BAR, bringInto, edgesOf, insetOf, seatBeside, type Seat as PlacedSeat } from "./placement";
 import { newTalk, rememberArrivals, talkRows, type Talk } from "./talk";
 import { TalkList } from "./TalkList";
 import type { PointBarBridge, PointPick, PointPlaceDip, PointState } from "./types";
 import { useBarSize } from "./useBarSize";
 
-const CHAT_WIDTH = 625 / ZOOM;
 const HAPPY_MS = 900;
 const iconsOf = (picks: readonly PointPick[]) => [...new Set(picks.flatMap(({ icon }) => icon ?? []))];
 const seatOf = (element: Element): Seat => element.getBoundingClientRect();
@@ -45,17 +45,16 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   const [text, setText] = useState("");
   const [talks, setTalks] = useState<Readonly<Record<string, Talk>>>({});
   const isChat = Object.keys(talks).length > 0;
-  const { size, measure } = useBarSize(isChat ? "" : text, !picks.length, place.bar.right - place.bar.x);
-  const [barHeight, setBarHeight] = useState(0);
-  const { height: chatHeight, content } = useHeight();
+  const [put, setPut] = useState<PlacedSeat | null>(null);
+  const [chosenSize, setChosenSize] = useState(state.chosenSize);
+  const [barHeight, setBarHeight] = useState<number>(BAR.height);
+  const work = edgesOf(place.work), area = put ? work : insetOf(work);
+  const seat = put ? bringInto(work, put) : seatBeside(place.anchor && edgesOf(place.anchor), work, barHeight);
+  const { size, measure } = useBarSize(isChat ? "" : text, !picks.length, area.right - seat.left);
   const { sent: answered, markSent } = useRowMoments(bots);
   const canSend = Boolean(text.trim() || picks.length);
   const message = say(labels, "pointMessage", { name: bot.name });
 
-  usePointerRegion(bridge, (x, y) => {
-    const at = shell.current!.getBoundingClientRect();
-    return x >= at.left && x < at.right && y >= at.top && y < at.bottom;
-  }, () => {}, () => {});
   useEffect(() => (reduced ? undefined : bridge.onShake(() => { shake(shell.current!); })), [bridge, reduced]);
   useEffect(() => {
     if (!isClosing) return;
@@ -127,61 +126,58 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
       <ArrowUp size={16} strokeWidth={2} aria-hidden />
     </button>
   );
-  const width = isClosing ? 280 : isChat ? CHAT_WIDTH : size.width, height = isClosing ? 48 : isChat ? chatHeight : size.height;
-  const { up } = isChat ? place.chat : place.bar;
-  const edge = up === place.bar.up ? place.bar.fixedEdge : place.bar.fixedEdge + (up ? barHeight : -barHeight);
+  const keepSize = (next: typeof chosenSize) => {
+    if (next === chosenSize) return;
+    setChosenSize(next);
+    bridge.keepSize(next);
+  };
 
   return (
-    <div
-      className="point"
-      data-dark={state.isDark || undefined}
-      data-chat={isChat || undefined}
-      data-closing={isClosing || undefined}
-      data-up={up || undefined}
-      style={{ "--bright": bot.ink, "--zoom": ZOOM, left: isChat ? place.chat.x : place.bar.x, top: edge } as CSSProperties}
-      onMouseDown={keepsFocus}
+    <Frame
+      bridge={bridge} shell={shell} label={message} isDark={state.isDark} ink={bot.ink} isChat={isChat} isClosing={isClosing} reduced={reduced}
+      bar={size} work={work} area={area} seat={seat} size={chosenSize}
+      onPut={(next, nextSize) => { setPut(next); keepSize(nextSize); }}
+      onBack={() => { setPut(null); keepSize({}); bridge.put(false); }}
     >
       <div ref={measure} className="point-measure" aria-hidden>{`${text}\u200b`}</div>
-      <div ref={shell} className="point-shell" role="dialog" aria-label={message} style={{ width, height }}>
-        {!isChat && (
-          <div className="point-bar" data-stacked={size.isStacked || undefined}>
-            <Field {...input} width={size.isStacked ? size.width - 32 : undefined}
-              hints={[message, say(labels, picks.length ? "pointMore" : "pointTeach"), say(labels, "pointTab")]} cycles={isPointing} />
-            <button type="button" className="point-bot" title={say(labels, "pointSwitch")} aria-label={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
-              <span ref={face}><LevelMark key={bot.id} bot={bot} state={isHappy ? "happy" : "idle"} awake /></span>
+      {!isChat && (
+        <div className="point-bar" data-stacked={size.isStacked || undefined}>
+          <Field {...input} width={size.isStacked ? size.width - 32 : undefined}
+            hints={[message, say(labels, picks.length ? "pointMore" : "pointTeach"), say(labels, "pointTab")]} cycles={isPointing} />
+          <button type="button" className="point-bot" title={say(labels, "pointSwitch")} aria-label={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
+            <span ref={face}><LevelMark key={bot.id} bot={bot} state={isHappy ? "happy" : "idle"} awake /></span>
+          </button>
+          {sendButton}
+        </div>
+      )}
+      {isChat && (
+        <>
+          <header className="point-head">
+            <button type="button" className="point-corner" title={say(labels, "pointClose")} aria-label={say(labels, "pointClose")} onClick={() => bridge.close()}><X size={14} strokeWidth={2} aria-hidden /></button>
+            <button type="button" className="point-who" title={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
+              <span ref={face}><LevelMark key={bot.id} bot={bot} state={isHappy ? "happy" : "idle"} awake /></span>{bot.name}
             </button>
+            <button type="button" className="point-corner" title={say(labels, "openShort")} aria-label={say(labels, "open", { name: bot.name })} onClick={() => bridge.openChat()}><ArrowUpRight size={14} strokeWidth={2} aria-hidden /></button>
+          </header>
+          <TalkList
+            key={bot.id}
+            bot={bot}
+            labels={labels}
+            talk={talks[bot.id] ?? { newestAtFirstSend: Infinity, sent: [] }}
+            takeFlightStart={takeFlightStart}
+            wasJustAnswered={answered.has(bot.id)}
+            onAct={(act) => { if (act.kind === "allow" || act.kind === "deny" || act.kind === "answer") markSent(bot); bridge.act(act); }}
+            onOpen={() => bridge.openChat()}
+            onLink={bridge.openLink}
+          />
+          <div className="point-dock">
+            <button type="button" className="point-round point-plus" data-on={isPointing || undefined} title={say(labels, "pointAgain")} aria-label={say(labels, "pointAgain")} onClick={() => bridge.pointAgain()}><Plus size={16} strokeWidth={2} aria-hidden /></button>
+            <Field {...input} hints={[message]} cycles={false} />
             {sendButton}
           </div>
-        )}
-        {isChat && (
-          <div ref={content} className="point-chat" style={{ maxHeight: place.chat.height / ZOOM }}>
-            <header className="point-head">
-              <button type="button" className="point-corner" title={say(labels, "pointClose")} aria-label={say(labels, "pointClose")} onClick={() => bridge.close()}><X size={14} strokeWidth={2} aria-hidden /></button>
-              <button type="button" className="point-who" title={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
-                <span ref={face}><LevelMark key={bot.id} bot={bot} state={isHappy ? "happy" : "idle"} awake /></span>{bot.name}
-              </button>
-              <button type="button" className="point-corner" title={say(labels, "openShort")} aria-label={say(labels, "open", { name: bot.name })} onClick={() => bridge.openChat()}><ArrowUpRight size={14} strokeWidth={2} aria-hidden /></button>
-            </header>
-            <TalkList
-              key={bot.id}
-              bot={bot}
-              labels={labels}
-              talk={talks[bot.id] ?? { newestAtFirstSend: Infinity, sent: [] }}
-              takeFlightStart={takeFlightStart}
-              wasJustAnswered={answered.has(bot.id)}
-              onAct={(act) => { if (act.kind === "allow" || act.kind === "deny" || act.kind === "answer") markSent(bot); bridge.act(act); }}
-              onOpen={() => bridge.openChat()}
-              onLink={bridge.openLink}
-            />
-            <div className="point-dock">
-              <button type="button" className="point-round point-plus" data-on={isPointing || undefined} title={say(labels, "pointAgain")} aria-label={say(labels, "pointAgain")} onClick={() => bridge.pointAgain()}><Plus size={16} strokeWidth={2} aria-hidden /></button>
-              <Field {...input} hints={[message]} cycles={false} />
-              {sendButton}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+        </>
+      )}
+    </Frame>
   );
 }
 
@@ -195,24 +191,6 @@ function Field({ field, text, message, onText, onKeyDown, width, hints, cycles }
       <textarea ref={field} rows={1} value={text} aria-label={message} maxLength={32_000} spellCheck={false} onChange={(event) => onText(event.target.value)} onKeyDown={onKeyDown} />
     </div>
   );
-}
-
-function keepsFocus(event: MouseEvent<HTMLElement>) {
-  const target = event.target as Element;
-  if (target.closest("button") || !target.closest("textarea, input, .point-list")) event.preventDefault();
-}
-
-function useHeight() {
-  const [height, setHeight] = useState(0);
-  const content = useCallback((node: HTMLElement | null) => {
-    if (!node) return;
-    const read = () => setHeight(node.offsetHeight);
-    read();
-    const watch = new ResizeObserver(read);
-    watch.observe(node);
-    return () => watch.disconnect();
-  }, []);
-  return { height, content };
 }
 
 function useHighest(value: number): number {

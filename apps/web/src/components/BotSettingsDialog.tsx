@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 
 import { useStore, type Bot } from "@/state/store";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
@@ -16,17 +16,11 @@ import { roundButtonCls } from "./bot-panel/rows";
 /** What the panel that just unmounted would have handed focus back to, taken by the next bot's panel when it mounts. */
 let focusHandoff: HTMLElement | null = null;
 
-interface BotSettingsProps {
-  bot: Bot;
-  closable?: boolean;
-  lead?: ReactNode;
+export function BotSettingsDialog({ bot }: { bot: Bot }) {
+  return <OnBotDevice of={bot}><BotSettingsPanel bot={bot} /></OnBotDevice>;
 }
 
-export function BotSettingsDialog(props: BotSettingsProps) {
-  return <OnBotDevice of={props.bot}><BotSettingsPanel {...props} /></OnBotDevice>;
-}
-
-function BotSettingsPanel({ bot, closable = true, lead }: BotSettingsProps) {
+function BotSettingsPanel({ bot }: { bot: Bot }) {
   const { state, dispatch } = useStore();
   const section = state.botSettingsSection;
   const derived = useBotSettingsDerived(bot);
@@ -99,15 +93,13 @@ function BotSettingsPanel({ bot, closable = true, lead }: BotSettingsProps) {
         derived={derived}
         linkedSection={linkedSection}
         computerRequest={state.computerTabRequest}
-        lead={lead}
-        onClose={closable ? close : undefined}
+        onClose={close}
       /> : <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex h-[60px] shrink-0 items-center justify-between p-3">
-          {lead}
+        {phoneApp() && <div className="flex h-[60px] shrink-0 items-center justify-end p-3">
           <button type="button" onClick={close} aria-label={t("botPanel.closePanel")} title={t("botPanel.closePanel")} className={roundButtonCls}>
             <Icon name="close" size={16} />
           </button>
-        </div>
+        </div>}
         <OwnerRecordNotice record={record} of={bot} />
       </div>}
     </aside>
