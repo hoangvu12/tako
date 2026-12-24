@@ -131,7 +131,8 @@ function UpdateButton({ spot, act, round, className }: { spot: Shown; act: () =>
   const { title, hint } = spotWords(spot);
   const { icon: Glyph, color, wantsPress } = LOOK[spot.kind];
   const restarting = spot.kind === "restart" && spot.restarting;
-  const percent = "percent" in spot ? spot.percent : null;
+  const downloads = "percent" in spot;
+  const percent = downloads ? spot.percent : null;
   return (
     <button
       type="button"
@@ -142,11 +143,13 @@ function UpdateButton({ spot, act, round, className }: { spot: Shown; act: () =>
       aria-busy={spot.kind === "downloading" || spot.kind === "retrying" || spot.kind === "checking" || restarting || undefined}
       disabled={restarting}
       onClick={act}
-      className={cn(SIMPLE_TOP_BUTTON, "relative disabled:cursor-progress", !round && "w-full gap-2 overflow-hidden px-4 text-[13px] font-medium leading-5 tracking-[0.01em]", color, className)}
+      className={cn(SIMPLE_TOP_BUTTON, "relative disabled:cursor-progress", !round && "h-9 w-full gap-2 overflow-hidden px-4 text-[13px] font-medium leading-5 tracking-[0.01em]", color, className)}
     >
       <Glyph size={16} aria-hidden="true" className="shrink-0" />
       {!round && <span className="min-w-0 truncate">{title}</span>}
-      {!round && percent !== null && <span className="min-w-[3.5ch] shrink-0 text-start font-normal tabular-nums text-ink-secondary">{t("appUpdate.percent", { percent })}</span>}
+      {!round && downloads && <span data-widest={t("appUpdate.percent", { percent: 100 })} className="grid shrink-0 text-start font-normal tabular-nums text-ink-secondary after:invisible after:h-0 after:content-[attr(data-widest)]">
+        {percent !== null && t("appUpdate.percent", { percent })}
+      </span>}
       {percent !== null && (round
         ? <svg aria-hidden="true" viewBox="0 0 40 40" className="absolute -inset-px size-10 -rotate-90 fill-none stroke-accent stroke-2">
           <circle cx="20" cy="20" r="19" pathLength="100" strokeDasharray={`${percent} 100`} strokeLinecap="round" />
