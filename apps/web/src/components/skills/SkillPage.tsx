@@ -61,7 +61,7 @@ export function ReadSkill({ skill, view }: { skill: AppSkillWire; view: SkillsVi
   const { back } = useSubPage();
   const { value, failed, reload } = useSkillsRead<{ text: string | null; files: Array<{ path: string; content: string }> }>(`/api/app-skills/${skill.id}`, { deviceId: view.deviceId, startWith: "nothing" });
   const [waits] = useState(skill.waiting === "read");
-  if (!value) return failed && <LoadFailed reload={reload} />;
+  if (!value) return failed && <Card><LoadFailed reload={reload} /></Card>;
   return (
     <>
       {waits && <Card label={t("appSkills.found")}><Warnings of={skill} /></Card>}
