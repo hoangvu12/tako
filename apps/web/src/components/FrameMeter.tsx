@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { t } from "@/lib/i18n";
+import { savedHere } from "@/lib/saved";
 
 const preference = "duskbot.frameMeter";
 const history = "duskbot.slowFrames";
@@ -7,7 +8,7 @@ const listeners = new Set<() => void>();
 export const screenLabels = { chat: "composer.mention.chat", side: "side.label", settings: "settings.title", dialog: "ambient.demo.window" } as const;
 type SlowFrame = { at: number; ms: number; screen: keyof typeof screenLabels; source: string; trigger: string; script: number; layout: number };
 let enabled = false;
-try { enabled = localStorage.getItem(preference) === "1"; } catch {}
+try { enabled = savedHere().getItem(preference) === "1"; } catch {}
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -20,7 +21,7 @@ export function useMeterEnabled() {
 
 export function toggleMeter() {
   enabled = !enabled;
-  try { localStorage.setItem(preference, enabled ? "1" : "0"); } catch {}
+  try { savedHere().setItem(preference, enabled ? "1" : "0"); } catch {}
   for (const listener of listeners) listener();
 }
 
@@ -28,7 +29,7 @@ let frames: SlowFrame[] | undefined;
 function recent() {
   if (!frames) {
     try {
-      const stored = JSON.parse(localStorage.getItem(history) ?? "[]");
+      const stored = JSON.parse(savedHere().getItem(history) ?? "[]");
       if (Array.isArray(stored)) frames = stored.filter(row => row && Object.hasOwn(screenLabels, row.screen) && [row.at, row.ms, row.layout, row.script].every(Number.isFinite) && typeof row.source === "string" && typeof row.trigger === "string").slice(0, 50);
     } catch {}
   }
@@ -41,7 +42,7 @@ export function useSlowFrames() {
 
 export function clearFrames() {
   frames = [];
-  try { localStorage.removeItem(history); } catch {}
+  try { savedHere().removeItem(history); } catch {}
   for (const listener of listeners) listener();
 }
 
@@ -85,7 +86,7 @@ export function FrameMeter() {
     const observer = new PerformanceObserver(list => {
       const entries = list.getEntries().map(entry => summarize(entry as AnimationFrame));
       frames = [...entries.reverse(), ...recent()].slice(0, 50);
-      try { localStorage.setItem(history, JSON.stringify(frames)); } catch {}
+      try { savedHere().setItem(history, JSON.stringify(frames)); } catch {}
       for (const listener of listeners) listener();
     });
     if (PerformanceObserver.supportedEntryTypes.includes("long-animation-frame")) observer.observe({ type: "long-animation-frame" });

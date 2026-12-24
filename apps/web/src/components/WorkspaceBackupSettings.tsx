@@ -10,6 +10,7 @@ import { GROK_HOVER_TINT } from "./SidebarSimpleTop";
 import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format-bytes";
 import { friendlyError } from "@/lib/plain-error";
+import { savedHere } from "@/lib/saved";
 
 type BackupStatus = { busy: boolean; pendingRestore?: boolean; lastRestoreId?: string };
 const buttonClass = cn("cursor-pointer inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-[13px] font-medium text-accent-ink disabled:opacity-40", GROK_HOVER_TINT);
@@ -138,7 +139,7 @@ export function WorkspaceBackupSettings() {
     if (!preview || confirmation !== "REPLACE") return;
     // The stage ID is the restore ID: persist it before the request so a lost response still lets this browser recover
     // its drafts at boot.
-    localStorage.setItem(WORKSPACE_RESTORE_MARKER, preview.id);
+    savedHere().setItem(WORKSPACE_RESTORE_MARKER, preview.id);
     try {
       await api("/api/workspace-backup/restore", {
         method: "POST", body: JSON.stringify({ id: preview.id, confirmation: "REPLACE" }),
@@ -209,7 +210,7 @@ export function WorkspaceBackupSettings() {
 }
 
 function pendingRestoreId(): string | null {
-  try { return localStorage.getItem(WORKSPACE_RESTORE_MARKER); } catch { return null; }
+  try { return savedHere().getItem(WORKSPACE_RESTORE_MARKER); } catch { return null; }
 }
 
 /** Do not mount stale composer caches before the initiating browser recovers. */
@@ -228,14 +229,14 @@ export function WorkspaceBackupRecovery({ children }: { children: ReactNode }) {
       if (!alive) return;
       if (status.pendingRestore) { setRestartRequired(true); return; }
       if (status.lastRestoreId !== restoreId) {
-        localStorage.removeItem(WORKSPACE_RESTORE_MARKER);
+        savedHere().removeItem(WORKSPACE_RESTORE_MARKER);
         setReady(true);
         return;
       }
       const result = await api("/api/workspace-backup/client-state", { method: "POST", body: JSON.stringify({ restoreId }) });
       if (!alive) return;
       applyWorkspaceClientState(result.clientState);
-      localStorage.removeItem(WORKSPACE_RESTORE_MARKER);
+      savedHere().removeItem(WORKSPACE_RESTORE_MARKER);
       window.location.reload();
     })().catch((cause) => { if (alive) setError(friendlyError(cause)); });
     return () => { alive = false; };
@@ -243,7 +244,7 @@ export function WorkspaceBackupRecovery({ children }: { children: ReactNode }) {
   if (ready) return children;
   const continueWithoutDrafts = () => {
     try {
-      localStorage.removeItem(WORKSPACE_RESTORE_MARKER);
+      savedHere().removeItem(WORKSPACE_RESTORE_MARKER);
       window.location.reload();
     } catch (cause) { setError(friendlyError(cause)); }
   };

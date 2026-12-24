@@ -997,6 +997,8 @@ async function ensureBarcodeModule(): Promise<boolean> {
   });
 }
 
+export const onPhone = () => Capacitor.isNativePlatform();
+
 export async function nativePlatform(): Promise<MobilePlatform> {
   const kind = Capacitor.getPlatform() as "ios" | "android";
   if (kind === "android") {

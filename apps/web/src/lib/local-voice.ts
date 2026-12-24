@@ -1,4 +1,5 @@
 import { bestSystemVoice, deviceVoiceAvailable } from "./device-voice";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 export { bestSystemVoice };
 
@@ -11,17 +12,9 @@ type Preferences = {
 
 const STORAGE_KEY = "duskbot.remote-voice.v1";
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 function read(): Preferences {
   try {
-    const value = storage()?.getItem(STORAGE_KEY);
+    const value = savedHereIfAllowed()?.getItem(STORAGE_KEY);
     if (!value) return {};
     const parsed = JSON.parse(value) as Preferences;
     return parsed && typeof parsed === "object" ? parsed : {};
@@ -32,7 +25,7 @@ function read(): Preferences {
 
 function write(next: Preferences): void {
   try {
-    storage()?.setItem(STORAGE_KEY, JSON.stringify(next));
+    savedHereIfAllowed()?.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
   }
 }

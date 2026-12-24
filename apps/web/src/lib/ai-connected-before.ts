@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { engineReady } from "@/components/EngineLibrary";
 import { useOtherDevice } from "@/lib/other-device";
 import type { InstanceInfo } from "@/state/store";
+import { savedHere } from "@/lib/saved";
 
 // The AIs this device has seen connected, by instance id: one that signs out or stops answering later keeps its place
 // in the lists and says it is disconnected, instead of reading like an AI that was never set up.
@@ -21,7 +22,7 @@ let cache: { raw: string | null; set: ReadonlySet<string> } = { raw: null, set: 
 
 function snapshot(): ReadonlySet<string> {
   let raw: string | null = null;
-  try { raw = localStorage.getItem(AI_CONNECTED_BEFORE_KEY); } catch { /* storage blocked */ }
+  try { raw = savedHere().getItem(AI_CONNECTED_BEFORE_KEY); } catch {}
   if (raw !== cache.raw) cache = { raw, set: parseConnectedBefore(raw) };
   return cache.set;
 }
@@ -41,7 +42,7 @@ export function noteConnectedAis(instances: readonly InstanceInfo[]): void {
   const known = snapshot();
   const fresh = instances.filter((instance) => engineReady(instance) && !instance.snapshot.freeFallback && !known.has(instance.instanceId));
   if (fresh.length === 0) return;
-  try { localStorage.setItem(AI_CONNECTED_BEFORE_KEY, JSON.stringify([...known, ...fresh.map((instance) => instance.instanceId)].sort())); } catch { return; }
+  try { savedHere().setItem(AI_CONNECTED_BEFORE_KEY, JSON.stringify([...known, ...fresh.map((instance) => instance.instanceId)].sort())); } catch { return; }
   window.dispatchEvent(new Event(CHANGED));
 }
 

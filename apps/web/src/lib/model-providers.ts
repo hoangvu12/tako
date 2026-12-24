@@ -7,6 +7,7 @@ import type { SearchHit } from "../../../../packages/shared/model-search";
 import { api } from "@/state/api";
 import { sendSealed } from "@/lib/sealed-send";
 import { t } from "@/lib/i18n";
+import { savedHere } from "@/lib/saved";
 
 export type ProviderInfo = Omit<ModelProviderDef, "hosts" | "instances" | "driverKinds" | "words"> & {
   offered: boolean;
@@ -30,7 +31,7 @@ const PROVIDERS_KEY = "dusk.modelDirectory.v1";
 
 function storedProviders(): ProvidersAnswer | null {
   try {
-    const value = JSON.parse(localStorage.getItem(PROVIDERS_KEY) ?? "null") as Partial<ProvidersAnswer> | null;
+    const value = JSON.parse(savedHere().getItem(PROVIDERS_KEY) ?? "null") as Partial<ProvidersAnswer> | null;
     return value && typeof value.place === "string" && value.catalog && typeof value.catalog === "object"
       && Array.isArray(value.providers) && Array.isArray(value.more) ? value as ProvidersAnswer : null;
   } catch { return null; }
@@ -48,7 +49,7 @@ export function loadProviders(): Promise<ProvidersAnswer> {
   loadingProviders ??= fetchProviders().then((answer) => {
     lastProviders = answer;
     loadedHere = true;
-    try { localStorage.setItem(PROVIDERS_KEY, JSON.stringify(answer)); } catch { /* storage full or off */ }
+    try { savedHere().setItem(PROVIDERS_KEY, JSON.stringify(answer)); } catch {}
     return answer;
   }).finally(() => { loadingProviders = null; });
   return loadingProviders;

@@ -14,7 +14,7 @@ const lapsed = (expiresAt: number | undefined) => Boolean(expiresAt && expiresAt
  * clock alone, so a phone or computer clock set wrong never ends it early. */
 async function grantLapsed(payload: MobilePairingPayload, platform: MobilePlatform): Promise<boolean> {
   if (payload.issuedAt === undefined || !payload.grantId || !payload.expiresAt) return lapsed(payload.expiresAt);
-  const key = `dusk.mobile.grantSeen.${payload.grantId}`, now = Date.now();
+  const key = `dusk.mobile.grantSeen.${payload.grantId}` as const, now = Date.now();
   const seen = Number(await platform.prefs.get(key));
   if (!Number.isSafeInteger(seen) || seen <= 0 || seen > now) { await platform.prefs.set(key, String(now)); return false; }
   return now - seen >= payload.expiresAt - payload.issuedAt;
@@ -109,7 +109,7 @@ async function attemptId(payload: TypedPairing, platform: MobilePlatform, origin
   if (!subtle) throw new PairError("unsupported");
   const digest = await subtle.digest("SHA-256", new TextEncoder().encode(payload.credential || `${origin}\0${payload.code}`));
   const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, 12);
-  const key = payload.via ? `dusk.mobile.attempt.${payload.grantId}` : `dusk.mobile.pairAttempt.${hash}`;
+  const key = payload.via ? `dusk.mobile.attempt.${payload.grantId}` as const : `dusk.mobile.pairAttempt.${hash}` as const;
   let attempts = pendingAttempts.get(platform);
   if (!attempts) { attempts = new Map(); pendingAttempts.set(platform, attempts); }
   const existing = attempts.get(key);

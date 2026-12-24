@@ -3,6 +3,7 @@ import { IDLE_COMPACT_MIN_TOKENS } from "../../../../packages/shared/compaction"
 import { compactIdleChatsEnabled, type FeatureFlagConfig } from "./feature-flags";
 import { friendlyError } from "./plain-error";
 import { api, type Bot, type Task } from "@/state/store";
+import { savedHere } from "@/lib/saved";
 
 export function openCompactableChat(bot: Pick<Bot, "threadId" | "tasks"> | null | undefined): Task | undefined {
   const task = bot?.tasks?.find((one) => one.threadId === bot.threadId);
@@ -29,7 +30,7 @@ type ExpiryKey = number | "unknown";
 
 function dismissedExpiries(): Record<string, ExpiryKey> {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(RESEND_DISMISSED_KEY) ?? "{}");
+    const kept: unknown = JSON.parse(savedHere().getItem(RESEND_DISMISSED_KEY) ?? "{}");
     return kept && typeof kept === "object" ? kept as Record<string, ExpiryKey> : {};
   } catch {
     return {};
@@ -60,7 +61,7 @@ export function useResendNotice(task: Task | undefined, claude: boolean, busy: b
     dismiss: () => {
       const next: Record<string, ExpiryKey> = { ...dismissedExpiries(), [threadId]: expiry ?? "unknown" };
       setDismissed(next);
-      try { localStorage.setItem(RESEND_DISMISSED_KEY, JSON.stringify(next)); } catch { return; }
+      try { savedHere().setItem(RESEND_DISMISSED_KEY, JSON.stringify(next)); } catch { return; }
     },
   };
 }

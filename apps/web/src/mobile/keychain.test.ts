@@ -31,10 +31,10 @@ it("an item kept the old way is rewritten after first unlock the first time it i
 });
 
 it("a rewrite the Keychain refuses puts the value back the old way", async () => {
-  items.set("dusk.account", { value: "grant" });
+  items.set("dusk.token.box", { value: "grant" });
   failAccess = true;
-  expect(await secrets().get("account")).toBe("grant");
-  expect(items.get("dusk.account")).toEqual({ value: "grant" });
+  expect(await secrets().get("token.box")).toBe("grant");
+  expect(items.get("dusk.token.box")).toEqual({ value: "grant" });
   expect(prefs.has(UPGRADED_KEY)).toBe(false);
 });
 
@@ -49,9 +49,9 @@ it("on a locked iPhone an unreadable item is SecretsLocked, never no secret; in 
 });
 
 it("a write right after a read is never undone by the read's rewrite", async () => {
-  items.set("dusk.account", { value: "old" });
+  items.set("dusk.token.box", { value: "old" });
   const keychain = secrets();
-  const [read] = await Promise.all([keychain.get("account"), keychain.set("account", "new")]);
+  const [read] = await Promise.all([keychain.get("token.box"), keychain.set("token.box", "new")]);
   expect(read).toBe("old");
-  expect(items.get("dusk.account")?.value).toBe("new");
+  expect(items.get("dusk.token.box")?.value).toBe("new");
 });

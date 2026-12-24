@@ -8,8 +8,8 @@ import { serverLinesOnly, serverLocalePlugin } from "./server-locale-plugin.mjs"
 const SERVER_LINES = fileURLToPath(new URL("../apps/server/server-line-packs.ts", import.meta.url));
 
 describe("the server's bundle of the language packs", () => {
-  it("keeps only the lines the server writes and the names of the places and settings bots tell people", () => {
-    expect(serverLinesOnly({ "settings.w6.pane.vault": "Vault", "server.reports.sent": "Sent", "chat.turnStopped": "Stopped", "settings.theme.title": "Theme", "serverish.key": "x" })).toEqual({ "server.reports.sent": "Sent", "settings.w6.pane.vault": "Vault", "settings.theme.title": "Theme" });
+  it("keeps only the lines the server writes, the names of the places and settings bots tell people, and the labels they search Actions by", () => {
+    expect(serverLinesOnly({ "settings.w6.pane.vault": "Vault", "server.reports.sent": "Sent", "chat.pinMessage": "Pin message", "chat.turnStopped": "Stopped", "settings.theme.title": "Theme", "serverish.key": "x" })).toEqual({ "chat.pinMessage": "Pin message", "server.reports.sent": "Sent", "settings.w6.pane.vault": "Vault", "settings.theme.title": "Theme" });
   });
 
   it("carries every language's server lines and none of the app's screens", async () => {

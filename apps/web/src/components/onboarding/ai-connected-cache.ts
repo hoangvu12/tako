@@ -2,6 +2,7 @@
 // server's list answers "Checking engine status" for an engine it has not read yet since it started, and its first
 // answer can take a while; until a card's engine has a real answer, the card shows what it last showed.
 import type { AiTileId } from "./funnel";
+import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
 
 const KEY = "dusk:ai-connected";
 const CHECKING = /^Checking engine status$/;
@@ -9,7 +10,7 @@ const CHECKING = /^Checking engine status$/;
 type Snapshot = { state: string; reason?: string };
 type Tile = { id: AiTileId; candidates: ReadonlyArray<{ snapshot: Snapshot }> };
 
-export function readConnectedCache(storage: Pick<Storage, "getItem"> | null = safeStorage()): ReadonlySet<AiTileId> {
+export function readConnectedCache(storage: Pick<SavedStorage, "getItem"> | null | undefined = savedHereIfAllowed()): ReadonlySet<AiTileId> {
   try {
     const parsed: unknown = JSON.parse(storage?.getItem(KEY) ?? "[]");
     return new Set(Array.isArray(parsed) ? parsed.filter((id): id is AiTileId => typeof id === "string") : []);
@@ -18,7 +19,7 @@ export function readConnectedCache(storage: Pick<Storage, "getItem"> | null = sa
   }
 }
 
-export function writeConnectedCache(ids: ReadonlySet<AiTileId>, storage: Pick<Storage, "setItem"> | null = safeStorage()): void {
+export function writeConnectedCache(ids: ReadonlySet<AiTileId>, storage: Pick<SavedStorage, "setItem"> | null | undefined = savedHereIfAllowed()): void {
   try { storage?.setItem(KEY, JSON.stringify([...ids].sort())); } catch { /* private mode or full: the next open reads live */ }
 }
 
@@ -40,6 +41,3 @@ export function connectedCards<T extends Tile>(tiles: readonly T[], live: (tile:
   return { shown, next };
 }
 
-function safeStorage(): Storage | null {
-  try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; }
-}

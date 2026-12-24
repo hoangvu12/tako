@@ -167,7 +167,7 @@ export function createDuskActions(deps: DuskActionsDeps) {
       const body = parsed.data;
       const reader = readerOf(ctx);
       if ("search" in body) {
-        const found = [...searchActions(body.search).map((action) => describeAction(action, reader)), ...findPlaces(body.search, reader)];
+        const found = [...searchActions(body.search, reader.language).map(({ action, choices }) => describeAction(action, reader, choices)), ...findPlaces(body.search, reader)];
         return ctx.json(ctx.res, 200, { text: found.length ? found.join("\n") : `Nothing matches "${body.search}". Try other words, or search "places" for every place in the app.` });
       }
       const acting = deps.actingAs(ctx.threadId, ctx.generation);

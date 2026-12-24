@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
+import { savedHere, type SavedStorage } from "./saved.ts";
+import type { SavedName } from "./saved-names.ts";
 
 /** The sidebar as it is, or "icons": the column of avatars the person dragged its edge down to. */
 export type SidebarDensity = "comfortable" | "icons";
@@ -22,9 +24,9 @@ export function parseSidebarDensity(value: string | null): SidebarDensity {
   return value === AVATARS ? "icons" : "comfortable";
 }
 
-export function loadSidebarDensity(storage?: Pick<Storage, "getItem"> | null): SidebarDensity {
+export function loadSidebarDensity(storage?: Pick<SavedStorage, "getItem"> | null): SidebarDensity {
   try {
-    const target = storage === undefined ? (globalThis.localStorage ?? null) : storage;
+    const target = storage === undefined ? savedHere() : storage;
     return parseSidebarDensity(target?.getItem(SIDEBAR_DENSITY_KEY) ?? null);
   } catch {
     return "comfortable";
@@ -33,10 +35,10 @@ export function loadSidebarDensity(storage?: Pick<Storage, "getItem"> | null): S
 
 export function saveSidebarDensity(
   density: SidebarDensity,
-  storage?: Pick<Storage, "setItem"> | null,
+  storage?: Pick<SavedStorage, "setItem"> | null,
 ): void {
   try {
-    const target = storage === undefined ? (globalThis.localStorage ?? null) : storage;
+    const target = storage === undefined ? savedHere() : storage;
     target?.setItem(SIDEBAR_DENSITY_KEY, density === "icons" ? AVATARS : density);
   } catch {
   }
@@ -56,7 +58,7 @@ function notifyDensity() {
 function onDensityStorage(event: StorageEvent) {
   if (event.key !== SIDEBAR_DENSITY_KEY && event.key !== null) return;
   try {
-    if (event.storageArea && event.storageArea !== globalThis.localStorage) return;
+    if (event.storageArea && event.storageArea !== savedHere()) return;
   } catch {
     return;
   }
@@ -109,9 +111,9 @@ export function clampSidebarWidth(width: number, viewportWidth: number, max = 48
   return Math.max(SIDEBAR_MIN_WIDTH, Math.min(max, viewportWidth - 320, Math.round(width)));
 }
 
-export function loadSidebarWidth(storage?: Pick<Storage, "getItem"> | null, key = SIDEBAR_WIDTH_KEY): number | null {
+export function loadSidebarWidth(storage?: Pick<SavedStorage, "getItem"> | null, key: typeof SIDEBAR_WIDTH_KEY | typeof SIMPLE_SIDEBAR_WIDTH_KEY = SIDEBAR_WIDTH_KEY): number | null {
   try {
-    const target = storage === undefined ? (globalThis.localStorage ?? null) : storage;
+    const target = storage === undefined ? savedHere() : storage;
     const raw = target?.getItem(key);
     if (raw === null || raw === undefined || !/^\d+$/.test(raw)) return null;
     const width = Number(raw);
@@ -121,9 +123,9 @@ export function loadSidebarWidth(storage?: Pick<Storage, "getItem"> | null, key 
   }
 }
 
-export function saveSidebarWidth(width: number, storage?: Pick<Storage, "setItem"> | null, key = SIDEBAR_WIDTH_KEY): void {
+export function saveSidebarWidth(width: number, storage?: Pick<SavedStorage, "setItem"> | null, key: typeof SIDEBAR_WIDTH_KEY | typeof SIMPLE_SIDEBAR_WIDTH_KEY = SIDEBAR_WIDTH_KEY): void {
   try {
-    const target = storage === undefined ? (globalThis.localStorage ?? null) : storage;
+    const target = storage === undefined ? savedHere() : storage;
     target?.setItem(key, String(width));
   } catch {
   }
@@ -168,10 +170,10 @@ export function subscribePinnedCircles(listener: () => void): () => void {
   };
 }
 
-export function loadPinnedCircles(storage?: Pick<Storage, "getItem"> | null): boolean {
+export function loadPinnedCircles(storage?: Pick<SavedStorage, "getItem"> | null): boolean {
   if (storage === undefined && sessionPinnedCircles !== undefined) return sessionPinnedCircles;
   try {
-    const target = storage === undefined ? (globalThis.localStorage ?? null) : storage;
+    const target = storage === undefined ? savedHere() : storage;
     return parsePinnedCircles(target?.getItem(PINNED_CIRCLES_KEY) ?? null);
   } catch {
     return false;
@@ -180,10 +182,10 @@ export function loadPinnedCircles(storage?: Pick<Storage, "getItem"> | null): bo
 
 export function savePinnedCircles(
   enabled: boolean,
-  storage?: Pick<Storage, "setItem"> | null,
+  storage?: Pick<SavedStorage, "setItem"> | null,
 ): void {
   try {
-    const target = storage === undefined ? (globalThis.localStorage ?? null) : storage;
+    const target = storage === undefined ? savedHere() : storage;
     target?.setItem(PINNED_CIRCLES_KEY, enabled ? "true" : "false");
   } catch {
   }
@@ -201,11 +203,11 @@ function subscribePinnedCircleOrder(listener: () => void): () => void {
   return () => { pinnedCircleOrderListeners.delete(listener); };
 }
 
-export function loadPinnedCircleOrder(storage?: Pick<Storage, "getItem"> | null): string[] {
+export function loadPinnedCircleOrder(storage?: Pick<SavedStorage, "getItem"> | null): string[] {
   return loadStringList(PINNED_CIRCLE_ORDER_KEY, storage);
 }
 
-export function setPinnedCircleOrder(ids: string[], storage?: Pick<Storage, "setItem"> | null): void {
+export function setPinnedCircleOrder(ids: string[], storage?: Pick<SavedStorage, "setItem"> | null): void {
   sessionPinnedCircleOrder = saveStringList(PINNED_CIRCLE_ORDER_KEY, ids, storage);
   for (const listener of pinnedCircleOrderListeners) listener();
 }
@@ -254,10 +256,10 @@ export function subscribeUniversalPins(listener: () => void): () => void {
   };
 }
 
-export function loadUniversalPins(storage?: Pick<Storage, "getItem"> | null): boolean {
+export function loadUniversalPins(storage?: Pick<SavedStorage, "getItem"> | null): boolean {
   if (storage === undefined && sessionUniversalPins !== undefined) return sessionUniversalPins;
   try {
-    const target = storage === undefined ? (globalThis.localStorage ?? null) : storage;
+    const target = storage === undefined ? savedHere() : storage;
     return parseUniversalPins(target?.getItem(UNIVERSAL_PINS_KEY) ?? null);
   } catch {
     return false;
@@ -266,10 +268,10 @@ export function loadUniversalPins(storage?: Pick<Storage, "getItem"> | null): bo
 
 export function saveUniversalPins(
   enabled: boolean,
-  storage?: Pick<Storage, "setItem"> | null,
+  storage?: Pick<SavedStorage, "setItem"> | null,
 ): void {
   try {
-    const target = storage === undefined ? (globalThis.localStorage ?? null) : storage;
+    const target = storage === undefined ? savedHere() : storage;
     target?.setItem(UNIVERSAL_PINS_KEY, enabled ? "true" : "false");
   } catch {
   }
@@ -294,11 +296,11 @@ function parseStringList(raw: string | null): string[] {
 }
 
 function loadStringList(
-  key: string,
-  storage?: Pick<Storage, "getItem"> | null,
+  key: SavedName,
+  storage?: Pick<SavedStorage, "getItem"> | null,
 ): string[] {
   try {
-    const target = storage === undefined ? (globalThis.localStorage ?? null) : storage;
+    const target = storage === undefined ? savedHere() : storage;
     return parseStringList(target?.getItem(key) ?? null);
   } catch {
     return [];
@@ -306,28 +308,28 @@ function loadStringList(
 }
 
 function saveStringList(
-  key: string,
+  key: SavedName,
   values: string[],
-  storage?: Pick<Storage, "setItem"> | null,
+  storage?: Pick<SavedStorage, "setItem"> | null,
 ): string[] {
   const safe = [
     ...new Set(values.filter((value) => value.length > 0 && value.length <= 240)),
   ].slice(0, 100);
   try {
-    const target = storage === undefined ? (globalThis.localStorage ?? null) : storage;
+    const target = storage === undefined ? savedHere() : storage;
     target?.setItem(key, JSON.stringify(safe));
   } catch {
   }
   return safe;
 }
 
-export function loadCollapsedSections(storage?: Pick<Storage, "getItem"> | null): string[] {
+export function loadCollapsedSections(storage?: Pick<SavedStorage, "getItem"> | null): string[] {
   return loadStringList(SIDEBAR_COLLAPSED_SECTIONS_KEY, storage);
 }
 
 export function saveCollapsedSections(
   ids: string[],
-  storage?: Pick<Storage, "setItem"> | null,
+  storage?: Pick<SavedStorage, "setItem"> | null,
 ): void {
   saveStringList(SIDEBAR_COLLAPSED_SECTIONS_KEY, ids, storage);
 }
@@ -336,24 +338,24 @@ export function toggleCollapsedSection(ids: string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((candidate) => candidate !== id) : [...ids, id];
 }
 
-export function loadSectionOrder(storage?: Pick<Storage, "getItem"> | null): string[] {
+export function loadSectionOrder(storage?: Pick<SavedStorage, "getItem"> | null): string[] {
   return loadStringList(SIDEBAR_SECTION_ORDER_KEY, storage);
 }
 
 export function saveSectionOrder(
   ids: string[],
-  storage?: Pick<Storage, "setItem"> | null,
+  storage?: Pick<SavedStorage, "setItem"> | null,
 ): void {
   saveStringList(SIDEBAR_SECTION_ORDER_KEY, ids, storage);
 }
 
-export function loadSimpleSectionOrder(storage?: Pick<Storage, "getItem"> | null): string[] {
+export function loadSimpleSectionOrder(storage?: Pick<SavedStorage, "getItem"> | null): string[] {
   return loadStringList(SIMPLE_SIDEBAR_SECTION_ORDER_KEY, storage);
 }
 
 export function saveSimpleSectionOrder(
   ids: string[],
-  storage?: Pick<Storage, "setItem"> | null,
+  storage?: Pick<SavedStorage, "setItem"> | null,
 ): void {
   saveStringList(SIMPLE_SIDEBAR_SECTION_ORDER_KEY, ids, storage);
 }
@@ -367,7 +369,7 @@ export function parseSidebarBotOrder(value: string | null): SidebarBotOrder {
 }
 
 function currentSidebarBotOrder(): SidebarBotOrder {
-  try { return parseSidebarBotOrder(globalThis.localStorage?.getItem(SIDEBAR_BOT_ORDER_KEY) ?? null); } catch { return "custom"; }
+  try { return parseSidebarBotOrder(savedHere()?.getItem(SIDEBAR_BOT_ORDER_KEY) ?? null); } catch { return "custom"; }
 }
 
 function subscribeStoredChoice(key: string, changed: string) {
@@ -387,7 +389,7 @@ const subscribeSidebarBotOrder = subscribeStoredChoice(SIDEBAR_BOT_ORDER_KEY, BO
 
 export function setSidebarBotOrder(order: SidebarBotOrder): void {
   try {
-    globalThis.localStorage?.setItem(SIDEBAR_BOT_ORDER_KEY, order);
+    savedHere()?.setItem(SIDEBAR_BOT_ORDER_KEY, order);
     window.dispatchEvent(new Event(BOT_ORDER_CHANGED));
   } catch { /* storage blocked */ }
 }
@@ -400,14 +402,14 @@ const SIDEBAR_NEEDS_YOU_KEY = "duskbot.sidebarNeedsYou";
 const NEEDS_YOU_CHANGED = "dusk-sidebar-needs-you";
 
 function currentSidebarNeedsYou(): boolean {
-  try { return globalThis.localStorage?.getItem(SIDEBAR_NEEDS_YOU_KEY) !== "off"; } catch { return true; }
+  try { return savedHere()?.getItem(SIDEBAR_NEEDS_YOU_KEY) !== "off"; } catch { return true; }
 }
 
 const subscribeSidebarNeedsYou = subscribeStoredChoice(SIDEBAR_NEEDS_YOU_KEY, NEEDS_YOU_CHANGED);
 
 export function setSidebarNeedsYou(shown: boolean): void {
   try {
-    globalThis.localStorage?.setItem(SIDEBAR_NEEDS_YOU_KEY, shown ? "on" : "off");
+    savedHere()?.setItem(SIDEBAR_NEEDS_YOU_KEY, shown ? "on" : "off");
     window.dispatchEvent(new Event(NEEDS_YOU_CHANGED));
   } catch {}
 }

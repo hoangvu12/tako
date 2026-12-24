@@ -1,4 +1,5 @@
 import type { BotSettingsSection } from "@/state/store";
+import { savedHere } from "@/lib/saved";
 
 export const LAST_BOT_SECTION_KEY = "duskbot.lastBotSection.v1";
 
@@ -22,7 +23,7 @@ export const BOT_SETTINGS_SECTION_IDS: readonly BotSettingsSection[] = [
 
 export function readLastBotSection(): BotSettingsSection | null {
   try {
-    const stored = globalThis.localStorage?.getItem(LAST_BOT_SECTION_KEY);
+    const stored = savedHere()?.getItem(LAST_BOT_SECTION_KEY);
     return stored && (BOT_SETTINGS_SECTION_IDS as readonly string[]).includes(stored)
       ? stored as BotSettingsSection
       : null;
@@ -33,7 +34,7 @@ export function readLastBotSection(): BotSettingsSection | null {
 
 export function rememberBotSection(section: BotSettingsSection): void {
   try {
-    globalThis.localStorage?.setItem(LAST_BOT_SECTION_KEY, section);
+    savedHere()?.setItem(LAST_BOT_SECTION_KEY, section);
   } catch {
   }
 }

@@ -272,7 +272,7 @@ export type SettingLabel = Labels<EveryList> | "botPanel.sheet.on" | "botPanel.s
 
 const isGroup = (entry: object): entry is Record<string, object> => !("label" in entry) && !("notOnCard" in entry);
 
-function flat(prefix: string, list: object): Array<[string, ListedSetting]> {
+export function flat(prefix: string, list: object): Array<[string, ListedSetting]> {
   return Object.entries(list).flatMap(([name, entry]: [string, object]) => {
     if (!isGroup(entry)) return [[`${prefix}.${name}`, entry as ListedSetting]];
     return flat(`${prefix}.${name}`, "fields" in entry ? entry.fields! : entry);

@@ -7,6 +7,7 @@ import { systemDialogs } from "@/lib/system-dialog";
 import type { Action, AppState } from "@/state/store";
 import type { MobileConnectionRecord } from "../../../../packages/shared/mobile-link";
 import type { MobilePlatform } from "./platform";
+import { savedInWindow } from "@/lib/saved";
 
 export interface ShortcutBot { id: string; name: string }
 
@@ -168,7 +169,7 @@ export function useShortcuts({ platform, state, dispatch, place, connections, lo
 /** a run kept across the reload that switches places; one that still finds no place after it is dropped */
 function hold(action: ShortcutAction): boolean {
   try {
-    sessionStorage.setItem(HELD_KEY, JSON.stringify(action));
+    savedInWindow().setItem(HELD_KEY, JSON.stringify(action));
     return true;
   } catch {
     return false;
@@ -177,8 +178,8 @@ function hold(action: ShortcutAction): boolean {
 
 function readHeld(): ShortcutAction | null {
   try {
-    const raw = sessionStorage.getItem(HELD_KEY);
-    sessionStorage.removeItem(HELD_KEY);
+    const raw = savedInWindow().getItem(HELD_KEY);
+    savedInWindow().removeItem(HELD_KEY);
     return raw ? shortcutAction(JSON.parse(raw)) : null;
   } catch {
     return null;

@@ -17,7 +17,7 @@ afterEach(() => { initialState.bots = []; vi.clearAllTimers(); vi.useRealTimers(
 describe("outbox", () => {
   it("keeps an unsent message across a restart and sends it again with the same sendId, oldest first, one at a time", async () => {
     const { prefs } = memoryPrefs();
-    const first = createOutbox(prefs, "k", () => 2_000);
+    const first = createOutbox(prefs, "dusk.mobile.outbox.k", () => 2_000);
     await first.ready;
     first.hold(send("a"));
     first.hold(send("b"));
@@ -25,7 +25,7 @@ describe("outbox", () => {
     expect(first.keep("b")).toBe(true);
     await settle();
 
-    const second = createOutbox(prefs, "k", () => 3_000);
+    const second = createOutbox(prefs, "dusk.mobile.outbox.k", () => 3_000);
     const dispatched: Action[] = [];
     await second.flush((action) => { dispatched.push(action); if ("sendId" in action && action.sendId) second.hold(send(action.sendId)); });
     expect(dispatched).toEqual([replayAction(send("a"))]);
@@ -34,7 +34,7 @@ describe("outbox", () => {
     second.release("b");
     expect(second.pending()).toEqual([]);
     await settle();
-    expect(await prefs.get("k")).toBeNull();
+    expect(await prefs.get("dusk.mobile.outbox.k")).toBeNull();
   });
 
   it.each([
@@ -42,7 +42,7 @@ describe("outbox", () => {
     { releaseBeforeLoad: true, expected: ["a"] },
   ])("keeps saved sends when a new send arrives during load (released before load: $releaseBeforeLoad)", async ({ releaseBeforeLoad, expected }) => {
     const { prefs, values } = memoryPrefs();
-    values.set("k", JSON.stringify([{ ...send("a"), tries: 1 }]));
+    values.set("dusk.mobile.outbox.k", JSON.stringify([{ ...send("a"), tries: 1 }]));
     let finishRead!: () => void;
     const reading = new Promise<void>((resolve) => { finishRead = resolve; });
     const delayedPrefs = { ...prefs, get: async (key: string) => {
@@ -51,7 +51,7 @@ describe("outbox", () => {
       return saved;
     } };
 
-    const outbox = createOutbox(delayedPrefs, "k", () => 2_000);
+    const outbox = createOutbox(delayedPrefs, "dusk.mobile.outbox.k", () => 2_000);
     outbox.hold(send("b"));
     if (releaseBeforeLoad) outbox.release("b");
     finishRead();
@@ -59,15 +59,15 @@ describe("outbox", () => {
     await settle();
 
     expect(outbox.pending().map(({ sendId }) => sendId)).toEqual(expected);
-    expect(JSON.parse(values.get("k") ?? "[]").map((one: OutboxSend) => one.sendId)).toEqual(expected);
-    const restarted = createOutbox(prefs, "k", () => 3_000);
+    expect(JSON.parse(values.get("dusk.mobile.outbox.k") ?? "[]").map((one: OutboxSend) => one.sendId)).toEqual(expected);
+    const restarted = createOutbox(prefs, "dusk.mobile.outbox.k", () => 3_000);
     await restarted.ready;
     expect(restarted.pending().map(({ sendId }) => sendId)).toEqual(expected);
   });
 
   it("stops at a send that is lost again and picks up on the next flush", async () => {
     const { prefs } = memoryPrefs();
-    const outbox = createOutbox(prefs, "k", () => 2_000);
+    const outbox = createOutbox(prefs, "dusk.mobile.outbox.k", () => 2_000);
     await outbox.ready;
     outbox.hold(send("a")); outbox.keep("a");
     outbox.hold(send("b")); outbox.keep("b");
@@ -83,7 +83,7 @@ describe("outbox", () => {
   it("hands a send back after too many tries or a day", async () => {
     const { prefs } = memoryPrefs();
     let now = 2_000;
-    const outbox = createOutbox(prefs, "k", () => now);
+    const outbox = createOutbox(prefs, "dusk.mobile.outbox.k", () => now);
     await outbox.ready;
     outbox.hold(send("a"));
     for (let i = 1; i < OUTBOX_MAX_TRIES; i++) expect(outbox.keep("a")).toBe(true);
@@ -96,19 +96,19 @@ describe("outbox", () => {
 
   it("ignores a saved list it cannot read", async () => {
     const { prefs, values } = memoryPrefs();
-    values.set("k", "{not json");
-    const outbox = createOutbox(prefs, "k");
+    values.set("dusk.mobile.outbox.k", "{not json");
+    const outbox = createOutbox(prefs, "dusk.mobile.outbox.k");
     await outbox.ready;
     expect(outbox.pending()).toEqual([]);
-    values.set("k", JSON.stringify([{ ownerId: "bot" }]));
-    const other = createOutbox(prefs, "k");
+    values.set("dusk.mobile.outbox.k", JSON.stringify([{ ownerId: "bot" }]));
+    const other = createOutbox(prefs, "dusk.mobile.outbox.k");
     await other.ready;
     expect(other.pending()).toEqual([]);
   });
 
   it("puts a new send behind one already waiting in its chat, and sends them in the order written", async () => {
     const { prefs } = memoryPrefs();
-    const outbox = createOutbox(prefs, "k", () => 2_000);
+    const outbox = createOutbox(prefs, "dusk.mobile.outbox.k", () => 2_000);
     await outbox.ready;
     outbox.hold(send("a")); expect(outbox.keep("a")).toBe(true);
     const dispatched: string[] = [];
@@ -155,7 +155,7 @@ describe("the store with an outbox", () => {
 
   it("keeps a send whose answer never came, without giving the draft back, and releases one the server took", async () => {
     const { prefs } = memoryPrefs();
-    const outbox = createOutbox(prefs, "k", () => Date.now());
+    const outbox = createOutbox(prefs, "dusk.mobile.outbox.k", () => Date.now());
     await outbox.ready;
     const stop = installSendOutbox(outbox);
     let online = false;
@@ -178,7 +178,7 @@ describe("the store with an outbox", () => {
 
   it("holds a later send behind one already waiting in the outbox, and delivers both in the order written", async () => {
     const { prefs } = memoryPrefs();
-    const outbox = createOutbox(prefs, "k", () => Date.now());
+    const outbox = createOutbox(prefs, "dusk.mobile.outbox.k", () => Date.now());
     await outbox.ready;
     const stop = installSendOutbox(outbox);
     let online = false;
@@ -206,7 +206,7 @@ describe("the store with an outbox", () => {
 
   it("gives the draft back when the server refuses, and forgets the send", async () => {
     const { prefs } = memoryPrefs();
-    const outbox = createOutbox(prefs, "k");
+    const outbox = createOutbox(prefs, "dusk.mobile.outbox.k");
     await outbox.ready;
     const stop = installSendOutbox(outbox);
     const dispatch = mount(vi.fn<typeof fetch>(async (path) => path === SEND ? new Response(JSON.stringify({ error: "no" }), { status: 409 }) : new Response("{}")));

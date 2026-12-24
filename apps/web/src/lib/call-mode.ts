@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { LocaleKey } from "@/locales";
 import { desktopCapabilitiesNow } from "./desktop";
 import { t } from "./i18n";
+import { savedHere } from "@/lib/saved";
 
 export type CallMode = "turns" | "live";
 export const CALL_MODE_KEY = "duskbot.callMode.v1";
@@ -30,7 +31,7 @@ export function parseCallMode(value: string | null): CallMode {
 
 function readStored(): CallMode {
   try {
-    return parseCallMode(globalThis.localStorage?.getItem(CALL_MODE_KEY) ?? null);
+    return parseCallMode(savedHere()?.getItem(CALL_MODE_KEY) ?? null);
   } catch {
     return "turns";
   }
@@ -47,7 +48,7 @@ export function setCallMode(next: CallMode): void {
   if (next === current) return;
   current = next;
   try {
-    globalThis.localStorage?.setItem(CALL_MODE_KEY, next);
+    savedHere()?.setItem(CALL_MODE_KEY, next);
   } catch {
   }
   for (const fn of Array.from(watchers)) fn();

@@ -2,6 +2,7 @@ import { useEffect, type RefObject } from "react";
 import { keyboardInset } from "@/lib/phone-viewport";
 import { keyboardCurve, prefersReducedMotion } from "./motion";
 import type { KeyboardFrame, MobilePlatform } from "./platform";
+import { savedHere } from "@/lib/saved";
 
 /** The open chat's transcript scroller, kept still on screen while the layout under it changes. */
 function scroller(root: HTMLElement): HTMLElement | null {
@@ -129,7 +130,7 @@ export function useKeyboardDismiss(platform: MobilePlatform, rootRef: RefObject<
 /** Each keyboard, composer and send step with its page clock, in the console, when localStorage has dusk.kbtrace. */
 export function kbTrace(step: string, detail: Record<string, number | string>): void {
   try {
-    if (!localStorage.getItem("dusk.kbtrace")) return;
+    if (!savedHere().getItem("dusk.kbtrace")) return;
   } catch {
     return;
   }

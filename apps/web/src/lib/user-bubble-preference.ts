@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 export const USER_BUBBLE_COLOR_KEY = "dusk-color-user-bubbles";
 
@@ -6,18 +7,10 @@ let sessionChoice: boolean | undefined;
 const unsetChoice = true;
 const listeners = new Set<() => void>();
 
-function storage(): Storage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 export function readColorUserBubbles(): boolean {
   if (sessionChoice !== undefined) return sessionChoice;
   try {
-    const saved = storage()?.getItem(USER_BUBBLE_COLOR_KEY);
+    const saved = savedHereIfAllowed()?.getItem(USER_BUBBLE_COLOR_KEY);
     return saved == null ? unsetChoice : saved !== "0";
   } catch {
     return unsetChoice;
@@ -30,7 +23,7 @@ function notify() {
 
 function onStorage(event: StorageEvent) {
   if (event.key !== USER_BUBBLE_COLOR_KEY && event.key !== null) return;
-  if (event.storageArea && event.storageArea !== storage()) return;
+  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
   sessionChoice = undefined;
   notify();
 }
@@ -51,7 +44,7 @@ function subscribe(listener: () => void): () => void {
 export function setColorUserBubbles(enabled: boolean): void {
   sessionChoice = enabled;
   try {
-    storage()?.setItem(USER_BUBBLE_COLOR_KEY, enabled ? "1" : "0");
+    savedHereIfAllowed()?.setItem(USER_BUBBLE_COLOR_KEY, enabled ? "1" : "0");
   } catch {
   }
   notify();

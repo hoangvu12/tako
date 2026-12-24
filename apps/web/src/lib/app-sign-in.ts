@@ -10,6 +10,7 @@ import { t } from "@/lib/i18n";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
 import { friendlyError } from "@/lib/plain-error";
 import type { AppSignIn, ConnectedAccount } from "../../../../packages/shared/connected-apps";
+import { savedInWindow } from "@/lib/saved";
 
 /** Where every app sends the person back to: this page hands the code to the window that opened it. */
 const RETURN_ORIGIN = "https://secrets.activepieces.com";
@@ -52,8 +53,8 @@ const update = (part: Partial<AppSignInFlow>) => { if (flow) show({ ...flow, ...
 
 function keep(): void {
   try {
-    if (flow && attempt) sessionStorage.setItem(KEPT, JSON.stringify({ attempt, app: flow.request.app, label: flow.request.label, replaces: flow.request.replaces }));
-    else sessionStorage.removeItem(KEPT);
+    if (flow && attempt) savedInWindow().setItem(KEPT, JSON.stringify({ attempt, app: flow.request.app, label: flow.request.label, replaces: flow.request.replaces }));
+    else savedInWindow().removeItem(KEPT);
   } catch { /* site data is blocked: a reload starts over */ }
 }
 
@@ -206,7 +207,7 @@ export function cancelAppSignIn(): void {
 
 function resumeAfterReload(): void {
   try {
-    const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? "null") as { attempt: Attempt; app: string; label?: string; replaces?: string } | null;
+    const kept = JSON.parse(savedInWindow().getItem(KEPT) ?? "null") as { attempt: Attempt; app: string; label?: string; replaces?: string } | null;
     if (!kept || Date.now() - kept.attempt.since >= SIGN_IN_MS) return;
     attempt = kept.attempt;
     flow = { request: { app: kept.app, ...(kept.label ? { label: kept.label } : {}), ...(kept.replaces ? { replaces: kept.replaces } : {}) }, device: kept.attempt.device, step: "waiting", askAddress: true, popupBlocked: false };

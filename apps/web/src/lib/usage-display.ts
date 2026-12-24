@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 /** How a usage figure reads: the share already spent, or the share still available. */
 export type UsageDisplay = "used" | "left";
@@ -8,18 +9,10 @@ export const USAGE_DISPLAY_KEY = "dusk-usage-display";
 let sessionChoice: UsageDisplay | undefined;
 const listeners = new Set<() => void>();
 
-function storage(): Storage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 export function readUsageDisplay(): UsageDisplay {
   if (sessionChoice !== undefined) return sessionChoice;
   try {
-    return storage()?.getItem(USAGE_DISPLAY_KEY) === "left" ? "left" : "used";
+    return savedHereIfAllowed()?.getItem(USAGE_DISPLAY_KEY) === "left" ? "left" : "used";
   } catch {
     return "used";
   }
@@ -31,7 +24,7 @@ function notify() {
 
 function onStorage(event: StorageEvent) {
   if (event.key !== USAGE_DISPLAY_KEY && event.key !== null) return;
-  if (event.storageArea && event.storageArea !== storage()) return;
+  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
   sessionChoice = undefined;
   notify();
 }
@@ -52,7 +45,7 @@ function subscribe(listener: () => void): () => void {
 export function setUsageDisplay(display: UsageDisplay): void {
   sessionChoice = display;
   try {
-    storage()?.setItem(USAGE_DISPLAY_KEY, display);
+    savedHereIfAllowed()?.setItem(USAGE_DISPLAY_KEY, display);
   } catch {
   }
   notify();

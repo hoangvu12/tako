@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { WELCOME_VERSION } from "../../../desktop/onboarding-record.mjs";
 import { freeFallback, rankAis, type AiTestState, type RankableAi } from "../../../../packages/shared/ai-ranking";
+import { savedInWindow } from "@/lib/saved";
 
 export interface OnboardingStatus {
   completedAt: string;
@@ -122,14 +123,14 @@ const WELCOME_FINISHED_KEY = "dusk.onboarding.welcomeFinished";
 let welcomeFinishedRemembered = false;
 export function markWelcomeFinished(): void {
   try {
-    sessionStorage.setItem(WELCOME_FINISHED_KEY, "1");
+    savedInWindow().setItem(WELCOME_FINISHED_KEY, "1");
   } catch {
     welcomeFinishedRemembered = true;
   }
 }
 export function welcomeFinishedThisLaunch(): boolean {
   try {
-    return sessionStorage.getItem(WELCOME_FINISHED_KEY) === "1";
+    return savedInWindow().getItem(WELCOME_FINISHED_KEY) === "1";
   } catch {
     return welcomeFinishedRemembered;
   }

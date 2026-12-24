@@ -2,11 +2,10 @@ import { useEffect, useMemo } from "react";
 import { createOutbox, type OutboxPrefs } from "./outbox-queue";
 import { installSendOutbox } from "./send-outbox";
 import { useStore } from "./store";
-
-const KEY = "duskbot.outbox.v1";
+import { savedHere, type SavedStorage } from "@/lib/saved";
 
 /** localStorage as an outbox's prefs; a storage that refuses (private browsing, a full quota) keeps the list in memory. */
-export function storagePrefs(storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined = globalThis.localStorage): OutboxPrefs {
+export function storagePrefs(storage: Pick<SavedStorage, "getItem" | "setItem" | "removeItem"> | undefined = savedHere()): OutboxPrefs {
   return {
     get: async (key) => { try { return storage?.getItem(key) ?? null; } catch { return null; } },
     set: async (key, value) => { try { storage?.setItem(key, value); } catch {} },
@@ -15,8 +14,8 @@ export function storagePrefs(storage: Pick<Storage, "getItem" | "setItem" | "rem
 }
 
 /** The workspace this window talks to, so another server's unsent messages never go to this one. */
-export function desktopOutboxKey(origin = globalThis.location?.origin ?? ""): string {
-  return `${KEY}:${origin}`;
+export function desktopOutboxKey(origin = globalThis.location?.origin ?? "") {
+  return `duskbot.outbox.v1:${origin}` as const;
 }
 
 /** A message that could not reach the server stays in the chat as sending and goes again, with the same sendId, as soon

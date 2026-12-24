@@ -15,6 +15,7 @@ import { GrokImportError } from "../../../../packages/shared/grok-import";
 import { copyText } from "./copy-text";
 import type { SaveFacts } from "./grok-move";
 import { saveTeamProfile } from "./own-profile";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 export { isNotesPrompt, looksLikeNotes };
 
@@ -26,12 +27,8 @@ export interface NotesWaiting { since: number; reminded?: boolean }
 const listeners = new Set<() => void>();
 let cached: { raw: string | null; value: NotesWaiting | null } = { raw: null, value: null };
 
-function storage(): Storage | null {
-  try { return globalThis.localStorage ?? null; } catch { return null; }
-}
-
 export function notesWaiting(): NotesWaiting | null {
-  const raw = storage()?.getItem(KEY) ?? null;
+  const raw = savedHereIfAllowed()?.getItem(KEY) ?? null;
   if (raw === cached.raw) return cached.value;
   let value: NotesWaiting | null = null;
   try {
@@ -44,8 +41,8 @@ export function notesWaiting(): NotesWaiting | null {
 
 function setWaiting(next: NotesWaiting | null) {
   try {
-    if (next) storage()?.setItem(KEY, JSON.stringify(next));
-    else storage()?.removeItem(KEY);
+    if (next) savedHereIfAllowed()?.setItem(KEY, JSON.stringify(next));
+    else savedHereIfAllowed()?.removeItem(KEY);
   } catch {}
   for (const listener of listeners) listener();
 }
@@ -82,7 +79,7 @@ export interface NotesWatch { since: number; until: number; taken: string[]; loo
 
 export function notesWatch(): NotesWatch | null {
   try {
-    const parsed = JSON.parse(storage()?.getItem(WATCH_KEY) ?? "null") as Partial<NotesWatch> | null;
+    const parsed = JSON.parse(savedHereIfAllowed()?.getItem(WATCH_KEY) ?? "null") as Partial<NotesWatch> | null;
     return parsed && typeof parsed.since === "number" && typeof parsed.until === "number"
       ? { since: parsed.since, until: parsed.until, taken: Array.isArray(parsed.taken) ? parsed.taken.filter((one): one is string => typeof one === "string") : [],
         ...(parsed.lookedBack === true ? { lookedBack: true } : {}) }
@@ -93,7 +90,7 @@ export function notesWatch(): NotesWatch | null {
 }
 
 function setWatch(next: NotesWatch) {
-  try { storage()?.setItem(WATCH_KEY, JSON.stringify(next)); } catch {}
+  try { savedHereIfAllowed()?.setItem(WATCH_KEY, JSON.stringify(next)); } catch {}
 }
 
 interface NotesFile { name: string; modifiedAt: number; text: string }

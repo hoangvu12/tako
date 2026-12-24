@@ -141,7 +141,7 @@ describe("connection storage", () => {
     expect(await store.active()).toEqual({ record, token });
     expect(JSON.stringify([...preferences.values()])).not.toContain(token);
     expect(secrets.get(`token.${record.id}`)).toBe(token);
-    const replacement = { ...record, id: "replacement", sessionRef: "ignored" };
+    const replacement = { ...record, id: "replacement", sessionRef: "token.ignored" as const };
     await store.save(replacement, "replacement-secret");
     expect(await store.list()).toHaveLength(1);
     expect(secrets.has(record.sessionRef)).toBe(false);
@@ -384,7 +384,7 @@ describe("workspace reconnect", () => {
     const store = createConnectionStore(platform);
     await store.save(record, token);
     preferences.set(outboxKey(record.id), "[\"held\"]");
-    const again = { ...record, id: `${record.id}-again`, sessionRef: `token.${record.id}-again` };
+    const again = { ...record, id: `${record.id}-again`, sessionRef: `token.${record.id}-again` as const };
     await store.save(again, "token-2");
     expect(preferences.has(outboxKey(record.id))).toBe(false);
     expect(preferences.get(outboxKey(again.id))).toBe("[\"held\"]");
@@ -398,11 +398,11 @@ describe("workspace reconnect", () => {
     const cloud = { ...record, transport: "https" as const, origin: "https://old.dusk.bot", environmentId: "env-cloud", via: undefined };
     await store.save(cloud, token);
     preferences.set(outboxKey(cloud.id), "[\"held\"]");
-    const moved = { ...cloud, id: `${cloud.id}-moved`, sessionRef: `token.${cloud.id}-moved`, origin: "https://new.dusk.bot" };
+    const moved = { ...cloud, id: `${cloud.id}-moved`, sessionRef: `token.${cloud.id}-moved` as const, origin: "https://new.dusk.bot" };
     await store.save(moved, "token-2");
     expect((await store.list()).map((one) => one.origin)).toEqual(["https://new.dusk.bot"]);
     expect(preferences.get(outboxKey(moved.id))).toBe("[\"held\"]");
-    const bare = { ...cloud, id: "bare-a", sessionRef: "token.bare-a", origin: "https://a.example", environmentId: "https://a.example" };
+    const bare = { ...cloud, id: "bare-a", sessionRef: "token.bare-a" as const, origin: "https://a.example", environmentId: "https://a.example" };
     await store.save(bare, "token-3");
     await store.save({ ...bare, id: "bare-b", sessionRef: "token.bare-b", origin: "https://b.example" }, "token-4");
     expect((await store.list()).map((one) => one.id)).toEqual([moved.id, "bare-a", "bare-b"]);
