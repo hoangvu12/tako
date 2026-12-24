@@ -38,6 +38,7 @@ export function bringFiles<Content>(held: HeldFiles<Content>, read: ReadFile<Con
       arrived.add(file);
       coming.delete(file);
     } catch (error) {
+      if (isClosed) return;
       console.warn("[designs] an image or a font could not be loaded", error);
       const [wait, ...later] = waits;
       if (wait === undefined) coming.delete(file);

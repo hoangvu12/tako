@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { BUNDLED_FONTS } from "../../../../../packages/shared/design-drawing/fonts";
 import { PHOTO } from "../../../../../packages/shared/design-drawing/testing/media-samples";
 import { sampleFile, writeSampleFiles } from "../../../../../packages/shared/design-drawing/testing/sample-files";
@@ -124,6 +124,48 @@ describe.skipIf(!enabled).each([
     const shown = await drawn("svgLogo", zoom);
     const { bytes } = await pictureOf(svgLogoDesign, { screens: svgLogoDesign.screens, maxSide: 100 * zoom * ratio, folder });
     expect(await call("difference", shown.toString("base64"), bytes.toString("base64"))).toBeLessThan(0.002);
+  });
+
+  describe("a large image", () => {
+    beforeEach(async () => {
+      await call("close");
+      await call("open");
+    });
+
+    it.each([{ zooms: [0.16, 1, 0.9] }, { zooms: [0.16, 1, 0.5] }, { zooms: [0.3, 0.07] }, { zooms: [0.16, 1, 0.16, 1] }])("looks the same after zooms $zooms as opened there", async ({ zooms }) => {
+      for (const zoom of zooms) {
+        await call("zoomLargeLogo", zoom);
+        await call("settled");
+      }
+      expect(await call("differenceFromLargeLogoOpenedAt", zooms.at(-1)!)).toBeLessThan(0.0005);
+    });
+
+    it("is there at every zoom when it came after zooming in", async () => {
+      const letCome = holdFiles();
+      await call("zoomLargeLogo", 0.16);
+      await call("zoomLargeLogo", 1);
+      letCome();
+      await call("settled");
+      await call("zoomLargeLogo", 0.7);
+      await call("settled");
+      expect(await call("differenceFromLargeLogoOpenedAt", 0.7)).toBeLessThan(0.0005);
+    });
+
+    it("comes by itself after its worker could not be loaded", async () => {
+      await call("loseNextWorker");
+      await call("zoomLargeLogo", 1);
+      await expect.poll(() => call("differenceFromLargeLogoOpenedAt", 1), { timeout: 10_000, interval: 500 }).toBeLessThan(0.0005);
+    });
+
+    it("leaves no worker running when the Design is closed before it came", async () => {
+      const letCome = holdFiles();
+      await call("zoomLargeLogo", 1);
+      await call("close");
+      letCome();
+      await call("settled");
+      expect(await call("runningWorkers")).toBe(0);
+      await call("open");
+    });
   });
 
   // Chrome rounds an unset line height to the screen's pixels, so its lines sit elsewhere at other ratios

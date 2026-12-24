@@ -7,7 +7,7 @@ import { openRenderer, openTunedRenderer, type DesignBox, type DesignRenderer, t
 import { lateDesign } from "./late-files";
 import { bigDesign, withNewText } from "./renderer-big-design";
 import { SHARED_PART_SAMPLES } from "./shared-parts";
-import { svgLogoDesign } from "./svg-logo";
+import { largeLogoDesign, svgLogoDesign } from "./svg-logo";
 
 document.body.style.cssText = "margin: 0; background: #ffffff;";
 
@@ -60,21 +60,31 @@ window.fetch = (...request) => {
   return answer;
 };
 
-let imagesAsked = 0;
+let isNextWorkerMissing = false;
+const runningWorkers = new Set<{ jobs: number }>();
 window.Worker = class extends Worker {
-  constructor(...how: ConstructorParameters<typeof Worker>) {
-    super(...how);
-    this.addEventListener("message", () => { imagesAsked -= 1; });
+  jobs = 0;
+
+  constructor(url: string | URL, options?: WorkerOptions) {
+    super(isNextWorkerMissing ? "/no-such-worker.js" : url, options);
+    isNextWorkerMissing = false;
+    runningWorkers.add(this);
+    for (const answer of ["message", "error"]) this.addEventListener(answer, () => { this.jobs -= 1; });
+  }
+
+  override terminate(): void {
+    runningWorkers.delete(this);
+    super.terminate();
   }
 
   override postMessage(job: unknown): void {
-    imagesAsked += 1;
+    this.jobs += 1;
     super.postMessage(job);
   }
 };
 
 const nextFrame = () => new Promise(askForFrame);
-const isBusy = () => askedFrames.size + comingFiles.size + imagesAsked > 0;
+const isBusy = () => askedFrames.size + comingFiles.size > 0 || [...runningWorkers].some(({ jobs }) => jobs > 0);
 const shown = () => nextFrame().then(nextFrame);
 
 async function settled(lookAtEach: () => void = () => undefined): Promise<void> {
@@ -178,6 +188,26 @@ const page = {
   },
 
   settled: (): Promise<void> => settled(),
+
+  async zoomLargeLogo(zoom: number): Promise<void> {
+    if (canvas.clientWidth !== 1200) await resize(1200, 900);
+    renderer.draw(largeLogoDesign, { x: 0, y: 0, zoom });
+    while (askedFrames.size) await nextFrame();
+  },
+
+  async differenceFromLargeLogoOpenedAt(zoom: number): Promise<number> {
+    const other = addCanvas(1200, 900), opened = await openRenderer(other);
+    opened.draw(largeLogoDesign, { x: 0, y: 0, zoom });
+    await settled();
+    const difference = partDiffering(pixelsOf(canvas), pixelsOf(other), EDGE_SMOOTHING);
+    opened.close();
+    other.remove();
+    return difference;
+  },
+
+  loseNextWorker(): void { isNextWorkerMissing = true; },
+
+  runningWorkers: (): number => runningWorkers.size,
 
   timesTold: (): number => timesTold,
 
