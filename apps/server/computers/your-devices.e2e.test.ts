@@ -177,18 +177,22 @@ describe("a bot on a device that picks a computer of its own", { timeout: 90_000
     await askToCall(bot, [pick({ computer: "desktop-d" }), clickOn("desktop-d"), pickOn("desktop-d", { computer: "Studio box" })]);
     await answerYourComputer(home.url, bot.threadId, "deny");
     await soon(() => answers().length).toEqual(3);
-    expect(answers()[1]).toEqual(refused("The person said no to using this computer, so nothing ran."));
-    expect(JSON.parse(answers()[2]!.text)).toMatchObject({ status: "pending", computer: "Studio box" });
+    expect(answers().slice(1)).toEqual([
+      refused("The person said no to using this computer, so nothing ran."),
+      { text: expect.stringContaining("Tako will continue the original request on Studio box"), failed: false },
+    ]);
     await soon(async () => (await threadOf(bot)).some(({ tool }) => tool?.name.includes("Docker on Studio box can't be reached"))).toEqual(true);
     expect(asked(desk)).toEqual([]);
   });
 
-  it("hears that nothing changed when its request can't move once more", async () => {
+  it("hears that nothing changed when it picks one its request can't move to", async () => {
     const bot = await scriptedBot("Sam");
-    await askToCall(bot, [pick({ computer: "desktop-d" }), pickOn("desktop-d", { computer: "server-a" }), pickOn("server-a", { computer: "Studio box" }), pickOn("server-a", {})]);
-    await soon(() => answers().length).toEqual(4);
-    expect(answers()[2]).toEqual(refused("This request stays on server-a: nothing changed, and Studio box isn't used. If you can't go on there, tell the person."));
-    expect(JSON.parse(answers()[3]!.text)).toMatchObject({ chosenComputer: "server-a" });
+    const studioBox = { computer: "Studio box" };
+    const staysOn = (device: string) => refused(`This request stays on ${device}: nothing changed, and Studio box isn't used. If you can't go on there, tell the person.`);
+    await askToCall(bot, [pick({ computer: "desktop-d" }), pick(studioBox), pickOn("desktop-d", { computer: "server-a" }), pickOn("server-a", studioBox), pickOn("server-a", {})]);
+    await soon(() => answers().length).toEqual(5);
+    expect([answers()[1], answers()[3]]).toEqual([staysOn("desktop-d"), staysOn("server-a")]);
+    expect(JSON.parse(answers()[4]!.text)).toMatchObject({ chosenComputer: "server-a" });
     expect([asked(home), asked(desk)]).toEqual([[], []]);
   });
 });

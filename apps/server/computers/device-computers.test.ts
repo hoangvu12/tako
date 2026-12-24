@@ -87,9 +87,10 @@ describe("a bot on one of the person's own computers", () => {
   it("tells the bot to keep waiting while the question is open, and puts it once", async () => {
     vi.useFakeTimers();
     const pc = studioPc([]);
-    const first = pc.use();
+    const heard: string[] = [];
+    void pc.use().then((result) => heard.push(textOf(result)));
     await vi.advanceTimersByTimeAsync(CONTROL_WAIT_MS);
-    expect(textOf(await first)).toContain("hasn't answered yet");
+    expect(heard).toEqual([expect.stringContaining("hasn't answered yet")]);
     const waiting = pc.use();
     pc.answer("chat");
     expect(await waiting).toEqual(done);
