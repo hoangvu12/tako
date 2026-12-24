@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useOtherDevice } from "@/lib/other-device";
 import type { Bot } from "@/state/store";
-import { accountForBotWithoutPick, workingAccountsOldestFirst, type AppListing, type ConnectedAccount } from "../../../../../packages/shared/connected-apps";
+import { accountForBotWithoutPick, REPLACED_BY_EMAIL, workingAccountsOldestFirst, type AppListing, type ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 import { BotAvatar } from "../Avatar";
 import { Icon } from "../Icon";
 import { MissingDevicesLine } from "../MissingDevicesLine";
@@ -95,6 +95,7 @@ function AccountsCard({ children, use }: { children: ReactNode; use: BotAccounts
 
 export function ListAccounts({ listing, accounts, bots, connections, onGone }: { listing: AppListing; accounts: ConnectedAccount[]; bots: Bot[]; connections: AppConnections; onGone: (tip: string) => void }) {
   const service = listing.label;
+  const replaced = REPLACED_BY_EMAIL.has(listing.id);
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const [target, setTarget] = useState<ConnectTarget | null>(null);
   const named = workingAccountsOldestFirst(accounts).map((account) => ({ id: account.id, name: account.label }));
@@ -124,11 +125,11 @@ export function ListAccounts({ listing, accounts, bots, connections, onGone }: {
               leaving={account.needsReconnect ? "" : use.leaving(account.id)} tip={tipOf(account)}
               disconnectLabel={t("connectors.disconnectAria", { account: account.label, service })}
               onDisconnect={() => disconnectAccount(account.id, device).then(() => { onGone(tipOf(account)); return use.afterDisconnect(account.id); })}>
-              {account.needsReconnect && <Pill label={t("connectApps.signInAgain")} data-again="" aria-label={t("connectApps.signInAgain.account", { service, account: account.label })} onClick={() => start({ replaces: account })} />}
+              {account.needsReconnect && !replaced && <Pill label={t("connectApps.signInAgain")} data-again="" aria-label={t("connectApps.signInAgain.account", { service, account: account.label })} onClick={() => start({ replaces: account })} />}
             </AccountRow>
           ))}
         {running && !running.replaces ? connecting(<AccountMark add />)
-          : !connectsOnlyOnComputer(listing) && <AddRow name={t("tokenApps.addAnother")} hint={t("connectApps.addAccount.hint")} inputLabel={t("connectors.aliasAriaAnother", { service })} busy={flow !== null} onAdd={(label) => start({ label })} />}
+          : !replaced && !connectsOnlyOnComputer(listing) && <AddRow name={t("tokenApps.addAnother")} hint={t("connectApps.addAccount.hint")} inputLabel={t("connectors.aliasAriaAnother", { service })} busy={flow !== null} onAdd={(label) => start({ label })} />}
       </AccountsCard>
       <BotAccountRows service={service} accounts={named} bots={bots} use={use} />
     </>

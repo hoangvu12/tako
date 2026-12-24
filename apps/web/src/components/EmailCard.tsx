@@ -2,20 +2,23 @@ import { useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { sendSealed } from "@/lib/sealed-send";
 import { useDeviceApi } from "@/lib/other-device";
-import { EMAIL_ACCOUNTS_MAX, type EmailConnectAnswer, type EmailServerFields, type EmailStatus } from "../../../../packages/shared/email";
+import { EMAIL_ACCOUNTS_MAX, emailSealTarget, type EmailConnectAnswer, type EmailServerFields, type EmailStatus } from "../../../../packages/shared/email";
 import { Pill } from "./connect-apps/AppRow";
 import { AccountRow, AddRow, FormField, Note, SubmitRow } from "./connect-apps/detail-kit";
 import { gmailBoxes, type Mailboxes } from "./connect-apps/use-mailboxes";
 import { Group } from "./connect-apps/window-parts";
 
+const LABELLED = "flex min-w-0 flex-col justify-end gap-1 text-[12px] leading-4 text-ink-secondary";
+
 /** Where a mail server is, for when it can't be found from the address. */
 export function EmailServerInputs({ value, onChange, className }: { value: EmailServerFields; onChange: (next: EmailServerFields) => void; className: string }) {
   const text = (name: "imapHost" | "smtpHost" | "username", label: string) => (
-    <input type="text" autoComplete="off" spellCheck={false} dir="ltr" aria-label={label} placeholder={label} value={value[name] ?? ""} onChange={(event) => onChange({ ...value, [name]: event.target.value })} className={className} />
+    <label className={LABELLED}>{label}<input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" value={value[name] ?? ""} onChange={(event) => onChange({ ...value, [name]: event.target.value })} className={className} /></label>
   );
   const port = (name: "imapPort" | "smtpPort", label: string) => (
-    <input type="number" min={1} max={65535} autoComplete="off" dir="ltr" aria-label={label} placeholder={label} value={value[name] ?? ""} onChange={(event) => { const { [name]: _gone, ...rest } = value; onChange(event.target.value ? { ...rest, [name]: Number(event.target.value) } : rest); }} className={className} />
+    <label className={LABELLED}>{label}<input type="number" min={1} max={65535} autoComplete="off" dir="ltr" value={value[name] ?? ""} onChange={(event) => { const { [name]: _gone, ...rest } = value; onChange(event.target.value ? { ...rest, [name]: Number(event.target.value) } : rest); }} className={className} /></label>
   );
   return (
     <div data-email-server-fields className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
@@ -46,7 +49,9 @@ export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Ma
     setError(null);
     say(null);
     try {
-      const answer = await request<EmailConnectAnswer>("/api/email/accounts", { method: "POST", body: JSON.stringify({ address: address.trim(), password, ...server }) });
+      const mailbox = { address: address.trim(), ...server };
+      const answer = await sendSealed("email.connect", emailSealTarget(mailbox), { password }, (sealed) =>
+        request<EmailConnectAnswer>("/api/email/accounts", { method: "POST", body: JSON.stringify({ ...mailbox, sealed }) }), request);
       if (!answer.ok) {
         setError(answer.error);
         if (answer.needsServer) setNeedsServer(true);

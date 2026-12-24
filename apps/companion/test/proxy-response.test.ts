@@ -75,8 +75,11 @@ afterAll(async () => {
 });
 
 describe("preparing a harness response for a device", () => {
-  it("gives only transactional phone credential saves the longer deadline", () => {
+  it("gives only a credential save and a mailbox's connect the longer deadline", () => {
     expect(proxyHeadersTimeoutMs("/api/bots/b1/secret-cards/m1/provide")).toBe(105_000);
+    expect(proxyHeadersTimeoutMs("/api/bots/b1/secret-cards/m1/save")).toBe(105_000);
+    expect(proxyHeadersTimeoutMs("/api/email/accounts")).toBe(105_000);
+    expect(proxyHeadersTimeoutMs("/api/email")).toBe(30_000);
     expect(proxyHeadersTimeoutMs("/api/bots/b1/messages")).toBe(30_000);
     expect(proxyHeadersTimeoutMs("/api/bots/b1/secret-cards/m1/provide", 17)).toBe(17);
   });

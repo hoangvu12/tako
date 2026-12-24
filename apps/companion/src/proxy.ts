@@ -99,11 +99,11 @@ const HEADERS_TIMEOUT_MS = 30_000;
 // Must outlast the server's 90-second private-save deadline and stay inside
 // the hosted proxy's.
 const PHONE_SECRET_HEADERS_TIMEOUT_MS = 105_000;
-const PHONE_SECRET_PROVIDE_PATH = /^\/api\/bots\/[\w-]+\/secret-cards\/[\w-]+\/provide(?:\?|$)/;
+const PHONE_SECRET_PATH = /^\/api\/(?:bots\/[\w-]+\/secret-cards\/[\w-]+\/(?:provide|save)|email\/accounts)(?:\?|$)/;
 
 export function proxyHeadersTimeoutMs(url: string, override?: number): number {
   return override
-    ?? (PHONE_SECRET_PROVIDE_PATH.test(url) ? PHONE_SECRET_HEADERS_TIMEOUT_MS : HEADERS_TIMEOUT_MS);
+    ?? (PHONE_SECRET_PATH.test(url) ? PHONE_SECRET_HEADERS_TIMEOUT_MS : HEADERS_TIMEOUT_MS);
 }
 
 const MAX_JSON_BODY_BYTES = 32 * 1024 * 1024;

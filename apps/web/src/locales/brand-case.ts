@@ -28,8 +28,8 @@ export const KEEP_PHRASES: readonly string[] = [
   "Dusk Bot", "Claude Code", "Hermes Agent", "Kimi Code", "Fish Audio", "LM Studio", "Google AI Studio", "Hacker News", "Vercel AI Gateway",
   "Cloudflare Workers AI", "OpenCode Zen, Go", "OpenCode Zen and Go", "DeepSeek Harness", "Grok Imagine", "Grok Bot", "Muse Wonder", "Wispr Flow",
   "Cua Driver", "VS Code", "Node.js", "Wi-Fi", "Gmail, Calendar or Drive", "Outlook, Calendar or OneDrive", "Google Drive",
-  "New Application", "Bot page", "Reset Token", "press Start",
-  "1Password", "Email or SMTP", "“Shop”", "AirPods Pro", "Google Calendar", "Google Sheets", "Google Docs", "Google Meet", "Microsoft Teams", "X Developer",
+  "Tako's own Email", "New Application", "Bot page", "Reset Token", "press Start",
+  "1Password", "“Shop”", "AirPods Pro", "Google Calendar", "Google Sheets", "Google Docs", "Google Meet", "Microsoft Teams", "X Developer",
   "Settings › Phone", "Settings › Voice", "Settings › Transfer", "Scan a QR code", "New code", "Chime A", "All models", "More AI companies", "Name and role", "Ask me first", "Decide for me", "Just do it",
 ];
 
@@ -137,7 +137,7 @@ export function sentenceCase(text: string): string {
 }
 
 /** a chat button named inside a sentence ("tap Take over and tick the box") keeps the capital it has on the button */
-export const QUOTED_BUTTONS: readonly string[] = ["Take over", "Take control", "Hand control back", "I'm done", "Skip", "Open", "Try again", "Manage subscription", "Compact when idle"];
+export const QUOTED_BUTTONS: readonly string[] = ["Take over", "Take control", "Hand control back", "I'm done", "Skip", "Open Email", "Open", "Try again", "Manage subscription", "Compact when idle"];
 const QUOTED_BUTTON = new RegExp(`(?<![\\w'’])(?:${[...QUOTED_BUTTONS].sort((a, b) => b.length - a.length).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\w'’])`, "g");
 
 export function entryCase(key: string, value: string): string {

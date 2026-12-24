@@ -97,8 +97,6 @@ export const POPULAR_APPS = [
   "bitwarden", "lastpass", "dashlane",
 ] as const;
 
-export const MAIL_APPS: ReadonlySet<string> = new Set(["imap", "smtp", "outlook"]);
-
 /** Where an app stands among the popular ones, or Infinity. */
 export function popularity(entry: Pick<AppEntry, "id" | "app" | "remote" | "aliases">): number {
   const ids = [entry.id, entry.app, entry.remote, ...(entry.aliases ?? [])].filter(Boolean).map((id) => id!.toLowerCase());
@@ -144,7 +142,7 @@ export function searchApps(entries: readonly AppEntry[], query: string): AppEntr
     const rank = byName ?? matchRank(entry.description, wanted, false);
     if (rank === null) return [];
     const tier = entry.label.toLowerCase() === wanted ? 0 : byName !== null ? 1 : 2;
-    return [{ entry, index, rank, tier, lead: popularity(entry) !== Infinity || entry.kind === "native" || MAIL_APPS.has(entry.id) ? 0 : 1 }];
+    return [{ entry, index, rank, tier, lead: popularity(entry) !== Infinity || entry.kind === "native" ? 0 : 1 }];
   });
   if (!hits.length) return entries.filter((entry) => matchRank(entry.label, wanted) !== null);
   return hits

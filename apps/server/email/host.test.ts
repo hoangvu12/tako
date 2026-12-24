@@ -32,7 +32,7 @@ const ALL_READS = {
   listMailboxes: async () => [{ path: "INBOX" }],
   listMessages: async () => ({ total: 1, messages: [] }),
   searchMessages: async () => ({ found: 0, messages: [] }),
-  readMessage: async () => ({ uid: 9, from: "x", to: [], subject: "s", date: null, unread: true, cc: [], replyTo: [], text: "hello", truncated: false, attachments: [] }),
+  readMessage: async () => ({ uid: 9, from: "x", to: [], subject: "s", date: null, unread: true, flagged: false, cc: [], replyTo: [], text: "hello", truncated: false, attachments: [] }),
 };
 
 describe("a turn's Email tools", () => {
@@ -89,6 +89,27 @@ describe("a turn's Email tools", () => {
     expect(rows).toHaveLength(1);
     expect(JSON.stringify(rows)).not.toContain("a@b.example");
     expect(JSON.stringify(rows)).not.toContain("Body");
+  });
+
+  it("moving, archiving and marking run without a card, say what changed, and mark nothing as outside work", async () => {
+    const asked: unknown[] = [];
+    const seen: unknown[] = [];
+    const note = <T>(result: T) => (async (_account: unknown, _guard: unknown, input: unknown) => { seen.push(input); return result; }) as never;
+    const { marked, call } = await fixture({ moveMessages: note({ uids: [3], notFound: [4] }), archiveMessages: note({ uids: [3], archive: "Archiv" }), markMessages: note({ uids: [3] }) }, undefined, true, async (input) => { asked.push(input); return { ok: true }; });
+    const answer = async (name: string, args: Record<string, unknown>) => JSON.parse((await call(name, args)).content[0]!.text);
+    expect(await answer("EMAIL_MOVE_MESSAGES", { uids: [3, 4], to_mailbox: "Rechnungen" })).toEqual({ account: "me@shop.example", from: "INBOX", to: "Rechnungen", uids: [3], notFound: [4] });
+    expect(await answer("EMAIL_ARCHIVE_MESSAGES", { mailbox: "Rechnungen", uids: [3] })).toEqual({ account: "me@shop.example", from: "Rechnungen", archive: "Archiv", uids: [3] });
+    expect(await answer("EMAIL_MARK_MESSAGES", { uids: [3], read: false, flagged: true })).toEqual({ account: "me@shop.example", mailbox: "INBOX", read: false, flagged: true, uids: [3] });
+    expect(seen).toEqual([{ mailbox: "INBOX", uids: [3, 4], to: "Rechnungen" }, { mailbox: "Rechnungen", uids: [3] }, { mailbox: "INBOX", uids: [3], read: false, flagged: true }]);
+    expect(asked).toEqual([]);
+    expect(marked).toEqual([]);
+  });
+
+  it("marking without saying how changes nothing and says what to give", async () => {
+    let changed = 0;
+    const { call } = await fixture({ markMessages: (async () => { changed++; }) as never });
+    expect(await call("EMAIL_MARK_MESSAGES", { uids: [3] })).toEqual({ isError: true, content: [{ type: "text", text: "Say how to mark them, in read or flagged." }] });
+    expect(changed).toBe(0);
   });
 
   it("a send that waits for the person has not gone out, and that is no error for the bot", async () => {
@@ -191,7 +212,7 @@ describe("a turn's Email tools", () => {
     expect(gone.marked).toEqual([]);
   });
 
-  it("a read-only bot reads and can't send; a bot with connected apps off gets neither", async () => {
+  it("a read-only bot reads and can't change or send mail; a bot with connected apps off gets neither", async () => {
     const reader = { id: "b", name: "Ada", connectorScopes: { apps: { email: "read" as const } } };
     expect(EMAIL_TOOL_NAMES.filter((name) => emailAccess(reader, name).ok)).toEqual(EMAIL_READ_TOOL_NAMES);
     expect(emailAllowedFor({ composio: false })).toBe(false);
@@ -210,7 +231,7 @@ describe("a turn's Email tools", () => {
     const { host } = await fixture();
     const { tools } = await host.handle({ method: "tools/list" }, { botId: "b1", threadId: "t1" }, () => {}) as unknown as { tools: Array<{ name: string; annotations: { readOnlyHint: boolean } }> };
     expect(tools.filter((tool) => tool.annotations.readOnlyHint).map((tool) => tool.name)).toEqual(EMAIL_READ_TOOL_NAMES);
-    expect(tools.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name)).toEqual(["EMAIL_SEND_MESSAGE"]);
+    expect(tools.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name)).toEqual(["EMAIL_MOVE_MESSAGES", "EMAIL_ARCHIVE_MESSAGES", "EMAIL_MARK_MESSAGES", "EMAIL_SEND_MESSAGE"]);
   });
 
   it("a turn no longer active is refused before anything runs", async () => {

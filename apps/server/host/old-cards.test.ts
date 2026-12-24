@@ -19,7 +19,7 @@ function fixture() {
   const key = (target: string, card: Partial<SecretRequestCardData> = {}) => store.appendMessage(threadId, { role: "bot", kind: "secret", text: target,
     secret: { target: target as SecretRequestCardData["target"], label: target, description: "", placeholder: "", helpUrl: "", requestKey: target, ...card } }).id;
   const released: string[] = [];
-  const start = () => settleOldCards({ store, cards: openAppAndKeyCards(), hasApp: (id) => id === "gmail", releaseCardNode: (_thread, id) => { released.push(id); } });
+  const start = () => settleOldCards({ store, cards: openAppAndKeyCards(), hasApp: (id) => id === "gmail" || id === "imap", releaseCardNode: (_thread, id) => { released.push(id); } });
   const stored = (id: string) => store.messagesFor(threadId).find((message) => message.id === id)!;
   return { app, key, released, start, stored };
 }
@@ -33,6 +33,14 @@ it("closes a request for an app or a key that is gone and lets go of the work th
   expect(released.sort()).toEqual([lost, oldKey].sort());
   start();
   expect(released).toHaveLength(2);
+});
+
+it("closes a request for IMAP, which Tako's own Email took the place of, though the app still runs", () => {
+  const { app, released, start, stored } = fixture();
+  const card = app("imap");
+  start();
+  expect(stored(card).connector).toMatchObject({ stopped: true });
+  expect(released).toEqual([card]);
 });
 
 it("lets the person start an app's sign-in again when it was under way or had failed", () => {
