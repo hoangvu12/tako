@@ -9,7 +9,7 @@
 ## Checking main locally: `pnpm test:main`
 
 While GitHub Actions is off, `pnpm test:main` (scripts/test-main.mjs) is how an agent or the coordinator checks main's
-health: the locale check, lint, `pnpm typecheck`, `check:electron`, the dashboard's and phone app's typechecks and page
+health: the locale check, lint, `pnpm typecheck:tsc`, `check:electron`, the dashboard's and phone app's typechecks and page
 tests, the whole root vitest suite (`DUSK_VITEST_WORKERS`, default half the cores up to 6), the broker's workerd tests
 and the node --test suites (electron and deploy). Every step runs even after one fails; logs go to
 `.dusk-scratch/test-main/<step>.log` and the end lists each step and the failing test names. `--only=lint,vitest`,
