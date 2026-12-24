@@ -8,8 +8,7 @@ import { t } from "@/lib/i18n";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { useStore, type api, type Bot } from "@/state/store";
 import { projectSwitchedOn, switchIsOn, type AppSkillWire, type ImportableSkill } from "../../../../../packages/shared/app-skills";
-import { THREADS_USE } from "../../../../../packages/shared/wire";
-import { Card, NavRow, NoteRow, OpenRow, pillCls, SelectRow, SwitchRow, useSubPage } from "../ListRows";
+import { Card, NavRow, NoteRow, OpenRow, pillCls, SwitchRow, useSubPage } from "../ListRows";
 import { OfflineText } from "../OfflineDevice";
 import { EmptyNote } from "../ui/TakoPicture";
 import { rowPrimaryCls } from "../ui/GrokDialog";
@@ -67,9 +66,8 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
   const goImport = () => open("import", t("appSkills.import.title"));
   const apps = [...new Set(found.value?.skills.map((one) => skillAppName(one.app)))];
   const link = <AnimatePresence>{adding && <AddSkillLink key="link" request={request} onClose={() => setAdding(false)} />}</AnimatePresence>;
-  const threads = bot && <ThreadsUseCard bot={bot} saves={saves} />;
   if (!deviceId && !skills.length && !project.length) {
-    return list.value && projectKnown && (found.value || found.failed) && (<>
+    return list.value && projectKnown && (found.value || found.failed) && (
       <Card>
         <EmptyNote tako={{ look: "book" }} title={t("appSkills.none.title")} className="py-6" action={<>
           {apps.length > 0 && <button type="button" className={rowPrimaryCls} onClick={goImport}>{t("appSkills.import.row")}</button>}
@@ -77,8 +75,7 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
         </>}>{t(apps.length ? "appSkills.none.import" : "appSkills.none.link")}</EmptyNote>
         {link}
       </Card>
-      {threads}
-    </>);
+    );
   }
 
   const matches = matchesSearch(query);
@@ -97,7 +94,6 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
           <SelectPill className="h-8! max-sm:h-10!" aria-label={t("appSkills.whose")} value={bot?.id ?? ALL} onChange={(picked) => onPickBot(picked === ALL ? undefined : picked)}
             options={[{ value: ALL, label: t("appSkills.allBots") }, ...everyone.map((one) => ({ value: one.id, label: one.name }))]} />
         </div>
-        {threads}
         {!list.value ? list.failed && <LoadFailed reload={list.reload} />
           : !rows.length && !projectRows.length ? projectKnown && (query ? <NoMatches query={query} onClear={() => setQuery("")} /> : <Card><NoteRow>{t("appSkills.none.title")}</NoteRow></Card>)
           : bot ? <OneBot bot={bot} rows={rows} project={projectRows} saves={saves} />
@@ -108,19 +104,6 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
           )}
       </div>
     </>
-  );
-}
-
-const THREADS_USE_WORDS = { engine: "appSkills.threads.engine", bot: "appSkills.threads.bot" } as const;
-
-function ThreadsUseCard({ bot, saves }: { bot: Bot; saves: SkillSaves }) {
-  const key = switchKey(bot, "threadsUse");
-  return (
-    <Card className="mb-3.5">
-      <SelectRow title={t("appSkills.threads.title")} hint={t("appSkills.threads.hint")} value={bot.threadsUse ?? "engine"} disabled={switchesLocked(bot) || saves.busy(key)}
-        options={THREADS_USE.map((value) => ({ value, label: t(THREADS_USE_WORDS[value]) }))} onChange={(value) => void saves.setThreadsUse(bot, value)} />
-      <SaveFailed saves={saves} of={key} />
-    </Card>
   );
 }
 
