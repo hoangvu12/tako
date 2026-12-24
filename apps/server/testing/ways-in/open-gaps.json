@@ -23,15 +23,7 @@
     "POST /api/workspace-backup/export",
     "POST /api/workspace-backup/preview",
     "POST /api/workspace-backup/restore",
-    "POST /api/workspace-backup/upload",
-    "bot field avatarFocusX",
-    "bot field avatarFocusY",
-    "bot field avatarZoom",
-    "bot field mascotFaceColor",
-    "setting.features.compactIdleChats",
-    "setting.features.skillAuthoring",
-    "setting.newBots.effort",
-    "setting.spokenProgress"
+    "POST /api/workspace-backup/upload"
   ],
   "desktop": [
     "appUpdate.move",

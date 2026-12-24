@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { EFFORT_LEVELS } from "../../../packages/shared/wire.ts";
 import { REMOVED_KEYS, SECRET_KEYS, action, type Action } from "./action.ts";
 export const KEYS: readonly Action[] = [
   action("engine.list", "GET /api/instances", "See connected engines, their state and models", { fresh: z.string().optional() }, { risk: "everyday" }),
@@ -37,6 +38,7 @@ export const KEYS: readonly Action[] = [
   action("engine.add-openai-compat", "POST /api/instances/openai-compat", "Add an OpenAI-compatible server", { displayName: z.string(), url: z.string(), key: z.string(), models: z.unknown().optional() }, { risk: "approval", personOnly: { place: "ownServer" } }),
   action("config.set-new-bot-defaults", "PATCH /api/config", "Set what new bots start with (model, computer and the rest of New bot)", { defaultModelSelection: z.unknown().optional(), newBotDefaults: z.unknown().optional() }, { risk: "everyday", writesInstructions: (input) => input.newBotDefaults !== undefined,
     done: "A bot made from now on in the app starts with all of these; one a bot makes takes only the model, the computer and whether auto may start its cloud computer. Every other device on the same Home takes them within seconds and keeps its own model, working folder and browser profile. Bots that already exist keep their own settings: change those bot by bot." }),
+  action("config.set-new-bot-effort", "PATCH /api/config", "Choose how hard new bots think", { newBots: z.strictObject({ effort: z.enum(EFFORT_LEVELS).nullable() }) }, { risk: "everyday" }),
   action("config.set-automatic-recovery", "PATCH /api/config", "Set the automatic recovery backup engine", { automaticRecovery: z.unknown() }, { risk: "everyday" }),
   action("config.get", "GET /api/config", "See settings and which keys are set", {}, { risk: "everyday" }),
   action("config.set-key", "PATCH /api/config", "Save or replace a key", SECRET_KEYS, { risk: "approval", personOnly: { place: "connections" } }),

@@ -8,7 +8,7 @@ export type Control<Text extends string = string> = readonly Label<Text>[] | NoC
 interface Choices<Text extends string = string, Choice extends string = string> { choices: Readonly<Record<Choice, Control<Text>>> }
 export type ActionLabels<Text extends string = string> = Readonly<Record<string, Control<Text> | Choices<Text>>>;
 
-type Feature = (typeof ADVANCED_FEATURE_KEYS)[number] | "quickUpdates" | "suggestions" | "suggestionsPerDay" | "advancedMode" | "acpPlanLines" | "threadSteps";
+type Feature = (typeof ADVANCED_FEATURE_KEYS)[number] | "quickUpdates" | "compactIdleChats" | "skillAuthoring" | "suggestions" | "suggestionsPerDay" | "advancedMode" | "acpPlanLines" | "threadSteps";
 
 const UI_SET = {
   "name = dusk-skin": ["settings.theme.title"],
@@ -34,6 +34,8 @@ const UI_SET = {
 
 const FEATURES = {
   "features.quickUpdates": ["settings.quickUpdates.title"],
+  "features.compactIdleChats": ["settings.compactIdleChats.title"],
+  "features.skillAuthoring": ["settings.experimental.skillAuthoring"],
   "features.suggestions": ["settings.suggestions.title"],
   "features.suggestionsPerDay": { noControl: "the app only has the switch for suggestions" },
   "features.advancedMode": ["settings.advancedMode.title"],
@@ -251,6 +253,7 @@ export const ACTION_LABELS = {
   "config.set-profile": ["settings.profile.nameLabel", "settings.profile.forBots", "settings.profile.avatar.choose"],
   "ui.set": { choices: UI_SET },
   "config.set-talking-style": ["settings.talkingStyle.title"],
+  "config.set-spoken-progress": ["settings.voice.progress"],
   "config.set-language": ["settings.language.title"],
   "config.set-features": { choices: FEATURES },
   "setup-import.apply": ["settings.import.rowTitle", ["settings.import.rowTitle", "bring.import"]],
@@ -281,7 +284,8 @@ export const ACTION_LABELS = {
   "provider.connect-key": ["models.connect.title", "models.connect.save"],
   "provider.connect": ["lmStudio.add"],
   "engine.add-openai-compat": ["apiInstances.add"],
-  "config.set-new-bot-defaults": ["settings.newBotModel.title", "settings.newBotEffort.title"],
+  "config.set-new-bot-defaults": ["settings.newBotModel.title"],
+  "config.set-new-bot-effort": ["settings.newBotEffort.title"],
   "config.set-automatic-recovery": { noControl: "no screen has this choice" },
   "config.set-key": [["settings.section.connections", "keys.row.add"], ["settings.section.connections", "keys.row.replace"]],
   "config.remove-key": [["settings.section.connections", "keys.row.remove"]],

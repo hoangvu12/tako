@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AVATAR_ZOOM_MAX, AVATAR_ZOOM_MIN, mascotFaceColorSchema } from "../../../packages/shared/bot-avatar.ts";
 import { PINNABLE_TAKO_FACES } from "../../../packages/shared/tako-faces.ts";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
 import { LIMIT_MODES, MAUS_COLOR_NAMES } from "../../../packages/shared/wire.ts";
@@ -36,8 +37,8 @@ export const BOTS: readonly Action[] = [
   action("bot.history-rollback", "POST /api/bots/:botId/history/rollback", "Undo an instructions change", { id: z.string(), expectedRevision: z.string() }, { risk: "everyday", writesInstructions: true }),
   action("bot.system-prompt", "GET /api/bots/:id/system-prompt", "Preview a bot's system prompt", {}, { risk: "everyday" }),
   action("bot.set-color", "PATCH /api/bots/:id", "Change a bot's colour", { color: z.enum(MAUS_COLOR_NAMES) }, { risk: "everyday" }),
-  action("bot.set-avatar", "PATCH /api/bots/:id/profile", "Set or crop a bot's avatar", { avatarUrl: z.string().optional(), avatarCrop: z.unknown().optional() }, { risk: "everyday" }),
-  action("bot.set-look", "PATCH /api/bots/:id", "Change a bot's look: its mascot's eyes, face or mouth, what it holds or wears, body shape or pinned face", { look: z.enum(TAKO_LOOK_IDS).optional(), takoBody: z.enum(TAKO_BODY_IDS).optional(), mascotExpression: z.enum(PINNABLE_TAKO_FACES).nullable().optional() }, { risk: "everyday" }),
+  action("bot.set-avatar", "PATCH /api/bots/:id/profile", "Set, crop, zoom or move a bot's avatar picture", { avatarUrl: z.string().optional(), avatarCrop: z.unknown().optional(), avatarZoom: z.number().min(AVATAR_ZOOM_MIN).max(AVATAR_ZOOM_MAX).optional(), avatarFocusX: z.number().min(0).max(1).optional(), avatarFocusY: z.number().min(0).max(1).optional() }, { risk: "everyday" }),
+  action("bot.set-look", "PATCH /api/bots/:id", "Change a bot's look: its mascot's eyes, face or mouth, what it holds or wears, body shape, pinned face or face colour", { look: z.enum(TAKO_LOOK_IDS).optional(), takoBody: z.enum(TAKO_BODY_IDS).optional(), mascotExpression: z.enum(PINNABLE_TAKO_FACES).nullable().optional(), mascotFaceColor: mascotFaceColorSchema.nullable().optional() }, { risk: "everyday" }),
   action("bot.avatar-generate", "POST /api/bots/:id/avatar/generate", "Generate a bot avatar with AI", { prompt: z.string().optional() }, { risk: "approval" }),
   action("bot.set-reply-style", "PATCH /api/bots/:id", "Change a bot's reply style", { replyStyle: z.unknown() }, { risk: "everyday" }),
   action("bot.set-voice", "PATCH /api/bots/:id", "Change a bot's voice, spoken replies and voice notes", { voice: z.string().optional(), speakReplies: z.boolean().optional(), voiceNotes: z.boolean().optional() }, { risk: "everyday" }),

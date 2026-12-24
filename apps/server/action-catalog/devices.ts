@@ -1,11 +1,14 @@
 import { z } from "zod";
 
 import { ADVANCED_FEATURE_KEYS } from "../../../packages/shared/advanced-features.ts";
+import { SPOKEN_PROGRESS } from "../../../packages/shared/spoken-progress.ts";
 import { SYNCED_UI_PREFS } from "../../../packages/shared/synced-prefs.ts";
 import { action, type Action } from "./action.ts";
 
 const EVERYDAY_FEATURES = z.strictObject({
   quickUpdates: z.boolean().optional(),
+  compactIdleChats: z.boolean().optional(),
+  skillAuthoring: z.boolean().optional(),
   suggestions: z.boolean().optional(),
   suggestionsPerDay: z.number().optional(),
   advancedMode: z.boolean().optional(),
@@ -38,8 +41,9 @@ export const DEVICES: readonly Action[] = [
   action("config.set-profile", "PATCH /api/config", "Edit my profile", { profile: z.unknown() }, { risk: "everyday" }),
   action("ui.set", "PUT /api/settings-sync/ui", "Change a synced screen preference", { name: z.enum(SYNCED_UI_PREFS), value: z.string().nullable(), at: z.number().default(() => Date.now()) }, { risk: "everyday" }),
   action("config.set-talking-style", "PATCH /api/config", "Change the talking style", { talkingStyle: z.string() }, { risk: "everyday" }),
+  action("config.set-spoken-progress", "PATCH /api/config", "Choose what a call says while a bot works", { spokenProgress: z.enum(SPOKEN_PROGRESS) }, { risk: "everyday" }),
   action("config.set-language", "PATCH /api/config", "Set the language the server writes in", { language: z.string() }, { risk: "everyday" }),
-  action("config.set-features", "PATCH /api/config", "Change quick updates, suggestions and advanced mode", { features: EVERYDAY_FEATURES }, { risk: "everyday" }),
+  action("config.set-features", "PATCH /api/config", "Change quick updates, compact idle chats, learn skills, suggestions and advanced mode", { features: EVERYDAY_FEATURES }, { risk: "everyday" }),
   action("setup-import.scan", "GET /api/setup-import", "Look for things to bring in from other apps", {}, { risk: "everyday" }),
   action("setup-import.bots", "GET /api/setup-import/bots", "Look for bots to bring in", {}, { risk: "everyday" }),
   action("setup-import.grok", "GET /api/setup-import/grok", "Look for a Grok export to bring in", { downloads: z.string().optional() }, { risk: "everyday" }),
