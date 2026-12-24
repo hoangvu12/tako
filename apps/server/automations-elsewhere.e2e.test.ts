@@ -174,6 +174,38 @@ describe.each([
     }
   }, 60_000);
 
+  it("drops the routine it deletes itself and the follow-up that has fired, live on both", async () => {
+    const id = (await api(there(), "POST", "routines", once(bot().id, "Standup"))).routine.id as string;
+    await expect.poll(async () => ids((await api(here(), "GET", "routines")).routines), POLL).toContain(id);
+    const ready = join(gates, `ready-${bot().id}`);
+    const views = await Promise.all([here(), there()].map(async (server) => ({ server, live: await openSse(`${server.url}/api/events`) })));
+    try {
+      rmSync(gate, { force: true });
+      const token = await turnToken(there(), bot());
+      const asBot = (path: string, body: unknown) => fetch(`${there().url}/api/internal/${path}`, {
+        method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+      });
+      expect((await asBot("trigger-requests", { fromBotId: bot().id, fromThreadId: bot().threadId, action: "delete", triggerId: id })).status).toBe(201);
+      expect((await asBot("waits", { label: "the export", kind: "file_exists", path: ready, follow_up: "Say so." })).status).toBe(201);
+      for (const { server, live } of views) {
+        await live.until((frame) => frame.kind === "routine.deleted" && frame.routineId === id);
+        expect(ids((await api(server, "GET", "routines")).routines)).not.toContain(id);
+        await live.until((frame) => frame.kind === "waits");
+        expect((await api(server, "GET", "waits")).waits).toEqual([expect.objectContaining({ botId: bot().id, label: "the export" })]);
+      }
+      const told = views.map(({ live }) => live.frames.length);
+      writeFileSync(ready, "");
+      writeFileSync(gate, "");
+      for (const [view, { server, live }] of views.entries()) {
+        await live.until((frame) => frame.kind === "waits" && live.frames.indexOf(frame) >= told[view]!, 20_000);
+        expect((await api(server, "GET", "waits")).waits).toEqual([]);
+      }
+    } finally {
+      writeFileSync(gate, "");
+      for (const { live } of views) live.close();
+    }
+  }, 90_000);
+
   it("shows its queued message, live and in a fresh list, until it is sent", async () => {
     expect((await api(there(), "PATCH", "config", { threads: { maxConcurrentPerBot: 1 } })).status).toBe(200);
     const [busy, waiting] = [(await api(there(), "POST", `bots/${bot().id}/tasks`, { title: "Busy" })).task, (await api(there(), "POST", `bots/${bot().id}/tasks`, { title: "Waiting" })).task];
