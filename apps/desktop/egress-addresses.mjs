@@ -16,17 +16,23 @@ function subnets(entries) {
   return list;
 }
 
-const LOOPBACK = subnets([["127.0.0.0", 8], ["::1", 128]]);
+const LOOPBACK_NETWORKS = [["127.0.0.0", 8], ["::1", 128]];
+const LOOPBACK = subnets(LOOPBACK_NETWORKS);
 // ::/96 (IPv4-compatible, which also holds the unspecified address), local-use NAT64 and Teredo carry an
 // IPv4 address a translator may route to without checking it.
-const RESERVED = subnets([
+const RESERVED_NETWORKS = [
   ["0.0.0.0", 8], ["198.18.0.0", 15], ["224.0.0.0", 3],
   ["::", 96], ["64:ff9b:1::", 48], ["2001::", 32], ["ff00::", 8],
-]);
-const LINK_LOCAL = subnets([["169.254.0.0", 16], ["fe80::", 10]]);
+];
+const RESERVED = subnets(RESERVED_NETWORKS);
+const LINK_LOCAL_NETWORKS = [["169.254.0.0", 16], ["fe80::", 10]];
+const LINK_LOCAL = subnets(LINK_LOCAL_NETWORKS);
 // fc00::/7 holds Fly's private 6PN network (fdaa::/16), which links a Cloud home to other customers' machines.
 // fec0::/10 is the deprecated site-local range (RFC 3879) some networks still route internally.
-const PRIVATE = subnets([["10.0.0.0", 8], ["100.64.0.0", 10], ["172.16.0.0", 12], ["192.168.0.0", 16], ["fc00::", 7], ["fec0::", 10]]);
+const PRIVATE_NETWORKS = [["10.0.0.0", 8], ["100.64.0.0", 10], ["172.16.0.0", 12], ["192.168.0.0", 16], ["fc00::", 7], ["fec0::", 10]];
+const PRIVATE = subnets(PRIVATE_NETWORKS);
+/** Every network that isn't the public internet; the metadata addresses lie inside them. */
+export const NOT_PUBLIC_NETWORKS = [...LOOPBACK_NETWORKS, ...RESERVED_NETWORKS, ...LINK_LOCAL_NETWORKS, ...PRIVATE_NETWORKS];
 // AWS (IPv4 and IPv6), Azure, GCP and Oracle answer on 169.254.169.254; Alibaba on 100.100.100.200.
 const METADATA = new BlockList();
 for (const address of ["169.254.169.254", "fd00:ec2::254", "100.100.100.200"]) METADATA.addAddress(address, family(address));

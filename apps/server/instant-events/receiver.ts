@@ -31,6 +31,9 @@ export function createEventReceiver({ known, deliver, missed }: { known(token: s
       const body = (await readRawBytes(req)).toString("utf8");
       const headers = Object.fromEntries(Object.entries(req.headers).map(([name, value]) => [name, String(value)]));
       return await deliver(token, { method: req.method ?? "POST", headers, query: Object.fromEntries(url.searchParams), body });
+    } catch (error) {
+      missed();
+      throw error;
     } finally {
       handling.splice(handling.indexOf(token), 1);
     }

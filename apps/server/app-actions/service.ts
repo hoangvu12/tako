@@ -9,7 +9,7 @@ import { findActions, findEvents } from "./find.ts";
 import { askPackage, type ProcessEnd } from "./package-process.ts";
 import { createPackageStore } from "./packages.ts";
 import type { OffLimits, RunnerRequest } from "./runner-protocol.ts";
-import { takoItself } from "./tako-itself.ts";
+import { offLimitsFor } from "./tako-itself.ts";
 
 const ENDED = {
   stopped: { why: "unknown", message: "The action was stopped. The app may or may not have done it." },
@@ -22,7 +22,7 @@ const ACTIONS_OF = /^\/api\/connectors\/apps\/([^/]+)\/actions$/u;
 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-export function createAppActions(deps: { dataDir: string; catalog?: Catalog; timeLimitMs?: number; offLimits?: () => OffLimits[] }): AppActions & { routes: RouteHandler } {
+export function createAppActions(deps: { dataDir: string; catalog?: Catalog; timeLimitMs?: number; offLimits?: typeof offLimitsFor }): AppActions & { routes: RouteHandler } {
   const catalog = deps.catalog ?? builtInCatalog();
   const byId = new Map(catalog.apps.map((app) => [app.id, app]));
   const packages = createPackageStore(join(deps.dataDir, "providers", "app-packages"));
@@ -46,7 +46,7 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
     return event;
   };
   const start = (app: CatalogApp, folder: string, request: RunnerRequest, signal?: AbortSignal): Promise<ProcessEnd> =>
-    askPackage(app.main, folder, request, { signal, timeLimitMs: deps.timeLimitMs, offLimits: (deps.offLimits ?? takoItself)() });
+    askPackage(app.main, folder, request, { signal, timeLimitMs: deps.timeLimitMs, offLimits: (deps.offLimits ?? offLimitsFor)(request.do === "event" ? "event" : "action") });
   const ask = async (app: CatalogApp, request: RunnerRequest, signal?: AbortSignal): Promise<ProcessEnd> => start(app, await packages.folder(app), request, signal);
   const failed = (end: ProcessEnd): Error => new Error(end.do === "ended" ? ENDED[end.how].message : end.do === "failed" ? end.message : "The app's package gave no answer.");
 
