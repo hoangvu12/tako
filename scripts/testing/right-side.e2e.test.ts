@@ -347,6 +347,7 @@ describe.skipIf(!enabled)("the right side", () => {
     await shot("wide-page-1440-light");
     await press(CLOSE);
     await press(PLUS);
+    await app.until(`document.querySelectorAll("[data-side-offer]").length > 1`, "what can be opened");
     expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["file", "tasks"]);
     await shot("plus-file-1440-light");
     await press("[data-side-offer=file]");
