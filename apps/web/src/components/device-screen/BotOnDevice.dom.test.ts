@@ -110,7 +110,8 @@ describe("the Computer tab of a bot that works on one of the person's computers"
 });
 
 it("offers one tab for the bot's work there, named after the computer", async () => {
-  await show([createElement(BrowserOffers, { key: "browser", bot: nova }), createElement(ComputerOffers, { key: "computer", bot: nova })]);
+  await show([createElement(BrowserOffers, { key: "browser", bot: nova }), createElement(ComputerOffers, { key: "computer", bot: nova })],
+    { config: { features: { browser: true } } as AppState["config"] });
   expect([...document.querySelectorAll("button")].map((offer) => offer.textContent)).toEqual(["ComputerWorkshop"]);
 });
 

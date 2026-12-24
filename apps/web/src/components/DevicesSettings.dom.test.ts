@@ -97,7 +97,7 @@ describe("which bots may use one of the person's computers", () => {
   it("still lists them while the computer is locked", async () => {
     view = { ...view, unavailable: "locked" };
     await showPage();
-    expect(row("bot:Nova")!.textContent).toBe("NovaAlways");
+    expect(row("bot:Nova")?.textContent).toBe("NovaAlways");
   });
 });
 
@@ -125,6 +125,6 @@ describe("a device's own settings", () => {
     await press(shareSwitch());
     expect(screenShared).toBe(false);
     expect(shareSwitch().getAttribute("aria-checked")).toBe("false");
-    expect(document.querySelector("[role=alert]")!.textContent).toBe("Off for now. Studio couldn't save this, so it turns on again when Tako restarts there.");
+    expect(document.querySelector("[role=alert]")?.textContent).toBe("Off for now. Studio couldn't save this, so it turns on again when Tako restarts there.");
   });
 });
