@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>Tako</title>
+<style>
+:root { color-scheme: dark light; --bar: #1b1b1b; --ink: #fcfcfc; --quiet: #fcfcfca8; --edge: #ffffff24; --fill: #ffffff1f; --hover: #ffffff33; }
+@media (prefers-color-scheme: light) { :root { --bar: #ffffff; --ink: #0d0d0d; --quiet: #0d0d0da8; --edge: #0000001f; --fill: #0000000f; --hover: #0000001f; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--ink); font: 13px/18px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+#bar { display: flex; width: max-content; max-width: 480px; height: 100%; align-items: center; gap: 12px; padding: 0 5px 0 13px; border: 1px solid var(--edge); border-radius: 20px; background: var(--bar); white-space: nowrap; }
+#faces { display: flex; flex: none; gap: 4px; margin-right: -4px; }
+#faces i { width: 16px; height: 16px; border-radius: 50%; }
+#who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+button { display: inline-flex; flex: none; height: 28px; align-items: center; gap: 8px; padding: 0 6px 0 12px; border: 0; border-radius: 14px; background: var(--fill); color: inherit; font: inherit; cursor: pointer; }
+button:hover { background: var(--hover); }
+kbd { height: 18px; padding: 0 5px; border-radius: 5px; background: var(--fill); color: var(--quiet); font: 11px/18px "Cascadia Mono", Consolas, monospace; }
+</style>
+<div id="bar"><span id="faces" aria-hidden="true"></span><span id="who" role="status"></span><button id="stop" type="button">Stop<kbd>Esc</kbd></button></div>
+<script type="module" src="bar.js"></script>

@@ -9,4 +9,4 @@ const compiler = path.join(process.env.WINDIR, "Microsoft.NET", "Framework64", "
 
 mkdirSync(out, { recursive: true });
 execFileSync(compiler, ["/nologo", "/warnaserror", "/optimize+", "/target:winexe", "/platform:x64", `/out:${path.join(out, "screen-control.exe")}`,
-  path.join(root, "apps", "desktop", "screens", "screen-control.cs")], { stdio: "inherit" });
+  path.join(root, "apps", "desktop", "screens", "*.cs")], { stdio: "inherit" });
