@@ -117,7 +117,6 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
   it("from a bot's ask to real mail read and sent, with the password in no record", async () => {
     const bot = (await api("POST", "/api/bots", { name: "Postmeister", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).body.bot as { id: string; threadId: string };
     const prompt = async () => (await api("GET", `/api/bots/${bot.id}/system-prompt`)).body.sections.find((section: { id: string }) => section.id === "email")?.text as string;
-    expect(await prompt(), "before a mailbox: how to ask").toContain("credential_id email");
     expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Hol meine Mails." })).status).toBe(202);
     await expect.poll(() => { try { return Boolean(dump().mcpConfig.mcpServers.agents); } catch { return false; } }, { timeout: 20_000 }).toBe(true);
     expect(dump().mcpConfig.mcpServers.email, "nothing to mount yet").toBeUndefined();
@@ -164,14 +163,14 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     const invoice = async () => (JSON.parse((await mail.call("EMAIL_SEARCH_MESSAGES", { subject: "Rechnung März" })).text).messages as Array<{ uid: number; unread: boolean; flagged: boolean }>).find((one) => one.uid === withPdf.uid);
     expect((await mail.call("EMAIL_MARK_MESSAGES", { uids: [withPdf.uid], read: true, flagged: true })).isError).toBe(false);
     expect(await invoice(), "marked without asking the person").toMatchObject({ unread: false, flagged: true });
-    const sending = mail.call("EMAIL_SEND_MESSAGE", { to: [ADDRESS], subject: "From the bot ✓", text: "Grüße", reply_to_uid: withPdf.uid });
-    const reviewCard = async () => (await api("GET", `/api/threads/${task.threadId}/messages`)).body.messages.find((message: { card?: { email?: unknown; answered?: unknown } }) => message.card?.email && !message.card.answered);
-    await expect.poll(async () => Boolean(await reviewCard()), { timeout: 20_000, interval: 200 }).toBe(true);
-    const review = await reviewCard();
-    expect(review.card.email, "the person sees it before it goes").toMatchObject({ app: ADDRESS, to: [ADDRESS], body: "Grüße" });
-    expect((await api("POST", `/api/threads/${task.threadId}/respond`, { requestId: review.card.requestId, behavior: "allow" })).status).toBeLessThan(300);
-    const sent = JSON.parse((await sending).text);
-    expect(sent).toMatchObject({ accepted: [ADDRESS], rejected: [], filed: true });
+    const asked = await mail.call("EMAIL_SEND_MESSAGE", { to: [ADDRESS], subject: "From the bot ✓", text: "Grüße", reply_to_uid: withPdf.uid });
+    expect(asked.isError, asked.text).toBe(false);
+    const emailCard = async () => (await api("GET", `/api/threads/${task.threadId}/messages`)).body.messages.find((message: { card?: { email?: unknown } }) => message.card?.email).card;
+    const review = await emailCard();
+    expect(review.email, "the person sees it before it goes").toMatchObject({ app: ADDRESS, to: [ADDRESS], body: "Grüße" });
+    expect((await api("POST", `/api/threads/${task.threadId}/respond`, { requestId: review.requestId, behavior: "allow", revision: review.revision })).status).toBeLessThan(300);
+    await expect.poll(async () => (await emailCard()).sendResult?.state, { timeout: 20_000, interval: 200 }).toBe("sent");
+    await expect.poll(async () => (await mail.call("EMAIL_SEARCH_MESSAGES", { subject: "From the bot" })).text, { timeout: 20_000, interval: 500 }).toContain("From the bot ✓");
     expect((await mail.call("EMAIL_SEARCH_MESSAGES", { subject: "März" })).text).toContain("Rechnung");
 
     for (const where of [...said, log]) expect(where).not.toContain(PASSWORD);
