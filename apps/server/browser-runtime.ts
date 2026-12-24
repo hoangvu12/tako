@@ -748,6 +748,7 @@ export class BrowserRuntime {
         try { beforeDispatch?.(); } catch { return null; }
         return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] };
       },
+      pageAddress: () => call({ name: "agent_browser_get_url", arguments: {} }),
       pageAfter: () => (gate.uncertain || gate.owner !== null ? Promise.resolve(null) : call({ name: "agent_browser_snapshot", arguments: {} })),
       ...(beforeDispatch ? { checkpoint: beforeDispatch } : {}),
     });

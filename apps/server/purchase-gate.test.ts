@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { pointName, pointNameScript, PURCHASE_REFUSAL, PurchaseGate, withPointNames } from "./purchase-gate.ts";
+import { pointNameScript, PURCHASE_REFUSAL, PurchaseGate, purchaseGate, purchaseRefusal, scriptAnswer, withPointNames } from "./purchase-gate.ts";
 
 const checkout = {
   content: [{ type: "text", text: 'Page t1: "Checkout" at https://shop.example/checkout\n- textbox "Card number" [ref=e3]\n- button "Apply" [ref=e4]\n- button "Place your order" [ref=e7]' }],
@@ -48,6 +48,28 @@ describe("the browser's purchase gate", () => {
     expect(onCheckout.check("s1", "agent_browser_batch", { steps: [{ do: "fill", ref: "e3", text: "4242" }, { do: "click", ref: "e7" }] })).toBe(PURCHASE_REFUSAL);
   });
 
+  it("reads a step and its arguments under every name the browser takes them", () => {
+    const { gate } = at(checkout);
+    for (const [name, args] of [
+      ["agent_browser_click", { element: "e7" }],
+      ["agent_browser_click", { selector: "[ref=e7]" }],
+      ["agent_browser_press", { keys: "Enter" }],
+      ["agent_browser_press", { key: "Return" }],
+      ["agent_browser_type", { ref: "e3", text: "4242\n" }],
+      ["agent_browser_batch", { steps: [{ action: "agent_browser_click", ref: "e7" }] }],
+    ] as const) expect(gate.check("s1", name, args), JSON.stringify(args)).toBe(PURCHASE_REFUSAL);
+    expect(gate.check("s1", "agent_browser_type", { ref: "e3", text: "4242" })).toBeNull();
+  });
+
+  it("goes by the page that is open now where the address decides, not by the one the bot last read", async () => {
+    const enter = (page: string) => purchaseRefusal("s-now", { name: "agent_browser_press", arguments: { key: "Enter" } },
+      async () => ({ content: [{ type: "text", text: `DUSK_HIT:${encodeURIComponent(page)}:END` }] }));
+    purchaseGate.observe("s-now", agentBrowserSnapshot);
+    expect(await enter("https://shop.example/checkout Acme Home")).toBe(PURCHASE_REFUSAL);
+    expect(await enter("https://shop.example/search Acme Home")).toBeNull();
+    purchaseGate.forget("s-now");
+  });
+
   it("names a click by point from the page and gates it like a ref; one it cannot name counts on a checkout page", async () => {
     const answer = (name: string | null) => async () => name;
     const { gate } = at(agentBrowserSnapshot);
@@ -64,10 +86,11 @@ describe("the browser's purchase gate", () => {
   });
 
   it("reads the name the page script returned through either engine's eval result", () => {
-    expect(pointName({ content: [{ type: "text", text: "DUSK_HIT:Place%20order:END" }] })).toBe("Place order");
-    expect(pointName({ content: [{ type: "text", text: JSON.stringify({ result: "DUSK_HIT:Pay%20%2445:END" }) }] })).toBe("Pay $45");
-    expect(pointName({ content: [{ type: "text", text: "DUSK_HIT::END" }] })).toBeNull();
-    expect(pointName({ isError: true, content: [{ type: "text", text: "agent_browser_eval is refused here" }] })).toBeNull();
+    expect(scriptAnswer({ content: [{ type: "text", text: "DUSK_HIT:Place%20order:END" }] })).toBe("Place order");
+    expect(scriptAnswer({ content: [{ type: "text", text: JSON.stringify({ result: "DUSK_HIT:Pay%20%2445:END" }) }] })).toBe("Pay $45");
+    expect(scriptAnswer({ content: [{ type: "text", text: JSON.stringify({ result: "DUSK_HIT:Buy%20Ann's%20kettle:END" }) }] })).toBe("Buy Ann's kettle");
+    expect(scriptAnswer({ content: [{ type: "text", text: "DUSK_HIT::END" }] })).toBeNull();
+    expect(scriptAnswer({ isError: true, content: [{ type: "text", text: "agent_browser_eval is refused here" }] })).toBeNull();
     expect(pointNameScript(12.5, 40)).toContain("elementFromPoint(12.5, 40)");
   });
 

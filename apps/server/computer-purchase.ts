@@ -1,12 +1,12 @@
 // Security: a bot driving a computer may not take a purchase's last step until the person tapped "Confirm purchase".
 // What agent-desktop last read in a conversation (window titles, page addresses, the name behind each ref) says whether a
 // click or an Enter would finish a purchase. A click by point, or on a ref nobody read, cannot be named, so on a checkout
-// or payment page it counts as that step.
+// or payment page it counts as that step, also when only the bot's browser tools know that such a page is open.
 import { CHECKOUT_PAGE, finishesPurchase } from "../../packages/shared/purchase.ts";
 import { programTool } from "./computers/device-control/desktop-tools.ts";
 import { PURCHASE_PASS_MS } from "./purchase-gate.ts";
 
-export const COMPUTER_PURCHASE_REFUSAL = "Tako did not do this: the screen shows the last step of a purchase or payment, which needs the person's confirmation first. Call confirm_purchase with the order summary on screen (items and quantities, total with shipping, masked payment method, delivery address, expected delivery). It shows the person a card and waits for their tap; once they confirm, take this step again. If they cancel, do not buy.";
+export const COMPUTER_PURCHASE_REFUSAL = "Tako did not do this: the screen or your browser is at the last step of a purchase or payment, which needs the person's confirmation first. Call confirm_purchase with the order summary on screen (items and quantities, total with shipping, masked payment method, delivery address, expected delivery). It shows the person a card and waits for their tap; once they confirm, take this step again. If they cancel, do not buy. If this step has nothing to do with it, open another page in your browser first.";
 
 type Args = Record<string, unknown>;
 
@@ -50,14 +50,15 @@ class ScreenRead {
     return typeof ref === "string" ? this.#names.get(ref.split(":")[0]!)?.get(ref) : undefined;
   }
 
-  finishesPurchase({ command, ...args }: Args): boolean {
-    const checkout = CHECKOUT_PAGE.test(this.#page);
+  finishesPurchase({ command, ...args }: Args, browserAtCheckout: boolean): boolean {
+    const page = browserAtCheckout ? `${this.#page} checkout` : this.#page;
+    const checkout = CHECKOUT_PAGE.test(page);
     const does = programTool(String(command));
     if (does === programTool("press")) return checkout && ENTER.test(String(args.combo));
     if (does === programTool("type")) return checkout && /[\r\n]$/u.test(String(args.text));
     if (!PRESSES.has(does)) return false;
     const name = this.#nameOf(args.ref_id);
-    return name === undefined ? checkout : finishesPurchase(name, this.#page);
+    return name === undefined ? checkout : finishesPurchase(name, page);
   }
 }
 
@@ -73,18 +74,21 @@ function partsOf(answer: { content: readonly { type: string }[] }): unknown[] {
 export function createComputerPurchases(now: () => number = Date.now) {
   const confirmedUntil = new Map<string, number>();
   const screens = new Map<string, ScreenRead>();
+  const screenOf = (threadId: string) => {
+    const screen = screens.get(threadId) ?? new ScreenRead();
+    screens.set(threadId, screen);
+    return screen;
+  };
   return {
     confirm(threadId: string): void {
       confirmedUntil.set(threadId, now() + PURCHASE_PASS_MS);
     },
     seen(threadId: string, answer: { content: readonly { type: string }[] }): void {
-      const screen = screens.get(threadId) ?? new ScreenRead();
-      screens.set(threadId, screen);
-      screen.see(partsOf(answer));
+      screenOf(threadId).see(partsOf(answer));
     },
-    refusal(threadId: string, args: Args): string | null {
+    refusal(threadId: string, args: Args, browserAtCheckout: boolean): string | null {
       if ((confirmedUntil.get(threadId) ?? 0) > now()) return null;
-      return screens.get(threadId)?.finishesPurchase(args) ? COMPUTER_PURCHASE_REFUSAL : null;
+      return screenOf(threadId).finishesPurchase(args, browserAtCheckout) ? COMPUTER_PURCHASE_REFUSAL : null;
     },
   };
 }
