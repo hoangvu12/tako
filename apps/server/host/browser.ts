@@ -45,7 +45,7 @@ import { CHROME_BROWSER_SYSTEM_PROMPT, LOCAL_MODEL_BROWSER_PROMPT } from "../bro
 import { REFUSED_SIGN_IN } from "../browser/agent-browser-args.ts";
 import { passkeyAnnotation } from "../browser/passkey-notice.ts";
 import type { EngineBrowsers } from "../engine-memory.ts";
-import { linkPort } from "../device-link/link.ts";
+import { linkPort } from "../device-link/link-port.ts";
 import type { WebAddresses } from "../device-link/route.ts";
 import { augmentedPath } from "../env-path.ts";
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";

@@ -58,6 +58,14 @@ it("lets only the person say yes to a bot using their computer, whatever a bot's
   expect(await answer).toBe("always");
 });
 
+it("lets a sign-in that may only chat say yes for this chat, not for good", async () => {
+  const chatOnly = { kind: "session", via: "bearer", scopes: ["client"] } as unknown as RequestAuth;
+  const { answer, respond } = await askedFor();
+  expect(await respond(chatOnly, { behavior: "allow", always: true })).toEqual({ status: 403, error: "Only the owner or an admin can always allow this. Allow it for this chat instead." });
+  expect(await respond(chatOnly, { behavior: "allow" })).toMatchObject({ status: 200 });
+  expect(await answer).toBe("chat");
+});
+
 it("takes a no from anyone", async () => {
   const { answer, respond } = await askedFor();
   expect(await respond(ownShell, { behavior: "deny" })).toMatchObject({ status: 200 });

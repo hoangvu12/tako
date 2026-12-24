@@ -1,6 +1,6 @@
 import { textOnlyErrorResult } from "../mcp-error-result.ts";
 import { callRunScript, RUN_SCRIPT_DEFINITION, RUN_SCRIPT_TOOL, type OfferedTool, type ToolResult } from "./code-mode/script-tool.ts";
-import { windowInLines } from "./window-lines.ts";
+import { windowRecords } from "./window-lines.ts";
 
 /** What the home server knows of a computer: one call goes there, one answer comes back. */
 export interface ComputerTarget {
@@ -44,9 +44,11 @@ export function createComputerTools<Turn extends ComputerTurn>(deps: ComputerToo
   return {
     list: (): { tools: unknown[] } => ({ tools: [...deps.desktopTools, RUN_SCRIPT_DEFINITION] }),
     async call(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<Pick<ToolResult, "content" | "isError">> {
-      const { content, isError } = name === RUN_SCRIPT_TOOL
+      const result = name === RUN_SCRIPT_TOOL
         ? await callRunScript(args, { desktop: deps.desktopTools, call: step(turn) }, signal)
-        : windowInLines(await onComputer(turn, name, args, signal));
+        : await onComputer(turn, name, args, signal);
+      const readsApps = name === "desktop_observe" && args.command !== "skills get";
+      const { content, isError } = readsApps ? windowRecords(result) : result;
       return isError ? { content, isError } : { content };
     },
   };

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { useComputerInUse } from "@/lib/computer-in-use";
-import { canWatchScreens, showsItsScreen, useDevices } from "@/lib/devices";
+import { canWatchScreens, hasWatchableScreen, useDevices } from "@/lib/devices";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { ComputerInUse } from "../../../../../packages/shared/computer-use";
@@ -71,10 +71,12 @@ function Screen({ bot, wide, using }: { bot: Bot; wide: boolean; using: Computer
   const devices = useDevices()?.devices;
   if (!devices) return null;
   const device = devices.find(({ id }) => id === using.deviceId);
-  if (device && canWatchScreens() && showsItsScreen(device)) return <Watched device={device} bot={bot} />;
+  const watchable = !device || hasWatchableScreen(device);
+  const inApp = canWatchScreens();
+  if (inApp && device && watchable && !device.self) return <Watched device={device} bot={bot} />;
   return (
     <Resting bot={bot} wide={wide} using={using}>
-      {t(device?.self ? "computer.watch.here" : !device || showsItsScreen(device) ? "computer.watch.inApp" : "computer.watch.notYet")}
+      {t(inApp && device?.self ? "computer.watch.here" : watchable ? "computer.watch.inApp" : "computer.watch.notYet")}
     </Resting>
   );
 }

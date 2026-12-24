@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 
 import { listeningPorts } from "../browser/egress/registry.ts";
-import { linkPort } from "../device-link/link.ts";
+import { linkPort } from "../device-link/link-port.ts";
 import { interfaceTable } from "../device-link/network-addresses.ts";
 import type { OffLimits } from "./runner-protocol.ts";
 

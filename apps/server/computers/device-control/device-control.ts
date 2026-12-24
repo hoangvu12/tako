@@ -297,7 +297,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
         return await Promise.race([link.call(deviceId, callRoute, asked, { timeoutMs: HARNESS_CALL_BUDGET_MS }), goneOffline(deviceId, settled.signal)]);
       } catch (error) {
         if (!(error instanceof DeviceLinkError)) throw error;
-        const refused = neverReached(deviceId, error);
+        const refused = neverReached(deviceId, error) ?? (error.status === 404 ? "offline" : null);
         if (refused) return { refused };
         return { ...inWords(`${error.message} ${error.status < 500 ? "Nothing happened there." : LOOK_FIRST}`), ...(error.status === 504 ? { cut: "lost" as const } : {}) };
       } finally {

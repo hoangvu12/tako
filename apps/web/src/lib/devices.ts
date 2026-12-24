@@ -23,6 +23,6 @@ export function useDevices(): DevicesView | null {
   return useSyncExternalStore(subscribe, read, read);
 }
 
-export const showsItsScreen = (device: WireDevice): boolean => !device.self && device.platform === "win32";
+export const hasWatchableScreen = (device: WireDevice): boolean => device.platform === "win32";
 
 export const canWatchScreens = (): boolean => Boolean(window.duskDesktop) && !window.duskDesktop?.remoteClient?.active;

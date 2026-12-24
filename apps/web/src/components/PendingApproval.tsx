@@ -374,7 +374,7 @@ export function PendingApprovalActions({
   const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
   const showPrimary = part !== "more";
   const showMore = part !== "primary";
-  const always = (durableRequest && !(titled && pending.allowTask)) || purchase || email || message ? null
+  const always = (durableRequest && !(titled && pending.allowTask)) || purchase || email || message || (computer && ownerOrAdmin === false) ? null
     : computer ? { name: t("approval.action.alwaysAllow"), hint: t("approval.computer.alwaysHint"), run: () => decide("allow", true) }
     : bot && pending.allowKey
       ? { name: t("approval.action.alwaysAllow"), hint: t("approval.action.stopAsking", { name: bot.name, key: pending.allowKey }), run: () => decide("allow", true) }
