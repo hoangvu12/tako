@@ -17,9 +17,10 @@ export const SCRIPT_LIMITS = {
 const SANDBOX_START_TIMEOUT_MS = 30_000;
 const LISTED_STEPS = 30;
 
-export type Program = "desktop" | "browser";
+export type ScriptCommands = "computer" | "apps";
+export interface WorkerInput { script: string; commands: ScriptCommands }
 export interface Picture { data: string; mimeType: string }
-export interface ScriptStep { program: Program; command: string; args: Record<string, unknown> }
+export interface ScriptStep { program: string; command: string; args: Record<string, unknown> }
 export type StepAnswer =
   | { ok: true; value: unknown; pictures?: Picture[] }
   | { ok: false; error: string; details?: unknown }
@@ -27,21 +28,22 @@ export type StepAnswer =
 
 export type ToWorker = { step: number; answer: { ok: true; value: unknown } | { ok: false; error: string; details?: unknown } };
 export type FromWorker = { ready: true } | { step: number; ask: ScriptStep } | { done: ScriptEnd };
-export type ScriptEnd = { ok: boolean; said: string };
+export interface ScriptEnd { ok: boolean; said: string; cut?: boolean; returned?: string }
 
-export interface ScriptResult { ok: boolean; text: string; pictures: Picture[] }
+export interface ScriptResult extends ScriptEnd { text: string; pictures: Picture[]; steps: RunningStep[] }
 
-interface RunningStep { label: string; state: "running" | "done" | "failed" | "refused" }
+interface RunningStep { label: string; state: "running" | "done" | "failed" | "refused"; error?: string }
 
 export async function runScript(input: {
   script: string;
+  commands: ScriptCommands;
   timeoutMs: number;
   signal: AbortSignal;
   runStep(step: ScriptStep, signal: AbortSignal): Promise<StepAnswer>;
 }): Promise<ScriptResult> {
   const source = new URL("./script.worker.ts", import.meta.url);
   const worker = new Worker(existsSync(source) ? source : new URL("./computers/code-mode/script.worker.js", import.meta.url), {
-    workerData: input.script, execArgv: [], env: {}, resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 },
+    workerData: { script: input.script, commands: input.commands } satisfies WorkerInput, execArgv: [], env: {}, resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 },
   });
   const over = new AbortController();
   const steps: RunningStep[] = [];
@@ -66,7 +68,10 @@ export async function runScript(input: {
       }
       if (over.signal.aborted) return;
       listed.state = answer.ok ? "done" : "failed";
-      if (!answer.ok) return worker.postMessage({ step, answer } satisfies ToWorker);
+      if (!answer.ok) {
+        listed.error = answer.error;
+        return worker.postMessage({ step, answer } satisfies ToWorker);
+      }
       pictures.push(...answer.pictures ?? []);
       worker.postMessage({ step, answer: { ok: true, value: answer.value } } satisfies ToWorker);
     }
@@ -82,15 +87,15 @@ export async function runScript(input: {
         clearTimeout(timer);
         timer = setTimeout(timeOver, input.timeoutMs);
       } else if ("ask" in message) void take(message.step, message.ask);
-      else resolve({ ok: message.done.ok, said: message.done.said && recordsText("your script on this computer", message.done.said) });
+      else resolve({ ...message.done, said: message.done.said && recordsText("your script on this computer", message.done.said) });
     });
-    worker.once("error", (error) => stop(`The script was stopped: ${error instanceof Error ? error.message : String(error)}`));
+    worker.once("error", (error) => stop(`The script was stopped: ${recordsText("your script on this computer", error instanceof Error ? error.message : String(error))}`));
   });
 
   clearTimeout(timer);
   over.abort();
   void worker.terminate();
-  return { ok: end.ok, text: `${end.said}${stepList(end.ok, steps)}`.trim(), pictures: pictures.slice(-SCRIPT_LIMITS.pictures) };
+  return { ...end, text: `${end.said}${stepList(end.ok, steps)}`.trim(), pictures: pictures.slice(-SCRIPT_LIMITS.pictures), steps };
 }
 
 function stepList(ok: boolean, steps: readonly RunningStep[]): string {

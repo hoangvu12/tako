@@ -64,7 +64,7 @@ export const namedTime = (schedule: ToolSchedule | undefined): boolean =>
   schedule?.type === "cron" ? schedule.exact === true : schedule?.type === "weekly" && (schedule.exact === true || schedule.timeZone !== undefined);
 
 const probeSchema = z.object({
-  kind: z.enum(["page", "feed", "price", "script"]),
+  kind: z.enum(["page", "feed", "price", "script", "apps"]),
   url: z.string().max(2_000),
   selector: z.string().max(200).optional(),
   command: z.string().max(2_000).optional(),
@@ -72,6 +72,7 @@ const probeSchema = z.object({
   access: z.literal("full").optional(),
   saveTo: z.string().max(300).optional(),
   saveMode: z.literal("append").optional(),
+  code: z.string().max(10_000).optional(),
 }).strict();
 const chainIds = z.array(z.string().min(1).max(128)).min(1).max(5);
 const chainSchema = z.object({

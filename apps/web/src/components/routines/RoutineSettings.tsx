@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { loadAppListings } from "@/lib/app-listings";
+import { appLabel } from "@/lib/app-tools";
 import { isDone, plainWhen } from "@/lib/automations";
 import { activeLocale, t } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
 import { clockText, probeLine, routineRunsOn } from "@/lib/routine-display";
 import { scheduleFromDraft, whenDraftFor, type WhenDraft, type WhenPreset } from "@/lib/routine-when";
@@ -9,10 +12,14 @@ import type { Routine, RoutineIntervalWindow, RoutineProbe } from "@/lib/routine
 import { saveCap, type RoutineForecast } from "@/lib/spend";
 import { phoneApp } from "@/lib/store-app";
 import type { Bot } from "@/state/store";
+import { appsInCode } from "../../../../../packages/shared/routines";
 import { useOptimisticPick, type RowSaves, type ShownRoutine } from "./routine-saves";
 import { BackupPill, MainAiPill } from "../bot-panel/OwnModelPills";
 import { Check, Copy } from "../../icons";
 import type { useAutomationActions } from "../automations/actions";
+import { CodeBlock } from "../CodeBlock";
+import { appLogo } from "../connect-apps/logos";
+import { ServiceTile } from "../ServiceIcon";
 import { SelectPill } from "../ui/SelectPill";
 import { ExpandRow, pillCls, Row, SavedDate, SavedField, SavedTime, selectCls, Surface } from "./RoutineRows";
 
@@ -121,6 +128,30 @@ function OnlyBetween({ routine, saves }: { routine: Routine; saves: RowSaves }) 
   );
 }
 
+function AppScript({ routine, code, saves }: { routine: Routine; code: string; saves: RowSaves }) {
+  const [, setNamed] = useState(false);
+  useEffect(() => { loadAppListings().then(() => setNamed(true), () => {}); }, []);
+  return (
+    <ExpandRow name="checks" label={t("routines.probe.first")} value={(
+      <span className="inline-flex max-w-full items-center gap-2 align-top">
+        {appsInCode(code).map((app) => {
+          const logo = appLogo(app);
+          return <ServiceTile key={app} size={18} card={{ label: appLabel(app), image: logo?.src, padded: logo?.padded }} />;
+        })}
+        <span className="truncate">{probeLine(routine.probe!)}</span>
+      </span>
+    )}>
+      <div data-routine-script="" className="px-3.5 pb-2">
+        <CodeBlock code={code} lang="js" />
+        {saves.errors.checks && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{saves.errors.checks}</p>}
+        <button type="button" data-routine-action="remove-script" onClick={() => void saves.routine("checks", routine.id, { probe: null })} className={cn(pillCls, "-ml-3 bg-transparent text-ink-secondary")}>
+          {t("routines.probe.removeScript")}
+        </button>
+      </div>
+    </ExpandRow>
+  );
+}
+
 type ProbePick = RoutineProbe["kind"] | "none";
 
 function ChecksFirst({ routine, saves }: { routine: Routine; saves: RowSaves }) {
@@ -132,6 +163,7 @@ function ChecksFirst({ routine, saves }: { routine: Routine; saves: RowSaves }) 
     setPicked(next);
     if (next === "none" ? probe : probe && probe.kind !== "script") save(next === "none" ? null : { kind: next, url: probe!.url });
   };
+  if (probe?.kind === "apps") return <AppScript routine={routine} code={probe.code ?? ""} saves={saves} />;
   const looksAt = [
     ...(routine.checks ?? []).filter((check) => check !== "probe").map((check) => t(`routines.inline.check.${check}`)),
     ...(probe ? [probeLine(probe)] : []),

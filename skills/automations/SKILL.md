@@ -31,6 +31,32 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
 - An app event puts who or what it is about in `filter`, and the judgement ("only if it is about an order") in the
   instructions.
 
+## A script that reads apps first
+When a routine watches connected apps for something new, `check` with kind `apps` and `code` reads them before the AI
+wakes: nothing new, no run. Save it when you set the routine up, or with `action=update` at the end of a run whose
+reading is the same every time. Mail, calendar, pages, feeds and prices have their own checks. Work that needs
+judgement to find anything stays without one.
+
+```js
+const { rows } = await app("googlesheets", "sheets_get_all_rows", { spreadsheetId: "1AbC", sheetId: 0 });
+if (rows.length && !("Address" in rows[0])) throw new Error("No Address column");
+return rows.filter((row) => !row.Address).map((row) => `${row.Order}, ${row.Name}`);
+```
+
+- Do the reading once with `run_app_action` first, then write the code for the answer you really got. `app` takes the
+  same app, action and input, and only reading actions; it takes no web address but one that app just answered, such as
+  its next page, so name things by id. There is no network, file or `console`.
+- `return` what the job needs to know, short and in the same order each time, without times or counters that change by
+  themselves. Return `[]` when there is nothing. You wake when it differs from the last time and isn't empty, and get
+  both.
+- Never let a part pass for the whole: read every page of a list, and throw when an answer says there is more that you
+  can't get, or when a column or field you filter by is missing. Reading a missing field throws by itself; test one
+  that may be absent with `"Address" in row`. Don't catch a failed read: the run then counts as failed anyway.
+- Saving runs it once; if that fails nothing is saved and you get the error. If it fails later, that run is an ordinary
+  one: you get the error, do the job yourself and mend the script.
+- New instructions remove the script, so send `check` along when you change them. The person sees the script on the
+  routine and can remove it; don't bring it back unless they ask.
+
 ## Times and calendars
 - A calendar rule (the last day of each month, the second Monday) is a `cron` schedule, never a daily run that checks
   the date.

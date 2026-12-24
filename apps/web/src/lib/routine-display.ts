@@ -1,5 +1,6 @@
 import type { Routine, RoutineRun, RoutineStripEntry } from "./routines";
-import { runStrip } from "../../../../packages/shared/routines";
+import { appsInCode, runStrip } from "../../../../packages/shared/routines";
+import { appLabel } from "./app-tools";
 import en from "@/locales/en.json";
 import { activeLocale, t } from "./i18n";
 import { deviceHourCycle } from "@/lib/format-time";
@@ -62,6 +63,10 @@ export const clockText = (time: string) => {
 
 /** "Changes to example.com", "New posts in example.com/feed", "The price on shop.example". */
 export function probeLine(probe: NonNullable<Routine["probe"]>): string {
+  if (probe.kind === "apps") {
+    const apps = appsInCode(probe.code ?? "").map(appLabel).join(", ");
+    return apps ? t("routines.probe.apps", { apps }) : t("routines.probe.appsUnnamed");
+  }
   if (probe.kind === "script") {
     const line = probe.post ? t("routines.probe.scriptPost", { place: probe.command ?? "" }) : t("routines.probe.script", { place: probe.command ?? "" });
     return probe.access === "full" ? `${line}. ${t("routines.probe.scriptFullAccess")}` : line;

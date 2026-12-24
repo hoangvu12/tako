@@ -108,7 +108,7 @@ export function guardAgainst(definition: RoutineRequestDefinition, existing: Rea
 }
 
 const sameProbe = (a: RoutineProbe | undefined, b: RoutineProbe | undefined) =>
-  Boolean(a && b && a.kind === b.kind && a.url === b.url && (a.selector ?? "") === (b.selector ?? "") && (a.command ?? "") === (b.command ?? ""));
+  Boolean(a && b && a.kind === b.kind && a.url === b.url && (a.selector ?? "") === (b.selector ?? "") && (a.command ?? "") === (b.command ?? "") && a.code === b.code);
 
 export interface ExistingRoutine { id: string; name: string; prompt: string; botId: string; enabled: boolean; probe?: RoutineProbe }
 
