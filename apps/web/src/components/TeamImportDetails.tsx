@@ -1,5 +1,3 @@
-// The template preview body: what a team, package or backup brings and what stays behind. Shared by Templates and
-// the organization shelf.
 import { BookOpen, CalendarClock, Check, Crown, NotebookPen, Plug, Users } from "../icons";
 
 import { cn } from "@/lib/cn";
@@ -28,16 +26,12 @@ export function TeamImportDetails({ pending, importedNames }: {
           <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-words">{pending.brief}</p>
         </div>
       )}
-      {Boolean(pending.warnings?.length) && <div className="mt-4 rounded-xl border border-transparent px-4 py-3 text-[13px] text-ink-secondary">
-        <div className="mb-2 font-medium text-ink">{t("templates.backupNotes")}</div>
-        {pending.warnings?.map((warning, index) => <p key={index}>{warning}</p>)}
-      </div>}
-      {(pending.kind === "package" || pending.kind === "backup") && (
+      {pending.kind === "package" && (
         <div className="mt-5 flex flex-wrap gap-2 text-[12px] text-ink-secondary">
           {pending.chiefOfStaff && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><Crown size={13} />{t("templates.leads", { name: pending.chiefOfStaff })}</span>}
           {!(pending.library && !pending.playbooks) && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><BookOpen size={13} />{t("templates.playbooks", { count: pending.playbooks })}</span>}
           {!pending.library && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><CalendarClock size={13} />{pending.version === 2 ? t("teamImport.routinesPaused", { count: pending.routines }) : t("templates.pausedRoutines", { count: pending.routines })}</span>}
-          {pending.kind === "package" && pending.version !== 2 && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><Plug size={13} />{t("templates.connections", { count: pending.apps.length })}</span>}
+          {pending.version !== 2 && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><Plug size={13} />{t("templates.connections", { count: pending.apps.length })}</span>}
           {Boolean(pending.connections?.length) && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><Plug size={13} />{t("teamImport.connections", { count: pending.connections?.length ?? 0 })}</span>}
           {Boolean(pending.notes) && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><NotebookPen size={13} />{t("teamImport.notes", { count: pending.notes ?? 0 })}</span>}
           {Boolean(pending.presets?.length) && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><Users size={13} />{t("teamImport.presets", { count: pending.presets?.length ?? 0 })}</span>}
@@ -94,9 +88,7 @@ export function TeamImportDetails({ pending, importedNames }: {
       <div className="mt-6 flex items-start gap-2.5 text-[13px] leading-relaxed text-ink-secondary">
         <Check size={15} className="mt-0.5 shrink-0 text-success" />
         <p>
-          {pending.kind === "backup"
-            ? t("templates.backupSafety", { archived: pending.archivedBots ? t("templates.archivedBots", { count: pending.archivedBots }) : "" })
-            : pending.library
+          {pending.library
             ? t("teamImport.librarySafety")
             : pending.grok
             ? t("grokImport.safety")

@@ -13,7 +13,7 @@ import "../styles/settings.css";
 import { TEAM_GLYPHS, TeamImportDetails } from "./TeamImportDetails";
 import { GrokImportDetails } from "./GrokImportDetails";
 import { ReadyBotGallery } from "./ReadyBotGallery";
-import { MAX_TEAM_BACKUP_BYTES } from "../../../../packages/shared/team-backup";
+import { MAX_TEAM_FILE_BYTES } from "../../../../packages/shared/package-format";
 import { takeImportName } from "../../../../packages/shared/import-name";
 import { friendlyError } from "@/lib/plain-error";
 import { glassPopupTopInset } from "@/lib/glass-popup";
@@ -174,14 +174,14 @@ export function TeamLibraryPanel({
   };
 
   const readFile = async (file: File) => {
-    if (file.size > MAX_TEAM_BACKUP_BYTES) throw new Error(t("templates.fileTooLarge"));
+    if (file.size > MAX_TEAM_FILE_BYTES) throw new Error(t("templates.fileTooLarge"));
     const raw = await file.text();
     let manifest: unknown = raw;
     if (!file.name.toLowerCase().endsWith(".md")) {
       try {
         manifest = JSON.parse(raw);
       } catch (cause) {
-        if (cause instanceof SyntaxError) throw new Error("That backup or team file is not valid JSON.");
+        if (cause instanceof SyntaxError) throw new Error("That team file is not valid JSON.");
         throw cause;
       }
     }
@@ -377,9 +377,7 @@ export function TeamLibraryPanel({
               </h2>
             </div>
             {pending && <p className="m-0 ml-9 mt-1 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">
-                {pending.kind === "backup"
-                    ? t("templates.backupSummary", { bots: pending.members.length, conversations: pending.conversations ?? 0 })
-                    : pending.kind === "package"
+                {pending.kind === "package"
                     ? pending.library
                       ? t("teamImport.library")
                       : pending.version === 2
@@ -415,9 +413,7 @@ export function TeamLibraryPanel({
             <footer className="flex flex-col gap-3 border-t border-transparent px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
               <div className="text-[13px] text-ink-secondary">
                 {t(currentBotCount === 0 ? "templates.existingNone" : currentBotCount === 1 ? "templates.existingOne" : "templates.existingMany", { count: currentBotCount })}
-                {" "}{pending.kind === "backup"
-                  ? t("teamImport.backupCopies")
-                  : pending.library
+                {" "}{pending.library
                   ? t("teamImport.libraryAdds")
                   : pending.members.length === 0
                   ? ""
@@ -431,7 +427,7 @@ export function TeamLibraryPanel({
                 {importing && <Loader2 size={15} className="animate-spin" />}
                 {importing
                   ? t("templates.importing")
-                  : pending.kind === "backup" ? t("templates.importBackup") : pending.library ? t("teamImport.addPresets") : t("templates.addTeam")}
+                  : pending.library ? t("teamImport.addPresets") : t("templates.addTeam")}
               </button>
             </footer>
           </>
@@ -508,7 +504,7 @@ export function TeamLibraryPanel({
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".md,.json,.mausbackup.json,.mausteam.json,text/markdown,application/json"
+                    accept=".md,.json,.mausteam.json,text/markdown,application/json"
                     className="hidden"
                     onChange={(event) => {
                       const file = event.currentTarget.files?.[0];

@@ -790,7 +790,6 @@
     "apps/server/steer-unattended.e2e.test.ts": 1,
     "apps/server/store.test.ts": 18,
     "apps/server/surface-pins.e2e.test.ts": 54,
-    "apps/server/team-backup-workflow.test.ts": 6,
     "apps/server/team-backup.test.ts": 16,
     "apps/server/team-lifecycle.e2e.test.ts": 10,
     "apps/server/team-map-api.test.ts": 5,

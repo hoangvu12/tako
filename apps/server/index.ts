@@ -9908,7 +9908,6 @@ const taskRoutes = createTaskRoutes({
   defaultSelection,
   defaultsPresetFor,
   packageImportDeps,
-  threadShown,
   personTimeZone: () => proactive.brief.timeZone(),
   scheduleWriter: () => {
     const writer = store.bots.filter((bot) => !bot.hidden).map((bot) => sideJobs.text("import-schedule", bot.id)).find(Boolean);

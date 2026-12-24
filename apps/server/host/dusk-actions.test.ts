@@ -55,7 +55,6 @@ describe("tako_action after the bot read a page", () => {
     ["config.set-new-bot-defaults", { newBotDefaults: { profile: { soul: "Be brief." } } }],
     ["team.import-library", { mode: "add", library: "writers" }],
     ["team.import-file", { mode: "add", document: {} }],
-    ["team.import-backup", { mode: "add", document: {} }],
     ["team.import-project", { mode: "project", cwd: "/tmp", document: {} }],
   ])("may not run %s with %j, which writes or switches on standing instructions", async (action, input) => {
     expect(await run(action, input, true)).toEqual({ status: 403, body: { error: CONTROL_REFUSALS.readOutside } });

@@ -80,8 +80,6 @@ it("transfers only selected skills disabled, preserves originals, and rolls back
     expect(readFileSync(fixture.fixtureDumpPath, "utf8")).not.toContain("SKILL_FIXTURE_MARKER");
     const after = await request("/api/bots", {}, url);
     for (const bot of before.bots) expect(after.bots.find((value: { id: string }) => value.id === bot.id)).toEqual(bot);
-    const backup = await post("/api/teams/export", { format: "backup" });
-    expect(JSON.stringify(backup)).not.toContain("SKILL_FIXTURE_MARKER");
     console.log(JSON.stringify({ ok: true, rollback: true, explicitSelection: true, importedSkillsDisabled: true, messages, logPath: fixture.info.logPath }));
   } finally {
     await fixture.close();
