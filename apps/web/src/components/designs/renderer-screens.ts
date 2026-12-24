@@ -138,7 +138,7 @@ export function createScreens(CK: CanvasKit, texts: Texts, { placeNodes, imageOf
   function drawingAt(look: Look, scale: number): Drawing {
     const { drawing, zoomedOutDrawing } = look;
     if (!zoomedOutDrawing || scale >= drawing.sharpAtScale || hasRightImages(drawing, look, scale)) return drawing;
-    return scale <= zoomedOutDrawing.sharpAtScale || hasRightImages(zoomedOutDrawing, look, scale) ? zoomedOutDrawing : drawing;
+    return hasRightImages(zoomedOutDrawing, look, scale) ? zoomedOutDrawing : drawing;
   }
 
   const nextBlurry = (scale: number, area: DesignBox): Screen | undefined =>
