@@ -18,7 +18,7 @@ import { openBrowsers } from "./address.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TESTING = join(HERE, "..", "..", "testing");
-const RELAY_NAME = "com.takodachi.browser_relay";
+const RELAY_NAME = "com.tako.browser_relay";
 const EXTENSION = "jgbjfehgebkpdhkhddhflpoikfkeanfh";
 
 const chromeProgram = findChrome();
