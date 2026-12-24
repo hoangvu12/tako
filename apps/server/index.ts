@@ -9766,7 +9766,7 @@ const threadResults = createThreadResults({ store, hostedBots: remoteThreads.hos
   resultWakes.deliver(bot.id, parentThreadId, { threadId: task.threadId, id: messageId, text, peerAsk: { botId: bot.id, name: bot.name }, ...(origin ? { origin } : {}), accepted, prompt: `${text}\n\n${THREAD_RESULT_NOTE}` });
 } });
 const teammates = createTeammates({ link: deviceLink, rows: deviceBots.botsElsewhere });
-const otherBotChats = createOtherBotChats({ link: deviceLink, bot: (id) => (runsHere(id) ? store.bot(id) ?? undefined : undefined), threads: (bot) => recallThreads(bot).filter((threadId) => !cloudGuestDriven(threadId)), store, pastChats });
+const otherBotChats = createOtherBotChats({ link: deviceLink, bot: (id) => (runsHere(id) ? store.bot(id) ?? undefined : undefined), threadsOtherBotsMayRead: (bot) => recallThreads(bot).filter((threadId) => !cloudGuestDriven(threadId)), store, pastChats });
 const botJobs = createBotJobs({ store, dataDir: DATA_DIR, coordinator, lines: jobLines, files: jobFiles, questions: questionRouting, resolver: async (from) => { const resolve = await botDirectory.resolver(from, () => null); return (named) => resolve(named); },
   away: teammateAway, outside: fromOutside, inReach: jobInReach, mayReach: outsideLineage.mayReach, waitingFor: queuedStatus, kickAway: () => awayJobs.kick(),
   refusal: (botId, from) => {

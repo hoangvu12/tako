@@ -37,7 +37,6 @@ export function crossReadRefusal(input: { enabled: boolean; turn: CrossReadTurn;
   return null;
 }
 
-/** The bot a session_search `bot` names, when this turn may read its chats; null when it names none. */
 export function crossReadTarget<T extends RosterMember>(raw: string | null, from: RosterMember & { readsOtherChats?: boolean }, deps: { bots: readonly T[]; turn: CrossReadTurn }): { bot: T } | { status: number; error: string } | null {
   const wanted = raw?.trim();
   if (!wanted) return null;

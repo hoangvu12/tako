@@ -17,7 +17,6 @@ export interface DuskNotificationsContext {
   readBody: () => Promise<unknown>;
 }
 
-/** What the server supplies; the feed itself is read from and written to the message database. */
 export type LiveNotificationsDeps = Pick<NotificationsHost, "bot" | "team"> & {
   broadcast(payload: Record<string, unknown>): void;
   elsewhere: NotificationsElsewhere;
