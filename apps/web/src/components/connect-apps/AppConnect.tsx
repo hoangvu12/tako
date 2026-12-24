@@ -12,7 +12,8 @@ import { Pill } from "./AppRow";
 import { ActionRow, FormField, Note, SubmitRow } from "./detail-kit";
 import { connectsInOneClick, keyWay, signInWay, type AppConnections } from "./use-app-connections";
 
-export interface ConnectTarget { label?: string; replaces?: ConnectedAccount }
+export interface ConnectTarget { label?: string; replaces?: Pick<ConnectedAccount, "id"> & Partial<Pick<ConnectedAccount, "way">> }
+type SignInConnections = Pick<AppConnections, "state" | "flow" | "signIn" | "cancel">;
 
 const requestOf = (listing: AppListing, target: ConnectTarget): AppSignInRequest =>
   ({ app: listing.id, ...(target.label ? { label: target.label } : {}), ...(target.replaces ? { replaces: target.replaces.id } : {}) });
@@ -43,7 +44,7 @@ function PasteAddress({ flow, name }: { flow: AppSignInFlow; name: string }) {
 export function SignInRow({ listing, target = {}, connections, mark, onStop }: {
   listing: AppListing;
   target?: ConnectTarget;
-  connections: AppConnections;
+  connections: SignInConnections;
   mark?: ReactNode;
   /** Beside Try again, for a row that has something to go back to. */
   onStop?: () => void;
@@ -121,7 +122,7 @@ export function ConnectWay({ listing, way, target = {}, connections, mark, onDon
   listing: AppListing;
   way: "sign-in" | "key" | "none";
   target?: ConnectTarget;
-  connections: AppConnections;
+  connections: SignInConnections;
   mark?: ReactNode;
   onDone?: () => void;
 }) {

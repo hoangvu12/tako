@@ -50,11 +50,9 @@ describe("ConnectorCard ask card", () => {
     expect(mcp).toMatch(/<button[^>]*>(?:(?!<\/button>)[^])*Sign in<\/button>/);
     expect(mcp).not.toMatch(new RegExp(`<button[^>]*>${t("connectors.card.connect")}</button>`));
     expect(mcp).toContain(t("connectors.card.mcpSignInHint"));
-    expect(mcp).not.toContain(t("connectors.card.signInHint"));
     const app = view({});
     expect(app).toMatch(new RegExp(`<button[^>]*>${t("connectors.card.connect")}</button>`));
     expect(app).not.toContain("sign in to");
-    expect(app).toContain(t("connectors.card.signInHint"));
     expect(app).not.toContain(t("connectors.card.mcpSignInHint"));
   });
 

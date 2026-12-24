@@ -164,7 +164,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     if (compact) return { hint, tone };
     return { hint, tone, value, ...(action ? { action: { ...action, disabled: offline || action.disabled } } : {}) };
   };
-  const row = (entry: AppEntry) => <AppRow key={entry.id} entry={entry} state={stateOf(entry)} dimmed={offline} onOpen={() => openEntry(entry)} />;
+  const row = (entry: AppEntry) => <AppRow key={entry.id} entry={entry} tile={compact ? 40 : 32} state={stateOf(entry)} dimmed={offline} onOpen={() => openEntry(entry)} />;
   const rows = (list: AppEntry[]) => list.length > WINDOW_FROM ? <WindowedRows items={list} pitch={compact ? 66 : 52} scroller={scroller} render={row} /> : list.map(row);
 
   const onListKey = (event: ReactKeyboardEvent<HTMLElement>) => {
@@ -283,7 +283,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     if (isServersPage(page)) {
       return (
         <div className="ca-servers" data-own-servers-page="">
-          <McpServersPanel embedded rows hideHosted />
+          <McpServersPanel hideHosted />
         </div>
       );
     }

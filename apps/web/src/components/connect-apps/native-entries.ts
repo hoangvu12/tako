@@ -21,7 +21,11 @@ function logoIcon(...names: string[]): AppEntry["icon"] {
   return logo ? { image: logo.src, padded: logo.padded } : {};
 }
 
+/** Their pictures are these letters set small, which our tile draws at a readable size. */
+const LETTERS = new Set(["imap", "smtp"]);
+
 export function listingIcon(listing: Pick<AppListing, "id" | "label" | "website">): AppEntry["icon"] {
+  if (LETTERS.has(listing.id)) return {};
   const known = logoIcon(listing.id, listing.label);
   return known.image ? known : { logo: appLogoAddress(listing.id), domain: listingDomain(listing.website), padded: true };
 }
@@ -59,7 +63,7 @@ export function nativeEntries(): AppEntry[] {
     { id: CUSTOM_MCP, kind: "native", label: t("connectApps.ownServer"), description: t("connectApps.ownServer.about"), categories: ["code"], icon: OWN_SERVER_ICON, keywords: "custom mcp server url remote http headers oauth" },
     ...HOSTED_MCP_APPS.map((app): AppEntry => ({
       id: app.id, kind: "hosted", label: app.label, description: t(app.description), categories: ["finance"],
-      icon: "image" in app.icon ? { image: app.icon.image } : { glyph: { name: "credit-card", paint: "rgb(48 49 54)" } }, website: new URL(app.url).hostname.replace(/^mcp\./, ""), keywords: app.keywords, ownCardInOneClick: true,
+      icon: "image" in app.icon ? { image: app.icon.image, padded: true } : { glyph: { name: "credit-card", paint: "rgb(48 49 54)" } }, website: new URL(app.url).hostname.replace(/^mcp\./, ""), keywords: app.keywords, ownCardInOneClick: true,
     })),
   ];
 }

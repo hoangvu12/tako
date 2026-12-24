@@ -25,11 +25,11 @@ vi.mock("@/state/store", () => ({
 import { HOSTED_MCP_APPS } from "@/lib/hosted-mcp-apps";
 import { McpServersPanel } from "./McpServersPanel";
 
-function render(embedded: boolean, cards = false, hideHosted = false) {
+function render({ cards = false, hideHosted = false } = {}) {
   function Capture() {
     fixture.index = 0;
     fixture.counting = true;
-    try { return McpServersPanel({ embedded, hideHosted, hostedCards: cards ? { shown: () => true, onConnections: () => {} } : undefined }); } finally { fixture.counting = false; }
+    try { return McpServersPanel({ hideHosted, hostedCards: cards ? { shown: () => true, onConnections: () => {} } : undefined }); } finally { fixture.counting = false; }
   }
   return renderToStaticMarkup(createElement(Capture));
 }
@@ -50,36 +50,29 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("Your MCP servers inside the Apps pop-up", () => {
   it("lists each server with Test, Edit and an on/off switch, plus one Add MCP server", () => {
-    const html = render(true);
+    const html = render();
     expect(html).toContain("Your MCP servers");
     expect(html).toContain("Add MCP server");
     expect(html.match(/role="switch"/g)).toHaveLength(2);
     expect(html).toMatch(/aria-label="Turn notes off" type="button" role="switch" aria-checked="true"/);
     expect(html).toMatch(/aria-label="Turn docs on" type="button" role="switch" aria-checked="false"/);
     expect(html).toContain('aria-label="Edit notes"');
-    expect(html.match(/> Test</g)).toHaveLength(2);
-    expect(html).not.toContain("overflow-y-auto");
+    expect(html.match(/>Test</g)).toHaveLength(2);
   });
 
   it("says which computer a server of another computer's runs on, and offers no sign-in to it here", () => {
     const oauth = { clientId: "c", scopes: [], clientSecretConfigured: false, redirectUri: "http://127.0.0.1:1/cb" };
     fixture.servers = [{ name: "notes", type: "http", url: "http://127.0.0.1:9/mcp", headerKeys: [], enabled: true, oauth, runsOn: { environmentId: "env-1", label: "Milind's MacBook" } }];
-    const html = render(true).replaceAll("&#x27;", "'");
+    const html = render().replaceAll("&#x27;", "'");
     expect(html).toContain("Runs on Milind's MacBook, so it isn't started here.");
     expect(html).not.toContain("Sign in");
     fixture.servers = [{ name: "docs", type: "http", url: "https://mcp.example.com/mcp", headerKeys: [], enabled: true, oauth }];
-    expect(render(true)).toContain("Sign in");
-  });
-
-  it("keeps its own scroll and wording when shown on its own", () => {
-    const html = render(false);
-    expect(html).toContain("overflow-y-auto");
-    expect(html).toContain("Add server");
+    expect(render()).toContain("Sign in");
   });
 
   it.each(HOSTED_MCP_APPS)("offers $label setup with no API key form or forced installation", (app) => {
     fixture.servers = [];
-    const html = render(true, true);
+    const html = render({ cards: true });
     expect(html).toContain(`data-app-tile="${app.id}"`);
     expect(html).toContain(`aria-label="Connect ${app.label}"`);
     expect(html).toContain("No API key needed");
@@ -90,20 +83,19 @@ describe("Your MCP servers inside the Apps pop-up", () => {
 
   it("explains Whop's admin access on its card", () => {
     fixture.servers = [];
-    expect(render(true, true)).toContain("admin access across businesses");
+    expect(render({ cards: true })).toContain("admin access across businesses");
   });
 
-  it.each(HOSTED_MCP_APPS)("recognizes an existing $label URL under any name and exposes access and disconnect", (app) => {
+  it.each(HOSTED_MCP_APPS)("recognizes an existing $label URL under any name and offers to disconnect it", (app) => {
     fixture.servers = [{ name: "business", type: "http", url: app.url, headerKeys: [], enabled: true, auth: "signed-in" }];
-    const html = render(true);
+    const html = render();
     expect(html).toContain(`data-hosted-server="${app.id}"`);
     expect(html).toContain(`Disconnect ${app.label}`);
-    expect(html).toContain("Bot access");
   });
 
   it.each(HOSTED_MCP_APPS)("does not brand an unrelated endpoint just because its name is $id", (app) => {
     fixture.servers = [{ name: app.id, type: "http", url: "https://unrelated.example/mcp", headerKeys: [], enabled: false }];
-    const html = render(true);
+    const html = render();
     expect(html).not.toContain("data-hosted-server");
     expect(html).not.toContain(`Connect ${app.label}`);
   });
@@ -113,10 +105,10 @@ describe("Your MCP servers inside the Apps pop-up", () => {
       ...HOSTED_MCP_APPS.map((app) => ({ name: app.id, type: "http", url: app.url, headerKeys: [], enabled: true, auth: "signed-in" })),
       { name: "docs", type: "http", url: "https://mcp.example.com/mcp", headerKeys: [], enabled: false },
     ];
-    const listed = render(true);
+    const listed = render();
     expect(listed).toContain('aria-label="Edit docs"');
     for (const app of HOSTED_MCP_APPS) expect(listed).toContain(`data-hosted-server="${app.id}"`);
-    const hidden = render(true, false, true);
+    const hidden = render({ hideHosted: true });
     expect(hidden).toContain('aria-label="Edit docs"');
     expect(hidden).not.toContain("data-hosted-server");
   });
@@ -127,7 +119,7 @@ describe("Your MCP servers inside the Apps pop-up", () => {
       [SIGNING_IN]: "whop",
       [SIGN_IN_FLOW]: { phase: "waiting", flowId: "00000000-0000-4000-8000-000000000000", authorizationUrl: "https://whop.example/authorize", ...(pasteBack ? { pasteBack } : {}) },
     };
-    for (const html of [render(true, true), render(true)]) {
+    for (const html of [render({ cards: true }), render()]) {
       expect(html).toContain('id="mcp-callback-whop"');
       if (pasteBack) {
         expect(html).toContain("your browser shows a page that can&#x27;t load. Copy that page&#x27;s full address and paste it here.");

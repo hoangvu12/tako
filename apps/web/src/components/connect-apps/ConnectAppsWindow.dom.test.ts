@@ -588,7 +588,7 @@ describe("an app's accounts", () => {
       await choose("Account Pepper uses for Slack", "Home");
       expect(["Scout", "Pepper", "Basil"].map(uses)).toEqual(["Acme", "Home", "Acme"]);
       await choose(newBots, "Home");
-      expect(picker(newBots).textContent).toBe("Home");
+      await vi.waitFor(() => expect(picker(newBots).textContent).toBe("Home"));
       expect(["Scout", "Pepper", "Basil"].map(uses)).toEqual(["Acme", "Home", "Acme"]);
       expect(home.choices.defaults).toEqual({ slack: "acc_2" });
     });

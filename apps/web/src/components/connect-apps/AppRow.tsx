@@ -5,7 +5,7 @@ import { Icon, type IconName } from "../Icon";
 import { ServiceTile, tileRadius } from "../ServiceIcon";
 import type { AppEntry } from "./catalog";
 
-export function AppTile({ entry, size = 32 }: { entry: Pick<AppEntry, "label" | "icon">; size?: number }) {
+export function AppTile({ entry, size }: { entry: Pick<AppEntry, "label" | "icon">; size: number }) {
   const { glyph, ...art } = entry.icon;
   return glyph ? <GlyphTile {...glyph} size={size} /> : <ServiceTile card={{ label: entry.label, ...art }} size={size} />;
 }
@@ -49,12 +49,12 @@ export function RowWords({ name, hint, tone, hintId }: { name: ReactNode; hint?:
 
 const RowArrow = () => <Icon name="chevron-right" size={16} className="ca-row-arrow" />;
 
-export function AppRow({ entry, state, dimmed = false, onOpen }: { entry: AppEntry; state: RowState; dimmed?: boolean; onOpen: () => void }) {
+export function AppRow({ entry, state, tile, dimmed = false, onOpen }: { entry: AppEntry; state: RowState; tile: number; dimmed?: boolean; onOpen: () => void }) {
   const id = useId();
   return (
     <div className="ca-row" data-app-row={entry.id} data-dimmed={dimmed ? "" : undefined}>
       <button type="button" className="ca-row-open" aria-label={t("connectApps.open", { name: entry.label })} aria-describedby={`${id}-hint ${id}-value`} onClick={onOpen}>
-        <AppTile entry={entry} />
+        <AppTile entry={entry} size={tile} />
         <RowWords name={entry.label} hint={state.hint} tone={state.tone} hintId={`${id}-hint`} />
       </button>
       {state.value && <span id={`${id}-value`} className="ca-row-value">{state.value}</span>}

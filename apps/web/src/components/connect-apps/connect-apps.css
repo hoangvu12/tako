@@ -11,11 +11,21 @@
   .ca-scrim { background: rgb(0 0 0 / 0.7); }
 }
 
-.ca-dialog {
+.ca-dialog,
+.ca-embed {
   --ca-hover: color-mix(in srgb, var(--color-ink) 3.5%, transparent);
   --ca-card: color-mix(in srgb, var(--color-ink) 4%, transparent);
+  --ca-control: var(--color-control);
   --ca-row: 52px;
   --ca-row-one: 48px;
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: normal;
+}
+/* the same forms inside a card in the chat, on the card's own 16px edge */
+.ca-embed { padding-bottom: 6px; }
+.ca-embed :is(.ca-row, .ca-form, .ca-help) { padding-inline: 16px; }
+.ca-dialog {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -28,15 +38,12 @@
   background: var(--color-app);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 13px;
   font-weight: var(--font-weight-normal, 425);
-  line-height: 18px;
-  letter-spacing: normal;
   outline: none;
 }
 .ca-dialog[data-compact] { --ca-row: 66px; --ca-row-one: 52px; }
 @layer base {
-  .ca-dialog button {
+  :is(.ca-dialog, .ca-embed) button {
     font: inherit;
     color: inherit;
     letter-spacing: inherit;
@@ -274,7 +281,7 @@
 .ca-row-open .ca-row-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ca-row-hint[data-tone="warn"] { color: var(--color-warning); }
 .ca-row-hint[data-tone="danger"],
-.ca-dialog small[data-tone="danger"],
+.ca-form-field > small[data-tone="danger"],
 .ca-note[data-tone="danger"] { color: var(--color-danger); }
 .ca-row-value { flex: 0 0 auto; color: var(--color-ink-secondary); white-space: nowrap; }
 .ca-row-arrow { flex: 0 0 auto; margin-inline-start: -4px; color: var(--color-ink-tertiary); }
@@ -292,7 +299,7 @@
   border-radius: 50%;
   color: var(--color-ink-secondary);
 }
-.ca-who { width: 32px; height: 32px; background: var(--color-control); }
+.ca-who { width: 32px; height: 32px; background: var(--ca-control); }
 .ca-face { width: 24px; height: 24px; margin-inline: 4px; }
 .ca-who[data-add],
 .ca-face[data-new] { border: 1px dashed var(--color-hairline); background: none; }
@@ -310,7 +317,7 @@
   padding: 0 12px;
   border: 0;
   border-radius: 14px;
-  background: var(--color-control);
+  background: var(--ca-control);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -318,7 +325,7 @@
 .ca-pill[data-wide] { min-width: 124px; }
 .ca-pill > span { grid-area: 1 / 1; }
 .ca-pill > span[aria-hidden] { visibility: hidden; }
-.ca-pill:enabled:hover { background: color-mix(in srgb, var(--color-ink) 6%, var(--color-control)); }
+.ca-pill:enabled:hover { background: color-mix(in srgb, var(--color-ink) 6%, var(--ca-control)); }
 .ca-pill[data-tone="primary"] { background: var(--color-ink); color: var(--color-app); }
 .ca-pill[data-tone="primary"]:enabled:hover { background: color-mix(in srgb, var(--color-ink) 88%, var(--color-app)); }
 .ca-pill[data-tone="danger"] { background: var(--color-danger); color: var(--color-danger-ink); }
@@ -336,9 +343,9 @@
   padding: 0 8px 0 12px;
   border: 0;
   border-radius: 14px;
-  background: var(--color-control);
+  background: var(--ca-control);
 }
-.ca-dialog .ca-row [data-select-pill]:is(:enabled:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--color-ink) 6%, var(--color-control)); }
+.ca-dialog .ca-row [data-select-pill]:is(:enabled:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--color-ink) 6%, var(--ca-control)); }
 
 /* a long list draws only the rows in view: the box keeps the whole list's height. Chromium's scroll anchoring would
    otherwise pin a drawn row and pull the scroller back each time the window drops the rows above it */
@@ -404,9 +411,10 @@
   padding: 0 10px;
   border: 0;
   border-radius: 10px;
-  background: var(--color-control);
+  background: var(--ca-control);
   color: var(--color-ink);
   font: inherit;
+  text-overflow: ellipsis;
   outline: none;
 }
 .ca-input:focus-visible { box-shadow: inset 0 0 0 1px var(--color-hairline); }
@@ -415,7 +423,7 @@
 textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 .ca-help { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px 2px; color: var(--color-ink-secondary); }
 .ca-help > p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
-.ca-help > p[data-folded] { display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ca-help > p[data-folded] { display: -webkit-box; overflow: clip; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 .ca-abilities { display: flex; flex-direction: column; gap: 10px; padding: 4px 14px 10px; }
 .ca-abilities p { margin: 0; color: var(--color-ink-tertiary); font-size: 12px; line-height: 16px; }
@@ -435,7 +443,7 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
   height: 20px;
   margin-top: -1px;
   border-radius: 50%;
-  background: var(--color-control);
+  background: var(--ca-control);
   color: var(--color-ink-secondary);
   font-size: 11px;
   line-height: 1;
@@ -448,7 +456,7 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 .ca-token-code {
   padding: 6px 12px;
   border-radius: 10px;
-  background: var(--color-control);
+  background: var(--ca-control);
   font-family: var(--font-mono);
   font-size: 18px;
   line-height: 24px;
@@ -489,11 +497,33 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 
 .ca-loading { margin: 0; padding: 64px 0; color: var(--color-ink-secondary); text-align: center; }
 .ca-servers { padding-top: 4px; }
+.ca-servers [data-panel-card-surface] {
+  --row-x: 14px;
+  --row-y: 7px;
+  --row-min: var(--ca-row);
+  --row-gap: 12px;
+  --row-radius: 0px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ca-card);
+}
+.ca-servers [data-settings-group-head] { min-height: 0; margin-bottom: 8px; padding-inline: 14px; }
+.ca-servers :is([data-settings-heading], [data-row-hint], [data-settings-footnote]) { font-size: 12px; line-height: 16px; letter-spacing: normal; }
+.ca-servers [data-settings-heading] { color: var(--color-ink-tertiary); }
+.ca-servers [data-settings-footnote] { padding-inline: 14px; }
+.ca-servers [data-row-title] { font-weight: 500; letter-spacing: normal; }
+.ca-servers .ui-button { height: 28px; min-height: 28px; padding-inline: 12px; font-size: 13px; letter-spacing: normal; }
 
 @media (max-width: 639.98px) {
   .ca-scrim { align-items: flex-end; }
   .ca-dialog { width: 100%; max-height: none; border-radius: 14px 14px 0 0; }
   .ca-layout { height: calc(100dvh - 44px); }
+  .ca-embed { font-size: 16px; line-height: 22px; }
+  .ca-embed .ca-input { min-height: 40px; }
+  .ca-embed .ca-pill { height: 36px; border-radius: 18px; font-size: 15px; }
+  .ca-embed .ca-row:has(> .ca-pill ~ .ca-pill) { flex-wrap: wrap; justify-content: flex-end; }
+  .ca-embed .ca-row:has(> .ca-pill ~ .ca-pill) > .ca-row-main { flex-basis: 100%; }
 }
 .ca-dialog[data-compact] { font-size: 16px; line-height: 22px; }
 .ca-dialog[data-compact] .ca-close { top: 10px; }
@@ -506,6 +536,10 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 .ca-dialog[data-compact] .ca-card { border-radius: 16px; }
 .ca-dialog[data-compact] .ca-row { gap: 16px; padding: 10px 16px; }
 .ca-dialog[data-compact] .ca-row-open { gap: 16px; }
+/* two buttons leave no room for the words beside them, so they take a line of their own */
+.ca-dialog[data-compact] .ca-row:has(> .ca-pill ~ .ca-pill) { flex-wrap: wrap; justify-content: flex-end; row-gap: 10px; }
+.ca-dialog[data-compact] .ca-row:has(> .ca-pill ~ .ca-pill) > :is(.ca-row-main, .ca-input) { flex-basis: calc(100% - 56px); }
+.ca-dialog[data-compact] :is(.ca-note, .ca-abilities, .ca-foot, .ca-form, .ca-help, .ca-guide-step) { padding-inline: 16px; }
 .ca-dialog[data-compact] :is(.ca-row-hint, .ca-note, .ca-hero p, .ca-form-field > label, .ca-form-field > small) { font-size: 14px; line-height: 20px; }
 .ca-dialog[data-compact] .ca-row-value { font-size: 15px; }
 .ca-dialog[data-compact] .ca-who { width: 40px; height: 40px; }
@@ -516,6 +550,11 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 .ca-dialog[data-compact] .ca-hero { padding: 8px 16px 0; }
 .ca-dialog[data-compact] .ca-hero h2 { font-size: 18px; line-height: 24px; }
 .ca-dialog[data-compact] .ca-input { min-height: 40px; }
+.ca-dialog[data-compact] .ca-servers [data-panel-card-surface] { --row-x: 16px; border-radius: 16px; }
+.ca-dialog[data-compact] .ca-servers :is([data-settings-group-head], [data-settings-footnote]) { padding-inline: 16px; }
+.ca-dialog[data-compact] .ca-servers [data-row-title] { font-size: 16px; line-height: 22px; }
+.ca-dialog[data-compact] .ca-servers :is([data-settings-heading], [data-row-hint], [data-settings-footnote]) { font-size: 14px; line-height: 20px; }
+.ca-dialog[data-compact] .ca-servers .ui-button { height: 36px; font-size: 15px; }
 
 /* phone sheet / pushed-page presentation: fills its sheet container seamlessly */
 .dusk-mobile :is([data-phone-pushed-page], .mobile-sheet) .ca-scrim {
@@ -531,6 +570,7 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 }
 .dusk-mobile .ca-scrim[data-native-bar] { z-index: 70; align-items: stretch; background: var(--m-sheet-page, var(--color-app)); }
 .dusk-mobile :is([data-phone-pushed-page] .ca-scrim, .mobile-sheet .ca-scrim, .ca-scrim[data-native-bar]) .ca-dialog {
+  --ca-control: color-mix(in srgb, var(--color-ink) 8%, transparent);
   width: 100%;
   height: 100%;
   max-height: none;

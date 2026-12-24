@@ -92,6 +92,8 @@ export interface Apps {
   rowOf: (entry: AppEntry) => RowState;
 }
 
+const onOneLine = (description: string) => description.replace(/[.。]$/u, "");
+
 /** Every app the window lists, whichever system connects it, and where each stands. */
 export function useApps({ forBot, open, openServers }: { forBot: boolean; open: (id: string) => void; openServers: () => void }): Apps {
   const { state } = useStore();
@@ -261,11 +263,11 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
       ...boxesOf(entry).map((account) => account.address),
       ...vendorAccounts(entry).filter((account) => account.signedIn).map((account) => account.account ?? ""),
     ];
-    return { hint: names.filter(Boolean).join(", ") || entry.description, value: names.length ? accountCount(names.length) : t("apps.connected") };
+    return { hint: names.filter(Boolean).join(", ") || onOneLine(entry.description), value: names.length ? accountCount(names.length) : t("apps.connected") };
   };
 
   const rowOf = (entry: AppEntry): RowState => {
-    const { description } = entry;
+    const description = onOneLine(entry.description);
     if (entry.id === CUSTOM_MCP) return { hint: description, action: connectPill(entry, t("common.add"), () => open(CUSTOM_MCP)) };
     if (entry.kind === "custom") return { hint: description, value: t(serverOn.get(entry.id) ? "mcp.badge.on" : "connectApps.off") };
     const listing = listingOf(entry);

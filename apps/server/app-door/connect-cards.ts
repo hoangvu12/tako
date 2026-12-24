@@ -21,8 +21,10 @@ export interface ConnectCardDeps {
 
 const same = (a: string | undefined, b: string | undefined): boolean => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
-export function cardConnected(card: ConnectorCardData, accounts: readonly ConnectedAccount[]): boolean {
-  return accounts.some((account) => account.app === card.slug && !account.needsReconnect
+const newestFirst = (one: ConnectedAccount, other: ConnectedAccount) => other.connectedAt - one.connectedAt;
+
+function accountFor(card: ConnectorCardData, accounts: readonly ConnectedAccount[]): ConnectedAccount | undefined {
+  return [...accounts].sort(newestFirst).find((account) => account.app === card.slug && !account.needsReconnect
     && (!card.account || account.id === card.account) && (!card.alias || same(account.label, card.alias) || same(account.identity, card.alias)));
 }
 
@@ -58,8 +60,10 @@ export function createConnectCards({ store, accounts, language, waitingThreads, 
       for (const threadId of waitingThreads()) {
         const keys = new Set<string>();
         for (const message of store.messagesFor(threadId)) {
-          if (!isWaiting(message) || message.connector.slug !== app || !cardConnected(message.connector, now)) continue;
-          store.patchMessage(threadId, message.id, { connector: { ...message.connector, status: "connected", error: undefined } });
+          if (!isWaiting(message) || message.connector.slug !== app) continue;
+          const account = accountFor(message.connector, now);
+          if (!account) continue;
+          store.patchMessage(threadId, message.id, { connector: { ...message.connector, status: "connected", connectedAs: account.label, error: undefined } });
           keys.add(message.connector.resumeKey);
         }
         for (const key of keys) resumeIfAllConnected(threadId, key);

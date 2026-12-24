@@ -1,0 +1,76 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import type { Message } from "@/state/store";
+import { setLocale } from "@/lib/i18n";
+import { ConnectorCard } from "./ConnectorCard";
+
+const field = (name: string, kind = "text") => ({ name, label: name, kind, required: true });
+const listings = [
+  { id: "imap", label: "IMAP", about: "", categories: [], ways: [{ kind: "key", fields: [field("host"), field("username"), field("password", "secret")] }], actions: 1 },
+  { id: "gmail", label: "Gmail", about: "", categories: [], ways: [{ kind: "sign-in", fields: [] }], actions: 1 },
+];
+let sent: Array<{ path: string; body: unknown }>, refuse: string | null, host: HTMLElement, root: Root;
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  setLocale("en");
+  sent = []; refuse = null;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path.endsWith("/api/connectors/apps")) return Response.json(listings);
+    if (!path.endsWith("/key")) return Response.json({ connected: false });
+    sent.push({ path, body: JSON.parse(String(init?.body)) });
+    return refuse ? Response.json({ error: refuse }, { status: 400 }) : Response.json({ account: { id: "a1", app: "imap", label: "shop", way: "key", connectedAt: 1 } });
+  });
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+
+async function show(slug: string, label: string, connector: Partial<NonNullable<Message["connector"]>> = {}) {
+  const message: Message = { id: slug, role: "bot", kind: "connector", at: 1,
+    connector: { slug, label, description: `Connect ${label} so the bot can continue`, status: "required", resumeKey: "r1", ...connector } };
+  await act(async () => root.render(createElement(ConnectorCard, { botId: "atlas", threadId: "thread", message })));
+}
+const press = (label: string) => act(async () => { [...host.querySelectorAll("button")].find((button) => button.textContent === label)!.click(); });
+async function type(name: string, value: string) {
+  const input = host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+it("takes a mailbox's server and password in the card, for the account the bot named", async () => {
+  await show("imap", "IMAP", { alias: "shop" });
+  expect(host.textContent).toContain("shop");
+  expect(host.textContent).not.toMatch(/browser|sign in|connection page/i);
+  await press("Connect");
+  await type("host", "imap.mailhost.example");
+  await type("username", "ada@example.test");
+  await type("password", "wrong");
+  refuse = "The mail server didn't take this password.";
+  await press("Connect");
+  expect(host.querySelector("[role=alert]")?.textContent).toBe(refuse);
+  expect(host.querySelector<HTMLInputElement>("input[name=host]")!.value).toBe("imap.mailhost.example");
+  refuse = null;
+  await type("password", "right");
+  await press("Connect");
+  expect(sent.at(-1)).toEqual({ path: "/api/connectors/apps/imap/key", body: { label: "shop", values: { host: "imap.mailhost.example", username: "ada@example.test", password: "right" } } });
+  expect(host.querySelector("input")).toBeNull();
+});
+
+it("says that Gmail's sign-in opens in the browser", async () => {
+  await show("gmail", "Gmail");
+  expect(host.textContent).toContain("Opens Gmail's sign-in in your browser.");
+});
+
+it("names the account once connected, unless it only repeats the app", async () => {
+  await show("gmail", "Gmail", { status: "connected", connectedAs: "ada@example.test" });
+  expect(host.textContent).toContain("Connected as ada@example.test");
+  await show("imap", "IMAP", { status: "connected", connectedAs: "IMAP" });
+  expect(host.textContent).not.toContain("Connected as");
+});

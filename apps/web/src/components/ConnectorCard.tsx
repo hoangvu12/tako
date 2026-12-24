@@ -6,17 +6,17 @@ import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import type { LocaleKey } from "@/locales";
 import { AUTHORIZATION_LINK_MS, reserveConnectionPage, reusableConnectionUrl, type PendingAuthorization } from "@/lib/connector-oauth";
-import { clearSettledSignIn, startAppSignIn, reopenAppSignIn, useAppSignIn } from "@/lib/app-sign-in";
+import { cancelAppSignIn, clearSettledSignIn, startAppSignIn, reopenAppSignIn, useAppSignIn } from "@/lib/app-sign-in";
 import { useConnectedApps } from "@/lib/connected-apps";
 import { appListingsNow, loadAppListings } from "@/lib/app-listings";
-import { appLogoAddress } from "@/lib/site-icon";
-import { connectsInOneClick, connectsOnlyOnComputer } from "./connect-apps/use-app-connections";
+import { ConnectWay } from "./connect-apps/AppConnect";
+import { listingIcon } from "./connect-apps/native-entries";
+import { connectsInOneClick, connectsOnlyOnComputer, signInWay } from "./connect-apps/use-app-connections";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
 import { cn } from "@/lib/cn";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
 import { CardHint } from "./CardHint";
 import { ServiceTile } from "./ServiceIcon";
-import { appLogo } from "./connect-apps/logos";
 import { openConnectApps } from "./connect-apps/open";
 import { Icon } from "./Icon";
 import { friendlyError } from "@/lib/plain-error";
@@ -35,6 +35,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | { key: LocaleKey } | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [filling, setFilling] = useState(false);
   const [authorization, setAuthorization] = useState<(PendingAuthorization & { target: string }) | null>(null);
   const polling = useRef(false);
   const opening = useRef<ReturnType<typeof reserveConnectionPage> | null>(null);
@@ -51,6 +52,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     setLocalError(null);
     setRefusal(null);
     setAuthorization(null);
+    setFilling(false);
     return () => {
       opening.current?.cancel();
       opening.current = null;
@@ -97,9 +99,10 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     };
   }, [checkStatus, gone, waiting]);
 
+  const device = elsewhere?.id ?? THIS_DEVICE;
   const signIn = useAppSignIn();
   const flow = !isMcp && signIn && signIn.request.app === connector.slug && (signIn.request.label ?? undefined) === (connector.alias ?? undefined) ? signIn : null;
-  const { accounts } = useConnectedApps();
+  const { accounts, state } = useConnectedApps();
   const arrived = isMcp ? "" : accounts.filter((account) => account.app === connector.slug && !account.needsReconnect).map((account) => account.id).join();
   useEffect(() => {
     if (!arrived || gone || connector.status === "connected") return;
@@ -116,8 +119,9 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   const connectApp = async () => {
     if (flow?.step === "waiting") { if (flow.askAddress) openApp(); else reopenAppSignIn(); return; }
     setLocalError(null);
-    if (!listing || !connectsInOneClick(listing)) { openApp(); return; }
-    const started = await startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}) }, elsewhere?.id ?? THIS_DEVICE);
+    if (!listing) { openApp(); return; }
+    if (!connectsInOneClick(listing)) { setFilling(true); return; }
+    const started = await startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}) }, device);
     if (!started) notSent(() => {});
   };
 
@@ -184,12 +188,8 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   const error = localError ?? (flow?.popupBlocked ? { key: "connectors.card.popupBlocked" as const } : flow?.step === "failed" ? flow.problem : undefined) ?? connector.error;
   const stopped = connector.stopped === true;
 
-  const logo = appLogo(connector.slug, connector.label);
-  const tile = (
-    <ServiceTile size={44} card={logo
-      ? { label: connector.label, image: logo.src, padded: logo.padded }
-      : { label: connector.label, logo: isMcp ? null : appLogoAddress(connector.slug), padded: true }} />
-  );
+  const { logo, ...icon } = listingIcon({ id: connector.slug, label: connector.label });
+  const tile = <ServiceTile size={44} card={{ label: connector.label, ...icon, logo: isMcp ? null : logo }} />;
   const errorLine = error && <p role="alert" className="px-4 pb-3 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
 
   if ((stopped || notOffered) && !connected) {
@@ -205,7 +205,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
         label={connector.label}
         tile={tile}
         title={connector.resumed ? t("connectors.card.resumed") : t("connectors.card.paused")}
-        description={`${t("connectors.card.connected")}${connector.resumed ? ` · ${t("connectors.card.continuing")}` : stopped ? ` · ${t("chat.turnStopped")}` : ""}`}
+        description={`${connector.connectedAs && connector.connectedAs !== connector.label ? t("connectors.card.connectedAs", { account: connector.connectedAs }) : t("connectors.card.connected")}${connector.resumed ? ` · ${t("connectors.card.continuing")}` : stopped ? ` · ${t("chat.turnStopped")}` : ""}`}
         actions={<>
           {!connector.resumed && !stopped && (
             <button type="button" onClick={() => void resume()} disabled={busy} className={CONNECTOR_SECONDARY}>{t("connectors.card.continueTask")}</button>
@@ -218,16 +218,18 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     );
   }
 
+  const oneClick = listing !== undefined && connectsInOneClick(listing);
+  const form = listing && filling && !authorizing ? listing : null;
   return (
     <ConnectorFrame
       state="pending"
       label={connector.label}
       tile={tile}
       name={isMcp ? t("connectors.card.signInTo", { label: connector.label }) : connector.label}
-      description={authorizing ? t("connectors.card.waiting") : connector.description}
-      note={hideNote || onComputer ? undefined : t(isMcp ? "connectors.card.mcpSignInHint" : "connectors.card.signInHint")}
+      description={authorizing ? t("connectors.card.waiting") : connector.alias ?? connector.description}
+      note={hideNote || onComputer ? undefined : isMcp ? t("connectors.card.mcpSignInHint") : listing && t(oneClick ? "connectApps.signIn.about" : "connectors.card.fieldsHint", { name: connector.label })}
       actions={<>
-        {!onComputer && <button
+        {!onComputer && !form && <button
           type="button"
           onClick={() => void (isMcp ? connect() : connectApp())}
           disabled={busy || flow?.step === "opening" || flow?.step === "finishing"}
@@ -244,10 +246,16 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
         </button>
       </>}
     >
-      <div className="px-4 pb-3 empty:hidden"><CardHint id="spot.connector" /></div>
+      {(isMcp || oneClick) && <div className="px-4 pb-3 empty:hidden"><CardHint id="spot.connector" /></div>}
+      {form && (
+        <div className="ca-embed">
+          <ConnectWay listing={form} way={signInWay(form) ? "sign-in" : "key"} target={{ label: connector.alias, replaces: connector.account ? { id: connector.account } : undefined }}
+            connections={{ state, flow, signIn: (request) => void startAppSignIn(request, device), cancel: cancelAppSignIn }} onDone={() => setFilling(false)} />
+        </div>
+      )}
       {onComputer && <p className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{t("connectApps.key.onComputer", { name: connector.label })}</p>}
       {refusal && <p role="status" className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{refusal}</p>}
-      {errorLine}
+      {!form && errorLine}
       {flow?.askAddress && (
         <button type="button" onClick={openApp} className="mx-4 mb-3 self-start text-[12px] leading-4 tracking-[0.015em] text-ink/[0.68] underline">{t("connectApps.address.open")}</button>
       )}
