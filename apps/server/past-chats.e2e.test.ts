@@ -27,19 +27,22 @@ async function setup(env: NodeJS.ProcessEnv = {}) {
     return response.json();
   };
   const lines = (name: string) => existsSync(file(name)) ? readFileSync(file(name), "utf8").trim().split("\n").filter(Boolean) : [];
-  const turn = async (botId: string, threadId: string, text: string, opts: { reply?: string; tools?: unknown[] } = {}) => {
+  const nextTurn = (opts: { reply?: string; tools?: unknown[] }) => {
     writeFileSync(file("reply.txt"), opts.reply ?? "Noted.");
     writeFileSync(file("tools.json"), JSON.stringify(opts.tools ?? []));
+  };
+  const results = () => lines("tool-results.jsonl").map((line) => JSON.parse(line) as { name: string; ok: boolean; content: unknown })
+    .map((result) => ({ name: result.name, ok: result.ok, output: toolText(result.content) }));
+  const turn = async (botId: string, threadId: string, text: string, opts: { reply?: string; tools?: unknown[] } = {}) => {
+    nextTurn(opts);
     const before = lines("prompts.jsonl").length;
-    const called = lines("tool-results.jsonl").length;
+    const called = results().length;
     await control("send", "--bot", botId, "--task", threadId, "--text", text);
     expect(await control("wait", "--bot", botId, "--task", threadId, "--timeout", "45")).toMatchObject({ status: "settled" });
     writeFileSync(file("tools.json"), "[]");
-    const results = lines("tool-results.jsonl").slice(called).map((line) => JSON.parse(line) as { name: string; ok: boolean; content: unknown })
-      .map((result) => ({ name: result.name, ok: result.ok, output: toolText(result.content) }));
     const dumped = join(fixture.info.dataDir, "fake-claude-dump.json");
     const dump = existsSync(dumped) ? JSON.parse(readFileSync(dumped, "utf8")) : {};
-    return { prompt: lines("prompts.jsonl").slice(before).join("\n"), system: String(dump.systemPrompt ?? ""), results };
+    return { prompt: lines("prompts.jsonl").slice(before).join("\n"), system: String(dump.systemPrompt ?? ""), results: results().slice(called) };
   };
   const out = process.env.DUSK_PAST_CHATS_TRANSCRIPTS;
   const record = (name: string, text: string) => {
@@ -49,7 +52,7 @@ async function setup(env: NodeJS.ProcessEnv = {}) {
   };
   const log = () => readFileSync(fixture.info.logPath, "utf8");
   const close = async () => { await fixture.close(); await removeTempDir(scratch); };
-  return { fixture, api, turn, lines, record, log, close };
+  return { fixture, api, turn, nextTurn, results, lines, record, log, close };
 }
 
 const shown = (step: Awaited<ReturnType<Awaited<ReturnType<typeof setup>>["turn"]>>) =>
@@ -171,3 +174,66 @@ it("a reset leaves the earlier chat out of the bot's next turn and out of sessio
     await f.close();
   }
 }, 180_000);
+
+it("a scheduled run of the person's routine reads another bot's chat while the switch is on; a run started by hand or by a webhook, or of a routine a webhook changed, never does", async () => {
+  const f = await setup();
+  try {
+    const { bot } = await f.api("/api/bots", "POST", { name: "Atlas" }, 201);
+    const { bot: other } = await f.api("/api/bots", "POST", { name: "Vault" }, 201);
+    await f.turn(other.id, other.threadId, "The launch code word is zebra-4471.", { reply: "Kept." });
+
+    const runs = async () => (await f.api("/api/routines")).runs as Array<{ id: string; routineId: string; webhookId?: string; status: string; triggerSource: string }>;
+    const READ = agents("session_search", { thread_id: other.threadId, bot: "Vault" });
+    const readsIn = async (start: () => Promise<(run: Awaited<ReturnType<typeof runs>>[number]) => boolean>, tool = READ) => {
+      f.nextTurn({ reply: "Checked.", tools: [tool] });
+      const before = f.results().length;
+      const mine = await start();
+      await expect.poll(async () => (await runs()).find(mine)?.status, { timeout: 45_000 }).toBe("completed");
+      const [read] = f.results().slice(before);
+      return { triggerSource: (await runs()).find(mine)!.triggerSource, output: read!.output };
+    };
+    const routine = async (schedule: Record<string, unknown>) =>
+      (await f.api("/api/routines", "POST", { name: "Chat check", prompt: "Read Vault's chat.", botId: bot.id, enabled: true, schedule }, 201)).routine.id as string;
+    const scheduled = () => readsIn(async () => {
+      const id = await routine({ type: "once", at: Date.now() + 1_500 });
+      return (run) => run.routineId === id;
+    });
+
+    const on = await scheduled();
+    expect(on.triggerSource).toBe("schedule");
+    expect(on.output).toContain("zebra-4471");
+
+    await f.api(`/api/bots/${bot.id}`, "PATCH", { readsOtherChats: false }, 200);
+    const off = await scheduled();
+    expect(off.output).toMatch(/turned reading other bots' chats off/);
+    await f.api(`/api/bots/${bot.id}`, "PATCH", { readsOtherChats: true }, 200);
+
+    const byHand = await readsIn(async () => {
+      const id = await routine({ type: "daily", time: "09:00", weekdays: [1] });
+      const { run } = await f.api(`/api/routines/${id}/run`, "POST", undefined, 201);
+      return (one) => one.id === run.id;
+    });
+    expect(byHand.output).not.toContain("zebra-4471");
+
+    const { webhook, credential } = await f.api("/api/webhooks", "POST", { name: "Outside", prompt: "Read Vault's chat.", botId: bot.id }, 201);
+    const seen = new Set<string>();
+    const byWebhook = (tool = READ) => readsIn(async () => {
+      for (const run of await runs()) seen.add(run.id);
+      expect((await fetch(credential.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "look at Vault" }) })).ok).toBe(true);
+      return (run) => run.webhookId === webhook.id && !seen.has(run.id);
+    }, tool);
+    const outside = await byWebhook();
+    expect(outside.triggerSource).toBe("webhook");
+    expect(outside.output).not.toContain("zebra-4471");
+
+    const own = await routine({ type: "daily", time: "09:00", weekdays: [2] });
+    const at = new Date(Date.now() + 15_000).toISOString();
+    const changed = await byWebhook(agents("trigger", { action: "update", trigger_id: own, instructions: "Say what is new with Vault.", schedule: { type: "once", at } }));
+    expect((await f.api("/api/routines")).routines, changed.output).toContainEqual(expect.objectContaining({ id: own, prompt: "Say what is new with Vault." }));
+    const later = await readsIn(async () => (run) => run.routineId === own);
+    expect(later.triggerSource).toBe("schedule");
+    expect(later.output).not.toContain("zebra-4471");
+  } finally {
+    await f.close();
+  }
+}, 240_000);

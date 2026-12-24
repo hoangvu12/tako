@@ -24,3 +24,5 @@ export interface RoutineRequestCommit {
 
 export type RoutineRequestCommitFor<Action extends RoutineRequestOperation["action"]> =
   Omit<RoutineRequestCommit, "action"> & { action: Action };
+
+export type RoutineChangeSource = { fromOutside: boolean };

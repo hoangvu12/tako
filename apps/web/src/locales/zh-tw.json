@@ -1519,7 +1519,7 @@
   "model.effort.default": "預設",
   "permissions.cannotCoordinate": "此模型無法聯絡其他機器人",
   "permissions.readsOtherChats.title": "可讀取其他機器人的聊天",
-  "permissions.readsOtherChats.on": "當有助於處理你在這裡的請求時，它可以以唯讀方式查看你其他機器人的聊天，絕不會在那裡發言。",
+  "permissions.readsOtherChats.on": "當有助於處理你在這裡的請求或排程的例行任務時，它可以以唯讀方式查看你其他機器人的聊天，絕不會在那裡發言。",
   "permissions.readsOtherChats.off": "它只能看到自己的聊天。開啟後，在有幫助時它可以以唯讀方式查看你其他機器人的聊天。",
   "permissions.openSystemSettings": "開啟系統設定",
   "permissions.chief.title": "幕僚長",

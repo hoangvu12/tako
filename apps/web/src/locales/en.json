@@ -2449,7 +2449,7 @@
   "model.scope.threadHelp": "This thread only. It keeps this model when the bot's model changes.",
   "permissions.cannotCoordinate": "This model cannot contact other bots",
   "permissions.readsOtherChats.title": "Can read other bots' chats",
-  "permissions.readsOtherChats.on": "When it helps with what you ask here, it can look through your other bots' chats, read only. It never posts there.",
+  "permissions.readsOtherChats.on": "When it helps with what you ask here or with a scheduled routine, it can look through your other bots' chats, read only. It never posts there.",
   "permissions.readsOtherChats.off": "It only sees its own chats. Turn on to let it look through your other bots' chats, read only, when that helps.",
   "permissions.openSystemSettings": "Open System Settings",
   "permissions.chief.title": "Chief of staff",

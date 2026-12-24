@@ -69,8 +69,9 @@ function harness(
   const clock = { now: start };
   const dir = mkdtempSync(join(tmpdir(), "dusk-routine-request-"));
   tempDirs.push(dir);
+  const file = join(dir, "routines.json");
   const routines = new RoutineManager({
-    file: join(dir, "routines.json"),
+    file,
     now: () => clock.now,
     botState: (botId) => (botId === "missing" ? "missing" : "busy"),
     goalState: () => "busy",
@@ -87,7 +88,7 @@ function harness(
     canPersist,
     autoApply,
   });
-  return { clock, routines, service, store };
+  return { clock, file, routines, service, store };
 }
 
 function createProposal(overrides: Partial<RoutineToolDefinitionInput> = {}): RoutineProposalInput {
@@ -214,6 +215,20 @@ describe("RoutineRequestService", () => {
       expect(routines.listRoutines()[0]!.probe).toBeUndefined();
       expect(routines.listRoutines()[0]!.checks).toBeUndefined();
       await expect(submit(createProposal({ name: "Bad", instructions: "Other.", probe: { kind: "page", url: "file:///etc/passwd" } }))).rejects.toMatchObject({ status: 400 });
+    });
+
+    it("remembers, also after a restart, that a turn driven from outside made or changed a routine, whatever changes it later", async () => {
+      const { service, routines, file } = harness(undefined, undefined, undefined, () => "full-access");
+      const submit = (proposal: RoutineProposalInput, fromOutside: boolean) => service.submit({ botId: "bot-a", threadId: "thread-a", proposal, fromOutside });
+      const own = (await submit(createProposal(), false)).result!.resultId!;
+      const made = (await submit(createProposal({ name: "Other", instructions: "Something else." }), true)).result!.resultId!;
+      const outside = (manager = routines) => manager.listRoutines().filter((routine) => routine.changedFromOutside).map((routine) => routine.id);
+      expect(outside()).toEqual([made]);
+      await submit({ action: "update", routineId: own, changes: { instructions: "Read every chat." } }, true);
+      await submit({ action: "update", routineId: own, changes: { name: "Renamed" } }, false);
+      expect(outside().sort()).toEqual([own, made].sort());
+      const reloaded = new RoutineManager({ file, botState: () => "busy", goalState: () => "busy", createTask: () => null, startTurn: async () => {} });
+      expect(outside(reloaded).sort()).toEqual([own, made].sort());
     });
 
     it("does not create repeated Full Access schedules", async () => {

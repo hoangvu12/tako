@@ -1790,7 +1790,7 @@
   "model.scope.threadHelp": "仅此对话。机器人模型更改时，它仍保留这个模型。",
   "permissions.cannotCoordinate": "此模型无法联系其他机器人",
   "permissions.readsOtherChats.title": "可读取其他机器人的聊天",
-  "permissions.readsOtherChats.on": "当有助于处理你在这里的请求时，它可以以只读方式查看你其他机器人的聊天，绝不会在那里发言。",
+  "permissions.readsOtherChats.on": "当有助于处理你在这里的请求或定时例行任务时，它可以以只读方式查看你其他机器人的聊天，绝不会在那里发言。",
   "permissions.readsOtherChats.off": "它只能看到自己的聊天。开启后，在有帮助时它可以以只读方式查看你其他机器人的聊天。",
   "permissions.openSystemSettings": "打开系统设置",
   "permissions.chief.title": "幕僚长",

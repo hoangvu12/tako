@@ -76,7 +76,7 @@ import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
 import { routeDirectTurn } from "./turn-route.ts"; import { QuickModelFallback } from "./quick-model-fallback.ts";
 import { settleChatFolder } from "./own-folders.ts";
 import { createPersonStop } from "./host/person-stop.ts"; import { createTurnOrder } from "./host/turn-order.ts"; import { createWaitWords } from "./host/wait-words.ts"; import { settleParkedFiles, type ParkedTurnAttachment } from "./host/turn-attachments.ts"; import type { DirectSendInput, DirectSendReceipt } from "./direct-send.ts";
-import { crossReadTarget } from "./cross-bot-read.ts"; import { createStreamedReply, runsNotice } from "./host/streamed-reply.ts"; import { createTurnSends } from "./host/turn-sends.ts"; import { sentEvent } from "./harness/status-calls.ts"; import { cleanBotVoice } from "./bot-voice.ts"; import { pickComputer } from "./computer-selection.ts";
+import { crossReadRefusal, crossReadTarget, isOwnScheduledRun, type CrossReadTurn } from "./cross-bot-read.ts"; import { createStreamedReply, runsNotice } from "./host/streamed-reply.ts"; import { createTurnSends } from "./host/turn-sends.ts"; import { sentEvent } from "./harness/status-calls.ts"; import { cleanBotVoice } from "./bot-voice.ts"; import { pickComputer } from "./computer-selection.ts";
 import { keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint.ts";
 import { chartRenderer, compileChart, dataEngine, validateVegaLite } from "./data/deps.ts";
 import { BUILT_IN_DATA_SYSTEM_PROMPT } from "./data/instructions.ts";
@@ -8908,6 +8908,15 @@ function directChatOf(botId: string, threadId: string): boolean { return connect
 function waitTurnChecks(capability: InternalCapability, sender: BotRecord): Pick<WaitRouteContext, "sourceRefusal" | "hostRefusal" | "guest" | "peer" | "followUpHere"> { const { threadId } = capability, place = () => { const turn = turnPlaces.get(threadId); return turn?.botId === sender.id ? turn.place : null; };
   return { sourceRefusal: () => { const source = connectorThread(sender.id, threadId); return waitSourceRefusal({ owned: source !== null, depth: capability.depth, handedOff: Boolean(capability.handoffId), routineRun: Boolean(activeRoutineRunForThread(threadId)), outsideDriven: outsideDrivenThread(threadId), personStarted: turnOrigin(capability).kind === "user", guest: cloudGuestDriven(threadId) }); }, hostRefusal: () => hostWaitRefusal({ guest: cloudGuestDriven(threadId), place: place() }), guest: () => cloudGuestDriven(threadId), peer: (name) => findWaitPeer(reachablePeers(store.bots, sender), sender.id, name), followUpHere: () => automationDestinations.runChat({ target: "bot", botId: sender.id, routineId: "wait", triggerSource: "webhook", eventSource: "wait", resultsThreadId: threadId }) === threadId }; } function jobTurn(capability: InternalCapability, sender: BotRecord): JobTurn { const { threadId } = capability, source = connectorThread(sender.id, threadId); return { owned: source !== null, guest: cloudGuestDriven(threadId), depth: capability.depth, handedOff: Boolean(capability.handoffId), routineRun: Boolean(activeRoutineRunForThread(threadId)), outsideDriven: outsideDrivenThread(threadId), personStarted: turnOrigin(capability).kind === "user", asksFirst: sourceApprovalMode(sender.id, threadId) === "ask" }; }
 
+function ownScheduledRun(bot: BotRecord, threadId: string): boolean {
+  const run = activeRoutineRunForThread(threadId), routine = run ? routines?.listRoutines().find((one) => one.id === run.routineId) : undefined;
+  const madeIn = routine?.sourceThreadId, maker = madeIn ? store.botByThread(madeIn) : undefined, chat = maker ? store.taskByThread(maker.id, madeIn!) : undefined;
+  return isOwnScheduledRun({ run, routine, turnTrigger: directRequestOwners.get(threadId)?.automation, ownerDriven: ownerControl(bot.id, threadId) === null, madeBetweenBots: Boolean(chat && apartThread(chat)) || Boolean(madeIn && outsideDrivenThread(madeIn)) });
+}
+
+function crossReadTurn(bot: BotRecord, capability: InternalCapability): CrossReadTurn { return { ...jobTurn(capability, bot), ownScheduledRun: ownScheduledRun(bot, capability.threadId) }; }
+function mayReadOtherChats(bot: BotRecord, capability: InternalCapability): boolean { return crossReadRefusal({ enabled: true, self: false, turn: crossReadTurn(bot, capability) }) === null; }
+
 function proposalPersistence(botId: string, threadId: string, opensCard = true) {
   if (!store.bot(botId)) {
     return { ok: false as const, status: 403, error: "unknown sender" };
@@ -10061,7 +10070,7 @@ const botDirectory = createBotDirectory({ link: deviceLink, home: () => indexHom
 const triggerKind = (id: string) => routines!.listRoutines().some((routine) => routine.id === id) ? "schedule" as const : "webhook" as const;
 const automationsAcross = createAutomationsAcross({ link: deviceLink, directory: botDirectory.members, here: { bot: (id) => (runsHere(id) ? store.bot(id) ?? undefined : undefined), listing: triggerInfo.listing, change: changeHere({ mainThread: (botId) => botMainThread(botId)!, kindOf: triggerKind,
   chainRefusal: (bot, proposal) => chainRefusal(requestedChain(proposal), { from: bot, owner: bot.id, routineId: proposal.routineId, routines: routines!.listRoutines(), bot: (id) => store.bot(id), confined: false }),
-  schedule: async (input) => ({ ...await routineRequests.submit(input) }), webhook: (input) => ({ ...webhookRequests.submit(input) }) }) } });
+  schedule: async (input) => ({ ...await routineRequests.submit({ ...input, fromOutside: true }) }), webhook: (input) => ({ ...webhookRequests.submit(input) }) }) } });
 const triggerFor = async (from: BotRecord, threadId: string, forBotId: unknown): Promise<TriggerTarget> => { const reach = crossBotReach(from.id, threadId), target = triggerTarget(from, forBotId, (id) => (runsHere(id) ? store.bot(id) : undefined), botsHere(), reach); return "error" in target && target.status === 404 ? (await automationsAcross.target(from, forBotId, reach)) ?? target : target; };
 const nameOnDevices = (kind: NamedKind, id: string): string | undefined => {
   const view = deviceBots.index.lastRead();
@@ -10935,6 +10944,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           botId: from.id,
           threadId: fromThreadId,
           proposal: proposedInput,
+          fromOutside: !mayReadOtherChats(from, internalCapability),
           canCommit: () => internalCapabilityIsActive(internalCapability),
         });
         const proposedCard = store.messagesFor(fromThreadId).find((message) => message.id === proposed.messageId)?.card;
@@ -11038,7 +11048,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         return json(res, 201, proposed);
       }
       // session_search searches the calling bot's own threads; another bot's only through crossReadRefusal.
-      const otherChats = (from: BotRecord) => crossReadTarget(url.searchParams.get("bot"), from, { bots: store.bots, bot: (id) => store.bot(id) ?? undefined, readable: (threadId) => !cloudGuestDriven(threadId), turn: jobTurn(internalCapability, from), threads: (bot) => recallThreads(bot) });
+      const otherChats = (from: BotRecord) => crossReadTarget(url.searchParams.get("bot"), from, { bots: store.bots, bot: (id) => store.bot(id) ?? undefined, readable: (threadId) => !cloudGuestDriven(threadId), turn: crossReadTurn(from, internalCapability), threads: (bot) => recallThreads(bot) });
       if (method === "GET" && path === "/api/internal/session-search") {
         const fromBotId = String(url.searchParams.get("fromBotId") ?? "");
         const from = store.bot(fromBotId);

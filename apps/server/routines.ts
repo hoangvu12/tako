@@ -33,7 +33,7 @@ import { loadInstalledPackage, loadRequestReceipts, loadRoutine, loadRun } from 
 import { applyHolds, holdCauses, type AppliedHolds } from "./routine-holds.ts";
 import { sanitizeInput } from "./routine-input.ts"; import { dropOwnModels, ownModelsPatch, type OwnModels, type OwnModelsInput } from "./own-models.ts";
 import { carryOn, chainReads, checksAfterChainPatch, type ChainHost } from "./routine-chain.ts"; import { routineRunContext } from "./routine-chat-since.ts"; import type { Message } from "./store.ts";
-import type { RoutineRequestCommit, RoutineRequestCommitFor, RoutineRequestReceipt } from "./routine-request-receipt.ts";
+import type { RoutineRequestCommit, RoutineChangeSource, RoutineRequestCommitFor, RoutineRequestReceipt } from "./routine-request-receipt.ts";
 export type { RoutineRequestCommit, RoutineRequestReceipt } from "./routine-request-receipt.ts";
 import { checkHold, CHECK_BOOT_HOLD_MS, type CheckHold, type RoutineCheckContext } from "./routine-check-pacing.ts";
 import { cloneRoutine, cloneRun, editNeedsTarget, missingTargetMessage, ranApart, routineRequestOwnerKey, resolveRoutineResultsThread, routineRunDefinition, type ResultsThreadAllocation } from "./routine-run-definition.ts";
@@ -76,7 +76,7 @@ export interface Routine extends RoutineQuietFields, OwnModels {
   failureStreak?: number;
   weekRuns?: { ok: number; total: number };
   warning?: string;
-  heldFor?: RoutineHoldCause; pausedFor?: RoutinePause;
+  heldFor?: RoutineHoldCause; pausedFor?: RoutinePause; changedFromOutside?: true;
   sourceThreadId?: string;
   resultsThreadId?: string;
   installedPackage?: RoutinePackageStamp;
@@ -501,7 +501,7 @@ export class RoutineManager {
     if (woken) { this.saveLater(); queueMicrotask(() => this.tickInBackground()); }
   }
 
-  create(input: RoutineInput, request?: RoutineRequestCommitFor<"create">): Routine {
+  create(input: RoutineInput, request?: RoutineRequestCommitFor<"create">, source?: RoutineChangeSource): Routine {
     this.assertWritable();
     if (request) {
       const receipt = this.matchingRoutineRequestReceipt(request);
@@ -523,7 +523,7 @@ export class RoutineManager {
       id: randomUUID(),
       ...clean,
       // Only a confirmed chat card supplies `request`: the calendar API cannot pick an arbitrary transcript.
-      sourceThreadId: request?.threadId,
+      sourceThreadId: request?.threadId, ...(source?.fromOutside ? { changedFromOutside: true as const } : {}),
       nextRunAt,
       createdAt: at,
       updatedAt: at,
@@ -543,7 +543,7 @@ export class RoutineManager {
   update(
     id: string,
     patch: Partial<RoutineInput>,
-    request?: RoutineRequestCommitFor<"update" | "pause" | "resume">,
+    request?: RoutineRequestCommitFor<"update" | "pause" | "resume">, source?: RoutineChangeSource,
   ): Routine | null {
     this.assertWritable();
     if (request) {
@@ -600,6 +600,7 @@ export class RoutineManager {
         // updatedAt doubles as the confirmation cards' optimistic revision: keep it monotonic within one ms.
         updatedAt: Math.max(now, routine.updatedAt + 1),
       });
+      if (source?.fromOutside) routine.changedFromOutside = true;
       if (patch.enabled !== undefined) delete routine.heldFor;
       if (!clean.continuity) delete routine.continuity;
       if (clean.overlap !== "queue") delete routine.overlap;
