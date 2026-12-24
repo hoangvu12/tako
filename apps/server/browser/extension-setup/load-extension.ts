@@ -106,17 +106,19 @@ export class ExtensionLoader {
   /**
    * A browser doesn't draw a page that other windows cover completely. The page then reads as it last looked, and
    * agent-desktop refuses a change that did happen, because it can't see it.
+   * A look is refused too while the page is still changing.
    * With the keyboard in the address bar, a key the person presses meanwhile doesn't reach the page, and Enter opens
    * the address also when the browser put a page of its own in the window.
    */
   async #waitUntilDrawn(look: Look, window: string, front: DesktopWindow | null): Promise<DesktopElement | null> {
+    const lookAgainIfRefused = () => look().catch(ignoreRefusal);
     for (let shown = 0; shown < TIMES_SHOWN; shown++) {
-      const found = await waitFor(look, LOOK_MS);
+      const found = await waitFor(lookAgainIfRefused, LOOK_MS);
       if (found) return found;
       await this.#desktop.pressHeaded(window, "ctrl+l");
       await this.#giveFrontBack(front, window);
     }
-    return waitFor(look, LOOK_MS);
+    return waitFor(lookAgainIfRefused, LOOK_MS);
   }
 
   async #goToExtensionsPage(window: string, front: DesktopWindow | null): Promise<void> {
