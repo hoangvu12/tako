@@ -119,7 +119,6 @@ class StreamSession {
   /** The server is closing this view: nothing the client sends reaches the browser any more. */
   closing = false;
   #early: unknown[] = [];
-  #restarting = false;
   #video: H264Stream | null = null;
   get hasVideo(): boolean { return this.#video !== null; }
   /** The encoding the client was last told, once it asked for video. */
@@ -219,7 +218,7 @@ class StreamSession {
     if (!this.closed && !this.closing) this.ws.send(JSON.stringify({ type: "notice", message }));
   }
 
-  receive(data: RawData, binary: boolean, service: BrowserService): void {
+  receive(data: RawData, binary: boolean): void {
     if (binary) return;
     const message = parseMessage(data);
     if (isAck(message)) {
@@ -250,19 +249,15 @@ class StreamSession {
       if (this.#early.length < EARLY_INPUT_LIMIT) this.#early.push(message);
       return;
     }
-    this.#input(message, service);
+    this.#input(message);
   }
 
-  attached(viewer: Viewer, service: BrowserService): void {
+  attached(viewer: Viewer): void {
     this.viewer = viewer;
-    for (const message of this.#early.splice(0)) this.#input(message, service);
+    for (const message of this.#early.splice(0)) this.#input(message);
   }
 
-  #input(message: unknown, service: BrowserService): void {
-    if ((message as { type?: unknown } | null)?.type === "restart") {
-      void this.#restart(service);
-      return;
-    }
+  #input(message: unknown): void {
     // a video view stays at 1x, even when the app asks for a sharper picture later (h264-encoder.ts VIDEO_LIMITS)
     const cap = message as { type?: unknown; maxWidth?: unknown; maxHeight?: unknown } | null;
     if (this.#video && cap?.type === "frameCap" && typeof cap.maxWidth === "number" && typeof cap.maxHeight === "number") {
@@ -270,18 +265,6 @@ class StreamSession {
       return;
     }
     void this.viewer?.input(message);
-  }
-
-  async #restart(service: BrowserService): Promise<void> {
-    if (this.#restarting || !this.viewer || this.closing) return;
-    this.#restarting = true;
-    try {
-      await service.restart(this.request.target.session, this.viewer.options.person);
-    } catch {
-      this.notice("The browser could not restart. Try again.");
-    } finally {
-      this.#restarting = false;
-    }
   }
 
   /** Lets the viewer go at once, and its held input, then tells the client why and cuts it off. `dropped`: the client comes
@@ -354,7 +337,7 @@ export class StreamV2 {
     }, RECHECK_MS);
     recheck.unref();
     ws.on("pong", () => { alive = true; });
-    ws.on("message", (data, binary) => session.receive(data, binary, this.#service));
+    ws.on("message", (data, binary) => session.receive(data, binary));
     ws.on("error", () => session.kill());
     // 1006: no close frame came, as when a phone goes to the background or the network drops; a panel that closes says so.
     ws.once("close", (code) => {
@@ -385,7 +368,7 @@ export class StreamV2 {
       if (session.hasVideo) Object.assign(options, videoCap(options.maxWidth, options.maxHeight));
       const viewer = await this.#service.attachViewer(request.target, options, (output) => session.push(output));
       if (session.closed || session.closing) await viewer.close({ dropped: session.lost && session.theirs() });
-      else session.attached(viewer, this.#service);
+      else session.attached(viewer);
     } catch (error) {
       if (error instanceof BrowserHostError) session.close(STREAM_CLOSE.hostSetup, JSON.stringify({ need: error.kind, command: SETUP_COMMAND }));
       else session.close(STREAM_CLOSE.failed, "The browser could not start.");

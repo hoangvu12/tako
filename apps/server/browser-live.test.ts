@@ -882,8 +882,7 @@ describe("authenticated browser viewer relay", () => {
     await a.action({ type: "input_mouse", eventType: "mousePressed", x: 12, y: 20, button: "left" });
     if (ending === "release") await a.action({ type: "release" }); else a.socket.close();
     await expect(runtime.withAgentAction("profile-a", async () => true)).rejects.toThrow("restart_browser");
-    const b = ending === "release" ? a : await open();
-    await b.action({ type: "restart" });
+    await runtime.agentRestart("profile-a", async () => true);
     await expect(runtime.withAgentAction("profile-a", async () => true)).resolves.toBe(true);
   });
   it("hands back normally after matching key and mouse releases are confirmed", async () => {
@@ -909,33 +908,6 @@ describe("authenticated browser viewer relay", () => {
     if (ending === "release") await a.action({ type: "release" }); else a.socket.close();
     await expect(runtime.withAgentAction("profile-a", async () => true)).rejects.toThrow("paused");
     finish(Response.json({ success: true })); await input;
-    await expect(runtime.withAgentAction("profile-a", async () => true)).resolves.toBe(true);
-  });
-  it("restarts only through exclusive recovery and closes all views after native close succeeds", async () => {
-    runtime = new BrowserRuntime(); live = new BrowserLive({ runtime });
-    const a = await open(); const b = await open({ botId: "bot-b" });
-    nativeClose.mockImplementationOnce(async (file, env) => {
-      expect(file).toBe("/trusted/agent-browser");
-      expect(env.AGENT_BROWSER_SESSION).toBe("profile-a");
-      a.socket.close(); b.socket.close();
-      await expect(runtime.withAgentAction("profile-a", async () => true)).rejects.toThrow();
-      return true;
-    });
-    await a.action({ type: "restart" });
-    expect(a.res.writableEnded).toBe(true); expect(b.res.writableEnded).toBe(true);
-    await expect(runtime.withAgentAction("profile-a", async () => true)).resolves.toBe(true);
-  });
-  it("does not clear uncertain input or other owners when native restart fails", async () => {
-    runtime = new BrowserRuntime(); live = new BrowserLive({ runtime });
-    const a = await open(); const b = await open({ botId: "bot-b", owner: "admin-b" });
-    await a.action({ type: "take" });
-    await expect(b.action({ type: "restart" })).rejects.toThrow("could not restart");
-    nativeClose.mockResolvedValueOnce(false);
-    await expect(a.action({ type: "restart" })).rejects.toThrow("could not restart");
-    expect(runtime.heldBy("profile-a")).toBe("admin-a");
-    expect(runtime.canControl("profile-a", "admin-a")).toBe(false);
-    await expect(runtime.withAgentAction("profile-a", async () => true)).rejects.toThrow();
-    await a.action({ type: "restart" });
     await expect(runtime.withAgentAction("profile-a", async () => true)).resolves.toBe(true);
   });
 });

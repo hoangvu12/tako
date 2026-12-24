@@ -53,7 +53,6 @@ interface V1Viewer {
   heartbeat?: ReturnType<typeof setInterval>;
   drainTimer?: ReturnType<typeof setTimeout>;
   pendingActions: number;
-  restarting: boolean;
 }
 
 /** An address a viewer may show: a web page's, never its credentials. */
@@ -169,10 +168,8 @@ export class LiveV1 {
         this.#send(viewer, { type: "clipboard", text: output.text });
         return;
       case "gone":
-        if (!viewer.restarting) {
-          this.#send(viewer, { type: "error", retryable: true, message: "The browser stream disconnected." });
-          this.#close(viewer);
-        }
+        this.#send(viewer, { type: "error", retryable: true, message: "The browser stream disconnected." });
+        this.#close(viewer);
         return;
       case "asleep":
         this.#send(viewer, BROWSER_ASLEEP_ERROR);
@@ -190,7 +187,7 @@ export class LiveV1 {
     }
     const target = this.#target(options.session);
     if (!target) throw new BrowserLiveError("The browser could not start on this server. Reconnect to retry with a fresh browser session.", 503);
-    const viewer: V1Viewer = { ...options, person: options.person ?? options.owner, id: "", core: null, closed: false, blocked: false, ready: false, seq: 0, sent: null, pending: null, pendingActions: 0, restarting: false };
+    const viewer: V1Viewer = { ...options, person: options.person ?? options.owner, id: "", core: null, closed: false, blocked: false, ready: false, seq: 0, sent: null, pending: null, pendingActions: 0 };
     if (!this.#current(viewer)) throw new BrowserLiveError("This browser view is no longer available.", 409);
     options.res.once("close", () => this.#close(viewer));
     options.res.once("error", () => this.#close(viewer));
@@ -284,19 +281,6 @@ export class LiveV1 {
     if (action.type === "resize") {
       if (action.size) await core.input({ type: "resize", ...action.size });
       return { ok: true };
-    }
-    if (action.type === "restart") {
-      if (viewer.restarting) return { ok: true };
-      viewer.restarting = true;
-      try {
-        await this.#service.restart(viewer.session, viewer.person);
-        this.closeForSession(viewer.session);
-        return { ok: true };
-      } catch {
-        throw new BrowserLiveError("The browser could not restart. Try again.", 503);
-      } finally {
-        viewer.restarting = false;
-      }
     }
     if (action.type === "release") {
       await core.input({ type: "releaseControl" });

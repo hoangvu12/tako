@@ -1,9 +1,9 @@
 // People watching and driving a bot's browser. Every viewer gets its own CDP session on the tab in front, with its own
-// screencast sized to it, and the page fills the panel: in fill mode it takes the shape of the latest viewer's panel at
+// screencast sized to it, and the page fills the panel: it takes the shape of the latest viewer's panel at
 // a desktop's width, 1280x800 with nobody watching. Frames come at the screen's real device scale, so they stay sharp.
 //
 // Adapted from pingdotgg/t3code@00cdceb1 apps/server/src/preview/ServerBrowser.ts (attachViewer,
-// dispatchViewerInput, releaseViewerInput, applySetting, withScreencastsPaused), MIT License, Copyright (c) 2026 T3
+// dispatchViewerInput, releaseViewerInput, withScreencastsPaused), MIT License, Copyright (c) 2026 T3
 // Tools Inc. (full text in third_party/t3-code/LICENSE); modified: the CDP driver instead of Playwright, a real window
 // resize instead of an emulated viewport, one control for the whole profile, a watching viewer may size the page, and
 // input held by a viewer that leaves is released at once.
@@ -24,7 +24,7 @@ import type { Tab } from "../tabs.ts";
 import { ACCEPT_OF, chooseOption, cursorAt, editableAt, selectAt, selectedText, type SelectPopup } from "./popups.ts";
 import { ViewerHold } from "./hold.ts";
 import { TakeQueue } from "./take-queue.ts";
-import { fitsScreen, MIN_WINDOW_WIDTH, parseSetting, requestedSize, viewportFor, ZOOM_LIMITS, zoomedLayout, type ViewportSetting } from "./viewport.ts";
+import { fitsScreen, requestedSize, viewportFor } from "./viewport.ts";
 
 /** Headless Chromium's screencast tops out near 30 fps; acking 33 ms after arrival keeps a viewer there, where 100 ms held it
  * near 22 (measured on chrome-headless-shell 1255 scrolling a long page). */
@@ -56,7 +56,7 @@ export type Controller = "agent" | "you" | "another-viewer" | "unclaimed";
 
 export type ViewerOutput =
   | { type: "frame"; data: Buffer; metadata: FrameMetadata; still: boolean; ack: () => void }
-  | { type: "viewport"; width: number; height: number; setting: ViewportSetting; zoom: number }
+  | { type: "viewport"; width: number; height: number }
   /** `pipelinedTake`: input this viewer sends right after takeControl waits for that take instead of being dropped. */
   | { type: "control"; canOperate: boolean; controller: Controller; held: boolean; owned: boolean; controlling: boolean; stale: boolean; generation: number; heldTabs: string[]; dialog: { type: string; message: string; defaultValue: string } | null; pipelinedTake: true }
   /** Input sent behind a take was dropped: bot work ran first, so the page may have moved since it was aimed. */
@@ -77,8 +77,8 @@ export type ViewerOutput =
   | { type: "authPrompt"; tabId: string; id: string; origin: string; realm: string }
   | { type: "authPromptClosed"; id: string }
   | { type: "starting" }
-  /** The browser closed unused and the view stays; "awake" when it starts again. */
-  | { type: "asleep" | "awake" }
+  /** The browser closed unused and the view stays: it shows the browser again once that runs. */
+  | { type: "asleep" }
   | { type: "gone"; reason: string };
 
 export interface ViewerOptions {
@@ -139,7 +139,7 @@ const modifiersOf = (message: Record<string, unknown>) => {
 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const appliedKey = (size: { width: number; height: number }, zoom: number) => `${size.width}x${size.height}@${zoom}`;
+const appliedKey = (size: { width: number; height: number }) => `${size.width}x${size.height}`;
 
 export class Viewer {
   readonly id = randomUUID();
@@ -321,7 +321,7 @@ export class Viewer {
     this.push({ type: "frame", data: Buffer.from(String(params.data ?? ""), "base64"), metadata: params.metadata as FrameMetadata, still: false, ack });
   }
 
-  /** The page changed under the screencast (its size or zoom): Chromium may not repaint for it, so a still follows once frames stop. */
+  /** The page's size changed under the screencast: Chromium may not repaint for it, so a still follows once frames stop. */
   refreshSoon(): void {
     if (this.closed || !this.#session) return;
     this.#mayHaveDropped = true;
@@ -362,9 +362,9 @@ export class Viewer {
     try {
       const metrics = await session.send<{ cssVisualViewport: { pageX: number; pageY: number; clientWidth: number; clientHeight: number; scale?: number } }>("Page.getLayoutMetrics");
       const view = metrics.cssVisualViewport;
-      const ratio = (await tab.page.devicePixelRatio()) * (tab.page.emulated?.zoom ?? 1);
+      const ratio = await tab.page.devicePixelRatio();
       const scale = Math.min(1, this.options.maxWidth / Math.max(1, view.clientWidth * ratio), this.options.maxHeight / Math.max(1, view.clientHeight * ratio));
-      // A scaled capture on any session but the one that emulates a zoom resets the page's device scale factor (Chrome 155).
+      // A scaled capture on any session but the one that emulates a size resets the page's device scale factor (Chrome 155).
       const capture = () => (scale < 1 ? tab.page.session : session).send<{ data: string }>("Page.captureScreenshot", {
         format: "jpeg",
         quality: this.options.quality,
@@ -442,8 +442,6 @@ export class Viewer {
 export class ViewerHub {
   readonly host: HubHost;
   readonly viewers = new Set<Viewer>();
-  setting: ViewportSetting = { mode: "fill" };
-  zoom = 1;
   #order = 0;
   #chooser: { id: string; tab: Tab; viewer: Viewer; open: OpenFileChooser } | null = null;
   #authOffered: { viewer: Viewer; id: string } | null = null;
@@ -452,8 +450,8 @@ export class ViewerHub {
   #pointerSequence = 0;
   #capturing = new Map<Tab, number>();
   #applied: string | null = null;
-  /** The page size and zoom last applied, which viewers map their input with. */
-  #shown: { width: number; height: number; zoom: number } | null = null;
+  /** The page size last applied, which viewers map their input with. */
+  #shown: { width: number; height: number } | null = null;
   #emulated = false;
   #applying: Promise<void> = Promise.resolve();
   readonly #hold: ViewerHold;
@@ -474,13 +472,13 @@ export class ViewerHub {
     return [...this.viewers].some((viewer) => viewer.options.canOperate && viewer.options.authPrompts);
   }
 
-  /** The page size now: the setting's, or in fill mode the size the latest viewer still watching asked for, within the screen. */
+  /** The page size now: the one the latest viewer still watching asked for, within the screen. */
   viewport(): { width: number; height: number } {
     const latest = [...this.viewers].map((viewer) => viewer.requested).filter((size) => size !== null).sort((a, b) => b.order - a.order)[0] ?? null;
-    return viewportFor(this.setting, latest ? { width: latest.width, height: latest.height } : null, this.host.pageLimit());
+    return viewportFor(latest ? { width: latest.width, height: latest.height } : null, this.host.pageLimit());
   }
 
-  /** Resizes the real window; a zoom, or a page narrower than any Chrome window or larger than the screen, is emulated, as DevTools' device mode does. */
+  /** Resizes the real window; a page larger than the screen is emulated, as DevTools' device mode does. */
   applyViewport(): Promise<void> {
     this.#applying = this.#applying.then(() => this.#apply(), () => this.#apply());
     return this.#applying;
@@ -490,47 +488,45 @@ export class ViewerHub {
     const browser = this.host.browser();
     if (!browser) return;
     const size = this.viewport();
-    const zoom = this.zoom;
-    const emulated = size.width < MIN_WINDOW_WIDTH || zoom !== 1 || !fitsScreen(size, this.host.pageLimit());
-    const key = appliedKey(size, zoom);
+    const emulated = !fitsScreen(size, this.host.pageLimit());
+    const key = appliedKey(size);
     const active = this.host.active();
-    if (this.#applied === key && browser.viewport?.width === Math.max(size.width, MIN_WINDOW_WIDTH)) return;
+    if (this.#applied === key && browser.viewport?.width === size.width) return;
     this.#applied = key;
     // The window is fitted by measuring the page, which an emulated size would misreport.
     if (this.#emulated) {
       for (const tab of this.host.tabs()) await tab.page.emulateSize(null).catch(() => {});
       this.#emulated = false;
     }
-    const fitted = await browser.setViewport({ width: Math.max(size.width, MIN_WINDOW_WIDTH), height: size.height }).catch(() => null);
-    const layout = zoomedLayout(size, zoom);
+    const fitted = await browser.setViewport(size).catch(() => null);
     if (emulated) {
-      for (const tab of this.host.tabs()) await tab.page.emulateSize(layout, zoom).catch(() => {});
+      for (const tab of this.host.tabs()) await tab.page.emulateSize(size).catch(() => {});
       this.#emulated = true;
     }
     // Chrome's first tab carries a bar the others lack, so a window held to its screen can give it a shorter page.
-    this.#shown = { ...(emulated || !fitted ? layout : fitted), zoom };
-    if (active) this.broadcast({ type: "viewport", ...this.#shown, setting: this.setting });
+    this.#shown = emulated || !fitted ? size : fitted;
+    if (active) this.broadcast({ type: "viewport", ...this.#shown });
     this.broadcastStatus();
     for (const viewer of this.viewers) viewer.refreshSoon();
   }
 
-  /** A zoom, or a page narrower than any window, is emulated tab by tab, so a tab that opens takes the one applied. */
+  /** A page larger than the screen is emulated tab by tab, so a tab that opens takes the size applied. */
   #emulateTabs(): Promise<void> {
     const emulate = async () => {
       const shown = this.#shown;
       if (!this.#emulated || !shown) return;
-      for (const tab of this.host.tabs()) await tab.page.emulateSize(shown, shown.zoom).catch(() => {});
-      this.broadcast({ type: "viewport", ...shown, setting: this.setting });
+      for (const tab of this.host.tabs()) await tab.page.emulateSize(shown).catch(() => {});
+      this.broadcast({ type: "viewport", ...shown });
       for (const viewer of this.viewers) viewer.refreshSoon();
     };
     this.#applying = this.#applying.then(emulate, emulate);
     return this.#applying;
   }
 
-  /** A size or zoom a viewer asks for waits for the action running on the tab in front: a bot's click aims at the page as it was laid out. */
+  /** A size a viewer asks for waits for the action running on the tab in front: a bot's click aims at the page as it was laid out. */
   #resizeForViewers(): Promise<void> {
     const tab = this.host.active();
-    if (!tab || this.#applied === appliedKey(this.viewport(), this.zoom)) return this.applyViewport();
+    if (!tab || this.#applied === appliedKey(this.viewport())) return this.applyViewport();
     return Promise.resolve().then(() => tab.control.system(() => this.applyViewport())).catch(() => this.applyViewport());
   }
 
@@ -555,7 +551,7 @@ export class ViewerHub {
       await viewer.hide(this.#hold.hides(viewer));
       void this.#resizeForViewers().catch(() => undefined);
       viewer.push(this.controlFor(viewer));
-      viewer.push({ type: "viewport", ...(this.#shown ?? { ...zoomedLayout(this.viewport(), this.zoom), zoom: this.zoom }), setting: this.setting });
+      viewer.push({ type: "viewport", ...(this.#shown ?? this.viewport()) });
       this.pushTabs(viewer);
       viewer.push(this.statusFor());
       await viewer.bind(this.host.active());
@@ -691,7 +687,7 @@ export class ViewerHub {
     this.broadcast(this.statusFor());
   }
 
-  /** The tab in front, or the tabs, changed. A zoom, or a page narrower than any window, is emulated on every tab, new ones too. */
+  /** The tab in front, or the tabs, changed. A page larger than the screen is emulated on every tab, new ones too. */
   tabsChanged(): void {
     const active = this.host.active();
     this.broadcast(this.tabsMessage());
@@ -733,7 +729,6 @@ export class ViewerHub {
 
   started(): void {
     this.#applied = null;
-    this.broadcast({ type: "awake" });
     void this.applyViewport().then(() => this.tabsChanged()).catch(() => undefined);
   }
 
@@ -773,8 +768,8 @@ export class ViewerHub {
 
   /**
    * Scaled captures repaint every screencast of the tab, so those pause until it is done. Chrome draws one by changing
-   * the page's emulation and then restoring what it found when it began (155), which would undo a zoom or a narrow page
-   * applied meanwhile: captures and size changes take turns.
+   * the page's emulation and then restoring what it found when it began (155), which would undo a size
+   * applied meanwhile, so captures and size changes take turns.
    */
   paused<T>(tab: Tab, work: () => Promise<T>): Promise<T> {
     const turn = this.#applying.then(() => this.#pausing(tab, work), () => this.#pausing(tab, work));
@@ -800,9 +795,6 @@ export class ViewerHub {
     const admitted = viewer.takes.admit(message, () => viewer.push({ type: "inputDropped" }));
     if (admitted !== true && !await admitted) return;
     switch (message.type) {
-      case "wake":
-        await this.host.running().catch(() => viewer.push({ type: "asleep" }));
-        return;
       case "takeControl": {
         const took = viewer.takes.take(this.host.take(viewer.options.person).then(async (taken) => {
           await this.#hold.took(viewer);
@@ -822,21 +814,6 @@ export class ViewerHub {
         const size = requestedSize(message.width, message.height);
         if (!size || (control.owner !== null && !this.#hold.drives(viewer))) return;
         viewer.requested = { ...size, order: ++this.#order };
-        if (this.setting.mode === "fill") await this.#resizeForViewers();
-        return;
-      }
-      case "viewport": {
-        if (!this.#hold.controls(viewer)) return;
-        const setting = parseSetting(message.setting);
-        if (!setting) return;
-        this.setting = setting;
-        await this.#resizeForViewers();
-        return;
-      }
-      case "zoom": {
-        const factor = num(message.factor, 0);
-        if (!this.#hold.controls(viewer) || !(factor > 0)) return;
-        this.zoom = Math.round(Math.min(ZOOM_LIMITS.max, Math.max(ZOOM_LIMITS.min, factor)) * 100) / 100;
         await this.#resizeForViewers();
         return;
       }

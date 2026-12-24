@@ -1,7 +1,7 @@
 import type { TakeResult } from "../control.ts";
 
 /** Messages that never wait for a take their viewer started. */
-const UNQUEUED = new Set(["takeControl", "resize", "frameCap", "wake"]);
+const UNQUEUED = new Set(["takeControl", "resize", "frameCap"]);
 
 /** A viewer's take while it runs: input the viewer sends meanwhile waits for it rather than being dropped. */
 export class TakeQueue {
