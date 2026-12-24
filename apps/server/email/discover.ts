@@ -47,6 +47,7 @@ const KNOWN: ReadonlyArray<{ domain?: RegExp; mx?: RegExp; imap: string; smtp: s
   { mx: /(?:^|\.)strato\.de$/u, imap: "imap.strato.de", smtp: "smtp.strato.de" },
   { mx: /(?:^|\.)zoho\.[a-z.]+$/u, imap: "imap.zoho.com", smtp: "smtp.zoho.com" },
   { mx: /(?:^|\.)(?:fastmail\.com|messagingengine\.com)$/u, imap: "imap.fastmail.com", smtp: "smtp.fastmail.com" },
+  { domain: /^purelymail\.com$/u, mx: /(?:^|\.)purelymail\.com$/u, imap: "imap.purelymail.com", smtp: "smtp.purelymail.com" },
 ];
 
 const imapOn = (host: string): EmailServer[] => [{ host, port: IMAPS, secure: true }, { host, port: IMAP_STARTTLS, secure: false }];
