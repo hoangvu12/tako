@@ -9,11 +9,11 @@ import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import { json, readBody } from "../harness/http.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { DeviceLinkError, deviceIdentity, deviceSettings, linkRoute, type LinkCaller, type LinkRoute } from "./route.ts";
+import { linkPort } from "./link-port.ts";
 import { createOwnerGate } from "./owner-gate.ts";
 import { NO_ANSWER, readTailnet, tailnetUserOf, tailscaleCli, type Tailnet, type TailnetNode } from "./tailnet.ts";
 import { tailnetListener } from "./tailnet-listener.ts";
 
-const DEFAULT_LINK_PORT = 8797;
 const REFRESH_MS = 3_000;
 const PROBE_MS = 2_000;
 export const OFFLINE_WITHIN_MS = REFRESH_MS + PROBE_MS;
@@ -75,11 +75,6 @@ export function offlineState(device: Pick<WireDevice, "name" | "unreachablePort"
   return device.lastSeenAt ? `offline (${lastSeen(device.lastSeenAt)})` : "offline";
 }
 
-export function linkPort(): number {
-  const port = Number(process.env.DUSK_LINK_PORT);
-  return Number.isInteger(port) && port > 0 && port < 65_536 ? port : DEFAULT_LINK_PORT;
-}
-
 const ipv4 = (address: string | undefined) => (address ?? "").replace(/^::ffff:/, "");
 
 const loadSaved = (file: string): z.infer<typeof savedSchema> => readSavedStateOrEmpty(file, savedSchema, savedSchema.parse({}));
@@ -138,6 +133,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   ];
 
   async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (req.headers.origin !== undefined) return json(res, 403, { error: "The device link answers only Tako's own programs." });
     const address = ipv4(req.socket.remoteAddress);
     const ownAddress = ipv4(req.socket.localAddress);
     if (!await gate.mayCall(address)) return json(res, 403, { error: "Only the owner's own devices may call this device." });

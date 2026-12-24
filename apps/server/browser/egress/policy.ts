@@ -4,6 +4,7 @@ import { BlockList, isIP } from "node:net";
 import { z } from "zod";
 
 import { addressClass, listed, ownAddresses, type AddressClass } from "../../../desktop/egress-addresses.mjs";
+import { linkPort } from "../../device-link/link-port.ts";
 
 export { addressClass, ownAddresses, type AddressClass };
 
@@ -119,6 +120,7 @@ export async function refusalFor(
     if (kind === "public") continue;
     if (kind === "metadata" || kind === "link-local" || kind === "reserved") return kind;
     if (kind === "private") {
+      if (port === linkPort()) return "dusk";
       if (rules.host === "desktop" ? rules.localNetwork : rules.host === "server" && rules.allowed(address, port)) continue;
       // The owner's switch opens the local network, but never dusk bot's own ports through it (a Docker host's gateway).
       if (rules.host === "server" && rules.localNetwork) {
