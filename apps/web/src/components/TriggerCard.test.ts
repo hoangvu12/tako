@@ -124,11 +124,11 @@ describe("the chat card a bot-made automation leaves", () => {
     expect(fixture.api).toHaveBeenCalledWith("/api/threads/thread-1/undo", { method: "POST", body: JSON.stringify({ requestId: "request-1" }) });
   });
 
-  it("opens the routine in its bot's panel from the sentence itself, and Edit opens it in its form there", () => {
+  it("opens the routine in its bot's panel from the sentence itself, and from Edit", () => {
     click(scheduleCard, `Set up: ${sentence}`);
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "openRoutine", routineId: "routine-1", botId: "bot-1" });
     click(scheduleCard, "Edit");
-    expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "openRoutine", routineId: "routine-1", botId: "bot-1", edit: true });
+    expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "openRoutine", routineId: "routine-1", botId: "bot-1" });
   });
 
   it("says when another app sends something, offers Copy address, and shows no address or secret on the card", () => {

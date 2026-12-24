@@ -1365,14 +1365,13 @@ describe("cross-client bot creation", () => {
 });
 
 describe("routine receipt retention", () => {
-  it("opens a routine in its bot's panel, on the Details tab, and only for a bot that exists", () => {
+  it("opens a routine on the phone in its bot's page, and only for a bot that exists", () => {
     const bots = [{ id: "echo", name: "Echo", threadId: "t-echo", hidden: false, messages: [] }] as unknown as AppState["bots"];
     const routines = [{ id: "routine-1", botId: "echo" }] as unknown as AppState["routines"];
-    const focused = reducer({ ...initialState, bots, routines, activeView: "files" }, { type: "openRoutine", routineId: "routine-1" });
+    const focused = reducer({ ...initialState, rightSide: null, bots, routines, activeView: "files" }, { type: "openRoutine", routineId: "routine-1" });
     expect(focused).toMatchObject({ settingsOpen: true, selectedId: "echo", botSettingsSection: "routines", activeView: "chat" });
-    expect(focused.routinesFocus).toEqual({ routineId: "routine-1", edit: undefined, nonce: 1 });
-    const editing = reducer(focused, { type: "openRoutine", routineId: "app-1", botId: "echo", edit: true });
-    expect(editing.routinesFocus).toEqual({ routineId: "app-1", edit: true, nonce: 2 });
+    expect(focused.routinesFocus).toEqual({ routineId: "routine-1", nonce: 1 });
+    expect(reducer(focused, { type: "openRoutine", routineId: "app-1", botId: "echo" }).routinesFocus).toEqual({ routineId: "app-1", nonce: 2 });
     expect(reducer(focused, { type: "openRoutine", routineId: "gone" })).toBe(focused);
   });
 

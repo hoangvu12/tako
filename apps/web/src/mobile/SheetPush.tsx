@@ -95,6 +95,8 @@ export interface SheetPushProps {
   /** Children draw their own bar and scroller (e.g. StackPage or ConnectAppsWindow). */
   bare?: boolean;
   actions?: SheetAction[];
+  /** What `actions` offers, where the page draws its own bar. */
+  trailing?: ReactNode;
   /** Prominent trailing text button in the native iOS bar (e.g. Save / Done). */
   primaryAction?: { label: string; role?: "done" | "confirm"; disabled?: boolean; onPress: () => void };
   swipeBack?: boolean;
@@ -290,6 +292,7 @@ function WebSheetPush({
   flush = false,
   bare = false,
   actions,
+  trailing,
   swipeBack = true,
   onBack,
   contentRef,
@@ -559,6 +562,7 @@ function WebSheetPush({
                 <div className="flex min-h-[52px] shrink-0 items-center gap-3 px-4 pb-2 pt-[max(var(--m-safe-top),16px)]">
                   <RoundButton label={t("mobile.sheet.back")} onClick={handleBack} size={44}><BackGlyph /></RoundButton>
                   {title && <div className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">{title}</div>}
+                  {trailing}
                 </div>
               )}
               {flush ? (

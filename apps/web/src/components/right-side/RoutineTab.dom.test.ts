@@ -1,0 +1,228 @@
+// @vitest-environment happy-dom
+import { act, createElement, useReducer } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { setLocale } from "@/lib/i18n";
+import type { Routine, RoutineRun } from "@/lib/routines";
+import type { WebhookTrigger } from "@/lib/webhooks";
+import { emptyRightSide, frontTab, openTabs } from "@/state/right-side";
+import { BotEditorStore, initialState, reducer, type Action, type AppState, type Bot } from "@/state/store";
+import { BotRoutines } from "../routines/BotRoutines";
+import { RoutineTab } from "./RoutineTab";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const now = Date.now();
+const scout: Bot = { id: "scout", threadId: "main", name: "Scout", title: "", description: "", color: "green", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
+  notifications: true, unread: false, messages: [], tasks: [{ threadId: "work", title: "Inbox" }] } as unknown as Bot;
+const routine: Routine = { id: "r1", name: "Morning summary", prompt: "Summarize my inbox.", target: "bot", botId: "scout", runOn: "maus", enabled: true, durationMinutes: 30, createdAt: 1, updatedAt: 1,
+  schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, nextRunAt: now + 3_600_000 };
+const hourly: Routine = { ...routine, schedule: { type: "interval", everyMinutes: 60, anchorAt: 1 } };
+const webhook: WebhookTrigger = { id: "h1", endpointId: "wh_abc", name: "Sales leads", prompt: "Draft a reply.", botId: "scout", runOn: "maus", enabled: true, createdAt: 1, updatedAt: 1, deliveryCount: 0 };
+const run = (id: string, status: RoutineRun["status"], extra: Partial<RoutineRun> = {}): RoutineRun => ({ id, routineId: "r1", routineName: "Morning summary", target: "bot", botId: "scout", runOn: "maus",
+  scheduledFor: now - 60_000, startedAt: now - 60_000, status, manual: false, threadId: "work", createdAt: now - 60_000, ...extra });
+
+type Answer = (body: Record<string, unknown>) => unknown;
+let root: Root;
+let state: AppState;
+let update: (action: Action) => void;
+let sent: Action[];
+let writes: Array<[string, unknown]>;
+let answers: Record<string, Answer>;
+const refuse = (why: string): Answer => () => new Response(JSON.stringify({ error: why }), { status: 400 });
+
+function App({ start }: { start: AppState }) {
+  const [current, dispatch] = useReducer(reducer, start);
+  state = current;
+  update = dispatch;
+  const tab = frontTab(current.rightSide!, current.selectedId);
+  const value = { state: current, dispatch: (action: Action) => { sent.push(action); dispatch(action); }, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  return createElement(BotEditorStore, { value, children: tab?.kind === "routine" ? createElement(RoutineTab, { tab, key: tab.routineId }) : createElement(BotRoutines, { bot: current.bots[0]! }) });
+}
+
+beforeEach(() => {
+  setLocale("en");
+  sent = [];
+  writes = [];
+  answers = {
+    "PATCH /api/routines/r1": (change) => ({ routine: { ...state.routines.find(({ id }) => id === "r1"), ...change } }),
+    "PATCH /api/webhooks/h1": (change) => ({ webhook: { ...state.webhooks[0], ...change } }),
+  };
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (path, init) => {
+    const ask = `${init?.method ?? "GET"} ${String(path)}`;
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : {};
+    if (init?.method) writes.push([ask, body]);
+    const answer = answers[ask]?.(body) ?? {};
+    return answer instanceof Response ? answer : new Response(JSON.stringify(answer));
+  }));
+});
+afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+
+const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
+const click = async (one: HTMLElement) => { await act(async () => one.click()); await settle(); };
+const said = (one: Element) => one.getAttribute("aria-label") ?? one.textContent?.trim() ?? "";
+const named = (name: string) => {
+  const one = [...document.querySelectorAll<HTMLElement>("button, input, textarea, [role=option], [role=menuitem]")].find((each) => said(each) === name);
+  if (!one) throw new Error(`Nothing here is called "${name}": ${[...document.querySelectorAll("button, input, textarea")].map(said).join(" | ")}`);
+  return one as HTMLInputElement;
+};
+const press = (name: string) => click(named(name));
+const pick = async (field: string, choice: string) => { await press(field); await press(choice); };
+const text = () => document.body.textContent ?? "";
+const alerts = () => [...document.querySelectorAll("[role=alert]")].map((one) => one.textContent);
+async function type(name: string, value: string) {
+  const field = named(name);
+  await act(async () => {
+    field.focus();
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+const leave = async () => { await act(async () => (document.activeElement as HTMLElement).blur()); await settle(); };
+
+async function open(given: Partial<AppState> = {}, name = "Morning summary") {
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  const start: AppState = { ...initialState, hydrated: true, connected: true, bots: [scout], selectedId: "scout", rightSide: emptyRightSide, routines: [routine], routinesLoadState: "ready", ...given };
+  await act(async () => root.render(createElement(App, { start })));
+  await settle();
+  await click([...document.querySelectorAll("button")].find((one) => said(one).startsWith(`${name},`))!);
+  writes = [];
+}
+const tabs = () => openTabs(state.rightSide!, state.selectedId).map((tab) => ("name" in tab ? tab.name : tab.kind));
+
+describe("a routine's tab", () => {
+  it("opens from the bot's list beside the chat, once, with what the routine does", async () => {
+    await open();
+    expect(state.activeView).toBe("chat");
+    expect(named("Name").value).toBe("Morning summary");
+    expect(named("What to do").value).toBe("Summarize my inbox.");
+    await act(async () => update({ type: "frontTab", id: "bot" }));
+    await act(async () => update({ type: "openRoutine", routineId: "r1" }));
+    expect(tabs()).toEqual(["bot", "Morning summary"]);
+    expect(named("Name").value).toBe("Morning summary");
+  });
+
+  it.each<[string, Routine, () => Promise<void>, Partial<Routine> | object]>([
+    ["how often it runs", routine, () => pick("Runs", "Every weekday"), { schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] } }],
+    ["the time", routine, async () => { await type("Time", "7:30 AM"); await leave(); }, { schedule: { type: "daily", time: "07:30", weekdays: [0, 1, 2, 3, 4, 5, 6] } }],
+    ["the hours it may run in", hourly, () => pick("Only between", "7:00 AM"), { schedule: { type: "interval", everyMinutes: 60, anchorAt: 1, window: { start: "07:00", end: "23:00" } } }],
+    ["running at any time again", { ...hourly, schedule: { ...hourly.schedule, window: { start: "07:00", end: "23:00" } } as Routine["schedule"] }, () => pick("Start time", "Any time"), { schedule: { type: "interval", everyMinutes: 60, anchorAt: 1, window: null } }],
+    ["how late it may start", routine, async () => { await press("MoreAI, weekly cap, late start, address"); await type("Start late up to (minutes)", "45"); await leave(); }, { catchUpMinutes: 45 }],
+    ["the exact time", routine, async () => { await press("MoreAI, weekly cap, late start, address"); await pick("How exact", "Around this time"); }, { timing: "around" }],
+  ])("saves %s at once, on its own", async (_what, given, change, saved) => {
+    await open({ routines: [given] });
+    await change();
+    expect(writes).toEqual([["PATCH /api/routines/r1", saved]]);
+    expect(alerts()).toEqual([]);
+  });
+
+  it("goes back to the saved choice and says why when a change is refused", async () => {
+    await open();
+    answers["PATCH /api/routines/r1"] = refuse("That schedule isn't allowed");
+    await pick("Runs", "Every weekday");
+    expect(alerts()).toEqual(["That schedule isn't allowed"]);
+    expect(named("Runs").textContent).toBe("Every day");
+  });
+
+  it("keeps unsaved words while another tab is in front, and saves them only with Save", async () => {
+    await open();
+    await type("What to do", "Summarize only what is urgent.");
+    await leave();
+    await act(async () => update({ type: "frontTab", id: "bot" }));
+    await act(async () => update({ type: "openRoutine", routineId: "r1" }));
+    expect(named("What to do").value).toBe("Summarize only what is urgent.");
+    expect(writes).toEqual([]);
+    await press("Save");
+    expect(writes).toEqual([["PATCH /api/routines/r1", { name: "Morning summary", prompt: "Summarize only what is urgent." }]]);
+    expect(text()).not.toContain("Cancel");
+  });
+
+  it("puts the saved words back with Cancel, and refuses to save none", async () => {
+    await open();
+    await type("What to do", "  ");
+    await press("Save");
+    expect(alerts()).toEqual(["Say what it should do."]);
+    expect(writes).toEqual([]);
+    await press("Cancel");
+    expect(named("What to do").value).toBe("Summarize my inbox.");
+  });
+
+  it("keeps a schedule no choice can say until another is picked", async () => {
+    await open({ routines: [{ ...routine, schedule: { type: "cron", expression: "0 9 1 * *", timeZone: "UTC" } }] });
+    await type("Name", "Monthly summary");
+    await press("Save");
+    expect(writes).toEqual([["PATCH /api/routines/r1", { name: "Monthly summary", prompt: "Summarize my inbox." }]]);
+    expect(tabs()).toEqual(["bot", "Monthly summary"]);
+  });
+
+  it("asks before it deletes, then closes the tab", async () => {
+    await open();
+    await press("Routine actions");
+    await press("Delete");
+    expect(writes).toEqual([]);
+    await press("Delete");
+    expect(writes).toEqual([["DELETE /api/routines/r1", {}]]);
+    expect(tabs()).toEqual(["bot"]);
+  });
+
+  it("opens a paused copy in a tab of its own", async () => {
+    await open();
+    answers["POST /api/routines"] = (copy) => ({ routine: { ...copy, id: "r2", nextRunAt: null, createdAt: now, updatedAt: now } });
+    await press("Routine actions");
+    await press("Duplicate");
+    expect(writes).toEqual([["POST /api/routines", expect.objectContaining({ name: "Morning summary copy", enabled: false })]]);
+    expect(tabs()).toEqual(["bot", "Morning summary", "Morning summary copy"]);
+    expect(text()).toContain("Paused");
+  });
+
+  it("offers no second run while one is under way", async () => {
+    await open({ routineRuns: [run("busy", "running")] });
+    expect(named("Run now").disabled).toBe(true);
+    await act(async () => update({ type: "routineRunPatched", run: run("busy", "completed")}));
+    expect(named("Run now").disabled).toBe(false);
+  });
+
+  it("shows what a run asks, and Answer opens the chat it asks in", async () => {
+    await open({ routineRuns: [run("asks", "waiting", { attention: "Which inbox should I read?" })] });
+    expect(document.querySelector("[role=status]")!.textContent).toContain("Which inbox should I read?");
+    sent = [];
+    await press("Answer");
+    expect(sent).toContainEqual({ type: "switchTask", botId: "scout", threadId: "work" });
+  });
+
+  it("says in words that a run failed, and marks it seen", async () => {
+    await open({ routineRuns: [run("bad", "failed", { error: "The inbox could not be reached." }), run("good", "completed", { output: "Three new emails." })] });
+    const [bad, good] = ["bad", "good"].map((id) => document.querySelector(`[data-routine-run="${id}"]`)!.textContent);
+    expect(bad).toMatch(/failed/i);
+    expect(good).toContain("Three new emails.");
+    expect(good).not.toMatch(/failed/i);
+    expect(sent).toContainEqual({ type: "markRoutineRunSeen", runId: "bad" });
+  });
+
+  it("warns about a routine that uses far more than usual, and slows it with one press", async () => {
+    answers["GET /api/routines/r1/forecast"] = () => ({ runsPerWeek: 168, perRunUsd: 0.02, weekUsd: 3.4, shareOfWeek: null, warnings: ["spike"], runCosts: {}, spentUsd: 2, usage: { week: { runs: 96, usd: 1.92, tokens: 1 }, month: { runs: 300, usd: 6, tokens: 1 } } });
+    await open({ routines: [hourly] });
+    expect(document.querySelector("[role=status]")!.textContent).toContain("Used far more today than it usually does.");
+    expect(text()).toContain("$1.92");
+    expect(text()).toContain("$6.00");
+    await press("Run less often");
+    expect(writes).toEqual([["PATCH /api/routines/r1", { schedule: { type: "interval", everyMinutes: 120, anchorAt: 1 } }]]);
+  });
+
+  it("shows a webhook's settings and its refused deliveries without what was in them", async () => {
+    const refused = { id: "a1", webhookId: "h1", receivedAt: now, outcome: "rejected" as const, statusCode: 400, reason: "Invalid JSON webhook body", preview: "PRIVATE-BODY" };
+    await open({ webhooks: [webhook], webhookAttempts: [refused] }, "Sales leads");
+    expect(text()).toContain("Refused: not valid JSON");
+    expect(text()).not.toContain("PRIVATE-BODY");
+    await type("Only accept these kinds · optional", "push, release");
+    await leave();
+    expect(writes).toEqual([["PATCH /api/webhooks/h1", { eventTypes: ["push", "release"] }]]);
+  });
+
+  it("says so when the routine is gone", async () => {
+    await open();
+    await act(async () => update({ type: "routineDeleted", routineId: "r1" }));
+    expect(text()).toBe("This routine was deleted.");
+  });
+});

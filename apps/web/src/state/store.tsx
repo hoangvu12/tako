@@ -466,8 +466,8 @@ export interface AppState {
   routines: Routine[];
   routineRuns: RoutineRun[];
   routinesLoadState: "loading" | "ready" | "error"; routineRunsSince: number | null; routinesMissing: DeviceName[];
-  /** The routine the bot panel opens next, and whether straight into its form. */
-  routinesFocus: { routineId?: string; edit?: boolean; nonce: number };
+  /** The routine the phone's bot page opens next. */
+  routinesFocus: { routineId?: string; nonce: number };
   webhooks: WebhookTrigger[];
   webhookAttempts: WebhookAttempt[];
   webhookIngress: WebhookIngressStatus | null;
@@ -561,7 +561,7 @@ export type Action =
   | { type: "sharedList"; gap: SharedListGap }
   | { type: "botsOrdered"; botIds: string[] }
   | { type: "sectionDeleted"; section: string; sections: string[] }
-  | { type: "openRoutine"; routineId: string; botId?: string; edit?: boolean }
+  | { type: "openRoutine"; routineId: string; botId?: string }
   | { type: "showChat" }
   | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number; missingDevices?: DeviceName[] }
   | { type: "routinesLoadFailed" } | { type: "routineRunsLoaded"; runs: RoutineRun[]; from?: number; to?: number }
@@ -905,10 +905,15 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "botQueues":
       return reconcileSnapshotQueues(replaceBotQueues(state, action.queues), state.bots);
     case "openRoutine": {
-      // a routine lives in its bot's panel: open it there, on the Details tab
-      const botId = action.botId ?? state.routines.find((routine) => routine.id === action.routineId)?.botId ?? state.webhooks.find((webhook) => webhook.id === action.routineId)?.botId;
-      if (!botId) return state;
-      const focused = { ...state, activeView: "chat" as const, routinesFocus: { routineId: action.routineId, edit: action.edit, nonce: state.routinesFocus.nonce + 1 } };
+      const { routineId } = action;
+      const routine = state.routines.find((one) => one.id === routineId) ?? state.webhooks.find((one) => one.id === routineId);
+      const botId = action.botId ?? routine?.botId;
+      if (!state.bots.some((bot) => bot.id === botId && !bot.hidden) || !botId) return state;
+      if (state.rightSide) {
+        const there = state.selectedId === botId ? state : reducer(state, { type: "select", id: botId });
+        return { ...reducer(there, { type: "openTab", tab: { kind: "routine", botId, routineId, name: routine?.name ?? "" } }), activeView: "chat", appSettingsOpen: false };
+      }
+      const focused = { ...state, activeView: "chat" as const, routinesFocus: { routineId, nonce: state.routinesFocus.nonce + 1 } };
       return reducer(focused, { type: "toggleSettings", open: true, section: "routines", botId });
     }
     case "showChat":

@@ -73,23 +73,21 @@ The final startup JSON includes the server `url`, `previewUrl`, `pepperId`,
    wait, or one more run of a routine) by name with when it fires and
    **Cancel**; Miso's never show under Pepper. With none of either it says
    "Routines are recurring tasks this bot runs on a schedule. Ask it in chat to
-   set one up." Clicking a routine row opens
-   it in place: when (and the next run), what to do, where it works, where
-   results go, what it uses, its last three runs (each opens the chat it worked
-   or reported in) and
-   **Run now**, **Edit**, **Delete**. Nothing slides or fades in.
-3. **Add a routine** opens the same small form at the end of the card: Name
-   (optional, filled from what to do), When (Every day, Every weekday, Every
-   week, Every hour, Once, with a time, day or date) and What to do. Save it,
-   then edit it in place, pause and resume it with the switch. **Run now**
-   creates one run whose result shows under Recent runs. For the agent-created
-   interval, compare `/api/routines` before and after a name-only edit:
-   `schedule.anchorAt` and `nextRunAt` must not shift, and a schedule the
-   picker cannot say stays exactly as it was.
-4. **Delete** asks once more in place (**Delete “name”** or Cancel) before the
-   routine goes.
-5. A chat's routine card opens that routine in its bot's panel; the card's
-   **Edit** opens it in its form.
+   set one up." Clicking a routine row opens it as a tab on the right side,
+   beside the chat; clicking it again brings the same tab to the front. On the
+   phone it opens as a page.
+3. In the tab, change **Runs**, the time, **Only between**, **Checks first** and
+   each row under **More**. A change is saved at once; one that fails says so in
+   its row. The name and what to do are saved with **Save**, and unsaved words
+   stay while another tab is in front. For the agent-created interval, compare
+   `/api/routines` before and after a name-only edit: `schedule.anchorAt` and
+   `nextRunAt` must not shift, and a schedule the picker cannot say stays
+   exactly as it was. **Run now** creates one run whose result shows under
+   Recent runs.
+4. **Delete** in the "…" menu asks once more in the tab's head, then the routine
+   goes and its tab closes.
+5. A chat's routine card, a failed reply's **Open routine** and the profile menu
+   open the same tab.
 6. The Computer panel's **Routines** tab (Advanced mode) shows the same list.
 7. A new bot's draft (New bot → Routines) uses the same form.
 8. Expand Pepper's threads. **dusk bot management** contains one **Fleet health

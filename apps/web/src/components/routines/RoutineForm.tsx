@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { isDone, plainWhen } from "@/lib/automations";
 import { cn } from "@/lib/cn";
@@ -6,7 +6,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import { StaysOff, useOff } from "../OfflineDevice";
 import { upperFirst } from "@/lib/lower-first";
 import { probeLine } from "@/lib/routine-display";
-import type { Routine, RoutineInput, RoutineProbe, RoutineRunOn } from "@/lib/routines";
+import type { Routine, RoutineInput, RoutineProbe } from "@/lib/routines";
 import { autoRoutineName, editedSchedule, newWhenDraft, scheduleFromDraft, whenDraftFor, type WhenDraft, type WhenPreset } from "@/lib/routine-when";
 import { imeComposing } from "@/lib/send-key";
 import { phoneApp } from "@/lib/store-app";
@@ -91,13 +91,10 @@ const WAKING = { start: "07:00", end: "23:00" };
 /** One routine's name, when and what, edited in place: a new one for `bot`, or `routine` as it is saved, with how exact
  * its time is, the hours an hourly one keeps, and an optional page, feed or price it checks before waking the bot.
  * Everything else a routine carries (where it runs, where results go, files) is kept as it is. */
-export function RoutineForm({ bot, routine, defaultRunOn, onDone, more, footerStart }: {
+export function RoutineForm({ bot, routine, onDone }: {
   bot: Bot;
   routine?: Routine;
-  defaultRunOn?: RoutineRunOn;
-  onDone: (saved?: Routine) => void;
-  more?: ReactNode;
-  footerStart?: ReactNode;
+  onDone: () => void;
 }) {
   const { dispatch } = useStore();
   const { request } = useBotEditor();
@@ -145,13 +142,13 @@ export function RoutineForm({ bot, routine, defaultRunOn, onDone, more, footerSt
     };
     const body: Partial<RoutineInput> = routine
       ? { name: named, prompt: what, ...(schedule ? { schedule } : {}), ...timed, ...watched, ...late, ...models, ...(schedule && !routine.enabled && isDone(routine) ? { enabled: true } : {}) }
-      : { name: named, prompt: what, botId: bot.id, enabled: true, schedule, ...timed, ...watched, ...late, ...models, ...(defaultRunOn ? { runOn: defaultRunOn } : {}) };
+      : { name: named, prompt: what, botId: bot.id, enabled: true, schedule, ...timed, ...watched, ...late, ...models };
     setSaving(true);
     setError("");
     try {
       const response = await request(routine ? `/api/routines/${routine.id}` : "/api/routines", { method: routine ? "PATCH" : "POST", body: JSON.stringify(body) });
       dispatch({ type: "routinePatched", routine: response.routine });
-      onDone(response.routine as Routine);
+      onDone();
     } catch (cause) {
       setError(friendlyError(cause));
       setSaving(false);
@@ -195,7 +192,7 @@ export function RoutineForm({ bot, routine, defaultRunOn, onDone, more, footerSt
           <div className="mt-1.5">
             <Segmented label={upperFirst(t("routines.timing.label"))} attr="routine-timing" compact value={timing} onChange={setTiming}
               options={[{ value: "exact", label: upperFirst(t("routines.timing.exact")) }, { value: "around", label: upperFirst(t("routines.timing.around")) }]} />
-            {timing === "around" && (routine?.runOn ?? defaultRunOn) === "cloud" && <p className="m-0 mt-1 text-[12px] leading-4 text-ink-secondary">{t("routines.timing.aroundHint")}</p>}
+            {timing === "around" && routine?.runOn === "cloud" && <p className="m-0 mt-1 text-[12px] leading-4 text-ink-secondary">{t("routines.timing.aroundHint")}</p>}
           </div>
         )}
         {when.preset === "hourly" && (
@@ -298,11 +295,9 @@ export function RoutineForm({ bot, routine, defaultRunOn, onDone, more, footerSt
           {watching && <p className="m-0 mt-1 text-[12px] leading-4 text-ink-secondary">{t("routines.probe.hint")}</p>}
         </div>
       )}
-      {more}
       {error && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error}</p>}
       </StaysOff>
       <div className="flex justify-end gap-1.5">
-        {footerStart && <div className="me-auto flex gap-1.5"><StaysOff>{footerStart}</StaysOff></div>}
         <button type="button" onClick={() => onDone()} className={buttonCls}>{upperFirst(t("common.cancel"))}</button>
         <StaysOff><button type="submit" disabled={saving || !prompt.trim()} className={primaryCls}>{upperFirst(t("common.save"))}</button></StaysOff>
       </div>
