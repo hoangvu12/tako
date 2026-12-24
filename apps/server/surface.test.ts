@@ -195,47 +195,25 @@ describe("resolveSurface", () => {
 });
 
 describe("surfacePrompt", () => {
-  it("names both surfaces and splits the work when both are mounted", () => {
+  it("names the computer, with web pages in that computer's own browser", () => {
     const text = surfacePrompt({ computer: "cloud", browser: true });
-    expect(text).toMatch(/Two surfaces are mounted/);
-    expect(text).toMatch(/Web tasks → the built-in browser/);
-    expect(text).toMatch(/Desktop apps, files and shell → the cloud computer tools/);
-    expect(text).toMatch(/Pick one surface for a task and stay on it/);
-    expect(text).toMatch(/if you need the user to sign in on the cloud computer, say so/);
-  });
-
-  it("names only the computer when it is the only surface", () => {
-    const text = surfacePrompt({ computer: "vm", browser: false });
-    expect(text).toMatch(/happens on the Local VM, web pages included/);
-    expect(text).toMatch(/no separate built-in browser/);
+    expect(text).toContain("Everything you do on screen happens on the cloud computer: web pages through agent_browser_*, in its own Chromium, everything else through desktop_observe and desktop_act.");
+    expect(text).toContain("If you need the user to sign in, tell them it is on the cloud computer.");
+    expect(text).toContain("The person can watch you work in the Computer tab beside this chat.");
     expect(text).toMatch(/say in one short sentence where you are working/);
-    expect(text).not.toMatch(/Two surfaces/);
-    expect(surfacePrompt({ computer: "local", browser: false })).toMatch(/tell them it is on this computer/);
   });
 
-  it("on the person's own computer, sends web work to a connected app first, then the bot's own browser, and their screen last", () => {
-    const beside = surfacePrompt({ computer: "local", browser: true });
-    expect(beside).toMatch(/Web tasks → the built-in browser/);
-    expect(beside).toContain("This computer is the person's own: their screen, their apps and the browsers they are signed in to.");
-    expect(beside).toContain("use, in this order: a connected app that does it, your built-in browser, a cloud computer if select_computer offers one.");
-    expect(beside).toContain("Use their own browser or screen only when the task needs their own signed-in session and nothing else works.");
-    expect(beside).toContain("Tako asks them once whether you may, at every approval level except Full access");
-    expect(beside).toContain("never mention DevTools, CDP, debugging ports, profiles, grants, binding, attaching, endpoints or drivers");
-    const alone = surfacePrompt({ computer: "local", browser: false });
-    expect(alone).not.toMatch(/web pages included/);
-    expect(alone).toContain("use, in this order: a connected app that does it, web search and fetching pages, a cloud computer if select_computer offers one.");
-    expect(alone).toContain("Use their own browser or screen only when the task needs their own signed-in session");
-    for (const text of [beside, alone]) {
-      expect(text).toContain("Your own shell and file tools, when you have them, already run on this computer");
-      expect(text).toContain("Never open Terminal, Command Prompt or PowerShell on the person's screen to type a command your own shell tool can run.");
-      expect(text).toContain("Only without a shell tool of your own do commands and files go through this computer tools.");
-    }
-    expect(beside).toContain("Desktop apps → this computer tools.");
-    expect(beside).not.toContain("files and shell → this computer tools");
-    expect(surfacePrompt({ computer: "vm", browser: true })).not.toContain("Your own shell and file tools, when you have them");
-    // Other computers are the bot's own: their wording is unchanged.
-    expect(surfacePrompt({ computer: "vm", browser: false })).not.toContain("the person's own");
-    expect(surfacePrompt({ computer: "cloud", browser: true })).not.toContain("the person's own");
+  it("calls the person's device by its name, and works in a tab of the browser they have open there", () => {
+    const text = surfacePrompt({ computer: "local", browser: true }, { device: "Studio PC" });
+    expect(text).toContain("Everything you do on screen happens on Studio PC: web pages through agent_browser_*, in a tab of your own in the browser the person has open there");
+    expect(text).toContain("tell them it is on Studio PC");
+    expect(text).not.toContain("this computer");
+  });
+
+  it("names only the computer when no separate browser is mounted", () => {
+    const text = surfacePrompt({ computer: "vm", browser: false });
+    expect(text).toContain("happens on the Local VM, web pages included, through its own browser.");
+    expect(text).not.toContain("agent_browser_");
   });
 
   it("names only the browser tab when it is the only surface", () => {
@@ -250,20 +228,15 @@ describe("surfacePrompt", () => {
     expect(text).not.toMatch(/happens on the cloud computer/);
   });
 
-  it("explains unavailable tools, and carries the pin line and the note", () => {
+  it("explains unavailable tools, and carries the note", () => {
     expect(surfacePrompt({ computer: null, browser: false })).toContain("No computer or built-in browser tools are mounted");
-    expect(surfacePrompt({ computer: "cloud", browser: false }, { pinned: "cloud" }))
-      .toContain("This conversation is pinned to the cloud computer; changing places requires");
     expect(surfacePrompt({ computer: null, browser: false }, { note: " NOTE." })).toBe(" NOTE.");
   });
 
-  it.each(["local", "vm", "cloud", "browser"] as const)("requires observed results on the actual %s tools", (place) => {
+  it.each(["local", "vm", "cloud", "browser"] as const)("keeps screen work on the actual %s tools", (place) => {
     const text = surfacePrompt({ computer: place === "browser" ? null : place, browser: place === "browser" });
-    expect(text).toContain("verify its result before claiming success");
-    expect(text).toContain("Announcing an action is not performing it");
-    expect(text).toContain("never act on a different computer or describe a host window as a VM");
-    expect(text).toContain("use Tako's mounted browser/computer tools first");
-    expect(text).toContain("Do not substitute the provider's own desktop");
+    expect(text).toContain("For screen and web work use these tools, not your engine's own desktop or browser tools");
+    expect(text).toContain("Never act on one computer in place of another or call it by another's name.");
   });
 
   it("has a bot with nothing mounted pick its computer through chat instead of requiring menu nudges", () => {
@@ -272,18 +245,12 @@ describe("surfacePrompt", () => {
     expect(text).not.toContain("ask the user to choose and connect a computer");
   });
 
-  it("keeps explicit destinations and uses a turn-bound switch when supported", () => {
-    const text = surfacePrompt({ computer: "local", browser: false }, { pinned: "local", canSelect: true });
-    expect(text).toContain("select the requested available place");
-    expect(text).toContain("changing places requires select_computer");
-    expect(text).not.toContain("ask the user to change where this conversation works");
-  });
-
-  it("sends the person to the settings that say where the bot works", () => {
-    const text = surfacePrompt({ computer: "cloud", browser: false }, { pinned: "cloud" });
-    expect(text).toContain("explain the mismatch and ask the user to change where this conversation works in your settings, under where you work");
-    expect(text).toContain("changing places requires the user's choice in your settings, under where you work, not a different tool name");
-    expect(text).not.toContain("computer selector");
+  it("moves to another computer through select_computer, and through the person's settings where it can't pick", () => {
+    const picks = surfacePrompt({ computer: "local", browser: false }, { device: "Studio PC", canSelect: true });
+    expect(picks).toContain("A request that names another computer does not move them: choose it with select_computer and end this turn on a pending result");
+    expect(picks).not.toContain("ask the user to change where this conversation works");
+    expect(surfacePrompt({ computer: "cloud", browser: false }))
+      .toContain("does not move them: say so and ask the user to change where this conversation works in your settings, under where you work");
   });
 
   it("tells a bot in a thread a bot opened to report back, not to wait for a person", () => {

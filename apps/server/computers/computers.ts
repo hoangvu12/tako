@@ -9,7 +9,7 @@ import { loadEnvironmentId } from "../environment.ts";
 import { createAutoComputer, probeBox, type Trouble } from "./auto-computer.ts";
 import { createE2bComputers, type SandboxPlan } from "./e2b-computers.ts";
 import { installKeyWithPassword } from "./ssh-password.ts";
-import { createComputerChoice } from "./computer-choice.ts";
+import { createComputerChoice, type ComputerChoiceDeps } from "./computer-choice.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import type { SharedDoc } from "../home/docs.ts";
 import type { HomeVault } from "../home/vault.ts";
@@ -93,6 +93,8 @@ export interface ComputersDeps {
   homeStore: Pick<SavedSecretStore, "adopt" | "find" | "list" | "remove">;
   home: HomeVault;
   store: Pick<Store, "bots" | "bot" | "tasks" | "patchBot" | "patchTask" | "appendMessage">;
+  /** The person's own devices. */
+  devices: ComputerChoiceDeps["devices"];
   movedAway(botId: string): boolean;
   language(): string | undefined;
   botChanged(bot: BotRecord): void;
@@ -218,7 +220,7 @@ export function startComputers(deps: ComputersDeps) {
     },
     hostsChanged: () => writeSshHosts(current()),
   });
-  const choice = createComputerChoice({ dataDir: deps.dataDir, computers: () => current().computers.map(wire) });
+  const choice = createComputerChoice({ dataDir: deps.dataDir, computers: () => current().computers.map(wire), devices: deps.devices });
   serveSshLogins(sshLogin);
   serveComputerHosts({
     async wake(computerId, botId) {

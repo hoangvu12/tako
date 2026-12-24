@@ -6396,7 +6396,7 @@ describe("harness HTTP API", () => {
       expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
       expect(await computerSection(bot.id)).toBeUndefined();
       const off = await turnPrompt(messagesPath);
-      for (const paragraph of ["isolated Cua sandbox", "assigned cloud computer", "This is a VPS", "user's computer"]) {
+      for (const paragraph of ["You have your own Linux desktop", "You have a Linux desktop", "one of the person's own computers"]) {
         expect(off).not.toContain(paragraph);
       }
       await api("POST", `/api/bots/${bot.id}/interrupt`, {});
