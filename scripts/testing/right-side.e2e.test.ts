@@ -240,7 +240,7 @@ describe.skipIf(!enabled)("the right side", () => {
     expect(await isThere("#bot-panel")).toBe(true);
     await press(PLUS);
     await shot("plus-1440-light");
-    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["design", "document"]);
+    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["design", "document", "tasks"]);
     expect(app.errors).toEqual([]);
   }, 120_000);
 
@@ -341,7 +341,7 @@ describe.skipIf(!enabled)("the right side", () => {
     await shot("wide-page-1440-light");
     await press(CLOSE);
     await press(PLUS);
-    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["file"]);
+    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["file", "tasks"]);
     await shot("plus-file-1440-light");
     await press("[data-side-offer=file]");
     expect((await tabs()).all).toEqual(["bot", "document", "file"]);
