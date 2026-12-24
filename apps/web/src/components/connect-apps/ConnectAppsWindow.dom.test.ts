@@ -128,7 +128,8 @@ const key = (target: Element, name: string) => act(async () => { target.dispatch
 const picker = (name: string) => dialog().querySelector<HTMLButtonElement>(`[role="combobox"][aria-label="${name}"]`)!;
 const choose = async (name: string, option: string) => {
   await act(async () => { picker(name).click(); });
-  const found = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === option)!;
+  const list = document.getElementById(picker(name).getAttribute("aria-controls")!)!;
+  const found = [...list.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === option)!;
   await act(async () => { found.click(); });
   await flush();
 };
@@ -588,9 +589,10 @@ describe("an app's accounts", () => {
       await choose("Account Pepper uses for Slack", "Home");
       expect(["Scout", "Pepper", "Basil"].map(uses)).toEqual(["Acme", "Home", "Acme"]);
       await choose(newBots, "Home");
-      await vi.waitFor(() => expect(picker(newBots).textContent).toBe("Home"));
+      await vi.waitFor(() => expect(home.choices.defaults).toEqual({ slack: "acc_2" }));
+      await flush();
+      expect(picker(newBots).textContent).toBe("Home");
       expect(["Scout", "Pepper", "Basil"].map(uses)).toEqual(["Acme", "Home", "Acme"]);
-      expect(home.choices.defaults).toEqual({ slack: "acc_2" });
     });
 
     it("moves a bot off an account that goes, and says so first", async () => {

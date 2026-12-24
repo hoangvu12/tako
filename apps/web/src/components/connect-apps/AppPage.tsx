@@ -2,7 +2,9 @@ import { useState, type ReactNode } from "react";
 
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
+import { useHome } from "@/lib/use-home";
 import type { LocaleKey } from "@/locales";
 import { tokenApp } from "../../../../../packages/shared/app-tokens";
 import { AppAbilities } from "./AppAbilities";
@@ -86,7 +88,10 @@ export function AppPage({ entry, apps, compact, ownCard }: {
       </div>
     );
   };
-  const bots = (service: string) => botsUsingService(state.bots, state.instances, service);
+  const device = useOtherDevice()?.id;
+  const home = useHome();
+  const nearBots = home === null ? state.bots.filter((bot) => bot.device?.id === device) : state.bots;
+  const bots = (service: string) => botsUsingService(nearBots, state.instances, service);
   const usedBy = listing && connections.isConnected(listing.id) ? bots(listing.id).map((bot) => bot.name) : [];
 
   return (
@@ -102,7 +107,7 @@ export function AppPage({ entry, apps, compact, ownCard }: {
         if (key === "own") return <div key={key}>{ownCard(entry, { tokenFirst })}</div>;
         if (key === "remote") {
           return vendor && vendorAccounts.length > 0 && vendor.auth !== "none"
-            ? <RemoteAccounts key={key} appId={vendor.id} name={entry.label} accounts={vendorAccounts} bots={state.bots.filter((bot) => !bot.hidden)} busy={remote.busy[vendor.id] === true}
+            ? <RemoteAccounts key={key} appId={vendor.id} name={entry.label} accounts={vendorAccounts} bots={nearBots.filter((bot) => !bot.hidden)} busy={remote.busy[vendor.id] === true}
               onReconnect={(server) => void remote.connect(vendor, { server })} onAdd={(account) => void remote.connect(vendor, { account })} onDisconnect={remote.disconnect} />
             : vendorAccounts.length > 0 ? <Group key={key} title={t("connectApps.accounts")}><ActionRow name={t("apps.connected")} hint={t("connectApps.remote.open", { name: entry.label })} /></Group>
               : <Group key={key}><RemoteConnect entry={entry} apps={apps} /></Group>;

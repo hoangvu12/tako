@@ -5,6 +5,7 @@ import { closeExternalPage } from "@/lib/app-links";
 import { clearSettledSignIn } from "@/lib/app-sign-in";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
 import { useMediaQuery } from "@/lib/use-media-query";
 import type { TokenAppId } from "../../../../../packages/shared/app-tokens";
@@ -37,8 +38,8 @@ const TOAST_MS = 5_000;
 const isServersPage = (page: ConnectAppsPage) => page.kind === "detail" && (page.id === MCP_SERVERS_ID || page.id === CUSTOM_MCP);
 const isListed = (entry: AppEntry) => entry.kind !== "custom";
 
-function listTitle(page: AppListPage): string {
-  if (page.kind === "home") return t("connectApps.yourApps");
+function listTitle(page: AppListPage, device?: string): string {
+  if (page.kind === "home") return device ? t("connectApps.yourAppsOn", { device }) : t("connectApps.yourApps");
   if (page.kind === "popular") return t("connectApps.popular");
   return page.kind === "all" ? t("connectApps.allApps") : t(CATEGORY_LABEL[page.category]);
 }
@@ -54,6 +55,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   onTemplates: () => void;
 }) {
   const { dispatch } = useStore();
+  const device = useOtherDevice()?.name;
   const compact = useMediaQuery(NARROW) || phoneApp();
   const { page, trail, view, nav, go, back } = useConnectAppsNav(requested, nonce, compact);
   const openServers = () => go({ kind: "detail", id: MCP_SERVERS_ID });
@@ -132,7 +134,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
 
   const pick = (next: AppListPage) => { setQuery(""); go(next); };
   const leaveFor = (action: Action) => { onClose(); dispatch(action); };
-  const title = searching ? t("connectApps.search.title") : compact && listPage.kind === "home" ? t("connectApps.section.apps") : listTitle(listPage);
+  const title = searching ? t("connectApps.search.title") : compact && !device && listPage.kind === "home" ? t("connectApps.section.apps") : listTitle(listPage, device);
   const pageTitle = page.kind === "detail" && compact ? (isServersPage(page) ? t("connectApps.mcp") : detail?.label ?? t("connectApps.title")) : title;
   const { phone, nativeBar, handleBack } = useConnectAppsPhoneBar(pageTitle, trail.length, back, onClose);
 

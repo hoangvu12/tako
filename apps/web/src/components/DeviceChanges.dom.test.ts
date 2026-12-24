@@ -350,14 +350,16 @@ it("turns off the weekly cap of an offline device's bot only", async () => {
 });
 
 it("lists the connected apps on whichever device a bot moves to, and only that device's email, also when it can't be read", async () => {
-  answers["GET /api/connectors/accounts"] = { accounts: [{ id: "acc_1", app: "slack", label: "Work", way: "sign-in", connectedAt: 1 }] };
+  const connected = (app: string) => ({ accounts: [{ id: app, app, label: "Work", way: "sign-in", connectedAt: 1 }] });
+  answers["GET /api/connectors/accounts?onDevice=laptop-c"] = connected("slack");
+  answers["GET /api/connectors/accounts?onDevice=server-a"] = connected("notion");
   answers["GET /api/email?onDevice=laptop-c"] = { state: "connected" };
   answers["GET /api/email?onDevice=server-a"] = "down";
   function Apps({ bot }: { bot: Bot }) { const { phase, apps } = useBotApps(bot); return createElement("p", null, `${phase}: ${apps.map((app) => app.label).join()}`); }
   await show(createElement(Apps, { bot: juniper }));
   expect(text()).toBe("ready: Email,Slack");
   await show(createElement(Apps, { bot: { ...juniper, device: SERVER } }));
-  expect(text()).toBe("ready: Slack");
+  expect(text()).toBe("ready: Notion");
 });
 
 it.each<[string, () => ReactNode, string]>([

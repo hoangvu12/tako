@@ -6063,6 +6063,7 @@
   "nativeUsage.banner.dismiss": "Dismiss usage warning",
   "connectApps.title": "Connect apps",
   "connectApps.yourApps": "Your apps",
+  "connectApps.yourAppsOn": "Your apps on {device}",
   "connectApps.popular": "Popular",
   "connectApps.allApps": "All apps",
   "connectApps.categories": "Categories",

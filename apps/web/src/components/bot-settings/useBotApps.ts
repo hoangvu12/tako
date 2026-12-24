@@ -77,7 +77,7 @@ export function botAppsFrom(
 
 export function useBotApps(bot: Bot): BotApps {
   const deviceId = bot.device?.id ?? THIS_DEVICE;
-  const connected = useConnectedApps();
+  const connected = useConnectedApps(deviceId);
   const [cards, setCards] = useState<ReadonlyMap<string, AppCard>>(new Map());
   const [mailbox, setMailbox] = useState<{ deviceId: string; email: EmailStatus } | null>(null);
   useEffect(() => {
