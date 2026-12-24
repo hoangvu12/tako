@@ -32,7 +32,7 @@ function read(text: string) {
   try { return windowRead.safeParse(JSON.parse(text)).data?.data; } catch { return undefined; }
 }
 
-/** What a bot reads of a window: a line per element, about a fifth of agent-desktop's JSON. */
+/** What a bot reads of a window: a line per element, about a quarter of agent-desktop's JSON. */
 export function windowInLines(answer: ToolResult): ToolResult {
   const [first, ...others] = answer.content;
   const window = first?.type === "text" ? read(first.text) : undefined;
