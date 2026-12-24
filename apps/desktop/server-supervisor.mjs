@@ -18,7 +18,6 @@ export function createServerSupervisor({
   let current = null;
   let readySince = null;
   let stopped = false;
-  let paused = false;
   let attempts = 0;
   let timer = null;
   let shutdownPromise = null;
@@ -33,7 +32,7 @@ export function createServerSupervisor({
   }
 
   function schedule() {
-    if (stopped || paused) return;
+    if (stopped) return;
     if (attempts === retryDelaysMs.length) {
       onExhausted();
       return;
@@ -42,7 +41,6 @@ export function createServerSupervisor({
     log(`server recovery attempt ${attempts}/${retryDelaysMs.length} in ${delay}ms`);
     timer = setTimeout(async () => {
       timer = null;
-      if (paused) return;
       let result;
       try {
         result = await restart();
@@ -51,7 +49,7 @@ export function createServerSupervisor({
         // A thrown start with a still-owned child is not permission to fork a sibling.
         result = { abort: current !== null };
       }
-      if (stopped || paused) return;
+      if (stopped) return;
       if (result?.proc && ready(result.proc)) return;
       if (result?.abort) onExhausted();
       else schedule();
@@ -70,21 +68,9 @@ export function createServerSupervisor({
       current = null;
       readySince = null;
       onUnavailable();
-      if (wasReady && !paused) { try { if (code === 0) onStopped(code); else onCrash(code); } catch {} }
+      if (wasReady) { try { if (code === 0) onStopped(code); else onCrash(code); } catch {} }
       if (wasReady) schedule();
     });
-  }
-
-  // Pause drops any queued retry and holds recovery until resume(); exits and onUnavailable still publish.
-  function pause() {
-    if (stopped) return;
-    paused = true;
-    clearTimeout(timer);
-    timer = null;
-  }
-
-  function resume() {
-    paused = false;
   }
 
   function shutdown() {
@@ -100,5 +86,5 @@ export function createServerSupervisor({
     return shutdownPromise;
   }
 
-  return { watch, ready, isCurrent, pause, resume, shutdown };
+  return { watch, ready, isCurrent, shutdown };
 }

@@ -25,7 +25,6 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
   ipcMain.handle("companion:state", () => ({ running: false, enabled: false, devices: [], bind: null, publicUrl: null }));
   ipcMain.handle("desktop:capabilities", () => createRequire(import.meta.url)("../apps/desktop/capabilities.cjs").desktopCapabilities({ platform: process.platform }));
   const chooseWorkspace = (id) => { calls.push({ kind: "switch", id }); saved = withActive(saved, id); };
-  ipcMain.handle("environments:state", () => ({ ...saved, localOrigin: new URL(url).origin, remote: false }));
   ipcMain.handle("workspaces:state", () => workspaceSummary(saved));
   ipcMain.handle("workspaces:menu", (event) => {
     const menu = Menu.buildFromTemplate(workspaceMenuTemplate(saved, {
