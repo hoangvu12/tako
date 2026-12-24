@@ -51,7 +51,7 @@ export function createSvgs(CK: CanvasKit, texts: Texts) {
       const bytesOf = (file: string) => (isBundled(file) ? drawingBytes(file) : readFileSync(join(folder, file)));
       const root = atTheOrigin(placed, placed.xInScreen, placed.yInScreen), { w, h } = root;
       const svg = createSvgCanvas(CK, { size: { w, h }, ids: id, drawUnder: (canvas, sheets) => drawScreen(CK, onlyWhatLiesUnder(CK, canvas, sheets), design, root, texts) });
-      const files = { ...texts.files, image: (file: string) => texts.files.image(file) && imageOfFile(file, imageSize(file)) };
+      const files = { ...texts.files, image: (file: string, width: number) => texts.files.image(file, width) && imageOfFile(file, imageSize(file)) };
       drawScreen(svg.CK, svg.canvas, design, root, {
         ...texts, files,
         draw(_, __, text) {
