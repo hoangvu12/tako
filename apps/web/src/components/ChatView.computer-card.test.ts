@@ -105,11 +105,17 @@ it("shows a bot's own browser only once the work has taken five seconds", async 
   expect(card()).toBeNull();
   await draw([step("s1", 100, { ok: true, ms: 900 }), step("s2", 8_200, {})]);
   expect(card()?.textContent).toContain("Using its browser");
-  const shown = card();
-  await draw([step("s1", 100, { ok: true, ms: 900 }), step("s2", 8_200, { ok: false, ms: 300 })]);
-  expect(card()).toBe(shown);
-  await draw([step("s1", 100, { ok: true, ms: 900 }), step("s2", 8_200, { ok: false, ms: 300 })], { busy: false, activity: "idle" });
+  await draw([step("s1", 100, { ok: true, ms: 900 }), step("s2", 8_200, { ok: true, ms: 300 })], { busy: false, activity: "idle" });
   expect(card()).toBeNull();
+});
+
+it("stays when the step it came for fails", async () => {
+  await draw([step("s1", 100, {})]);
+  await pass(6_000);
+  const shown = card();
+  expect(shown).not.toBeNull();
+  await draw([step("s1", 100, { ok: false, ms: 6_500 })]);
+  expect(card()).toBe(shown);
 });
 
 it("takes a picture after a step, five seconds apart at most, and none while the bot waits or the card is out of sight", async () => {
@@ -152,6 +158,11 @@ it("says it above the message box while the card is out of sight, with the same 
   act(() => [...pill()!.querySelectorAll("button")].at(-1)!.click());
   act(() => look(true));
   act(() => container.querySelector<HTMLElement>("[data-computer-stop]")!.click());
+  act(() => look(false));
+  await pass(1_000);
+  await draw(work, { busy: false, activity: "idle" });
+  await draw([...work, step("s2", 20_000, {})], { turnStartedAt: START + 20_000 });
+  expect(pill()).toBeNull();
   const stops = sent.filter((action) => action.type === "interrupt");
   expect(stops).toEqual([expect.objectContaining({ botId: "scout", threadId: "t" }), expect.objectContaining({ botId: "scout", threadId: "t" })]);
 });

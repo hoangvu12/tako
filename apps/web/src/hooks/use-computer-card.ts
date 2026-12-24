@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import type { SurfaceOpener } from "@/components/right-side/use-surface-opener";
 import { openWait } from "@/components/sidebar-preview";
@@ -73,8 +73,9 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
   const isOnOwnComputer = (using === null || (using === undefined && hadLogin)) && !askedForDevice && !leftDevice && !usedHere;
 
   const [failedAt, setFailedAt] = useState<string | null>(null);
-  const [seen, onSeen] = useState(true);
-  const seenLately = useLingering(seen, CHAT_FOLLOWS_MS);
+  const [outOfSight, setOutOfSight] = useState<number>();
+  const onSeen = useCallback((seen: boolean) => setOutOfSight(seen ? undefined : startedAt), [startedAt]);
+  const seenLately = useLingering(outOfSight !== startedAt, CHAT_FOLLOWS_MS);
 
   const change = `${newest?.id}:${newest?.tool?.ok}`;
   const device = using ?? (leftDevice ? null : (hadLogin && usedHere) || (allowed && (stepRuns || hadLogin) ? allowed.card!.computer! : null));
