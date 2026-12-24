@@ -72,7 +72,7 @@ it("takes an app's own fields and key in the card, for the account the bot named
 
 it("a card for IMAP leads to Tako's own Email, which took its place", async () => {
   await show("imap", "IMAP");
-  expect(host.textContent).toContain("Tako's own Email does this now");
+  expect(host.textContent).toContain("New mailboxes connect in Tako's own Email");
   await press("Open Email");
   expect(connectAppsState()).toMatchObject({ open: true, page: { kind: "detail", id: "email" } });
 });

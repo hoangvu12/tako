@@ -121,6 +121,7 @@ const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const shownText = (element: Element) => [...element.querySelectorAll("span:not([aria-hidden])")].map((span) => span.textContent).join("") || element.textContent;
 const button = (name: string, within: ParentNode = dialog()) => [...within.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.textContent?.trim() === name || element.getAttribute("aria-label") === name || shownText(element) === name);
 const titles = () => [...dialog().querySelectorAll("section h3")].map((heading) => heading.textContent);
+const headings = () => [...dialog().querySelectorAll("h1, h2")].map((heading) => heading.textContent);
 const appRow = (id: string) => dialog().querySelector<HTMLElement>(`[data-app-row="${id}"]`)!;
 const listedApps = () => [...dialog().querySelectorAll<HTMLElement>("[data-app-row]")].map((row) => row.dataset.appRow);
 const sideItem = (name: string) => [...dialog().querySelectorAll<HTMLButtonElement>("nav button")].find((item) => item.querySelector("span")?.textContent === name)!;
@@ -641,7 +642,7 @@ describe("IMAP, which Tako's own Email took the place of", () => {
     expect(listedApps()[0]).toBe("email");
     expect(listedApps()).not.toContain("imap");
     await open({ kind: "detail", id: "imap" });
-    expect(dialog().querySelector("[data-app-page='email']")).not.toBeNull();
+    expect(headings()).toContain("Email");
   });
 
   it("stays among your apps once connected, and its page leads to Email and out, not to more of it", async () => {
@@ -649,12 +650,12 @@ describe("IMAP, which Tako's own Email took the place of", () => {
     await open({ kind: "home" });
     expect(appRow("imap").textContent).toContain("Shop mail");
     await press("Open IMAP");
-    expect(dialog().textContent).toContain("Tako's own Email does this now");
+    expect(dialog().textContent).toContain("This connection keeps working until you disconnect it.");
     expect(dialog().textContent).not.toContain("Add another account");
     await press("Disconnect Shop mail from IMAP");
     await press("Disconnect Shop mail from IMAP");
     expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_imap", body: {} }]);
-    expect(dialog().querySelector("[data-app-page='email']"), "gone from the list, so its place is Email's").not.toBeNull();
+    expect(headings(), "gone from the list, so its place is Email's").toContain("Email");
   });
 
   it("sends a person whose IMAP password ran out to Email, not to another try", async () => {
@@ -662,7 +663,11 @@ describe("IMAP, which Tako's own Email took the place of", () => {
     await open({ kind: "detail", id: "imap" });
     expect(button("Sign in again to IMAP as Shop mail")).toBeUndefined();
     await press("Open Email");
-    expect(dialog().querySelector("[data-app-page='email']")).not.toBeNull();
+    expect(headings()).toContain("Email");
+    await open({ kind: "home" });
+    expect(appRow("imap").textContent).not.toContain("Sign in again");
+    await press("Open Email, IMAP");
+    expect(headings()).toContain("Email");
   });
 });
 

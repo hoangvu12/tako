@@ -187,13 +187,14 @@ describe("connecting apps", () => {
   it("a bot is sent to Tako's own Email instead of IMAP, unless the person has IMAP connected", async () => {
     const without = world();
     const imap = { app: "imap", action: "find_message" };
-    for (const [tool, args] of [["find_app_actions", { query: "message", app: "imap" }], ["run_app_action", { ...imap, input: {} }], ["connect_apps", { apps: [{ app: "imap" }] }]] as const) {
+    for (const [tool, args] of [["find_app_actions", { query: "message", app: "imap" }], ["read_app_action", imap], ["run_app_action", { ...imap, input: {} }], ["connect_apps", { apps: [{ app: "imap" }] }]] as const) {
       expect(await without.call(tool, args), tool).toMatchObject({ failed: true, text: expect.stringContaining("credential_id email") });
     }
     expect((await without.call("find_app_actions", { query: "find message" })).text).not.toContain('"imap"');
     expect(without.cards()).toEqual([]);
     const connected = world({ accounts: [account("i1", "imap")] });
     expect(JSON.parse((await connected.call("find_app_actions", { query: "find message" })).text)[0]).toMatchObject({ app: "imap", connected: true });
+    expect(JSON.parse((await connected.call("read_app_action", imap)).text)).toMatchObject(imap);
     expect(await connected.call("run_app_action", { ...imap, input: {} })).toMatchObject({ failed: false });
     expect((await connected.call("connect_apps", { apps: [{ app: "imap" }] })).text).toBe("Already connected: IMAP.");
     expect(await connected.call("connect_apps", { apps: [{ app: "imap", name: "Work" }] })).toMatchObject({ failed: true });

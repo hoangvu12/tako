@@ -12,7 +12,7 @@ import { useMcpServers } from "@/lib/mcp-servers";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
 import { tokenApp, type TokenAppId } from "../../../../../packages/shared/app-tokens";
-import type { AppListing } from "../../../../../packages/shared/connected-apps";
+import { REPLACED_BY_EMAIL, type AppListing } from "../../../../../packages/shared/connected-apps";
 import type { DirectoryApp } from "../../../../../packages/shared/connector-directory";
 import type { OnePasswordStatus } from "../../../../../packages/shared/logins";
 import type { PillAction, RowState } from "./AppRow";
@@ -241,7 +241,7 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
     const { account } = phase;
     return () => {
       if (account.way === "sign-in" && connectsInOneClick(listing)) connections.signIn({ app: listing.id, replaces: account.id });
-      open(entry.id);
+      open(REPLACED_BY_EMAIL.has(entry.id) ? EMAIL : entry.id);
     };
   };
 
@@ -266,7 +266,9 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
     const vendor = vendorOf(entry);
     if (vendor && remote.busy[vendor.id]) return waiting(entry, () => remote.cancel(vendor.id));
     const again = againOf(entry);
-    if (again) return { hint: t("connectApps.signInRanOut"), tone: "warn", action: { label: t("connectApps.signInAgain"), "data-again": "", "aria-label": t("connectApps.signInAgain.aria", { name: entry.label }), onClick: again } };
+    if (again) return { hint: t("connectApps.signInRanOut"), tone: "warn", action: { ...(REPLACED_BY_EMAIL.has(entry.id)
+      ? { label: t("connectApps.replaced.open"), "aria-label": `${t("connectApps.replaced.open")}, ${entry.label}` }
+      : { label: t("connectApps.signInAgain"), "aria-label": t("connectApps.signInAgain.aria", { name: entry.label }) }), "data-again": "", onClick: again } };
     if (connection(entry) === "connected") return connectedState(entry);
     const connect = () => startConnect(entry);
     const lead = waysOf(entry)[0];

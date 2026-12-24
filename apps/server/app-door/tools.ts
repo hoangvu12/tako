@@ -88,6 +88,7 @@ export function createAppTools(deps: AppToolsDeps) {
     const app = door.listingOf(id), action = door.actionOf(id, name);
     if (!app || !action) return refused(`Tako has no action "${name}" in "${id}". Look for it with find_app_actions; names are exact.`);
     if (!door.open(bot, app)(action)) return refused(appRefusal(bot, app)?.text ?? `${bot.name} may not use "${action.label}" in ${app.label}. The person can allow it in the bot's Access settings.`);
+    if (REPLACED_BY_EMAIL.has(id) && !(await connected()).some((account) => account.app === id)) return refused(USE_EMAIL);
     if (field) {
       const choices = await door.choices(turn, requestOf(args), field, word(args.search) || undefined);
       return typeof choices === "string" ? refused(choices) : said(recordsText(app.label, JSON.stringify(choices)));

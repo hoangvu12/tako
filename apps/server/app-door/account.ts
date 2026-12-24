@@ -7,7 +7,7 @@ export type AccountPick =
 
 export const needsNoAccount = (app: AppListing): boolean => app.ways.every((way) => way.kind === "none");
 
-export const USE_EMAIL = "Tako's own Email does this now, on any mail host. Call request_credential with credential_id email to show the person a card for their mailbox.";
+export const USE_EMAIL = "Mailboxes connect through Tako's own Email now, on any mail host. Call request_credential with credential_id email to show the person a card for theirs.";
 
 const nameOf = (account: ConnectedAccount): string => account.identity && account.identity !== account.label ? `${account.label} (${account.identity})` : account.label;
 
