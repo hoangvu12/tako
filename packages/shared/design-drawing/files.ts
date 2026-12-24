@@ -24,6 +24,16 @@ export interface DrawingFiles {
   close(): void;
 }
 
+/** CanvasKit unpacks an image without multiplying its colors by their opacity, and its see-through edges turn grey as it shrinks. */
+function multipliedByOpacity(CK: CanvasKit, image: Image): Image | null {
+  const own = image.getImageInfo();
+  if (own.alphaType !== CK.AlphaType.Unpremul) return image;
+  const info = { width: own.width, height: own.height, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Premul, colorSpace: CK.ColorSpace.SRGB };
+  const pixels = image.readPixels(0, 0, info) as Uint8Array;
+  image.delete();
+  return CK.MakeImage(info, pixels, 4 * info.width);
+}
+
 export function createFiles(CK: CanvasKit): DrawingFiles {
   const fonts = CK.TypefaceFontProvider.Make();
   const registered = new Set<string>();
@@ -44,7 +54,7 @@ export function createFiles(CK: CanvasKit): DrawingFiles {
         registered.add(file);
         return;
       }
-      const image = CK.MakeImageFromEncoded(bytes);
+      const unpacked = CK.MakeImageFromEncoded(bytes), image = unpacked && multipliedByOpacity(CK, unpacked);
       if (!image) throw new Error(`${file} can't be drawn.`);
       images.set(file, image);
     },
