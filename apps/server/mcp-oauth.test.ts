@@ -704,7 +704,7 @@ describe("McpOAuthManager with a failing onSettled", () => {
 });
 
 describe("McpOAuthManager callback page", () => {
-  it("shows a browser the script-free pixel page with the same words", async () => {
+  it("shows a browser a script-free page with the same words", async () => {
     await setup({});
     manager = new McpOAuthManager({ file: join(dir, "mcp-oauth.json") });
     const started = await manager.start("docs", mcp.url);
@@ -712,8 +712,9 @@ describe("McpOAuthManager callback page", () => {
     expect(page.status).toBe(200);
     expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(page.headers.get("content-security-policy")).toContain("default-src 'none'");
+    expect(page.headers.get("content-security-policy"), "the page's own font").toContain("font-src data:");
     const html = await page.text();
-    expect(html).toContain("<h1>you&#39;re signed in!</h1>");
+    expect(html).toContain("<h1>You're signed in</h1>");
     expect(html).toContain("Signed in. You can close this tab and return to Tako.");
     expect(html).not.toMatch(/<script\b/i);
   });

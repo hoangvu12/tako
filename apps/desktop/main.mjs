@@ -39,7 +39,7 @@ import { packageUrlFromCommandLine, packageUrlFromDeepLink } from "./package-lin
 import { chatLinkFrom, chatLinkFromCommandLine } from "./chat-link.mjs"; import { installDesktopNotifications } from "./desktop-notifications.mjs";
 import { FRAME_BY_DEFAULT, widenedBounds, windowBackground, windowChromeOptions } from "./window-chrome.mjs";
 import { createAllWindowsClosedQuit } from "./window-all-closed.mjs";
-import { createStartupScreen, expectedLoadMs, rememberLoad, startupDark } from "./startup-screen.mjs";
+import { createStartupScreen, expectedLoadMs, readStartupTheme, rememberLoad, startupDark } from "./startup-screen.mjs";
 import { createStartupTrace } from "./startup-trace.mjs";
 import { devUserDataDir } from "./dev-defaults.mjs";
 import { createDevServerChild, devOwnServerWanted, devServerConflictMessage, watchServerSource } from "./dev-server-child.mjs"; import { desktopLogDir } from "./dev-log-dir.mjs";
@@ -582,7 +582,7 @@ function showsLocalPage(win) {
 function serverFailurePage(win, { starting = false } = {}) {
   if (!win || win.isDestroyed()) return;
   serverUnavailableWindows.add(win);
-  void win.loadURL(buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, starting })).catch(() => {});
+  void win.loadURL(buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, starting, dark: appIsDark() })).catch(() => {});
 }
 
 /** Try again on the failure page: the server starts once more in this same app; the page comes back if it fails again. */
@@ -938,7 +938,7 @@ function openDesktopViewer(owner, rawUrl, rawTitle, contextId) {
     }
   });
   notifyDesktopViewer(true);
-  loadWithOneRetry(viewer, url.toString(), desktopViewerErrorPage, (line) => slog(`desktop viewer: ${line}`));
+  loadWithOneRetry(viewer, url.toString(), (retryUrl) => desktopViewerErrorPage(retryUrl, appIsDark()), (line) => slog(`desktop viewer: ${line}`));
   return true;
 }
 
@@ -1532,7 +1532,7 @@ function createWindow() {
     const shown = win.webContents.getURL();
     if (shown.startsWith("data:")) return;
     slog(`main window page ${details.reason}; showing the reopen page`);
-    void win.loadURL(windowCrashedPage(shown || rendererOrigin())).catch(() => {});
+    void win.loadURL(windowCrashedPage(shown || rendererOrigin(), appIsDark())).catch(() => {});
   });
   win.webContents.on("will-redirect", guardNavigation);
   // No page may embed the local server, or any saved server, in this preload-bearing window.
@@ -1690,11 +1690,11 @@ function createWindow() {
   const remote = activeRemote(environmentsState);
   if (!serverReady && (desktopRemoteAccess || (app.isPackaged && !remote))) serverUnavailableWindows.add(win);
   if (desktopRemoteAccess) {
-    win.loadURL(serverReady ? `http://127.0.0.1:${SERVER_PORT}` : buildErrorPage({ reason: serverFailure, logDir: LOG_DIR }));
+    win.loadURL(serverReady ? `http://127.0.0.1:${SERVER_PORT}` : buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, dark: appIsDark() }));
   } else if (remote) {
     void localUiReady.then(() => win.loadURL(remote.origin)).catch(() => {});
   } else if (app.isPackaged) {
-    win.loadURL(serverReady ? `http://127.0.0.1:${SERVER_PORT}` : buildErrorPage({ reason: serverFailure, logDir: LOG_DIR }));
+    win.loadURL(serverReady ? `http://127.0.0.1:${SERVER_PORT}` : buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, dark: appIsDark() }));
   } else {
     win.loadURL(DEV_URL);
   }
@@ -1757,8 +1757,8 @@ ipcMain.handle("desktop:reveal-file", localOnly("desktop:reveal-file", async (_e
 ipcMain.handle("desktop:open-html", localOnly("desktop:open-html", (_event, source, name) => openHtmlCopy(source, name, { dir: path.join(app.getPath("userData"), "open-html"), open: (file) => shell.openPath(file) })));
 ipcMain.handle("desktop:open-logs", localOnly("desktop:open-logs", () => openLogsFolder(LOG_DIR, { open: (folder) => shell.openPath(folder) })));
 const startupThemeFile = () => path.join(app.getPath("userData"), "startup-theme.json");
-function readStartupTheme() {
-  try { return JSON.parse(fs.readFileSync(startupThemeFile(), "utf8")); } catch { return null; }
+function appIsDark() {
+  return startupDark({ systemDark: nativeTheme.shouldUseDarkColors, saved: readStartupTheme(startupThemeFile()) });
 }
 let startupThemeSaved = null;
 function rememberStartupTheme(light) {
@@ -2260,7 +2260,7 @@ app.whenReady().then(async () => {
     isHidden: () => desktopTray?.isHidden() ?? false,
     onShow: (win) => desktopTray?.windowShown(win),
     onFinished: () => { startupScreen = null; },
-    dark: startupDark({ systemDark: nativeTheme.shouldUseDarkColors, saved: readStartupTheme() }),
+    dark: appIsDark(),
     expectedMs: expectedLoadMs(readStartupLoads()),
     onLoaded: rememberStartupLoad,
   });

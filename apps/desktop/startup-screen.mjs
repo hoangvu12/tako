@@ -102,6 +102,10 @@ export function startupFailureWords(error) {
   return PLAIN_STARTUP.test(text) && !/\b[A-Z]{4,}\b|Error\b|\bcode\b/.test(text) ? text : STARTUP_TRY_AGAIN;
 }
 
+export function readStartupTheme(file) {
+  try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; }
+}
+
 /**
  * Light or dark for the card. `saved` is the last skin the app wore and whether the system was dark then:
  * a skin that matched the system then follows the system now, one that went against it was picked on purpose.
