@@ -75,8 +75,16 @@ class EdgePage implements ExtensionsPage {
       }
       // Edge shows three buttons side by side in Developer mode; the first loads a folder.
       const beside = (one: DesktopElement, other: DesktopElement | undefined) => one.path.join("/") === other?.path.join("/");
-      return (await this.#buttons()).find((button, index, all) => beside(button, all[index + 1]) && beside(button, all[index + 2])) ?? null;
+      const found = (await this.#buttons()).find((button, index, all) => beside(button, all[index + 1]) && beside(button, all[index + 2]));
+      if (!found) await this.#clearSearch();
+      return found ?? null;
     });
+  }
+
+  /** Edge's page takes the keyboard into its search field, and hides those buttons while it searches. */
+  async #clearSearch(): Promise<void> {
+    const typed = (await this.#desktop.find(this.#window, "--role", "textfield")).find(({ path, value }) => value && path.some((step) => step.startsWith("document")));
+    if (typed) await this.#desktop.setValue(typed.ref_id!, "");
   }
 
   async #isThere(): Promise<boolean> {
