@@ -43,7 +43,7 @@ export async function interactions(page: Page, seed: { bigBotId: string; otherBo
     await page.evaluate(`new Promise(resolve => { const b=window.__bench; b.reset(); b.recording=true; function tick(){ performance.mark('bench-frame'); if(b.recording) requestAnimationFrame(tick); resolve(true) } requestAnimationFrame(tick) })`);
     await action();
     if (tail) await sleep(tail);
-    const counters = await page.evaluate<object>(`new Promise(resolve => requestAnimationFrame(() => { const b=window.__bench; b.recording=false; resolve({commits:b.commits, components:b.renderedTotal, renders:b.renders, mounts:b.mounts, self:b.selfMs, probe:b.probeMs}) }))`);
+    const counters = await page.evaluate<object>(`new Promise(resolve => requestAnimationFrame(() => { const b=window.__bench; b.recording=false; resolve({rows:document.querySelectorAll('[data-mid]').length, nodes:document.querySelectorAll('[role=log] *').length, commits:b.commits, components:b.renderedTotal, renders:b.renders, mounts:b.mounts, self:b.selfMs, probe:b.probeMs}) }))`);
     await page.send("Tracing.end");
     await complete;
     off(); stop();

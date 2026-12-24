@@ -1,7 +1,7 @@
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OnBotDevice } from "@/components/OnBotDevice";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { AnimatePresence } from "motion/react";
 import { openBot, StoreProvider, useStore } from "@/state/store";
@@ -258,7 +258,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     <EgressFallbackNotice />
   </>;
   return (
-    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={{ ...pastLights, "--beside-sidebar": `${minWidthBesideSidebar(sideOpen)}px` } as CSSProperties}>
+    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={pastLights}>
       <WindowFrameBar />
       {!framed && <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>}
       <div className="relative flex min-h-0 flex-1">
@@ -280,6 +280,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       {framed && strips}
       <div className={framed ? "relative flex min-h-0 flex-1" : "contents"}>
       <Sidebar
+        beside={minWidthBesideSidebar(sideOpen)}
         open={drawerOpen}
         onClose={() => {
           setDrawerOpen(false);

@@ -59,6 +59,7 @@ import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
 import { SidebarMoreUnreads } from "./SidebarMoreUnreads";
 import { onOpenTemplates } from "./SidebarTemplates";
 import { PHONE_TOP_BUTTON, SIMPLE_CORNER_BUTTON, SIMPLE_ROW_FOCUS, SIMPLE_TOP_BUTTON, SIMPLE_TOP_TOGGLE, SidebarSearchPill, SidebarSearchToggle } from "./SidebarSimpleTop"; import { SidebarSyncing } from "./SidebarSyncing";
+import { minWidthBesideSidebar } from "@/lib/column-widths";
 import { isSidebarToggle } from "@/lib/keyboard-shortcuts";
 import { SidebarRailSeparator, SimpleRailFooter } from "./SidebarSimpleRail";
 import { SidebarArchivedSection } from "./SidebarArchived";
@@ -447,7 +448,8 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   );
 });
 
-export function Sidebar({ open, onClose }: {
+export function Sidebar({ open, onClose, beside = minWidthBesideSidebar(false) }: {
+  beside?: number;
   open: boolean;
   onClose: () => void;
 }) {
@@ -767,7 +769,7 @@ export function Sidebar({ open, onClose }: {
         // The phone's list covers the whole screen: choosing the bot that is already open has to dismiss it too.
         if (phone && open && event.target instanceof Element && !(event.target instanceof HTMLInputElement) && event.target.closest("[data-sidebar-bot-row], [data-sidebar-hero]")) onClose();
       }}
-      style={{ ...drawer.props?.style, ["--sidebar-width" as string]: `${sizing.width}px` } as MotionStyle}
+      style={{ ...drawer.props?.style, ["--beside-sidebar" as string]: `${beside}px`, ["--sidebar-width" as string]: `${sizing.width}px` } as MotionStyle}
       className={cn(
         "relative flex h-full shrink-0 flex-col border-r-[0.5px] border-transparent bg-panel",
         sizing.resizing && !sizing.snapping ? "transition-none" : "transition-[width] duration-[calc(500ms*var(--motion-scale,1))] ease-(--dusk-spring-soft) motion-reduce:transition-none",
