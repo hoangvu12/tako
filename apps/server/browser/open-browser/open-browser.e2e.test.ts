@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, ut
 import { createServer, get, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
@@ -36,6 +37,7 @@ let desk: LinkedServer;
 let chrome: PipeChrome;
 let site: Server;
 let origin: string;
+let ticks = 0;
 const sent: Sent[] = [];
 const addresses = () => join(desk.dataDir, "browser-extension", "addresses");
 
@@ -61,6 +63,7 @@ async function answerSite(): Promise<void> {
     }
     const { pathname, searchParams } = new URL(req.url!, origin);
     const to = searchParams.get("to");
+    if (pathname === "/tick") return void res.end(String(++ticks));
     if (pathname === "/redirect") return void res.writeHead(302, { location: to! }).end();
     const page = pathname === "/frame" ? `<title>Frame</title><iframe src="${to}"></iframe>` : pathname === "/opener" ? `<title>Opener</title><button onclick="open('${to}')">Open</button>` : PAGES[pathname];
     res.writeHead(page ? 200 : 404, { "content-type": "text/html; charset=utf-8" }).end(page);
@@ -122,7 +125,8 @@ async function afterTheYes<T extends { text: string }>(bot: Bot, call: Promise<T
   return call;
 }
 
-const tabs = async () => ((await chrome.send("Target.getTargets")).targetInfos as Array<{ type: string; url: string; attached: boolean }>).filter(({ type, url }) => type === "page" && url !== "about:blank");
+const tabs = async () => ((await chrome.send("Target.getTargets")).targetInfos as Array<{ targetId: string; type: string; url: string; attached: boolean }>).filter(({ type, url }) => type === "page" && url !== "about:blank");
+const ticksIn = async (ms: number) => { const before = ticks; await sleep(ms); return ticks - before; };
 const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop"), "pressed");
 
 /** What a live view of the chat's tab shows until `enough`. */
@@ -301,5 +305,34 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     expect(await next.use("restart_browser")).toEqual({ failed: false, text: "Your tabs in the person's browser are closed." });
     expect(await next.use("open", { url: `${origin}/form` })).toMatchObject({ failed: false });
     await next.end();
+  });
+
+  it("leaves no script of its own going after a Stop, and a form in another tab as it was", async () => {
+    const bot = await botOnDesk("Uma");
+    const tick = { script: "setInterval(() => fetch('/tick'), 50); 'ticking'" };
+    const tabWith = (list: string, page: string) => /\bt\d+\b/.exec(list.split("\n").find((line) => line.includes(page))!)![0];
+    const { use, end } = await startTurn(bot, "Fill in the form and count");
+    await afterTheYes(bot, use("open", { url: `${origin}/form` }));
+    await use("fill", { selector: "[name=name]", text: "Half done" });
+    await use("tab_new", { url: `${origin}/alert` });
+    expect((await use("eval", tick)).text).toContain("ticking");
+    expect(await ticksIn(2_000)).toBeGreaterThan(0);
+    const waiting = use("wait_for_text", { text: "never there" });
+    setTimeout(pressStop, 1_000);
+    await waiting;
+    await soon(() => ticksIn(2_000)).toEqual(0);
+    await end();
+
+    const next = await startTurn(bot, "Count once more");
+    const list = (await afterTheYes(bot, next.use("tab_list"))).text;
+    await next.use("tab_switch", { tab: tabWith(list, "/alert") });
+    expect((await next.use("eval", tick)).text).toContain("ticking");
+    await next.use("tab_switch", { tab: tabWith(list, "/form") });
+    expect((await next.use("eval", { script: "document.querySelector('[name=name]').value" })).text).toContain("Half done");
+    const { targetId } = (await tabs()).find(({ url }) => url === `${origin}/alert`)!;
+    await chrome.send("Target.activateTarget", { targetId });
+    expect(await ticksIn(2_000)).toBeGreaterThan(0);
+    await next.end();
+    await soon(() => ticksIn(2_000)).toEqual(0);
   });
 });

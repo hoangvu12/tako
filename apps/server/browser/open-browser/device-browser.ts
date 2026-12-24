@@ -14,7 +14,9 @@ import { inWords, type DesktopAnswer } from "../../computers/device-control/desk
 import type { WebAddresses } from "../../device-link/route.ts";
 import { augmentedPath } from "../../env-path.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
+import { isPointNameScript } from "../../purchase-gate.ts";
 import { BATCH_TOOL, RESTART_TOOL } from "../tools.ts";
+import { agentBrowserArguments } from "../agent-browser-args.ts";
 import { agentBrowserProgram } from "../agent-browser-program.ts";
 import { REFUSAL_TEXT } from "../egress/policy.ts";
 import type { PersonsDesktop } from "../extension-setup/extension-setup.ts";
@@ -26,6 +28,8 @@ const CONNECT_MS = 5_000;
 const CLOSE_MS = 5_000;
 const NEW_ADDRESSES_MS = 1_000;
 const CLOSE_TOOL = "agent_browser_close";
+const SCRIPT_TOOL = "agent_browser_eval";
+const LAST_LINE_OF_BOTS_SCRIPT = "//tako: a bot's script";
 const OPENS_A_TAB = new Set(["agent_browser_open", "agent_browser_tab_new", BATCH_TOOL]);
 
 const EDGE_ASKS = 'When Edge starts, it may ask the person to turn off developer mode. Tell them now to choose "Not now": "Turn off" switches off Tako\'s extension, and you can\'t work in their browser without it.';
@@ -41,6 +45,11 @@ interface Engine { spec: BrowserSpawnSpec; tabs: Cdp }
 interface Work { chat: string; session: string; engine: Promise<Engine>; began: boolean; news: ReturnType<typeof newsOf> }
 
 const shortHash = (text: string, length: number) => createHash("sha256").update(text).digest("hex").slice(0, length);
+
+function asBotsScript(args: Record<string, unknown>): Record<string, unknown> {
+  const asked = agentBrowserArguments(SCRIPT_TOOL, args);
+  return typeof asked.script !== "string" || isPointNameScript(asked.script) ? asked : { ...asked, script: `${asked.script}\n${LAST_LINE_OF_BOTS_SCRIPT}` };
+}
 
 /** What happened in a chat's tabs, for the chat's next answer. */
 function newsOf() {
@@ -121,7 +130,7 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
     await prepareBrowserSessionState(program.binaryPath, work.session, { env: spec.env, persistent: false });
     const tabs = await connectCdp(address, CONNECT_MS, {
       event: (event) => {
-        if (event.method === "Tako.stopped") tellStopped([work.chat]);
+        if (event.method === "Tako.stopped" && works.get(work.session) === work) tellStopped([work.chat]);
         work.news.hear(event);
       },
       closed: () => void letGo(work),
@@ -145,21 +154,22 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
     return work;
   }
 
-  async function end({ session, engine }: Work): Promise<void> {
+  async function end({ session, engine }: Work, stopped: boolean): Promise<void> {
     const started = await engine.catch(() => null);
     if (!started) return;
+    if (stopped) await started.tabs.send("Tako.stop").catch(() => undefined);
     await started.tabs.send("Browser.close").catch(() => undefined);
     await closeEngine(session, started.spec);
     await runtime.close(session);
   }
 
-  async function letGo(work: Work | undefined): Promise<void> {
+  async function letGo(work: Work | undefined, stopped = false): Promise<void> {
     if (!work || works.get(work.session) !== work) return;
     const { session } = work;
     works.delete(session);
     browserOf.delete(work.chat);
     live.closeForSession(session);
-    const gone = end(work);
+    const gone = end(work, stopped);
     lettingGo.set(session, gone);
     await gone;
     if (lettingGo.get(session) === gone) lettingGo.delete(session);
@@ -188,7 +198,7 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
     work.began = true;
     await keepFromTako(engine).catch(nothingRan);
     const keeping = setInterval(() => { keepFromTako(engine).catch(() => {}); }, NEW_ADDRESSES_MS);
-    const answer = await runtime.agentRpc(work.session, engine.spec, "tools/call", { name: tool, arguments: args }, () => signal.throwIfAborted()).finally(() => clearInterval(keeping));
+    const answer = await runtime.agentRpc(work.session, engine.spec, "tools/call", { name: tool, arguments: tool === SCRIPT_TOOL ? asBotsScript(args) : args }, () => signal.throwIfAborted()).finally(() => clearInterval(keeping));
     const { content, isError } = answer as { content: DesktopAnswer["content"]; isError?: boolean };
     const news = [...(hearAboutEdge.delete(chat) ? [EDGE_ASKS] : []), ...work.news.tell()];
     return { content: [...content, ...news.map((text) => ({ type: "text" as const, text }))], isError: isError === true };
@@ -231,10 +241,10 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
         throw error;
       }
     },
-    async done(chat) {
+    async done(chat, { stopped }) {
       notSetUp.delete(chat);
       browserOf.delete(chat);
-      await letGo(works.get(sessionOf(chat)));
+      await letGo(works.get(sessionOf(chat)), stopped);
     },
     onStopped(listener) { tellStopped = listener; },
   };

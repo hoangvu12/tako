@@ -24,7 +24,7 @@ export interface DeviceControl {
   allow(deviceId: string, botId: string, chat: string, answer: Exclude<ComputerAnswer, "deny">): Promise<void>;
   view(deviceId: string): Promise<ComputerUseView>;
   change(deviceId: string, botId: string, may: ComputerMay): Promise<ComputerUseView>;
-  turnOver(deviceId: string, turn: Pick<DeviceCall, "chat" | "turn">): void;
+  turnOver(deviceId: string, turn: Pick<DeviceCall, "chat" | "turn"> & { stopped: boolean }): void;
 }
 
 export interface DeviceComputersDeps {
@@ -75,6 +75,7 @@ interface OpenTurn {
   asking?: Promise<string | null>;
   watch?: ComputerInUse["watch"];
   troubles: Set<ComputerTrouble>;
+  stopped: boolean;
 }
 
 export function createDeviceComputers(deps: DeviceComputersDeps) {
@@ -146,7 +147,12 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
 
   return {
     open(turn: ComputerTurn, deviceId: string): void {
-      open.set(turn.threadId, { turn, computer: { deviceId, name: deps.nameOf(deviceId) }, troubles: new Set() });
+      open.set(turn.threadId, { turn, computer: { deviceId, name: deps.nameOf(deviceId) }, troubles: new Set(), stopped: false });
+    },
+    /** The turn is being cut off, by the person or a limit. */
+    stopping(threadId: string): void {
+      const entry = open.get(threadId);
+      if (entry) entry.stopped = true;
     },
     target(turn: Pick<ComputerTurn, "threadId" | "generation">): ComputerTarget | null {
       const entry = of(turn);
@@ -160,7 +166,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       const entry = of(turn);
       if (!entry) return;
       open.delete(turn.threadId);
-      deps.control.turnOver(entry.computer.deviceId, { chat: turn.threadId, turn: turn.generation });
+      deps.control.turnOver(entry.computer.deviceId, { chat: turn.threadId, turn: turn.generation, stopped: entry.stopped });
       if (entry.watch) deps.changed(entry.turn, null);
     },
   };

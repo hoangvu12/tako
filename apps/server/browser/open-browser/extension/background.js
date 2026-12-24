@@ -9,6 +9,10 @@ const KEEP_PERSONS_TAB_MS = 2000;
 const USER_ACTIVATION_MS = 5000;
 const CLOSE_TABS_AFTER_MIN = 10;
 const CLOSE_TABS_OF = "close tabs of ";
+const BLOCKED = "net::ERR_BLOCKED_BY_CLIENT";
+const ERROR_PAGE_WITHIN_MS = 1000;
+const LOADED_AGAIN_WITHIN_MS = 2000;
+const LAST_LINE_OF_BOTS_SCRIPT = "//tako: a bot's script";
 
 const FAILED = -32000;
 const TURNED_OFF = -32011;
@@ -29,6 +33,7 @@ const kept = new Map();
 const opening = new Map();
 const looked = new Map();
 const lastAct = new Map();
+const errorPageShown = new Map();
 let takosAddresses = [];
 let lastBlocking = Promise.resolve();
 
@@ -189,6 +194,7 @@ async function run(connection, { method, params = {}, sessionId, bot }) {
       return { targetId: await createTab(params, bot) };
     case "Target.attachToTarget":
       own.targets.add(params.targetId);
+      await loadIfUnloaded(owners.get(params.targetId).tabId);
       await attach(params.targetId);
       await keepLoaded(params.targetId);
       return { sessionId: params.targetId };
@@ -200,6 +206,8 @@ async function run(connection, { method, params = {}, sessionId, bot }) {
       return { success: true };
     case "Tako.closeAddresses":
       return closeAddresses(params);
+    case "Tako.stop":
+      return stopBot(bot);
   }
 }
 
@@ -251,6 +259,13 @@ async function closeTab(tabId) {
   await chrome.tabs.remove(tabId);
 }
 
+async function loadIfUnloaded(tabId) {
+  if (!(await chrome.tabs.get(tabId)).discarded) return;
+  await chrome.tabs.reload(tabId);
+  const until = Date.now() + LOADED_AGAIN_WITHIN_MS;
+  while (Date.now() < until && (await chrome.tabs.get(tabId)).status !== "complete") await sleep(100);
+}
+
 async function keepLoaded(targetId) {
   const { tabId } = owners.get(targetId);
   const tab = await chrome.tabs.get(tabId);
@@ -273,7 +288,7 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener(async ({ sourceTabId,
     if (tab.active) showPersonsTab(tab.windowId, tabId);
   }
   const targetId = await targetOfTab(tabId);
-  const own = { tabId, bot: opener.bot, unchecked: true };
+  const own = { tabId, bot: opener.bot, scripted: opener.scripted, unchecked: true };
   owners.set(targetId, own);
   await blockTakoInBotsTabs();
   if (await closeIfItShowsTako(own)) return;
@@ -333,8 +348,15 @@ chrome.webNavigation.onCommitted.addListener(async ({ tabId, url }) => {
 chrome.webNavigation.onErrorOccurred.addListener(async ({ tabId, url, error }) => {
   await restored;
   const own = ownerOf(tabId);
-  if (own && error === "net::ERR_BLOCKED_BY_CLIENT" && isTakos(url)) tellNotOpened(own, url);
+  if (own && error === BLOCKED && isTakos(url)) tellNotOpened(own, url);
+  errorPageShown.get(tabId)?.();
 });
+
+// The debugger answers when the request is blocked, webNavigation names the address once the tab shows the browser's error page.
+async function untilErrorPage(tabId) {
+  await Promise.race([new Promise((shown) => errorPageShown.set(tabId, shown)), sleep(ERROR_PAGE_WITHIN_MS)]);
+  errorPageShown.delete(tabId);
+}
 
 async function putBeside(tab, opener) {
   if (opener.windowId === tab.windowId) {
@@ -391,8 +413,14 @@ async function showPersonsTab(windowId, insteadOf) {
 async function pageCall(own, sessionId, method, params) {
   const targetId = frames.get(sessionId) ?? sessionId;
   if (/^(Input|Runtime|Page\.navigate)/.test(method)) lastAct.set(targetId, Date.now());
+  if (method === "Runtime.evaluate" && params.expression.includes(LAST_LINE_OF_BOTS_SCRIPT)) {
+    owners.get(targetId).scripted = true;
+    save();
+  }
   try {
-    return await chrome.debugger.sendCommand(targetId === sessionId ? { targetId } : { targetId, sessionId }, method, params);
+    const result = await chrome.debugger.sendCommand(targetId === sessionId ? { targetId } : { targetId, sessionId }, method, params);
+    if (method === "Page.navigate" && result.errorText === BLOCKED) await untilErrorPage(owners.get(targetId).tabId);
+    return result;
   } catch (error) {
     throw own.stopped ? stoppedByPerson() : error;
   }
@@ -441,18 +469,28 @@ chrome.debugger.onEvent.addListener(({ targetId, sessionId = targetId }, method,
 });
 
 chrome.debugger.onDetach.addListener(({ targetId }, reason) => {
-  if (reason === "canceled_by_user") stopBotIn(targetId);
+  if (reason === "canceled_by_user") stopBot(owners.get(targetId)?.bot);
   letGo(targetId, reason);
   showState();
 });
 
-function stopBotIn(targetId) {
-  const bot = owners.get(targetId)?.bot;
+async function stopBot(bot) {
   for (const [connection, own] of connections) {
     if (own.bot !== bot || own.stopped) continue;
     own.stopped = true;
     send([connection], { method: "Tako.stopped", params: {} });
   }
+  await endScripts((own) => own.bot === bot);
+}
+
+async function endScripts(ofBot) {
+  for (const own of owners.values()) {
+    if (!own.scripted || !ofBot(own)) continue;
+    delete own.scripted;
+    // Chrome doesn't discard a tab in view.
+    await chrome.tabs.discard(own.tabId).catch(() => chrome.tabs.reload(own.tabId));
+  }
+  save();
 }
 
 const downloads = new Set();
@@ -475,7 +513,10 @@ chrome.downloads.onChanged.addListener(async ({ id, state }) => {
 chrome.action.onClicked.addListener(async () => {
   turnedOff = !turnedOff;
   await chrome.storage.local.set({ turnedOff });
-  if (turnedOff) for (const targetId of attached.keys()) detach(targetId);
+  if (turnedOff) {
+    for (const targetId of attached.keys()) detach(targetId);
+    await endScripts(() => true);
+  }
   showState();
 });
 

@@ -137,6 +137,17 @@ describe("a bot on one of the person's own computers", () => {
     pc.computers.close(TURN);
     expect(pc.computers.target(TURN)).toBeNull();
     expect(pc.told).toEqual([{ deviceId: "pc", name: "Studio PC", watch: "tab" }, { deviceId: "pc", name: "Studio PC", watch: "screen" }, null]);
-    expect(pc.over).toEqual([["pc", { chat: "chat", turn: "one" }]]);
+    expect(pc.over).toEqual([["pc", { chat: "chat", turn: "one", stopped: false }]]);
+  });
+
+  it("tells the computer that a turn was cut off, not that the one after it was", async () => {
+    const pc = studioPc(["chat"]);
+    await pc.use();
+    pc.computers.stopping("chat");
+    pc.computers.close(TURN);
+    const next = { ...TURN, generation: "two" };
+    pc.computers.open(next, "pc");
+    pc.computers.close(next);
+    expect(pc.over).toEqual([["pc", { chat: "chat", turn: "one", stopped: true }], ["pc", { chat: "chat", turn: "two", stopped: false }]]);
   });
 });

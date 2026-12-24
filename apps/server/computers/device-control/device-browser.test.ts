@@ -55,7 +55,7 @@ function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["set
     link: { id: "pc", devices: () => [], call: () => Promise.reject(new Error("only this device")), handle() {}, rawRequest: () => Promise.reject(new Error("only this device")), handleRawRequest() {} },
     app: appThatShowsBots(told, stoppedOnBar),
     agentDesktop: { command: "agent-desktop", args: [], env: {} },
-    browser: call && { setupFor, call, done: async (chat) => { told.push({ tabsClosed: chat }); }, onStopped: (listener) => { cancelDebugging = listener; } },
+    browser: call && { setupFor, call, done: async (chat, how) => { told.push({ browserLeft: chat, ...how }); }, onStopped: (listener) => { cancelDebugging = listener; } },
     dataDir,
   });
   return { control, told, stoppedOnBar, cancelDebugging: (chats: string[]) => cancelDebugging(chats) };
@@ -71,8 +71,8 @@ describe("a call in the browser the person has open", () => {
     expect(await control.call("pc", OPEN, signal)).toEqual(done);
     expect(calls).toEqual([{ bot: "ada", chat: "letters", turn: "turn-1", tool: "agent_browser_open", args: { url: "https://example.com" } }]);
     expect(told).toEqual([{ begin: "letters", real: false }, "end"]);
-    control.turnOver("pc", OPEN);
-    await expect.poll(() => told.slice(2)).toEqual([{ tabsClosed: "letters" }, { done: "letters" }]);
+    control.turnOver("pc", { chat: OPEN.chat, turn: OPEN.turn, stopped: false });
+    await expect.poll(() => told.slice(2)).toEqual([{ browserLeft: "letters", stopped: false }, { done: "letters" }]);
   });
 
   it("stops when the person cancels the debugging in the browser, and is asked again in the next turn", async () => {
@@ -89,7 +89,7 @@ describe("a call in the browser the person has open", () => {
     expect(await call).toMatchObject({ isError: true, cut: { stopped: "pressed" }, content: [{ text: expect.stringContaining("The person stopped you on this computer") }] });
     expect(await control.call("pc", OPEN, signal)).toEqual({ refused: { stopped: "pressed" } });
     expect(await control.call("pc", { ...OPEN, turn: "turn-2" }, signal)).toEqual({ refused: "ask" });
-    await expect.poll(() => told).toEqual([{ begin: "letters", real: false }, { tabsClosed: "letters" }, "end", { done: "letters" }]);
+    await expect.poll(() => told).toEqual([{ begin: "letters", real: false }, { browserLeft: "letters", stopped: true }, "end", { done: "letters" }]);
   });
 
   it("is where the bot's restart_browser goes too", async () => {
@@ -113,7 +113,7 @@ describe("the extension's setup before a call", () => {
     const setUp = async (signal: AbortSignal) => { await add(signal); return (await connected())!; };
     const browser = createDeviceBrowser({ dataDir, takosAddresses, personsBrowser: { connected, setUp } });
     const call: DeviceBrowser["call"] = async (turn, ...more) => await connected() ? { content: [{ type: "text", text: `worked for ${turn.chat}` }], isError: false } : browser.call(turn, ...more);
-    return { ...device(call, browser.setupFor), turnOver: browser.done };
+    return { ...device(call, browser.setupFor), turnOver: (chat: string) => browser.done(chat, { stopped: false }) };
   }
   const browserConnects = () => {
     mkdirSync(addresses(), { recursive: true });
