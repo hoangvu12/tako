@@ -7,6 +7,7 @@ import { openRenderer, openTunedRenderer, type DesignBox, type DesignRenderer, t
 import { lateDesign } from "./late-files";
 import { bigDesign, withNewText } from "./renderer-big-design";
 import { SHARED_PART_SAMPLES } from "./shared-parts";
+import { svgLogoDesign } from "./svg-logo";
 
 document.body.style.cssText = "margin: 0; background: #ffffff;";
 
@@ -19,6 +20,7 @@ const SAMPLES: Record<string, Design> = {
   ...DRAWN_SAMPLES,
   ...SHARED_PART_SAMPLES,
   late: lateDesign,
+  svgLogo: svgLogoDesign,
   glass: designOf({ width: 800, height: 600, background: "#ffffff", children: [
     ...STRIPES, { position: "absolute", left: 100, top: 200, width: 600, height: 260, borderRadius: 40, background: "#ffffff40", backdropFilter: "blur(12px)" },
   ] }),
@@ -58,16 +60,30 @@ window.fetch = (...request) => {
   return answer;
 };
 
+let imagesAsked = 0;
+window.Worker = class extends Worker {
+  constructor(...how: ConstructorParameters<typeof Worker>) {
+    super(...how);
+    this.addEventListener("message", () => { imagesAsked -= 1; });
+  }
+
+  override postMessage(job: unknown): void {
+    imagesAsked += 1;
+    super.postMessage(job);
+  }
+};
+
 const nextFrame = () => new Promise(askForFrame);
+const isBusy = () => askedFrames.size + comingFiles.size + imagesAsked > 0;
 const shown = () => nextFrame().then(nextFrame);
 
 async function settled(lookAtEach: () => void = () => undefined): Promise<void> {
-  while (askedFrames.size || comingFiles.size) {
+  while (isBusy()) {
     await nextFrame();
     lookAtEach();
   }
   await shown();
-  if (askedFrames.size || comingFiles.size) await settled(lookAtEach);
+  if (isBusy()) await settled(lookAtEach);
 }
 
 function addCanvas(width: number, height: number): HTMLCanvasElement {
