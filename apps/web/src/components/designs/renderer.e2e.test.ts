@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { BUNDLED_FONTS } from "../../../../../packages/shared/design-drawing/fonts";
 import { PHOTO } from "../../../../../packages/shared/design-drawing/testing/media-samples";
@@ -140,10 +141,11 @@ describe.skipIf(!enabled).each([
       expect(await call("differenceFromLargeLogoOpenedAt", zooms.at(-1)!)).toBeLessThan(0.0005);
     });
 
-    it("is there at every zoom when it came after zooming in", async () => {
+    it("is there at every zoom when it came just after a zoom", async () => {
       const letCome = holdFiles();
       await call("zoomLargeLogo", 0.16);
       const zoomedIn = call("zoomLargeLogo", 1);
+      await delay(200);
       letCome();
       await zoomedIn;
       await call("settled");
