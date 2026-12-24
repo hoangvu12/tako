@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// A stand-in for agent-desktop 1.4.1's `mcp` tool server, on a screen with one window: every command succeeds at once,
-// except `wait`, which lasts until it is cancelled. Arguments before `mcp` name the computer: they are the window's title.
-// What it was asked is in ~/.agent-desktop/asked.jsonl, one line per request.
+// A stand-in for agent-desktop 1.4.1's `mcp` tool server, on a screen with one window, which has every button asked for:
+// every command succeeds at once, except `wait`, which lasts until it is cancelled. Arguments before `mcp` name the
+// computer: they are the window's title. What it was asked is in ~/.agent-desktop/asked.jsonl, one line per request.
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -18,11 +18,10 @@ const lasting = new Map<number, string>();
 mkdirSync(folder, { recursive: true });
 
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=";
-const button = { ref_id: "@s1:e1", role: "button", name: "Fixture button" };
 const DATA: Record<string, (args: Args) => unknown> = {
   desktop_session_start: ({ name }) => ({ session_id: openSession(name) }),
   desktop_list_windows: () => [{ id: "w-1", app: "fixture", title: computer.join(" "), is_focused: true }],
-  desktop_find: () => ({ match: button }),
+  desktop_find: ({ name }) => ({ match: { ref_id: "@s1:e1", role: "button", name } }),
   desktop_get: ({ property }) => ({ property, value: property === "bounds" ? { x: 100, y: 200, width: 40, height: 20 } : null }),
 };
 
