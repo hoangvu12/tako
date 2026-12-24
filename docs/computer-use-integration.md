@@ -27,6 +27,9 @@ A server without the app has no screen a bot could use: nobody could see or stop
 - While a bot uses the PC, the app shows a bar with the bot's name on it. Its Stop button and Esc end the running call and
   everything it started, and release held keys and buttons. A stopped chat gets no further call in that turn and is asked
   about again in the next.
+- A bot can read Tako's own windows but not press or type in them, or it could answer the questions meant for the person.
+  A call that names such a window or an element in it is refused before it runs, and `stop-guard.cs` drops the bot's real
+  mouse and keys over them. The person's own input, also through Screens, carries a mark and passes.
 - The server never controls a screen without the app's yes to each call (`computer-use/begin`), so an app without these
   commands counts as `unsupported`.
 

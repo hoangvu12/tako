@@ -27,9 +27,12 @@ function packagedLinuxAppWithOpenAtLogin(dir) {
   return commands;
 }
 
+const OWN_WINDOW_TARGETS = ["w-7", "p-4242"];
+
 function appThatShowsComputerUse(post) {
   const folder = join(process.env.DUSK_DATA_DIR, "stand-in-app");
   const locked = () => existsSync(join(folder, "locked"));
+  const keepsBotsOut = () => existsSync(join(folder, "keeps-bots-out"));
   const commands = createDesktopCommands({ isCurrent: () => true });
   const shown = new Set();
   const told = (command, answer) => commands.add(`computer-use/${command}`, (input) => {
@@ -40,11 +43,12 @@ function appThatShowsComputerUse(post) {
   told("state", () => ({ unavailable: locked() ? "locked" : null }));
   const defaultBrowser = join(folder, "default-browser");
   commands.add("computer-use/default-browser", () => ({ program: existsSync(defaultBrowser) ? readFileSync(defaultBrowser, "utf8") : "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" }));
-  told("begin", ({ chat }) => {
+  told("begin", ({ chat, targets }) => {
     shown.add(chat);
-    return locked() ? "locked" : "go";
+    if (locked()) return "locked";
+    return targets.some((target) => OWN_WINDOW_TARGETS.includes(target)) ? "own-window" : "go";
   });
-  told("end", () => null);
+  told("end", () => (keepsBotsOut() ? "own-window" : "ended"));
   told("done", ({ chat }) => { shown.delete(chat); });
   const stop = join(folder, "stop");
   watchFile(stop, { interval: 25, persistent: false }, (now) => {

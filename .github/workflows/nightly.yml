@@ -223,6 +223,9 @@ jobs:
           cat "$RUNNER_TEMP/server.log" || true
           kill $pid 2>/dev/null || true
           exit 1
+      - name: a bot can't press in the app's own windows
+        working-directory: src
+        run: node scripts/smoke-own-window.mjs
       - name: the license is in the installer, the zip and the unpacked app
         run: |
           v="${{ needs.prepare.outputs.version }}"

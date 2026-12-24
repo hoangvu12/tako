@@ -20,6 +20,8 @@ static class StopGuard {
   [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr hook);
   [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
   [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint process);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder name, ref int size);
   [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
   [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
@@ -27,6 +29,7 @@ static class StopGuard {
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
   [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, IntPtr data);
@@ -37,7 +40,7 @@ static class StopGuard {
   const int KeyboardHook = 13, MouseHook = 14;
   const int Moved = 0x200, WheelTurned = 0x20A, SideWheelTurned = 0x20E;
   const uint InjectedMouse = 1, InjectedKey = 0x10, KeyReleased = 0x80;
-  const int Escape = 0x1B, UnassignedKey = 0xE8;
+  const int Escape = 0x1B, WindowsKey = 0x5B, UnassignedKey = 0xE8;
   static readonly int[] UpOrDown = { 0x201, 0x202, 0x204, 0x205, 0x207, 0x208, 0x20B, 0x20C };
   static readonly Dictionary<int, int> ButtonOfKey = new Dictionary<int, int> { { 1, 0 }, { 2, 2 }, { 4, 1 }, { 5, 3 }, { 6, 4 } };
   static readonly HashSet<string> ShellWindows = new HashSet<string> { "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow" };
@@ -55,7 +58,7 @@ static class StopGuard {
   static readonly AutoResetEvent Arrived = new AutoResetEvent(false);
   static Rectangle bar;
   static string stoppedBy;
-  static bool usesRealInput, isPointerWhereBotLeftIt, blocksSentInput, hasPersonPickedWindow;
+  static bool usesRealInput, isPointerWhereBotLeftIt, blocksSentInput, hasPersonPickedWindow, hasKeptBotOut;
 
   static readonly Semaphore DeskIsFree = new Semaphore(1, 1);
   static string callAtDesk;
@@ -67,6 +70,7 @@ static class StopGuard {
   static SynchronizationContext hooksThread;
   static IntPtr keyHook, mouseHook;
   static string[] programs;
+  static string app;
 
   class Desk {
     public Point Pointer;
@@ -89,13 +93,34 @@ static class StopGuard {
     Stopped.Set();
   }
 
+  static string ProgramOf(uint process) {
+    IntPtr handle = OpenProcess(0x1000, false, process);
+    if (handle == IntPtr.Zero) return null;
+    try {
+      StringBuilder path = new StringBuilder(32768);
+      int size = path.Capacity;
+      return QueryFullProcessImageName(handle, 0, path, ref size) ? path.ToString() : null;
+    } finally { CloseHandle(handle); }
+  }
+  static bool Runs(uint process, string program) { return string.Equals(ProgramOf(process), program, StringComparison.OrdinalIgnoreCase); }
+  static bool IsOfTheApp(string target) {
+    long number = long.Parse(target.Substring(2));
+    return Runs(target[0] == 'w' ? ProcessOf(new IntPtr(number)) : (uint)number, app);
+  }
+  static bool KeepsBotOut(IntPtr window) {
+    bool keepsOut = usesRealInput && Runs(ProcessOf(window), app);
+    hasKeptBotOut |= keepsOut;
+    return keepsOut;
+  }
+  static bool OpensTheShell(int key) { return key == WindowsKey || (IsDown(WindowsKey) && key >= 'A' && key <= 'Z'); }
+
   static bool IsSwallowed(KeyEvent input) {
     if (input.Extra == SentInput.FromStopGuard) {
       if (input.Key == UnassignedKey) Arrived.Set();
       return input.Key == UnassignedKey;
     }
     bool isUp = (input.Flags & KeyReleased) != 0;
-    if ((input.Flags & InjectedKey) != 0 && input.Extra != SentInput.FromPerson) return blocksSentInput && !isUp;
+    if ((input.Flags & InjectedKey) != 0 && input.Extra != SentInput.FromPerson) return !isUp && (blocksSentInput || (!OpensTheShell(input.Key) && KeepsBotOut(GetForegroundWindow())));
     SincePerson.Restart();
     if (isUp) {
       HeldByPerson.Remove(input.Key);
@@ -116,7 +141,7 @@ static class StopGuard {
     bool isUp = place >= 0 && place % 2 == 1, isDown = place >= 0 && !isUp;
     if ((input.Flags & InjectedMouse) != 0 && input.Extra != SentInput.FromPerson) {
       if (message == Moved) isPointerWhereBotLeftIt = true;
-      else if (blocksSentInput) return !isUp;
+      else if (blocksSentInput || (!isUp && KeepsBotOut(WindowFromPoint(input.At)))) return !isUp;
       if (isDown) PressedAt[key] = input.At;
       return false;
     }
@@ -248,6 +273,7 @@ static class StopGuard {
       lock (Gate) {
         usesRealInput = stoppedBy == null && SincePerson.ElapsedMilliseconds >= QuietForMs;
         if (!usesRealInput) continue;
+        hasKeptBotOut = false;
         if (before != null && isPointerWhereBotLeftIt) now.Pointer = before.Pointer;
       }
       if (before != null && now.Front == frontBotLeft) {
@@ -261,19 +287,21 @@ static class StopGuard {
     DeskIsFree.Release();
     return "busy";
   }
-  static void LeaveDesk(bool stays) {
+  static bool LeaveDesk(bool stays) {
     WaitUntilSentInputArrived();
     LetGo();
     if (stays) frontBotLeft = GetForegroundWindow();
     else GiveBack();
     lock (Gate) usesRealInput = false;
     callAtDesk = null;
+    bool wasKeptOut = hasKeptBotOut;
     DeskIsFree.Release();
+    return wasKeptOut;
   }
 
-  static void Begin(string call, bool isReal) {
+  static void Begin(string call, bool isReal, IEnumerable<string> targets) {
     hooksThread.Send(delegate { HookAgain(); }, null);
-    string answer = isReal ? TakeDesk(call) : "go";
+    string answer = targets.Any(IsOfTheApp) ? "own-window" : isReal ? TakeDesk(call) : "go";
     lock (Gate) {
       if (stoppedBy != null) answer = "stopped";
       if (answer != "go") OpenCalls.Remove(call);
@@ -282,23 +310,18 @@ static class StopGuard {
     Say(answer + " " + call);
   }
   static void End(string call, bool stays) {
-    if (stoppedBy == null && callAtDesk == call) LeaveDesk(stays);
+    bool wasKeptOut = stoppedBy == null && callAtDesk == call && LeaveDesk(stays);
     if (stoppedBy != null) StopIsTold.WaitOne();
     lock (Gate) OpenCalls.Remove(call);
-    Say("ended " + call);
+    Say((wasKeptOut ? "own-window " : "ended ") + call);
   }
 
-  static bool IsOurs(Process process, string program) {
-    StringBuilder path = new StringBuilder(32768);
-    int size = path.Capacity;
-    return QueryFullProcessImageName(process.Handle, 0, path, ref size) && string.Equals(path.ToString(), program, StringComparison.OrdinalIgnoreCase);
-  }
   static bool EndedSome(string program) {
     bool hasEndedSome = false;
     List<Process> ending = new List<Process>();
     foreach (Process process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(program))) {
       try {
-        if (!IsOurs(process, program)) continue;
+        if (!Runs((uint)process.Id, program)) continue;
         process.Kill();
         ending.Add(process);
       } catch (Win32Exception) {
@@ -337,7 +360,7 @@ static class StopGuard {
     switch (line[0]) {
       case "begin":
         lock (Gate) OpenCalls.Add(line[1]);
-        ThreadPool.QueueUserWorkItem(delegate { Begin(line[1], line[2] == "real"); });
+        ThreadPool.QueueUserWorkItem(delegate { Begin(line[1], line[2] == "real", line.Skip(3)); });
         break;
       case "end":
         ThreadPool.QueueUserWorkItem(delegate { End(line[1], line[2] == "stays"); });
@@ -373,7 +396,9 @@ static class StopGuard {
   }
 
   static void Main(string[] args) {
-    programs = args;
+    app = ProgramOf(uint.Parse(args[0]));
+    if (app == null) throw new Win32Exception();
+    programs = args.Skip(1).ToArray();
     SetProcessDpiAwarenessContext(new IntPtr(-4));
     Thread.CurrentThread.Priority = ThreadPriority.Highest;
     hooksThread = new WindowsFormsSynchronizationContext();
