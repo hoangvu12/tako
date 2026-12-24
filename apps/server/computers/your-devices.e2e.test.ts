@@ -124,7 +124,7 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
 
     await answerYourComputer(home.url, bot.threadId);
     await soon(() => answers()[2]).toEqual(done);
-    expect(tools(desk)).toContain("desktop_click");
+    await soon(() => tools(desk).slice(-2)).toEqual(["desktop_click", "desktop_session_end"]);
     expect(tools(home)).toEqual([]);
   });
 
