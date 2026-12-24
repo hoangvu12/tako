@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
+import { BOT_SETTINGS_LABELS } from "../../../../../../packages/shared/app-places";
 
 /** The bot's own settings that open as a centred dialog over the panel instead of a page inside it. */
 export const MODAL_PAGES = ["instructions", "memory", "folder", "backups"] as const;
@@ -11,18 +12,7 @@ export const SHEET_PAGES = ["instructions", "memory", "skills", "identity", "too
 export type SheetPage = (typeof SHEET_PAGES)[number];
 
 export function sheetLabel(page: SheetPage, bot: Pick<Bot, "name">): string {
-  switch (page) {
-    case "instructions": return t("botPanel.ui.botSettingsSimpleInstructions");
-    case "memory": return t("botPanel.memoryRow");
-    case "skills": return t("botPanel.ui.botSettingsSimpleSkills");
-    case "identity": return t("botPanel.ui.botSettingsSectionsIdentity");
-    case "tools": return t("botPanel.page.tools");
-    case "permissions": return t("botPanel.ui.botSettingsSectionsPermissions");
-    case "chatApps": return t("chatApps.title");
-    case "folder": return t("botPanel.page.folder");
-    case "where": return t("botPanel.ui.computerSimpleWhereWorks", { name: bot.name });
-    case "backups": return t("botPanel.page.backups");
-  }
+  return t(BOT_SETTINGS_LABELS[page], { name: bot.name });
 }
 
 export function isModalPage(page: string | undefined): page is ModalPage {

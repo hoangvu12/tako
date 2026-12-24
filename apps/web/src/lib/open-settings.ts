@@ -4,35 +4,16 @@ import { useSyncExternalStore } from "react";
 import type { LocaleKey } from "@/locales";
 import type { Action, AppSettingsSection } from "@/state/store";
 import type { IconName } from "@/components/Icon";
+import { ADVANCED_PAGES as PAGES, SETTINGS_PANES as PANES, type AppPlace, type BotSettingsRow } from "../../../../packages/shared/app-places";
 import { phoneApp } from "./store-app";
 
-export type AdvancedPage = "apps" | "backups";
+export type AdvancedPage = (typeof PAGES)[number]["id"];
 
-export const ADVANCED_PAGES: ReadonlyArray<{ id: AdvancedPage; icon: IconName; sections: AppSettingsSection[] }> = [
-  { id: "apps", icon: "plug", sections: ["apps", "builder", "experimental"] },
-  { id: "backups", icon: "database", sections: ["backups"] },
-];
+export const ADVANCED_PAGES: ReadonlyArray<{ id: AdvancedPage; labelKey: LocaleKey; icon: IconName; sections: readonly AppSettingsSection[] }> = PAGES;
 
-export type SettingsPane = "general" | "voice" | "texting" | "computer" | "vault" | "models" | "skills" | "bots" | "usage" | "storage" | "updates" | "advanced";
+export type SettingsPane = (typeof PANES)[number]["id"];
 
-/** Grok's panes, with Phone, Models and Advanced features for what Grok has no pane for. Bots is not on the rail: a bot
- * is set up in its own panel, and Bots only hosts the page one of the panel's rows opens. */
-export const SETTINGS_PANES: ReadonlyArray<{ id: SettingsPane; labelKey: LocaleKey; icon: IconName; sections: readonly AppSettingsSection[]; rail?: false }> = [
-  { id: "general", labelKey: "settings.section.general", icon: "settings-gear", sections: ["general", "appearance", "looks", "import"] },
-  // voice input runs on this device, so it shows here even while this app shows another computer
-  { id: "voice", labelKey: "settings.voice.title", icon: "mic", sections: ["voice"] },
-  // what the person's bots made them and what others shared, on this computer's dusk sign-in; the desktop and phone apps only
-  { id: "texting", labelKey: "settings.grok.group.phone", icon: "device-mobile", sections: ["texting", "companion"] },
-  { id: "computer", labelKey: "settings.simple.page.computer", icon: "display", sections: ["computer", "desktopWorkspaces", "remote"] },
-  { id: "vault", labelKey: "settings.w6.pane.vault", icon: "vault", sections: ["logins"] },
-  { id: "models", labelKey: "settings.pane.models", icon: "sparkle", sections: ["engines", "companies", "ownServer", "connections"] },
-  { id: "skills", labelKey: "settings.section.skills", icon: "book", sections: ["skills"] },
-  { id: "bots", labelKey: "settings.pane.bots", icon: "robot", sections: ["bots"], rail: false },
-  { id: "usage", labelKey: "settings.pane.usage", icon: "chart-bars", sections: ["usage"] },
-  { id: "storage", labelKey: "settings.pane.storage", icon: "hard-drive", sections: ["storage"] },
-  { id: "updates", labelKey: "settings.simple.page.updates", icon: "cloud-download", sections: ["updates", "about"] },
-  { id: "advanced", labelKey: "settings.pane.advanced", icon: "sliders", sections: ["advanced", ...ADVANCED_PAGES.flatMap((page) => page.sections)] },
-];
+export const SETTINGS_PANES: ReadonlyArray<{ id: SettingsPane; labelKey: LocaleKey; icon: IconName; sections: readonly AppSettingsSection[]; rail?: false }> = PANES;
 
 export type SettingsLocation = { pane: SettingsPane; page?: AdvancedPage };
 
@@ -59,7 +40,15 @@ export function modelsPageHere(): boolean {
   return !phoneApp() && globalThis.window?.duskDesktop?.remoteClient?.active !== true;
 }
 
-export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "chatApps" | "folder" | "where" | "backups";
+const REMOTE_SECTIONS: readonly AppSettingsSection[] = ["appearance", "companion", "desktopWorkspaces", "looks", "voice", "updates", "about"];
+
+export function sectionHere(section: AppSettingsSection): boolean {
+  return globalThis.window?.duskDesktop?.remoteClient?.active !== true || REMOTE_SECTIONS.includes(section);
+}
+
+export function placeOpensHere({ target }: AppPlace): boolean {
+  return !phoneApp() && (target.kind === "apps" || sectionHere(target.kind === "bot" ? "bots" : target.section));
+}
 
 export type SettingsBotTarget = { id: string; row: BotSettingsRow; nonce: number };
 
@@ -73,6 +62,14 @@ export function openBotSettings(target: { id: string; row: BotSettingsRow }): Ac
   botTarget = { ...target, nonce: ++nonce };
   notify();
   return { type: "toggleAppSettings", open: true, section: target.row === "skills" ? "skills" : "bots" };
+}
+
+export function openPlace({ target }: AppPlace, botId: string): Action {
+  switch (target.kind) {
+    case "settings": return { type: "toggleAppSettings", open: true, section: target.section, markedLabel: target.labelOnPage };
+    case "bot": return openBotSettings({ id: botId, row: target.row });
+    case "apps": return { type: "togglePlugins", open: true, surface: "apps" };
+  }
 }
 
 /** The bot asked for, until Settings has acted on it. */

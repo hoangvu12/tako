@@ -25,6 +25,7 @@ import { cn } from "@/lib/cn";
 import { Icon } from "./Icon";
 import { siteIconUrl } from "@/lib/site-icon";
 import { friendlyError } from "@/lib/plain-error";
+import { useSpot } from "./settings-spot";
 
 // Security: a row never shows the password, which no route returns.
 
@@ -46,6 +47,7 @@ function requestVault(kind: VaultRequest["kind"]) {
 
 /** Grok's black New item pill in the Vault's header, and its menu: a login, or a 1Password vault. */
 export function VaultNewItem() {
+  const spot = useSpot(t("settings.vault.newItem"));
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -60,7 +62,7 @@ export function VaultNewItem() {
   const item = "relative flex min-h-[30px] w-full cursor-pointer items-center gap-2 px-3.5 py-1.5 text-start text-[13px] leading-[18px] text-ink before:pointer-events-none before:absolute before:inset-y-0 before:inset-x-1.5 before:rounded-[10px] hover:before:bg-ink/[0.06] focus-visible:outline-none focus-visible:before:bg-ink/[0.06]";
   return (
     <div ref={root} className="relative sm:-my-[3px]" data-vault-new="">
-      <button type="button" aria-label={t("settings.vault.newItem")} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
+      <button type="button" {...spot} aria-label={t("settings.vault.newItem")} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
         className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-ink px-3 text-[13px] leading-[18px] text-app hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
         {t("settings.vault.newItem")}<Icon name="chevron-down" size={12} />
       </button>
@@ -114,6 +116,7 @@ function SiteTile({ site }: { site: string }) {
 }
 
 export function LoginsSettings() {
+  const copySpot = useSpot(t("settings.vault.copyTo"));
   const { state } = useStore();
   const ownerOrAdmin = useOwnerOrAdmin();
   const bots = state.bots.map((bot) => ({ id: bot.id, name: bot.name }));
@@ -227,7 +230,7 @@ export function LoginsSettings() {
           </div>
           <div className="flex items-center gap-2 max-sm:w-full">
             {!!copyPlaces?.length && !nothing && (
-              <button type="button" data-vault-copy="" disabled={busy} onClick={() => setCopyOpen(true)}
+              <button type="button" {...copySpot} data-vault-copy="" disabled={busy} onClick={() => setCopyOpen(true)}
                 className="inline-flex h-7 cursor-pointer items-center rounded-full px-2.5 text-[13px] leading-[18px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default">
                 {t("settings.vault.copyTo")}
               </button>

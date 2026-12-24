@@ -741,3 +741,18 @@
   .settings-fold { transition: opacity 180ms var(--dusk-ease-out); }
 }
 :root[data-reduced-motion="true"] .settings-fold { transition: opacity 180ms var(--dusk-ease-out); }
+
+:root[data-reduced-motion="true"] { --settings-spot: none; }
+@keyframes settings-spot {
+  0%, 70% { outline-color: var(--color-accent-border); }
+  100% { outline-color: transparent; }
+}
+.settings-dialog :is(.list-row, [data-settings-fold]):has([data-spot]),
+.settings-dialog section:has(> [data-settings-group-head] [data-spot]),
+.settings-dialog button[data-spot] {
+  outline: 2px solid var(--color-accent-border);
+  animation: var(--settings-spot, settings-spot) 2.8s ease-out forwards;
+}
+.settings-dialog :is(.list-row, [data-settings-fold]):has([data-spot]) { outline-offset: -2px; }
+.settings-dialog section:has(> [data-settings-group-head] [data-spot]) { border-radius: 12px; outline-offset: 4px; }
+.settings-dialog button[data-spot] { outline-offset: 2px; }

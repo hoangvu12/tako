@@ -148,6 +148,12 @@ describe("toUtterances", () => {
   });
 });
 
+describe("a place in the app", () => {
+  it("is read out as its path", () => {
+    expect(speakable("Open [Settings › Vault](duskbot://settings/add-login) and press New item.")).toBe("Open Settings, Vault and press New item.");
+  });
+});
+
 describe("narrateTool", () => {
   it("turns tool names into something worth hearing", () => {
     expect(narrateTool("Bash")).toBe("running a command");

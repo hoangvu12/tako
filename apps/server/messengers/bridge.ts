@@ -6,6 +6,8 @@ import { liveCardKind } from "../../../packages/shared/live-approval.ts";
 import { MESSENGER_LABELS, MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform } from "../../../packages/shared/messengers.ts";
 import { requestNeedsInput } from "../guarded-requests.ts";
 import { needsInputQuestion } from "../runtime-coordinator.ts";
+import { placeLinksAsWords } from "../app-places.ts";
+import { conversationLanguage } from "../server-lines.ts";
 import { isStopCommand } from "../stop-command.ts";
 import type { Message } from "../store.ts";
 import { cardChoices, cardText, questionText, type CardChoice } from "./cards.ts";
@@ -231,14 +233,14 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
   }
 
   async function sendRow(owed: OwedRow, chatId: string): Promise<boolean> {
-    const { row, as, threadId } = owed;
+    const { row, as, threadId, botId } = owed;
     if (as === "failed") return sendWords(owed, chatId, TURN_FAILED);
     if (as === "card") {
       if (deps.groupOf(threadId)) return sendWords(owed, chatId, GROUP_NEEDS_INPUT);
       if (cardChoices(row.card)) return offer(owed, chatId);
       return liveCardKind(row.card) === "question" ? sendWords(owed, chatId, questionText(row.card!), true) : sendWords(owed, chatId, NEEDS_INPUT);
     }
-    const words = row.text?.trim() || (isShownInApp(row) ? SHOWN_IN_APP : "");
+    const words = placeLinksAsWords(row.text ?? "", { language: conversationLanguage(threadId), botName: deps.bot(botId)?.name ?? "" }).trim() || (isShownInApp(row) ? SHOWN_IN_APP : "");
     if (words && !await sendWords(owed, chatId, isErrorDump(words) ? TURN_FAILED : words)) return false;
     await sendFiles(owed, chatId);
     return true;
