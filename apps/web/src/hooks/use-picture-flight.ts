@@ -42,20 +42,20 @@ export function usePictureFlight(picture: string | null, liveIsShown: boolean) {
   const slot = useRef<HTMLButtonElement>(null);
   const closing = useRef<{ flyer: HTMLCanvasElement; from: DOMRect } | null>(null);
   useEffect(() => {
-    if (!liveIsShown) return;
-    const keep = () => {
+    if (!liveIsShown || reducedMotion()) return;
+    const keep = ({ target }: PointerEvent) => {
+      if (!(target as Element).closest("[data-side-hide], [data-side-close]")) return;
       const frame = panelFrame(), flyer = frame && lastFrameOf(frame);
       closing.current = flyer && { flyer, from: frame.getBoundingClientRect() };
     };
     window.addEventListener("pointerdown", keep, true);
-    window.addEventListener("keydown", keep, true);
-    return () => { window.removeEventListener("pointerdown", keep, true); window.removeEventListener("keydown", keep, true); };
+    return () => window.removeEventListener("pointerdown", keep, true);
   }, [liveIsShown]);
   useLayoutEffect(() => {
     if (liveIsShown || !closing.current) return;
     const { flyer, from } = closing.current;
     closing.current = null;
-    if (!reducedMotion()) fly(flyer, from, () => slot.current, () => true);
+    fly(flyer, from, () => slot.current, () => true);
   }, [liveIsShown]);
   const grow = () => {
     if (!picture || !slot.current || reducedMotion()) return;

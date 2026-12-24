@@ -15,7 +15,7 @@ export interface ScreenWork {
 }
 
 const isScreenStep = ({ kind, tool }: Message) =>
-  kind === "activity" && tool?.itemId !== undefined && tool.ok !== false && toolSurfaceKind(tool.name) !== null && !readsTheGuide(tool);
+  kind === "activity" && tool?.itemId !== undefined && toolSurfaceKind(tool.name) !== null && !readsTheGuide(tool);
 
 /** A turn ends at a login form and the next one goes on with the same work, so the work then began at the person's message. */
 export function workStartedAt(messages: readonly Message[], turnStartedAt: number | undefined): number | undefined {

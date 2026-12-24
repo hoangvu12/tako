@@ -1039,7 +1039,7 @@ export const Composer = memo(function Composer({
           style={fieldHeightStyle(fieldHeight)}
           aria-busy={bot?.awaitingThreadSnapshot || undefined}
           placeholder={composerPlaceholder({
-            approval: blocking, attaching: attachmentPending, attached: attachments.length > 0, listening: recording,
+            approval: blocking || Boolean(asks.inChat), attaching: attachmentPending, attached: attachments.length > 0, listening: recording,
             replying: Boolean(replyTo), busy, goal: channelMode === "goal", botName: bot?.name ?? "", invitation,
             setupHint: setupRequestPlaceholder(bot, threadId),
             question: pendingQuestion(bot?.messages), narrow: phoneApp(),

@@ -87,6 +87,7 @@ it("asks in the chat, works in the same place once allowed, and leaves the line 
   expect(allow.closest("[data-mid]")?.getAttribute("data-mid")).toBe("q1");
   expect(container.querySelectorAll("[data-approval-allow]")).toHaveLength(1);
   expect(allow.compareDocumentPosition(composer()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(composer().querySelector("textarea")?.placeholder).toBe("Answer the approval above");
 
   await draw([asking, question("chat")]);
   expect(card()?.closest("[data-mid]")?.getAttribute("data-mid")).toBe("q1");
@@ -104,7 +105,10 @@ it("shows a bot's own browser only once the work has taken five seconds", async 
   expect(card()).toBeNull();
   await draw([step("s1", 100, { ok: true, ms: 900 }), step("s2", 8_200, {})]);
   expect(card()?.textContent).toContain("Using its browser");
-  await draw([step("s1", 100, { ok: true, ms: 900 }), step("s2", 8_200, { ok: true, ms: 300 })], { busy: false, activity: "idle" });
+  const shown = card();
+  await draw([step("s1", 100, { ok: true, ms: 900 }), step("s2", 8_200, { ok: false, ms: 300 })]);
+  expect(card()).toBe(shown);
+  await draw([step("s1", 100, { ok: true, ms: 900 }), step("s2", 8_200, { ok: false, ms: 300 })], { busy: false, activity: "idle" });
   expect(card()).toBeNull();
 });
 

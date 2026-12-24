@@ -70,6 +70,8 @@ export function whyNotUsed(refusal: Exclude<ComputerRefusal, "ask" | { stopped: 
 
 const refuse = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true, endsScript: true });
 
+const LONG_CALL_MS = 2_000;
+
 interface OpenTurn {
   turn: ComputerTurn;
   computer: ComputerQuestion;
@@ -88,7 +90,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
 
   function noteUse(entry: OpenTurn, tool: string): void {
     const watch = isBrowserTool(tool) && entry.watch !== "screen" ? "tab" : "screen";
-    if (entry.watch === watch) return;
+    if (entry.watch === watch || of(entry.turn) !== entry) return;
     entry.watch = watch;
     deps.changed(entry.turn, { ...entry.computer, watch });
   }
@@ -107,9 +109,9 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
 
   function refused(entry: OpenTurn, refusal: ComputerRefusal): ToolResult {
     if (refusal === "ask") return refuse(STILL_ASKING);
+    noLongerUses(entry);
     if (typeof refusal === "object") {
       tellOnce(entry, STOP_IN_CHAT[refusal.stopped]);
-      noLongerUses(entry);
       return refuse(`${whyStopped(refusal.stopped, entry.computer.name)}. Nothing more runs there in this turn.`);
     }
     if (refusal !== "never") tellOnce(entry, refusal);
@@ -140,11 +142,15 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
   async function call(entry: OpenTurn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult> {
     const { turn, computer } = entry;
     const asked: DeviceCall = { chat: turn.threadId, turn: turn.generation, bot: deps.bot(turn.botId), tool: name, arguments: args };
-    let answer = await deps.control.call(computer.deviceId, asked, signal);
+    const run = async () => {
+      const longCall = setTimeout(() => noteUse(entry, name), LONG_CALL_MS);
+      try { return await deps.control.call(computer.deviceId, asked, signal); } finally { clearTimeout(longCall); }
+    };
+    let answer = await run();
     if ("refused" in answer && answer.refused === "ask") {
       const no = await saidNo(entry, signal);
       if (no) return refuse(no);
-      answer = await deps.control.call(computer.deviceId, asked, signal);
+      answer = await run();
     }
     if ("refused" in answer) return refused(entry, answer.refused);
     const { cut, ...result } = answer;
@@ -172,7 +178,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     },
     async picture(threadId: string): Promise<string | null> {
       const entry = open.get(threadId);
-      if (!entry?.watch) return null;
+      if (!entry?.watch || entry.stopped) return null;
       const { turn, computer } = entry;
       return deps.control.picture(computer.deviceId, { chat: turn.threadId, turn: turn.generation, bot: deps.bot(turn.botId) });
     },

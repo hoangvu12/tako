@@ -268,21 +268,20 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     return answered.finally(() => running.delete(id));
   }
 
-  const pictureOfPage = (call: CallHere) => guarded(call, { real: false, stays: false }, async (): Promise<Answer> =>
-    ({ content: [{ type: "image", data: await browser!.picture(call.chat), mimeType: "image/jpeg" }], isError: false }));
+  const looking = (look: () => Promise<string>) => (call: CallHere) => guarded(call, { real: false, stays: false }, async (): Promise<Answer> =>
+    ({ content: [{ type: "image", data: await look(), mimeType: "image/jpeg" }], isError: false }));
 
   async function pictureHere(turn: z.infer<typeof pictureOfTurn>, from: string): Promise<string | null> {
     const use = uses.get(`${from}:${turn.chat}`);
     if (use?.turn !== turn.turn || !use.shows) return null;
     const { shows } = use;
-    let picture = shows.in === "window" ? shows.unchangedPicture : undefined;
-    if (!picture) {
-      const call = { ...turn, id: randomUUID() };
-      const answer = await (shows.in === "browser"
-        ? runHere({ ...call, tool: "agent_browser_screenshot", arguments: {} }, from, pictureOfPage)
-        : runHere({ ...call, tool: "desktop_observe", arguments: { command: "screenshot", ...shows.window } }, from));
-      picture = "refused" in answer || answer.isError ? undefined : imageIn(answer);
-    }
+    const call = { ...turn, id: randomUUID() };
+    const look = shows.in === "browser" ? () => browser!.picture(turn.chat) : shows.unchangedPicture ? async () => shows.unchangedPicture! : undefined;
+    const answer = await (look
+      ? runHere({ ...call, tool: "agent_browser_screenshot", arguments: {} }, from, looking(look))
+      : runHere({ ...call, tool: "desktop_observe", arguments: { command: "screenshot", ...(shows as Extract<Shown, { in: "window" }>).window } }, from));
+    const picture = "refused" in answer || answer.isError ? undefined : imageIn(answer);
+    if (use.shows.in === "window" && use.shows.unchangedPicture === picture) use.shows = { in: "window", window: use.shows.window };
     return picture ? app.smallPicture(picture) : null;
   }
 

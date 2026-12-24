@@ -20,6 +20,7 @@ function studioPc(answers: ComputerAnswer[]) {
   let refusal: ComputerRefusal | null = null;
   let cut: DeviceAnswer["cut"];
   let reachable = true;
+  let callEnds: Promise<void> | undefined;
   let questions = 0;
   let answer: (said: ComputerAnswer) => void = () => {};
   const computers = createDeviceComputers({
@@ -27,13 +28,14 @@ function studioPc(answers: ComputerAnswer[]) {
       call: async (_deviceId, call) => {
         if (refusal ?? may === "ask") return { refused: refusal ?? "ask" };
         ran.push(call);
+        await callEnds;
         return cut ? { ...done, cut } : done;
       },
       allow: async (_deviceId, _botId, _chat, said) => {
         if (!reachable) throw new Error("Studio PC did not answer.");
         may = said;
       },
-      picture: async () => null,
+      picture: async () => "a picture",
       turnOver: (deviceId, turn) => { over.push([deviceId, turn]); },
     },
     nameOf: () => "Studio PC",
@@ -55,6 +57,7 @@ function studioPc(answers: ComputerAnswer[]) {
     refuse: (next: ComputerRefusal | null) => { refusal = next; },
     cut: (next: DeviceAnswer["cut"]) => { cut = next; },
     goAway: () => { reachable = false; },
+    holdCall: () => { let end = () => {}; callEnds = new Promise((resolve) => { end = resolve; }); return end; },
     use: (tool = "desktop_act") => computers.target(TURN)!.call(tool, { command: "click" }, new AbortController().signal),
   };
 }
@@ -168,6 +171,31 @@ describe("a bot on one of the person's own computers", () => {
     expect(pc.computers.target(TURN)).toBeNull();
     expect(pc.told).toEqual([{ deviceId: "pc", name: "Studio PC", watch: "tab" }, { deviceId: "pc", name: "Studio PC", watch: "screen" }, null]);
     expect(pc.over).toEqual([["pc", { chat: "chat", turn: "one", stopped: false }]]);
+  });
+
+  it("shows the bot there while a long first call still runs, and never after its turn", async () => {
+    vi.useFakeTimers();
+    const pc = studioPc([]);
+    pc.set("always");
+    const end = pc.holdCall();
+    const used = pc.use();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(pc.computers.inUse("chat")).toBeNull();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(pc.computers.inUse("chat")).toEqual({ deviceId: "pc", name: "Studio PC", watch: "screen" });
+    pc.computers.close(TURN);
+    end();
+    await used;
+    expect(pc.told.at(-1)).toBeNull();
+  });
+
+  it("has a picture for the card while the bot works there, and none once it was stopped", async () => {
+    const pc = studioPc(["chat"]);
+    expect(await pc.computers.picture("chat")).toBeNull();
+    await pc.use();
+    expect(await pc.computers.picture("chat")).toBe("a picture");
+    pc.computers.turnCutOff("chat");
+    expect(await pc.computers.picture("chat")).toBeNull();
   });
 
   it("tells the computer that a turn was cut off, not that the one after it was", async () => {

@@ -361,7 +361,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   // a first reply's wait is no phrase for the line: the line already says the bot is at work
   const lastForLine = useMemo(() => lastMessage?.tool?.rescue ? lastNonReceipt(messages.filter((m) => !m.tool?.rescue)) : lastMessage, [messages, lastMessage]);
   const surfaceOpener = useSurfaceOpener(bot);
-  const { work, seen: cardSeen, ...cardPlace } = useComputerCard(bot, messages, surfaceOpener ?? (() => onComputer && { label: t("mobile.chat.computer"), open: onComputer }));
+  const { work, seen: cardSeen, ...cardPlace } = useComputerCard(bot, messages, besideTheChat ? () => undefined : surfaceOpener ?? (() => onComputer && { label: t("mobile.chat.computer"), open: onComputer }));
   const cardRowId = cardPlace.cardInPlaceOf ?? cardPlace.computerCardUnderId;
   const live = useTurnLive(bot.threadId), now = useTurnNow(bot, messages, lastForLine, live);
   // a send from this window is the turn's start here: its row shows with the bubble, before the server answers the send

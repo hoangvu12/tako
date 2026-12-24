@@ -63,14 +63,16 @@ function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["set
 }
 
 describe("the picture on the chat's card", () => {
-  it("shows the page the bot is on, only to the turn that works there", async () => {
-    const { control } = device(async () => done);
+  it("shows the page the bot is on, only to the turn that works there, and nothing once the person stopped it", async () => {
+    const { control, cancelDebugging } = device(async () => done);
     expect(await control.picture("pc", OPEN)).toBeNull();
     await control.allow("pc", BOT.id, OPEN.chat, "chat");
     await control.call("pc", OPEN, signal);
     expect(await control.picture("pc", { ...OPEN, turn: "turn-0" })).toBeNull();
     expect(await control.picture("pc", { ...OPEN, chat: "taxes" })).toBeNull();
     expect(await control.picture("pc", OPEN)).toBe("small page of letters");
+    cancelDebugging([OPEN.chat]);
+    expect(await control.picture("pc", OPEN)).toBeNull();
   });
 });
 

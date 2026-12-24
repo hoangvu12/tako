@@ -88,13 +88,13 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
     seen,
     work: works ? {
       bot, device, surface, change, stepRuns, onSeen,
-      state: pressed ? "stopping" : failedAt === change ? "stop-failed" : wait || bot.activity === "waiting-on-you" ? "waiting" : "working",
+      state: pressed ? "stopping" : newest && failedAt === newest.id ? "stop-failed" : wait || bot.activity === "waiting-on-you" ? "waiting" : "working",
       step: words && [words.verb, words.target].filter(Boolean).join(" "),
       liveIsShown: (front?.kind === "browser" || front?.kind === "computer") && front.botId === bot.id,
       opens: openerOf(surface),
       stop: () => {
         setFailedAt(null);
-        dispatch({ type: "interrupt", botId: bot.id, threadId: bot.threadId, onError: () => setFailedAt(change) });
+        dispatch({ type: "interrupt", botId: bot.id, threadId: bot.threadId, onError: () => setFailedAt(newest.id) });
       },
     } : null,
   };
