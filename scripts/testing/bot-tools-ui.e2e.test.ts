@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { BOT_ROLES } from "../../apps/web/src/lib/bot-roles.ts";
+import { readyBot } from "../../apps/web/src/lib/ready-bots.ts";
 import { runControlDusk } from "../control-dusk.ts";
 import { UI_TOOLS_DIR } from "./control-dusk-ui.ts";
 import { closeBotPanel, openBotSheet, openPanelMenu, openTemplates } from "./grok-nav.ts";
@@ -212,7 +212,7 @@ describe("bot setup and tools in the real renderer", () => {
       };
       return true;
     })()`);
-    const ops = BOT_ROLES.find((role) => role.id === "ops")!;
+    const ops = readyBot("ops")!;
     const addOps = `Add ${ops.name}, ${ops.title}`;
     await openTemplates(ui);
     await expect.poll(snapshot, { timeout: 20_000 }).toContain(addOps);

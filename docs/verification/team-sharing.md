@@ -37,13 +37,11 @@ pnpm exec vp test run packages/shared/package-format.test.ts apps/server/package
 ## Renderer state helpers
 
 ```sh
-pnpm exec vp test run apps/web/src/lib/team-share.test.ts apps/web/src/lib/team-import.test.ts
+pnpm exec vp test run apps/web/src/lib/team-import.test.ts
 ```
 
-These pure-function tests cover export-body construction, skill choices and
-counts, pictures, starter notes, refused previews and import state. They do not
-render a share dialog, save a native file, or prove an HTTP round trip. A new
-isolated integration fixture is required before claiming those flows work.
+These pure-function tests cover refused previews and what an import preview
+lists. They do not prove an HTTP round trip.
 
 ## Template sidebar UI
 

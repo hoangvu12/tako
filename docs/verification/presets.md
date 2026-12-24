@@ -1,9 +1,8 @@
 # Preset bots
 
-What it covers: presets in **New bot** (from imported files and from the
-organization's shelf), **Include my New bot defaults as a preset** in Share
-team, **Share as preset…** (a preset file: skills and presets, no team), and
-adding a preset file back through **Templates → Import**. The product
+What it covers: making a preset file from the saved New bot defaults (skills
+and presets, no team), adding it back through **Templates → Import**, and
+making bots from file and organization presets over the API. The product
 behaviour is described in [../presets.md](../presets.md).
 
 ## HTTP round trip
@@ -66,24 +65,17 @@ pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets
 ## Renderer
 
 ```sh
-pnpm exec vp test run apps/web/src/lib/bot-presets.test.ts apps/web/src/components/SharePresetDialog.test.ts apps/web/src/lib/team-import.test.ts apps/web/src/lib/team-share.test.ts apps/web/src/components/NewBotDialog.test.ts apps/web/src/lib/create-configured-bot.test.ts
+pnpm exec vp test run apps/web/src/lib/bot-presets.test.ts apps/web/src/lib/team-import.test.ts apps/web/src/lib/create-configured-bot.test.ts
 DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/presets-ui.e2e.test.ts --silent=false
 ```
 
 The first command covers the Starting role grouping, the draft fields a preset
 fills (never the model, computer, approval or connected apps), the picture,
 the summary lines, creation passing the preset and leaving its skills and
-notes to the server, the share request, part names, the preset file's
-contents list and its import preview. The second owns a disposable
-`control-dusk ui` app: **Settings → Share as preset…** shows the counts and
-saves `sky-1.0.0.dusk.json` (captured in the page); **Templates →
-Import** of that file shows "Preset bots and skills · no team" and **Add
-presets** adds it; **Share team** shows no preset until **Include my New bot
-defaults as a preset** is ticked; then the review behind **Templates → Add
-Scout, Researcher** lists **From Acme Partners**, **Imported presets** and
-**Built-in roles** under **Starting role**, and a bot made from
-the file preset gets its skill off and its notes, one made from the
-organization preset its skill on. Screenshots go to
+notes to the server, and the preset file's import preview. The second owns a
+disposable `control-dusk ui` app: the server's own export makes
+`sky-1.0.0.dusk.json`, **Templates → Import** of that file shows "Preset bots
+and skills · no section", and **Add presets** adds it. Screenshots go to
 `.dusk-scratch/verify-evidence/presets-*.png`. CI runs it in the advisory
 renderer smoke job next to the Share team recipe.
 

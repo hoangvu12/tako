@@ -52,21 +52,12 @@ Starting role list (no confirmation step).
 
 ## Sharing presets
 
-Two ways, both saving the same file format ([team-sharing.md](team-sharing.md)):
-
-- **With a department.** In **Share department…**, tick **Include my New bot defaults as
-  a preset**. It is off unless you tick it: your New bot defaults are yours
-  until you share them. The department's **Include starter notes** box also decides
-  whether the preset's notes go in.
-- **On their own.** **Settings → General → Defaults for new bots → Share as
-  preset…** saves a preset file: the preset and its skills, no team, no bots.
-  Choose the preset's name, a description, the version and whether to include
-  the picture and starter notes.
-
-Either way the preset is made from your saved New bot defaults through the
-allowlist above, and every text part passes through the same secret redaction
-as a team file. The dialog lists what was removed or left out. There is no
-confirmation step: **Save file** is the decision.
+`POST /api/teams/export` with `kind: "library"` (the Action `team.share-setup`)
+makes a preset file from your saved New bot defaults: the preset and its
+skills, no team, no bots, in the file format of
+[team-sharing.md](team-sharing.md). It goes through the allowlist above, and
+every text part passes through the same secret redaction as a team file; the
+answer names what was removed or left out. No page offers it.
 
 A preset file is added in **Templates → Import** like a team file. The
 preview shows the preset bots and any skills the file only offers; **Add

@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Bot sharing is off for now: a team's bot shows no Share button, the new bot defaults offer no preset to share, and no
-// search command shares a bot. Turning BOT_SHARING_ENABLED on brings the button back.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -22,7 +20,6 @@ const { ShareBotButton } = await import("./ShareBotButton");
 const { ShareBotDialog } = await import("./ShareBotDialog");
 const { setTeamPeople } = await import("@/state/team-people");
 const { ChatShareMenu } = await import("../ChatMoreMenu");
-const { DefaultBotSettings } = await import("../NewBotDialog");
 const { settingsCommands } = await import("../palette-commands");
 
 const payroll: Bot = {
@@ -57,15 +54,6 @@ describe("with bot sharing off", () => {
     sharing.on = true;
     draw(createElement(ShareBotButton, { bot: payroll, className: "" }));
     expect(host.querySelector("[data-share-bot-button]")).not.toBeNull();
-  });
-
-  it("offers no preset to share in the new bot defaults, only the defaults", () => {
-    draw(createElement(DefaultBotSettings));
-    expect(host.querySelector('[data-settings-open="share-preset"]')).toBeNull();
-    expect(host.querySelector('[data-settings-open="bot-defaults"]')).not.toBeNull();
-    sharing.on = true;
-    draw(createElement(DefaultBotSettings));
-    expect(host.querySelector('[data-settings-open="share-preset"]')).not.toBeNull();
   });
 
   it("has no search command that shares a bot", () => {

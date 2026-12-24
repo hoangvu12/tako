@@ -44,7 +44,6 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
     try {
       const defaults = startingTemplate(await readBotDefaults(), true);
       draft = new BotCreationDraft(readyBotTemplate(defaults, ready), () => {});
-      draft.role = ready.id;
       // auto approvals on this computer need an explicit yes
       if (draft.bot.approvalMode === "auto" && draft.bot.computer === "local") {
         if (!allowLocalAuto) { ask(id); return; }

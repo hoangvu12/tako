@@ -68,7 +68,7 @@ only; the fixture has no OpenCode free model. Stop the fixture launcher with Ctr
 ## Providers connected after first launch
 
 ```sh
-pnpm exec vp test run apps/server/onboarding-model-default.e2e.test.ts apps/server/default-model-selection.test.ts apps/web/src/components/NewBotDialog.test.ts
+pnpm exec vp test run apps/server/onboarding-model-default.e2e.test.ts apps/server/default-model-selection.test.ts
 ```
 
 The server tests launch only disposable homes and repository-owned fake engines.

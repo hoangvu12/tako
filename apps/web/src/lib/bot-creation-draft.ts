@@ -20,7 +20,6 @@ export class BotCreationDraft {
   consent: Pick<BotUpdatePatch, "acknowledgeLocalAuto"> & { acknowledgePeerScope?: boolean } = {};
   routines: Routine[];
   preset?: ChosenPreset;
-  role?: string;
   avatarFile?: File;
   private avatarObjectUrl?: string;
 
@@ -54,27 +53,6 @@ export class BotCreationDraft {
 
   choosePreset(preset: ChosenPreset | undefined) {
     this.preset = preset;
-    this.changed();
-  }
-
-  chooseRole(role: string | undefined) {
-    this.role = role;
-    this.changed();
-  }
-
-  setMemory(path: string, text: string | null) {
-    if (text === null) delete this.template.memory[path];
-    else this.template.memory[path] = text;
-    this.changed();
-  }
-
-  setRoutineEnabled(id: string, enabled: boolean) {
-    this.routines = this.routines.map(routine => routine.id === id ? { ...routine, enabled } : routine);
-    this.changed();
-  }
-
-  removeRoutine(id: string) {
-    this.routines = this.routines.filter(routine => routine.id !== id);
     this.changed();
   }
 
