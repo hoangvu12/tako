@@ -95,11 +95,14 @@ function tailCollector() {
 
 export const cancelledCommand = () => Object.assign(new Error("Docker-over-SSH command cancelled"), { name: "AbortError", status: 499 });
 
+export const dockerEnv = (): NodeJS.ProcessEnv =>
+  ({ ...process.env, PATH: augmentedPath(), ...(process.env.DOCKER_HOST ? { DOCKER_HOST: gateDockerHost(process.env.DOCKER_HOST) } : {}) });
+
 export function runDocker(docker: { command: string; args: string[] }, options: VpsCommandOptions): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child = spawnCli(docker.command, docker.args, {
       shell: false,
-      env: { ...process.env, PATH: augmentedPath(), ...(process.env.DOCKER_HOST ? { DOCKER_HOST: gateDockerHost(process.env.DOCKER_HOST) } : {}) },
+      env: dockerEnv(),
       stdio: ["pipe", "pipe", "pipe"],
     });
     const stdout = tailCollector();

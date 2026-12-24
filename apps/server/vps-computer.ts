@@ -1,51 +1,33 @@
 import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { vpsContainerStartedAt } from "./vps-container-start.ts";
-import { pollVpsReadiness, readinessCanImprove, validateVpsDesktopReport } from "./vps-readiness.ts";
+import { pollVpsReadiness, readinessCanImprove } from "./vps-readiness.ts";
 import { ensureVpsScreenBrowser } from "./vps-browser-ready.ts";
-import { independentScreenExecArgs, isManagedScreenViewerPort, type IndependentScreenTarget } from "./shared-desktop-screens.ts";
+import { isManagedScreenViewerPort } from "./shared-desktop-screens.ts";
 import { boxChromes, desktopTunnels, evictVpsBoxChrome, NATIVE_VIEWER_LIFETIME_MS, REMOTE_VIEWER_GRACE_MS, requireLiveScreen, screenKey, stopDesktopTunnel, type VpsScreenConnection } from "./vps-connections.ts";
 export { closeVpsScreenConnections, closeVpsDesktopTunnel, closeAllVpsDesktopTunnels, vpsDesktopConnection, type VpsScreenConnection } from "./vps-connections.ts";
-// BYO Linux VPS: Docker's SSH transport reaches the user's daemon; one Cua Driver desktop container per bot.
+// BYO Linux VPS: Docker's SSH transport reaches the user's daemon; one desktop container per bot.
 import { createHash, randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 
-import {
-  BASE_IMAGE,
-  CUA_DRIVER_VERSION,
-  CUA_EXECUTABLE,
-  CUA_SOCKET,
-  IMAGE as CUA_IMAGE,
-  cuaExecArgs,
-  dockerSecurityIsHardened,
-  imageLabelsMatch,
-  managedImageDockerfile,
-  wholeScreenshot,
-  type DockerHardeningConfig,
-  BASE_IMAGE_DIGEST,
-  BASE_IMAGE_LABEL,
-  DRIVER_LABEL,
-  IMAGE_LAYER_LABEL,
-  IMAGE_LAYER_VERSION,
-  MANAGED_LABEL,
-} from "./container-computer.ts";
-import { PIDS_LIMIT, raisePidsLimit } from "./container-limits.ts";
+import { wholeScreenshot } from "./container-computer.ts";
+import { raisePidsLimit } from "./container-limits.ts";
 import { forceStopContainer, type DockerCall } from "./vps-container-health.ts";
-import { admitVpsDesktop, desktopLimitArgs, desktopLimits, desktopUpdateArgs, type VpsDesktopLimits } from "./vps-capacity.ts";
+import { admitVpsDesktop, desktopUpdateArgs, type VpsDesktopLimits } from "./vps-capacity.ts";
 import {
-  BOT_DESKTOP_IMAGE, botDesktopIsHardened, botDesktopLabelsMatch, botDesktopMountsAreSafe, botDesktopNetworkIsPrivate,
-  containerBotDesktopMode, containerDesktopKind, fetchBotDesktopImage, preferredVpsDesktop, provisionBotDesktop, type BotDesktopProgress, type VpsDesktopKind,
+  BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, botDesktopIsHardened, botDesktopLabelsMatch, botDesktopMountsAreSafe, botDesktopNetworkIsPrivate,
+  containerBotDesktopMode, fetchBotDesktopImage, provisionBotDesktop, type BotDesktopProgress, type DockerHostConfig,
 } from "./bot-desktop.ts";
 import { DATA_DIR, isValidSshAlias, vpsSshAlias, type AppConfig } from "./config.ts";
 import { augmentedPath } from "./env-path.ts";
 import { sshForConnection, sshHostOf, vpsDockerCommand } from "./vps-ssh.ts"; import { awaitsFirstStart, prepareHostForDesktop } from "./computer-hosts.ts";
 import { boxChromeExecArgs, boxChromeRelay, forwardViewer, isThisServerVps } from "./vps-local.ts";
 import { sshViewer } from "./vps-viewer.ts";
-import { cancelledCommand, REMOTE_EXEC_TEARDOWN_MS, dockerUnreachableProblem, gateDockerHost, retryTransient, runDocker } from "./vps-docker-transport.ts";
+import { cancelledCommand, dockerEnv, REMOTE_EXEC_TEARDOWN_MS, dockerUnreachableProblem, retryTransient, runDocker } from "./vps-docker-transport.ts";
 import { loadEnvironmentId } from "./environment.ts";
-import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 import { MANAGED_VPS_CONTAINER_NAME, VPS_CONTAINER_LABEL, VPS_MANAGED_LABEL, isRenamedManagedCopy } from "./vps-managed-names.ts";
+import { desktopPictureOn, desktopProbeOn, desktopProgramOn, forgetSessionOn } from "./computers/virtual/virtual-screen.ts";
+import type { AwakeComputer } from "./computers/virtual/virtual-computers.ts";
 
-export const VPS_IMAGE = CUA_IMAGE;
 export { VPS_CONTAINER_LABEL, VPS_MANAGED_LABEL } from "./vps-managed-names.ts";
 export const VPS_ENVIRONMENT_LABEL = DOCKER_NAMES.label("environment");
 export const VPS_VIEWER_LABEL = DOCKER_NAMES.label("vps-viewer");
@@ -63,40 +45,9 @@ const CONTAINER_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/;
 const CONTAINER_ID = /^[a-f0-9]{12,64}$/i;
 const FULL_CONTAINER_ID = /^[a-f0-9]{64}$/i;
 const IMAGE_ID = /^sha256:[a-f0-9]{64}$/i;
-const DRIVER_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
-const SCREENSHOT_PATH = "/tmp/duskbot-vps-preview.png";
-// The Cua XFCE base ships Pillow in /opt/venv; a container without it returns the original PNG.
-const SCREENSHOT_TRANSFER = `/opt/venv/bin/python -I -c 'import base64, io, sys
-from PIL import Image
-with Image.open(sys.argv[1]) as image:
-    image.thumbnail((1280, 1280))
-    output = io.BytesIO()
-    image.convert("RGB").save(output, format="JPEG", quality=70)
-sys.stdout.write(base64.b64encode(output.getvalue()).decode("ascii"))' "$1" 2>/dev/null || { base64 < "$1" | tr -d "\\n"; }`;
 const INTERNAL_VIEWER_PORT = 6901;
 const VIEWER_VERSION = "1";
 const lifecycleLocks = new Map<string, Promise<void>>();
-
-const DESKTOP_PROBE = `version="$("$1" --version)"
-[ "$version" = "$2" ] || { echo "unexpected Cua Driver version" >&2; exit 1; }
-"$1" status --socket "$3" >/dev/null
-"$1" call health_report '{}' --socket "$3"
-"$1" call get_desktop_state '{}' --socket "$3" >/dev/null`;
-
-/** `driver`: the desktop's own Cua Driver version, older than CUA_DRIVER_VERSION on a desktop still running an older image. */
-export function vpsDesktopProbeArgs(container: string, driver = CUA_DRIVER_VERSION): string[] {
-  if (!DRIVER_VERSION.test(driver)) throw new Error("invalid Cua Driver version");
-  const args = cuaExecArgs([], { container });
-  return [...args.slice(0, -1), "sh", "-ec", DESKTOP_PROBE, "dusk-desktop-probe", CUA_EXECUTABLE, `cua-driver ${driver}`, CUA_SOCKET];
-}
-
-export function vpsDesktopWaitProbeArgs(container: string, waitMs: number, driver = CUA_DRIVER_VERSION): string[] {
-  if (!Number.isFinite(waitMs) || waitMs <= 0) throw new Error("invalid VPS desktop wait");
-  const args = vpsDesktopProbeArgs(container, driver);
-  args[args.indexOf("-ec") + 1] = `timeout "$4" sh -ec 'until "$1" status --socket "$3" >/dev/null 2>&1; do sleep 0.05; done' dusk-desktop-wait "$1" "$2" "$3"
-${DESKTOP_PROBE}`;
-  return [...args, (Math.max(100, Math.floor(waitMs / 100) * 100) / 1000).toFixed(1)];
-}
 
 /** The app config reloads in place: across awaits it could inspect one host and mutate another. */
 function snapshotVpsConfig(cfg: AppConfig): AppConfig {
@@ -125,10 +76,9 @@ const pendingProvisions = new Map<string, Promise<VpsComputerStatus>>();
 // outdated desktops being replaced on their home volume, by a turn or by the background update
 const pendingUpdates = new Map<string, Promise<VpsComputerStatus>>();
 const updatingDesktops = new Set<string>();
-const SCREENSHOT_BUDGET_MS = 45_000;
-const SCREENSHOT_CLEANUP_BUDGET_MS = 10_000;
+const SCREENSHOT_BUDGET_MS = 35_000;
 const PREPARATION_LOCK_TIMEOUT_MS = SCREENSHOT_BUDGET_MS + LOCK_ACQUIRE_TIMEOUT_MS;
-type VpsScreenshot = { png: string; format: "png" | "jpeg" };
+type VpsScreenshot = { png: string; format: "jpeg" };
 const pendingScreenshots = new Map<string, Promise<VpsScreenshot>>();
 const viewerConnections = new Map<string, { privateIp: string; password: string }>();
 
@@ -167,8 +117,6 @@ export function vpsUnavailableHint(input: { automationSource?: string; autoStart
 
 export interface VpsComputerStatus {
   configured: boolean;
-  /** What this bot's container is (or a new one would be): the bot desktop, or the Cua XFCE fallback. */
-  desktop: VpsDesktopKind;
   sshAlias: string | null;
   daemonUp: boolean;
   image: boolean;
@@ -183,16 +131,14 @@ export interface VpsComputerStatus {
   ready: boolean;
   problem: string | null;
   image_ref: string;
-  base_image_ref: string;
-  driver_version: string;
   container_name: string;
   container_id: string | null;
   container_started_at?: string;
   image_id: string | null;
-  /** A bot desktop dusk bot made from an older image, otherwise safe: it is replaced on its home volume by itself. */
+  /** False on a desktop from before the home volume: its files are inside the container and end with it. */
+  keepsFiles: boolean;
+  /** A desktop Tako made from an older image, otherwise safe: it is replaced on its home volume by itself. */
   outdated?: boolean;
-  /** An outdated desktop that runs as it is, on its own image and Cua Driver, until its update is ready on the host. */
-  runsOlderVersion?: boolean;
   /** That replacement is under way. */
   updating?: boolean;
 }
@@ -278,10 +224,9 @@ export async function defaultRunner(args: string[], options: VpsCommandOptions =
   }
 }
 
-function emptyStatus(botId: string, alias: string | null, desktop = preferredVpsDesktop()): VpsComputerStatus {
+function emptyStatus(botId: string, alias: string | null): VpsComputerStatus {
   return {
     configured: Boolean(alias),
-    desktop,
     sshAlias: alias,
     daemonUp: false,
     image: false,
@@ -296,9 +241,8 @@ function emptyStatus(botId: string, alias: string | null, desktop = preferredVps
     ready: false,
     problem: isThisServerVps(alias) ? "Docker is not running on this server"
       : alias ? "Docker over SSH is not reachable" : "Configure a VPS SSH alias in Settings → Models → API keys",
-    image_ref: desktop === "cua" ? VPS_IMAGE : BOT_DESKTOP_IMAGE,
-    base_image_ref: BASE_IMAGE,
-    driver_version: CUA_DRIVER_VERSION,
+    image_ref: BOT_DESKTOP_IMAGE,
+    keepsFiles: true,
     container_name: vpsContainerName(botId),
     container_id: null,
     image_id: null,
@@ -330,52 +274,21 @@ function viewerPassword(env: string[] | undefined): string | null {
   return value && /^[A-Za-z0-9_-]{8,128}$/.test(value) ? value : null;
 }
 
-function hasNoHostMounts(detail: {
-  Mounts?: unknown;
-  HostConfig?: { Binds?: string[] | null; VolumesFrom?: string[] | null };
-}): boolean {
-  return (
-    Array.isArray(detail.Mounts) &&
-    detail.Mounts.length === 0 &&
-    (!detail.HostConfig?.Binds || detail.HostConfig.Binds.length === 0) &&
-    (!detail.HostConfig?.VolumesFrom || detail.HostConfig.VolumesFrom.length === 0)
-  );
-}
-
-function hasNoPublishedPorts(config: {
-  NetworkMode?: string;
-  PortBindings?: Record<string, unknown> | null;
-  PublishAllPorts?: boolean;
-} | undefined, networks?: Record<string, unknown> | null): boolean {
-  if (!config) return false;
-  const networkMode = (config.NetworkMode ?? "").toLowerCase();
-  if (!["default", "bridge"].includes(networkMode)) return false;
-  const attached = Object.keys(networks ?? {}).map((name) => name.toLowerCase());
-  if (attached.length !== 1 || !["default", "bridge"].includes(attached[0]!)) return false;
-  return (
-    config.PublishAllPorts !== true &&
-    !Object.values(config.PortBindings ?? {}).some((value) => Array.isArray(value) && value.length > 0)
-  );
-}
-
 function statusProblem(status: VpsComputerStatus): string | null {
   if (!status.configured) return "Configure a VPS SSH alias in Settings → Models → API keys";
   if (!status.daemonUp) return "Docker over SSH could not reach the VPS; check the SSH alias and Docker on the VPS";
-  if (status.outdated && !status.runsOlderVersion) return "This computer is on an older version and updates itself before its next use";
-  if (!status.image && !status.runsOlderVersion) {
-    return status.desktop === "cua"
-      ? `Prepare the pinned Tako Cua image on the VPS (Driver ${CUA_DRIVER_VERSION})`
-      : `Prepare the Tako desktop image on the VPS (${BOT_DESKTOP_IMAGE})`;
-  }
+  if (status.outdated) return "This computer is on an older version and updates itself before its next use";
+  if (status.managed && !status.keepsFiles) return "This computer was made with an older image that Tako no longer runs, so a new one is needed. Its files stay in the old one until it is replaced";
+  if (!status.image) return `Prepare the Tako desktop image on the VPS (${BOT_DESKTOP_IMAGE})`;
   if (status.container === "missing") return "No Tako container exists for this bot on the VPS";
-  if (!status.imageMatches && !status.runsOlderVersion) return "The VPS container uses an incompatible or untrusted Tako image";
+  if (!status.imageMatches) return "The VPS container uses an incompatible or untrusted Tako image";
   if (!status.managed) return "The VPS container name is occupied by a container Tako did not create";
   if (status.network === "unsafe") return "The VPS container uses an unapproved network or publishes ports; refusing to use it";
   if (status.mounts === "unsafe") return "The VPS container has host mounts; refusing to use it";
   if (status.security === "unsafe") return "The VPS container has unsupported privilege, isolation, or automatic-removal settings";
   if (status.container === "stopped") return "The Tako VPS container is stopped";
-  if (status.desktop_error) return `The VPS Cua desktop failed to start: ${status.desktop_error}`;
-  if (!status.desktopReady) return "The VPS container started, but Cua Driver is not ready yet";
+  if (status.desktop_error) return `The VPS desktop failed to start: ${status.desktop_error}`;
+  if (!status.desktopReady) return "The VPS container started, but its desktop is not ready yet";
   return null;
 }
 
@@ -383,12 +296,11 @@ async function computeVpsComputerStatus(
   cfg: AppConfig,
   botId: string,
   runner: VpsCommandRunner,
-  prefer = preferredVpsDesktop(),
-  /** `probe: false` skips the desktop driver's health check (its picture needs none), leaving desktopReady false. */
+  /** `probe: false` doesn't ask the desktop itself (its picture needs no answer), leaving desktopReady false. */
   options: { reuseProbeWithinMs?: number; probe?: boolean } = {},
 ): Promise<VpsComputerStatus> {
   const alias = vpsSshAlias(cfg);
-  const status = emptyStatus(botId, alias, prefer);
+  const status = emptyStatus(botId, alias);
   if (!alias) return status;
   if (awaitsFirstStart(alias)) return { ...status, daemonUp: true, problem: "No Tako container exists for this bot on the VPS" };
   viewerConnections.delete(`${alias}:${status.container_name}`);
@@ -399,9 +311,7 @@ async function computeVpsComputerStatus(
 
   let inspectedImageId: string | null = null;
   // false only on a transport failure, with the problem already set
-  const inspectImage = async (desktop: VpsDesktopKind): Promise<boolean> => {
-    Object.assign(status, { desktop, image_ref: desktop === "cua" ? VPS_IMAGE : BOT_DESKTOP_IMAGE, image: false, image_id: null });
-    inspectedImageId = null;
+  const inspectImage = async (): Promise<boolean> => {
     try {
       const inspected = JSON.parse((await inspect(["image", "inspect", status.image_ref])).stdout) as Array<{
         Id?: string;
@@ -414,7 +324,7 @@ async function computeVpsComputerStatus(
       const imageId = image?.Id ?? image?.id;
       inspectedImageId = imageId && IMAGE_ID.test(imageId) ? imageId : null;
       status.image_id = inspectedImageId;
-      status.image = Boolean(inspectedImageId) && (desktop === "cua" ? imageLabelsMatch(labels) : botDesktopLabelsMatch(labels));
+      status.image = Boolean(inspectedImageId) && botDesktopLabelsMatch(labels);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (!isMissingObjectMessage(message)) { status.problem = transportFailure(message, alias); return false; }
@@ -423,7 +333,7 @@ async function computeVpsComputerStatus(
     return true;
   };
   const [imageInspected, containerInspection] = await Promise.all([
-    inspectImage(prefer),
+    inspectImage(),
     inspect(["inspect", status.container_name]).then(
       (result) => ({ result }),
       (error: unknown) => ({ error }),
@@ -435,9 +345,7 @@ async function computeVpsComputerStatus(
     if ("error" in containerInspection) throw containerInspection.error;
     const inspected = JSON.parse(containerInspection.result.stdout) as Array<{
       Config?: { Image?: string; Labels?: Record<string, string>; Env?: string[] };
-      HostConfig?: DockerHardeningConfig & {
-        ReadonlyRootfs?: boolean;
-        Runtime?: string;
+      HostConfig?: DockerHostConfig & {
         Binds?: string[] | null;
         VolumesFrom?: string[] | null;
         NetworkMode?: string;
@@ -453,12 +361,7 @@ async function computeVpsComputerStatus(
     }>;
     const detail = inspected[0];
     const labels = detail?.Config?.Labels;
-    // an existing container is judged as what it was made from, whatever new ones get today
-    if (containerDesktopKind(labels) !== status.desktop && !(await inspectImage(containerDesktopKind(labels)))) {
-      status.daemonUp = false;
-      return status;
-    }
-    const cua = status.desktop === "cua";
+    status.keepsFiles = Boolean(labels?.[BOT_DESKTOP_LABEL]);
     const containerId = detail?.Id ?? detail?.id;
     status.container_id = containerId && CONTAINER_ID.test(containerId) ? containerId : null;
     status.container = detail?.State?.Running ? "running" : "stopped";
@@ -470,7 +373,7 @@ async function computeVpsComputerStatus(
       (detail?.Config?.Image === status.image_ref || detail?.Config?.Image === inspectedImageId) &&
       Boolean(inspectedImageId) &&
       detail?.Image === inspectedImageId &&
-      (cua ? imageLabelsMatch(labels) : botDesktopLabelsMatch(labels)) &&
+      botDesktopLabelsMatch(labels) &&
       labels?.[VPS_VIEWER_LABEL] === VIEWER_VERSION;
     const environmentLabel = labels?.[VPS_ENVIRONMENT_LABEL];
     status.managed =
@@ -479,12 +382,10 @@ async function computeVpsComputerStatus(
       (environmentLabel === undefined || environmentLabel === vpsEnvironmentId());
     if (status.managed && status.imageMatches && status.container_id) raisePidsLimit(status.container_id, detail?.HostConfig?.PidsLimit, run);
     const networks = detail?.NetworkSettings?.Networks;
-    status.network = (cua ? hasNoPublishedPorts : botDesktopNetworkIsPrivate)(detail?.HostConfig, networks) ? "private" : "unsafe";
+    status.network = botDesktopNetworkIsPrivate(detail?.HostConfig, networks) ? "private" : "unsafe";
     // the bot desktop's one mount is its own home volume, so "none" here means no host mounts
-    status.mounts = (cua ? hasNoHostMounts(detail ?? {}) : botDesktopMountsAreSafe(status.container_name, detail ?? {})) ? "none" : "unsafe";
-    status.security = (cua ? dockerSecurityIsHardened(detail?.HostConfig, { restartPolicy: "any" })
-      : botDesktopIsHardened(detail?.HostConfig, containerBotDesktopMode(labels, detail?.Config?.Env)))
-      ? "hardened" : "unsafe";
+    status.mounts = botDesktopMountsAreSafe(status.container_name, detail ?? {}) ? "none" : "unsafe";
+    status.security = botDesktopIsHardened(detail?.HostConfig, containerBotDesktopMode(labels, detail?.Config?.Env)) ? "hardened" : "unsafe";
 
     const connectionKey = `${alias}:${status.container_name}`;
     const privateIp = Object.values(detail?.NetworkSettings?.Networks ?? {})[0]?.IPAddress;
@@ -495,16 +396,10 @@ async function computeVpsComputerStatus(
       viewerConnections.delete(connectionKey);
     }
 
-    status.outdated = vpsDesktopReplaceable(status);
-    const ownDriver = labels?.[DRIVER_LABEL];
-    status.runsOlderVersion = Boolean(status.outdated && status.container_id && detail?.Image && IMAGE_ID.test(detail.Image) &&
-      labels?.[VPS_VIEWER_LABEL] === VIEWER_VERSION && ownDriver && DRIVER_VERSION.test(ownDriver));
-    if (status.runsOlderVersion) status.driver_version = ownDriver!;
-
     const containerRef = status.container_id;
     const canProbe =
       status.container === "running" &&
-      runsAnImage(status) &&
+      status.imageMatches &&
       status.managed &&
       status.network === "private" &&
       status.mounts === "none" &&
@@ -516,22 +411,12 @@ async function computeVpsComputerStatus(
     } else if (canProbe && containerRef && options.probe !== false) {
       verifiedDesktops.delete(connectionKey);
       try {
-        const health = await run(vpsDesktopProbeArgs(containerRef, status.driver_version), 20_000);
-        validateVpsDesktopReport(health.stdout);
+        await run(desktopProbeOn(containerRef), 20_000);
         status.desktopReady = true;
         verifiedDesktops.set(connectionKey, { containerId: containerRef, startedAt: status.container_started_at, at: Date.now() });
       } catch (error) {
         status.desktopReady = false;
         status.desktop_error = error instanceof Error ? error.message.slice(0, 320) : null;
-        try {
-          const errorLog = await run(
-            ["exec", containerRef, "tail", "-n", "4", "/var/log/supervisor/cua-driver.error.log"],
-            10_000,
-          );
-          status.desktop_error =
-            errorLog.stdout.replace(/\s+/g, " ").trim().slice(0, 320) || status.desktop_error;
-        } catch {
-        }
       }
     }
   } catch (error) {
@@ -573,7 +458,7 @@ export async function vpsComputerStatus(
     const pending = pendingStatuses.get(key);
     if (pending) return pending;
   }
-  const inspection = computeVpsComputerStatus(cfg, botId, runner, undefined, { reuseProbeWithinMs: JOIN_REUSES_PROBE_MS });
+  const inspection = computeVpsComputerStatus(cfg, botId, runner, { reuseProbeWithinMs: JOIN_REUSES_PROBE_MS });
   if (cacheable) {
     pendingStatuses.set(key, inspection);
     if (options.fresh) pendingFreshStatuses.set(key, inspection);
@@ -740,40 +625,15 @@ export async function listManagedVpsComputers(
   return { configured: true, available: scans.every((scan) => scan.available), vpsAliases: scanning, problem, instances };
 }
 
-/** Ownership labels every managed VPS container carries, whichever desktop it runs. */
+/** Ownership labels every managed VPS container carries. */
 function vpsOwnershipLabels(containerName: string): string[] {
   return [`${VPS_MANAGED_LABEL}=1`, `${VPS_CONTAINER_LABEL}=${containerName}`, `${VPS_ENVIRONMENT_LABEL}=${vpsEnvironmentId()}`, `${VPS_VIEWER_LABEL}=${VIEWER_VERSION}`];
 }
 
-/** The Cua XFCE fallback's flags; the bot desktop's are botDesktopRunArgs. */
-export function vpsContainerRunArgs(
-  containerName: string,
-  imageRef = VPS_IMAGE,
-  viewerSecret = randomBytes(18).toString("base64url"),
-  limits: VpsDesktopLimits = desktopLimits(0, false),
-): string[] {
-  if (!CONTAINER_NAME.test(containerName) || (imageRef !== VPS_IMAGE && !IMAGE_ID.test(imageRef))) {
-    throw new Error("invalid managed VPS container or image reference");
-  }
-  if (!/^[A-Za-z0-9_-]{8,128}$/.test(viewerSecret)) throw new Error("invalid managed VPS viewer secret");
-  const labels = [
-    ...vpsOwnershipLabels(containerName), `${MANAGED_LABEL}=1`, `${DRIVER_LABEL}=${CUA_DRIVER_VERSION}`,
-    `${BASE_IMAGE_LABEL}=${BASE_IMAGE_DIGEST}`, `${IMAGE_LAYER_LABEL}=${IMAGE_LAYER_VERSION}`,
-  ];
-  return [
-    "run", "-d", "--name", containerName, ...labels.flatMap((label) => ["--label", label]),
-    ...desktopLimitArgs(limits), "--cpus", "2", "--pids-limit", String(PIDS_LIMIT),
-    "--network", "bridge", "--ipc", "private", "--cgroupns", "private",
-    "--cap-drop", "ALL", "--cap-add", "SETUID", "--cap-add", "SETGID", "--shm-size", "512m",
-    // down after a VPS reboot on purpose: desktops wake one by one when a bot needs one
-    "--restart", "no", "-e", `VNC_PW=${viewerSecret}`, imageRef,
-  ];
-}
-
-/** A bot desktop dusk bot made, safe in every way but made from another image: replacing it on its home volume keeps its
- * saved files and sign-ins, so it happens by itself. A Cua desktop keeps nothing inside it, so a person replaces that one. */
-export function vpsDesktopReplaceable(status: Pick<VpsComputerStatus, "desktop" | "managed" | "container" | "imageMatches" | "network" | "mounts" | "security">): boolean {
-  return status.desktop === "bot-desktop" && status.managed && status.container !== "missing" && !status.imageMatches &&
+/** A desktop Tako made, safe in every way but made from another image: replacing it on its home volume keeps its saved
+ * files and sign-ins, so it happens by itself. */
+export function vpsDesktopReplaceable(status: Pick<VpsComputerStatus, "keepsFiles" | "managed" | "container" | "imageMatches" | "network" | "mounts" | "security">): boolean {
+  return status.keepsFiles && status.managed && status.container !== "missing" && !status.imageMatches &&
     status.network === "private" && status.mounts === "none" && status.security === "hardened";
 }
 
@@ -782,14 +642,17 @@ export function previousDesktopName(containerName: string): string {
   return `${containerName}-previous`;
 }
 
-/** The current image, or an outdated desktop's own until its update is ready on the host. */
-export function runsAnImage(status: Pick<VpsComputerStatus, "image" | "imageMatches" | "runsOlderVersion">): boolean {
-  return (status.image && status.imageMatches) || status.runsOlderVersion === true;
+/** The ownership labels are the only gate for ending a container: an unsafe or older one must be endable too. */
+function requireManaged(status: VpsComputerStatus): void {
+  if (!status.managed) {
+    throw Object.assign(new Error("The VPS container name is occupied by a container Tako did not create: remove it on the VPS yourself"), { status: 409 });
+  }
 }
 
 function assertUsableContainer(status: VpsComputerStatus) {
   if (
-    !runsAnImage(status) ||
+    !status.image ||
+    !status.imageMatches ||
     !status.managed ||
     status.network !== "private" ||
     status.mounts !== "none" ||
@@ -799,14 +662,6 @@ function assertUsableContainer(status: VpsComputerStatus) {
       status: 409,
     });
   }
-}
-
-async function prepareVpsImage(alias: string, runner: VpsCommandRunner) {
-  await runner(vpsDockerArgs(alias, ["pull", BASE_IMAGE]), { timeoutMs: 10 * 60_000 });
-  await runner(vpsDockerArgs(alias, ["build", "-t", VPS_IMAGE, "-"]), {
-    input: managedImageDockerfile(),
-    timeoutMs: 10 * 60_000,
-  });
 }
 
 async function waitForVpsReady(
@@ -832,15 +687,14 @@ async function waitForVpsReady(
     }
   };
   if (!alias) return computeVpsComputerStatus(cfg, botId, boundedRunner);
-  const inspect = (reuseProbe = false) => computeVpsComputerStatus(cfg, botId, boundedRunner, undefined,
+  const inspect = (reuseProbe = false) => computeVpsComputerStatus(cfg, botId, boundedRunner,
     { probe: false, ...(reuseProbe ? { reuseProbeWithinMs: JOIN_REUSES_PROBE_MS } : {}) });
   const status = await pollVpsReadiness({
     deadline: deadline - COMMAND_TIMEOUT_KILL_GRACE_MS, expired: () => budgetExpired, inspect,
     waitAndProbe: async (status, waitMs) => {
       const key = `${alias}:${status.container_name}`;
       verifiedDesktops.delete(key);
-      const health = await boundedRunner(vpsDockerArgs(alias, vpsDesktopWaitProbeArgs(status.container_id!, waitMs, status.driver_version)), { timeoutMs: waitMs + 1_000 });
-      validateVpsDesktopReport(health.stdout);
+      await boundedRunner(vpsDockerArgs(alias, desktopProbeOn(status.container_id!, waitMs)), { timeoutMs: waitMs + 1_000 });
       verifiedDesktops.set(key, { containerId: status.container_id!, startedAt: status.container_started_at, at: Date.now() });
     },
   });
@@ -998,56 +852,33 @@ export async function vpsComputerAction(
       const admit = <T>(start: (limits: VpsDesktopLimits) => Promise<T>) => admitVpsDesktop({ alias, containerName: before.container_name, shared: botId.startsWith("computer_"),
         local: isThisServerVps(alias), environmentId: vpsEnvironmentId(), docker: (args, timeoutMs) => run(args, timeoutMs), requireAllowed }, start);
       const wake = () => admit(limits => run(desktopUpdateArgs(containerRef, limits), 30_000).catch(() => {}).then(() => run(["start", containerRef])));
-      if ((action === "provision" || action === "update") && before.outdated) {
-        if (action === "provision") guard.onStarting?.();
-        // a wake never waits on a download: it swaps in the new version only when its image is already here and the
-        // old desktop is asleep, and otherwise starts the old one; the background update fetches the image meanwhile
-        const swap = action === "update" || !before.runsOlderVersion || (before.image && before.container === "stopped");
-        let swapped = false;
-        if (swap) {
-          try {
-            await replaceOutdatedDesktop(before, containerRef, {
-              run, restore: (args) => runner(vpsDockerArgs(alias, args), { timeoutMs: 2 * 60_000 }),
-              provision: (beforeCreate) => provisionBotDesktop((args, timeoutMs) => run(args, timeoutMs), {
-                containerName: before.container_name, imageId: before.image ? before.image_id : null, hostKey: alias,
-                labels: vpsOwnershipLabels(before.container_name), viewerSecret: randomBytes(18).toString("base64url"), onProgress: guard.onProgress, admit, beforeCreate,
-              }),
-            });
-            swapped = true;
-          } catch (error) {
-            if (action === "update" || !before.runsOlderVersion) throw error;
-            console.warn(`computer update: ${before.container_name} could not update on wake, starting the old one: ${error instanceof Error ? error.message.slice(0, 300) : String(error)}`);
-          }
+      const provision = (onProgress = guard.onProgress, beforeCreate?: () => Promise<void>) => provisionBotDesktop((args, timeoutMs) => run(args, timeoutMs), {
+        containerName: before.container_name, imageId: before.image ? before.image_id : null, hostKey: alias,
+        labels: vpsOwnershipLabels(before.container_name), viewerSecret: randomBytes(18).toString("base64url"), onProgress, admit, beforeCreate,
+      });
+      if (before.outdated && action !== "stop" && action !== "remove") {
+        if (action !== "update") {
+          guard.onStarting?.();
+          guard.onProgress?.("building");
+        }
+        try {
+          await replaceOutdatedDesktop(before, containerRef, {
+            run, restore: (args) => runner(vpsDockerArgs(alias, args), { timeoutMs: 2 * 60_000 }),
+            provision: (beforeCreate) => provision((step) => { if (step === "strict") guard.onProgress?.(step); }, beforeCreate),
+          });
+        } catch (error) {
+          if (action !== "update" && (error as { code?: unknown }).code !== "vps_action_cancelled") guard.onProgress?.("unchanged");
+          throw error;
         }
         // the background update leaves the new desktop asleep (nothing could use the old one); the next wake starts it
         if (action === "update") {
           await run(["stop", before.container_name]).catch(() => {});
           return await computeVpsComputerStatus(cfg, botId, runner);
         }
-        if (!swapped) {
-          // a failed swap put the old desktop back as it was, under the same id
-          const now = swap ? await computeVpsComputerStatus(cfg, botId, runner, undefined, { probe: false }) : before;
-          assertUsableContainer(now);
-          if (now.container === "stopped") await wake();
-        }
       } else if (action === "provision") {
         if (before.container === "missing" || before.container === "stopped") guard.onStarting?.();
-        const botDesktop = () => provisionBotDesktop((args, timeoutMs) => run(args, timeoutMs), {
-          containerName: before.container_name, imageId: before.image ? before.image_id : null, hostKey: alias,
-          labels: vpsOwnershipLabels(before.container_name), viewerSecret: randomBytes(18).toString("base64url"), onProgress: guard.onProgress, admit,
-        });
-        if (before.container === "missing") {
-          if (before.desktop === "bot-desktop") await botDesktop();
-          else {
-            let imageRef = before.image ? before.image_id : null;
-            if (!imageRef) {
-              await prepareVpsImage(alias, guardedRunner);
-              imageRef = (await computeVpsComputerStatus(cfg, botId, guardedRunner, "cua")).image_id;
-            }
-            if (!imageRef) throw Object.assign(new Error("The prepared VPS image could not be identified"), { status: 409 });
-            await admit(limits => run(vpsContainerRunArgs(before.container_name, imageRef!, undefined, limits)));
-          }
-        } else {
+        if (before.container === "missing") await provision();
+        else {
           assertUsableContainer(before);
           if (before.container === "stopped") await wake();
         }
@@ -1058,19 +889,13 @@ export async function vpsComputerAction(
         guard.onStarting?.();
         await wake();
       } else if (action === "remove") {
-        // Skips the usability check (remove escapes a broken container); the ownership labels are the only gate.
         if (before.container === "missing") return before;
-        if (!before.managed) {
-          throw Object.assign(
-            new Error("The VPS container name is occupied by a container Tako did not create: remove it on the VPS yourself"),
-            { status: 409 },
-          );
-        }
+        requireManaged(before);
         await run(["rm", "-f", containerRef]);
         return await computeVpsComputerStatus(cfg, botId, runner);
       } else {
         if (before.container !== "running") throw Object.assign(new Error("The VPS container is not running"), { status: 409 });
-        assertUsableContainer(before);
+        requireManaged(before);
         await forceStopContainer(run, containerRef);
       }
       return await (action === "stop" ? computeVpsComputerStatus(cfg, botId, runner) : waitForVpsReady(cfg, botId, guardedRunner));
@@ -1078,7 +903,7 @@ export async function vpsComputerAction(
       invalidateVpsStatus(key);
     }
   };
-  // fetched before the update takes the lock, so a wake meanwhile starts the old desktop instead of waiting on a download
+  // fetched before the update takes the lock: the old desktop's own state stays readable during the download
   if (action === "update") await prefetchUpdateImage(cfg, botId, alias, guardedRunner);
   // a wake behind the background update waits for it (only the swap, seconds), then starts the new desktop
   const updating = pendingUpdates.get(key);
@@ -1092,7 +917,7 @@ export async function vpsComputerAction(
 }
 
 async function prefetchUpdateImage(cfg: AppConfig, botId: string, alias: string, runner: VpsCommandRunner): Promise<void> {
-  const status = await computeVpsComputerStatus(cfg, botId, runner, undefined, { probe: false });
+  const status = await computeVpsComputerStatus(cfg, botId, runner, { probe: false });
   if (!status.daemonUp || !status.outdated || status.image) return;
   await fetchBotDesktopImage((args, timeoutMs) => runner(vpsDockerArgs(alias, args), { timeoutMs: timeoutMs ?? 2 * 60_000 }), alias);
 }
@@ -1158,10 +983,10 @@ export async function inspectVpsForAuto(
   const key = vpsLockKey(cfg, botId);
   if (!key) return computeVpsComputerStatus(cfg, botId, runner);
   // never queue behind a background update for minutes: the status says it is updating, and a wake waits for it
-  if (pendingUpdates.has(key)) return computeVpsComputerStatus(cfg, botId, runner, undefined, { probe: false });
+  if (pendingUpdates.has(key)) return computeVpsComputerStatus(cfg, botId, runner, { probe: false });
   const pending = pendingAutoInspections.get(key);
   if (pending && pending.runner === runner && lifecycleLocks.get(key) === pending.lock) return pending.inspection;
-  const inspection = withVpsLifecycleLock(key, () => computeVpsComputerStatus(cfg, botId, runner, undefined, { reuseProbeWithinMs: JOIN_REUSES_PROBE_MS }), PREPARATION_LOCK_TIMEOUT_MS);
+  const inspection = withVpsLifecycleLock(key, () => computeVpsComputerStatus(cfg, botId, runner, { reuseProbeWithinMs: JOIN_REUSES_PROBE_MS }), PREPARATION_LOCK_TIMEOUT_MS);
   // withVpsLifecycleLock queues synchronously, so the newest lock slot is this inspection's own.
   const entry = { inspection, lock: lifecycleLocks.get(key), runner };
   pendingAutoInspections.set(key, entry);
@@ -1176,7 +1001,7 @@ export async function vpsComputerJoin(
   runner: VpsCommandRunner = defaultRunner,
   remoteViewer = false,
   screen?: VpsScreenConnection,
-  /** Only the picture: a computer still waking opens its viewer once the container runs, before its driver answers. */
+  /** Only the picture: a computer still waking opens its viewer once the container runs, before its desktop answers. */
   picture = false,
 ): Promise<{ joinUrl: string; state: "running" }> {
   cfg = snapshotVpsConfig(cfg);
@@ -1244,7 +1069,7 @@ export async function vpsBoxChrome(cfg: AppConfig, botId: string, expectedContai
   const status = await vpsComputerStatus(cfg, botId, runner);
   requireLiveScreen(botId, screen);
   const containerId = status.container_id;
-  if (!status.ready || status.desktop !== "bot-desktop" || !containerId || (expectedContainerId !== undefined && containerId !== expectedContainerId)) {
+  if (!status.ready || !containerId || (expectedContainerId !== undefined && containerId !== expectedContainerId)) {
     known?.close();
     boxChromes.delete(cacheKey);
     return null;
@@ -1271,34 +1096,18 @@ export async function vpsBoxChrome(cfg: AppConfig, botId: string, expectedContai
   return relay.url;
 }
 
-export function vpsContainerMcpArgs(alias: string, containerName: string, screen?: IndependentScreenTarget): string[] {
-  if (!isValidSshAlias(alias) || (!CONTAINER_NAME.test(containerName) && !CONTAINER_ID.test(containerName))) {
-    throw new Error("invalid VPS MCP connection");
-  }
-  if (screen) independentScreenExecArgs(containerName, "ensure", screen);
-  return vpsDockerArgs(
-    alias,
-    cuaExecArgs(["mcp", "--socket", screen?.socket ?? CUA_SOCKET], { container: containerName, interactive: true }),
-  );
-}
-
-export function vpsComputerMcp(cfg: AppConfig, botId: string, containerRef?: string, screen?: VpsScreenConnection): {
-  command: string;
-  args: string[];
-  env: Record<string, string>;
-} {
-  const alias = vpsSshAlias(cfg);
-  if (!alias) throw new Error("VPS is not configured: add an SSH config alias first");
-  if (screen) { screenKey(botId, screen); if (containerRef !== screen.containerId) throw new Error("Independent screen container changed"); }
+/** agent-desktop on one screen of a running VPS computer, for the computer calls of the turn that holds `sshConfig`. */
+export function vpsDesktop(alias: string, computer: { containerId: string; startedAt?: string }, sshConfig: string | null, screen?: VpsScreenConnection): AwakeComputer {
+  if (!CONTAINER_ID.test(computer.containerId)) throw new Error("invalid VPS computer identity");
+  const on = (args: string[]) => vpsDockerArgs(alias, args);
   return {
-    command: process.execPath,
-    args: [SPAWNED_PROXIES.vpsContainerMcp, alias, containerRef ?? vpsContainerName(botId), ...(screen ? [JSON.stringify(screen.target)] : [])],
-    // the proxy gets a minimal env: a local VPS (DUSK_VPS_DOCKER=local) must also tell it where the docker gate is,
-    // or it falls back to ssh to an alias that only exists on the desktop
-    env: {
-      ELECTRON_RUN_AS_NODE: "1",
-      ...(process.env.DUSK_VPS_DOCKER ? { DUSK_VPS_DOCKER: process.env.DUSK_VPS_DOCKER } : {}),
-      ...(process.env.DOCKER_HOST ? { DOCKER_HOST: gateDockerHost(process.env.DOCKER_HOST) } : {}),
+    id: [alias, computer.containerId, computer.startedAt, screen?.target.generation].join(" "),
+    program: {
+      ...vpsDockerCommand(on(desktopProgramOn(computer.containerId, screen?.target, ["-i"])), sshConfig),
+      env: dockerEnv(),
+      realMouse: "always",
+      sessionName: "tako",
+      forget: (session) => { defaultRunner(on(forgetSessionOn(computer.containerId, screen?.target, session)), { timeoutMs: 15_000 }).catch(() => {}); },
     },
   };
 }
@@ -1318,8 +1127,7 @@ export async function vpsComputerScreenshot(
   const pending = pendingScreenshots.get(pendingKey);
   if (pending) return pending;
   const cacheable = runner === defaultRunner;
-  const deadline = Date.now() + SCREENSHOT_BUDGET_MS;
-  const workDeadline = deadline - SCREENSHOT_CLEANUP_BUDGET_MS;
+  const workDeadline = Date.now() + SCREENSHOT_BUDGET_MS;
   let budgetExpired = false;
   const timeoutError = () => Object.assign(new Error("The VPS screen preview timed out. Retry the preview when the connection recovers."), { status: 504 });
   // Await the runner's termination grace: racing it would release the lock before cleanup.
@@ -1371,40 +1179,13 @@ export async function vpsComputerScreenshot(
     requireLiveScreen(botId, screen);
     let frame: VpsScreenshot;
     try {
-      await boundedRunner(
-        vpsDockerArgs(
-          alias,
-          cuaExecArgs(
-            ["call", "get_desktop_state", "{}", "--socket", screen?.target.socket ?? CUA_SOCKET, "--screenshot-out-file", SCREENSHOT_PATH],
-            { container: containerRef },
-          ),
-        ),
-        { timeoutMs: 30_000 },
-      );
-      const encoded = (await boundedRunner(vpsDockerArgs(alias, [
-        "exec",
-        "-u",
-        "cua",
-        "-e",
-        "HOME=/home/cua",
-        containerRef,
-        "sh",
-        "-c",
-        SCREENSHOT_TRANSFER,
-        "duskbot-preview",
-        SCREENSHOT_PATH,
-      ]), { timeoutMs: 30_000 })).stdout.trim();
+      const encoded = (await boundedRunner(vpsDockerArgs(alias, desktopPictureOn(containerRef, screen?.target)), { timeoutMs: 30_000 })).stdout.trim();
       const checked = wholeScreenshot(Buffer.from(encoded, "base64"));
-      if (!checked.ok) throw Object.assign(new Error("Cua Driver returned an incomplete VPS screenshot"), { status: 502 });
-      frame = { png: encoded, format: checked.mime === "image/jpeg" ? "jpeg" : "png" };
+      if (!checked.ok) throw Object.assign(new Error("The VPS computer returned an incomplete picture of its screen"), { status: 502 });
+      frame = { png: encoded, format: "jpeg" };
     } catch (error) {
       if (cacheable) statusCache.delete(key);
       throw error;
-    } finally {
-      const cleanupMs = Math.min(5_000, deadline - Date.now() - COMMAND_TIMEOUT_KILL_GRACE_MS);
-      if (cleanupMs > 0) await runner(vpsDockerArgs(alias, ["exec", "-u", "cua", containerRef, "rm", "-f", SCREENSHOT_PATH]), {
-        timeoutMs: cleanupMs,
-      }).catch(() => {});
     }
     if (cacheable) statusCache.set(key, { status, expiresAt: Date.now() + STATUS_CACHE_TTL_MS });
     requireLiveScreen(botId, screen);

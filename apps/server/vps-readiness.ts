@@ -5,15 +5,8 @@ const READY_RECHECK_MS = 3_000;
 
 /** False once a status shows something only a person can fix, so waiting longer cannot make it ready. */
 export function readinessCanImprove(status: VpsComputerStatus): boolean {
-  return status.daemonUp && ((status.image && status.imageMatches) || status.runsOlderVersion === true) && status.managed && status.container === "running" &&
+  return status.daemonUp && status.image && status.imageMatches && status.managed && status.container === "running" &&
     status.network === "private" && status.mounts === "none" && status.security === "hardened";
-}
-
-export function validateVpsDesktopReport(stdout: string): void {
-  const report = JSON.parse(stdout) as { schema_version?: string; overall?: string; checks?: unknown[] };
-  if (report.schema_version !== "1" || !Array.isArray(report.checks) || (report.overall !== "ok" && report.overall !== "degraded")) {
-    throw new Error(`Cua health report is ${report.overall ?? "invalid"}`);
-  }
 }
 
 export async function pollVpsReadiness(input: {
@@ -36,7 +29,7 @@ export async function pollVpsReadiness(input: {
     if (status.ready || !readinessCanImprove(status)) return status;
     if (failure !== undefined && status.container_id === before.container_id && status.container_started_at === before.container_started_at) {
       status.desktop_error = failure instanceof Error ? failure.message.slice(0, 320) : null;
-      if (status.desktop_error) status.problem = `The VPS Cua desktop failed to start: ${status.desktop_error}`;
+      if (status.desktop_error) status.problem = `The VPS desktop failed to start: ${status.desktop_error}`;
     }
     if (input.expired() || Date.now() >= input.deadline) break;
     await new Promise((resolve) => {

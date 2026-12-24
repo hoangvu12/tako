@@ -25,10 +25,12 @@ const ownedBy = (screen: IndependentScreenTarget): Record<string, string> => ({
   DUSK_SCREEN_GENERATION: screen.generation,
 });
 
+const stateFolder = (screen: IndependentScreenTarget | undefined) => `/tmp/omb-agent-desktop/${screen?.display ?? FIRST_SCREEN.display}`;
+
 /** agent-desktop 1.4.1 keeps one lock for actions per Linux user; as a sandbox guest it keeps it in XDG_RUNTIME_DIR, so
  * bots on two screens of one computer don't wait for each other. */
 const agentDesktop = (screen: IndependentScreenTarget | undefined): Record<string, string> => ({
-  AGENT_DESKTOP_HOME: `/tmp/omb-agent-desktop/${screen?.display ?? FIRST_SCREEN.display}`,
+  AGENT_DESKTOP_HOME: stateFolder(screen),
   AGENT_DESKTOP_SANDBOX_GUEST: "1",
 });
 
@@ -43,4 +45,30 @@ export function onScreen(container: string, screen: IndependentScreenTarget | un
 /** agent-desktop on one screen; what it starts ends with that screen. */
 export function desktopProgramOn(container: string, screen: IndependentScreenTarget | undefined, options: string[] = []): string[] {
   return exec(container, { ...placeOf(screen), ...agentDesktop(screen), ...(screen ? ownedBy(screen) : {}) }, [DESKTOP_PROGRAM], options);
+}
+
+export function forgetSessionOn(container: string, screen: IndependentScreenTarget | undefined, session: string): string[] {
+  return exec(container, {}, ["rm", "-rf", "--", `${stateFolder(screen)}/sessions/${session}`], []);
+}
+
+const PROBE = `timeout "$1" sh -c 'until [ -S /tmp/.X11-unix/X1 ] && [ -S "$XDG_RUNTIME_DIR/bus" ]; do sleep 0.05; done' || { echo "its screen did not start" >&2; exit 1; }
+exec "$2" list-windows >&2`;
+
+/** Waits up to `waitMs` for the first screen, then asks agent-desktop for its windows; fails with what was wrong. */
+export function desktopProbeOn(container: string, waitMs = 0): string[] {
+  const seconds = (Math.max(100, waitMs) / 1_000).toFixed(1);
+  return exec(container, { ...placeOf(undefined), ...agentDesktop(undefined) }, ["sh", "-c", PROBE, "tako-probe", seconds, DESKTOP_PROGRAM], []);
+}
+
+const PICTURE = `import base64, io, sys
+from PIL import ImageGrab
+image = ImageGrab.grab(xdisplay="")
+image.thumbnail((1280, 1280))
+output = io.BytesIO()
+image.convert("RGB").save(output, format="JPEG", quality=70)
+sys.stdout.write(base64.b64encode(output.getvalue()).decode("ascii"))`;
+
+/** A small picture of one screen, as base64 JPEG on stdout. */
+export function desktopPictureOn(container: string, screen: IndependentScreenTarget | undefined): string[] {
+  return onScreen(container, screen, ["/usr/bin/python3", "-I", "-c", PICTURE]);
 }

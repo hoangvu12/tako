@@ -1,5 +1,4 @@
-// The bot computer (deploy/bot-desktop): a Debian desktop that speaks the same Cua Driver as the Cua image, so
-// screenshots, input, AT-SPI and Chromium's CDP reach bots unchanged. Only the box around it differs.
+// The bot computer (deploy/bot-desktop): a Debian desktop with agent-desktop and Chromium, in one of two boxes.
 //   free    the host fences the box's network (deploy/bot-desktop/host-fence.sh) and gVisor or user-namespace remapping
 //           guards the kernel, so the bot gets sudo and a writable, persistent root: apt, servers, anything, inside.
 //   strict  the host has neither: the box fences itself, the root is read-only and sudo is inert (no_new_privs).
@@ -16,28 +15,17 @@ import {
 import { existsSync, readFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CUA_DRIVER_VERSION, DRIVER_LABEL, dockerSecurityIsHardened, type DockerHardeningConfig } from "./container-computer.ts";
+import { dockerSecurityIsHardened, type DockerHardeningConfig } from "./container-computer.ts";
 import { PIDS_LIMIT } from "./container-limits.ts";
 import { desktopLimitArgs, desktopLimits, type VpsDesktopLimits } from "./vps-capacity.ts";
 import { isGateSocket } from "./vps-docker-transport.ts";
 
 export { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_NETWORK, BOT_DESKTOP_VERSION };
 
-export type VpsDesktopKind = "bot-desktop" | "cua";
 export type BotDesktopMode = "free" | "strict";
 
-/** New VPS computers get the bot desktop; DUSK_VPS_DESKTOP=cua keeps making Cua XFCE containers. */
-export function preferredVpsDesktop(env: NodeJS.ProcessEnv = process.env): VpsDesktopKind {
-  return env.DUSK_VPS_DESKTOP === "cua" ? "cua" : "bot-desktop";
-}
-
-/** A container's own labels say what it was made from, whichever kind new ones get today. */
-export function containerDesktopKind(labels: Record<string, string> | undefined): VpsDesktopKind {
-  return labels?.[BOT_DESKTOP_LABEL] ? "bot-desktop" : "cua";
-}
-
 export function botDesktopLabelsMatch(labels: Record<string, string> | undefined): boolean {
-  return labels?.[BOT_DESKTOP_LABEL] === BOT_DESKTOP_VERSION && labels?.[DRIVER_LABEL] === CUA_DRIVER_VERSION;
+  return labels?.[BOT_DESKTOP_LABEL] === BOT_DESKTOP_VERSION;
 }
 
 export function botDesktopVolume(containerName: string): string {
@@ -72,7 +60,6 @@ export function botDesktopRunArgs(input: {
     ...input.labels.flatMap((label) => ["--label", label]),
     "--label", `${BOT_DESKTOP_LABEL}=${BOT_DESKTOP_VERSION}`,
     "--label", `${BOT_DESKTOP_MODE_LABEL}=${input.mode}`,
-    "--label", `${DRIVER_LABEL}=${CUA_DRIVER_VERSION}`,
     ...(input.runtime === "runsc" ? ["--runtime", "runsc"] : []),
     "--network", BOT_DESKTOP_NETWORK,
     // public resolvers: docker's own would forward to the host's, which on many clouds is the fenced metadata address
@@ -169,12 +156,12 @@ export function botDesktopMode(fenced: boolean, isolation: HostIsolation, env: N
   return fenced && (isolation.runtime === "runsc" || isolation.userns) ? "free" : "strict";
 }
 
-type HostConfig = DockerHardeningConfig & { ReadonlyRootfs?: boolean; Runtime?: string };
+export type DockerHostConfig = DockerHardeningConfig & { ReadonlyRootfs?: boolean; Runtime?: string };
 const RUNTIMES = ["", "runc", "io.containerd.runc.v2", "runsc", undefined];
-const caps = (config: HostConfig) => (config.CapAdd ?? []).map((cap) => cap.toLowerCase().replace(/^cap_/, "")).sort();
-const unsafeOption = (config: HostConfig) => (config.SecurityOpt ?? []).some((option) => /(?:^|=)(?:unconfined|disable)$/i.test(option));
+const caps = (config: DockerHostConfig) => (config.CapAdd ?? []).map((cap) => cap.toLowerCase().replace(/^cap_/, "")).sort();
+const unsafeOption = (config: DockerHostConfig) => (config.SecurityOpt ?? []).some((option) => /(?:^|=)(?:unconfined|disable)$/i.test(option));
 
-export function botDesktopIsHardened(config: HostConfig | undefined, mode: BotDesktopMode | undefined): boolean {
+export function botDesktopIsHardened(config: DockerHostConfig | undefined, mode: BotDesktopMode | undefined): boolean {
   if (!config || !RUNTIMES.includes(config.Runtime)) return false;
   if (mode === "free") {
     return (config.CapDrop ?? []).some((cap) => cap.toLowerCase() === "all") &&
@@ -243,7 +230,8 @@ interface BotDesktopPreparation {
 
 const pendingPreparations = new Map<string, Promise<BotDesktopPreparation>>();
 
-export type BotDesktopProgress = "pulling" | "building" | "strict";
+/** "unchanged": a desktop from an older image could not be replaced and is as it was. */
+export type BotDesktopProgress = "pulling" | "building" | "strict" | "unchanged";
 
 /**
  * The build folder for BOT_DESKTOP_IMAGE that ships with this server (deploy/bot-desktop beside dist-server or server),
