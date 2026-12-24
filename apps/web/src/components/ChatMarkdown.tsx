@@ -31,6 +31,8 @@ import { LoadExternalButton, MarkdownImagePreview, MessageFolderFiles, needsExte
 import { ThreadLink, ThreadRefsContext, threadLinkFromProps, type ThreadRefsValue } from "./ThreadRefs";
 import { MarkdownTable } from "./MarkdownTable";
 import { MentionChip } from "./MentionText";
+import { AppPlaceChip } from "./AppPlaceChip";
+import { isPlaceUrl, parsePlaceUrl } from "../../../../packages/shared/app-places";
 import { CodeBlock, CodePlate, codeHash } from "./CodeBlock";
 export { CodeBlock, HIGHLIGHT_CACHE_MAX, HIGHLIGHT_CACHE_MAX_CHARS, HIGHLIGHT_MAX_CHARS, type CodeBlockProps } from "./CodeBlock";
 import { FilePreviewButton } from "./FilePreviewButton";
@@ -75,7 +77,7 @@ export const localFilePath = (href?: string): string | null => {
 };
 
 export function chatUrlTransform(value: string, key = "href"): string {
-  if (looksLikeThreadRefUrl(value) || isUseMyComputerUrl(value)) return value;
+  if (looksLikeThreadRefUrl(value) || isUseMyComputerUrl(value) || isPlaceUrl(value)) return value;
   // Markdown-to-HTML percent-encodes a destination's backslashes (C:%5CUsers…); restore them and leave other escapes
   // for the server's single decode.
   const url = /^[a-zA-Z]:%5C/i.test(value) ? value.replace(/%5C/gi, "\\") : value;
@@ -692,6 +694,10 @@ function MarkdownLink({ href, children, ...rest }: { href?: string; children?: R
   const linkMenu = useThreadLinkMenu(href);
   if (!href) return <span className="break-words">{children}</span>;
   if (isUseMyComputerUrl(href)) return <UseMyComputerLink>{children}</UseMyComputerLink>;
+  if (isPlaceUrl(href)) {
+    const link = parsePlaceUrl(href);
+    return link ? <AppPlaceChip {...link} threadId={message?.threadId} /> : <span className="break-words">{children}</span>;
+  }
   const address = parseThreadRefUrl(href);
   const ref = address ? resolveThreadRefAddress(threads, address, currentBotId) : null;
   if (ref) return <ThreadLink target={ref} ambiguous={ref.ambiguous}>{children}</ThreadLink>;

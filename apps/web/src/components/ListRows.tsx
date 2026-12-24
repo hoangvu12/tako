@@ -15,6 +15,7 @@ import { SelectPill, type SelectPillOption } from "./ui/SelectPill";
 import { Toggle } from "./ui/Toggle";
 import { EmptyNote, type TakoPictureProps } from "./ui/TakoPicture";
 import { useOffReason } from "./OfflineDevice";
+import { useSpot } from "./settings-spot";
 
 /* The one row list the side panel, Settings and the settings sheets all draw: a small grey label over a white 12px card,
    30px rows inside it with the name on the left in ink, the value on the right in secondary ink, a small chevron, and a
@@ -36,10 +37,11 @@ export const pillPrimaryCls = rowPrimaryCls;
 export const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
 
 export function CardLabel({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
+  const spot = useSpot(children);
   return (
     <div data-settings-group-head="" className="mb-2.5 flex min-h-[18px] items-center gap-3 px-3 text-[13px] leading-[18px] tracking-normal text-ink-secondary">
       <div className="flex min-w-0 flex-1 items-center justify-between gap-1">
-        <h3 id={id} data-settings-heading="" className="m-0 min-w-0 text-[13px] font-normal leading-[18px]">{children}</h3>
+        <h3 id={id} {...spot} data-settings-heading="" className="m-0 min-w-0 text-[13px] font-normal leading-[18px]">{children}</h3>
         {action}
       </div>
     </div>
@@ -105,9 +107,10 @@ export function PanelEmpty({ children, tako, title, ...rest }: { children: React
 }
 
 export function RowText({ title, hint, tone, titleId, hintId }: { title: ReactNode; hint?: ReactNode; tone?: "danger" | "warn"; titleId?: string; hintId?: string }) {
+  const spot = useSpot(title);
   return (
     <div className="min-w-0 flex-1 max-sm:basis-36">
-      <div id={titleId} data-row-title="" className={cn(titleCls, tone === "danger" && "text-danger", tone === "warn" && "text-warning")}>{title}</div>
+      <div id={titleId} {...spot} data-row-title="" className={cn(titleCls, tone === "danger" && "text-danger", tone === "warn" && "text-warning")}>{title}</div>
       {hint && <div id={hintId} data-row-hint="" className={cn(hintCls, "truncate in-data-[settings-look=simple]:overflow-visible in-data-[settings-look=simple]:whitespace-normal")}>{hint}</div>}
     </div>
   );

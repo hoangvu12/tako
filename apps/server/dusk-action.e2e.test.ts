@@ -63,11 +63,18 @@ describe("tako_action", () => {
       { tool: "tako_action", arguments: { search: "add ssh computer" } },
       { tool: "tako_action", arguments: { action: "computer-host.add-ssh", input: { kind: "ssh", name: "Build box", address: "me@10.0.0.9", login: "key", secret: KEY } }, expectError: true },
     ]);
-    expect(found).toContain("computer-host.add-ssh: Add an SSH computer (the person's to do, in Settings → Computer → Add a computer");
+    expect(found).toContain("computer-host.add-ssh: Add an SSH computer (the person's to do, in [Settings › Computer](duskbot://settings/add-computer), then Add a computer");
     expect(refused).toContain("is the person's to do, never a bot's");
-    expect(refused).toContain("Settings → Computer → Add a computer");
+    expect(refused).toContain("[Settings › Computer](duskbot://settings/add-computer), then Add a computer");
     expect(await openCard()).toBeUndefined();
     expect(await computers()).not.toContain("Build box");
+  }, 120_000);
+
+  it("finds a place by the app's words in the person's language", async () => {
+    expect((await api(serverA, "PATCH", "/api/config", { language: "de" })).status).toBe(200);
+    const [found] = await duskBotTurn("T30-PLACE", [{ tool: "tako_action", arguments: { search: "add login" } }]);
+    expect((await api(serverA, "PATCH", "/api/config", { language: "en" })).status).toBe(200);
+    expect(found).toMatch(/Place: \[Einstellungen › [^\]]+\]\(duskbot:\/\/settings\/add-login\)/);
   }, 120_000);
 
   it("turns a bot's browser on only after the person approves the card naming that bot", async () => {

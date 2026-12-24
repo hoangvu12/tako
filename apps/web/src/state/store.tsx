@@ -1,4 +1,6 @@
 import { pullSyncedPrefs } from "@/lib/synced-prefs";
+import type { LocaleKey } from "@/locales";
+import type { SettingsSection } from "../../../../packages/shared/app-places";
 import { refreshInbox } from "./inbox";
 import { refreshNeedsYou } from "./team-people";
 import { trailAction } from "@/lib/trail-actions";
@@ -406,23 +408,7 @@ export type { EngineInstall } from "./engine-install";
 export type { InstanceInfo } from "./instance-info";
 import type { InstanceInfo } from "./instance-info"; import { noteHostVoice } from "@/lib/local-voice"; import { noteServerVoiceInput } from "@/lib/voice-input/sync";
 
-export type AppSettingsSection =
-  | "general"
-  | "desktopWorkspaces"
-  | "appearance"
-  | "experimental"
-  | "connections"
-  | "companies"
-  | "ownServer"
-  | "engines"
-  | "companion"
-  | "remote"
-  | "computer"
-  | "logins"
-  | "usage" | "storage"
-  | "backups"
-  | "skills" | "import" | "updates"
-  | "texting" | "advanced" | "apps" | "looks" | "bots" | "builder" | "about" | "voice";
+export type AppSettingsSection = SettingsSection;
 
 export type BotSettingsSection =
   | "overview"
@@ -479,6 +465,7 @@ export interface AppState {
   appSettingsSection: AppSettingsSection;
   /** Counts requests to open Settings: Settings moves between its panes locally and still follows the next request. */
   appSettingsRequest: number;
+  appSettingsMarkedLabel?: LocaleKey;
   shortcutsOpen: boolean;
   welcomeOpen: boolean;
   botSettingsSection: BotSettingsSection;
@@ -677,7 +664,7 @@ export type Action =
   | { type: "focusMessageConsumed"; nonce: number }
   | { type: "unreadDividerDone"; threadId: string }
   | { type: "chatBackInFront"; threadId: string; away: boolean }
-  | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection }
+  | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection; markedLabel?: LocaleKey }
   | { type: "toggleShortcuts"; open?: boolean }
   | { type: "toggleWelcome"; open?: boolean }
   | {
@@ -1342,6 +1329,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         appSettingsOpen: open,
         appSettingsSection: action.section ?? (open && state.appSettingsSection === "bots" ? "general" : state.appSettingsSection),
         appSettingsRequest: open ? state.appSettingsRequest + 1 : state.appSettingsRequest,
+        appSettingsMarkedLabel: action.markedLabel,
         pluginsOpen: open ? false : state.pluginsOpen,
       };
     }

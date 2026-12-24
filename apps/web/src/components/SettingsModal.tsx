@@ -22,10 +22,12 @@ import { Icon } from "./Icon";
 import { SIMPLE_BUTTONS } from "./SettingsPrimitives";
 import { PaneHeader, PanelSections, SubPageContext, WipeStack, type SubPage } from "./ListRows";
 import {
-  AdvancedIndex, AdvancedPageView, SECTION_PAGES, ComputerPane, GeneralPane, ModelsPane, TextingPane, UpdatesPane, UsagePane, VaultPane,
+  AdvancedIndex, AdvancedPageView, ComputerPane, GeneralPane, ModelsPane, TextingPane, UpdatesPane, UsagePane, VaultPane,
   advancedTitle, type AdvancedPage, type RemoteAccessCards,
 } from "./SettingsPanes";
-import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, useBotTarget, type SettingsPane } from "@/lib/open-settings";
+import { PAGE_OPENED_BY_SECTION } from "../../../../packages/shared/app-places";
+import { MarkedLabelContext } from "./settings-spot";
+import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, sectionHere, settingsLocation, useBotTarget, type SettingsPane } from "@/lib/open-settings";
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
@@ -39,13 +41,13 @@ import "../styles/settings.css";
 export { openBotSettings, openSettings, settingsLocation, SETTINGS_PANES, type SettingsLocation, type SettingsPane } from "@/lib/open-settings";
 
 // a client of another server still updates this app itself (Updates)
-const REMOTE_SECTIONS: readonly AppSettingsSection[] = ["appearance", "companion", "desktopWorkspaces", "looks", "voice", "updates", "about"];
-
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
   { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
   { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "vault", "models", "skills", "bots"] },
   { id: "app", labelKey: "settings.rail.thisApp", panes: ["usage", "storage", "updates", "advanced"] },
 ];
+
+const sectionPage = (section: AppSettingsSection) => (section in PAGE_OPENED_BY_SECTION ? PAGE_OPENED_BY_SECTION[section as keyof typeof PAGE_OPENED_BY_SECTION] : undefined);
 
 export function revealSettingsBlock(
   scroller: Parameters<typeof scrollWithin>[0] & { querySelector: (selector: string) => Parameters<typeof scrollWithin>[1] | null },
@@ -115,7 +117,7 @@ export function SettingsModal() {
     skills: true, usage: true, storage: true, backups: true, import: true, experimental: true, voice: true,
     desktopWorkspaces: Boolean(window.duskDesktop?.environments),
   };
-  const has = (id: AppSettingsSection) => offered[id] && (!remoteActive || REMOTE_SECTIONS.includes(id));
+  const has = (id: AppSettingsSection) => offered[id] && sectionHere(id);
 
   const paneShown = (pane: SettingsPane) => (pane !== "texting" || phoneAppEnabled()) && (!remoteActive || pane === "general" || pane === "voice" || pane === "texting" || pane === "computer" || pane === "updates");
   const panes = SETTINGS_PANES.filter((pane) => paneShown(pane.id) && pane.sections.some(has));
@@ -124,7 +126,9 @@ export function SettingsModal() {
   // moving between panes and pages stays inside Settings: a store update would re-render the whole app under the sheet
   // on every click. The next request from outside (a link, a menu) wins again.
   const [localNav, setLocalNav] = useState<{ request: number; section: AppSettingsSection } | null>(null);
-  const requested = localNav && localNav.request === state.appSettingsRequest ? localNav.section : state.appSettingsSection;
+  const moved = localNav?.request === state.appSettingsRequest ? localNav : null;
+  const requested = moved ? moved.section : state.appSettingsSection;
+  const spot = moved ? undefined : state.appSettingsMarkedLabel;
   const botTarget = useBotTarget();
   const [botId, setBotId] = useState(botTarget?.id);
   const bot = state.bots.find((entry) => entry.id === (botTarget?.id ?? botId));
@@ -151,7 +155,7 @@ export function SettingsModal() {
   const botPages = (): SubPage[] => botTarget && bot ? [targetPage(botTarget, bot)] : [];
   const linkedPage = (section: AppSettingsSection): SubPage[] => {
     if (section === "bots") return botPages();
-    const target = SECTION_PAGES[section];
+    const target = sectionPage(section);
     const place = settingsLocation(section);
     const home = place.page ? ADVANCED_PAGES.find((entry) => entry.id === place.page)?.sections : SETTINGS_PANES.find((entry) => entry.id === place.pane)?.sections;
     // the rail and Advanced's rows open a pane or page by its first section: that is its list, not one of its pages
@@ -187,9 +191,9 @@ export function SettingsModal() {
     const scroller = scrollRef.current;
     if (!scroller) return;
     const lead = paneEntry.sections.find(has) === requested || (page !== undefined && ADVANCED_PAGES.find((entry) => entry.id === page)?.sections.find(has) === requested)
-      || SECTION_PAGES[requested] !== undefined;
-    revealSettingsBlock(scroller, requested === "remote" ? "remote" : requested, lead && !keyFocus);
-  }, [requested, pane, page, paneEntry, keyFocus]);
+      || sectionPage(requested) !== undefined;
+    if (!spot) revealSettingsBlock(scroller, requested === "remote" ? "remote" : requested, lead && !keyFocus);
+  }, [requested, pane, page, paneEntry, keyFocus, spot]);
 
   const close = () => dispatch({ type: "toggleAppSettings", open: false });
   const go = (section: AppSettingsSection) => {
@@ -339,7 +343,9 @@ export function SettingsModal() {
       </button>
       {/* a pane switch is one short fade and rise of the new pane; the rail's highlight and the sheet stay raw */}
       <div key={pane} className={cn("flex min-h-0 flex-1 flex-col", paneSwapped && !phone && "settings-pane-swap")}>
-        <WipeStack at={JSON.stringify({ at: page ?? null, pages: stack })} depth={(page ? 1 : 0) + stack.length} group={pane} layer={layer} />
+        <MarkedLabelContext value={spot && t(spot)}>
+          <WipeStack at={JSON.stringify({ at: page ?? null, pages: stack })} depth={(page ? 1 : 0) + stack.length} group={pane} layer={layer} />
+        </MarkedLabelContext>
       </div>
     </section>
   );

@@ -65,16 +65,6 @@ import {
 export type Has = (id: AppSettingsSection) => boolean;
 export type RemoteAccessCards = Record<"client" | "phones" | "elsewhere", ReactNode>;
 
-/** The pages a pane's rows open, by the section a deep link names: a link to one lands on that page. */
-export const SECTION_PAGES: Partial<Record<AppSettingsSection, { id: string; title: LocaleKey }>> = {
-  import: { id: "import", title: "settings.import.rowTitle" },
-  remote: { id: "elsewhere", title: "settings.simple.computer.elsewhere" },
-  desktopWorkspaces: { id: "elsewhere", title: "settings.simple.computer.elsewhere" },
-  connections: { id: "keys", title: "settings.section.connections" },
-  companies: { id: "companies", title: "models.directory.title" },
-  ownServer: { id: "own-server", title: "settings.simple.ai.custom" },
-};
-
 /** A row that opens one of its pane's pages. */
 function PageRow({ page, title, value, hint, ...rest }: { page: string; title: string; value?: ReactNode; hint?: ReactNode; "data-settings-open"?: string }) {
   const sub = useSubPage();
@@ -326,12 +316,7 @@ function HelpGroup() {
 
 export { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 
-const ADVANCED_TITLES: Record<AdvancedPage, LocaleKey> = {
-  apps: "settings.w6.apps.title",
-  backups: "settings.section.backups",
-};
-
-export const advancedTitle = (page: AdvancedPage) => t(ADVANCED_TITLES[page]);
+export const advancedTitle = (page: AdvancedPage) => t(ADVANCED_PAGES.find((entry) => entry.id === page)!.labelKey);
 
 const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
   apps: "settings.hint.appsPage",
