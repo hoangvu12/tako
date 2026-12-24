@@ -3,7 +3,7 @@ import { action, answers, each, no, person, tool } from "./answers.ts";
 export const DESKTOP_ANSWERS = answers(
   [action("desktop.open-workspace"), ["workspaces.open", "elsewhere.open", "environments.switch"]],
   [action("desktop.add-workspace"), ["workspaces.add", "environments.addFromLink"]],
-  [action("desktop.create-workspace"), ["environments.create"]],
+  [no("made a second environment from a page the app no longer shows"), ["environments.create"]],
   [action("desktop.recolor-workspace"), ["workspaces.recolor"]],
   [action("desktop.set-point-shortcut"), ["point.setShortcut"]],
   [action("desktop.phone-access-on"), ["companion.start"]],

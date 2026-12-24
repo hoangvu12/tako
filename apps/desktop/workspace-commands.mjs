@@ -1,12 +1,6 @@
 import { placeLook } from "./place-look.mjs";
 
-const NOT_CREATED = {
-  dev: "Only the installed app can make an environment.",
-  name: "Give the environment a name of up to 60 characters.",
-  duplicate: "An environment with this name is already here.",
-};
-
-export function addWorkspaceCommands(commands, { saved, place, open, remove, connect, create, recolor }) {
+export function addWorkspaceCommands(commands, { saved, place, open, remove, connect, recolor }) {
   const known = id => {
     const entry = place(id);
     if (!entry) throw new Error("No workspace has this id; list the workspaces again.");
@@ -29,10 +23,5 @@ export function addWorkspaceCommands(commands, { saved, place, open, remove, con
     return { outcome: "removed" };
   });
   commands.add("workspaces/add", async ({ pairingLink, name }) => ({ outcome: (await connect(pairingLink, name)) ? "connected" : "not connected: the person said no, or the server didn't answer" }));
-  commands.add("workspaces/create", ({ name }) => {
-    const result = create(name);
-    if (!result.ok) throw new Error(NOT_CREATED[result.error] ?? "The app could not make this environment.");
-    return listed(result.state.environments.at(-1));
-  });
   commands.add("workspaces/recolor", ({ id, swatch }) => recolor(known(id).id, swatch));
 }

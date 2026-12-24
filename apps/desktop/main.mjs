@@ -1975,7 +1975,7 @@ const placeLook = installPlaceLook({ ipcMain, guard: workspaceOnly, place: () =>
   rail: { owns: event => chromeRail.owns(event), places: railList, saved: id => savedPlace(environmentsState, id) } });
 desktopCommands.add("workspaces/color", ({ swatch }) => placeLook.color(swatch));
 addWorkspaceCommands(desktopCommands, { saved: () => environmentsState, place: id => savedPlace(environmentsState, id), open: switchEnvironment,
-  remove: id => forgetEnvironment(id, false, true), connect: connectHostedWorkspace, create: createLocalEnvironment, recolor: placeLook.recolorSaved });
+  remove: id => forgetEnvironment(id, false, true), connect: connectHostedWorkspace, recolor: placeLook.recolorSaved });
 
 installUserPresence({ ipcMain, guard: workspaceOnly, dialog, systemPreferences, log: slog, window: () => mainWindow, trusted: senderIsLocal });
 // window.confirm() has no parent window, so (tiling) window managers cannot center it over the app.
