@@ -210,6 +210,8 @@ function desktopCapabilities({
     },
     windowChrome:
       isMac ? "mac-inset" : hostPlatform === "win32" ? "win-caption" : "native",
+    // Released pages draw a window bar over a Mac's traffic lights unless this is false.
+    ...(isMac ? { windowFrame: false } : {}),
     screenPreview,
     dictation,
     localComputer,
