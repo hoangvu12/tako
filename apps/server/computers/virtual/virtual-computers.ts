@@ -143,7 +143,7 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
     asleep(owner: TurnOwner): boolean {
       return turnOf(owner)?.turn.awake() === null;
     },
-    async whyNotAwake(owner: TurnOwner, signal: AbortSignal): Promise<string | null> {
+    async wakeOrSayWhyNot(owner: TurnOwner, signal: AbortSignal): Promise<string | null> {
       const open = turnOf(owner);
       if (!open) return null;
       const start = await started(owner, open, signal);

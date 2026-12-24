@@ -253,7 +253,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     });
   }
   const attachedTo = new Map<string, { cdpUrl: string; free: Promise<void> }>();
-  /** agent-browser keeps the address it was started with, so an engine on another address ends first; the computer's browser stays open. */
+  /** agent-browser 0.45.1 ignores a new AGENT_BROWSER_CDP while its session is attached; closing that session leaves the attached browser open. */
   function endEngineOnOtherAddress(session: string, spec: Spec, cdpUrl: string): Promise<void> {
     const attached = attachedTo.get(session);
     if (attached?.cdpUrl === cdpUrl) return attached.free;

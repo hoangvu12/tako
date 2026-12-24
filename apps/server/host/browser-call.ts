@@ -35,8 +35,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   withSecrets(turn: Turn, frame: BrowserFrame): Promise<BrowserFrame>;
   requireActive(turn: Turn): void;
   onVirtualComputer(turn: Turn): boolean;
-  /** Wakes the turn's virtual computer, and says why it isn't awake yet, or null. */
-  whyNotAwake(turn: Turn, signal: AbortSignal): Promise<string | null>;
+  wakeOrSayWhyNot(turn: Turn, signal: AbortSignal): Promise<string | null>;
   computerCallGate(turn: Turn, signal: AbortSignal): Promise<ControlState>;
   computerResource(turn: Turn, bot: BotRecord): string | undefined;
   botComputerControlSnapshot(botId: string, computerId?: string): { held: boolean };
@@ -55,7 +54,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 
 export function createBrowserCall<Turn extends BrowserTurn>({
   cfg, store, browserRuntime, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
-  withSecrets, requireActive, onVirtualComputer, whyNotAwake, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
+  withSecrets, requireActive, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
   device, uploadToDevice, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
   const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
@@ -136,7 +135,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     if (name === BROWSER_GUIDE_TOOL) return browserGuide();
     const computer = body.method === "tools/call" ? device(internalCapability) : null;
     if (computer || (body.method === "tools/call" && onVirtualComputer(internalCapability))) {
-      const whyNot = computer ? null : await whyNotAwake(internalCapability, signal);
+      const whyNot = computer ? null : await wakeOrSayWhyNot(internalCapability, signal);
       requireActive(internalCapability);
       if (whyNot) return { ...refused(whyNot), endsScript: true };
       const control = await computerCallGate(internalCapability, signal);

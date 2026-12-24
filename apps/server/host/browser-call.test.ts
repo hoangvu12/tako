@@ -27,7 +27,7 @@ function browserCalls() {
     requireActive() {},
     device: () => null,
     onVirtualComputer: (turn) => computers.target(turn) !== null,
-    whyNotAwake: computers.whyNotAwake,
+    wakeOrSayWhyNot: computers.wakeOrSayWhyNot,
     computerCallGate: async () => ({ held: true, helpOpen: false, blockedReason: "This turn could not claim the computer. Do not retry computer work in this turn." }),
     browserSeats: seats,
     browserLoops: createBrowserLoops({ stop() {} }),

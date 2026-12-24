@@ -1861,7 +1861,6 @@ function cancelDirectTurnDispatch(botId: string, expectedThreadId?: string): Dir
 }
 
 const browsesInOwnBox = (bot: BotRecord) => ownBoxBrowser(bot.computer, () => !inheritedTeamComputer(bot) && !hostBrowserUsable() && Boolean(vpsSshAlias(vpsConfigForBot(cfg, bot))));
-/** A bot with a computer of its own browses in that computer's Chromium. */
 async function botBoxChrome(botId: string, turn?: { threadId: string; generation: string }): Promise<string | false | null> {
   const bot = store.bot(botId);
   if (!bot) return null;
@@ -6677,7 +6676,7 @@ const browserCall = createBrowserCall<InternalCapability>({
   cfg, store, browserRuntime, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
   withSecrets: (turn, frame) => vaultPlaceholders.swappedOrRefused(turn, frame, TOOL_ARGUMENTS),
   requireActive: requireActiveCapability,
-  onVirtualComputer, whyNotAwake: (turn, signal) => virtualComputers.whyNotAwake(turn, signal),
+  onVirtualComputer, wakeOrSayWhyNot: (turn, signal) => virtualComputers.wakeOrSayWhyNot(turn, signal),
   computerResource: (turn, bot) => {
     const remote = turnVpsTargets.get(turn.threadId);
     return browserCallComputerResource({ mountedResource: remote?.generation === turn.generation ? mountedVpsResource(remote) : undefined, ownBoxResource: vpsResourceKey(bot.id, vpsSshAliasForBot(cfg, bot) ?? ""),
@@ -9744,14 +9743,14 @@ const deviceComputers = createDeviceComputers({
 const browserSessionOf = ({ botId, threadId }: InternalCapability) => currentBrowserSession(botId, botForThread(botId, threadId)?.browserProfile);
 const browserAtCheckout = async (turn: InternalCapability, signal: AbortSignal) => {
   const browserSession = browserSessionOf(turn);
-  if (purchaseGate.knows(browserSession)) await browserCall({ ...turn, browserSession }, { method: "tools/call", params: { name: "agent_browser_get_url" } }, signal).catch(() => null);
+  if (purchaseGate.hasObserved(browserSession)) await browserCall({ ...turn, browserSession }, { method: "tools/call", params: { name: "agent_browser_get_url" } }, signal).catch(() => null);
   return purchaseGate.atCheckout(browserSession);
 };
 const computerTools = createComputerTools<InternalCapability>({
   desktopTools: DESKTOP_TOOL_DEFINITIONS,
   target: (turn) => deviceComputers.target(turn) ?? virtualComputers.target(turn),
   browser: async (turn, name, args, signal) => await browserCall({ ...turn, browserSession: browserSessionOf(turn) }, { method: "tools/call", params: { name, arguments: args } }, signal) as ToolResult,
-  refusal: async (turn, _name, args, signal) => { const before = await computerPurchases.refusal(turn.threadId, args, () => browserAtCheckout(turn, signal)) ?? await virtualComputers.whyNotAwake(turn, signal); if (before) return before; const state = await computerCallGate(turn, signal); return state.held ? controlRefusal(state) : null; },
+  refusal: async (turn, _name, args, signal) => { const before = await computerPurchases.refusal(turn.threadId, args, () => browserAtCheckout(turn, signal)) ?? await virtualComputers.wakeOrSayWhyNot(turn, signal); if (before) return before; const state = await computerCallGate(turn, signal); return state.held ? controlRefusal(state) : null; },
   withSecrets: (turn, args) => vaultPlaceholders.swappedOrRefused(turn, args, () => true),
   masked: maskHeld, requireActive: requireActiveCapability,
   used: (turn, _name, _args, result) => { computerPurchases.seen(turn.threadId, result); noteVpsTurnActivity(turn); },

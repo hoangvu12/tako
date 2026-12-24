@@ -1,6 +1,6 @@
 // agent_browser_batch: a list of browser steps run in one tool call, each through the same tool code a single call uses.
 import { CHECKOUT_PAGE } from "../../../packages/shared/purchase.ts";
-import { couldFinishPurchase } from "../purchase-gate.ts";
+import { couldFinishPurchaseOnUnreadCheckout } from "../purchase-gate.ts";
 import { isUnanswered } from "./cdp/errors.ts";
 import { PersonHoldAnswer } from "../browser-refusals.ts";
 import { BROWSER_CONTROL_REFUSAL } from "./control.ts";
@@ -104,7 +104,7 @@ export async function runSteps<Call>(steps: readonly BatchStepOf[], runner: Step
     } else {
       try {
         const namedAtStart = samePage && step.do === "click";
-        const page = !namedAtStart && couldFinishPurchase(step) ? await runner.pageAddress() : null;
+        const page = !namedAtStart && couldFinishPurchaseOnUnreadCheckout(step) ? await runner.pageAddress() : null;
         if (page && !page.isError && CHECKOUT_PAGE.test(textOf(page))) { ending = { kind: "purchase", step: number }; break; }
         result = page?.isError ? page : await runner.execute(parsed.call, deadline);
       } catch (error) {
@@ -115,7 +115,7 @@ export async function runSteps<Call>(steps: readonly BatchStepOf[], runner: Step
         result = failure;
       }
     }
-    samePage &&= STAYS_ON_PAGE.has(step.do) && !couldFinishPurchase(step);
+    samePage &&= STAYS_ON_PAGE.has(step.do) && !couldFinishPurchaseOnUnreadCheckout(step);
     const text = textOf(result);
     const room = Math.min(READ_STEPS.has(step.do) ? READ_TEXT_CHARS : ACTION_TEXT_CHARS, BATCH_TEXT_CHARS - chars);
     if (room > 0 || result.isError) {
