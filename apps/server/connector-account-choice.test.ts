@@ -61,13 +61,14 @@ describe("account choices", () => {
       expect(readAccountChoices(dir)).toEqual({ defaults: { gmail: "two" }, bots: { nova: { gmail: "one" }, quill: { gmail: "three" } } });
     });
 
-    it.each<[string, string, Partial<DefaultAccountDeps>]>([
-      ["is disconnected", "gmail", { accounts: async () => [account("three"), account("two")] }],
-      ["can't be checked", "gmail", { accounts: async () => { throw new Error("Home is offline"); } }],
-      ["was an app's own server that is removed", "mcp-linear", { servers: () => [linear("linear"), linear("two")] }],
-    ])("takes every bot along when the account before %s", async (_, slug, connected) => {
+    it.each<[string, string, string, Partial<DefaultAccountDeps>]>([
+      ["is disconnected", "one", "gmail", { accounts: async () => [account("three"), account("two")] }],
+      ["can't be checked", "one", "gmail", { accounts: async () => { throw new Error("Home is offline"); } }],
+      ["was an app's own server that is removed", "one", "mcp-linear", { servers: () => [linear("linear"), linear("two")] }],
+      ["was a removed server the person had named mcp-…", "mcp-work", "mcp-linear", { servers: () => [linear("linear", "needs-sign-in"), linear("two")] }],
+    ])("takes every bot along when the account before %s", async (_, stored, slug, connected) => {
       const dir = fresh();
-      setAccountChoice({ slug, accountId: "one" }, dir);
+      setAccountChoice({ slug, accountId: stored }, dir);
       await changeDefaultKeepingBots({ slug, accountId: "two" }, holding({ bots, ...connected }), dir);
       expect(readAccountChoices(dir)).toEqual({ defaults: { [slug]: "two" }, bots: {} });
     });
@@ -87,6 +88,7 @@ describe("account choices", () => {
       ["an app's own server it used without anyone picking it", null, "mcp-linear", "linear", { servers: () => [linear("linear"), linear("linear-2"), linear("shop")] }],
       ["the first of an app's own servers that is signed in", null, "mcp-linear", "linear-2", { servers: () => [linear("linear", "needs-sign-in"), linear("linear-2"), linear("shop")] }],
       ["the first of an app's own servers that is signed in, when the default's sign-in ran out", "linear", "mcp-linear", "linear-2", { servers: () => [linear("linear", "needs-sign-in"), linear("linear-2"), linear("shop")] }],
+      ["the first of an app's own servers that is signed in, when the default was named mcp-… and ran out", "mcp-work", "mcp-linear", "linear-2", { servers: () => [linear("mcp-work", "needs-sign-in"), linear("linear-2"), linear("shop")] }],
     ])("keeps every bot on %s", async (_, stored, slug, kept, connected) => {
       const dir = fresh();
       setAccountChoice({ slug, accountId: stored }, dir);

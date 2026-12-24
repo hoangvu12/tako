@@ -30,7 +30,7 @@ async function accountsOf(slug: string, deps: DefaultAccountDeps): Promise<AppsA
 }
 
 async function accountInUse(slug: string, stored: string | undefined, deps: DefaultAccountDeps): Promise<string | undefined> {
-  if (isDirectLink(stored)) return stored;
+  if (!VENDOR_SERVERS.test(slug) && isDirectLink(stored)) return stored;
   const { all, working } = await accountsOf(slug, deps);
   const storedIsGone = stored !== undefined && !all.some((account) => account.id === stored);
   return storedIsGone ? undefined : accountForBotWithoutPick(working, stored)?.id;
