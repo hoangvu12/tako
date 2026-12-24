@@ -288,6 +288,7 @@ import { turnStartLogLine } from "./turn-log.ts";
 import { TurnStops, cutTurnProgress, outwardActions, stoppedTurnOutcome, turnEvidence } from "./turn-outcome.ts";
 import { replaysTranscriptNatively } from "./runtime/capabilities.ts";
 import { buildRecoveryText, buildTurnContext, engineIsFresh } from "./turn-context.ts";
+import { createThreadContexts } from "./thread-context.ts";
 import { Handoffs, handedStateUsable, isContextMessage, recordHanded, renderUnseen, sessionStart, unseenMessages, withUnseenMessages, type ContextMessage } from "./delta-context.ts";
 import { engineRefusedImage, extractReplayImages, extractTurnImages, TURN_IMAGE_MAX_COUNT } from "./turn-images.ts"; import { withAttachedDocuments, withReplayedDocuments } from "./attached-documents.ts"; import { createReferences } from "./references.ts";
 import { callTitleExcerpt } from "./thread-title.ts";
@@ -448,7 +449,6 @@ import { startStoppedPodmanMachine } from "./podman-machine.ts";
 import { lazyClaimRetryText, settledWithin, startAutoVmClaim, type AutoVmClaimTable } from "./auto-vm-claims.ts";
 import { CONTROL_ACT_WITHIN_MS, CONTROL_BUSY, CONTROL_HANDED_BACK, CONTROL_WAIT_MS, CONTROL_WAITED, controlRefusal, type ControlState } from "./control-client.ts";
 import { computerParkedText, computerPersonAwayText, type ComputerHolder } from "./computer-wait.ts";
-import { modelContextWindow } from "./model-context-window.ts";
 import { browserIsThePlace, chosenPin, cloudPlaceRefusal, continuesWithoutComputer, followedPin, computerSkippedNote, computerToolsRefusal, screenAccessMissingNote, parseSurface, pinSource, PlaceUnavailableError, placeUnavailable, resolveSurface, surfaceLabel, surfaceOfComputerKind, surfacePrompt, computerKindForResource, type ComputerKind, type ComputerWant, type PlaceSource, type Surface } from "./surface.ts"; import { instancesOffering, offeredModel } from "./model-offers.ts";
 import {
   PendingTurnCancellations,
@@ -2509,12 +2509,16 @@ let threadsAwaitingTeammates = (): ReadonlySet<string> => new Set<string>(); let
 let cacheKeepWarmStatus = (_threadId: string): KeepWarmStatus | undefined => undefined;
 /** The thread's live takeover (limitFailovers, set once it exists): what it left and when it goes back. */
 let threadBackup: (task: TaskRecord, model: ModelSelection) => WireTask["backup"] | undefined = () => undefined;
+const threadContexts = createThreadContexts({ store, runningModel: (threadId) => {
+  const owner = store.botByThread(threadId), bot = owner && botForThread(owner.id, threadId);
+  return { model: quickFallback.routedModel(threadId) ?? bot?.modelSelection.model, catalog: runningTurnInstance(bot, threadId)?.models };
+} });
 const wireTask = (task: TaskRecord, botModel: ModelSelection, awaiting = threadsAwaitingTeammates()): WireTask => {
   // Snoozes heal on read against the server clock; the 0 sentinel ("until new activity") survives reads.
   const { snoozedUntil, ...base } = toWireTask(task, botModel);
   const keepWarm = cacheKeepWarmStatus(task.threadId);
   const backup = threadBackup(task, base.modelSelection ?? botModel), commands = commandsOf(task.threadId), botJobs = openBotJobs(task.threadId);
-  const coordinated = { ...base, waitingForTeammates: awaiting.has(task.threadId) && !task.busy, ...(commands.length ? { commands } : {}), ...(botJobs.length ? { botJobs } : {}), ...(keepWarm ? { cacheKeepWarm: keepWarm } : {}), ...(backup ? { backup } : {}) };
+  const usage = threadContexts.usage(task.threadId, task), coordinated = { ...base, ...(usage ? { usage } : {}), waitingForTeammates: awaiting.has(task.threadId) && !task.busy, ...(commands.length ? { commands } : {}), ...(botJobs.length ? { botJobs } : {}), ...(keepWarm ? { cacheKeepWarm: keepWarm } : {}), ...(backup ? { backup } : {}) };
   const asleep = snoozedUntil === 0 || (snoozedUntil !== undefined && snoozedUntil > Date.now());
   return asleep ? { ...coordinated, snoozedUntil } : coordinated;
 };
@@ -3846,7 +3850,6 @@ function notify(notification: Notification | null, how?: { routine?: boolean }) 
 
 // Providers report cumulative-within-turn numbers; the final value folds into the task's tally at settle.
 const turnUsage = new Map<string, { input: number; output: number; cachedInput?: number }>();
-const turnContext = new Map<string, { tokens?: number; window?: number }>();
 
 const TURN_STALL_MS = Math.max(60_000, stallLimitMs(process.env.DUSK_TURN_STALL_MS, 20 * 60_000));
 const TOOL_STALL_MS = Math.max(TURN_STALL_MS, stallLimitMs(process.env.DUSK_TOOL_STALL_MS, 2 * 60 * 60_000));
@@ -3889,7 +3892,7 @@ const watchdog = new TurnWatchdog({
     } }
     settleDirectFollowup(stalledGeneration, { ok: false, text: stalled, stalled: true });
     turnUsage.delete(turn.threadId);
-    turnContext.delete(turn.threadId);
+    threadContexts.saveReported(turn.threadId);
     // ACP interruption settles within five seconds: keep ownership meanwhile so another turn cannot overlap the process being stopped.
     const releaseOwnership = () => {
       if (stalledGeneration && directTurnGenerationByThread.get(turn.threadId) !== stalledGeneration) return;
@@ -4104,7 +4107,7 @@ function compactableChat(botId: string, threadId: string): boolean {
 }
 const compactionRows = createCompactionRows({
   shown: (threadId) => { const bot = store.botByThread(threadId); return Boolean(bot && compactableChat(bot.id, threadId)); },
-  contextTokens: (threadId) => { const bot = store.botByThread(threadId); return bot ? store.taskByThread(bot.id, threadId)?.usage?.context?.tokens : undefined; },
+  contextTokens: (threadId) => threadContexts.usage(threadId)?.context?.tokens,
   append: (threadId, compacted) => store.appendMessage(threadId, { role: "bot", kind: "compacted", compacted })?.id,
   patch: (threadId, id, compacted) => { store.patchMessage(threadId, id, { compacted }); },
 });
@@ -4152,7 +4155,7 @@ bus.subscribe((event: RuntimeEvent) => {
   try {
     if (event.type === "context.compaction") {
       if (event.phase === "started") compactionRows.started(event.threadId, event.tokensBefore);
-      else if (event.phase === "ended") compactionRows.ended(event.threadId, event);
+      else if (event.phase === "ended") { compactionRows.ended(event.threadId, event); threadContexts.compacted(event.threadId, event.tokensAfter); }
       else compactionRows.summary(event.threadId, event.summary);
     } else if (event.type === "thread.token-usage.updated") {
       idleCompaction.usage(event.threadId, event);
@@ -5507,7 +5510,7 @@ bus.subscribe((event: RuntimeEvent) => {
   const shownEvent = streamedReplies.shown(event, afterPersonStop);
   if (!privateImageEvent && shownEvent) {
     // Exact executable input is internal; the bus's persistence redactor does not scrub the live event.
-    broadcast({ kind: "runtime", event: shownEvent.type === "request.opened" ? { ...shownEvent, command: undefined, commandLine: undefined, reads: undefined } : shownEvent });
+    broadcast({ kind: "runtime", event: shownEvent.type === "request.opened" ? { ...shownEvent, command: undefined, commandLine: undefined, reads: undefined } : threadContexts.withWindow(shownEvent) });
   }
   const routineRun = privateImageEvent ? null : (routines?.handleRuntimeEvent(event) ?? null);
   limitClock.noteRuntimeEvent(runningTurnEngines.get(event.threadId)?.instanceId, event);
@@ -5856,10 +5859,7 @@ bus.subscribe((event: RuntimeEvent) => {
       break;
     case "thread.token-usage.updated":
       if (event.input || event.output) turnUsage.set(event.threadId, { input: event.input, output: event.output, cachedInput: event.cachedInput });
-      if (event.contextTokens !== undefined || event.contextWindow !== undefined) {
-        const last = turnContext.get(event.threadId);
-        turnContext.set(event.threadId, { tokens: event.contextTokens ?? last?.tokens, window: event.contextWindow ?? last?.window });
-      }
+      threadContexts.report(event);
       break;
     case "turn.completed": {
       introTurns.delete(event.threadId);
@@ -5911,8 +5911,7 @@ bus.subscribe((event: RuntimeEvent) => {
       if (bot && event.ok && !stopped && completedTurnId && !routineRun && !coordinator.worksForBot(event.threadId)) askCards.ownQuestion(bot.id, event.threadId, completedTurnId);
       const lastReported = turnUsage.get(event.threadId);
       turnUsage.delete(event.threadId);
-      const lastContext = turnContext.get(event.threadId);
-      turnContext.delete(event.threadId);
+      const lastContext = threadContexts.take(event.threadId);
       if (bot) {
         const resourceOwner = turnResourceOwners.get(event.threadId);
         const generation = directTurnGenerationByThread.get(event.threadId);
@@ -5942,13 +5941,12 @@ bus.subscribe((event: RuntimeEvent) => {
         };
         const tokens = event.usage ?? lastReported;
         const routedModel = quickFallback.routedModel(event.threadId);
-        const contextModel = routedModel ?? store.taskByThread(bot.id, event.threadId)?.modelSelection?.model ?? bot.modelSelection.model;
         store.addTaskUsage(bot.id, event.threadId, {
           input: tokens?.input,
           output: tokens?.output,
           cachedInput: tokens?.cachedInput,
           costUsd: event.cost ?? null,
-          context: { tokens: lastContext?.tokens, window: lastContext?.window ?? modelContextWindow(contextModel) },
+          context: lastContext,
         });
         const settledTask = store.taskByThread(bot.id, event.threadId), startedAt = turnStartedAt.get(event.threadId);
         const selection = settledTask?.modelSelection ?? bot.modelSelection;
@@ -6160,6 +6158,7 @@ async function writeOverflowCheckpoint(input: {
     role: "bot", kind: "compaction",
     compaction: { summary, firstKeptId: fold.firstKeptId, foldedThroughId, tokensBefore: Math.ceil(history.reduce((n, entry) => n + Buffer.byteLength(entry.text), 0) / 4), by: "harness" },
   }, { kind: "compaction.append", key: `${threadId}:${messages.at(-1)?.id}:${fold.firstKeptId}` });
+  threadContexts.compacted(threadId);
   return true;
 }
 
@@ -6200,7 +6199,7 @@ function clearConversation(botId: string, threadId: string): "cleared" | "busy" 
   const last = store.activePath(threadId).filter(isContextMessage).at(-1);
   if (!last || last.compaction?.cleared) return "cleared";
   store.appendMessage(threadId, { role: "bot", kind: "compaction", compaction: { summary: "", firstKeptId: "", foldedThroughId: last.id, tokensBefore: 0, by: "person", cleared: true } });
-  store.patchTask(botId, threadId, { resumeCursors: {} });
+  store.patchTask(botId, threadId, { resumeCursors: {} }); threadContexts.compacted(threadId);
   return "cleared";
 }
 
@@ -7120,7 +7119,7 @@ async function beginTurn(
   // Only a person's turn clears unread: the fold never re-marks an internal turn.
   if (commsDepth === 0 && !opts?.compact) store.patchTask(bot.id, threadId, { unread: false });
   turnUsage.delete(threadId);
-  turnContext.delete(threadId);
+  threadContexts.take(threadId);
 
   void (async () => {
     try {
@@ -7900,7 +7899,7 @@ async function beginTurn(
         vpsThreadEnded(bot.id, threadId);
         watchdog.settle(threadId);
         turnUsage.delete(threadId);
-        turnContext.delete(threadId);
+        threadContexts.take(threadId);
       }
       if (e instanceof DirectTurnSetupCancelled) {
         settleDirectFollowup(dispatchClaimId, { ok: false, text: e.message, hostError: true });
@@ -12288,7 +12287,7 @@ const gracefulShutdown = createGracefulShutdown({
       await browserRuntime.closeAll();
     },
     () => liveCalls.shutdown(),
-    () => flushDeferredSaves(),
+    () => { threadContexts.shutdown(); return flushDeferredSaves(); },
     () => flushAllProfileHistory(),
     () => flushAllMemoryJournals(),
     () => flushUsageLedger(DATA_DIR),

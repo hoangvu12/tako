@@ -31,11 +31,11 @@ async function open(fixture: Awaited<ReturnType<typeof launchVerificationServer>
   };
   const cli = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
   const { bot } = await cli("new-bot", "--name", "Builder");
-  const plan = (closing: string) => writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({ [bot.id]: { turns: [
-    { steps: [{ tool: "start_thread", arguments: { title: "Export job", message: "WORKER_ASK build the export." } }], reply: "Opened a job." },
-    { reply: "Done." },
-    { steps: [{ tool: "close_thread", arguments: { thread_id: closing } }], reply: "Closed the job." },
-    ...Array.from({ length: 6 }, () => ({ reply: "Done." })),
+  const plan = (closing: string) => writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({ [bot.id]: { script: [
+    { key: "work", match: ["WORKER_ASK"], reply: "Done." },
+    { key: "open", match: ["MAIN_ASK open"], steps: [{ tool: "start_thread", arguments: { title: "Export job", message: "WORKER_ASK build the export." } }], reply: "Opened a job." },
+    { key: "close", match: ["MAIN_ASK close"], steps: [{ tool: "close_thread", arguments: { thread_id: closing } }], reply: "Closed the job." },
+    { key: "rest", match: [], repeat: true, reply: "Done." },
   ] } }));
   plan("");
   const tasks = async () => (await call("GET", "/api/bots")).body.bots.find((one: any) => one.id === bot.id).tasks as any[];
@@ -131,3 +131,38 @@ it("an idle chat or worker thread over 200k compacts once before its cache expir
   expect({ main: await f.userIds(f.main), worker: await f.userIds(f.worker) }).toEqual(userIdsBefore);
   expect(f.prompts().filter((prompt) => prompt.includes('"content":"/compact"'))).toHaveLength(2);
 }), 180_000);
+
+it("a chat says how full it is while its turn runs, drops to unknown after a compaction without a size, and keeps the last number over a restart", async () => {
+  const gates = mkdtempSync(join(tmpdir(), "dusk-live-context-")), release = join(gates, "release");
+  const holds = (tokens: number) => ({ frame: { type: "assistant", message: { id: `call-${tokens}`, content: [{ type: "text", text: `Read ${tokens}.` }], usage: { input_tokens: tokens, output_tokens: 5 } } } });
+  const compacted = (metadata: object) => ({ frame: { type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", ...metadata } } });
+  const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_SCRIPT: JSON.stringify([
+    holds(120_000), { waitMs: 3_000 }, compacted({ pre_tokens: 120_000 }), { waitMs: 3_000 }, holds(50_000), { waitMs: 3_000 },
+    compacted({ pre_tokens: 50_000, post_tokens: 30_000 }), { untilRelease: true }, holds(31_000),
+  ]) });
+  const { url, dataDir, logPath } = fixture.info;
+  let rebooted: ChildProcess | undefined;
+  try {
+    const { bot } = await runControlDusk(["new-bot", "--name", "Builder", "--url", url]) as any;
+    const context = async () => ((await (await fetch(`${url}/api/bots`)).json()) as any).bots.find((one: any) => one.id === bot.id).tasks
+      .find((one: any) => one.threadId === bot.activeTaskId).usage?.context;
+    await runControlDusk(["send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Read it all.", "--url", url]);
+    for (const tokens of [120_000, undefined, 50_000, 30_000]) {
+      await expect.poll(async () => (await context())?.tokens, { ...POLL, interval: 50 }).toBe(tokens);
+    }
+    expect((await context()).window).toBeGreaterThan(0);
+
+    const savedTokens = () => JSON.parse(readFileSync(join(dataDir, "bots.json"), "utf8")).flatMap((one: any) => one.tasks ?? []).find((one: any) => one.threadId === bot.activeTaskId).usage?.context?.tokens;
+    await expect.poll(savedTokens, POLL).toBe(30_000);
+    await waitForExit(fixture.child, { signal: "SIGKILL" });
+    const log = openSync(logPath, "a", 0o600);
+    const env = verificationServerEnvironment({ FAKE_CLAUDE_RELEASE: release }, dataDir, Number(new URL(url).port));
+    rebooted = spawn(process.execPath, verificationServerArgs(env), { cwd: fileURLToPath(new URL("../..", import.meta.url)), env, stdio: ["ignore", log, log] });
+    closeSync(log);
+    await expect.poll(async () => { try { return (await context())?.tokens; } catch { return undefined; } }, POLL).toBe(30_000);
+  } finally {
+    await waitForExit(rebooted, { signal: "SIGTERM" });
+    await fixture.close();
+    rmSync(gates, { recursive: true, force: true });
+  }
+}, 120_000);

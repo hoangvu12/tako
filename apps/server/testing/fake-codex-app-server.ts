@@ -454,6 +454,10 @@ const finishTurn = () => {
 
 const compact = () => {
   notify("item/started", { item: { id: "compaction-1", type: "contextCompaction" } });
+  notify("thread/tokenUsage/updated", { tokenUsage: {
+    total: { inputTokens: 7 * turnsFinished, cachedInputTokens: 4 * turnsFinished, outputTokens: 3 * turnsFinished },
+    last: { totalTokens: 9_000, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }, modelContextWindow: 272000,
+  } });
   notify("item/completed", { item: { id: "compaction-1", type: "contextCompaction" } });
   notify("thread/compacted", {});
 };
