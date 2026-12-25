@@ -112,7 +112,7 @@ jobs:
         run: |
           pnpm i18n:check
           vp check --deny-warnings
-          pnpm typecheck
+          pnpm typecheck:tsc
           pnpm exec tsc -p apps/server/tsconfig.build.json
           pnpm check:electron
           pnpm --filter @duskbot/mobile typecheck
@@ -148,13 +148,25 @@ jobs:
             [ "$attempt" -lt 3 ] && grep -Eq 'ECONNRESET|ETIMEDOUT|EAI_AGAIN|Response code (429|50[234])' "$RUNNER_TEMP/electron.err" || exit 1
             sleep "$attempt"
           done
-      - working-directory: src
+      - id: tests
+        working-directory: src
         env:
           CI: "true"
           DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
           DUSK_VITEST_E2E: all
           DUSK_VITEST_WORKERS: "4"
         run: vp test run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions
+      - name: once more, what was red (the job stays red)
+        if: ${{ failure() && steps.tests.outcome == 'failure' }}
+        continue-on-error: true
+        timeout-minutes: 6
+        working-directory: src
+        env:
+          DUSK_VITEST_E2E: all
+          DUSK_VITEST_WORKERS: "4"
+        run: |
+          vp test run --last-failed --reporter=default
+          echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"
       - if: ${{ !cancelled() }}
         working-directory: src
         env:

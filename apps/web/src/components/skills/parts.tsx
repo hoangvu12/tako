@@ -2,11 +2,11 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { AppSkillWire } from "../../../../../packages/shared/app-skills";
 import { BotAvatar } from "../Avatar";
-import { Card, ItemRow, NoteRow, pillCls } from "../ListRows";
+import { ItemRow, NoteRow, pillCls } from "../ListRows";
 import { skillWarning, type SkillSaves } from "./use-skills";
 
 export function LoadFailed({ reload }: { reload: () => Promise<void> }) {
-  return <Card><ItemRow title={t("appSkills.loadFailed")}><button type="button" className={pillCls} onClick={() => void reload()}>{t("common.tryAgain")}</button></ItemRow></Card>;
+  return <ItemRow title={t("appSkills.loadFailed")}><button type="button" className={pillCls} onClick={() => void reload()}>{t("common.tryAgain")}</button></ItemRow>;
 }
 
 export function SaveFailed({ saves: { failed }, of }: { saves: SkillSaves; of: string }) {
@@ -16,7 +16,7 @@ export function SaveFailed({ saves: { failed }, of }: { saves: SkillSaves; of: s
 export const matchesSearch = (query: string) => (skill: { name: string; description: string }) => `${skill.name} ${skill.description}`.toLowerCase().includes(query.trim().toLowerCase());
 
 export function NoMatches({ query, onClear }: { query: string; onClear: () => void }) {
-  return <Card><ItemRow title={t("appSkills.noMatch", { query: query.trim() })}><button type="button" className={pillCls} onClick={onClear}>{t("appSkills.clearSearch")}</button></ItemRow></Card>;
+  return <ItemRow title={t("appSkills.noMatch", { query: query.trim() })}><button type="button" className={pillCls} onClick={onClear}>{t("appSkills.clearSearch")}</button></ItemRow>;
 }
 
 export const Warnings = ({ of: { warnings } }: { of: AppSkillWire }) => warnings.map((warning) => <NoteRow key={warning} tone="warn">{skillWarning(warning)}</NoteRow>);

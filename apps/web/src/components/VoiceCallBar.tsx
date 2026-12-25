@@ -9,7 +9,7 @@ import { haptic } from "@/mobile/haptics";
 import { localVoiceCallKnown, markLocalVoiceUnavailable } from "@/lib/voice-call/availability";
 import { ease } from "@/lib/voice-call/meter";
 import { ACCOUNT_VOICE, CALL_SPEEDS, CALL_VOICES, callPrefs, setCallPrefs, useCallPrefs, voiceForBot, type CallVoiceId } from "@/lib/voice-call/prefs";
-import { callLanguageFor, callSpeedFor, setVoicePrefs, useVoicePrefs, voicePrefs } from "./bot-panel/voice-prefs";
+import { callLanguageFor, callSpeedFor } from "./bot-panel/voice-prefs";
 import { languageChoice } from "@/lib/language-preference";
 import { serverListeningReady } from "@/lib/speech";
 import { callLanguage } from "@/lib/voice-call/language";
@@ -85,8 +85,7 @@ export function VoiceCall({ bot }: { bot: Bot }) {
   const tts = state.config?.tts;
   const account = tts?.ready ? VOICE_SERVICES[tts.provider ?? "elevenlabs"] ?? null : null;
   const prefs = useCallPrefs();
-  const own = useVoicePrefs(bot.id);
-  const speed = callSpeedFor(own, prefs.speed);
+  const speed = callSpeedFor(bot, prefs.speed);
   const voice = voiceForBot(bot.id, prefs);
   const [attempt, setAttempt] = useState(0);
   const [session, setSession] = useState<VoiceCallSession | null>(null);
@@ -107,8 +106,8 @@ export function VoiceCall({ bot }: { bot: Bot }) {
         answer: (messageId, text) => dispatch({ type: "answerCard", botId: id, threadId, messageId, answer: text }),
       },
       {
-        voice: voiceForBot(id), speed: callSpeedFor(voicePrefs(id), callPrefs().speed), accountVoiceId: botRef.current.voice,
-        language: callLanguage({ bot: callLanguageFor(voicePrefs(id)), voiceInput: voiceInputPrefs().language, app: languageChoice() ?? configRef.current?.language, device: globalThis.navigator?.language }),
+        voice: voiceForBot(id), speed: callSpeedFor(botRef.current, callPrefs().speed), accountVoiceId: botRef.current.voice,
+        language: callLanguage({ bot: callLanguageFor(botRef.current), voiceInput: voiceInputPrefs().language, app: languageChoice() ?? configRef.current?.language, device: globalThis.navigator?.language }),
         serverHears: voiceInputPrefs().engine !== "system" && serverListeningReady(configRef.current), accountVoice: configRef.current?.tts?.ready === true,
         accountService: voiceServiceSpeaks(configRef.current?.tts),
         vocabulary: voiceVocabulary({ bots: botsRef.current, person: configRef.current?.profile?.name }),
@@ -263,6 +262,7 @@ function CallPill({ bot, snap, session, wave, transcript, voice, speed, account,
   onHangUp: () => void;
   leaving: boolean;
 }) {
+  const { dispatch } = useStore();
   const [menu, setMenu] = useState<"closed" | "open" | "closing">("closed");
   const root = useRef<HTMLDivElement>(null);
   const gear = useRef<HTMLButtonElement>(null);
@@ -390,7 +390,7 @@ function CallPill({ bot, snap, session, wave, transcript, voice, speed, account,
           }}
           onSpeed={(value) => {
             haptic("pick");
-            setVoicePrefs(bot.id, { speed: String(value) });
+            dispatch({ type: "updateBot", botId: bot.id, patch: { voiceSpeed: String(value) } });
             session.setVoice(voice, value);
             session.preview(t("call.voice.previewLine", { name: bot.name }));
           }}

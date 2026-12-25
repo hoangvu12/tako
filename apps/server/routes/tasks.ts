@@ -23,7 +23,7 @@ import { readThreadNotifications } from "./notifications.ts";
 
 export interface TaskRouteDeps {
   store: Pick<Store,
-    | "bot" | "bots" | "taskByThread" | "project" | "projectBotForTask" | "patchTask" | "patchProject" | "tasks"
+    | "bot" | "bots" | "ownBot" | "taskByThread" | "project" | "projectBotForTask" | "patchTask" | "patchProject" | "tasks"
     | "switchTaskModel" | "switchTask" | "retitleTask" | "reorderProjects" | "refreshTaskPermissions" | "messagesTail"
     | "messagesFor" | "deleteTasks" | "deleteProject" | "createTask" | "createProject" | "activePath">;
   /** The desktop app owns this server, so a loopback caller is its owner. */
@@ -321,7 +321,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       const patch: Parameters<typeof store.patchTask>[2] = {};
       if (body.projectId !== undefined) {
         if (body.projectId === null) patch.projectId = undefined;
-        else if (typeof body.projectId === "string" && store.project(current.id, body.projectId)) patch.projectId = body.projectId;
+        else if (typeof body.projectId === "string" && (!store.ownBot(current.id) || store.project(current.id, body.projectId))) patch.projectId = body.projectId;
         else return json(res, 400, { error: "projectId must belong to this bot, or null to ungroup the thread" });
       }
       if (body.title !== undefined) {

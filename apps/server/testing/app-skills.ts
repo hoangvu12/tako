@@ -1,4 +1,5 @@
 import { addAppSkill, type AppSkill, type NewSkill } from "../app-skills/list.ts";
+import type { LinkedSkill } from "../app-skills/links.ts";
 import { createAppSkillsHost, type AppSkillsHostDeps } from "../host/app-skills.ts";
 import { Store, type BotRecord } from "../store.ts";
 
@@ -30,3 +31,6 @@ export function botsWithSkills(deps: Omit<AppSkillsHostDeps, "store" | "device">
     },
   };
 }
+
+export const switchedOn = (skills: ReturnType<typeof createAppSkillsHost>, bot: BotRecord): LinkedSkill[] =>
+  skills.turnSkills(bot, bot.threadId, { instanceId: "claude", driverKind: "claudeAgent" }, {}).linked.map(({ name, folder }) => ({ name, folder }));

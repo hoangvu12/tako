@@ -11,6 +11,7 @@ export interface WaitHostDeps {
   threadBusy(botId: string, threadId: string): boolean;
   wrote(bot: BotRecord, threadId: string): void;
   notify(notification: Notification | null): void;
+  busyElsewhere(botId: string): boolean | "not known" | undefined;
   enqueue(input: Parameters<RoutineManager["enqueueWebhook"]>[0]): { id: string };
   now?: () => number;
 }
@@ -44,7 +45,7 @@ export function createWaitHost(deps: WaitHostDeps): Pick<WaitManagerOptions, "so
     onItsWayElsewhere: (botId) => store.bot(botId)?.movedTo !== undefined,
     botBusy: (botId) => {
       const bot = store.bot(botId);
-      return bot ? bot.busy === true : undefined;
+      return bot ? bot.busy === true : deps.busyElsewhere(botId);
     },
     post(wait, notice) {
       const bot = store.bot(wait.botId);

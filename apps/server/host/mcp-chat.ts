@@ -30,6 +30,7 @@ export interface McpChatDeps {
   /** Built after this module, so read when used. */
   mcpConfig(): McpConfig;
   threadLanguage(threadId: string): string | undefined;
+  titleElsewhere(threadId: string): string | undefined;
   answerCardNode(threadId: string, messageId: string, text: string): boolean;
   followCard(threadId: string, from: string, to: string): void;
   fullAccessForSource(botId: string, threadId: string): boolean;
@@ -49,7 +50,7 @@ export function createMcpChat(deps: McpChatDeps) {
     store, language: threadLanguage,
     apply: async (request, fields) => {
       const bot = store.bot(request.botId);
-      const opened = request.forThread === undefined ? undefined : { id: request.forThread, title: store.taskByThread(request.botId, request.forThread)?.title ?? "" };
+      const opened = request.forThread === undefined ? undefined : { id: request.forThread, title: store.taskByThread(request.botId, request.forThread)?.title ?? deps.titleElsewhere(request.forThread) ?? "" };
       return bot ? applyMcpChange(mcpServerDeps(bot, request.threadId, opened), request, fields) : { state: "failed", text: "This bot no longer exists." };
     },
     answer: answerCardNode,

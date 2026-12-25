@@ -885,6 +885,9 @@ function handle(msg: any) {
     case "_x.ai/mcp/list":
       result(msg.id, { result: { servers: [], sessionMcpResolved: true } });
       break;
+    case "_x.ai/internal/reload_skills":
+      result(msg.id, { result: { reloaded: 1 } });
+      break;
     case "session/new": {
       if (failRpc(msg)) break;
       if (mode === "auth-required") {

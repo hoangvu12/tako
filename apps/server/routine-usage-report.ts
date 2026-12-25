@@ -4,6 +4,8 @@ import type { UsagePeriod } from "../../packages/shared/spend.ts";
 
 const SHOWN = 15;
 
+export type UsageParts = Omit<UsageReportInput, "bots">;
+
 export interface UsageReportInput {
   rows: ReadonlyArray<{ routineId: string; botId: string; name: string; week: UsagePeriod; month: UsagePeriod }>;
   /** The bots this turn may answer for, by id. */

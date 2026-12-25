@@ -10,6 +10,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, isAbsolute } from "node:path";
 import { z } from "zod";
 
+import { listChanged } from "./list-changes.ts";
 import { vaultLabelKey, type SavedSecretSummary } from "../../packages/shared/saved-secrets.ts";
 import { LEGACY } from "../desktop/legacy-names.mjs";
 import { writeFileAtomic } from "./atomic.ts";
@@ -239,6 +240,7 @@ export class SavedSecretStore {
     writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
     this.cache = parsed;
     this.version++;
+    listChanged("saved-secrets");
   }
 
   list(): SavedSecretSummary[] {

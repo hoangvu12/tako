@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
+import { botsWithSkills, skillInApp, skillMd, switchedOn } from "../testing/app-skills.ts";
 import { APP_SKILLS_DIR } from "./files.ts";
 import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, markSkillRead, forgetEarlierSkills, putBackAppSkill, removeAppSkill, replaceAppSkill, setEveryBot } from "./list.ts";
 
@@ -50,12 +50,12 @@ describe("a removed skill", () => {
     const travel = skillInApp("travel", { files: { "references/prices.md": "Look twice.\n" } });
     const { skills, newBot } = botsWithSkills(), nova = newBot({}, ["travel"]), quill = newBot();
     removeAppSkill(travel.id);
-    expect(skills.turnSkills(nova)).toEqual([]);
+    expect(switchedOn(skills, nova)).toEqual([]);
     expect(appSkill("travel")).toBeUndefined();
     expect(putBackAppSkill(travel.id, travel.revision, "removed")).toMatchObject({ name: "travel" });
     expect(appSkillText("travel")).toEqual({ skillMd: skillMd("travel"), files: [{ path: "references/prices.md", content: "Look twice.\n", executable: false }] });
-    expect(skills.turnSkills(nova).map((skill) => skill.name)).toEqual(["travel"]);
-    expect(skills.turnSkills(quill)).toEqual([]);
+    expect(switchedOn(skills, nova).map((skill) => skill.name)).toEqual(["travel"]);
+    expect(switchedOn(skills, quill)).toEqual([]);
   });
 
   it("stays away once another skill has its name", () => {
@@ -95,7 +95,7 @@ describe("another text for a skill", () => {
   it("waits to be read each time its text is flagged, on for no bot until then", () => {
     const setup = skillInApp("setup", { skillMd: skillMd("setup", "Sets up.", FLAGGED), everyBot: true });
     const { skills, newBot } = botsWithSkills(), bot = newBot();
-    const reaches = () => skills.turnSkills(bot).length > 0;
+    const reaches = () => switchedOn(skills, bot).length > 0;
     expect(appSkillWire(setup)).toMatchObject({ waiting: "read", warnings: [expect.stringContaining("shell")] });
     expect(reaches()).toBe(false);
     markSkillRead(setup.id);

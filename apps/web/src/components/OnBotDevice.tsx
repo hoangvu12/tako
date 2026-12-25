@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { configWithOwnChoices, noteDeviceFacts, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
 import { apiOf, readDeviceInstances } from "@/lib/device-api";
 import { t } from "@/lib/i18n";
@@ -48,12 +49,16 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | 
     noteDeviceFacts(id!, { instances });
   }, [id, request]);
 
+  const readFacts = useCallback(async () => {
+    await Promise.all([refreshInstances({ cached: true }), request("/api/config").then((config) => noteDeviceFacts(id!, { config }), () => {})]);
+  }, [id, request, refreshInstances]);
+
   useEffect(() => {
     if (!id || offline) return;
-    void refreshInstances({ cached: true });
-    void request("/api/config").then((config) => noteDeviceFacts(id, { config }), () => {});
+    void readFacts();
     void askPlatforms();
-  }, [id, offline, request, refreshInstances]);
+  }, [id, offline, readFacts]);
+  useRereadOn(id && !offline ? ["settings"] : [], () => void readFacts());
 
   const hereDispatch = here.dispatch;
   const dispatch = useCallback((action: Action) => {

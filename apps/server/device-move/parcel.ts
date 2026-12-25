@@ -13,6 +13,7 @@ import { BOT_FIELDS } from "./bot-fields.ts";
 import { exportBotLedger, mergeBotLedger } from "../tracked-task-move.ts";
 import { waitRecordSchema, type WaitManager, type WaitRecord } from "../waits.ts";
 import { keepNotices, noticesIn, noticesSchema } from "./notices.ts";
+import { waitTravels } from "./stays-behind.ts";
 import { memoryRowsOf, memoryRowsSchema, replaceMemoryRows } from "./memory-rows.ts";
 
 const inParcel = (record: object) => Object.fromEntries(Object.entries(record).filter(([name, value]) => value !== undefined && BOT_FIELDS[name as keyof BotRecord] === "parcel"));
@@ -42,7 +43,6 @@ export interface ParcelDeps {
   store: Pick<Store, "ownBot" | "patchBot">;
   routines(): Pick<RoutineManager, "listRoutines"> | null;
   waits(): Pick<WaitManager, "all" | "adoptArrived" | "closeCardAsCancelled"> | null;
-  waitTravels(wait: WaitRecord, deviceId: string): boolean;
   heldTurns: Pick<LimitHold, "waitingOf" | "adopt">;
   enginesReady(deviceId: string): Promise<ReadonlySet<string>>;
   spend: Pick<Spend, "carriedCap" | "keepCarriedCap">;
@@ -71,8 +71,8 @@ export function createParcels(deps: ParcelDeps) {
         cap: deps.spend.carriedCap("bot", botId, deps.deviceId),
         routines: Object.fromEntries((deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === botId)
           .map(({ id }) => [id, { cap: deps.spend.carriedCap("routine", id, deps.deviceId), pause: deps.routineGuard.pauseOf(id) }])),
-        waits: waits.filter((wait) => deps.waitTravels(wait, deviceId)),
-        waitsLeft: waits.filter((wait) => !deps.waitTravels(wait, deviceId)),
+        waits: waits.filter(waitTravels),
+        waitsLeft: waits.filter((wait) => !waitTravels(wait)),
         heldTurns: held.filter((turn) => ready.has(turn.engine)),
         heldTurnsLeft: held.filter((turn) => !ready.has(turn.engine)).map((turn) => turn.threadId),
         ledger: exportBotLedger(botId),

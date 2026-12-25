@@ -2,6 +2,7 @@
 // Security: no route, card, bot or log gets a token back; the box hides the data folder from every bot's shell.
 import { z } from "zod";
 
+import { listChanged } from "../list-changes.ts";
 import { TOKEN_APPS, type TokenAccountView, type TokenAppId } from "../../../packages/shared/app-tokens.ts";
 import { SealedFile } from "../sealed-file.ts";
 
@@ -50,6 +51,7 @@ export class TokenStore {
   private write(accounts: TokenAccount[]): void {
     if (accounts.length) this.file.write({ version: 1, accounts });
     else this.file.remove();
+    listChanged("connected-apps");
   }
 
   list(): readonly TokenAccount[] {

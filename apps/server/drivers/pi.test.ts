@@ -40,6 +40,13 @@ describe("parsePiCatalog", () => {
     ]);
   });
 
+  it("marks the models that take system messages after the conversation started", () => {
+    const row = (id: string, compat?: object) => ({ provider: "standin", id, ...(compat ? { compat } : {}) });
+    const { options } = parsePiCatalog(JSON.stringify({ type: "response", command: "get_available_models", success: true,
+      data: { models: [row("yes", { supportsMidConvoSystemMessages: true }), row("no", { supportsMidConvoSystemMessages: false }), row("unset")] } }));
+    expect(options.filter((option) => option.systemMessagesMidConversation).map((option) => option.id)).toEqual(["standin/yes"]);
+  });
+
   it("uses the fallback default when the response omits one and a settings file is absent", () => {
     const catalog = parsePiCatalog(MODELS_LINE + "\n", "openai/gpt-4o");
     expect(catalog.default).toBe("openai/gpt-4o");
@@ -879,6 +886,24 @@ describe("PiDriver turns (fake CLI)", () => {
       .filter((row) => row.argv?.includes("-e"));
     expect(rows.map((row) => row.mcpConfig?.askUser)).toEqual([true, false]);
     expect(rows[0].mcpConfig?.mcpServers).toEqual({});
+    await removeTempDir(dir);
+  });
+
+  it("loads the bot's and the project's skills that are on and no others, or the person's own setup", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "dusk-pi-skills-"));
+    const dump = join(dir, "dump.jsonl");
+    await create(undefined, { FAKE_PI_DUMP: dump });
+    const skills = {
+      ownSkills: { folders: ["/store/pdf"], linkedIn: "/linked" },
+      projectSkills: [{ name: "on", file: "/work/on/SKILL.md", on: true }, { name: "off", file: "/work/off/SKILL.md", on: false }],
+    };
+    for (const ownEngineSetup of [false, true]) {
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-skills", text: "hi", ...skills, ownEngineSetup });
+      await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+    }
+    const launches = readFileSync(dump, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { argv?: string[] }).flatMap(({ argv }) => (argv?.includes("-e") ? [argv] : []));
+    const given = (argv: string[]) => argv.slice(0, argv.indexOf("-e")).filter((arg) => !["--mode", "rpc"].includes(arg));
+    expect(launches.map(given)).toEqual([["--no-skills", "--skill", "/work/on", "--skill", "/store/pdf"], []]);
     await removeTempDir(dir);
   });
 
