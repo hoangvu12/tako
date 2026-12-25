@@ -8,7 +8,7 @@ import { voiceVocabulary, type VocabTerm } from "../voice-input/vocabulary";
 const QUIET = 0.0005;
 const VOICE = 0.05;
 
-function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: MicError; model?: "ready" | "downloading"; listener?: boolean; language?: string; serverHears?: boolean; systemHears?: boolean; accountVoice?: boolean; accountService?: boolean } = {}) {
+function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: MicError; model?: "ready" | "downloading"; downloadPolls?: number; listener?: boolean; language?: string; serverHears?: boolean; systemHears?: boolean; accountVoice?: boolean; accountService?: boolean } = {}) {
   let clock = 0;
   let feed: ((frame: Float32Array) => void) | null = null;
   const heard = [...(opts.heard ?? ["what's on my calendar"])];
@@ -24,7 +24,7 @@ function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: 
     level: () => 0,
     close: vi.fn(),
   };
-  let downloads = opts.model === "downloading" ? 3 : 0;
+  let downloads = opts.model === "downloading" ? opts.downloadPolls ?? 3 : 0;
   let system: SystemVoice | null = null;
   let said: ((text: string) => void) | null = null;
   const languages: { voice?: string; listener?: string } = {};
@@ -383,13 +383,14 @@ describe("VoiceCallSession", () => {
   });
 
   it("keeps what was said until the built-in voice has arrived where the computer cannot hear on its own", async () => {
-    const { session, actions, frames, settle, advance } = harness({ model: "downloading", listener: true, systemHears: false });
+    const { session, actions, frames, settle, advance } = harness({ model: "downloading", downloadPolls: 10, listener: true, systemHears: false });
     await session.start();
     await frames(QUIET, 15);
     await frames(VOICE, 25);
     await frames(QUIET, 40);
     await settle();
-    await advance(2_000);
+    expect(actions.sent).toEqual([]);
+    await advance(4_000);
     await settle();
     expect(actions.sent.map(([text]) => text)).toEqual(["what's on my calendar"]);
   });
