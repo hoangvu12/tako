@@ -170,8 +170,6 @@ describe("removing the Computer engine", () => {
       newBotDefaults: { profile: { modelSelection: { instanceId: "computer", model: "claude-fable-5" } } },
       automaticRecovery: { enabled: true, backup: { instanceId: "computer", model: "sonnet" } },
     }));
-    // The starter: on the engine with Works on Cloud, another conversation
-    // and a backup on it, and the engine's old run id.
     server.editSavedBot(starter.id, saved => {
       saved.modelSelection = onEngine("claude-fable-5");
       saved.computer = "cloud";
@@ -179,7 +177,6 @@ describe("removing the Computer engine", () => {
       saved.resumeCursors = { computer: "retired-prompt-run" };
       for (const task of saved.tasks) task.modelSelection = onEngine(task.threadId === other ? "gpt-5.4" : "claude-fable-5");
     });
-    // Atlas: on the engine with Works on Auto, the default for new bots.
     server.editSavedBot(auto.id, saved => {
       saved.modelSelection = onEngine("claude-fable-5");
       delete saved.computer;
@@ -198,7 +195,6 @@ describe("removing the Computer engine", () => {
 
     const movedStarter = await server.bot(starter.id);
     expect(movedStarter.modelSelection).toEqual(replacement);
-    expect(movedStarter.computer).toBe("cloud");
     expect(movedStarter.fallback ?? []).toEqual([]);
     expect(movedStarter.threadId).toBe(main);
     expect(movedStarter.tasks.find((task: any) => task.threadId === other).modelSelection).toEqual(replacement);
@@ -209,7 +205,6 @@ describe("removing the Computer engine", () => {
 
     const movedAuto = await server.bot(auto.id);
     expect(movedAuto.modelSelection).toEqual(replacement);
-    expect(movedAuto.computer).toBe("cloud");
     expect(await server.moveLines(auto.threadId)).toEqual([`Atlas now uses ${ENGINE_NAME}. ${REMOVED} Atlas still works on its cloud desktop.`]);
 
     const movedMixed = await server.bot(mixed.id);
@@ -247,8 +242,6 @@ describe("removing the Computer engine", () => {
     expect(autoMovedTurn.mcpConfig.mcpServers.computer?.url, "the VPS desktop's tools are offered").toBeTruthy();
     expect(madeFor(auto.id)).toBe(1);
 
-    // back on Auto, a plain question makes no new desktop
-    await server.api("PATCH", `/api/bots/${starter.id}`, { computer: null });
     const before = desktops();
     await server.turn(starter.id, other, "what is 2+2?");
     expect(desktops()).toBe(before);
@@ -312,14 +305,14 @@ describe("removing the Computer engine", () => {
     rmSync(teams);
     await server.send(starter.id, starter.threadId, "hello");
     await expect.poll(async () => (await server.bot(starter.id)).modelSelection.instanceId, { timeout: 15_000 }).toBe("claude");
-    expect((await server.bot(starter.id)).computer).toBe("cloud");
+    expect((await server.bot(starter.id)).computer).toBeUndefined();
     expect(await server.moveLines(starter.threadId)).toEqual([
       `${starter.name} now uses ${ENGINE_NAME}. ${REMOVED} ${starter.name} still works on its cloud desktop.`,
     ]);
     await server.stop();
   }, 120_000);
 
-  it("keeps a bot on Auto when the engine it moves to can't use a computer, and says so", async () => {
+  it("leaves a bot saved on its cloud desktop free to use all computers when the engine it moves to can't use one, and says so", async () => {
     const { server } = fresh();
     // An OpenAI-compatible endpoint with tools off: it answers, but has no computer.
     const chat = {
@@ -331,7 +324,7 @@ describe("removing the Computer engine", () => {
     const [starter] = await server.bots();
     await server.stop();
     server.editConfig(config => Object.assign(config, { instances: { chat, computer: { driver: "boxAgent" } } }));
-    server.editSavedBot(starter.id, saved => { savedOnEngine(saved); delete saved.computer; });
+    server.editSavedBot(starter.id, saved => { savedOnEngine(saved); saved.computer = "cloud"; });
 
     await server.start();
     const moved = await server.bot(starter.id);

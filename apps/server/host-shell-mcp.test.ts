@@ -13,7 +13,6 @@ describe("mountsHostShell", () => {
   it("lends this computer's shell to a desktop bot whose engine has none, on Auto or This computer", () => {
     expect(mountsHostShell(desktopTurn)).toBe(true);
     expect(mountsHostShell({ ...desktopTurn, worksOn: "local" })).toBe(true);
-    expect(mountsHostShell({ ...desktopTurn, worksOn: "browser" })).toBe(true);
   });
   it("never lends it to an engine with its own shell, off the desktop app, on Off, a remote computer, a guest or a test run", () => {
     for (const change of [{ engineHasShell: true }, { desktopApp: false }, { worksOn: "off" }, { remoteComputer: true },

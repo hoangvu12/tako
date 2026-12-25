@@ -300,8 +300,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     }
     deps.movedOut.remove(bot);
     if (computer.auto) deps.keepAutoChoice(bot, computer.auto);
-    const machineLeftBehind = computer.computer === "local" || computer.computer === "vm";
-    deps.store.patchBot(bot, { movedTo: undefined, computer: machineLeftBehind ? undefined : computer.computer, vpsAlias: computer.vpsAlias });
+    deps.store.patchBot(bot, { movedTo: undefined, computer: computer.computer, vpsAlias: computer.vpsAlias });
     const { name, threadId } = deps.store.ownBot(bot)!;
     const language = conversationLanguage(threadId);
     if (stayedBehind) deps.tell(bot, serverLine(language, "server.moves.stayedBehind", { bot: name, here: nameHere(deps.link), list: stayedBehind }));

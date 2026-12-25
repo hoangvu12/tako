@@ -19,7 +19,7 @@ const RETIRED: ReadonlyArray<readonly [string, RegExp, string]> = [
   ["your Cloud", /\b[Yy]our Cloud\b(?! plan| account| sign-in| subscription)/, "the Cloud"],
   ["my Cloud", /\bmy Cloud\b/, "the Cloud"],
   ["Local (this computer)", /Local \(this computer\)/, "This computer"],
-  ["Cloud as a Works on choice", /\b(?:[Cc]hoose|[Ss]elect) Cloud\b(?! computer| desktop)|\bAuto, Cloud\b(?! computer| desktop)|, Cloud, /, "Cloud desktop"],
+  ["Cloud as a choice of computer", /\b(?:[Cc]hoose|[Ss]elect) Cloud\b(?! computer| desktop)|\bAuto, Cloud\b(?! computer| desktop)|, Cloud, /, "Cloud desktop"],
   ["T3", /\bT3\b/, "no other app's name"],
 ];
 
