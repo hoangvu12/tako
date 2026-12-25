@@ -10,7 +10,7 @@ const fixture = vi.hoisted(() => {
 void fixture;
 
 const { VoiceNoteBubble } = await import("./VoiceNoteBubble");
-const { configureLiveMedia, resetLiveMedia, startLiveCall } = await import("@/lib/live-call-media");
+const { openStandInCall } = await import("@/lib/call/stand-in");
 afterAll(() => vi.unstubAllGlobals());
 
 const note = {
@@ -55,14 +55,13 @@ describe("VoiceNoteBubble", () => {
     expect(renderToStaticMarkup(createElement(VoiceNoteBubble, { attachment: { ...note, text: "   " } }))).not.toContain("transcript");
   });
 
-  it("cannot be played while this window is on a Live call, and says why", () => {
-    configureLiveMedia({ getUserMedia: () => new Promise<MediaStream>(() => {}) });
-    void startLiveCall({ botId: "b1", threadId: "t1" });
+  it("cannot be played while this window is on a call, and says why", () => {
+    const call = openStandInCall({ botId: "b1", threadId: "t1" });
     try {
       const markup = renderToStaticMarkup(createElement(VoiceNoteBubble, { attachment: note }));
       expect(markup).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Voice notes can&#x27;t play during a live call."/);
     } finally {
-      resetLiveMedia();
+      call.hangUp();
     }
     expect(renderToStaticMarkup(createElement(VoiceNoteBubble, { attachment: note }))).toContain('aria-label="Play voice note"');
   });

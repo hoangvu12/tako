@@ -1,16 +1,15 @@
-import { Crown, Loader2, Phone } from "../icons";
+import { Crown, Loader2 } from "../icons";
 import { memo, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import { busyOnRow } from "@/lib/bot-row";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useLiveMedia } from "@/lib/live-call-media";
 import { useStore, type Bot } from "@/state/store";
 import { openListedBot } from "./open-listed-bot";
 import { useChiefStepOpen } from "@/lib/default-bot";
 
 import { BotAvatar } from "./Avatar";
-import { liveBadgeFor } from "./LiveCallPill";
+import { OnCallMark, useBotOnCall } from "./voice/call/places";
 import { pinnedCircleDragClass, pinnedCircleDragHandlers, usePinnedCircleDrag, type PinnedCircleDragProps } from "./PinnedCircleThreads";
 import { useBotMarkState } from "./mascot-presence";
 import { markMoves } from "@/tako/director";
@@ -28,14 +27,13 @@ type TileProps = BotRowProps & PinnedCircleDragProps & { primary?: boolean };
 
 export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, drag, dragging, drop, prevId, nextId, ...row }: TileProps) {
   const { bot, selected, deleting, mascotMotion, pendingQueued, liveCall, dispatch, onMenu, renameRequest } = row;
-  const liveMedia = useLiveMedia();
   const [renaming, setRenaming] = useState(false);
   const { waiting, working, teammateWait, teammateWaitLabel, queued } = sidebarBotStatus(bot, pendingQueued);
   const { unread, noticing } = useBotUnread(bot);
   const markState = useBotMarkState({ ...bot, busy: busyOnRow(bot) });
-  const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
+  const onLiveCall = useBotOnCall(bot.id, liveCall);
   const status = bot.deviceOffline ? t("otherDevice.offline.row", { device: bot.device?.name ?? "" }) : waiting ? t("sidebar.preview.waiting") : working ? t("chat.activity.working") : teammateWait ? teammateWaitLabel : queued ? t("task.queued") : "";
-  const label = [bot.name, bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : "", onLiveCall ? t("call.live.badge") : "", status, unread ? t("task.unread") : ""].filter(Boolean).join(" · ");
+  const label = [bot.name, bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : "", onLiveCall ? t("call.onCall") : "", status, unread ? t("task.unread") : ""].filter(Boolean).join(" · ");
   const reorder = pinnedCircleDragHandlers(bot.id, { drag, dragging, prevId, nextId });
   const open = () => openListedBot(dispatch, bot, selected);
   const rename = (name: string) => dispatch({ type: "updateBot", botId: bot.id, patch: { name } });
@@ -99,7 +97,7 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
         )}
         {onLiveCall ? (
           <span data-testid="live-call-badge" className={cn("absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-success", RING)}>
-            <Phone size={9} strokeWidth={2.5} aria-hidden="true" />
+            <OnCallMark size="tile" />
           </span>
         ) : waiting ? (
           <span data-testid="waiting-dot" aria-hidden="true" className={cn("absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-warning text-[11px] font-black leading-none text-panel", RING)}>!</span>

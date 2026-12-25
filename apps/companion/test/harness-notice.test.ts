@@ -40,7 +40,7 @@ describe("notifyDeviceRevoked", () => {
     const { port, seen } = await harness();
     await expect(notifyDeviceRevoked({ harnessPort: port, deviceId: "phone-1", mutationToken: TOKEN })).resolves.toBe(true);
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toMatchObject({ method: "POST", url: "/api/live/device-revoked", body: "" });
+    expect(seen[0]).toMatchObject({ method: "POST", url: "/api/voice/device-revoked", body: "" });
     expect(seen[0].headers).toMatchObject({
       "x-tako-companion": "1",
       "x-tako-companion-device": "phone-1",

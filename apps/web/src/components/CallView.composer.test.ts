@@ -32,6 +32,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 }));
 vi.mock("@/lib/call", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/call")>(),
+  currentCall: () => fixture.onCall,
   startCall: fixture.startCall,
   endCall: fixture.endCall,
   useOnCall: () => fixture.onCall,
@@ -47,7 +48,6 @@ vi.mock("./MenuMotion", async (importOriginal) => ({
 }));
 
 const { CallButton } = await import("./CallView");
-const { configureLiveMedia, liveMedia, resetLiveMedia } = await import("@/lib/live-call-media");
 
 const bot: Bot = {
   id: "pepper", threadId: "t", name: "Pepper", title: "", description: "", color: "green",
@@ -87,7 +87,6 @@ beforeEach(() => {
   vi.stubGlobal("window", { takoDesktop: { speechStart: () => {} } });
 });
 afterEach(() => {
-  resetLiveMedia();
   vi.unstubAllGlobals();
 });
 
@@ -130,19 +129,7 @@ describe("composer call button", () => {
     expect(fixture.startCall).not.toHaveBeenCalled();
   });
 
-  it("is a Live call on a device that can't take turns", () => {
-    fixture.dictation = false;
-    const getUserMedia = vi.fn(() => new Promise<MediaStream>(() => {}));
-    configureLiveMedia({ getUserMedia });
-    const { html, button } = render();
-    expect(button.props["aria-label"]).toBe("Live call with Pepper");
-    expect(html).not.toContain("bg-warning");
-    button.props.onClick!();
-    expect(getUserMedia).toHaveBeenCalledTimes(1);
-    expect(liveMedia()).toMatchObject({ phase: "starting", botId: "pepper" });
-  });
-
-  it("is a 28px circle filled with the bot's tone, its glyph in the tone's ink, in the Simple composer, the call mode left to the bot panel", () => {
+  it("is a 28px circle filled with the bot's tone, its glyph in the tone's ink, in the Simple composer", () => {
     let tree: ReactNode = null;
     function Capture() {
       tree = CallButton({ bot, fill: "#8057c8", ink: "#ffffff" });
@@ -157,8 +144,6 @@ describe("composer call button", () => {
     expect(classes).not.toContain("bg-control");
     expect(button.props.style).toEqual({ backgroundColor: "#8057c8", color: "#ffffff" });
     expect(html).toContain('data-icon-name="waveform"');
-    expect(html).not.toContain('aria-label="Call mode"');
-    expect(renderToStaticMarkup(createElement(() => CallButton({ bot })))).toContain('aria-label="Call mode"');
   });
 
   it("drops the bot's colour for the red hang-up during a call", () => {
