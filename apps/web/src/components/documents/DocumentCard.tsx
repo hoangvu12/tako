@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { phoneBridge } from "@/lib/phone-bridge";
 import { t } from "@/lib/i18n";
+import { friendlyError } from "@/lib/plain-error";
 import { useStore, type Message } from "@/state/store";
 import { Download, LoaderCircle, RotateCcw } from "../../icons";
 import { FileKindIcon } from "../bot-panel/FileKindIcon";
@@ -38,7 +39,7 @@ const PEEK =
   "pointer-events-none mx-1 mb-1 max-h-[108px] overflow-hidden rounded-[12px] bg-ink/[0.035] text-[13px] leading-5 [mask-image:linear-gradient(to_bottom,black_55%,transparent)]";
 
 function DownloadButton({ card }: { card: ChatDocumentCard }) {
-  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "saving" | { failed: string }>("idle");
   const download = async () => {
     setState("saving");
     try {
@@ -46,11 +47,12 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
       setState("idle");
     } catch (error) {
       console.warn("document download failed", error);
-      setState("failed");
+      setState({ failed: friendlyError(error, t("documents.error.load")) });
     }
   };
-  const label = state === "failed" ? t("documents.error.load") : t("attach.downloadAria", { name: card.title });
-  return (
+  const failed = typeof state === "object" ? state.failed : null;
+  const label = failed ?? t("attach.downloadAria", { name: card.title });
+  return <>
     <button
       type="button"
       data-document-download={card.id}
@@ -61,10 +63,11 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
       className="absolute end-3.5 top-3.5 inline-flex size-8 items-center justify-center rounded-full text-ink/[0.66] transition-[background-color,color] duration-[120ms] hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-wait"
     >
       {state === "saving" ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
-        : state === "failed" ? <RotateCcw size={14} className="text-danger" aria-hidden="true" />
+        : failed ? <RotateCcw size={14} className="text-danger" aria-hidden="true" />
           : <Download size={14} aria-hidden="true" />}
     </button>
-  );
+    {failed && <p role="alert" className="px-3 pt-1 text-[12px] leading-[18px] text-danger">{failed}</p>}
+  </>;
 }
 
 export function DocumentCard({ message, threadId }: { message: Message; threadId?: string }) {

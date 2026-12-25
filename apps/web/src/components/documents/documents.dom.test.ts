@@ -136,7 +136,7 @@ describe("the chat's file card in the phone app", () => {
     act(() => download.click());
     await flush();
     expect(warn).toHaveBeenCalled();
-    expect(download.getAttribute("aria-label")).toBe("Couldn't open this file.");
+    expect(host.querySelector("[role=alert]")!.textContent).toBe("This phone can't save files from the app yet. Open the chat on your computer to save it.");
     warn.mockRestore();
     release();
   });
