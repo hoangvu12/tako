@@ -34,7 +34,9 @@ function callKey(name: string, args: string): string {
 
 const digest = (text: string) => createHash("sha256").update(text).digest("base64");
 
-const ordinal = (count: number) => count === 3 ? "third" : count === 4 ? "fourth" : count === 5 ? "fifth" : `${count}th`;
+const ORDINAL_RULES = new Intl.PluralRules("en", { type: "ordinal" });
+const ORDINAL_ENDINGS: Record<string, string> = { one: "st", two: "nd", few: "rd" };
+const ordinal = (count: number) => count === 3 ? "third" : count === 4 ? "fourth" : count === 5 ? "fifth" : `${count}${ORDINAL_ENDINGS[ORDINAL_RULES.select(count)] ?? "th"}`;
 
 export class ChatRepeatGuard {
   private readonly seen = new Map<string, Seen>();

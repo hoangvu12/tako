@@ -8,6 +8,7 @@ import type { ProviderInstance } from "../../contracts.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../../testing/events.ts";
 import { forgetToolCountLimits } from "../../tool-count-limit.ts";
+import { resetFreeLadder } from "./free-ladder.ts";
 import { createOpenCodeDriver, resetOpenCodeModelCache } from "./opencode-go.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -22,6 +23,7 @@ afterEach(async () => {
     await removeTempDir(entry.scratch);
   }
   resetOpenCodeModelCache();
+  resetFreeLadder();
   forgetToolCountLimits();
 });
 
@@ -36,7 +38,7 @@ async function open(driver: ReturnType<typeof createOpenCodeDriver>, instanceId:
   fixtures.push({ scratch, instance, recorder });
   const run = async (threadId: string, input: Record<string, unknown> = {}) => {
     const { turnId } = await instance.adapter.sendTurn({ threadId, text: "hello", ...input });
-    const done = await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
+    const done = await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId, 30_000);
     return { done, events: recorder.events.filter((event) => event.turnId === turnId) };
   };
   return { scratch, run };
@@ -86,6 +88,17 @@ describe("a model that takes a limited number of tools", () => {
     expect(next.done).toMatchObject({ ok: true });
     expect(prompts(f.scratch)).toHaveLength(6);
   });
+
+  it("asks each free model once per tool list, never one that already gave no reply", async () => {
+    const free = ["opencode/alpha-free", "opencode/beam-free", "opencode/comet-free"];
+    const f = await open(createOpenCodeDriver(async () => ({ default: free[0]!, options: free.map((id) => ({ id, label: id })) })), "opencodeGo", (scratch) => ({
+      FAKE_ACP_MODELS: free.join(","), FAKE_ACP_EMPTY_MODELS: free.join(","), FAKE_ACP_TOOL_LIMIT: "30", FAKE_ACP_DUMP: join(scratch, "dump"),
+    }));
+    const { done } = await f.run("t-free-limit", { model: free[0], integrations: { custom: { big: toolsFile(f.scratch, "big", 40) } } });
+    expect(done).toMatchObject({ ok: false, stopReason: "no_reply" });
+    const asked = readFileSync(join(f.scratch, "dump.models.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    expect(asked).toEqual(free.flatMap((id) => [id, id]));
+  }, 60_000);
 
   it("trims down to no MCP tools, then says in plain words what to turn off", async () => {
     const f = await open(createOpenCodeDriver(async () => ({ default: "", options: [] })), "opencodeGo", (scratch) => ({

@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { constants } from "node:fs";
+import { constants, statSync } from "node:fs";
 import {
   access,
   chmod,
@@ -207,12 +207,18 @@ const versionProbes = new Map<string, Promise<string | null>>();
 const warnedOld = new Set<string>();
 const refusedAcp = new Set<string>();
 
-/** A CLI Tako did not install that turned `agy acp --login` away as an unknown command is skipped from now on,
+const fileKey = (path: string): string => {
+  const info = statSync(path, { throwIfNoEntry: false });
+  return info ? `${path}\0${info.size}\0${info.mtimeMs}` : path;
+};
+
+/** A CLI Tako did not install that turned `agy acp --login` away as an unknown command is skipped until it changes,
  * so the next status read offers the managed install instead of the same failed sign-in. */
 export function markAntigravityRuntimeOutdated(runtime: AntigravityRuntime): void {
-  if (runtime.source === "managed" || refusedAcp.has(runtime.executablePath)) return;
-  refusedAcp.add(runtime.executablePath);
-  console.warn(`antigravity: skipping ${runtime.executablePath} from now on (it does not know acp --login)`);
+  const key = fileKey(runtime.executablePath);
+  if (runtime.source === "managed" || refusedAcp.has(key)) return;
+  refusedAcp.add(key);
+  console.warn(`antigravity: skipping ${runtime.executablePath} until it is updated (it does not know acp --login)`);
 }
 
 export function parseAntigravityVersion(output: string): string | null {
@@ -223,11 +229,7 @@ export type AntigravityVersionProbe = (executablePath: string, env: NodeJS.Proce
 
 /** `--version` of a CLI Tako did not install, cached per file; null when it could not be read. */
 const probeVersion: AntigravityVersionProbe = async (executablePath, env) => {
-  let key = executablePath;
-  try {
-    const info = await stat(executablePath);
-    key = `${executablePath}\0${info.size}\0${info.mtimeMs}`;
-  } catch {}
+  const key = fileKey(executablePath);
   const cached = versionProbes.get(key);
   if (cached) return cached;
   const running = new Promise<string | null>((resolveProbe) => {
@@ -258,7 +260,7 @@ export function setAntigravityVersionProbe(probe: AntigravityVersionProbe | null
 /** A CLI found on PATH that reports a version older than `agy acp`, or that sign-in found too old, is skipped; one
  * whose version cannot be read is still tried. */
 async function usableExternal(runtime: AntigravityRuntime, env: NodeJS.ProcessEnv): Promise<AntigravityRuntime | null> {
-  if (refusedAcp.has(runtime.executablePath)) return null;
+  if (refusedAcp.has(fileKey(runtime.executablePath))) return null;
   const version = await versionProbe(runtime.executablePath, env);
   if (version && compareSemver(version, ANTIGRAVITY_MIN_ACP_VERSION) < 0) {
     if (!warnedOld.has(runtime.executablePath)) {
@@ -284,7 +286,7 @@ export async function resolveAntigravityRuntime(
       const found = await externalRuntime(candidate, "override");
       if (!found) continue;
       if (!legacyCli) {
-        if (refusedAcp.has(found.executablePath)) {
+        if (refusedAcp.has(fileKey(found.executablePath))) {
           throw new AntigravitySetupError(
             "The custom Antigravity executable is too old for Tako. Clear the custom path or point it at Antigravity 1.5 or newer.",
           );

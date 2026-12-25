@@ -46,3 +46,17 @@ test("browser access reaches only the fixed sidecar path, refuses bad ids, and r
   fail = true;
   await assert.rejects(change("phone-1", true), /save failed/);
 });
+
+test("removing a phone reports a removal the sidecar could not save", async () => {
+  const source = readFileSync(new URL("./companion.mjs", import.meta.url), "utf8");
+  const start = source.indexOf("export async function companionRevoke");
+  const end = source.indexOf("export async function", start + 1);
+  assert.ok(start >= 0 && end > start);
+  const context = vm.createContext({
+    proc: {},
+    companionState: () => ({ enabled: true }),
+    control: async () => { throw new Error("could not save the device removal"); },
+  });
+  vm.runInContext(source.slice(start, end).replace("export ", ""), context);
+  await assert.rejects(context.companionRevoke("phone-1"), /could not save the device removal/);
+});

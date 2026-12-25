@@ -18,6 +18,8 @@ import { useLaunchFeedback } from "./launch-feedback";
 
 type Connection = "connecting" | "connected" | "disconnected";
 
+const COPY_WAIT_MS = 1_500;
+
 /** The computer the person took control of, live and drivable where they were watching it. */
 export function LiveDesktop({ target, threadId, botId, bot, name, poster, expanded, onExpandedChange, onHandBack, handingBack, onUnreachable, onReadyChange, onTakeControl, onOpenPreview, onScreenSize, waking, viewOnly = false, wake = false, taking = false, asked = false }: {
   target: string;
@@ -73,7 +75,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
   const [aspect, setAspect] = useState<number | undefined>(undefined);
   const platform = useContext(PlatformContext);
   const phoneKeyboard = useRef<HTMLInputElement>(null);
-  const remoteClipboard = useRef<string | null>(null);
   const [trackpadMode, setTrackpadMode] = useState(true);
   const [recenterNonce, setRecenterNonce] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -132,12 +133,11 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
           sized.current?.(width, height);
         },
         disconnected: lost,
-        // in control, what the person copies on the desktop reaches their own clipboard, so pasting it back works too
         clipboard: (copied) => {
-          if (copied) remoteClipboard.current = copied;
-          if (copyFallback.current !== null) {
-            clearTimeout(copyFallback.current);
-            copyFallback.current = null;
+          if (controller.signal.aborted) return;
+          if (copyWait.current !== null) {
+            clearTimeout(copyWait.current);
+            copyWait.current = null;
             if (copied) void writeClipboard.current(copied, true);
             else showToastRef.current(t("desktopViewer.nothingSelected"));
             return;
@@ -168,6 +168,8 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     window.addEventListener("pageshow", restore);
     return () => {
       disconnect();
+      if (copyWait.current !== null) clearTimeout(copyWait.current);
+      copyWait.current = null;
       window.removeEventListener("pagehide", disconnect);
       window.removeEventListener("pageshow", restore);
       if (rfb.current === client) rfb.current = null;
@@ -238,7 +240,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     showToast(t("desktopViewer.pasted"));
   }, [platform, showToast, viewOnly]);
 
-  const copyFallback = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyWait = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
   const writeClipboard = useRef(async (_value: string, _announce: boolean) => {});
@@ -246,20 +248,17 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     const ok = platform?.writeClipboard
       ? await platform.writeClipboard(value).catch(() => false)
       : (await copyText(value)) === "copied";
-    if (announce && ok) showToast(t("desktopViewer.copiedToPhone"));
+    if (announce) showToast(t(ok ? "desktopViewer.copiedToPhone" : "common.copyFailed"));
   };
-  useEffect(() => () => { if (copyFallback.current !== null) clearTimeout(copyFallback.current); }, []);
 
   const handleCopyToPhone = useCallback(() => {
     const client = rfb.current;
-    if (!client || viewOnly) return;
+    if (!client || viewOnly || copyWait.current !== null) return;
     copyFromDesktop(client);
-    if (copyFallback.current !== null) clearTimeout(copyFallback.current);
-    copyFallback.current = setTimeout(() => {
-      copyFallback.current = null;
-      if (remoteClipboard.current) void writeClipboard.current(remoteClipboard.current, true);
-      else showToast(t("desktopViewer.nothingSelected"));
-    }, 350);
+    copyWait.current = setTimeout(() => {
+      copyWait.current = null;
+      showToast(t("desktopViewer.nothingSelected"));
+    }, COPY_WAIT_MS);
   }, [showToast, viewOnly]);
 
   const desktopFrame = (
