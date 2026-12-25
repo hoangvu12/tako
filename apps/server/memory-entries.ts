@@ -35,7 +35,6 @@ export function untilMark(until: string | undefined): string {
 
 const togglesFence = (line: string) => (line.match(/```/g)?.length ?? 0) % 2 === 1;
 
-/** Undated hand-written lines are not entries. */
 export function parseMemoryEntries(text: string): MemoryEntryLine[] {
   const out: MemoryEntryLine[] = [];
   const lines = text.split("\n");

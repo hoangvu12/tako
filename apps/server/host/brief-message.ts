@@ -1,6 +1,3 @@
-// Senders, subjects, invites, questions and errors are untrusted, so every visible piece is escaped and can
-// never become a link, image, heading or math. The only links are the server's own: a chat in this app or a Gmail
-// thread by id.
 import { clockTime, gmailUrl, type OpenTarget } from "./brief-cards.ts";
 import { briefWords, type BriefWords } from "./brief-words.ts";
 import { oneLine } from "./text-clip.ts";

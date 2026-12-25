@@ -222,7 +222,7 @@ const featureConfigSchema = z.object({
   smartSetupChoices: z.boolean().optional(),
   threadSteps: z.boolean().optional(),
   acpPlanLines: z.boolean().optional(), // An ACP agent's plan as activity lines. Off unless true.
-}).extend({ agentsToolBridge: z.boolean().optional(), routineWakeAgain: z.number().int().min(0).max(24).optional() }); // agentsToolBridge: the find_tool / use_tool bridge, off unless true
+}).extend({ agentsToolBridge: z.boolean().optional(), routineWakeAgain: z.number().int().min(0).max(24).optional() });
 const onboardingConfigSchema = z.object({
   completedAt: z.string().trim().max(40).optional(),
   version: z.number().int().min(0).max(1000).optional(),

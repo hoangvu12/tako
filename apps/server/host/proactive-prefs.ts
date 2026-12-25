@@ -3,8 +3,6 @@
 //   ## Tell me about        - lines the bot looks out for
 //   ## Never tell me about  - lines it leaves out of anything it sends unasked
 //   ## Quiet hours          - one "21:30 to 08:00" line: nothing unasked in between
-// The day watch and every routine run read it; memory_update action notify and "Stop sending me these"
-// write it.
 import type { RoutineIntervalWindow } from "../../../packages/shared/routines.ts";
 import { validZone } from "./check-plan.ts";
 

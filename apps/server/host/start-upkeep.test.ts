@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { memoryStoreDb } from "../message-db.ts";
 import type { TaskRecord } from "../store.ts";
-import { RETIRED_FACTS_KEEP_MS, startUpkeep, THREAD_LOG_RETENTION_SWEEP_MS } from "./start-upkeep.ts";
+import { RETIRED_FACTS_KEEP_MS, startUpkeep, DAILY_SWEEP_MS } from "./start-upkeep.ts";
 
 const task = (threadId: string, extra: Partial<TaskRecord> = {}) => ({ threadId, closedBy: { at: 1 }, archivedAt: null, unread: false, ...extra }) as TaskRecord;
 
@@ -30,7 +30,7 @@ describe("start-up upkeep", () => {
     await vi.advanceTimersByTimeAsync(0);
     const pass = "logs 30: quiet handoff, working busy, handed unread";
     expect(calls).toEqual(["partials", pass]);
-    await vi.advanceTimersByTimeAsync(THREAD_LOG_RETENTION_SWEEP_MS - 1);
+    await vi.advanceTimersByTimeAsync(DAILY_SWEEP_MS - 1);
     expect(calls).toEqual(["partials", pass]);
     await vi.advanceTimersByTimeAsync(1);
     expect(calls).toEqual(["partials", pass, pass]);
@@ -53,7 +53,7 @@ describe("start-up upkeep", () => {
     expect(warn).toHaveBeenCalledWith("attachments: startup partial cleanup failed: disk gone");
     expect(swept).toEqual([7]);
     retention = null;
-    await vi.advanceTimersByTimeAsync(THREAD_LOG_RETENTION_SWEEP_MS);
+    await vi.advanceTimersByTimeAsync(DAILY_SWEEP_MS);
     expect(swept).toEqual([7]);
   });
 
