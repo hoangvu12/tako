@@ -2,7 +2,7 @@ name: main
 
 on:
   push:
-    branches: [main]
+    branches: [check/red-main-trial]
 
 permissions:
   actions: read
@@ -32,4 +32,4 @@ jobs:
     uses: ./.github/workflows/ready.yml
     with:
       base: ${{ needs.since.outputs.base }}
-      shards: "[1, 2, 3, 4, 5, 6, 7, 8]"
+      shards: "[1]"

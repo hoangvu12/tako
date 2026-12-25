@@ -2,7 +2,7 @@ name: ready
 
 on:
   push:
-    branches: ["ready/**"]
+    branches: ["check/red-main-fix-**"]
   workflow_call:
     inputs:
       base:
@@ -36,7 +36,7 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: src
         env:
-          BASE: ${{ inputs.base || 'origin/main' }}
+          BASE: ${{ inputs.base || 'origin/check/red-main-trial' }}
         run: node scripts/guards.mjs "$BASE" HEAD
       - name: languages
         if: ${{ !cancelled() }}
@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]') }}
+        shard: ${{ fromJSON(inputs.shards || '[1]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -86,7 +86,7 @@ jobs:
         id: tests
         working-directory: src
         env:
-          BASE: ${{ inputs.base || 'origin/main' }}
+          BASE: ${{ inputs.base || 'origin/check/red-main-trial' }}
           DUSK_VITEST_E2E: all
           DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
           DUSK_VITEST_SUBSET: changed
