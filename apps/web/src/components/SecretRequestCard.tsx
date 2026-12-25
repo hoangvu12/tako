@@ -14,6 +14,7 @@ import { ASK_QUIET_BUTTON, AskCard, CARD_FIELD, CardSettledRow, cardPrimary, ret
 import { EmailServerInputs } from "./EmailCard";
 import type { EmailServerFields } from "../../../../packages/shared/email";
 import { sealCardSecret, SealTrustError } from "@/lib/card-seal";
+import { sealPinOf } from "@/lib/sealed-send";
 import type { CardSealKey } from "../../../../packages/shared/saved-secrets";
 import { Icon } from "./Icon";
 import { Toggle } from "./ui/Toggle";
@@ -153,7 +154,7 @@ function SecretRequestCardBody({
       const typed = login ? JSON.stringify({ password: value, totp: totp.trim() }) : email || backup ? value : value.trim();
       const keep = !email && !backup && remember;
       const send = async (key: CardSealKey) => {
-        const sealed = await sealCardSecret(typed, key, { botId, threadId, messageId: message.id, requestKey: secret.requestKey, remember: keep });
+        const sealed = await sealCardSecret(typed, key, { botId, threadId, messageId: message.id, requestKey: secret.requestKey, remember: keep }, sealPinOf(request));
         return api(`${endpoint}/save`, { method: "POST", body: JSON.stringify(email ? { threadId, sealed, address: address.trim(), ...server }
           : login ? { threadId, sealed, remember: keep, username: username.trim() } : { threadId, sealed, remember: keep }) });
       };

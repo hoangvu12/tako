@@ -360,6 +360,18 @@ describe("tako's own credentials in text", () => {
     expect(out).toContain("tako://pair?m=«redacted");
     expect(out).toContain("&c=«redacted");
   });
+
+  it("masks the typed code in a phone's address link, and keeps the address", () => {
+    const out = redactSecretsInText("tako://pair?address=10.0.0.4%3A8799&code=482913&name=Mini");
+    expect(out).toBe("tako://pair?address=10.0.0.4%3A8799&code=«redacted 6 chars»&name=Mini");
+  });
+
+  it("masks the code in a server's sign-in link, and keeps the address", () => {
+    expect(redactSecretsInText("web browser: https://mini.example/pair#code=ABCD-EFGH-JKLM (5 minutes)"))
+      .toBe("web browser: https://mini.example/pair#code=«redacted 14 chars» (5 minutes)");
+    expect(redactSecretsInText("https://mini.example/pair#code=%41BCD%2DEFGH+JKLM&name=Mini")).toBe("https://mini.example/pair#code=«redacted 18 chars»&name=Mini");
+    expect(redactSecretsInText("https://docs.example/repair?code=ABCD-EFGH-JKLM")).toBe("https://docs.example/repair?code=ABCD-EFGH-JKLM");
+  });
 });
 
 describe("holdsCredential", () => {

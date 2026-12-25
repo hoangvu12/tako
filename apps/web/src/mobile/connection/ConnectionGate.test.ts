@@ -6,8 +6,10 @@ import { setLocale } from "@/lib/i18n";
 import { sessionCheck, sessionEnded } from "@/lib/session-ended";
 import { api } from "@/state/api";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
+import type { CardSealKey } from "../../../../../packages/shared/saved-secrets";
 import { PlatformContext, SecretsLocked, webPlatform, type MobilePlatform } from "../platform";
 import { ConnectionGate, pairedButUnreachable } from "./ConnectionGate";
+import { createConnectionStore } from "./connections";
 import { PairError } from "./pair";
 
 vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => createElement("span") }));
@@ -251,4 +253,17 @@ it("switching or opening another place works while a retry is still in flight", 
   expect(aborted).toBe(true);
   expect(prefs.get("tako.mobile.active.v1")).toBe("vps");
   expect(host.textContent).toBe("home");
+});
+
+it("a phone paired before saves its server's identity when it connects, and linking again takes the new one", async () => {
+  const SERVER_SEALER: string = "../../../../server/card-seal.ts";
+  const { createCardSealer } = await import(/* @vite-ignore */ SERVER_SEALER) as { createCardSealer(): { publicKey(): CardSealKey } };
+  const sealKey = createCardSealer().publicKey();
+  const pinned = () => createConnectionStore(platform).sealPin("mac").read();
+  fetcher.mockImplementation(async (input) => Response.json(String(input).endsWith("/api/seal-key") ? { sealKey } : {}));
+  await mount();
+  await vi.waitFor(async () => expect(await pinned()).toBe(sealKey.identity));
+
+  await createConnectionStore(platform).save(record("mac", "Studio Mac"), "new-token");
+  expect(await pinned()).toBeNull();
 });
