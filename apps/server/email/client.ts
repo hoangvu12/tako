@@ -1,8 +1,8 @@
 // The mail itself: IMAP through ImapFlow, parsing through mailparser, sending through Nodemailer, all in the server
-// process. The password never crosses into a bot's box: a bot asks for a message and gets its text. One connection per
+// process. The password never reaches a bot: it asks for a message and gets its text. One connection per
 // call, closed after it, so nothing stays signed in between turns.
 // Security: only over TLS with a certificate valid for the host, so a wrong guess at a host never gets the password; on
-// a Cloud home only to public addresses, and to the address the check saw, the same rule as the box's way out.
+// a Cloud home only to public addresses, and to the address the check saw.
 import { constants, mkdirSync, openSync, closeSync, writeSync } from "node:fs";
 import { basename, join } from "node:path";
 
@@ -184,8 +184,7 @@ export function safeAttachmentName(raw: string | undefined, index: number): stri
   return name || `attachment-${index + 1}`;
 }
 
-/** Security: `folder` is the server's own and read-only in the box, so a bot can't plant a link in it, and the file is
- * only ever created new, never written through one. */
+/** Security: the file is only ever created new, never written through a link a bot planted in `folder`. */
 export function saveAttachment(folder: string, name: string, content: Buffer): string {
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const noFollow = typeof constants.O_NOFOLLOW === "number" ? constants.O_NOFOLLOW : 0;

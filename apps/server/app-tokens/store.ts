@@ -1,5 +1,5 @@
 // Token apps' credentials, sealed under a key of their own (a 0600 file beside the store), like the email store.
-// Security: no route, card, bot or log gets a token back; the box hides the data folder from every bot's shell.
+// Security: no route, card, bot or log gets a token back.
 import { z } from "zod";
 
 import { listChanged } from "../list-changes.ts";

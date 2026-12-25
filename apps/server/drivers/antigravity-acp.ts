@@ -101,10 +101,6 @@ function isRemovedAntigravityEnvKey(key: string): boolean {
     || REMOVED_ENVIRONMENT_PREFIXES.some((prefix) => upper.startsWith(prefix));
 }
 
-/** The bot box keeps only an allow-list of names, and Antigravity CLI 1.5.13-1.5.15 picks per-profile file token storage
- * (the only storage on a server with no keyring) from SSH_CONNECTION, so every boxed Antigravity spawn vouches for it. */
-export const ANTIGRAVITY_BOX_ALLOW_ENV: readonly string[] = ["SSH_CONNECTION"];
-
 const BROWSER_MARKER = "__DUSK_ANTIGRAVITY_AUTH_URL__";
 const browserHelperSource =
   `process.stderr.on("error",()=>process.exit(0)).write(` +
@@ -325,7 +321,6 @@ export class AntigravityAcpClient {
     runtime: AntigravityRuntime,
     profile: Pick<AntigravityProfile, "directory" | "environment" | "tempDirectory">,
     cwd: string,
-    options: { sharedNetwork?: boolean } = {},
   ) {
     this.tempDirectory = profile.tempDirectory;
     this.child = spawnCli(
@@ -335,7 +330,6 @@ export class AntigravityAcpClient {
         cwd,
         env: profile.environment,
         stdio: ["pipe", "pipe", "pipe"],
-        box: { allowEnv: [...ANTIGRAVITY_BOX_ALLOW_ENV], ...(options.sharedNetwork ? { net: "shared" as const } : {}) },
       },
       "bot",
     );
@@ -731,7 +725,7 @@ export async function logoutAntigravity(
     if (milliseconds <= 0) throw new Error("Antigravity sign-out timed out.");
     return milliseconds;
   };
-  const client = new AntigravityAcpClient(runtime, profile, profile.directory, { sharedNetwork: true });
+  const client = new AntigravityAcpClient(runtime, profile, profile.directory);
   try {
     const initialized = await client.initialize(remaining(), deadline);
     if (!antigravitySupportsLogout(initialized)) {

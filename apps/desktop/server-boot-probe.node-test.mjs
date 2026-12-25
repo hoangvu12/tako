@@ -355,7 +355,7 @@ test("a child that has printed while loading gets the starting grace, a silent o
   assert.equal(signal.spoke(), false);
   signal.hear("\n");
   assert.equal(signal.spoke(), false);
-  signal.hear("bot box: off (not-cloud)\n");
+  signal.hear("workspace: ready\n");
   assert.equal(signal.spoke(), true);
   assert.equal(signal.heard(), false);
 });

@@ -19,28 +19,26 @@ function dataDir() {
 
 const covers = (paths: readonly string[], target: string) => paths.some((path) => target === path || target.startsWith(`${path}/`) || target.startsWith(`${path}${sep}`));
 
-it("leaves the chat's own folder readable to Claude and Codex from a project folder, boxed or not, and hides other bots' chats", () => {
+it("leaves the chat's own folder readable to Claude and Codex from a project folder, and hides other bots' chats", () => {
   const { data, home, project, chat, otherChat } = dataDir();
-  for (const boxed of [false, true]) {
-    const scope = engineReadScope({ dataDir: data, home, cwd: project, botId: "b1", threadId: "t1", boxed });
-    expect(scope.readable).toContain(chat);
-    const archive = join(chat, "context-archive", "through-m4.md");
-    expect(covers(scope.hidden, archive)).toBe(false);
-    expect(covers(scope.hidden, otherChat)).toBe(true);
-    const denied = (path: string) => claudeDenyRules(scope).some((rule) => rule.startsWith("Read(") && covers([rule.slice(5, -1).replace(/\/\*\*$/, "")], claudeRulePath(path)));
-    expect(denied(archive)).toBe(false);
-    expect(denied(join(otherChat, "notes.md"))).toBe(true);
-    const codex = codexWorkspaceFilesystem(scope);
-    const codexHides = (path: string) => Object.entries(codex).some(([root, access]) => access === "none" && covers([root], path));
-    expect(codexHides(archive)).toBe(false);
-    expect(codexHides(otherChat)).toBe(true);
-    expect(codex[":root"]).toBe("read");
-  }
+  const scope = engineReadScope({ dataDir: data, home, cwd: project, botId: "b1", threadId: "t1" });
+  expect(scope.readable).toContain(chat);
+  const archive = join(chat, "context-archive", "through-m4.md");
+  expect(covers(scope.hidden, archive)).toBe(false);
+  expect(covers(scope.hidden, otherChat)).toBe(true);
+  const denied = (path: string) => claudeDenyRules(scope).some((rule) => rule.startsWith("Read(") && covers([rule.slice(5, -1).replace(/\/\*\*$/, "")], claudeRulePath(path)));
+  expect(denied(archive)).toBe(false);
+  expect(denied(join(otherChat, "notes.md"))).toBe(true);
+  const codex = codexWorkspaceFilesystem(scope);
+  const codexHides = (path: string) => Object.entries(codex).some(([root, access]) => access === "none" && covers([root], path));
+  expect(codexHides(archive)).toBe(false);
+  expect(codexHides(otherChat)).toBe(true);
+  expect(codex[":root"]).toBe("read");
 });
 
 it("adds nothing for the chat's folder when the chat works in it", () => {
   const { data, home, chat } = dataDir();
-  const scope = engineReadScope({ dataDir: data, home, cwd: chat, botId: "b1", threadId: "t1", boxed: true });
+  const scope = engineReadScope({ dataDir: data, home, cwd: chat, botId: "b1", threadId: "t1" });
   expect(scope.readable).not.toContain(chat);
   expect(covers(scope.hidden, join(chat, "context-archive"))).toBe(false);
 });

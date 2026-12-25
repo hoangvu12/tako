@@ -6,7 +6,6 @@ import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_DIR } from "../config.ts";
-import { boxEnvironment } from "../bot-box/env.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
 import { AntigravityAcpClient, logoutAntigravity, validateAntigravityRuntime } from "./antigravity-acp.ts";
 import { AntigravityAuthController } from "./antigravity-auth.ts";
@@ -67,12 +66,6 @@ function fakeChild(reply: object | null = { result: initialized }, { exitsOnEof 
 async function afterExitGrace(child: ReturnType<typeof fakeChild>) {
   if (!child.stdin.writableFinished) await new Promise((resolve) => child.stdin.once("finish", resolve));
   await vi.advanceTimersByTimeAsync(5_000);
-}
-
-/** What a boxed spawn's process reads of SSH_CONNECTION after the bot box's allow-list. */
-function boxedSshConnection(options: Parameters<typeof spawnCli>[2]): string | undefined {
-  const box = typeof options?.box === "object" ? options.box : {};
-  return boxEnvironment(options?.env ?? {}, new Set(), new Set(box.allowEnv ?? [])).SSH_CONNECTION;
 }
 
 function client(tempDirectory?: string) {
@@ -382,8 +375,8 @@ describe("Antigravity validation shutdown", () => {
   });
 });
 
-describe("Antigravity sign-in and logout network", () => {
-  it("starts `--login` and `logout` on the host network with display vars stripped for login, while turns keep the box's own", async () => {
+describe("Antigravity sign-in and logout", () => {
+  it("starts `--login` with display vars stripped, and keeps SSH_CONNECTION for login, logout and turns, so the sign-in stays in a file", async () => {
     const loginChild = fakeChild(null);
     const loginUrl = "https://accounts.google.com/o/oauth2/auth?response_type=code&state=s1&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback";
     const profile = {
@@ -400,12 +393,11 @@ describe("Antigravity sign-in and logout network", () => {
     expect(vi.mocked(spawnCli).mock.calls[0]![1]).toEqual([
       "acp", "--gemini-dir", "/fixture", "--app-data-dir", "antigravity-acp", "--include-default-customizations=false", "--login",
     ]);
-    expect(vi.mocked(spawnCli).mock.calls[0]![2]).toMatchObject({ box: { net: "shared" } });
     expect(vi.mocked(spawnCli).mock.calls[0]![2].env).not.toHaveProperty("DISPLAY");
     expect(vi.mocked(spawnCli).mock.calls[0]![2].env).not.toHaveProperty("WAYLAND_DISPLAY");
     expect(vi.mocked(spawnCli).mock.calls[0]![2].env?.HOME).toBe("/fixture");
     expect(vi.mocked(spawnCli).mock.calls[0]![3]).toBe("bot");
-    expect(boxedSshConnection(vi.mocked(spawnCli).mock.calls[0]![2])).toBe("127.0.0.1 0 127.0.0.1 0");
+    expect(vi.mocked(spawnCli).mock.calls[0]![2].env?.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
     await controller.cancelAndWait();
 
     vi.mocked(spawnCli).mockReset();
@@ -414,14 +406,12 @@ describe("Antigravity sign-in and logout network", () => {
     expect(vi.mocked(spawnCli).mock.calls[0]![1]).toEqual([
       "acp", "--gemini-dir", "/fixture", "--app-data-dir", "antigravity-acp", "--include-default-customizations=false",
     ]);
-    expect(vi.mocked(spawnCli).mock.calls[0]![2]).toMatchObject({ box: { net: "shared" } });
-    expect(boxedSshConnection(vi.mocked(spawnCli).mock.calls[0]![2])).toBe("127.0.0.1 0 127.0.0.1 0");
+    expect(vi.mocked(spawnCli).mock.calls[0]![2].env?.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
 
     vi.mocked(spawnCli).mockReset();
     fakeChild();
     const turn = client();
-    expect(vi.mocked(spawnCli).mock.calls[0]![2]).not.toHaveProperty("box.net");
-    expect(boxedSshConnection(vi.mocked(spawnCli).mock.calls[0]![2])).toBe("127.0.0.1 0 127.0.0.1 0");
+    expect(vi.mocked(spawnCli).mock.calls[0]![2].env?.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
     turn.close();
   });
 

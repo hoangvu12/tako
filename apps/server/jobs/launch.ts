@@ -1,15 +1,10 @@
-// How a job's process starts: in a bot box of its own where turns are boxed (the same mounts, egress gate, harness gate
-// and environment allow-list as a turn, docs/bot-box.md), otherwise as a plain process group on this computer. Either
-// way it gets a fresh environment, never the server's: the names a shell needs, the job's own, its Vault secrets, and
-// `dusk-notify` on PATH with this run's token.
+// How a job's process starts: as a plain process group on this computer, with a fresh environment, never the server's:
+// the names a shell needs, the job's own, its Vault secrets, and `dusk-notify` on PATH with this run's token.
 import { spawn } from "node:child_process";
-import { chmodSync, closeSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { resolveProxy } from "../proxy-paths.ts";
-import type { BoxRequest } from "../bot-box/plan.ts";
-import type { WrappedSpawn } from "../bot-box/box.ts";
-import { BOX_ENV_NEVER, BOX_ENV_NEVER_PREFIXES } from "../bot-box/env.ts";
 import { BOT_WORK_ENV } from "../procs.ts";
 import { JobRefusal, type JobProcess, type JobRecord } from "./supervisor.ts";
 
@@ -27,7 +22,7 @@ const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 export function envNameRefusal(name: string): string | null {
   if (!ENV_NAME.test(name)) return `${name} is not a plain environment name (letters, digits and _).`;
   const upper = name.toUpperCase();
-  if (RESERVED.has(upper) || upper.startsWith("DUSK_") || upper.startsWith("DYLD_") || BOX_ENV_NEVER.has(name) || BOX_ENV_NEVER_PREFIXES.some((prefix) => upper.startsWith(prefix))) {
+  if (RESERVED.has(upper) || upper.startsWith("DUSK_") || upper.startsWith("DYLD_")) {
     return `${name} is set by Tako; pick another name.`;
   }
   return null;
@@ -35,10 +30,8 @@ export function envNameRefusal(name: string): string | null {
 
 export interface LaunchDeps {
   dataDir: string;
-  /** The server's loopback port: a job reaches JOB_NOTIFY_PATH there (through the harness gate when boxed). */
+  /** The server's loopback port: a job reaches JOB_NOTIFY_PATH there. */
   port: number;
-  /** The box for a spawn, or null where turns run unboxed. Throws where the box is required and cannot start. */
-  wrap(request: BoxRequest): WrappedSpawn | null;
   /** The value of a secret the person keeps in their Vault for this bot, or null. */
   secret(label: string, botId: string): Promise<string | null>;
   env?: NodeJS.ProcessEnv;
@@ -54,7 +47,7 @@ export function jobPath(bin: string, serverPath: string | undefined): string {
 
 const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 
-/** The bot's folder for its jobs: `bin` (dusk-notify), `home` (HOME in a box) and one state folder per job label. */
+/** The bot's folder for its jobs: `bin` (dusk-notify), `home` (HOME when the server has none) and one state folder per job label. */
 export function jobsFolder(dataDir: string, botId: string): string {
   return join(dataDir, "workspaces", botId, ".jobs");
 }
@@ -98,21 +91,8 @@ export function createJobLauncher(deps: LaunchDeps) {
       DUSK_JOB_TOKEN: token,
       DUSK_JOB_NOTIFY_URL: `http://127.0.0.1:${deps.port}${JOB_NOTIFY_PATH}`,
     };
-    const args = ["-n", "10", "sh", "-c", job.command];
-    const boxed = deps.wrap({
-      command: "nice", args, cwd: job.cwd, env: { ...childEnv, HOME: home }, botId: job.botId, home,
-      allowEnv: [...Object.keys(job.env), ...Object.keys(secrets)],
-    });
-    const stdio = ["ignore", "pipe", "pipe", ...(boxed?.extraFds ?? [])] as const;
-    let child;
-    try {
-      child = boxed
-        ? spawn(boxed.command, boxed.args, { env: boxed.env, stdio: [...stdio], detached: true })
-        : spawn(existsSync("/usr/bin/nice") ? "/usr/bin/nice" : "nice", args, { cwd: job.cwd, env: { ...childEnv, HOME: env.HOME ?? home }, stdio: ["ignore", "pipe", "pipe"], detached: true });
-    } finally {
-      for (const fd of boxed?.extraFds ?? []) try { closeSync(fd); } catch {}
-    }
-    if (boxed?.token) child.once("exit", boxed.release);
+    const child = spawn(existsSync("/usr/bin/nice") ? "/usr/bin/nice" : "nice", ["-n", "10", "sh", "-c", job.command],
+      { cwd: job.cwd, env: { ...childEnv, HOME: env.HOME ?? home }, stdio: ["ignore", "pipe", "pipe"], detached: true });
     return { process: child, secrets: Object.values(secrets) };
   };
 }

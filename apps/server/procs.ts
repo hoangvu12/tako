@@ -10,15 +10,12 @@ import {
   type SpawnOptions,
 } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
 import { basename } from "node:path";
-import { botBox, type WrappedSpawn } from "./bot-box/box.ts";
-import type { BoxRequest } from "./bot-box/plan.ts";
 import { engineMemory } from "./engine-memory.ts";
 import { resolveCliSpawn, type ResolvedSpawn } from "./env-path.ts";
 import { spawnBotWork } from "./oom-score.ts";
-import { turnScratchFolder } from "./scratch-folders.ts";
 
 export function resolveCli(cli: string, args: string[] = [], env?: NodeJS.ProcessEnv): ResolvedSpawn {
   return resolveCliSpawn(cli, args, env);
@@ -160,36 +157,11 @@ function rememberEngineSession(child: ChildProcess): void {
  * `duskbot`: everything else (logins, probes, the browser engine itself). */
 export type CliOwner = "bot" | "duskbot";
 
-/** The bot box (apps/server/bot-box): a `bot` spawn runs in it where it is on; `box` asks for one for another owner, with more
- * paths or the host's network, and `false` keeps a spawn out of it. */
-export interface BoxSpawnOptions {
-  box?: boolean | Pick<BoxRequest, "rw" | "ro" | "net" | "botId" | "allowEnv">;
-  /** On a Team Cloud, runs in its conversation's engine home though it is not a bot's engine (a keep-warm ping). */
-  engineHome?: boolean;
+export type CliSpawnOptions = SpawnOptions & {
   /** A bot's own work that is not its engine (its browser, a helper engine): memory runs out on it first, as on a `bot`
-   * spawn (oom-score.ts), with no box and no engine tracking. */
+   * spawn (oom-score.ts), with no engine tracking. */
   botWork?: boolean;
-}
-export type CliSpawnOptions = SpawnOptions & BoxSpawnOptions;
-
-export function readOnlyBotFolders(cwd?: string): readonly string[] {
-  return botBox.readOnlyFor(cwd);
-}
-
-/** Folders a boxed conversation may also write (a Team Cloud's memory layers), so an engine's own file tools reach them. */
-export function lentBotFolders(cwd?: string): readonly string[] {
-  return botBox.lentFor(cwd);
-}
-
-export function boxedSpawn(resolved: ResolvedSpawn, opts: CliSpawnOptions, owner: CliOwner): WrappedSpawn | null {
-  // Where the box is required, a keep-warm fork in the bot's folder is a bot's too.
-  const bots = owner === "bot" || (opts.engineHome === true && botBox.isRequired());
-  if (opts.box === false || (!bots && !opts.box)) return null;
-  const request = typeof opts.box === "object" ? opts.box : {};
-  const scratch = owner === "bot" ? turnScratchFolder() : undefined;
-  const rw = scratch ? { rw: [...(request.rw ?? []), scratch] } : {};
-  return botBox.wrap({ command: resolved.command, args: resolved.args, cwd: typeof opts.cwd === "string" ? opts.cwd : undefined, env: opts.env ?? process.env, ...request, ...rw });
-}
+};
 
 export function spawnCli(
   cli: string,
@@ -199,25 +171,14 @@ export function spawnCli(
 ): ChildProcessByStdio<Writable, Readable, Readable> {
   const resolved = resolveCli(cli, args);
   assertSafeCliArgv(resolved);
-  const boxed = boxedSpawn(resolved, opts, owner);
-  const { box: _box, engineHome: _engineHome, botWork, ...spawnOpts } = opts;
-  // The box's extra descriptors (its seccomp filter) follow stdio; only a plain three-entry stdio can take them.
-  const stdio = boxed?.extraFds.length && Array.isArray(spawnOpts.stdio) && spawnOpts.stdio.length === 3 ? [...spawnOpts.stdio, ...boxed.extraFds] : spawnOpts.stdio;
-  const start = () => spawn(boxed?.command ?? resolved.command, boxed?.args ?? resolved.args, {
+  const { botWork, ...spawnOpts } = opts;
+  const start = () => spawn(resolved.command, resolved.args, {
     ...spawnOpts,
-    ...(boxed ? { env: boxed.env, stdio } : {}),
-    ...(owner === "bot" ? { env: { ...(boxed?.env ?? spawnOpts.env ?? process.env), ...BOT_WORK_ENV } } : {}),
+    ...(owner === "bot" ? { env: { ...(spawnOpts.env ?? process.env), ...BOT_WORK_ENV } } : {}),
     // POSIX: own group so kill(-pid) reaps child MCP servers; Windows: taskkill /T does it.
     ...(process.platform === "win32" ? { windowsHide: true } : { detached: true }),
   }) as ChildProcessByStdio<Writable, Readable, Readable>;
-  let child: ChildProcessByStdio<Writable, Readable, Readable>;
-  try {
-    child = owner === "bot" || botWork ? spawnBotWork(start) : start();
-  } finally {
-    for (const fd of boxed?.extraFds ?? []) try { closeSync(fd); } catch {}
-  }
-  // The broker token minted for this process dies with it.
-  if (boxed?.token) child.once("exit", boxed.release);
+  const child = owner === "bot" || botWork ? spawnBotWork(start) : start();
   if (process.platform !== "win32") cliGroups.add(child);
   if (process.platform === "linux" && child.pid) {
     const tree = new Map<number, string>();

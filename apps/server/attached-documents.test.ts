@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import { ATTACHED_TEXT_MAX_CHARS, DOCUMENT_INLINE_CHARS, withAttachedDocuments, withReplayedDocuments } from "./attached-documents.ts";
-import { whichOnPath } from "./bot-box/detect.ts";
+import { whichOnPath } from "./which-on-path.ts";
 import { documentText } from "./document-text.ts";
 import { pdfFixture } from "./testing/pdf-fixture.ts";
 import { buildZip } from "./testing/zip-fixture.ts";

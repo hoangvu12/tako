@@ -28,7 +28,7 @@ const nonEmpty = <T>(list: T[]): T[] | undefined => list.length ? list : undefin
 function readBotSettings(file: string, cwd: string): unknown {
   try {
     const real = realpathSync(file);
-    // Never through a link: the bot can write this folder, and the file is read here, outside any box it runs in.
+    // Never through a link: the bot can write this folder.
     if (real !== join(realpathSync(dirname(dirname(file))), ".claude", "settings.json")) return null;
     try {
       if (realpathSync(join(cwd, ".claude", "settings.json")) === real) return null;

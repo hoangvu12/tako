@@ -37,8 +37,6 @@ import { BASH_MAX_TIMEOUT_MS } from "../system-prompt.ts";
 import { ephemeralWorkspaceTokenPath } from "../workspace-backup-policy.ts";
 import * as procs from "../procs.ts";
 import * as localInject from "./local-inject.ts";
-import { botBox } from "../bot-box/box.ts";
-import { boxUploadsDir } from "../bot-box/plan.ts";
 import { claudeRulePath } from "./engine-read-scope.ts";
 import { launchDumps } from "../testing/launch-dumps.ts";
 import { serveSessionRoutes } from "../testing/session-routes.ts";
@@ -1622,24 +1620,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       }
     });
 
-    it("in the bot box, adds the conversation's uploads instead of every upload", async () => {
-      const dump = join(scratch, "read-scope-boxed.json");
-      process.env.FAKE_CLAUDE_DUMP = dump;
-      await create();
-      const boxed = vi.spyOn(botBox, "enabled").mockReturnValue(true);
-      try {
-        const { cwd, own } = folders("b-boxed", "t-boxed");
-        await instance.adapter.sendTurn({ threadId: "t-boxed", botId: "b-boxed", text: "hi", cwd });
-        await recorder.until((e) => e.type === "turn.completed");
-        const seen = JSON.parse(readFileSync(dump, "utf8"));
-        expect(added(seen.argv)).toEqual(expect.arrayContaining([own, boxUploadsDir(DATA_DIR, "b-boxed", "t-boxed")]));
-        expect(added(seen.argv)).not.toContain(join(DATA_DIR, "attachments"));
-        expect(seen.settings.permissions.deny).toContain(rule("Read", join(DATA_DIR, "attachments"), true));
-      } finally {
-        boxed.mockRestore();
-      }
-    });
-
     it("keeps its denies when the bot's settings file allows those reads", async () => {
       const dump = join(scratch, "read-scope-bot-settings.json");
       process.env.FAKE_CLAUDE_DUMP = dump;
@@ -1761,27 +1741,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       const changed = await turn("three");
       expect(changed.pid).not.toBe(first.pid);
       expect(changed.settings.enabledPlugins).toEqual({ "guard@team": true, "review@team": true });
-    });
-    it("restarts a warm process when its assigned read-only skill mounts change", async () => {
-      const dump = join(scratch, "library-mount-warm.json");
-      process.env.FAKE_CLAUDE_DUMP = dump;
-      await create();
-      const mount = vi.spyOn(botBox, "readOnlyFor").mockReturnValue([]);
-      const turn = async () => {
-        const { turnId } = await instance.adapter.sendTurn({ threadId: "t-library-mount", text: "Read the skill", cwd: scratch });
-        await recorder.until(e => e.type === "turn.completed" && e.turnId === turnId);
-        return dumpedPid(dump);
-      };
-      try {
-        const first = await turn();
-        expect(await turn()).toBe(first);
-        mount.mockReturnValue([join(scratch, "assigned-skill")]);
-        const assigned = await turn();
-        expect(assigned).not.toBe(first);
-        expect(await turn()).toBe(assigned);
-        mount.mockReturnValue([]);
-        expect(await turn()).not.toBe(assigned);
-      } finally { mount.mockRestore(); }
     });
   });
 

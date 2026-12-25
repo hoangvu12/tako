@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { ProviderInstance, RuntimeEvent, SendTurnInput } from "../../contracts.ts";
 import { TurnNotStartedError } from "../../contracts.ts";
-import { botBox } from "../../bot-box/box.ts";
 import * as procs from "../../procs.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../../testing/events.ts";
@@ -90,29 +89,6 @@ afterEach(async () => {
 });
 
 describe("ACP threads sharing one agent process", () => {
-  it("keeps distinct read-only skill grants in separate process contracts", async () => {
-    vi.spyOn(procs, "readOnlyBotFolders").mockImplementation(cwd => cwd?.endsWith("thread-a") ? ["/data/library/assigned"] : []);
-    const f = await fixture();
-    const results = await Promise.all([f.run("thread-a"), f.run("thread-b")]);
-    expect(results.every(result => result.done.type === "turn.completed" && result.done.ok)).toBe(true);
-    expect(f.spawned).toHaveLength(2);
-  });
-
-  it("restarts a persistent thread when a read-only skill assignment changes", async () => {
-    const grants = vi.spyOn(procs, "readOnlyBotFolders").mockReturnValue([]);
-    const f = await fixture({ shareProcess: false });
-    await f.run("thread-a");
-    await f.run("thread-a");
-    expect(f.spawned).toHaveLength(1);
-    grants.mockReturnValue(["/data/library/assigned"]);
-    await f.run("thread-a");
-    await f.run("thread-a");
-    expect(f.spawned).toHaveLength(2);
-    grants.mockReturnValue([]);
-    await f.run("thread-a");
-    expect(f.spawned).toHaveLength(3);
-  });
-
   it("restarts a thread's process when one of the bot's own skills is switched on or off", async () => {
     const f = await fixture({ shareProcess: false });
     const run = (...folders: string[]) => f.run("thread-a", { ownSkills: { folders, linkedIn: join(f.scratch, "thread-a") } });
@@ -138,17 +114,6 @@ describe("ACP threads sharing one agent process", () => {
     const sessions = [a, b, c].map((result) => (result.events.find((event) => event.type === "session.started") as { sessionId: string }).sessionId);
     expect(new Set(sessions).size).toBe(3);
     expect(f.methods().filter((method) => method === "initialize")).toHaveLength(1);
-  });
-
-  // a boxed process sees only the folder it started in: another bot's thread in it hit OpenCode's "Invalid path" at once
-  it("never shares a boxed process with a thread in another folder", async () => {
-    vi.spyOn(botBox, "enabled").mockReturnValue(true);
-    const f = await fixture();
-    const [a, b] = await Promise.all([f.run("thread-a"), f.run("thread-b")]);
-    expect([a.done, b.done]).toEqual([expect.objectContaining({ ok: true }), expect.objectContaining({ ok: true })]);
-    expect(f.spawned).toHaveLength(2);
-    await f.run("thread-a");
-    expect(f.spawned).toHaveLength(2);
   });
 
   it("gives a thread with another spawn contract, and every thread of a driver that does not share, its own process", async () => {

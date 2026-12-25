@@ -3,17 +3,16 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeFileAtomic } from "../atomic.ts";
 import type { AppConfig } from "../config.ts";
 import { launcherOf } from "../cloud-connections.ts";
 import { customMcpServers } from "../config.ts";
 import { readAccountChoices } from "../connector-account-choice.ts";
 import type { McpServerSpec, RemoteMcpSpec, SendTurnInput, StdioMcpSpec } from "../contracts.ts";
-import { addBotMcpServer, claimBotMcpServers, keepForBot, withBotMcpServersOff, withoutBotMcpServers, type BotKept, type BotMcpServerAdd, type McpAudience } from "../mcp-bot-servers.ts";
+import { addBotMcpServer, keepForBot, withBotMcpServersOff, withoutBotMcpServers, type BotKept, type BotMcpServerAdd, type McpAudience } from "../mcp-bot-servers.ts";
 import { withChosenAppAccounts } from "../mcp-app-accounts.ts";
 import { MCP_RESTART_ENV } from "../mcp-app-catalog.ts";
 import type { McpAuthState } from "../mcp-oauth.ts";
-import { createMcpHealth, nameList, toolLabel, type McpHealthDeps } from "../mcp-health.ts";
+import { createMcpHealth, type McpHealthDeps } from "../mcp-health.ts";
 import { MAX_REMOTE_MCP_BYTES, McpHttpError, McpRpcError, REMOTE_MCP_STARTUP_MS, RemoteMcpClient } from "../mcp-http.ts";
 import { probeMcpServer, sendsCredentials } from "../mcp-probe.ts";
 import { isRemoteMcpServer, parseStoredMcpServer, type StoredStdioMcpServer } from "../mcp-registry.ts";
@@ -33,8 +32,6 @@ export interface McpServersHostDeps {
   tell(text: string, bot: { id: string; name: string }): void;
   /** Whether this bot's AI starts config.json servers at all. */
   startsServers(botId: string): boolean;
-  /** Whether bots' turns run boxed here, each seeing only its own folders. */
-  boxed(): boolean;
   /** Whether a URL server is checked like a command server: true only when nothing but its address and saved headers
    * reach it (no sign-in, no person's own key), so a failed check means it is down, not that someone is signed out. */
   checksUrl?(name: string, server: RemoteMcpSpec): boolean;
@@ -44,20 +41,11 @@ export interface McpServersHostDeps {
   start?: McpHealthDeps["start"];
 }
 
-const CLAIMED_FILE = (dataDir: string) => join(dataDir, "mcp-bot-servers.json");
-
 /** A package runner fetches its program the first time it starts, and later starts are quick: its check waits for that. */
 const PACKAGE_RUNNERS: ReadonlySet<string> = new Set(["uvx", "npx", "bunx", "pipx", "pnpm", "uv"]);
 const PACKAGE_START_MS = 120_000;
 export const startCheckTimeout = (command: string): number | undefined => (PACKAGE_RUNNERS.has(launcherOf(command)) ? PACKAGE_START_MS : undefined);
 
-/** What the person hears once when servers in one bot's folder became that bot's own. */
-export function claimedNotice(botName: string, names: readonly string[]): string {
-  const tools = names.toSorted().map(toolLabel);
-  return tools.length === 1
-    ? `The ${tools[0]} tool only works for ${botName}, so it's off for your other bots.`
-    : `The ${nameList(tools)} tools only work for ${botName}, so they're off for your other bots.`;
-}
 
 /** The enabled command servers this computer starts, by name, with the bot each is for. */
 export function enabledCommandServers(cfg: AppConfig): Record<string, StdioMcpSpec & { bot?: string }> {
@@ -199,8 +187,8 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
       const offFor = health.offFor(server.name);
       return offFor.length ? { ...server, offFor } : server;
     },
-    botAdd: (current: Record<string, unknown>, body: unknown, botId: string, audience: McpAudience): BotMcpServerAdd => addBotMcpServer(current, body, botId, deps.dataDir, deps.boxed(), audience),
-    botKeep: (server: StoredStdioMcpServer, botId: string): BotKept => keepForBot(server, botId, deps.dataDir, deps.boxed()),
+    botAdd: (current: Record<string, unknown>, body: unknown, botId: string, audience: McpAudience): BotMcpServerAdd => addBotMcpServer(current, body, botId, deps.dataDir, audience),
+    botKeep: (server: StoredStdioMcpServer, botId: string): BotKept => keepForBot(server, botId, deps.dataDir),
     botDeleted(botId: string): void {
       const next = withoutBotMcpServers(deps.cfg().mcpServers, botId);
       if (next) deps.persist(next);
@@ -209,19 +197,7 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
       const next = withBotMcpServersOff(deps.cfg().mcpServers, botId);
       if (next) deps.persist(next);
     },
-    /** At start: the first time bots run boxed here, servers in one existing bot's folders become its own (said once);
-     * then every server is checked. A server added after that stays as it was added. */
     boot(): void {
-      if (deps.boxed() && !existsSync(CLAIMED_FILE(deps.dataDir))) {
-        const bots = deps.bots();
-        const claimed = claimBotMcpServers(deps.cfg().mcpServers, deps.dataDir, (botId) => bots.some((bot) => bot.id === botId));
-        if (claimed) deps.persist(claimed.next);
-        writeFileAtomic(CLAIMED_FILE(deps.dataDir), JSON.stringify({ claimedAt: Date.now() }), { mode: 0o600 });
-        for (const [botId, names] of Object.entries(claimed?.claimed ?? {})) {
-          const bot = bots.find((candidate) => candidate.id === botId);
-          if (bot && bots.length > 1) deps.tell(claimedNotice(bot.name, names), bot);
-        }
-      }
       health.checkAll();
     },
   };

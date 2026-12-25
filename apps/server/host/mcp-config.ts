@@ -1,7 +1,6 @@
 import { withMcpSignIn, type McpOAuthManager } from "../mcp-oauth.ts";
-import { brokeredServer, type BrokerPath } from "../bot-box/broker-probe.ts";
-import { probeMcpServer, type McpProbeOptions, type McpProbeResult } from "../mcp-probe.ts";
-import { MAX_MCP_SERVERS, isRemoteMcpServer, parseStoredMcpServer, type McpRunsOn, type StoredMcpServer, type StoredRemoteMcpServer } from "../mcp-registry.ts";
+import { probeMcpServer, type McpProbeOptions } from "../mcp-probe.ts";
+import { MAX_MCP_SERVERS, isRemoteMcpServer, parseStoredMcpServer, type McpRunsOn, type StoredMcpServer } from "../mcp-registry.ts";
 import type { AppConfig } from "../config.ts";
 import type { ChatAppsMcp } from "../chat-apps-mcp.ts";
 import type { BusyFlag } from "../routes/config.ts";
@@ -22,8 +21,6 @@ export interface McpConfigDeps {
   health?: { changed(name: string): void };
   /** A server was added or removed on purpose: a Cloud home's routines wait while every connection is gone. */
   connectionsChanged?(change: "added" | "removed"): void;
-  /** How bots' turns reach a URL server here: through the broker where turns are boxed (null: directly). */
-  botsPath?(): BrokerPath | null;
   /** How Test starts a command server when no bot asks: as the turns of its bot, or of any bot (apps/server/mcp-probe.ts `asBot`). */
   probeAs?(server: { bot?: string }): NonNullable<McpProbeOptions["asBot"]>;
 }
@@ -49,23 +46,6 @@ export interface McpConfig {
   }): Promise<McpConfigResult>;
   /** The one flag every writer of `cfg.mcpServers` takes: two writers must not interleave a read with a save. */
   busy: BusyFlag;
-}
-
-/** Where turns are boxed, a URL server is tested the way bots reach it: through the broker. If that fails but the server
- * answers directly, the fault is ours, never the person's settings, and the test says so instead of "Connected". */
-async function probeAsBots(path: BrokerPath, name: string, target: StoredRemoteMcpServer, signal: AbortSignal, options: McpProbeOptions): Promise<McpProbeResult> {
-  const brokered = brokeredServer(path, name, target);
-  let result: McpProbeResult;
-  try {
-    result = await probeMcpServer(target, undefined, signal, { ...options, via: { url: brokered.url, fetch: brokered.fetch } });
-  } finally {
-    await brokered.done();
-  }
-  if (result.ok || result.auth === "required" || signal.aborted) return result;
-  const direct = await probeMcpServer(target, undefined, signal);
-  return direct.ok
-    ? { ok: false, reason: "unreachable", error: `Your bots can't reach this server: ${result.error.replace(/ Check [^.]*\.$/, "")} It answers when tested directly, so the fault is on our side, not in your settings: tell us at https://github.com/hoangvu12/tako/issues.` }
-    : result;
 }
 
 /** A server of another computer's: its program, files or address are there, so it is never started or signed in to here. */
@@ -210,10 +190,7 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
           }
         }
         const options = { ...appCatalog?.probeOptions(name, parsed.server), ...(asBot ? { asBot } : isRemoteMcpServer(target) ? {} : { asBot: deps.probeAs?.(target) ?? {} }) };
-        const viaBots = isRemoteMcpServer(target) ? deps.botsPath?.() ?? null : null;
-        const result = viaBots && isRemoteMcpServer(target)
-          ? await probeAsBots(viaBots, name, target, signal, options)
-          : await probeMcpServer(target, undefined, signal, options);
+        const result = await probeMcpServer(target, undefined, signal, options);
         if (!result.ok && result.auth === "required" && isRemoteMcpServer(target)) {
           // Only a Bearer we sent and the server refused drops the sign-in; a probe that sent none must not sign anyone out.
           if (sentSignIn) mcpOAuth.markNeedsSignIn(name, target.url);

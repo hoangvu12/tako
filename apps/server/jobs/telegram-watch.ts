@@ -1,6 +1,6 @@
 // The ready Telegram watcher a bot starts as a background job (template telegram_watch): long-polls the Bot API with
 // the person's bot token and hands each batch of new messages to the bot (dusk-notify), which decides what to tell the
-// person. Node's standard library only, so it runs on every computer dusk bot runs on, through the box's egress proxy.
+// person. Node's standard library only, so it runs on every computer dusk bot runs on.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -88,7 +88,7 @@ export function notesFor(updates: readonly Update[], chats: readonly string[], k
   return notes;
 }
 
-/** A GET through HTTPS_PROXY when one is set (the bot box's egress gate), straight out otherwise. */
+/** A GET through HTTPS_PROXY when one is set, straight out otherwise. */
 function get(url: string, timeoutMs: number): Promise<{ status: number; body: string }> {
   const target = new URL(url);
   const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
