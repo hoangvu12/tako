@@ -51,7 +51,6 @@ export function announceNewBot(dispatch: (action: Action) => void, bot: Bot, war
   if (warnings.length) dispatch({ type: "error", message: warnings.join("\n") });
 }
 
-/** Auto on this computer needs the person's own OK, so a bot whose defaults ask for it starts on Ask. */
 async function createNewBot(section: string | undefined, bots: readonly Bot[], team: TeamPeople | null, request: typeof api,
   choices?: Extract<Action, { type: "newBot" }>["choices"]) {
   const template = startingTemplate(await readBotDefaults(request), true);

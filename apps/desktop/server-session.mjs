@@ -60,8 +60,6 @@ export function installServerSessions({ app, defaultSession, serverPort, ownerTo
   });
 }
 
-/** The window's own server refused it: hand that server this launch's key again, so a key lost on the way stops
- * locking the person out of their own computer. */
 export function installOwnerResync({ ipcMain, localOnly, requireMainWindowSender, ready, resync, log }) {
   ipcMain.handle("desktop:owner-resync", localOnly("desktop:owner-resync", (event) => {
     requireMainWindowSender(event);

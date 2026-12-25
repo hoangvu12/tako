@@ -17,8 +17,6 @@ export function hostSpeaks(tts: HostVoice, voiceId?: string): boolean {
   return tts.configured === true && (tts.ready === true || Boolean(voiceId));
 }
 
-/** The device speaks with its own voice: the window's server has no voice that can speak (a dusk cloud, a Windows PC) and
- * this device has one (the desktop app, the phone app, a browser), so nobody has to set one up first. */
 export function localSystemVoiceActive(tts: HostVoice = hostVoice, voiceId?: string): boolean {
   return !hostSpeaks(tts, voiceId) && deviceVoiceAvailable();
 }

@@ -10,8 +10,6 @@ import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 
 export type ApprovalChoice = ComponentProps<typeof ApprovalModeSelector>;
 
-/** One conversation's approval level as every control offers it (the composer and the bot panel), with the dialogs a
- * choice can open: the warning before Auto on this computer, and the command allowlist. */
 export function useThreadApproval(bot: Bot | undefined): { choice: ApprovalChoice | undefined; dialogs: ReactNode } {
   const { state, dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();

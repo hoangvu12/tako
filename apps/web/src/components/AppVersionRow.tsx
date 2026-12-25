@@ -19,8 +19,6 @@ export function UpdateRow({ title, hint, action, disabled, onClick, ...rest }: {
   );
 }
 
-/** this app's own updater: main hands it to this computer's page, My Cloud's
- * home page, and a place of the person's own open in the window */
 function ownBridge() {
   return window.duskDesktop?.appUpdate;
 }

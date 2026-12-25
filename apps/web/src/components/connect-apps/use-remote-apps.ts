@@ -101,7 +101,6 @@ export interface RemoteApps {
   cancel: (id: string) => void;
 }
 
-/** Adds the vendor's server and signs in with the person's own account, the same flow as Add MCP server's Sign in. */
 export function useRemoteApps(): RemoteApps {
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const request = useDeviceApi();

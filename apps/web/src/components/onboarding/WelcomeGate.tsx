@@ -12,10 +12,6 @@ import { savedHere } from "@/lib/saved";
 
 export const WelcomeFlowScreen = lazyScreen("WelcomeFlow", async () => (await import("./WelcomeFlow")).WelcomeFlow);
 
-/**
- * Security: a remote page the desktop app loads gets a reduced but truthy window.duskDesktop, and is no
- * more the owner than a browser.
- */
 export function localDesktopPage(): boolean {
   return window.duskDesktop?.app?.ownPage === true;
 }

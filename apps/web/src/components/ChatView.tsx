@@ -475,7 +475,6 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1 justify-center" : "col-start-2 justify-self-center")} style={headerNoDragStyle}>
           <ChatHeadPill
             bot={bot}
-            // grok's header mark is a still image
             avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
             privacy={privateChat ? { kind: "private" } : ownHelper ? { kind: "ownHelper" } : sharedChat && team ? { kind: "shared", team: team.name, onlyPeopleAdded: bot.onlyPeopleAdded } : null}
             onToggle={botPanel.toggle}

@@ -64,7 +64,6 @@ function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onO
 
 const LOCAL_PLACE = "local";
 
-/** Whether this is the desktop app's window, which can always go back to This computer (never a browser). */
 function desktopWindow(): boolean {
   return typeof window !== "undefined" && Boolean(window.duskDesktop?.workspaces?.open);
 }

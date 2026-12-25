@@ -60,7 +60,6 @@ export function cacheDesktopCapabilities(capabilities: DesktopCapabilities): Des
   return capabilities;
 }
 
-/** The desktop bridge that saves a switch with its approval reset to Ask. */
 export function askResetBridge() {
   return typeof window === "undefined" ? undefined : window.duskDesktop?.approvals;
 }

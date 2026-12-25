@@ -19,7 +19,6 @@ export function departmentNames(state: Pick<AppState, "sections" | "bots">): str
   ])];
 }
 
-/** Puts bots in a department, a new one too; `""` takes them out. */
 export function moveBotsToSection(dispatch: Dispatch<Action>, botIds: string[], section: string): void {
   for (const botId of botIds) dispatch({ type: "updateBot", botId, patch: { section } });
 }

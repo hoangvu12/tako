@@ -132,7 +132,6 @@ export function useAiSwitch(input: {
         const ours = action.type === "setModel" && action.botId === mine.botId && (action.threadId ?? bot.threadId) === mine.threadId;
         const takesEffectNextTurn = action.type === "setModel" && action.nextTurn;
         const switching = ours && !sameAi(action.selection, bot.modelSelection);
-        // Leaving Custom needs the desktop bridge (a browser has none): the host would refuse it after the Stop.
         if (switching && busy && leavesCustomWithoutBridge(action, bot)) refuse(action, t("model.customSwitchOnHost"), dispatch);
         else if (switching && busy) beginSwitch(mine, action, dispatch);
         else if (ours && busy && !takesEffectNextTurn) return;
