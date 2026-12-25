@@ -113,6 +113,17 @@ describe("durable accepted follow-ups", () => {
     expect(store.messages).toHaveLength(1);
   });
 
+  it("runs the person's message ahead of a teammate's also after a restart", () => {
+    const store = storeFor("bot", "thread");
+    queueSteeredMessage("bot", "thread", "Nightly note", { peerAsk: { botId: "chief", name: "Chief" } });
+    queueSteeredMessage("bot", "thread", "is the PR up?", { sendId: "mine", first: true });
+    journal.closeMessageDb();
+    restoreSteeredMessages();
+    const run = vi.fn();
+    drainSteeredMessages(store, run);
+    expect(run.mock.calls[0]?.[2]).toBe("is the PR up?");
+  });
+
   it("does not publish or cancel in memory when its durable write fails", () => {
     const saved = queueSteeredMessage("bot", "thread", "keep");
     const save = vi.spyOn(journal, "saveChatFollowup").mockImplementation(() => { throw new Error("disk full"); });
