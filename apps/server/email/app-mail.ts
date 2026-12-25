@@ -3,6 +3,7 @@ import type { AppCallTarget } from "../../../packages/shared/connected-apps.ts";
 import { addressList, type EmailFile, type EmailReview } from "../../../packages/shared/email-review.ts";
 import type { ConnectorCall } from "../../../packages/shared/outbound.ts";
 import type { EmailCardDetails } from "../outbound-hold.ts";
+import { decodeEntities } from "../page-reader.ts";
 import type { Attachment, MailFile } from "./attachments.ts";
 import type { CardEmail, MailOutcome } from "./cards.ts";
 
@@ -46,7 +47,11 @@ function filesInParts(part: Record<string, unknown>): EmailFile[] {
   return [...own, ...recordsIn(part.parts).flatMap(filesInParts)];
 }
 
-const textOfHtml = (html: string) => html.replace(/<[^>]+>/gu, " ").replace(/[ \t]+/gu, " ").trim();
+const textOfHtml = (html: string) => decodeEntities(html
+  .replace(/<!--[\s\S]*?-->|<(head|style|script|title)\b[\s\S]*?<\/\1\s*>/giu, " ")
+  .replace(/<br\b[^>]*>|<\/(?:p|div|li|tr|h[1-6])\s*>/giu, "\n")
+  .replace(/<[^>]+>/gu, " "))
+  .replace(/[ \t\u00a0]+/gu, " ").replace(/ ?\r?\n ?/gu, "\n").replace(/\n{3,}/gu, "\n\n").trim();
 
 function gmailDraftIn(output: unknown): StoredMail | null {
   const payload = isRecord(output) && isRecord(output.message) ? output.message.payload : undefined;

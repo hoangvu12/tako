@@ -71,8 +71,8 @@ describe("what the card of an app's email shows", () => {
     expect((await details(send, { outlook_get_message: outlook, outlook_list_message_attachments: { value: [] } })).savedDraft, "its files can't be named").toBeUndefined();
     expect((await details(send, { outlook_get_message: { ...outlook, body: { content: " " }, hasAttachments: false } })).savedDraft, "it has no text to show").toBeUndefined();
     expect((await details(send)).savedDraft).toBeUndefined();
-    const html = { ...outlook, body: { contentType: "html", content: "<html><body><p>See you <b>at 5.</b></p></body></html>" }, hasAttachments: false };
-    expect((await details(send, { outlook_get_message: html })).savedDraft).toMatchObject({ body: "See you at 5." });
+    const html = { ...outlook, body: { contentType: "html", content: '<html><head><title>Mail</title><style>p { margin: 0 }</style></head><body><!-- [if mso]>Office<![endif] --><style type="text/css">.x { color: red }</style><p>Tom&nbsp;&amp;&#160;Ana,</p><p>See you <b>at 5.</b> It&#39;s &lt;free&gt;.</p></body></html>' }, hasAttachments: false };
+    expect((await details(send, { outlook_get_message: html })).savedDraft).toMatchObject({ body: "Tom & Ana,\nSee you at 5. It's <free>." });
   });
 });
 
