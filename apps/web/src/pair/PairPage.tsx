@@ -62,7 +62,6 @@ export function PairPage({ initialCode, reason }: { initialCode: string | null; 
       setError(result.error);
     });
     return () => { active = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

@@ -115,7 +115,6 @@ export const SAVED_NAMES = {
 
   "tako.slowFrames": { own: "slow frames the frame meter recorded" },
   "tako-dev-tools": { own: "set in the browser's console by a developer" },
-  "tako.kbtrace": { own: "set in the browser's console by a developer" },
 
   "tako.pinnedCircles": { own: "an older sidebar's switch, only read since no page offers it" },
   "tako.universalPins": { own: "an older sidebar's switch, only read since no page offers it" },
@@ -123,9 +122,6 @@ export const SAVED_NAMES = {
   "tako-show-threads": { own: "an older app's switch, read to tell a new install" },
   "tako.sidebarToolsLayout": { own: "an older app's switch, only carried in backups" },
   "tako-analytics-opt-out": { own: "an older app's switch, only carried in backups" },
-  "tako-connected-apps": { own: "left by the old app sign-ins, removed at start" },
-  "tako.composioConnect.apps": { own: "left by the old app sign-ins, removed at start" },
-  "tako.composioConnect.pending": { own: "left by the old app sign-ins, removed at start" },
 } as const satisfies Record<string, "the person's choice" | { own: string }>;
 
 type WithIds<Name> = Name extends `${infer Start}<id>${infer End}` ? `${Start}${string}${End}` : Name;

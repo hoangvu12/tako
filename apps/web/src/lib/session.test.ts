@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
-  BROWSER_SIGN_IN_FAILED, isConnected, isOwnerOrAdmin, previewBrowserSignIn, profileForSession, readSessionState, reasonWorthShowing, SERVICE_TRUST_REASON, signInWithBrowserGrant,
+  isConnected, isOwnerOrAdmin, profileForSession, readSessionState, reasonWorthShowing, SERVICE_TRUST_REASON,
   takeBrowserSignInFromLocation, takePairingCodeFromLocation,
   type SessionState,
 } from "./session";
@@ -35,36 +35,6 @@ describe("the Tako cloud page's \"Use in your browser\" link", () => {
     expect(replaceState).not.toHaveBeenCalled();
     expect(takePairingCodeFromLocation()).toBe("ABCD-EFGH-JKLM");
     vi.unstubAllGlobals();
-  });
-
-  it("shows whose Cloud it is first, asking only to look, and treats anything else as spent", async () => {
-    const requests: Array<{ path: string; body: unknown }> = [];
-    const server = (status: number, body: unknown) => (async (path: string, init?: RequestInit) => {
-      requests.push({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      return new Response(JSON.stringify(body), { status });
-    }) as unknown as typeof fetch;
-    expect(await previewBrowserSignIn(credential, server(200, { owner: "ada@example.test", expiresAt: 1 }))).toEqual({ owner: "ada@example.test" });
-    expect(requests).toEqual([{ path: "/api/auth/pair", body: { code: credential, browser: true, preview: true } }]);
-    expect(await previewBrowserSignIn(credential, server(401, { error: "expired" }))).toBeNull();
-    expect(await previewBrowserSignIn(credential, server(200, { owner: "" }))).toBeNull();
-    expect(await previewBrowserSignIn(credential, server(200, { owner: 7 }))).toBeNull();
-    expect(await previewBrowserSignIn(credential, (async () => { throw new Error("offline"); }) as unknown as typeof fetch)).toBeNull();
-  });
-
-  it("on Continue is always redeemed into this browser's cookie, connected or not, with the page's one attempt id", async () => {
-    const requests: Array<{ path: string; body: unknown }> = [];
-    const server = (async (path: string, init?: RequestInit) => {
-      requests.push({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      if (path === "/api/auth/session") return new Response(JSON.stringify({ kind: "session", id: "s", label: "Chrome on Mac", scopes: ["client"], expiresAt: 1 }), { status: 200 });
-      return new Response(JSON.stringify({ session: {} }), { status: 200 });
-    }) as unknown as typeof fetch;
-    expect(await signInWithBrowserGrant(credential, "attempt-page-0001", server)).toEqual({ ok: true });
-    expect(await signInWithBrowserGrant(credential, "attempt-page-0001", server)).toEqual({ ok: true });
-    expect(requests.map((r) => r.path)).toEqual(["/api/auth/pair", "/api/auth/pair"]);
-    for (const request of requests) expect(request.body).toMatchObject({ code: credential, cookie: true, browser: true, attemptId: "attempt-page-0001" });
-    const spent = (async () => new Response(JSON.stringify({ error: "pairing code is wrong or has expired" }), { status: 401 })) as unknown as typeof fetch;
-    expect(await signInWithBrowserGrant(credential, "attempt-page-0002", spent)).toEqual({ ok: false, error: "pairing code is wrong or has expired" });
-    expect(reasonWorthShowing(BROWSER_SIGN_IN_FAILED)).toBe(BROWSER_SIGN_IN_FAILED);
   });
 });
 

@@ -119,25 +119,6 @@ export async function pairWithCode(
   return { ok: false, error: typeof error === "string" ? error : `${res.status} ${res.statusText}` };
 }
 
-export async function previewBrowserSignIn(credential: string, fetchImpl: typeof fetch = fetch): Promise<{ owner: string } | null> {
-  try {
-    const res = await fetchImpl("/api/auth/pair", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code: credential, browser: true, preview: true }),
-    });
-    const owner: unknown = Reflect.get(Object(await res.json().catch(() => ({}))), "owner");
-    return res.ok && typeof owner === "string" && owner ? { owner } : null;
-  } catch {
-    return null;
-  }
-}
-
-export function signInWithBrowserGrant(credential: string, attemptId: string, fetchImpl: typeof fetch = fetch): Promise<{ ok: true } | { ok: false; error: string }> {
-  return pairWithCode({ code: credential, label: defaultDeviceLabel(), attemptId, browser: true }, fetchImpl);
-}
-
 export function reasonWorthShowing(reason: string | undefined): string | null {
   if (!reason) return null;
   if (/through a proxy|loopback host required|cross-origin request|this browser is not signed in|^40[13]$/i.test(reason)) return null;

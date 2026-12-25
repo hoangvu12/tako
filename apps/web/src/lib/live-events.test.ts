@@ -17,7 +17,7 @@ import {
   type LiveEventsPlatform,
 } from "./live-events";
 import { cloudAsleep, markCloudAsleep, markCloudAwake, resetCloudPowerForTests } from "./cloud-power";
-import { resetTurnLive, turnLive } from "@/state/turn-status";
+import { forgetTurnStatuses, turnLive } from "@/state/turn-status";
 
 class FakeTarget {
   private readonly listeners = new Map<string, Set<() => void>>();
@@ -113,7 +113,7 @@ describe("live events URL", () => {
 
 describe("the chat's status line", () => {
   it("reads each live runtime frame before the app does", () => {
-    resetTurnLive();
+    forgetTurnStatuses();
     const test = harness();
     const onFrame = vi.fn();
     const stop = openLiveEvents({ onFrame, onSnapshotRequired: async () => true }, test.platform);
@@ -125,7 +125,7 @@ describe("the chat's status line", () => {
     expect(turnLive("t1")).toMatchObject({ ended: true, status: null });
     expect(onFrame).toHaveBeenCalledTimes(2);
     stop();
-    resetTurnLive();
+    forgetTurnStatuses();
   });
 });
 
