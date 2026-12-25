@@ -35,7 +35,8 @@ export function billsEachUse(config?: Pick<InstanceConfig, "environment" | "acce
 export function resetClock(at: number, timeZone = hostTimeZone(), now = Date.now(), language?: string): string {
   try {
     const sameDay = new Date(at).toDateString() === new Date(now).toDateString();
-    return new Date(at).toLocaleString(intlLocale(language), { ...(sameDay ? {} : { weekday: "short" }), hour: "numeric", minute: "2-digit", timeZone });
+    const weekdayIsUnclear = at - now > 6 * 24 * 60 * 60_000;
+    return new Date(at).toLocaleString(intlLocale(language), { ...(sameDay ? {} : { weekday: "short" }), ...(weekdayIsUnclear ? { month: "short", day: "numeric" } : {}), hour: "numeric", minute: "2-digit", timeZone });
   } catch {
     return new Date(at).toISOString().slice(11, 16) + " UTC";
   }

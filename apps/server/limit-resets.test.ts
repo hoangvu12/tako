@@ -331,6 +331,7 @@ describe("nearLimitNote", () => {
   it("tells the turn when its engine is at 90% or more, with the reset", () => {
     const limit = engineLimitFromUsage(claude([92, Date.UTC(2026, 9, 19, 15, 40)], [10, NOW + 90 * HOUR]))!;
     expect(nearLimitNote(limit, "Claude", "UTC")).toBe(" Claude's usage limit is 92% used; it resets Mon 3:40 PM (UTC).");
+    expect(nearLimitNote({ ...limit, window: "monthly", resetsAt: Date.UTC(2026, 10, 12, 15, 40) }, "Claude", "UTC")).toContain("resets Thu, Nov 12, 3:40 PM (UTC)");
     expect(nearLimitNote({ ...limit, usedPercent: 89 }, "Claude", "UTC")).toBe("");
     expect(nearLimitNote(undefined, "Claude", "UTC")).toBe("");
   });

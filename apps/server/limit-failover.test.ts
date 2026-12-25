@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { AppLine } from "./host/app-line.ts";
-import { failoverLine, LimitFailovers, limitBackupAllowed, type LimitFailover } from "./limit-failover.ts";
+import { failoverLine, LimitFailovers, limitBackupAllowed, resetClock, type LimitFailover } from "./limit-failover.ts";
 
 const claude = { instanceId: "claude", driverKind: "claudeAgent" };
 const NOW = Date.parse("2026-10-19T10:00:00Z");
@@ -29,6 +29,11 @@ it("says in one plain line who took over and when the limit resets", () => {
   expect(failoverLine("Claude", "Codex", undefined)).toBe("Claude hit its limit, Codex is answering.");
   expect(failoverLine("Claude", "Codex", NOW + HOUR)).toMatch(/^Claude hit its limit until .+[AP]M, Codex is answering\.$/);
   expect(failoverLine("Claude", "Codex", NOW + HOUR, "de")).toMatch(/\d\d:\d\d(?!.[AP]M)/);
+});
+
+it("names the date of a reset more than six days away", () => {
+  expect(resetClock(Date.UTC(2026, 10, 12, 15, 40), "UTC", NOW)).toMatch(/^Thu, Nov 12, 3:40.PM$/);
+  expect(resetClock(Date.UTC(2026, 9, 21, 15, 40), "UTC", NOW)).toMatch(/^Wed,? 3:40.PM$/);
 });
 
 describe("LimitFailovers", () => {

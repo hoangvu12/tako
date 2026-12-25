@@ -121,7 +121,7 @@ export function nearLimitNote(limit: EngineLimit | undefined, name: string, time
   if (!limit || limit.usedPercent === null || limit.usedPercent < NEAR_LIMIT_PERCENT) return "";
   let resets = "";
   if (limit.resetsAt !== null) {
-    try { resets = `; it resets ${new Date(limit.resetsAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone })} (${timeZone})`; }
+    try { resets = `; it resets ${new Date(limit.resetsAt).toLocaleString("en-US", { weekday: "short", ...(limit.window === "monthly" ? { month: "short", day: "numeric" } : {}), hour: "numeric", minute: "2-digit", timeZone })} (${timeZone})`; }
     catch { resets = `; it resets ${new Date(limit.resetsAt).toISOString()}`; }
   }
   const kind = limit.window === "weekly" ? "weekly" : limit.window === "monthly" ? "monthly" : "usage";
