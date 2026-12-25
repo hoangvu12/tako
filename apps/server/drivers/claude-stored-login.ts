@@ -116,9 +116,9 @@ export function enterClaudeRenewal(env: NodeJS.ProcessEnv, clock?: RenewalClock)
 const AUTH_FAILURE_DEDUPE_MS = 5_000;
 const authFailures = new Map<string, { at: number; count: number; signOut: boolean }>();
 
-function refusalKey(env: NodeJS.ProcessEnv): string | null {
+function refusableLogin(env: NodeJS.ProcessEnv): { login: ClaudeStoredLogin; key: string | null } {
   const file = claudeCredentialsFile(env), login = readClaudeStoredLogin(file);
-  return login.state === "oauth" ? login.accessHash : file;
+  return { login, key: login.state === "oauth" ? login.accessHash : file };
 }
 
 /** Whether a turn the CLI refused as signed out is a sign-out. A login whose file still holds its tokens is not one the
@@ -127,8 +127,7 @@ function refusalKey(env: NodeJS.ProcessEnv): string | null {
  * blank or gone is a sign-out at once, and a login with no file here (Keychain, environment) says nothing more than
  * the CLI did. Asking twice about one refusal (a few seconds apart) counts it once. */
 export function claudeRefusalIsSignOut(env: NodeJS.ProcessEnv, now = Date.now()): boolean {
-  const login = readClaudeStoredLogin(claudeCredentialsFile(env));
-  const key = refusalKey(env);
+  const { login, key } = refusableLogin(env);
   if (!key) return true;
   const known = authFailures.get(key);
   if (known && now - known.at < AUTH_FAILURE_DEDUPE_MS) return known.signOut;
@@ -141,11 +140,11 @@ export function claudeRefusalIsSignOut(env: NodeJS.ProcessEnv, now = Date.now())
 
 /** Whether the login in use now, also one a Mac keeps in its Keychain, is one Anthropic keeps refusing, which only a new sign-in replaces. */
 export function claudeStoredLoginRefused(env: NodeJS.ProcessEnv): boolean {
-  const key = refusalKey(env);
+  const { key } = refusableLogin(env);
   return key !== null && authFailures.get(key)?.signOut === true;
 }
 
 export function claudeLoginRenewed(env: NodeJS.ProcessEnv): void {
-  const key = refusalKey(env);
+  const { key } = refusableLogin(env);
   if (key) authFailures.delete(key);
 }
