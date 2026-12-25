@@ -657,6 +657,22 @@ describe("the bot's questions", () => {
     expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "deny" })]]);
   });
 
+  it("still takes them for its own when the service says twice that the person started", async () => {
+    const t = await asked(approval());
+    t.speak("v1", "Yes, I need your okay to run a command. May I?", 4);
+    await vi.advanceTimersByTimeAsync(1_000);
+    t.line().tell({ type: "person-started" });
+    await vi.advanceTimersByTimeAsync(1_200);
+    t.line().tell({ type: "person-started" });
+    t.hear("yes");
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
+    await t.ask("j1");
+    expect(t.respond).not.toHaveBeenCalled();
+    t.hear("no");
+    await t.ask("j2");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "deny" })]]);
+  });
+
   it("grants nothing heard after the person asked to hang up", async () => {
     const t = await asked(approval());
     t.hear("hang up");
