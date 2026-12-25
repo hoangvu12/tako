@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
 import { localIso } from "./local-time.ts";
+import { setAsideOrRefuse } from "./registry-file.ts";
 import {
   expandHome,
   fetchPageText,
@@ -167,6 +168,7 @@ export class WaitManager {
   private pageTail: Promise<unknown> = Promise.resolve();
   private pagesQueued = 0;
   private savedOpen: string;
+  private unreadable = false;
 
   constructor(options: WaitManagerOptions) {
     this.options = options;
@@ -178,18 +180,19 @@ export class WaitManager {
       processes: () => listProcesses(),
       ...options.probes,
     };
-    try {
-      const parsed = fileSchema.safeParse(JSON.parse(readFileSync(this.file, "utf8")));
-      this.waits = parsed.success
-        ? parsed.data.waits.flatMap((candidate) => {
-            const record = waitRecordSchema.safeParse(candidate);
-            return record.success ? [record.data as WaitRecord] : [];
-          })
-        : [];
-    } catch {
-      this.waits = [];
-    }
+    if (existsSync(this.file)) this.load();
     this.savedOpen = openWaitIds(this.waits);
+  }
+
+  private load(): void {
+    try {
+      const saved = fileSchema.parse(JSON.parse(readFileSync(this.file, "utf8"))).waits.map((candidate) => waitRecordSchema.safeParse(candidate));
+      this.waits = saved.flatMap((record) => record.success ? [record.data as WaitRecord] : []);
+      this.unreadable = this.waits.length < saved.length;
+    } catch {
+      this.unreadable = true;
+    }
+    if (this.unreadable) console.error(`waits: ${this.file} could not be read whole; ${this.waits.length} waits go on, and the file is kept aside before the next save`);
   }
 
   async create(input: NewWait): Promise<CreateWaitResult> {
@@ -469,6 +472,8 @@ export class WaitManager {
   }
 
   private save(): void {
+    if (this.unreadable && existsSync(this.file)) setAsideOrRefuse(this.file);
+    this.unreadable = false;
     mkdirSync(dirname(this.file), { recursive: true });
     writeFileAtomic(this.file, JSON.stringify({ version: 1, waits: this.waits }, null, 2), { mode: 0o600 });
     const open = openWaitIds(this.waits);
