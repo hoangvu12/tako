@@ -46,9 +46,15 @@ describe("scoutProject", () => {
     ["requirements.txt", "opentelemetry-exporter-otlp==1.2\nFastAPI>=0.1  # the next api\n"],
     ["pyproject.toml", '[project]\ndescription = "The next exporter"\ndependencies = ["fastapi[standard]>=0.1", "opentelemetry-exporter-otlp"]\n'],
     ["pyproject.toml", '[project]\ndependencies = ["fastapi (>=0.115.0,<0.116.0)", "opentelemetry-exporter-otlp (>=1.2)"]\n'],
+    ["pyproject.toml", '[project]\ndependencies = [\n  "fastapi[standard]>=0.1", # the api\'s core\n  "opentelemetry-exporter-otlp",\n]\n'],
     ["pyproject.toml", '[tool.poetry.dependencies]\nfastapi = "^0.1"\nopentelemetry-exporter-otlp = "*"\n'],
   ])("reads only whole package names from %s", (file, text) => {
     expect(scoutProject(project({ [file]: text })).signals).toEqual([{ role: "backend", evidence: ["fastapi"] }]);
+  });
+
+  it("doesn't take a Python project's own name, description or keywords for packages it uses", () => {
+    const toml = '[project]\nname = "fastapi"\ndescription = "fastapi"\nkeywords = ["fastapi"]\ndependencies = ["opentelemetry-exporter-otlp"]\n';
+    expect(scoutProject(project({ "pyproject.toml": toml })).signals).toEqual([]);
   });
 
   it("detects roles from dependencies and folders, with evidence", () => {
