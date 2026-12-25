@@ -14,6 +14,7 @@ const OWNER = 1001;
 export interface LinkedDevice {
   dataDir: string;
   link: DeviceLink;
+  address: { host: string; port: number };
   away(away: boolean): void;
   cli: string;
   tailscale(change: Partial<FakeNode>): void;
@@ -25,7 +26,8 @@ export async function linkDevices(names: readonly string[], home: (dataDir: stri
   const writeTailnet = () => { for (const { host } of nodes) writeFileSync(join(root, `${host}-cli`, "tailnet.json"), JSON.stringify({ nodes })); };
   for (const { host } of nodes) mkdirSync(join(root, `${host}-cli`), { recursive: true });
   writeTailnet();
-  process.env.DUSK_LINK_PORT = String(await freePortBlock([0]));
+  const port = await freePortBlock([0]);
+  process.env.DUSK_LINK_PORT = String(port);
   const devices = nodes.map((node): LinkedDevice => {
     const cliDir = join(root, `${node.host}-cli`);
     copyFileSync(FAKE, join(cliDir, "fake-tailscale.ts"));
@@ -36,7 +38,7 @@ export async function linkDevices(names: readonly string[], home: (dataDir: stri
     mkdirSync(dataDir, { recursive: true });
     const link = startDeviceLink({ dataDir, id: `device-${node.host}`, headless: true, home: () => home(dataDir), webAddresses: () => ({ ports: [], hosts: [] }), onTailnetAddress: () => {} });
     return {
-      dataDir, link, cli,
+      dataDir, link, cli, address: { host: node.ip, port },
       tailscale(change) {
         Object.assign(node, change);
         writeTailnet();
