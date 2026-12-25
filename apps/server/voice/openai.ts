@@ -10,6 +10,7 @@ import { closeSocket, jsonIn, OPEN_TIMEOUT_MS, openSocket, refusedBy, traceSince
 const API_URL = "https://api.openai.com";
 const MODEL = "gpt-live-1.2";
 const NEW_TURN_AFTER_MS = 1_500;
+const ECHO_LAG_MS = 300;
 const SESSION_CLOSED_WAIT_MS = 2_000;
 
 /** Security: the page's data channel is untrusted. It may only hang up; every append goes over the server's own socket. */
@@ -82,6 +83,9 @@ class OpenAiLine implements CallLine {
   private readonly log: (line: string) => void;
   private readonly person = newSide("person");
   private readonly voice = newSide("voice");
+  private readonly voiceSpans: Array<{ fromMs: number; toMs: number }> = [];
+  private personSpokeAtMs = 0;
+  private personOverVoice = false;
   private readonly jobs = new Set<string>();
   private turns = 0;
   private closing = false;
@@ -163,18 +167,33 @@ class OpenAiLine implements CallLine {
       this.finish(side);
       Object.assign(side, { id: `${side.who}-${++this.turns}`, text: "", startMs: start, open: true });
       if (side.who === "person") this.on({ type: "person-started" });
+      else this.voiceSpans.push({ fromMs: start, toMs: end });
     }
     side.text += delta;
     side.endMs = end;
+    if (side.who === "person") {
+      this.personSpokeAtMs = start;
+      this.personOverVoice = this.couldBeEcho();
+    } else this.voiceSpans.at(-1)!.toMs = end;
     this.tell(side, false);
+    if (side.who === "voice" && this.person.open && !this.personOverVoice && this.couldBeEcho()) {
+      this.personOverVoice = true;
+      this.tell(this.person, false);
+    }
     if (side.quiet) clearTimeout(side.quiet);
     side.quiet = setTimeout(() => this.finish(side), NEW_TURN_AFTER_MS);
     side.quiet.unref();
   }
 
+  private couldBeEcho(): boolean {
+    return this.voiceSpans.some(({ fromMs, toMs }) => this.personSpokeAtMs >= fromMs && this.personSpokeAtMs < toMs + ECHO_LAG_MS);
+  }
+
   private tell({ who, id, text }: Side, final: boolean): void {
     const words = text.replace(/\s+/g, " ").trim();
-    if (words) this.on({ type: who === "person" ? "person-words" : "voice-words", turnId: id, text: words, final });
+    if (!words) return;
+    if (who === "voice") this.on({ type: "voice-words", turnId: id, text: words, final });
+    else this.on({ type: "person-words", turnId: id, text: words, final, ...(final ? {} : { overVoice: this.personOverVoice }) });
   }
 
   private finish(side: Side): void {

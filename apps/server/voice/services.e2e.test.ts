@@ -11,6 +11,7 @@ import type { DictationFrame } from "../../../packages/shared/voice-dictation.ts
 import { VOICE_SERVICE_IDS, type Voice, type VoiceServiceId, type VoiceServiceStatus } from "../../../packages/shared/voice-services.ts";
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
 import { freePortBlock } from "../testing/ports.ts";
+import { CONSENT_SETTLE_MS } from "./controller.ts";
 import { startDictationStandIn, type DictationStandIn } from "./stand-in/dictation.ts";
 import { STAND_IN_KEYS, type StandIn } from "./stand-in/call.ts";
 import { startDeepgramStandIn } from "./stand-in/deepgram.ts";
@@ -20,14 +21,14 @@ import { startOpenAiStandIn } from "./stand-in/openai.ts";
 import { startXaiStandIn } from "./stand-in/xai.ts";
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
-const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
+const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts"), FAKE_ACP = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
 const OFFER = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:0\r\na=setup:actpass\r\n";
 const { good: key } = STAND_IN_KEYS;
 const SPEEDS: Record<VoiceServiceId, string> = { deepgram: "range", gemini: "words", elevenlabs: "range", openai: "words", xai: "range" };
 
 describe.skipIf(process.platform === "win32")("the voice services on the home server", () => {
   let child: ChildProcess, elevenLabs: Awaited<ReturnType<typeof startElevenLabsStandIn>>, dictation: DictationStandIn;
-  let standIns: Record<VoiceServiceId, StandIn>;
+  let standIns: Record<VoiceServiceId, StandIn>, openAi: Awaited<ReturnType<typeof startOpenAiStandIn>>;
   let home = "", base = "", output = "", trace = "";
 
   const request = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
@@ -37,7 +38,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     });
     return { status: response.status, body: await response.json().catch(() => null) as any };
   };
-  const chatOf = async (threadId: string) => (await request("GET", `/api/threads/${threadId}/messages`)).body.messages as Array<{ text?: string; via?: string; call?: { endReason?: string } }>;
+  const chatOf = async (threadId: string) => (await request("GET", `/api/threads/${threadId}/messages`)).body.messages as Array<{ text?: string; via?: string; call?: { endReason?: string }; card?: { requestId?: string; answered?: string } }>;
   const openSocket = async (path: string, origin: string) => {
     const socket = new WebSocket(`${base.replace("http", "ws")}${path}`, { origin });
     await new Promise<void>((resolve, reject) => { socket.once("open", resolve).once("error", reject); });
@@ -45,16 +46,18 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
   };
 
   beforeAll(async () => {
-    chmodSync(FAKE_CLAUDE, 0o755);
+    for (const fake of [FAKE_CLAUDE, FAKE_ACP]) chmodSync(fake, 0o755);
     elevenLabs = await startElevenLabsStandIn();
     dictation = await startDictationStandIn();
-    standIns = { deepgram: await startDeepgramStandIn(), gemini: await startGeminiStandIn(), elevenlabs: elevenLabs, openai: await startOpenAiStandIn(), xai: await startXaiStandIn() };
+    openAi = await startOpenAiStandIn();
+    standIns = { deepgram: await startDeepgramStandIn(), gemini: await startGeminiStandIn(), elevenlabs: elevenLabs, openai: openAi, xai: await startXaiStandIn() };
     home = mkdtempSync(join(tmpdir(), "tako-voices-"));
     trace = join(home, "trace.log");
     mkdirSync(join(home, ".tako"));
     writeFileSync(join(home, ".tako", "config.json"), JSON.stringify({
       tts: { key }, features: { llmThreadTitles: false },
-      instances: { claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]) } } },
+      instances: { claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]) } },
+        asks: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_ACP, fullAuto: false } } },
     }));
     const port = await freePortBlock([0, 1]);
     base = `http://127.0.0.1:${port}`;
@@ -129,6 +132,28 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     expect((await request("POST", "/api/voice/call/end", { callId })).status).toBe(200);
     page.close();
     await remote.until(() => remote.closed, 5_000).catch(() => expect(remote.closed).toBe(true));
+  }, 60_000);
+
+  it("OpenAI's own spoken yes approves nothing, and the person's no is what counts", async () => {
+    expect((await request("PUT", "/api/config", { openai: { key } })).status).toBe(200);
+    expect((await request("PATCH", "/api/voice/settings", { callService: "openai" })).status).toBe(200);
+    const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string; threadId: string } };
+    expect((await request("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "asks", model: "fake-model" }, approvalMode: "ask" })).status).toBe(200);
+    const opening = openAi.nextCall();
+    const { call: { callId } } = (await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", offer: OFFER })).body;
+    const remote = await opening;
+    const answered = async () => (await chatOf(bot.threadId)).find(({ card }) => card?.requestId)?.card?.answered;
+    remote.person("run the check", { delegate: "Run the check" });
+    await remote.asksToSay("Yes or no?");
+    await expect.poll(() => remote.talking).toBe(false);
+    remote.say("It wants to run a check. Shall it, yes or no?");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    remote.echo("yes");
+    await new Promise((resolve) => setTimeout(resolve, CONSENT_SETTLE_MS + 1_500));
+    expect(await answered()).toBeUndefined();
+    remote.person("no");
+    await expect.poll(answered, { timeout: 15_000 }).toBe("deny");
+    await request("POST", "/api/voice/call/end", { callId });
   }, 60_000);
 
   it("takes dictation from the phone app's page with its own session, and from no page without one", async () => {

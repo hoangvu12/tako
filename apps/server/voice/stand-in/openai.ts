@@ -2,12 +2,14 @@ import { startFakeOpenAiLive, type FakeLiveSession, type FakeOpenAiLive } from "
 import { ON_IT, STAND_IN_KEYS, StandInCall, type Message, type StandIn } from "./call.ts";
 
 const LONGEST_APPEND_BYTES = 500;
+const MS_PER_WORD = 300;
 
 /** Speaks the messages of GPT-Live's sideband (https://developers.openai.com/api/docs/guides/live-conversations, read 2026-12-25). */
 export class OpenAiStandInCall extends StandInCall {
   readonly session: FakeLiveSession;
   private timeMs = 0;
-  private saidFrom = 0;
+  private saidToMs = 0;
+  private wordsToSay: string[] = [];
 
   constructor(session: FakeLiveSession, fake: FakeOpenAiLive) {
     super({
@@ -21,6 +23,15 @@ export class OpenAiStandInCall extends StandInCall {
 
   giveUp(): void {
     this.tell({ type: "session.closed", reason: "content", usage: { seconds: 7 } });
+  }
+
+  echo(words: string, aheadMs = 0): void {
+    this.tell({ type: "session.input_transcript.delta", delta: words, start_ms: this.timeMs + aheadMs, end_ms: this.timeMs + aheadMs + 200 });
+  }
+
+  protected override hush(): void {
+    super.hush();
+    this.wordsToSay = [];
   }
 
   protected personBegan(): void {
@@ -38,18 +49,26 @@ export class OpenAiStandInCall extends StandInCall {
   }
 
   protected voiceBegan(): void {
-    this.saidFrom = this.timeMs;
+    this.saidToMs = this.timeMs;
   }
 
   protected voiceSounds(pcm: Buffer): void {
     this.timeMs += pcm.length / 48;
+    while (this.wordsToSay.length && this.saidToMs < this.timeMs) this.sayWord();
   }
 
   protected voiceSaid(sentence: string): void {
-    this.tell({ type: "session.output_transcript.delta", delta: `${sentence} `, start_ms: this.saidFrom, end_ms: this.saidFrom = Math.max(this.timeMs, this.saidFrom + 100) });
+    this.wordsToSay.push(...sentence.split(" "));
   }
 
-  protected voiceEnded(): void {}
+  protected voiceEnded(): void {
+    while (this.wordsToSay.length) this.sayWord();
+    this.timeMs = Math.max(this.timeMs, this.saidToMs);
+  }
+
+  private sayWord(): void {
+    this.tell({ type: "session.output_transcript.delta", delta: `${this.wordsToSay.shift()} `, start_ms: this.saidToMs, end_ms: this.saidToMs += MS_PER_WORD });
+  }
 
   protected take({ type, content }: Message): void {
     if (typeof content === "string" && Buffer.byteLength(content) > LONGEST_APPEND_BYTES) return this.tell({ type: "error", error: { code: "string_above_max_length" } });

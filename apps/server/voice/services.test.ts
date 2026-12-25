@@ -240,6 +240,21 @@ describe("what one service does on its own", () => {
     expect(line.answer).not.toContain(STAND_IN_KEYS.good);
   });
 
+  it.each([["as it is said", 0], ["before the voice's own words come", 900]])("OpenAI marks what was heard while the voice spoke, %s, and not what follows", async (_when, aheadMs) => {
+    const standIn = await using(startOpenAiStandIn());
+    const { remote, of, sees } = await call({ standIn, service: serviceAt("openai", standIn) });
+    const marked = () => of("person-words").filter(({ final }) => !final).at(-1);
+    remote.person("may it run");
+    await sees(marked).toMatchObject({ text: "may it run", overVoice: false });
+    remote.say("Yes, it may run now. That is all fine with me.");
+    await sees(() => of("voice-words").at(-1)?.text).toContain("may");
+    remote.echo("yes", aheadMs);
+    await sees(marked).toMatchObject({ text: "yes", overVoice: true });
+    await sees(() => remote.talking).toBe(false);
+    remote.person("yes");
+    await sees(marked).toMatchObject({ text: "yes", overVoice: false });
+  });
+
   it.each([["speed"], ["language"]] as const)("ElevenLabs asks an own agent for nothing its owner keeps closed: %s", async (closed) => {
     const standIn = await using(startElevenLabsStandIn());
     const id = addOwnAgent(standIn.account, "Reception", closed);
