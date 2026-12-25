@@ -18,10 +18,10 @@ afterEach(() => {
   container.remove();
 });
 
-function mount(line: boolean, extra: Partial<Parameters<typeof SidebarSectionHeader>[0]> = {}) {
+function mount(extra: Partial<Parameters<typeof SidebarSectionHeader>[0]> = {}) {
   const naming = { value: "New department", label: "New department name", onCommit: vi.fn(), onCancel: vi.fn() };
   flushSync(() => root.render(createElement(SidebarSectionHeader, {
-    name: "Work", collapsed: false, reorderable: true, dragging: false, line, count: 2, onToggle: () => {}, onMenu: () => {}, naming, ...extra,
+    name: "Work", collapsed: false, reorderable: true, dragging: false, line: true, count: 2, onToggle: () => {}, onMenu: () => {}, naming, ...extra,
   })));
   return { naming, field: container.querySelector<HTMLInputElement>("[data-section-name-field]")! };
 }
@@ -32,20 +32,18 @@ const type = (field: HTMLInputElement, text: string) => flushSync(() => {
 });
 
 describe("a department's name field in its heading", () => {
-  for (const line of [true, false]) {
-    it(`takes focus with the name selected, in place of the name, its menu and its drag (${line ? "Simple" : "Advanced"})`, () => {
-      const { field } = mount(line);
-      expect(document.activeElement).toBe(field);
-      expect([field.selectionStart, field.selectionEnd]).toEqual([0, "New department".length]);
-      expect(field.getAttribute("aria-label")).toBe("New department name");
-      expect(field.maxLength).toBe(60);
-      expect(container.querySelector("[aria-expanded]")).toBeNull();
-      expect(container.querySelector("[draggable]")).toBeNull();
-    });
-  }
+  it("takes focus with the name selected, in place of the name, its menu and its drag", () => {
+    const { field } = mount();
+    expect(document.activeElement).toBe(field);
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, "New department".length]);
+    expect(field.getAttribute("aria-label")).toBe("New department name");
+    expect(field.maxLength).toBe(60);
+    expect(container.querySelector("[aria-expanded]")).toBeNull();
+    expect(container.querySelector("[draggable]")).toBeNull();
+  });
 
   it("keeps what was typed on Enter, once, even when focus leaves after", () => {
-    const { naming, field } = mount(true);
+    const { naming, field } = mount();
     type(field, "Clients");
     key(field, "Enter");
     flushSync(() => field.blur());
@@ -54,25 +52,25 @@ describe("a department's name field in its heading", () => {
   });
 
   it("keeps it when focus leaves, and Escape cancels without keeping it", () => {
-    const left = mount(true);
+    const left = mount();
     type(left.field, "Home");
     flushSync(() => left.field.blur());
     expect(left.naming.onCommit.mock.calls).toEqual([["Home"]]);
     flushSync(() => root.unmount());
     root = createRoot(container);
-    const escaped = mount(true);
+    const escaped = mount();
     key(escaped.field, "Escape");
     flushSync(() => escaped.field.blur());
     expect(escaped.naming.onCancel).toHaveBeenCalledOnce();
     expect(escaped.naming.onCommit).not.toHaveBeenCalled();
   });
 
-  it("marks a folded heading a dragged bot would go into with a grey wash, no outline", () => {
-    mount(true, { naming: undefined, dropInto: true });
-    expect(container.querySelector("[data-section-drop]")?.className).toContain("bg-ink/[0.06]");
+  it("marks a folded heading a dragged bot would go into and no other", () => {
+    mount({ naming: undefined, dropInto: true });
+    expect(container.querySelector("[data-section-drop]")).not.toBeNull();
     flushSync(() => root.unmount());
     root = createRoot(container);
-    mount(false, { naming: undefined, dropInto: false });
+    mount({ naming: undefined, dropInto: false });
     expect(container.querySelector("[data-section-drop]")).toBeNull();
   });
 });

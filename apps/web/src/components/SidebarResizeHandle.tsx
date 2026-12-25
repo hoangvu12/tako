@@ -29,40 +29,31 @@ export function useSidebarWidth({ sidePanelOpen, sidebarRef }: {
   sidePanelOpen: boolean;
   sidebarRef: RefObject<HTMLElement | null>;
 }) {
-  const key = SIMPLE_SIDEBAR_WIDTH_KEY;
-  const defaultWidth = DEFAULT_WIDTH;
-  const cap = MAX_WIDTH;
-  const maxWidth = sidePanelOpen ? defaultWidth : Math.min(cap, window.innerWidth - 320);
-  const [savedWidth, setSavedWidth] = useState<number | null>(() => loadSidebarWidth(undefined, key));
+  const maxWidth = sidePanelOpen ? DEFAULT_WIDTH : Math.min(MAX_WIDTH, window.innerWidth - 320);
+  const [savedWidth, setSavedWidth] = useState<number | null>(() => loadSidebarWidth(undefined, SIMPLE_SIDEBAR_WIDTH_KEY));
   const widthRef = useRef(savedWidth);
   const [resizing, setResizing] = useState(false);
   const [snapping, setSnapping] = useState(false);
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    const width = loadSidebarWidth(undefined, key);
-    widthRef.current = width;
-    setSavedWidth(width);
-  }, [key]);
   useEffect(() => () => { if (snapTimer.current) clearTimeout(snapTimer.current); }, []);
-  const current = () => Math.min(widthRef.current ?? defaultWidth, maxWidth);
+  const current = () => Math.min(widthRef.current ?? DEFAULT_WIDTH, maxWidth);
   const resizeTo = (width: number) => {
-    const next = clampSidebarWidth(width, sidePanelOpen ? defaultWidth + 320 : window.innerWidth, cap);
-    if (next === Math.round(sidebarRef.current?.getBoundingClientRect().width ?? defaultWidth)) return null;
+    const next = clampSidebarWidth(width, sidePanelOpen ? DEFAULT_WIDTH + 320 : window.innerWidth, MAX_WIDTH);
+    if (next === Math.round(sidebarRef.current?.getBoundingClientRect().width ?? DEFAULT_WIDTH)) return null;
     widthRef.current = next;
     sidebarRef.current?.style.setProperty("--sidebar-width", `${next}px`);
     return next;
   };
   const save = (width: number) => {
     setSavedWidth(width);
-    saveSidebarWidth(width, undefined, key);
+    saveSidebarWidth(width, undefined, SIMPLE_SIDEBAR_WIDTH_KEY);
   };
   return {
-    width: Math.min(widthRef.current ?? defaultWidth, cap),
-    defaultWidth,
+    width: Math.min(widthRef.current ?? DEFAULT_WIDTH, MAX_WIDTH),
     maxWidth,
     resizing,
     snapping,
-    valueNow: Math.min(savedWidth ?? defaultWidth, maxWidth),
+    valueNow: Math.min(savedWidth ?? DEFAULT_WIDTH, maxWidth),
     atMinimum: () => current() <= SIDEBAR_MIN_WIDTH,
     startResize: () => { setResizing(true); return current(); },
     resizeTo,

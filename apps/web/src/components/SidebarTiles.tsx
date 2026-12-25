@@ -1,4 +1,4 @@
-import { Crown, Loader2, Phone } from "../icons";
+import { Loader2, Phone } from "../icons";
 import { memo, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import { busyOnRow } from "@/lib/bot-row";
@@ -24,9 +24,9 @@ import { useBotUnread } from "./unread-notice";
 
 const RING = "ring-2 ring-[var(--tile)]";
 
-type TileProps = BotRowProps & PinnedCircleDragProps & { primary?: boolean };
+type TileProps = BotRowProps & PinnedCircleDragProps;
 
-export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, drag, dragging, drop, prevId, nextId, ...row }: TileProps) {
+export const SidebarBotTile = memo(function SidebarBotTile({ drag, dragging, drop, prevId, nextId, ...row }: TileProps) {
   const { bot, selected, deleting, mascotMotion, pendingQueued, liveCall, dispatch, onMenu, renameRequest } = row;
   const liveMedia = useLiveMedia();
   const [renaming, setRenaming] = useState(false);
@@ -59,7 +59,7 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
       role={renaming ? undefined : "button"}
       tabIndex={renaming ? undefined : 0}
       data-sidebar-bot-row={bot.id}
-      data-sidebar-tile={primary ? "primary" : "pinned"}
+      data-sidebar-tile="pinned"
       draggable={Boolean(drag) && !renaming}
       aria-label={renaming ? undefined : label}
       aria-current={selected && !renaming ? "page" : undefined}
@@ -92,11 +92,6 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
             idleBeats={SIDEBAR_IDLE_BEATS}
           />
         </FadedWhenOffline>
-        {primary && bot.chiefOfStaff && (
-          <span data-testid="chief-badge" className={cn("absolute -bottom-px -right-px flex size-4 items-center justify-center rounded-full bg-[#E8993A] text-white", RING)}>
-            <Crown size={10} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
-          </span>
-        )}
         {onLiveCall ? (
           <span data-testid="live-call-badge" className={cn("absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-success", RING)}>
             <Phone size={9} strokeWidth={2.5} aria-hidden="true" />
@@ -135,12 +130,11 @@ export function SidebarNoBots() {
   return <p data-sidebar-empty="" className="px-5 pt-4 text-[13px] leading-[18px] text-ink-tertiary">{t("onboarding.shell.noBots")}</p>;
 }
 
-export function SidebarTileGrid({ primary, pinned, row }: { primary: Bot | null; pinned: Bot[]; row: (bot: Bot) => BotRowProps }) {
+export function SidebarTileGrid({ pinned, row }: { primary: null; pinned: Bot[]; row: (bot: Bot) => BotRowProps }) {
   const order = usePinnedCircleDrag(pinned);
-  if (!primary && order.ranked.length === 0) return null;
+  if (order.ranked.length === 0) return null;
   return (
     <div data-sidebar-tiles="" className="flex max-h-[40vh] flex-wrap justify-center gap-1 overflow-y-auto px-2 pb-4 pt-2.5" {...order.frameProps}>
-      {primary && <SidebarBotTile {...row(primary)} primary />}
       {order.ranked.map((bot) => <SidebarBotTile key={bot.id} {...row(bot)} {...order.dragProps(bot)} />)}
       <span role="status" className="sr-only">{order.moved}</span>
     </div>

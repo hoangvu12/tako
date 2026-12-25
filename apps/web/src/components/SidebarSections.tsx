@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
-import { FOLDER_DRAG_TYPE } from "@/lib/folder-order";
 import { pushSyncedPrefsSoon } from "@/lib/synced-prefs";
 import { t } from "@/lib/i18n";
 import {
@@ -30,7 +29,7 @@ import {
 
 const SECTION_DRAG_TYPE = "application/x-tako-sidebar-section";
 
-export function useSidebarSections({ simple, rail, density, query, label, sidebarRef }: {
+export function useSidebarSections({ rail, density, query, label, sidebarRef }: {
   simple: boolean;
   rail: boolean;
   density: SidebarDensity;
@@ -83,17 +82,14 @@ export function useSidebarSections({ simple, rail, density, query, label, sideba
       focusHeader(to);
     },
     arrange(natural: string[]) {
-      const orderedIds = orderedSidebarSections(natural, savedOrder);
-      const ownOrder = simple || rail;
-      const sectionIds = rail ? collapsedSidebarSections(natural, savedOrder, simpleOrder) : simple ? simpleOrderedSections(orderedIds, simpleOrder) : orderedIds;
+      const sectionIds = rail ? collapsedSidebarSections(natural, savedOrder, simpleOrder) : simpleOrderedSections(orderedSidebarSections(natural, savedOrder), simpleOrder);
       const reorder = (id: string, next: string[]) => {
         if (sameSectionOrder(next, sectionIds)) return;
-        const saved = ownOrder ? simpleOrder : savedOrder;
-        const merged = mergeSectionOrder(saved, next);
-        if (interactive && !sameSectionOrder(merged, saved)) {
-          (ownOrder ? setSimpleOrder : setSavedOrder)(merged);
-          (ownOrder ? saveSimpleSectionOrder : saveSectionOrder)(merged);
-          pushSyncedPrefsSoon([ownOrder ? SIMPLE_SIDEBAR_SECTION_ORDER_KEY : SIDEBAR_SECTION_ORDER_KEY]);
+        const merged = mergeSectionOrder(simpleOrder, next);
+        if (interactive && !sameSectionOrder(merged, simpleOrder)) {
+          setSimpleOrder(merged);
+          saveSimpleSectionOrder(merged);
+          pushSyncedPrefsSoon([SIMPLE_SIDEBAR_SECTION_ORDER_KEY]);
         }
         const position = next.indexOf(id);
         if (position >= 0) setAnnouncement(t("sidebar.section.moved", { name: label(id), position: position + 1, count: next.length }));
@@ -124,7 +120,6 @@ export function useSidebarSections({ simple, rail, density, query, label, sideba
             setDropTarget(over);
           },
           onDrop: (event: DragEvent<HTMLElement>) => {
-            if (event.dataTransfer.types.includes(FOLDER_DRAG_TYPE)) return;
             event.preventDefault();
             const from = event.dataTransfer.getData(SECTION_DRAG_TYPE) || event.dataTransfer.getData("text/plain") || drag.current.from;
             const over = drag.current.over;

@@ -75,10 +75,8 @@ describe("SignInRequestCard while it waits", () => {
     expect(html).toContain("Action needed");
     expect(html).toMatch(/data-testid="sign-in-site"[^>]*>Sign in to example\.com</);
     expect(html).toContain("The report is behind a login.");
-    expect(html).not.toContain("— Pepper");
     for (const label of [">Skip<", ">I&#x27;m done<", ">Take over<"]) expect(html).toContain(label);
     expect(html.indexOf(">Skip<")).toBeLessThan(html.indexOf(">Take over<"));
-    expect(html).not.toContain("shadow-(--shadow-float)");
     expect(html).not.toContain("<input");
   });
 

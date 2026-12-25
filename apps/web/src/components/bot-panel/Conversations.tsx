@@ -7,10 +7,10 @@ import { activeLocale, t } from "@/lib/i18n";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { api, currentTaskBot, openBotThread, useStore, visibleMessages, type Bot, type Message } from "@/state/store";
 import { lastLine } from "../sidebar-preview";
-import { isArchived, orderedThreadList, SidebarThreadRow, stampClock, threadRecency, threadRowActions, useRelativeNow } from "../SidebarThreadRow";
+import { isArchived, SidebarThreadRow, stampClock, threadRecency, threadRowActions, useRelativeNow } from "../SidebarThreadRow";
 import { filterTasks } from "../TaskPicker";
 import { SearchField } from "../ui/SearchField";
-import { apartThread } from "../../../../../packages/shared/wire"; import { ChildThreads } from "../ChildThreads"; import { BotDmsCard } from "../BotDms"; import { hasChildThreads } from "@/lib/child-threads";
+import { apartThread, orderedThreadList } from "../../../../../packages/shared/wire"; import { ChildThreads } from "../ChildThreads"; import { BotDmsCard } from "../BotDms"; import { hasChildThreads } from "@/lib/child-threads";
 
 export const CONVERSATIONS_SHOWN = 3;
 const PANEL_ROW_LOOK = "[&_.font-semibold]:font-medium [&_time]:text-[12px] [&_time]:text-ink-tertiary [&_span.bg-accent]:size-2";
@@ -63,10 +63,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
   const [expanded, setExpanded] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const generatedTitles = llmThreadTitlesEnabled(state.config);
-  const actions = useMemo(() => {
-    const { onRename, onRegenerateTitle, onDelete, onMove, onPin, onArchive } = threadRowActions(bot.id, dispatch, generatedTitles);
-    return { onRename, onRegenerateTitle, onDelete, onMove, onPin, onArchive };
-  }, [bot.id, dispatch, generatedTitles]);
+  const actions = useMemo(() => threadRowActions(bot.id, dispatch, generatedTitles), [bot.id, dispatch, generatedTitles]);
 
   const threads = (bot.tasks ?? [{ threadId: bot.threadId, title: t("botPanel.ui.taskNewShort"), createdAt: 0 }])
     .filter((task) => !apartThread(task))
@@ -115,7 +112,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
   const listed = conversations.length >= 2 || searching || hasChildThreads(state.bots, conversations.map((task) => task.threadId)) || conversations.some((task) => task.threadId === bot.threadId && isArchived(task));
   const row = (task: (typeof threads)[number]) => (
     <div role="listitem" key={task.threadId} data-conversation={task.threadId}>
-      <SidebarThreadRow panel preview={preview(task.threadId)} task={task} ownerId={bot.id} current={task.threadId === bot.threadId}
+      <SidebarThreadRow preview={preview(task.threadId)} task={task} ownerId={bot.id} current={task.threadId === bot.threadId}
         folders={bot.projects} now={stampClock(threadRecency(task), now)} locale={activeLocale()} onSelect={select} {...actions} />
       <ChildThreads parents={[task.threadId]} level={task.threadId} unnamedBotIds={[bot.id]} />
     </div>

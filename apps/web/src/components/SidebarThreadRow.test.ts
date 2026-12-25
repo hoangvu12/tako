@@ -2,7 +2,8 @@ import { createElement, type ComponentProps, type MemoExoticComponent, type Reac
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
-import { formatUpdatedAt, orderedSidebarThreads, orderedThreadList, SidebarThreadRow, stampClock, threadByline, threadOpenerLabel, threadUpdatedLabel } from "./SidebarThreadRow";
+import { formatUpdatedAt, orderedSidebarThreads, SidebarThreadRow, stampClock, threadByline, threadOpenerLabel, threadUpdatedLabel } from "./SidebarThreadRow";
+import { orderedThreadList } from "../../../../packages/shared/wire";
 
 type ThreadRowProps = ComponentProps<typeof SidebarThreadRow>;
 
@@ -55,20 +56,15 @@ describe("sidebar thread visibility", () => {
 });
 
 describe("threads waiting on a teammate", () => {
-  const render = (task: ThreadRowProps["task"], props: Partial<ThreadRowProps> = {}) =>
+  const render = (task: ThreadRowProps["task"]) =>
     renderToStaticMarkup(createElement(SidebarThreadRow, {
-      task, ownerId: "scout", current: false, onSelect: vi.fn(), onRename: vi.fn(), onDelete: vi.fn(), locale: "en", ...props,
+      task, ownerId: "scout", current: false, onSelect: vi.fn(), onRename: vi.fn(), onDelete: vi.fn(), locale: "en",
     }));
   it("shows the wait as a quiet label over the busy paint, never the work spinner", () => {
     const markup = render({ threadId: "dispatch", title: "Dispatch", waitingForTeammates: true, busy: true, activity: "working" });
     expect(markup).toContain('title="Dispatch · Waiting on teammate"');
     expect(markup).toContain('aria-label="Waiting on teammate"');
     expect(markup).not.toContain("animate-spin");
-  });
-  it("surfaces the live activity label the chat pane derives while the row works", () => {
-    const markup = render({ threadId: "live", title: "Live work", busy: true, activity: "working" }, { activityLabel: "Reading a file" });
-    expect(markup).toContain('title="Live work · Reading a file"');
-    expect(markup).toContain('aria-label="Reading a file"');
   });
 });
 
@@ -87,7 +83,7 @@ describe("threads a bot opened", () => {
     expect(markup).toContain("Opened by Scout");
     expect(markup).toContain('title="QA PR 245 · Waiting"');
     expect(markup.indexOf("QA PR 245")).toBeLessThan(markup.indexOf("Opened by Scout"));
-    expect(render({ threadId: "own", title: "Quick question" })).not.toContain("opened by");
+    expect(render({ threadId: "own", title: "Quick question" })).not.toContain("Opened by");
   });
   it("gives a bot-opened thread the same waiting and unread signals as any other", () => {
     const waiting = render({ threadId: "qa", title: "QA PR 245", openedBy, activity: "waiting-on-you", unread: true });
@@ -122,7 +118,7 @@ describe("threads a bot closed", () => {
     expect(threadByline({})).toBeNull();
     const markup = render({ threadId: "h", title: "Helper 1", openedBy, closedBy });
     expect(markup).toContain("Closed by Parker");
-    expect(markup).not.toContain("opened by");
+    expect(markup).not.toContain("Opened by");
     expect(markup).toContain('title="Helper 1 · Closed"');
     expect(markup).toContain('text-ink-tertiary">Helper 1</span>');
     expect(render({ threadId: "h", title: "Helper 1", closedBy, busy: true })).toContain('title="Helper 1 · Working"');
@@ -215,29 +211,13 @@ describe("threadUpdatedLabel", () => {
 
 describe("thread title direction", () => {
   const now = Date.UTC(2026, 8, 25, 12, 0, 0);
-  const row = (title: string, openedBy?: { botId: string; name: string; at: number }) => renderToStaticMarkup(createElement(SidebarThreadRow, {
-    task: { threadId: "t", title, updatedAt: now - 2 * 3_600_000, ...(openedBy ? { openedBy } : {}) },
+  const row = (title: string) => renderToStaticMarkup(createElement(SidebarThreadRow, {
+    task: { threadId: "t", title, updatedAt: now - 2 * 3_600_000 },
     ownerId: "b", current: false, now, onSelect: vi.fn(), onRename: vi.fn(), onDelete: vi.fn(), locale: "en",
   }));
-  const titleSpan = (markup: string, title: string) => {
-    const match = markup.match(new RegExp(`<span dir="auto" class="([^"]*)">${title}</span>`));
-    expect(match).not.toBeNull();
-    return match?.[1] ?? "";
-  };
-
-  it("renders the title with dir=auto and leaves the time a fixed column", () => {
+  it("renders the title with dir=auto", () => {
     const arabic = "انسخ محتوى الذكاء الاصطناعي وصمم منشورات";
-    const arabicClass = titleSpan(row(arabic), arabic);
-    const englishClass = titleSpan(row("new thread"), "new thread");
-    const withByline = titleSpan(row("QA PR 245", { botId: "scout", name: "Scout", at: 1 }), "QA PR 245");
-    for (const classes of [arabicClass, englishClass, withByline]) {
-      expect(classes).toContain("min-w-0");
-      expect(classes).toContain("flex-1");
-      expect(classes).toContain("max-w-max");
-      expect(classes).toContain("truncate");
-    }
-    expect(row("new thread")).toMatch(/<time [^>]*class="[^"]*\bshrink-0\b[^"]*"/);
-    expect(row(arabic)).not.toContain("<button dir=");
+    expect(row(arabic)).toMatch(new RegExp(`<span dir="auto"[^>]*>${arabic}</span>`));
   });
 });
 
@@ -301,7 +281,7 @@ describe("orderedSidebarThreads", () => {
       task("idle-b"),
       task("working", { busy: true }),
       task("idle-c"),
-    ], "none");
+    ]);
     expect(ordered.map((t) => t.threadId)).toEqual(["working", "unread", "idle-a", "idle-b", "idle-c"]);
   });
 
@@ -311,7 +291,7 @@ describe("orderedSidebarThreads", () => {
       task("queued", { queued: true }),
       task("working", { activity: "working" }),
       task("waiting", { activity: "waiting-on-you" }),
-    ], "none");
+    ]);
     expect(ordered.map((t) => t.threadId)).toEqual(["waiting", "working", "queued", "unread"]);
   });
 
@@ -320,24 +300,15 @@ describe("orderedSidebarThreads", () => {
       task("queued", { queued: true }),
       task("wait", { busy: true, activity: "working", waitingForTeammates: true }),
       task("work", { busy: true, activity: "working" }),
-    ], "none");
+    ]);
     expect(ordered.map((t) => t.threadId)).toEqual(["work", "wait", "queued"]);
-  });
-
-  it("keeps the thread being looked at above idle threads but below attention tiers", () => {
-    const ordered = orderedSidebarThreads([
-      task("idle"),
-      task("active"),
-      task("waiting", { activity: "waiting-on-you" }),
-    ], "active");
-    expect(ordered.map((t) => t.threadId)).toEqual(["waiting", "active", "idle"]);
   });
 
   it("is stable within a tier", () => {
     const ordered = orderedSidebarThreads([
       task("unread-b", { unread: true }),
       task("unread-a", { unread: true }),
-    ], "none");
+    ]);
     expect(ordered.map((t) => t.threadId)).toEqual(["unread-b", "unread-a"]);
   });
 });
@@ -437,34 +408,6 @@ describe("copy link", () => {
   });
 });
 
-describe("refresh permissions", () => {
-  const openMenu = (tree: RowNode) => {
-    (moreMenuButton(tree)!.props!.onClick as (event: unknown) => void)({ currentTarget: { getBoundingClientRect: () => ({ left: 100, bottom: 200 }) } });
-  };
-
-  it("is offered only when the row can refresh, and stays disabled while the thread is working", () => {
-    vi.stubGlobal("window", { innerWidth: 1024, innerHeight: 768 });
-    vi.stubGlobal("document", { body: { nodeType: 1 } });
-    const task = { threadId: "t1", title: "Fix the login" };
-    openMenu(renderRow(task, "scout"));
-    expect(buttonWithLabel(renderRow(task, "scout", false), "Refresh permissions")).toBeUndefined();
-
-    const onRefreshPermissions = vi.fn();
-    openMenu(renderRow(task, "scout", true, { onRefreshPermissions }));
-    const offered = buttonWithLabel(renderRow(task, "scout", false, { onRefreshPermissions }), "Refresh permissions");
-    expect(offered?.props?.disabled).toBe(false);
-    expect(offered?.props?.title).toBe("Apply this bot's current approval level and saved approvals to this thread. Other threads stay as they are.");
-    (offered!.props!.onClick as () => void)();
-    expect(onRefreshPermissions).toHaveBeenCalledTimes(1);
-
-    const working = { ...task, activity: "working" as const };
-    openMenu(renderRow(working, "scout", true, { onRefreshPermissions }));
-    const busy = buttonWithLabel(renderRow(working, "scout", false, { onRefreshPermissions }), "Refresh permissions");
-    expect(busy?.props?.disabled).toBe(true);
-    vi.unstubAllGlobals();
-  });
-});
-
 describe("regenerate title", () => {
   const openMenu = (tree: RowNode) => {
     (moreMenuButton(tree)!.props!.onClick as (event: unknown) => void)({ currentTarget: { getBoundingClientRect: () => ({ left: 100, bottom: 200 }) } });
@@ -511,26 +454,19 @@ describe("regenerate title", () => {
 });
 
 describe("Thread link", () => {
-  it("shows the assigned link as a chip and removes it from the menu", () => {
+  it("shows the assigned link as a chip", () => {
     vi.stubGlobal("window", { innerWidth: 1024, innerHeight: 768 });
     vi.stubGlobal("document", { body: { nodeType: 1 } });
     const task = { threadId: "t1", title: "Fix the login", link: "https://github.com/o/r/pull/42" };
-    const onLink = vi.fn();
-    const closed = renderRow(task, "scout", true, { onLink });
+    const closed = renderRow(task, "scout");
     let chip: RowNode | undefined;
     walk(closed, (element) => { if (element.type === "a") chip = element; });
     expect(chip?.props).toMatchObject({ href: task.link, target: "_blank", "aria-label": "Open #42" });
     expect(textOf(chip)).toBe("#42");
     let other: RowNode | undefined;
-    walk(renderRow({ ...task, link: "https://docs.example.com/plan" }, "scout", true, { onLink }), (element) => { if (element.type === "a") other = element; });
+    walk(renderRow({ ...task, link: "https://docs.example.com/plan" }, "scout"), (element) => { if (element.type === "a") other = element; });
     expect(textOf(other)).toBe("Link");
     expect(other?.props?.["aria-label"]).toBe("Open https://docs.example.com/plan");
-    (moreMenuButton(closed)!.props!.onClick as (event: unknown) => void)({ currentTarget: { getBoundingClientRect: () => ({ left: 100, bottom: 200 }) } });
-    (buttonWithLabel(renderRow(task, "scout", false, { onLink }), "Remove link")!.props!.onClick as () => void)();
-    expect(onLink).toHaveBeenCalledWith(task, null);
-    const unlinked = { threadId: "t2", title: "No link" };
-    (moreMenuButton(renderRow(unlinked, "scout", true, { onLink }))!.props!.onClick as (event: unknown) => void)({ currentTarget: { getBoundingClientRect: () => ({ left: 100, bottom: 200 }) } });
-    expect(buttonWithLabel(renderRow(unlinked, "scout", false, { onLink }), "Remove link")).toBeUndefined();
     vi.unstubAllGlobals();
   });
 

@@ -1,10 +1,8 @@
 import type { Bot, Message } from "@/state/store";
 import { useTurnLive, type LiveStatus, type TurnLive } from "@/state/turn-status";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { turnNowPhrases } from "@/lib/live-activity";
 import { friendlyNowPhrases, plainWord, startsAnywhere } from "@/lib/friendly-activity";
-import { WorkingMascot } from "./WorkingMascot";
 
 export function workingThreadId(bot: Pick<Bot, "threadId" | "tasks">): string {
   const tasks = bot.tasks ?? [];
@@ -37,16 +35,12 @@ export function sidebarWorkingWord(status: LiveStatus | null, label: string | un
   return word && word.length <= SIDEBAR_WORD_MAX ? word : plainWord("working");
 }
 
-type WorkingRowBot = Pick<Bot, "id" | "threadId" | "tasks" | "color" | "look" | "mascotFaceColor">;
-
-/** A working row's preview: one short word, after the bot's tiny mascot at work when `mascot` gives its size. */
-export function SidebarWorkingWord({ bot, last, mascot, className }: { bot: WorkingRowBot; last?: Message; mascot?: number; className?: string }) {
+export function SidebarWorkingWord({ bot, last }: { bot: Pick<Bot, "threadId" | "tasks">; last?: Message }) {
   const threadId = workingThreadId(bot);
   const live = useTurnLive(threadId);
   const word = sidebarWorkingWord(live.status, live.label, threadId === bot.threadId ? last : undefined);
   return (
-    <span data-sidebar-working-word="" className={cn("flex min-w-0 items-center gap-1.5", className)}>
-      {mascot !== undefined && <WorkingMascot bot={bot} size={mascot} />}
+    <span data-sidebar-working-word="" className="flex min-w-0 items-center gap-1.5">
       <span dir="auto" className="truncate">{word}</span>
     </span>
   );
