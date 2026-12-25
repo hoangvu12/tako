@@ -68,7 +68,6 @@ export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
   appliedCompactionId?: string;
   contextFloor?: number;
   lastContextModel?: string;
-  /** Absent (legacy) may be a person's choice: only an "auto" pin yields to a Works on change. */
   surfaceSource?: "user" | "auto";
   /** Epoch ms a person last wrote here: never a teammate, routine, webhook, the bot itself or somebody in a chat-app group. */
   askedAt?: number;
@@ -150,7 +149,7 @@ export const botWireProjectionIsExact: BotWireProjectionIsExact = true;
 export interface HostedThreads {
   bot(id: string): BotRecord | undefined;
   botByThread(threadId: string): BotRecord | undefined;
-  computerAllowed(threadId: string): boolean | undefined;
+  limitsOf(bot: BotRecord, threadId: string): Pick<BotRecord, "computer">;
   save(): void;
 }
 
@@ -1338,7 +1337,6 @@ export class Store {
       const keepsCloud = options.canWorkOnCloud && options.keepCloud(bot);
       let botAsk = false;
       if (botMoved) {
-        if (bot.computer === undefined && keepsCloud) patch.computer = "cloud";
         if (needsAsk(bot)) { Object.assign(patch, structuredClone(askNow)); botAsk = true; }
         patch.modelSelection = structuredClone(replacement);
         patch.modelChosen = undefined;
@@ -1348,14 +1346,10 @@ export class Store {
         patch.fallback = kept.length ? kept : undefined;
       }
       if (touches(bot.resumeCursors)) patch.resumeCursors = without(bot.resumeCursors);
-      const computer = patch.computer ?? bot.computer;
       const cloudAfterMove = (pin: TaskRecord["surface"], pinSource: TaskRecord["surfaceSource"]): Pick<ComputerEngineMove, "cloud" | "noComputer"> => {
-        const place = pin ?? bot.computer;
-        const wasCloud = place === "cloud" || (place === undefined && options.keepCloud(bot));
+        const wasCloud = pin === "cloud" || ((pin ?? bot.computer) === undefined && options.keepCloud(bot));
         if (!wasCloud || options.canWorkOnCloud) return { cloud: wasCloud, noComputer: false };
-        const personPin = pin !== undefined && pinSource !== "auto";
-        const still = personPin ? pin : bot.computer;
-        return { cloud: false, noComputer: still !== "cloud" ? "auto" : personPin ? "pin" : "works-on" };
+        return { cloud: false, noComputer: pin !== undefined && pinSource !== "auto" ? "pinned-to-cloud" : "goes-on-without" };
       };
       (bot.tasks ?? []).forEach((task, index) => {
         const taskPatch = tasks[index]!;
@@ -1369,7 +1363,7 @@ export class Store {
         const moved = task.modelSelection ? retired(task.modelSelection) : botMoved;
         for (const [, kept] of backupsWithout([task], retired)) taskPatch.fallback = kept;
         if (moved) {
-          if (!botMoved && computer === undefined && task.surface === undefined && keepsCloud) {
+          if (bot.computer === undefined && task.surface === undefined && keepsCloud) {
             taskPatch.surface = "cloud";
             taskPatch.surfaceSource = "auto";
           }
@@ -1603,10 +1597,14 @@ export class Store {
       pinnedMessageId: task.pinnedMessageId,
       activity: task.activity ?? "idle",
       busy: Boolean(task.busy),
+      computer: this.computerSetting(botId, threadId),
     };
-    const hostedHere = !this.ownBot(botId)?.tasks?.some((t) => t.threadId === threadId);
-    if (hostedHere && this.hosted?.computerAllowed(threadId) === false) projected.computer = "off";
     return projected;
+  }
+
+  computerSetting(botId: string, threadId: string): string | undefined {
+    const bot = this.bot(botId);
+    return bot ? (this.hosted?.limitsOf(bot, threadId) ?? bot).computer : undefined;
   }
 
   patchTask(botId: string, threadId: string, patch: TaskPatch): TaskRecord | null {

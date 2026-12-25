@@ -46,7 +46,7 @@ it.skipIf(process.platform === "win32")("saves a login from the sign-in card wit
     expect((await api("PATCH", "/api/config", { features: { browser: true } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots", { name: "Signer" })).body.bot;
     // A temporary browser: nothing of the stand-in's is saved or restored.
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browserProfile: "guest" })).status).toBe(200);
+    expect((await api("PATCH", `/api/bots/${bot.id}`, { browserProfile: "guest" })).status).toBe(200);
     writeFileSync(browser.planPath, JSON.stringify({ [bot.id]: { turns: [
       { steps: [{ tool: "request_sign_in", arguments: { site: "https://example.com/invoices", reason: "The invoices are behind a login." } }],
         reply: "I asked you to sign in to example.com." },
@@ -99,7 +99,7 @@ it.skipIf(process.platform === "win32")("fills a login saved for example.com on 
   try {
     expect((await api("PATCH", "/api/config", { features: { browser: true } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots", { name: "Filler" })).body.bot;
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browserProfile: "guest" })).status).toBe(200);
+    expect((await api("PATCH", `/api/bots/${bot.id}`, { browserProfile: "guest" })).status).toBe(200);
     expect((await api("POST", "/api/logins", { site: "example.com", username: USERNAME, password: PASSWORD })).status).toBe(201);
     expect((await api("POST", "/api/logins", { site: "alice.github.io", username: "alice", password: "fake-pages-pass" })).status).toBe(201);
     const readPassword = { server: "browser", tool: "agent_browser_eval", arguments: { script: "document.querySelector('#password').value" } };

@@ -33,7 +33,7 @@ export default mergeConfig(web, defineConfig({
       {
         files: PAGE_CODE,
         excludeFiles: [...PAGE_TESTS, "apps/mobile/src/native-platform.ts", "apps/mobile/src/splash.ts"],
-        rules: { "no-restricted-imports": ["error", { patterns: [{ group: ["@capacitor/*", "@capacitor-mlkit/*", "@aparajita/*"], message: ASK_THE_PHONE }] }] },
+        rules: { "no-restricted-imports": ["error", { patterns: [{ group: ["@capacitor/*", "@aparajita/*"], message: ASK_THE_PHONE }] }] },
       },
     ],
   },

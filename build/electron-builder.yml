@@ -16,6 +16,9 @@ directories:
 afterExtract: ./scripts/after-extract.mjs
 afterPack: ./scripts/after-pack.mjs
 
+# electron-builder does not match pt-BR with pt_BR: Windows and Linux name the files one way, the Mac the other
+electronLanguages: [en-US, en-GB, en_GB, de, es, fr, hi, it, ja, ko, pl, pt-BR, pt_BR, ru, tr, uk, vi, zh-CN, zh_CN, zh-TW, zh_TW]
+
 files:
   - apps/desktop/**
   - "!apps/desktop/**/*.test.*"
@@ -68,7 +71,7 @@ extraResources:
   - from: third_party/activepieces/LICENSE
     to: licenses/activepieces-LICENSE.txt
   # The 1Password SDK and its WebAssembly core (MIT; saved logins from
-  # 1Password, staged in the duckdb resource tree). Neither npm package
+  # 1Password, staged in the native-modules folder). Neither npm package
   # carries its license text, so the upstream file travels here.
   - from: third_party/onepassword-sdk/LICENSE
     to: licenses/1password-sdk-LICENSE.txt
@@ -108,8 +111,8 @@ mac:
       to: parts.json
     # electron-builder's resource filter drops a root-level
     # node_modules entry of any tree it copies (app-builder-lib util/filter).
-    - from: dist-native/duckdb/darwin-${arch}/node_modules
-      to: duckdb/node_modules
+    - from: dist-native/native-modules/darwin-${arch}/node_modules
+      to: native-modules/node_modules
   extendInfo:
     NSMicrophoneUsageDescription: The microphone is used for voice dictation into the composer.
     NSSpeechRecognitionUsageDescription: Your voice is transcribed on this Mac to type messages for you.
@@ -150,7 +153,6 @@ win:
     - target: zip
       arch: x64
   icon: build/icon.ico
-  electronLanguages: [en-US, en-GB, de, es, fr, hi, it, ja, ko, pl, pt-BR, ru, tr, uk, vi, zh-CN, zh-TW]
   extraResources:
     # built-in dictation: Windows PowerShell 5.1 + System.Speech, run by apps/desktop/speech.mjs
     - from: apps/desktop/resources/windows-speech.ps1
@@ -165,8 +167,8 @@ win:
       to: agent-desktop.exe
     - from: third_party/agent-desktop/LICENSE
       to: licenses/agent-desktop-LICENSE.txt
-    - from: dist-native/duckdb/win32-x64/node_modules
-      to: duckdb/node_modules
+    - from: dist-native/native-modules/win32-x64/node_modules
+      to: native-modules/node_modules
   # sha1 dual-signing is obsolete since Windows 7 SHA-2 support; Azure Artifact Signing ignores this list.
   signtoolOptions:
     signingHashAlgorithms: [sha256]
@@ -198,12 +200,16 @@ linux:
   vendor: Tako
   syncDesktopName: true
   extraResources:
-    - from: dist-native/browser/linux-x64
-      to: browser-engine
-    - from: dist-native/duckdb/linux-x64/node_modules
-      to: duckdb/node_modules
-    - from: build/linux-tako-browser.apparmor
-      to: tako-browser.apparmor
+    - from: dist-native/native-modules/linux-x64/node_modules
+      to: native-modules/node_modules
+    - from: dist-native/agent-browser/agent-browser
+      to: agent-browser
+    - from: third_party/browser/agent-browser-LICENSE.txt
+      to: licenses/agent-browser-LICENSE.txt
+    - from: third_party/browser/LICENSE-axe-core.txt
+      to: licenses/axe-core-LICENSE.txt
+    - from: third_party/browser/LICENSE-axe-core-THIRD-PARTY.txt
+      to: licenses/axe-core-THIRD-PARTY.txt
     # the icon an AppImage copies into the person's app menu (apps/desktop/appimage-menu-entry.mjs)
     - from: build/icon.svg
       to: icon.svg
@@ -229,7 +235,6 @@ deb:
     - libsecret-1-0
     - libgbm1
     - libasound2t64 | libasound2
-    - apparmor
   fpm: ["--deb-compression-level", "6"]
   # dpkg can preserve legacy directory modes during an upgrade.
   afterInstall: build/linux-after-install.sh

@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(CameraPermissionPlugin.class);
         registerPlugin(SpeechRecognizerPlugin.class);
         registerPlugin(DeviceVoicePlugin.class);
         registerPlugin(PushSetupPlugin.class);

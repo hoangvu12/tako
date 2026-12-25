@@ -82,10 +82,6 @@ export function botPatch(desired: DesiredBot, echo: Rec, team: string | undefine
     patch.computer = desired.computer === "auto" ? null : desired.computer;
     changes.push(`computer ${computer} → ${desired.computer}`);
   }
-  // The file is the confirmation the server asks for to leave a bot on Auto on this computer.
-  if ((patch.computer !== undefined || patch.approvalMode !== undefined) && (desired.computer ?? computer) === "local" && (desired.approval ?? approval) === "auto") {
-    patch.acknowledgeLocalAuto = true;
-  }
   if (desired.cwd && echo.cwd !== desired.cwd) { patch.cwd = desired.cwd; changes.push(`folder ${echo.cwd ?? "default"} → ${desired.cwd}`); }
   if (desired.browser) {
     if ((echo.browser !== false) !== desired.browser.enabled) { patch.browser = desired.browser.enabled; changes.push(`browser ${desired.browser.enabled ? "on" : "off"}`); }
@@ -212,7 +208,7 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
       created.add(key(desired.name));
       if (!options.apply) continue;
       const made = await write("/api/bots", { method: "POST", body: JSON.stringify({
-        useDefaults: false, ...(desired.computer ? {} : { settings: botMadeDefaults((await client.json<Rec>("/api/bot-defaults")).defaults) }),
+        useDefaults: false, ...(desired.computer ? {} : { settings: botMadeDefaults((await client.json<Rec>("/api/bot-defaults")).defaults, undefined) }),
         name: desired.name, ...(desired.title !== undefined ? { title: desired.title } : {}),
         ...(desired.description !== undefined ? { description: desired.description } : {}), ...(teamOf(desired) ? { section: teamOf(desired) } : {}),
         ...(desired.model ? { modelSelection: { ...desired.model, ...(desired.effort ? { effort: desired.effort } : {}) }, requireAvailableModel: true } : {}),

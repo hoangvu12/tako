@@ -116,6 +116,7 @@ describe("a bot on one of the person's own computers", () => {
       await pc.use();
     }
     expect(pc.troubles).toEqual(["chat: Studio PC offline", "chat: Studio PC locked"]);
+    pc.computers.close(TURN);
     pc.computers.open(TURN, "pc");
     await pc.use();
     expect(pc.troubles).toHaveLength(3);

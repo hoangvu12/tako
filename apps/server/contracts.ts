@@ -194,8 +194,6 @@ export interface SendTurnInput {
   ownMcpNames?: readonly string[];
   /** The person's Claude Code servers that `custom` holds under another name: theirs, then the one in `custom`. */
   claudeMcpNames?: ReadonlyArray<readonly [string, string]>;
-  /** The person's own Claude Code folder (`~/.claude`): the turn also follows its CLAUDE.md, and its settings.json's hooks,
-   * attribution, deny and ask rules and env, never what could change its account or model, and what could approve an action only with `ownEngineSetup`. */
   claudeUserSetupDir?: string;
   ownEngineSetup?: boolean;
   ownSkills?: { folders: readonly string[]; linkedIn: string };
@@ -302,7 +300,7 @@ export interface ProviderAdapter {
   sendTurn(input: SendTurnInput): Promise<TurnStartResult>;
   /** A chat-completions engine's one streamed request, for another chat engine's turn to fall back to. */
   chatCompletion?: ChatCompletion;
-  interruptTurn(threadId: ThreadId, turnId?: TurnId): Promise<void>;
+  interruptTurn(threadId: ThreadId, turnId?: TurnId, reason?: "reply-sent"): Promise<void>;
   /** A subagent or command the engine runs in the background is still running, and its end wakes the turn. Absent when
    * the engine never holds a turn for background work. */
   backgroundRunning?(threadId: ThreadId): boolean;

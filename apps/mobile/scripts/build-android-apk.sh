@@ -63,7 +63,7 @@ trap 'rm -rf "$work"' EXIT
 aligned="$work/aligned.apk"
 "${build_tools}zipalign" -f -p 4 "$built" "$aligned"
 "${build_tools}apksigner" sign --ks "$keystore" --ks-key-alias "$TAKO_ANDROID_KEY_ALIAS" \
-  --ks-pass env:TAKO_ANDROID_KEYSTORE_PASSWORD --key-pass env:TAKO_ANDROID_KEY_PASSWORD --out "$apk" "$aligned"
+  --ks-pass env:TAKO_ANDROID_KEYSTORE_PASSWORD --key-pass env:TAKO_ANDROID_KEY_PASSWORD --v1-signing-enabled false --out "$apk" "$aligned"
 "${build_tools}apksigner" verify --verbose "$apk" | grep -E "^Verifies|v[0-9].*scheme"
 echo "sha256: $(shasum -a 256 "$apk" | cut -d' ' -f1)"
 echo "$apk"

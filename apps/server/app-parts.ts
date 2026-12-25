@@ -48,7 +48,7 @@ export function parsePartsManifest(value: unknown): PartsManifest {
   return { v: 1, parts: manifest.parts.map((part) => ({ ...part })) };
 }
 
-/** The manifest the packaged app ships, or null in a source checkout or a build that bundles everything. */
+/** The manifest the packaged app ships, or null in a source checkout or a build without parts. */
 export function readPartsManifest(env: NodeJS.ProcessEnv = process.env): PartsManifest | null {
   const resources = env.TAKO_RESOURCES_PATH;
   if (!resources) return null;

@@ -6,6 +6,7 @@ import type { Design } from "../../../../packages/shared/design/design.ts";
 import type { DesignPictureFormat } from "../../../../packages/shared/design/export.ts";
 import { designOf, type SampleNode } from "../../../../packages/shared/design-drawing/testing/samples.ts";
 import { decodePng, type DecodedPng } from "../../../../scripts/testing/png.ts";
+import { chromeHost } from "../../browser/chrome/resolve.ts";
 import { runBlock } from "../block.ts";
 import { filesFolder } from "../kept-files.ts";
 import { createExporter, type ExportOrder } from "./exporter.ts";
@@ -128,9 +129,15 @@ describe("a Design exported as pictures", () => {
   });
 
   it("says what to do when there is no browser to print a PDF with, or it doesn't start, and leaves no file of it", async () => {
-    const madeWith = async (browser: string | null) => (await exported(named("One"), { format: "pdf", scale: 1 }, () => true, createExporter(dir, () => browser))).made;
-    expect(await madeWith(null)).toEqual({ problem: expect.stringContaining("Install Google Chrome there") });
-    expect(await madeWith(join(root, "no-such-browser"))).toEqual({ problem: expect.stringContaining("The browser that prints a PDF didn't start.") });
+    const oneScreen = named("One");
+    const snap = "/snap/bin/chromium", chrome = join(root, "no-such-browser");
+    const madeWith = async (installed: string[], named?: string) => {
+      const computer = { ...chromeHost({ dataDir: root, platform: "linux", arch: "x64", env: { AGENT_BROWSER_EXECUTABLE_PATH: named } }), list: () => [], exists: (path: string) => installed.includes(path) };
+      return (await exported(oneScreen, { format: "pdf", scale: 1 }, () => true, createExporter(dir, () => computer))).made;
+    };
+    expect(await madeWith([])).toEqual({ problem: "A PDF is printed with a browser, and the computer this bot runs on has none that Tako can use. Install Google Chrome there, then export again." });
+    expect(await madeWith([snap])).toEqual({ problem: "A PDF is printed with a browser, and the computer this bot runs on has none that Tako can use. The Chromium there is a Snap, which can't open Tako's files. Install Google Chrome there, then export again." });
+    expect(await madeWith([snap, chrome], chrome)).toEqual({ problem: expect.stringContaining("The browser that prints a PDF didn't start.") });
     expect(readdirSync(join(root, "tmp", "design-exports"))).toEqual([]);
   });
 });

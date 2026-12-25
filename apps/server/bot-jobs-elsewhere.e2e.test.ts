@@ -194,6 +194,11 @@ const allowThreadThere = async (bot: ScriptedBot) => {
   expect((await bots.api(bot.server, "POST", `threads/${bot.threadId}/respond`, { requestId: await asked(), behavior: "allow" })).status).toBe(200);
 };
 
+const tookInResult = async (bot: ScriptedBot, title: string) => {
+  await soon(async () => (await bots.messages(bot.server, bot.threadId)).some((row) => row.text?.startsWith(`#${title} on `) && row.text.includes(" finished"))).toEqual(true);
+  await bots.settled(bot);
+};
+
 it.concurrent("keeps a bot's full access two devices away, there and back here, also where an earlier thread of its own had to ask", async () => {
   const desk = await bots.bot(here, "Trip Desk", "ask");
   bots.script(desk,
@@ -206,6 +211,7 @@ it.concurrent("keeps a bot's full access two devices away, there and back here, 
   await bots.say(desk, "TRIP-FIRST");
   await allowThreadThere(desk);
   await soon(() => bots.levels("trip-low")).toEqual(["default"]);
+  await tookInResult(desk, "Low");
   await setLevel(desk, "full");
   await bots.say(desk, "TRIP-GO");
 
@@ -513,6 +519,7 @@ it("wakes a bot's thread there with its subagent's result once the bot's own dev
     { key: "late-read", match: ["There are forty."], reply: "Noted." }, { key: "late-results", match: [" finished"], repeat: true, reply: "Noted." });
   await bots.say(desk, "LATE-FIRST");
   await soon(() => bots.levels("late-map")).toEqual(["bypassPermissions"]);
+  await tookInResult(desk, "Map");
   await setLevel(desk, "ask");
   await bots.say(desk, "LATE-GO");
   await allowThreadThere(desk);

@@ -7,7 +7,7 @@ import { statusActivity } from "@/lib/activity-runs";
 import { resetTime } from "@/lib/limit-resets";
 import { providerName } from "@/lib/simple-model-menu";
 import { useOtherDevice } from "@/lib/other-device";
-import { openPlaceAction, placeRowViewFor, usePlaceSeat, useWorksOnInline } from "@/lib/place-view";
+import { openPlaceAction, placeRowViewFor, usePlaceSeat } from "@/lib/place-view";
 import { useStore, type InstanceInfo, type Message, type ModelSelection } from "@/state/store";
 import { failedTurnCause } from "../../../../packages/shared/failed-turn";
 import { failurePlan, type FailureAction } from "../../../../packages/shared/failure-plan";
@@ -113,7 +113,6 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   const lead = mostActionable(items);
   const tool = lead?.message.tool;
   const leadBotId = lead?.bot?.id ?? ownBotId;
-  const worksOn = useWorksOnInline(lead?.bot?.computer);
   const resume = useLimitResetContinue(leadBotId, threadId, lead?.kind === "usage_limit" ? tool?.limitResetsAt : undefined);
   const signInNotice = notices.find((m) => m.tool?.setup === true || m.tool?.signIn === true);
   const close = () => {
@@ -211,7 +210,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
     if (retry) setTimeout(retry, 0);
   } : null;
   if (lead.kind === "place" && tool.place && leadBotId) {
-    const view = placeRowViewFor(tool.place, seat, worksOn);
+    const view = placeRowViewFor(tool.place, seat);
     detail = currentFailureWords(view.line);
     const id = view.action?.id;
     if (id === "try-again") { if (retry) actions.push({ label: t("failedReply.tryAgain"), onClick: retry }); }

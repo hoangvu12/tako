@@ -46,6 +46,7 @@ export function devicesText(devices: readonly WireDevice[], home: string | null)
 export function createDeviceToolRoutes(deps: {
   link: Pick<DeviceLink, "devices" | "call">;
   home(): string | null;
+  refusal(deviceId: string): string | null;
   ask(request: AskFirstRequest): Promise<AskFirstOutcome>;
   secretsFor(command: string): Promise<{ error: string } | { secrets: CommandSecrets }>;
 }): RouteHandler {
@@ -61,6 +62,8 @@ export function createDeviceToolRoutes(deps: {
     if (plainPlaceholder(command)) return json(res, 400, { error: PLAIN_PLACEHOLDER_REFUSAL });
     const device = onlineDevice(deps.link, wanted);
     if (device instanceof DeviceLinkError) return json(res, device.status, { error: device.message });
+    const refused = deps.refusal(device.id);
+    if (refused) return json(res, 403, { error: refused });
     if (await deps.ask({ tool: RUN_COMMAND_TOOL, subject: device.name, change: command }) === "deny") {
       return json(res, 403, { error: `The person did not allow running this on ${device.name}, so it did not run.` });
     }

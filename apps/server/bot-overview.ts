@@ -2,6 +2,7 @@ import type { BotRecord } from "./store.ts";
 import type { Routine } from "./routines.ts";
 import type { RoutineRequestSchedule } from "../../packages/shared/routine-request.ts";
 import { approvalModeFor } from "../../packages/shared/approval-mode.ts";
+import { hasOwnBrowser, onlyComputer } from "../../packages/shared/computers.ts";
 import { cronScheduleLabel } from "../../packages/shared/cron-label.ts";
 
 export interface BotOverview {
@@ -178,20 +179,8 @@ export function grantsSummary(connectorTools: BotRecord["connectorTools"]): BotO
 }
 
 function computerReach(computer: BotRecord["computer"]): string | null {
-  switch (computer) {
-    case "cloud":
-      return "Computer preference: cloud computer.";
-    case "vm":
-      return "Computer preference: Local VM.";
-    case "local":
-      return "Computer preference: this computer.";
-    case "browser":
-      return "Computer preference: browser only.";
-    case "off":
-      return null;
-    default:
-      return "Computer preference: Auto; availability is checked when a task starts.";
-  }
+  if (computer === "off") return null;
+  return onlyComputer(computer) ? "Uses one computer only." : "May use all of the person's computers.";
 }
 
 function reachesLines(facts: OverviewFacts): string[] {
@@ -206,7 +195,7 @@ function reachesLines(facts: OverviewFacts): string[] {
   } else if (couldUseApps(facts) && !apps.authoritative) {
     lines.push("Connected apps could not be checked.");
   }
-  if (facts.browserEnabled && facts.engine?.browserMcp && facts.bot.browser !== false && facts.bot.computer !== "off") lines.push("Has the built-in browser.");
+  if (facts.browserEnabled && facts.engine?.browserMcp && hasOwnBrowser(facts.bot)) lines.push("Has the built-in browser.");
   const peers = facts.sectionPeers;
   if (facts.engine?.agentsMcp && peers > 0 && facts.bot.peers?.length !== 0) {
     lines.push(Array.isArray(facts.bot.peers)

@@ -16,7 +16,7 @@ import { claudeAuthStatus, type ClaudeAuthStatus } from "./claude-auth-status.ts
 import { claudeLoginRenewed, claudeRefusalIsSignOut, enterClaudeRenewal, killClaudeTree } from "./claude-stored-login.ts";
 import { projectMcpServers } from "./claude-project-mcp.ts";
 import { claudeOwnSetupFolder } from "./claude-own-setup.ts";
-import { botSettingsFor, compactionSettingsFor, nodeHook, userInstructionsFor, userSettingsFor, withBotSettings } from "./claude-bot-settings.ts";
+import { botSettingsFor, compactionSettingsFor, nodeHook, userInstructionsFor, userSettingsFor, withBotSettings, withoutTakoEnv } from "./claude-bot-settings.ts";
 import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
 import { claudeCommands, claudeTasksFolder } from "./claude-commands.ts"; import { createEngineCommands } from "./engine-commands.ts";
 import { claudeAuthFailure, claudeAuthRecovery } from "./claude-auth-recovery.ts";
@@ -416,9 +416,9 @@ export function hookTokenFile(threadId: string, botId?: string): string {
 /** Hooks for the private --settings file. Claude Code runs each command with the event JSON on
  * stdin and applies any hookSpecificOutput it prints. */
 export function claudeHookSettings(helperPath: string, platform: NodeJS.Platform = process.platform): Record<string, unknown> {
-  const hook = { type: "command", ...nodeHook(helperPath, [], platform), timeout: 5 };
+  const hook = { type: "command", ...nodeHook(helperPath, platform), timeout: 5 };
   const entry = [{ matcher: "", hooks: [hook] }];
-  return { PreToolUse: [{ matcher: "Bash", hooks: [hook] }], PostToolUse: entry, PostToolUseFailure: entry, PreCompact: entry, SessionStart: entry, Stop: entry };
+  return { PreToolUse: [{ matcher: "Bash", hooks: [hook] }], PostToolUse: entry, PostToolUseFailure: entry, PreCompact: entry, SessionStart: [{ matcher: "compact", hooks: [hook] }], Stop: entry };
 }
 
 export function createAskBroker(opts: {
@@ -882,6 +882,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const replaysUserMessages = cliVersion === null || versionAtLeast(cliVersion, CLAUDE_REPLAY_FLOOR);
       if (replaysUserMessages) args.push("--replay-user-messages");
       const isolated = !inheritsUserConfig(turnEnvironment);
+      // Never for a guest: a hook is a command.
+      const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
+      const userSettings = userSetupDir ? await userSettingsFor(userSetupDir, config.cli, turnEnvironment, turn.claudeMcpNames) : {};
       const disallowed = [...(config.disallowedTools ?? []), ...unusableBuiltIns({ isolated, listsTools: config.tools !== undefined, guest: Boolean(turn.guestConfined) })];
       if (disallowed.length) args.push("--disallowedTools", disallowed.join(","));
       if (turn.toolScope !== undefined && (!isolated || cliVersion === null || !claudeCliSupports(cliVersion, "--strict-mcp-config"))) {
@@ -1020,8 +1023,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (hooks) own.hooks = claudeHookSettings(HOOK_HELPER_PATH);
       const skillsOff = (turn.projectSkills ?? []).filter((skill) => !skill.on).map((skill) => skill.name);
       if (skillsOff.length) own.skillOverrides = Object.fromEntries(skillsOff.map((name) => [name, "off"]));
-      // Never for a guest: a hook is a command.
-      const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
       const ownSetupFolder = userSetupDir && turn.ownEngineSetup ? claudeOwnSetupFolder(userSetupDir, DATA_DIR) : undefined;
       if (turn.guestConfined) own.permissions = GUEST_CLAUDE_PERMISSIONS;
       else {
@@ -1039,7 +1040,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (userSetupDir && process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
       const userInstructions = userSetupDir ? userInstructionsFor(userSetupDir) : null;
       const botSettings = withBotSettings(isolated ? compactionSettingsFor(resolveClaudeConfigDir(undefined, env)) : {},
-        turn.guestConfined ? {} : withBotSettings(userSetupDir ? userSettingsFor(userSetupDir, env, turn.claudeMcpNames, turn.ownEngineSetup) : {}, botSettingsFor(turn.botSettingsFile, cwd, env)));
+        turn.guestConfined ? {} : withBotSettings(withoutTakoEnv(userSettings, env), botSettingsFor(turn.botSettingsFile, cwd, env)));
       const settings = withBotSettings(botSettings, own);
       const authSettingsPath = mcpConfigPath && Object.keys(settings).length
         ? join(dirname(mcpConfigPath), "auth-settings.json") : null;
@@ -1198,6 +1199,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         throw error;
       }
       renewal.track(child);
+      appendNative(threadId, { dir: "out", source: "claude.session", msg: { open: sessionId ? "resumed" : "new" } });
       if (turn.guestConfined) warmContracts.delete(threadId);
       else {
         warmContracts.set(threadId, {

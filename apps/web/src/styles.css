@@ -16,6 +16,12 @@
     @slot;
   }
 }
+/* Use these instead of Tailwind's `group-has-*`: that selector ends in `*`, and Chrome (159) then restyles the whole page
+   whenever a row or the focus changes. */
+@custom-variant group-focus-seen (:where(.group):has(:focus-visible) &);
+@custom-variant section-focus-seen (:where(.group\/section):has(:focus-visible) &);
+@custom-variant job-focus-seen (:where(.group\/job):has(:focus-visible) &);
+@custom-variant dock-pill-active (:where(.group\/dock):has(.composer-pill:is(:hover, :focus-within)) &);
 /* Small controls keep their look on a touch screen but take a press 44px across around their centre (WCAG 2.5.5): the
    composer's round buttons, an attachment's remove and retry, and the copy and full-screen keys on code and tables.
    Only a control not placed by a utility is made `relative`; base is the lowest layer, so `absolute` still wins. */

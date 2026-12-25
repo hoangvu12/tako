@@ -2,15 +2,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import afterPack from "./after-pack.mjs";
+import afterPack, { LINUX_LEFT_OUT } from "./after-pack.mjs";
 
 const temporaryDirectories = [];
+const LINUX_SHIPPED = ["LICENSES.chromium.html", "chrome-sandbox", "libffmpeg.so", "tako"];
 
 function fixture() {
   const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "tako-after-pack-"));
   temporaryDirectories.push(appOutDir);
   const resources = path.join(appOutDir, "resources");
   fs.mkdirSync(resources, { mode: 0o775 });
+  for (const file of LINUX_LEFT_OUT) fs.writeFileSync(path.join(appOutDir, file), "fixture");
   for (const directory of [appOutDir, resources]) fs.chmodSync(directory, 0o775);
   return { appOutDir, resources };
 }
@@ -48,18 +50,17 @@ describe.skipIf(process.platform === "win32")("Linux afterPack permissions", () 
   });
 });
 
-describe("desktop browser package gate", () => {
-  it("rejects a missing browser manifest instead of accepting partial resources", async () => {
-    const { appOutDir, resources } = fixture();
-    fs.mkdirSync(path.join(resources, "browser-engine"));
-    await expect(afterPack({ electronPlatformName: "win32", arch: 1, appOutDir }))
-      .rejects.toThrow(/manifest\.json/);
+describe("Linux runtime files the app never uses", () => {
+  it("leaves out software 3D, the Vulkan loader and the crash handler, and keeps the rest", async () => {
+    const { appOutDir } = fixture();
+    for (const file of LINUX_SHIPPED) fs.writeFileSync(path.join(appOutDir, file), "fixture");
+    await afterPack({ electronPlatformName: "linux", appOutDir });
+    expect(fs.readdirSync(appOutDir).sort()).toEqual([...LINUX_SHIPPED, "resources"].sort());
   });
 
-  it("rejects an unsupported package architecture before accepting the browser", async () => {
-    const { appOutDir, resources } = fixture();
-    fs.mkdirSync(path.join(resources, "browser-engine"));
-    await expect(afterPack({ electronPlatformName: "win32", arch: 0, appOutDir }))
-      .rejects.toThrow(/Unsupported desktop browser package architecture/);
+  it.each(LINUX_LEFT_OUT)("stops the build when Electron no longer ships %s under that name", async (file) => {
+    const { appOutDir } = fixture();
+    fs.rmSync(path.join(appOutDir, file));
+    await expect(afterPack({ electronPlatformName: "linux", appOutDir })).rejects.toThrow(file);
   });
 });

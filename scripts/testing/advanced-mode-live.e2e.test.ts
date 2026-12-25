@@ -50,7 +50,7 @@ if (!enabled) console.log("skipping the advanced mode live turn: set TAKO_UI_E2E
       void request("Page.screencastFrameAck", { sessionId: params.sessionId }).catch(() => undefined);
     });
     await request("Page.addScriptToEvaluateOnNewDocument", { source: `try { for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); localStorage.setItem("tako-skin-grok", "1"); localStorage.setItem("tako-skin", ${JSON.stringify(skin)}); } catch {}` });
-    await request("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 1, mobile: width < 500 });
+    await request("Emulation.setDeviceMetricsOverride", { width, height: 600, deviceScaleFactor: 1, mobile: width < 500 });
     await request("Page.navigate", { url: preview.previewUrl });
     await expect.poll(() => evaluate(`Boolean(document.querySelector('textarea[aria-label="Message Pepper"]'))`).catch(() => false), { timeout: 120_000 }).toBe(true);
     await evaluate(`document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 1200)))`);

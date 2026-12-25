@@ -5,6 +5,7 @@ import { normalizeConnectorScopes } from "../../../packages/shared/connector-sco
 import { normalizeOutboundPolicy, reviewsEmail } from "../../../packages/shared/outbound.ts";
 import { parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { apartThread, isTakoColor, LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE, type LimitMode, type ThreadsUse, type WireBot } from "../../../packages/shared/wire.ts";
+import { allowsMoreComputers, onlyComputer } from "../../../packages/shared/computers.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import type { BrowserLive } from "../browser-live.ts";
@@ -21,16 +22,19 @@ import { recordProfileChange } from "../profile-versions.ts";
 import { SETTINGS_ALLOW_KEY } from "../../../packages/shared/settings-change.ts";
 import { ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS } from "./bot-settings.ts";
 import { fromBrowser, madeByPerson, pressedByPerson, clientBotPatchViolation } from "../request-auth.ts"; import { defaultBotPatchRefusal } from "../default-bot.ts";
-import type { RoutineManager } from "../routines.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import { parseConnectorTools } from "../connector-tools.ts";
+import type { ChatOnDevice } from "../computers/device-computers.ts";
 import { sectionKey, type BotRecord, type Store, type TaskRecord } from "../store.ts";
 import * as vps from "../vps-computer.ts";
 import { vpsSshAliasForBot } from "../vps-hosts.ts";
+import { destinationOf } from "../surface.ts";
 import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
 import type { ModelSelectionCheck } from "./bots-create.ts";
 import { parseBackups } from "../own-models.ts";
 import { PASS, type RouteHandler } from "./table.ts";
+
+const ONLY_PERSON_ALLOWS_MORE_COMPUTERS = "Only the person lets a bot use more computers: in its settings, or on the card a bot asks with.";
 
 export interface BotPatchRouteDeps {
   store: Store;
@@ -41,7 +45,6 @@ export interface BotPatchRouteDeps {
   browserLive: Pick<BrowserLive, "closeForBot">;
   cacheKeepWarm: Pick<CacheKeepWarm, "refresh">;
   supportsApprovalMode: ReturnType<typeof createApprovalModeSupport>;
-  routines(): RoutineManager | null;
   activeVpsThreads: { has(botId: string): boolean };
   maxWorkspaceBots: number;
   desktopManaged: boolean;
@@ -52,7 +55,8 @@ export interface BotPatchRouteDeps {
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: ModelSelection): boolean;
   currentBrowserSession(botId: string, profile: string | undefined): string;
-  interruptAllDirectThreads(botId: string): Promise<void>;
+  stopOnDevices(which: (chat: ChatOnDevice) => boolean): Promise<void>;
+  nameOfComputer(id: string): string | undefined;
   assertTeamComputerChangeIdle(before: BotRecord, after: BotRecord): void | Promise<void>;
   forgetTemporaryBrowser(botId: string): Promise<void>;
   mainThreadTasks(botId: string): readonly TaskRecord[];
@@ -63,13 +67,12 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
     store, cfg, registry, sessions, browserRuntime, browserLive, cacheKeepWarm, supportsApprovalMode, activeVpsThreads,
     maxWorkspaceBots: MAX_WORKSPACE_BOTS,
     wireBot, storedAvatarExists, requestedTaskBot, threadBusy,
-    checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, interruptAllDirectThreads,
+    checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, stopOnDevices, nameOfComputer,
     assertTeamComputerChangeIdle, forgetTemporaryBrowser,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
   return async ({ req, res, path, method, auth, json, readBody }) => {
     let m: RegExpMatchArray | null = null;
-    const routines = deps.routines();
     const requirePinnedClientThread = pinnedClientThread(auth, req);
     m = path.match(/^\/api\/bots\/([\w-]+)$/);
     if (m && method === "PATCH") {
@@ -168,18 +171,16 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       let requestedComputer = existingBot?.computer;
       if (computerSpecified) {
         if (body.computer === null) {
-          // Clients send null for Auto; the durable field is then absent.
           requestedComputer = undefined;
           patch.computer = undefined;
-        } else if (
-          typeof body.computer === "string" &&
-          ["cloud", "vm", "local", "browser", "off"].includes(body.computer)
-        ) {
+        } else if (typeof body.computer === "string" && (body.computer === "off" || onlyComputer(body.computer))) {
+          if (body.computer !== "off" && !nameOfComputer(body.computer)) return json(res, 400, { error: "That computer isn't connected any more. Choose another one." });
           requestedComputer = body.computer;
           patch.computer = body.computer;
         } else {
-          return json(res, 400, { error: "computer must be null (Auto), cloud, vm, local, browser, or off" });
+          return json(res, 400, { error: "computer must be null (all computers), off, or the id of one of your devices or computers" });
         }
+        if (allowsMoreComputers(existingBot?.computer, requestedComputer) && !pressedByPerson(auth, req, deps.desktopManaged)) return json(res, 403, { error: ONLY_PERSON_ALLOWS_MORE_COMPUTERS });
       }
       if (normalizedSelection) Object.assign(patch, { modelSelection: normalizedSelection, modelChosen: true });
       // null/"" clears; the id is not checked against the transcript.
@@ -491,19 +492,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           return json(res, 400, { error: "Every thread's provider must support this approval level" });
         }
       }
-      // Auto on this Mac hands a bot the user's real session: only the desktop's warning dialog sends
-      // acknowledgeLocalAuto, so a bot curling the loopback API is refused.
-      const wantsComputer = computerSpecified ? requestedComputer : existingBot?.computer;
-      const wantsAuto = requestedApprovalMode === "auto";
-      const alreadyGranted =
-        existingBot?.computer === "local" && approvalModeFor(existingBot) === "auto" &&
-        (body.applyToAllThreads !== true || store.tasks(existingBot.id).every((task) =>
-          approvalModeFor(store.projectBotForTask(existingBot.id, task.threadId) ?? {}) === "auto"));
-      if (wantsComputer === "local" && wantsAuto === true && !alreadyGranted && body.acknowledgeLocalAuto !== true) {
-        return json(res, 400, {
-          error: "Auto mode on this computer requires confirming the warning first (acknowledgeLocalAuto)",
-        });
-      }
       if (body.approvePeerComms !== undefined) {
         if (typeof body.approvePeerComms !== "boolean") {
           return json(res, 400, { error: "approvePeerComms must be true or false" });
@@ -541,10 +529,9 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (body.alwaysAllow.includes(SETTINGS_ALLOW_KEY) && !existingBot?.alwaysAllow?.includes(SETTINGS_ALLOW_KEY) && !pressedByPerson(auth, req, deps.desktopManaged)) return json(res, 403, { error: ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS });
         patch.alwaysAllow = [...new Set(body.alwaysAllow as string[])].slice(0, 200);
       }
-      if (existingBot?.computer === "local" && computerSpecified && requestedComputer !== "local") {
-        await interruptAllDirectThreads(existingBot.id);
-        const routine = routines!.activeBotRunForBot(existingBot.id);
-        if (routine) await routines!.cancelRun(routine.id);
+      if (existingBot && requestedComputer !== undefined && destinationOf(requestedComputer) !== undefined) {
+        const askedInThread = auth.kind === "loopback" ? auth.askedInThread : undefined;
+        await stopOnDevices((chat) => chat.worksThere && chat.botId === existingBot.id && chat.deviceId !== requestedComputer && chat.threadId !== askedInThread);
       }
       const chiefMovedSections =
         Boolean(existingBot?.chiefOfStaff) &&
@@ -605,7 +592,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (!bot) return json(res, 404, { error: "no such bot" });
       if (body.applyToAllThreads === true && requestedApprovalMode !== "custom") store.setAllThreadApprovalMode(bot.id, requestedApprovalMode);
       if (body.cacheKeepWarm !== undefined) cacheKeepWarm.refresh();
-      if (computerSpecified && requestedComputer !== undefined) store.clearAutoSurfacePins(m[1], requestedComputer);
+      if (computerSpecified && requestedComputer !== undefined) store.clearAutoSurfacePins(m[1], destinationOf(requestedComputer));
       if (normalizedSelection && movedTask) store.patchTask(bot.id, movedTask.threadId, { modelSelection: undefined, modelChosen: undefined });
       if (existingBot && (bot.browserProfile !== beforeBrowserProfile || bot.browser !== beforeBrowserEnabled)) {
         browserLive.closeForBot(bot.id);

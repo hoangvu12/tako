@@ -156,6 +156,7 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        aria-owns={open ? menuId : undefined}
         disabled={disabled}
         onClick={() => (open ? close(false) : openMenu())}
         onKeyDown={(event) => {

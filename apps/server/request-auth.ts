@@ -20,18 +20,20 @@ export type RequestAuth =
     kind: "loopback"; scopes: readonly Scope[]; trust?: "service";
     /** Set only on the verified companion-token path: the sidecar's id for the phone that authenticated. */
     companionDevice?: string;
-    relayedPerson?: true;
+    fromPerson?: true;
+    askedInThread?: string;
   }
   | { kind: "session"; session: SessionRecord; via: "bearer" | "cookie" | "ticket"; scopes: readonly Scope[] };
 
 export const LINK_PERSON_HEADER = "x-tako-link-person";
 
-/** A bot's shell is a loopback caller too on a headless server, so only a paired session, the desktop app, or the person on
- * another of their devices proves a person. */
+/** A bot's shell is a loopback caller too on a headless server, so only a paired session, the desktop app, the person on
+ * another of their devices, or their yes on a card proves a person. */
 export function madeByPerson(auth: RequestAuth, desktopManaged: boolean): boolean {
-  return auth.kind === "session" || desktopManaged || (auth.kind === "loopback" && auth.relayedPerson === true);
+  return auth.kind === "session" || desktopManaged || (auth.kind === "loopback" && auth.fromPerson === true);
 }
 
+export const allowedByPerson = (auth: RequestAuth): RequestAuth => (auth.kind === "loopback" ? { ...auth, fromPerson: true } : auth);
 export const pressedByPerson = (auth: RequestAuth, req: IncomingMessage, desktopManaged: boolean): boolean => madeByPerson(auth, desktopManaged) || fromBrowser(req);
 
 export interface RequestAuthResult {
@@ -579,8 +581,8 @@ function sharedServerLoopback(req: IncomingMessage, method: string, path: string
 }
 
 function ownerLoopback(req: IncomingMessage, options: ResolveOptions): RequestAuthResult {
-  const relayedPerson = options.linkPersonToken !== undefined && secureTokenMatch(headerValue(req.headers[LINK_PERSON_HEADER]), options.linkPersonToken);
-  return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES, ...(relayedPerson ? { relayedPerson: true as const } : {}) }, status: 401, error: "" };
+  const fromPerson = options.linkPersonToken !== undefined && secureTokenMatch(headerValue(req.headers[LINK_PERSON_HEADER]), options.linkPersonToken);
+  return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES, ...(fromPerson ? { fromPerson: true as const } : {}) }, status: 401, error: "" };
 }
 
 export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions): RequestAuthResult {

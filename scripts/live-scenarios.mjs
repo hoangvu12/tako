@@ -107,27 +107,26 @@ export function analyzeNative(lines, since) {
   }));
 }
 
-/** The same numbers from a Claude Code native log: each turn starts where a person's message goes in. `cold` turns
- * started a new engine (its SessionStart hook ran) and `closes` lists why warm engines were closed. */
 export function analyzeClaude(lines, since) {
   const turns = [];
-  let turn = null;
+  let turn = null, opened = false;
   const open = new Map();
   for (const line of lines) {
     let row; try { row = JSON.parse(line); } catch { continue; }
     const at = Date.parse(row.at ?? "");
     if (!Number.isFinite(at) || at < since) continue;
     const msg = row.msg ?? {};
-    if (row.source === "claude.session" && msg.close) { (turn ?? { closes: [] }).closes?.push(msg.close); continue; }
+    if (row.source === "claude.session" && msg.open) { opened = true; continue; }
+    if (row.source === "claude.session" && msg.close) { (turn ?? { warmCloseReasons: [] }).warmCloseReasons?.push(msg.close); continue; }
     if (row.source !== "claude.sdk.message") continue;
     const content = Array.isArray(msg.message?.content) ? msg.message.content : [];
     if (row.dir === "out" && msg.type === "user" && !content.some((part) => part.type === "tool_result")) {
-      turn = { startAt: at, cold: false, initAt: null, firstTokenAt: null, firstTextAt: null, endAt: null, tools: [], closes: [] };
+      turn = { startAt: at, startedNewEngine: opened, initAt: null, firstTokenAt: null, firstTextAt: null, endAt: null, tools: [], warmCloseReasons: [] };
       turns.push(turn);
+      opened = false;
       continue;
     }
     if (!turn) continue;
-    if (msg.type === "system" && msg.subtype === "hook_started" && msg.hook_event === "SessionStart") turn.cold = true;
     if (msg.type === "system" && msg.subtype === "init") turn.initAt ??= at;
     if (msg.type === "stream_event" && msg.event?.type === "message_start") turn.firstTokenAt ??= at;
     for (const part of content) {
@@ -142,7 +141,7 @@ export function analyzeClaude(lines, since) {
     if (msg.type === "result") turn.endAt ??= at;
   }
   return turns.map((one) => ({
-    cold: one.cold, closes: one.closes,
+    startedNewEngine: one.startedNewEngine, warmCloseReasons: one.warmCloseReasons,
     startToInitMs: one.initAt ? one.initAt - one.startAt : null,
     startToFirstTokenMs: one.firstTokenAt ? one.firstTokenAt - one.startAt : null,
     startToFirstTextMs: one.firstTextAt ? one.firstTextAt - one.startAt : null,
@@ -261,7 +260,7 @@ async function probeMessage(bot, index) {
   return {
     probe: "msg", label, bot: bot.name, engine: bot.modelSelection?.instanceId ?? null, status: sent.status, postMs: sent.ms,
     userOnStreamMs: user ? user.at - sentAt : null, firstReplyOnStreamMs: reply ? reply.at - sentAt : null, doneMs: done ? done.at - sentAt : null,
-    native: engine === "claude" && native ? { engineStartMs: native.startAt - sentAt, cold: native.cold, closes: native.closes, toInitMs: native.startToInitMs, toFirstTokenMs: native.startToFirstTokenMs }
+    native: engine === "claude" && native ? { engineStartMs: native.startAt - sentAt, startedNewEngine: native.startedNewEngine, warmCloseReasons: native.warmCloseReasons, toInitMs: native.startToInitMs, toFirstTokenMs: native.startToFirstTokenMs }
       : native ? { spawnMs: native.spawnAt - sentAt, spawnToTurnStartMs: native.spawnToStartMs, turnStartToTextMs: native.startToFirstTextMs } : null,
   };
 }

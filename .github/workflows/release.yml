@@ -251,6 +251,7 @@ jobs:
         id: packaged
         continue-on-error: true
         run: |
+          vp build --config vite.config.ts
           node scripts/clean-server-build.mjs
           node scripts/bundle-server.mjs
           node scripts/smoke-packaged-server.mjs
@@ -262,7 +263,6 @@ jobs:
       - name: build and pack
         working-directory: src
         run: |
-          vp build --config vite.config.ts
           node scripts/clean-server-build.mjs
           node scripts/bundle-server.mjs
           node --input-type=module -e "import { packCli } from './scripts/release-assets.ts'; console.log(packCli('release', process.argv[1]))" "${{ needs.prepare.outputs.version }}"
@@ -283,6 +283,15 @@ jobs:
             sleep 1
           done
           cat "$RUNNER_TEMP/server.log"; kill $pid 2>/dev/null || true; exit 1
+      - name: linked devices on the installed server
+        working-directory: src
+        env:
+          TAKO_TEST_SERVER_ENTRY: ${{ runner.temp }}/prefix/lib/node_modules/tako/dist-server/index.js
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_WORKERS: "4"
+        run: |
+          test -f "$TAKO_TEST_SERVER_ENTRY"
+          vp test run apps/server/{home,home-index,shared-settings,keys-on-home,bot-move-elsewhere}.e2e.test.ts --reporter=default --reporter=github-actions
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: linux-server
