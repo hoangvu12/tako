@@ -360,6 +360,11 @@ describe("tako's own credentials in text", () => {
     expect(out).toContain("tako://pair?m=«redacted");
     expect(out).toContain("&c=«redacted");
   });
+
+  it("masks the typed code in a phone's address link, and keeps the address", () => {
+    const out = redactSecretsInText("tako://pair?address=10.0.0.4%3A8799&code=482913&name=Mini");
+    expect(out).toBe("tako://pair?address=10.0.0.4%3A8799&code=«redacted 6 chars»&name=Mini");
+  });
 });
 
 describe("holdsCredential", () => {

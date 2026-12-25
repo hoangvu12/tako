@@ -88,9 +88,9 @@ const KEY_SUFFIX_ASSIGNMENT = /\b([A-Za-z][A-Za-z0-9_-]*[_-]key)s?(=)(["']?)([A-
 const SECRET_FLAG = /(--(?:token|password|passwd|api-key|apikey|secret|access-key|auth-token)(?:=|\s+))(["']?)(?!-)([A-Za-z0-9._~+/=-]+)\2/gi;
 /** `scheme://user:secret@host`, the password in a URL's userinfo. */
 const URL_USERINFO = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"]+:)([^\s/@'"«»]+)(@)/gi;
-/** A pairing link's `m` payload is the workspace grant in base64 and its `c` is the typed code: the address may stay. */
+/** A pairing link's `m` payload is the workspace grant in base64 and its `c` or `code` is the typed code: the address may stay. */
 const PAIR_LINK = /\btako:\/\/pair\?[^\s'"<>]*/gi;
-const PAIR_LINK_VALUE = /([?&#](?:m|c)=)([A-Za-z0-9_-]{4,})/gi;
+const PAIR_LINK_VALUE = /([?&#](?:m|c|code)=)([A-Za-z0-9_-]{4,})/gi;
 
 // A saved website password has no shape: it is known by value. The server
 // registers a scrubber for the values it holds, and every redaction below
