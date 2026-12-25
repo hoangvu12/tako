@@ -49,21 +49,22 @@ export function openCommandPalette() {
 }
 
 /** Grok Bot's search ranking, roughly: a name that starts with the query, then one with a word that does, then the query
- * anywhere in it, then its letters in order. Nothing that lacks them shows. */
-function matchRank(name: string, query: string): number {
+ * anywhere in it, then its letters in order. Nothing that lacks them shows. The words in `also` count only when whole. */
+function matchRank(name: string, query: string, also = ""): number {
   if (!query) return 0;
   const text = name.toLowerCase();
   if (text.startsWith(query)) return 0;
-  if (text.split(/[\s:._-]+/).some((word) => word.startsWith(query))) return 1;
-  if (text.includes(query)) return 2;
+  const all = also ? `${text} ${also.toLowerCase()}` : text;
+  if (all.split(/[\s:._-]+/).some((word) => word.startsWith(query))) return 1;
+  if (all.includes(query)) return 2;
   let at = 0;
   for (const letter of text) if (letter === query[at]) at++;
   return at === query.length ? 3 : -1;
 }
 
-function ranked<T>(items: readonly T[], name: (item: T) => string, query: string): T[] {
+function ranked<T>(items: readonly T[], name: (item: T) => string, query: string, also?: (item: T) => string | undefined): T[] {
   return items
-    .map((item, index) => ({ item, index, rank: matchRank(name(item), query) }))
+    .map((item, index) => ({ item, index, rank: matchRank(name(item), query, also?.(item)) }))
     .filter((entry) => entry.rank >= 0)
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .map((entry) => entry.item);
@@ -188,7 +189,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     ...(currentBot ? botPageCommands(currentBot.name).map(({ page, ...command }): Command => ({ ...command, run: () => openBotSettingsPage(dispatch, currentBot.id, page) })) : []),
   ];
   // With nothing typed: the bots, those with news first, then grok's short list; the rest wait for a query.
-  const shownCommands = q ? ranked(commands, (command) => (command.also ? `${command.name} ${command.also}` : command.name), q) : commands.filter((command) => IDLE_COMMANDS.has(command.id));
+  const shownCommands = q ? ranked(commands, (command) => command.name, q, (command) => command.also) : commands.filter((command) => IDLE_COMMANDS.has(command.id));
   // The sidebar's order, as ⌘1 to ⌘9 count it, so each row names the shortcut that opens it from anywhere.
   const liveBots = shortcutBots(state.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")));
   const slot = new Map(shortcutTargets(liveBots, shownBotIds(document.querySelector("[data-sidebar-root]")))
