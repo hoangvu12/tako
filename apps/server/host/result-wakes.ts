@@ -20,7 +20,6 @@ export interface ResultWakesDeps {
   keepForJobs(result: ThreadResult): boolean;
   chatToWake(parentThreadId: string, result: ThreadResult): string | undefined;
   busy(botId: string, threadId: string): boolean;
-  moreToCome(botId: string, threadId: string): boolean;
   steer(threadId: string, prompt: string): Promise<boolean>;
   steered(threadId: string, result: ThreadResult): void;
   queue(botId: string, threadId: string, result: ThreadResult): void;
@@ -45,18 +44,13 @@ export function createResultWakes(deps: ResultWakesDeps) {
       const threadId = deps.keepForJobs(result) ? undefined : deps.chatToWake(parentThreadId, result);
       if (!threadId) return result.accepted();
       const gathered = gathering.get(threadId);
-      if (!gathered && deps.busy(botId, threadId)) return void hand(botId, threadId, [result]);
-      const results = gathered ?? [];
-      results.push(result);
-      const handAll = () => {
-        gathering.delete(threadId);
-        void hand(botId, threadId, results);
-      };
-      if (![threadId, parentThreadId].some((chat) => deps.moreToCome(botId, chat))) return handAll();
-      if (gathered) return;
+      if (gathered) return void gathered.push(result);
+      if (deps.busy(botId, threadId)) return void hand(botId, threadId, [result]);
+      const results = [result];
       gathering.set(threadId, results);
       setTimeout(() => {
-        if (gathering.get(threadId) === results) handAll();
+        gathering.delete(threadId);
+        void hand(botId, threadId, results);
       }, GATHER_MS).unref?.();
     },
   };
