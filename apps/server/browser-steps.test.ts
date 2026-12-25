@@ -36,6 +36,9 @@ describe("what a step says it did", () => {
     expect(stepLabel("agent_browser_tab_switch", { tab: "t2" })).toBe('Switched to tab "t2"');
     expect(stepLabel("agent_browser_tab_close", {})).toBe("Closed the tab");
     expect(stepLabel("agent_browser_eval", { script: "document.cookie" })).toBe("Ran a script on the page");
+    expect(stepLabel("agent_browser_upload", { selector: "#cv", files: ["/home/sam/cv.pdf"] })).toBe('Uploaded "cv.pdf" to the element "#cv"');
+    expect(stepLabel("agent_browser_hover", { selector: "@e2" }, button)).toBe('Hovered over the "Start free trial" button');
+    expect(stepLabel("agent_browser_dialog", { accept: true })).toBe("Answered OK to the page's question");
     expect(stepLabel("agent_browser_close", {})).toBe("Closed the browser");
   });
 
@@ -205,6 +208,14 @@ describe("around every bot's browser call", () => {
     expect(readFileSync(evidence.imageFile("thread-1", record.generation, record.image!)!)).toEqual(daemon.picture);
     expect(daemon.commands.find((command) => command.action === "screenshot")).toMatchObject({ format: "jpeg", quality: 70 });
     expect(JSON.stringify(record)).not.toContain("hunter2");
+  });
+
+  it("records an upload, a hover and an answered page question like any other action", async () => {
+    const { evidence, run } = await setup({ record: true });
+    await run("upload", { selector: "#cv", files: ["/home/sam/cv.pdf"] });
+    await run("hover", { selector: "#menu" });
+    await run("dialog", { accept: false });
+    expect(evidence.list("thread-1").steps.map((step) => step.kind)).toEqual(["upload", "hover", "dialog"]);
   });
 
   it("takes no screenshot while a secret shows on the page, or once a person takes the browser", async () => {

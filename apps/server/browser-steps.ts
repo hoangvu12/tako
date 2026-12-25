@@ -1,5 +1,5 @@
 // before() and after() run inside the call's lane, so no other call clears its lists or moves its page between them.
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { readFileSync, unlinkSync } from "node:fs";
 
 import { redactSecretsInText, scrubHeldSecrets } from "../../packages/shared/redact.ts";
@@ -67,7 +67,7 @@ interface StepState {
   target: { selector: string; role?: string; name?: string; inFrame: boolean } | null;
 }
 
-const ACTIONS = new Set(["open", "click", "fill", "type", "press", "check", "uncheck", "select", "scroll", "back", "forward", "reload", "tab_new", "tab_switch", "tab_close", "eval", "close"]
+const ACTIONS = new Set(["open", "click", "fill", "type", "press", "check", "uncheck", "select", "scroll", "back", "forward", "reload", "tab_new", "tab_switch", "tab_close", "eval", "upload", "hover", "dialog", "close"]
   .map((name) => `agent_browser_${name}`));
 const REFS_RESET = new Set(["open", "tab_new", "tab_switch", "tab_close", "close"].map((name) => `agent_browser_${name}`));
 
@@ -251,6 +251,9 @@ export function stepLabel(tool: string, args: Record<string, unknown>, ref?: { r
     case "tab_switch": return `Switched to tab ${q(args.tab)}`;
     case "tab_close": return args.tab === undefined ? "Closed the tab" : `Closed tab ${q(args.tab)}`;
     case "eval": return "Ran a script on the page";
+    case "upload": return `Uploaded ${Array.isArray(args.files) && args.files.length ? args.files.slice(0, 3).map((file) => q(basename(String(file)))).join(", ") : "a file"} to ${element}`;
+    case "hover": return `Hovered over ${element}`;
+    case "dialog": return `Answered ${args.accept === true ? "OK" : "Cancel"} to the page's question`;
     case "close": return "Closed the browser";
     case "restart_browser": return "Restarted the browser";
     default: return `Used ${sanitizePageText(tool, 60)}`;
