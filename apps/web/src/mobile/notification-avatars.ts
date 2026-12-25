@@ -101,15 +101,15 @@ export async function drawNotificationAvatar(bot: AvatarBot): Promise<{ png: str
   return { png: canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, ""), missingPhoto: Boolean(avatarUrl) && !photo };
 }
 
-/** Keeps the bots' pictures where the system's notification code reads them while the app is closed, drawn again only
- * when a bot's look changes. */
-export function useNotificationAvatars(platform: MobilePlatform, bots: readonly AvatarBot[]): void {
+/** Keeps the bots' pictures where the system's notification code reads them while the app is closed, drawn again when a
+ * bot's look changes, or on the next connection when a photo could not be read. */
+export function useNotificationAvatars(platform: MobilePlatform, bots: readonly AvatarBot[], connected: boolean): void {
   const looks = bots.map(avatarLook).join("\n");
   const latest = useRef(bots);
   latest.current = bots;
   useEffect(() => {
     const cache = platform.cacheNotificationAvatars;
-    if (!cache || !looks) return;
+    if (!cache || !looks || !connected) return;
     let stopped = false;
     const timer = setTimeout(() => void (async () => {
       if (await platform.prefs.get(KEY) === looks) return;
@@ -126,5 +126,5 @@ export function useNotificationAvatars(platform: MobilePlatform, bots: readonly 
       if (complete) await platform.prefs.set(KEY, looks);
     })().catch(() => {}), SETTLE_MS);
     return () => { stopped = true; clearTimeout(timer); };
-  }, [platform, looks]);
+  }, [platform, looks, connected]);
 }
