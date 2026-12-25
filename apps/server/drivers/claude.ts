@@ -522,7 +522,7 @@ function decodeConfig(raw: unknown): ClaudeConfig {
   if (o.configDir !== undefined && typeof o.configDir !== "string") throw new Error("claude: configDir must be a string");
   const configDir = typeof o.configDir === "string" ? o.configDir.trim() : undefined;
   if (configDir) resolveClaudeConfigDir(configDir);
-  if (o.managedModels !== undefined && (o.managed !== true || !Array.isArray(o.managedModels) || !o.managedModels.length || o.managedModels.some(model => typeof model !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/.test(model)))) throw new Error("Invalid hosted Claude models.");
+  if (o.managedModels !== undefined && (!Array.isArray(o.managedModels) || !o.managedModels.length || o.managedModels.some(model => typeof model !== "string" || !/^[A-Za-z0-9][\w.:/@[\]-]{0,159}$/.test(model)))) throw new Error("Invalid Claude models.");
   return {
     cli: typeof o.cli === "string" ? o.cli : "claude",
     ...(configDir ? { configDir } : {}),
@@ -632,15 +632,16 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       models = catalog;
       return orgBlocks.refresh(true).then(() => true, () => false);
     };
-    const readModels = async () => !config.managed && useModels(await modelList.read());
+    const fixedModels = config.managed || config.managedModels !== undefined;
+    const readModels = async () => !fixedModels && useModels(await modelList.read());
     const refreshModels = async () => {
-      if (config.managed) return;
+      if (fixedModels) return;
       const { catalog, listed } = await modelList.probe();
       if (!(await useModels(catalog)) || !listed) unconfirmedModelCatalog(models);
       try { writeStartupModelCache(instanceId, models); } catch {}
       if (!listed) throw new Error("Claude Code listed no models; its last list is kept.");
     };
-    const startupModelRefresh = config.managed ? null : (await openStartupModelCatalog({
+    const startupModelRefresh = fixedModels ? null : (await openStartupModelCatalog({
       instanceId,
       use: (catalog) => { models = catalog; modelList.remember(catalog); },
       current: () => models,
@@ -2002,7 +2003,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       get models() {
         return models;
       },
-      ...(config.managed || config.managedModels ? {} : { modelCatalogKey: "anthropic", modelCatalogAdditions: true }),
+      ...(fixedModels ? {} : { modelCatalogKey: "anthropic", modelCatalogAdditions: true }),
       refreshModels,
       ...(startupModelRefresh ? { startupModelRefresh } : {}),
       snapshot,

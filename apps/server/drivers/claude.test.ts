@@ -8,6 +8,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { DATA_DIR, ensureDirs, instanceConfigs, NATIVE_DIR, type AppConfig } from "../config.ts";
 import { TurnAuthenticationRefusedError, type ProviderInstance } from "../contracts.ts";
+import { modelProvider } from "../../../packages/shared/model-providers.ts";
+import { buildConnection } from "../model-providers.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { BACKGROUND_CALL_TIMEOUT_MS, backgroundCallArgs } from "./claude-background.ts";
 import {
@@ -4030,6 +4032,19 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const onUsage = vi.fn();
     await expect(instance.generateText!("summarize", { onUsage })).resolves.toBe("done");
     expect(onUsage.mock.calls).toEqual([[{ model: "managed-helper", input: expected, output: expected, cachedInput: expected, costUsd: expected }]]);
+  });
+
+  it("offers exactly the models an added endpoint was saved with, slashes included", async () => {
+    const built = buildConnection(modelProvider("custom-anthropic")!, {
+      key: "fixture", fields: { baseUrl: "https://gateway.example.test" }, models: ["vendor/claude-x", "claude-y[1m]"],
+    });
+    if (!("entry" in built)) throw new Error(built.error);
+    await create(undefined, {}, { ...ClaudeDriver.decodeConfig(built.entry.config), cli: FAKE_CLI });
+    await instance.startupModelRefresh;
+    await instance.refreshModels?.();
+    expect(instance.models).toEqual({ default: "vendor/claude-x", options: [
+      { id: "vendor/claude-x", label: "vendor/claude-x" }, { id: "claude-y[1m]", label: "claude-y[1m]" },
+    ] });
   });
 
   it.each([false, true])("reports usage before rejecting an error result (nonzero exit: %s)", async nonzeroExit => {
