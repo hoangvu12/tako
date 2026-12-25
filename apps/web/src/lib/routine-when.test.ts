@@ -72,6 +72,8 @@ describe("the routine editor's when", () => {
   it("names a routine from what it does", () => {
     expect(autoRoutineName("please check the news. Then send it")).toBe("Check the news");
     expect(autoRoutineName("Summarize every unread email from my team and the three newsletters I follow")).toBe("Summarize every unread email from my team and…");
+    expect(autoRoutineName("Check example.com for news. Then rest")).toBe("Check example.com for news");
+    expect(autoRoutineName("At 9:30 send the plan")).toBe("At 9:30 send the plan");
     expect(autoRoutineName("  ")).toBe("");
   });
 });

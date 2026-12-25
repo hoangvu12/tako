@@ -84,7 +84,7 @@ public final class PhoneNotifications {
      * a read takes the thread's notification away */
     public static synchronized void show(Context context, Map<String, String> data) {
         String threadId = data.get("threadId");
-        if (READ_KIND.equals(data.get("kind"))) { clearRead(context, threadId, value(data, "id")); return; }
+        if (READ_KIND.equals(data.get("kind"))) { clearRead(context, threadId, readIds(data)); return; }
         if (foreground && threadId.equals(viewing)) return;
         NotificationChannels.ensure(context);
         NotificationManager manager = context.getSystemService(NotificationManager.class);
@@ -150,18 +150,22 @@ public final class PhoneNotifications {
         if (shortcut != null) offLauncher(context, shortcut);
     }
 
-    /** the conversation was read on another device up to `id`: its notification goes unless a newer line came since */
-    static void clearRead(Context context, String threadId, String id) {
+    static List<String> readIds(Map<String, String> data) {
+        String ids = value(data, "ids");
+        return Arrays.asList((ids.isEmpty() ? value(data, "id") : ids).split(","));
+    }
+
+    static void clearRead(Context context, String threadId, List<String> readLineIds) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return;
         for (StatusBarNotification item : ours(manager)) {
-            if (readClears(threadId, id, item.getTag(), latestId(item))) manager.cancel(item.getTag(), MESSAGE_ID);
+            if (readClears(threadId, readLineIds, item.getTag(), latestId(item))) manager.cancel(item.getTag(), MESSAGE_ID);
         }
         summarize(context, manager);
     }
 
-    static boolean readClears(String threadId, String id, String tag, String latest) {
-        return notEmpty(id) && threadId.equals(tag) && id.equals(latest);
+    static boolean readClears(String threadId, List<String> readLineIds, String tag, String newestShownLineId) {
+        return notEmpty(newestShownLineId) && threadId.equals(tag) && readLineIds.contains(newestShownLineId);
     }
 
     /** the group summary across conversations: shown while two or more are, quiet itself (the conversations alert) */

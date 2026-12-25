@@ -394,10 +394,13 @@ import type { BrowserEngineSummary, BrowserProfile, ConfigStatus } from "./confi
 import { friendlyError } from "@/lib/plain-error"; import { greetingExpected } from "@/lib/greeting-pending";
 export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 
+const RECONCILE_RETRY_MS = 5_000;
+const RECONCILE_RETRY_MAX_MS = 5 * 60_000;
+
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "localVm" | "opencodeGo" | "tts" | "voice" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles"
+  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "localVm" | "opencodeGo" | "tts" | "voice" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "references" | "offersThisComputer" | "waitingForRoom" | "defaultModelSelection"
 >;
 
 export type { EngineInstall } from "./engine-install";
@@ -594,6 +597,7 @@ export type Action =
   | { type: "answerCard"; botId: string; messageId: string; answer: string; threadId?: string; onError?: AnswerNotSent }
   | { type: "answerCardFailed"; botId: string; messageId: string; answer: string; threadId?: string }
   | { type: "dismissCard"; botId: string; messageId: string; threadId?: string }
+  | { type: "dismissCardFailed"; botId: string; messageId: string }
   | {
       type: "decideRequest";
       threadId: string;
@@ -996,6 +1000,8 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     }
     case "dismissCard":
       return patchCard(state, action.botId, action.messageId, { dismissed: true });
+    case "dismissCardFailed":
+      return patchCard(state, action.botId, action.messageId, { dismissed: undefined });
     case "decideRequest":
       return state;
     case "botAdded":
@@ -1874,6 +1880,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const olderPagesInFlight = new Set<string>();
     const newTaskOnce = createNewTaskOnce();
     let creatingBot = false;
+    let noticeTimer: ReturnType<typeof setTimeout> | undefined;
     const showErrorIn = (threadId?: string) => (e: unknown) => { if (isNoAiRefusal(e)) { const found = refusalFoundAi(e); wrapped({ type: "notice", notice: { kind: "note", botName: null, text: e.message, threadId, ...(found ? { found } : refusalConnects(e) ? { connect: true as const } : {}) } }); } else rawDispatch({ type: "error", message: friendlyError(e), threadId }); };
     const showError = showErrorIn();
     const showSavedState = (botId: string) => (error: unknown) => {
@@ -1891,13 +1898,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const bot = botInThread(stateRef.current, botId, threadId);
       return bot?.threadId === threadId ? bot?.messages : undefined;
     };
-    const persistCard = (botId: string, messageId: string, patch: Partial<OptionCardData>) => {
-      fetch(`/api/bots/${botId}/cards/${messageId}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(patch),
-      }).catch(() => {});
-    };
+    const persistCard = (botId: string, messageId: string, patch: Partial<OptionCardData>) =>
+      api(`/api/bots/${botId}/cards/${messageId}`, { method: "PATCH", body: JSON.stringify(patch) });
 
     const waitForExecutionSettings = async (expectedBots: Bot[], threadId?: string) => {
       // Capture this send's task save before waiting on slower profile saves.
@@ -1948,14 +1950,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // Keep blocking sends while reconciliation fails or a newer write owns this lane.
         if (taskWrites.get(threadId) === pending) {
           pending.patch = {};
-          void api(`/api/bots?messages=${MESSAGE_PAGE_SIZE}`).then(({ bots }) => {
+          const reconcile = (retryMs = RECONCILE_RETRY_MS): Promise<void> => api<{ bots: BotAnnouncement[] }>(`/api/bots?messages=${MESSAGE_PAGE_SIZE}`).then((answer) => {
+            const { bots } = snapshotArrays(answer, "bots");
             if (taskWrites.get(threadId) !== pending) return;
-            const bot = bots.find((candidate: Bot) => candidate.id === botId);
-            if (bot) {
-              rawDispatch({ type: "botPatched", bot: withTaskWrites(bot) });
-              taskWrites.delete(threadId);
-            }
-          }).catch(() => {});
+            const bot = bots.find((candidate) => candidate.id === botId);
+            if (bot) rawDispatch({ type: "botPatched", bot: withTaskWrites(bot) });
+            taskWrites.delete(threadId);
+          }).catch((error) => {
+            const outage = error instanceof ApiError ? error.status >= 500 : error instanceof TypeError;
+            if (!outage || taskWrites.get(threadId) !== pending) return;
+            setTimeout(() => void reconcile(Math.min(retryMs * 2, RECONCILE_RETRY_MAX_MS)), retryMs);
+          });
+          void reconcile();
         }
       });
     };
@@ -2062,7 +2068,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           void api(`/api/bots/${action.botId}/read`, { method: "POST", body: JSON.stringify({ threadId: action.threadId }) }).catch(() => {});
           break;
         case "notice":
-          if (action.notice) setTimeout(() => rawDispatch({ type: "notice", notice: null }), action.notice.kind === "note" ? 20_000 : 6000);
+          clearTimeout(noticeTimer);
+          if (action.notice) noticeTimer = setTimeout(() => rawDispatch({ type: "notice", notice: null }), action.notice.kind === "note" ? 20_000 : 6000);
           break;
         case "createRoutine":
           api("/api/routines", { method: "POST", body: JSON.stringify(action.input) }).catch(showError);
@@ -2124,7 +2131,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             });
           break;
         case "send": {
-          if (quizBeforeSend) persistCard(action.botId, quizBeforeSend.id, { dismissed: true });
+          if (quizBeforeSend) persistCard(action.botId, quizBeforeSend.id, { dismissed: true }).catch(() => rawDispatch({ type: "dismissCardFailed", botId: action.botId, messageId: quizBeforeSend.id }));
           const threadId =
             action.threadId ?? stateRef.current.bots.find((bot) => bot.id === action.botId)?.threadId;
           const sendId = action.sendId ?? randomUuid();
@@ -2247,7 +2254,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   }),
                 });
               }
-              persistCard(action.botId, action.messageId, { answered: action.answer, dismissed: true });
+              persistCard(action.botId, action.messageId, { answered: action.answer, dismissed: true }).catch(showError);
               return api(`/api/bots/${action.botId}/messages`, {
                 method: "POST",
                 body: JSON.stringify({ text: action.answer, threadId: action.threadId }),
@@ -2264,14 +2271,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         case "dismissCard": {
           const { host, card } = cardTarget(action);
-          if (card?.requestId && host) {
-            api(`/api/threads/${action.threadId ?? host.threadId}/respond`, {
+          const saved = card?.requestId && host
+            ? api(`/api/threads/${action.threadId ?? host.threadId}/respond`, {
               method: "POST",
               body: JSON.stringify({ requestId: card.requestId, ...dismissResponse(card) }),
-            }).catch(() => {});
-          } else {
-            persistCard(action.botId, action.messageId, { dismissed: true });
-          }
+            })
+            : persistCard(action.botId, action.messageId, { dismissed: true });
+          saved.catch((error) => {
+            rawDispatch({ type: "dismissCardFailed", botId: action.botId, messageId: action.messageId });
+            showError(error);
+          });
           break;
         }
         case "newBot": {
