@@ -163,7 +163,7 @@ export class Runtime {
         ? { kind: "continue", text: result.text, note: result.continue.note, ...(result.continue.handoffPath ? { handoffPath: result.continue.handoffPath } : {}), ...evidence }
         : result.ok
           ? { kind: "completed", text: result.text, ...evidence }
-          : { kind: "failed", outcome: result.stalled ? "stalled" : "provider_error", text: result.text, ...evidence };
+          : { kind: "failed", outcome: result.stalled ? "stalled" : result.hostError ? "host_error" : "provider_error", text: result.text, ...evidence };
     try {
       this.withBatch(() => this.finishTurn(n, outcome, live));
     } catch (error) {
@@ -388,7 +388,7 @@ export class Runtime {
       result => this.turnEnded(n.id, live, result),
       error => {
         this.log(`run(${n.id}) threw: ${String(error)}`);
-        this.turnEnded(n.id, live, { kind: "failed", outcome: "provider_error", text: clip(String(error), 1000) });
+        this.turnEnded(n.id, live, { kind: "failed", outcome: "host_error", text: clip(String(error), 1000) });
       },
     ).finally(() => { if (this.turns.get(n.id) === live) this.turns.delete(n.id); });
     return true;

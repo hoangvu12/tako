@@ -589,7 +589,7 @@ describe("Runtime: one tree, one lane", () => {
     w.runner.script = () => { throw new Error("engine gone"); };
     const b = ok(w.runtime.enqueue(toBot("b", root.id)));
     w.runtime.tick(); await flush();
-    expect(w.store.get(b.id)).toMatchObject({ status: "failed", outcome: "provider_error", result: "Error: engine gone" });
+    expect(w.store.get(b.id)).toMatchObject({ status: "failed", outcome: "host_error", result: "Error: engine gone" });
     w.runtime.end(root.id, { ok: true, text: "" });
     w.runner.script = () => undefined;
     w.runtime.tick(); await flush();

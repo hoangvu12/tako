@@ -405,7 +405,7 @@ export class RuntimeCoordinator implements Coordinator {
     const end: EndResult = { ok: result.ok, text: result.text, ...(result.evidence ? { evidence: result.evidence } : {}),
       ...(cards ? { needsInput: { question: cards.question, cards: cards.ids } } : {}),
       ...(result.cap ? { continue: { note: result.cap.note, ...(result.cap.handoffPath ? { handoffPath: result.cap.handoffPath } : {}) } } : {}),
-      ...(result.stalled ? { stalled: true } : {}) };
+      ...(result.stalled ? { stalled: true } : {}), ...(result.hostError ? { hostError: true } : {}) };
     this.runtime.end(id, end);
   }
 

@@ -407,6 +407,13 @@ describe("RuntimeCoordinator: refusals", () => {
   });
 });
 
+it("records a turn the host could not start as the host's failure", () => {
+  const w = world();
+  begun(w, chief, "gen-1");
+  w.coordinator.endTurn("gen-1", { ok: false, text: "The folder is gone.", hostError: true });
+  expect(w.coordinator.node("gen-1")).toMatchObject({ status: "failed", outcome: "host_error" });
+});
+
 describe("RuntimeCoordinator: one answer to the same request from two teammates", () => {
   const lead: ConversationAddress = { botId: "lead", threadId: "lead-chat" };
   const builderForLead: ConversationAddress = { botId: "builder", threadId: "builder-work-2" };
