@@ -17,7 +17,6 @@ import { acpModelOption, offeredModels } from "./acp/config-options.ts";
 import { AntigravityAuthController } from "./antigravity-auth.ts";
 import { ensureAntigravitySignIn } from "./antigravity-signin.ts";
 import {
-  ANTIGRAVITY_BOX_ALLOW_ENV,
   antigravityAcpArgs,
   antigravityProfileAuthenticated,
   logoutAntigravity,
@@ -297,7 +296,6 @@ const support: AcpSupport = {
   modelVariants: true,
   normalizeSessionSelection: normalizeAntigravityTurn,
   fallbackModel: antigravityFallbackModel,
-  boxAllowEnv: ANTIGRAVITY_BOX_ALLOW_ENV,
   // Google's server reads its new-session default from this variable when present; a later switch re-fetches models.
   sessionModelEnv: "AGY_ACP_DEFAULT_MODEL",
   sessionScopedApproval: true,

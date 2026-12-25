@@ -67,8 +67,7 @@ export interface ChatToolSession {
   close(): Promise<void>;
 }
 
-/** `box`: the paths it writes (and the bot whose folder it may use) where the bot box is on. */
-type Server = { command: string; args: string[]; env: Record<string, string>; box?: { rw: string[]; botId?: string } };
+type Server = { command: string; args: string[]; env: Record<string, string> };
 type RegisteredTool = { client: McpPeer; server: string; launch: string; builtInBrowser: boolean; agents: boolean; asksInServer: boolean; hostShell: boolean; computer: boolean; name: string; schema: ValidateFunction; searched: boolean; parallel: boolean };
 function chatToolName(server: string, tool: string): string {
   return `${server}_${tool}`.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64) || "mcp_tool";
@@ -175,15 +174,13 @@ export class ChatMcpClient extends McpPeer {
   private closing?: Promise<void>;
   private pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>();
 
-  /** `configured`: a server the person set up, whose own environment passes the bot box as theirs. */
-  constructor(server: Server, computerUse = false, configured = false) {
+  constructor(server: Server, computerUse = false) {
     super();
     this.frameBytes = frameLimit(computerUse);
     try {
       // The desktop shell inherits Finder's bare PATH, where `npx`-style servers cannot find `node`.
       this.child = spawnCli(server.command, server.args, {
         stdio: ["pipe", "pipe", "pipe"], env: chatMcpEnvironment(server.env),
-        ...(configured || server.box ? { box: { ...(configured ? { allowEnv: Object.keys(server.env) } : {}), ...server.box } } : {}),
       }, "bot");
     } catch { throw new Error("MCP server could not start; check its command and installation"); }
     this.child.stdout.setEncoding("utf8");
@@ -387,7 +384,7 @@ function frameLimit(computerUse: boolean): number {
 function openPeer(server: Server, computerUse: boolean, builtIn: boolean): McpPeer {
   const own = builtIn ? ownServerAnswer(server) : undefined;
   if (own) return new InProcessMcpClient(own, frameLimit(computerUse));
-  return new ChatMcpClient(server, computerUse, !builtIn);
+  return new ChatMcpClient(server, computerUse);
 }
 
 export function trimmedToolsNotice(trimmed: readonly TrimmedChatMcpServer[]): string | undefined {

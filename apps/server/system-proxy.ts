@@ -59,11 +59,6 @@ export function alwaysDirect(hostname: string): boolean {
 const PROXY_ENV = ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"];
 export const envProxySet = (env: NodeJS.ProcessEnv) => PROXY_ENV.some((name) => Boolean(env[name]?.trim()));
 
-/**
- * The harness's own outbound fetch, WebSocket and EventSource follow the computer's proxy: a proxy the person set in the
- * environment wins, otherwise each origin goes where Chromium's resolver says (cached for `ttlMs`). Engines, MCP
- * servers and the bot box are separate processes and keep their own env.
- */
 export async function systemProxyDispatcher({ resolve, env = process.env, ttlMs = 60_000, now = Date.now }: {
   resolve: (url: string) => Promise<string | null>;
   env?: NodeJS.ProcessEnv;

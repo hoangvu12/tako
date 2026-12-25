@@ -613,7 +613,6 @@
   "chat.line.appAdded": "Застосунок {name} додано",
   "chat.line.appUpdated": "Застосунок {name} оновлено",
   "chat.line.appRemoved": "Застосунок {name} вилучено",
-  "chat.line.appOffline": "{name}: не вдалося підключитися",
   "chat.line.deviceOff": "{name} вимкнено або спить",
   "chat.line.deviceLost": "Втрачено зв'язок із {name}",
   "chat.line.deviceLocked": "{name} заблоковано",

@@ -928,7 +928,6 @@
   "chat.line.appAdded": "已新增應用程式 {name}",
   "chat.line.appUpdated": "已更新應用程式 {name}",
   "chat.line.appRemoved": "已移除應用程式 {name}",
-  "chat.line.appOffline": "{name} 未能連線",
   "chat.line.deviceOff": "{name} 已關機或睡眠中",
   "chat.line.deviceLost": "與 {name} 失去連線",
   "chat.line.deviceLocked": "{name} 已鎖定",

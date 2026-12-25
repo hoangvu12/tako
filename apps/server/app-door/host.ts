@@ -3,8 +3,8 @@ import { join, parse } from "node:path";
 
 import type { AppAccounts } from "../app-accounts/contract.ts";
 import type { AppActions, AppFile } from "../app-actions/contract.ts";
-import { boxUploadsDir } from "../bot-box/plan.ts";
 import { forgetAccount, keepDefaultAccount, readAccountChoices } from "../connector-account-choice.ts";
+import { savedFilesDir } from "../conversation-folders.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { emailAttachments } from "../email/attachments.ts";
 import { APP_TOOLS_SESSION_KEY_ENV, harnessMcpTokenEnv } from "../harness-mcp-token.ts";
@@ -61,7 +61,7 @@ export function createAppsHost(deps: AppsHostDeps) {
     hold: deps.hold, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, language: deps.language, notify: deps.notify, decide }), decide,
     files: {
       read(botId, threadId, paths) {
-        const found = emailAttachments(paths, [...deps.attachableFolders(botId, threadId), boxUploadsDir(dataDir, botId, threadId)]);
+        const found = emailAttachments(paths, [...deps.attachableFolders(botId, threadId), savedFilesDir(dataDir, botId, threadId)]);
         if (!found.ok) return found.error;
         return { attachments: found.files, files: found.files.map((file, index) => ({ ref: paths[index]!, name: file.filename, bytes: readFileSync(file.path) })) };
       },
@@ -69,7 +69,7 @@ export function createAppsHost(deps: AppsHostDeps) {
   });
   const cards = createConnectCards({ store, accounts: () => accounts.list(), language: deps.language, waitingThreads: deps.waitingThreads, resumeIfAllConnected: deps.resume });
   const tools = createAppTools({ door, actions, accounts, cards, bot: deps.bot, unattended: deps.unattended, decide,
-    keep: (botId, threadId, files) => keepFiles(boxUploadsDir(dataDir, botId, threadId), files) });
+    keep: (botId, threadId, files) => keepFiles(savedFilesDir(dataDir, botId, threadId), files) });
 
   const connectedApps = async (): Promise<string[]> => [...new Set((await accounts.list()).filter((account) => !account.needsReconnect).map((account) => account.app))];
 

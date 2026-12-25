@@ -1,6 +1,4 @@
 import type { WireEvent } from "../../../packages/shared/bot-work.ts";
-import { listNames } from "../../../packages/shared/place-view.ts";
-import { mcpReconnectLine } from "../bot-box/broker-mcp.ts";
 import { computerEngineMoveText } from "../computer-engine-removal.ts";
 import { computerFreeAfterText, computerParkedText, computerStoppedWaitingText, computerWaitingText, type ComputerHolder, type WaitQueueFact } from "../computer-wait.ts";
 import { buildNoticeNotification, type Notification } from "../notify.ts";
@@ -90,11 +88,6 @@ export function createAppLines({ store, language, notify }: AppLinesDeps) {
       else store.appendMessage(threadId, row({ name: line.english, ok: true }, { threadRef, event: line.event }));
     },
 
-    appsNotConnected(append: (row: Row) => Message, threadId: string, names: readonly string[]) {
-      const { english, event } = appLine({ kind: "app", state: "not-connected", name: listNames(names, language(threadId)) },
-        mcpReconnectLine(names), mcpReconnectLine(names, language(threadId)));
-      return append(row({ name: english, ok: false }, { event }));
-    },
     retrying(append: (row: Row) => Message, event: Parameters<typeof retryLine>[1] & { threadId: string }) {
       const line = appLine({ kind: "ai", state: "retrying" }, retryLine(undefined, event), retryLine(language(event.threadId), event));
       return appendOrReplaceRepeat(append, event.threadId, { ...row({ name: line.english, ok: true }), event: line.event });

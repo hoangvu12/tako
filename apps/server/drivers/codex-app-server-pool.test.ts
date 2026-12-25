@@ -197,9 +197,9 @@ describe("Codex app-server pool", () => {
 
 describe("Codex warm launch key and idle time", () => {
   it("changes with anything the app-server was launched with", () => {
-    const base = { cli: "codex", args: ["app-server"], env: { HOME: "/h", A: "1" }, cwd: "/w", login: null, boxedScratch: null };
+    const base = { cli: "codex", args: ["app-server"], env: { HOME: "/h", A: "1" }, cwd: "/w", login: null };
     expect(codexSpawnKey(base)).toBe(codexSpawnKey({ ...base, env: { A: "1", HOME: "/h", UNSET: undefined } }));
-    for (const changed of [{ args: ["app-server", "-c", "x=1"] }, { env: { HOME: "/h", A: "2" } }, { cwd: "/other" }, { login: "signed-in-again" }, { boxedScratch: "/tmp/takodachi-scratch/x/bot-a/thread-2" }]) {
+    for (const changed of [{ args: ["app-server", "-c", "x=1"] }, { env: { HOME: "/h", A: "2" } }, { cwd: "/other" }, { login: "signed-in-again" }]) {
       expect(codexSpawnKey({ ...base, ...changed })).not.toBe(codexSpawnKey(base));
     }
   });

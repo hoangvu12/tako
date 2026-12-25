@@ -5,7 +5,7 @@ import { rename, rm, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 
-import { whichOnPath } from "./bot-box/detect.ts";
+import { whichOnPath } from "./which-on-path.ts";
 
 const run = promisify(execFile);
 
