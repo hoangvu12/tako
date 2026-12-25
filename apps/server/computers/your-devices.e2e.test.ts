@@ -548,13 +548,14 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     expect(readFileSync(sent!.path, "utf8")).toBe("what Báo cáo 100%.txt says");
     expect((await attach(older)).error).toContain("was not saved during this turn");
     expect((await attach(hidden)).error).toContain("files in hidden folders");
-    stopBots(desk, "pressed");
-    await soon(() => tools(desk).at(-1)).toEqual("desktop_session_end");
-    expect((await attach(report)).error).toBe("The person doesn't let you use that computer now, so no file came from it.");
     const agents = connectMcp(mounted.agents), { name, input } = useComputer(bot, home.id);
     await agents.request("tools/call", { name, arguments: input });
     await agents.close();
     expect((await attach(report)).error).toContain("lets you use only server-a");
+    expect((await setComputer(bot, null)).status).toBe(200);
+    stopBots(desk, "pressed");
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_session_end");
+    expect((await attach(report)).error).toBe("The person doesn't let you use that computer now, so no file came from it.");
     await endTurn(bot);
   });
 

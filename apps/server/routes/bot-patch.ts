@@ -173,10 +173,8 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (body.computer === null) {
           requestedComputer = undefined;
           patch.computer = undefined;
-        } else if (
-          typeof body.computer === "string" &&
-          (body.computer === "off" || (onlyComputer(body.computer) && nameOfComputer(body.computer)))
-        ) {
+        } else if (typeof body.computer === "string" && (body.computer === "off" || onlyComputer(body.computer))) {
+          if (body.computer !== "off" && !nameOfComputer(body.computer)) return json(res, 400, { error: "That computer isn't connected any more. Choose another one." });
           requestedComputer = body.computer;
           patch.computer = body.computer;
         } else {

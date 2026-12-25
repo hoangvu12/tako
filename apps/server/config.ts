@@ -17,7 +17,7 @@ export { vpsIsThisServer };
 import { isValidSshAlias, mergeVpsConfig, normalizeVpsConfig, vpsConfigSchema, type VpsConfig } from "./vps-config.ts";
 export { isValidSshAlias, mergeVpsConfig, normalizeVpsConfig, type VpsConfig } from "./vps-config.ts";
 import { withoutComputerEngine } from "./computer-engine-removal.ts";
-import { newBotDefaultsSchema, storedNewBotDefaults, storedNewBotDefaultsSchema, type NewBotDefaults } from "./new-bot-defaults.ts";
+import { newBotDefaultsSchema, storedNewBotDefaults, savedNewBotDefaultsSchema, type NewBotDefaults } from "./new-bot-defaults.ts";
 import { replaySettings } from "./replay-settings.ts";
 import { EFFORT_LEVELS, type EffortLevel } from "../../packages/shared/wire.ts";
 import { isModelVariant, type InstanceConfigMap, type McpServerSpec, type ModelSelection } from "./contracts.ts";
@@ -358,7 +358,7 @@ const appConfigSchema = z.object({
 });
 const storedAppConfigSchema = appConfigSchema.extend(helperStoredShape).extend({
   browserProfiles: storedBrowserProfilesSchema.optional(),
-  newBotDefaults: storedNewBotDefaultsSchema.optional(),
+  newBotDefaults: savedNewBotDefaultsSchema.optional(),
   profile: appConfigSchema.shape.profile.unwrap().extend({ accountFace: storedAccountFaceSchema }).optional(),
   /** Loose like mcpServers: a bad provider key is dropped later, never the whole file. */
   opencodeGo: z.object({
@@ -849,7 +849,7 @@ export function saveConfig(
   if (checkedPatch.defaultModelSelection !== undefined) {
     disk.defaultModelSelection = checkedPatch.defaultModelSelection;
     if (disk.newBotDefaults) {
-      const previousDefaults = storedNewBotDefaultsSchema.parse(disk.newBotDefaults);
+      const previousDefaults = savedNewBotDefaultsSchema.parse(disk.newBotDefaults);
       disk.newBotDefaults = storedNewBotDefaults(newBotDefaultsSchema.parse({
         ...previousDefaults,
         profile: { ...previousDefaults.profile, modelSelection: checkedPatch.defaultModelSelection },
@@ -887,7 +887,7 @@ export function saveConfig(
     if (routingConflict) throw Object.assign(new Error(routingConflict), { status: 409 });
     disk.browserProfiles = nextProfiles;
     if (disk.newBotDefaults) {
-      const defaults = storedNewBotDefaultsSchema.parse(disk.newBotDefaults);
+      const defaults = savedNewBotDefaultsSchema.parse(disk.newBotDefaults);
       const profileId = defaults.profile.browserProfile;
       if (profileId && profileId !== "guest" && !nextProfiles.some(profile => profile.id === profileId)) {
         delete defaults.profile.browserProfile;

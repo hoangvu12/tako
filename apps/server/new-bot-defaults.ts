@@ -115,13 +115,14 @@ export const newBotDefaultsSchema = z.object({
 }).strict().refine(value => Buffer.byteLength(JSON.stringify(value), "utf8") <= 900_000,
   "Bot defaults must fit within 900 KB");
 
-/** Read from disk or from another Device, where an older version may have saved a place instead of a computer. */
-export const storedNewBotDefaultsSchema = z.preprocess((value) => {
+function withoutOldPlace(value: unknown) {
   const saved = value as { profile?: { computer?: unknown } } | undefined;
   if (typeof saved?.profile?.computer !== "string" || isComputerSetting(saved.profile.computer)) return value;
   const { computer: _place, ...profile } = saved.profile;
   return { ...saved, profile };
-}, newBotDefaultsSchema);
+}
+
+export const savedNewBotDefaultsSchema = z.preprocess(withoutOldPlace, newBotDefaultsSchema);
 
 export type NewBotDefaults = z.infer<typeof newBotDefaultsSchema>;
 
@@ -145,8 +146,7 @@ export function withSharedNewBotDefaults(shared: NewBotDefaults | null, here: Pi
   return newBotDefaultsSchema.parse({ ...shared, profile: { ...shared?.profile, ...own } });
 }
 
-/** Security: a bot gives one it makes no more computers than it may use itself. */
-export function botMadeDefaults(saved: NewBotDefaults | undefined, makersComputer?: string): Pick<TeamSetupFields, "computer" | "autoStartVps"> {
+export function botMadeDefaults(saved: NewBotDefaults | undefined, makersComputer: string | undefined): Pick<TeamSetupFields, "computer" | "autoStartVps"> {
   const { autoStartVps, computer: ofNewBots } = saved?.profile ?? {};
   const computer = allowsMoreComputers(makersComputer, ofNewBots) ? makersComputer : ofNewBots;
   return { ...(computer ? { computer } : {}), ...(autoStartVps === undefined ? {} : { autoStartVps }) };

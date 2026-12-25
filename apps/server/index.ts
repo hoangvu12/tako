@@ -4790,9 +4790,8 @@ const whyNotAllowedThere = (turn: ComputerTurn): string | null => {
   const ownId = own !== null && own === vpsSshAliasForBot(cfg, bot) ? onlyComputer(bot.computer)?.id ?? own : own;
   return computers.threadComputers.refusal(bot.id, turn.threadId, deviceComputers.deviceOf(turn) ?? ownId);
 };
-const pickFirst = (turn: ComputerTurn): string => {
-  return whyNoComputer(turn) ?? whyNotAllowedThere(turn) ?? `No computer is picked, so nothing ran. Pick one with select_computer first: ${computers.threadComputers.names(turn.botId, turn.threadId).map(({ name }) => JSON.stringify(name)).join(", ")}.`;
-};
+const pickFirst = (turn: ComputerTurn): string =>
+  whyNoComputer(turn) ?? whyNotAllowedThere(turn) ?? `No computer is picked, so nothing ran. Pick one with select_computer first: ${computers.threadComputers.names(turn.botId, turn.threadId).map(({ name }) => JSON.stringify(name)).join(", ")}.`;
 
 const computersToPick = (bot: BotRecord, place: Surface | null): string => {
   const names = computers.threadComputers.names(bot.id, bot.threadId);

@@ -125,15 +125,16 @@ export function createTakoActions(deps: TakoActionsDeps) {
     return [...Object.entries(input).map(([name, value]) => line(name, value)), ...(device ? [`on: ${device.name}`] : []), ...(staysBehind.length ? [`does not move along:\n${staysBehindText(staysBehind)}`] : [])].join("\n");
   }
 
-  /** Security: a bot gives one it makes no more computers than it may use itself. */
   async function withinMakersComputers({ bot: { id }, threadId }: TakoActionsContext, { action, input, device }: PreparedCall, auth: RequestAuth, answer: RouteAnswer): Promise<RouteAnswer> {
     if (!MAKES_BOTS.has(action.id) || answer.status !== 201) return answer;
     const computer = deps.computerSetting(id, threadId), at = device?.id ?? (typeof input.onDevice === "string" ? input.onDevice : undefined);
     const { bot, bots = bot ? [bot] : [] } = answer.body as { bot?: WireBot; bots?: WireBot[] };
     for (const made of bots.filter((made) => allowsMoreComputers(computer, made.computer))) {
-      const limited = await deps.answer(auth, routeCall(findAction("bot.set-computer")!, { id: made.id, computer }, at));
-      if (!went(limited)) return limited;
-      made.computer = computer;
+      const limitTo = (setting?: string) => deps.answer(auth, routeCall(findAction("bot.set-computer")!, { id: made.id, computer: setting }, at));
+      const knownThere = went(await limitTo(computer));
+      const limited = knownThere ? undefined : await limitTo("off");
+      if (limited && !went(limited)) return limited;
+      made.computer = knownThere ? computer : "off";
     }
     return answer;
   }

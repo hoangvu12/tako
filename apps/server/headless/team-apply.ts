@@ -208,7 +208,7 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
       created.add(key(desired.name));
       if (!options.apply) continue;
       const made = await write("/api/bots", { method: "POST", body: JSON.stringify({
-        useDefaults: false, ...(desired.computer ? {} : { settings: botMadeDefaults((await client.json<Rec>("/api/bot-defaults")).defaults) }),
+        useDefaults: false, ...(desired.computer ? {} : { settings: botMadeDefaults((await client.json<Rec>("/api/bot-defaults")).defaults, undefined) }),
         name: desired.name, ...(desired.title !== undefined ? { title: desired.title } : {}),
         ...(desired.description !== undefined ? { description: desired.description } : {}), ...(teamOf(desired) ? { section: teamOf(desired) } : {}),
         ...(desired.model ? { modelSelection: { ...desired.model, ...(desired.effort ? { effort: desired.effort } : {}) }, requireAvailableModel: true } : {}),

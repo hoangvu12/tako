@@ -1687,11 +1687,13 @@ describe("harness HTTP API", () => {
       const all = await (await asPairedPerson("All computers")).call("PATCH", `/api/bots/${bot.id}`, { computer: null });
       expect(all.status).toBe(200);
       expect(all.body.bot).not.toHaveProperty("computer");
-      for (const computer of [["off"], "cloud", "vm", "local", "browser", "0123456789ab"]) {
+      for (const computer of [["off"], "cloud", "vm", "local", "browser"]) {
         const refused = await api("PATCH", `/api/bots/${bot.id}`, { computer });
         expect(refused.status, String(computer)).toBe(400);
         expect(refused.body.error).toMatch(/computer must be null/);
       }
+      expect(await api("PATCH", `/api/bots/${bot.id}`, { computer: "0123456789ab" }))
+        .toMatchObject({ status: 400, body: { error: "That computer isn't connected any more. Choose another one." } });
       expect((await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id)).not.toHaveProperty("computer");
       const passiveOffset = existsSync(fakeDockerLog) ? readFileSync(fakeDockerLog, "utf8").length : 0;
       const passive = await api("GET", `/api/bots/${bot.id}/computer`);

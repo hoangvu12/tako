@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +16,7 @@ const mountSchema = z.object({ mcpConfig: z.object({ mcpServers: z.object({
 
 type Card = { title: string; subtitle: string; requestId: string; allowKey?: string; answered?: string; undone?: boolean; settingsChange?: SettingsChange };
 
+const BOX_KEY = `-----BEGIN OPENSSH PRIVATE KEY-----\n${randomBytes(48).toString("base64")}\n-----END OPENSSH PRIVATE KEY-----`;
 const dumps = mkdtempSync(join(tmpdir(), "settings-card-"));
 let fixture: Awaited<ReturnType<typeof launchVerificationServer>>;
 let connection: McpConnection;
@@ -184,10 +186,17 @@ it("waits for the person before it undoes a limit on its computers, with Full ac
 }, 60_000);
 
 it("gives a bot it makes no more computers than it may use itself", async () => {
+  const { computer: box } = await api<{ computer: { id: string } }>("POST", "/api/computers", { name: "Studio box", address: "tako@127.0.0.1:1", secret: BOX_KEY });
+  const computerOfOneItMakes = async (name: string) => {
+    expect(await act({ action: "bot.create", input: { name } })).toContain("done");
+    return (await api<{ bots: Array<{ name: string; computer?: string }> }>("GET", "/api/bots?messages=0")).bots.find((made) => made.name === name)!.computer;
+  };
   await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", approvalMode: "full", applyToAllThreads: true });
-  expect(await act({ action: "bot.create", input: { name: "Made by a limited bot" } })).toContain("done");
-  const { bots } = await api<{ bots: Array<{ name: string; computer?: string }> }>("GET", "/api/bots?messages=0");
-  expect(bots.find(({ name }) => name === "Made by a limited bot")).toMatchObject({ computer: "off" });
+  expect(await computerOfOneItMakes("Made on Off")).toBe("off");
+  await api("PATCH", `/api/bots/${bot.id}`, { computer: box.id });
+  expect(await computerOfOneItMakes("Made on one box")).toBe(box.id);
+  await api("DELETE", `/api/computers/${box.id}`);
+  expect(await computerOfOneItMakes("Made after the box is gone")).toBe("off");
   await api("PATCH", `/api/bots/${bot.id}`, { computer: null, approvalMode: "ask", applyToAllThreads: true });
 }, 60_000);
 

@@ -189,7 +189,7 @@ export interface WireTask extends TaskCompactionFields {
   /** Where this conversation works when pinned; absent = follow the bot. */
   surface?: Surface;
   /** The pin above was set by the machine (an Auto turn or the bot's
-   * select_computer), not a person, so the next Use computer change moves it.
+   * select_computer), not a person.
    * Derived at projection, never stored. */
   surfaceAuto?: true;
   usage?: TaskUsage;

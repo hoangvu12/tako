@@ -1,7 +1,5 @@
 import { supportsWorkspaceFiles } from "./workspace.ts";
 
-/** Whether a bot can run code, tests or shell commands anywhere: an engine with its own shell, or a computer it may use.
- * A bot on an API key with no computer can write code and text but runs none of it. */
 export const runsCommands = (hasComputer: boolean, driverKind: string | undefined): boolean =>
   hasComputer || (driverKind !== undefined && supportsWorkspaceFiles(driverKind));
 
