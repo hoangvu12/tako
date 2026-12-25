@@ -99,16 +99,71 @@ test("a lost grant on one thread is revoked though another thread was changed af
   await assert.rejects(first, /did not match/);
 });
 
-test("a lost grant leaves a newer choice for the same thread or for every thread alone", async () => {
+const REQUEST_ID_3 = "123e4567-e89b-42d3-a456-426614174002";
+const lost = (requestId) => ({ type: "approval-trusted-mode-result", requestId, ok: true, bot: { id: "another-bot", approvalMode: "full" } });
+const refused = (requestId) => ({ type: "approval-trusted-mode-result", requestId, ok: false, error: "Finish this bot's pending approval change first" });
+const applied = (requestId, approvalMode, threads) => ({
+  type: "approval-trusted-mode-result", requestId, ok: true,
+  bot: { id: "bot-1", approvalMode, tasks: Object.entries(threads).map(([threadId, mode]) => ({ threadId, approvalMode: mode })) },
+});
+
+test("a lost grant waits for a newer choice over the same thread: applied, it stands; refused, the grant is revoked", async () => {
   for (const newer of [{ threadId: "thread-1", threadOnly: true }, { allThreads: true }]) {
-    const proc = fakeProcess();
-    const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2, "123e4567-e89b-42d3-a456-426614174002") });
-    const first = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
-    void coordinator.request(proc, "bot-1", "edits", newer).catch(() => {});
-    coordinator.receive(proc, { type: "approval-trusted-mode-result", requestId: REQUEST_ID, ok: true, bot: { id: "another-bot", approvalMode: "full" } });
-    assert.deepEqual(proc.messages.map(({ mode }) => mode), ["full", "edits"]);
-    await assert.rejects(first, /did not match/);
+    for (const lostFirst of [true, false]) {
+      const start = () => {
+        const proc = fakeProcess();
+        const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2, REQUEST_ID_3) });
+        const first = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
+        const second = coordinator.request(proc, "bot-1", "edits", newer);
+        const answer = (message) => {
+          for (const each of lostFirst ? [lost(REQUEST_ID), message] : [message, lost(REQUEST_ID)]) coordinator.receive(proc, each);
+        };
+        return { proc, coordinator, first, second, answer };
+      };
+
+      const kept = start();
+      kept.answer(applied(REQUEST_ID_2, "edits", { "thread-1": "edits" }));
+      assert.equal((await kept.second).approvalMode, "edits");
+      await assert.rejects(kept.first, /did not match/);
+      assert.deepEqual(kept.proc.messages.map(({ mode }) => mode), ["full", "edits"]);
+
+      const revoked = start();
+      revoked.answer(refused(REQUEST_ID_2));
+      await assert.rejects(revoked.second, /pending approval change/);
+      assert.deepEqual(revoked.proc.messages.at(-1), { type: "approval-trusted-mode-set", requestId: REQUEST_ID_3, botId: "bot-1", mode: "ask", threadId: "thread-1", threadOnly: true });
+      revoked.coordinator.receive(revoked.proc, applied(REQUEST_ID_3, "ask", { "thread-1": "ask" }));
+      await assert.rejects(revoked.first, /did not match/);
+    }
   }
+});
+
+test("a lost grant for every thread is revoked everywhere but on a thread that got a newer choice", async () => {
+  const proc = fakeProcess();
+  const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2, REQUEST_ID_3, "123e4567-e89b-42d3-a456-426614174003") });
+  const first = coordinator.request(proc, "bot-1", "full", { allThreads: true });
+  const second = coordinator.request(proc, "bot-1", "edits", { threadId: "thread-1", threadOnly: true });
+  coordinator.receive(proc, applied(REQUEST_ID_2, "full", { "thread-1": "edits", "thread-2": "full" }));
+  await second;
+  coordinator.receive(proc, lost(REQUEST_ID));
+  const revokes = proc.messages.slice(2);
+  assert.deepEqual(revokes.map(({ mode, threadId, allThreads }) => ({ mode, threadId, allThreads })), [
+    { mode: "ask", threadId: undefined, allThreads: undefined },
+    { mode: "ask", threadId: "thread-2", allThreads: undefined },
+  ]);
+  for (const { requestId } of revokes) coordinator.receive(proc, applied(requestId, "ask", { "thread-1": "edits", "thread-2": "ask" }));
+  await assert.rejects(first, /did not match/);
+});
+
+test("a lost grant still waiting on a newer choice fails when the server stops", async () => {
+  const proc = fakeProcess();
+  const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2) });
+  const first = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
+  const second = coordinator.request(proc, "bot-1", "edits", { threadId: "thread-1", threadOnly: true });
+  coordinator.receive(proc, lost(REQUEST_ID));
+  coordinator.rejectProcess(proc, "server stopped");
+  await assert.rejects(first, /server stopped/);
+  await assert.rejects(second, /server stopped/);
+  assert.equal(proc.messages.length, 2);
 });
 
 test("thread-only options reject missing or mixed scopes", () => {
