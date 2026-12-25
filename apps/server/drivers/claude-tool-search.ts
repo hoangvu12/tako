@@ -11,6 +11,8 @@
 // over its own process environment, so a value in the project's or the person's .claude settings
 // would beat one set on the process; settings passed with --settings beat both.
 //
+// Tako's own small servers stay loaded (`alwaysLoad` in claude.ts): `tako` (approvals and
+// questions) and `agents`, plus the browser when the turn plans to browse.
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";

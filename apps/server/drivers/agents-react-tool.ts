@@ -1,12 +1,17 @@
 import { BOT_REACTIONS } from "../../../packages/shared/reactions.ts";
-import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
-import { postTool } from "./agents-client.ts";
+import type { ToolCallResult } from "./agents-call.ts";
+import type { HarnessClient } from "./agents-client.ts";
 
 export const REACT_TOOL = "react";
 const BOT_REACT_PATH = "/api/internal/react";
 
-export function callReactTool(args: Record<string, unknown>, context: ToolCallContext): Promise<ToolCallResult> {
-  return postTool(context.client, BOT_REACT_PATH, { emoji: args.emoji, ...(args.message_id !== undefined ? { message_id: args.message_id } : {}) }, "The reaction did not go through.");
+export async function callReactTool(args: Record<string, unknown>, { client }: { client: Pick<HarnessClient, "apiResponse"> }): Promise<ToolCallResult> {
+  const { ok, body } = await client.apiResponse(BOT_REACT_PATH, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ emoji: args.emoji, ...(args.message_id !== undefined ? { message_id: args.message_id } : {}) }),
+  });
+  return ok ? { text: String(body.text ?? "") } : { text: String(body.error ?? "The reaction did not go through."), isError: true };
 }
 
 export const REACT_TOOL_DEFINITION = {
