@@ -23,9 +23,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  static:
+  rules:
+    name: static and rules
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      parts: ${{ steps.selection.outputs.parts }}
+      files: ${{ steps.selection.outputs.files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,21 +55,9 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: src
         run: pnpm typecheck
-
-  rules:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    outputs:
-      parts: ${{ steps.selection.outputs.parts }}
-      files: ${{ steps.selection.outputs.files }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: src
-          fetch-depth: 0
-          filter: blob:none
-      - uses: ./src/.github/actions/install
-      - working-directory: src
+      - name: rule tests
+        if: ${{ !cancelled() }}
+        working-directory: src
         env:
           TAKO_VITEST_SUBSET: rules
           TAKO_VITEST_WORKERS: "4"
@@ -74,7 +66,7 @@ jobs:
           vp test run $files
       - name: which tests, in how many parts
         id: selection
-        if: ${{ !cancelled() }}
+        if: ${{ success() || (!cancelled() && (inputs.every-test || github.event_name == 'workflow_dispatch')) }}
         working-directory: src
         env:
           BASE: ${{ inputs.base || 'origin/main' }}
@@ -102,7 +94,7 @@ jobs:
 
   tests:
     name: tests (${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: [static, rules]
+    needs: rules
     if: ${{ !cancelled() && needs.rules.outputs.parts != '' && needs.rules.outputs.parts != '[]' }}
     strategy:
       fail-fast: false
@@ -145,14 +137,26 @@ jobs:
         run: node scripts/testing/ci-retry-summary.mjs
 
   ready:
-    needs: [static, rules, tests]
+    needs: [rules, tests]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
-          TESTS: ${{ needs.rules.outputs.parts == '[]' && 'skipped' || 'success' }}
+          RULES: ${{ needs.rules.result }}
+          PARTS: ${{ needs.rules.outputs.parts }}
         run: |
           echo "$RESULTS"
-          [ "$RESULTS" = "success success $TESTS" ]
+          if [ "$RESULTS" = "success skipped" ] && [ "$PARTS" = "[]" ]; then
+            reason="No tests to run: no test covers what this branch changed."
+            echo "::notice title=No tests to run::$reason"
+            echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+            exit
+          fi
+          if [ "$RULES" = failure ] && [ -z "$PARTS" ]; then
+            reason="The tests were not started, because \"static and rules\" is red. Fix the red step there and push again; the tests run once it is green."
+            echo "::error title=Tests not started::$reason"
+            echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          [ "$RESULTS" = "success success" ]
