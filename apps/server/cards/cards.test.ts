@@ -37,6 +37,8 @@ describe("show_cards", () => {
     expect(await refused({ products: [{ url: PACK.url }] })).toMatch(/^products\[0\]\.title: is required\. shopping takes fields \{products/);
     expect(await refused({ items: [PACK] })).toMatch(/^fields: has no field "items"\. shopping takes fields/);
     expect(await refused({ products: [{ ...PACK, url: "http://shop.example/pack" }] })).toMatch(/^products\[0\]\.url: must be an https address\./);
+    expect(await refused({ products: [{ ...PACK, photo: "http://shop.example/pack.jpg" }] })).toMatch(/^products\[0\]\.photo: must be an https address\./);
+    expect(await refused({ products: [] })).toMatch(/^products: /);
     expect(lines).toEqual([]);
   });
 

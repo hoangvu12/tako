@@ -4,7 +4,6 @@ import { editedEmailArguments, mailOf, normalizeEmailEdits } from "./email-revie
 import { liveCardKind, liveDecisionRefusal } from "./live-approval.ts";
 import { isOutboundTool } from "./outbound.ts";
 import { finishesPurchase, isPurchaseTool, maskPaymentMethod, parsePurchaseSummary } from "./purchase.ts";
-import { parseProductsCard } from "./products.ts";
 
 describe("app tools that buy", () => {
   it.each([
@@ -102,14 +101,5 @@ describe("a voice call never confirms a purchase", () => {
     expect(liveCardKind({ ...card, tool: "SHOPIFY_CREATE_ORDER", outboundRequest: { tool: "SHOPIFY_CREATE_ORDER", app: "Shopify", purchase: true } })).toBe("review");
     expect(liveDecisionRefusal({ ...card, tool: "STRIPE_CREATE_PAYMENT_INTENT" })).toMatch(/on screen/);
     expect(liveCardKind({ ...card, tool: "GMAIL_SEND_EMAIL" })).toBe("approval");
-  });
-});
-
-describe("product cards", () => {
-  it("keeps https links and photos only", () => {
-    expect(parseProductsCard({ products: [{ name: "Mug", url: "https://shop.example/mug", image: "http://shop.example/mug.jpg", price: "$9" }] }))
-      .toEqual({ ok: true, value: { items: [{ name: "Mug", url: "https://shop.example/mug", price: "$9" }] } });
-    expect(parseProductsCard({ products: [{ name: "Mug", url: "javascript:alert(1)" }] })).toMatchObject({ ok: false });
-    expect(parseProductsCard({ products: [] })).toMatchObject({ ok: false });
   });
 });
