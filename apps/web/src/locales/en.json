@@ -331,6 +331,8 @@
   "server.routine.chainToBot": "Hands each report on to another bot",
   "server.routine.lateStartNever": "Late start: never, a missed run is skipped",
   "server.routine.lateStartUpTo": "Late start: up to {minutes} minutes after its time",
+  "server.routine.watchEndsOnReport": "After a report: stops watching",
+  "server.routine.watchGoesOn": "After a report: keeps watching",
   "server.routine.scriptFullAccess": "It runs with full access on this computer, outside the read-only fence, and can change your files.",
   "server.notify.workingFor": "{who}, working for {other}",
   "server.notify.approval": "{who} needs approval",

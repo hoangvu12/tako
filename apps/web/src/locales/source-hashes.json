@@ -6289,6 +6289,8 @@
       "server.routine.chainToBot": "e98d677f26351ecd52ada2f782da0e09f682a3f3d68cf8dcae2df90aa32332cc",
       "server.routine.lateStartNever": "82975de33b78c6909a4f9c542e5db42f35cf705490206a3240ccf7f4799307f1",
       "server.routine.lateStartUpTo": "339d4c712cabca735c511b0d86fe0a479dc54f3a7eac7e00ed8b818faec48f72",
+      "server.routine.watchEndsOnReport": "7d3eae23ac97b90097fadf3949869a1c41b769a3587da56f1273dcd93ceb70b1",
+      "server.routine.watchGoesOn": "c91be282f0c3cda1098390e52cd0f5c1583efc0ce5641ae18fb137c616bb9f09",
       "server.routine.scriptFullAccess": "f8f4518e0d4c9e2d75b7887a7bcf733fb1a27e1a7041e91c1ac8653daa0d18be",
       "cloudAsleep.wakingUp": "501e4d36901612ce561e2ceabe18ff0a8fafabd9cf4f307881a76b88435660ab",
       "cloudAsleep.wakingSlow": "4a3ea30a5b8b48ff840b9a3dc815587746bed542226bd8849a9394abb50319ac",

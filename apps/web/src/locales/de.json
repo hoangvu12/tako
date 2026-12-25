@@ -327,6 +327,8 @@
   "server.routine.chainToBot": "Gibt jeden Bericht an einen anderen Bot weiter",
   "server.routine.lateStartNever": "Später Start: nie, ein verpasster Lauf wird übersprungen",
   "server.routine.lateStartUpTo": "Später Start: bis zu {minutes} Minuten nach seiner Zeit",
+  "server.routine.watchEndsOnReport": "Nach einer Meldung: Beobachtung endet",
+  "server.routine.watchGoesOn": "Nach einer Meldung: beobachtet weiter",
   "server.routine.scriptFullAccess": "Es läuft mit vollem Zugriff auf diesem Computer, außerhalb der schreibgeschützten Sperre, und kann deine Dateien ändern.",
   "server.notify.workingFor": "{who}, arbeitet für {other}",
   "server.notify.approval": "{who} braucht eine Freigabe",

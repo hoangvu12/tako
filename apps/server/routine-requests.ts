@@ -662,7 +662,7 @@ function cardCopy(
       ...(definition.runOnStartup || (operation.action === "update" && operation.changes.runOnStartup !== undefined)
         ? [`On startup: ${definition.runOnStartup ? "Also runs once each time Tako starts" : "Runs only on its schedule"}`]
         : []),
-      ...(!definition.watch ? [] : [`After a report: ${definition.watch === "once" ? "Stops watching" : "Keeps watching"}`]),
+      ...(!definition.watch ? [] : [serverLine(undefined, definition.watch === "once" ? "server.routine.watchEndsOnReport" : "server.routine.watchGoesOn")]),
       ...(operation.action === "create" || operation.action === "update"
         ? [consequenceLine(definition.schedule, Boolean(definition.continuity))]
         : []),

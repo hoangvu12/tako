@@ -365,7 +365,6 @@ export interface RoutineInput extends RoutineQuietInput {
   /** Each run starts with the previous run's report. */
   continuity?: boolean;
   runOnStartup?: boolean;
-  watch?: "once" | "repeating" | null;
   /** `null` explicitly removes them on updates; omission preserves them. */
   checks?: RoutineCheck[] | null;
   access?: RoutineAccess | null;
