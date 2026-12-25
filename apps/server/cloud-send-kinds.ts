@@ -9,7 +9,6 @@ import type { WebhookTrigger } from "../../packages/shared/webhooks.ts";
 import type { CloudOwner } from "./cloud-owner-lines.ts";
 import type { CloudSendItem } from "./cloud-send.ts";
 import { retireUnusedStarter, takeArrivingDefaultBot } from "./default-bot.ts";
-import { watchAsMade } from "./host/default-watch.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import { withCheckFields } from "./routine-load.ts";
 import type { Routine, RoutineManager, RoutineRun } from "./routines.ts";
@@ -24,7 +23,7 @@ const SHARED_ROOT = "/tako-data";
 const FINISHED = new Set(["completed", "failed", "cancelled", "missed"]);
 const KIND_BODY_MAX = 8 * 1024 * 1024;
 const ROUTINE_FIELDS = ["name", "prompt", "target", "botId", "runOn", "schedule", "durationMinutes", "timeoutMinutes", "catchUpMinutes", "attachments", "continuity",
-  "overlap", "runOnStartup", "sourceThreadId", "resultsThreadId", "createdAt", "checks", "access", "deliver", "probe", "timing", "chain"] as const;
+  "overlap", "runOnStartup", "sourceThreadId", "resultsThreadId", "createdAt", "checks", "access", "probe", "timing", "chain"] as const;
 const WEBHOOK_FIELDS = ["name", "prompt", "botId", "runOn", "delivery", "eventTypes", "maxPendingRuns", "resultsThreadId", "createdAt"] as const;
 /** Prose that may name this computer's data folder. */
 const TEXTS = ["prompt", "description", "output", "error"] as const;
@@ -91,9 +90,8 @@ export function moveItems(deps: MoveKindsDeps, bots: ReadonlySet<string>, only?:
   return items;
 }
 
-/** The bot has a routine here the person set up or changed: a move counts it as in use, so the routine goes with it. */
-export function automatedBot(deps: Pick<MoveKindsDeps, "routines">, botId: string): boolean {
-  return (deps.routines()?.listRoutines() ?? []).some((routine) => routine.botId === botId && !watchAsMade(routine));
+export function botHasRoutine(deps: Pick<MoveKindsDeps, "routines">, botId: string): boolean {
+  return (deps.routines()?.listRoutines() ?? []).some((routine) => routine.botId === botId);
 }
 
 /** Each automation here and whether it is on, for the switch that turns on there what was on here; `bot`: that bot's

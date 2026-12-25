@@ -64,9 +64,9 @@ it("adds nothing to About me on its own and words a routine plainly", async () =
       { tool: "create_trigger", arguments: { when: "schedule", name: "Weekday AI news brief", instructions: "Send five bullets of the biggest AI news, each with a source link.", schedule: { type: "weekly", time: "09:00", weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday"] } } },
     ], "All set: weekdays at 9:00 AM India time, here in this chat.");
     expect(routine.results[0]).toContain("It applied at once");
-    expect(routine.results[0]).toMatch(/weekdays at 9:0[2-7] India time/);
+    expect(routine.results[0]).toMatch(/weekdays at 9:00(?: AM)? India time/);
     expect(routine.results[0]).not.toMatch(/Asia\/(?:Calcutta|Kolkata)/);
-    expect(routine.results[0]).toMatch(/saying the time zone as "India time", never as a zone id; where its results will appear \(here in this chat\); what each run covers; that the first run is .+ at 9:0[2-7] AM India time; and that they can change, pause or stop it by saying so here\.$/);
+    expect(routine.results[0]).toMatch(/saying the time zone as "India time", never as a zone id; where its results will appear \(here in this chat\); what each run covers; that the first run is .+ at 9:00 AM India time; and that they can change, pause or stop it by saying so here\.$/);
 
     const asking = await turn(bot, "Book a table for 2 tonight at a good Italian place in Bangalore.", [
       { tool: "show_widget", arguments: { widget: { type: "Card", title: "What time works?", caption: "Or just type a time.", children: [{ type: "Row", children: ["7 PM", "8 PM", "9 PM"].map((label) => ({ type: "Button", label, onClickAction: { type: "time", payload: { time: label } } })) }] } } },
