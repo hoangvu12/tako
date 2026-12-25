@@ -109,6 +109,16 @@ describe("running an action", () => {
     expect(text).toMatch(/Files you can open: \/kept\/plan\.pdf$/);
   });
 
+  it("runs nothing when the input can't be read, and takes an object written as text", async () => {
+    const { call, apps } = world({ accounts: [account("n1", "notes")] });
+    for (const input of ['{"query": "plan', '["plan"]']) {
+      expect(await call("run_app_action", { app: "notes", action: "find_note", input })).toMatchObject({ failed: true, text: expect.stringContaining("Nothing ran") });
+    }
+    expect(apps.ran).toEqual([]);
+    await call("run_app_action", { app: "notes", action: "find_note", input: '{"query":"plan"}' });
+    expect(apps.ran.map((run) => run.input)).toEqual([{ query: "plan" }]);
+  });
+
   it("runs a plain tool as the action it stands for, by either name", async () => {
     const { call, apps } = world({ accounts: [account("g1", "gmail")] });
     await call("gmail.read_email", { message_id: "m1" });

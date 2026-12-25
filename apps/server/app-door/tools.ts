@@ -55,6 +55,8 @@ export const APP_TOOLS = [
     { apps: { type: "array", minItems: 1, maxItems: CARDS_MAX, items: { type: "object", properties: { app: APP, name: { type: "string", maxLength: NAME_MAX } }, required: ["app"], additionalProperties: false } } }, ["apps"], false),
 ];
 
+const BAD_INPUT = "Nothing ran: input is not a valid JSON object. Give it again as an object with the action's fields.";
+
 export function createAppTools(deps: AppToolsDeps) {
   const { door, actions } = deps;
   let known: ConnectedAccount[] = [];
@@ -106,7 +108,9 @@ export function createAppTools(deps: AppToolsDeps) {
     try {
       if (!field) return said(JSON.stringify({ app: id, event: name, about: event.about || event.label, told: TOLD[event.way], input: await actions.describeEvent(id, name) }));
       if (deps.unattended.confines(turn.threadId)) return refused("This bot may not look that up.");
-      const { account, input } = requestOf(args);
+      const request = requestOf(args);
+      if (!request) return refused(BAD_INPUT);
+      const { account, input } = request;
       return said(recordsText(app.label, JSON.stringify(await door.eventChoices(bot.id, { app: id, name, account, input }, field, word(args.search) || undefined))));
     } catch (error) {
       return refused(`${app.label}'s events couldn't be read: ${(error as Error).message}`);
@@ -121,7 +125,9 @@ export function createAppTools(deps: AppToolsDeps) {
     if (!door.open(bot, app)(action)) return refused(appRefusal(bot, app)?.text ?? `${bot.name} may not use "${action.label}" in ${app.label}. The person can allow it in the bot's Access settings.`);
     if (REPLACED_BY_EMAIL.has(id) && !(await connected()).some((account) => account.app === id)) return refused(USE_EMAIL);
     if (field) {
-      const choices = await door.choices(turn, requestOf(args), field, word(args.search) || undefined);
+      const request = requestOf(args);
+      if (!request) return refused(BAD_INPUT);
+      const choices = await door.choices(turn, request, field, word(args.search) || undefined);
       return typeof choices === "string" ? refused(choices) : said(recordsText(app.label, JSON.stringify(choices)));
     }
     try {
@@ -131,10 +137,11 @@ export function createAppTools(deps: AppToolsDeps) {
     }
   }
 
-  function requestOf(args: Args): AppRequest {
-    let { input } = args;
-    if (typeof input === "string") try { input = JSON.parse(input); } catch {}
-    return { app: word(args.app), action: word(args.action), ...(word(args.account) ? { account: word(args.account) } : {}), input: isRecord(input) ? input : {} };
+  function requestOf(args: Args): AppRequest | null {
+    let input = args.input ?? {};
+    if (typeof input === "string") try { input = JSON.parse(input.trim() || "{}"); } catch { return null; }
+    if (!isRecord(input)) return null;
+    return { app: word(args.app), action: word(args.action), ...(word(args.account) ? { account: word(args.account) } : {}), input };
   }
 
   async function run(turn: DoorTurn, request: AppRequest): Promise<AppToolResult> {
@@ -198,7 +205,10 @@ export function createAppTools(deps: AppToolsDeps) {
       if (plain) return run(turn, plain);
       if (name === "find_app_actions") return find(bot, args);
       if (name === "read_app_action") return read(turn, bot, args);
-      if (name === "run_app_action") return run(turn, requestOf(args));
+      if (name === "run_app_action") {
+        const request = requestOf(args);
+        return request ? run(turn, request) : refused(BAD_INPUT);
+      }
       if (name === "connect_apps") return connect(turn, bot, args);
       return refused(`There is no tool "${name}". Use ${APP_TOOLS.map((tool) => tool.name).join(", ")}.`);
     },
