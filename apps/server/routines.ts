@@ -26,13 +26,13 @@ import {
   dispatchRefusal, engineFacts, joinedChatTaken, loadOwnerNotices, recoverRun, requeueOnce, silentEnd, waitForChat, wakeBusyWaits, weekRuns, type RoutineAlert, type RoutineFailureFacts, type RoutineOwnerNotice,
 } from "./routine-recovery.ts";
 import { answeredInChat, matchesAsk, openAsk, settleAsk, stopDue, waitingFor, type RoutineRunAsk } from "./routine-waits.ts";
-import { failsLikeLastOutcome, outcomesNewestFirst } from "./routine-outcomes.ts"; import { againRefusal, type AgainOutcome } from "./routine-again.ts";
+import { failsLikeLastOutcome, outcomesNewestFirst, type RunHold } from "./routine-outcomes.ts"; import { againRefusal, type AgainOutcome } from "./routine-again.ts";
 import { EVENT_RETRY_WINDOW_MS, loadEventReceipts, MAX_EVENT_RECEIPTS, type EventRunReceipt } from "./routine-event-receipts.ts";
 import { attachmentPathsOf, attachmentsMalformed } from "./routine-attachments.ts";
 import { loadInstalledPackage, loadRequestReceipts, loadRoutine, loadRun, isRetiredDayWatch, type RoutineFile } from "./routine-load.ts";
 import { endAway, pauseRoutines } from "./routine-away.ts"; import { sanitizeInput } from "./routine-input.ts"; import { dropOwnModels, ownModelsPatch, type OwnModels, type OwnModelsInput } from "./own-models.ts";
 import { carryOn, chainReads, checksAfterChainPatch, type ChainHost } from "./routine-chain.ts"; import { routineRunContext } from "./routine-chat-since.ts"; import type { Message } from "./store.ts";
-import type { RoutineRequestCommit, RoutineChangeSource, RoutineRequestCommitFor, RoutineRequestReceipt } from "./routine-request-receipt.ts";
+import { matchingReceipt, type RoutineRequestCommit, type RoutineChangeSource, type RoutineRequestCommitFor, type RoutineRequestReceipt } from "./routine-request-receipt.ts";
 export type { RoutineRequestCommit, RoutineRequestReceipt } from "./routine-request-receipt.ts";
 import { checkHold, CHECK_BOOT_HOLD_MS, type CheckHold, type RoutineCheckContext } from "./routine-check-pacing.ts";
 import { cloneRoutine, cloneRun, editNeedsTarget, missingTargetMessage, ranApart, routineRequestOwnerKey, resolveRoutineResultsThread, routineRunDefinition, type ResultsThreadAllocation } from "./routine-run-definition.ts";
@@ -88,9 +88,6 @@ export interface RoutinePackageStamp {
   key: string;
   parts: Record<RoutinePart, PartPair>;
 }
-
-/** Why a run may not start. */
-export interface RunHold { error: string; weeklyLimit?: true }
 
 export interface RoutineRun {
   id: string;
@@ -451,7 +448,7 @@ export class RoutineManager {
 
   /** Unsettled receipts are never count-evicted: an open card keeps its exactly-once recovery for its whole life. */
   forgetRoutineRequestReceipt(request: RoutineRequestCommit): boolean {
-    const receipt = this.matchingRoutineRequestReceipt(request);
+    const receipt = matchingReceipt(this.routineRequestReceipts, request);
     if (!receipt) return false;
     const index = this.routineRequestReceipts.indexOf(receipt);
     this.commitMutation(() => {
@@ -511,7 +508,7 @@ export class RoutineManager {
   create(input: RoutineInput, request?: RoutineRequestCommitFor<"create">, source?: RoutineChangeSource): Routine {
     this.assertWritable();
     if (request) {
-      const receipt = this.matchingRoutineRequestReceipt(request);
+      const receipt = matchingReceipt(this.routineRequestReceipts, request);
       if (receipt) {
         const committed = this.routines.find((routine) => routine.id === receipt.resultId);
         if (committed) return this.routineWithHealth(committed);
@@ -554,7 +551,7 @@ export class RoutineManager {
   ): Routine | null {
     this.assertWritable();
     if (request) {
-      const receipt = this.matchingRoutineRequestReceipt(request);
+      const receipt = matchingReceipt(this.routineRequestReceipts, request);
       if (receipt) {
         const committed = this.routines.find((routine) => routine.id === receipt.resultId);
         return committed ? this.routineWithHealth(committed) : null;
@@ -643,7 +640,7 @@ export class RoutineManager {
 
   remove(id: string, request?: RoutineRequestCommitFor<"delete">): boolean {
     this.assertWritable();
-    if (request && this.matchingRoutineRequestReceipt(request)) return true;
+    if (request && matchingReceipt(this.routineRequestReceipts, request)) return true;
     const at = this.routines.findIndex((r) => r.id === id);
     if (at === -1) return false;
     const changedRuns: RoutineRun[] = [];
@@ -692,7 +689,7 @@ export class RoutineManager {
   runNow(id: string, request?: RoutineRequestCommitFor<"run_now">, dryRun = false): RoutineRun | null {
     if (this.closing) return null;
     if (request) {
-      const receipt = this.matchingRoutineRequestReceipt(request);
+      const receipt = matchingReceipt(this.routineRequestReceipts, request);
       if (receipt) {
         const committed = this.runs.find((run) => run.id === receipt.resultId);
         return committed ? cloneRun(committed) : null;
@@ -1454,28 +1451,12 @@ export class RoutineManager {
     }
   }
 
-  private matchingRoutineRequestReceipt(request: RoutineRequestCommit): RoutineRequestReceipt | null {
-    const receipt = this.routineRequestReceipts.find((candidate) => candidate.requestId === request.requestId);
-    if (!receipt) return null;
-    if (
-      receipt.action !== request.action ||
-      receipt.messageId !== request.messageId ||
-      receipt.botId !== request.botId ||
-      receipt.threadId !== request.threadId ||
-      receipt.fingerprintVersion !== request.fingerprintVersion ||
-      receipt.fingerprint !== request.fingerprint
-    ) {
-      throw new Error("Routine request receipt does not match this confirmation card");
-    }
-    return receipt;
-  }
-
   private rememberRoutineRequest(
     request: RoutineRequestCommit,
     resultId: string,
     appliedAt: number,
   ) {
-    const existing = this.matchingRoutineRequestReceipt(request);
+    const existing = matchingReceipt(this.routineRequestReceipts, request);
     if (existing) {
       if (existing.resultId !== resultId) throw new Error("Routine request receipt has another result");
       return;

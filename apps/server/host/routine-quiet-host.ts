@@ -9,10 +9,11 @@ import { createRoutineEvents, withEvents, type RoutineEventsDeps } from "../rout
 import { createRoutineProbes, withProbes } from "../routine-probe.ts";
 import { saveScriptOutput } from "../routine-save.ts";
 import { runCheckScript, scriptRunOptions } from "../routine-script.ts";
+import type { RunHold } from "../routine-outcomes.ts";
 import { useFreeReruns } from "../routine-quiet.ts";
 import { nextOccurrence } from "../routine-schedules.ts";
 import { createRoutineSelfCap } from "../routine-self-cap.ts";
-import type { Routine, RoutineChecks, RoutineManager, RoutineRun, RunHold } from "../routines.ts";
+import type { Routine, RoutineChecks, RoutineManager, RoutineRun } from "../routines.ts";
 import type { PreparedEvent } from "../routine-event-request.ts";
 import type { Spend } from "../spend.ts";
 import { fetchPublicPage } from "../wait-probes.ts";
