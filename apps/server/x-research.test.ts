@@ -6,8 +6,8 @@ const CREATED = 1791418354;
 
 /** A row as anyapi's search answers it (treg's published example). */
 const searchRow = (id: string, extra: Record<string, unknown> = {}) => ({
-  authorName: "Maus",
-  authorUsername: "maus",
+  authorName: "Milo",
+  authorUsername: "milo",
   authorVerified: true,
   bookmarkCount: 0,
   conversationId: id,
@@ -93,44 +93,44 @@ describe("parsePostRef", () => {
   it("reads a bare id, and an x.com or twitter.com link with its handle", () => {
     expect(parsePostRef("2107987482155561188")).toEqual({ id: "2107987482155561188" });
     expect(parsePostRef("https://x.com/pbteja1998/status/2107987482155561188/photo/1")).toEqual({ id: "2107987482155561188", handle: "pbteja1998" });
-    expect(parsePostRef("https://twitter.com/maus/status/42")).toEqual({ id: "42", handle: "maus" });
+    expect(parsePostRef("https://twitter.com/milo/status/42")).toEqual({ id: "42", handle: "milo" });
     expect(parsePostRef("https://mobile.twitter.com/i/web/status/43")).toEqual({ id: "43" });
   });
 
   it("accepts a status link typed without https://", () => {
-    expect(parsePostRef("x.com/maus/status/123")).toEqual({ id: "123", handle: "maus" });
-    expect(parsePostRef("mobile.twitter.com/maus/status/124")).toEqual({ id: "124", handle: "maus" });
+    expect(parsePostRef("x.com/milo/status/123")).toEqual({ id: "123", handle: "milo" });
+    expect(parsePostRef("mobile.twitter.com/milo/status/124")).toEqual({ id: "124", handle: "milo" });
   });
 
   it("refuses anything that is not an X post", () => {
-    expect(parsePostRef("https://example.com/maus/status/42")).toBeNull();
-    expect(parsePostRef("https://x.com/maus")).toBeNull();
+    expect(parsePostRef("https://example.com/milo/status/42")).toBeNull();
+    expect(parsePostRef("https://x.com/milo")).toBeNull();
     expect(parsePostRef("forty two")).toBeNull();
   });
 });
 
 describe("normalizeHandle", () => {
   it("accepts @name, name and an x.com profile link", () => {
-    expect(normalizeHandle("@maus")).toBe("maus");
-    expect(normalizeHandle("  maus ")).toBe("maus");
-    expect(normalizeHandle("https://x.com/maus")).toBe("maus");
-    expect(normalizeHandle("https://twitter.com/maus/status/1")).toBe("maus");
+    expect(normalizeHandle("@milo")).toBe("milo");
+    expect(normalizeHandle("  milo ")).toBe("milo");
+    expect(normalizeHandle("https://x.com/milo")).toBe("milo");
+    expect(normalizeHandle("https://twitter.com/milo/status/1")).toBe("milo");
   });
 
   it("accepts links typed without https://", () => {
-    expect(normalizeHandle("x.com/maus")).toBe("maus");
-    expect(normalizeHandle("www.x.com/maus")).toBe("maus");
-    expect(normalizeHandle("twitter.com/maus/status/1")).toBe("maus");
+    expect(normalizeHandle("x.com/milo")).toBe("milo");
+    expect(normalizeHandle("www.x.com/milo")).toBe("milo");
+    expect(normalizeHandle("twitter.com/milo/status/1")).toBe("milo");
   });
 
   it("refuses X's own pages, which are not accounts", () => {
-    for (const raw of ["https://x.com/home", "https://x.com/i/lists/1", "https://x.com/search?q=maus", "x.com/explore", "https://x.com/settings", "i", "home"]) {
+    for (const raw of ["https://x.com/home", "https://x.com/i/lists/1", "https://x.com/search?q=milo", "x.com/explore", "https://x.com/settings", "i", "home"]) {
       expect(normalizeHandle(raw), raw).toBeNull();
     }
   });
 
   it("refuses non-X links and names X does not allow", () => {
-    expect(normalizeHandle("https://example.com/maus")).toBeNull();
+    expect(normalizeHandle("https://example.com/milo")).toBeNull();
     expect(normalizeHandle("not a handle!")).toBeNull();
     expect(normalizeHandle("a".repeat(16))).toBeNull();
     expect(normalizeHandle("")).toBeNull();
@@ -141,9 +141,9 @@ describe("toPost", () => {
   it("reads anyapi's search row", () => {
     expect(toPost(searchRow("7"))).toEqual({
       id: "7",
-      url: "https://x.com/maus/status/7",
-      author: "@maus",
-      authorName: "Maus",
+      url: "https://x.com/milo/status/7",
+      author: "@milo",
+      authorName: "Milo",
       createdAt: "2026-10-08T00:12:34.000Z",
       text: "post 7",
       likes: 18,
@@ -156,7 +156,7 @@ describe("toPost", () => {
   });
 
   it("reads anyapi's shorter timeline names, taking the author from the caller", () => {
-    expect(toPost(timelineRow("8"), "maus")).toMatchObject({ id: "8", author: "@maus", likes: 2, reposts: 0, replies: 0, quotes: 0, views: 1597 });
+    expect(toPost(timelineRow("8"), "milo")).toMatchObject({ id: "8", author: "@milo", likes: 2, reposts: 0, replies: 0, quotes: 0, views: 1597 });
   });
 
   it("reads anyapi's reply row", () => {
@@ -190,8 +190,8 @@ describe("toPost", () => {
   });
 
   it("links to the author's own post page whenever the author is known, so a bot never needs its browser to find it", () => {
-    expect(toPost({ id: "21", authorUsername: "maus", url: "https://x.com/i/web/status/21", text: "t" })?.url).toBe("https://x.com/maus/status/21");
-    expect(toPost(timelineRow("22"), "maus")?.url).toBe("https://x.com/maus/status/22");
+    expect(toPost({ id: "21", authorUsername: "milo", url: "https://x.com/i/web/status/21", text: "t" })?.url).toBe("https://x.com/milo/status/21");
+    expect(toPost(timelineRow("22"), "milo")?.url).toBe("https://x.com/milo/status/22");
     expect(toPost({ id: "23", url: "https://x.com/i/web/status/23", text: "t" })?.url).toBe("https://x.com/i/web/status/23");
   });
 
@@ -214,11 +214,11 @@ describe("toPost", () => {
 describe("search", () => {
   it("calls anyapi's search with the key and Latest, and returns compact posts", async () => {
     const { fetcher, calls } = fakeFetch({ body: anyapi({ items: [searchRow("12"), searchRow("11")], nextCursor: "" }) });
-    const result = await clientWith(fetcher).search({ query: "dusk", sort: "latest", limit: 20 });
+    const result = await clientWith(fetcher).search({ query: "tako", sort: "latest", limit: 20 });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.method).toBe("POST");
     expect(calls[0]!.url.href).toBe(`${TREG}/call/anyapi.x.search.posts`);
-    expect(calls[0]!.body).toEqual({ query: "dusk", queryType: "Latest", limit: 20 });
+    expect(calls[0]!.body).toEqual({ query: "tako", queryType: "Latest", limit: 20 });
     expect(calls[0]!.headers.get("x-treg-token")).toBe("treg_test");
     expect(calls[0]!.headers.get("x-treg-route-max-cost")).toBeNull();
     expect(result.posts.map((post) => post.id)).toEqual(["12", "11"]);
@@ -232,7 +232,7 @@ describe("search", () => {
       nextCursor: `after-${start}`,
     });
     const { fetcher, calls } = fakeFetch({ body: page(1000) }, { body: page(980) }, { body: page(960) });
-    const result = await clientWith(fetcher).search({ query: "maus", sort: "latest", limit: 50 });
+    const result = await clientWith(fetcher).search({ query: "milo", sort: "latest", limit: 50 });
     expect(calls.map((call) => (call.body as { cursor?: string }).cursor)).toEqual([undefined, "after-1000", "after-980"]);
     expect(result.posts).toHaveLength(50);
     expect(result.newestId).toBe("1000");
@@ -241,15 +241,15 @@ describe("search", () => {
 
   it("with sinceId, asks X for newer posts and stops at the first one already seen", async () => {
     const { fetcher, calls } = fakeFetch({ body: anyapi({ items: ["103", "102", "101", "100", "99"].map((id) => searchRow(id)), nextCursor: "c2" }) });
-    const result = await clientWith(fetcher).search({ query: "maus", sort: "latest", limit: 20, sinceId: "100" });
-    expect((calls[0]!.body as { query: string }).query).toBe("maus since_id:100");
+    const result = await clientWith(fetcher).search({ query: "milo", sort: "latest", limit: 20, sinceId: "100" });
+    expect((calls[0]!.body as { query: string }).query).toBe("milo since_id:100");
     expect(result.posts.map((post) => post.id)).toEqual(["103", "102", "101"]);
     expect(result.more).toBe(false);
   });
 
   it("with top sort, asks for Top, and sinceId drops old posts but keeps reading past them", async () => {
     const { fetcher, calls } = fakeFetch({ body: anyapi({ items: ["105", "90", "104"].map((id) => searchRow(id)) }) });
-    const result = await clientWith(fetcher).search({ query: "maus", sort: "top", limit: 20, sinceId: "100" });
+    const result = await clientWith(fetcher).search({ query: "milo", sort: "top", limit: 20, sinceId: "100" });
     expect((calls[0]!.body as { queryType: string }).queryType).toBe("Top");
     expect(result.posts.map((post) => post.id)).toEqual(["105", "104"]);
     expect(result.newestId).toBe("105");
@@ -260,9 +260,9 @@ describe("search", () => {
       { status: 503, body: { error: "provider_capacity_unavailable" } },
       { body: { output: { posts: [graphqlRow, searchRow("5")], next_cursor: "n2" }, raw: {}, _treg: { served_by: "tikhub.x.twitter-web-fetch-search-timeline" } } },
     );
-    const result = await clientWith(fetcher).search({ query: "maus", sort: "latest", limit: 20 });
+    const result = await clientWith(fetcher).search({ query: "milo", sort: "latest", limit: 20 });
     expect(calls[1]!.url.href).toBe(`${TREG}/call/treg.x.search.posts`);
-    expect(calls[1]!.body).toEqual({ q: "maus" });
+    expect(calls[1]!.body).toEqual({ q: "milo" });
     expect(result.posts.map((post) => post.id)).toEqual(["77", "5"]);
     expect(result.more).toBe(true);
   });
@@ -270,7 +270,7 @@ describe("search", () => {
   it("does not fall back on a rejected token or an empty balance", async () => {
     for (const status of [401, 402]) {
       const { fetcher, calls } = fakeFetch({ status, body: { detail: "no" } });
-      await failure(clientWith(fetcher).search({ query: "maus", sort: "latest", limit: 20 }));
+      await failure(clientWith(fetcher).search({ query: "milo", sort: "latest", limit: 20 }));
       expect(calls).toHaveLength(1);
     }
   });
@@ -280,7 +280,7 @@ describe("result size", () => {
   it("keeps every post of a big answer, newest id and more first", async () => {
     const rows = Array.from({ length: 50 }, (_, i) => searchRow(String(1000 - i), { text: "x".repeat(900) }));
     const { fetcher } = fakeFetch({ body: anyapi({ items: rows, nextCursor: "" }) });
-    const result = await clientWith(fetcher).search({ query: "maus", sort: "latest", limit: 50 });
+    const result = await clientWith(fetcher).search({ query: "milo", sort: "latest", limit: 50 });
     expect(Object.keys(result).slice(0, 2)).toEqual(["newestId", "more"]);
     expect(result.posts.map((post) => post.id)).toEqual(rows.map((_, i) => String(1000 - i)));
     expect(result.newestId).toBe("1000");
@@ -302,22 +302,22 @@ describe("result size", () => {
 describe("userPosts", () => {
   it("reads an account's posts, naming the author, without its replies by default", async () => {
     const { fetcher, calls } = fakeFetch({ body: anyapi({ tweets: [timelineRow("3"), timelineRow("2", { isReply: true })], nextCursor: "" }) });
-    const result = await clientWith(fetcher).userPosts({ handle: "maus", limit: 20, includeReplies: false });
+    const result = await clientWith(fetcher).userPosts({ handle: "milo", limit: 20, includeReplies: false });
     expect(calls[0]!.url.href).toBe(`${TREG}/call/anyapi.x.user.posts`);
-    expect(calls[0]!.body).toEqual({ handle: "maus", limit: 20 });
-    expect(result.posts.map((post) => [post.id, post.author])).toEqual([["3", "@maus"]]);
+    expect(calls[0]!.body).toEqual({ handle: "milo", limit: 20 });
+    expect(result.posts.map((post) => [post.id, post.author])).toEqual([["3", "@milo"]]);
   });
 
   it("keeps replies when asked", async () => {
     const { fetcher } = fakeFetch({ body: anyapi({ tweets: [timelineRow("3"), timelineRow("2", { isReply: true })] }) });
-    const result = await clientWith(fetcher).userPosts({ handle: "maus", limit: 20, includeReplies: true });
+    const result = await clientWith(fetcher).userPosts({ handle: "milo", limit: 20, includeReplies: true });
     expect(result.posts.map((post) => post.id)).toEqual(["3", "2"]);
   });
 
   it("skips an old pinned post instead of stopping at it", async () => {
     const rows = [timelineRow("50", { isPinned: true }), timelineRow("120"), timelineRow("110"), timelineRow("100"), timelineRow("90")];
     const { fetcher } = fakeFetch({ body: anyapi({ tweets: rows, nextCursor: "more" }) });
-    const result = await clientWith(fetcher).userPosts({ handle: "maus", limit: 20, sinceId: "100", includeReplies: false });
+    const result = await clientWith(fetcher).userPosts({ handle: "milo", limit: 20, sinceId: "100", includeReplies: false });
     expect(result.posts.map((post) => post.id)).toEqual(["120", "110"]);
     expect(result.more).toBe(false);
   });
@@ -325,7 +325,7 @@ describe("userPosts", () => {
   it("keeps reading past one old post a scraper lists out of order, such as a retweet under its original id", async () => {
     const rows = [timelineRow("120"), timelineRow("60"), timelineRow("110"), timelineRow("100"), timelineRow("90")];
     const { fetcher } = fakeFetch({ body: anyapi({ tweets: rows, nextCursor: "more" }) });
-    const result = await clientWith(fetcher).userPosts({ handle: "maus", limit: 20, sinceId: "100", includeReplies: false });
+    const result = await clientWith(fetcher).userPosts({ handle: "milo", limit: 20, sinceId: "100", includeReplies: false });
     expect(result.posts.map((post) => post.id)).toEqual(["120", "110"]);
     expect(result.more).toBe(false);
   });
@@ -335,10 +335,10 @@ describe("userPosts", () => {
       { status: 502, body: { error: "upstream" } },
       { body: { output: { posts: [timelineRow("4")] }, raw: {}, _treg: { served_by: "tikhub.x.user.posts" } } },
     );
-    const result = await clientWith(fetcher).userPosts({ handle: "maus", limit: 20, includeReplies: false });
+    const result = await clientWith(fetcher).userPosts({ handle: "milo", limit: 20, includeReplies: false });
     expect(calls[1]!.url.href).toBe(`${TREG}/call/treg.x.user.posts`);
-    expect(calls[1]!.body).toEqual({ username: "maus" });
-    expect(result.posts.map((post) => [post.id, post.author])).toEqual([["4", "@maus"]]);
+    expect(calls[1]!.body).toEqual({ username: "milo" });
+    expect(result.posts.map((post) => [post.id, post.author])).toEqual([["4", "@milo"]]);
   });
 });
 
@@ -350,12 +350,12 @@ describe("post", () => {
       { body: { output: { found: true, data: tweet }, provider: "AnyAPI" } },
       { body: { output: { found: true, data: { items: [{ authorHandle: "a", id: "43", text: "r1" }, { authorHandle: "b", id: "44", text: "r2" }], nextCursor: "r2" } } } },
     );
-    const result = await clientWith(fetcher).post({ id: "42", handle: "maus", replies: true });
+    const result = await clientWith(fetcher).post({ id: "42", handle: "milo", replies: true });
     expect(calls[0]!.url.href).toBe(`${TREG}/call/anyapi.twitter.tweet`);
-    expect(calls[0]!.body).toEqual({ url: "https://x.com/maus/status/42" });
+    expect(calls[0]!.body).toEqual({ url: "https://x.com/milo/status/42" });
     expect(calls[1]!.url.href).toBe(`${TREG}/call/anyapi.x.post.comments`);
-    expect(calls[1]!.body).toEqual({ url: "https://x.com/maus/status/42", limit: 20 });
-    expect(result.post).toMatchObject({ id: "42", author: "@maus", likes: 9, reposts: 3, replies: 2, quotes: 1, views: 500 });
+    expect(calls[1]!.body).toEqual({ url: "https://x.com/milo/status/42", limit: 20 });
+    expect(result.post).toMatchObject({ id: "42", author: "@milo", likes: 9, reposts: 3, replies: 2, quotes: 1, views: 500 });
     expect(result.replies?.map((post) => post.author)).toEqual(["@a", "@b"]);
     expect(result.moreReplies).toBe(true);
   });
@@ -379,13 +379,13 @@ describe("post", () => {
 describe("profile", () => {
   it("maps treg's normalized profile", async () => {
     const { fetcher, calls } = fakeFetch({ body: { output: {
-      username: "maus", user_id: "1", name: "Maus", followers: 1200, following: 80, posts_count: 340, is_verified: true, description: "Open source Grok Bot",
+      username: "milo", user_id: "1", name: "Milo", followers: 1200, following: 80, posts_count: 340, is_verified: true, description: "Open source Grok Bot",
     }, raw: {}, _treg: { served_by: "anyapi.x.user.profile" } } });
-    expect(await clientWith(fetcher).profile("maus")).toEqual({
-      handle: "@maus", name: "Maus", bio: "Open source Grok Bot", followers: 1200, following: 80, posts: 340, verified: true, url: "https://x.com/maus",
+    expect(await clientWith(fetcher).profile("milo")).toEqual({
+      handle: "@milo", name: "Milo", bio: "Open source Grok Bot", followers: 1200, following: 80, posts: 340, verified: true, url: "https://x.com/milo",
     });
     expect(calls[0]!.url.href).toBe(`${TREG}/call/treg.x.user.profile`);
-    expect(calls[0]!.body).toEqual({ username: "maus" });
+    expect(calls[0]!.body).toEqual({ username: "milo" });
   });
 
   it("names the missing account when every scraper misses", async () => {
@@ -431,7 +431,7 @@ describe("with the person's own treg key", () => {
 
   it("asks to check the key in Settings when treg refuses it, and does not fall back", async () => {
     const { fetcher, calls } = fakeFetch({ status: 401, body: { detail: "invalid token" } });
-    const error = await failure(createXClient(own, { fetcher }).search({ query: "maus", sort: "latest", limit: 20 }));
+    const error = await failure(createXClient(own, { fetcher }).search({ query: "milo", sort: "latest", limit: 20 }));
     expect(error).toMatchObject({ code: "bad_key", message: X_MESSAGES.ownBadKey });
     expect(calls).toHaveLength(1);
   });

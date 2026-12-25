@@ -7,7 +7,7 @@ describe("friendlyError", () => {
   it.each<[string, unknown, string]>([
     ["a stale lazy chunk", new TypeError("Failed to fetch dynamically imported module: http://127.0.0.1:5199/node_modules/.vite/deps/@hpke_core.js?v=1"), "The app updated. Reload to continue."],
     ["Safari's stale chunk", new TypeError("Importing a module script failed."), "The app updated. Reload to continue."],
-    ["Firefox's stale chunk", "error loading dynamically imported module: https://app.dusk.bot/assets/x-1.js", "The app updated. Reload to continue."],
+    ["Firefox's stale chunk", "error loading dynamically imported module: https://app.tako.example/assets/x-1.js", "The app updated. Reload to continue."],
     ["a fetch that never answered", new TypeError("Failed to fetch"), "Couldn't reach Tako. Check that it's running, then try again."],
     ["Firefox's fetch failure", new TypeError("NetworkError when attempting to fetch resource."), "Couldn't reach Tako. Check that it's running, then try again."],
     ["a refused connection", new Error("connect ECONNREFUSED 127.0.0.1:8799"), "The connection dropped. Try again."],

@@ -50,7 +50,7 @@ describe("release notes", () => {
     expect(body).toContain("### Phone app\n\n- B. ([#353](https://github.com/hoangvu12/tako/issues/353))");
     expect(body.indexOf("### Phone app")).toBeLessThan(body.indexOf("### CLI"));
     expect(body).toContain("| Android phone | [Tako.apk]");
-    expect(body).toContain("[duskbot.tgz](https://github.com/hoangvu12/tako/releases/download/v0.2.32/duskbot.tgz)");
+    expect(body).toContain("[tako.tgz](https://github.com/hoangvu12/tako/releases/download/v0.2.32/tako.tgz)");
     expect(body).toContain("docker pull ghcr.io/hoangvu12/tako:v0.2.32");
     expect(body).toContain("`tako update`");
     expect(body).not.toContain("—");
@@ -65,9 +65,9 @@ describe("release notes", () => {
 describe("release assets", () => {
   it("lists the CLI package, the APK and every desktop installer, and names what a folder lacks", () => {
     const names = releaseAssets("0.2.32").map(a => a.name);
-    expect(names).toEqual(expect.arrayContaining(["duskbot-0.2.32.tgz", "duskbot.tgz", "Tako.apk", "Tako.dmg", "Tako-setup.exe", "Tako.AppImage", "SHA256SUMS", "latest.json"]));
-    const check = checkAssets("0.2.32", names.filter(n => !n.startsWith("duskbot")).concat("stray.txt"));
-    expect(check.missing.map(a => a.name)).toEqual(["duskbot.tgz", "duskbot-0.2.32.tgz"]);
+    expect(names).toEqual(expect.arrayContaining(["tako-0.2.32.tgz", "tako.tgz", "Tako.apk", "Tako.dmg", "Tako-setup.exe", "Tako.AppImage", "SHA256SUMS", "latest.json"]));
+    const check = checkAssets("0.2.32", names.filter(n => !n.startsWith("tako")).concat("stray.txt"));
+    expect(check.missing.map(a => a.name)).toEqual(["tako.tgz", "tako-0.2.32.tgz"]);
     expect(check.extra).toEqual(["stray.txt"]);
   });
 });

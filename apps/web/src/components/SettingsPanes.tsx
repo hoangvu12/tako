@@ -265,7 +265,7 @@ function ServerUpdatesRow() {
 export function WhatsNewRow() {
   const releases = useReleases(DESKTOP_AREAS);
   const [open, setOpen] = useState(false);
-  const current = window.duskDesktop?.app?.version ?? appVersion();
+  const current = window.takoDesktop?.app?.version ?? appVersion();
   const own = releases?.filter((release) => release.version === current) ?? [];
   const notes = own.length ? own : (releases ?? []).slice(0, 1);
   return <>

@@ -1,7 +1,7 @@
-# App Store listing draft: dusk bot for iPhone
+# App Store listing draft: Tako for iPhone
 
 **Superseded by `docs/store-launch.md`** for the listing copy, privacy label, age rating and review notes; this first
-draft names other platforms and dusk cloud, which the iOS listing must not.
+draft names other platforms and Tako cloud, which the iOS listing must not.
 
 Draft text for App Store Connect. Nothing here names a price, a plan or a place to buy one (guideline 3.1.1). Limits are
 Apple's; the count beside each field is the draft's length.
@@ -10,10 +10,10 @@ Apple's; the count beside each field is the draft's length.
 
 | Field | Value |
 |---|---|
-| App name (30) | dusk bot (8) |
+| App name (30) | Tako (8) |
 | Subtitle (30) | Text your team of AI bots (25) |
-| Bundle ID | `bot.dusk.mobile` |
-| SKU | `dusk-mobile-ios` |
+| Bundle ID | `io.github.hoangvu12.tako.mobile` |
+| SKU | `tako-mobile-ios` |
 | Primary category | Productivity |
 | Secondary category | Developer Tools |
 | Version | 1.0 (build 1; raise the build for every upload) |
@@ -31,7 +31,7 @@ ping when the work is done. (148)
 
 ## Description (4000)
 
-dusk bot runs a team of AI bots on your own computer. This is the phone app: pair it with your computer once, and text
+Tako runs a team of AI bots on your own computer. This is the phone app: pair it with your computer once, and text
 your bots from anywhere.
 
 WHAT YOU CAN DO
@@ -45,7 +45,7 @@ WHAT YOU CAN DO
 
 HOW IT WORKS
 
-Your bots, their chats and their files live in your workspace: the dusk bot app on your Mac, Windows PC or Linux
+Your bots, their chats and their files live in your workspace: the Tako app on your Mac, Windows PC or Linux
 machine, or on a server of your own. Open Settings there, show the phone code, and scan it with this app. From then on
 the phone talks to your workspace directly, or through an encrypted link when you are away. Nothing is stored on the
 phone but the pairing.
@@ -58,7 +58,7 @@ PRIVATE BY DESIGN
 - Your chats stay in your own workspace
 - The pairing is kept in the iPhone Keychain
 
-dusk bot for your computer is at dusk.bot.
+Tako for your computer is at dusk.bot.
 
 ## Keywords (100)
 
@@ -66,7 +66,7 @@ ai,bots,agents,assistant,chat,automation,productivity,team,remote,tasks,routines
 
 ## What's New (4000)
 
-The first release of dusk bot for iPhone.
+The first release of Tako for iPhone.
 
 ## Age rating answers
 
@@ -98,8 +98,8 @@ tracking, advertising or analytics:
 | Contact Info: Email Address | Yes, if the person signs in | The account email (sign-in on the first screen) |
 | Identifiers: User ID | Yes, if the person signs in | The account's id |
 | Identifiers: Device ID | Yes, if notifications are allowed | The APNs device token, kept so a notification can be sent |
-| User Content: Other User Content | Yes, only with a dusk cloud computer | Messages and files, when the workspace the phone is paired with is a computer we host |
-| Diagnostics: Crash Data | No (today) | Off unless a build sets `DUSK_ERROR_DSN`; if you turn it on, add Crash Data, not linked |
+| User Content: Other User Content | Yes, only with a Tako cloud computer | Messages and files, when the workspace the phone is paired with is a computer we host |
+| Diagnostics: Crash Data | No (today) | Off unless a build sets `TAKO_ERROR_DSN`; if you turn it on, add Crash Data, not linked |
 
 Not collected: location, contacts, photos (a photo the person attaches goes to their own workspace), audio, browsing or
 search history, purchases, financial or health data, advertising data.
@@ -121,13 +121,13 @@ self-classification; it is a legal statement made in the owner's name.
 
 ## App Review notes (paste into "Notes")
 
-dusk bot for iPhone is the companion to dusk bot for Mac, Windows and Linux (https://dusk.bot), where a person runs
+Tako for iPhone is the companion to Tako for Mac, Windows and Linux (https://dusk.bot), where a person runs
 their own team of AI bots. The iPhone app pairs with that workspace and lets them text their bots.
 
 The app has no built-in demo: a reviewer needs a live workspace to pair with, or a review account (see below).
 
 1. Launch the app. On the first screen choose "enter a code" and type the review code, or "log in" with the review
-   account and pick its dusk cloud.
+   account and pick its Tako cloud.
 2. The home screen shows the review workspace's team. Tap a bot (for example "Quill") to open its chat and send a message.
 3. Tap the back button, then the "+" button (top right) to create a bot, and the magnifier to search.
 4. Tap the profile button (top left) for Settings: appearance, language, haptics, the privacy policy and terms.

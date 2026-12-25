@@ -162,7 +162,7 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   useEffect(() => { if (open) setOpened(true); }, [open]);
   useEffect(() => (phone && open ? closesOnBack(() => cancelAction.current()) : undefined), [phone, open]);
   if ((!open && !opened) || typeof document === "undefined" || !document.body) return null;
-  const portalRoot = phone ? (document.querySelector(".dusk-mobile") ?? document.body) : document.body;
+  const portalRoot = phone ? (document.querySelector(".tako-mobile") ?? document.body) : document.body;
   return createPortal(
     <AnimatePresence onExitComplete={() => { setOpened(false); if (phone) void flushSystemControls(); else wakeSystemControls(); props.onClosed?.(); }}>
       {open && (

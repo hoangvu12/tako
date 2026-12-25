@@ -39,7 +39,7 @@ def blank_cursor(sizes=(24, 32, 48)):
 def write_theme(source, theme):
     cursors = theme / "cursors"
     cursors.mkdir(parents=True, exist_ok=True)
-    (theme / "index.theme").write_text("[Icon Theme]\nName=omb-hidden\nComment=No visible pointer\n")
+    (theme / "index.theme").write_text("[Icon Theme]\nName=tako-hidden\nComment=No visible pointer\n")
     (cursors / "default").write_bytes(blank_cursor())
     names = set(NAMES) | ({entry.name for entry in source.iterdir()} if source.is_dir() else set())
     for name in sorted(names - {"default"}):

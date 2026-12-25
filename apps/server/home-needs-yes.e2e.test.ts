@@ -4,7 +4,7 @@ import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const POLL = { timeout: 60_000, interval: 250 };
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 let linked: LinkedServers;
 let deskA: LinkedServer;
@@ -18,15 +18,15 @@ const mainBots = async (server: LinkedServer) => ((await api(server, "GET", "bot
 const asks = async (threadId: string) => ((await api(serverA, "GET", `threads/${threadId}/messages?limit=100`)).body.messages as any[]).filter((message) => message.tool?.name.includes("hasn't moved to desk-a yet")).map((message) => message.tool.name as string);
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   linked = await launchLinkedServers(["desk-a", "server-a"]);
   [deskA, serverA] = linked.servers as [LinkedServer, LinkedServer];
 }, 120_000);
 
 afterAll(async () => {
   await linked?.close();
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 it("keeps a main bot that was offline when Home changed where it is until the person has said yes to what it leaves behind", async () => {

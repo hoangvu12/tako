@@ -91,7 +91,7 @@ async function stillRegistered(sent: MobilePushRegistration): Promise<boolean> {
   }
 }
 
-const pushKey = (recordId: string) => `dusk.mobile.push.${recordId}` as const;
+const pushKey = (recordId: string) => `tako.mobile.push.${recordId}` as const;
 
 const keptFinished = (body: MobilePushRegistration, answer: { finished?: unknown } | null) => body.finished !== false || answer?.finished === false;
 

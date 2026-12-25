@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { startFakeApps } from "./testing/fake-apps.ts";
 
 async function fixture(name: string, env: Record<string, string>) {
-  const folder = mkdtempSync(join(tmpdir(), `dusk-polling-${name}-`));
+  const folder = mkdtempSync(join(tmpdir(), `tako-polling-${name}-`));
   const server = await launchVerificationServer({ FAKE_CLAUDE_REPLY_STATE: join(folder, "replies"), ...env });
   const evidence: unknown[] = [];
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
@@ -24,7 +24,7 @@ async function fixture(name: string, env: Record<string, string>) {
   const bot = (await api("POST", "/api/bots", { name: "Scout" }, 201)).bot;
   const transcript = async (): Promise<any[]> => (await api("GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages;
   const idle = () => expect.poll(async () => (await api("GET", "/api/bots?messages=0")).bots.find((one: any) => one.id === bot.id).busy, { timeout: 30_000 }).toBe(false);
-  const send = (text: string) => runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", server.info.url]);
+  const send = (text: string) => runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", server.info.url]);
   const dump = () => JSON.parse(readFileSync(server.fixtureDumpPath, "utf8"));
   const close = async () => {
     writeFileSync(`${server.info.logPath}.polling-${name}.json`, JSON.stringify(evidence, null, 2));
@@ -62,7 +62,7 @@ it("a wait_until kind=time follow-up that finds nothing new leaves no visible li
 }, 180_000);
 
 it("a script-check routine made from chat wakes the model only when the script's output changed", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "dusk-polling-source-"));
+  const folder = mkdtempSync(join(tmpdir(), "tako-polling-source-"));
   const source = join(folder, "last-id.txt");
   writeFileSync(source, "last message id: 100\n");
   const create = {
@@ -141,7 +141,7 @@ it("a script a bot writes over a connected app is tried when it is saved, then w
   const routineCall = (check: object) => ({ server: "agents", name: "trigger", input: { action: "create", when: "schedule", name: "Order watch",
     instructions: "Tell me about new orders.", schedule: { type: "interval", every_minutes: 60 }, check } });
   const f = await fixture("app-script", {
-    DUSK_APP_CATALOG_DIR: apps.catalogDir,
+    TAKO_APP_CATALOG_DIR: apps.catalogDir,
     FAKE_CLAUDE_REPLIES: JSON.stringify(["It failed.", "It is on.", "Order 1042 came in."]),
     FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([
       [routineCall({ kind: "apps", code: code.replace("gmail_search_email", "gmail_send_email") })], [routineCall({ kind: "apps", code })], [],

@@ -23,7 +23,7 @@ export function serverCheckPhase(check: ServerUpdateCheck, bundle = appVersion()
 
 /** the desktop app's version when this page runs inside it */
 function desktopAppBuild(): string | null {
-  return typeof window !== "undefined" ? window.duskDesktop?.app?.version ?? null : null;
+  return typeof window !== "undefined" ? window.takoDesktop?.app?.version ?? null : null;
 }
 
 const FOLLOW_EVERY_MS = 4000;

@@ -46,7 +46,7 @@ describe("callView", () => {
   });
 
   it("words browser steps by what they did", () => {
-    expect(callView({ name: "mcp__dusk-browser__agent_browser_open", ok: true, input: json({ url: "https://www.example.com/desk" }) })).toMatchObject({ kind: "browser", verb: "Went to", target: "example.com/desk" });
+    expect(callView({ name: "mcp__tako-browser__agent_browser_open", ok: true, input: json({ url: "https://www.example.com/desk" }) })).toMatchObject({ kind: "browser", verb: "Went to", target: "example.com/desk" });
     expect(callView({ name: "agent_browser_fill", ok: true, input: json({ element: "ZIP", text: "94110" }) })).toMatchObject({ verb: "Typed", target: '"94110"' });
     expect(callView({ name: "agent_browser_click", ok: false, input: json({ element: "Add to cart" }) })).toMatchObject({ verb: "Clicked", target: "Add to cart", state: "failed" });
     expect(callView({ name: "agent_browser_screenshot", ok: true }).target).toBe("the page");

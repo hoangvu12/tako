@@ -138,7 +138,7 @@ if (process.argv[2] === "exec") {
   });
   const textMode = process.env.FAKE_CODEX_TEXT_MODE ?? "ok";
   if (process.env.FAKE_CODEX_TEXT_LOG) {
-    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(?:HOME|CODEX_HOME|OPENAI_API_KEY|DUSK_.*)$/.test(key)));
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(?:HOME|CODEX_HOME|OPENAI_API_KEY|TAKO_.*)$/.test(key)));
     appendFileSync(process.env.FAKE_CODEX_TEXT_LOG, `${JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), prompt, env })}\n`);
   }
   const event = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
@@ -1027,7 +1027,7 @@ process.stdin.on("data", (chunk) => {
           if (every > 0) setTimeout(print, every * (index + 1));
           else print();
         });
-        if (!process.env.FAKE_CODEX_COMMAND && !process.env.FAKE_CODEX_COMMAND_FILE) notify("item/started", { item: { id: "w1", type: "webSearch", query: "dusk bot" } });
+        if (!process.env.FAKE_CODEX_COMMAND && !process.env.FAKE_CODEX_COMMAND_FILE) notify("item/started", { item: { id: "w1", type: "webSearch", query: "Tako" } });
         const reviewOnce = process.env.FAKE_CODEX_REVIEW_ONCE_FILE;
         if (process.env.FAKE_CODEX_REVIEW_EVENTS && (!reviewOnce || !existsSync(reviewOnce))) {
           if (reviewOnce) writeFileSync(reviewOnce, "1");
@@ -1145,13 +1145,13 @@ process.stdin.on("data", (chunk) => {
           const item = {
             type: "agentMessage",
             id: "call_async_question",
-            text: "Which source should I use?\n- Directly in dusk bot\n- The official server in Executor",
+            text: "Which source should I use?\n- Directly in Tako\n- The official server in Executor",
             phase: "final_answer",
             memoryCitation: null,
             delivery: "async",
             questions: process.env.FAKE_CODEX_ASYNC_QUESTIONS
               ? JSON.parse(process.env.FAKE_CODEX_ASYNC_QUESTIONS)
-              : [{ title: "Which source should I use?", options: ["Directly in dusk bot", "The official server in Executor"] }],
+              : [{ title: "Which source should I use?", options: ["Directly in Tako", "The official server in Executor"] }],
           };
           notify("item/started", { item, startedAtMs: Date.now() });
           notify("item/completed", { item, completedAtMs: Date.now() });

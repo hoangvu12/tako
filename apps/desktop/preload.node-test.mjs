@@ -44,8 +44,8 @@ const emit = (channel, ...args) => {
 };
 const subscriberCount = (channel) => listeners.get(channel)?.size ?? 0;
 
-test("exposes the full local-shell bridge on window.duskDesktop", () => {
-  assert.equal(exposed.name, "duskDesktop");
+test("exposes the full local-shell bridge on window.takoDesktop", () => {
+  assert.equal(exposed.name, "takoDesktop");
   assert.equal(typeof exposed.api, "object");
   assert.equal(typeof exposed.api.onOpenAppSettings, "function");
 });

@@ -3,7 +3,7 @@ import { ChevronRight, Trash2, type GlyphIcon } from "../../icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { MAUS_COLOR_NAMES, type MausColor } from "@/lib/mascot";
+import { TAKO_COLOR_NAMES, type TakoColor } from "@/lib/mascot";
 import { useSystemControl } from "@/lib/system-control";
 import { systemMenu } from "@/lib/system-menu";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
@@ -16,13 +16,13 @@ export {
 
 /** the panel's small row pill: 28px, an ink/6 wash, a hairline inset, ink/10 on hover */
 export const buttonCls =
-  "dusk-press inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full bg-ink/6 px-2.5 text-[13px] leading-[18px] text-ink shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_6%,transparent)] enabled:hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50";
+  "tako-press inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full bg-ink/6 px-2.5 text-[13px] leading-[18px] text-ink shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_6%,transparent)] enabled:hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50";
 /** a field with no fill and one quiet hairline that stays put on hover and focus */
 export const fieldCls =
   "h-7 min-w-0 flex-1 rounded-lg border-[0.5px] border-ink/12 bg-transparent px-2 text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink/40 disabled:opacity-50";
 
-const SWITCH_TONE: Partial<Record<MausColor, { on: string; hover: string }>> = Object.fromEntries(
-  MAUS_COLOR_NAMES
+const SWITCH_TONE: Partial<Record<TakoColor, { on: string; hover: string }>> = Object.fromEntries(
+  TAKO_COLOR_NAMES
     .filter((color) => color !== "silver" && color !== "chrome")
     .map((color) => {
       const fill = GROK_BOT_FILLS[color]!;
@@ -30,11 +30,11 @@ const SWITCH_TONE: Partial<Record<MausColor, { on: string; hover: string }>> = O
     }),
 );
 
-export function BotSwitch({ color, ...props }: Parameters<typeof Toggle>[0] & { color: MausColor }) {
+export function BotSwitch({ color, ...props }: Parameters<typeof Toggle>[0] & { color: TakoColor }) {
   return <Toggle {...props} tone={SWITCH_TONE[color]} />;
 }
 
-export function SwitchRow({ color, ...props }: Omit<Parameters<typeof ListSwitchRow>[0], "tone"> & { color: MausColor }) {
+export function SwitchRow({ color, ...props }: Omit<Parameters<typeof ListSwitchRow>[0], "tone"> & { color: TakoColor }) {
   return <ListSwitchRow {...props} tone={SWITCH_TONE[color]} />;
 }
 

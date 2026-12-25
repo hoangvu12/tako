@@ -103,7 +103,7 @@ const notificationIcon = [
   `</vector>`,
   "",
 ].join("\n");
-write(join(android, "drawable/ic_stat_duskbot.xml"), notificationIcon);
+write(join(android, "drawable/ic_stat_tako.xml"), notificationIcon);
 for (const [density, size, short, long] of [["mdpi", 48, 320, 480], ["hdpi", 72, 480, 800], ["xhdpi", 96, 720, 1280], ["xxhdpi", 144, 960, 1600], ["xxxhdpi", 192, 1280, 1920]]) {
   write(join(android, `mipmap-${density}/ic_launcher.png`), png(legacy, size, true));
   write(join(android, `mipmap-${density}/ic_launcher_round.png`), png(round, size, true));

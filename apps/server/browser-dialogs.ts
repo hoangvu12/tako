@@ -150,7 +150,7 @@ export function dialogAnswerOf(params: unknown): DialogAnswer {
   return { accept, ...(accept && typeof args?.promptText === "string" ? { promptText: args.promptText.slice(0, MESSAGE_LIMIT) } : {}) };
 }
 
-/** The call's params without the dialog answer, which is dusk bot's and never reaches the engine. */
+/** The call's params without the dialog answer, which is Tako's and never reaches the engine. */
 export function withoutDialogAnswer(params: unknown): unknown {
   const record = params as { arguments?: unknown } | null;
   const args = record?.arguments;
@@ -159,7 +159,7 @@ export function withoutDialogAnswer(params: unknown): unknown {
   return { ...record, arguments: rest };
 }
 
-/** What the bot is told after its call brought up a page question that dusk bot answered for it. */
+/** What the bot is told after its call brought up a page question that Tako answered for it. */
 export function dialogNote(dialog: PageDialog, answer: DialogAnswer): string {
   const asked = `The page asked ${JSON.stringify(dialog.message)} (a ${dialog.type} dialog)`;
   if (answer.accept) return `${asked} and Tako answered OK${dialog.type === "prompt" ? ` with ${JSON.stringify(answer.promptText ?? dialog.defaultValue)}` : ""}, as this call asked.`;
@@ -167,7 +167,7 @@ export function dialogNote(dialog: PageDialog, answer: DialogAnswer): string {
 }
 
 /** agent-browser 0.45.1 warns that a dialog is open and how to answer it, inside a JSON answer and after every answer;
- * once dusk bot answered the dialog that is no longer so. */
+ * once Tako answered the dialog that is no longer so. */
 export function withoutDialogWarning(result: unknown): unknown {
   const content = (result as { content?: unknown } | null)?.content;
   if (!Array.isArray(content)) return result;
@@ -187,7 +187,7 @@ export type DevToolsOf = () => Promise<string | null>;
 type Watched = { watch: PageWatch; call: (DialogAnswer & { asked: PageDialog[] }) | null };
 type Connect = (url: string, timeoutMs: number, listeners: CdpListeners) => Promise<Cdp>;
 const RETRY_MS = 15_000;
-/** How long a back, forward or reload waits for a site before dusk bot stops loading it. */
+/** How long a back, forward or reload waits for a site before Tako stops loading it. */
 const SITE_ANSWER_MS = 30_000;
 /** agent-browser 0.45.1 gives an address 25 s to answer, but leaves Chrome loading it, and until that is stopped the page
  * answers no other call. */
@@ -196,7 +196,7 @@ const NAVIGATIONS: ReadonlySet<string> = new Set(["open", "back", "forward", "re
 
 export const siteDidNotAnswer = (ms: number) =>
   `The site did not answer within ${Math.round(ms / 1_000)} s, so Tako stopped loading it; the browser is free for your next call. The site may be down or very slow: check it once more in a while, or use another source.`;
-/** A navigation dusk bot stopped because its site never answered. */
+/** A navigation Tako stopped because its site never answered. */
 export const stoppedLoad = (result: unknown): boolean =>
   (result as { isError?: unknown } | null)?.isError === true && String((result as { content?: Array<{ text?: unknown }> }).content?.[0]?.text ?? "").startsWith("The site did not answer within");
 

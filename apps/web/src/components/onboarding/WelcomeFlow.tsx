@@ -26,7 +26,7 @@ import "../../styles/place-setup.css";
 type Config = ReturnType<typeof useStore>["state"]["config"];
 
 async function nameFromComputer(config: Config, done: (config: NonNullable<Config>) => void): Promise<void> {
-  const bridge = window.duskDesktop;
+  const bridge = window.takoDesktop;
   if (!config || config.onboarding?.completedAt || config.profile?.name?.trim()) return;
   if (!localDesktopPage()) return;
   const name = await bridge?.desktopProfile?.systemName().catch(() => null);
@@ -49,7 +49,7 @@ export function WelcomeFlow({
   embedded?: boolean;
 }) {
   const { state, dispatch, refreshInstances } = useStore();
-  const maus = myDefaultBot(state.bots);
+  const tako = myDefaultBot(state.bots);
   const keepsDraft = !replay && !embedded;
   const root = useRef<HTMLDivElement>(null);
   const finishing = useRef(false);
@@ -117,19 +117,19 @@ export function WelcomeFlow({
     [dispatch, onDone, replay, embedded, keepsDraft],
   );
 
-  // where it fits, Dusk becomes the Chief of Staff and greets in its chat, with no screen to ask
+  // where it fits, Tako becomes the Chief of Staff and greets in its chat, with no screen to ask
   const toChat = useCallback(() => {
     if (finishing.current) return;
-    const chief = Boolean(maus && chiefStepFits(state.bots, maus));
-    if (chief && maus) dispatch({ type: "updateBot", botId: maus.id, patch: createChiefPatch(maus, chiefFor(state.bots)) });
-    // Dusk's first chat runs on the AI found here, where it would otherwise start on the free model
+    const chief = Boolean(tako && chiefStepFits(state.bots, tako));
+    if (chief && tako) dispatch({ type: "updateBot", botId: tako.id, patch: createChiefPatch(tako, chiefFor(state.bots)) });
+    // Tako's first chat runs on the AI found here, where it would otherwise start on the free model
     const own = tested && tested.state !== "failed" ? tested.instance : null;
-    const onFree = !maus?.modelSelection.instanceId || state.instances.some((instance) => instance.instanceId === maus.modelSelection.instanceId && freeFallback(instance));
-    if (maus && own && onFree && !replay) dispatch({ type: "updateBot", botId: maus.id, patch: { modelSelection: { instanceId: own.instanceId, model: own.models.default } } });
-    const botId = chief ? maus!.id : null;
+    const onFree = !tako?.modelSelection.instanceId || state.instances.some((instance) => instance.instanceId === tako.modelSelection.instanceId && freeFallback(instance));
+    if (tako && own && onFree && !replay) dispatch({ type: "updateBot", botId: tako.id, patch: { modelSelection: { instanceId: own.instanceId, model: own.models.default } } });
+    const botId = chief ? tako!.id : null;
     if (botId && !replay) stageIntro(botId);
     void finish(botId);
-  }, [maus, state.bots, state.instances, tested, dispatch, finish, replay]);
+  }, [tako, state.bots, state.instances, tested, dispatch, finish, replay]);
 
   // the AIs found here are marked as the person's own before the chat opens (in the background when the AI step was
   // skipped), so the first send has an AI
@@ -180,7 +180,7 @@ export function WelcomeFlow({
       body = <AiStep tested={tested} onNext={() => void next()} />;
       break;
     case "skills":
-      body = <SkillsStep skills={skills} botId={(chiefFor(state.bots) ?? maus ?? state.bots.find((bot) => !bot.hidden))?.id} onNext={() => void next()} />;
+      body = <SkillsStep skills={skills} botId={(chiefFor(state.bots) ?? tako ?? state.bots.find((bot) => !bot.hidden))?.id} onNext={() => void next()} />;
       break;
   }
 

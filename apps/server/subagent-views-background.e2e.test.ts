@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 
 type Task = { threadId: string; title: string; parent?: { threadId: string }; subagent?: { status: string } };
 type Message = { role: string; kind: string; text?: string; tool?: { name: string; ok?: boolean; output?: string }; opened?: { title: string; state: string } };
@@ -56,7 +56,7 @@ const agentRunsAndEnds = (whileWaiting: unknown[]) => [
 ];
 
 function backgroundRun(script: unknown[]) {
-  const gate = mkdtempSync(join(tmpdir(), "dusk-bg-subagent-"));
+  const gate = mkdtempSync(join(tmpdir(), "tako-bg-subagent-"));
   const run = { release: join(gate, "release"), fixture: undefined as VerificationServer | undefined, botId: "", mainThread: "",
     cli: (..._args: string[]): Promise<any> => Promise.reject(new Error("not launched")) };
   const get = async <T>(path: string): Promise<T> =>
@@ -68,7 +68,7 @@ function backgroundRun(script: unknown[]) {
 
   beforeAll(async () => {
     run.fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_SCRIPT: JSON.stringify(script), FAKE_CLAUDE_RELEASE: run.release });
-    run.cli = (...args: string[]) => runControlDusk([...args, "--url", run.fixture!.info.url]) as Promise<any>;
+    run.cli = (...args: string[]) => runControlTako([...args, "--url", run.fixture!.info.url]) as Promise<any>;
     const { bot } = await run.cli("new-bot", "--name", "Sage");
     run.botId = bot.id;
     run.mainThread = bot.activeTaskId;

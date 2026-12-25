@@ -42,8 +42,8 @@ export function releaseAssets(version: string): Asset[] {
     { name: `Tako-${v}-amd64.deb`, kind: "linux", label: "Linux .deb", public: false },
     { name: `Tako-${v}-x86_64.AppImage`, kind: "linux", label: "Linux AppImage", public: false },
     { name: "Tako.apk", kind: "android", label: "Android phone", stable: true, public: true },
-    { name: "duskbot.tgz", kind: "cli", label: "Server and CLI (Node 24+, any OS)", stable: true, public: true },
-    { name: `duskbot-${v}.tgz`, kind: "cli", label: "Server and CLI", public: true },
+    { name: "tako.tgz", kind: "cli", label: "Server and CLI (Node 24+, any OS)", stable: true, public: true },
+    { name: `tako-${v}.tgz`, kind: "cli", label: "Server and CLI", public: true },
     ...updateFiles(v).map((name): Asset => ({ name: blocksName(name), kind: "blocks", label: "Block map for delta updates", public: true })),
     { name: "SHA256SUMS", kind: "checksums", label: "Checksums", public: true },
     { name: "latest.json", kind: "manifest", label: "Signed update manifest", public: true },
@@ -82,12 +82,12 @@ export interface Extras {
 export function releaseExtras(dir: string, version: string): Extras {
   const url = (name: string) => `https://github.com/${DOWNLOADS_REPO}/releases/download/v${version}/${name}`;
   const out: Extras = { docker: `${SERVER_IMAGE}:v${version}` };
-  const cli = `duskbot-${version}.tgz`;
+  const cli = `tako-${version}.tgz`;
   if (existsSync(join(dir, cli))) out.cli = { version, url: url(cli), sha256: sha256File(join(dir, cli)) };
   return out;
 }
 
-/** packs the `duskbot` package (scripts/build-npm-package.mjs) into <dir>/duskbot-<version>.tgz and its stable copy */
+/** packs the `tako` package (scripts/build-npm-package.mjs) into <dir>/tako-<version>.tgz and its stable copy */
 export function packCli(dir: string, version: string, run = (cmd: string, args: string[], cwd: string) => execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] })): string {
   // npm pack runs in release/npm, so a relative --pack-destination would land under it (release.yml passes "release")
   dir = resolve(dir);
@@ -97,9 +97,9 @@ export function packCli(dir: string, version: string, run = (cmd: string, args: 
   if (pkg.version !== version) throw new Error(`the built package is ${pkg.version}, not ${version}`);
   mkdirSync(dir, { recursive: true });
   const packed = run("npm", ["pack", "--silent", "--pack-destination", dir], npmDir).trim().split("\n").pop()!;
-  const name = `duskbot-${version}.tgz`;
+  const name = `tako-${version}.tgz`;
   if (packed !== name) renameSync(join(dir, packed), join(dir, name));
-  copyFileSync(join(dir, name), join(dir, "duskbot.tgz"));
+  copyFileSync(join(dir, name), join(dir, "tako.tgz"));
   return join(dir, name);
 }
 
@@ -129,16 +129,16 @@ async function main() {
   const sums = sha256sums(dir);
   writeFileSync(join(dir, "SHA256SUMS"), sums);
   const extras = releaseExtras(dir, version);
-  const key = process.env.DUSK_RELEASE_SIGNING_KEY;
+  const key = process.env.TAKO_RELEASE_SIGNING_KEY;
   const manifest = key ? releaseManifest(sums, version, key, Date.now(), extras)
-    : { v: 1, version, sha256sums: createHash("sha256").update(sums).digest("hex"), signature: "(dry run: DUSK_RELEASE_SIGNING_KEY is not set)", ...extras };
+    : { v: 1, version, sha256sums: createHash("sha256").update(sums).digest("hex"), signature: "(dry run: TAKO_RELEASE_SIGNING_KEY is not set)", ...extras };
   writeFileSync(join(dir, "latest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   const names = readdirSync(dir).filter(n => statSync(join(dir, n)).isFile());
   const sizes = new Map(names.map(n => [n, statSync(join(dir, n)).size]));
   const check = checkAssets(version, names);
-  log(`dusk bot ${version}: ${check.present.length} of ${releaseAssets(version).length} release files in ${dir}${dryRun ? " (dry run, nothing uploaded)" : ""}`);
+  log(`Tako ${version}: ${check.present.length} of ${releaseAssets(version).length} release files in ${dir}${dryRun ? " (dry run, nothing uploaded)" : ""}`);
   table(version, check, sizes, log);
-  if (!key) log("  latest.json is unsigned: DUSK_RELEASE_SIGNING_KEY is not set");
+  if (!key) log("  latest.json is unsigned: TAKO_RELEASE_SIGNING_KEY is not set");
   if (values.json) console.log(JSON.stringify({ version, dir, present: check.present.map(a => a.name), missing: check.missing.map(a => a.name), extra: check.extra, extras }, null, 2));
   process.exit(check.missing.length ? 1 : 0);
 }

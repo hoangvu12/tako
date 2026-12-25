@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { COSTUME_FOR_COLOR, isHalloweenBody, type StoredBodyId } from "../../../../packages/shared/bot-body";
-import type { MausColor } from "@/lib/mascot";
+import type { TakoColor } from "@/lib/mascot";
 import { savedHereIfAllowed } from "@/lib/saved";
 
-export const HALLOWEEN_DRESS_KEY = "dusk-halloween-dress";
+export const HALLOWEEN_DRESS_KEY = "tako-halloween-dress";
 
 let sessionChoice: boolean | undefined;
 const listeners = new Set<() => void>();
@@ -72,7 +72,7 @@ export function useHalloweenDressed(): boolean {
 }
 
 /** The body a bot shows: its own, or its colour's costume while dressed up. A Halloween body it already wears is kept. */
-export function wornBody(body: StoredBodyId | null | undefined, color: MausColor, dressed: boolean): StoredBodyId | undefined {
+export function wornBody(body: StoredBodyId | null | undefined, color: TakoColor, dressed: boolean): StoredBodyId | undefined {
   if (!dressed || isHalloweenBody(body)) return body ?? undefined;
   return COSTUME_FOR_COLOR[color] ?? body ?? undefined;
 }

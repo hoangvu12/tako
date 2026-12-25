@@ -28,7 +28,7 @@ function file(path: string, bytes: number): void {
 }
 
 function workspace() {
-  const home = mkdtempSync(join(tmpdir(), "dusk-bot-files-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-files-"));
   roots.push(home);
   const dataDir = join(home, "data"), scratch = join(home, "scratch"), outside = join(home, "outside");
   const chats = join(dataDir, "task-workspaces"), own = join(dataDir, "workspaces");

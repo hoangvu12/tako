@@ -7,7 +7,7 @@ pid=$!
 for _ in $(seq 1 150); do
   for port in 8799 18799 28799; do
     health=$(curl -fsS --max-time 2 "http://127.0.0.1:$port/api/health" 2>/dev/null) || continue
-    [[ $health == *'"app":"duskbot"'* ]] || continue
+    [[ $health == *'"app":"tako"'* ]] || continue
     echo "the app's server answered on 127.0.0.1:$port: $health"
     kill "$pid" 2>/dev/null
     exit 0

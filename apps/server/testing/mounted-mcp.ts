@@ -11,7 +11,7 @@ export function agentsEnv(mount: McpMount | null | undefined): Record<string, st
   const raw = mount.headers?.[AGENTS_ENV_HEADER];
   const settings = raw ? JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Record<string, string> : {};
   const token = /^Bearer (\S+)$/.exec(mount.headers?.authorization ?? "")?.[1];
-  return { ...settings, DUSK_HARNESS_URL: new URL(mount.url).origin, ...(token ? { DUSK_COMMS_TOKEN: token } : {}) };
+  return { ...settings, TAKO_HARNESS_URL: new URL(mount.url).origin, ...(token ? { TAKO_COMMS_TOKEN: token } : {}) };
 }
 
 export interface McpReply {

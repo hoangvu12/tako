@@ -8,11 +8,11 @@ actions transactional, nor authorize a deployment.
 
 ```sh
 pnpm exec vp test run apps/server/digest-control.e2e.test.ts
-pnpm exec vp test run apps/server/commands.test.ts apps/server/store.test.ts apps/server/message-db.test.ts apps/server/digest.test.ts apps/server/checkpoints.test.ts apps/server/hooks/dusk-hook.test.ts apps/server/hooks.e2e.test.ts apps/server/digest.e2e.test.ts
+pnpm exec vp test run apps/server/commands.test.ts apps/server/store.test.ts apps/server/message-db.test.ts apps/server/digest.test.ts apps/server/checkpoints.test.ts apps/server/hooks/tako-hook.test.ts apps/server/hooks.e2e.test.ts apps/server/digest.e2e.test.ts
 ```
 
 The first test starts `launchVerificationServer`, then uses the shared
-`control:dusk` surface to create two bots, send consecutive direct turns,
+`control:tako` surface to create two bots, send consecutive direct turns,
 wait for settlement, and read both transcripts.
 It checks per-turn hook results (including reused tool IDs), unique persisted
 receipts. Commands, wait results and transcripts are
@@ -38,7 +38,7 @@ detached, or to use `mdfind`/a scoped folder instead of `find /`.
 ```sh
 pnpm exec vp test run apps/server/shell-timeout-hint.test.ts apps/server/hooks.e2e.test.ts
 FAKE_CLAUDE_HOOKS=1 FAKE_CLAUDE_TOOL_CALLS='[{"name":"Bash","input":{"command":"find / -name x"},"ok":false,"output":"Exit code 143\nCommand timed out after 2m 0s"}]' \
-  node --experimental-strip-types scripts/control-dusk.ts launch
+  node --experimental-strip-types scripts/control-tako.ts launch
 ```
 
 Send a turn and wait for it to settle. The fake echoes each
@@ -84,6 +84,6 @@ that the empty receipt is absent, and saves `digest-only-recorded-work.png`.
 - `full` means every recorded tool row delivered an untruncated result through
   the hook. It does not mean tests passed. Otherwise evidence is `preview` or
   `none`. Hooks have their own four-second timeout, a bounded input and no
-  redirects. `DUSK_HOOKS=0` disables them.
+  redirects. `TAKO_HOOKS=0` disables them.
 - Desktop chips and native mobile presentation need their respective renderer
   checks. These server tests do not prove layout or a real provider's hooks.

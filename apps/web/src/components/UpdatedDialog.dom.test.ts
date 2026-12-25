@@ -23,7 +23,7 @@ const item = (text: string, kind: string, area = "desktop") => ({ text, area, ki
 const RELEASE_32 = {
   version: "0.2.35", date: "2026-11-27", title: "Fresh chats",
   items: [
-    item("A sleeping dusk cloud says Waking and opens on its own.", "better"),
+    item("A sleeping Tako cloud says Waking and opens on its own.", "better"),
     item("Type /new for a clean chat, or /compact to shorten a long one.", "new", "all"),
     item("Phone alerts arrive, and your phone tells you if they can't.", "fixed", "all"),
     item("Attach a .zip and your bot reads every file in it.", "new", "all"),
@@ -43,7 +43,7 @@ function launch(version: string) {
   resetReleasesForTests();
   resetUpdatedDialogForTests();
   sessionStorage.clear();
-  (window as unknown as { duskDesktop: unknown }).duskDesktop = { app: { version } };
+  (window as unknown as { takoDesktop: unknown }).takoDesktop = { app: { version } };
 }
 
 async function mount(updated: string | null) {

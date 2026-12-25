@@ -30,7 +30,7 @@ export function setExternalPages(pages: ExternalPages | null): void {
 
 /** The app's own way to show a page outside this one; null in a plain browser tab, where a new tab is the way. */
 export function externalOpener(): ((url: string) => Promise<unknown>) | null {
-  return window.duskDesktop?.openExternal ?? hostPages?.open ?? null;
+  return window.takoDesktop?.openExternal ?? hostPages?.open ?? null;
 }
 
 /** Puts away the page an app showed for a sign-in once it has done its job, so the person is back in the app. */

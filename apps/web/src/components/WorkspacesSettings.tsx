@@ -10,7 +10,7 @@ import { Icon, type IconName } from "./Icon";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 
 export function kindWord(kind: RailPlace["kind"]): string {
-  if (kind === "computer") return window.duskDesktop?.platform === "darwin" ? t("settings.docs.ws.thisMac") : t("settings.docs.ws.thisComputer");
+  if (kind === "computer") return window.takoDesktop?.platform === "darwin" ? t("settings.docs.ws.thisMac") : t("settings.docs.ws.thisComputer");
   return t("settings.docs.ws.server");
 }
 
@@ -65,7 +65,7 @@ function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onO
 const LOCAL_PLACE = "local";
 
 function desktopWindow(): boolean {
-  return typeof window !== "undefined" && Boolean(window.duskDesktop?.workspaces?.open);
+  return typeof window !== "undefined" && Boolean(window.takoDesktop?.workspaces?.open);
 }
 
 export function withThisComputer(places: RailPlace[], desktop: boolean): RailPlace[] {
@@ -84,7 +84,7 @@ export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
   }], desktopWindow());
 
   const open = (place: RailPlace) => {
-    const bridge = window.duskDesktop?.workspaces;
+    const bridge = window.takoDesktop?.workspaces;
     if (!bridge?.open || busy) return;
     setBusy(true); setError("");
     // an app from before any page could open This computer: its Server menu, which always lists it, instead

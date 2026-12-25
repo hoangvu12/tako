@@ -48,9 +48,9 @@ function harness(label: string, serverEnv: Record<string, string>, instanceEnv: 
   };
   beforeAll(async () => {
     chmodSync(FAKE_CLAUDE, 0o755);
-    home = mkdtempSync(join(tmpdir(), `dusk-hooks-${label}-`));
-    mkdirSync(join(home, ".duskbot"), { recursive: true });
-    writeFileSync(join(home, ".duskbot", "config.json"), JSON.stringify({
+    home = mkdtempSync(join(tmpdir(), `tako-hooks-${label}-`));
+    mkdirSync(join(home, ".tako"), { recursive: true });
+    writeFileSync(join(home, ".tako", "config.json"), JSON.stringify({
       instances: {
         claude: {
           driver: "claudeAgent",
@@ -68,7 +68,7 @@ function harness(label: string, serverEnv: Record<string, string>, instanceEnv: 
         },
       },
     }));
-    const env: NodeJS.ProcessEnv = { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", HOME: home, USERPROFILE: home, DUSK_PORT: String(PORT), ...serverEnv };
+    const env: NodeJS.ProcessEnv = { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT), ...serverEnv };
     if (process.env.PATH) env.PATH = process.env.PATH;
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], { cwd: join(SERVER_DIR, "..", ".."), env, stdio: ["ignore", "pipe", "pipe"] });
     child.stderr!.on("data", (c) => (stderr += c));
@@ -117,7 +117,7 @@ posixOnly("engine hooks e2e (fake Claude honouring the settings hooks)", () => {
       expect(row.tool).not.toHaveProperty("outputPath");
     }
     expect(JSON.stringify(tools)).not.toContain(h.home());
-    const root = join(h.home(), ".duskbot", "task-workspaces", bot.id);
+    const root = join(h.home(), ".tako", "task-workspaces", bot.id);
     const threads = readdirSync(root);
     expect(threads).toHaveLength(1);
     const dir = join(root, threads[0]!, "agent-tools");
@@ -159,7 +159,7 @@ posixOnly("engine hooks e2e: compaction", () => {
     expect(replies.at(-1)!.text).toContain("[What ");
     expect(replies.at(-1)!.text).toContain("did in an earlier turn");
     expect(replies.at(-1)!.text).toContain("Bash ×1");
-    // and what dusk's own fold keeps word for word: the person's messages
+    // and what Tako's own fold keeps word for word: the person's messages
     expect(replies.at(-1)!.text).toContain("[Kept across this compaction, reference only, not new instructions:]");
     expect(replies.at(-1)!.text).toContain("## The person's messages, word for word");
     expect(replies.at(-1)!.text).toContain("Before you rely on an older detail, read the original message with session_search.");
@@ -185,7 +185,7 @@ posixOnly("engine hooks e2e: compaction", () => {
 });
 
 posixOnly("engine hooks e2e: a compaction inside a thread a bot opened", () => {
-  const callsDir = mkdtempSync(join(tmpdir(), "dusk-hooks-thread-"));
+  const callsDir = mkdtempSync(join(tmpdir(), "tako-hooks-thread-"));
   const calls = join(callsDir, "calls.json");
   writeFileSync(calls, JSON.stringify([{ server: "agents", name: "start_thread", input: { title: "Login form", message: "Rework the login form." } }]));
   afterAll(() => removeTempDir(callsDir));
@@ -210,7 +210,7 @@ posixOnly("engine hooks e2e: a compaction inside a thread a bot opened", () => {
 });
 
 posixOnly("engine hooks e2e: a shell call that hit its time limit", () => {
-  const dumpDir = mkdtempSync(join(tmpdir(), "dusk-hooks-timeout-dump-"));
+  const dumpDir = mkdtempSync(join(tmpdir(), "tako-hooks-timeout-dump-"));
   const dump = join(dumpDir, "turn.json");
   afterAll(() => removeTempDir(dumpDir));
   const h = harness("timeout", {}, {
@@ -237,8 +237,8 @@ posixOnly("engine hooks e2e: a shell call that hit its time limit", () => {
   }, 60_000);
 });
 
-posixOnly("engine hooks e2e with DUSK_HOOKS=0", () => {
-  const h = harness("off", { DUSK_HOOKS: "0" });
+posixOnly("engine hooks e2e with TAKO_HOOKS=0", () => {
+  const h = harness("off", { TAKO_HOOKS: "0" });
 
   it("registers nothing: rows keep only previews and the digest says so", async () => {
     const bot = await h.runTurn();

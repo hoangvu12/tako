@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { ADVANCED_FEATURES, advancedFeatureOn } from "../../../packages/shared/advanced-features.ts";
 import { appSetting, CONFIG_SETTINGS, type DESKTOP_SETTINGS, type ListOf } from "../../../packages/shared/app-settings-list.ts";
-import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
+import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { ON_DEVICE_PARAM } from "../../../packages/shared/device-link.ts";
 import { settingGroup, settingLabel, settingValue, changedLines, isLongSetting, type SettingChange, type SettingsChange, type SettingWords } from "../../../packages/shared/settings-change.ts";
 import type { OptionCardData, WireBot } from "../../../packages/shared/wire.ts";
@@ -211,6 +211,6 @@ export function groupedByPlace(rows: readonly SettingChange[]): SettingChange[] 
 }
 
 export function settingsChangedCard(change: SettingsChange, language: string | undefined, requestId: string = randomUUID()): OptionCardData {
-  return { ...settingsInWords(change, language), options: [], answered: "allow", autoApplied: true, requestId, tool: DUSK_ACTION_CARD, settingsChange: change };
+  return { ...settingsInWords(change, language), options: [], answered: "allow", autoApplied: true, requestId, tool: TAKO_ACTION_CARD, settingsChange: change };
 }
 

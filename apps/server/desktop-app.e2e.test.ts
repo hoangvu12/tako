@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 async function startServer({ withApp }: { withApp: boolean }) {
-  const home = mkdtempSync(join(tmpdir(), "dusk-desktop-app-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-desktop-app-"));
   const data = join(home, "data");
   const appDir = join(home, "app");
   mkdirSync(data);
@@ -39,10 +39,10 @@ async function startServer({ withApp }: { withApp: boolean }) {
   ], {
     cwd: ROOT,
     env: {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       PATH: dirname(process.execPath), HOME: home, USERPROFILE: home, TEMP: home, TMP: home, TMPDIR: home,
-      DUSK_DATA_DIR: data, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: join(home, "static"),
-      ...(withApp ? { DUSK_TEST_DESKTOP_APP: appDir } : {}),
+      TAKO_DATA_DIR: data, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: join(home, "static"),
+      ...(withApp ? { TAKO_TEST_DESKTOP_APP: appDir } : {}),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -62,7 +62,7 @@ async function startServer({ withApp }: { withApp: boolean }) {
     });
     return { status: response.status, body: await response.json() };
   };
-  const loginItem = join(appDir, "autostart", "duskbot.desktop");
+  const loginItem = join(appDir, "autostart", "tako.desktop");
   return { base, call, loginItem };
 }
 
@@ -71,7 +71,7 @@ describe("settings only the desktop app holds, changed through its own server", 
     const desktopD = await startServer({ withApp: true });
 
     expect(await desktopD.call(OPEN_AT_LOGIN, { on: true })).toEqual({ status: 200, body: { state: { available: true, on: true } } });
-    expect(readFileSync(desktopD.loginItem, "utf8")).toContain("Exec=\"/opt/dusk/dusk\" --dusk-hidden");
+    expect(readFileSync(desktopD.loginItem, "utf8")).toContain("Exec=\"/opt/tako/tako\" --tako-hidden");
 
     expect(await desktopD.call(OPEN_AT_LOGIN, { on: false })).toEqual({ status: 200, body: { state: { available: true, on: false } } });
     expect(existsSync(desktopD.loginItem)).toBe(false);

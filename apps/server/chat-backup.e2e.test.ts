@@ -8,7 +8,7 @@ import { launchRestartableServer, type RestartableServer } from "./testing/resta
 import { stageWorkspaceBackup } from "./workspace-backup.ts";
 
 const PASSWORD = "correct horse battery";
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 let server: RestartableServer;
 let bot: { id: string; threadId: string };
 
@@ -26,15 +26,15 @@ async function asked(): Promise<WireMessage> {
 }
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   server = await launchRestartableServer({ scripted: true });
   bot = (await api("POST", "/api/bots", { name: "Sample" })).body.bot;
 }, 60_000);
 afterAll(async () => {
   await server?.close();
   rmSync(`${server.dataDir}-home`, { recursive: true, force: true });
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 it("makes the backup once the password is typed on the card, and puts a file in the chat that this password opens", async () => {
@@ -56,7 +56,7 @@ it("makes the backup once the password is typed on the card, and puts a file in 
   const file = Buffer.from(await (await fetch(`${server.url}/api/chat-backup/${id}`)).arrayBuffer());
   expect(file.byteLength).toBe(bytes);
 
-  const elsewhere = mkdtempSync(join(tmpdir(), "dusk-chat-backup-"));
+  const elsewhere = mkdtempSync(join(tmpdir(), "tako-chat-backup-"));
   try {
     writeFileSync(join(elsewhere, "sent.takobackup"), file);
     const { summary } = await stageWorkspaceBackup(elsewhere, join(elsewhere, "sent.takobackup"), { password: PASSWORD });

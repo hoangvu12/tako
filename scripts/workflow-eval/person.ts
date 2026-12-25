@@ -24,7 +24,7 @@ export async function chat(gateway: Gateway, prompt: string, timeoutMs = 180_000
 }
 
 export async function personReply(gateway: Gateway, c: WorkflowCase, transcript: string): Promise<string> {
-  const prompt = `You play a busy small-business owner talking to your AI assistant ("dusk bot") in a chat app. You asked it to set up a workflow. Stay in character.
+  const prompt = `You play a busy small-business owner talking to your AI assistant ("Tako") in a chat app. You asked it to set up a workflow. Stay in character.
 
 What you know (answer from this only when asked; never volunteer it all at once; if asked something not covered, give a quick plausible answer or say "you decide"):
 <brief>${c.brief}</brief>

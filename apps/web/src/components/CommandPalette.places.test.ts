@@ -72,7 +72,7 @@ describe("Command palette and the words people bring from Grok Bot", () => {
 
   it("switch place, also found as workspace, opens the desktop app's own list of places", () => {
     const menu = vi.fn(async () => {});
-    vi.stubGlobal("duskDesktop", { workspaces: { menu } });
+    vi.stubGlobal("takoDesktop", { workspaces: { menu } });
     flushSync(() => named(search("workspace"), "Switch place")!.click());
     expect(menu).toHaveBeenCalledTimes(1);
   });

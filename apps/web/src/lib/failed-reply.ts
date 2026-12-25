@@ -156,7 +156,7 @@ export function failedReplyDetail(kind: FailedReplyKind, engineName: string, onS
   return t(WORDS[named], { engine: engineName });
 }
 
-/** Why dusk bot stopped a browser run itself, in one line. */
+/** Why Tako stopped a browser run itself, in one line. */
 /** A failed row as a list previews it: the plain line its failure card leads with, never the engine's raw words. */
 export function failurePreviewLine(tool: NonNullable<Message["tool"]>, engine: InstanceInfo | undefined): string {
   const kind = failedReplyKind(tool, engine, true);
@@ -164,7 +164,7 @@ export function failurePreviewLine(tool: NonNullable<Message["tool"]>, engine: I
   return failedReplyDetail(kind, engine?.displayName ?? t("failedReply.yourAi"), false, ownKeyCommand(engine));
 }
 
-/** An AI that keeps its own keys (Hermes, pi, a custom agent): a key saved in dusk bot's Settings never reaches it, so a
+/** An AI that keeps its own keys (Hermes, pi, a custom agent): a key saved in Tako's Settings never reaches it, so a
  * key it turns down is changed with its own command. */
 export function ownKeyCommand(engine: InstanceInfo | undefined): string | null {
   const command = engine?.access === "custom" ? engine.install?.signInCommand?.trim() : undefined;

@@ -2,14 +2,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import type { ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import type { AccountChoices } from "./connector-account-choice.ts";
 import type { HomeView } from "../../packages/shared/home.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
-const ORDER_PREF = "duskbot.sidebarSectionOrder.v1";
+const ORDER_PREF = "tako.sidebarSectionOrder.v1";
 const ORDER = JSON.stringify(["section:Research-7f3a", "builtin:bots", "order-marker-51c2"]);
 const SHOWS = { timeout: 20_000 };
 const EMPTY_SECTION = "Research-7f3a";
@@ -51,7 +51,7 @@ const holding = (server: LinkedServer, text: string) => filesUnder(server.dataDi
 
 beforeAll(async () => {
   apps = await startFakeApps();
-  linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"], { env: { DUSK_APP_CATALOG_DIR: apps.catalogDir } });
+  linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"], { env: { TAKO_APP_CATALOG_DIR: apps.catalogDir } });
   [desktopD, laptopC, serverA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   expect((await api<HomeView>(desktopD, "/api/home", { method: "PUT", body: { home: desktopD.id } })).status).toBe(200);
   for (const server of [laptopC, serverA]) {
@@ -63,7 +63,7 @@ beforeAll(async () => {
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
-  await runControlDusk(["new-bot", "--name", "Writer", "--url", laptopC.url]);
+  await runControlTako(["new-bot", "--name", "Writer", "--url", laptopC.url]);
   writerId = (await api<{ bots: Array<{ id: string; name: string }> }>(laptopC, "/api/bots?messages=0")).body.bots.find((bot) => bot.name === "Writer")!.id;
 }, 120_000);
 
@@ -135,11 +135,11 @@ describe("the person's own things are the same on every device", () => {
     const uploaded = await fetch(`${laptopC.url}/api/attachments`, { method: "POST", headers: { "content-type": "image/png" }, body: Buffer.from(png, "base64") });
     const picture = `/api/attachments/${(await uploaded.json() as { path: string }).path.split(/[\\/]/).pop()}`;
     expect((await api(laptopC, "/api/config", { method: "PATCH", body: { language: "de", profile: { name: "Alex", avatarUrl: picture } } })).status).toBe(200);
-    expect((await setPref(laptopC, "dusk-skin", "midnight")).body).toMatchObject({ ok: true });
+    expect((await setPref(laptopC, "tako-skin", "midnight")).body).toMatchObject({ ok: true });
     expect((await api(laptopC, "/api/vault/contacts", { method: "POST", body: { name: "Mira", emails: ["mira@a.example"] } })).status).toBe(201);
     await expect.poll(async () => {
       const [{ body: config }, { body: vault }, ui] = await Promise.all([api(serverA, "/api/config"), api(serverA, "/api/vault/contacts"), prefs(serverA)]);
-      return [config.language, config.profile.name, config.profile.avatarUrl, ui["dusk-skin"]?.value, vault.contacts.map(({ name }: { name: string }) => name)];
+      return [config.language, config.profile.name, config.profile.avatarUrl, ui["tako-skin"]?.value, vault.contacts.map(({ name }: { name: string }) => name)];
     }, SHOWS).toEqual(["de", "Alex", picture, "midnight", ["Mira"]]);
     await laptopC.stop();
     try {
@@ -152,16 +152,16 @@ describe("the person's own things are the same on every device", () => {
   it("what is changed on two devices while Home is away is offered on both afterwards, and either choice settles it everywhere", async () => {
     await desktopD.stop();
     try {
-      expect((await setPref(laptopC, "dusk-skin", "linen")).body).toMatchObject({ ok: true });
-      expect((await setPref(serverA, "dusk-skin", "meadow")).body).toMatchObject({ ok: true });
+      expect((await setPref(laptopC, "tako-skin", "linen")).body).toMatchObject({ ok: true });
+      expect((await setPref(serverA, "tako-skin", "meadow")).body).toMatchObject({ ok: true });
     } finally {
       await desktopD.start();
     }
     const kept = (server: LinkedServer) => api<{ kept: Array<{ id: string; name: string; value: unknown; from: string }> }>(server, "/api/kept-values").then((answer) => answer.body.kept);
-    await expect.poll(() => kept(serverA), SHOWS).toEqual([expect.objectContaining({ name: "ui.dusk-skin", value: "linen" })]);
-    await expect.poll(async () => (await prefs(laptopC))["dusk-skin"]?.value, SHOWS).toBe("meadow");
+    await expect.poll(() => kept(serverA), SHOWS).toEqual([expect.objectContaining({ name: "ui.tako-skin", value: "linen" })]);
+    await expect.poll(async () => (await prefs(laptopC))["tako-skin"]?.value, SHOWS).toBe("meadow");
     expect((await api(serverA, `/api/kept-values/${(await kept(serverA))[0]!.id}/use`, { method: "POST" })).body).toEqual({ kept: [] });
-    await expect.poll(async () => [(await prefs(laptopC))["dusk-skin"]?.value, await kept(laptopC)], SHOWS).toEqual(["linen", []]);
+    await expect.poll(async () => [(await prefs(laptopC))["tako-skin"]?.value, await kept(laptopC)], SHOWS).toEqual(["linen", []]);
   }, 90_000);
 });
 
@@ -186,8 +186,8 @@ it("with Home stopped, Laptop C says the shared settings are unavailable and kee
     expect(refused.body.error).toMatch(/Home is unavailable/);
     expect((await api(laptopC, "/api/sidebar-sections?section=Customers", { method: "PATCH", body: { name: "Buyers" } })).status).toBe(503);
 
-    expect((await setPref(laptopC, "dusk-skin", "paper")).body).toMatchObject({ ok: true });
-    expect((await prefs(laptopC))["dusk-skin"]?.value).toBe("paper");
+    expect((await setPref(laptopC, "tako-skin", "paper")).body).toMatchObject({ ok: true });
+    expect((await prefs(laptopC))["tako-skin"]?.value).toBe("paper");
     expect(await sectionOf(laptopC, writerId)).toBe("Customers");
   } finally {
     await desktopD.start();

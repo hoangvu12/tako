@@ -9,7 +9,7 @@ import { SaveLogsRow } from "./SaveLogsRow";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement;
 let root: Root;
-const FOLDER = "C:\\Users\\Ash\\AppData\\Roaming\\Dusk Bot\\logs";
+const FOLDER = "C:\\Users\\Ash\\AppData\\Roaming\\Tako\\logs";
 
 beforeEach(() => {
   setLocale("en");
@@ -20,7 +20,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  delete (window as { duskDesktop?: unknown }).duskDesktop;
+  delete (window as { takoDesktop?: unknown }).takoDesktop;
 });
 async function render() { await act(async () => root.render(createElement(SaveLogsRow))); }
 const button = (label: string) => [...host.querySelectorAll("button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent) === label);
@@ -31,7 +31,7 @@ async function click(label: string) {
 
 it("writes one file and says where it is", async () => {
   const written: string[] = [];
-  (window as { duskDesktop?: unknown }).duskDesktop = {
+  (window as { takoDesktop?: unknown }).takoDesktop = {
     openLogsFolder: vi.fn(),
     trail: { write: () => written.push("trail") },
     exportDiagnostics: async () => { written.push("file"); return `${FOLDER}\\logs.txt`; },
@@ -44,14 +44,14 @@ it("writes one file and says where it is", async () => {
 });
 
 it("says so when the file could not be written", async () => {
-  (window as { duskDesktop?: unknown }).duskDesktop = { exportDiagnostics: async () => { throw new Error("The logs could not be saved. Try another folder."); } };
+  (window as { takoDesktop?: unknown }).takoDesktop = { exportDiagnostics: async () => { throw new Error("The logs could not be saved. Try another folder."); } };
   await render();
   await click("Save logs");
   expect(host.querySelector("[role=alert]")!.textContent).toBe("The logs could not be saved. Try another folder.");
 });
 
 it("when the folder cannot be opened, says where it is instead", async () => {
-  (window as { duskDesktop?: unknown }).duskDesktop = { openLogsFolder: vi.fn().mockResolvedValue({ folder: FOLDER, opened: false, error: "Failed to open path" }), exportDiagnostics: vi.fn() };
+  (window as { takoDesktop?: unknown }).takoDesktop = { openLogsFolder: vi.fn().mockResolvedValue({ folder: FOLDER, opened: false, error: "Failed to open path" }), exportDiagnostics: vi.fn() };
   await render();
   await click("Open logs folder");
   expect(host.querySelector("[role=alert]")!.textContent).toBe(`Could not open the logs folder. It is ${FOLDER}.`);

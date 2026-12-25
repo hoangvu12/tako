@@ -50,7 +50,7 @@ export type RoutineScheduleInput =
     endsAt?: number | null;
   };
 
-export type RoutineRunOn = "maus" | "cloud";
+export type RoutineRunOn = "here" | "cloud";
 
 export type RoutineTarget = "bot" | "room-goal";
 export type RoutineGoalStatus =
@@ -96,7 +96,7 @@ export interface RoutineProbe {
   /** script only: `full` runs it outside the read-only fence, as the server's user. Set only through the person's card.
    * Missing means the fence. */
   access?: "full";
-  /** script only: a file in the bot's own folder (workspaces/<bot>) that dusk bot writes each new output to, never a path
+  /** script only: a file in the bot's own folder (workspaces/<bot>) that Tako writes each new output to, never a path
    * outside it. The script itself stays inside its fence. */
   saveTo?: string;
   /** script only, with `saveTo`: add each output to the end of the file (it keeps the newest 1 MB) instead of replacing it. */
@@ -203,7 +203,7 @@ export type RoutineRunStatus =
   | "cancelled"
   | "missed";
 
-/** Why a run started a second time by itself: its engine stalled, dusk bot
+/** Why a run started a second time by itself: its engine stalled, Tako
  * restarted while it ran, the provider rate-limited it or failed for a moment,
  * it waited for its engine's usage limit to reset, or it failed some other way.
  * A run gets one. */
@@ -262,7 +262,7 @@ export interface Routine extends RoutineQuietFields {
   overlap?: "skip" | "queue";
   /** Each run starts with the previous run's report. */
   continuity?: boolean;
-  /** Also run once each time dusk bot starts. */
+  /** Also run once each time Tako starts. */
   runOnStartup?: boolean;
   checks?: RoutineCheck[];
   access?: RoutineAccess;
@@ -284,7 +284,7 @@ export interface Routine extends RoutineQuietFields {
   warning?: string;
   /** Set while Tako keeps it paused because the person was away; turning it on or off clears it. */
   pausedAway?: true;
-  /** Why dusk bot turned it off by itself; gone once it is turned back on. */
+  /** Why Tako turned it off by itself; gone once it is turned back on. */
   pausedFor?: RoutinePause;
   attachments?: RoutineContextAttachment[];
   sourceThreadId?: string;

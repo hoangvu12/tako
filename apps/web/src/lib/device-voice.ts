@@ -121,7 +121,7 @@ export function onDeviceVoiceChange(fn: () => void): () => void {
 export function webVoiceAvailable(): boolean {
   const speech = synth();
   if (!speech) return false;
-  const platform = window.duskDesktop?.platform;
+  const platform = window.takoDesktop?.platform;
   if (platform !== undefined && platform !== "darwin" && platform !== "win32") return false;
   watchVoices(speech);
   return voiceList !== "none";

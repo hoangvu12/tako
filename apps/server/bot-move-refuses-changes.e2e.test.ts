@@ -137,9 +137,9 @@ it("tells a background job when its message can't be taken during a move, and mo
   const file = (name: string) => join(laptopC.dataDir, `${name}.fixture`);
   const waitsFor = (name: string) => `while [ ! -f ${file(name)} ]; do sleep 0.1; done`;
   const command = [
-    waitsFor("working"), "dusk-notify --tell 'Shelf one is full'", `touch ${file("told")}`,
-    waitsFor("moving"), `dusk-notify --tell 'Shelf two is full' 2> ${file("tell-answer")}; echo $? >> ${file("tell-answer")}`,
-    `dusk-notify 'Shelf three is full' 2> ${file("wake-answer")}; echo $? >> ${file("wake-answer")}`, `touch ${file("answered")}`, "sleep 300",
+    waitsFor("working"), "tako-notify --tell 'Shelf one is full'", `touch ${file("told")}`,
+    waitsFor("moving"), `tako-notify --tell 'Shelf two is full' 2> ${file("tell-answer")}; echo $? >> ${file("tell-answer")}`,
+    `tako-notify 'Shelf three is full' 2> ${file("wake-answer")}; echo $? >> ${file("wake-answer")}`, `touch ${file("answered")}`, "sleep 300",
   ].join("; ");
   writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { script: [
     { key: "start", match: ["Watch the shelves"], reply: "Watching.", steps: [{ tool: "list_waits", arguments: {} }, { tool: "background_job", arguments: { action: "start", label: "Shelves", command } }] },
@@ -161,7 +161,7 @@ it("tells a background job when its message can't be taken during a move, and mo
   await expect.poll(() => linked.wires[1]!.passed.filter(({ route }) => route === "bot-move-done").length, POLL).toBeGreaterThan(alreadyPassed);
   writeFileSync(file("moving"), "");
   await expect.poll(() => existsSync(file("answered")), POLL).toBe(true);
-  for (const answer of ["tell-answer", "wake-answer"]) expect(readFileSync(file(answer), "utf8")).toBe("dusk-notify: Siskin is moving to desktop-f. It's ready there in a moment.\n1\n");
+  for (const answer of ["tell-answer", "wake-answer"]) expect(readFileSync(file(answer), "utf8")).toBe("tako-notify: Siskin is moving to desktop-f. It's ready there in a moment.\n1\n");
 
   letDoneThrough();
   await expect.poll(() => moveState(laptopC, bot.id), POLL).toBe("moved");

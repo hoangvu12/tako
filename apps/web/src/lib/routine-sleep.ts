@@ -21,7 +21,7 @@ export function routineSleep(
   runs: readonly SleepRun[],
   now: number,
 ): RoutineSleep | null | undefined {
-  if (!routines.some((routine) => routine.enabled && routine.runOn === "maus")) return null;
+  if (!routines.some((routine) => routine.enabled && routine.runOn === "here")) return null;
   if (wake === undefined) return undefined;
   if (!wake || wake.pluggedIn) return null;
   if (typeof wake.sleptAt === "number" && now - wake.sleptAt >= 0 && now - wake.sleptAt < SLEPT_FRESH_MS) return { reason: "slept" };
@@ -29,7 +29,7 @@ export function routineSleep(
   return count >= MISSED_COUNT ? { reason: "missed", count } : null;
 }
 
-export type RoutinesBridge = NonNullable<NonNullable<Window["duskDesktop"]>["routines"]>;
+export type RoutinesBridge = NonNullable<NonNullable<Window["takoDesktop"]>["routines"]>;
 
 /** The desktop's keep-awake state, read every `everyMs` and when the window comes back; null without the bridge or
  * when it fails, undefined until the first answer. */

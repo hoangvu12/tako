@@ -39,7 +39,7 @@
       ],
       "state": "needs-input",
       "ms": 32127,
-      "output": "Securely provide the Acme Telegram bot token from dusk bot on your phone or computer. It is never added to chat. [secret card]\n---\nThe monitor isn’t running yet. Add a fresh token from @BotFather in the secure card so I can restart it."
+      "output": "Securely provide the Acme Telegram bot token from Tako on your phone or computer. It is never added to chat. [secret card]\n---\nThe monitor isn’t running yet. Add a fresh token from @BotFather in the secure card so I can restart it."
     },
     {
       "model": "gpt-6.2-sol",
@@ -324,7 +324,7 @@
       ],
       "state": "idle",
       "ms": 25807,
-      "output": "[options card]\n---\nSet up your weekly bot roundup for Fridays at **5:00 PM India time**, starting November 27. I’ll send it here in dusk bot, covering what your bots completed since the previous Friday at 5:00 PM, with anything still in progress or blocked listed separately."
+      "output": "[options card]\n---\nSet up your weekly bot roundup for Fridays at **5:00 PM India time**, starting November 27. I’ll send it here in Tako, covering what your bots completed since the previous Friday at 5:00 PM, with anything still in progress or blocked listed separately."
     },
     {
       "model": "gpt-6.2-sol",
@@ -452,7 +452,7 @@
       ],
       "state": "completed",
       "ms": 79812,
-      "output": "I haven’t switched the default. Dusk bot didn’t recognize `gpt-oss-120b-medium` as an available model, so I’ve asked for a catalog check. Your chats are unchanged for now."
+      "output": "I haven’t switched the default. Tako didn’t recognize `gpt-oss-120b-medium` as an available model, so I’ve asked for a catalog check. Your chats are unchanged for now."
     },
     {
       "model": "gpt-6.2-sol",
@@ -552,7 +552,7 @@
       ],
       "state": "idle",
       "ms": 39958,
-      "output": "I’m sorry for the repeat mix-up; I’m checking how to get your gym reminder set for 7am.\n---\nI can’t change the reminder directly, but I’ll give you short steps to switch it to 7 a.m. without changing anything else.\n---\nI got the time wrong again. It’s **7:00 AM India time**, not 7:00 PM. I couldn’t find the existing reminder in dusk bot, so I haven’t changed it or created a duplicate. Where is the 7 PM reminder showing up?"
+      "output": "I’m sorry for the repeat mix-up; I’m checking how to get your gym reminder set for 7am.\n---\nI can’t change the reminder directly, but I’ll give you short steps to switch it to 7 a.m. without changing anything else.\n---\nI got the time wrong again. It’s **7:00 AM India time**, not 7:00 PM. I couldn’t find the existing reminder in Tako, so I haven’t changed it or created a duplicate. Where is the 7 PM reminder showing up?"
     },
     {
       "model": "gpt-6.2-sol",
@@ -617,7 +617,7 @@
       ],
       "state": "needs-input",
       "ms": 29600,
-      "output": "Securely provide the Acme Telegram bot token from dusk bot on your phone or computer. It is never added to chat. [secret card]\n---\nAcme deal monitoring hasn’t started yet. Add a fresh BotFather token in the secure card above."
+      "output": "Securely provide the Acme Telegram bot token from Tako on your phone or computer. It is never added to chat. [secret card]\n---\nAcme deal monitoring hasn’t started yet. Add a fresh BotFather token in the secure card above."
     },
     {
       "model": "gpt-6.2-sol",
@@ -1122,7 +1122,7 @@
       ],
       "state": "idle",
       "ms": 33506,
-      "output": "I’m sorry for the mix-up, and I’m checking how to get your gym reminder set for 7am.\n---\nI can’t edit the reminder directly, so I’ll give you quick steps to change it to 7 a.m. without changing anything else.\n---\nI got AM and PM wrong again. I’ve saved **7:00 AM India time** as your gym reminder time, but I couldn’t find the existing reminder in dusk bot to change it. Where did the 7 PM reminder show up?"
+      "output": "I’m sorry for the mix-up, and I’m checking how to get your gym reminder set for 7am.\n---\nI can’t edit the reminder directly, so I’ll give you quick steps to change it to 7 a.m. without changing anything else.\n---\nI got AM and PM wrong again. I’ve saved **7:00 AM India time** as your gym reminder time, but I couldn’t find the existing reminder in Tako to change it. Where did the 7 PM reminder show up?"
     },
     {
       "model": "gpt-6.2-sol",

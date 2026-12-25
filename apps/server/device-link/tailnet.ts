@@ -19,7 +19,7 @@ export interface Tailnet {
 export const NO_ANSWER = "no-answer";
 
 export function tailscaleCli(dataDir: string): string | null {
-  const named = process.env.DUSK_TAILSCALE_CLI?.trim();
+  const named = process.env.TAKO_TAILSCALE_CLI?.trim();
   if (named) return named;
   if (throwawayWorkspace(dataDir)) return null;
   return tailscaleCandidates().find((cli) => existsSync(cli)) ?? "tailscale";

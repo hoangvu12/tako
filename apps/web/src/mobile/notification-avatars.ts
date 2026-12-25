@@ -9,7 +9,7 @@ type AvatarBot = BotAvatarProps["bot"] & { id: string };
 
 /** The notification icon's edge, in pixels: what Android's conversation icon and iOS's attachment thumbnail draw. */
 export const NOTIFICATION_AVATAR_PX = 128;
-const KEY = "dusk.mobile.notificationAvatars";
+const KEY = "tako.mobile.notificationAvatars";
 const SETTLE_MS = 1500;
 const FIT_MARGIN = 6;
 

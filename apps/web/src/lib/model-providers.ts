@@ -28,7 +28,7 @@ export interface ProvidersAnswer {
 
 export type ProviderFields = Partial<Record<ProviderFieldId, string>>;
 
-const PROVIDERS_KEY = "dusk.modelDirectory.v1";
+const PROVIDERS_KEY = "tako.modelDirectory.v1";
 
 function savedAnswerOfThisDevice(): ProvidersAnswer | null {
   try {

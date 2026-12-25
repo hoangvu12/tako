@@ -4,12 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { GLIDE_MS, GLIDE_TOP_SPEED_PER_MS } from "../../apps/web/src/components/glide.ts";
 import { CARD, openDesignsApp, type DesignsApp, type Frame, type Mark } from "./designs-app.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1";
-if (!enabled) console.log("skipping the columns' glide: set DUSK_UI_E2E=1 to run it in an isolated browser");
+const enabled = process.env.TAKO_UI_E2E === "1";
+if (!enabled) console.log("skipping the columns' glide: set TAKO_UI_E2E=1 to run it in an isolated browser");
 
 const RATE = 0.1;
 const PILL = "main [data-chathead-pill]";
-const evidence = process.env.DUSK_UI_EVIDENCE_DIR;
+const evidence = process.env.TAKO_UI_EVIDENCE_DIR;
 const REST_BEFORE_MS = 20;
 const STEADY = /^(chat|header|composer|avatar )/;
 

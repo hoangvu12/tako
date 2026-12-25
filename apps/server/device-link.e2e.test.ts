@@ -14,7 +14,7 @@ const lastSeenAt = expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
 
 function linkCall(to: string, from: string, path: string, method = "POST", { headers = {}, body = {} }: { headers?: Record<string, string>; body?: object } = {}): Promise<{ status: number; body: any }> {
   return new Promise((resolve, reject) => {
-    const req = request({ host: to, port: linked.linkPort, path, method, localAddress: from, headers: { "content-type": "application/json", "x-dusk-device": "test", ...headers } }, (res) => {
+    const req = request({ host: to, port: linked.linkPort, path, method, localAddress: from, headers: { "content-type": "application/json", "x-tako-device": "test", ...headers } }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, body: JSON.parse(Buffer.concat(chunks).toString("utf8") || "null") }));
@@ -43,7 +43,7 @@ async function patch(server: LinkedServer, id: string, body: unknown) {
 }
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { DUSK_TEST_TAILNET_IN_PROCESS: "0" } });
+  linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { TAKO_TEST_TAILNET_IN_PROCESS: "0" } });
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
 }, 120_000);
 
@@ -68,7 +68,7 @@ describe("device link", () => {
 
   it("answers only Tako's own programs, on its raw routes too", async () => {
     const ask = (path: string, body: object, headers: Record<string, string> = {}) => linkCall(serverA.address, desktopD.address, path, "POST", { body, headers });
-    const health = { "x-dusk-method": "GET", "x-dusk-path": "/api/health" };
+    const health = { "x-tako-method": "GET", "x-tako-path": "/api/health" };
     const refused = { status: 403, body: { error: "The device link answers only Tako's own programs." } };
     for (const origin of ["https://example.com", "null", `http://${serverA.address}:${linked.linkPort}`]) {
       expect(await ask("/link/device-settings", { name: "renamed" }, { origin }), origin).toEqual(refused);
@@ -127,7 +127,7 @@ describe("device link", () => {
 
   it("calls a Device Tailscale reports on but whose link port refuses unreachable, naming the port and the firewall", async () => {
     await serverA.stopKeepingTailscaleOnline();
-    const why = `Server A is on, but dusk there can't be reached on port ${linked.linkPort}; its firewall may be blocking it.`;
+    const why = `Server A is on, but Tako there can't be reached on port ${linked.linkPort}; its firewall may be blocking it.`;
     const shown = await within(OFFLINE_WITHIN_MS, () => other(desktopD), (device) => device?.unreachablePort !== undefined);
     expect(shown).toMatchObject({ name: "Server A", online: false, unreachablePort: linked.linkPort });
     expect((await patch(desktopD, shown!.id, { name: "Asleep" })).body.error).toBe(why);

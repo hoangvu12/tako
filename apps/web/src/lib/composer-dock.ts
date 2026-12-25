@@ -103,7 +103,7 @@ export function useComposerDockPad(ref: RefObject<HTMLElement | null>, scroller?
  * its text again. */
 export const FIELD_MIN = 24;
 export const FIELD_STEP = 16;
-export const FIELD_KEY = "dusk-composer-height";
+export const FIELD_KEY = "tako-composer-height";
 
 function storedField(): number | null {
   try {

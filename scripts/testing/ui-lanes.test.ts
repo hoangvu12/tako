@@ -4,9 +4,9 @@ import { lanePool, runLanes, uiLanes } from "./ui-lanes.ts";
 const tick = () => new Promise((done) => setTimeout(done, 1));
 
 describe("ui lanes", () => {
-  it("reads DUSK_UI_LANES and falls back to a count of at least one", () => {
-    expect(uiLanes({ DUSK_UI_LANES: "3" })).toBe(3);
-    expect(uiLanes({ DUSK_UI_LANES: "0" })).toBeGreaterThanOrEqual(1);
+  it("reads TAKO_UI_LANES and falls back to a count of at least one", () => {
+    expect(uiLanes({ TAKO_UI_LANES: "3" })).toBe(3);
+    expect(uiLanes({ TAKO_UI_LANES: "0" })).toBeGreaterThanOrEqual(1);
     expect(uiLanes({})).toBeLessThanOrEqual(4);
   });
 

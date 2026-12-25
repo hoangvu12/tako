@@ -3,8 +3,8 @@ import type { MobileConnectionRecord } from "../../../../../packages/shared/mobi
 import { webPlatform, type MobilePlatform } from "../platform";
 import { removePlace } from "./remove-place";
 
-const CONNECTIONS = "dusk.mobile.connections.v1";
-const ACTIVE = "dusk.mobile.active.v1";
+const CONNECTIONS = "tako.mobile.connections.v1";
+const ACTIVE = "tako.mobile.active.v1";
 const record = (id: string, extra: Partial<MobileConnectionRecord> = {}): MobileConnectionRecord => ({
   id, environmentId: `env-${id}`, label: id, transport: "https", sessionRef: `token.${id}`, deviceId: `device-${id}`,
   capabilities: {} as MobileConnectionRecord["capabilities"], addedAt: 1, lastUsedAt: 1, ...extra,
@@ -18,12 +18,12 @@ const save = (records: MobileConnectionRecord[], active: string) => {
   prefs.set(ACTIVE, active);
   for (const one of records) {
     secrets.set(one.sessionRef, `session-${one.id}`);
-    prefs.set(`dusk.mobile.push.${one.id}`, "{}");
-    prefs.set(`dusk.mobile.outbox.${one.id}`, "[]");
+    prefs.set(`tako.mobile.push.${one.id}`, "{}");
+    prefs.set(`tako.mobile.outbox.${one.id}`, "[]");
   }
 };
 const saved = () => (JSON.parse(prefs.get(CONNECTIONS) ?? "[]") as MobileConnectionRecord[]).map((one) => one.id);
-const leftFor = (id: string) => [secrets.has(`token.${id}`), prefs.has(`dusk.mobile.push.${id}`), prefs.has(`dusk.mobile.outbox.${id}`)];
+const leftFor = (id: string) => [secrets.has(`token.${id}`), prefs.has(`tako.mobile.push.${id}`), prefs.has(`tako.mobile.outbox.${id}`)];
 
 beforeEach(() => {
   prefs = new Map(); secrets = new Map();

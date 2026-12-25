@@ -93,7 +93,7 @@ async function agentBrowserTabs(session: string, spec: { command: string; env: R
       ? [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title : "", url: tab.url, active: tab.active === true }] : [];
   }).slice(0, RECENT_TABS_LIMIT);
   const shot = async () => {
-    const folder = mkdtempSync(join(tmpdir(), "duskbot-closing-"));
+    const folder = mkdtempSync(join(tmpdir(), "tako-closing-"));
     const file = join(folder, "tab.jpg");
     try {
       await within(inRunningBrowser(spec.command, env, ["screenshot", file, "--screenshot-format", "jpeg", "--screenshot-quality", "70"], 6_000), 7_000);
@@ -131,20 +131,20 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     relayCommand,
     steps: browserSteps,
     signingIn,
-    onTiming: process.env.DUSK_BROWSER_TIMING === "1" ? (timing) => console.info(formatBrowserTiming(timing)) : undefined,
+    onTiming: process.env.TAKO_BROWSER_TIMING === "1" ? (timing) => console.info(formatBrowserTiming(timing)) : undefined,
   });
   browserRuntime.onIdleClose((session) => idleClosing.add(session));
   browserRuntime.refusedSignIn = REFUSED_SIGN_IN;
   const browserLive = new BrowserLive({ runtime: browserRuntime, devTools: relayDevTools });
   const idleMs = () => browserIdleMs(cfg);
-  // A tool call that would open Reddit from dusk cloud is refused before it reaches the browser.
+  // A tool call that would open Reddit from Tako cloud is refused before it reaches the browser.
   const browserToolCall = gatedAgentRpc(browserRuntime, {
     refusal: (spec, params) => (attachesToChrome(spec.env) ? null : browserEgress.callRefusal(params)),
     annotate: passkeyAnnotation(DESKTOP_MANAGED ? "desktop" : "server"),
   });
   const usedBrowserSessions = new Map<string, Spec>();
   const extensionSetup = new ExtensionSetup({
-    folder: join(process.env.DUSK_USER_DATA ?? DATA_DIR, "browser-extension"),
+    folder: join(process.env.TAKO_USER_DATA ?? DATA_DIR, "browser-extension"),
     source: join(SERVER_ROOT, "browser", "open-browser", "extension"),
     relay: { program: process.execPath, script: resolveProxy("browser/open-browser/relay") },
   });
@@ -258,7 +258,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       kind: "browser", depth: 0, skillAuthoring: false, createdBots: 0 });
     return {
       command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "browser"], env: {
-        ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("browser")]: token, DUSK_HARNESS_URL: `http://127.0.0.1:${PORT}`,
+        ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("browser")]: token, TAKO_HARNESS_URL: `http://127.0.0.1:${PORT}`,
       },
     };
   }
@@ -357,7 +357,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   };
   deps.engineMemory?.useBrowsers(engineBrowsers);
   /**
-   * The agent-browser whose saved sessions a deletion erases: the one dusk bot installed, or on a Cloud home the
+   * The agent-browser whose saved sessions a deletion erases: the one Tako installed, or on a Cloud home the
    * image's own. Another one on PATH may be a wrapper whose failing close would hold the cleanup journal forever, so
    * it only closes the running browser.
    */
@@ -366,7 +366,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     return managed.kind === "ready" ? managed : null;
   }
   async function eraseDeletedBrowser(request: BrowserCleanupWireRequest): Promise<boolean> {
-    const session = request.type === "duskbot:browser-bot-deleted" && request.botId ? browserSessionId(request.botId, "")
+    const session = request.type === "tako:browser-bot-deleted" && request.botId ? browserSessionId(request.botId, "")
       : request.partitionId ? browserSessionId("", request.partitionId) : null;
     const engine = cleanupEngine();
     const erased = async (name: string) => {

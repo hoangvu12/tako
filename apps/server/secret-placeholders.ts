@@ -6,7 +6,7 @@ import { SHAPED } from "./placeholder-guard.ts";
 export const PLACEHOLDER_TTL_MS = 60 * 60 * 1000;
 export const UNKNOWN_SECRET = "unknown or expired secret";
 
-const ISSUED = /^⟦dusk:[A-Z0-9_]{1,64}:([0-9a-f]{16})⟧$/u;
+const ISSUED = /^⟦tako:[A-Z0-9_]{1,64}:([0-9a-f]{16})⟧$/u;
 
 export interface PlaceholderOwner {
   botId: string;
@@ -27,7 +27,7 @@ export type Resolved<T> = { ok: true; value: T; used: SecretUse[] } | { ok: fals
 
 type Issued = { owner: PlaceholderOwner; secret: VaultSecret; shownName: string; expiresAt: number };
 
-export const hasPlaceholder = (text: string): boolean => text.includes("⟦dusk:");
+export const hasPlaceholder = (text: string): boolean => text.includes("⟦tako:");
 
 export const placeholdersIn = (text: string): string[] => [...new Set(text.match(SHAPED) ?? [])];
 
@@ -62,7 +62,7 @@ export class SecretPlaceholders {
     this.sweep();
     const code = randomBytes(8).toString("hex");
     this.issued.set(code, { owner: { ...owner }, secret, shownName, expiresAt: this.now() + PLACEHOLDER_TTL_MS });
-    return `⟦dusk:${placeholderName(secret.kind === "login" ? `${shownName} ${secret.field}` : shownName)}:${code}⟧`;
+    return `⟦tako:${placeholderName(secret.kind === "login" ? `${shownName} ${secret.field}` : shownName)}:${code}⟧`;
   }
 
   async resolve<T>(input: T, owner: PlaceholderOwner, allowed: (path: readonly string[]) => boolean = () => true): Promise<Resolved<T>> {

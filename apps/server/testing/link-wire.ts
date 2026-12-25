@@ -25,7 +25,7 @@ export const appTraffic: Matches = ({ route }) => route.startsWith("app-");
 function sentBy(req: IncomingMessage, body: Buffer): LinkRequest {
   const route = (req.url ?? "").split("/").at(-1)!;
   if (route === "app-request") return { route, ...JSON.parse(body.toString("utf8")) as { method: string; path: string } };
-  return { route, method: req.headers["x-dusk-method"] as string | undefined, path: req.headers["x-dusk-path"] as string | undefined };
+  return { route, method: req.headers["x-tako-method"] as string | undefined, path: req.headers["x-tako-path"] as string | undefined };
 }
 
 export async function startLinkWire(options: { listenOn: string; server: string; port: number }): Promise<LinkWire & { close(): Promise<void> }> {
@@ -62,7 +62,7 @@ export async function startLinkWire(options: { listenOn: string; server: string;
     const instead = rule && typeof rule.apply === "object" && "answerAfterwards" in rule.apply ? rule.apply.answerAfterwards : null;
     const passedOn = rule && typeof rule.apply === "object" && "sendInstead" in rule.apply ? Buffer.from(JSON.stringify(rule.apply.sendInstead(JSON.parse(body.toString("utf8"))))) : body;
     const headers: IncomingMessage["headers"] = { ...req.headers, "content-length": String(passedOn.length) };
-    if (currentRelease) delete headers["x-dusk-for-device"];
+    if (currentRelease) delete headers["x-tako-for-device"];
     const out = request({ host: server, port: options.port, path: req.url, method: req.method, headers, localAddress: req.socket.remoteAddress }, (answer) => {
       if (instead) return void answer.resume().on("end", () => reply(res, sent, instead));
       if (currentRelease && sent.route === "identity") return void json(answer).then((body) => {

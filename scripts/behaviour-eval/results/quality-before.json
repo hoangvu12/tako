@@ -1,9 +1,9 @@
 {
   "label": "quality-before",
   "at": "2026-12-12T10:41:37.909Z",
-  "repo": "/Users/siddharth/Desktop/code/dusk-wt-art-before",
+  "repo": "/Users/siddharth/Desktop/code/tako-wt-art-before",
   "judge": "gpt-6.2-sol",
-  "out": "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before",
+  "out": "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before",
   "calls": {
     "bot": 136,
     "judge": 16
@@ -43,9 +43,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/bakery-site.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/bakery-site-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/bakery-site-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/bakery-site.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/bakery-site-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/bakery-site-1440.png"
       ],
       "made": true,
       "error": false,
@@ -164,9 +164,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/portfolio.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/portfolio-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/portfolio-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/portfolio.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/portfolio-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/portfolio-1440.png"
       ],
       "made": true,
       "error": false,
@@ -262,9 +262,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/sales-dashboard.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/sales-dashboard-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/sales-dashboard-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/sales-dashboard.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/sales-dashboard-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/sales-dashboard-1440.png"
       ],
       "made": true,
       "error": false,
@@ -358,9 +358,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/snake.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/snake-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/snake-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/snake.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/snake-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/snake-1440.png"
       ],
       "made": true,
       "error": false,
@@ -463,9 +463,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/memory-match.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/memory-match-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/memory-match-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/memory-match.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/memory-match-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/memory-match-1440.png"
       ],
       "made": true,
       "error": false,
@@ -568,9 +568,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/mortgage.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/mortgage-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/mortgage-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/mortgage.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/mortgage-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/mortgage-1440.png"
       ],
       "made": true,
       "error": false,
@@ -665,9 +665,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/habit-tracker.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/habit-tracker-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/habit-tracker-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/habit-tracker.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/habit-tracker-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/habit-tracker-1440.png"
       ],
       "made": true,
       "error": false,
@@ -763,9 +763,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/kanban.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/kanban-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/kanban-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/kanban.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/kanban-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/kanban-1440.png"
       ],
       "made": true,
       "error": false,
@@ -860,9 +860,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/recipe-scaler.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/recipe-scaler-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/recipe-scaler-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/recipe-scaler.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/recipe-scaler-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/recipe-scaler-1440.png"
       ],
       "made": true,
       "error": false,
@@ -975,9 +975,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/countdown.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/countdown-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/countdown-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/countdown.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/countdown-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/countdown-1440.png"
       ],
       "made": true,
       "error": false,
@@ -1092,9 +1092,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/breakout.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/breakout-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/breakout-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/breakout.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/breakout-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/breakout-1440.png"
       ],
       "made": true,
       "error": false,
@@ -1199,9 +1199,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/onboarding-doc.md",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/onboarding-doc-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/onboarding-doc-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/onboarding-doc.md",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/onboarding-doc-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/onboarding-doc-1440.png"
       ],
       "made": true,
       "error": false,
@@ -1260,9 +1260,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/project-plan.md",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/project-plan-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-before/project-plan-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/project-plan.md",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/project-plan-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-before/project-plan-1440.png"
       ],
       "made": true,
       "error": false,

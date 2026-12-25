@@ -10,7 +10,7 @@ const HOME = "Asia/Bangkok", AWAY = "Europe/London";
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const dirs: string[] = [];
 const tempDir = () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-time-zone-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-time-zone-"));
   dirs.push(dir);
   return dir;
 };

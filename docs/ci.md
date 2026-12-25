@@ -10,9 +10,9 @@
 
 While GitHub Actions is off, `pnpm test:main` (scripts/test-main.mjs) is how an agent or the coordinator checks main's
 health: the locale check, lint, `pnpm typecheck:tsc`, `check:electron`, the dashboard's and phone app's typechecks and page
-tests, the whole root vitest suite (`DUSK_VITEST_WORKERS`, default half the cores up to 6), the broker's workerd tests
+tests, the whole root vitest suite (`TAKO_VITEST_WORKERS`, default half the cores up to 6), the broker's workerd tests
 and the node --test suites (electron and deploy). Every step runs even after one fails; logs go to
-`.dusk-scratch/test-main/<step>.log` and the end lists each step and the failing test names. `--only=lint,vitest`,
+`.tako-scratch/test-main/<step>.log` and the end lists each step and the failing test names. `--only=lint,vitest`,
 `--skip=vitest` and `--list` pick steps. It leaves out the production builds, packaging and the e2e smokes. Run it in a
 worktree with its own `pnpm install`, never one that links the owner's node_modules (the suite's Vite servers keep their
 own caches, but vitest's cache still lives there).
@@ -23,10 +23,10 @@ The slowest shard sets how long a release waits. `nightly.yml` runs the suite
 on Linux in sixteen shards.
 
 **Files at once.** A Linux shard runs four files at a time
-(`DUSK_VITEST_WORKERS`), one for each of the runner's vCPUs.
+(`TAKO_VITEST_WORKERS`), one for each of the runner's vCPUs.
 Most of a shard's time is waiting on real servers and fake engines: one file at
 a time it took 16 minutes with the machine 70% idle, and four at a time 5.
-Without `DUSK_VITEST_WORKERS`, a run on Linux takes up to four files at a time, by
+Without `TAKO_VITEST_WORKERS`, a run on Linux takes up to four files at a time, by
 its core count; Windows and macOS shards still run one file at a time. So
 that files side by side never share a port, each worker picks from its own
 (`apps/server/testing/worker-port.ts`); a test that picks a port some other way can
@@ -34,9 +34,9 @@ meet another file's. Files side by side share the CPU, so test and hook
 timeouts double then, as on Windows (`apps/server/testing/host-timeout.ts`).
 
 **Which files run where.** Linux runs every file. Most e2e files drive
-dusk bot's own logic through a real server and fake engines, which is the same on
+Tako's own logic through a real server and fake engines, which is the same on
 every OS, and they were 70% of a Windows shard's time, so only Linux runs
-them: the Windows and macOS shards set `DUSK_VITEST_E2E=host`, and
+them: the Windows and macOS shards set `TAKO_VITEST_E2E=host`, and
 `vite.config.ts` then leaves out every e2e file not listed in
 `scripts/testing/host-e2e.ts`. The list keeps an e2e file on every host when
 it has a test that never runs on Linux (Auto on the person's own desktop, the
@@ -73,26 +73,26 @@ To reproduce a failing Vitest job locally:
 2. Use the same OS. Shard weights are platform-specific, so Windows shard 3
    and Linux shard 3 do not contain the same files.
 3. Copy the expanded command from **Run tests**, including any file filters
-   and the complete `--shard=n/count` fraction. Copy its `DUSK_VITEST_E2E`,
-   `DUSK_VITEST_SUBSET` and `DUSK_VITEST_WORKERS` environment values too. On a CI VM, the static job
+   and the complete `--shard=n/count` fraction. Copy its `TAKO_VITEST_E2E`,
+   `TAKO_VITEST_SUBSET` and `TAKO_VITEST_WORKERS` environment values too. On a CI VM, the static job
    contains each shard's output in a `vitest (ubuntu-latest, ...)` lane's
    log group; the lane uses the same matrix values.
 
 For example, a full Windows shard 3/8 uses PowerShell syntax:
 
 ```powershell
-$env:DUSK_VITEST_E2E = "host"
-$env:DUSK_VITEST_SUBSET = ""
+$env:TAKO_VITEST_E2E = "host"
+$env:TAKO_VITEST_SUBSET = ""
 pnpm exec vp test run --shard=3/8
 ```
 
 The full Linux shard 3/8 uses a POSIX shell:
 
 ```sh
-DUSK_VITEST_E2E=all DUSK_VITEST_SUBSET= DUSK_VITEST_WORKERS=4 pnpm exec vp test run --shard=3/8
+TAKO_VITEST_E2E=all TAKO_VITEST_SUBSET= TAKO_VITEST_WORKERS=4 pnpm exec vp test run --shard=3/8
 ```
 
-A run of a chosen few files sets `DUSK_VITEST_SUBSET`, which suppresses the
+A run of a chosen few files sets `TAKO_VITEST_SUBSET`, which suppresses the
 warning about missing weighted files; the command's file filters select the
 tests. With `changed` the rule tests in `scripts/testing/rule-tests.ts` are
 left out, because `ready.yml` runs those in a job of their own.
@@ -106,8 +106,8 @@ only after one is a real ordering dependency between test files.
 
 `apps/server/box-login-page.e2e.test.ts`, `apps/server/host/site-block-ladder.e2e.test.ts` and
 `apps/server/x-providers/session-engines.e2e.test.ts` start a real Chrome. They run when
-`DUSK_CDP_CHROME` names a Chrome executable, or with `DUSK_CDP_E2E=1` for the
-installed Google Chrome; without either they skip. `DUSK_CDP_TEST_TMP` moves
+`TAKO_CDP_CHROME` names a Chrome executable, or with `TAKO_CDP_E2E=1` for the
+installed Google Chrome; without either they skip. `TAKO_CDP_TEST_TMP` moves
 the throwaway profiles.
 
 ## Flaky tests and Windows timeouts

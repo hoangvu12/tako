@@ -5,14 +5,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 const KEY = "k3yS3cretValue99";
 const LINK = `https://nitter.example.test/smm/rss?key=${KEY}`;
 
 it("keeps a key-bearing link out of a routine's instructions: refused with the key, saved to the Vault, named by its label", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-secret-link-"));
-  const fixture = await launchVerificationServer({ ...process.env, DUSK_SAVED_SECRETS_KEY_FILE: join(scratch, "saved-secrets.key") }, undefined, undefined, undefined, { scripted: true });
+  const scratch = mkdtempSync(join(tmpdir(), "tako-secret-link-"));
+  const fixture = await launchVerificationServer({ ...process.env, TAKO_SAVED_SECRETS_KEY_FILE: join(scratch, "saved-secrets.key") }, undefined, undefined, undefined, { scripted: true });
   const planPath = join(fixture.info.dataDir, "room-plan.json");
   const evidence = () => existsSync(`${planPath}.evidence.jsonl`)
     ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
@@ -23,7 +23,7 @@ it("keeps a key-bearing link out of a routine's instructions: refused with the k
     expect(response.ok, `${method} ${path}`).toBe(true);
     return response.json() as Promise<any>;
   };
-  const cli = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   try {
     const { bot } = await cli("new-bot", "--name", "Smm");
     const { routine } = await api("POST", "/api/routines", { name: "X promo follow-through", botId: bot.id, enabled: true,

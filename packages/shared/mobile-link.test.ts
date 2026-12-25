@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { MOBILE_LINK_VERSION, mobileLinkUrl, mobileLinkVersionOf, mobileOpenLink, parseMobileOpenLink, parseMobilePairingLink, pairingQrLink, type MobileLinkPayload } from "./mobile-link.ts";
 import { phonePairingLink } from "./pairing-link.ts";
 
-const token = `dusk_pair_${"a".repeat(43)}`;
+const token = `tako_pair_${"a".repeat(43)}`;
 const payload: MobileLinkPayload = {
   v: MOBILE_LINK_VERSION,
   workspace: { name: "My VPS", environmentId: "env_1", kind: "vps" },
@@ -31,9 +31,9 @@ describe("mobile pairing link adapter", () => {
   });
 
   it("refuses malformed links", () => {
-    expect(parseMobilePairingLink("duskbot://pair?token=short&address=https://a.b")).toBeNull();
-    expect(parseMobilePairingLink(`duskbot://pair?token=${token}`)).toBeNull();
-    expect(parseMobilePairingLink("duskbot://pair?m=notjson")).toBeNull();
+    expect(parseMobilePairingLink("tako://pair?token=short&address=https://a.b")).toBeNull();
+    expect(parseMobilePairingLink(`tako://pair?token=${token}`)).toBeNull();
+    expect(parseMobilePairingLink("tako://pair?m=notjson")).toBeNull();
   });
 
   it("says a link from a newer app apart from a broken one, so the phone asks to be updated", () => {
@@ -41,10 +41,10 @@ describe("mobile pairing link adapter", () => {
     const newer = { ...payload, v: MOBILE_LINK_VERSION + 1 } as unknown as MobileLinkPayload;
     expect(mobileLinkVersionOf(mobileLinkUrl(newer))).toBe(MOBILE_LINK_VERSION + 1);
     expect(mobileLinkVersionOf(mobileLinkUrl(payload))).toBe(MOBILE_LINK_VERSION);
-    expect(mobileLinkVersionOf("duskbot://pair?m=notjson")).toBeNull();
+    expect(mobileLinkVersionOf("tako://pair?m=notjson")).toBeNull();
   });
 
-  it("the desktop's one qr: the duskbot:// link any dusk bot app opens from the camera", () => {
+  it("the desktop's one qr: the tako:// link any Tako app opens from the camera", () => {
     expect(pairingQrLink(mobileLinkUrl(payload))).toBe(mobileLinkUrl(payload));
     expect(parseMobilePairingLink(`${mobileLinkUrl(payload)}&c=ABCDEFGHJKLM`), "an older desktop's qr with a typed code still pairs").toEqual(parseMobilePairingLink(mobileLinkUrl(payload)));
   });
@@ -52,6 +52,6 @@ describe("mobile pairing link adapter", () => {
   it("round-trips an open link", () => {
     const target = { environmentId: "env_1", botId: "nova", threadId: "t-1", view: "computer" as const };
     expect(parseMobileOpenLink(mobileOpenLink(target))).toEqual(target);
-    expect(parseMobileOpenLink("duskbot://open?view=nope&bot=a b")).toEqual({});
+    expect(parseMobileOpenLink("tako://open?view=nope&bot=a b")).toEqual({});
   });
 });

@@ -32,13 +32,13 @@ function resultText(result: unknown): string {
 }
 
 /** Where a point click's control name is carried to the check: a string, or null when the page could not name it. */
-const HIT = "duskPointName";
-const HIT_MARK = /DUSK_HIT:([^\s"\\]*):END/u;
+const HIT = "takoPointName";
+const HIT_MARK = /TAKO_HIT:([^\s"\\]*):END/u;
 
 /** The control under a point, as an agent_browser_eval script: the clickable element around it and its words. A frame
  * there (a card form) has no words this page can read. */
 export function pointNameScript(x: number, y: number): string {
-  return `(() => { const el = document.elementFromPoint(${Number(x)}, ${Number(y)}); if (!el || el.tagName === "IFRAME") return "DUSK_HIT::END"; const c = el.closest("button,a,[role=button],[role=link],input[type=submit],input[type=button],summary") || el; const t = (c.getAttribute("aria-label") || c.value || c.innerText || c.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 200); return "DUSK_HIT:" + encodeURIComponent(t || "-") + ":END"; })()`;
+  return `(() => { const el = document.elementFromPoint(${Number(x)}, ${Number(y)}); if (!el || el.tagName === "IFRAME") return "TAKO_HIT::END"; const c = el.closest("button,a,[role=button],[role=link],input[type=submit],input[type=button],summary") || el; const t = (c.getAttribute("aria-label") || c.value || c.innerText || c.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 200); return "TAKO_HIT:" + encodeURIComponent(t || "-") + ":END"; })()`;
 }
 
 export function isPointNameScript(script: string): boolean {

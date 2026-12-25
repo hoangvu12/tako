@@ -74,7 +74,7 @@ export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
     let m: RegExpMatchArray | null = null;
     // The packaged app's port fallback: the forked child proves it is ours by echoing its pid.
     if (method === "GET" && path === "/api/health") {
-      return json(res, 200, { app: "duskbot", pid: process.pid, static: Boolean(STATIC_DIR), capabilities: {
+      return json(res, 200, { app: "tako", pid: process.pid, static: Boolean(STATIC_DIR), capabilities: {
         guardedRequests: 1,
       } });
     }

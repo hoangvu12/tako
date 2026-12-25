@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { constants } from "node:os";
 
 const MASK = Buffer.from("••••••");
-const PLACEHOLDER = "⟦dusk:";
+const PLACEHOLDER = "⟦tako:";
 
 function fail(message: string): never {
   process.stderr.write(`tako-secret: ${message}\n`);
@@ -36,10 +36,10 @@ function chunkSafeMasker(forms: Buffer[], out: NodeJS.WritableStream) {
 }
 
 async function resolve(argv: string[], env: Record<string, string>): Promise<{ argv: string[]; env: Record<string, string>; mask: string[] }> {
-  const url = process.env.DUSK_PLACEHOLDER_URL ?? "";
-  const file = process.env.DUSK_PLACEHOLDER_FILE ?? "";
-  let token = process.env.DUSK_PLACEHOLDER_TOKEN ?? "";
-  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || (!file && !token)) fail("this shell was not started by dusk, so it can't use Vault secrets.");
+  const url = process.env.TAKO_PLACEHOLDER_URL ?? "";
+  const file = process.env.TAKO_PLACEHOLDER_FILE ?? "";
+  let token = process.env.TAKO_PLACEHOLDER_TOKEN ?? "";
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || (!file && !token)) fail("this shell was not started by Tako, so it can't use Vault secrets.");
   if (!token) try { token = readFileSync(file, "utf8").trim(); } catch {}
   if (!token) fail("this turn's access to the Vault is gone. Try again in a new turn.");
   let response: Response;
@@ -50,21 +50,21 @@ async function resolve(argv: string[], env: Record<string, string>): Promise<{ a
       body: JSON.stringify({ argv, env }),
     });
   } catch {
-    fail("dusk could not be reached, so nothing was run.");
+    fail("tako could not be reached, so nothing was run.");
   }
   const body = await response.json().catch(() => null) as { argv?: string[]; env?: Record<string, string>; mask?: string[]; error?: string } | null;
-  if (!response.ok || !body?.argv) fail(body?.error ?? `dusk refused the secrets (HTTP ${response.status}), so nothing was run.`);
+  if (!response.ok || !body?.argv) fail(body?.error ?? `tako refused the secrets (HTTP ${response.status}), so nothing was run.`);
   return { argv: body.argv, env: body.env ?? {}, mask: body.mask ?? [] };
 }
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  if (!args.length) fail("usage: tako-secret <command> [args…], with ⟦dusk:…⟧ placeholders from use_secret in its arguments or environment.");
+  if (!args.length) fail("usage: tako-secret <command> [args…], with ⟦tako:…⟧ placeholders from use_secret in its arguments or environment.");
   const wanted = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1]?.includes(PLACEHOLDER) === true));
   const resolved = args.some((arg) => arg.includes(PLACEHOLDER)) || Object.keys(wanted).length ? await resolve(args, wanted) : { argv: args, env: {}, mask: [] };
   const forms = resolved.mask.map((form) => Buffer.from(form)).filter((form) => form.length > 0).sort((a, b) => b.length - a.length);
   const [command, ...rest] = resolved.argv;
-  const { DUSK_PLACEHOLDER_TOKEN: _token, DUSK_PLACEHOLDER_URL: _url, ...env } = process.env;
+  const { TAKO_PLACEHOLDER_TOKEN: _token, TAKO_PLACEHOLDER_URL: _url, ...env } = process.env;
   const child = spawn(command!, rest, { env: { ...env, ...resolved.env }, stdio: ["inherit", "pipe", "pipe"] });
   const out = chunkSafeMasker(forms, process.stdout);
   const err = chunkSafeMasker(forms, process.stderr);

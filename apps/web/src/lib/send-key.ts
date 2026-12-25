@@ -4,7 +4,7 @@ import { activeLocale } from "./i18n";
 import { isMacPlatform } from "./keyboard-shortcuts";
 import { savedHereIfAllowed } from "@/lib/saved";
 
-export const SEND_KEY_KEY = "dusk-send-key";
+export const SEND_KEY_KEY = "tako-send-key";
 
 /** The Enter-adds-a-line modes are for input methods that confirm a conversion with Enter (Japanese). */
 export const SEND_KEYS = ["enter", "shift-enter", "mod-enter"] as const;

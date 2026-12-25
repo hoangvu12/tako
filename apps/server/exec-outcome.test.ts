@@ -39,7 +39,7 @@ describe("why a bot's command stopped", () => {
   // the wrapper runs inside a bot's linux box, which has coreutils' timeout; a macos runner has none (sh exits 127)
   const hasTimeout = process.platform !== "win32" && spawnSync("sh", ["-c", "command -v timeout"]).status === 0;
   it.runIf(hasTimeout)("the wrapper reports a SIGKILLed command's code and runs where no cgroup can be read", () => {
-    const { stderr } = spawnSync("sh", ["-c", EXEC_WRAPPER, "dusk-exec", "30", "echo out; kill -9 $$", "M:"], { encoding: "utf8" });
+    const { stderr } = spawnSync("sh", ["-c", EXEC_WRAPPER, "tako-exec", "30", "echo out; kill -9 $$", "M:"], { encoding: "utf8" });
     const at = stderr.lastIndexOf("M:");
     expect(at).toBeGreaterThanOrEqual(0);
     expect(parseExecMarker(stderr.slice(at + 2)).exitCode).toBe(137);

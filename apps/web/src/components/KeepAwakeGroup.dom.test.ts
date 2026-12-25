@@ -7,13 +7,13 @@ import { setLocale } from "@/lib/i18n";
 import { KeepAwakeGroup } from "./KeepAwakeGroup";
 
 const OFF: DesktopRoutineWake = { keepAwake: false, hold: false, pluggedIn: false, reason: "off", at: null, onBattery: false };
-afterEach(() => { vi.unstubAllGlobals(); delete (window as { duskDesktop?: unknown }).duskDesktop; document.body.replaceChildren(); });
+afterEach(() => { vi.unstubAllGlobals(); delete (window as { takoDesktop?: unknown }).takoDesktop; document.body.replaceChildren(); });
 
 it("says a keep awake switch wasn't saved, until it is", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");
   const keepAwakePluggedIn = vi.fn().mockRejectedValueOnce(new Error("disk full")).mockResolvedValueOnce({ ...OFF, pluggedIn: true });
-  (window as { duskDesktop?: unknown }).duskDesktop = { platform: "darwin", routines: { wakeState: async () => OFF, keepAwakePluggedIn } };
+  (window as { takoDesktop?: unknown }).takoDesktop = { platform: "darwin", routines: { wakeState: async () => OFF, keepAwakePluggedIn } };
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   await act(async () => root.render(createElement(KeepAwakeGroup, { phones: false })));
@@ -33,7 +33,7 @@ it("keeps the computer awake for a phone only while the phone connection is on",
   let saved = { enabled: false, keepAwake: false, port: 0, devices: [], pairing: null };
   const keepAwake = async (on: boolean) => (saved = { ...saved, keepAwake: on });
   const show = async () => {
-    (window as { duskDesktop?: unknown }).duskDesktop = { companion: { state: async () => saved, keepAwake } };
+    (window as { takoDesktop?: unknown }).takoDesktop = { companion: { state: async () => saved, keepAwake } };
     const host = document.body.appendChild(document.createElement("div"));
     const root = createRoot(host);
     await act(async () => root.render(createElement(KeepAwakeGroup, { phones: true })));

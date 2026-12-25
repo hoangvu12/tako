@@ -64,7 +64,7 @@ export interface PlanAccount {
   configDir?: string;
   /** The instance's own CLI path (Antigravity), which reads its usage. */
   cli?: string;
-  /** Signed in through dusk bot (ChatGPT plan), not a CLI login on disk, so it has no usage reading. */
+  /** Signed in through Tako (ChatGPT plan), not a CLI login on disk, so it has no usage reading. */
   noUsage?: true;
 }
 
@@ -99,7 +99,7 @@ export interface CredentialSource {
   readText: (path: string) => string | null;
   env?: NodeJS.ProcessEnv;
   now?: () => number;
-  /** Credential stores in this folder belong to dusk bot and may be renewed in place. Every other store is read only:
+  /** Credential stores in this folder belong to Tako and may be renewed in place. Every other store is read only:
    * a CLI's own login is refreshed by that CLI, and spending its single-use refresh token here signs it out. */
   renewWithin?: string;
   readClaudeKeychain?: (service: string) => string | null | Promise<string | null>;

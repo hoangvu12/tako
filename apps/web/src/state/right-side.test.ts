@@ -192,7 +192,7 @@ describe("the right side after a restart", () => {
 
   it("takes over the width dragged in a version that had two: the wide one, else the narrow one, else none", () => {
     const from = (draggedWidths: object) => {
-      stored.set("duskbot.rightSide.v1", JSON.stringify({ chats: {}, appTabs: [], appFront: null, size: "narrow", draggedWidths, openedLast: "side" }));
+      stored.set("tako.rightSide.v1", JSON.stringify({ chats: {}, appTabs: [], appFront: null, size: "narrow", draggedWidths, openedLast: "side" }));
       return savedRightSide().draggedWidth;
     };
     expect([from({ narrow: 420, wide: 700 }), from({ narrow: 420, wide: null }), from({ narrow: null, wide: null })]).toEqual([700, 420, null]);

@@ -116,7 +116,7 @@ export function SettingsModal() {
     general: true, appearance: true, texting: true, companion: true, remote: true, computer: true, logins: true, updates: true,
     advanced: true, apps: true, looks: true, bots: true, builder: true, about: true, engines: true, companies: true, ownServer: true, connections: true,
     skills: true, usage: true, storage: true, backups: true, import: true, experimental: true, voice: true,
-    desktopWorkspaces: Boolean(window.duskDesktop?.environments),
+    desktopWorkspaces: Boolean(window.takoDesktop?.environments),
   };
   const has = (id: AppSettingsSection) => offered[id];
 

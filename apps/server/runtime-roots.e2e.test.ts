@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { startFakeApps } from "./testing/fake-apps.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
@@ -94,7 +94,7 @@ async function loopbackModel() {
 
 async function connectable() {
   const apps = await startFakeApps();
-  return { catalog: { DUSK_APP_CATALOG_DIR: apps.catalogDir }, connect: (f: any, app: string) => f.api("POST", `/api/connectors/apps/${app}/key`, { values: apps.key }), close: apps.close };
+  return { catalog: { TAKO_APP_CATALOG_DIR: apps.catalogDir }, connect: (f: any, app: string) => f.api("POST", `/api/connectors/apps/${app}/key`, { values: apps.key }), close: apps.close };
 }
 
 async function askForApps(f: any, threadId: string): Promise<[gmail: string, slack: string]> {
@@ -131,7 +131,7 @@ async function scenario(test: (f: any) => Promise<void>, options: { fake?: Recor
       try { parsed = JSON.parse(raw); } catch {}
       return { status: response.status, body: parsed };
     };
-    const cli = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
+    const cli = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
     const bot = async (name: string, section: string) => (await cli("new-bot", "--name", name, "--section", section)).bot;
     const clive = await bot("Clive", "Leadership");
     const planPath = join(dataDir, "room-plan.json");
@@ -172,7 +172,7 @@ async function scenario(test: (f: any) => Promise<void>, options: { fake?: Recor
     const ready = (name: string) => join(dataDir, `${name}.ready`);
     const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     const token = (server: "agents" | "apps" = "agents") =>
-      agentsEnv(JSON.parse(readFileSync(session.fixtureDumpPath, "utf8")).mcpConfig.mcpServers[server]).DUSK_COMMS_TOKEN!;
+      agentsEnv(JSON.parse(readFileSync(session.fixtureDumpPath, "utf8")).mcpConfig.mcpServers[server]).TAKO_COMMS_TOKEN!;
     const internal = async (path: string, body: unknown, bearer: string) => {
       const response = await fetch(`${url}${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
         body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
@@ -548,7 +548,7 @@ it("T10 parks a teammate's turn on its credential card, tells the Chief at once,
 }), hostTimeout(90_000));
 
 it("T11 does not rerun a cut turn that already pushed: the root ends with what it did, said once", async () => {
-  const home = mkdtempSync(join(tmpdir(), "dusk-runtime-roots-outward-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-runtime-roots-outward-"));
   try {
     await scenario(async (f) => {
       const job = f.clive.activeTaskId;
@@ -585,7 +585,7 @@ it("T11 does not rerun a cut turn that already pushed: the root ends with what i
   }
 }, hostTimeout(90_000));
 
-const STALL_CLOCK = { DUSK_TEST_STALL_CLOCK: "1" };
+const STALL_CLOCK = { TAKO_TEST_STALL_CLOCK: "1" };
 
 type CardState = { status?: string; stopped?: boolean; resumed?: boolean };
 type StallFixture = {

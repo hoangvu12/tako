@@ -42,8 +42,8 @@ export { intervalHasRestrictions } from "./routine-intervals.ts";
 export { nextOccurrence, RoutineScheduleError } from "./routine-schedules.ts";
 export type { RoutineIntervalSchedule, RoutineIntervalScheduleInput, RoutineSchedule, RoutineScheduleInput } from "./routine-schedules.ts";
 
-/** `cloud` requires the bot's own VPS computer; `maus` uses its configured target. Both keep the selected model. */
-export type RoutineRunOn = "maus" | "cloud";
+/** `cloud` requires the bot's own VPS computer; `here` uses its configured target. Both keep the selected model. */
+export type RoutineRunOn = "here" | "cloud";
 export type RoutineTarget = "bot" | "room-goal";
 export type RoutineGoalStatus = Exclude<GroupGoalRunStatus, "working">;
 
@@ -698,7 +698,7 @@ export class RoutineManager {
     return cloneRun(run);
   }
 
-  /** trigger action=again: one more run of `routineId`, the routine the running `runId` works for, at `at`, within its limits. */ scheduleAgain(runId: string, routineId: string, at: number, perDay: number): AgainOutcome { const run = this.runs.find((one) => one.id === runId), routine = this.routines.find((one) => one.id === routineId); const refusal = this.closing ? { kind: "refused" as const, status: 503, error: "dusk bot is shutting down" } : againRefusal(run, routine, this.runs, perDay, this.now()); if (refusal) return refusal.kind === "already" ? { kind: "already", run: cloneRun(refusal.run) } : refusal; let next!: RoutineRun; const allocations: ResultsThreadAllocation[] = []; this.commitMutation(() => { next = Object.assign(this.newRun(routine!, at, false, allocations, run!.sourceThreadId), { retryAt: at, againOf: run!.id, againHops: (run!.againHops ?? 0) + 1 }); }, () => this.discardResultsThreads(allocations)); this.emitRun(next); return { kind: "set", run: cloneRun(next) }; }
+  /** trigger action=again: one more run of `routineId`, the routine the running `runId` works for, at `at`, within its limits. */ scheduleAgain(runId: string, routineId: string, at: number, perDay: number): AgainOutcome { const run = this.runs.find((one) => one.id === runId), routine = this.routines.find((one) => one.id === routineId); const refusal = this.closing ? { kind: "refused" as const, status: 503, error: "Tako is shutting down" } : againRefusal(run, routine, this.runs, perDay, this.now()); if (refusal) return refusal.kind === "already" ? { kind: "already", run: cloneRun(refusal.run) } : refusal; let next!: RoutineRun; const allocations: ResultsThreadAllocation[] = []; this.commitMutation(() => { next = Object.assign(this.newRun(routine!, at, false, allocations, run!.sourceThreadId), { retryAt: at, againOf: run!.id, againHops: (run!.againHops ?? 0) + 1 }); }, () => this.discardResultsThreads(allocations)); this.emitRun(next); return { kind: "set", run: cloneRun(next) }; }
   webhookRunReceipt(webhookId: string, deliveryId: string): { id: string } | null {
     const receipt = this.webhookRunReceipts.find((candidate) =>
       candidate.webhookId === webhookId && candidate.deliveryId === deliveryId &&
@@ -720,7 +720,7 @@ export class RoutineManager {
     const existing = this.webhookRunReceipt(input.webhookId, input.deliveryId);
     if (existing) return existing;
     if (this.options.botState(input.botId) === "missing") {
-      throw Object.assign(new Error("The assigned MAUS no longer exists"), { status: 410 });
+      throw Object.assign(new Error("The assigned TAKO no longer exists"), { status: 410 });
     }
     const run: RoutineRun = {
       id: randomUUID(), routineId: input.webhookId, routineName: input.webhookName, prompt: input.prompt, target: "bot",
@@ -1108,9 +1108,9 @@ export class RoutineManager {
             }
             await this.options.startGoal(task.threadId, prompt, run.botId, run.id, (message) => this.failStarted(run.id, message, { cause: "refused" }));
           } else if (run.scriptOnly) { this.postRun(run, task.threadId); } else {
-            const execution = composeExecutionPrompt({ id: run.routineId, name: run.routineName, trigger: triggerSource, runOn: run.runOn ?? "maus", dryRun: run.dryRun }, prompt, run.attachments, continuityCarry(run, this.routines, this.runs), run.retried, routineMemory(run, this.routines, this.runs),
+            const execution = composeExecutionPrompt({ id: run.routineId, name: run.routineName, trigger: triggerSource, runOn: run.runOn ?? "here", dryRun: run.dryRun }, prompt, run.attachments, continuityCarry(run, this.routines, this.runs), run.retried, routineMemory(run, this.routines, this.runs),
               triggerSource === "webhook" ? [] : chainReads(this.routines.find((routine) => routine.id === run.routineId), this.routines, this.runs), routineRunContext(run, this.routines.find((routine) => routine.id === run.routineId), this.runs, this.options.routineChat));
-            await this.options.startTurn(run.botId, task.threadId, execution, run.runOn ?? "maus", triggerSource, (message) => this.failStarted(run.id, message, { cause: "dispatch" }));
+            await this.options.startTurn(run.botId, task.threadId, execution, run.runOn ?? "here", triggerSource, (message) => this.failStarted(run.id, message, { cause: "dispatch" }));
           }
         } catch (error) {
           this.failStarted(run.id, error instanceof Error ? error.message : String(error), dispatchRefusal(error));

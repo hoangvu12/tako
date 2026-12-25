@@ -1,7 +1,7 @@
 # Per-bot tool selection
 
 All checks below use disposable homes, workspaces and MCP servers. They do
-not read the user's dusk bot data or connect a real mail account.
+not read the user's Tako data or connect a real mail account.
 
 ## Repeatable automated checks
 
@@ -10,7 +10,7 @@ pnpm exec vp test run packages/shared/tool-scope.test.ts apps/server/mcp-gate.te
 pnpm exec vp test run apps/server/store.test.ts apps/server/tool-scope.e2e.test.ts apps/server/drivers/tool-scope-coverage.test.ts apps/server/drivers/acp/tool-scope.test.ts
 pnpm exec vp test run apps/server/drivers/pi.test.ts apps/server/drivers/pi-mcp-extension.test.ts apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat.test.ts apps/server/openai-tools.e2e.test.ts
 pnpm exec vp test run apps/web/src/state/store.test.ts apps/web/src/lib/create-configured-bot.test.ts apps/web/src/lib/bot-creation-draft.test.ts
-DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/tool-selection-ui.e2e.test.ts
+TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/tool-selection-ui.e2e.test.ts
 ```
 
 The UI check opens the actual bot settings and saves, clears, rejects invalid
@@ -149,7 +149,7 @@ the disposable agent data removed afterward.
 Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm check:electron` and
 `pnpm i18n:check`. On a Mac with Node installed outside standard locations,
 the installer tests' fake PATH may not find Node. A temporary link to Node
-in pnpm's existing `node_modules/.bin` can supply it through `DUSK_EXTRA_PATH`.
+in pnpm's existing `node_modules/.bin` can supply it through `TAKO_EXTRA_PATH`.
 First verify that directory contains no npm executable, so the fixture's fake
 npm remains selected. Use the same leading directory in the test process's
 inherited PATH; the PATH contract test intentionally checks that order.
@@ -172,7 +172,7 @@ all 13 spawned proxy paths. Optional browser fixtures absent from the managed
 checkout are not counted as tested. The actual tool-selection renderer workflow
 and the screenshots above were verified separately in the primary checkout.
 
-[Final composed fork CI](https://github.com/BitL8-ByteShort/dusk bot/actions/runs/36804814592)
+[Final composed fork CI](https://github.com/BitL8-ByteShort/Tako/actions/runs/36804814592)
 on `738c5a8a586b6922b28a32947a06c05ba12abe62` passed all 26 selected checks,
 including all 12 Vitest shards across macOS, Ubuntu and Windows, builds,
 renderer, Electron and source-free packaging checks. Deployment was deliberately

@@ -4,7 +4,7 @@ import { BotCreationDraft } from "@/lib/bot-creation-draft";
 import { createConfiguredBot } from "@/lib/create-configured-bot";
 import { announceNewBot, startingTemplate } from "@/lib/new-bot";
 import { prefetchBotDefaults, readBotDefaults } from "@/lib/bot-defaults-prefetch";
-import { MausAvatar } from "./Avatar";
+import { TakoAvatar } from "./Avatar";
 import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 import { READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate, type ReadyBotCategory } from "@/lib/ready-bots";
 import { cn } from "@/lib/cn";
@@ -73,7 +73,7 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
     </div>
     <div className="-mx-3 grid grid-cols-1 md:grid-cols-2">
       {visible.map((bot) => <article key={bot.id} data-ready-bot={bot.id} title={bot.description} className="flex min-w-0 items-center gap-3 rounded-[16px] p-3 hover:bg-ink/[0.035]">
-        <MausAvatar color={bot.look.color} size={32} animated={false} label={bot.name} />
+        <TakoAvatar color={bot.look.color} size={32} animated={false} label={bot.name} />
         <div className="flex min-w-0 flex-1 flex-col gap-px">
           <h4 className="m-0 truncate text-[13px] font-medium leading-[18px] text-ink">{bot.name}</h4>
           {failure?.id === bot.id

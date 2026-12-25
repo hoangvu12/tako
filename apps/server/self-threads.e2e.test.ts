@@ -1,13 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { request } from "../../scripts/mcp-server.ts";
 
 
 it("opens threads from a hand-off and from a thread it opened, and refuses the fourth level below the chat", async () => {
   const session = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
-  const cli = (...args: string[]) => runControlDusk(args, { env: { DUSK_URL: session.info.url } }) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: session.info.url } }) as Promise<any>;
   const api = (path: string, body?: unknown, method = "POST") =>
     request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, session.info.url) as Promise<any>;
   try {
@@ -64,7 +64,7 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
 
 it("hands a thread's result to its parent once, from the turn that ran a change and said done", async () => {
   const session = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
-  const cli = (...args: string[]) => runControlDusk(args, { env: { DUSK_URL: session.info.url } }) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: session.info.url } }) as Promise<any>;
   const api = (path: string) => request(path, {}, session.info.url) as Promise<any>;
   try {
     const bot = (await cli("new-bot", "--name", "Fixer")).bot;

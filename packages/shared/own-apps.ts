@@ -11,7 +11,7 @@ export type PlainAppTool = (typeof PLAIN_APP_TOOLS)[number];
 
 export interface UsedAppAction { app: string; action: string }
 
-const APPS_PREFIX = /^(?:mcp__)?(?:duskbot_)?apps__?/;
+const APPS_PREFIX = /^(?:mcp__)?(?:tako_)?apps__?/;
 const ONE_APP = /^(gmail|googlecalendar)[._]([a-z_]+)$/;
 const TOP_LEVEL_FIELD = (name: string) => new RegExp(`^ {2}"${name}": "([^"\\\\]+)"`, "m");
 

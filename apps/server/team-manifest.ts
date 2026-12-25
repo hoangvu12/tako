@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 import { schemaIssue, type JsonValue } from "./schema.ts";
-import type { MausColor } from "./store.ts";
+import type { TakoColor } from "./store.ts";
 import { botBodyId, type BotBodyId } from "../../packages/shared/bot-body.ts";
 import { takoBodyId, takoLookId, type TakoBodyId, type TakoLookId } from "../../packages/shared/tako-looks.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
-import { MAUS_COLOR_NAMES } from "../../packages/shared/wire.ts";
+import { TAKO_COLOR_NAMES } from "../../packages/shared/wire.ts";
 import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
 import { optionalText, requiredText } from "../../packages/shared/package-format.ts";
 
@@ -25,7 +25,7 @@ const memberSchema = z.object({
     error: "standing instructions must be at most 24000 bytes",
   }).optional(),
   appearance: z.object({
-    color: z.enum(MAUS_COLOR_NAMES, { error: "is not supported" }),
+    color: z.enum(TAKO_COLOR_NAMES, { error: "is not supported" }),
     mascotExpression: optionalText(80),
     mascotBody: optionalText(40),
     look: optionalText(40),
@@ -55,7 +55,7 @@ export interface TeamManifestMember {
   description: string;
   soul?: string;
   appearance: {
-    color: MausColor;
+    color: TakoColor;
     mascotExpression?: string;
     mascotBody?: string;
     look?: string;
@@ -91,7 +91,7 @@ interface ExportableBot {
   title: string;
   description: string;
   soul?: string;
-  color: MausColor;
+  color: TakoColor;
   mascotExpression?: string | null;
   mascotBody?: string | null;
   look?: string | null;
@@ -152,7 +152,7 @@ export interface ImportedMemberProfile {
   title: string;
   description: string;
   soul?: string;
-  color: MausColor;
+  color: TakoColor;
   mascotExpression?: string;
   mascotBody?: BotBodyId;
   look?: TakoLookId;

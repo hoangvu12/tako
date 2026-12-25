@@ -1,4 +1,4 @@
-/** Providers dusk bot can hold several sign-ins of. Each account is its own engine, so a bot runs on the account its
+/** Providers Tako can hold several sign-ins of. Each account is its own engine, so a bot runs on the account its
  * `modelSelection.instanceId` names. An account added in Settings gets an id with its provider's prefix, which still
  * says the provider once the account is removed. */
 const ADDED_ACCOUNTS = [

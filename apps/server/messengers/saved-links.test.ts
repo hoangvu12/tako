@@ -7,7 +7,7 @@ import { MESSENGER_SECRETS_FILE, MessengerSecretStore } from "./secrets.ts";
 import { MESSENGER_STATE_FILE, MessengerState } from "./state.ts";
 
 let dataDir: string;
-beforeEach(() => { dataDir = mkdtempSync(join(tmpdir(), "dusk-chat-app-links-")); });
+beforeEach(() => { dataDir = mkdtempSync(join(tmpdir(), "tako-chat-app-links-")); });
 afterEach(() => rmSync(dataDir, { recursive: true, force: true }));
 const KEY = "k".repeat(64);
 

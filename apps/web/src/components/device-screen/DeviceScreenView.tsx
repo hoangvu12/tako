@@ -83,11 +83,11 @@ export function DeviceScreenView({ device, botAtWork }: { device: WatchedDevice;
   useEffect(() => () => screen.control(false), [screen]);
   useEffect(() => {
     if (!controlling) return;
-    window.duskDesktop?.holdKeys?.(true);
+    window.takoDesktop?.holdKeys?.(true);
     const stop = sendInput({ picture: video.current!, typingField: typing.current!, send: screen.act });
     return () => {
       stop();
-      window.duskDesktop?.holdKeys?.(false);
+      window.takoDesktop?.holdKeys?.(false);
     };
   }, [screen, controlling]);
 

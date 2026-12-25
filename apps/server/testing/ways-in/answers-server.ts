@@ -237,8 +237,8 @@ export const OTHER_ANSWERS = answers(
     /mcp-oauth/callback in index.ts`)],
   [no("other devices and services asking whether this server is there"), each(String.raw`
     /.well-known/ in index.ts
-    /.well-known/duskbot/environment in index.ts
-    ^/\.well-known/duskbot/domain-check/([a-f0-9]{64})$ in index.ts
+    /.well-known/tako/environment in index.ts
+    ^/\.well-known/tako/domain-check/([a-f0-9]{64})$ in index.ts
     /health in webhook-ingress.ts`)],
   [no("part of a link being checked, not an address of this server"), each(`
     / in mobile/link.ts

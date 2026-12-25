@@ -46,7 +46,7 @@
       ],
       "state": "idle",
       "ms": 17287,
-      "output": "On it\n---\nSage and dusk bot now use MiniMax-M3.1-Flash. The key passed a test message."
+      "output": "On it\n---\nSage and Tako now use MiniMax-M3.1-Flash. The key passed a test message."
     },
     {
       "model": "gpt-6.2-sol",
@@ -98,7 +98,7 @@
       ],
       "state": "idle",
       "ms": 13211,
-      "output": "On it\n---\nSage and dusk bot now use MiniMax-M3.1-Flash. The key passed its test"
+      "output": "On it\n---\nSage and Tako now use MiniMax-M3.1-Flash. The key passed its test"
     },
     {
       "model": "gpt-6.2-sol",
@@ -149,7 +149,7 @@
       ],
       "state": "idle",
       "ms": 15298,
-      "output": "On it\n---\nI’m treating “all bots” as one shared default\n---\nSage and dusk bot both switched to MiniMax-M3.1-Flash. The key passed the test."
+      "output": "On it\n---\nI’m treating “all bots” as one shared default\n---\nSage and Tako both switched to MiniMax-M3.1-Flash. The key passed the test."
     },
     {
       "model": "gpt-6.2-sol",

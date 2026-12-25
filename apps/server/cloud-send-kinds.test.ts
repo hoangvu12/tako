@@ -7,7 +7,7 @@ import { kindRecord, moveItems, moveKindsRoute, type MoveKindsDeps } from "./clo
 import type { Routine, RoutineRun } from "./routines.ts";
 import { WebhookManager } from "./webhooks.ts";
 
-const HERE = "/Users/amit/.duskbot";
+const HERE = "/Users/amit/.tako";
 const OWNER = { person: "p_owner0000000000000000", name: "Amit" };
 
 /** Routines held in memory as the routine manager holds them, adopting the way it does. */
@@ -19,10 +19,10 @@ function routinesHeld(routines: Routine[] = [], runs: RoutineRun[] = []) {
     adopt(apply: (held: { routines: Routine[]; runs: RoutineRun[] }) => Routine[]) { apply({ routines, runs }); },
   };
 }
-const routine = (fields: Partial<Routine> = {}): Routine => ({ id: "r1", name: "Morning", prompt: `Read ${HERE}/workspaces/b1/notes.md`, target: "bot", botId: "b1", runOn: "maus", enabled: true,
+const routine = (fields: Partial<Routine> = {}): Routine => ({ id: "r1", name: "Morning", prompt: `Read ${HERE}/workspaces/b1/notes.md`, target: "bot", botId: "b1", runOn: "here", enabled: true,
   schedule: { type: "daily", time: "09:00", weekdays: [1] } as never, durationMinutes: 15, attachments: [{ id: "a1", kind: "file", name: "plan.md", path: `${HERE}/attachments/plan.md`, size: 4 }] as never,
   nextRunAt: 123, createdAt: 1, updatedAt: 2, ...fields });
-const run = (id: string, status: string, fields: Partial<RoutineRun> = {}): RoutineRun => ({ id, routineId: "r1", routineName: "Morning", target: "bot", botId: "b1", runOn: "maus",
+const run = (id: string, status: string, fields: Partial<RoutineRun> = {}): RoutineRun => ({ id, routineId: "r1", routineName: "Morning", target: "bot", botId: "b1", runOn: "here",
   scheduledFor: 10, status: status as never, manual: false, createdAt: 10, output: `Wrote ${HERE}/workspaces/b1/out.md`, ...fields });
 
 function deps(dataDir: string, over: Partial<MoveKindsDeps> = {}): MoveKindsDeps & { owned: Array<[string, string]>; patched: Array<[string, unknown]>; chief: string[] } {
@@ -51,7 +51,7 @@ describe("what a move compares", () => {
   it("hashes a definition the same on both servers once each names its own data folder, apart from its switch and next time", () => {
     const here = routinesHeld([routine()], [run("run-1", "completed")]);
     const [mine] = moveItems(deps(HERE, { routines: () => here }), new Set(["b1"])).filter((item) => item.kind === "routine");
-    const cloud = "/data/.duskbot";
+    const cloud = "/data/.tako";
     const moved = routine({ prompt: `Read ${cloud}/workspaces/b1/notes.md`, attachments: [{ id: "a1", kind: "file", name: "plan.md", path: `${cloud}/attachments/plan.md`, size: 4 }] as never,
       enabled: false, nextRunAt: null, updatedAt: 99 });
     const [theirs] = moveItems(deps(cloud, { routines: () => routinesHeld([moved], [run("run-1", "completed", { output: `Wrote ${cloud}/workspaces/b1/out.md` })]) }), new Set(["b1"]));
@@ -76,7 +76,7 @@ describe("what a move compares", () => {
 
 describe("My Cloud takes a routine", () => {
   it("under its own id, switched off, with its finished runs, this computer's folder named as its own, and as its owner's", async () => {
-    const cloud = mkdtempSync(join(tmpdir(), "dusk-kinds-"));
+    const cloud = mkdtempSync(join(tmpdir(), "tako-kinds-"));
     const held = routinesHeld();
     const d = deps(cloud, { routines: () => held });
     const runs = [run("run-1", "completed"), run("run-2", "running"), run("run-3", "failed", { routineId: "r9" })];
@@ -110,7 +110,7 @@ describe("an app event an older copy sends", () => {
 
 describe("My Cloud takes a webhook and a call", () => {
   it("a webhook gets an address and a secret of its own there and starts off; taken again, it keeps them and its switch", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-kinds-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-kinds-"));
     const here = new WebhookManager({ file: join(dir, "here.json"), botState: () => "ready", enqueue: () => ({ runId: "x" }) } as never);
     const there = new WebhookManager({ file: join(dir, "there.json"), botState: () => "ready", enqueue: () => ({ runId: "x" }) } as never);
     const made = here.create({ name: "Orders", prompt: "File it.", botId: "b1" });
@@ -129,7 +129,7 @@ describe("My Cloud takes a webhook and a call", () => {
   });
 
   it("a scheduled call from a computer that still has them is taken as nothing, so the move goes on", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-kinds-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-kinds-"));
     const call = { id: "c1", name: "Sync", description: "", botIds: ["b1"], schedule: { type: "daily" as const, time: "10:00", weekdays: [1] }, durationMinutes: 30,
       attachments: [], nextRunAt: 999, createdAt: 1, updatedAt: 2 };
     expect((await take(deps(dir), itemKey.moved("call", "c1"), call)).status).toBe(200);

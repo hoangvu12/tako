@@ -153,7 +153,7 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
-process.env.DUSK_NO_TEST_BOTS = "1";
+process.env.TAKO_NO_TEST_BOTS = "1";
 const only = values.only ? new Set(values.only.split(",")) : null;
 const model = values.model!;
 const gateway = gatewayFromEnv(model);

@@ -6,7 +6,7 @@ import UIKit
 @objc(AppearancePlugin)
 public class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "AppearancePlugin"
-    public let jsName = "DuskAppearance"
+    public let jsName = "TakoAppearance"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise)
     ]
@@ -30,7 +30,7 @@ public class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
 @objc(ClipboardPlugin)
 public class ClipboardPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ClipboardPlugin"
-    public let jsName = "DuskClipboard"
+    public let jsName = "TakoClipboard"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "write", returnType: CAPPluginReturnPromise),

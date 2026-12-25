@@ -5,7 +5,7 @@ import UIKit
 @objc(ExternalBrowserPlugin)
 public final class ExternalBrowserPlugin: CAPPlugin, CAPBridgedPlugin, SFSafariViewControllerDelegate, UIPopoverPresentationControllerDelegate {
     public let identifier = "ExternalBrowserPlugin"
-    public let jsName = "DuskBrowser"
+    public let jsName = "TakoBrowser"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "close", returnType: CAPPluginReturnPromise)

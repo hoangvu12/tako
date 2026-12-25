@@ -11,7 +11,7 @@ describe("how often a skill is used", () => {
   let dir: string;
   let clock: number;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "dusk-skill-curator-"));
+    dir = mkdtempSync(join(tmpdir(), "tako-skill-curator-"));
     clock = 1_000 * DAY;
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));

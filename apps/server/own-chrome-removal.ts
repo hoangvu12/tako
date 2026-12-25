@@ -6,7 +6,7 @@ import type { BotRecord } from "./store.ts";
 export function moveToTheOpenBrowser(bots: BotRecord[]): boolean {
   const profiles = loadOwnChromeProfileIds();
   if (!profiles.size) return false;
-  const theirs = process.env.DUSK_DESKTOP_PARENT === "1" ? bots.filter(({ browserProfile }) => browserProfile && profiles.has(browserProfile)) : [];
+  const theirs = process.env.TAKO_DESKTOP_PARENT === "1" ? bots.filter(({ browserProfile }) => browserProfile && profiles.has(browserProfile)) : [];
   for (const bot of theirs) {
     delete bot.browserProfile;
     if (bot.computer === undefined || bot.computer === "browser") bot.computer = "local";

@@ -515,7 +515,7 @@ export function Sidebar({ open, onClose, beside }: {
   usePopoverDismiss(plusOpen, plusMenuRef, () => setPlusOpen(false));
 
   useEffect(() => {
-    return window.duskDesktop?.onPackageInstall?.((url) => {
+    return window.takoDesktop?.onPackageInstall?.((url) => {
       setTeamInstallUrl(url);
       setTeamLibraryOpen(true);
     });
@@ -726,7 +726,7 @@ export function Sidebar({ open, onClose, beside }: {
       style={{ ...drawer.props?.style, ["--beside-sidebar" as string]: `${beside}px`, ["--sidebar-width" as string]: `${sizing.width}px` } as MotionStyle}
       className={cn(
         "relative flex h-full shrink-0 flex-col border-r-[0.5px] border-transparent bg-panel",
-        sizing.resizing && !sizing.snapping ? "transition-none" : "transition-[width] duration-[calc(500ms*var(--motion-scale,1))] ease-(--dusk-spring-soft) motion-reduce:transition-none",
+        sizing.resizing && !sizing.snapping ? "transition-none" : "transition-[width] duration-[calc(500ms*var(--motion-scale,1))] ease-(--tako-spring-soft) motion-reduce:transition-none",
         rail ? "w-[80px]" : "w-[288px] md:w-[var(--sidebar-width)]",
         "md:max-w-[calc(100vw-var(--beside-sidebar))]",
         // max-md: rather than an md: cancel: Tailwind v4 emits the native `translate`, and any value but `none` makes

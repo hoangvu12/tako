@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 const POLL = { timeout: 30_000 };
 
 async function withWorkerThread(env: NodeJS.ProcessEnv, test: (f: Awaited<ReturnType<typeof open>>) => Promise<void>) {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-thread-compaction-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-thread-compaction-"));
   const fixture = await launchVerificationServer({
     ...process.env, FAKE_CLAUDE_CACHE_TTL: "1h", FAKE_CLAUDE_CACHE_READ_TOKENS: "250000",
     FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_PROMPTS: join(scratch, "prompts.jsonl"), ...env,
@@ -29,7 +29,7 @@ async function open(fixture: Awaited<ReturnType<typeof launchVerificationServer>
     const response = await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     return { status: response.status, body: await response.json() as any };
   };
-  const cli = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
   const { bot } = await cli("new-bot", "--name", "Builder");
   const plan = (closing: string) => writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({ [bot.id]: { script: [
     { key: "work", match: ["WORKER_ASK"], reply: "Done." },
@@ -98,10 +98,10 @@ it("a compaction divider the server was killed under reads as stopped after the 
   let rebooted: ChildProcess | undefined;
   try {
     const call = async (method: string, path: string, body?: unknown) => (await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })).json() as Promise<any>;
-    const { bot } = await runControlDusk(["new-bot", "--name", "Builder", "--url", url]) as any;
+    const { bot } = await runControlTako(["new-bot", "--name", "Builder", "--url", url]) as any;
     const threadId = bot.activeTaskId as string;
     const dividers = async () => (await call("GET", `/api/threads/${threadId}/messages?limit=200`)).messages.filter((m: any) => m.kind === "compacted").map((m: any) => m.compacted.state);
-    await runControlDusk(["send", "--bot", bot.id, "--task", threadId, "--text", "Hello.", "--url", url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", threadId, "--text", "Hello.", "--url", url]);
     await expect.poll(async () => (await call("GET", "/api/bots")).bots.find((one: any) => one.id === bot.id).tasks.some((task: any) => task.busy), POLL).toBe(false);
     void call("POST", `/api/bots/${bot.id}/compact`, { threadId }).catch(() => {});
     await expect.poll(dividers, { ...POLL, interval: 20 }).toEqual(["running"]);
@@ -119,7 +119,7 @@ it("a compaction divider the server was killed under reads as stopped after the 
   }
 }, 120_000);
 
-it("an idle chat or worker thread over 200k compacts once before its cache expires, with no message of its own", () => withWorkerThread({ DUSK_IDLE_COMPACT_AFTER_MS: "6000" }, async (f) => {
+it("an idle chat or worker thread over 200k compacts once before its cache expires, with no message of its own", () => withWorkerThread({ TAKO_IDLE_COMPACT_AFTER_MS: "6000" }, async (f) => {
   const userIdsBefore = { main: await f.userIds(f.main), worker: await f.userIds(f.worker) };
   for (const threadId of [f.main, f.worker]) {
     await expect.poll(async () => (await f.messages(threadId)).filter((m) => m.kind === "compacted").map((m) => m.compacted.state), POLL).toEqual(["done"]);
@@ -133,7 +133,7 @@ it("an idle chat or worker thread over 200k compacts once before its cache expir
 }), 180_000);
 
 it("a chat says how full it is while its turn runs, drops to unknown after a compaction without a size, and keeps the last number over a restart", async () => {
-  const gates = mkdtempSync(join(tmpdir(), "dusk-live-context-")), release = join(gates, "release");
+  const gates = mkdtempSync(join(tmpdir(), "tako-live-context-")), release = join(gates, "release");
   const holds = (tokens: number) => ({ frame: { type: "assistant", message: { id: `call-${tokens}`, content: [{ type: "text", text: `Read ${tokens}.` }], usage: { input_tokens: tokens, output_tokens: 5 } } } });
   const compacted = (metadata: object) => ({ frame: { type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", ...metadata } } });
   const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_SCRIPT: JSON.stringify([
@@ -143,10 +143,10 @@ it("a chat says how full it is while its turn runs, drops to unknown after a com
   const { url, dataDir, logPath } = fixture.info;
   let rebooted: ChildProcess | undefined;
   try {
-    const { bot } = await runControlDusk(["new-bot", "--name", "Builder", "--url", url]) as any;
+    const { bot } = await runControlTako(["new-bot", "--name", "Builder", "--url", url]) as any;
     const context = async () => ((await (await fetch(`${url}/api/bots`)).json()) as any).bots.find((one: any) => one.id === bot.id).tasks
       .find((one: any) => one.threadId === bot.activeTaskId).usage?.context;
-    await runControlDusk(["send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Read it all.", "--url", url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Read it all.", "--url", url]);
     for (const tokens of [120_000, undefined, 50_000, 30_000]) {
       await expect.poll(async () => (await context())?.tokens, { ...POLL, interval: 50 }).toBe(tokens);
     }

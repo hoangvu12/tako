@@ -15,7 +15,7 @@ const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const START = new Date(2026, 10, 20, 9, 0, 0).getTime();
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
-const tempDir = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-polling-")); dirs.push(dir); return dir; };
+const tempDir = () => { const dir = mkdtempSync(join(tmpdir(), "tako-polling-")); dirs.push(dir); return dir; };
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 
 function polling(read: (tick: number) => { output?: string; page?: string; error?: string }) {
@@ -121,7 +121,7 @@ describe("check parts", () => {
   });
 
   it.skipIf(process.platform === "win32")("runs a script with only the base environment", async () => {
-    const result = await runCheckScript("echo \"$DUSK_SECRET_TEST:$HOME\"", { env: { DUSK_SECRET_TEST: "leak", HOME: "/tmp", PATH: process.env.PATH }, sandbox: false });
+    const result = await runCheckScript("echo \"$TAKO_SECRET_TEST:$HOME\"", { env: { TAKO_SECRET_TEST: "leak", HOME: "/tmp", PATH: process.env.PATH }, sandbox: false });
     expect(result).toEqual({ ok: true, output: ":/tmp\n" });
     expect(await runCheckScript("exit 3", { env: { PATH: process.env.PATH, HOME: "/tmp" }, sandbox: false })).toMatchObject({ ok: false, error: expect.stringMatching(/exit code 3/) });
   });
@@ -157,7 +157,7 @@ describe("the script sandbox on macOS", () => {
   });
 
   it.runIf(process.platform === "darwin")("blocks a write to the home folder and a read of ~/.ssh, and lets the scratch folder and the network be used", async () => {
-    const home = mkdtempSync(join(tmpdir(), "dusk-sbx-home-"));
+    const home = mkdtempSync(join(tmpdir(), "tako-sbx-home-"));
     dirs.push(home);
     const env = { HOME: home, PATH: process.env.PATH };
     expect(await runCheckScript("echo ok > \"$TMPDIR/x\" && cat \"$TMPDIR/x\"", { env })).toEqual({ ok: true, output: "ok\n" });
@@ -169,9 +169,9 @@ describe("the script sandbox on macOS", () => {
 describe("the script fence on Linux", () => {
   it("binds the filesystem read-only, scratch writable, hides key folders and files, and keeps the network", () => {
     const kinds: Record<string, "dir" | "file"> = { "/home/a/.ssh": "dir", "/home/a/.netrc": "file" };
-    const args = bwrapArgs("/tmp/dusk-script-checks", "/home/a", "echo hi", (path) => kinds[path] ?? null);
+    const args = bwrapArgs("/tmp/tako-script-checks", "/home/a", "echo hi", (path) => kinds[path] ?? null);
     expect(args.slice(0, 3)).toEqual(["--ro-bind", "/", "/"]);
-    expect(args.join(" ")).toContain("--bind /tmp/dusk-script-checks /tmp/dusk-script-checks");
+    expect(args.join(" ")).toContain("--bind /tmp/tako-script-checks /tmp/tako-script-checks");
     expect(args.join(" ")).toContain("--tmpfs /home/a/.ssh");
     expect(args.join(" ")).toContain("--ro-bind /dev/null /home/a/.netrc");
     expect(args).toContain("--share-net");
@@ -182,7 +182,7 @@ describe("the script fence on Linux", () => {
 
 describe("continuity", () => {
   it("carries the last real run that said something, not a quiet one or a test", () => {
-    const base = { routineId: "r", botId: "b", target: "bot", runOn: "maus", status: "completed" } as const;
+    const base = { routineId: "r", botId: "b", target: "bot", runOn: "here", status: "completed" } as const;
     const runs = [
       { ...base, id: "1", output: "3 new orders: A, B, C", finishedAt: 1, createdAt: 1 },
       { ...base, id: "2", output: "All quiet", report: { state: "quiet" }, finishedAt: 2, createdAt: 2 },

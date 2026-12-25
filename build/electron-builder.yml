@@ -1,11 +1,11 @@
-appId: bot.dusk.app
+appId: io.github.hoangvu12.tako
 productName: Tako
 copyright: Copyright © 2026 dusk bot
 artifactName: Tako-${version}-${arch}.${ext}
 
 protocols:
   - name: Tako package install
-    schemes: [duskbot]
+    schemes: [tako]
 
 publish: null
 
@@ -35,7 +35,7 @@ files:
   - "!apps/desktop/resources/recorder-helper"
   - "!apps/desktop/resources/recorder-helper.swift"
   - "!apps/desktop/resources/recorder-helper-Info.plist"
-  - "!apps/desktop/resources/Dusk Bot Recorder.app/**"
+  - "!apps/desktop/resources/Tako Recorder.app/**"
   - "!**/node_modules/**"
   - package.json
 
@@ -125,7 +125,7 @@ mac:
     NSMicrophoneUsageDescription: The microphone is used for voice dictation into the composer.
     NSSpeechRecognitionUsageDescription: Your voice is transcribed on this Mac to type messages for you.
     NSAppleEventsUsageDescription: Automation lets Tako open Terminal.
-    NSDownloadsFolderUsageDescription: Downloads is checked for the notes file another AI saved for you (dusk-bot-notes.json), so it comes in by itself.
+    NSDownloadsFolderUsageDescription: Downloads is checked for the notes file another AI saved for you (tako-notes.json), so it comes in by itself.
   # Notarization runs manually after the build (notarytool + staple),
   # mirroring the BlueyLite ship_release.sh flow.
   notarize: false
@@ -207,7 +207,7 @@ linux:
   # lone 1024px PNG is not indexed by GNOME's hicolor theme on Ubuntu 24.04.
   icon: build/icon.svg
   category: Utility
-  executableName: duskbot
+  executableName: tako
   synopsis: Your own team of AI bots, in a chat app
   description: A local-first chat app for running a team of AI agents.
   maintainer: Tako <hoangvu12@users.noreply.github.com>
@@ -220,13 +220,13 @@ linux:
       to: browser-engine
     - from: dist-native/duckdb/linux-x64/node_modules
       to: duckdb/node_modules
-    - from: build/linux-dusk-browser.apparmor
-      to: duskbot-browser.apparmor
+    - from: build/linux-tako-browser.apparmor
+      to: tako-browser.apparmor
     # the icon an AppImage copies into the person's app menu (apps/desktop/appimage-menu-entry.mjs)
     - from: build/icon.svg
       to: icon.svg
-  # the install folder is /opt/<productName>: package:linux passes -c.productName=dusk-bot, because Chromium splits the
-  # setuid sandbox's path on spaces and "/opt/Dusk Bot" crashed every launch. the name people see is this one
+  # the install folder is /opt/<productName>: package:linux passes -c.productName=tako, because Chromium splits the
+  # setuid sandbox's path on spaces and "/opt/Tako" crashed every launch. the name people see is this one
   desktop:
     entry:
       Name: Tako

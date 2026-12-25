@@ -53,7 +53,7 @@ const view = (secret: Record<string, unknown>) => renderToStaticMarkup(createEle
 }));
 
 beforeEach(() => {
-  delete window.duskDesktop;
+  delete window.takoDesktop;
   dispatch.mockReset();
 });
 

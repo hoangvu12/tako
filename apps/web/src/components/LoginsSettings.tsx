@@ -325,7 +325,7 @@ type VaultCopyPlace = { key: string; kind: string; label: string };
 function useVaultCopyPlaces(allowed: boolean): VaultCopyPlace[] | null {
   const [places, setPlaces] = useState<VaultCopyPlace[] | null>(null);
   useEffect(() => {
-    const bridge = typeof window === "undefined" ? undefined : window.duskDesktop?.vaultCopy;
+    const bridge = typeof window === "undefined" ? undefined : window.takoDesktop?.vaultCopy;
     if (!allowed || !bridge) return;
     let alive = true;
     bridge.places().then((answer) => { if (alive) setPlaces(answer.places); }, () => { if (alive) setPlaces([]); });
@@ -354,7 +354,7 @@ function VaultCopyDialog({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   useEffect(() => {
-    const bridge = window.duskDesktop?.vaultCopy;
+    const bridge = window.takoDesktop?.vaultCopy;
     if (!bridge || !dest) return;
     let alive = true;
     setBotsThere([]);
@@ -370,7 +370,7 @@ function VaultCopyDialog({
   };
 
   const run = async () => {
-    const bridge = window.duskDesktop?.vaultCopy;
+    const bridge = window.takoDesktop?.vaultCopy;
     if (!bridge || !dest || !picked) return;
     setBusy(true);
     setError(null);

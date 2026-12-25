@@ -57,7 +57,7 @@ export interface CodexVersionsState {
   bad: string[];
   /** Releases that crashed or failed their first turns: tried again once `until` passes, at most CODEX_MAX_STRIKES times. */
   benched: CodexBench[];
-  /** The version of the person's own copy when dusk bot first switched away from it: never gone below. */
+  /** The version of the person's own copy when Tako first switched away from it: never gone below. */
   baseline: string | null;
   /** A release checked early that lists no model the copy in use lacks: it waits out the soak, and is not asked again. */
   checked: { version: string } | null;

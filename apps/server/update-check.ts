@@ -105,7 +105,7 @@ export function createUpdateChecker(options: {
         releaseUrl: `https://github.com/hoangvu12/tako/releases/tag/v${latest}` };
       if (!image) return result;
       return tracksOfficialLatest(image)
-        ? { ...result, command: "docker compose pull dusk && docker compose up -d" }
+        ? { ...result, command: "docker compose pull tako && docker compose up -d" }
         : { ...result, pinned: image };
     }
     if (options.install !== "desktop" && options.install !== "npm") return base;

@@ -1,4 +1,4 @@
-import "../testing/scrub-ambient-dusk-env.ts";
+import "../testing/scrub-ambient-tako-env.ts";
 
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -9,21 +9,21 @@ type Rec = Record<string, any>;
 
 function workspace(instances: Rec[], bots: Rec[], config: Rec = {}, args = ["--json"]) {
   const request = vi.fn(async (path: string) => {
-    if (path === "/.well-known/duskbot/environment") return { version: "0.0.0", label: "Fixture", capabilities: { jobs: true } };
+    if (path === "/.well-known/tako/environment") return { version: "0.0.0", label: "Fixture", capabilities: { jobs: true } };
     if (path === "/api/auth/session") return { kind: "loopback", scopes: ["admin", "client"] };
     if (path === "/api/config") return config;
     if (path === "/api/bots?messages=0") return { bots };
     throw new Error(`unexpected ${path}`);
   });
   const callTool = vi.fn(async (name: string) => {
-    if (name === "get_system_health") return { status: "connected", app: "duskbot" };
+    if (name === "get_system_health") return { status: "connected", app: "tako" };
     if (name === "list_available_models") return { instances };
     throw new Error(`unexpected tool ${name}`);
   });
   return async () => {
     const out: string[] = [];
     const io: HeadlessIo = { out: (text) => out.push(text), err: () => undefined, readStdin: async () => "" };
-    const code = await runHeadless(["doctor", ...args], { io, env: { DUSK_URL: "http://127.0.0.1:19996" }, request: request as any, callTool: callTool as any });
+    const code = await runHeadless(["doctor", ...args], { io, env: { TAKO_URL: "http://127.0.0.1:19996" }, request: request as any, callTool: callTool as any });
     return { code, out, result: args.includes("--json") ? JSON.parse(out.at(-1)!) : null };
   };
 }

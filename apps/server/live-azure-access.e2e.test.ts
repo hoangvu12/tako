@@ -16,7 +16,7 @@ import { freePortBlock } from "./testing/ports.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
-const HOST = "dusk-t-0123456789ab.fly.dev";
+const HOST = "tako-t-0123456789ab.fly.dev";
 const REMOTE = { host: HOST, "x-forwarded-for": "203.0.113.9", "x-forwarded-proto": "https" };
 const ENDPOINT = "https://fixture.openai.azure.com";
 const SESSIONS = `${ENDPOINT}/openai/v1/live/sessions`;
@@ -32,12 +32,12 @@ afterEach(async () => {
 
 async function boot(env: NodeJS.ProcessEnv, config: Record<string, unknown> = {}) {
   chmodSync(FAKE_CLAUDE, 0o755);
-  const home = mkdtempSync(join(tmpdir(), "dusk-live-azure-"));
-  const dataDir = join(home, ".duskbot");
+  const home = mkdtempSync(join(tmpdir(), "tako-live-azure-"));
+  const dataDir = join(home, ".tako");
   const fetches = join(home, "fetches.log");
   mkdirSync(dataDir, { recursive: true });
   mkdirSync(join(home, "web"));
-  writeFileSync(join(home, "web", "index.html"), "<!doctype html><title>dusk bot</title>");
+  writeFileSync(join(home, "web", "index.html"), "<!doctype html><title>Tako</title>");
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
     instances: {
       ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
@@ -54,9 +54,9 @@ async function boot(env: NodeJS.ProcessEnv, config: Record<string, unknown> = {}
   const child: ChildProcess = spawn(process.execPath, ["--import", prelude, join(SERVER_DIR, "index.ts")], {
     cwd: join(SERVER_DIR, "..", ".."),
     env: {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       PATH: process.env.PATH, ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}), ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, DUSK_DATA_DIR: dataDir, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: join(home, "web"),
+      HOME: home, USERPROFILE: home, TAKO_DATA_DIR: dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: join(home, "web"),
       ...env,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -166,7 +166,7 @@ it("takes no keyFor from a request, and refuses a key with Azure chosen and no e
 }, 60_000);
 
 it("a server set up in the environment: the key goes to the endpoint set beside it, until an admin changes the endpoint", async () => {
-  const s = await boot({ DUSK_LIVE_PROVIDER: "azure", DUSK_AZURE_OPENAI_LIVE_ENDPOINT: ENDPOINT, DUSK_OPENAI_LIVE_KEY: "operators-key" }, { live: {} });
+  const s = await boot({ TAKO_LIVE_PROVIDER: "azure", TAKO_AZURE_OPENAI_LIVE_ENDPOINT: ENDPOINT, TAKO_OPENAI_LIVE_KEY: "operators-key" }, { live: {} });
   const botId = await s.newBot();
   const { reaches, asksForKey } = keyChecks(s, botId);
   await reaches(SESSIONS, "operators-key");
@@ -175,7 +175,7 @@ it("a server set up in the environment: the key goes to the endpoint set beside 
 }, 60_000);
 
 it.each([
-  ["the environment", { DUSK_LIVE_PROVIDER: "azure", DUSK_AZURE_OPENAI_LIVE_ENDPOINT: ENDPOINT }, null],
+  ["the environment", { TAKO_LIVE_PROVIDER: "azure", TAKO_AZURE_OPENAI_LIVE_ENDPOINT: ENDPOINT }, null],
   ["PUT /api/config", {}, { provider: "azure", azureEndpoint: ENDPOINT }],
 ] as const)("a provider set by %s gives way to a later PATCH /api/live/settings", async (_from, env, viaConfig) => {
   const s = await boot({ ...env }, { live: {} });

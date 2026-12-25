@@ -167,7 +167,7 @@ it("copies non-numeric lengths like normal line-height onto the mirror without N
   await act(async () => root.unmount());
 });
 
-it("re-syncs the field height and mirror size on dusk:text-scale, and stops listening on unmount", async () => {
+it("re-syncs the field height and mirror size on tako:text-scale, and stops listening on unmount", async () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const metrics = { zoom: 1.3, fontSize: "20.8px", lineHeight: "31.2px" };
   const computedSpy = stubZoomedComputedStyle(metrics);
@@ -187,7 +187,7 @@ it("re-syncs the field height and mirror size on dusk:text-scale, and stops list
   metrics.fontSize = "27px";
   metrics.lineHeight = "40.5px";
   await act(async () => {
-    window.dispatchEvent(new Event("dusk:text-scale"));
+    window.dispatchEvent(new Event("tako:text-scale"));
   });
   expect(input.style.height).toBe("243px");
   expect([mirror.style.fontSize, mirror.style.lineHeight]).toEqual(["18px", "27px"]);
@@ -196,10 +196,10 @@ it("re-syncs the field height and mirror size on dusk:text-scale, and stops list
 
   await act(async () => root.unmount());
   expect(inputRef.current).toBeNull();
-  expect(removeListener).toHaveBeenCalledWith("dusk:text-scale", expect.any(Function));
+  expect(removeListener).toHaveBeenCalledWith("tako:text-scale", expect.any(Function));
   computedSpy.mockClear();
   await act(async () => {
-    window.dispatchEvent(new Event("dusk:text-scale"));
+    window.dispatchEvent(new Event("tako:text-scale"));
   });
   expect(computedSpy).not.toHaveBeenCalled();
   removeListener.mockRestore();

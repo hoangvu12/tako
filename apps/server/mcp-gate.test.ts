@@ -55,7 +55,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     if (delayedList) { send(delayedList.id, catalog()); delayedList = undefined; }
     return;
   }
-  send(msg.id, { scope: process.env.DUSK_GATE_TOOL_SCOPE ?? null, upstreamOnly: process.env.UPSTREAM_ONLY });
+  send(msg.id, { scope: process.env.TAKO_GATE_TOOL_SCOPE ?? null, upstreamOnly: process.env.UPSTREAM_ONLY });
 });
 `;
 
@@ -85,9 +85,9 @@ describe("mcp-gate", () => {
       stdio: ["pipe", "pipe", "pipe"],
       env: {
         ...process.env,
-        DUSK_GATE_NAME: "shop",
-        DUSK_GATE_OUTPUT_DIR: join(scratch, "agent-tools"),
-        DUSK_GATE_UPSTREAM: JSON.stringify({
+        TAKO_GATE_NAME: "shop",
+        TAKO_GATE_OUTPUT_DIR: join(scratch, "agent-tools"),
+        TAKO_GATE_UPSTREAM: JSON.stringify({
           command: process.execPath,
           args: [upstreamJs],
           env: { SCRIPT: script, UPSTREAM_ONLY: "yes" },
@@ -127,7 +127,7 @@ describe("mcp-gate", () => {
   };
 
   beforeEach(() => {
-    scratch = mkdtempSync(join(tmpdir(), "dusk-gate-test-"));
+    scratch = mkdtempSync(join(tmpdir(), "tako-gate-test-"));
     lines = [];
     waiting = [];
   });
@@ -159,21 +159,21 @@ describe("mcp-gate", () => {
     expect(JSON.parse(await nextLine())).toEqual({ jsonrpc: "2.0", id: 7, result: { echoed: "tools/list", params: null } });
   });
 
-  it("keeps the engine's DUSK_ environment away from the upstream server but passes the server's own", async () => {
+  it("keeps the engine's TAKO_ environment away from the upstream server but passes the server's own", async () => {
     const source = `
 const { createInterface } = require("node:readline");
 createInterface({ input: process.stdin }).on("line", (line) => {
   const msg = JSON.parse(line);
-  process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { token: process.env.DUSK_COMMS_TOKEN ?? null, own: process.env.UPSTREAM_ONLY ?? null } }) + "\\n");
+  process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { token: process.env.TAKO_COMMS_TOKEN ?? null, own: process.env.UPSTREAM_ONLY ?? null } }) + "\\n");
 });
 `;
-    start({}, { DUSK_COMMS_TOKEN: "leaked-token" }, source);
+    start({}, { TAKO_COMMS_TOKEN: "leaked-token" }, source);
     send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
     expect(JSON.parse(await nextLine()).result).toEqual({ token: null, own: "yes" });
   });
 
-  it.each([undefined, "not-json", "{}", '{"DUSK_GATE_NAME":"notes","DUSK_GATE_TOOL_SCOPE":"{}"}'])("refuses missing or corrupt private gate settings before spawning upstream: %s", value => {
-    const key = `DUSK_GATE_CONFIG_${"a".repeat(64)}`;
+  it.each([undefined, "not-json", "{}", '{"TAKO_GATE_NAME":"notes","TAKO_GATE_TOOL_SCOPE":"{}"}'])("refuses missing or corrupt private gate settings before spawning upstream: %s", value => {
+    const key = `TAKO_GATE_CONFIG_${"a".repeat(64)}`;
     start({}, value === undefined ? {} : { [key]: value }, SCOPED_UPSTREAM, ["--config-env", key]);
     return once(gate!, "close").then(([code]) => {
       expect(code).toBe(1);
@@ -211,14 +211,14 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   });
 
   it("shows no more inline than a lower budget the harness sets", async () => {
-    start({ content: [{ type: "text", text: "y".repeat(5_000) }] }, { DUSK_GATE_BUDGET: "2000" });
+    start({ content: [{ type: "text", text: "y".repeat(5_000) }] }, { TAKO_GATE_BUDGET: "2000" });
     const text = (await call("search_products")).result.content[0].text;
     expect(text).toContain("Below are its first 2,000 bytes");
     expect(readFileSync(savedPath(text), "utf8")).toBe("y".repeat(5_000));
   });
 
   it("shows the opening part and no path when there is no chat folder to save in", async () => {
-    start({ content: [{ type: "text", text: full }] }, { DUSK_GATE_OUTPUT_DIR: "" });
+    start({ content: [{ type: "text", text: full }] }, { TAKO_GATE_OUTPUT_DIR: "" });
     const text = (await call("search_products")).result.content[0].text;
     expect(text).toContain("could not be saved");
     expect(text).not.toContain("agent-tools");
@@ -234,8 +234,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       stdio: ["pipe", "pipe", "pipe"],
       env: {
         ...process.env,
-        DUSK_GATE_NAME: "shop",
-        DUSK_GATE_UPSTREAM: JSON.stringify({ command: "node", args: [upstreamJs], env: { SCRIPT: script } }),
+        TAKO_GATE_NAME: "shop",
+        TAKO_GATE_UPSTREAM: JSON.stringify({ command: "node", args: [upstreamJs], env: { SCRIPT: script } }),
       },
     }) as ChildProcessWithoutNullStreams;
     createInterface({ input: gate.stdout }).on("line", (line) => {
@@ -253,7 +253,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(answer.result.someOtherShape.length).toBe(40_000);
   });
 
-  const selected = { DUSK_GATE_TOOL_SCOPE: JSON.stringify({ allow: ["mcp:shop:read"] }), DUSK_GATE_BUDGET: "0" };
+  const selected = { TAKO_GATE_TOOL_SCOPE: JSON.stringify({ allow: ["mcp:shop:read"] }), TAKO_GATE_BUDGET: "0" };
 
   it("filters each catalog page and rejects a withheld call before upstream execution", async () => {
     start({}, selected, SCOPED_UPSTREAM);
@@ -279,14 +279,14 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 
   it("enforces deny precedence without trimming when the result budget is zero", async () => {
     const text = "z".repeat(40_000);
-    start({ text }, { DUSK_GATE_BUDGET: "0", DUSK_GATE_TOOL_SCOPE: JSON.stringify({ allow: ["mcp:shop:*"], deny: ["mcp:shop:write"] }) }, SCOPED_UPSTREAM);
+    start({ text }, { TAKO_GATE_BUDGET: "0", TAKO_GATE_TOOL_SCOPE: JSON.stringify({ allow: ["mcp:shop:*"], deny: ["mcp:shop:write"] }) }, SCOPED_UPSTREAM);
     expect((await call("write")).error).toMatchObject({ code: -32602 });
     expect((await call("read", 2)).result.content[0].text).toBe(text);
     expect(existsSync(join(scratch, "spill"))).toBe(false);
   });
 
   it.each(["{", "null", '{"allow":null}'])("exits on invalid scope %s before starting the upstream", async (scope) => {
-    start({}, { DUSK_GATE_TOOL_SCOPE: scope }, SCOPED_UPSTREAM);
+    start({}, { TAKO_GATE_TOOL_SCOPE: scope }, SCOPED_UPSTREAM);
     const closed = once(gate!, "close");
     gate!.stdin.end();
     const [code] = await closed;
@@ -344,8 +344,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   };
 
   it("checks call_tool against the tool it runs only when its upstream is the tool directory", async () => {
-    const scope = { DUSK_GATE_TOOL_SCOPE: JSON.stringify({ allow: ["mcp:shop:read"] }), DUSK_GATE_BUDGET: "600" };
-    start({}, { ...scope, DUSK_GATE_DIRECTORY: "1" }, DIRECTORY_UPSTREAM);
+    const scope = { TAKO_GATE_TOOL_SCOPE: JSON.stringify({ allow: ["mcp:shop:read"] }), TAKO_GATE_BUDGET: "600" };
+    start({}, { ...scope, TAKO_GATE_DIRECTORY: "1" }, DIRECTORY_UPSTREAM);
     send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
     expect(JSON.parse(await nextLine()).result.tools.map((tool: { name: string }) => tool.name)).toEqual(["search_tools", "describe_tool", "call_tool", "read"]);
     expect((await callWith("call_tool", { name: "write", arguments: {} }, 2)).error).toMatchObject({ code: -32602 });
@@ -357,7 +357,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   });
 
   it("treats those names as ordinary tools for any other upstream", async () => {
-    start({}, { DUSK_GATE_TOOL_SCOPE: JSON.stringify({ allow: ["mcp:shop:read"] }), DUSK_GATE_BUDGET: "600" }, DIRECTORY_UPSTREAM);
+    start({}, { TAKO_GATE_TOOL_SCOPE: JSON.stringify({ allow: ["mcp:shop:read"] }), TAKO_GATE_BUDGET: "600" }, DIRECTORY_UPSTREAM);
     send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
     expect(JSON.parse(await nextLine()).result.tools.map((tool: { name: string }) => tool.name)).toEqual(["read"]);
     expect((await callWith("call_tool", { name: "read", arguments: {} }, 2)).error).toMatchObject({ code: -32602 });
@@ -368,7 +368,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   it("fits each listed schema to the engine's provider profile, and lists tools as they came without one", async () => {
     const catalog = { tools: [{ name: "small", inputSchema: { type: "object", properties: { q: { type: "string" } } } },
       { name: "create_page", description: "Create a page.", inputSchema: createPageSchema() }] };
-    start(catalog, { DUSK_GATE_BUDGET: "0", [TOOL_SCHEMA_PROFILE_ENV]: "moonshot" }, LISTING_UPSTREAM);
+    start(catalog, { TAKO_GATE_BUDGET: "0", [TOOL_SCHEMA_PROFILE_ENV]: "moonshot" }, LISTING_UPSTREAM);
     send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
     const [small, page] = JSON.parse(await nextLine()).result.tools;
     expect(small).toEqual(catalog.tools[0]);
@@ -377,7 +377,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     gate!.kill();
     await once(gate!, "close");
 
-    start(catalog, { DUSK_GATE_BUDGET: "0" }, LISTING_UPSTREAM);
+    start(catalog, { TAKO_GATE_BUDGET: "0" }, LISTING_UPSTREAM);
     send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
     expect(JSON.parse(await nextLine()).result).toEqual(catalog);
   });

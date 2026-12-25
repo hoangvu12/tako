@@ -6,7 +6,7 @@ import {
   type PackageDocument, type PackageRoutineSchedule,
 } from "./package-format.ts";
 import { scanSkillText } from "./skill-md.ts";
-import { MAUS_COLOR_NAMES, type MausColor } from "./wire.ts";
+import { TAKO_COLOR_NAMES, type TakoColor } from "./wire.ts";
 
 export type GrokBotLink = { slug: string } | { shareId: string };
 
@@ -71,7 +71,7 @@ export const grokRecipeSchema = z.object({
 export type GrokRecipe = z.output<typeof grokRecipeSchema>;
 export type GrokRecipeRoutine = GrokRecipe["routines"][number];
 
-/** How dusk bot read a routine's time: a cron written in its text, its words read by the background model, or none. */
+/** How Tako read a routine's time: a cron written in its text, its words read by the background model, or none. */
 export type GrokRoutineTiming = "text" | "words" | "none";
 
 export interface RoutineCron { expression: string; timing: Exclude<GrokRoutineTiming, "none"> }
@@ -97,7 +97,7 @@ export const GROK_TOOLS = [
   "GetMcpServerStatus", "CloudAgent", "ListMachines", "CopyToBox",
 ] as const;
 
-const GROK_COLORS: Record<string, MausColor> = { magenta: "pink", violet: "purple", gray: "silver", grey: "silver", black: "chrome" };
+const GROK_COLORS: Record<string, TakoColor> = { magenta: "pink", violet: "purple", gray: "silver", grey: "silver", black: "chrome" };
 const LOG_NOTE = "memory/grok-bot-log.md";
 const NO_TIME_CRON = "0 9 * * *";
 
@@ -148,7 +148,7 @@ export function grokMarketplacePackage(
     routineReviews.push({ key, name: clip(oneLine(routine.name) || key, 80), timing: cron?.timing ?? "none", shipsDisabled: shipsDisabled(routine) });
     return {
       key, name: clip(oneLine(routine.name) || key, 80), agent: agentKey, prompt: routine.content.trim().slice(0, 20_000) || routine.description,
-      runOn: "maus" as const, schedule, durationMinutes: 30, enabledAfterInstall: false,
+      runOn: "here" as const, schedule, durationMinutes: 30, enabledAfterInstall: false,
     };
   });
 
@@ -178,8 +178,8 @@ export function grokMarketplacePackage(
     }),
   ];
 
-  const color = (MAUS_COLOR_NAMES as readonly string[]).includes(profile.avatarColor)
-    ? profile.avatarColor as MausColor
+  const color = (TAKO_COLOR_NAMES as readonly string[]).includes(profile.avatarColor)
+    ? profile.avatarColor as TakoColor
     : GROK_COLORS[profile.avatarColor] ?? "blue";
   const summary = clip(description || name, 2_000);
   const title = profile.title?.trim() ? clip(oneLine(profile.title), 200) : undefined;

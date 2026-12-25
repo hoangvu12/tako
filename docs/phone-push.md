@@ -70,7 +70,7 @@ paired, is not a paired phone and gets no pushes; the app says so in Settings an
 ## Where pushes leave from
 
 APNs and FCM accept pushes only from whoever holds the app's keys, so a workspace sends them with its own keys:
-`DUSK_APNS_*` for iPhones and `DUSK_FCM_SERVICE_ACCOUNT_FILE` for Android (below). Each APNs or FCM request gets 6
+`TAKO_APNS_*` for iPhones and `TAKO_FCM_SERVICE_ACCOUNT_FILE` for Android (below). Each APNs or FCM request gets 6
 seconds; an APNs connection that does not answer is dropped and the push sent once more on a new one. A workspace with
 no keys for a service sends that service nothing, and its phones get notifications only while the app is open.
 
@@ -81,31 +81,31 @@ work only with an app signed by the same accounts.
 
 ### iOS (APNs)
 
-1. In the Apple Developer account that signs the app (bundle id `bot.dusk.mobile`), open Certificates, IDs &
+1. In the Apple Developer account that signs the app (bundle id `io.github.hoangvu12.tako.mobile`), open Certificates, IDs &
    Profiles, Keys, and create a key with **Apple Push Notifications service (APNs)** enabled. Download the `.p8` file
    (only once) and note its Key ID and your Team ID.
 2. The `aps-environment` entitlement is already in the project (`apps/mobile/ios/App/App/App.entitlements`). In the
    developer account, turn on **Push Notifications** for the app id, and select your team for the App target in
    `apps/mobile/ios/App/App.xcodeproj` so Xcode makes a profile that carries it.
 3. Put the key on the workspace and set:
-   - `DUSK_APNS_KEY_FILE`: path to the `.p8` file (readable only by the service user, `chmod 600`)
-   - `DUSK_APNS_KEY_ID`: the key's ID
-   - `DUSK_APNS_TEAM_ID`: your Team ID
-   - `DUSK_APNS_TOPIC`: `bot.dusk.mobile`
+   - `TAKO_APNS_KEY_FILE`: path to the `.p8` file (readable only by the service user, `chmod 600`)
+   - `TAKO_APNS_KEY_ID`: the key's ID
+   - `TAKO_APNS_TEAM_ID`: your Team ID
+   - `TAKO_APNS_TOPIC`: `io.github.hoangvu12.tako.mobile`
 4. Restart the workspace. `tako push` should name APNs on its `push keys on this server:` line.
 
 A build run from Xcode gets sandbox tokens; TestFlight and App Store builds get production tokens. The app marks its
 token sandbox only when its web part was built in development mode, so for a push test from Xcode build with
-`DUSK_MOBILE_DEV_URL` (live reload) or use TestFlight; a production-marked sandbox token is refused by APNs and dropped.
+`TAKO_MOBILE_DEV_URL` (live reload) or use TestFlight; a production-marked sandbox token is refused by APNs and dropped.
 
 ### Android (FCM)
 
-1. In the Firebase console, create a project (or use one), add an Android app with package `bot.dusk.mobile`,
+1. In the Firebase console, create a project (or use one), add an Android app with package `io.github.hoangvu12.tako.mobile`,
    and download `google-services.json` into `apps/mobile/android/app/` (git-ignored by `apps/mobile/.gitignore`; the
    build applies the Google services plugin only when the file exists). Rebuild the app.
 2. Make a service account with only the Firebase Cloud Messaging API Admin role and create a JSON key for it (or, in
    Project settings, Service accounts, generate a new private key). That JSON file is a secret.
-3. On the workspace, set `DUSK_FCM_SERVICE_ACCOUNT_FILE` to that file's path (`chmod 600`) and restart.
+3. On the workspace, set `TAKO_FCM_SERVICE_ACCOUNT_FILE` to that file's path (`chmod 600`) and restart.
 
 ### Check it
 

@@ -13,7 +13,7 @@ const HOUR = 60 * 60_000;
 const START = new Date(2026, 10, 20, 9, 0, 0).getTime();
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
-const tempDir = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-script-only-")); dirs.push(dir); return dir; };
+const tempDir = () => { const dir = mkdtempSync(join(tmpdir(), "tako-script-only-")); dirs.push(dir); return dir; };
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 
 const postingProbe: RoutineProbe = { kind: "script", url: "", command: "report", post: true };

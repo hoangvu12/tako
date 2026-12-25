@@ -37,7 +37,7 @@ async function keyMaterial() {
   const keyId = createHash("sha256").update(raw).digest().subarray(0, 16).toString("base64url");
   return {
     publicKey: await suite.kem.deserializePublicKey(raw),
-    message: { type: "duskbot:phone-secret-key", version: 1, keyId, privateKey },
+    message: { type: "tako:phone-secret-key", version: 1, keyId, privateKey },
     keyId,
   };
 }
@@ -89,7 +89,7 @@ describe("PhoneSecretBridge", () => {
       expect(message.value).toBe("elevenlabs-secret");
       expect(message.target).toBe("ttsKey");
       queueMicrotask(() => bridge.receive({
-        type: "duskbot:phone-secret-save-result",
+        type: "tako:phone-secret-save-result",
         requestId: message.requestId,
         ok: true,
       }));
@@ -160,7 +160,7 @@ describe("PhoneSecretBridge", () => {
     let bridge!: PhoneSecretBridge;
     bridge = new PhoneSecretBridge((message) => {
       queueMicrotask(() => bridge.receive({
-        type: "duskbot:phone-secret-save-result",
+        type: "tako:phone-secret-save-result",
         requestId: message.requestId,
         ok: false,
         error: "The operating-system credential store is unavailable",
@@ -192,7 +192,7 @@ describe("PhoneSecretBridge", () => {
     await started;
     await expect(bridge.provide(envelope)).rejects.toMatchObject({ status: 429 });
     bridge.receive({
-      type: "duskbot:phone-secret-save-result",
+      type: "tako:phone-secret-save-result",
       requestId: firstRequestId,
       ok: true,
     });

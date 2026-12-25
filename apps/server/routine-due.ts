@@ -47,7 +47,7 @@ export function withHeldTurn(hold: { hold: boolean; reason?: "running" | "due"; 
 }
 
 export const enabledHereOf = (routines: readonly Pick<Routine, "enabled" | "runOn">[]) =>
-  routines.filter((routine) => routine.enabled && (routine.runOn ?? "maus") === "maus").length;
+  routines.filter((routine) => routine.enabled && (routine.runOn ?? "here") === "here").length;
 
 /** A Cloud home's sleep check: a run queued to start now, or running, keeps it awake. One waiting for a person does
  * not: their answer wakes the home. */

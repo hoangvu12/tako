@@ -98,10 +98,10 @@ const { MIN_BOUNDS, normalizeUnreadCount, resolveWindowState } = require("./wind
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // vite binds IPv4; a bare "localhost" can resolve to ::1.
 const DEV_URL = process.env.ELECTRON_START_URL ?? "http://127.0.0.1:5199";
-let SERVER_PORT = !app.isPackaged && /^\d{2,5}$/.test(process.env.DUSK_PORT ?? "") ? Number(process.env.DUSK_PORT) : 8799; // dev: the DUSK_PORT server, never whatever holds 8799 (the installed app's)
+let SERVER_PORT = !app.isPackaged && /^\d{2,5}$/.test(process.env.TAKO_PORT ?? "") ? Number(process.env.TAKO_PORT) : 8799; // dev: the TAKO_PORT server, never whatever holds 8799 (the installed app's)
 const visitedPlaces = new Set();
-// DUSK_REMOTE_UI=server: every place shows its server's own page again
-const localUi = process.env.DUSK_REMOTE_UI === "server" ? null : createLocalUi({
+// TAKO_REMOTE_UI=server: every place shows its server's own page again
+const localUi = process.env.TAKO_REMOTE_UI === "server" ? null : createLocalUi({
   source: app.isPackaged ? bundleSource(path.join(process.resourcesPath, "ui")) : devSource(DEV_URL),
   origins: () => {
     let saved = [];
@@ -148,7 +148,7 @@ function applyUnreadBadge(win = mainWindow) {
 // GNOME groups the window with its desktop entry only when both identities match; set before ready.
 if (process.platform === "linux") {
   if (linuxDisablesGpu()) app.disableHardwareAcceleration();
-  app.setDesktopName("bot.dusk.app.desktop");
+  app.setDesktopName("io.github.hoangvu12.tako.desktop");
 }
 
 // a dev run keeps its electron folder (and so its single-instance lock) apart from the installed app's, unless it names one
@@ -157,7 +157,7 @@ if (!app.isPackaged && !app.commandLine.hasSwitch("user-data-dir")) app.setPath(
 installGpuCrashFallback({ app, file: path.join(app.getPath("userData"), "gpu-crashes.json"), ending: () => appEnding(), log: line => slog(line) });
 
 // macOS dev app: its own keychain key. electron names the key "<app.name> Safe Storage" once this file has run
-// (electron_browser_main_parts.cc PostCreateMainMessageLoop), and the packaged app is "duskbot" too, so a key the dev
+// (electron_browser_main_parts.cc PostCreateMainMessageLoop), and the packaged app is "tako" too, so a key the dev
 // build made had the packaged app ask for the login password. its folders stay where they are
 if (!app.isPackaged && process.platform === "darwin") {
   const userData = app.getPath("userData"), logs = app.getPath("logs");
@@ -167,13 +167,13 @@ if (!app.isPackaged && process.platform === "darwin") {
 }
 
 if (!app.requestSingleInstanceLock()) {
-  console.log("[desktop] dusk bot is already running: focusing that window");
+  console.log("[desktop] Tako is already running: focusing that window");
   process.exit(0);
 }
 
 // Start fresh (the bot panel's reset): before anything reads this computer's data or the app's own files, they go, and the
 // window's storage is cleared once electron is ready (startedFresh), so the app opens as a brand-new install
-const startedFresh = applyPendingDesktopStartFresh({ userData: app.getPath("userData"), dataDir: dataDirFor(process.env.DUSK_DATA_DIR, app.getPath("home")), log: line => console.log(`[desktop] ${line}`) });
+const startedFresh = applyPendingDesktopStartFresh({ userData: app.getPath("userData"), dataDir: dataDirFor(process.env.TAKO_DATA_DIR, app.getPath("home")), log: line => console.log(`[desktop] ${line}`) });
 
 function sendToPage(win, channel, value, drop = () => {}) {
   if (!win || win.isDestroyed() || win.webContents.isLoadingMainFrame()) return false;
@@ -311,8 +311,8 @@ const serverSupervisor = createServerSupervisor({
 });
 
 function desktopDataDir() {
-  // An empty DUSK_DATA_DIR falls back here too; apps/server/config.ts would not, so the child gets this path.
-  return dataDirFor(process.env.DUSK_DATA_DIR, app.getPath("home"));
+  // An empty TAKO_DATA_DIR falls back here too; apps/server/config.ts would not, so the child gets this path.
+  return dataDirFor(process.env.TAKO_DATA_DIR, app.getPath("home"));
 }
 
 async function stopUtilityServer(proc, timeoutMs = UTILITY_SERVER_STOP_TIMEOUT_MS) {
@@ -341,11 +341,11 @@ const credentialFile = createCredentialFile({ file: CREDENTIALS_FILE, safeStorag
 const saveSecureCredentials = (credentials) => credentialFile.save(credentials);
 
 // Finder/Explorer launches have no usable stdio, so the server child's output goes to server.log here.
-const LOG_DIR = desktopLogDir({ packaged: app.isPackaged, logs: app.getPath("logs"), userDataDir: app.commandLine.getSwitchValue("user-data-dir") || null, home: os.userInfo().homedir }); if (!app.isPackaged) process.env.DUSK_LOG_DIR = LOG_DIR;
+const LOG_DIR = desktopLogDir({ packaged: app.isPackaged, logs: app.getPath("logs"), userDataDir: app.commandLine.getSwitchValue("user-data-dir") || null, home: os.userInfo().homedir }); if (!app.isPackaged) process.env.TAKO_LOG_DIR = LOG_DIR;
 // the debug trail (trail.mjs): main and the renderer write trail.jsonl, the server child its own file beside it
 const TRAIL_CAP = app.isPackaged ? TRAIL_CAP_BYTES.packaged : TRAIL_CAP_BYTES.dev;
-process.env.DUSK_TRAIL_DIR = LOG_DIR;
-process.env.DUSK_TRAIL_CAP = String(Math.floor(TRAIL_CAP / 2));
+process.env.TAKO_TRAIL_DIR = LOG_DIR;
+process.env.TAKO_TRAIL_CAP = String(Math.floor(TRAIL_CAP / 2));
 const trailWriter = configureTrail({ src: "main", writer: createTrailWriter({ dir: LOG_DIR, prefix: "trail", capBytes: Math.floor(TRAIL_CAP / 2) }) });
 trail("app.start", { version: app.getVersion(), packaged: app.isPackaged, platform: process.platform });
 const DESKTOP_CRASH_LOG = path.join(LOG_DIR, "desktop-crashes.log");
@@ -598,7 +598,7 @@ const placeKindIcon = placeKindIcons(nativeImage, path.join(__dirname, "resource
 function syncDesktopMutationToken(proc) {
   try {
     proc.postMessage({
-      type: "duskbot:desktop-mutation-token",
+      type: "tako:desktop-mutation-token",
       token: desktopMutationToken,
       companionToken: companionMutationToken,
     });
@@ -612,7 +612,7 @@ const savePhoneSecretOnce = createPhoneSecretSaveCoordinator(saveApiKey);
 /** The harness asks for the Mac companion's addresses when a phone signed in to this account links: only while the
  * companion already runs and policy allows remote access. Security: a remote request never starts it. */
 function receiveCompanionEndpoints(proc, rawMessage) {
-  if (!rawMessage || typeof rawMessage !== "object" || rawMessage.type !== "duskbot:companion-endpoints") return false;
+  if (!rawMessage || typeof rawMessage !== "object" || rawMessage.type !== "tako:companion-endpoints") return false;
   const requestId = typeof rawMessage.requestId === "string" ? rawMessage.requestId.slice(0, 64) : null;
   if (!requestId) return true;
   const answer = async () => {
@@ -621,7 +621,7 @@ function receiveCompanionEndpoints(proc, rawMessage) {
     return state.enabled && !state.error && Array.isArray(state.endpoints) && state.endpoints.length ? state.endpoints : null;
   };
   void answer().catch(() => null).then((endpoints) => {
-    try { proc.postMessage({ type: "duskbot:companion-endpoints-result", requestId, endpoints }); } catch {}
+    try { proc.postMessage({ type: "tako:companion-endpoints-result", requestId, endpoints }); } catch {}
   });
   return true;
 }
@@ -649,23 +649,23 @@ async function startServerOn(port) {
     ...process.env,
     // The parent owns the data-dir lease; a child only validates it, so fallback-port children never replace it.
     ...desktopDataDirLease.utilityServerLeaseEnvironment(),
-    DUSK_DATA_DIR: desktopDataDir(),
+    TAKO_DATA_DIR: desktopDataDir(),
     // Fail-closed until this process sends the private connection; never a descriptor inherited from the shell.
-    DUSK_DESKTOP_PARENT: "1",
-    DUSK_DESKTOP_LAUNCH_ID: desktopLaunchId,
-    DUSK_STATIC_DIR: path.join(process.resourcesPath, "ui"),
-    DUSK_RESOURCES_PATH: process.resourcesPath,
-    DUSK_SKILLS_DIR: path.join(process.resourcesPath, "skills"),
-    DUSK_PORT: String(port),
-    DUSK_APP_VERSION: app.getVersion(),
-    DUSK_USER_DATA: app.getPath("userData"),
-    DUSK_PREINSTALL_FREE_BACKUP: "1",
-    DUSK_CREDENTIAL_STORE: credentialFile.unavailable() ? "unavailable" : "ok",
+    TAKO_DESKTOP_PARENT: "1",
+    TAKO_DESKTOP_LAUNCH_ID: desktopLaunchId,
+    TAKO_STATIC_DIR: path.join(process.resourcesPath, "ui"),
+    TAKO_RESOURCES_PATH: process.resourcesPath,
+    TAKO_SKILLS_DIR: path.join(process.resourcesPath, "skills"),
+    TAKO_PORT: String(port),
+    TAKO_APP_VERSION: app.getVersion(),
+    TAKO_USER_DATA: app.getPath("userData"),
+    TAKO_PREINSTALL_FREE_BACKUP: "1",
+    TAKO_CREDENTIAL_STORE: credentialFile.unavailable() ? "unavailable" : "ok",
     ...agentDesktopEnv,
   };
-  delete childEnv.DUSK_BROWSER_CONNECTION;
-  delete childEnv.DUSK_SERVER_COMPILE_CACHE;
-  if (compileCacheDir) childEnv.DUSK_SERVER_COMPILE_CACHE = compileCacheDir;
+  delete childEnv.TAKO_BROWSER_CONNECTION;
+  delete childEnv.TAKO_SERVER_COMPILE_CACHE;
+  if (compileCacheDir) childEnv.TAKO_SERVER_COMPILE_CACHE = compileCacheDir;
   slog(`fork ${entry} port=${port}`);
   const proc = utilityProcess.fork(entry, [], {
     env: childEnv,
@@ -756,14 +756,14 @@ async function startServerPackaged() {
 }
 
 async function startDevServer() {
-  SERVER_PORT = Number(process.env.DUSK_PORT || 8799);
+  SERVER_PORT = Number(process.env.TAKO_PORT || 8799);
   const root = app.getAppPath();
   devServer = createDevServerChild({
     fork: (entry, args, options) => utilityProcess.fork(entry, args, options),
     entry: path.join(root, "apps", "server", "dev-server.ts"),
-    env: { ...process.env, DUSK_PORT: String(SERVER_PORT), DUSK_DATA_DIR: desktopDataDir(), ...agentDesktopEnv },
+    env: { ...process.env, TAKO_PORT: String(SERVER_PORT), TAKO_DATA_DIR: desktopDataDir(), ...agentDesktopEnv },
     port: SERVER_PORT,
-    connectToApp: (proc) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.once("exit", computerUse.serverExited); proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || receiveApiKeysSealed(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); },
+    connectToApp: (proc) => { serverProc = proc; if (!proc.__takoDevWired) { proc.__takoDevWired = true; proc.once("exit", computerUse.serverExited); proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || receiveApiKeysSealed(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); },
     conflict: (port) => {
       const message = devServerConflictMessage(port);
       console.error(`[dev-server] ${message}`);
@@ -776,7 +776,7 @@ async function startDevServer() {
     log: (line) => console.log(`[dev-server] ${line}`),
   });
   if (!(await devServer.start())) return false;
-  if (process.env.DUSK_DEV_SERVER_WATCH !== "0") {
+  if (process.env.TAKO_DEV_SERVER_WATCH !== "0") {
     const unwatch = watchServerSource({ watch: fs.watch, dirs: [path.join(root, "apps", "server"), path.join(root, "packages", "shared")], restart: () => {
       console.log("[dev-server] source changed, restarting");
       devServer.restart();
@@ -845,7 +845,7 @@ function openDesktopViewer(owner, rawUrl, rawTitle, contextId) {
       contextIsolation: true,
       sandbox: true,
       // Non-persistent partition: provider cookies stay out of the app renderer and die on exit.
-      partition: "duskbot-desktop-viewer",
+      partition: "tako-desktop-viewer",
     },
   });
   desktopViewerWindow = viewer;
@@ -910,7 +910,7 @@ function ensureDesktopWorkspace(owner) {
   const manager = createDesktopWorkspaceManager({
     owner,
     createView: (options) => new WebContentsView(options),
-    partitionPrefix: `duskbot-desktop-workspace-${randomUUID()}`,
+    partitionPrefix: `tako-desktop-workspace-${randomUUID()}`,
     notify: (state) => {
       if (!owner.isDestroyed() && !owner.webContents.isDestroyed()) {
         owner.webContents.send("desktop-workspace:state", state);
@@ -1242,9 +1242,9 @@ function newMainWindow(restored) {
       nodeIntegration: false,
       webviewTag: false,
       preload: path.join(__dirname, "preload.cjs"),
-      additionalArguments: [`--dusk-local-origin=${rendererOrigin()}`,
-        "--dusk-current-local-origin=1",
-        `--dusk-app-version=${app.getVersion()}`],
+      additionalArguments: [`--tako-local-origin=${rendererOrigin()}`,
+        "--tako-current-local-origin=1",
+        `--tako-app-version=${app.getVersion()}`],
     },
   });
 }
@@ -1372,14 +1372,14 @@ function createWindow() {
     showContextMenu(win, params);
   });
 
-  if (process.env.DUSK_SMOKE_TEST === "1") {
+  if (process.env.TAKO_SMOKE_TEST === "1") {
     win.webContents.once("did-finish-load", async () => {
       try {
         const result = await win.webContents.executeJavaScript(`
           (async () => {
-            if (!window.duskDesktop?.getCapabilities) throw new Error("desktop preload bridge is unavailable");
+            if (!window.takoDesktop?.getCapabilities) throw new Error("desktop preload bridge is unavailable");
             const [capabilities, healthResponse, ownerMutationResponse] = await Promise.all([
-              window.duskDesktop.getCapabilities(),
+              window.takoDesktop.getCapabilities(),
               fetch("/api/health"),
               fetch("/api/auth/stream-ticket", { method: "POST" }),
             ]);
@@ -1411,7 +1411,7 @@ function createWindow() {
       } catch (error) {
         console.error(`[smoke] renderer-failed ${error?.stack ?? error}`);
       } finally {
-        if (process.env.DUSK_SMOKE_KEEP_OPEN !== "1") win.close();
+        if (process.env.TAKO_SMOKE_KEEP_OPEN !== "1") win.close();
       }
     });
   }
@@ -1449,7 +1449,7 @@ ipcMain.handle("desktop:pick-folder", localOnly("desktop:pick-folder", async (ev
 
 ipcMain.handle("desktop:export-diagnostics", localOnly("desktop:export-diagnostics", (event) => trailMain.saveLogs(BrowserWindow.fromWebContents(event.sender) ?? undefined)));
 
-// The path is renderer-controlled: it must resolve inside ~/.duskbot to a regular file, never a symlink escape.
+// The path is renderer-controlled: it must resolve inside ~/.tako to a regular file, never a symlink escape.
 ipcMain.handle("desktop:save-file", localOnly("desktop:save-file", async (event, rawPath) => {
   return withSavableFile(rawPath, { home: os.homedir() }, async ({ defaultName, copyTo }) => {
     const parent = BrowserWindow.fromWebContents(event.sender);
@@ -1677,7 +1677,7 @@ function relaunchApp() {
     // Electron's default relaunch reuses the native argv, which still holds the consumed one-shot action.
     const args = process.argv.slice(1);
     // pnpm dev:app owns Vite and this process; app.relaunch would orphan the new window, so ask the runner to restart it
-    const devRunnerFile = app.isPackaged ? "" : process.env.DUSK_DEV_RELAUNCH_FILE;
+    const devRunnerFile = app.isPackaged ? "" : process.env.TAKO_DEV_RELAUNCH_FILE;
     if (devRunnerFile) fs.writeFileSync(devRunnerFile, JSON.stringify(args));
     else app.relaunch({ args });
     app.quit();
@@ -1712,7 +1712,7 @@ trailMain = installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, logDir
 const railList = () => railPlaces({ saved: environmentsState });
 // The accounts sheet's page over the window (chrome-rail.mjs).
 const chromeRail = createChromeRail({ createView: options => new WebContentsView(options), preload: path.join(__dirname, "preload.cjs"), log: slog,
-  args: () => [`--dusk-local-origin=${rendererOrigin()}`, "--dusk-current-local-origin=1", `--dusk-app-version=${app.getVersion()}`],
+  args: () => [`--tako-local-origin=${rendererOrigin()}`, "--tako-current-local-origin=1", `--tako-app-version=${app.getVersion()}`],
   url: () => `${rendererOrigin()}${CHROME_RAIL_PATH}` });
 chromeRail.install(ipcMain);
 function railChanged() { chromeRail.refresh(); rail.changed(); void localUi?.refresh(); }
@@ -1779,7 +1779,7 @@ ipcMain.handle("workspaces:menu", workspaceOnly(async () => {
     });
     if (!template.length) return;
     // dev runs only (the smoke walkthrough): a native popup can't be clicked headless, so the named row is chosen instead
-    const pick = !app.isPackaged ? process.env.DUSK_SMOKE_MENU_PICK : "";
+    const pick = !app.isPackaged ? process.env.TAKO_SMOKE_MENU_PICK : "";
     if (pick) { const row = template.find((item) => item.id === pick); if (row?.click) { row.click(); return; } }
     const menu = Menu.buildFromTemplate(template);
     await new Promise((resolve) => menu.popup({ window: mainWindow, callback: resolve }));
@@ -1819,7 +1819,7 @@ ipcMain.handle("approvals:set-trusted-mode", localOnly("approvals:set-trusted-mo
 
 app.whenReady().then(async () => {
   if (await offerMoveToApplications({ app, ask: options => dialog.showMessageBox(options), memory: jsonFile(path.join(app.getPath("userData"), "move-to-applications.json")), home: os.homedir(), execPath: process.execPath,
-    automated: process.env.DUSK_SMOKE_TEST === "1" || app.commandLine.hasSwitch("remote-debugging-port"), atLogin: loginItem.startedHidden(), log: slog })) return;
+    automated: process.env.TAKO_SMOKE_TEST === "1" || app.commandLine.hasSwitch("remote-debugging-port"), atLogin: loginItem.startedHidden(), log: slog })) return;
   if (startedFresh) await session.defaultSession.clearStorageData().catch(error => slog(`start fresh: window storage not cleared (${error?.message ?? error})`));
   app.setAboutPanelOptions(aboutPanelOptions(app.getVersion()));
   startupTrace.mark("ready");
@@ -1878,7 +1878,7 @@ app.whenReady().then(async () => {
     ownerToken: () => (!app.isPackaged || serverReady ? desktopMutationToken : null),
     // in development the page is Vite's, which proxies /api to the server child that holds this same token
     uiPort: () => (app.isPackaged ? null : Number(new URL(DEV_URL).port) || null) }); installOwnerResync({ ipcMain, localOnly, requireMainWindowSender, ready: () => (serverReady && serverProc ? serverProc : null), resync: syncDesktopMutationToken, log: slog });
-  if (app.isPackaged) app.setAsDefaultProtocolClient("duskbot");
+  if (app.isPackaged) app.setAsDefaultProtocolClient("tako");
   // a packaged app keeps its bundle icon in the Dock, which macOS 26+ redraws for the dark, tinted and clear icon styles
   if (process.platform === "darwin" && !app.isPackaged) app.dock.setIcon(APP_ICON);
   if (!credentialFile.unavailable()) secureCredentials = await dropRetiredCredentials({ credentials: secureCredentials, save: saveSecureCredentials, log: slog });

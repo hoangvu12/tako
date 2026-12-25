@@ -17,17 +17,17 @@ function askpassProgram(dir: string): string {
   const windows = process.platform === "win32";
   const path = join(dir, windows ? "askpass.cmd" : "askpass.sh");
   writeFileSync(path, windows
-    ? `@set ELECTRON_RUN_AS_NODE=1\r\n@"${process.execPath}" -p process.env.DUSK_SSH_PASSWORD\r\n`
-    : `#!/bin/sh\nprintf '%s\\n' "$DUSK_SSH_PASSWORD"\n`, { mode: 0o700 });
+    ? `@set ELECTRON_RUN_AS_NODE=1\r\n@"${process.execPath}" -p process.env.TAKO_SSH_PASSWORD\r\n`
+    : `#!/bin/sh\nprintf '%s\\n' "$TAKO_SSH_PASSWORD"\n`, { mode: 0o700 });
   return path;
 }
 
 export async function installKeyWithPassword(box: PasswordBox, password: string, hostKeys: { alias: string; knownHosts: string }): Promise<string> {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-ssh-login-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-ssh-login-"));
   try {
     const keyPath = join(dir, "key");
     const env = { ...process.env, PATH: augmentedPath() };
-    await execFileAsync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", "dusk-computer", "-f", keyPath], { timeout: 30_000, env });
+    await execFileAsync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", "tako-computer", "-f", keyPath], { timeout: 30_000, env });
     const publicKey = readFileSync(`${keyPath}.pub`, "utf8").trim();
     const install = `umask 077; mkdir -p ~/.ssh && printf '%s\\n' ${quote(publicKey)} >> ~/.ssh/authorized_keys`;
     try {
@@ -40,7 +40,7 @@ export async function installKeyWithPassword(box: PasswordBox, password: string,
       ], {
         timeout: 45_000,
         windowsHide: true,
-        env: { ...env, SSH_ASKPASS: askpassProgram(dir), SSH_ASKPASS_REQUIRE: "force", DISPLAY: process.env.DISPLAY || "dusk", DUSK_SSH_PASSWORD: password },
+        env: { ...env, SSH_ASKPASS: askpassProgram(dir), SSH_ASKPASS_REQUIRE: "force", DISPLAY: process.env.DISPLAY || "tako", TAKO_SSH_PASSWORD: password },
       });
     } catch (error) {
       const said = String((error as { stderr?: string }).stderr ?? "").trim().split("\n").filter(Boolean).at(-1) ?? (error as Error).message;

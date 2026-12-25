@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { agentsEnv, connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
 import { TOOL_BRIDGE_ENV } from "./drivers/agents-bridge.ts";
 import { AGENTS_ENV_HEADER } from "./routes/own-mcp-http-path.ts";
@@ -11,7 +11,7 @@ it("saves a real skill read to the chat's folder, reads every line back, isolate
   const connections: McpConnection[] = [];
   const evidence: unknown[] = [];
   const cli = async (...args: string[]) => {
-    const result = await runControlDusk(args, { env: { DUSK_URL: fixture.info.url } }) as any;
+    const result = await runControlTako(args, { env: { TAKO_URL: fixture.info.url } }) as any;
     evidence.push({ args: args.map(arg => arg.length > 200 ? `${arg.slice(0, 200)}…` : arg), result });
     return result;
   };
@@ -27,14 +27,14 @@ it("saves a real skill read to the chat's folder, reads every line back, isolate
     await cli("send", "--bot", bot.id, "--task", threadId, "--text", "Hold this isolated verification turn open.");
     await expect.poll(() => existsSync(dumpFile), { timeout: 15_000 }).toBe(true);
     const mounted = JSON.parse(readFileSync(dumpFile, "utf8")).mcpConfig.mcpServers.agents;
-    expect(agentsEnv(mounted).DUSK_THREAD_ID).toBe(threadId);
+    expect(agentsEnv(mounted).TAKO_THREAD_ID).toBe(threadId);
     const settings = { ...agentsEnv(mounted), ...(bridged ? { [TOOL_BRIDGE_ENV]: "1" } : {}) };
     const mount = mounted.url ? { ...mounted, headers: { ...mounted.headers, [AGENTS_ENV_HEADER]: Buffer.from(JSON.stringify(settings)).toString("base64url") } } : mounted;
     const connection = connectMcp(mount, { PATH: process.env.PATH, HOME: fixture.info.dataDir });
     connections.push(connection);
     const rpc = (method: string, params?: unknown): Promise<any> => connection.request(method, params);
     await rpc("initialize", { protocolVersion: "2024-11-05" });
-    return { token: agentsEnv(mounted).DUSK_COMMS_TOKEN,
+    return { token: agentsEnv(mounted).TAKO_COMMS_TOKEN,
       tool: async (name: string, args = {}) => (await rpc("tools/call", { name, arguments: args })).result };
   };
   try {

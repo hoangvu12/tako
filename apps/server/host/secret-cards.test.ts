@@ -18,7 +18,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 function fixture(language?: string) {
-  const dataDir = mkdtempSync(join(tmpdir(), "dusk-secret-cards-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "tako-secret-cards-"));
   dirs.push(dataDir);
   const lines: Message[] = [];
   let ids = 0;
@@ -70,7 +70,7 @@ describe("the mailbox card", () => {
   const PASSWORD = "fake-mailbox-password";
   const ACCOUNT = { address: "me@shop.example", imapHost: "imap.shop.example", smtpHost: "smtp.shop.example", connectedAt: "2026-11-04T00:00:00.000Z" };
   function mail(options: { refusal?: string; connected?: boolean; profile?: string; connect?: (request: Record<string, unknown>) => unknown } = {}) {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-secret-cards-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-secret-cards-"));
     dirs.push(dataDir);
     const lines: Message[] = [];
     let ids = 0;
@@ -184,7 +184,7 @@ describe("the mailbox card", () => {
 describe("the login card", () => {
   const PASSWORD = "fake-Card!pass";
   function loginCards(options: { saved?: boolean; logins?: SecretCardsDeps["logins"] } = {}) {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-secret-cards-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-secret-cards-"));
     dirs.push(dataDir);
     const lines: Message[] = [];
     let ids = 0;
@@ -251,7 +251,7 @@ describe("the login card", () => {
     const person = (text: string) => ({ id: text, at: 0, role: "user", kind: "text", text }) as Message;
     const pasted = { credentialId: "login", site: "game.test", pastedAs: "game.test" };
     function pastedCards(existing?: { username: string; password: string; totp?: boolean; bots?: string[] }) {
-      const dataDir = mkdtempSync(join(tmpdir(), "dusk-pasted-logins-"));
+      const dataDir = mkdtempSync(join(tmpdir(), "tako-pasted-logins-"));
       dirs.push(dataDir);
       const vault = new LoginStore({ dataDir });
       const saved = existing ? vault.create({ ...loginPlace("game.test"), username: existing.username, password: existing.password,
@@ -318,8 +318,8 @@ describe("the login card", () => {
 describe("a Vault secret the service refused", () => {
   const VALUE = "sk-fake-vault-canary";
   function vaultCards() {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-secret-cards-"));
-    const keyHome = mkdtempSync(join(tmpdir(), "dusk-secret-key-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-secret-cards-"));
+    const keyHome = mkdtempSync(join(tmpdir(), "tako-secret-key-"));
     dirs.push(dataDir, keyHome);
     const savedSecrets = new SavedSecretStore({ dataDir, key: fileSavedSecretsKey(dataDir, join(keyHome, "saved.key")) });
     const lines: Message[] = [];
@@ -409,8 +409,8 @@ describe("a Vault secret the service refused", () => {
 describe("a secret the person already gave", () => {
   const NITTER = "nk_fake0123456789abcdef";
   function cardsWith(history: Message[], vaulted?: { label: string; value: string }) {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-secret-cards-"));
-    const keyHome = mkdtempSync(join(tmpdir(), "dusk-secret-key-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-secret-cards-"));
+    const keyHome = mkdtempSync(join(tmpdir(), "tako-secret-key-"));
     dirs.push(dataDir, keyHome);
     const savedSecrets = new SavedSecretStore({ dataDir, key: fileSavedSecretsKey(dataDir, join(keyHome, "saved.key")) });
     const lines: Message[] = [...history];
@@ -486,8 +486,8 @@ describe("connecting an MCP server from the chat", () => {
   const TOKEN = "tk_fake9a8b7c6d5e4f3g2h1";
   const PRIVATE = `https://mcp.tally.example.test/s/${TOKEN}/mcp`;
   function cardsWith(history: Message[]) {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-secret-cards-"));
-    const keyHome = mkdtempSync(join(tmpdir(), "dusk-secret-key-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-secret-cards-"));
+    const keyHome = mkdtempSync(join(tmpdir(), "tako-secret-key-"));
     dirs.push(dataDir, keyHome);
     const savedSecrets = new SavedSecretStore({ dataDir, key: fileSavedSecretsKey(dataDir, join(keyHome, "saved.key")) });
     const lines: Message[] = [...history];

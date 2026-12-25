@@ -10,7 +10,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 it("saves each folded call's result, secrets masked, and points at the file", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-archive-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-archive-"));
   dirs.push(dir);
   const secret = "sk-ant-api03-" + "b".repeat(40);
   const written = writeToolArchive(dir, "through-m42", [
@@ -42,7 +42,7 @@ it("keeps the file bounded", () => {
 });
 
 it("archives only the calls between the last fold and this one, naming the file that holds a result whole", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-archive-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-archive-"));
   dirs.push(dir);
   const row = (id: string, extra: Partial<Message>) => ({ id, role: "bot", at: 0, kind: "text", ...extra }) as Message;
   const messages = [

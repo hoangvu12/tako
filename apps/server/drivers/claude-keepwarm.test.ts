@@ -28,13 +28,13 @@ describe("keep-warm ping shape", () => {
       "-p", "--output-format", "stream-json", "--input-format", "stream-json", "--verbose", "--include-partial-messages",
       "--permission-mode", "acceptEdits", "--replay-user-messages", "--strict-mcp-config", "--setting-sources", "project",
       "--system-prompt-snapshot", "off", "--model", "claude-opus-5-5", "--effort", "high",
-      "--permission-prompt-tool", "stdio", "--mcp-config", "/tmp/old/mcp.json", "--allowedTools", "mcp__dusk,mcp__agents",
+      "--permission-prompt-tool", "stdio", "--mcp-config", "/tmp/old/mcp.json", "--allowedTools", "mcp__tako,mcp__agents",
       "--add-dir", "/data/workspaces/b1", "--settings", "/tmp/old/auth-settings.json", "--append-system-prompt-file", "/tmp/old/prompt.txt", "--resume", "live-session",
     ];
     expect(keepWarmArgs(launch, { sessionId: "live-session", mcpConfigPath: "/k/mcp.json", settingsPath: "/k/settings.json", systemPromptPath: "/k/prompt.txt" })).toEqual([
       "-p", "--permission-mode", "acceptEdits", "--strict-mcp-config", "--setting-sources", "project",
       "--system-prompt-snapshot", "off", "--model", "claude-opus-5-5", "--effort", "high",
-      "--permission-prompt-tool", "stdio", "--allowedTools", "mcp__dusk,mcp__agents", "--add-dir", "/data/workspaces/b1",
+      "--permission-prompt-tool", "stdio", "--allowedTools", "mcp__tako,mcp__agents", "--add-dir", "/data/workspaces/b1",
       "--output-format", "json", "--append-system-prompt-file", "/k/prompt.txt", "--mcp-config", "/k/mcp.json", "--settings", "/k/settings.json",
       "--resume", "live-session", "--fork-session", "--no-session-persistence",
     ]);
@@ -43,12 +43,12 @@ describe("keep-warm ping shape", () => {
   });
 
   it("gives the copy its own questions token and leaves every other server alone", () => {
-    const servers = { dusk: { type: "http", url: "http://127.0.0.1:1/q", headers: { authorization: "Bearer live" }, alwaysLoad: true }, agents: { command: "node", args: ["/a.js"] } };
+    const servers = { tako: { type: "http", url: "http://127.0.0.1:1/q", headers: { authorization: "Bearer live" }, alwaysLoad: true }, agents: { command: "node", args: ["/a.js"] } };
     expect(keepWarmMcpServers(servers, "copy")).toEqual({
-      dusk: { type: "http", url: "http://127.0.0.1:1/q", headers: { authorization: "Bearer copy" }, alwaysLoad: true },
+      tako: { type: "http", url: "http://127.0.0.1:1/q", headers: { authorization: "Bearer copy" }, alwaysLoad: true },
       agents: { command: "node", args: ["/a.js"] },
     });
-    expect(servers.dusk.headers.authorization).toBe("Bearer live");
+    expect(servers.tako.headers.authorization).toBe("Bearer live");
   });
 
   it("drops the harness's hooks and denies every tool", () => {
@@ -88,7 +88,7 @@ describe("ClaudeDriver keep-warm (fake CLI)", () => {
   beforeEach(async () => {
     ensureDirs();
     chmodSync(FAKE_CLI, 0o755);
-    scratch = mkdtempSync(join(tmpdir(), "dusk-keepwarm-test-"));
+    scratch = mkdtempSync(join(tmpdir(), "tako-keepwarm-test-"));
     process.env.FAKE_CLAUDE_PING_DUMP = join(scratch, "ping.json");
     process.env.FAKE_CLAUDE_DUMP = join(scratch, "live.json");
     instance = await ClaudeDriver.create({
@@ -128,8 +128,8 @@ describe("ClaudeDriver keep-warm (fake CLI)", () => {
     expect(argv).not.toContain("stream-json");
     expect(argv[argv.indexOf("--model") + 1]).toBe("claude-sonnet-5");
     expect(dump.systemPrompt).toBe("You are Editor.");
-    const live = JSON.parse(readFileSync(join(scratch, "live.json"), "utf8")).mcpConfig.mcpServers.dusk;
-    const copy = dump.mcpConfig.mcpServers.dusk;
+    const live = JSON.parse(readFileSync(join(scratch, "live.json"), "utf8")).mcpConfig.mcpServers.tako;
+    const copy = dump.mcpConfig.mcpServers.tako;
     expect(copy).toEqual({ ...live, headers: { authorization: expect.stringMatching(/^Bearer \S+$/) } });
     expect(copy.headers.authorization).not.toBe(live.headers.authorization);
     const list = (server: { url: string; headers: Record<string, string> }) => fetch(server.url, { method: "POST",
@@ -137,7 +137,7 @@ describe("ClaudeDriver keep-warm (fake CLI)", () => {
     expect((await list(copy)).status).toBe(401);
     expect(await (await list(live)).json()).toMatchObject({ result: { tools: [{ name: "ask_user" }] } });
     expect(dump.settings.hooks).toEqual({ PreToolUse: [expect.objectContaining({ matcher: "*" })] });
-    expect(Object.keys(dump.env).filter((key) => key.startsWith("DUSK_HOOK_"))).toEqual([]);
+    expect(Object.keys(dump.env).filter((key) => key.startsWith("TAKO_HOOK_"))).toEqual([]);
   });
 
   it("refuses without a live session, and while a turn runs", async () => {

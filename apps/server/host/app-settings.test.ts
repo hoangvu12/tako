@@ -25,9 +25,9 @@ describe("app_settings", () => {
     const h = harness();
     const set = await h.call({ action: "set", setting: "theme", value: "Midnight" });
     expect(set).toMatchObject({ status: 200, body: { text: expect.stringContaining("Set theme to midnight") } });
-    expect(h.sync.setUi).toHaveBeenCalledWith("dusk-skin", "midnight", 5);
+    expect(h.sync.setUi).toHaveBeenCalledWith("tako-skin", "midnight", 5);
     expect(h.changed).toHaveBeenCalledOnce();
-    expect(h.showChangedSettings).toHaveBeenCalledWith("b", "t", { rows: [{ setting: "screen.dusk-skin", from: null, to: "midnight" }], byBotId: "b", applied: true });
+    expect(h.showChangedSettings).toHaveBeenCalledWith("b", "t", { rows: [{ setting: "screen.tako-skin", from: null, to: "midnight" }], byBotId: "b", applied: true });
     await h.call({ action: "set", setting: "theme", value: "midnight" });
     expect(h.showChangedSettings).toHaveBeenCalledOnce();
     expect((await h.call({ action: "list" })).body.text).toContain("theme: midnight (one of system,");

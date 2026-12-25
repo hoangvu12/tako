@@ -16,18 +16,18 @@ const pair = generateKeyPairSync("ed25519");
 const testKey = { kid: "rel-test", x: pair.publicKey.export({ format: "jwk" }).x! };
 const signingKey = `rel-test:${pair.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url")}`;
 const sign = (version: string, kind: "desktop" | "vps-package" = "desktop") =>
-  ({ v: 1, signature: signRelease({ kind, name: "dusk bot", version, sha256: "a".repeat(64), signedAt: 1 }, signingKey) });
+  ({ v: 1, signature: signRelease({ kind, name: "Tako", version, sha256: "a".repeat(64), signedAt: 1 }, signingKey) });
 
 describe("server update check", () => {
   it("tells how this server was installed", () => {
     const none = () => false;
-    const root = ["", "srv", "dusk bot", "server"].join(sep);
+    const root = ["", "srv", "Tako", "server"].join(sep);
     expect(installKind({ desktopManaged: true, serverRoot: root, exists: () => true })).toBe("desktop");
     expect(installKind({ desktopManaged: false, serverRoot: root, exists: (path) => path === "/.dockerenv" })).toBe("docker");
     expect(installKind({ desktopManaged: false, serverRoot: root, exists: (path) => path === "/run/.containerenv" })).toBe("podman");
     expect(installKind({
       desktopManaged: false, exists: none,
-      serverRoot: ["", "usr", "lib", "node_modules", "duskbot", "dist-server"].join(sep),
+      serverRoot: ["", "usr", "lib", "node_modules", "tako", "dist-server"].join(sep),
     })).toBe("npm");
     expect(installKind({ desktopManaged: false, serverRoot: root, exists: (path) => path === join(root, "..", ".git") })).toBe("git");
     expect(installKind({ desktopManaged: false, serverRoot: root, exists: none })).toBe("unknown");
@@ -106,7 +106,7 @@ describe("desktop update check", () => {
     ["the same release", () => sign("0.1.141")],
     ["another kind of artifact", () => sign("0.1.150", "vps-package")],
     ["an unknown key", () => ({ v: 1, signature: sign("0.1.150").signature.replace("r1.rel-test.", "r1.rel-other.") })],
-    ["a tampered version", () => { const parts = sign("0.1.150").signature.split("."); parts[2] = Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "dusk bot", version: "9.9.9", sha256: "a".repeat(64), signedAt: 1 })).toString("base64url"); return { v: 1, signature: parts.join(".") }; }],
+    ["a tampered version", () => { const parts = sign("0.1.150").signature.split("."); parts[2] = Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "Tako", version: "9.9.9", sha256: "a".repeat(64), signedAt: 1 })).toString("base64url"); return { v: 1, signature: parts.join(".") }; }],
     ["an unsigned answer", () => ({ v: 1, version: "9.9.9" })],
   ])("offers nothing for %s", async (_name, body) => {
     const check = createUpdateChecker({ current: "0.1.141", install: "desktop", fetch: async () => new Response(JSON.stringify(body())), keys: [testKey] });
@@ -142,15 +142,15 @@ describe("desktop update check", () => {
   });
 
   it("builds a manifest over the installers that the app accepts", () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-release-"));
-    writeFileSync(join(dir, "DuskBot-0.1.150-arm64.dmg"), "mac");
-    writeFileSync(join(dir, "DuskBot-0.1.150-setup.exe"), "win");
-    writeFileSync(join(dir, "DuskBot.dmg"), "mac");
-    writeFileSync(join(dir, "DuskBot.apk"), "android");
+    const dir = mkdtempSync(join(tmpdir(), "tako-release-"));
+    writeFileSync(join(dir, "Tako-0.1.150-arm64.dmg"), "mac");
+    writeFileSync(join(dir, "Tako-0.1.150-setup.exe"), "win");
+    writeFileSync(join(dir, "Tako.dmg"), "mac");
+    writeFileSync(join(dir, "Tako.apk"), "android");
     writeFileSync(join(dir, "notes.txt"), "ignored");
     const sums = sha256sums(dir);
-    expect(sums.trim().split("\n").map((line) => line.split("  ")[1])).toEqual(["DuskBot-0.1.150-arm64.dmg", "DuskBot-0.1.150-setup.exe", "DuskBot.apk", "DuskBot.dmg"]);
-    vi.stubEnv("DUSK_RELEASE_PUBLIC_KEYS", `${testKey.kid}:${testKey.x}`);
+    expect(sums.trim().split("\n").map((line) => line.split("  ")[1])).toEqual(["Tako-0.1.150-arm64.dmg", "Tako-0.1.150-setup.exe", "Tako.apk", "Tako.dmg"]);
+    vi.stubEnv("TAKO_RELEASE_PUBLIC_KEYS", `${testKey.kid}:${testKey.x}`);
     const manifest = releaseManifest(sums, "0.1.150", signingKey);
     vi.unstubAllEnvs();
     expect(verifiedDesktopVersion(manifest, [testKey])).toBe("0.1.150");

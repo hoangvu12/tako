@@ -12,7 +12,7 @@ const KEY = `e2b_${randomBytes(20).toString("hex")}`;
 let fake: Awaited<ReturnType<typeof startFakeE2b>>;
 let server: RestartableServer;
 let computer: WireComputer;
-const envBefore = { DUSK_E2B_API_URL: process.env.DUSK_E2B_API_URL, DUSK_VERIFY_HOME_OUTSIDE: process.env.DUSK_VERIFY_HOME_OUTSIDE };
+const envBefore = { TAKO_E2B_API_URL: process.env.TAKO_E2B_API_URL, TAKO_VERIFY_HOME_OUTSIDE: process.env.TAKO_VERIFY_HOME_OUTSIDE };
 
 async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
   const response = await fetch(`${server.url}${path}`, {
@@ -31,13 +31,13 @@ async function botOnE2b(name: string): Promise<{ id: string; threadId: string }>
   return bot;
 }
 
-const sandboxOf = (botMetadata: string) => [...fake.sandboxes.values()].filter((sandbox) => (sandbox.create.metadata as Record<string, string>).duskBot === botMetadata);
+const sandboxOf = (botMetadata: string) => [...fake.sandboxes.values()].filter((sandbox) => (sandbox.create.metadata as Record<string, string>).takoBot === botMetadata);
 const sshDir = () => dirname(execFileSync(process.platform === "win32" ? "where" : "which", ["ssh-keygen"], { encoding: "utf8" }).split(/\r?\n/)[0]!);
 
 describe("E2B added once in Computers", () => {
   beforeAll(async () => {
     fake = await startFakeE2b({ apiKey: KEY });
-    Object.assign(process.env, { DUSK_E2B_API_URL: fake.endpoints.apiUrl, DUSK_VERIFY_HOME_OUTSIDE: "1" });
+    Object.assign(process.env, { TAKO_E2B_API_URL: fake.endpoints.apiUrl, TAKO_VERIFY_HOME_OUTSIDE: "1" });
     server = await launchRestartableServer({ pathFirst: sshDir() });
   }, 60_000);
 
@@ -74,9 +74,9 @@ describe("E2B added once in Computers", () => {
     }
     expect(fake.sandboxes.size).toBe(2);
     for (const sandbox of fake.sandboxes.values()) {
-      expect(sandbox.create).toMatchObject({ templateID: "dusk-desktop", autoPause: true, network: { allowPublicTraffic: false } });
+      expect(sandbox.create).toMatchObject({ templateID: "tako-desktop", autoPause: true, network: { allowPublicTraffic: false } });
       expect(sandbox.files.get("/home/user/.ssh/authorized_keys")?.content).toMatch(/^ssh-ed25519 /);
-      expect(sandboxOf((sandbox.create.metadata as Record<string, string>).duskBot!)).toHaveLength(1);
+      expect(sandboxOf((sandbox.create.metadata as Record<string, string>).takoBot!)).toHaveLength(1);
     }
 
     await api(`/api/bots/${first.id}/computer/provision`, { method: "POST", body: {} });

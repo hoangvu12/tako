@@ -40,7 +40,7 @@ export function readAnswer(folder: string, dataDir: string, [command, ...rest]: 
 
 export async function runCli(): Promise<void> {
   const args = process.argv.slice(2), [command, ...rest] = args;
-  const folder = dirname(fileURLToPath(import.meta.url)), dataDir = process.env.DUSK_DATA_DIR ?? "";
+  const folder = dirname(fileURLToPath(import.meta.url)), dataDir = process.env.TAKO_DATA_DIR ?? "";
   const read = readAnswer(folder, dataDir, args);
   if (read !== undefined) {
     if (read) console.log(JSON.stringify(read));

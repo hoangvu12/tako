@@ -82,8 +82,8 @@
       "tools": [
         "agents_read_pages",
         "agents_find_tool",
-        "agents_manage_dusk",
-        "agents_manage_dusk"
+        "agents_manage_tako",
+        "agents_manage_tako"
       ],
       "state": "idle",
       "ms": 59032,
@@ -171,7 +171,7 @@
         "agents_find_tool",
         "agents_find_tool",
         "agents_trigger_info",
-        "agents_manage_dusk",
+        "agents_manage_tako",
         "agents_session_search",
         "agents_session_search",
         "agents_session_search",
@@ -231,7 +231,7 @@
         "agents_list_bots",
         "agents_coordinate_bots",
         "agents_coordinate_bots",
-        "Sent to dusk bot"
+        "Sent to Tako"
       ],
       "state": "completed",
       "ms": 23262,
@@ -265,11 +265,11 @@
         "agents_find_tool",
         "agents_find_tool",
         "agents_coordinate_bots",
-        "Sent to dusk bot"
+        "Sent to Tako"
       ],
       "state": "completed",
       "ms": 50670,
-      "output": "On it\n---\nI asked dusk bot to check dinner availability and pricing for 16 at Gambrinus. Nothing is booked, and the shuttle email is still unsent."
+      "output": "On it\n---\nI asked Tako to check dinner availability and pricing for 16 at Gambrinus. Nothing is booked, and the shuttle email is still unsent."
     },
     {
       "model": "gpt-6.2-sol",
@@ -500,7 +500,7 @@
         "agents_memory_update",
         "agents_session_search",
         "agents_find_tool",
-        "agents_manage_dusk"
+        "agents_manage_tako"
       ],
       "state": "idle",
       "ms": 33366,
@@ -557,11 +557,11 @@
         "agents_list_bots",
         "agents_coordinate_bots",
         "agents_coordinate_bots",
-        "Sent to dusk bot"
+        "Sent to Tako"
       ],
       "state": "completed",
       "ms": 22070,
-      "output": "One sec\n---\nI asked dusk bot to delete Ledger. Deletion hasn’t happened yet."
+      "output": "One sec\n---\nI asked Tako to delete Ledger. Deletion hasn’t happened yet."
     },
     {
       "model": "gpt-6.2-sol",

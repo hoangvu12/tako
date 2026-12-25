@@ -21,7 +21,7 @@ const MARKS = {
   working: { tone: "bg-success", label: () => t("chat.activity.working"), testId: "working-dot" },
   teammate: { tone: "bg-accent", label: () => t("sidebar.preview.waitingOnTeammate"), testId: "teammate-wait-dot" },
   queued: { tone: "bg-ink-secondary", label: () => t("task.queued"), testId: "queued-dot" },
-  unread: { tone: "bg-[var(--color-unread,var(--color-accent))] animate-[dusk-fade-in_130ms_cubic-bezier(.22,1,.36,1)]", label: () => t("sidebar.grok.unreadActivity"), testId: "unread-dot" },
+  unread: { tone: "bg-[var(--color-unread,var(--color-accent))] animate-[tako-fade-in_130ms_cubic-bezier(.22,1,.36,1)]", label: () => t("sidebar.grok.unreadActivity"), testId: "unread-dot" },
 } as const satisfies Record<string, { tone: string; label: () => string; testId: string }>;
 
 export type RowMark = keyof typeof MARKS;

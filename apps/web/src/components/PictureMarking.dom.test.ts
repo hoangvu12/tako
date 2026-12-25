@@ -279,7 +279,7 @@ describe("sending a marked picture", () => {
     await vaultAnswers();
     await uploadStarts();
     await answerUpload(saved());
-    expect(sentTexts()[0]).toContain("1. use [ANTHROPIC_API_KEY](duskbot://vault/ANTHROPIC_API_KEY) here");
+    expect(sentTexts()[0]).toContain("1. use [ANTHROPIC_API_KEY](tako://vault/ANTHROPIC_API_KEY) here");
   });
 
   it("sends nothing when the question is closed while the vault saves, also with another picture open by then", async () => {

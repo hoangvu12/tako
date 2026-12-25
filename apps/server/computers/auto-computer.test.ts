@@ -19,7 +19,7 @@ function docker(answers: { info: string | Error; awake?: Array<[name: string, en
 }
 
 const others = (count: number, environment = "environment-elsewhere"): Array<[string, string]> =>
-  Array.from({ length: count }, (_, index) => [`dusk-vps-other${index}-000000000000`, environment]);
+  Array.from({ length: count }, (_, index) => [`tako-vps-other${index}-000000000000`, environment]);
 
 describe("whether the owner's SSH box can take a bot's Desktop", () => {
   it("says the box is in a cooldown when it refuses connections for one", async () => {
@@ -36,7 +36,7 @@ describe("whether the owner's SSH box can take a bot's Desktop", () => {
 
   it("finds room when a desktop is free, one of ours can sleep, or this bot's is already awake", async () => {
     expect(await probeBox("box", "bot", OURS, docker({ info: String(8 * GIB), awake: others(2) }))).toBeNull();
-    expect(await probeBox("box", "bot", OURS, docker({ info: String(8 * GIB), awake: [...others(2), ["dusk-vps-mine-000000000000", OURS]] }))).toBeNull();
+    expect(await probeBox("box", "bot", OURS, docker({ info: String(8 * GIB), awake: [...others(2), ["tako-vps-mine-000000000000", OURS]] }))).toBeNull();
     expect(await probeBox("box", "bot", OURS, docker({ info: String(8 * GIB), awake: [...others(3), [vpsContainerName("bot"), "environment-elsewhere"]] }))).toBeNull();
     expect(await probeBox("box", "bot", OURS, docker({ info: "unknown", awake: others(9) })), "a box whose memory can't be read is left to decide").toBeNull();
   });

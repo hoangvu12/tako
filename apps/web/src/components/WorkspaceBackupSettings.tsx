@@ -24,7 +24,7 @@ export function WorkspaceBackupRestartNotice({ onRetry }: { onRetry?: () => void
   const [error, setError] = useState(false);
   const lock = useRef(false);
   const elsewhere = useOtherDevice() !== null;
-  const relaunch = typeof window !== "undefined" && !elsewhere ? window.duskDesktop?.relaunch : undefined;
+  const relaunch = typeof window !== "undefined" && !elsewhere ? window.takoDesktop?.relaunch : undefined;
   const restart = async () => {
     if (!relaunch || lock.current || restarting) return;
     lock.current = true; setRestarting(true); setError(false);

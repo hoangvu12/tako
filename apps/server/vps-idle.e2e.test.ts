@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "no
 import { dirname, join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 import { vpsContainerName } from "./vps-computer.ts";
@@ -14,7 +14,7 @@ async function harness(slow = false) {
   const vps = await createTeamVpsFixture();
   let fixture: VerificationServer;
   try {
-    fixture = await launchVerificationServer({ DUSK_TEST_VPS_IDLE_CLOCK: "1", ...(slow ? {
+    fixture = await launchVerificationServer({ TAKO_TEST_VPS_IDLE_CLOCK: "1", ...(slow ? {
       FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: join(dirname(vps.calls), "engine.finish"),
     } : {}) }, undefined, vps.localVm);
   } catch (error) { await vps.close(); throw error; }

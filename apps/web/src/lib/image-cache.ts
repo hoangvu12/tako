@@ -77,7 +77,7 @@ export function __resetImageCacheForTests(): void {
   rendered = null;
 }
 
-const RENDERED_KEY = "dusk.rendered-sizes";
+const RENDERED_KEY = "tako.rendered-sizes";
 const RENDERED_MAX = 200;
 let rendered: Map<string, MediaSize> | null = null;
 

@@ -8,13 +8,13 @@ import { prepareVpsSsh as prepare, sshConfigPath, VPS_COMPUTERS_CONFIG, vpsDocke
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
-const scratch = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-vps-ssh-")); dirs.push(dir); return dir; };
+const scratch = () => { const dir = mkdtempSync(join(tmpdir(), "tako-vps-ssh-")); dirs.push(dir); return dir; };
 function prepareVpsSsh(...args: Parameters<typeof prepare>) {
   const result = prepare(...args);
   const controlPath = result && readFileSync(result, "utf8").match(/^  ControlPath (.+)$/m)?.[1];
   if (controlPath) {
     const dir = dirname(JSON.parse(controlPath));
-    if (dir.startsWith("/tmp/dusk-ssh-") && !dirs.includes(dir)) dirs.push(dir);
+    if (dir.startsWith("/tmp/tako-ssh-") && !dirs.includes(dir)) dirs.push(dir);
   }
   return result;
 }
@@ -32,14 +32,14 @@ describe("VPS SSH connection sharing supplied by the app", () => {
     const key = join(data, "ssh", "keys", "abc");
     mkdirSync(dirname(key), { recursive: true });
     writeFileSync(key, "");
-    writeFileSync(join(data, "ssh", VPS_COMPUTERS_CONFIG), `Host dusk-computer-abc
+    writeFileSync(join(data, "ssh", VPS_COMPUTERS_CONFIG), `Host tako-computer-abc
   HostName 192.0.2.7
   User ubuntu
   Port 2222
   IdentityFile ${sshConfigPath(key)}
 `);
     const configPath = prepareVpsSsh(data)!;
-    const parsed = spawnSync(realSsh!, ["-G", "-F", configPath, "dusk-computer-abc"], { encoding: "utf8" });
+    const parsed = spawnSync(realSsh!, ["-G", "-F", configPath, "tako-computer-abc"], { encoding: "utf8" });
     expect(parsed.status, parsed.stderr).toBe(0);
     expect(parsed.stdout).toContain("hostname 192.0.2.7");
     expect(parsed.stdout).toContain("user ubuntu");
@@ -101,7 +101,7 @@ describe.skipIf(process.platform === "win32")("VPS SSH connection sharing on POS
   it("does not follow a pre-existing symlink for the short control directory", () => {
     const data = join(scratch(), "long-data-path-".repeat(10));
     const id = createHash("sha256").update(resolve(data, "ssh")).digest("hex").slice(0, 12);
-    const controlDir = `/tmp/dusk-ssh-${process.getuid!()}-${id}`;
+    const controlDir = `/tmp/tako-ssh-${process.getuid!()}-${id}`;
     dirs.push(controlDir);
     const target = scratch();
     symlinkSync(target, controlDir);

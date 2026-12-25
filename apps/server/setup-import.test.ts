@@ -31,7 +31,7 @@ afterEach(async () => {
 });
 
 function fixtureHome(): string {
-  const home = mkdtempSync(join(tmpdir(), "dusk-setup-import-home-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-setup-import-home-"));
   homes.push(home);
   return home;
 }

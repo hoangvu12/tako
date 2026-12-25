@@ -1,5 +1,5 @@
 //   node --experimental-strip-types apps/mobile/store/compose.ts [storeDir] [sheetPath]
-//     storeDir  default ~/Desktop/code/omb-ref/store (reads raw/, writes ios/ and play/)
+//     storeDir  default ~/Desktop/code/tako-ref/store (reads raw/, writes ios/ and play/)
 //     sheetPath default ~/.playwright-mcp/store-sheet.png
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -14,10 +14,10 @@ import { IOS_SHOTS, PLAY_SHOTS, SHOTS, SIZES } from "./story.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const fonts = fileURLToPath(new URL("../../../build/art/fonts/", import.meta.url));
-const store = process.argv[2] ?? join(homedir(), "Desktop/code/omb-ref/store");
+const store = process.argv[2] ?? join(homedir(), "Desktop/code/tako-ref/store");
 const sheetPath = process.argv[3] ?? join(homedir(), ".playwright-mcp/store-sheet.png");
 const raw = join(store, "raw");
-const work = mkdtempSync(join(tmpdir(), "dusk-store-compose-"));
+const work = mkdtempSync(join(tmpdir(), "tako-store-compose-"));
 
 const INK = "#1b1b1f";
 const PAPER = "#fcfcfd";
@@ -48,8 +48,8 @@ function skySvg(kind: "meadow" | "dusk", width: number, height: number) {
     s.cloud(W - 120, Math.round(rows * 0.36), 12, C.pink);
     s.cloud(90, Math.round(rows * 0.52), 9, C.lemon);
   } else {
-    const DUSK = ["#2e2c86", "#4744e2", "#7a5ae8", "#b896f2", "#ffc4dd", "#ffe3ee"];
-    s.sky(DUSK.map((fill, i) => [fill, Math.round(rows * [0, 0.34, 0.5, 0.62, 0.72, 0.78][i]!)] as [string, number]), fray);
+    const TAKO = ["#2e2c86", "#4744e2", "#7a5ae8", "#b896f2", "#ffc4dd", "#ffe3ee"];
+    s.sky(TAKO.map((fill, i) => [fill, Math.round(rows * [0, 0.34, 0.5, 0.62, 0.72, 0.78][i]!)] as [string, number]), fray);
     for (let i = 0; i < 70; i++) {
       const x = Math.floor((0.7 + s.rand() * 0.3) * (W / 4)) * 4;
       const y = Math.floor(s.rand() * (rows * 0.3 * 2)) * 4;
@@ -160,7 +160,7 @@ function opaque(png: Buffer, width: number, height: number) {
 async function main() {
   const missing = [...new Set(SHOTS.map((shot) => shot.screen))].filter((name) => !existsSync(join(raw, `${name}.png`)));
   if (missing.length) throw new Error(`run capture.ts first; missing ${missing.join(", ")} in ${raw}`);
-  const profile = mkdtempSync(join(tmpdir(), "dusk-store-chrome-"));
+  const profile = mkdtempSync(join(tmpdir(), "tako-store-chrome-"));
   const page = await openHeadlessChrome(profile);
   const written: Array<{ file: string; label: string; width: number; height: number }> = [];
   const render = async (html: string, width: number, height: number, file: string, label: string) => {

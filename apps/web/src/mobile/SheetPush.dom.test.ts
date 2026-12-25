@@ -38,7 +38,7 @@ beforeEach(() => {
     return animation as unknown as Animation;
   });
   host = document.createElement("div");
-  host.className = "dusk-mobile";
+  host.className = "tako-mobile";
   const layer = document.createElement("div");
   layer.className = "mobile-sheet-layer";
   baseSheet = document.createElement("div");

@@ -14,7 +14,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PROXY_SOURCE = join(HERE, "agents-proxy.ts");
 const GOLDENS = join(HERE, "agents-catalog-goldens");
 const UPDATE = process.env.UPDATE_AGENTS_CATALOG_GOLDENS === "1";
-const BRIDGE_ON = { DUSK_AGENTS_TOOL_BRIDGE: "1" };
+const BRIDGE_ON = { TAKO_AGENTS_TOOL_BRIDGE: "1" };
 
 const PROFILES = agentsCatalogProfiles();
 /** Refused by the server to every bot that is not a Chief of Staff. */
@@ -38,8 +38,8 @@ const BUDGET_BASELINE: Record<string, number> = {
   "skills+voice+x": 10827,
   "skills+voice+x+team": 10827,
   "default+legacy-switches": 9966,
-  "default+dusk": 10018,
-  "skills+voice+dusk": 10801,
+  "default+tako": 10018,
+  "skills+voice+tako": 10801,
   "default+no-computer-pick": 9949,
   "default+opened": 9811,
 };
@@ -49,11 +49,11 @@ type RpcAnswer = { id: number; result?: { tools?: unknown[]; content?: Array<{ t
 /** One freshly spawned proxy's raw answer lines to `requests`, in the order
  * asked, read off its stdout as they arrive. */
 async function proxyLines(entry: string, env: Record<string, string>, requests: Array<{ method: string; params?: unknown }>): Promise<string[]> {
-  // A developer shell (or a dusk bot turn running this suite) can carry
-  // DUSK_* switches of its own; the profile must be the only source.
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("DUSK_")));
+  // A developer shell (or a Tako turn running this suite) can carry
+  // TAKO_* switches of its own; the profile must be the only source.
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("TAKO_")));
   const child = spawn(process.execPath, [entry], {
-    env: { ...inherited, DUSK_HARNESS_URL: "http://127.0.0.1:9", DUSK_BOT_ID: "bot-golden", DUSK_THREAD_ID: "thread-golden", DUSK_COMMS_TOKEN: "unused", DUSK_TURN_DEPTH: "0", ...env },
+    env: { ...inherited, TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_BOT_ID: "bot-golden", TAKO_THREAD_ID: "thread-golden", TAKO_COMMS_TOKEN: "unused", TAKO_TURN_DEPTH: "0", ...env },
     stdio: ["pipe", "pipe", "inherit"],
   });
   try {
@@ -106,7 +106,7 @@ type Tool = { name: string; description: string; inputSchema: Record<string, unk
 const toolsOf = (wire: string) => (JSON.parse(wire) as { tools: Tool[] }).tools;
 /** The turn's whole catalog as the proxy serializes it with the switch off;
  * agents-catalog-wire.test.ts proves these are the proxy's bytes. */
-const unbridgedWire = (name: string) => JSON.stringify({ tools: availableTools(catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", ...PROFILES[name]! })) });
+const unbridgedWire = (name: string) => JSON.stringify({ tools: availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "bot-golden", ...PROFILES[name]! })) });
 
 const goldenPath = join(GOLDENS, "bridged.tools-list.json");
 // Stored pretty-printed and compared after JSON.parse, as the unbridged
@@ -170,7 +170,7 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
       expect(namedHidden(wire), name).toEqual(twinNames.filter((tool) => !listed.has(tool)));
     }
     // So a bot that is not a Chief is not told the Chief-only tools exist.
-    const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.DUSK_CHIEF_OF_STAFF === "0");
+    const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.TAKO_CHIEF_OF_STAFF === "0");
     expect(nonChief).toHaveLength(4);
     for (const name of nonChief) {
       for (const tool of CHIEF_ONLY_TOOLS) expect(wires[name], `${name}: ${tool}`).not.toContain(tool);
@@ -182,12 +182,12 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
   it("keeps the same hot tools whatever the role and features, plus voice notes for a bot with a voice", () => {
     const hotOf = (name: string) => toolsOf(wires[name]!).slice(0, -2).map((tool) => tool.name);
     const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
-    for (const name of Object.keys(PROFILES)) expect(hotOf(name), name).toEqual(hot(PROFILES[name]!.DUSK_VOICE_NOTES === "1"));
+    for (const name of Object.keys(PROFILES)) expect(hotOf(name), name).toEqual(hot(PROFILES[name]!.TAKO_VOICE_NOTES === "1"));
   });
 
   it("is what the catalog and the bridge compute in-process, so another front end lists the same tools", () => {
     for (const name of Object.keys(PROFILES)) {
-      const turn = catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", ...PROFILES[name]! });
+      const turn = catalogProfileFromEnv({ TAKO_BOT_ID: "bot-golden", ...PROFILES[name]! });
       const tools = createToolBridge(availableTools(turn) as BridgeTool[]).listed;
       expect(JSON.stringify({ tools }), name).toBe(wires[name]);
     }
@@ -212,7 +212,7 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
   it("serves the unbridged goldens unless the switch is exactly 1", async () => {
     const full = JSON.stringify(readJson(join(GOLDENS, "full.tools-list.json")));
     expect(unbridgedWire(FULL)).toBe(full);
-    const served = await Promise.all(["0", "", "true", "yes", "on"].map((value) => toolsListWire(PROXY_SOURCE, { ...PROFILES[FULL]!, DUSK_AGENTS_TOOL_BRIDGE: value })));
+    const served = await Promise.all(["0", "", "true", "yes", "on"].map((value) => toolsListWire(PROXY_SOURCE, { ...PROFILES[FULL]!, TAKO_AGENTS_TOOL_BRIDGE: value })));
     for (const wire of [...served, await toolsListWire(PROXY_SOURCE, PROFILES[FULL]!)]) expect(wire).toBe(full);
   }, 60_000);
 });
@@ -227,7 +227,7 @@ describe("agents proxy with the tool bridge on, from the packaged bundle", () =>
     // The proxy runs as its own process in a packaged build, so the bridge
     // and the ranker it searches with have to be inlined into the one
     // agents-proxy.js that scripts/bundle-server.mjs's options produce.
-    directory = realpathSync(mkdtempSync(join(tmpdir(), "dusk-agents-proxy-bridge-bundle-")));
+    directory = realpathSync(mkdtempSync(join(tmpdir(), "tako-agents-proxy-bridge-bundle-")));
     await build({
       entryPoints: [PROXY_SOURCE],
       bundle: true,

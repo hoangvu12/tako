@@ -57,7 +57,7 @@ export type {
   SecretRequestCardData, Surface, TaskClosedBy, TaskOpenedBy, TaskUsage,
 } from "../../packages/shared/wire.ts";
 export type { BotProject as BotProjectRecord } from "../../packages/shared/wire.ts";
-export type { InstalledPlaybook, InstalledPackageMetadata, MausColor, MausExpression } from "../../packages/shared/wire.ts";
+export type { InstalledPlaybook, InstalledPackageMetadata, TakoColor, TakoExpression } from "../../packages/shared/wire.ts";
 
 export type Message = WireMessage;
 
@@ -1872,7 +1872,7 @@ export class Store {
 
   needsSeed() { return this.bots.length === 0; }
 
-  /** A new place's first bot is its Dusk and its Chief. */
+  /** A new place's first bot is its Tako and its Chief. */
   seedIfEmpty() {
     if (!this.needsSeed()) return;
     createDefaultBot(this, { chief: (id) => this.setChiefOfStaff(id) });

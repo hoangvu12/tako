@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 function newHome() {
-  const home = mkdtempSync(join(tmpdir(), "dusk-bot-move-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-move-"));
   homes.push(home);
   return home;
 }

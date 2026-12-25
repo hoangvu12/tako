@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import { launchRestartableServer } from "./testing/restartable-server.ts";
 
@@ -17,7 +17,7 @@ const EVERY_MONDAY = {
 };
 
 it("a skill the bot saves by itself and a routine for the same work live side by side, a routine run saves no skill, and Undo takes only the skill away", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-skill-routine-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-skill-routine-"));
   const tools = join(scratch, "tools.json");
   const server = await launchRestartableServer({ env: { FAKE_CLAUDE_MCP_TOOLS_FILE: tools } });
   const { url } = server;
@@ -35,8 +35,8 @@ it("a skill the bot saves by itself and a routine for the same work live side by
     const cards = async () => (await api<{ messages: WireMessage[] }>(`/api/threads/${bot.threadId}/messages?limit=100`)).messages.flatMap((message) => message.card?.skillRequest ? [message.card] : []);
 
     callsNext({ tool: "trigger", arguments: EVERY_MONDAY }, { tool: "skill_manage", arguments: { action: "create", source: "conversation", skill_md: PRICE_CHECK } });
-    await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "check my supplier prices, skip promo lines, and do it every monday at 8", "--url", url]);
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "check my supplier prices, skip promo lines, and do it every monday at 8", "--url", url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url]);
     rmSync(tools);
 
     const saved = [{ name: "supplier-price-check", enabled: true }];

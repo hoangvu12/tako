@@ -24,7 +24,7 @@ vi.mock("./ModelPicker", () => ({ ModelPicker: (_props: ComponentProps<typeof Mo
 vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (_props: ComponentProps<typeof ApprovalModeSelector>) => createElement("span") }));
 vi.mock("@/components/Avatar", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/components/Avatar")>(),
-  MausAvatar: () => null,
+  TakoAvatar: () => null,
 }));
 vi.mock("./onboarding/Spotlight", () => ({ Spotlight: ({ children }: { children: ReactNode }) => createElement("div", null, children) }));
 vi.mock("@/components/onboarding/view-transition", () => ({ withViewTransition: (update: () => void) => { update(); return null; } }));

@@ -1,5 +1,5 @@
 // Wires background jobs into the server: the supervisor and its launcher, the bot's tool route, the route a job's
-// dusk-notify calls, and what a notify becomes (a run of the bot through the routines' event path, or a line in the
+// tako-notify calls, and what a notify becomes (a run of the bot through the routines' event path, or a line in the
 // chat). index.ts builds it once.
 import { serverLine } from "../server-lines.ts";
 import { randomUUID } from "node:crypto";
@@ -198,7 +198,7 @@ export function createJobsHost(deps: JobsHostDeps) {
     if (merged) return;
     const chat = deps.directChat(job.botId, job.threadId) ? job.threadId : undefined;
     routines.enqueueWebhook({
-      webhookId, webhookName: job.label, prompt: jobRunPrompt(job, delivery), botId: job.botId, runOn: "maus",
+      webhookId, webhookName: job.label, prompt: jobRunPrompt(job, delivery), botId: job.botId, runOn: "here",
       deliveryId: delivery.id, receivedAt: delivery.at, eventSource: "job", ...(chat ? { resultsThreadId: chat } : {}),
     });
   };
@@ -307,7 +307,7 @@ export function createJobsHost(deps: JobsHostDeps) {
       ctx.started?.(job.id);
       const text = [
         `${replaced ? "Replaced and started" : "Started"} background job ${job.label} (id ${job.id}). It keeps running after this turn and starts again by itself if it stops with an error or this computer restarts.`,
-        `Each \`dusk-notify "<text>"\` it runs wakes you with that text and your on_notify instructions; \`dusk-notify --tell "<text>"\` posts the text in this chat as is.`,
+        `Each \`tako-notify "<text>"\` it runs wakes you with that text and your on_notify instructions; \`tako-notify --tell "<text>"\` posts the text in this chat as is.`,
         "Check it once in a few seconds with action logs, then tell the person in one sentence what it watches and when they'll hear from you; do not keep checking.",
         ...(telegram ? [TELEGRAM_NOTE] : []),
       ].join(" ");
@@ -347,7 +347,7 @@ export function createJobsHost(deps: JobsHostDeps) {
     return void json(res, 200, { text: `${describeJob(job)}\n\nOutput (newest last):\n${tail || "(nothing yet)"}` });
   }
 
-  /** dusk-notify's route: the job's own bearer, never a turn's. */
+  /** tako-notify's route: the job's own bearer, never a turn's. */
   async function notifyRoute(req: IncomingMessage, res: ServerResponse, json: typeof sendJson, readBody: () => Promise<unknown>): Promise<void> {
     if (req.method !== "POST") return void json(res, 405, { error: "POST" });
     const header = req.headers.authorization ?? "";

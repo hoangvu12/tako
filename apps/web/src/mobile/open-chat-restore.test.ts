@@ -56,7 +56,7 @@ describe("reopening the chat open when the app closed", () => {
 
   it("still reads a chat an older build kept for the session", () => {
     localStorage.clear();
-    sessionStorage.setItem("dusk.mobile.openChat", JSON.stringify({ place: "mac", chat: "nova" }));
+    sessionStorage.setItem("tako.mobile.openChat", JSON.stringify({ place: "mac", chat: "nova" }));
     expect(readOpenChat("mac")).toBe("nova");
     sessionStorage.clear();
   });

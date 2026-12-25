@@ -20,8 +20,8 @@ import { defaultLogDirs, parseWhen } from "./trail.mjs";
 const HELP = `usage: node scripts/log-doctor.mjs [--since 2d] [--remote | --oracle | --contabo] [--dir <folder>]... [--grep <regex>]
   [--top 40] [--min 1] [--samples 1] [--all] [--json] [--state <file>] [--no-save]`;
 
-export const ORACLE_UNITS = Object.freeze(["duskbot", "duskbot-link", "omb-docker-gate", "dusk-link-node"]);
-export const CONTABO_PROJECTS = Object.freeze(["dusk-account", "dusk-account-prod", "omb-link", "dusk-preview", "dusk-landing"]);
+export const ORACLE_UNITS = Object.freeze(["tako", "tako-link", "tako-docker-gate", "tako-link-node"]);
+export const CONTABO_PROJECTS = Object.freeze(["tako-account", "tako-account-prod", "tako-link", "tako-preview", "tako-landing"]);
 /** a request slower than this is a signature of its own (streams and long polls excepted) */
 export const SLOW_MS = 3000;
 const LEVEL_WEIGHT = { error: 3, warn: 2, info: 1 };
@@ -40,7 +40,7 @@ export const KNOWN = Object.freeze([
   { re: /docker gate: refused POST \/grpc|pulling docker\.io\/moby\/buildkit/, note: "a computer image build through the gate (BuildKit is refused): follows an unpublished image" },
   { re: /computer update: .* could not update yet/, note: "image tag shipped before it was published: guarded since f4a6e70bf" },
   { re: /New commit detected|Reinstalling and restarting|Restarting\.\.\./, note: "prozessor restarts the service on every deploy (a second or two of 502)" },
-  { re: /pulling ghcr\.io\/duskbotai\/dusk-desktop is not allowed|could not pull ghcr\.io\/duskbotai\/dusk-desktop/, note: "gate older than the image rename: d31ddbf2f, lands with the next signed server build" },
+  { re: /pulling ghcr\.io\/takoai\/tako-desktop is not allowed|could not pull ghcr\.io\/takoai\/tako-desktop/, note: "gate older than the image rename: d31ddbf2f, lands with the next signed server build" },
   { re: /startup HTTP cache cleared \(no-persisted-version/, note: "another app copy shares this userData and rewrites last-run-version.json: not the app" },
   { re: /^http 503 POST \/v1\/channels\/<id>\/to-vps$/, note: "server_away: a phone wrote to a computer that is asleep or offline; the phone shows it, by design" },
   { re: /step failed \(attempt <n>\): RetryableCloudError: Cloud provider temporarily unavailable\./, note: "InstaBox errors thrown without a cause: handed to fix/cloud-freeze-backup" },
@@ -148,9 +148,9 @@ export function parseNginxError(line) {
 const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
 /**
  * contabo's access log is shared by every site on the box and has no host field: another app's answers (make.design's
- * api, a demo) are left out by their referrer or by paths dusk does not serve
+ * api, a demo) are left out by their referrer or by paths Tako does not serve
  */
-const OTHER_SITE_REFERRER = /^https?:\/\/(?![^/]*\bdusk\.bot\b)[^/"]+/;
+const OTHER_SITE_REFERRER = /^https?:\/\/(?![^/]*\btako\.example\b)[^/"]+/;
 const OTHER_SITE_PATH = /^\/(?:api\/(?:generations|projects|analytics|billing|account\/preferences|auth\/(?:session|signup|login|logout|oauth))|wittyr)(?:[/?]|$)/;
 
 /** nginx's access log (combined): only 5xx answers count; load tests and other sites are left out */
@@ -286,7 +286,7 @@ export async function readContabo(since, run = ssh) {
   return lines;
 }
 
-const DEFAULT_STATE = () => path.join(process.env.XDG_STATE_HOME ?? path.join(os.homedir(), ".cache"), "dusk-log-doctor", "seen.json");
+const DEFAULT_STATE = () => path.join(process.env.XDG_STATE_HOME ?? path.join(os.homedir(), ".cache"), "tako-log-doctor", "seen.json");
 
 export function readSeen(file) {
   try {

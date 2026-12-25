@@ -7,12 +7,12 @@ import { BOT_WORK_ENV } from "../procs.ts";
 import { JobRefusal, type JobProcess, type JobRecord } from "./supervisor.ts";
 
 export const JOB_NOTIFY_PATH = "/api/internal/jobs/notify";
-export const NOTIFY_SCRIPT = resolveProxy("jobs/dusk-notify");
+export const NOTIFY_SCRIPT = resolveProxy("jobs/tako-notify");
 export const TELEGRAM_WATCH_SCRIPT = resolveProxy("jobs/telegram-watch");
 
-/** What a job's environment starts from, taken from the server's own: never a key, a token or a dusk bot setting. */
-const BASE_NAMES = ["PATH", "LANG", "LANGUAGE", "TZ", "TERM", "USER", "LOGNAME", "SHELL", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "DUSK_TELEGRAM_API_URL"];
-/** Names a job may not set itself: its placement, its network path and dusk bot's own. */
+/** What a job's environment starts from, taken from the server's own: never a key, a token or a Tako setting. */
+const BASE_NAMES = ["PATH", "LANG", "LANGUAGE", "TZ", "TERM", "USER", "LOGNAME", "SHELL", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "TAKO_TELEGRAM_API_URL"];
+/** Names a job may not set itself: its placement, its network path and Tako's own. */
 const RESERVED = new Set(["PATH", "HOME", "PWD", "SHELL", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "NODE_OPTIONS", "LD_PRELOAD", "LD_LIBRARY_PATH"]);
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
@@ -20,7 +20,7 @@ const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 export function envNameRefusal(name: string): string | null {
   if (!ENV_NAME.test(name)) return `${name} is not a plain environment name (letters, digits and _).`;
   const upper = name.toUpperCase();
-  if (RESERVED.has(upper) || upper.startsWith("DUSK_") || upper.startsWith("DYLD_")) {
+  if (RESERVED.has(upper) || upper.startsWith("TAKO_") || upper.startsWith("DYLD_")) {
     return `${name} is set by Tako; pick another name.`;
   }
   return null;
@@ -35,7 +35,7 @@ export interface LaunchDeps {
   execPath?: string;
 }
 
-/** The job's PATH: dusk-notify first, then the server's own, always with the system's folders. */
+/** The job's PATH: tako-notify first, then the server's own, always with the system's folders. */
 export function jobPath(bin: string, serverPath: string | undefined): string {
   const parts = [bin, ...(serverPath ?? "").split(":").filter(Boolean)];
   for (const system of ["/usr/local/bin", "/usr/bin", "/bin"]) if (!parts.includes(system)) parts.push(system);
@@ -52,7 +52,7 @@ export function labelSlug(label: string): string {
   return label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "job";
 }
 
-/** The command line that runs a script of dusk bot's own with the node it runs on (Electron's binary, as node). */
+/** The command line that runs a script of Tako's own with the node it runs on (Electron's binary, as node). */
 export function nodeScriptCommand(script: string, execPath = process.execPath): string {
   return `${shellQuote(execPath)} ${shellQuote(script)}`;
 }
@@ -65,7 +65,7 @@ export function createJobLauncher(deps: LaunchDeps) {
     if (!existsSync(job.cwd)) throw new JobRefusal(`The job's folder ${job.cwd} is gone.`);
     const folder = jobsFolder(deps.dataDir, job.botId), bin = join(folder, "bin"), home = join(folder, "home"), state = join(folder, "state", labelSlug(job.label));
     for (const dir of [bin, home, state]) mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const notify = join(bin, "dusk-notify");
+    const notify = join(bin, "tako-notify");
     writeFileSync(notify, `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec ${shellQuote(execPath)} ${shellQuote(NOTIFY_SCRIPT)} "$@"\n`, { mode: 0o755 });
     chmodSync(notify, 0o755);
 
@@ -82,10 +82,10 @@ export function createJobLauncher(deps: LaunchDeps) {
       PATH: jobPath(bin, env.PATH),
       PYTHONUNBUFFERED: "1",
       ELECTRON_RUN_AS_NODE: "1",
-      DUSK_JOB_ID: job.id,
-      DUSK_JOB_DIR: state,
-      DUSK_JOB_TOKEN: token,
-      DUSK_JOB_NOTIFY_URL: `http://127.0.0.1:${deps.port}${JOB_NOTIFY_PATH}`,
+      TAKO_JOB_ID: job.id,
+      TAKO_JOB_DIR: state,
+      TAKO_JOB_TOKEN: token,
+      TAKO_JOB_NOTIFY_URL: `http://127.0.0.1:${deps.port}${JOB_NOTIFY_PATH}`,
     };
     const child = spawn(existsSync("/usr/bin/nice") ? "/usr/bin/nice" : "nice", ["-n", "10", "sh", "-c", job.command],
       { cwd: job.cwd, env: { ...childEnv, HOME: env.HOME ?? home }, stdio: ["ignore", "pipe", "pipe"], detached: true });

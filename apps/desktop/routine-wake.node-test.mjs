@@ -44,7 +44,7 @@ test("a sleep misses routines only with one enabled here and keep awake while pl
 });
 
 test("the toggles survive a reread: keep awake on and keep awake while plugged in off until switched", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-routine-wake-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-routine-wake-"));
   try {
     assert.deepEqual(routineWakeSettings(dir), { keepAwake: true, pluggedIn: false });
     rememberRoutineWake(dir, { keepAwake: false });

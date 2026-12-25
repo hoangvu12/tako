@@ -29,13 +29,13 @@ function pair() {
 }
 
 function folder(t) {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-delta-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-delta-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 
 /**
- * a network serving `files` (url -> bytes) that honours one Range like GitHub and dusk.bot; `log` keeps every request
+ * a network serving `files` (url -> bytes) that honours one Range like GitHub and tako.example; `log` keeps every request
  * and the bytes each sent. `rule(url, init)` may answer instead (a Response) or return null.
  */
 function network(files, rule = () => null) {
@@ -236,13 +236,13 @@ test("a source that fails a range gives way to the other, and a stalled range is
 
 test("the base is the newest other version of the asset in the folder, else a file given", (t) => {
   const dir = folder(t);
-  for (const name of ["DuskBot-0.2.9-setup.exe", "DuskBot-0.2.10-setup.exe", "DuskBot-0.2.12-setup.exe", "DuskBot-0.2.10-setup.exe.part", "DuskBot-0.2.11-arm64.zip", "installing.json"]) writeFileSync(join(dir, name), "x");
-  assert.equal(deltaBase(dir, "DuskBot-0.2.12-setup.exe", "0.2.12"), join(dir, "DuskBot-0.2.10-setup.exe"));
-  assert.equal(deltaBase(dir, "DuskBot-0.2.12-x64.zip", "0.2.12"), null);
+  for (const name of ["Tako-0.2.9-setup.exe", "Tako-0.2.10-setup.exe", "Tako-0.2.12-setup.exe", "Tako-0.2.10-setup.exe.part", "Tako-0.2.11-arm64.zip", "installing.json"]) writeFileSync(join(dir, name), "x");
+  assert.equal(deltaBase(dir, "Tako-0.2.12-setup.exe", "0.2.12"), join(dir, "Tako-0.2.10-setup.exe"));
+  assert.equal(deltaBase(dir, "Tako-0.2.12-x64.zip", "0.2.12"), null);
   writeFileSync(join(dir, "running.AppImage"), "x");
-  assert.equal(deltaBase(dir, "DuskBot-0.2.12-x86_64.AppImage", "0.2.12", ["/nowhere", join(dir, "running.AppImage")]), join(dir, "running.AppImage"));
-  assert.equal(deltaBase(join(dir, "missing"), "DuskBot-0.2.12-setup.exe", "0.2.12"), null);
-  assert.deepEqual(blocksSources("0.2.12", "DuskBot-0.2.12-setup.exe.blocks"), [
-    "https://github.com/hoangvu12/tako/releases/download/v0.2.12/DuskBot-0.2.12-setup.exe.blocks",
+  assert.equal(deltaBase(dir, "Tako-0.2.12-x86_64.AppImage", "0.2.12", ["/nowhere", join(dir, "running.AppImage")]), join(dir, "running.AppImage"));
+  assert.equal(deltaBase(join(dir, "missing"), "Tako-0.2.12-setup.exe", "0.2.12"), null);
+  assert.deepEqual(blocksSources("0.2.12", "Tako-0.2.12-setup.exe.blocks"), [
+    "https://github.com/hoangvu12/tako/releases/download/v0.2.12/Tako-0.2.12-setup.exe.blocks",
   ]);
 });

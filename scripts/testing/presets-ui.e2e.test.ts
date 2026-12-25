@@ -4,19 +4,19 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlDusk } from "../control-dusk.ts";
+import { runControlTako } from "../control-tako.ts";
 import { request } from "../mcp-server.ts";
-import { UI_TOOLS_DIR } from "./control-dusk-ui.ts";
+import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
 import { openTemplatesWhenFree } from "./grok-templates.ts";
 import { clickByName } from "./grok-nav.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
-const forced = process.env.DUSK_UI_E2E === "1";
+const forced = process.env.TAKO_UI_E2E === "1";
 const enabled = forced || Boolean(binary);
 const launchTimeout = forced && !binary ? 600_000 : 180_000;
-if (!enabled) console.log("skipping presets UI e2e: set DUSK_UI_E2E=1 to install the pinned browser");
-const evidence = (name: string) => join(ROOT, ".dusk-scratch", "verify-evidence", `presets-${name}.png`);
+if (!enabled) console.log("skipping presets UI e2e: set TAKO_UI_E2E=1 to install the pinned browser");
+const evidence = (name: string) => join(ROOT, ".tako-scratch", "verify-evidence", `presets-${name}.png`);
 
 describe("Preset bots in the real renderer", () => {
   let child: ChildProcess | undefined;
@@ -26,7 +26,7 @@ describe("Preset bots in the real renderer", () => {
     let stdout = "";
     let stderr = "";
     let info: { ui: string; url: string; botId: string; dataDir: string; logPath: string };
-    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-dusk.ts"), "ui", "launch"], {
+    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-tako.ts"), "ui", "launch"], {
       cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"],
     });
     child.stdout!.on("data", (chunk: Buffer) => { stdout += String(chunk); });
@@ -36,7 +36,7 @@ describe("Preset bots in the real renderer", () => {
       if (child!.exitCode !== null || child!.signalCode !== null) throw new Error(`UI launcher exited: ${stderr}`);
       try { info = JSON.parse(stdout); return Boolean(info.ui); } catch { return false; }
     }, { timeout: launchTimeout, interval: 250 }).toBe(true);
-    const ui = (verb: string, ...args: string[]) => runControlDusk(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
+    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
     const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
     const click = (name: string) => ui("click", "--name", name).catch((error: Error) => { throw new Error(`clicking "${name}": ${error.message}`); });
     const snapshot = async () => (await ui("snapshot")).snapshot as string;
@@ -56,7 +56,7 @@ describe("Preset bots in the real renderer", () => {
     await openTemplatesWhenFree(ui);
     // the Templates tabs are pills in one strip: go by the tab role so the press lands on the tab, not a neighbour
     await clickByName(ui, "Import", "tab");
-    await evaluate(`(() => { const input = document.querySelector('[role=dialog] input[type=file]'); const transfer = new DataTransfer(); transfer.items.add(new File([${JSON.stringify(presetText)}], 'sky-1.0.0.dusk.json', { type: 'application/json' })); input.files = transfer.files; input.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+    await evaluate(`(() => { const input = document.querySelector('[role=dialog] input[type=file]'); const transfer = new DataTransfer(); transfer.items.add(new File([${JSON.stringify(presetText)}], 'sky-1.0.0.tako.json', { type: 'application/json' })); input.files = transfer.files; input.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("Preset bots and skills · no section");
     const preview = await snapshot();
     expect(preview).toContain("Preset bots: 1 · appear in new bot");

@@ -3,7 +3,7 @@ import { parseChatCommand, sinceCleared } from "./chat-commands.ts";
 
 describe("parseChatCommand", () => {
   it("reads /clear, /new and /reset alone, with a chat app's handle, as the reset", () => {
-    for (const text of ["/clear", "/new", " /reset ", "/NEW@dusk_bot"]) expect(parseChatCommand(text), text).toEqual({ kind: "clear" });
+    for (const text of ["/clear", "/new", " /reset ", "/NEW@tako"]) expect(parseChatCommand(text), text).toEqual({ kind: "clear" });
   });
 
   it("leaves everything else as words for the bot, /compact included", () => {

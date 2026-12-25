@@ -7,13 +7,13 @@ import { openSse } from "./testing/sse.ts";
 
 const POLL = { timeout: 20_000, interval: 100 };
 const SOUL = "Answer in haiku, always 3f9a.";
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 let linked: LinkedServers;
 let desktopD: LinkedServer;
 let laptopC: LinkedServer;
 let serverA: LinkedServer;
-let duskBot: { id: string; threadId: string };
+let takoBot: { id: string; threadId: string };
 let scout: { id: string; threadId: string };
 
 type Listed = { id: string; name: string; threadId: string; defaultBot?: unknown };
@@ -24,13 +24,13 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
   return { status: response.status, body: text ? JSON.parse(text) : null };
 }
 const bots = async (server: LinkedServer, headers?: Record<string, string>): Promise<Listed[]> => (await api(server, "GET", "/api/bots?messages=0", undefined, headers)).body.bots;
-const ownBots = (server: LinkedServer) => bots(server, { "x-dusk-own-only": "1" });
+const ownBots = (server: LinkedServer) => bots(server, { "x-tako-own-only": "1" });
 const nameOn = async (server: LinkedServer, id: string) => (await bots(server)).find((bot) => bot.id === id)?.name;
 
 function indexedName(id: string): Promise<string | undefined> {
   return new Promise((resolve, reject) => {
     const req = request({ host: serverA.address, port: linked.linkPort, path: "/link/index-read", method: "POST", localAddress: desktopD.address,
-      headers: { "content-type": "application/json", "x-dusk-device": desktopD.id } }, (res) => {
+      headers: { "content-type": "application/json", "x-tako-device": desktopD.id } }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
       res.on("end", () => resolve((JSON.parse(Buffer.concat(chunks).toString("utf8")).bots as Listed[]).find((bot) => bot.id === id)?.name));
@@ -40,9 +40,9 @@ function indexedName(id: string): Promise<string | undefined> {
   });
 }
 
-async function duskBotTurn(key: string, steps: unknown[]): Promise<string[]> {
-  writeFileSync(serverA.planPath, JSON.stringify({ [duskBot.id]: { script: [{ key, match: [key], steps, reply: `${key} done.` }] } }));
-  const sent = await api(serverA, "POST", `/api/bots/${duskBot.id}/messages`, { text: `${key}: change Scout for me.`, threadId: duskBot.threadId });
+async function takoBotTurn(key: string, steps: unknown[]): Promise<string[]> {
+  writeFileSync(serverA.planPath, JSON.stringify({ [takoBot.id]: { script: [{ key, match: [key], steps, reply: `${key} done.` }] } }));
+  const sent = await api(serverA, "POST", `/api/bots/${takoBot.id}/messages`, { text: `${key}: change Scout for me.`, threadId: takoBot.threadId });
   expect(sent.status, JSON.stringify(sent.body)).toBeLessThan(300);
   const evidence = `${serverA.planPath}.evidence.jsonl`;
   const turn = () => existsSync(evidence)
@@ -52,26 +52,26 @@ async function duskBotTurn(key: string, steps: unknown[]): Promise<string[]> {
 }
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"], { scripted: true });
   [desktopD, laptopC, serverA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   expect((await api(desktopD, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
   scout = (await api(laptopC, "POST", "/api/bots", { name: "Scout" })).body.bot;
   expect((await api(laptopC, "PATCH", `/api/bots/${scout.id}`, { soul: SOUL })).status).toBe(200);
   await vi.waitFor(async () => { if (await indexedName(scout.id) !== "Scout") throw new Error("Scout is not in the Index yet"); }, POLL);
-  duskBot = (await ownBots(serverA)).find((bot) => bot.defaultBot)!;
-  expect(duskBot).toBeTruthy();
+  takoBot = (await ownBots(serverA)).find((bot) => bot.defaultBot)!;
+  expect(takoBot).toBeTruthy();
 }, 120_000);
 
 afterAll(async () => {
   await linked?.close();
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 describe("every edit goes to its Owner", () => {
-  it("dusk bot on Home reads and renames a bot that lives on another Device, and the Owner's store and the Index show the new name", async () => {
-    const [read, renamed] = await duskBotTurn("T24-RENAME", [
+  it("Tako on Home reads and renames a bot that lives on another Device, and the Owner's store and the Index show the new name", async () => {
+    const [read, renamed] = await takoBotTurn("T24-RENAME", [
       { tool: "get_bot", arguments: { bot: "Scout" } },
       { tool: "tako_action", arguments: { action: "bot.set-name", input: { id: scout.id, name: "Ranger" } } },
     ]);
@@ -109,10 +109,10 @@ describe("every edit goes to its Owner", () => {
       const fromApp = await api(desktopD, "PATCH", `/api/bots/${scout.id}`, { name: "Lost" });
       expect(fromApp.status).toBe(503);
       expect(fromApp.body.error).toMatch(recentlyOfflineError("laptop-c", ", so nothing was changed."));
-      const [fromDuskBot] = await duskBotTurn("T24-OFFLINE", [
+      const [fromTako] = await takoBotTurn("T24-OFFLINE", [
         { tool: "tako_action", arguments: { action: "bot.set-name", input: { id: scout.id, name: "Lost" } }, expectError: true },
       ]);
-      expect(fromDuskBot).toMatch(recentlyOfflineError("laptop-c", ". Nothing was changed."));
+      expect(fromTako).toMatch(recentlyOfflineError("laptop-c", ". Nothing was changed."));
       expect(await indexedName(scout.id)).toBe(before);
     } finally {
       await laptopC.start();

@@ -138,7 +138,7 @@ export function createAmbientWindow({ BrowserWindow, surface, url, level, platfo
         // Electron throttles settled overlays; passThrough(true) unthrottles during interaction and closing animations.
         backgroundThrottling: true,
         preload: PRELOAD,
-        additionalArguments: [`--dusk-ambient=${surface}`, ...(trace ? ["--dusk-ambient-trace=1"] : [])],
+        additionalArguments: [`--tako-ambient=${surface}`, ...(trace ? ["--tako-ambient-trace=1"] : [])],
       },
     });
     overlays.add(target);

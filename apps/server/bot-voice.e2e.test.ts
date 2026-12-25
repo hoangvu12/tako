@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { VOICE_RULES } from "./bot-voice.ts";
 
 const EM = String.fromCharCode(0x2014);
@@ -11,14 +11,14 @@ const POLL = { timeout: 30_000, interval: 50 };
 const casualGuide = readFileSync(new URL("./prompts/talking-style/casual.md", import.meta.url), "utf8").trim().replace(/^(#+) /gm, "#$1 ");
 
 it("puts the person's talking style and the voice rules in every turn type, and cleans what bots write", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-bot-voice-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-voice-"));
   const markers = join(dir, "markers.json");
   writeFileSync(markers, JSON.stringify({
     "prefix-check": `Basil: Dinner plan is ready ${EM} want it @you?`,
   }));
   const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_MARKER_REPLIES: markers });
   const { url } = fixture.info;
-  const control = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
+  const control = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
   const api = async (method: string, path: string, body?: unknown) => {
     const response = await fetch(url + path, {
       method,

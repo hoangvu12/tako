@@ -1,6 +1,6 @@
 // `pnpm dev:app [electron args]`: the Vite UI plus the desktop app, which runs the harness from source as its own
-// child (apps/desktop/dev-server-child.mjs). DUSK_PORT, DUSK_UI_PORT and DUSK_DATA_DIR work as they do for dev:server and dev;
-// unset, the app uses ~/.duskbot-dev and a free port (8819 up when 8799 is held), so it runs beside the installed app.
+// child (apps/desktop/dev-server-child.mjs). TAKO_PORT, TAKO_UI_PORT and TAKO_DATA_DIR work as they do for dev:server and dev;
+// unset, the app uses ~/.tako-dev and a free port (8819 up when 8799 is held), so it runs beside the installed app.
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -12,14 +12,14 @@ import { portTaken } from "../apps/desktop/server-port.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(import.meta.url);
-const uiPort = Number(process.env.DUSK_UI_PORT) || 5199;
-const env = { ...process.env, DUSK_DEV_OWN_SERVER: "1", ELECTRON_START_URL: process.env.ELECTRON_START_URL || `http://127.0.0.1:${uiPort}` };
-env.DUSK_DATA_DIR = devDataDir(env, os.homedir());
-env.DUSK_PORT = String(await devPort(env, portTaken));
+const uiPort = Number(process.env.TAKO_UI_PORT) || 5199;
+const env = { ...process.env, TAKO_DEV_OWN_SERVER: "1", ELECTRON_START_URL: process.env.ELECTRON_START_URL || `http://127.0.0.1:${uiPort}` };
+env.TAKO_DATA_DIR = devDataDir(env, os.homedir());
+env.TAKO_PORT = String(await devPort(env, portTaken));
 delete env.ELECTRON_RUN_AS_NODE;
 // a relaunch inside the app (Start fresh, desktop remote change) asks this runner to restart Electron; Vite stays up
-const relaunchFile = path.join(os.tmpdir(), `dusk-dev-relaunch-${process.pid}.json`);
-env.DUSK_DEV_RELAUNCH_FILE = relaunchFile;
+const relaunchFile = path.join(os.tmpdir(), `tako-dev-relaunch-${process.pid}.json`);
+env.TAKO_DEV_RELAUNCH_FILE = relaunchFile;
 
 const prepared = spawnSync(process.execPath, ["scripts/prepare-cloudflared.mjs", "--current"], { cwd: root, stdio: "inherit" });
 if (prepared.status !== 0) process.exit(prepared.status ?? 1);

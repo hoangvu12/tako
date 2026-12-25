@@ -21,6 +21,6 @@ describe("select_computer's places", () => {
     expect(places(true).description).toContain("browser = built-in browser");
     expect(places(false).enum).toEqual(["auto", "cloud"]);
     expect(places(false).description).not.toContain("browser");
-    expect(AGENTS_MCP_ENV).toContain("DUSK_BUILT_IN_BROWSER");
+    expect(AGENTS_MCP_ENV).toContain("TAKO_BUILT_IN_BROWSER");
   });
 });

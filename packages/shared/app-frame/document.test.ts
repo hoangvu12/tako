@@ -41,7 +41,7 @@ describe("buildSrcdoc", () => {
   it("puts the theme style and the helper after the meta, before the content, only for bot HTML", () => {
     const bot = buildSrcdoc({ html: "<p>x</p>", csp: CSP, botHelper: true });
     expect(bot).toBe(`${head}<style>${APP_THEME_STYLE}</style><script>${APP_HELPER_SOURCE}</script><script>${APP_POINT_SOURCE}</script><p>x</p>`);
-    expect(buildSrcdoc({ html: "<p>x</p>", csp: CSP })).not.toContain("dusk");
+    expect(buildSrcdoc({ html: "<p>x</p>", csp: CSP })).not.toContain("tako");
   });
 
   it("keeps the helper free of anything that would end its script element", () => {
@@ -83,7 +83,7 @@ describe("documents", () => {
     const dsd = "<div><template shadowrootmode=\"closed\"><iframe></iframe></template></div>";
     const bot = botHtmlDocument({ messageId: "m3", rev: 0, html: dsd });
     expect(bot.srcdoc).toBe(`${CSP_META_PREFIX}${BOT_HTML_CSP}">${guard}<style>${APP_THEME_STYLE}</style><script>${APP_HELPER_SOURCE}</script><script>${APP_POINT_SOURCE}</script><div><template data-blocked-shadowrootmode="closed"><iframe></iframe></template></div>`);
-    const folder = botHtmlDocument({ messageId: "m3", rev: 0, html: "<p>x</p>", files: "https://dusk.test/v1/pages/t/" });
+    const folder = botHtmlDocument({ messageId: "m3", rev: 0, html: "<p>x</p>", files: "https://tako.test/v1/pages/t/" });
     expect(folder.srcdoc.indexOf(guard)).toBeGreaterThan(folder.srcdoc.indexOf("<base"));
     expect(folder.srcdoc.indexOf(guard)).toBeLessThan(folder.srcdoc.indexOf("<style>"));
     const jsx = botHtmlDocument({ messageId: "m3", rev: 0, html: "export default () => <p/>", format: "jsx" });

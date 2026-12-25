@@ -1,4 +1,4 @@
-// Real renderer, server and native Claude permission socket against an explicit control-dusk UI fixture handle
+// Real renderer, server and native Claude permission socket against an explicit control-tako UI fixture handle
 // launched with `--mode hang`. No response is substituted.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -6,11 +6,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { runControlDusk } from "./control-dusk.ts";
+import { runControlTako } from "./control-tako.ts";
 
 const handle = process.argv[2];
 if (!handle) throw new Error("Usage: node --experimental-strip-types scripts/verify-hidden-characters-ui.ts /path/to/fixture/ui.json");
-const ui = (verb: string, ...args: string[]) => runControlDusk(["ui", verb, "--ui", handle, ...args]) as Promise<Record<string, any>>;
+const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", handle, ...args]) as Promise<Record<string, any>>;
 const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
 const snapshot = async () => (await ui("snapshot")).snapshot as string;
 const poll = async (read: () => Promise<unknown>, expected: unknown, label: string) => {
@@ -24,7 +24,7 @@ const poll = async (read: () => Promise<unknown>, expected: unknown, label: stri
   assert.deepEqual(result, expected, label);
 };
 const visible = (text: string) => poll(async () => (await snapshot()).includes(text), true, text);
-const evidenceDir = resolve(".dusk-scratch/verify-evidence/hidden-characters");
+const evidenceDir = resolve(".tako-scratch/verify-evidence/hidden-characters");
 mkdirSync(evidenceDir, { recursive: true });
 const screenshot = (name: string) => ui("screenshot", "--out", resolve(evidenceDir, `${name}.png`));
 const api = (path: string, init?: { method: string; body: unknown }) => evaluate(`fetch(${JSON.stringify(path)}, ${init

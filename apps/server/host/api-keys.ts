@@ -5,10 +5,10 @@ import { setKeysAway } from "../keys-away.ts";
 import { createSharedKeys, itemsIn, type SharedKeysDeps } from "../home/keys.ts";
 import { connectionId, isConnection, keyIn, keyPath, withKeys, type KeyItem } from "../key-items.ts";
 
-const DESKTOP_KEYS = "duskbot:api-keys-to-seal";
+const DESKTOP_KEYS = "tako:api-keys-to-seal";
 const TRY_AGAIN_MS = 60_000;
 
-export type ApiKeysSealed = { type: "duskbot:api-keys-sealed" };
+export type ApiKeysSealed = { type: "tako:api-keys-sealed" };
 
 export interface ApiKeysDeps extends Pick<SharedKeysDeps, "dataDir" | "sealingKey" | "self" | "vault"> {
   cfg: AppConfig;

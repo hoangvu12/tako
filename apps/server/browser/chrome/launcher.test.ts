@@ -23,7 +23,7 @@ const identity = (major: string, brand = "Google Chrome"): ChromeIdentity => ({
 
 /** A Mac whose LaunchServices knows a Google Chrome in a temporary folder, or none. */
 function mac(options: { chrome?: boolean; env?: NodeJS.ProcessEnv } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "dusk-launcher-"));
+  const root = mkdtempSync(join(tmpdir(), "tako-launcher-"));
   folders.push(root);
   const app = join(root, "Google Chrome.app");
   const chrome = posix.join(app, "Contents/MacOS/Google Chrome");
@@ -35,7 +35,7 @@ function mac(options: { chrome?: boolean; env?: NodeJS.ProcessEnv } = {}) {
   const dataDir = join(root, "data");
   const env = { HOME: root, ...options.env };
   // Only this folder exists for the launcher: the machine running the test may have a Google Chrome of its own.
-  const inside = (path: string) => path.startsWith(root) || path.startsWith(options.env?.DUSK_CHROME_PATH ?? "\0");
+  const inside = (path: string) => path.startsWith(root) || path.startsWith(options.env?.TAKO_CHROME_PATH ?? "\0");
   const real = chromeHost({ dataDir, env, platform: "darwin", arch: "arm64" });
   const host = { ...real, exists: (path: string) => inside(path) && existsSync(path), list: (folder: string) => inside(folder) ? real.list(folder) : [], appForBundleId: () => options.chrome === false ? null : app };
   return { root, app, chrome, dataDir, env, host };
@@ -133,10 +133,10 @@ describe("the Chrome launcher", () => {
   });
 
   it("keeps the engine's own browser, and says why, when Chrome cannot be prepared at all", async () => {
-    const named = mkdtempSync(join(tmpdir(), "dusk-named-"));
+    const named = mkdtempSync(join(tmpdir(), "tako-named-"));
     folders.push(named);
     writeFileSync(join(named, "chrome"), "#!/bin/sh\n", { mode: 0o755 });
-    const chrome = launcher(mac({ env: { DUSK_CHROME_PATH: join(named, "chrome") } }), {
+    const chrome = launcher(mac({ env: { TAKO_CHROME_PATH: join(named, "chrome") } }), {
       calibrate: async () => { throw new Error("the browser's user agent is not Chrome's"); },
     });
     const spec = headless(chrome.path);
@@ -191,7 +191,7 @@ describe("the Chrome launcher", () => {
   });
 
   it.skipIf(process.platform === "win32")("counts a launcher check that only ran out of time as running, and still refuses one that fails", async () => {
-    const root = mkdtempSync(join(tmpdir(), "dusk-launcher-check-"));
+    const root = mkdtempSync(join(tmpdir(), "tako-launcher-check-"));
     folders.push(root);
     const slow = join(root, "slow.sh"), failing = join(root, "failing.sh");
     // A Cloud machine just after a restart: the launcher starts but answers late.
@@ -203,15 +203,15 @@ describe("the Chrome launcher", () => {
     await expect(runsLauncher(slow, process.env, 5_000)).rejects.toThrow(/the browser launcher does not run here/);
   });
 
-  it("changes nothing on DUSK_BROWSER_LEGACY_SHELL=1", async () => {
-    const machine = mac({ env: { DUSK_BROWSER_LEGACY_SHELL: "1", DUSK_RESOURCES_PATH: "/Applications/Dusk Bot.app/Contents/Resources" } });
+  it("changes nothing on TAKO_BROWSER_LEGACY_SHELL=1", async () => {
+    const machine = mac({ env: { TAKO_BROWSER_LEGACY_SHELL: "1", TAKO_RESOURCES_PATH: "/Applications/Tako.app/Contents/Resources" } });
     const calibrate = vi.fn();
     const chrome = launcher(machine, { calibrate });
     expect(chrome.env()).toEqual({});
     await chrome.ready(headless("/bundle/chrome-headless-shell"));
     await chrome.prepare();
     expect(calibrate).not.toHaveBeenCalled();
-    expect(chrome.describe()).toBe("the bundled Chromium headless shell (DUSK_BROWSER_LEGACY_SHELL=1)");
+    expect(chrome.describe()).toBe("the bundled Chromium headless shell (TAKO_BROWSER_LEGACY_SHELL=1)");
     expect(readdirSync(machine.root)).not.toContain("data");
   });
 
@@ -236,9 +236,9 @@ describe("the Chrome launcher", () => {
     const machine = mac();
     const chromeExe = join(machine.root, "chrome.exe");
     writeFileSync(chromeExe, "");
-    const host = { ...chromeHost({ dataDir: machine.dataDir, env: { DUSK_CHROME_PATH: chromeExe }, platform: "win32", arch: "x64" }), exists: (path: string) => path === chromeExe };
+    const host = { ...chromeHost({ dataDir: machine.dataDir, env: { TAKO_CHROME_PATH: chromeExe }, platform: "win32", arch: "x64" }), exists: (path: string) => path === chromeExe };
     const started = sidecars();
-    const chrome = launcher(machine, { platform: "win32", arch: "x64", host, env: { DUSK_CHROME_PATH: chromeExe }, sidecars: started, checkLauncher: async () => { throw new Error("a batch file is never run"); } });
+    const chrome = launcher(machine, { platform: "win32", arch: "x64", host, env: { TAKO_CHROME_PATH: chromeExe }, sidecars: started, checkLauncher: async () => { throw new Error("a batch file is never run"); } });
     const early: { command: string; env: Record<string, string> } = { command: "/engine/agent-browser", env: { ...chrome.env(), AGENT_BROWSER_HEADLESS: "1", AGENT_BROWSER_ARGS: "--webrtc-ip-handling-policy=disable_non_proxied_udp" } };
     expect(early.env.AGENT_BROWSER_EXECUTABLE_PATH).toBe(chrome.path);
     await chrome.ready(early);

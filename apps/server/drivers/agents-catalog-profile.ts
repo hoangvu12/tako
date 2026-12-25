@@ -1,4 +1,4 @@
-// The DUSK_* switches the harness gives the agents proxy, read into the profile agents-catalog.ts lists tools for.
+// The TAKO_* switches the harness gives the agents proxy, read into the profile agents-catalog.ts lists tools for.
 import { takoSurfaceFromEnv, type TakoSurface } from "./tako-commands.ts";
 
 /** Which tools a conversation is shown, the same on every one of its turns. Presentation only: the server still
@@ -17,8 +17,8 @@ export interface CatalogProfile {
   chief: boolean;
   /** Only for Watcher's own tool. Never written into a schema: a list that names its bot can't share a prompt cache with other bots. */
   botId: string;
-  /** The person's Dusk with a Chief's powers: its notification tools are mounted. */
-  dusk?: boolean;
+  /** The person's Tako with a Chief's powers: its notification tools are mounted. */
+  tako?: boolean;
   /** A direct chat whose bot may pick where it works (Works on is not Off and no team computer is its own): select_computer
    * is mounted, and the harness refuses a pick on any turn but a person's own message. */
   computerSelection?: boolean;
@@ -37,19 +37,19 @@ export interface CatalogProfile {
 export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
   const takoCli = takoSurfaceFromEnv(env);
   return {
-    skillAuthoring: env.DUSK_SKILL_AUTHORING_ENABLED === "1",
-    voiceNotes: env.DUSK_VOICE_NOTES === "1",
-    xResearch: env.DUSK_X_RESEARCH === "1",
-    research: env.DUSK_RESEARCH === "1",
-    memoryEnabled: env.DUSK_MEMORY_ENABLED !== "0",
-    readsOtherChats: env.DUSK_READS_OTHER_CHATS === "1",
-    chief: env.DUSK_CHIEF_OF_STAFF === "1",
-    botId: env.DUSK_BOT_ID ?? "",
-    dusk: env.DUSK_DEFAULT_BOT === "1",
-    computerSelection: env.DUSK_COMPUTER_SELECTION === "1",
-    nativeWeb: env.DUSK_NATIVE_WEB === "1",
-    pageReader: env.DUSK_PAGE_READER === "1",
-    ...(env.DUSK_DEVICES === "1" ? { devices: true } : {}), ...(env.DUSK_BUILT_IN_BROWSER === "1" ? { builtInBrowser: true } : {}), ...(env.DUSK_OPENED_THREAD === "1" ? { workerThread: true } : {}),
+    skillAuthoring: env.TAKO_SKILL_AUTHORING_ENABLED === "1",
+    voiceNotes: env.TAKO_VOICE_NOTES === "1",
+    xResearch: env.TAKO_X_RESEARCH === "1",
+    research: env.TAKO_RESEARCH === "1",
+    memoryEnabled: env.TAKO_MEMORY_ENABLED !== "0",
+    readsOtherChats: env.TAKO_READS_OTHER_CHATS === "1",
+    chief: env.TAKO_CHIEF_OF_STAFF === "1",
+    botId: env.TAKO_BOT_ID ?? "",
+    tako: env.TAKO_DEFAULT_BOT === "1",
+    computerSelection: env.TAKO_COMPUTER_SELECTION === "1",
+    nativeWeb: env.TAKO_NATIVE_WEB === "1",
+    pageReader: env.TAKO_PAGE_READER === "1",
+    ...(env.TAKO_DEVICES === "1" ? { devices: true } : {}), ...(env.TAKO_BUILT_IN_BROWSER === "1" ? { builtInBrowser: true } : {}), ...(env.TAKO_OPENED_THREAD === "1" ? { workerThread: true } : {}),
     ...(takoCli ? { takoCli } : {}),
   };
 }

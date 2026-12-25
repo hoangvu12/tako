@@ -1,6 +1,6 @@
 # Agents tool bridge
 
-Every turn of every bot is sent dusk bot's own tool catalog: 27 to 39 tools,
+Every turn of every bot is sent Tako's own tool catalog: 27 to 39 tools,
 43 to 57 KB of JSON, though most turns call two or three of them. With the
 bridge on, a turn is listed a short set of tools it needs in most turns, plus
 two more:
@@ -14,7 +14,7 @@ two more:
   chat's agent-tools folder even when it is small, and only its path, size and
   line count come back.
 
-Any dusk bot tool argument whose whole value is `$file:<path>` of a file saved
+Any Tako tool argument whose whole value is `$file:<path>` of a file saved
 in the same chat runs with that file's text in its place. Other paths are
 refused before anything runs.
 
@@ -25,7 +25,7 @@ have been listed.
 It is off by default, except for a bot on a local model: one picked from a local
 server, or one on an OpenAI-compatible engine whose URL is on this machine or
 network. A small window cannot spare the full list, so those bots get the bridge
-without the switch. `DUSK_AGENTS_TOOL_BRIDGE=0` turns that off too, and the rules
+without the switch. `TAKO_AGENTS_TOOL_BRIDGE=0` turns that off too, and the rules
 under "Which bots and engines get it" still apply.
 
 ## Why it stays off by default
@@ -46,13 +46,13 @@ worst case. Run the eval again before changing this.
 
 ## Turning it on
 
-In `~/.duskbot/config.json`:
+In `~/.tako/config.json`:
 
 ```json
 { "features": { "agentsToolBridge": true } }
 ```
 
-or for one server process, `DUSK_AGENTS_TOOL_BRIDGE=1`. The variable wins over
+or for one server process, `TAKO_AGENTS_TOOL_BRIDGE=1`. The variable wins over
 the saved setting when it is exactly `1` or `0`.
 
 ## The tools that stay listed
@@ -62,14 +62,14 @@ the saved setting when it is exactly `1` or `0`.
 where the bot has them `send_voice_note` and Watcher's `create_options_card`.
 
 One of these can never be reached through `use_tool`:
-`send_voice_note`. dusk bot recognizes a send by the name of the tool that
+`send_voice_note`. Tako recognizes a send by the name of the tool that
 made it (so that a turn cut off after posting is not run again), and any tool
 it would recognize that way is always listed and answers "call it directly".
 
 ## Which bots and engines get it
 
 The switch is necessary, not sufficient. A call made through `use_tool`
-reaches dusk bot and the engine under the name `use_tool`, so a turn is
+reaches Tako and the engine under the name `use_tool`, so a turn is
 bridged only where nothing decides by a tool's own name. The decision is one
 function, `agentsToolBridgeRefusal` in `apps/server/agents-bridge-switch.ts`, and
 its default is no bridge.
@@ -82,17 +82,17 @@ they are started unbridged (`apps/server/mcp-gate-config.ts`,
 `apps/server/drivers/chat-mcp-tools.ts`), and the gate judges a `use_tool` call by
 the tool it names as well (`apps/server/mcp-gate.ts`).
 
-**Engines.** Only engines on which dusk bot pre-approves all of its own
+**Engines.** Only engines on which Tako pre-approves all of its own
 tools, so that no approval is ever asked for, remembered or refused by one
 tool's name, and on which everything the engine itself reads about a tool's
-name can be read by dusk bot too:
+name can be read by Tako too:
 
 | Engine | Bridged | Why |
 |---|---|---|
 | Claude Code | Yes, with the exceptions below | The agents server is pre-allowed as a whole (`--allowedTools mcp__agents`, `apps/server/drivers/claude.ts:1673`), and the settings the CLI reads for the turn are checked. |
 | API models: OpenAI-compatible, Cerebras, Greenference, Grok API, Groq, Meta, MiniMax, Mistral | Yes | The chat runtime never asks for the agents server (`apps/server/drivers/chat-mcp-tools.ts:371`) and reads no configuration of the person's about a tool. |
-| Codex, including the ChatGPT plan | No | Codex reads a layered configuration of its own: `config.toml` under `CODEX_HOME` or `~/.codex`, a Company engine's own home under dusk bot's data, a trusted project's `.codex/config.toml`, `/etc/codex/config.toml` and `/etc/codex/managed_config.toml`; and it has `PreToolUse` and `PermissionRequest` hooks of its own. Any of these can take a rule about a tool by name, and this version does not examine them. |
-| Pi | No | pi is launched with `-e` for dusk bot's extension and nothing that keeps the person's own extensions out (`apps/server/drivers/pi.ts`, `PI_ARGS`), in the person's home. Pi loads the extensions it finds there, and an extension's `tool_call` handler can block a call by the name it sees, as dusk bot's own does (`apps/server/drivers/pi-mcp-extension.ts`). This version does not examine them. |
+| Codex, including the ChatGPT plan | No | Codex reads a layered configuration of its own: `config.toml` under `CODEX_HOME` or `~/.codex`, a Company engine's own home under Tako's data, a trusted project's `.codex/config.toml`, `/etc/codex/config.toml` and `/etc/codex/managed_config.toml`; and it has `PreToolUse` and `PermissionRequest` hooks of its own. Any of these can take a rule about a tool by name, and this version does not examine them. |
+| Pi | No | pi is launched with `-e` for Tako's extension and nothing that keeps the person's own extensions out (`apps/server/drivers/pi.ts`, `PI_ARGS`), in the person's home. Pi loads the extensions it finds there, and an extension's `tool_call` handler can block a call by the name it sees, as Tako's own does (`apps/server/drivers/pi-mcp-extension.ts`). This version does not examine them. |
 | ACP agents: Grok, Kimi, Droid, Cursor, Antigravity, OpenCode, Qwen, Hermes, Cline, Gemini, custom | No | They keep their own permissions. "Always allow this session" hands the agent its own remembered approval ([approval levels](approval-levels.md)); given once for a harmless `use_tool` call it would cover every hidden tool. A reviewer would also lose the read-only marks the hidden reads carry, and Grok has native tools named `use_tool` and `search_tool`. |
 | Muse Code, and any engine not named above | No | Not shown to qualify. |
 
@@ -105,7 +105,7 @@ one line is logged naming the kind of error and nothing of what was read.
 Claude Code is not bridged when any of these holds:
 
 - The bot inherits this machine's own Claude Code setup
-  (`DUSK_CLAUDE_INHERIT_USER_CONFIG=1`).
+  (`TAKO_CLAUDE_INHERIT_USER_CONFIG=1`).
 - An entry of the engine's `tools` or `disallowedTools`, which go to the CLI as
   written (`apps/server/drivers/claude.ts:1580-1583`), names the agents server or
   has a wildcard in a tool's name.
@@ -115,14 +115,14 @@ Claude Code is not bridged when any of these holds:
   `PermissionRequest` hook: a `hooks` key, in any case, holding one of those
   keys, in any case, with any value other than `null`. Any such hook counts,
   whatever it matches: an empty or wildcard matcher sees every call, and a
-  hook's own script can test the tool's name. dusk bot's own hooks are none
+  hook's own script can test the tool's name. Tako's own hooks are none
   of these and are in none of these files: it registers `PostToolUse`,
   `PreCompact`, `SessionStart` and `Stop` through a private settings file
   written for each launch.
 - A settings file's `permissions.deny` or `permissions.ask` list (keys in any
   case) holds a rule with a wildcard in a tool's name, even one about another
   server (`mcp__github__*`, `*exec*`). Claude Code matches a deny or ask
-  rule's whole tool name as a glob, so such a rule can reach a dusk bot
+  rule's whole tool name as a glob, so such a rule can reach a Tako
   tool by pattern when it is called directly and miss the same call made as
   `use_tool`. Allow rules do not glob and are not given this test.
 - The machine's managed policy, or a drop-in beside it, holds
@@ -134,7 +134,7 @@ Claude Code is not bridged when any of these holds:
   without being opened), it is larger than 1 MB (refused without being read),
   it is not JSON, or its top level or its `hooks` is not an object.
 - The Claude CLI is older than 1.0.122, the first with `--setting-sources`:
-  it reads the person's own settings as well. The same goes while dusk bot
+  it reads the person's own settings as well. The same goes while Tako
   has not yet read the CLI's version, which it does whenever it describes its
   engines (when the app loads, and on the Engines page).
 
@@ -161,7 +161,7 @@ The machine's managed policy always applies:
 file in a `managed-settings.d` folder beside it.
 
 **Not read.** Claude Code can still take a rule about a tool by name from
-places dusk bot does not read:
+places Tako does not read:
 
 - policy an organisation delivers through the operating system: macOS managed
   preferences, the Windows registry;
@@ -169,13 +169,13 @@ places dusk bot does not read:
 - a project subagent file under `.claude/agents/`, whose frontmatter takes
   `tools`, `disallowedTools` and `hooks` of its own;
 - the frontmatter of a skill file (`disallowed-tools` or `disallowedTools`,
-  and `hooks`), including the skills dusk bot itself links into a bot's
+  and `hooks`), including the skills Tako itself links into a bot's
   workspace under `.claude/skills`, and of a slash-command file, which takes
   the same keys;
 - hooks that come from a plugin a settings file enables, which live in the
   plugin, not in the file.
 
-An organisation or a project that uses any of these to restrict dusk bot's
+An organisation or a project that uses any of these to restrict Tako's
 own tools should leave the bridge off: a rule there would see `use_tool`, not
 the tool it ran.
 
@@ -191,7 +191,7 @@ any other turn a tool called `use_tool` is left as it is: it belongs to some
 other server. On a bridged turn the engines that are covered report a tool
 with its server (`mcp__agents__use_tool` on Claude Code, `agents_use_tool` on
 the chat runtime); were one to report a bare `use_tool`, another MCP server's
-own tool of that name that happened to name one of dusk bot's tools would
+own tool of that name that happened to name one of Tako's tools would
 be shown under the name it was given.
 
 Two calls stay named `use_tool` everywhere: one whose record of its arguments

@@ -33,7 +33,7 @@ let host: HTMLDivElement;
 
 beforeEach(() => {
   setCallMode("turns");
-  window.duskDesktop = { speechStart: vi.fn(), speechStop: vi.fn(async () => {}) } as unknown as NonNullable<Window["duskDesktop"]>;
+  window.takoDesktop = { speechStart: vi.fn(), speechStop: vi.fn(async () => {}) } as unknown as NonNullable<Window["takoDesktop"]>;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -42,7 +42,7 @@ afterEach(() => {
   flushSync(() => root.unmount());
   host.remove();
   endCall();
-  delete window.duskDesktop;
+  delete window.takoDesktop;
 });
 
 const panelButton = () => host.querySelector<HTMLButtonElement>('[data-call-button="panel"]')!;

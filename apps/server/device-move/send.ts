@@ -72,12 +72,12 @@ export type MoveView = { state: "moving" | "moved" | "failed"; device: { id: str
 
 const sentence = (error: unknown) => (error instanceof Error && error.message.trim() ? error.message.trim().slice(0, 300) : "The move stopped.");
 
-export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; moveDuskTo(bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string): void; start(): void; leaving(): MovingBot[] } {
+export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; moveTakoTo(bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string): void; start(): void; leaving(): MovingBot[] } {
   const { entries: journal, save } = savedById(join(deps.dataDir, "device-moves-out.json"), journalSchema);
   const outcomes = new Map<string, MoveView>();
   const running = new Set<string>();
-  const duskStopped = new Map<string, { deviceId: string; approvedAt: number; until: number }>();
-  const moves = createBotMoves({ ...deps, waits: () => null, duskMoves: true });
+  const takoStopped = new Map<string, { deviceId: string; approvedAt: number; until: number }>();
+  const moves = createBotMoves({ ...deps, waits: () => null, takoMoves: true });
 
   const whileThere: typeof deps.link.call = async (to, route, input, options) => {
     let watch: ReturnType<typeof setInterval> | undefined;
@@ -355,7 +355,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     for (const [bot, move] of journal) if (move.phase === "copy") go(bot, () => failed(bot, new Error("This device restarted during the move.")));
   };
   setInterval(() => {
-    for (const [bot, { deviceId }] of duskStopped) if (!deps.link.devices().some((device) => device.id === deviceId && device.online)) duskStopped.delete(bot);
+    for (const [bot, { deviceId }] of takoStopped) if (!deps.link.devices().some((device) => device.id === deviceId && device.online)) takoStopped.delete(bot);
   }, DEVICE_SEEN_MS).unref();
   setInterval(() => {
     removeOldAsides(deps.dataDir);
@@ -383,13 +383,13 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     if (!deps.store.messagesFor(record.threadId).some((message) => message.tool?.name === `notice: ${text}`)) deps.tell(record.id, text);
   }
 
-  const moveDuskTo = (bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string) => {
-    const stopped = duskStopped.get(bot);
+  const moveTakoTo = (bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string) => {
+    const stopped = takoStopped.get(bot);
     if (stopped?.deviceId === deviceId && stopped.approvedAt === approved.at && Date.now() < stopped.until) return;
     const device = deps.link.devices().find((candidate) => candidate.id === deviceId && candidate.online);
     if (!device || journal.has(bot) || deps.busy(bot)) return;
     go(bot, async () => {
-      const stopFor = (ms: number) => duskStopped.set(bot, { deviceId, approvedAt: approved.at, until: Date.now() + ms });
+      const stopFor = (ms: number) => takoStopped.set(bot, { deviceId, approvedAt: approved.at, until: Date.now() + ms });
       stopFor(RETRY_MS);
       const record = deps.store.bot(bot)!;
       const list = await deps.staysBehind(record, deviceId, into !== undefined);
@@ -414,7 +414,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       const device = deps.link.devices().find((candidate) => candidate.id === deviceId);
       if (!device) return { status: 404, error: "No such device." };
       if (device.self) return { status: 400, error: `${record.name} is on ${device.name} already.` };
-      if (!device.online) return { status: 409, error: `${whyNotOnline(device)} A bot moves only to a device dusk can reach.` };
+      if (!device.online) return { status: 409, error: `${whyNotOnline(device)} A bot moves only to a device Tako can reach.` };
       if (record.defaultBot) return { status: 409, error: `${record.name} is this device's own bot, so it stays here.` };
       const job = deps.openJob(bot);
       if (job) return { status: 409, error: `${record.name} has an open job with ${job.peer}, "${job.title}". It can move once that is done or stopped.` };
@@ -437,5 +437,5 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
   const leaving = (): MovingBot[] => [...journal.values()].flatMap((move) => (move.phase === "left"
     ? [{ id: move.bot.id, name: move.bot.name, section: move.bot.section, things: move.things, movedTo: { state: "moving" as const, team: { id: move.to, name: move.name }, at: move.at } }] : []));
 
-  return { routes, moveDuskTo, start, leaving };
+  return { routes, moveTakoTo, start, leaving };
 }

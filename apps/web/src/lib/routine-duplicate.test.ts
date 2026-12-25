@@ -5,14 +5,14 @@ import { duplicateRoutineInput } from "./routine-duplicate";
 
 const now = 1_800_000_000_000;
 const source: Routine = {
-  id: "routine-1", name: "Morning summary", prompt: "Send me a summary of my inbox.", target: "bot", botId: "bot-a", runOn: "maus", enabled: true,
+  id: "routine-1", name: "Morning summary", prompt: "Send me a summary of my inbox.", target: "bot", botId: "bot-a", runOn: "here", enabled: true,
   schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, durationMinutes: 30, nextRunAt: now + 3_600_000, createdAt: now - 86_400_000, updatedAt: now,
 };
 
 describe("what a duplicated routine is created with", () => {
   it("does the same work at the same time, under its name and copy, paused", () => {
     expect(duplicateRoutineInput(source)).toEqual({
-      name: "Morning summary copy", prompt: "Send me a summary of my inbox.", target: "bot", botId: "bot-a", runOn: "maus", enabled: false,
+      name: "Morning summary copy", prompt: "Send me a summary of my inbox.", target: "bot", botId: "bot-a", runOn: "here", enabled: false,
       schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, durationMinutes: 30,
     });
   });

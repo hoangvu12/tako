@@ -62,9 +62,9 @@ describe("a Claude session's permission requests", () => {
   });
 
   it("denies AskUserQuestion when nobody could be asked, and denies an unanswerable one without asking", async () => {
-    const gone = person({ behavior: "deny", message: "dusk bot: could not show this question to the person. Ask in your reply instead." });
+    const gone = person({ behavior: "deny", message: "Tako: could not show this question to the person. Ask in your reply instead." });
     expect(await canUseToolResponse("req-1", { tool_name: "AskUserQuestion", input: QUESTION }, gone.ask))
-      .toEqual({ behavior: "deny", message: "dusk bot: could not show this question to the person. Ask in your reply instead." });
+      .toEqual({ behavior: "deny", message: "Tako: could not show this question to the person. Ask in your reply instead." });
     const { asks, ask } = person({ behavior: "allow" });
     const response = await canUseToolResponse("req-2", { tool_name: "AskUserQuestion", input: { questions: [{ options: [{ label: "Yes" }] }] } }, ask);
     expect(asks).toEqual([]);
@@ -102,7 +102,7 @@ describe("a Claude session's permission requests", () => {
   });
 });
 
-describe("a Claude session's dusk questions server", () => {
+describe("a Claude session's Tako questions server", () => {
   it("lists ask_user only, and nothing when the bot's tool selection leaves it out", async () => {
     const list = (allow: boolean) => sessionQuestionsMcp(allow, person({}).ask)({ jsonrpc: "2.0", id: 1, method: "tools/list" });
     expect(await list(true)).toMatchObject({ id: 1, result: { tools: [{ name: "ask_user", inputSchema: { required: ["question"] } }] } });
@@ -127,9 +127,9 @@ describe("a Claude session's dusk questions server", () => {
   });
 
   it("reports a question nobody could be shown as an error the bot can act on", async () => {
-    const gone = person({ behavior: "deny", message: "dusk bot: could not show this question to the person. Ask in your reply instead." });
+    const gone = person({ behavior: "deny", message: "Tako: could not show this question to the person. Ask in your reply instead." });
     expect((await callAskUser(true, gone.ask, { question: "Which account?" })).result)
-      .toEqual({ content: [{ type: "text", text: "dusk bot: could not show this question to the person. Ask in your reply instead." }], isError: true });
+      .toEqual({ content: [{ type: "text", text: "Tako: could not show this question to the person. Ask in your reply instead." }], isError: true });
   });
 
   it("withholds an excluded question without asking anyone", async () => {

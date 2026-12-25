@@ -11,7 +11,7 @@ release
 *.zip
 *.log
 apps/desktop/resources/cloudflared*
-.dusk-scratch
+.tako-scratch
 .env
 **/.env
 **/.env.*

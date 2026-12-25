@@ -207,7 +207,7 @@ const versionProbes = new Map<string, Promise<string | null>>();
 const warnedOld = new Set<string>();
 const refusedAcp = new Set<string>();
 
-/** A CLI dusk bot did not install that turned `agy acp --login` away as an unknown command is skipped from now on,
+/** A CLI Tako did not install that turned `agy acp --login` away as an unknown command is skipped from now on,
  * so the next status read offers the managed install instead of the same failed sign-in. */
 export function markAntigravityRuntimeOutdated(runtime: AntigravityRuntime): void {
   if (runtime.source === "managed" || refusedAcp.has(runtime.executablePath)) return;
@@ -221,7 +221,7 @@ export function parseAntigravityVersion(output: string): string | null {
 
 export type AntigravityVersionProbe = (executablePath: string, env: NodeJS.ProcessEnv) => Promise<string | null>;
 
-/** `--version` of a CLI dusk bot did not install, cached per file; null when it could not be read. */
+/** `--version` of a CLI Tako did not install, cached per file; null when it could not be read. */
 const probeVersion: AntigravityVersionProbe = async (executablePath, env) => {
   let key = executablePath;
   try {

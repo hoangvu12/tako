@@ -98,7 +98,7 @@ afterEach(async () => {
 
 async function fixture(script: Script, apiUrl = OPENAI) {
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  const directory = mkdtempSync(join(tmpdir(), "dusk-responses-"));
+  const directory = mkdtempSync(join(tmpdir(), "tako-responses-"));
   const calls: Call[] = [];
   const server = createServer(async (request, response) => {
     if (request.url === "/v1/models") {
@@ -531,7 +531,7 @@ describe("what Responses can answer", () => {
   });
 
   it("stops when the model goes quiet, and when the person stops it", async () => {
-    vi.stubEnv("DUSK_OPENAI_COMPAT_IDLE_TIMEOUT_MS", "1000");
+    vi.stubEnv("TAKO_OPENAI_COMPAT_IDLE_TIMEOUT_MS", "1000");
     cleanups.push(() => { vi.unstubAllEnvs(); });
     const f = await fixture(onResponses((response) => events(response, [created, textDelta("Part")], false)));
     const quiet = await f.turn();

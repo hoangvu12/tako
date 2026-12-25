@@ -1,7 +1,7 @@
 import type { WebhookCredential } from "./webhooks.js";
 import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
 
-const KEY = "dusk-webhook-credentials";
+const KEY = "tako-webhook-credentials";
 
 type Store = Pick<SavedStorage, "getItem" | "setItem"> | undefined;
 

@@ -62,7 +62,7 @@ export function trigramMatchQuery(needle: string): string | null {
  * only a value with other characters (its byte length differs from its character length) pays for the JavaScript call.
  */
 const holdsNeedle = (column: string) =>
-  `(lower(${column}) LIKE ? ESCAPE '\\' OR (length(CAST(${column} AS BLOB)) <> length(${column}) AND instr(dusk_lower(${column}), ?) > 0))`;
+  `(lower(${column}) LIKE ? ESCAPE '\\' OR (length(CAST(${column} AS BLOB)) <> length(${column}) AND instr(tako_lower(${column}), ?) > 0))`;
 
 /** SQLite runs an index's WHERE on every row it builds or writes, and json_extract() fails on damaged JSON. */
 export const CLEARED_OR_DAMAGED_ROW = "kind = 'compaction' AND CASE WHEN json_valid(json) THEN json_extract(json, '$.compaction.cleared') = 1 ELSE 1 END";
@@ -75,7 +75,7 @@ const NOT_IN_TRIGRAM_INDEX = "kind = 'design'";
 export function searchMessagesInDatabase(database: DatabaseSync, query: string, limit = 40, threadId?: string): SearchHit[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
-  database.function("dusk_lower", { deterministic: true }, (value) => (typeof value === "string" ? value.toLowerCase() : null));
+  database.function("tako_lower", { deterministic: true }, (value) => (typeof value === "string" ? value.toLowerCase() : null));
   // One conversation's rows are few and indexed by thread already; asking the trigram index first only adds its work.
   const trigrams = threadId ? null : trigramMatchQuery(needle);
   const scope = threadId ? "thread_id = ? AND " : "";

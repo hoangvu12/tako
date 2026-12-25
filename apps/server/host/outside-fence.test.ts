@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { OUTSIDE_REFUSAL, outsideRouteRefused } from "./outside-fence.ts";
 
-describe("what a confined turn reaches of dusk bot's own routes", () => {
+describe("what a confined turn reaches of Tako's own routes", () => {
   it("refuses what runs or starts something with no person deciding", () => {
     for (const path of ["vm-exec", "fill-login", "computer/select", "phone/claim", "device/mcp", "request-credential", "request-sign-in", "threads/abc/close"]) {
       expect(outsideRouteRefused("POST", `/api/internal/${path}`), path).toBe(true);

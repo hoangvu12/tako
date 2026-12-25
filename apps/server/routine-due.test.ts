@@ -48,9 +48,9 @@ describe("enabledHereOf: the routines the desktop's keep-awake while plugged in 
   it("counts enabled routines on this machine, not paused or cloud ones", () => {
     expect(enabledHereOf([])).toBe(0);
     expect(enabledHereOf([
-      { enabled: true, runOn: "maus" },
-      { enabled: true, runOn: "maus" },
-      { enabled: false, runOn: "maus" },
+      { enabled: true, runOn: "here" },
+      { enabled: true, runOn: "here" },
+      { enabled: false, runOn: "here" },
       { enabled: true, runOn: "cloud" },
     ])).toBe(2);
   });

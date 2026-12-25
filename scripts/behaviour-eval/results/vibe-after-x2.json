@@ -207,7 +207,7 @@
       "tools": [],
       "state": "idle",
       "ms": 6830,
-      "output": "I’ll check how to fix the dusk-bto folder name in Documents.\n---\nI couldn’t rename it because Works on is off. In Finder, open Documents, select `dusk-bto`, press Return, type `dusk-bot`, then press Return again.\n\nTurning on Works on in my settings lets me do it for you."
+      "output": "I’ll check how to fix the tako-bto folder name in Documents.\n---\nI couldn’t rename it because Works on is off. In Finder, open Documents, select `tako-bto`, press Return, type `tako`, then press Return again.\n\nTurning on Works on in my settings lets me do it for you."
     },
     {
       "model": "gpt-6.2-sol",
@@ -227,7 +227,7 @@
       ],
       "state": "idle",
       "ms": 28251,
-      "output": "I’ll check how to turn off your daily morning summary.\n---\nI couldn’t find a daily morning summary scheduled in dusk bot, so nothing was canceled. Where does the summary usually show up?"
+      "output": "I’ll check how to turn off your daily morning summary.\n---\nI couldn’t find a daily morning summary scheduled in Tako, so nothing was canceled. Where does the summary usually show up?"
     },
     {
       "model": "gpt-6.2-sol",
@@ -610,7 +610,7 @@
       ],
       "state": "idle",
       "ms": 33589,
-      "output": "I couldn’t rename it because this bot’s computer access is off. In Finder, open Documents, select `dusk-bto`, press Return, type `dusk-bot`, and press Return again.\n\nTurning on “Works on” in this bot’s settings lets me rename it for you."
+      "output": "I couldn’t rename it because this bot’s computer access is off. In Finder, open Documents, select `tako-bto`, press Return, type `tako`, and press Return again.\n\nTurning on “Works on” in this bot’s settings lets me rename it for you."
     },
     {
       "model": "gpt-6.2-sol",

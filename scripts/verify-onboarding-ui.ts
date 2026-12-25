@@ -1,15 +1,15 @@
-// Assert the first-run workflow against a handle from `control-dusk ui launch`.
+// Assert the first-run workflow against a handle from `control-tako ui launch`.
 // The handle gate refuses live-app URLs and stopped fixtures. All profile,
 // bot and onboarding writes below stay inside that launch's disposable home.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { runControlDusk } from "./control-dusk.ts";
+import { runControlTako } from "./control-tako.ts";
 
 const handle = process.argv[2];
 if (!handle) throw new Error("Usage: node --experimental-strip-types scripts/verify-onboarding-ui.ts /path/to/fixture/ui.json");
-const ui = (verb: string, ...args: string[]) => runControlDusk(["ui", verb, "--ui", handle, ...args]) as Promise<Record<string, any>>;
+const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", handle, ...args]) as Promise<Record<string, any>>;
 const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
 const click = async (name: string) => {
   // Let the 320ms spotlight transition land before sending a real pointer
@@ -31,7 +31,7 @@ const poll = async (read: () => Promise<unknown>, expected: unknown, label: stri
   assert.deepEqual(result, expected, label);
 };
 const textVisible = (text: string) => poll(async () => (await snapshot()).includes(text), true, text);
-const evidence = resolve(".dusk-scratch/verify-evidence/onboarding");
+const evidence = resolve(".tako-scratch/verify-evidence/onboarding");
 mkdirSync(evidence, { recursive: true });
 const screenshot = (name: string) => ui("screenshot", "--out", resolve(evidence, `${name}.png`));
 const holdConfigWrite = () => evaluate(`(() => {
@@ -52,10 +52,10 @@ const holdConfigWrite = () => evaluate(`(() => {
 // suppression; only this fixture browser's localStorage is cleared. The name
 // is the one the person already gave (the welcome no longer asks for it).
 await evaluate("fetch('/api/config', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({profile:{name:'Onboarding fixture'}})}).then(r => r.ok)");
-// The standard fixture has Dusk met already (no first-launch card); a new install's has met nobody yet.
+// The standard fixture has Tako met already (no first-launch card); a new install's has met nobody yet.
 await evaluate("fetch('/api/bots').then(r => r.json()).then(data => Promise.all(data.bots.filter(bot => bot.defaultBot).map(bot => fetch('/api/bots/' + bot.id, {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({welcomed:false})}).then(r => r.ok)))).then(oks => oks.length > 0 && oks.every(Boolean))");
 // A new install opens in Simple mode; this page's own writes after the clear would otherwise read as an earlier run.
-await evaluate("localStorage.clear(); sessionStorage.clear(); localStorage.setItem('dusk-advanced-mode', '0'); setTimeout(() => { location.search = '?onboarding=1'; }, 0); true");
+await evaluate("localStorage.clear(); sessionStorage.clear(); localStorage.setItem('tako-advanced-mode', '0'); setTimeout(() => { location.search = '?onboarding=1'; }, 0); true");
 await textVisible("Wah! Meet Tako");
 await evaluate("document.documentElement.dataset.reducedMotion = 'true'; true");
 await screenshot("welcome");
@@ -85,7 +85,7 @@ await poll(() => evaluate("document.querySelectorAll('[data-welcome]').length"),
 // The welcome lands in the chat with the Chief (the server's first bot): its first messages, no AI asked.
 const first = await evaluate("fetch('/api/bots').then(r => r.json()).then(data => data.bots.find(bot => bot.chiefOfStaff && !bot.hidden))");
 assert.ok(first?.name, "the Chief");
-await poll(() => evaluate(`fetch('/api/bots').then(r => r.json()).then(data => data.bots.find(bot => bot.id === ${JSON.stringify(first.id)}).welcomed)`), true, "Dusk is introduced, so its old first-launch card never comes");
+await poll(() => evaluate(`fetch('/api/bots').then(r => r.json()).then(data => data.bots.find(bot => bot.id === ${JSON.stringify(first.id)}).welcomed)`), true, "Tako is introduced, so its old first-launch card never comes");
 const composer = `Message ${first.name}`;
 await textVisible(composer);
 await textVisible(`Hey! I'm ${first.name}. I'm new here.`);
@@ -104,7 +104,7 @@ assert.notEqual(selected?.snapshot.authenticated, false, "starter uses a connect
 assert.equal(starter.modelSelection.model, selected.models.default);
 // The failed save left the server's record empty: a browser without this one's local mark shows the welcome again,
 // and this time it is saved.
-await evaluate("localStorage.removeItem('dusk-email-gate'); setTimeout(() => location.reload(), 0); true");
+await evaluate("localStorage.removeItem('tako-email-gate'); setTimeout(() => location.reload(), 0); true");
 await textVisible("Wah! Meet Tako");
 await click("Get started");
 await textVisible("Connect an AI");

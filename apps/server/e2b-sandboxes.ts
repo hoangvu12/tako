@@ -8,10 +8,10 @@ import { createE2bApi, E2B_API_URL, E2bApiError, sandboxAddress, type E2bApi, ty
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 import { sshConfigPath } from "./vps-ssh.ts";
 
-export const E2B_TEMPLATE = "dusk-desktop";
+export const E2B_TEMPLATE = "tako-desktop";
 export const SSH_BRIDGE_PORT = 8081;
 const SANDBOX_USER = "user";
-const SANDBOX_TAG = { dusk: "bot-desktop" };
+const SANDBOX_TAG = { tako: "bot-desktop" };
 const IDLE_PAUSE_MS = 15 * 60_000;
 // E2B Hobby ends a run after one hour and loses it unless paused first.
 const RUN_PAUSE_MS = 55 * 60_000;
@@ -83,7 +83,7 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
     e2b.uploadFile(sandbox, `/home/${SANDBOX_USER}/.ssh/authorized_keys`, SANDBOX_USER, await ensureKey(botDir(botId)));
 
   async function adopt(e2b: E2bApi, botId: string): Promise<{ sandbox: E2bSandbox; record: SandboxRecord } | null> {
-    const [sandboxId] = await e2b.list({ ...SANDBOX_TAG, duskBot: botHash(botId), ...options.tags }).catch((error: unknown) => {
+    const [sandboxId] = await e2b.list({ ...SANDBOX_TAG, takoBot: botHash(botId), ...options.tags }).catch((error: unknown) => {
       throw new Error(keyRefused(error) ? KEY_REFUSED : `E2B could not list this bot's sandboxes: ${apiMessage(error)}`, { cause: error });
     });
     if (!sandboxId) return null;
@@ -104,7 +104,7 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
         timeout: E2B_TIMEOUT_SECONDS,
         autoPause: true,
         network: { allowPublicTraffic: false },
-        metadata: { ...SANDBOX_TAG, duskBot: botHash(botId), ...options.tags },
+        metadata: { ...SANDBOX_TAG, takoBot: botHash(botId), ...options.tags },
       });
     } catch (error) {
       const message = createRefusal(error);
@@ -273,7 +273,7 @@ async function ensureKey(botDir: string): Promise<string> {
   try { return readFileSync(`${keyPath}.pub`, "utf8"); }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   mkdirSync(botDir, { recursive: true, mode: 0o700 });
-  await execFileAsync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", "dusk-e2b", "-f", keyPath], { timeout: 30_000 });
+  await execFileAsync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", "tako-e2b", "-f", keyPath], { timeout: 30_000 });
   return readFileSync(`${keyPath}.pub`, "utf8");
 }
 

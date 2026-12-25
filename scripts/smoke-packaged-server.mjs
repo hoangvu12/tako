@@ -51,16 +51,16 @@ async function freePorts(count) {
   }
 }
 
-const staging = mkdtempSync(join(tmpdir(), "dusk-smoke-"));
-const home = mkdtempSync(join(tmpdir(), "dusk-smoke-home-"));
+const staging = mkdtempSync(join(tmpdir(), "tako-smoke-"));
+const home = mkdtempSync(join(tmpdir(), "tako-smoke-home-"));
 const [port, webhookPort] = await freePorts(2);
 
-// DUSK_SMOKE_DIST lets the release workflow aim this at a packaged app's
+// TAKO_SMOKE_DIST lets the release workflow aim this at a packaged app's
 // Resources/server tree instead of the repo build.
 try {
   // A desktop install can live beneath a user's CommonJS package scope.
   writeFileSync(join(staging, "package.json"), '{"type":"commonjs"}\n');
-  cpSync(process.env.DUSK_SMOKE_DIST ?? join(root, "dist-server"), join(staging, "server"), { recursive: true });
+  cpSync(process.env.TAKO_SMOKE_DIST ?? join(root, "dist-server"), join(staging, "server"), { recursive: true });
   if (browserBundle) cpSync(resolve(browserBundle), join(staging, "browser-engine"), { recursive: true });
 } catch (error) {
   for (const directory of [staging, home]) rmSync(directory, { recursive: true, force: true });
@@ -71,7 +71,7 @@ const pathWithoutEngines = (path) => path.split(delimiter).filter((folder) => fo
   ["", ".exe", ".cmd"].some((ext) => existsSync(join(folder, name + ext))))).join(delimiter);
 const fixtureEnv = {
   ...(process.env.PATH ? { PATH: pathWithoutEngines(process.env.PATH) } : {}),
-  DUSK_TEST_SEALED_PATH: "1",
+  TAKO_TEST_SEALED_PATH: "1",
   ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
   HOME: home,
   USERPROFILE: home,
@@ -80,11 +80,11 @@ const fixtureEnv = {
   XDG_CONFIG_HOME: join(home, ".config"),
   XDG_CACHE_HOME: join(home, ".cache"),
   XDG_DATA_HOME: join(home, ".local", "share"),
-  DUSK_DATA_DIR: join(home, ".duskbot"),
-  DUSK_PORT: String(port),
-  DUSK_WEBHOOK_PORT: String(webhookPort),
+  TAKO_DATA_DIR: join(home, ".tako"),
+  TAKO_PORT: String(port),
+  TAKO_WEBHOOK_PORT: String(webhookPort),
   ...(browserBundle ? {
-    DUSK_RESOURCES_PATH: staging,
+    TAKO_RESOURCES_PATH: staging,
     // A global engine on the developer's PATH must not make this test pass.
     PATH: process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32") : "/usr/bin:/bin",
   } : {}),
@@ -131,7 +131,7 @@ while (Date.now() < deadline) {
 let versionReport = null;
 if (listening) {
   try {
-    versionReport = (await (await fetch(`http://127.0.0.1:${port}/.well-known/duskbot/environment`, { signal: AbortSignal.timeout(5_000) })).json()).version;
+    versionReport = (await (await fetch(`http://127.0.0.1:${port}/.well-known/tako/environment`, { signal: AbortSignal.timeout(5_000) })).json()).version;
   } catch (error) { versionReport = String(error); }
 }
 
@@ -188,7 +188,7 @@ writeFileSync(documentProbe, [
   'worker.on("message", reply => { if (reply.ready) return; console.log(JSON.stringify(reply)); clearTimeout(timer); void worker.terminate(); });',
   'worker.once("error", error => { clearTimeout(timer); console.error(error.message); process.exitCode = 1; });',
 ].join("\n"));
-const workerRuntime = process.env.DUSK_SMOKE_PDF_RUNTIME ?? process.execPath;
+const workerRuntime = process.env.TAKO_SMOKE_PDF_RUNTIME ?? process.execPath;
 const workerEnv = { ...fixtureEnv, ELECTRON_RUN_AS_NODE: "1" };
 async function packagedText(worker, path) {
   try {
@@ -280,8 +280,8 @@ if (listening) {
 let headlessReport = null;
 if (listening) {
   const runCli = (args) => new Promise((resolve) => {
-    const cli = spawn(process.execPath, [join(staging, "server", "duskbot.js"), ...args], {
-      cwd: staging, env: { ...fixtureEnv, DUSK_URL: `http://127.0.0.1:${port}` }, stdio: ["ignore", "pipe", "pipe"],
+    const cli = spawn(process.execPath, [join(staging, "server", "tako.js"), ...args], {
+      cwd: staging, env: { ...fixtureEnv, TAKO_URL: `http://127.0.0.1:${port}` }, stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
     let stderr = "";
@@ -311,12 +311,12 @@ if (listening) {
     });
     assert.equal(response.status, 200, "Packaged backup worker did not export successfully");
     const archive = await response.json();
-    assert.equal(archive.summary.format, "dusk.workspace-backup");
+    assert.equal(archive.summary.format, "tako.workspace-backup");
     const download = await fetch(`http://127.0.0.1:${port}/api/workspace-backup/download/${archive.id}`);
     assert.equal(download.status, 200);
     const bytes = Buffer.from(await download.arrayBuffer());
     assert.equal(bytes.length, archive.bytes);
-    assert.equal(bytes.subarray(0, 17).toString(), "DUSK-WORKSPACE-1\n");
+    assert.equal(bytes.subarray(0, 17).toString(), "TAKO-WORKSPACE-1\n");
     backupReport = { ok: true, bytes: bytes.length };
   } catch (error) { backupReport = { error: String(error) }; }
 }
@@ -326,11 +326,11 @@ if (listening) {
 // cache on the data volume, and SIGTERM must end both with a clean exit.
 let launcherReport = null;
 if (listening && process.platform !== "win32") {
-  const launcherHome = mkdtempSync(join(tmpdir(), "dusk-smoke-launcher-"));
+  const launcherHome = mkdtempSync(join(tmpdir(), "tako-smoke-launcher-"));
   const [launcherPort, launcherWebhookPort] = await freePorts(2);
   const launcher = spawn(process.execPath, [join(staging, "server", "server-launcher.js")], {
     cwd: staging,
-    env: { ...fixtureEnv, HOME: launcherHome, USERPROFILE: launcherHome, DUSK_DATA_DIR: join(launcherHome, ".duskbot"), DUSK_PORT: String(launcherPort), DUSK_WEBHOOK_PORT: String(launcherWebhookPort) },
+    env: { ...fixtureEnv, HOME: launcherHome, USERPROFILE: launcherHome, TAKO_DATA_DIR: join(launcherHome, ".tako"), TAKO_PORT: String(launcherPort), TAKO_WEBHOOK_PORT: String(launcherWebhookPort) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let launcherOutput = "";
@@ -348,7 +348,7 @@ if (listening && process.platform !== "win32") {
       if (serverPid === null) await new Promise((resolve) => setTimeout(resolve, 300));
     }
     // The bootstrap writes the cache about 10 s after the server starts.
-    const launcherCache = join(launcherHome, ".duskbot", "cache", "node-compile");
+    const launcherCache = join(launcherHome, ".tako", "cache", "node-compile");
     let cached = false;
     for (const written = Date.now() + 30_000; serverPid !== null && !cached && Date.now() < written && launcher.exitCode === null;) {
       try { cached = readdirSync(launcherCache).some((name) => /^v\d+\.\d+\.\d+-/.test(name)); } catch { /* not yet */ }
@@ -374,7 +374,7 @@ if (listening && process.platform !== "win32") {
 // while it runs (Windows has no SIGTERM, so a kill skips the exit-time write).
 let desktopEntryReport = null;
 if (listening) {
-  const entryHome = mkdtempSync(join(tmpdir(), "dusk-smoke-entry-"));
+  const entryHome = mkdtempSync(join(tmpdir(), "tako-smoke-entry-"));
   const cacheDir = join(entryHome, "server-compile-cache");
   const cacheEntries = () => {
     try {
@@ -388,8 +388,8 @@ if (listening) {
       const [entryPort, entryWebhookPort] = await freePorts(2);
       const entry = spawn(process.execPath, [join(staging, "server", "desktop-entry.mjs")], {
         cwd: staging,
-        env: { ...fixtureEnv, HOME: entryHome, USERPROFILE: entryHome, DUSK_DATA_DIR: join(entryHome, ".duskbot"),
-          DUSK_PORT: String(entryPort), DUSK_WEBHOOK_PORT: String(entryWebhookPort), DUSK_SERVER_COMPILE_CACHE: cacheDir },
+        env: { ...fixtureEnv, HOME: entryHome, USERPROFILE: entryHome, TAKO_DATA_DIR: join(entryHome, ".tako"),
+          TAKO_PORT: String(entryPort), TAKO_WEBHOOK_PORT: String(entryWebhookPort), TAKO_SERVER_COMPILE_CACHE: cacheDir },
         stdio: ["ignore", "pipe", "pipe"],
       });
       let entryOutput = "";
@@ -446,7 +446,7 @@ if (!listening) {
 }
 
 const repoVersion = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
-if (!process.env.DUSK_SMOKE_DIST && versionReport !== repoVersion) {
+if (!process.env.TAKO_SMOKE_DIST && versionReport !== repoVersion) {
   console.error(`The packaged server reports version ${JSON.stringify(versionReport)}, not ${repoVersion}.`);
   process.exit(1);
 }
@@ -492,7 +492,7 @@ if (
   mcpReport.error ||
   mcpReport.exit?.timeout ||
   mcpReport.exit?.code !== 0 ||
-  mcpReport.responses?.find((response) => response.id === 1)?.result?.serverInfo?.name !== "duskbot-mcp" ||
+  mcpReport.responses?.find((response) => response.id === 1)?.result?.serverInfo?.name !== "tako-mcp" ||
   mcpReport.responses?.find((response) => response.id === 2)?.result?.structuredContent?.status !== "connected" ||
   JSON.stringify(mcpReport.responses?.find((response) => response.id === 3)?.result) !== "{}"
 ) {
@@ -504,7 +504,7 @@ if (
 if (!headlessReport || headlessReport.error || headlessReport.doctor.body?.server?.capabilities?.jobs !== true ||
   headlessReport.bots.code !== 0 || !Array.isArray(headlessReport.bots.body?.bots) ||
   headlessReport.vps.code !== 0 || !headlessReport.vps.help) {
-  console.error("the packaged duskbot command's headless verbs failed:");
+  console.error("the packaged tako command's headless verbs failed:");
   console.error(JSON.stringify(headlessReport, null, 2));
   process.exit(1);
 }

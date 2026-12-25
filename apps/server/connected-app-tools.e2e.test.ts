@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { recordsBody } from "./records-block.ts";
 import { startFakeApps } from "./testing/fake-apps.ts";
 import { connectMcp, type McpMount } from "./testing/mounted-mcp.ts";
@@ -26,10 +26,10 @@ const acpBridge = (entry: { command: string; args: string[]; env: Array<{ name: 
 it("a bot given Gmail by its app switch reaches gmail.search_emails by name on Claude and on an ACP engine alike", async () => {
   const apps = await startFakeApps();
   apps.answer = () => [{ id: "m-ada", threadId: "t-ada", subject: "Q3 numbers", from: "Ada <ada@example.test>", body: "Here they are" }];
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-app-tools-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-app-tools-"));
   const gate = join(scratch, "finish");
   const fixture = await launchVerificationServer({
-    ...process.env, DUSK_APP_CATALOG_DIR: apps.catalogDir,
+    ...process.env, TAKO_APP_CATALOG_DIR: apps.catalogDir,
     FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_ACP_HANG_ON: "Find Ada's mail again",
   }, undefined, undefined, undefined, undefined, ["cline"]);
   const api = async (method: string, path: string, body?: unknown, expected = 200) => {

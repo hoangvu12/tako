@@ -187,7 +187,7 @@ it("does not offer a message the person stopped before any reply again on Codex"
   const next = f.turns().at(-1);
   expect(next.resumedThread).toBeTruthy();
   expect(f.prompt(next)).not.toContain("CODEX_STOPPED_ASK");
-}, { codex: {}, env: { DUSK_CODEX_WARM: "0" } }), hostTimeout(90_000));
+}, { codex: {}, env: { TAKO_CODEX_WARM: "0" } }), hostTimeout(90_000));
 
 it("offers a steered message again when the turn fails before the provider used it", () => fixture(async (f) => {
   f.plan[f.chief.id] = { turns: [{ reply: "Noted." }, { progress: "Looking into it", gateFile: f.gate("turn"), fail: true }, { reply: "Covered" }] };
@@ -221,7 +221,7 @@ it("does not offer a steered message again after the person stops the turn it we
 }), hostTimeout(60_000));
 
 it("does not offer a message again that the person steered out of the queue into a turn they then stopped", () => {
-  const refuseLiveSteers = join(tmpdir(), `dusk-queue-steer-${process.pid}-${Date.now()}.gate`);
+  const refuseLiveSteers = join(tmpdir(), `tako-queue-steer-${process.pid}-${Date.now()}.gate`);
   writeFileSync(refuseLiveSteers, "refuse live steers until the queue is lifted");
   return fixture(async (f) => {
     await f.useModel("codex");

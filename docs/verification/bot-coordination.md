@@ -59,11 +59,11 @@ All of them start servers of their own with a fake AI.
 
 ```sh
 # jobs on one computer, on two linked ones, and with subagents
-DUSK_VITEST_E2E=all pnpm exec vp test run apps/server/bot-jobs.e2e.test.ts apps/server/bot-jobs-elsewhere.e2e.test.ts apps/server/job-subagents.e2e.test.ts
+TAKO_VITEST_E2E=all pnpm exec vp test run apps/server/bot-jobs.e2e.test.ts apps/server/bot-jobs-elsewhere.e2e.test.ts apps/server/job-subagents.e2e.test.ts
 # a chief of staff's long job: step caps, approvals, restarts, two jobs for one bot
-DUSK_VITEST_E2E=all pnpm exec vp test run apps/server/long-running-chief.e2e.test.ts
+TAKO_VITEST_E2E=all pnpm exec vp test run apps/server/long-running-chief.e2e.test.ts
 # who may reach whom, approvals, stop, routines, other engines
-DUSK_VITEST_E2E=all pnpm exec vp test run apps/server/peer-allowlist.e2e.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/remembered-stop.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/comms.test.ts
+TAKO_VITEST_E2E=all pnpm exec vp test run apps/server/peer-allowlist.e2e.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/remembered-stop.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/comms.test.ts
 # the job record and what the bots are told
 pnpm exec vp test run apps/server/runtime/ apps/server/runtime-coordinator.test.ts apps/server/drivers/agents-proxy.test.ts apps/server/drivers/agents-catalog-wire.test.ts
 ```

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { DevicesView } from "../../packages/shared/device-link.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-claude-cli.ts");
@@ -51,7 +51,7 @@ const SPLIT = "Split the release check three ways.";
 async function helperTurn(calls: Array<{ tool: string; arguments: Record<string, unknown> }>): Promise<string[]> {
   const tools = join(scratch, "tools.json"), results = join(scratch, "results.jsonl");
   writeFileSync(tools, JSON.stringify(calls.map((call) => ({ server: "agents", name: call.tool, input: call.arguments, for: SPLIT }))));
-  await runControlDusk(["send", "--bot", helper.id, "--task", helper.threadId, "--text", SPLIT, "--url", desktopD.url]);
+  await runControlTako(["send", "--bot", helper.id, "--task", helper.threadId, "--text", SPLIT, "--url", desktopD.url]);
   await expect.poll(() => existsSync(results) ? readFileSync(results, "utf8").split("\n").filter(Boolean).length : 0, { timeout: 60_000 }).toBeGreaterThanOrEqual(calls.length);
   writeFileSync(tools, "[]");
   return readFileSync(results, "utf8").split("\n").filter(Boolean)
@@ -60,7 +60,7 @@ async function helperTurn(calls: Array<{ tool: string; arguments: Record<string,
 }
 
 beforeAll(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-child-threads-"));
+  scratch = mkdtempSync(join(tmpdir(), "tako-child-threads-"));
   writeFileSync(join(scratch, "tools.json"), "[]");
   linked = await launchLinkedServers(["desktop-d", "server-a"]);
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];

@@ -123,7 +123,7 @@ async function dragFolder(page: HeadlessPage, name: string, toY: (from: number) 
 
 async function main() {
   if (shotsDir) mkdirSync(shotsDir, { recursive: true });
-  const fixture = start(["--experimental-strip-types", "scripts/control-dusk.ts", "launch"]);
+  const fixture = start(["--experimental-strip-types", "scripts/control-tako.ts", "launch"]);
   const harness = (await printed(fixture, /"url":\s*"(http:\/\/127\.0\.0\.1:(\d+))"/, "the fixture"))[1]!;
   const harnessPort = new URL(harness).port;
   console.log(`fixture ${harness}`);
@@ -144,11 +144,11 @@ async function main() {
   check("fixture bots in three folders", await sectionOf(ids.Rivet!) === "Ops");
 
   const desktopPort = await freePort(), phonePort = await freePort();
-  const desktopServer = start(["node_modules/vite-plus/bin/vp", "dev"], { DUSK_PORT: harnessPort, DUSK_UI_PORT: String(desktopPort) });
-  const phoneServer = start(["node_modules/vite-plus/bin/vp", "dev", "--config", "apps/mobile/vite.config.ts"], { DUSK_PORT: harnessPort, DUSK_MOBILE_PORT: String(phonePort) });
+  const desktopServer = start(["node_modules/vite-plus/bin/vp", "dev"], { TAKO_PORT: harnessPort, TAKO_UI_PORT: String(desktopPort) });
+  const phoneServer = start(["node_modules/vite-plus/bin/vp", "dev", "--config", "apps/mobile/vite.config.ts"], { TAKO_PORT: harnessPort, TAKO_MOBILE_PORT: String(phonePort) });
   await Promise.all([printed(desktopServer, /ready in/, "the desktop page server"), printed(phoneServer, /ready in/, "the phone page server")]);
 
-  const profiles = [mkdtempSync(join(tmpdir(), "dusk-organize-desktop-")), mkdtempSync(join(tmpdir(), "dusk-organize-phone-"))];
+  const profiles = [mkdtempSync(join(tmpdir(), "tako-organize-desktop-")), mkdtempSync(join(tmpdir(), "tako-organize-phone-"))];
   cleanups.push(() => { for (const dir of profiles) rmSync(dir, { recursive: true, force: true }); });
   const desktop = await openHeadlessChrome(profiles[0]!);
   const phone = await openHeadlessChrome(profiles[1]!);
@@ -206,7 +206,7 @@ async function main() {
   await dragFolder(phone, last, async () => (await rectOf(phone, `document.querySelector('[data-home-folder=${JSON.stringify(start0[0])}]')`))!.top + 8, "phone-folder-lifted");
   const expected = [last, ...start0.slice(0, -1)];
   check("the phone shows the new folder order", await waitFor(async () => same(await phoneFolders(phone), expected), 5000), (await phoneFolders(phone)).join(", "));
-  check("the order reaches the server", await waitFor(async () => JSON.parse(await uiPref("duskbot.sidebarSectionOrder.simple.v1") ?? "[]").filter((id: string) => id.startsWith("section:")).map((id: string) => id.slice("section:".length)).join() === expected.join(), 10_000));
+  check("the order reaches the server", await waitFor(async () => JSON.parse(await uiPref("tako.sidebarSectionOrder.simple.v1") ?? "[]").filter((id: string) => id.startsWith("section:")).map((id: string) => id.slice("section:".length)).join() === expected.join(), 10_000));
   check("the desktop shows it without a reload", await waitFor(async () => same(await desktopFolders(desktop, expected), expected), 15_000), (await desktopFolders(desktop, expected)).join(", "));
   await phone.evaluate(`[...document.querySelectorAll("[data-home-reorder] button")].find((el) => el.innerText.trim() === "Done")?.click()`);
   await shot(phone, "phone-reordered");

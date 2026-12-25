@@ -1,5 +1,5 @@
 // An Antigravity sign-in is one file the official CLI owns (antigravity-oauth-token). The CLI rewrites it when it renews
-// the Google access token, and other processes of the same profile (model discovery, a turn, sign-out) share it. dusk bot
+// the Google access token, and other processes of the same profile (model discovery, a turn, sign-out) share it. Tako
 // keeps a second copy of the last file that held a refresh token and puts it back if the file is lost or left without
 // one, so an interrupted rewrite or a stray removal never turns into "signed out".
 import { chmod, readFile, rm, stat } from "node:fs/promises";

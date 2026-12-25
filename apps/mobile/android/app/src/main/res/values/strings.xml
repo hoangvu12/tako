@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Tako</string>
     <string name="title_activity_main">Tako</string>
-    <string name="package_name">bot.dusk.mobile.nightly</string>
-    <string name="custom_url_scheme">bot.dusk.mobile.nightly</string>
+    <string name="package_name">io.github.hoangvu12.tako.mobile</string>
+    <string name="custom_url_scheme">io.github.hoangvu12.tako.mobile</string>
     <string name="notification_channel_messages">Messages</string>
     <string name="notification_new_message">New message</string>
     <string name="notification_you">You</string>

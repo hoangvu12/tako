@@ -17,7 +17,7 @@ const RETURN_ORIGIN = "https://secrets.activepieces.com";
 export const SIGN_IN_MS = 15 * 60_000;
 const CHECK_MS = 2_500;
 const RETURN_GRACE_MS = 4_000;
-const KEPT = "dusk.appSignIn";
+const KEPT = "tako.appSignIn";
 
 export interface AppSignInRequest {
   app: string;
@@ -63,7 +63,7 @@ const place = (): "desktop" | "phone" | "browser" => opensPagesExternally() ? "d
 const opensOneButtonPage = (device: string) => place() === "desktop" && device === THIS_DEVICE;
 const takesCodeItself = (device: string) => place() === "browser" || opensOneButtonPage(device);
 
-const openWindow = (url: string) => window.open(url, "dusk-app-sign-in", "popup,width=520,height=720");
+const openWindow = (url: string) => window.open(url, "tako-app-sign-in", "popup,width=520,height=720");
 
 function addressToOpen(start: Attempt, page: "one-button" | "provider"): string | null {
   if (page === "provider" || !opensOneButtonPage(start.device)) return mcpSignInLink(start.url);

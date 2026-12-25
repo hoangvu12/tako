@@ -10,7 +10,7 @@ import { FormDialog, FormField, NoteRow, SelectRow, SwitchRow } from "./ListRows
 import { SettingsGroup, SIMPLE_CARD } from "./SettingsPrimitives";
 import { textAreaCls } from "./ui/GrokDialog";
 
-const NEW_DEVICE_THREAD_EVENT = "dusk:new-device-thread";
+const NEW_DEVICE_THREAD_EVENT = "tako:new-device-thread";
 
 function useDevices(path: string): WireDevice[] {
   const [devices, setDevices] = useState<WireDevice[]>([]);

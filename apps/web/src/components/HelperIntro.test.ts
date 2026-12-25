@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Dusk's first messages: one message, a starter card of three first jobs and the person's own words, and chips for only
+// Tako's first messages: one message, a starter card of three first jobs and the person's own words, and chips for only
 // what is still missing.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -49,10 +49,10 @@ const { SIMPLE_BOT_BUBBLE } = await import("./chat-bubble");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const claude = (ready: boolean): InstanceInfo => ({ instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude",
   snapshot: { state: ready ? "available" : "unavailable", authenticated: ready }, models: { default: "m", options: [] } });
-const maus = (extra: Partial<Bot> = {}): Bot => ({ id: "maus", threadId: "t", name: "Dusk", title: "", description: "", notifications: true,
+const milo = (extra: Partial<Bot> = {}): Bot => ({ id: "milo", threadId: "t", name: "Tako", title: "", description: "", notifications: true,
   color: "chrome", unread: false, modelSelection: { instanceId: "claude", model: "m" }, messages: [], defaultBot: {}, chiefOfStaff: true, ...extra });
-const intro: Message = { id: "intro", role: "bot", kind: "options", at: 1, helperIntro: true, text: "Hey! I'm Dusk. I'm new here.",
-  card: { title: "Hey! I'm Dusk. I'm new here.", subtitle: "", options: ["What are my bots up to?"] } };
+const intro: Message = { id: "intro", role: "bot", kind: "options", at: 1, helperIntro: true, text: "Hey! I'm Tako. I'm new here.",
+  card: { title: "Hey! I'm Tako. I'm new here.", subtitle: "", options: ["What are my bots up to?"] } };
 const saved = (facts: HelperFollowupFacts): Message => ({ id: "f", role: "bot", kind: "text", at: 2, text: "English", helperFollowup: facts });
 
 let host: HTMLDivElement, root: Root;
@@ -61,7 +61,7 @@ const asks = () => [...host.querySelectorAll<HTMLElement>("[data-helper-ask]")].
 const chips = () => [...host.querySelectorAll<HTMLElement>("[data-helper-step]")].map((node) => node.dataset.helperStep);
 const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => {}); };
 const show = async (answered = false, followup?: Message) => {
-  await act(async () => { root.render(createElement(HelperIntro, { botId: "maus", threadId: "t", message: intro, answered, followup })); });
+  await act(async () => { root.render(createElement(HelperIntro, { botId: "milo", threadId: "t", message: intro, answered, followup })); });
   await settle();
 };
 const tick = async (ms: number) => {
@@ -71,7 +71,7 @@ const tick = async (ms: number) => {
 
 beforeEach(() => {
   // these runs offer the phone app; the hidden phone has its own case below
-  vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
+  vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
   setLocale("en");
   f.dispatch.mockReset();
   f.detect.mockReset();
@@ -82,7 +82,7 @@ beforeEach(() => {
   f.saves = true;
   f.bots = 0;
   f.routines = 0;
-  f.state = { connected: true, bots: [maus()], instances: [claude(true)], config: { profile: { name: "" } } };
+  f.state = { connected: true, bots: [milo()], instances: [claude(true)], config: { profile: { name: "" } } };
   stageIntro(null);
   setWelcomingBot(null);
   host = document.createElement("div");
@@ -96,14 +96,14 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-describe("what Dusk says first", () => {
+describe("what Tako says first", () => {
   it("as the Chief: one message, who it is and that it wants one real job, never by the person's name", () => {
-    expect(introLine({ name: "Dusk", chief: true })).toBe("Hi! I'm Dusk. Hand me one real job and I'll get it done.");
-    expect(introLine({ name: "Dusk", chief: true, person: "Ada" })).toBe("Hi! I'm Dusk. Hand me one real job and I'll get it done.");
+    expect(introLine({ name: "Tako", chief: true })).toBe("Hi! I'm Tako. Hand me one real job and I'll get it done.");
+    expect(introLine({ name: "Tako", chief: true, person: "Ada" })).toBe("Hi! I'm Tako. Hand me one real job and I'll get it done.");
   });
 
-  it("keeps a helper's hello and what it does for a Dusk that is not the Chief", () => {
-    expect(introLine({ name: "Dusk", chief: false })).toBe(`${introLines({ name: "Dusk", chief: false })[0]} ${introLines({ name: "Dusk", chief: false })[1]}`);
+  it("keeps a helper's hello and what it does for a Tako that is not the Chief", () => {
+    expect(introLine({ name: "Tako", chief: false })).toBe(`${introLines({ name: "Tako", chief: false })[0]} ${introLines({ name: "Tako", chief: false })[1]}`);
   });
 
   it("a follow-up an older intro wrote never names the AI it thinks with", () => {
@@ -117,7 +117,7 @@ describe("what Dusk says first", () => {
 describe("in the chat (Simple mode)", () => {
   it("says one message as the chat's own bubble, then the starter card, then chips for only what is missing", async () => {
     await show();
-    expect(lines()).toEqual(["Hi! I'm Dusk. Hand me one real job and I'll get it done."]);
+    expect(lines()).toEqual(["Hi! I'm Tako. Hand me one real job and I'll get it done."]);
     const first = host.querySelector<HTMLElement>('[data-helper-line="0"]')!;
     expect(first.dataset.chatBubble, "the chat's own Simple bubble").toBe("simple");
     expect(first.className).toContain(SIMPLE_BOT_BUBBLE);
@@ -139,16 +139,16 @@ describe("in the chat (Simple mode)", () => {
     await show();
     expect(chips()).toEqual([]);
     expect(host.querySelector("[data-helper-start]")).toBeNull();
-    f.state = { ...f.state, connected: true, bots: [maus({ transcriptLoaded: false })] };
+    f.state = { ...f.state, connected: true, bots: [milo({ transcriptLoaded: false })] };
     await show();
     expect(host.querySelector("[data-helper-start]")).toBeNull();
-    f.state = { ...f.state, bots: [maus()] };
+    f.state = { ...f.state, bots: [milo()] };
     await show();
     expect(host.querySelector("[data-helper-start]"), "back under the message once the chat is shown").not.toBeNull();
   });
 
   it("offers no phone while the phone app is hidden", async () => {
-    vi.stubEnv("VITE_DUSK_PHONE_APP", "0");
+    vi.stubEnv("VITE_TAKO_PHONE_APP", "0");
     await show();
     expect(chips()).toEqual(["apps"]);
   });
@@ -202,7 +202,7 @@ describe("in the chat (Simple mode)", () => {
     await show();
     await act(async () => { host.querySelector<HTMLElement>("[data-helper-ask]")!.click(); });
     await act(async () => { await new Promise((done) => requestAnimationFrame(() => done(null))); });
-    expect(f.dispatch).toHaveBeenCalledWith({ type: "answerCard", botId: "maus", threadId: "t", messageId: "intro", answer: "Help me plan my week" });
+    expect(f.dispatch).toHaveBeenCalledWith({ type: "answerCard", botId: "milo", threadId: "t", messageId: "intro", answer: "Help me plan my week" });
     expect(document.activeElement).toBe(field);
     box.remove();
   });
@@ -228,8 +228,8 @@ describe("in the chat (Simple mode)", () => {
     expect(chipAction("phone")).toMatchObject({ type: "toggleAppSettings", section: "companion" });
   });
 
-  it("says nothing while the Chief step still introduces Dusk", async () => {
-    setWelcomingBot("maus");
+  it("says nothing while the Chief step still introduces Tako", async () => {
+    setWelcomingBot("milo");
     await show();
     expect(host.querySelector("[data-helper-intro]")).toBeNull();
   });
@@ -238,7 +238,7 @@ describe("in the chat (Simple mode)", () => {
 describe("as a first run lands in the chat", () => {
   it("arrives part by part: the message, then the starter card and the chips", async () => {
     vi.useFakeTimers();
-    stageIntro("maus");
+    stageIntro("milo");
     await show();
     expect(lines()).toEqual([]);
     await tick(INTRO_TIMING.first);
@@ -251,7 +251,7 @@ describe("as a first run lands in the chat", () => {
 
   it("shows everything at once with reduced motion", async () => {
     f.reduced = true;
-    stageIntro("maus");
+    stageIntro("milo");
     await show();
     expect(lines()).toHaveLength(1);
     expect(asks()).toHaveLength(3);

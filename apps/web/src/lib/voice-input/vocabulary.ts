@@ -9,7 +9,7 @@ export interface VocabTerm {
 
 /** Products people name out loud, left out where the name is also an everyday word (Notion, Slack, Linear). */
 const PRODUCTS = [
-  "dusk bot", "GitHub", "Gmail", "Figma", "Vercel", "Cloudflare", "Product Hunt", "ChatGPT", "OpenAI", "Anthropic",
+  "Tako", "GitHub", "Gmail", "Figma", "Vercel", "Cloudflare", "Product Hunt", "ChatGPT", "OpenAI", "Anthropic",
   "WhatsApp", "YouTube", "LinkedIn", "Dropbox", "HubSpot", "Shopify", "Supabase", "MongoDB", "TypeScript", "JavaScript",
   "Zapier", "Airtable", "Calendly", "Jira", "Trello", "Asana", "PostHog", "Substack", "TikTok", "iCloud", "macOS",
   "iPhone", "Instagram", "Telegram", "Google Docs", "Google Drive", "Google Sheets", "Google Calendar",
@@ -86,7 +86,7 @@ function wordsOf(text: string): Word[] {
 }
 
 /**
- * Mends names in a transcript. Spacing and case always count ("Duskbot", "git hub", "figma"); a near miss only
+ * Mends names in a transcript. Spacing and case always count ("Tako", "git hub", "figma"); a near miss only
  * counts where `known` can say the heard word is not a real word (a spelling slip like "JitHub" or "Sidharth", never
  * "Martin" for a bot called Marvin), so without a dictionary only exact names are touched.
  */
@@ -142,6 +142,6 @@ export function mendTranscript(text: string, terms: readonly VocabTerm[], known?
 
 /** This computer's spelling dictionary, where the desktop app has one. */
 export function deviceKnownWord(): KnownWord | undefined {
-  const knows = globalThis.window?.duskDesktop?.spellingKnows;
+  const knows = globalThis.window?.takoDesktop?.spellingKnows;
   return typeof knows === "function" ? (word) => knows(word) : undefined;
 }

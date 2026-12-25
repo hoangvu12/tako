@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { withDuskTools } from "./browser/offered-tools.ts";
+import { withTakoTools } from "./browser/offered-tools.ts";
 import { DATA_TOOLS } from "./data/tools.ts";
 import bridgedAgents from "./drivers/agents-catalog-goldens/bridged.tools-list.json" with { type: "json" };
 import fullAgents from "./drivers/agents-catalog-goldens/full.tools-list.json" with { type: "json" };
@@ -288,8 +288,8 @@ describe("which turns carry a schema profile", () => {
   });
 });
 
-describe("dusk bot's own tools", () => {
-  const browser = withDuskTools({ tools: [] }) as { tools: Array<{ name: string; inputSchema: unknown }> };
+describe("Tako's own tools", () => {
+  const browser = withTakoTools({ tools: [] }) as { tools: Array<{ name: string; inputSchema: unknown }> };
   const catalogs: Array<[string, ReadonlyArray<{ name: string; inputSchema: unknown }>]> = [
     ["agents (full)", fullAgents.tools], ["agents (bridged)", bridgedAgents.tools], ["browser", browser.tools],
     ["data", DATA_TOOLS],

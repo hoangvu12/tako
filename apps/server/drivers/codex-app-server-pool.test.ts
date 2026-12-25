@@ -76,7 +76,7 @@ describe("Codex app-server pool", () => {
   it("prefers the app-server that has the thread loaded", () => {
     const a = pool.adopt("key", asChild(spawn()));
     const b = pool.adopt("key", asChild(spawn()));
-    b.threads.set("native-1", { duskThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
+    b.threads.set("native-1", { takoThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
     pool.release(a);
     pool.release(b);
     expect(pool.take("key", "native-1")).toBe(b);
@@ -84,7 +84,7 @@ describe("Codex app-server pool", () => {
 
   it("closes another idle app-server that still has the thread loaded, so no turn runs on its older copy", async () => {
     const holder = pool.adopt("old-settings", asChild(spawn()));
-    holder.threads.set("native-1", { duskThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
+    holder.threads.set("native-1", { takoThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
     pool.release(holder);
     expect(pool.take("new-settings", "native-1")).toBeNull();
     await flush();
@@ -94,7 +94,7 @@ describe("Codex app-server pool", () => {
 
   it("retires a busy app-server holding the thread once its turn ends", () => {
     const busy = pool.adopt("key", asChild(spawn()));
-    busy.threads.set("native-1", { duskThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
+    busy.threads.set("native-1", { takoThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
     pool.take("other", "native-1");
     expect(busy.retiring).toBe(true);
     pool.release(busy);
@@ -104,7 +104,7 @@ describe("Codex app-server pool", () => {
   it("a busy app-server holding the thread is asked to let it go, and a new process resumes it only once it did", async () => {
     const child = spawn();
     const busy = pool.adopt("key", asChild(child));
-    busy.threads.set("native-1", { duskThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
+    busy.threads.set("native-1", { takoThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
     expect(pool.take("other", "native-1")).toBeNull();
     let released = false;
     void pool.released("native-1").then(() => { released = true; });
@@ -121,7 +121,7 @@ describe("Codex app-server pool", () => {
   it("a stalled app-server that does not let the thread go in time is stopped, so the next turn can write the conversation", async () => {
     vi.useFakeTimers();
     const busy = pool.adopt("key", asChild(spawn()));
-    busy.threads.set("native-1", { duskThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
+    busy.threads.set("native-1", { takoThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
     pool.take("other", "native-1");
     let released = false;
     void pool.released("native-1").then(() => { released = true; });
@@ -147,8 +147,8 @@ describe("Codex app-server pool", () => {
   it("unloads threads idle past the limit from an app-server other threads keep busy", async () => {
     const child = spawn();
     const server = pool.adopt("key", asChild(child));
-    server.threads.set("stale", { duskThreadId: "t", contract: "c", approval: {}, lastUsed: clock - CODEX_IDLE_MS - 1 });
-    server.threads.set("fresh", { duskThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
+    server.threads.set("stale", { takoThreadId: "t", contract: "c", approval: {}, lastUsed: clock - CODEX_IDLE_MS - 1 });
+    server.threads.set("fresh", { takoThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
     pool.release(server);
     await flush();
     expect(child.written).toEqual([{ jsonrpc: "2.0", id: 1, method: "thread/unsubscribe", params: { threadId: "stale" } }]);
@@ -206,6 +206,6 @@ describe("Codex warm launch key and idle time", () => {
 
   it("keeps an idle app-server five minutes unless the person configured another time", () => {
     expect(codexIdleMs({})).toBeLessThanOrEqual(CODEX_IDLE_MS);
-    expect(codexIdleMs({ DUSK_CODEX_SESSION_IDLE_MS: "900000" })).toBe(900_000);
+    expect(codexIdleMs({ TAKO_CODEX_SESSION_IDLE_MS: "900000" })).toBe(900_000);
   });
 });

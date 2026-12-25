@@ -9,7 +9,7 @@ import { appendUsage } from "./usage-ledger.ts";
 
 const OWN_ONLY = { [OWN_ONLY_HEADER]: "1" };
 const POLL = { timeout: 60_000, interval: 250 };
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 let linked: LinkedServers;
 let home: LinkedServer;
@@ -41,16 +41,16 @@ const told = async () => ((await ok(home, "GET", "/api/notifications")).notifica
 const moveState = async () => (await ok(serverA, "GET", `/api/device-moves/${old.id}`)).move?.state;
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
-  linked = await launchLinkedServers(["home", "server-a", "laptop-c"], { scripted: true, wires: true, env: { DUSK_TEST_MOVE_UNANSWERED_MS: "5000" } });
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
+  linked = await launchLinkedServers(["home", "server-a", "laptop-c"], { scripted: true, wires: true, env: { TAKO_TEST_MOVE_UNANSWERED_MS: "5000" } });
   [home, serverA, laptopC] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   [[main], [old]] = await Promise.all([mainBots(home), mainBots(serverA)]) as [[typeof main], [typeof old]];
 }, 120_000);
 
 afterAll(async () => {
   await linked?.close();
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 const GARDEN_RULES = {

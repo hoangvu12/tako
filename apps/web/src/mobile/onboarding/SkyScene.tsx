@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { MausAvatar, type MausAvatarHandle } from "@/components/Avatar";
-import type { MausColor } from "@/lib/mascot";
+import { TakoAvatar, type TakoAvatarHandle } from "@/components/Avatar";
+import type { TakoColor } from "@/lib/mascot";
 import { haptic } from "../haptics";
 import { spring } from "../motion";
 import "./onboarding.css";
@@ -16,14 +16,14 @@ export function useScreen(): { w: number; h: number } {
   return size;
 }
 
-function TrioMascot({ color, size, raise, delay }: { color: MausColor; size: number; raise: number; delay: number }) {
-  const ref = useRef<MausAvatarHandle>(null);
+function TrioMascot({ color, size, raise, delay }: { color: TakoColor; size: number; raise: number; delay: number }) {
+  const ref = useRef<TakoAvatarHandle>(null);
   return (
     <motion.button type="button" tabIndex={-1} aria-hidden className="relative touch-manipulation"
       style={{ marginBottom: raise }} whileTap={{ scale: 1.1, transition: spring.lively }}
       onPointerDown={() => { haptic("tap"); ref.current?.react?.("tap"); }}>
-      <span className="dusk-float block" style={{ animationDuration: "6.4s", animationDelay: `${delay}s` }}>
-        <MausAvatar ref={ref} color={color} size={size} state="idle" label="" />
+      <span className="tako-float block" style={{ animationDuration: "6.4s", animationDelay: `${delay}s` }}>
+        <TakoAvatar ref={ref} color={color} size={size} state="idle" label="" />
       </span>
     </motion.button>
   );

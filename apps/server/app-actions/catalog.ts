@@ -21,7 +21,7 @@ export interface CatalogApp extends AppListing {
 
 export interface Catalog { apps: CatalogApp[]; actions: Record<string, AppActionListing[]>; events: Record<string, AppEventListing[]> }
 
-const read = (name: string): unknown => JSON.parse(readFileSync(join(process.env.DUSK_APP_CATALOG_DIR ?? join(SERVER_ROOT, "app-actions", "catalog"), name), "utf8"));
+const read = (name: string): unknown => JSON.parse(readFileSync(join(process.env.TAKO_APP_CATALOG_DIR ?? join(SERVER_ROOT, "app-actions", "catalog"), name), "utf8"));
 
 let kept: Catalog | null = null;
 export function builtInCatalog(): Catalog {

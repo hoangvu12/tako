@@ -59,10 +59,10 @@ struct MediaPickerLabels {
 
 final class MediaPickerLibraryCache: NSObject, PHPhotoLibraryChangeObserver {
     static let shared = MediaPickerLibraryCache()
-    static let didUpdateNotification = Notification.Name("bot.dusk.mobile.mediaPickerLibraryUpdated")
+    static let didUpdateNotification = Notification.Name("io.github.hoangvu12.tako.mobile.mediaPickerLibraryUpdated")
 
     let imageManager = PHCachingImageManager()
-    private let queue = DispatchQueue(label: "bot.dusk.mobile.media-picker-photos", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "io.github.hoangvu12.tako.mobile.media-picker-photos", qos: .userInitiated)
     private let lock = NSLock()
     private var cachedResult: PHFetchResult<PHAsset>?
     private var observing = false
@@ -230,7 +230,7 @@ final class MediaPickerSheetViewController: UIViewController {
     private var isDraggingSheet = false
     private var dragStartOffset: CGFloat = 0
 
-    private let sessionQueue = DispatchQueue(label: "bot.dusk.mobile.media-picker-camera")
+    private let sessionQueue = DispatchQueue(label: "io.github.hoangvu12.tako.mobile.media-picker-camera")
     private let captureSession = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
     private var videoInput: AVCaptureDeviceInput?

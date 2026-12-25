@@ -13,7 +13,7 @@ import { RELEASES_PAGE } from "../../../../packages/shared/release-notes";
 
 /** this app's own updater, wherever main gives this page one (apps/desktop/preload.cjs) */
 function ownBridge() {
-  return window.duskDesktop?.appUpdate;
+  return window.takoDesktop?.appUpdate;
 }
 
 function restartInto(bridge: AppUpdateBridge, setRestarting: (on: boolean) => void) {

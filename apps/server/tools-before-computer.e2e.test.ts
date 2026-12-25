@@ -44,7 +44,7 @@ const results = () => existsSync(resultsFile) ? readFileSync(resultsFile, "utf8"
 const resultText = (entry: any) => (Array.isArray(entry.content) ? entry.content.map((part: any) => part.text ?? "").join("") : String(entry.content));
 
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "dusk-tools-first-"));
+  home = mkdtempSync(join(tmpdir(), "tako-tools-first-"));
   const data = join(home, "data"), ui = join(home, "static");
   vpsStateFile = join(home, "vps.json");
   dumpFile = join(home, "dump.json");
@@ -68,11 +68,11 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href, join(ROOT, "apps/server/index.ts")], {
     cwd: ROOT, env: {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
-      PATH: engineFreePath(home), DUSK_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, DUSK_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
-      TEMP: home, TMP: home, TMPDIR: home, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui,
-      DUSK_TEST_VM_STATE: join(home, "vm.json"), DUSK_TEST_VPS_STATE: vpsStateFile,
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+      PATH: engineFreePath(home), TAKO_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+      HOME: home, USERPROFILE: home, TAKO_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
+      TEMP: home, TMP: home, TMPDIR: home, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui,
+      TAKO_TEST_VM_STATE: join(home, "vm.json"), TAKO_TEST_VPS_STATE: vpsStateFile,
     }, stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout!.on("data", () => {});

@@ -14,7 +14,7 @@ import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts"
 import { SERVER_DIR, ROOT, FAKE_CLAUDE_CLI, TEST_CAPABILITY_KEY, mintTestCapability, readJsonFileWhenReady } from "./testing/http-fixture.ts";
 
 const PHONE_SECRET_TEST_IDENTITY = {
-  type: "duskbot:phone-secret-key",
+  type: "tako:phone-secret-key",
   version: 1,
   keyId: "taWSR_nZ7ojlH_0Z3tar6Q",
   privateKey: {
@@ -80,7 +80,7 @@ const waitForIsolatedServer = async (
       if (response.status === 200) {
         const health = await response.json() as { app?: unknown; pid?: unknown; static?: unknown };
         lastObservedHealth = JSON.stringify(health);
-        if (health.app === "duskbot" && health.pid === serverChild.pid && health.static === true) return;
+        if (health.app === "tako" && health.pid === serverChild.pid && health.static === true) return;
       }
     } catch {
     }
@@ -102,8 +102,8 @@ afterAll(async () => { await vps?.close(); });
 
 describe("harness HTTP API", () => {
   it("restores a live unanswered provider question after a server restart", async () => {
-    const isolatedHome = mkdtempSync(join(tmpdir(), "dusk-question-restart-"));
-    const isolatedData = join(isolatedHome, ".duskbot");
+    const isolatedHome = mkdtempSync(join(tmpdir(), "tako-question-restart-"));
+    const isolatedData = join(isolatedHome, ".tako");
     const isolatedStatic = join(isolatedHome, "static");
     const isolatedDump = join(isolatedHome, "fake-claude-dump.json");
     const isolatedFinishGate = join(isolatedHome, "fake-claude-finish-gate");
@@ -125,15 +125,15 @@ describe("harness HTTP API", () => {
       const serverChild = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
         cwd: ROOT,
         env: {
-          DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+          TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
           HOME: isolatedHome,
           USERPROFILE: isolatedHome,
-          DUSK_PORT: String(isolatedPort),
-          DUSK_WEBHOOK_PORT: String(isolatedPort + 1),
-          DUSK_STATIC_DIR: isolatedStatic,
+          TAKO_PORT: String(isolatedPort),
+          TAKO_WEBHOOK_PORT: String(isolatedPort + 1),
+          TAKO_STATIC_DIR: isolatedStatic,
           FAKE_CLAUDE_MODE: "hang",
           FAKE_CLAUDE_DUMP: isolatedDump,
           FAKE_CLAUDE_FINISH_GATE: isolatedFinishGate,
@@ -300,8 +300,8 @@ describe("harness HTTP API", () => {
     const requestId = randomUUID();
     const section = `Park machine ${requestId.slice(0, 8)}`;
 
-    const isolatedHome = mkdtempSync(join(tmpdir(), "dusk-computer-wait-park-"));
-    const isolatedData = join(isolatedHome, ".duskbot");
+    const isolatedHome = mkdtempSync(join(tmpdir(), "tako-computer-wait-park-"));
+    const isolatedData = join(isolatedHome, ".tako");
     const isolatedStatic = join(isolatedHome, "static");
     const isolatedPort = await freePortBlock([0, 1]);
     mkdirSync(join(isolatedStatic, "assets"), { recursive: true });
@@ -317,21 +317,21 @@ describe("harness HTTP API", () => {
     const isolatedChild = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: ROOT,
       env: {
-        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+        TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: isolatedHome,
         USERPROFILE: isolatedHome,
-        DUSK_PORT: String(isolatedPort),
-        DUSK_WEBHOOK_PORT: String(isolatedPort + 1),
-        DUSK_STATIC_DIR: isolatedStatic,
+        TAKO_PORT: String(isolatedPort),
+        TAKO_WEBHOOK_PORT: String(isolatedPort + 1),
+        TAKO_STATIC_DIR: isolatedStatic,
           FAKE_CLAUDE_MODE: "hang",
         FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1",
         FAKE_CLAUDE_PROMPTS: join(isolatedHome, "desktop-prompts.jsonl"),
 
-        DUSK_EXTRA_PATH: vps.localVm.binDir,
-        DUSK_COMPUTER_WAIT_MAX_MS: "2000",
-        DUSK_COMPUTER_CALL_WAIT_MS: "500",
+        TAKO_EXTRA_PATH: vps.localVm.binDir,
+        TAKO_COMPUTER_WAIT_MAX_MS: "2000",
+        TAKO_COMPUTER_CALL_WAIT_MS: "500",
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -479,8 +479,8 @@ describe("harness HTTP API", () => {
   }, 75_000);
 
   it("carries a Full bot's access across engines silently, and keeps Custom bots on Codex", async () => {
-    const isolatedHome = mkdtempSync(join(tmpdir(), "dusk-trusted-mode-model-"));
-    const isolatedData = join(isolatedHome, ".duskbot");
+    const isolatedHome = mkdtempSync(join(tmpdir(), "tako-trusted-mode-model-"));
+    const isolatedData = join(isolatedHome, ".tako");
     const isolatedStatic = join(isolatedHome, "static");
     const isolatedPort = await freePortBlock([0, 1]);
     mkdirSync(join(isolatedStatic, "assets"), { recursive: true });
@@ -522,15 +522,15 @@ describe("harness HTTP API", () => {
     const isolatedChild = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: ROOT,
       env: {
-        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+        TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: isolatedHome,
         USERPROFILE: isolatedHome,
-        DUSK_PORT: String(isolatedPort),
-        DUSK_WEBHOOK_PORT: String(isolatedPort + 1),
-        DUSK_STATIC_DIR: isolatedStatic,
+        TAKO_PORT: String(isolatedPort),
+        TAKO_WEBHOOK_PORT: String(isolatedPort + 1),
+        TAKO_STATIC_DIR: isolatedStatic,
         FAKE_CLAUDE_MODE: "hang",
         FAKE_CLAUDE_DUMP: join(isolatedHome, "fake-claude-dump.json"),
       },
@@ -649,8 +649,8 @@ describe("harness HTTP API", () => {
   }, 30_000);
 
   it("keeps credential-card ownership stable while an encrypted phone save is in flight", async () => {
-    const isolatedHome = mkdtempSync(join(tmpdir(), "dusk-phone-secret-races-"));
-    const isolatedData = join(isolatedHome, ".duskbot");
+    const isolatedHome = mkdtempSync(join(tmpdir(), "tako-phone-secret-races-"));
+    const isolatedData = join(isolatedHome, ".tako");
     const isolatedStatic = join(isolatedHome, "static");
     const isolatedGate = join(isolatedHome, "credential-gate");
     const isolatedPort = await freePortBlock([0, 1]);
@@ -682,10 +682,10 @@ describe("harness HTTP API", () => {
           on(event, callback) {
             if (event !== "message") return;
             messages.on(event, callback);
-            queueMicrotask(() => { callback({ data: identity }); callback({ data: { type: "duskbot:saved-secrets-key", key: "a".repeat(64) } }); });
+            queueMicrotask(() => { callback({ data: identity }); callback({ data: { type: "tako:saved-secrets-key", key: "a".repeat(64) } }); });
           },
           postMessage(message) {
-            if (message?.type !== "duskbot:phone-secret-save") return;
+            if (message?.type !== "tako:phone-secret-save") return;
             writeFileSync(join(gate, message.requestId + ".started"), message.target);
             saves = saves.then(async () => {
               while (!existsSync(release)) await delay(10);
@@ -695,7 +695,7 @@ describe("harness HTTP API", () => {
                   : null;
                 if (!patch) throw new Error("unsupported test credential target");
                 const response = await fetch(
-                  "http://127.0.0.1:" + process.env.DUSK_PORT + "/api/config",
+                  "http://127.0.0.1:" + process.env.TAKO_PORT + "/api/config",
                   {
                     method: "PUT",
                     headers: { "content-type": "application/json" },
@@ -705,13 +705,13 @@ describe("harness HTTP API", () => {
                 const body = await response.json().catch(() => null);
                 if (!response.ok) throw new Error(body?.error || "credential config failed");
                 messages.emit("message", { data: {
-                  type: "duskbot:phone-secret-save-result",
+                  type: "tako:phone-secret-save-result",
                   requestId: message.requestId,
                   ok: true,
                 } });
               } catch (error) {
                 messages.emit("message", { data: {
-                  type: "duskbot:phone-secret-save-result",
+                  type: "tako:phone-secret-save-result",
                   requestId: message.requestId,
                   ok: false,
                   error: error instanceof Error ? error.message : String(error),
@@ -729,17 +729,17 @@ describe("harness HTTP API", () => {
       {
         cwd: ROOT,
         env: {
-          DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+          TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
           HOME: isolatedHome,
           USERPROFILE: isolatedHome,
-          DUSK_PORT: String(isolatedPort),
-          DUSK_WEBHOOK_PORT: String(isolatedPort + 1),
-          DUSK_STATIC_DIR: isolatedStatic,
+          TAKO_PORT: String(isolatedPort),
+          TAKO_WEBHOOK_PORT: String(isolatedPort + 1),
+          TAKO_STATIC_DIR: isolatedStatic,
           FAKE_CLAUDE_MODE: "hang",
           FAKE_CLAUDE_DUMP: isolatedDump,
-          DUSK_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
+          TAKO_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
         },
         stdio: ["ignore", "pipe", "pipe"],
       },
@@ -836,8 +836,8 @@ describe("harness HTTP API", () => {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            "x-dusk-companion": "1",
-            "x-dusk-companion-device": deviceId,
+            "x-tako-companion": "1",
+            "x-tako-companion-device": deviceId,
           },
           body: JSON.stringify(Object.fromEntries(
             Object.entries(envelope).filter(([key]) => key !== "botId" && key !== "messageId"),
@@ -949,8 +949,8 @@ describe("harness HTTP API", () => {
   }, 45_000);
 
   it("reconciles a committed crash-stale bot reference before ACK and profile-id reuse", async () => {
-    const isolatedHome = mkdtempSync(join(tmpdir(), "dusk-browser-cleanup-restart-"));
-    const isolatedData = join(isolatedHome, ".duskbot");
+    const isolatedHome = mkdtempSync(join(tmpdir(), "tako-browser-cleanup-restart-"));
+    const isolatedData = join(isolatedHome, ".tako");
     const isolatedStatic = join(isolatedHome, "static");
     const isolatedPort = await freePortBlock([0, 1]);
     mkdirSync(join(isolatedStatic, "assets"), { recursive: true });
@@ -994,7 +994,7 @@ describe("harness HTTP API", () => {
           postMessage(message) {
             if (message?.requestId && /browser-(?:bot|profile)-deleted/.test(message.type ?? "")) {
               queueMicrotask(() => messages.emit("message", { data: {
-                type: "duskbot:browser-lifecycle-result",
+                type: "tako:browser-lifecycle-result",
                 requestId: message.requestId,
                 ok: true,
               } }));
@@ -1010,16 +1010,16 @@ describe("harness HTTP API", () => {
       {
         cwd: ROOT,
         env: {
-          DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+          TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
           HOME: isolatedHome,
           USERPROFILE: isolatedHome,
-          DUSK_PORT: String(isolatedPort),
-          DUSK_WEBHOOK_PORT: String(isolatedPort + 1),
-          DUSK_STATIC_DIR: isolatedStatic,
+          TAKO_PORT: String(isolatedPort),
+          TAKO_WEBHOOK_PORT: String(isolatedPort + 1),
+          TAKO_STATIC_DIR: isolatedStatic,
 
-          DUSK_AGENT_BROWSER_PATH: join(isolatedHome, "missing-agent-browser"),
+          TAKO_AGENT_BROWSER_PATH: join(isolatedHome, "missing-agent-browser"),
           FAKE_CLAUDE_MODE: "hang",
           FAKE_CLAUDE_DUMP: join(isolatedHome, "fake-claude-dump.json"),
         },

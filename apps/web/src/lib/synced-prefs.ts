@@ -8,7 +8,7 @@ import { savedHereIfAllowed } from "@/lib/saved";
 
 const ROUTE = "/api/settings-sync/ui";
 /** What this page and its server last agreed on, per preference: its value and when it changed. */
-const AGREED = "dusk-prefs-synced";
+const AGREED = "tako-prefs-synced";
 const LOOK_MS = 60_000;
 
 type Agreed = Record<string, { value: string | null; at: number }>;
@@ -25,18 +25,18 @@ function agree(name: string, value: string | null, at: number): void {
 }
 
 function read(name: SyncedUiPref): string | null {
-  if (name === "dusk-language") return languageChoice();
+  if (name === "tako-language") return languageChoice();
   try { return savedHereIfAllowed()?.getItem(name) ?? null; } catch { return null; }
 }
 
 function wear(name: SyncedUiPref, value: string | null): void {
-  if (name === "dusk-language") { if (value !== null) setLanguageChoice(value); return; }
+  if (name === "tako-language") { if (value !== null) setLanguageChoice(value); return; }
   try {
     if (value === null) savedHereIfAllowed()?.removeItem(name); else savedHereIfAllowed()?.setItem(name, value);
   } catch { return; }
-  if (name === "dusk-skin") applySkinChoice(readSkinChoice());
-  else if (name === "dusk-font") applyFont(readFont());
-  else if (name === "dusk-chat-width") applyChatWidth(readChatWidth());
+  if (name === "tako-skin") applySkinChoice(readSkinChoice());
+  else if (name === "tako-font") applyFont(readFont());
+  else if (name === "tako-chat-width") applyChatWidth(readChatWidth());
   // the rest read their storage when it says it changed
   try { window.dispatchEvent(new StorageEvent("storage", { key: name, newValue: value, storageArea: savedHereIfAllowed() as StorageEventInit["storageArea"] ?? null })); } catch {}
 }

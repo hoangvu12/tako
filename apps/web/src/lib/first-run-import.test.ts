@@ -100,14 +100,14 @@ describe("bringing the chosen in", () => {
     f.api.mockResolvedValue({ ok: true });
     f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0 }, { id: "b", skills: 0, memories: 0, notes: 0 }], moved: [], unreadable: [], failed: [] } }]);
     const finds = localFinds(plan(app("OpenClaw", ["Atlas", "Juno"])), DETECTION, { now: NOW });
-    const run = bringChosen(finds, { dispatch: vi.fn(), firstBotId: "dusk", client: { detect: vi.fn(), apply } });
+    const run = bringChosen(finds, { dispatch: vi.fn(), firstBotId: "tako", client: { detect: vi.fn(), apply } });
     expect(bringRunNow()).toEqual({ kind: "working", ids: finds.map((find) => find.id), brought: [] });
     await run;
-    expect(apply).toHaveBeenCalledExactlyOnceWith({ sources: ["claudeCode"], memory: true, memoryBot: "dusk" });
+    expect(apply).toHaveBeenCalledExactlyOnceWith({ sources: ["claudeCode"], memory: true, memoryBot: "tako" });
     expect(f.runBotMove).toHaveBeenCalledOnce();
     expect(bringRunNow()).toEqual({ kind: "done", failed: false, line: "Your bots now know 12 things about you. Also brought in 2 bots.", brought: finds.map((find) => find.id), known: 12 });
-    await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/bots/dusk/import-note", expect.anything()));
-    const note = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/bots/dusk/import-note")![1].body);
+    await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/bots/tako/import-note", expect.anything()));
+    const note = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/bots/tako/import-note")![1].body);
     expect(note).toMatchObject({ from: ["OpenClaw", "Claude Code"], skills: 0, memories: 12, instructions: ["Claude Code"], failed: false });
   });
 
@@ -124,10 +124,10 @@ describe("bringing the chosen in", () => {
         { id: "f", name: "Fen", skills: 1, skillsOff: [], memories: 3, notes: 0, routines: 1, apps: 2, facts: 2 }],
       moved: [], unreadable: [], failed: ["Pip"] } }]);
     const finds = localFinds(plan(app("Grok Bot", ["Ada", "Fen", "Pip"])), null, { now: NOW });
-    await bringChosen(finds, { dispatch: vi.fn(), firstBotId: "dusk", client: { detect: vi.fn(), apply: vi.fn() } });
+    await bringChosen(finds, { dispatch: vi.fn(), firstBotId: "tako", client: { detect: vi.fn(), apply: vi.fn() } });
     expect(bringRunNow()).toMatchObject({ kind: "done", known: 13, line: "Your bots now know 13 things about you. Also brought in 2 bots, 3 skills, and 3 paused routines. Some of it couldn't come in. Try again from settings → general → bring in from other apps." });
-    await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/bots/dusk/import-note", expect.anything()));
-    const note = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/bots/dusk/import-note")![1].body);
+    await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/bots/tako/import-note", expect.anything()));
+    const note = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/bots/tako/import-note")![1].body);
     expect(note, "Priya's name once, not once per bot; Pip failed, so what it knew didn't come").toMatchObject({ facts: 3, skills: 3, memories: 10, routines: 3 });
   });
 
@@ -139,7 +139,7 @@ describe("bringing the chosen in", () => {
       path === "/api/config" && !init ? { onboarding: { hintsSeen: ["met-chief"] } } : { ok: true });
     const dispatch = vi.fn();
     const claude = localFinds(null, DETECTION, { now: NOW }).find((find) => find.id === "setup:claudeCode")!;
-    await bringChosen([claude], { dispatch, firstBotId: "dusk", client: { detect: vi.fn(), apply } });
+    await bringChosen([claude], { dispatch, firstBotId: "tako", client: { detect: vi.fn(), apply } });
     await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/config", expect.objectContaining({ method: "PUT" })));
     const put = f.api.mock.calls.find(([path, init]) => path === "/api/config" && init?.method === "PUT")!;
     expect(JSON.parse(put[1].body)).toEqual({ onboarding: { hintsSeen: ["met-chief", "bring-tools-v1"] } });
@@ -150,7 +150,7 @@ describe("bringing the chosen in", () => {
     const apply = vi.fn(async () => { throw new Error("offline"); });
     f.api.mockResolvedValue({ ok: true });
     const claude = localFinds(null, DETECTION, { now: NOW }).find((find) => find.id === "setup:claudeCode")!;
-    await bringChosen([claude], { dispatch: vi.fn(), firstBotId: "dusk", client: { detect: vi.fn(), apply } });
+    await bringChosen([claude], { dispatch: vi.fn(), firstBotId: "tako", client: { detect: vi.fn(), apply } });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(f.api.mock.calls.some(([path]) => path === "/api/config")).toBe(false);
   });

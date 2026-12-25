@@ -36,7 +36,7 @@ describe("What to tell me about", () => {
   it("saves a rule in the owner's file once, and nothing without an owner", () => {
     const files = new Map<string, string>();
     const writes: string[] = [];
-    let owner: { id: string } | null = { id: "dusk" };
+    let owner: { id: string } | null = { id: "tako" };
     const store = createProactivePrefs({ owner: () => owner, read: (id) => files.get(id) ?? null, write: (id, _before, after, actor) => { files.set(id, after); writes.push(actor); } });
     expect(store.rule("never", "crypto")).toBe("saved");
     expect(store.rule("never", "Crypto")).toBe("known");

@@ -7,15 +7,15 @@ import { ChevronRight } from "../../icons";
 import { fieldCls, rowCls } from "../bot-panel/rows";
 import { TimeField } from "./RoutineForm";
 
-export const pillCls = "dusk-press inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-ink/[0.08] px-3 text-[13px] font-medium leading-[18px] text-ink enabled:hover:bg-ink/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 in-[.dusk-mobile]:h-9 in-[.dusk-mobile]:text-[15px]";
+export const pillCls = "tako-press inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-ink/[0.08] px-3 text-[13px] font-medium leading-[18px] text-ink enabled:hover:bg-ink/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 in-[.tako-mobile]:h-9 in-[.tako-mobile]:text-[15px]";
 export const primaryPillCls = cn(pillCls, "bg-ink text-app enabled:hover:bg-ink/90");
 export const selectCls = cn(
   "my-0 mr-0 h-7 max-w-[240px] gap-1.5 rounded-full border-0 bg-ink/[0.08] py-0 pl-3 pr-2 font-medium tracking-normal hover:bg-ink/[0.12] aria-expanded:bg-ink/[0.12]",
-  "[&_svg]:-translate-y-px in-[.dusk-mobile]:[&_svg]:translate-y-0",
-  "in-[.dusk-mobile]:bg-transparent in-[.dusk-mobile]:px-0 in-[.dusk-mobile]:text-[15px] in-[.dusk-mobile]:font-normal in-[.dusk-mobile]:text-ink-secondary",
+  "[&_svg]:-translate-y-px in-[.tako-mobile]:[&_svg]:translate-y-0",
+  "in-[.tako-mobile]:bg-transparent in-[.tako-mobile]:px-0 in-[.tako-mobile]:text-[15px] in-[.tako-mobile]:font-normal in-[.tako-mobile]:text-ink-secondary",
 );
-const rowFieldCls = cn(fieldCls, "flex-none tabular-nums in-[.dusk-mobile]:h-9 in-[.dusk-mobile]:text-[16px]");
-const noteCls = "m-0 text-pretty text-[12px] leading-4 in-[.dusk-mobile]:text-[14px] in-[.dusk-mobile]:leading-5";
+const rowFieldCls = cn(fieldCls, "flex-none tabular-nums in-[.tako-mobile]:h-9 in-[.tako-mobile]:text-[16px]");
+const noteCls = "m-0 text-pretty text-[12px] leading-4 in-[.tako-mobile]:text-[14px] in-[.tako-mobile]:leading-5";
 
 export function Surface({ className, children, ...rest }: { className?: string; children: ReactNode; "data-routine-card"?: string }) {
   return (
@@ -32,7 +32,7 @@ export function Row({ name, label, hint, error, stacks = false, children }: { na
         <div data-row-title="" className="text-[13px] font-medium leading-[18px] text-ink">{label}</div>
         {error ? <p role="alert" className={cn(noteCls, "text-danger")}>{error}</p> : hint && <p className={cn(noteCls, "text-ink-secondary")}>{hint}</p>}
       </div>
-      <div className="flex min-w-0 max-w-full items-center justify-end gap-2 text-[13px] leading-[18px] text-ink-secondary in-[.dusk-mobile]:text-[15px]">{children}</div>
+      <div className="flex min-w-0 max-w-full items-center justify-end gap-2 text-[13px] leading-[18px] text-ink-secondary in-[.tako-mobile]:text-[15px]">{children}</div>
     </div>
   );
 }
@@ -43,10 +43,10 @@ export function ExpandRow({ name, label, value, children }: { name: string; labe
   return (
     <>
       <button type="button" data-routine-row={name} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}
-        className={cn(rowCls, "w-full cursor-pointer text-start in-[.dusk-mobile]:gap-x-1! enabled:hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
+        className={cn(rowCls, "w-full cursor-pointer text-start in-[.tako-mobile]:gap-x-1! enabled:hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
         <span data-row-title="" className="shrink-0 text-[13px] font-medium leading-[18px] text-ink">{label}</span>
-        <span className="min-w-0 flex-1 truncate text-end text-[13px] leading-[18px] text-ink-secondary in-[.dusk-mobile]:text-[15px]">{value}</span>
-        <ChevronRight size={14} aria-hidden="true" className={cn("shrink-0 -translate-y-px text-ink-tertiary in-[.dusk-mobile]:translate-y-0", open && "rotate-90")} />
+        <span className="min-w-0 flex-1 truncate text-end text-[13px] leading-[18px] text-ink-secondary in-[.tako-mobile]:text-[15px]">{value}</span>
+        <ChevronRight size={14} aria-hidden="true" className={cn("shrink-0 -translate-y-px text-ink-tertiary in-[.tako-mobile]:translate-y-0", open && "rotate-90")} />
       </button>
       {open && <div id={id} className="contents">{children}</div>}
     </>

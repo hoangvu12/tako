@@ -21,7 +21,7 @@ import { SIMPLE_ROW_FOCUS } from "./SidebarSimpleTop";
 import { useRelativeNow } from "./SidebarThreadRow";
 import { savedHere } from "@/lib/saved";
 
-export const ARCHIVED_OPEN_KEY = "duskbot.sidebarArchivedOpen";
+export const ARCHIVED_OPEN_KEY = "tako.sidebarArchivedOpen";
 
 function loadOpen(): boolean {
   try {

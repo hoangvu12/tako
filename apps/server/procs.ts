@@ -133,8 +133,8 @@ function signalLinuxDescendants(child: ChildProcess, value: NodeJS.Signals): voi
 const MAX_ENDED_SESSIONS = 4_096;
 /** Set on every process that does a bot's work, and inherited by all it starts. An engine gives each shell command a
  * session of its own, so a dev server started there no longer has the engine's session. */
-export const BOT_WORK_ENV = { DUSK_BOT_WORK: randomUUID() } as const;
-const engineSessions = { live: new Set<number>(), ended: new Set<number>(), mark: `DUSK_BOT_WORK=${BOT_WORK_ENV.DUSK_BOT_WORK}` };
+export const BOT_WORK_ENV = { TAKO_BOT_WORK: randomUUID() } as const;
+const engineSessions = { live: new Set<number>(), ended: new Set<number>(), mark: `TAKO_BOT_WORK=${BOT_WORK_ENV.TAKO_BOT_WORK}` };
 
 /** How to tell a bot's process: it carries `mark` in its environment, or its POSIX session is one an engine leads. An
  * engine may start its MCP servers with an environment of its own choosing, without the mark. */
@@ -154,8 +154,8 @@ function rememberEngineSession(child: ChildProcess): void {
 }
 
 /** `bot`: an engine running bots' turns, whose own servers that bot's browser may open on a server host.
- * `duskbot`: everything else (logins, probes, the browser engine itself). */
-export type CliOwner = "bot" | "duskbot";
+ * `tako`: everything else (logins, probes, the browser engine itself). */
+export type CliOwner = "bot" | "tako";
 
 export type CliSpawnOptions = SpawnOptions & {
   botWork?: boolean;
@@ -165,7 +165,7 @@ export function spawnCli(
   cli: string,
   args: string[],
   opts: CliSpawnOptions,
-  owner: CliOwner = "duskbot",
+  owner: CliOwner = "tako",
 ): ChildProcessByStdio<Writable, Readable, Readable> {
   const resolved = resolveCli(cli, args);
   assertSafeCliArgv(resolved);

@@ -54,8 +54,8 @@ describe("spawn ENOENT", () => {
   const enoent = () => Object.assign(new Error("spawn codex ENOENT"), { code: "ENOENT" });
 
   it("names a missing working folder instead of blaming the install (MOCA-309)", () => {
-    const missing = join(mkdtempSync(join(tmpdir(), "dusk-procs-")), "deleted-project");
-    expect(describeSpawnFailure(enoent(), "/home/u/.duskbot/tools/npm/bin/codex", missing)).toEqual({
+    const missing = join(mkdtempSync(join(tmpdir(), "tako-procs-")), "deleted-project");
+    expect(describeSpawnFailure(enoent(), "/home/u/.tako/tools/npm/bin/codex", missing)).toEqual({
       message: "This bot's folder deleted-project was moved or deleted. Pick a folder in the bot's settings.",
       setup: false,
     });

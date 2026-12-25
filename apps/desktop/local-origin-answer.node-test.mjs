@@ -46,7 +46,7 @@ for (const origin of ["http://127.0.0.1:8799", "http://127.0.0.1:18799", "http:/
 
 test("another origin before ready is answered null at once, never held", () => {
   const { answer } = world({ origin: "http://127.0.0.1:18799" });
-  for (const url of ["http://127.0.0.1:8799/", "https://abc.dusk.bot/", "chrome-error://chromewebdata/", "data:text/html,x"]) {
+  for (const url of ["http://127.0.0.1:8799/", "https://abc.tako.example/", "chrome-error://chromewebdata/", "data:text/html,x"]) {
     const page = pageAt(url);
     answer.answer(page);
     assert.deepEqual(page.answered, [null], url);

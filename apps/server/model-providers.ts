@@ -1,6 +1,6 @@
 // Connecting a model provider on the machine the bots run on: the catalog groups the picker searches, a live model list
 // from the provider once a key is given, the local servers this machine runs, and the instance a connection becomes.
-// Security: a key is used only for the provider's own address, is never logged or echoed, and dusk cloud never calls an
+// Security: a key is used only for the provider's own address, is never logged or echoed, and Tako cloud never calls an
 // address on its own network (a custom endpoint there could otherwise reach the cloud's internals).
 import { randomUUID } from "node:crypto";
 

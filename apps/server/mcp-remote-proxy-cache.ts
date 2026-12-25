@@ -10,7 +10,7 @@ type Metadata = { initialize: Json; pages: Record<string, Json> };
 const record = (value: unknown): value is Json => !!value && typeof value === "object" && !Array.isArray(value);
 const cursorKey = (params: unknown) => JSON.stringify(record(params) ? params.cursor ?? null : null);
 const nextCursor = (page: Json) => page.nextCursor === undefined || page.nextCursor === null || page.nextCursor === "" ? undefined : page.nextCursor;
-export const REMOTE_MCP_CACHE_ENV = "DUSK_REMOTE_MCP_CACHE_DIR";
+export const REMOTE_MCP_CACHE_ENV = "TAKO_REMOTE_MCP_CACHE_DIR";
 
 export function remoteMcpCacheKey(spec: RemoteMcpSpec, handshake: object): string {
   const headers = Object.entries(spec.headers).map(([key, value]) => [key.toLowerCase(), value]).sort(([a], [b]) => a!.localeCompare(b!));

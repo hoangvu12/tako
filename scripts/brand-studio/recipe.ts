@@ -24,7 +24,7 @@ export type CaptureStep = Action & { only?: string };
 export const ENTRIES = ["threads", "settings", "dictation"] as const;
 
 export interface CaptureView {
-  /** A `control-dusk ui launch --entry`. */
+  /** A `control-tako ui launch --entry`. */
   entry: (typeof ENTRIES)[number];
   /** A fake-engine turn, as `ui launch --script` takes it. */
   script?: unknown[];

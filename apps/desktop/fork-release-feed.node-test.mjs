@@ -10,25 +10,25 @@ import { appImageSources } from "./app-update-linux.mjs";
 
 const FORK = "https://github.com/hoangvu12/tako/releases";
 const RUNNING = "0.2.47-nightly.202612150300", NEXT = "0.2.47-nightly.202612160300";
-const SETUP = `DuskBot-${NEXT}-setup.exe`;
+const SETUP = `Tako-${NEXT}-setup.exe`;
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 const { privateKey } = generateKeyPairSync("ed25519");
 const keys = [{ kid: "nightly-test", x: createPublicKey(privateKey).export({ format: "jwk" }).x }];
 
 function manifest(version, sums) {
-  const head = `r1.nightly-test.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "dusk bot", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
+  const head = `r1.nightly-test.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "Tako", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
   return JSON.stringify({ v: 1, version, sha256sums: sha(sums), signature: `${head}.${sign(null, Buffer.from(head), privateKey).toString("base64url")}` });
 }
 
 function windowsInstall() {
   const exe = Buffer.from("next setup bytes");
-  const sums = `${sha(exe)}  ${SETUP}\n${sha("zip")}  DuskBot-${NEXT}-win-x64.zip\n`;
+  const sums = `${sha(exe)}  ${SETUP}\n${sha("zip")}  Tako-${NEXT}-win-x64.zip\n`;
   const files = new Map([
     [`${FORK}/download/feed/latest.json`, manifest(NEXT, sums)],
     [`${FORK}/download/v${NEXT}/SHA256SUMS`, sums],
     [`${FORK}/download/v${NEXT}/${SETUP}`, exe],
   ]);
-  const w = { fetched: [], prepared: [], dir: mkdtempSync(join(tmpdir(), "dusk-fork-update-")) };
+  const w = { fetched: [], prepared: [], dir: mkdtempSync(join(tmpdir(), "tako-fork-update-")) };
   w.updater = createAppUpdater({
     current: RUNNING, arch: "x64", dir: w.dir, keys, platform: "win32", signed: async () => true, asset: setupIn, sources: setupSources,
     installer: { prepare: async (file, version) => { w.prepared.push({ version, bytes: readFileSync(file, "utf8") }); }, install: () => {} },
@@ -68,6 +68,6 @@ test("a windows install takes the next nightly's installer from the fork's relea
 });
 
 test("an AppImage downloads only its own release file", () => {
-  const image = `DuskBot-${NEXT}-x86_64.AppImage`;
+  const image = `Tako-${NEXT}-x86_64.AppImage`;
   assert.deepEqual(appImageSources(NEXT, image), [`${FORK}/download/v${NEXT}/${image}`]);
 });

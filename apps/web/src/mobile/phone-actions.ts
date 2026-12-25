@@ -17,7 +17,7 @@ const ID = /^[\w:.-]{1,128}$/;
 const id = (value: unknown) => (typeof value === "string" && ID.test(value) ? value : undefined);
 
 function idsOf(data: Record<string, unknown>): Record<string, unknown> {
-  const block = data.dusk;
+  const block = data.tako;
   return block && typeof block === "object" ? block as Record<string, unknown> : data;
 }
 

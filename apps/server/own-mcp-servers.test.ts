@@ -10,7 +10,7 @@ const homes: string[] = [];
 afterEach(() => { for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true }); });
 
 function computer(files: Record<string, unknown>, env: Record<string, string> = {}, platform: NodeJS.Platform = "linux") {
-  const home = mkdtempSync(join(tmpdir(), "dusk-own-mcp-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-own-mcp-"));
   homes.push(home);
   const write = (path: string, content: unknown) => {
     mkdirSync(dirname(join(home, path)), { recursive: true });

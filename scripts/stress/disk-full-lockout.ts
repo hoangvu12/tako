@@ -1,8 +1,8 @@
-// The lockout a dusk cloud hit with its disk at 100%: a big package cache, an old temporary leftover and the person's own
+// The lockout a Tako cloud hit with its disk at 100%: a big package cache, an old temporary leftover and the person's own
 // files filled it. Under a fake-engine fixture on a small volume (a RAM disk), every everyday action is tried at 100%:
 // send, the bot's reply, a routine run, a settings change, a sign-in, a restart (a wake), then the storage report and
 // its clean. Prints one JSON summary.
-//   DISK_VOLUME=/Volumes/DuskFull DUSK_DISK_RESERVE_MB=4 node --experimental-strip-types scripts/stress/disk-full-lockout.ts
+//   DISK_VOLUME=/Volumes/TakoFull TAKO_DISK_RESERVE_MB=4 node --experimental-strip-types scripts/stress/disk-full-lockout.ts
 import { closeSync, existsSync, mkdirSync, openSync, rmSync, statfsSync, utimesSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { launchRestartableServer } from "../../apps/server/testing/restartable-server.ts";
@@ -82,7 +82,7 @@ try {
   results.reserveReady = await until(async () => existsSync(reserve), 15_000);
   // regenerable: a package-manager-sized cache and a temporary leftover from hours ago
   writeBytes(join(server.dataDir, "cache", "npm", "_cacache", "content.bin"), 12 * MIB);
-  const leftover = join(server.dataDir, "tmp", "dusk-old-download", "part.bin");
+  const leftover = join(server.dataDir, "tmp", "tako-old-download", "part.bin");
   writeBytes(leftover, 6 * MIB);
   const old = new Date(Date.now() - 7 * 3_600_000);
   utimesSync(leftover, old, old);

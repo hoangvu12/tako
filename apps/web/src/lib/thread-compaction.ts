@@ -24,7 +24,7 @@ export function ownCompactIdleAfterToggle(task: Pick<Task, "compactIdle">, confi
   return next === compactIdleChatsEnabled(config) ? null : next;
 }
 
-export const RESEND_DISMISSED_KEY = "dusk-resend-notice-dismissed";
+export const RESEND_DISMISSED_KEY = "tako-resend-notice-dismissed";
 
 type ExpiryKey = number | "unknown";
 

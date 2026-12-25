@@ -13,7 +13,7 @@ import { savedHere } from "@/lib/saved";
 
 export interface ServerBehindHint { text: string; action?: { label: string; onClick: () => void }; seen: () => void }
 
-const seenKey = () => `dusk-server-behind:${location.origin}:${appVersion()}` as const;
+const seenKey = () => `tako-server-behind:${location.origin}:${appVersion()}` as const;
 
 /** What the hint says for a server whose update check answered `check` (null: it did not); null for no hint at all. */
 export function serverBehindHint(check: ServerUpdateCheck | null, copy: (text: string) => void): Omit<ServerBehindHint, "seen"> | null {
@@ -24,7 +24,7 @@ export function serverBehindHint(check: ServerUpdateCheck | null, copy: (text: s
 
 export function useServerBehindHint(): ServerBehindHint | null {
   const compat = useServerCompat();
-  const placePage = window.duskDesktop !== undefined && !localDesktopPage();
+  const placePage = window.takoDesktop !== undefined && !localDesktopPage();
   const behind = placePage && serverBehind(compat);
   const [hint, setHint] = useState<Omit<ServerBehindHint, "seen"> | null>(null);
   const [done, setDone] = useState(() => { try { return savedHere().getItem(seenKey()) === "1"; } catch { return false; } });

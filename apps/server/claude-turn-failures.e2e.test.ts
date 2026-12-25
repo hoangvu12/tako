@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { rebuiltSessionNotice } from "./resume-recovery.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
@@ -32,7 +32,7 @@ async function launch() {
     expect(response.ok, `${method} ${path} ${response.status}: ${JSON.stringify(value)}`).toBe(true);
     return value;
   };
-  const control = (args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
+  const control = (args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
   const messages = async (threadId: string) => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[];
   const modes = join(dataDir, "fake-modes.json");
   writeFileSync(modes, "{}");
@@ -44,8 +44,8 @@ async function launch() {
     'const at = process.argv.indexOf("--mcp-config");',
     `import { agentsEnv } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "apps/server/testing/mounted-mcp.ts")).href)};`,
     'const agents = at < 0 ? {} : agentsEnv(JSON.parse(readFileSync(process.argv[at + 1], "utf8")).mcpServers?.agents);',
-    'const thread = agents.DUSK_THREAD_ID ?? "probe";',
-    'const bot = agents.DUSK_BOT_ID ?? "probe";',
+    'const thread = agents.TAKO_THREAD_ID ?? "probe";',
+    'const bot = agents.TAKO_BOT_ID ?? "probe";',
     `const modes = JSON.parse(readFileSync(${JSON.stringify(modes)}, "utf8"));`,
     "const plan = modes[`${thread}:${bot}`] ?? modes[thread] ?? modes[bot] ?? {};",
     'process.env.FAKE_CLAUDE_MODE = plan.mode ?? "happy";',

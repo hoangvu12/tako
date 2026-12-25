@@ -28,7 +28,7 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
     const method = init.method ?? "GET";
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
     if (method !== "GET") writes.push(`${method} ${path}`);
-    const url = new URL(path, "http://omb");
+    const url = new URL(path, "http://tako");
     const m = url.pathname.split("/").slice(1);
     if (url.pathname === "/api/config") {
       if (method === "PUT") for (const [name, value] of Object.entries(body as Rec)) state.config[name] = { ...state.config[name], configured: true, ...(value.everyClaudeBot !== undefined ? { everyClaudeBot: value.everyClaudeBot } : {}) };
@@ -73,7 +73,7 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
     throw new Error(`no route for ${method} ${path}`);
   };
   const client: HeadlessClient = {
-    baseUrl: "http://omb", explicit: true, json, raw: async () => { throw new Error("no raw reads here"); },
+    baseUrl: "http://tako", explicit: true, json, raw: async () => { throw new Error("no raw reads here"); },
     tool: async (name) => {
       writes.push(`tool ${name}`);
       return {};
@@ -306,7 +306,7 @@ describe("team export", () => {
     state.skills["bot-a"] = { common: { text: skill("first"), enabled: true } };
     state.skills["bot-b"] = { common: { text: skill("second"), enabled: true } };
     state.skills["bot-c"] = { common: { text: skill("third"), enabled: true } };
-    const dir = mkdtempSync(join(tmpdir(), "dusk-team-export-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-team-export-"));
     try {
       const out = join(dir, "team.yaml");
       const ctx = { verb: "team export", flags: { out }, positionals: [], env: {}, io: { out: () => undefined, err: () => undefined, readStdin: async () => "" },
@@ -328,7 +328,7 @@ describe("team export", () => {
     await reconcile(client, file(), options());
     state.bots.find((bot) => bot.name === "Room Lead")!.soul = `Lead the rehearsal. Pay with ${KEY}.`;
     state.skills["bot-1"]!["launch-report"]!.text = `---\nname: launch-report\ndescription: Write it.\n---\nUpload with ${KEY}\n`;
-    const dir = mkdtempSync(join(tmpdir(), "dusk-team-export-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-team-export-"));
     try {
       const out = join(dir, "team.yaml");
       const ctx = { verb: "team export", flags: { out }, positionals: [], env: {}, io: { out: () => undefined, err: () => undefined, readStdin: async () => "" },

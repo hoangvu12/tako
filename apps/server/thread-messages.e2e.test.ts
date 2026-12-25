@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { DevicesView } from "../../packages/shared/device-link.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-claude-cli.ts");
@@ -25,7 +25,7 @@ const file = (name: string) => join(scratch, name);
 
 const bots = async (host: Host): Promise<Bot[]> => ((await (await fetch(`${servers[host].url}/api/bots?messages=0`)).json()) as { bots: Bot[] }).bots;
 const history = async (host: Host, botId: string, threadId: string): Promise<Line[]> =>
-  ((await runControlDusk(["messages", "--bot", botId, "--task", threadId, "--limit", "200", "--url", servers[host].url])) as { messages: Line[] }).messages;
+  ((await runControlTako(["messages", "--bot", botId, "--task", threadId, "--limit", "200", "--url", servers[host].url])) as { messages: Line[] }).messages;
 const hostedTasks = async (host: Host) => (await bots(host)).flatMap((bot) => bot.tasks.filter((task) => task.hostedOn === servers[host].id));
 const userLines = async (host: Host, botId: string, threadId: string) => (await history(host, botId, threadId)).filter((line) => line.role === "user").map((line) => line.text ?? "");
 const activities = async (host: Host, botId: string, threadId: string) => (await history(host, botId, threadId)).filter((line) => line.kind === "activity").map((line) => line.tool?.name ?? "");
@@ -66,8 +66,8 @@ async function scripted(host: Host, calls: Call[], trigger: () => Promise<unknow
 
 async function desktopDTurn(bot: Bot, calls: Call[]): Promise<string[]> {
   await quiet();
-  const said = await scripted("desktopD", calls, () => runControlDusk(["send", "--bot", bot.id, "--text", PERSON_SAYS, "--url", servers.desktopD.url]));
-  await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", servers.desktopD.url]);
+  const said = await scripted("desktopD", calls, () => runControlTako(["send", "--bot", bot.id, "--text", PERSON_SAYS, "--url", servers.desktopD.url]));
+  await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", servers.desktopD.url]);
   return said;
 }
 
@@ -83,7 +83,7 @@ async function engines(host: Host): Promise<void> {
 }
 
 beforeAll(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-thread-messages-"));
+  scratch = mkdtempSync(join(tmpdir(), "tako-thread-messages-"));
   linked = await launchLinkedServers(["desktop-d", "server-a", "server-b"]);
   [servers.desktopD, servers.serverA, servers.serverB] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   for (const host of ["desktopD", "serverA", "serverB"] as const) {
@@ -111,9 +111,9 @@ describe("messages between threads on different devices", () => {
     steered = threadIdIn((await desktopDTurn(parent, [startOn("server-a", "Steer me")]))[0]!);
     await expect.poll(async () => (await hostedTasks("serverA")).find((task) => task.threadId === steered)?.busy, { timeout: 30_000 }).toBe(true);
 
-    const [sent] = await scripted("desktopD", [message(steered, "Also count the folders.")], () => runControlDusk(["send", "--bot", parent.id, "--text", PERSON_SAYS, "--url", servers.desktopD.url]));
+    const [sent] = await scripted("desktopD", [message(steered, "Also count the folders.")], () => runControlTako(["send", "--bot", parent.id, "--text", PERSON_SAYS, "--url", servers.desktopD.url]));
     expect(sent).toBe("Sent to #Steer me on server-a. It is running, so it reads this at its next step.");
-    await runControlDusk(["wait", "--bot", parent.id, "--task", parent.threadId, "--timeout", "60", "--url", servers.desktopD.url]);
+    await runControlTako(["wait", "--bot", parent.id, "--task", parent.threadId, "--timeout", "60", "--url", servers.desktopD.url]);
     expect(await activities("desktopD", parent.id, parent.threadId)).toContain("Sent a message to #Steer me on server-a");
 
     const line = `From your parent thread ${await threadLabel("desktopD", parent.threadId)} on desktop-d [thread id: ${parent.threadId}]:\n\nAlso count the folders.`;
@@ -167,7 +167,7 @@ describe("messages between threads on different devices", () => {
 
   it("refuses messages to threads outside the sender's family, from a parent and from a child", async () => {
     const parent = helpers.desktopD;
-    await runControlDusk(["new-bot", "--name", "Other", "--url", servers.desktopD.url]);
+    await runControlTako(["new-bot", "--name", "Other", "--url", servers.desktopD.url]);
     const other = (await bots("desktopD")).find((bot) => bot.name === "Other")!;
     const stranger = threadIdIn((await desktopDTurn(other, [startOn("server-a", "Stranger")]))[0]!);
     await expect.poll(async () => {

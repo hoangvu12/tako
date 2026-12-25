@@ -14,12 +14,12 @@ vi.mock("./DesktopWorkspaceSwitcher", () => ({ useWorkspacePlace: () => ({ curre
   openServerMenu: (bridge: { menu: () => Promise<void> }) => bridge.menu() }));
 import { WorkspacesGroup } from "./WorkspacesSettings";
 
-afterEach(() => { shown.current = null; vi.unstubAllGlobals(); delete (window as { duskDesktop?: unknown }).duskDesktop; document.body.replaceChildren(); });
+afterEach(() => { shown.current = null; vi.unstubAllGlobals(); delete (window as { takoDesktop?: unknown }).takoDesktop; document.body.replaceChildren(); });
 
 async function addRow(desktop: unknown) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");
-  (window as { duskDesktop?: unknown }).duskDesktop = desktop;
+  (window as { takoDesktop?: unknown }).takoDesktop = desktop;
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   const onAdd = vi.fn();
@@ -53,7 +53,7 @@ async function serverWindow(open: (id: string) => Promise<void>, menu: () => Pro
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");
   shown.current = { local: false, name: "780546b093412098ca", origin: "https://own.example" };
-  (window as { duskDesktop?: unknown }).duskDesktop = { platform: "win32", app: { version: "1", ownPage: false }, workspaces: { open, menu } };
+  (window as { takoDesktop?: unknown }).takoDesktop = { platform: "win32", app: { version: "1", ownPage: false }, workspaces: { open, menu } };
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   await act(async () => root.render(createElement(WorkspacesGroup, { onAdd: vi.fn() })));

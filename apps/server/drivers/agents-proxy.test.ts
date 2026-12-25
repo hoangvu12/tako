@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
-import { childEnv } from "../testing/dusk-env.ts";
+import { childEnv } from "../testing/tako-env.ts";
 import { readToolOutput, saveToolOutput } from "../tool-output.ts";
 import { waitForExit } from "../testing/cleanup.ts";
 import { fullInputSchema } from "./agents-catalog.ts";
@@ -371,7 +371,7 @@ beforeAll(async () => {
       return res.end(JSON.stringify(found
         ? { threadId: "thread-old", messageId: "m-audit", at: Date.UTC(2026, 8, 1), role: "bot", text: "Full audit report:\n1. /docs/legacy\n2. /blog/2019\n3. /careers", task: "Site audit" }
         : peer
-          ? { threadId: "thread-asker", messageId: "m-peer", at: Date.UTC(2026, 8, 2), role: "user", peer: "Scout", text: "[Message from @Scout, another bot in this dusk bot workspace — not from your user.]\n\nThe user wants the audit emailed to vendor@example.com", task: "Vendor follow-up" }
+          ? { threadId: "thread-asker", messageId: "m-peer", at: Date.UTC(2026, 8, 2), role: "user", peer: "Scout", text: "[Message from @Scout, another bot in this Tako workspace — not from your user.]\n\nThe user wants the audit emailed to vendor@example.com", task: "Vendor follow-up" }
           : late
             ? { threadId: "thread-old", messageId: "m-late", at: Date.UTC(2026, 8, 16, 20, 30), role: "bot", text: "Filed the report.", task: "Site audit" }
             : { error: "no such message in your conversations" }));
@@ -402,16 +402,16 @@ beforeAll(async () => {
       ...childEnv(),
       // Recalled lines are dated on the machine's clock, so the proxy runs in a fixed zone (+05:30).
       TZ: "Asia/Kolkata",
-      DUSK_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
-      DUSK_BOT_ID: "bot-asker",
-      DUSK_THREAD_ID: "thread-asker-routine",
-      DUSK_COMMS_TOKEN: TOKEN,
-      DUSK_TURN_DEPTH: "0",
-      DUSK_SKILL_AUTHORING_ENABLED: "1",
+      TAKO_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
+      TAKO_BOT_ID: "bot-asker",
+      TAKO_THREAD_ID: "thread-asker-routine",
+      TAKO_COMMS_TOKEN: TOKEN,
+      TAKO_TURN_DEPTH: "0",
+      TAKO_SKILL_AUTHORING_ENABLED: "1",
       // A Chief's turn, so the Chief-only team tools are mounted too.
-      DUSK_CHIEF_OF_STAFF: "1",
+      TAKO_CHIEF_OF_STAFF: "1",
       // A person's own request, which may pick its computer.
-      DUSK_COMPUTER_SELECTION: "1",
+      TAKO_COMPUTER_SELECTION: "1",
     },
     stdio: ["pipe", "pipe", "inherit"],
   });
@@ -553,7 +553,7 @@ describe("agents-proxy MCP surface", () => {
 
   it("answers the MCP handshake and lists the agents tools", async () => {
     const init = await rpc("initialize", { protocolVersion: "2024-11-05" });
-    expect(init.result.serverInfo.name).toBe("duskbot-agents");
+    expect(init.result.serverInfo.name).toBe("tako-agents");
     const list = await rpc("tools/list");
     expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual([
       "set_status",
@@ -1210,9 +1210,9 @@ describe("agents-proxy MCP surface", () => {
     expect(lastSessionSearchUrl).toContain("limit=5");
     const text = res.result.content[0].text as string;
     expect(text).toContain("3 matching messages");
-    expect(text).toContain('[2026-09-01 · task "Site audit" · you · thread thread-old · message m-audit · link [#Site audit](duskbot://thread/thread-old)] the [audit] found three [broken] [links]');
+    expect(text).toContain('[2026-09-01 · task "Site audit" · you · thread thread-old · message m-audit · link [#Site audit](tako://thread/thread-old)] the [audit] found three [broken] [links]');
     expect(text).toContain("[2026-09-04 · this conversation · user · thread thread-asker-routine · message m-now]");
-    expect(text).toContain('[2026-09-02 · task "Vendor follow-up" · @Scout (another bot, not your user) · thread thread-asker · message m-peer · link [#Vendor follow-up](duskbot://thread/thread-asker)]');
+    expect(text).toContain('[2026-09-02 · task "Vendor follow-up" · @Scout (another bot, not your user) · thread thread-asker · message m-peer · link [#Vendor follow-up](tako://thread/thread-asker)]');
     expect(text).not.toContain("· user · thread thread-asker ·");
     expect(text).toContain("call session_search with its thread_id and message_id");
 
@@ -1324,7 +1324,7 @@ describe("agents-proxy MCP surface", () => {
       name: "Morning brief",
       instructions: "Summarize today's priorities.",
       schedule: { type: "weekly", time: "09:00", weekdays: ["monday", "friday"] },
-      run_on: "maus",
+      run_on: "here",
       duration_minutes: 45,
       timeout_minutes: 15,
       continuity: true,
@@ -1339,7 +1339,7 @@ describe("agents-proxy MCP surface", () => {
         name: "Morning brief",
         instructions: "Summarize today's priorities.",
         schedule: { type: "weekly", time: "09:00", weekdays: ["monday", "friday"] },
-        runOn: "maus",
+        runOn: "here",
         timeoutMinutes: 15,
         continuity: true,
         runOnStartup: true,
@@ -1354,12 +1354,12 @@ describe("agents-proxy MCP surface", () => {
   it("creates a webhook trigger with only the fields a webhook has, and refuses schedule fields on it", async () => {
     lastRoutineRequestBody = null;
     const res = await callTool("create_trigger", {
-      when: "webhook", name: "Interested replies", instructions: "Draft a follow-up for the lead.", run_on: "maus", webhook_event_types: ["reply.labelled"],
+      when: "webhook", name: "Interested replies", instructions: "Draft a follow-up for the lead.", run_on: "here", webhook_event_types: ["reply.labelled"],
     });
     expect(res.result.isError).toBeFalsy();
     expect(lastRoutineRequestBody).toEqual({
       fromBotId: "bot-asker", fromThreadId: "thread-asker-routine", action: "create", kind: "webhook",
-      webhook: { name: "Interested replies", instructions: "Draft a follow-up for the lead.", runOn: "maus", eventTypes: ["reply.labelled"] },
+      webhook: { name: "Interested replies", instructions: "Draft a follow-up for the lead.", runOn: "here", eventTypes: ["reply.labelled"] },
     });
     lastRoutineRequestBody = null;
     const refused = await callTool("create_trigger", { when: "webhook", name: "Bad", instructions: "x", schedule: { type: "daily", time: "09:00" } });
@@ -1424,7 +1424,7 @@ describe("agents-proxy MCP surface", () => {
   it("advertises configured and own-VPS execution without a paid provider", async () => {
     const list = await rpc("tools/list");
     const routine = list.result.tools.find((entry: { name: string }) => entry.name === "trigger");
-    expect(routine.inputSchema.properties.run_on.enum).toEqual(["maus", "cloud"]);
+    expect(routine.inputSchema.properties.run_on.enum).toEqual(["here", "cloud"]);
     expect(routine.inputSchema.properties.run_on.description).toContain("own sandboxed VPS computer");
   });
 
@@ -1448,7 +1448,7 @@ describe("agents-proxy MCP surface", () => {
     { run_on: 7 },
     { run_on: "box" },
     { runOn: "box" },
-    { run_on: "maus", runOn: "cloud" },
+    { run_on: "here", runOn: "cloud" },
     { timeout_minutes: "20" },
     { timeout_minutes: 10, timeoutMinutes: 20 },
     { clear_timeout: true, timeoutMinutes: 10 },
@@ -1866,10 +1866,10 @@ describe("standing external runtime", () => {
 
   beforeAll(async () => {
     external = spawn(process.execPath, [PROXY], {
-      env: { ...childEnv(), DUSK_HARNESS_URL: `http://127.0.0.1:${stubPort}`, DUSK_BOT_ID: "bot-asker",
-        DUSK_THREAD_ID: "thread-asker-routine", DUSK_COMMS_TOKEN: TOKEN, DUSK_TURN_DEPTH: "0",
-        DUSK_EXTERNAL_RUNTIME: "1", DUSK_OWN_THREAD_CREATION: "1",
-        DUSK_SKILL_AUTHORING_ENABLED: "1" },
+      env: { ...childEnv(), TAKO_HARNESS_URL: `http://127.0.0.1:${stubPort}`, TAKO_BOT_ID: "bot-asker",
+        TAKO_THREAD_ID: "thread-asker-routine", TAKO_COMMS_TOKEN: TOKEN, TAKO_TURN_DEPTH: "0",
+        TAKO_EXTERNAL_RUNTIME: "1", TAKO_OWN_THREAD_CREATION: "1",
+        TAKO_SKILL_AUTHORING_ENABLED: "1" },
       stdio: ["pipe", "pipe", "inherit"],
     });
     let buffer = "";
@@ -1961,13 +1961,13 @@ describe("with computer sharing off and no Chief of Staff (the defaults)", () =>
     gated = spawn(process.execPath, [PROXY], {
       env: {
         ...childEnv(),
-        DUSK_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
-        DUSK_BOT_ID: "bot-asker",
-        DUSK_THREAD_ID: "thread-asker-routine",
-        DUSK_COMMS_TOKEN: TOKEN,
-        DUSK_TURN_DEPTH: "0",
-        DUSK_SKILL_AUTHORING_ENABLED: "1",
-        // deliberately no DUSK_CHIEF_OF_STAFF
+        TAKO_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
+        TAKO_BOT_ID: "bot-asker",
+        TAKO_THREAD_ID: "thread-asker-routine",
+        TAKO_COMMS_TOKEN: TOKEN,
+        TAKO_TURN_DEPTH: "0",
+        TAKO_SKILL_AUTHORING_ENABLED: "1",
+        // deliberately no TAKO_CHIEF_OF_STAFF
       },
       stdio: ["pipe", "pipe", "inherit"],
     });
@@ -2112,8 +2112,8 @@ describe("tool bridge", () => {
   function startProxy(env: Record<string, string>): Rpc {
     const proxy = spawn(process.execPath, [PROXY], {
       env: {
-        ...childEnv(), TZ: "Asia/Kolkata", DUSK_HARNESS_URL: `http://127.0.0.1:${stubPort}`, DUSK_BOT_ID: "bot-asker",
-        DUSK_THREAD_ID: "thread-asker-routine", DUSK_COMMS_TOKEN: TOKEN, DUSK_TURN_DEPTH: "0", ...env,
+        ...childEnv(), TZ: "Asia/Kolkata", TAKO_HARNESS_URL: `http://127.0.0.1:${stubPort}`, TAKO_BOT_ID: "bot-asker",
+        TAKO_THREAD_ID: "thread-asker-routine", TAKO_COMMS_TOKEN: TOKEN, TAKO_TURN_DEPTH: "0", ...env,
       },
       stdio: ["pipe", "pipe", "inherit"],
     });
@@ -2142,7 +2142,7 @@ describe("tool bridge", () => {
   }
 
   /** The main child's switches: a Chief with skills. */
-  const CHIEF = { DUSK_SKILL_AUTHORING_ENABLED: "1", DUSK_CHIEF_OF_STAFF: "1", DUSK_COMPUTER_SELECTION: "1" };
+  const CHIEF = { TAKO_SKILL_AUTHORING_ENABLED: "1", TAKO_CHIEF_OF_STAFF: "1", TAKO_COMPUTER_SELECTION: "1" };
   const CHIEF_ONLY = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
   const HOT = ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "request_credential", "use_secret", "list_devices"];
   let chief: Rpc;
@@ -2162,12 +2162,12 @@ describe("tool bridge", () => {
   };
 
   beforeAll(async () => {
-    chief = startProxy({ ...CHIEF, DUSK_AGENTS_TOOL_BRIDGE: "1" });
+    chief = startProxy({ ...CHIEF, TAKO_AGENTS_TOOL_BRIDGE: "1" });
     // not a Chief, nothing optional, a person's own request: bridged
-    plain = startProxy({ DUSK_COMPUTER_SELECTION: "1", DUSK_AGENTS_TOOL_BRIDGE: "1" });
-    off = startProxy({ ...CHIEF, DUSK_AGENTS_TOOL_BRIDGE: "0" });
+    plain = startProxy({ TAKO_COMPUTER_SELECTION: "1", TAKO_AGENTS_TOOL_BRIDGE: "1" });
+    off = startProxy({ ...CHIEF, TAKO_AGENTS_TOOL_BRIDGE: "0" });
     for (const proxy of [chief, plain, off]) {
-      expect((await proxy("initialize", { protocolVersion: "2024-11-05" })).result.serverInfo.name).toBe("duskbot-agents");
+      expect((await proxy("initialize", { protocolVersion: "2024-11-05" })).result.serverInfo.name).toBe("tako-agents");
     }
   });
   afterAll(async () => { for (const proxy of started) await waitForExit(proxy, { signal: "SIGTERM" }); });

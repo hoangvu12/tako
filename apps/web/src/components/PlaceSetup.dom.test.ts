@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }));
-vi.mock("@/components/Avatar", () => ({ MausAvatar: () => createElement("span", { "data-mascot": "" }) }));
+vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => createElement("span", { "data-mascot": "" }) }));
 vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(),
   useStore: () => ({ state: { bots: [], config: {} }, dispatch: fixture.dispatch }),
@@ -41,11 +41,11 @@ afterEach(async () => { await confirmsClosed(); await act(async () => root.unmou
 
 it("a server of one's own is installed from this app's release, kept running on the tailnet, paired, and connected by the link it prints", async () => {
   const workspaces = { add: vi.fn(async () => true) };
-  vi.stubGlobal("duskDesktop", { workspaces, app: { version: "0.2.49-nightly.1", ownPage: true } });
+  vi.stubGlobal("takoDesktop", { workspaces, app: { version: "0.2.49-nightly.1", ownPage: true } });
   const onClose = vi.fn();
   await act(async () => { root.render(createElement(PlaceSetup, { onClose })); });
   expect([...document.querySelectorAll("[data-setup-command]")].map((line) => line.textContent)).toEqual([
-    `npm install -g ${RELEASES_PAGE}/download/v0.2.49-nightly.1/duskbot-0.2.49-nightly.1.tgz`,
+    `npm install -g ${RELEASES_PAGE}/download/v0.2.49-nightly.1/tako-0.2.49-nightly.1.tgz`,
     "tako service install --tailscale",
     "tako pair --label desktop",
   ]);
@@ -64,7 +64,7 @@ it("a server of one's own is installed from this app's release, kept running on 
 
 it("a server main could not reach keeps the sheet open with main's reason, and an address and code connect too", async () => {
   const workspaces = { add: vi.fn(async () => { throw new Error("Error invoking remote method 'workspaces:add': Error: box.tail1.ts.net isn't answering"); }) };
-  vi.stubGlobal("duskDesktop", { workspaces, app: { version: "1.0.0", ownPage: true } });
+  vi.stubGlobal("takoDesktop", { workspaces, app: { version: "1.0.0", ownPage: true } });
   const onClose = vi.fn();
   await act(async () => { root.render(createElement(PlaceSetup, { onClose })); });
   await type(q<HTMLInputElement>("[data-setup-address]")!, "box.tail1.ts.net");
@@ -77,14 +77,14 @@ it("a server main could not reach keeps the sheet open with main's reason, and a
 });
 
 it("a server signed in to the account but not connected here goes straight to its address", async () => {
-  vi.stubGlobal("duskDesktop", { workspaces: { add: vi.fn() } });
+  vi.stubGlobal("takoDesktop", { workspaces: { add: vi.fn() } });
   await act(async () => { root.render(createElement(PlaceSetup, { onClose: vi.fn(), connect: "studio" })); });
   expect(q("h2")?.textContent).toBe("Connect studio");
   expect(q("[data-place-setup-way=address]")).toBeTruthy();
 });
 
 it("the app's sheet opens on adding a server", async () => {
-  vi.stubGlobal("duskDesktop", {});
+  vi.stubGlobal("takoDesktop", {});
   const { openPlaceSetup } = await import("@/lib/place-setup");
   const { PlaceSetupHost } = await import("./PlaceSetupHost");
   openPlaceSetup();
@@ -95,7 +95,7 @@ it("the app's sheet opens on adding a server", async () => {
 
 it("the rail's sheet hands a server to the app window through main", async () => {
   const onServer = vi.fn(), onClose = vi.fn();
-  vi.stubGlobal("duskDesktop", { workspaces: { add: vi.fn() } });
+  vi.stubGlobal("takoDesktop", { workspaces: { add: vi.fn() } });
   await act(async () => { root.render(createElement(PlaceSetup, { onClose, onServer, start: "choose", choices: { link: true, address: true } })); });
   await click(q("[data-place-add-choice=server]"));
   expect(onServer).toHaveBeenCalledTimes(1);
@@ -104,7 +104,7 @@ it("the rail's sheet hands a server to the app window through main", async () =>
 
 it("this computer with no bots names the server they are on and switches there", async () => {
   const open = vi.fn(async () => true);
-  vi.stubGlobal("duskDesktop", { platform: "darwin", elsewhere: { open } });
+  vi.stubGlobal("takoDesktop", { platform: "darwin", elsewhere: { open } });
   const onClose = vi.fn();
   await act(async () => { root.render(createElement(MacEmptyMain, { from: { id: "vps-1", name: "my-vps" }, onClose })); });
   await settle();
@@ -117,7 +117,7 @@ it("this computer with no bots names the server they are on and switches there",
 });
 
 it("a switch that fails says so in the dialog", async () => {
-  vi.stubGlobal("duskDesktop", { elsewhere: { open: vi.fn(async () => false) } });
+  vi.stubGlobal("takoDesktop", { elsewhere: { open: vi.fn(async () => false) } });
   await act(async () => { root.render(createElement(MacEmptyMain, { from: { id: "studio", name: "Studio" }, onClose: vi.fn() })); });
   await settle();
   await click(q("[data-mac-empty-open]"));
@@ -132,7 +132,7 @@ function PromptHost({ id }: { id: string }) {
 it("the no-bots dialog shows once per place and closes on not now, Escape or a click outside", async () => {
   const store = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) });
-  vi.stubGlobal("duskDesktop", {});
+  vi.stubGlobal("takoDesktop", {});
   await act(async () => { root.render(createElement(PromptHost, { id: "a" })); });
   await click(q("[data-mac-empty-later]"));
   expect(q("[data-mac-empty]")).toBeNull();
@@ -148,7 +148,7 @@ it("the no-bots dialog shows once per place and closes on not now, Escape or a c
 });
 
 it("a browser with no way to add a server says where to do it instead of an empty page (bug report dr-s489q74m7b)", async () => {
-  vi.stubGlobal("duskDesktop", undefined);
+  vi.stubGlobal("takoDesktop", undefined);
   await act(async () => { root.render(createElement(OwnServerSetup, { inline: true, onClose: vi.fn() })); });
   expect(q("[data-setup-command]")).toBeNull();
   expect(q("[data-setup-method=none]")?.textContent).toBe("Add a server of your own from the desktop app on your computer.");

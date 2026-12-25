@@ -31,7 +31,7 @@ interface RoutineBody {
   name: string;
   prompt: string;
   botId: string;
-  runOn: "maus";
+  runOn: "here";
   schedule: { type: "once"; at: number };
 }
 
@@ -51,10 +51,10 @@ const api = async (
 posixOnly("routine failure notification wiring", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLI, 0o755);
-    home = mkdtempSync(join(tmpdir(), "dusk-notifications-e2e-"));
-    mkdirSync(join(home, ".duskbot"), { recursive: true });
+    home = mkdtempSync(join(tmpdir(), "tako-notifications-e2e-"));
+    mkdirSync(join(home, ".tako"), { recursive: true });
     writeFileSync(
-      join(home, ".duskbot", "config.json"),
+      join(home, ".tako", "config.json"),
       JSON.stringify({
         instances: {
           grok: {
@@ -68,11 +68,11 @@ posixOnly("routine failure notification wiring", () => {
     );
 
     const env: NodeJS.ProcessEnv = {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       HOME: home,
       USERPROFILE: home,
-      DUSK_PORT: String(PORT),
-      DUSK_WEBHOOK_PORT: String(WEBHOOK_PORT),
+      TAKO_PORT: String(PORT),
+      TAKO_WEBHOOK_PORT: String(WEBHOOK_PORT),
     };
     if (process.env.PATH) env.PATH = process.env.PATH;
     if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
@@ -120,7 +120,7 @@ posixOnly("routine failure notification wiring", () => {
         name: "Broken nightly report",
         prompt: "Prepare the report",
         botId: bot.id,
-        runOn: "maus",
+        runOn: "here",
         schedule: { type: "once", at: Date.now() + 60_000 },
       });
       expect(created.status).toBe(201);

@@ -7,7 +7,7 @@ describe("installing a server of one's own", () => {
   it("installs the server package of this app's own release from the fork's GitHub releases", () => {
     expect(RELEASES_PAGE).toMatch(/^https:\/\/github\.com\/hoangvu12\//);
     expect(serverInstallCommand("0.2.49-nightly.202612190342")).toBe(
-      `npm install -g ${RELEASES_PAGE}/download/v0.2.49-nightly.202612190342/duskbot-0.2.49-nightly.202612190342.tgz`,
+      `npm install -g ${RELEASES_PAGE}/download/v0.2.49-nightly.202612190342/tako-0.2.49-nightly.202612190342.tgz`,
     );
   });
 });
@@ -49,7 +49,7 @@ describe("connecting by address", () => {
   // QA A3: on a server with no address `tako pair` prints only its own loopback link; opened on another computer it
   // reached that computer's own server
   it("refuses what a server with no address printed, saying why, instead of opening this app's own server", () => {
-    const printed = pairingBlock({ code: "ABCD-2345-EFGH", url: null, localUrl: "http://127.0.0.1:8799/pair#code=ABCD-2345-EFGH", expiresAt: Date.now() + 60_000, hint: "set DUSK_PUBLIC_URL" });
+    const printed = pairingBlock({ code: "ABCD-2345-EFGH", url: null, localUrl: "http://127.0.0.1:8799/pair#code=ABCD-2345-EFGH", expiresAt: Date.now() + 60_000, hint: "set TAKO_PUBLIC_URL" });
     expect(onlyServerLocalLink(printed)).toBe(true);
     expect(pairingLink(printed, "")).toEqual({ error: "serverLocal" });
     expect(pairingLink(printed.replace(/\n/g, ""), "")).toEqual({ error: "serverLocal" });

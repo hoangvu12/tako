@@ -53,8 +53,8 @@ describe("providerBaseUrl", () => {
 
 describe("where a connection lives", () => {
   it("reads the place from the server's environment", () => {
-    expect(placeFromEnv({ DUSK_DESKTOP_PARENT: "1" })).toBe("computer");
-    expect(placeFromEnv({ DUSK_DEV_OWN_SERVER: "1" })).toBe("computer");
+    expect(placeFromEnv({ TAKO_DESKTOP_PARENT: "1" })).toBe("computer");
+    expect(placeFromEnv({ TAKO_DEV_OWN_SERVER: "1" })).toBe("computer");
     expect(placeFromEnv({})).toBe("server");
   });
 

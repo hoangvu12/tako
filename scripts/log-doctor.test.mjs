@@ -38,7 +38,7 @@ describe("scripts/log-doctor.mjs", () => {
     expect(levelOf("startup: ready 262ms")).toBe("info");
     // no network on this computer is worth a look when it repeats, not an error of ours
     expect(levelOf("two places: My Cloud did not say which bots it has (net::ERR_INTERNET_DISCONNECTED)")).toBe("warn");
-    expect(levelOf("home egress: could not link https://x.dusk.bot (getaddrinfo ENOTFOUND x.dusk.bot); trying again quietly")).toBe("warn");
+    expect(levelOf("home egress: could not link https://x.tako.example (getaddrinfo ENOTFOUND x.tako.example); trying again quietly")).toBe("warn");
     expect(levelOf("dashboard service listening", "error")).toBe("warn");
   });
 
@@ -53,16 +53,16 @@ describe("scripts/log-doctor.mjs", () => {
     const nginx = parseNginxError('2026/11/14 05:49:55 [error] 994496#994496: *376478 connect() failed (111: Connection refused) while connecting to upstream, client: 1.2.3.4, server: link.apps.siddz.com, request: "GET /v1/tunnels/wd7bya4ia4/to-app?x=1 HTTP/2.0", upstream: "http://127.0.0.1:3101/"');
     expect(nginx.text).toBe("nginx error: connect() failed (111: Connection refused) while connecting to upstream, server: link.apps.siddz.com GET /v1/tunnels/wd7bya4ia4/to-app");
     expect(nginx.at).toBe(Date.parse("2026-11-14T05:49:55Z"));
-    const access = parseNginxAccess('172.71.202.8 - - [13/Nov/2026:05:08:37 +0530] "GET /v1/health?x=1 HTTP/2.0" 502 166 "-" "dusk-uptime/2"');
+    const access = parseNginxAccess('172.71.202.8 - - [13/Nov/2026:05:08:37 +0530] "GET /v1/health?x=1 HTTP/2.0" 502 166 "-" "tako-uptime/2"');
     expect(access).toEqual({ at: Date.parse("2026-11-12T23:38:37Z"), text: "http 502 GET /v1/health (uptime check)", hint: "error" });
-    expect(parseNginxAccess('1.2.3.4 - - [13/Nov/2026:23:17:00 +0530] "GET / HTTP/2.0" 502 1 "-" "dusk-loadtest/1 (qa)"')).toBeNull();
+    expect(parseNginxAccess('1.2.3.4 - - [13/Nov/2026:23:17:00 +0530] "GET / HTTP/2.0" 502 1 "-" "tako-loadtest/1 (qa)"')).toBeNull();
     expect(parseNginxAccess('1.2.3.4 - - [13/Nov/2026:23:17:00 +0530] "GET / HTTP/2.0" 200 1 "-" "x"')).toBeNull();
-    // the box's access log is shared with other sites: their answers are not dusk's
+    // the box's access log is shared with other sites: their answers are not Tako's
     expect(parseNginxAccess('1.2.3.4 - - [10/Dec/2026:00:21:53 +0530] "GET /api/generations/showcase-collection?tag=a HTTP/2.0" 500 21 "-" "node"')).toBeNull();
     expect(parseNginxAccess('1.2.3.4 - - [11/Dec/2026:04:13:45 +0530] "POST /api/telemetry HTTP/2.0" 500 21 "https://make.design/signup" "Mozilla"')).toBeNull();
-    expect(parseNginxAccess('1.2.3.4 - - [11/Dec/2026:04:13:45 +0530] "GET /api/cloud/desktop/session HTTP/2.0" 502 21 "https://dusk.bot/app" "Mozilla"')).toMatchObject({ text: "http 502 GET /api/cloud/desktop/session" });
-    expect(parseJournal(JSON.stringify({ MESSAGE: "docker gate: refused", _SYSTEMD_UNIT: "omb-docker-gate.service", __REALTIME_TIMESTAMP: "1763000000000000" })))
-      .toEqual({ at: 1763000000000, text: "docker gate: refused", unit: "omb-docker-gate" });
+    expect(parseNginxAccess('1.2.3.4 - - [11/Dec/2026:04:13:45 +0530] "GET /api/cloud/desktop/session HTTP/2.0" 502 21 "https://tako.example/app" "Mozilla"')).toMatchObject({ text: "http 502 GET /api/cloud/desktop/session" });
+    expect(parseJournal(JSON.stringify({ MESSAGE: "docker gate: refused", _SYSTEMD_UNIT: "tako-docker-gate.service", __REALTIME_TIMESTAMP: "1763000000000000" })))
+      .toEqual({ at: 1763000000000, text: "docker gate: refused", unit: "tako-docker-gate" });
   });
 
   it("the trail: failed answers, slow requests and drops, never a long poll or a stream that ran long", () => {
@@ -124,17 +124,17 @@ describe("scripts/log-doctor.mjs", () => {
     const asked = [];
     const oracle = await readOracle(since, async (host, command) => {
       asked.push([host, command]);
-      return `${JSON.stringify({ MESSAGE: "link: tunnel retrying (x)", _SYSTEMD_UNIT: "duskbot-link.service", __REALTIME_TIMESTAMP: String(Date.parse("2026-11-13T00:00:00Z") * 1000) })}\n`;
+      return `${JSON.stringify({ MESSAGE: "link: tunnel retrying (x)", _SYSTEMD_UNIT: "tako-link.service", __REALTIME_TIMESTAMP: String(Date.parse("2026-11-13T00:00:00Z") * 1000) })}\n`;
     });
-    expect(oracle).toMatchObject([{ source: "oracle:duskbot-link", text: "link: tunnel retrying (x)" }]);
-    expect(asked[0][1]).toMatch(/^journalctl -u duskbot -u duskbot-link -u omb-docker-gate -u dusk-link-node --since @\d+ /);
+    expect(oracle).toMatchObject([{ source: "oracle:tako-link", text: "link: tunnel retrying (x)" }]);
+    expect(asked[0][1]).toMatch(/^journalctl -u tako -u tako-link -u tako-docker-gate -u tako-link-node --since @\d+ /);
 
     const contabo = await readContabo(since, async () => [
-      "@@ dusk-account", "2026-11-13T00:00:00.000Z ERR persistence: another account service holds the writer lease; waiting", "2026-11-13T00:00:00.000Z ERR     at x (y:1:2)",
-      "@@ nginx-error", "2026/11/13 00:00:00 [error] 1#1: *2 upstream timed out, client: 1.2.3.4, server: dusk.bot",
+      "@@ tako-account", "2026-11-13T00:00:00.000Z ERR persistence: another account service holds the writer lease; waiting", "2026-11-13T00:00:00.000Z ERR     at x (y:1:2)",
+      "@@ nginx-error", "2026/11/13 00:00:00 [error] 1#1: *2 upstream timed out, client: 1.2.3.4, server: tako.example",
       "@@ nginx-access", '1.2.3.4 - - [13/Nov/2026:05:30:00 +0530] "GET /v1/me HTTP/2.0" 502 1 "-" "Mozilla"', "",
     ].join("\n"));
-    expect(contabo.map((line) => line.source)).toEqual(["contabo:dusk-account", "contabo:dusk-account", "contabo:nginx-error", "contabo:nginx-access"]);
+    expect(contabo.map((line) => line.source)).toEqual(["contabo:tako-account", "contabo:tako-account", "contabo:nginx-error", "contabo:nginx-access"]);
     expect(group(contabo)).toHaveLength(3);
   });
 
@@ -150,7 +150,7 @@ describe("scripts/log-doctor.mjs", () => {
   it("reads a log too long to spread into one push (two weeks of a busy service)", async () => {
     const since = Date.parse("2026-11-12T00:00:00Z");
     const many = Array.from({ length: 200_000 }, (_, n) => `2026-11-13T00:00:00.000Z OUT line ${n}`);
-    const contabo = await readContabo(since, async () => ["@@ dusk-account-prod", ...many, ""].join("\n"));
+    const contabo = await readContabo(since, async () => ["@@ tako-account-prod", ...many, ""].join("\n"));
     expect(contabo).toHaveLength(200_000);
   });
 });

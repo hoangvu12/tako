@@ -7,7 +7,7 @@ let started = false;
 const listeners = new Set<(look: PlaceLook | null) => void>();
 
 function bridge() {
-  const workspaces = typeof window === "undefined" ? undefined : window.duskDesktop?.workspaces;
+  const workspaces = typeof window === "undefined" ? undefined : window.takoDesktop?.workspaces;
   return workspaces?.look ? workspaces : undefined;
 }
 

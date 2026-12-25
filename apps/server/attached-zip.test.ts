@@ -7,7 +7,7 @@ import { withAttachedDocuments } from "./attached-documents.ts";
 import { plannedMembers, unpackAttachedZip, ZIP_LIMITS, ZipUnpackError } from "./attached-zip.ts";
 import { buildZip } from "./testing/zip-fixture.ts";
 
-const home = mkdtempSync(join(tmpdir(), "dusk-attached-zip-"));
+const home = mkdtempSync(join(tmpdir(), "tako-attached-zip-"));
 const attachmentsDir = join(home, "attachments");
 const cacheDir = join(home, "attachment-text");
 mkdirSync(attachmentsDir);
@@ -53,7 +53,7 @@ describe("an attached zip", () => {
     expect(unpacked.skipped).toBe(5);
     expect(existsSync(join(cacheDir, "escaped.txt"))).toBe(false);
     expect(existsSync(join(home, "escaped.txt"))).toBe(false);
-    expect(readdirSync(unpacked.folder).sort()).toEqual([".dusk-unpacked.json", "Readme.txt", "kept.txt"]);
+    expect(readdirSync(unpacked.folder).sort()).toEqual([".tako-unpacked.json", "Readme.txt", "kept.txt"]);
     const result = await withAttachedDocuments(tag(zip, "odd.zip"), { vision: false, imageRoom: 10, attachmentsDir, cacheDir });
     expect(result.text).toContain("5 left out (links, unsafe paths or repeated names)");
   });

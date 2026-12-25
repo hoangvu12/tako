@@ -1,7 +1,7 @@
 import { animate, type AnimationPlaybackControls, type MotionValue } from "motion/react";
 import { MOTION, pacedSpring } from "@/lib/motion-speed";
 
-/** The bencho token set (~/dusk-ref BENCHO-MOTION.md): every phone surface draws from these and nothing else. */
+/** The bencho token set (~/tako-ref BENCHO-MOTION.md): every phone surface draws from these and nothing else. */
 export const dur = { fast: 0.16, base: 0.22, slow: 0.42, long: 0.6 } as const;
 export const ease = {
   out: [0.22, 1, 0.36, 1] as const,
@@ -18,7 +18,7 @@ export const spring = {
 };
 export const withFade = <T extends object>(s: T) => ({ ...s, opacity: { duration: dur.fast } });
 
-/** The phone's feel, measured off designbookmark.com/motion (omb-ref/designbookmark-motion/NOTES.md): soft springs that
+/** The phone's feel, measured off designbookmark.com/motion (tako-ref/designbookmark-motion/NOTES.md): soft springs that
  * land with a few percent of give, and fades on a shorter clock than the travel. Every interaction on the phone takes its numbers from here. */
 export const feel = {
   /** a finger down: in on a quick ease, out on a spring that gives a hair past rest (press .952, release 1.008 there) */

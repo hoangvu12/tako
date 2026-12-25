@@ -39,7 +39,7 @@ export function createHiddenTurns(): HiddenTurns {
 
     async text(prompt, options, runner) {
       const threadId = `${HIDDEN_TURN_PREFIX}${newId()}`;
-      const cwd = mkdtempSync(join(tmpdir(), "dusk-background-text-"));
+      const cwd = mkdtempSync(join(tmpdir(), "tako-background-text-"));
       const model = options.model ?? options.fallback?.model;
       let finalText = "";
       let streamed = "";

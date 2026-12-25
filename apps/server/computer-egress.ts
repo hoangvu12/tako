@@ -12,7 +12,7 @@ import type { EgressStatus } from "../../packages/shared/computer-egress.ts";
 
 export type { EgressStatus };
 
-export const EGRESS_POLICY_PATH = "/etc/chromium/policies/managed/omb-egress.json";
+export const EGRESS_POLICY_PATH = "/etc/chromium/policies/managed/tako-egress.json";
 /** an agent that has not reported for this long is gone (an old agent, or this server is not a linked VPS) */
 const AGENT_STALE_MS = 20_000;
 /** after a request fell back while the route is up, Chromium skips the proxy for minutes; a fresh policy undoes that */

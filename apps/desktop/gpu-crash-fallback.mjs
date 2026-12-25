@@ -2,7 +2,7 @@ import fs from "node:fs";
 
 // Chromium's own fallback to software after repeated GPU process crashes lasts one launch, so a driver that keeps
 // losing its device (Windows, exit 34) crashes it again on every launch. GPU_CRASHES within GPU_WINDOW_MS turn hardware
-// acceleration off from the next launch for GPU_OFF_MS; DUSK_GPU=on keeps it on.
+// acceleration off from the next launch for GPU_OFF_MS; TAKO_GPU=on keeps it on.
 export const GPU_CRASHES = 3;
 export const GPU_WINDOW_MS = 10 * 60_000;
 export const GPU_OFF_MS = 30 * 24 * 60 * 60_000;
@@ -22,7 +22,7 @@ function read(file) {
 
 /** whether this launch runs without hardware acceleration, because the GPU process crashed again and again lately */
 export function gpuOffForCrashes({ file, now = Date.now(), env = process.env }) {
-  if (env.DUSK_GPU === "on") return false;
+  if (env.TAKO_GPU === "on") return false;
   const { offSince } = read(file);
   return offSince !== null && now >= offSince && now - offSince < GPU_OFF_MS;
 }

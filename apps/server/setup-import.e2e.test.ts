@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 
 import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 
 // The fixture server's HOME is its own disposable data folder, so the files planted here are the only ones it can find.
 const SENTINEL = "SENTINEL-e2e-credential-51c0";
@@ -45,8 +45,8 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
   /** One turn of `bot` on the fixture Claude: what it was told, how it was launched, and its task folder. */
   const turn = async (bot: { id: string; threadId: string }, text: string) => {
     const url = fixture.info.url;
-    await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", url]);
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", url]);
     const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as { argv: string[]; cwd: string; systemPrompt?: string; prompt?: unknown };
     const linked = (family: string, name: string) => {
       try {
@@ -62,8 +62,8 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
 
   beforeAll(async () => {
     globalThis.fetch = (input, init = {}) => realFetch(input, { ...init,
-      headers: { ...Object.fromEntries(new Headers(init.headers)), "x-dusk-desktop-owner": owner } });
-    fixture = await launchVerificationServer({ ...process.env, DUSK_TEST_DESKTOP_OWNER_TOKEN: owner });
+      headers: { ...Object.fromEntries(new Headers(init.headers)), "x-tako-desktop-owner": owner } });
+    fixture = await launchVerificationServer({ ...process.env, TAKO_TEST_DESKTOP_OWNER_TOKEN: owner });
   });
   afterAll(async () => {
     globalThis.fetch = realFetch;

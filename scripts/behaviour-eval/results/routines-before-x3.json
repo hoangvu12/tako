@@ -1489,7 +1489,7 @@
       "after": [
         "X promo follow-through [off daily 18:00 done]"
       ],
-      "reply": "Looking now\n\nSecurely provide the X posting access token from dusk bot on your phone or computer. It is never added to chat.\n\nYour X posting token expired, so none of the last five promos went out; I paused the routine until you save a fresh token in the secure card."
+      "reply": "Looking now\n\nSecurely provide the X posting access token from Tako on your phone or computer. It is never added to chat.\n\nYour X posting token expired, so none of the last five promos went out; I paused the routine until you save a fresh token in the secure card."
     },
     {
       "id": "stop-old",

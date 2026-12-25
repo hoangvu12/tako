@@ -1,7 +1,7 @@
-# dusk bot MCP server
+# Tako MCP server
 
-The dusk bot desktop app includes a local stdio MCP server. It lets another MCP client coordinate your
-dusk bot team while the desktop app and its harness are running.
+The Tako desktop app includes a local stdio MCP server. It lets another MCP client coordinate your
+Tako team while the desktop app and its harness are running.
 
 ## What it can do
 
@@ -16,13 +16,13 @@ change credentials, or control computer/VM lifecycle. Those actions stay in the 
 
 ## From the tako command
 
-With the `duskbot` npm package installed, the MCP client can run it
+With the `tako` npm package installed, the MCP client can run it
 directly; it serves the same tools:
 
 ```json
 {
   "mcpServers": {
-    "duskbot": { "command": "tako", "args": ["mcp"], "env": { "DUSK_PORT": "8799" } }
+    "tako": { "command": "tako", "args": ["mcp"], "env": { "TAKO_PORT": "8799" } }
   }
 }
 ```
@@ -32,14 +32,14 @@ The same operations are also commands of their own, for scripts and CI:
 
 ## From a source checkout
 
-Start dusk bot, then configure the MCP client to run:
+Start Tako, then configure the MCP client to run:
 
 ```json
 {
   "mcpServers": {
-    "duskbot": {
+    "tako": {
       "command": "pnpm",
-      "args": ["--dir", "/absolute/path/to/dusk bot", "mcp"]
+      "args": ["--dir", "/absolute/path/to/Tako", "mcp"]
     }
   }
 }
@@ -52,7 +52,7 @@ loopback without one. A hosted or shared server with service loopback trust
 session for almost every tool, reads included. To authorize an external MCP
 client:
 
-1. In dusk bot, open **Settings → Computer → Advanced → Use in a browser**
+1. In Tako, open **Settings → Computer → Advanced → Use in a browser**
    and press **Create code**.
 2. Exchange it locally (remove spaces from the displayed code):
 
@@ -69,8 +69,8 @@ client:
    ```json
    "env": {
      "ELECTRON_RUN_AS_NODE": "1",
-     "DUSK_PORT": "8799",
-     "DUSK_TOKEN": "dusk_sess_..."
+     "TAKO_PORT": "8799",
+     "TAKO_TOKEN": "tako_sess_..."
    }
    ```
 
@@ -87,34 +87,34 @@ macOS example:
 ```json
 {
   "mcpServers": {
-    "duskbot": {
-      "command": "/Applications/Dusk Bot.app/Contents/MacOS/Dusk Bot",
-      "args": ["/Applications/Dusk Bot.app/Contents/Resources/server/mcp-server.js"],
+    "tako": {
+      "command": "/Applications/Tako.app/Contents/MacOS/Tako",
+      "args": ["/Applications/Tako.app/Contents/Resources/server/mcp-server.js"],
       "env": { "ELECTRON_RUN_AS_NODE": "1" }
     }
   }
 }
 ```
 
-On Windows, use the installed `Dusk Bot.exe` as `command`, the adjacent
+On Windows, use the installed `Tako.exe` as `command`, the adjacent
 `resources\\server\\mcp-server.js` as the argument, and the same `ELECTRON_RUN_AS_NODE=1` environment value.
-The usual per-user install is under `%LOCALAPPDATA%\\Programs\\dusk bot`.
+The usual per-user install is under `%LOCALAPPDATA%\\Programs\\Tako`.
 
-On Ubuntu `.deb` installs, the executable is normally `/opt/dusk-bot/duskbot` and the script is
-`/opt/dusk-bot/resources/server/mcp-server.js`. Use the same environment value.
+On Ubuntu `.deb` installs, the executable is normally `/opt/tako/tako` and the script is
+`/opt/tako/resources/server/mcp-server.js`. Use the same environment value.
 
 ## Connection discovery
 
-With no configuration, the MCP process probes dusk bot's three desktop ports (`8799`, `18799`, and `28799`)
-and accepts only a health response that identifies itself as dusk bot. This handles the desktop's normal
+With no configuration, the MCP process probes Tako's three desktop ports (`8799`, `18799`, and `28799`)
+and accepts only a health response that identifies itself as Tako. This handles the desktop's normal
 fallback when another local process already owns port 8799.
 
-Set `DUSK_PORT` to force one local port, or `DUSK_URL` to use an explicit HTTP(S) origin. Cleartext remote
+Set `TAKO_PORT` to force one local port, or `TAKO_URL` to use an explicit HTTP(S) origin. Cleartext remote
 HTTP is rejected unless `ALLOW_INSECURE_HTTP=true`; HTTPS should be used outside loopback. An optional
-`DUSK_TOKEN` is sent as a bearer token for authenticated reverse proxies. When a token is set, an
-explicit `DUSK_URL` or `DUSK_PORT` is required so the credential is never sent while probing unrelated
-local ports. `DUSK_MCP_TIMEOUT_MS` can set an HTTP timeout between 1,000 and 120,000 milliseconds.
-In packaged builds, `DUSK_TOKEN` is required for mutating tools as
+`TAKO_TOKEN` is sent as a bearer token for authenticated reverse proxies. When a token is set, an
+explicit `TAKO_URL` or `TAKO_PORT` is required so the credential is never sent while probing unrelated
+local ports. `TAKO_MCP_TIMEOUT_MS` can set an HTTP timeout between 1,000 and 120,000 milliseconds.
+In packaged builds, `TAKO_TOKEN` is required for mutating tools as
 described above; it is not a generic reverse-proxy secret.
 
 ## Tools

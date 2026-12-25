@@ -4,7 +4,7 @@ Ask a bot in ordinary language, for example:
 
 > Prepare a report at 9 am on the first of every month, in Asia/Kolkata.
 
-The bot turns calendar timing into a cron expression, and dusk bot validates
+The bot turns calendar timing into a cron expression, and Tako validates
 it. The change applies at once; its card shows the rule, its timezone and the
 next three dates, with Edit, Pause and Undo. The scheduler wakes the bot at the
 matching time; no model runs in the background to check the date.
@@ -29,7 +29,7 @@ even when nothing happened. Two ways to run a routine only when something does:
   or a form to it (an app's webhook, an iPhone Shortcut, Zapier) runs the routine now with the routine's own
   instructions; what was posted reaches the run as outside data, never as instructions. A routine has one address;
   deleting the routine deletes it. Limits are a webhook's: 256 KiB a request, 10 a minute, 3 unfinished runs, a repeat
-  of the same `Idempotency-Key` handled once. On dusk cloud and a self-hosted server with a public address it works
+  of the same `Idempotency-Key` handled once. On Tako cloud and a self-hosted server with a public address it works
   as is (a sleeping cloud wakes for it). On a desktop it is reachable from the internet while **Remote access** is on
   (its managed route passes `/hooks/` to the receiver); with it off, only apps on that computer reach it.
 
@@ -53,7 +53,7 @@ it with a new time turns it back on.
 
 Deleting a bot deletes its schedules and webhooks too, and their runs. A
 webhook's address stops working at once. Automations left behind by a bot
-deleted in an earlier version are removed the next time dusk bot starts, and
+deleted in an earlier version are removed the next time Tako starts, and
 never run meanwhile.
 
 ## Advanced cron
@@ -101,11 +101,11 @@ every chat.
   gap. During a repeated hour, a matching clock time runs once, at its first
   occurrence. The preview uses the same calculation as execution.
 - Routine execution defaults to **Bot's current setup**: its selected model and
-  configured computer, including a self-hosted VPS. The tool's `run_on: "maus"`
+  configured computer, including a self-hosted VPS. The tool's `run_on: "here"`
   uses that setup; `run_on: "cloud"` explicitly selects the bot's own VPS
   computer with the same model. No paid desktop account is required. The
   retired `box` target is refused.
-- dusk bot must be running to dispatch routines, including cloud-targeted
+- Tako must be running to dispatch routines, including cloud-targeted
   routines. There is no external always-on scheduling service: the schedule
   runs inside the app on your computer — it is not Grok's or anyone's cloud —
   so a sleeping computer or a quit app runs nothing, and the app cannot wake
@@ -113,7 +113,7 @@ every chat.
   in, it keeps the computer from idle-sleeping for the hour before a due
   routine and while one runs (Settings → Computer → *Keep this computer awake
   for scheduled automations*, on by default; a closed lid still sleeps). For true 24/7, run
-  dusk bot on a VPS — see [deploy-vps.md](deploy-vps.md).
+  Tako on a VPS — see [deploy-vps.md](deploy-vps.md).
 - Existing catch-up policy remains: up to 12 hours late, one missed occurrence
   can be dispatched; older work receives a missed-run receipt. The next date
   advances without replaying every missed minute. Queued/running/waiting work
@@ -131,12 +131,12 @@ every chat.
 - An unattended run (scheduled, webhook or Run now) recovers from a passing
   failure by itself, the same on the desktop, a headless server and a Cloud
   home (`apps/server/routine-recovery.ts`):
-  - Its engine stalled, dusk bot restarted while it ran, the provider
+  - Its engine stalled, Tako restarted while it ran, the provider
     rate-limited it, or the provider failed for a moment: it starts once more
     in the same conversation after a short wait (15 s; a minute after a rate
     limit), told to check what its first start already did. A second failure
     fails it: "Failed after one automatic retry: …".
-  - A run that a shutdown or crash cut off is picked up once when dusk bot
+  - A run that a shutdown or crash cut off is picked up once when Tako
     starts again; the same run, never a copy.
   - Its bot or conversation was busy when it started: it waits there,
     checking every 30 s, for up to an hour.
@@ -172,7 +172,7 @@ This is Hermes Agent's `context_from` plus its `bot-chat` delivery.
 - **`after`** (up to 5 trigger ids): the routine runs when one of those finishes
   with something to say, given its report. It is the `runs` check limited to those
   routines: it wakes the moment their report posts, and still checks once a day
-  (the default schedule when none is given) so a report missed while dusk bot was
+  (the default schedule when none is given) so a report missed while Tako was
   off is caught. It obeys the usual check limits (24 AI runs a day, one at a time,
   back-off after failures). It cannot be combined with a page, feed, price or
   script check: give that check to the routine it runs after.

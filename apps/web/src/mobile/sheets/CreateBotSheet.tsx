@@ -1,11 +1,11 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
-import { MausAvatar } from "@/components/Avatar";
+import { TakoAvatar } from "@/components/Avatar";
 import { NewBotDevice } from "@/components/DeviceMenu";
 import { BodyGrid, LookGrid } from "@/components/LookGrid";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import { PICKER_COLORS, colorSwatch, type MausColor } from "@/lib/mascot";
+import { PICKER_COLORS, colorSwatch, type TakoColor } from "@/lib/mascot";
 import { useStore } from "@/state/store";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS, type TakoBodyId, type TakoLookId } from "../../../../../packages/shared/tako-looks";
 import { Sheet } from "../Sheet";
@@ -31,7 +31,7 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
   const { state, dispatch } = useStore();
   const [name, setName] = useState("");
   const [look, setLook] = useState<TakoLookId>(() => pick(TAKO_LOOK_IDS));
-  const [color, setColor] = useState<MausColor>(() => pick(COLORS));
+  const [color, setColor] = useState<TakoColor>(() => pick(COLORS));
   const [body, setBody] = useState<TakoBodyId>(() => pick(TAKO_BODY_IDS));
   const [device, setDevice] = useState<string>();
   const [error, setError] = useState(false);
@@ -54,7 +54,7 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
     <Sheet open={open} onClose={onClose} title={t("mobile.create.title")} full bodyClassName="flex flex-col">
       <form onSubmit={(event) => { event.preventDefault(); create(); }} className="flex flex-1 flex-col gap-4 px-4 pt-1">
         <div className="self-center pt-9">
-          <MausAvatar look={look} body={body} color={color} size={88} animated={false} label={t("mobile.create.preview")} />
+          <TakoAvatar look={look} body={body} color={color} size={88} animated={false} label={t("mobile.create.preview")} />
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor={nameId} className="px-4 text-[14px] font-medium text-ink-secondary">{t("mobile.create.name")}</label>

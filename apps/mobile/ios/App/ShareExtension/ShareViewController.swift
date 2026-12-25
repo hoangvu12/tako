@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The share sheet's dusk bot: pick a bot (none to pick with one bot or none known), then the app opens on its chat with
+/// The share sheet's Tako: pick a bot (none to pick with one bot or none known), then the app opens on its chat with
 /// what was shared in the composer. The extension only hands the content over; the app does the sending.
 final class ShareViewController: UIViewController {
     private var handed = false
@@ -37,7 +37,7 @@ final class ShareViewController: UIViewController {
         Task { @MainActor in
             let (text, images) = await Self.content(of: extensionContext?.inputItems as? [NSExtensionItem] ?? [])
             if !text.isEmpty || !images.isEmpty { ShareHandoff.hand(text: text, images: images, to: bot) }
-            if let url = URL(string: "duskbot://open") { openApp(url) }
+            if let url = URL(string: "tako://open") { openApp(url) }
             extensionContext?.completeRequest(returningItems: nil)
         }
     }

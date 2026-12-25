@@ -15,7 +15,7 @@ import { buildZip } from "./testing/zip-fixture.ts";
 const UNPACKS_HERE: NodeJS.Platform = process.platform === "win32" ? "win32" : "linux";
 
 const dirs: string[] = [];
-const temp = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-parts-")); dirs.push(dir); return dir; };
+const temp = () => { const dir = mkdtempSync(join(tmpdir(), "tako-parts-")); dirs.push(dir); return dir; };
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 /** Setting a part up unzips it with a real child process and checks it, which takes over vitest's 1 s default wait on a
@@ -272,7 +272,7 @@ describe("the packaged app's browser part", () => {
     const userData = temp();
     const part = spec(zip, { target: `${process.platform}-${process.arch}` });
     writeFileSync(join(resources, "parts.json"), JSON.stringify({ v: 1, parts: [part] }));
-    return { part, env: { DUSK_RESOURCES_PATH: resources, DUSK_USER_DATA: userData, PATH: process.env.PATH } as NodeJS.ProcessEnv };
+    return { part, env: { TAKO_RESOURCES_PATH: resources, TAKO_USER_DATA: userData, PATH: process.env.PATH } as NodeJS.ProcessEnv };
   }
 
   it("waits instead of falling back to another browser while it downloads", () => {
@@ -284,7 +284,7 @@ describe("the packaged app's browser part", () => {
 
   it("an app whose installer carries the browser declares no pending part", () => {
     const { env } = app(new Uint8Array([1]));
-    mkdirSync(join(env.DUSK_RESOURCES_PATH!, "browser-engine"));
+    mkdirSync(join(env.TAKO_RESOURCES_PATH!, "browser-engine"));
     expect(browserPartPending(env)).toBe(false);
   });
 

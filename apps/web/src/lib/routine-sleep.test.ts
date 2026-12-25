@@ -4,13 +4,13 @@ import { MISSED_WITHIN_MS, routineSleep, SLEPT_FRESH_MS, sleepDevice } from "./r
 
 const NOW = Date.UTC(2026, 10, 12, 12);
 const DAY = 86_400_000;
-const routine = { id: "r1", name: "Morning brief", enabled: true, runOn: "maus" as const, schedule: { type: "daily" } as never };
+const routine = { id: "r1", name: "Morning brief", enabled: true, runOn: "here" as const, schedule: { type: "daily" } as never };
 const late = (id: string, dueAgo: number) => ({
-  id, routineId: "r1", runOn: "maus" as const, manual: false, status: "completed" as const,
+  id, routineId: "r1", runOn: "here" as const, manual: false, status: "completed" as const,
   scheduledFor: NOW - dueAgo, startedAt: NOW - dueAgo + LATE_MS,
 }) as never;
 const missed = (id: string, dueAgo: number) => ({
-  id, routineId: "r1", runOn: "maus" as const, manual: false, status: "missed" as const,
+  id, routineId: "r1", runOn: "here" as const, manual: false, status: "missed" as const,
   scheduledFor: NOW - dueAgo, error: "This computer was offline for more than 12 hours after the scheduled time",
 }) as never;
 const awake = { pluggedIn: false, sleptAt: null };
@@ -31,7 +31,7 @@ describe("when the routine sleep card is due", () => {
     expect(routineSleep({ pluggedIn: true, sleptAt: NOW - 60_000 }, [routine], [late("a", DAY), late("b", 2 * DAY)], NOW)).toBeNull();
   });
 
-  it("never with no routine enabled here: off, held or on dusk cloud", () => {
+  it("never with no routine enabled here: off, held or on Tako cloud", () => {
     const slept = { pluggedIn: false, sleptAt: NOW - 60_000 };
     for (const patch of [{ enabled: false }, { runOn: "cloud" }]) {
       expect(routineSleep(slept, [{ ...routine, ...patch } as never], [], NOW), JSON.stringify(patch)).toBeNull();

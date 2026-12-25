@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail unless every artifact carries the license and its Required Notice lines.
 
-    python scripts/check-license.py --license src/LICENSE dist/duskbot.tgz dist/DuskBot-win.zip unpacked/
+    python scripts/check-license.py --license src/LICENSE dist/tako.tgz dist/Tako-win.zip unpacked/
 
 An artifact is a .tgz, a .zip or an unpacked directory. It passes when it holds
 a file named LICENSE or LICENSE.txt containing the whole license text.

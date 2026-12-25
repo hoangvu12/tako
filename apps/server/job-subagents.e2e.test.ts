@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 type Entry = { key: string; match: string[]; repeat?: boolean; [field: string]: unknown };
@@ -19,7 +19,7 @@ let press: { id: string; threadId: string };
 
 const gate = (name: string) => join(scratch, name);
 const open = (name: string) => writeFileSync(gate(name), "");
-const dusk = (...args: string[]) => runControlDusk([...args, "--url", server.url]) as Promise<any>;
+const tako = (...args: string[]) => runControlTako([...args, "--url", server.url]) as Promise<any>;
 const turnsOn = ({ planPath }: LinkedServer): Turn[] => existsSync(`${planPath}.evidence.jsonl`)
   ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as Turn) : [];
 const turns = () => turnsOn(server);
@@ -39,14 +39,14 @@ async function plan(steps: unknown[], script: Entry[]): Promise<void> {
     }));
     rmSync(`${one.planPath}.evidence.jsonl`, { force: true });
   }
-  await dusk("send", "--bot", desk.id, "--task", desk.threadId, "--text", "Please have it made");
+  await tako("send", "--bot", desk.id, "--task", desk.threadId, "--text", "Please have it made");
 }
 
 beforeAll(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-job-subagents-"));
+  scratch = mkdtempSync(join(tmpdir(), "tako-job-subagents-"));
   linked = await launchLinkedServers(["desktop-d", "server-a"], { scripted: true });
   [server, away] = linked.servers as [LinkedServer, LinkedServer];
-  [desk, press] = await Promise.all(["Desk", "Press"].map(async (name) => { const { bot } = await dusk("new-bot", "--name", name); return { id: bot.id, threadId: bot.activeTaskId }; })) as [typeof desk, typeof press];
+  [desk, press] = await Promise.all(["Desk", "Press"].map(async (name) => { const { bot } = await tako("new-bot", "--name", name); return { id: bot.id, threadId: bot.activeTaskId }; })) as [typeof desk, typeof press];
 }, 120_000);
 
 afterAll(async () => {
@@ -62,13 +62,13 @@ it("answers with the subagent's result, not with the turn that started it, when 
   ]);
   await expect.poll(() => ran("part"), { timeout: 60_000 }).toBe(1);
   const page = (await subagents()).find((task) => task.title === "Quick page")!;
-  await dusk("wait", "--bot", press.id, "--task", page.threadId, "--timeout", "60");
+  await tako("wait", "--bot", press.id, "--task", page.threadId, "--timeout", "60");
   open("quick");
 
   await expect.poll(answers, { timeout: 60_000 }).toEqual(["Here is your page: page.html."]);
   expect(prompt("answers")).toContain("The page is at page.html.");
   expect(page.openedBy?.delegationId).toBeTruthy();
-  await dusk("wait", "--bot", desk.id, "--task", desk.threadId, "--timeout", "60");
+  await tako("wait", "--bot", desk.id, "--task", desk.threadId, "--timeout", "60");
   expect(ran("desk-read")).toBe(1);
   expect(turns().filter((turn) => turn.unplanned)).toEqual([]);
 }, 180_000);

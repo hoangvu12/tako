@@ -1,5 +1,5 @@
 import { isRecord, type JsonObject, type JsonValue } from "./json.ts";
-import { UI_CATALOGS, UI_DUSK_CATALOG, uiBoundProblem, uiEvaluate, uiPointerProblem, uiPressCallProblem, uiText, uiTruthy } from "./ui-card-functions.ts";
+import { UI_CATALOGS, UI_TAKO_CATALOG, uiBoundProblem, uiEvaluate, uiPointerProblem, uiPressCallProblem, uiText, uiTruthy } from "./ui-card-functions.ts";
 import { UI_ICON_NAMES } from "./ui-icons.ts";
 import { WIDGET_LIMITS } from "./widget.ts";
 
@@ -33,9 +33,9 @@ const BASIC_COMPONENTS = [
   "Text", "Image", "Icon", "Video", "AudioPlayer", "Row", "Column", "List", "Card", "Tabs", "Divider", "Modal", "Button",
   "TextField", "CheckBox", "ChoicePicker", "Slider", "DateTimeInput",
 ] as const;
-const DUSK_COMPONENTS = ["Badge", "Progress", "Markdown", "CodeBlock", "Table", "Chart", "Carousel", "NumberStepper"] as const;
-type UiComponentName = (typeof BASIC_COMPONENTS)[number] | (typeof DUSK_COMPONENTS)[number];
-const CAN_USE = `This card can use ${BASIC_COMPONENTS.join(", ")}, and from dusk's catalog ${DUSK_COMPONENTS.slice(0, -1).join(", ")} and ${DUSK_COMPONENTS.at(-1)}.`;
+const TAKO_COMPONENTS = ["Badge", "Progress", "Markdown", "CodeBlock", "Table", "Chart", "Carousel", "NumberStepper"] as const;
+type UiComponentName = (typeof BASIC_COMPONENTS)[number] | (typeof TAKO_COMPONENTS)[number];
+const CAN_USE = `This card can use ${BASIC_COMPONENTS.join(", ")}, and from Tako's catalog ${TAKO_COMPONENTS.slice(0, -1).join(", ")} and ${TAKO_COMPONENTS.at(-1)}.`;
 export const UI_INPUTS: ReadonlySet<string> = new Set(["TextField", "CheckBox", "ChoicePicker", "Slider", "DateTimeInput", "NumberStepper"]);
 const MESSAGE_KINDS = ["createSurface", "updateComponents", "updateDataModel", "deleteSurface", "callRendererFunction", "agentFunctionResponse"];
 
@@ -424,8 +424,8 @@ function componentProblem(raw: Record<string, unknown>, surfaceCatalog: string |
   if (name === "Surface") return '"Surface" is made by createSurface; start the tree at a component with id "root"';
   if (typeof name !== "string") return "component must be a component name";
   if (!isUiComponentName(name)) return `unknown component "${name}". ${CAN_USE}`;
-  if ((DUSK_COMPONENTS as readonly string[]).includes(name) && (raw["@catalogId"] ?? surfaceCatalog) !== UI_DUSK_CATALOG) {
-    return `"${name}" is in dusk's catalog; set catalogId on createSurface, or @catalogId on this component, to ${UI_DUSK_CATALOG}`;
+  if ((TAKO_COMPONENTS as readonly string[]).includes(name) && (raw["@catalogId"] ?? surfaceCatalog) !== UI_TAKO_CATALOG) {
+    return `"${name}" is in Tako's catalog; set catalogId on createSurface, or @catalogId on this component, to ${UI_TAKO_CATALOG}`;
   }
   const spec = FIELDS[name];
   for (const field of spec.required) if (raw[field] === undefined) return `${name} needs ${field}`;

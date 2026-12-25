@@ -40,7 +40,7 @@ RUN set -eux; \
 
 FROM ${DEBIAN}
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
-COPY trim-icons.py /tmp/omb-trim-icons.py
+COPY trim-icons.py /tmp/tako-trim-icons.py
 
 RUN set -eux; \
     apt-get update; \
@@ -63,8 +63,8 @@ RUN set -eux; \
       -regex '.*/(folder|user)-(adwaita|black|bluegrey|breeze|brown|carmine|cyan|darkcyan|deeporange|green|grey|indigo|magenta|nordic|orange|palebrown|paleorange|pink|red|teal|violet|white|yaru|yellow)(-[^/]*)?\.svg' \
       -delete; \
     find /usr/share/icons/Papirus /usr/share/icons/Papirus-Dark -xtype l -delete; \
-    python3 -I /tmp/omb-trim-icons.py /usr/share/icons /usr/share/applications; \
-    rm -f /tmp/omb-trim-icons.py; \
+    python3 -I /tmp/tako-trim-icons.py /usr/share/icons /usr/share/applications; \
+    rm -f /tmp/tako-trim-icons.py; \
     for t in Papirus Papirus-Dark hicolor Adwaita; do gtk-update-icon-cache -q -f "/usr/share/icons/$t"; done
 
 # noVNC's web client only (Debian's package pulls in Node.js for its tooling), pinned by SHA-256.
@@ -76,43 +76,43 @@ RUN set -eux; \
       noVNC-1.6.0/vendor noVNC-1.6.0/vnc.html noVNC-1.6.0/vnc_lite.html noVNC-1.6.0/LICENSE.txt; \
     rm -f /tmp/novnc.tgz
 
-COPY --from=agent-desktop /out/ /usr/local/libexec/duskbot/
+COPY --from=agent-desktop /out/ /usr/local/libexec/tako/
 
-# Two modes (omb-init): "free" (the host fences the network, the bot has sudo and a writable root) and "strict" (the box
+# Two modes (tako-init): "free" (the host fences the network, the bot has sudo and a writable root) and "strict" (the box
 # fences itself, read-only root, no sudo). Runtime state points into /run, /tmp or the home volume in both.
 RUN set -eux; \
-    /usr/local/libexec/duskbot/agent-desktop --version; \
+    /usr/local/libexec/tako/agent-desktop --version; \
     useradd --uid 1000 --user-group --create-home --shell /bin/bash cua; \
     install -d -o cua -g cua -m 0700 /home/cua/Downloads /home/cua/workspace /home/cua/scratch; \
     printf '%s\n' "PS1='\\[\\e[38;5;208m\\]\\h-cloud\\[\\e[0m\\]:\\w\\$ '" >> /home/cua/.bashrc; \
-    rm -rf /var/log/supervisor; ln -s /tmp/omb-log /var/log/supervisor; \
-    rm -f /etc/machine-id /var/lib/dbus/machine-id; ln -s /run/omb/machine-id /etc/machine-id; \
-    ln -s /run/omb/machine-id /var/lib/dbus/machine-id; \
+    rm -rf /var/log/supervisor; ln -s /tmp/tako-log /var/log/supervisor; \
+    rm -f /etc/machine-id /var/lib/dbus/machine-id; ln -s /run/tako/machine-id /etc/machine-id; \
+    ln -s /run/tako/machine-id /var/lib/dbus/machine-id; \
     printf '%s\n' 'cua ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/cua; chmod 0440 /etc/sudoers.d/cua; \
     find / -xdev -type f -perm /6000 ! -path /usr/bin/sudo -exec chmod a-s {} +; \
     fc-cache -f
 
-COPY --from=art /out/wallpaper.png /usr/share/omb-desktop/wallpaper.png
-COPY --from=art /out/icons/ /usr/share/omb-desktop/icons/
+COPY --from=art /out/wallpaper.png /usr/share/tako-desktop/wallpaper.png
+COPY --from=art /out/icons/ /usr/share/tako-desktop/icons/
 COPY rootfs/ /
-COPY host-fence.sh /usr/local/bin/omb-host-fence
-COPY blank-cursors.py /tmp/omb-blank-cursors.py
-RUN chmod 0755 /usr/local/bin/omb-* && chmod 0644 /etc/chromium.d/omb \
- && python3 -I /tmp/omb-blank-cursors.py /usr/share/icons/Adwaita/cursors /usr/share/icons/omb-hidden \
- && rm -f /tmp/omb-blank-cursors.py /usr/share/icons/default/index.theme \
- && printf '%s\n' '[Icon Theme]' 'Inherits=omb-hidden' > /usr/share/icons/default/index.theme
+COPY host-fence.sh /usr/local/bin/tako-host-fence
+COPY blank-cursors.py /tmp/tako-blank-cursors.py
+RUN chmod 0755 /usr/local/bin/tako-* && chmod 0644 /etc/chromium.d/tako \
+ && python3 -I /tmp/tako-blank-cursors.py /usr/share/icons/Adwaita/cursors /usr/share/icons/tako-hidden \
+ && rm -f /tmp/tako-blank-cursors.py /usr/share/icons/default/index.theme \
+ && printf '%s\n' '[Icon Theme]' 'Inherits=tako-hidden' > /usr/share/icons/default/index.theme
 
 ARG BOT_DESKTOP_VERSION=7
-LABEL com.duskbot.bot-desktop="${BOT_DESKTOP_VERSION}" \
-      org.opencontainers.image.title="dusk-desktop" \
-      org.opencontainers.image.description="dusk bot computer: a sandboxed dark Linux desktop" \
+LABEL com.tako.bot-desktop="${BOT_DESKTOP_VERSION}" \
+      org.opencontainers.image.title="tako-desktop" \
+      org.opencontainers.image.description="Tako computer: a sandboxed dark Linux desktop" \
       org.opencontainers.image.source="https://github.com/hoangvu12/tako"
 
 ENV HOME=/home/cua USER=cua DISPLAY=:1 XDG_RUNTIME_DIR=/run/user/1000 XDG_CONFIG_HOME=/home/cua/.config \
-    XCURSOR_THEME=omb-hidden XCURSOR_SIZE=24 NO_AT_BRIDGE=0 \
+    XCURSOR_THEME=tako-hidden XCURSOR_SIZE=24 NO_AT_BRIDGE=0 \
     DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
 WORKDIR /home/cua
 EXPOSE 6901
 STOPSIGNAL SIGTERM
 # root only to prepare the box, then the session runs as uid 1000
-ENTRYPOINT ["/usr/local/bin/omb-init"]
+ENTRYPOINT ["/usr/local/bin/tako-init"]

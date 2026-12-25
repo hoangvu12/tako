@@ -74,10 +74,10 @@ it("closes a chat it reopened from the device once the server says it is gone", 
   expect(shown()).toContain("m2");
   const sent = { ...nova, transcriptLoaded: undefined, messages: [line("n1", "user", "hi Nova", 1), line("n2", "bot", "Nova's last reply", 2)] };
   await act(async () => { for (const answer of answers) answer(new Response(JSON.stringify({ chat: { bots: [sent], loadedThreads: [nova.threadId], cursor: "c-1" }, instances: { instances: [] }, config: {}, routines: { routines: [], runs: [] }, notifications: { notifications: [] }, webhooks: { webhooks: [] } }))); });
-  expect(stored.get("dusk.mobile.openChat") ?? null, "the chat is no longer kept").toBeNull();
+  expect(stored.get("tako.mobile.openChat") ?? null, "the chat is no longer kept").toBeNull();
   // the page slides back to the list
   await vi.waitFor(() => expect(shown()).not.toContain("m2"), { timeout: 3_000 });
-  expect(stored.get("dusk.mobile.openChat") ?? null).toBeNull();
+  expect(stored.get("tako.mobile.openChat") ?? null).toBeNull();
 });
 
 it("opens on the list, not on a chat kept for a place it has been unpaired from and paired again as a new one", async () => {

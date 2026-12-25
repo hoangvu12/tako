@@ -8,9 +8,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 
-const flag = "--dusk-startup-fixture";
+const flag = "--tako-startup-fixture";
 if (!process.versions.electron) {
-  const output = mkdtempSync(join(tmpdir(), "duskbot-startup-evidence-"));
+  const output = mkdtempSync(join(tmpdir(), "tako-startup-evidence-"));
   const env = { ...process.env, HOME: output, USERPROFILE: output,
     APPDATA: join(output, "roaming"), LOCALAPPDATA: join(output, "local") };
   delete env.ELECTRON_RUN_AS_NODE;
@@ -60,7 +60,7 @@ if (!process.versions.electron) {
     await delay(150);
     mkdirSync(output, { recursive: true });
     writeFileSync(join(output, "startup-screen.png"), (await active.webContents.capturePage()).toPNG());
-    assert.equal(await active.webContents.executeJavaScript("document.querySelector('.brand').textContent"), "dusk bot");
+    assert.equal(await active.webContents.executeJavaScript("document.querySelector('.brand').textContent"), "Tako");
     assert.equal(await active.webContents.executeJavaScript("typeof process"), "undefined");
     // Exercise the actual renderer close button.
     await active.webContents.executeJavaScript("document.querySelector('button').click()");

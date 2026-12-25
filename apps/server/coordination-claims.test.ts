@@ -37,7 +37,7 @@ const api = async (method: string, path: string, body?: unknown): Promise<ApiRes
 const startTurn = async (botId: string, threadId: string): Promise<string> => {
   const minted = await fetch(`${BASE}/api/testing/internal-capability`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-dusk-test-capability": TEST_CAPABILITY_KEY },
+    headers: { "content-type": "application/json", "x-tako-test-capability": TEST_CAPABILITY_KEY },
     body: JSON.stringify({ botId, threadId, kind: "agents", skillAuthoring: true }),
   });
   return (await minted.json() as { token: string }).token;
@@ -124,10 +124,10 @@ beforeAll(async () => {
   PORT = base;
   WEBHOOK_PORT = base + 1;
   BASE = `http://127.0.0.1:${PORT}`;
-  home = mkdtempSync(join(tmpdir(), "dusk-coordination-claims-"));
-  mkdirSync(join(home, ".duskbot"), { recursive: true });
+  home = mkdtempSync(join(tmpdir(), "tako-coordination-claims-"));
+  mkdirSync(join(home, ".tako"), { recursive: true });
   writeFileSync(
-    join(home, ".duskbot", "config.json"),
+    join(home, ".tako", "config.json"),
     JSON.stringify({
       features: { llmThreadTitles: false },
       instances: {
@@ -138,14 +138,14 @@ beforeAll(async () => {
   child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
     cwd: join(SERVER_DIR, "..", ".."),
     env: {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      DUSK_PORT: String(PORT),
-      DUSK_WEBHOOK_PORT: String(WEBHOOK_PORT),
-      DUSK_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
+      TAKO_PORT: String(PORT),
+      TAKO_WEBHOOK_PORT: String(WEBHOOK_PORT),
+      TAKO_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

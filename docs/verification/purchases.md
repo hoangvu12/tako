@@ -13,7 +13,7 @@ chat; a photo the shop will not serve falls back to the shop mark.
 ## Run
 
 ```sh
-DUSK_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts apps/server/purchase-gate.test.ts apps/server/computer-purchase.test.ts apps/server/app-door/door.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts apps/web/src/components/ReviewCards.dom.test.ts
+TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts apps/server/purchase-gate.test.ts apps/server/computer-purchase.test.ts apps/server/app-door/door.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts apps/web/src/components/ReviewCards.dom.test.ts
 ```
 
 ## What it checks
@@ -66,9 +66,9 @@ DUSK_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts app
 ## In the real renderer
 
 Start `apps/server/testing/fake-apps.ts` from a small script, then launch with
-`DUSK_APP_CATALOG_DIR` set to its `catalogDir` and `FAKE_CLAUDE_MCP_TOOLS_FILE` pointing at a JSON
+`TAKO_APP_CATALOG_DIR` set to its `catalogDir` and `FAKE_CLAUDE_MCP_TOOLS_FILE` pointing at a JSON
 list the fake engine calls each turn (`node --experimental-strip-types
-scripts/control-dusk.ts ui launch --tool-calls '[]'`). Rewrite the file before
+scripts/control-tako.ts ui launch --tool-calls '[]'`). Rewrite the file before
 each `send`:
 
 1. An action that buys (add one, such as a shop's `create_order`, to the fake's list) through `apps` `run_app_action`, then

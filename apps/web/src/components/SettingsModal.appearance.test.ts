@@ -195,12 +195,12 @@ describe("Settings → General → Appearance", () => {
 
   it("offers desktop connections on Computer, open, without exposing the list remotely", () => {
     fixture.section = "desktopWorkspaces";
-    vi.stubGlobal("window", { duskDesktop: { environments: {} } });
+    vi.stubGlobal("window", { takoDesktop: { environments: {} } });
     const local = render();
     expect(local).toContain('data-settings-block="remote"');
     expect(local).not.toContain("Your servers");
     fixture.section = "computer";
-    vi.stubGlobal("window", { location: { hostname: "localhost" }, duskDesktop: { workspaces: {} } });
+    vi.stubGlobal("window", { location: { hostname: "localhost" }, takoDesktop: { workspaces: {} } });
     expect(render()).not.toContain('data-settings-block="desktopWorkspaces"');
   });
 });

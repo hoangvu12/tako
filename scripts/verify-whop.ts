@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { launchVerificationServer } from "./control-dusk.ts";
+import { launchVerificationServer } from "./control-tako.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 import { startFakeOAuth } from "../apps/server/testing/fake-oauth-server.ts";
 import { startFakeHttpMcp } from "../apps/server/testing/fake-http-mcp-server.ts";
@@ -55,8 +55,8 @@ try {
       res.writeHead(response.status, { "content-type": "application/json" }).end(JSON.stringify(body));
     } }],
   });
-  const { chromium } = await import(process.env.DUSK_VERIFY_PLAYWRIGHT || "playwright");
-  browser = await chromium.launch({ headless: true, executablePath: process.env.DUSK_VERIFY_BROWSER_CHROME || undefined, args: ["--use-mock-keychain", "--password-store=basic"] });
+  const { chromium } = await import(process.env.TAKO_VERIFY_PLAYWRIGHT || "playwright");
+  browser = await chromium.launch({ headless: true, executablePath: process.env.TAKO_VERIFY_BROWSER_CHROME || undefined, args: ["--use-mock-keychain", "--password-store=basic"] });
   const context = await (browser as any).newContext({ viewport: { width: 1100, height: 1000 } });
   const page = await context.newPage();
   const errors: string[] = [];
@@ -119,7 +119,7 @@ try {
   assert.equal(JSON.stringify(signedIn).includes(bearer), false, "The browser listing never includes the token");
   assert.equal(mcp.calls.length, 0, "Connecting never executes business tools");
   assert.equal((await status()).find((server: any) => server.name === "whop").command, "node");
-  const output = process.env.DUSK_UI_EVIDENCE_DIR || "/tmp/dusk-whop-evidence";
+  const output = process.env.TAKO_UI_EVIDENCE_DIR || "/tmp/tako-whop-evidence";
   mkdirSync(output, { recursive: true });
   await page.screenshot({ path: join(output, "connected.png"), fullPage: true });
   await home();

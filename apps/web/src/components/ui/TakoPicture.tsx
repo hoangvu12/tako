@@ -1,11 +1,11 @@
 import { cn } from "@/lib/cn";
 import type { TakoBodyId, TakoLookId } from "../../../../../packages/shared/tako-looks";
-import { MausAvatar, type MausAvatarProps } from "../Avatar";
+import { TakoAvatar, type TakoAvatarProps } from "../Avatar";
 
-export type TakoPictureProps = { look: TakoLookId; body?: TakoBodyId; state?: MausAvatarProps["state"]; size?: number };
+export type TakoPictureProps = { look: TakoLookId; body?: TakoBodyId; state?: TakoAvatarProps["state"]; size?: number };
 
 export function TakoPicture({ size = 72, ...tako }: TakoPictureProps) {
-  return <MausAvatar {...tako} color="lavender" size={size} animated={false} />;
+  return <TakoAvatar {...tako} color="lavender" size={size} animated={false} />;
 }
 
 export function EmptyNote({ tako, title, children, action, className, ...rest }: {

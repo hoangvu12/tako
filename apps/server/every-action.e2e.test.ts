@@ -16,7 +16,7 @@ import { launchRestartableServer, type RestartableServer } from "./testing/resta
 type Input = Record<string, unknown>;
 
 let server: RestartableServer;
-const standIns = mkdtempSync(join(tmpdir(), "dusk-every-action-"));
+const standIns = mkdtempSync(join(tmpdir(), "tako-every-action-"));
 const programs = join(standIns, "programs"), rawGithub = join(standIns, "raw-github");
 
 async function send(method: string, path: string, body?: Uint8Array | string, type = "application/json"): Promise<{ status: number; text: string }> {
@@ -186,7 +186,7 @@ beforeAll(async () => {
   onGithub(`${TEAM_LIBRARY_RAW_ROOT}/${TEAM_FILE}`, TEAM);
   onGithub("https://raw.githubusercontent.com/example/sample/main/team.json", TEAM);
   server = await launchRestartableServer({ scripted: true, pathFirst: programs, env: {
-    DUSK_TEST_SKILL_SITE: rawGithub, NODE_OPTIONS: `--import ${pathToFileURL(join(import.meta.dirname, "testing", "skill-site.mjs")).href}`,
+    TAKO_TEST_SKILL_SITE: rawGithub, NODE_OPTIONS: `--import ${pathToFileURL(join(import.meta.dirname, "testing", "skill-site.mjs")).href}`,
   } });
 }, 60_000);
 afterAll(async () => { await server?.close(); await removeTempDir(standIns); }, 60_000);

@@ -21,14 +21,14 @@ def run(*args, data=None):
 
 
 def main():
-    project = "dusk-update-" + uuid.uuid4().hex[:12]
+    project = "tako-update-" + uuid.uuid4().hex[:12]
     with tempfile.TemporaryDirectory() as temp, contextlib.ExitStack() as cleanup:
         os.chdir(temp)
         os.environ["COMPOSE_PROJECT_NAME"] = project
         os.environ["DOCKER_BUILDKIT"] = "0"
         registry = run("docker", "run", "-d", "-p", "127.0.0.1::5000", "registry:2")
         cleanup.callback(run, "docker", "rm", "-fv", registry)
-        repo = run("docker", "port", registry, "5000/tcp") + "/duskbot"
+        repo = run("docker", "port", registry, "5000/tcp") + "/tako"
         base = project + "-server"
         Path("Dockerfile").write_text("""FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
@@ -37,7 +37,7 @@ COPY dist-server ./dist-server
 COPY fake-engine /app/fake-engine
 RUN mkdir -p /data/state && chown -R node:node /data
 COPY --chown=node:node config.json /data/state/
-ENV DUSK_DATA_DIR=/data/state FAKE_CLAUDE_MODE=slow FAKE_CLAUDE_SLOW_FINISH_GATE=/data/finish
+ENV TAKO_DATA_DIR=/data/state FAKE_CLAUDE_MODE=slow FAKE_CLAUDE_SLOW_FINISH_GATE=/data/finish
 USER node
 ENV HOME=/data
 CMD ["node", "dist-server/server-launcher.js"]
@@ -81,26 +81,26 @@ ENV NODE_OPTIONS=--import=/app/release.mjs
         shutil.copyfile(ROOT / "deploy/Caddyfile", "Caddyfile")
         shutil.copyfile(ROOT / "deploy/docker-compose.yml", "docker-compose.yml")
         def configure(image):
-            Path(".env").write_text(f"DOMAIN=:8080\nDUSK_IMAGE={image}\n")
+            Path(".env").write_text(f"DOMAIN=:8080\nTAKO_IMAGE={image}\n")
         configure(latest)
         Path("docker-compose.override.yml").write_text((ROOT / "deploy/compose-updater/override.yml").read_text() + """
     ports: !override ["127.0.0.1::8080"]
     environment:
-      DUSK_COMPOSE_IMAGE: ghcr.io/hoangvu12/tako:latest
+      TAKO_COMPOSE_IMAGE: ghcr.io/hoangvu12/tako:latest
       OPERATOR_SETTING: fixture
     healthcheck:
       interval: 1s
       timeout: 3s
       retries: 45
 """)
-        Path(".dusk-updater/socket").mkdir(parents=True)
+        Path(".tako-updater/socket").mkdir(parents=True)
         module = importlib.util.spec_from_file_location("updater", ROOT / "deploy/compose-updater/updater.py")
         updater = importlib.util.module_from_spec(module)
         module.loader.exec_module(updater)
         updater.OFFICIAL = repo
         with updater.Updater().connection() as conn:
             conn.execute("UPDATE updater SET automatic=0 WHERE id=1")
-        socket = Path(".dusk-updater/socket/control.sock")
+        socket = Path(".tako-updater/socket/control.sock")
         host = multiprocessing.get_context("fork").Process(target=updater.serve)
         host.start()
         cleanup.callback(host.join, 5)
@@ -113,10 +113,10 @@ ENV NODE_OPTIONS=--import=/app/release.mjs
         run("docker", "exec", first, "touch", "/data/keep-me")
         def volumes():
             return [{mount["Destination"]: mount["Name"] for mount in json.loads(run("docker", "inspect", "--format", "{{json .Mounts}}",
-                    updater.container_id(service))) if mount["Type"] == "volume"} for service in ("dusk", "caddy")]
+                    updater.container_id(service))) if mount["Type"] == "volume"} for service in ("tako", "caddy")]
         original_volumes = volumes()
         def request(path, body=None, token=None):
-            base_url = "http://" + run("docker", "compose", "port", "dusk", "8080")
+            base_url = "http://" + run("docker", "compose", "port", "tako", "8080")
             headers = {"Content-Type": "application/json"}
             if token:
                 headers["Authorization"] = "Bearer " + token
@@ -153,7 +153,7 @@ ENV NODE_OPTIONS=--import=/app/release.mjs
             raise AssertionError(host_status())
         request("/api/updates/apply", {}, owner)
         wait_phase("failed")
-        assert updater.container_id("dusk") == first and "release tag" in check()["compose"]["message"]
+        assert updater.container_id("tako") == first and "release tag" in check()["compose"]["message"]
         configure(repo + ":v1.0.0")
         try:
             request("/api/updates/apply", {}, owner)
@@ -179,7 +179,7 @@ ENV NODE_OPTIONS=--import=/app/release.mjs
         run("docker", "push", latest)
         assert request("/api/updates/automatic", {"enabled": True}, owner)["automatic"]
         time.sleep(5)
-        assert updater.container_id("dusk") == new and "turn" in updater.api(new, "/api/updates/busy")["busy"]
+        assert updater.container_id("tako") == new and "turn" in updater.api(new, "/api/updates/busy")["busy"]
         try:
             request("/api/updates/apply", {}, owner)
         except HTTPError as error:
@@ -199,11 +199,11 @@ ENV NODE_OPTIONS=--import=/app/release.mjs
         assert any(message.get("turnSucceeded") and message.get("kind") == "text"
                    and message.get("text", "").endswith("finish this fixture turn") for message in log["messages"])
         configure(repo + ":v1.0.2")
-        run("docker", "compose", "pull", "dusk")
+        run("docker", "compose", "pull", "tako")
         run("docker", "compose", "up", "-d", "--wait")
-        manual = updater.container_id("dusk")
+        manual = updater.container_id("tako")
         assert updater.inspect(manual, "{{.Config.Image}}") == repo + ":v1.0.2" and volumes() == original_volumes
-        assert request("/.well-known/duskbot/environment")["version"] == "1.0.2"
+        assert request("/.well-known/tako/environment")["version"] == "1.0.2"
         print("PASS: owner and guest access, pins, mismatched tag, manual replacement, automatic update after a completed turn, Caddy, volumes, session and settings.")
 
 

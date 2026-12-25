@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { t } from "./i18n";
-import { CHROME_GRADIENT, colorSwatch, MASCOT_INK, MAUS_COLOR_LABEL, MAUS_COLOR_NAMES, MAUS_COLORS, PICKER_COLORS, stateForBot } from "./mascot";
+import { CHROME_GRADIENT, colorSwatch, MASCOT_INK, TAKO_COLOR_LABEL, TAKO_COLOR_NAMES, TAKO_COLORS, PICKER_COLORS, stateForBot } from "./mascot";
 
 describe("stateForBot", () => {
   it("still alerts on a failed tool call when a digest receipt follows it", () => {
@@ -46,24 +46,24 @@ describe("the tako colours", () => {
     expect(PICKER_COLORS.slice(10)).toEqual(["plum", "lavender", "indigo", "lime", "grey"]);
     expect(PICKER_COLORS).toHaveLength(15);
     expect([MASCOT_INK.plum, MASCOT_INK.lavender, MASCOT_INK.indigo, MASCOT_INK.lime, MASCOT_INK.grey]).toEqual(["#604878", "#9078c0", "#4744e2", "#7ac70f", "#786c90"]);
-    expect(t(MAUS_COLOR_LABEL.grey)).toBe("Tako grey");
-    expect(t(MAUS_COLOR_LABEL.plum)).toBe("Plum");
+    expect(t(TAKO_COLOR_LABEL.grey)).toBe("Tako grey");
+    expect(t(TAKO_COLOR_LABEL.plum)).toBe("Plum");
   });
 });
 
 describe("silver", () => {
   it("is a colour every picker offers, drawn at #a3aab3 and named Silver", () => {
-    expect(MAUS_COLOR_NAMES).toContain("silver");
-    expect(MAUS_COLORS.silver).toBe("#a3aab3");
-    expect(MAUS_COLORS).toEqual(MASCOT_INK);
-    expect(t(MAUS_COLOR_LABEL.silver)).toBe("Silver");
+    expect(TAKO_COLOR_NAMES).toContain("silver");
+    expect(TAKO_COLORS.silver).toBe("#a3aab3");
+    expect(TAKO_COLORS).toEqual(MASCOT_INK);
+    expect(t(TAKO_COLOR_LABEL.silver)).toBe("Silver");
   });
 });
 
 describe("chrome", () => {
   it("is a colour every picker offers, named Chrome, whose swatch is smooth polished steel", () => {
-    expect(MAUS_COLOR_NAMES).toContain("chrome");
-    expect(t(MAUS_COLOR_LABEL.chrome)).toBe("Chrome");
+    expect(TAKO_COLOR_NAMES).toContain("chrome");
+    expect(t(TAKO_COLOR_LABEL.chrome)).toBe("Chrome");
     const swatch = colorSwatch("chrome");
     expect(swatch.startsWith("radial-gradient(")).toBe(true);
     expect(swatch).not.toContain("repeating");

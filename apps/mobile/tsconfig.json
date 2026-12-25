@@ -34,7 +34,7 @@
     "src",
     "vite.config.ts",
     "capacitor.config.ts",
-    "../web/src/types/duskDesktop.d.ts",
+    "../web/src/types/takoDesktop.d.ts",
     "../web/src/novnc.d.ts"
   ]
 }

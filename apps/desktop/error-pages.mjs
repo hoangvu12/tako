@@ -10,7 +10,7 @@ function escapeHtml(value) {
 }
 
 /** Addresses the server-failure page's two buttons navigate to; main runs them and never lets the navigation through. */
-export const SERVER_PAGE_ACTIONS = Object.freeze({ retry: "https://duskbot.invalid/start-again", report: "https://duskbot.invalid/report" });
+export const SERVER_PAGE_ACTIONS = Object.freeze({ retry: "https://tako.invalid/start-again", report: "https://tako.invalid/report" });
 
 /** The server-failure page's button behind `url`, or null. */
 export function serverPageAction(url) {

@@ -60,7 +60,7 @@ function withCaptured(value: unknown, captured: Record<string, string>): unknown
 }
 
 async function harnessPost(agent: Record<string, string>, path: string, body: unknown): Promise<any> {
-  const response = await fetch(`${agent.DUSK_HARNESS_URL}${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agent.DUSK_COMMS_TOKEN}` }, body: JSON.stringify(body) });
+  const response = await fetch(`${agent.TAKO_HARNESS_URL}${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agent.TAKO_COMMS_TOKEN}` }, body: JSON.stringify(body) });
   return { result: { isError: !response.ok, content: [{ type: "text", text: JSON.stringify(await response.json()) }] } };
 }
 
@@ -85,13 +85,13 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
   toolCall?: (phase: "start" | "end", call: ScriptedToolCall) => void, askPermission?: AskPermission): Promise<string> {
   const arg = (flag: string) => argv[argv.indexOf(flag) + 1];
   const mounted = launch ? [] : Object.values(JSON.parse(readAtLaunch(arg("--mcp-config"))).mcpServers as Record<string, AgentsIntegration>);
-  // With a tool selection every server sits behind the gate, which names its upstream in DUSK_GATE_UPSTREAM.
+  // With a tool selection every server sits behind the gate, which names its upstream in TAKO_GATE_UPSTREAM.
   const agentEnv = (server: AgentsIntegration): Record<string, string> => {
     if (server.url) return server.headers?.[AGENTS_ENV_HEADER] ? agentsEnv(server) : {};
-    if (server.env?.DUSK_COMMS_TOKEN || server.env?.DUSK_BOT_ID) return server.env;
-    try { return (JSON.parse(server.env?.DUSK_GATE_UPSTREAM ?? "") as AgentsIntegration).env ?? {}; } catch { return {}; }
+    if (server.env?.TAKO_COMMS_TOKEN || server.env?.TAKO_BOT_ID) return server.env;
+    try { return (JSON.parse(server.env?.TAKO_GATE_UPSTREAM ?? "") as AgentsIntegration).env ?? {}; } catch { return {}; }
   };
-  const integration = launch?.integration ?? mounted.find(s => agentEnv(s).DUSK_COMMS_TOKEN) ?? mounted.find(s => agentEnv(s).DUSK_BOT_ID);
+  const integration = launch?.integration ?? mounted.find(s => agentEnv(s).TAKO_COMMS_TOKEN) ?? mounted.find(s => agentEnv(s).TAKO_BOT_ID);
   if (!integration) {
     // `${planPath}.gates.json` [{ promptIncludes, gateFile }] holds a delegated reply until its gate exists.
     const gatesPath = `${planPath}.gates.json`;
@@ -109,7 +109,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
     return `Handled without teammate tools: ${taskText}`;
   }
   const agent = agentEnv(integration);
-  const botId = agent.DUSK_BOT_ID;
+  const botId = agent.TAKO_BOT_ID;
   const launchNote = splitLaunchNote(prompt);
   prompt = launchNote.prompt;
   const launchSystem = launch?.system ?? readAtLaunch(arg("--append-system-prompt-file"));
@@ -131,7 +131,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
   const matches = (entry: ScriptEntry) => entry.match.every(text => own.includes(text));
   const entry = script && (script.find(e => !e.repeat && !used.has(e.key) && matches(e)) ?? script.find(e => e.repeat && matches(e)));
   if (script && !entry) {
-    appendFileSync(`${planPath}.evidence.jsonl`, JSON.stringify({ botId, turnIndex, threadId: agent.DUSK_THREAD_ID, unplanned: true, resumed, system, prompt, reads }) + "\n");
+    appendFileSync(`${planPath}.evidence.jsonl`, JSON.stringify({ botId, turnIndex, threadId: agent.TAKO_THREAD_ID, unplanned: true, resumed, system, prompt, reads }) + "\n");
     throw new Error(`Unplanned fixture turn for ${botId}: ${own.slice(0, 300)}`);
   }
   const plan: any = entry ?? (basePlan.turns ? basePlan.turns[turnIndex] : basePlan);
@@ -237,7 +237,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
     closing = true;
     clearTimeout(timer); clearTimeout(delayTimer); clearInterval(gateTimer); lines?.close(); child?.stdin.destroy();
     await (child ? waitForExit(child, { signal: "SIGTERM", graceMs: 500 }) : http!.close());
-    appendFileSync(`${planPath}.evidence.jsonl`, JSON.stringify({ botId, turnIndex, threadId: agent.DUSK_THREAD_ID, pid: process.pid,
+    appendFileSync(`${planPath}.evidence.jsonl`, JSON.stringify({ botId, turnIndex, threadId: agent.TAKO_THREAD_ID, pid: process.pid,
       model: argv.includes("--model") ? arg("--model") : undefined,
       permissionMode: argv.includes("--permission-mode") ? arg("--permission-mode") : undefined,
       restricted: argv.includes("--restricted"), permissionPromptTool: argv.includes("--permission-prompt-tool"),

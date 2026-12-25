@@ -2,7 +2,7 @@
 
 A bot can run a program of its own that keeps going after its turn ends: a Telegram long-poller, a feed or page
 watcher, anything that should watch something and speak up when it matters. The program wakes the bot with
-`dusk-notify "<text>"`, and the bot decides what to tell the person. Code: `apps/server/jobs/`.
+`tako-notify "<text>"`, and the bot decides what to tell the person. Code: `apps/server/jobs/`.
 
 ## What the bot does
 
@@ -24,22 +24,22 @@ so one a restart left open closes at start. A routine run may stop a job. The pr
 
 Inside a job:
 
-- `dusk-notify "<text>"` (on `PATH`) starts a run of the bot with the bot's `on_notify` instructions and the text as
+- `tako-notify "<text>"` (on `PATH`) starts a run of the bot with the bot's `on_notify` instructions and the text as
   untrusted event data, through the same path as a connected-app event (`routines.enqueueWebhook`, `eventSource:
   "job"`): notifications that arrive before the run starts join it. Off a Cloud the run reports in the chat the job was
   started in; on a Cloud, like every outside event, in a chat of its own named after the job. A run with nothing to
   say sends nothing and posts nothing.
-- `dusk-notify --tell "<text>"` posts the text in the chat as is, with no AI.
-- Without the helper: `POST $DUSK_JOB_NOTIFY_URL` with `authorization: Bearer $DUSK_JOB_TOKEN` and
+- `tako-notify --tell "<text>"` posts the text in the chat as is, with no AI.
+- Without the helper: `POST $TAKO_JOB_NOTIFY_URL` with `authorization: Bearer $TAKO_JOB_TOKEN` and
   `{ "text": "…", "tell": false }`.
-- `DUSK_JOB_DIR` is a folder of its own that survives restarts (a poller's offset).
+- `TAKO_JOB_DIR` is a folder of its own that survives restarts (a poller's offset).
 
 At most 60 notifications an hour and 4,000 characters each.
 
 ## telegram_watch
 
 `apps/server/jobs/telegram-watch.ts`, Node's standard library only: `getMe`, then `getUpdates` long polls (50 s), the offset
-kept in `DUSK_JOB_DIR`, each batch of new messages (groups, channels, captions; filtered by chat title or id and by
+kept in `TAKO_JOB_DIR`, each batch of new messages (groups, channels, captions; filtered by chat title or id and by
 keyword when given) handed over in one notify. It tells the person, once, with `--tell`:
 
 - privacy mode is on (`can_read_all_group_messages` false): the bot sees only commands and @mentions in groups; the fix
@@ -74,7 +74,7 @@ start, never written in the command or the job list.
 
 ## Sleep and cost
 
-A dusk cloud sleeps when idle. A job must run around the clock to be any use, so while a job should be running
+A Tako cloud sleeps when idle. A job must run around the clock to be any use, so while a job should be running
 (including while it waits to restart) the home reports the busy code `job` (`server/cloud-power.ts`) and the Admin never
 sleeps it (an unknown or work code holds it awake). The Admin counts that time
 as explained awake time (`EXPLAINED_BUSY`), so its operator page shows `job` as the reason a home stays up and its

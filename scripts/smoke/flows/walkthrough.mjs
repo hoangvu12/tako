@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const args = process.argv.slice(2);
 const option = (key, fallback = null) => { const at = args.indexOf(key); return at === -1 ? fallback : args[at + 1] ?? fallback; };
-const out = resolve(option("--out", join(root, ".dusk-scratch", "walkthrough")));
+const out = resolve(option("--out", join(root, ".tako-scratch", "walkthrough")));
 const only = option("--only") ? new Set(option("--only").split(",").map((id) => id.trim())) : null;
 const parallel = Math.max(1, Number(option("--parallel", "3")) || 3);
 const reportOnly = args.includes("--report-only");
@@ -18,7 +18,7 @@ const log = (line) => console.log(`[walkthrough ${new Date().toISOString().slice
 
 const SECTIONS = [
   { id: "1", slug: "first-run", title: "Fresh install, first launch", script: "onboarding.mjs", args: ["--path", "mac", "--tour"],
-    blurb: "A new person opens the app: where the bots live, this Mac's sheet, connecting an AI (the cards and the full list), bringing notes from another AI, then the first chat with dusk bot, its working row and first reply (with no AI connected, the Connect your AI card)." },
+    blurb: "A new person opens the app: where the bots live, this Mac's sheet, connecting an AI (the cards and the full list), bringing notes from another AI, then the first chat with Tako, its working row and first reply (with no AI connected, the Connect your AI card)." },
   { id: "6", slug: "connect-later", title: "Connect apps and an AI later", script: "connect-later.mjs", args: [],
     blurb: "After the first run: the sidebar's connect apps sheet and Gmail on it (stopping before Google's own sign-in), then Settings > Models with one AI opened." },
 ];
@@ -35,7 +35,7 @@ function runSection(section) {
   log(`${section.id} ${section.title}: started`);
   return new Promise((done) => {
     const child = spawn(process.execPath, [join(here, section.script), ...section.args, "--out", join(dir, "flow")], {
-      cwd: root, env: { ...process.env, DUSK_WALKTHROUGH_DIR: dir, DUSK_WALKTHROUGH_SECTION: section.id }, stdio: ["ignore", "pipe", "pipe"],
+      cwd: root, env: { ...process.env, TAKO_WALKTHROUGH_DIR: dir, TAKO_WALKTHROUGH_SECTION: section.id }, stdio: ["ignore", "pipe", "pipe"],
     });
     for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => {
       logFile.write(chunk);
@@ -143,7 +143,7 @@ function buildPage(cleanupItems, ownerProblems) {
       <div class="videos">${videos || "<p class=\"dim\">no video</p>"}</div>${steps}</section>`;
   }).join("\n");
 
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>dusk bot walkthrough</title><meta name="viewport" content="width=device-width,initial-scale=1">
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tako walkthrough</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root { color-scheme: light; --ink: #1d1d1f; --dim: #6e6e73; --line: #e5e5ea; --warn: #b25000; --bg: #fafafa; }
 * { box-sizing: border-box; } body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
@@ -164,7 +164,7 @@ nav ol { padding-left: 20px; } .toc a { color: inherit; }
 table { border-collapse: collapse; background: #fff; } td, th { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: top; }
 @media print { body { background: #fff; } main { max-width: none; padding: 0; } .video video { display: none; } .print-only { display: inline; font-size: 11px; } .shot { box-shadow: none; border: 1px solid var(--line); padding: 6px; margin-bottom: 10px; } .shot img { width: auto; max-width: 100%; max-height: 4.3in; margin: 0 auto; } h2 { break-before: page; } }
 </style></head><body><main>
-<h1>dusk bot, every flow as a new person sees it</h1>
+<h1>Tako, every flow as a new person sees it</h1>
 <p class="dim">Generated ${esc(new Date().toISOString().replace("T", " ").slice(0, 16))} UTC from <code>${esc(commit)}</code> by <code>node scripts/smoke/flows/walkthrough.mjs</code>. App window at its normal size (1040x760, light), browser pages at 1280x860.</p>
 <nav class="toc"><ol>${SECTIONS.map((section) => { const entry = sections.find((item) => item.section === section); return `<li><a href="#s${section.id}">${esc(section.title)}</a> <span class="dim">${entry.missing ? "not recorded" : `${entry.captures.length} screens`}</span></li>`; }).join("")}</ol></nav>
 <h2 id="issues">⚠ What looks broken, confusing or off-brand (${issues.length})</h2>
@@ -191,7 +191,7 @@ async function printPdf() {
   } finally { await browser.close(); }
 }
 
-const PROFILES = join(process.env.HOME ?? "", ".cache", "dusk-smoke", "flows");
+const PROFILES = join(process.env.HOME ?? "", ".cache", "tako-smoke", "flows");
 const profilesNow = () => (existsSync(PROFILES) ? readdirSync(PROFILES) : []);
 const profilesBefore = new Set(profilesNow());
 
@@ -205,7 +205,7 @@ if (!reportOnly) {
   const fresh = await cleanup();
   cleanupItems = [...cleanupItems.filter((item) => !chosen.some((section) => section.id === item.section) && item.kind !== "check"), ...fresh];
   writeFileSync(join(out, "cleanup.json"), `${JSON.stringify(cleanupItems, null, 2)}\n`);
-  ownerProblems = compare(before, ["dusk-smoke-srv", "dusk-smoke-s2c"]);
+  ownerProblems = compare(before, ["tako-smoke-srv", "tako-smoke-s2c"]);
 }
 const { issues } = buildPage(cleanupItems, ownerProblems);
 log(`page: ${join(out, "index.html")} (${issues.length} ⚠)`);

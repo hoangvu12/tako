@@ -9,13 +9,13 @@ Claude, Grok, Antigravity, Cursor, GitHub Copilot, OpenRouter and a local model
 (`aiTiles` in `funnel.ts`), plus more providers or an API key. Where the AI apps
 on this computer have skills the app does not, "Bring your skills" comes last
 (`SkillsStep.tsx`): what is ticked is on for the bot whose chat opens. An account is a step only
-where the install requires one, and a run on its way to dusk cloud keeps its
+where the install requires one, and a run on its way to Tako cloud keeps its
 checkout and making steps; where the bots live, bringing in from other apps,
 the phone and the Mac's permissions are not steps. A run saved on a retired
-screen resumes on the AI choice. It ends in Dusk's chat: one message, a "What
+screen resumes on the AI choice. It ends in Tako's chat: one message, a "What
 should we start with?" card with three first jobs and Something else, and
 chips for what is still missing (Connect an AI, Connect email & calendar,
-Connect your phone, Try cloud), all gone once the person writes. Dusk becomes
+Connect your phone, Try cloud), all gone once the person writes. Tako becomes
 Chief only when there is no existing Chief. Which steps, in which order, are
 in `apps/web/src/components/onboarding/funnel.ts`. The packaged app's account gate
 (`apps/web/src/components/account-gate`) still comes before the app itself.
@@ -45,7 +45,7 @@ For a manual renderer pass, launch the isolated full-app fixture following
 [Chat UI](chat-ui.md):
 
 ```sh
-node --experimental-strip-types scripts/control-dusk.ts ui launch
+node --experimental-strip-types scripts/control-tako.ts ui launch
 ```
 
 Use only its printed handle and preview URL. Add `?onboarding=1` to the
@@ -56,7 +56,7 @@ Claude already connected) into the Chief's chat, through a failed and a slow
 completion save, and sends the first message. The welcome can no longer be
 replayed from Settings, so the script does not try.
 
-Timed walk (Nov 10 2026, w16/onboarding): a fresh fixture with Dusk renamed
+Timed walk (Nov 10 2026, w16/onboarding): a fresh fixture with Tako renamed
 back from the fixture name, the fake engine scripted to answer a price job in
 about 4 s, and a headless Chrome with every non-loopback request aborted. From
 opening the page to the job's result on screen, with 2 s of reading and 1 s
@@ -96,7 +96,7 @@ What each first-run surface depends on, and how it was checked:
 On a fresh `ui launch` fixture, the recipe above still passed end to end
 through the new session check. In the same fixture browser, a client-scope
 paired session with the server's onboarding record reset got no welcome flow.
-Screenshots are in `.dusk-scratch/verify-evidence/onboarding/`.
+Screenshots are in `.tako-scratch/verify-evidence/onboarding/`.
 
 Not covered here: the real Electron preload bridge and a real hosted tenant's browser. The hosted beat set was rendered
 from a temporary preview entry, not reached through a hosted sign-in.
@@ -105,7 +105,7 @@ from a temporary preview entry, not reached through a hosted sign-in.
 
 Bots and memory another AI tool keeps on this computer, brought in with one
 button: in Settings → General → Bring in from other apps, and offered by
-Dusk's first message as a chip when its look around finds some within two
+Tako's first message as a chip when its look around finds some within two
 seconds. Desktop app only. Skills have their own import, in the first run and in
 Settings → Skills ([skills](../skills.md)), and its MCP servers are in every bot's list without
 bringing them in ([MCP servers](../custom-mcp-servers.md#the-mcp-servers-of-your-own-ai-apps)).
@@ -121,7 +121,7 @@ touches, and checks that none of them was listed or opened and that the
 sentinel reaches no answer, own MCP server or copied skill. The route test
 refuses a paired device, a service loopback and a hosted or Cloud server; the
 end-to-end test runs the real server from `launchVerificationServer` against a
-planted home, as the desktop app runs it (`DUSK_TEST_DESKTOP_OWNER_TOKEN`), checks
+planted home, as the desktop app runs it (`TAKO_TEST_DESKTOP_OWNER_TOKEN`), checks
 that a headless server (`tako serve`) refuses the step, and checks that imported skills reach only the bots they are on
 for, in their turn's index, task folder links and `/name`, and that a bot can
 switch one off for itself. The rows, working, failed
@@ -138,7 +138,7 @@ pnpm exec vp test run apps/web/src/lib/onboarding.test.ts apps/web/src/lib/welco
 
 The current flow components cover first-run state and replay. The
 retired Chief selector, app tour, first-conversation spotlight component and Meet
-Dusk popup have no current renderer fixture; their removed tests must not
+Tako popup have no current renderer fixture; their removed tests must not
 be treated as acceptance evidence.
 
 ## Island and dock
@@ -147,7 +147,7 @@ On the desktop app on a Mac (the island bridge reports `available`), the island 
 right edge come on as the first run ends, both on by default (`AMBIENT_DEFAULTS` in `apps/desktop/ambient-state.mjs`);
 their switches are in Settings → General. Closing the app's window closes them too, until the window opens again. The
 notch and dock tour (`IslandIntro`) is in no step and no Settings row: dev builds play it with
-`window.duskIslandIntro()`. "Keep the notch on" saves `{ island: true }`, "Just the side dock" saves
+`window.takoIslandIntro()`. "Keep the notch on" saves `{ island: true }`, "Just the side dock" saves
 `{ island: false, dock: true }`, and leaving with neither puts the island back as it was.
 
 ```sh
@@ -161,7 +161,7 @@ For a look without the app, `pnpm dev` and open `/src/windows/previews/island-in
 
 On the desktop app, Settings → General → Bring in from other apps → Open looks (within 2.5 s) for bots another
 agent app keeps on this computer and, when it finds some, offers each app with what comes over in counts. Progress names each bot as it moves; the done line says what moved and what stayed behind. The first
-run does not look. A dusk cloud the desktop app set up gets the same offer as a step of its own first run (`bring`).
+run does not look. A Tako cloud the desktop app set up gets the same offer as a step of its own first run (`bring`).
 
 | App | Read from | Becomes |
 |---|---|---|

@@ -17,7 +17,7 @@ export function useThreadApproval(bot: Bot | undefined): { choice: ApprovalChoic
   const [warning, setWarning] = useState<{ botId: string; threadId: string } | null>(null);
   const [allowlist, setAllowlist] = useState<{ botId: string; botName: string; threadId: string } | null>(null);
   const engine = bot ? state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId) : undefined;
-  const trusted = Boolean(window.duskDesktop?.approvals && capabilities.host.packaged);
+  const trusted = Boolean(window.takoDesktop?.approvals && capabilities.host.packaged);
   const onSelect = (mode: ApprovalMode) => {
     if (!bot || mode === approvalModeFor(bot)) return;
     if (mode === "custom" && !trusted) return;

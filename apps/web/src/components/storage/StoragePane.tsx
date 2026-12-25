@@ -39,7 +39,7 @@ type RowKey = string;
 const rowKey = (bot: BotFiles, chatId: string): RowKey => `${filesKey(bot)}/${chatId}`;
 
 function revealBridge(): ((path: string) => void) | undefined {
-  const reveal = typeof window === "undefined" ? undefined : window.duskDesktop?.revealInFolder;
+  const reveal = typeof window === "undefined" ? undefined : window.takoDesktop?.revealInFolder;
   return reveal ? (path) => void reveal(path) : undefined;
 }
 
@@ -195,11 +195,11 @@ function BotFilesPage() {
   const several = state.bots.some((bot) => bot.device);
   const asking = isAsking(report);
   const sized = report !== null && report.bots.every(isSized);
-  const lastOrder = useLastOrder("dusk-storage-order", sized && !asking ? report.bots.map(filesKey) : null);
+  const lastOrder = useLastOrder("tako-storage-order", sized && !asking ? report.bots.map(filesKey) : null);
   const ordered = sized || lastOrder.length > 0;
   const keptOrder = useKeptOrder(report && ordered ? report.bots : [], filesKey, sized ? [] : lastOrder);
   const bots = ordered ? keptOrder : report?.bots ?? [];
-  const { shows, places } = useHeldList("dusk-storage-rows", {
+  const { shows, places } = useHeldList("tako-storage-rows", {
     known: report !== null, asking, rows: bots.length, firstGuess: state.bots.filter((bot) => bot.messages.some((message) => message.role === "user")).length,
   });
 

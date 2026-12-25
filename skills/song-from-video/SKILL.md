@@ -14,7 +14,7 @@ python3 <this skill's folder>/find_song.py "<link or file>" --out <a folder in y
 
 It downloads the clip, matches up to 12 ten-second windows across it with Shazam's free matcher, then the music with the
 centred voice taken out, and, only when nothing matched, separates the music from the voice (Demucs) and matches that.
-Run it as it is: the first run installs what it needs by itself (into `~/.cache/dusk-song-id`; set `XDG_CACHE_HOME` to
+Run it as it is: the first run installs what it needs by itself (into `~/.cache/tako-song-id`; set `XDG_CACHE_HOME` to
 a writable folder if that one is not), and the voice remover is a one-time install of about 700 MB that takes 1 to 3
 minutes; each separation then takes about two seconds per second of clip. A full run is 1 to 6 minutes, so tell the
 person you're on it before you start. Never run two at once: the matcher refuses bursts.

@@ -2,13 +2,13 @@ import type { CapacitorConfig } from "@capacitor/cli";
 import type { KeyboardResize } from "@capacitor/keyboard";
 
 const config: CapacitorConfig = {
-  appId: "bot.dusk.mobile.nightly",
+  appId: "io.github.hoangvu12.tako.mobile",
   appName: "Tako",
   webDir: "dist",
   // the native bridge logs plugin results in debug builds, which would put pairing secrets and tokens in device logs
   loggingBehavior: "none",
   // dev only: live reload from the local vite server
-  ...(process.env.DUSK_MOBILE_DEV_URL ? { server: { url: process.env.DUSK_MOBILE_DEV_URL, cleartext: true } } : {}),
+  ...(process.env.TAKO_MOBILE_DEV_URL ? { server: { url: process.env.TAKO_MOBILE_DEV_URL, cleartext: true } } : {}),
   ios: { contentInset: "never", scrollEnabled: false, backgroundColor: "#fcfcfc", allowsLinkPreview: false },
   android: { backgroundColor: "#fcfcfc", allowMixedContent: false },
   plugins: {

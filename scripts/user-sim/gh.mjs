@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A stand-in for the GitHub CLI over the same state file as connectors.mjs (APP_STATE), for a person who has `gh` signed
-// in on their computer and no GitHub connection in dusk bot. Covers what a bot reaches for: auth status, repo list,
+// in on their computer and no GitHub connection in Tako. Covers what a bot reaches for: auth status, repo list,
 // pr list/view/checks/comment/diff, issue list/view/create/comment/close, and `api` for a few REST paths. Every call is
 // logged as app "gh" so a check can see the bot used the CLI. Standard library only.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";

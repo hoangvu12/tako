@@ -4,7 +4,7 @@ import test from "node:test";
 import { createDesktopCommands, DESKTOP_COMMAND } from "./desktop-commands.mjs";
 import { addPhoneCommands } from "./phone-commands.mjs";
 
-const CODE = "dusk_pair_secret";
+const CODE = "tako_pair_secret";
 
 function appWithOnePhone() {
   const phone = { id: "p1", name: "Pocket", cloudDesktopAccess: false, browserControlAccess: false };

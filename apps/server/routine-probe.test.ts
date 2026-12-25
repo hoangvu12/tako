@@ -11,11 +11,11 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 const page = (body: string): PublicPage => ({ ok: true, url: new URL("https://example.com/"), headers: {}, body: Buffer.from(body) });
-const routine = (probe: Routine["probe"]): Routine => ({ id: "r1", name: "Watch", prompt: "Tell me what changed.", target: "bot", botId: "b", runOn: "maus", enabled: true,
+const routine = (probe: Routine["probe"]): Routine => ({ id: "r1", name: "Watch", prompt: "Tell me what changed.", target: "bot", botId: "b", runOn: "here", enabled: true,
   schedule: { type: "interval", everyMinutes: 60, anchorAt: 0 }, durationMinutes: 30, checks: ["probe"], probe, nextRunAt: 0, createdAt: 0, updatedAt: 0 });
 
 function harness() {
-  const dataDir = mkdtempSync(join(tmpdir(), "dusk-probe-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "tako-probe-"));
   dirs.push(dataDir);
   let answer: PublicPage = page("<p>hello</p>");
   const failed: string[] = [];

@@ -26,7 +26,7 @@ import { localDate } from "./check-plan.ts";
 
 export { WATCH_INSTRUCTIONS, WATCH_NAME } from "./default-watch.ts";
 export const WATCH_FILE = "watch.json";
-/** The engines whose every tool use outside a run's allowlist reaches dusk bot's answerer and is refused there. */
+/** The engines whose every tool use outside a run's allowlist reaches Tako's answerer and is refused there. */
 const FENCED_ENGINES = new Set(["claudeAgent"]);
 const ACTIVE = new Set(["queued", "running", "waiting"]);
 const MAX_HANDED = 50;

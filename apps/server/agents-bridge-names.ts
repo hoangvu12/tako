@@ -8,7 +8,7 @@ import { availableTools } from "./drivers/agents-catalog.ts";
 /** Every catalog tool's name, whoever may call it, and every alias a call may still use. */
 export const CATALOG_TOOL_NAMES: ReadonlySet<string> = new Set([...availableTools({
   skillAuthoring: true, voiceNotes: true, xResearch: true, research: true,
-  computerSelection: true, chief: true, dusk: true, botId: WATCHER_OPTIONS_CARD_BOT_ID,
+  computerSelection: true, chief: true, tako: true, botId: WATCHER_OPTIONS_CARD_BOT_ID,
 }).map((tool) => tool.name), ...Object.keys(AGENTS_TOOL_ALIASES)]);
 
 export function bridgedCallName(title: string, input: unknown): string {

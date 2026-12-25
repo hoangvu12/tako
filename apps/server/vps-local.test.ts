@@ -16,27 +16,27 @@ afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("a server on its own linked VPS", () => {
   it("knows it is one from the link agent's tunnel file, on Linux only, and the env can say either way", () => {
-    const home = mkdtempSync(join(tmpdir(), "dusk-vps-local-"));
+    const home = mkdtempSync(join(tmpdir(), "tako-vps-local-"));
     try {
       expect(detectThisServerVps({}, "linux", home)).toBe(false);
-      mkdirSync(join(home, ".config", "duskbot-link"), { recursive: true });
-      writeFileSync(join(home, ".config", "duskbot-link", "tunnel.json"), "{}");
+      mkdirSync(join(home, ".config", "tako-link"), { recursive: true });
+      writeFileSync(join(home, ".config", "tako-link", "tunnel.json"), "{}");
       expect(detectThisServerVps({}, "linux", home)).toBe(true);
       expect(detectThisServerVps({}, "darwin", home)).toBe(false);
-      expect(detectThisServerVps({ DUSK_VPS_DOCKER: "ssh" }, "linux", home)).toBe(false);
-      expect(detectThisServerVps({ DUSK_VPS_DOCKER: "local" }, "darwin", home)).toBe(true);
+      expect(detectThisServerVps({ TAKO_VPS_DOCKER: "ssh" }, "linux", home)).toBe(false);
+      expect(detectThisServerVps({ TAKO_VPS_DOCKER: "local" }, "darwin", home)).toBe(true);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
   });
 
   it("drives its own Docker with no SSH, while a saved alias still goes over SSH", () => {
-    vi.stubEnv("DUSK_VPS_DOCKER", "local");
+    vi.stubEnv("TAKO_VPS_DOCKER", "local");
     expect(vpsSshAlias({})).toBe(THIS_SERVER_VPS);
     expect(vpsSshAlias({ vps: { sshAlias: "production-vps" } })).toBe("production-vps");
     expect(vpsDockerArgs(THIS_SERVER_VPS, ["ps"])).toEqual(["ps"]);
     expect(vpsDockerArgs("production-vps", ["ps"])).toEqual(["-H", "ssh://production-vps", "ps"]);
-    vi.stubEnv("DUSK_VPS_DOCKER", "ssh");
+    vi.stubEnv("TAKO_VPS_DOCKER", "ssh");
     expect(vpsSshAlias({})).toBeNull();
   });
 
@@ -94,7 +94,7 @@ it("is reached at an address agent-browser takes for another machine's, so it le
 it("uses the generation-locked guest relay for an independent browser", () => {
   const target = independentScreenTarget("screen-bot", 21);
   const id = "a".repeat(64);
-  expect(boxChromeExecArgs(id, target)).toEqual(["exec", "-i", "-u", "cua", id, "/usr/local/bin/omb-screen", "relay", "21", target.botHash, target.generation]);
+  expect(boxChromeExecArgs(id, target)).toEqual(["exec", "-i", "-u", "cua", id, "/usr/local/bin/tako-screen", "relay", "21", target.botHash, target.generation]);
   expect(() => boxChromeExecArgs(id, { ...target, cdpPort: 9222 })).toThrow(/identity changed/);
 });
 
@@ -148,5 +148,5 @@ subprocess.run = controller
 `;
   const { status, stdout } = spawnSync("python3", ["-I", "-c", setup + relay], { input: "", encoding: "utf8" });
   expect(status).toBe(relayExit);
-  expect(JSON.parse(stdout)).toEqual([["/usr/local/bin/omb-screen", "primary-browser-ensure"]]);
+  expect(JSON.parse(stdout)).toEqual([["/usr/local/bin/tako-screen", "primary-browser-ensure"]]);
 });

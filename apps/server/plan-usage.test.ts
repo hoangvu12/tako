@@ -326,7 +326,7 @@ describe("plan usage parsers", () => {
 describe("plan usage fetcher", () => {
   it("does not call fetch when the Claude token is expired", async () => {
     const fetchImpl = vi.fn<PlanFetch>();
-    const configDir = join(tmpdir(), "dusk-plan-usage-claude");
+    const configDir = join(tmpdir(), "tako-plan-usage-claude");
     const reads: string[] = [];
     const report = await fetchPlanUsage([account("claude", { id: "work", name: "Work Claude", configDir })], {
       fetch: fetchImpl,
@@ -379,7 +379,7 @@ describe("plan usage fetcher", () => {
 
   it("asks the keychain only for the custom config dir service", async () => {
     const token = "claude-keychain-other-token";
-    const configDir = normalize(join(tmpdir(), "dusk-plan-usage-claude-other"));
+    const configDir = normalize(join(tmpdir(), "tako-plan-usage-claude-other"));
     const suffixed = `Claude Code-credentials-${createHash("sha256").update(configDir).digest("hex").slice(0, 8)}`;
     const fetchImpl = vi.fn<PlanFetch>(async () => jsonResponse({
       five_hour: { utilization: 25, resets_at: "2026-09-26T12:00:00.000Z" },
@@ -409,7 +409,7 @@ describe("plan usage fetcher", () => {
 
   it("does not use the default Claude keychain login for a custom config dir", async () => {
     const defaultToken = "claude-keychain-default-token";
-    const configDir = normalize(join(tmpdir(), "dusk-plan-usage-claude-custom"));
+    const configDir = normalize(join(tmpdir(), "tako-plan-usage-claude-custom"));
     const suffixed = `Claude Code-credentials-${createHash("sha256").update(configDir).digest("hex").slice(0, 8)}`;
     const fetchImpl = vi.fn<PlanFetch>(async () => jsonResponse({}));
     const services: string[] = [];
@@ -662,8 +662,8 @@ describe("plan usage fetcher", () => {
     expect(report.providers[0]?.plan).toBe("Max 20x");
   });
 
-  it("renews an expired Claude credential in a dusk bot profile folder under lock, writes ASCII JSON back, and retries usage", async () => {
-    const dataDir = makeTempDir("dusk-claude-renew-");
+  it("renews an expired Claude credential in a Tako profile folder under lock, writes ASCII JSON back, and retries usage", async () => {
+    const dataDir = makeTempDir("tako-claude-renew-");
     const dir = join(dataDir, "providers", "claude-work");
     mkdirSync(dir, { recursive: true });
     const credsPath = join(dir, ".credentials.json");
@@ -764,7 +764,7 @@ describe("plan usage fetcher", () => {
   });
 
   it("reads Codex keyring fallback, JWT account id, reset_after_seconds, and renews expired auth.json", async () => {
-    const dir = makeTempDir("dusk-codex-");
+    const dir = makeTempDir("tako-codex-");
     const jwt = makeJwt({
       exp: Math.floor((NOW + 3600_000) / 1000),
       "https://api.openai.com/auth": { chatgpt_account_id: "acct-from-jwt" },
@@ -991,8 +991,8 @@ describe("plan usage fetcher", () => {
   });
 
   it("never spends the refresh token of a CLI's own Claude, Codex, Grok or Cursor login, and keeps the last reading while it is expired", async () => {
-    const home = makeTempDir("dusk-cli-logins-");
-    const dataDir = makeTempDir("dusk-data-");
+    const home = makeTempDir("tako-cli-logins-");
+    const dataDir = makeTempDir("tako-data-");
     const expiredJwt = makeJwt({ sub: "auth0|u1", exp: Math.floor((NOW - 60_000) / 1000) });
     const files: Record<string, string> = {
       [join(home, ".claude", ".credentials.json")]: JSON.stringify({ claudeAiOauth: { accessToken: "claude-old", refreshToken: "claude-ref", expiresAt: NOW - 60_000 } }),
@@ -1027,7 +1027,7 @@ describe("plan usage fetcher", () => {
   });
 
   it("shows the last good Claude reading while the CLI's own token is expired, without renewing it", async () => {
-    const dir = makeTempDir("dusk-claude-cli-");
+    const dir = makeTempDir("tako-claude-cli-");
     const credsPath = join(dir, ".credentials.json");
     const usage = vi.fn<PlanFetch>(async () => jsonResponse({
       five_hour: { utilization: 10, resets_at: new Date(NOW + 3_600_000).toISOString() },
@@ -1036,7 +1036,7 @@ describe("plan usage fetcher", () => {
     let at = NOW;
     const credentials = fileCredentialReader({
       now: () => at,
-      renewWithin: makeTempDir("dusk-data-"),
+      renewWithin: makeTempDir("tako-data-"),
       env: { HOME: dir, USERPROFILE: dir },
       readText: (path) => { try { return readFileSync(path, "utf8"); } catch { return null; } },
     });
@@ -1051,7 +1051,7 @@ describe("plan usage fetcher", () => {
   });
 
   it("does not spend a Claude refresh token it cannot write back, and never reports an unsaved renewal", async () => {
-    const dir = makeTempDir("dusk-claude-locked-");
+    const dir = makeTempDir("tako-claude-locked-");
     const credsPath = join(dir, ".credentials.json");
     const doc = JSON.stringify({ claudeAiOauth: { accessToken: "claude-old", refreshToken: "claude-ref", expiresAt: NOW - 60_000 } });
     writeFileSync(credsPath, doc);
@@ -1073,7 +1073,7 @@ describe("plan usage fetcher", () => {
   });
 
   it("keeps Cursor to CURSOR_CONFIG_DIR without renewing it, and reads the SQLite credential stores", async () => {
-    const cursorDir = makeTempDir("dusk-cursor-iso-");
+    const cursorDir = makeTempDir("tako-cursor-iso-");
     const validCursorJwt = makeJwt({ sub: "auth0|u1", exp: Math.floor((NOW + 3600_000) / 1000) });
     writeFileSync(join(cursorDir, "auth.json"), JSON.stringify({ accessToken: validCursorJwt, refreshToken: validCursorJwt }));
     const cursorFetch = vi.fn<PlanFetch>(async () => jsonResponse({}, 401));
@@ -1094,7 +1094,7 @@ describe("plan usage fetcher", () => {
     }
 
     // 4. SQLite readers for Cursor state.vscdb and OpenCode 2 credential table
-    const sqlDir = makeTempDir("dusk-sqlite-");
+    const sqlDir = makeTempDir("tako-sqlite-");
     const stateDbPath = join(sqlDir, "state.vscdb");
     const cursorDb = new DatabaseSync(stateDbPath);
     cursorDb.exec("CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)");

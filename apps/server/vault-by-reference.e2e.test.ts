@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import type { HomeView } from "../../packages/shared/home.ts";
 import { fakeAgentBrowser } from "./testing/fake-agent-browser.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
@@ -15,7 +15,7 @@ let browser: Awaited<ReturnType<typeof fakeAgentBrowser>>;
 let linked: LinkedServers;
 let home: LinkedServer;
 let laptopC: LinkedServer;
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 async function api<T = any>(server: LinkedServer, path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
   const response = await fetch(`${server.url}${path}`, {
@@ -49,7 +49,7 @@ const evidence = (server: LinkedServer) => existsSync(`${server.planPath}.eviden
 
 describe.skipIf(process.platform === "win32")("The Vault by reference", () => {
   beforeAll(async () => {
-    process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+    process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
     browser = await fakeAgentBrowser("https://accounts.example.com/login");
     linked = await launchLinkedServers(["home", "laptop-c"], { scripted: true, env: browser.env });
     [home, laptopC] = linked.servers as [LinkedServer, LinkedServer];
@@ -60,8 +60,8 @@ describe.skipIf(process.platform === "win32")("The Vault by reference", () => {
   afterAll(async () => {
     await linked?.close();
     await browser?.close();
-    if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-    else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+    if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+    else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
   }, 60_000);
 
   it("fills a login saved on Home from a bot on another Device, which keeps no copy of it", async () => {
@@ -71,7 +71,7 @@ describe.skipIf(process.platform === "win32")("The Vault by reference", () => {
     expect((await api(laptopC, `/api/bots/${bot.id}`, { method: "PATCH", body: { computer: "browser", browserProfile: "guest" } })).status).toBe(200);
     writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { turns: [{ steps: [{ tool: "fill_login", arguments: { submit: false } }], reply: "Filled." }] } }));
 
-    await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Sign in to example.com.", "--url", laptopC.url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Sign in to example.com.", "--url", laptopC.url]);
     await expect.poll(() => evidence(laptopC).length, { timeout: 30_000 }).toBe(1);
     const [filled] = evidence(laptopC)[0].evidence.filter((entry: any) => entry.step?.tool === "fill_login").map((entry: any) => entry.response.result);
     expect(filled.content[0].text).toMatch(new RegExp(`^Filled the username and the password for ${USERNAME} on accounts\\.example\\.com\\.`, "u"));
@@ -88,11 +88,11 @@ describe.skipIf(process.platform === "win32")("The Vault by reference", () => {
     const bot = (await api(laptopC, "/api/bots", { method: "POST", body: { name: "Typist" } })).body.bot;
     expect((await api(laptopC, `/api/bots/${bot.id}`, { method: "PATCH", body: { computer: "browser", browserProfile: "guest" } })).status).toBe(200);
     writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { turns: [{ steps: [
-      { tool: "use_secret", arguments: { name: "example.com", field: "password" }, capture: { password: "(⟦dusk:[A-Z0-9_]+:[0-9a-f]{16}⟧)" } },
+      { tool: "use_secret", arguments: { name: "example.com", field: "password" }, capture: { password: "(⟦tako:[A-Z0-9_]+:[0-9a-f]{16}⟧)" } },
       { server: "browser", tool: "agent_browser_eval", arguments: { script: "document.querySelector('#password').value = '{{password}}'" } },
     ], reply: "Typed." }] } }));
 
-    await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Type my example.com password.", "--url", laptopC.url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Type my example.com password.", "--url", laptopC.url]);
     await expect.poll(() => evidence(laptopC).length, { timeout: 30_000 }).toBe(2);
     expect(browser.page.field("#password").value).toBe(PASSWORD);
     const typed = evidence(laptopC)[1].evidence.find((entry: any) => entry.step?.tool === "agent_browser_eval");

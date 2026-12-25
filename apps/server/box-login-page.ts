@@ -14,7 +14,7 @@ export interface BoxLoginPage {
   close(): void;
 }
 
-const WORLD = "dusk-login";
+const WORLD = "tako-login";
 const VERSION_ATTEMPTS = 4;
 const VERSION_RETRY_MS = 1_500;
 const LOAD_ANEW_MS = 15_000;

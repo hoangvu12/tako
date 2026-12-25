@@ -4,7 +4,7 @@ import { threadsNeedingPages } from "@/state/use-selected-transcript";
 import type { MobileConnectionRecord } from "../../../../packages/shared/mobile-link";
 import { savedHere, savedInWindow, type SavedStorage } from "@/lib/saved";
 
-const OPEN_CHAT_KEY = "dusk.mobile.openChat";
+const OPEN_CHAT_KEY = "tako.mobile.openChat";
 const SAME_ORIGIN = "same-origin";
 
 /** localStorage outlives the app being closed; a web view without it keeps the chat for the session. */

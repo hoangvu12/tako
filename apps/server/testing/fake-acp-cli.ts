@@ -254,12 +254,12 @@ const dumpEnv = Object.fromEntries(
     "GROK_CLAUDE_MCPS_ENABLED",
     "GROK_CURSOR_MCPS_ENABLED",
     "BOX_TOKEN",
-    "DUSK_TTS_KEY",
-    "DUSK_FISH_AUDIO_API_KEY",
-    "DUSK_CLOUD_READY_TOKEN",
-    "DUSK_CLOUD_BOOTSTRAP",
-    "DUSK_LICENSE_KEY",
-    "DUSK_INSTALLATION_CREDENTIAL",
+    "TAKO_TTS_KEY",
+    "TAKO_FISH_AUDIO_API_KEY",
+    "TAKO_CLOUD_READY_TOKEN",
+    "TAKO_CLOUD_BOOTSTRAP",
+    "TAKO_LICENSE_KEY",
+    "TAKO_INSTALLATION_CREDENTIAL",
     "FACTORY_API_KEY",
     "UNSLOTH_STUDIO_AUTH_TOKEN",
     "CURSOR_API_KEY",
@@ -288,7 +288,7 @@ const dumpEnv = Object.fromEntries(
     "OPENCODE_DISABLE_PROJECT_CONFIG",
     "GEMINI_API_KEY",
     "MISTRAL_API_KEY",
-    "DUSK_ANTHROPIC_API_KEY",
+    "TAKO_ANTHROPIC_API_KEY",
     "COPILOT_ALLOW_ALL",
     "COPILOT_GITHUB_TOKEN",
     "GH_TOKEN",
@@ -439,7 +439,7 @@ function dumpMcp(servers: unknown, pretty = false) {
   const text = JSON.stringify(servers, null, pretty ? 2 : undefined);
   writeFileSync(`${process.env.FAKE_ACP_DUMP}.mcp.json`, text);
   const agents = Array.isArray(servers) ? servers.find((server: { name?: string }) => server?.name === "agents") : undefined;
-  const botId = Array.isArray(agents?.env) ? agents.env.find((entry: { name?: string }) => entry?.name === "DUSK_BOT_ID")?.value : undefined;
+  const botId = Array.isArray(agents?.env) ? agents.env.find((entry: { name?: string }) => entry?.name === "TAKO_BOT_ID")?.value : undefined;
   if (typeof botId === "string" && /^[\w-]{1,64}$/.test(botId)) writeFileSync(`${process.env.FAKE_ACP_DUMP}.mcp.${botId}.json`, text);
 }
 
@@ -1513,8 +1513,8 @@ function handle(msg: any) {
             const failed = (error: unknown) => out({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: String(error) } });
             const toolCallId = `send-${++sendCount}`;
             out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "tool_call", toolCallId, title: "send_message", status: "in_progress", rawInput: { text, end_turn: true } } } });
-            void fetch(`${env.get("DUSK_HARNESS_URL")}/api/internal/send-message`, {
-              method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env.get("DUSK_COMMS_TOKEN")}` },
+            void fetch(`${env.get("TAKO_HARNESS_URL")}/api/internal/send-message`, {
+              method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env.get("TAKO_COMMS_TOKEN")}` },
               body: JSON.stringify({ text, end_turn: true }),
             }).then((response) => {
               if (!response.ok) return failed(`send-message answered ${response.status}`);

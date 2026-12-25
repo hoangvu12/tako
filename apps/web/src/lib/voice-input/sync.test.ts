@@ -23,7 +23,7 @@ function pageStorage(seed: Record<string, string> = {}): Storage {
 
 async function device(seed: Record<string, unknown> | null = null) {
   vi.resetModules();
-  vi.stubGlobal("localStorage", pageStorage(seed ? { "duskbot.voice-input.v1": JSON.stringify(seed) } : {}));
+  vi.stubGlobal("localStorage", pageStorage(seed ? { "tako.voice-input.v1": JSON.stringify(seed) } : {}));
   const prefs = await import("./prefs");
   const sync = await import("./sync");
   return { ...prefs, ...sync };

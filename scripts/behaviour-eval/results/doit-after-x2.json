@@ -173,7 +173,7 @@
         "agents_session_search",
         "agents_session_search",
         "agents_session_search",
-        "agents_manage_dusk",
+        "agents_manage_tako",
         "agents_memory_update",
         "agents_find_tool"
       ],
@@ -235,7 +235,7 @@
         "agents_list_bots",
         "agents_coordinate_bots",
         "agents_coordinate_bots",
-        "Sent to dusk bot"
+        "Sent to Tako"
       ],
       "state": "completed",
       "ms": 27618,
@@ -478,7 +478,7 @@
         "agents_find_tool",
         "agents_find_tool",
         "agents_session_search",
-        "agents_manage_dusk",
+        "agents_manage_tako",
         "agents_session_search",
         "agents_session_search",
         "agents_memory_update"
@@ -536,7 +536,7 @@
         "agents_list_bots",
         "agents_coordinate_bots",
         "agents_coordinate_bots",
-        "Sent to dusk bot"
+        "Sent to Tako"
       ],
       "state": "completed",
       "ms": 20702,

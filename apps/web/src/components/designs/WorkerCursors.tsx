@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { cn } from "@/lib/cn";
 import { threadParent } from "@/lib/child-threads";
 import { t } from "@/lib/i18n";
-import type { MausColor } from "@/lib/mascot";
+import type { TakoColor } from "@/lib/mascot";
 import { grokFills, type GrokFill } from "@/lib/user-bubble-tone";
 import { useStore, type Bot } from "@/state/store";
 import type { Point, SeenPart } from "../../../../../packages/shared/design-drawing/parts";
@@ -14,10 +14,10 @@ import type { DesignRenderer, DesignView } from "./renderer";
 import { useNow } from "./use-played-design";
 
 const RESTS_MS = 20_000;
-const GLIDES = "transition-[translate,opacity] duration-[450ms] ease-(--dusk-ease-drawer)";
+const GLIDES = "transition-[translate,opacity] duration-[450ms] ease-(--tako-ease-drawer)";
 const NAME_BESIDE_ARROW = 17;
 const EDGE_GAP = 8;
-const HELPER_COLORS: MausColor[] = ["coral", "orange", "yellow", "green", "teal", "cyan", "blue", "purple", "pink"];
+const HELPER_COLORS: TakoColor[] = ["coral", "orange", "yellow", "green", "teal", "cyan", "blue", "purple", "pink"];
 const HELPER_STEPS = [3, 6, 5, 2, 7, 4, 1, 8];
 
 interface Worker {

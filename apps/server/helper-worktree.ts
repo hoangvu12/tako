@@ -31,10 +31,10 @@ export async function worktreeBase(folder: string | undefined): Promise<Worktree
 
 export async function createHelperWorktree(base: WorktreeBase, dataDir: string): Promise<HelperWorktree> {
   const token = randomBytes(4).toString("hex");
-  const branch = `dusk/${token}`;
+  const branch = `tako/${token}`;
   const parent = join(worktreesDir(dataDir), basename(base.repo));
   mkdirSync(parent, { recursive: true });
-  const root = join(parent, `dusk-${token}`);
+  const root = join(parent, `tako-${token}`);
   try { await git(base.repo, ["worktree", "add", "-b", branch, root, base.commit]); } catch (error) {
     throw new Error(`Unable to create the worktree: ${String((error as { stderr?: string }).stderr || (error as Error).message).trim().slice(0, 400)}`);
   }

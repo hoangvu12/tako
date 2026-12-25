@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { savedHere } from "@/lib/saved";
 
-const COLLAPSED_KEY = "dusk.mobile.home.collapsedFolders";
+const COLLAPSED_KEY = "tako.mobile.home.collapsedFolders";
 
 export type Folder<T> = { name: string; entries: T[]; unread: number };
 

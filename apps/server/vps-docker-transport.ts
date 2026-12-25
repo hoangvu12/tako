@@ -7,7 +7,7 @@ import { hostLabel } from "./computer-hosts.ts";
 import { COMPUTER_UNREACHABLE } from "../../packages/shared/computer-unreachable.ts";
 
 /** Root's copy of the installer on a server the link service set up; `--repair` brings its units and docker gate back. */
-export const SERVER_REPAIR_SCRIPT = "/usr/local/lib/duskbot/install.sh";
+export const SERVER_REPAIR_SCRIPT = "/usr/local/lib/tako/install.sh";
 export const SERVER_REPAIR_COMMAND = `sudo sh ${SERVER_REPAIR_SCRIPT} --repair`;
 
 // a Go docker client reports a connection its daemon (or the docker gate in front of it) closed without an answer as
@@ -51,7 +51,7 @@ export function dockerUnreachableProblem(
 }
 
 export function isGateSocket(host: string | undefined): boolean {
-  return Boolean(host?.trim().endsWith("/duskbot-docker/docker.sock"));
+  return Boolean(host?.trim().endsWith("/tako-docker/docker.sock"));
 }
 
 export const REMOTE_EXEC_TEARDOWN_MS = 5_000;

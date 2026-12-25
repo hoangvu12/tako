@@ -1,4 +1,4 @@
-import "../testing/scrub-ambient-dusk-env.ts";
+import "../testing/scrub-ambient-tako-env.ts";
 
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,23 +9,23 @@ import { removeTempDir } from "../testing/cleanup.ts";
 import { HeadlessError } from "./args.ts";
 import { explain, namedServer, openClient, readToken } from "./client.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "dusk-client-"));
+const dir = mkdtempSync(join(tmpdir(), "tako-client-"));
 afterAll(() => removeTempDir(dir));
 
 describe("the server and the credential", () => {
   it("takes flags before the environment, and --url before --port", () => {
-    expect(namedServer({ url: "https://a.example", port: "1" }, { DUSK_URL: "https://b.example" })).toEqual({ url: "https://a.example" });
-    expect(namedServer({ port: "19990" }, { DUSK_URL: "https://b.example" })).toEqual({ port: "19990" });
-    expect(namedServer({}, { DUSK_URL: "https://b.example", DUSK_PORT: "1" })).toEqual({ url: "https://b.example" });
-    expect(namedServer({}, { DUSK_PORT: "8123" })).toEqual({ port: "8123" });
+    expect(namedServer({ url: "https://a.example", port: "1" }, { TAKO_URL: "https://b.example" })).toEqual({ url: "https://a.example" });
+    expect(namedServer({ port: "19990" }, { TAKO_URL: "https://b.example" })).toEqual({ port: "19990" });
+    expect(namedServer({}, { TAKO_URL: "https://b.example", TAKO_PORT: "1" })).toEqual({ url: "https://b.example" });
+    expect(namedServer({}, { TAKO_PORT: "8123" })).toEqual({ port: "8123" });
     expect(namedServer({}, {})).toBeUndefined();
   });
 
-  it("reads the token from --token-file or DUSK_TOKEN, never from the command line", () => {
+  it("reads the token from --token-file or TAKO_TOKEN, never from the command line", () => {
     const file = join(dir, "token");
-    writeFileSync(file, "dusk_sess_from_file\n");
-    expect(readToken({ "token-file": file }, { DUSK_TOKEN: "dusk_sess_env" })).toBe("dusk_sess_from_file");
-    expect(readToken({}, { DUSK_TOKEN: " dusk_sess_env " })).toBe("dusk_sess_env");
+    writeFileSync(file, "tako_sess_from_file\n");
+    expect(readToken({ "token-file": file }, { TAKO_TOKEN: "tako_sess_env" })).toBe("tako_sess_from_file");
+    expect(readToken({}, { TAKO_TOKEN: " tako_sess_env " })).toBe("tako_sess_env");
     expect(readToken({}, {})).toBeUndefined();
     writeFileSync(join(dir, "empty"), "\n");
     expect(() => readToken({ "token-file": join(dir, "empty") }, {})).toThrow("is empty");
@@ -34,16 +34,16 @@ describe("the server and the credential", () => {
 
   it("sends the token with every call to a named server, and never while looking for one", async () => {
     const request = vi.fn(async () => ({ ok: true }));
-    const client = await openClient({ url: "http://127.0.0.1:19990" }, { env: { DUSK_TOKEN: "dusk_sess_abc" }, request }, false);
+    const client = await openClient({ url: "http://127.0.0.1:19990" }, { env: { TAKO_TOKEN: "tako_sess_abc" }, request }, false);
     await client.json("/api/bots?messages=0");
     expect(request).toHaveBeenCalledWith("/api/bots?messages=0", expect.objectContaining({ headers: expect.any(Headers) }), "http://127.0.0.1:19990");
-    expect((request.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toEqual(new Headers({ Authorization: "Bearer dusk_sess_abc" }));
-    await expect(openClient({}, { env: { DUSK_TOKEN: "dusk_sess_abc" } }, false)).rejects.toMatchObject({ exitCode: 2, message: expect.stringContaining("never sent while looking") });
+    expect((request.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toEqual(new Headers({ Authorization: "Bearer tako_sess_abc" }));
+    await expect(openClient({}, { env: { TAKO_TOKEN: "tako_sess_abc" } }, false)).rejects.toMatchObject({ exitCode: 2, message: expect.stringContaining("never sent while looking") });
     await expect(openClient({ url: "http://10.0.0.5:8799" }, { env: {} }, false)).rejects.toMatchObject({ exitCode: 2, message: expect.stringContaining("Insecure cleartext HTTP") });
     await expect(openClient({ port: "70000" }, { env: {} }, false)).rejects.toMatchObject({ exitCode: 2 });
   });
 
-  it("refuses control-dusk's changes on a server it merely found", async () => {
+  it("refuses control-tako's changes on a server it merely found", async () => {
     await expect(openClient({}, { env: {}, requireExplicitForMutations: true }, true))
       .rejects.toMatchObject({ message: "mutating commands require an explicit Tako instance", exitCode: 2 });
   });

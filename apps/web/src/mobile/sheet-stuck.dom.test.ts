@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => setTimeout(() => fn(performance.now()), 0) as unknown as number);
   vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
   host = document.createElement("div");
-  host.className = "dusk-mobile";
+  host.className = "tako-mobile";
   document.body.append(host);
   root = createRoot(host);
 });

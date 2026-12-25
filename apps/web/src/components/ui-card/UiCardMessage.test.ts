@@ -16,7 +16,7 @@ vi.mock("vega-embed", async (importOriginal) => {
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const BASIC = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
-const DUSK = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
+const TAKO = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
 
 function stored(components: unknown[], version = 1, dataModel?: Record<string, unknown>, done = false, catalogId = BASIC): Message {
   const parsed = parseShowUi([
@@ -41,7 +41,7 @@ const BOOKING = [
   { id: "book", component: "Button", child: "book_label", variant: "primary", weight: 1, action: { event: { name: "book_table", context: { table: 12 } } } },
 ];
 
-const inDusk = (component: Record<string, unknown>) => ({ ...component, "@catalogId": DUSK });
+const inTako = (component: Record<string, unknown>) => ({ ...component, "@catalogId": TAKO });
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
@@ -219,23 +219,23 @@ describe("a UI card in the chat", () => {
   const tableText = () => [...host.querySelectorAll("tr")].map((row) => [...row.children].map((cell) => cell.textContent));
 
   it("draws a Table's rows from a path, one per item, under its column headers", () => {
-    mount(stored(RUNS, 1, WEEK, false, DUSK));
+    mount(stored(RUNS, 1, WEEK, false, TAKO));
     expect(host.querySelector('[role="region"]')!.getAttribute("aria-label")).toBe("Runs this week");
     expect(tableText()).toEqual([["Day", "Task", "Cost"], ["Dec 11", "Inbox digest", "2.1"], ["Dec 12", "Fix flaky tests", "3.2"]]);
     expect(host.querySelectorAll("td")[2]!.style.textAlign).toBe("end");
   });
 
   it("shows a Table's empty state for an empty array and follows a data-only update", () => {
-    mount(stored(RUNS, 1, { ...WEEK, runs: [] }, false, DUSK));
+    mount(stored(RUNS, 1, { ...WEEK, runs: [] }, false, TAKO));
     expect(part("root")!.textContent).toContain("No runs yet");
     expect(part("root")!.textContent).toContain("Ask me again tomorrow.");
-    mount(stored(RUNS, 2, WEEK, false, DUSK));
+    mount(stored(RUNS, 2, WEEK, false, TAKO));
     expect(tableText()).toHaveLength(3);
     expect(part("root")!.textContent).not.toContain("No runs yet");
   });
 
   it("names an empty Table with no empty text of its own as empty", () => {
-    mount(stored([{ id: "root", component: "Table", rows: [], columns: [{ header: "Day", field: "day" }] }], 1, undefined, false, DUSK));
+    mount(stored([{ id: "root", component: "Table", rows: [], columns: [{ header: "Day", field: "day" }] }], 1, undefined, false, TAKO));
     expect(part("root")!.textContent).toContain("This table has no data rows.");
   });
 
@@ -248,16 +248,16 @@ describe("a UI card in the chat", () => {
 
   it.each([["bar", "bar"], ["line", "line mark"], ["area", "area mark"], ["pie", "arc mark"]])("draws a %s Chart from card data and follows a data-only update", async (type, role) => {
     const valueMarks = type === "bar" || type === "pie" ? role : "point";
-    mount(stored(chart(type), 1, { week: [{ day: "Fri", booked: 14 }, { day: "Sat", booked: 17 }] }, false, DUSK));
+    mount(stored(chart(type), 1, { week: [{ day: "Fri", booked: 14 }, { day: "Sat", booked: 17 }] }, false, TAKO));
     await marks(role);
     expect(await marks(valueMarks)).toEqual(["Fri · Booked: 14", "Sat · Booked: 17"]);
-    mount(stored(chart(type), 2, { week: [{ day: "Fri", booked: 9 }, { day: "Sun", booked: 4 }] }, false, DUSK));
+    mount(stored(chart(type), 2, { week: [{ day: "Fri", booked: 9 }, { day: "Sun", booked: 4 }] }, false, TAKO));
     await vi.waitFor(async () => expect(await marks(valueMarks)).toEqual(["Fri · Booked: 9", "Sun · Booked: 4"]), { timeout: 5000 });
   });
 
   it("shows a Chart's title over it and names the chart by its series and points", () => {
     const [line] = chart("line", [{ field: "booked", label: "Booked" }, { field: "walkIns", label: "Walk-ins" }]);
-    mount(stored([{ ...line, title: { "@path": "/title" } }], 1, { title: "Bookings by weekday", week: [{ day: "Fri", booked: 14, walkIns: 3 }] }, false, DUSK));
+    mount(stored([{ ...line, title: { "@path": "/title" } }], 1, { title: "Bookings by weekday", week: [{ day: "Fri", booked: 14, walkIns: 3 }] }, false, TAKO));
     expect(part("root")!.querySelector("figcaption")!.textContent).toBe("Bookings by weekday");
     expect(part("root")!.querySelector('[role="img"]')!.getAttribute("aria-label")).toBe("Chart of Booked, Walk-ins across 1 points");
   });
@@ -271,7 +271,7 @@ describe("a UI card in the chat", () => {
 });
 
 describe("inputs on a UI card", () => {
-  const DUSK = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
+  const TAKO = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
   const FORM = [
     { id: "root", component: "Column", children: ["note", "texts", "seating", "extras", "budget", "when", "party", "seen", "book"] },
     { id: "note", component: "TextField", label: "Note for the restaurant", value: { "@path": "/form/note" }, variant: "longText" },
@@ -280,7 +280,7 @@ describe("inputs on a UI card", () => {
     { id: "extras", component: "ChoicePicker", label: "Extras", variant: "multipleSelection", options: [{ label: "High chair", value: "chair" }, { label: "Cake", value: "cake" }], value: { "@path": "/form/extras" } },
     { id: "budget", component: "Slider", label: "Budget per person", min: 20, max: 120, steps: 20, value: { "@path": "/form/budget" } },
     { id: "when", component: "DateTimeInput", label: "When", enableDate: true, enableTime: true, value: { "@path": "/form/when" } },
-    { id: "party", component: "NumberStepper", "@catalogId": DUSK, label: "Party size", min: 1, max: 10, value: { "@path": "/form/party" } },
+    { id: "party", component: "NumberStepper", "@catalogId": TAKO, label: "Party size", min: 1, max: 10, value: { "@path": "/form/party" } },
     { id: "seen", component: "Text", text: { "@path": "/form" } },
     { id: "book_label", component: "Text", text: "Book table" },
     { id: "book", component: "Button", child: "book_label", action: { event: { name: "book" } } },
@@ -513,7 +513,7 @@ describe("UI card layout components", () => {
   });
 
   const CAROUSEL = [
-    inDusk({ id: "root", component: "Carousel", "@accessibility": { label: "Rooms" }, children: { componentId: "room", path: "/rooms" } }),
+    inTako({ id: "root", component: "Carousel", "@accessibility": { label: "Rooms" }, children: { componentId: "room", path: "/rooms" } }),
     { id: "room", component: "Text", text: { "@path": "name" } },
   ];
   const ROOMS = { rooms: [{ name: "Window room" }, { name: "Main room" }, { name: "Terrace" }] };
@@ -591,14 +591,14 @@ describe("display components in a UI card", () => {
     expect(part("split")!.getAttribute("aria-orientation")).toBe("vertical");
   });
 
-  it("draws a Badge, a Progress, Markdown and a CodeBlock from dusk's catalog", () => {
+  it("draws a Badge, a Progress, Markdown and a CodeBlock from Tako's catalog", () => {
     mount(stored([
       { id: "root", component: "Column", children: ["state", "replies", "notes", "curl"] },
       { id: "state", component: "Badge", text: "Booked", color: "success", variant: "solid" },
       { id: "replies", component: "Progress", value: 0.38, label: "3 of 8 guests replied" },
       { id: "notes", component: "Markdown", text: "Held for **15 minutes**.\n\n- Deposit: 10 euro\n- Dress code: none" },
       { id: "curl", component: "CodeBlock", code: "curl -X POST https://api.example.com/v1/bookings", language: "bash" },
-    ].map(inDusk)));
+    ].map(inTako)));
     expect(part("state")!.textContent).toBe("Booked");
     const bar = part("replies")!.querySelector('[role="progressbar"]')!;
     expect(bar.getAttribute("aria-valuenow")).toBe("38");
@@ -613,7 +613,7 @@ describe("display components in a UI card", () => {
     const writeText = vi.fn(async (_text: string) => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const code = 'curl -H "Accept: application/json" \\\n  https://api.example.com/v1/bookings';
-    mount(stored([{ id: "root", component: "CodeBlock", code }].map(inDusk)));
+    mount(stored([{ id: "root", component: "CodeBlock", code }].map(inTako)));
     await press(part("root")!.querySelector('button[aria-label="Copy code"]')!);
     expect(writeText).toHaveBeenCalledWith(code);
     expect(part("root")!.querySelector('button[aria-label="Copied to clipboard"]')).not.toBeNull();
@@ -748,7 +748,7 @@ describe("functions on a UI card", () => {
 
   it("narrows a Table at once when a ChoicePicker bound to its filter changes, with no card action sent", async () => {
     mount(stored(filteredTable({ component: "ChoicePicker", label: "Engine", variant: "multipleSelection", displayStyle: "chips",
-      options: [{ label: "Claude", value: "Claude" }, { label: "Codex", value: "Codex" }, { label: "Pi", value: "Pi" }], value: { "@path": "/pick" } }, "equals"), 1, { pick: [], runs: RUNS }, false, DUSK));
+      options: [{ label: "Claude", value: "Claude" }, { label: "Codex", value: "Codex" }, { label: "Pi", value: "Pi" }], value: { "@path": "/pick" } }, "equals"), 1, { pick: [], runs: RUNS }, false, TAKO));
     expect(tasks()).toEqual(["Inbox digest", "Fix flaky test suite", "Price watch: headphones", "Refactor billing module"]);
     await act(() => part("pick")!.querySelector<HTMLInputElement>('input[value="Claude"]')!.click());
     expect(tasks()).toEqual(["Inbox digest", "Refactor billing module"]);
@@ -758,7 +758,7 @@ describe("functions on a UI card", () => {
   });
 
   it("narrows a Table as the person types in a search field bound to a contains filter", async () => {
-    mount(stored(filteredTable({ component: "TextField", label: "Search runs", value: { "@path": "/pick" } }, "contains"), 1, { pick: "", runs: RUNS }, false, DUSK));
+    mount(stored(filteredTable({ component: "TextField", label: "Search runs", value: { "@path": "/pick" } }, "contains"), 1, { pick: "", runs: RUNS }, false, TAKO));
     await type(part("pick")!.querySelector("input")!, "fix");
     expect(tasks()).toEqual(["Fix flaky test suite"]);
     await type(part("pick")!.querySelector("input")!, "zzz");

@@ -115,7 +115,7 @@ export function skillCalls(text: string, typed: string, ownStart = false): strin
 
 /** What the engine reads for a message that ran skills with `/name`: which SKILL.md to read and follow, then the
  * request. `files` maps each skill the bot has to its SKILL.md; any other `/word` stays plain text. */
-/** How a turn's engine opens a skill: its own file tools, or dusk bot's read_skill tool for an engine with no files. */
+/** How a turn's engine opens a skill: its own file tools, or Tako's read_skill tool for an engine with no files. */
 export type SkillReading = "files" | "tool";
 
 export const skillReadingHow = (reading: SkillReading) =>

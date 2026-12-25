@@ -155,7 +155,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
     (async () => {
       const init = await request("initialize", {
         protocolVersion: 1,
-        clientInfo: { name: "duskbot_memory", version: "1" },
+        clientInfo: { name: "tako_memory", version: "1" },
         clientCapabilities: {
           fs: { readTextFile: false, writeTextFile: false },
           terminal: false,

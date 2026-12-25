@@ -18,7 +18,7 @@ const MINUTE = 60_000;
 type EventBody = RuntimeEvent extends infer E ? E extends RuntimeEvent ? Omit<E, "eventId" | "provider" | "threadId" | "createdAt"> : never : never;
 
 function harness(over: { cap?: CapHit | null } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-routine-guard-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-routine-guard-"));
   dirs.push(dir);
   let now = START;
   let tasks = 0;
@@ -54,7 +54,7 @@ function harness(over: { cap?: CapHit | null } = {}) {
     setCap: (next: CapHit | null) => { cap = next; },
     advance: async (ms: number) => { now += ms; await manager.tick(); },
     routine: (schedule: Parameters<RoutineManager["create"]>[0]["schedule"] = { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }) =>
-      manager.create({ name: "Invoice check", prompt: "Find the invoice email", botId: "maus-1", schedule }),
+      manager.create({ name: "Invoice check", prompt: "Find the invoice email", botId: "milo-1", schedule }),
     run: async (id: string, dryRun = false) => {
       const run = manager.runNow(id, undefined, dryRun)!;
       await manager.tick();
@@ -100,7 +100,7 @@ describe("routine guard", () => {
   });
 
   it("holds a scheduled run back at a cap without starting it, while a run someone starts still goes", async () => {
-    const h = harness({ cap: { kind: "routine", id: "x", botId: "maus-1", name: "Invoice check", capUsd: 2, spentUsd: 2.4 } });
+    const h = harness({ cap: { kind: "routine", id: "x", botId: "milo-1", name: "Invoice check", capUsd: 2, spentUsd: 2.4 } });
     const routine = h.routine({ type: "interval", everyMinutes: 30, anchorAt: START });
     await h.advance(31 * MINUTE);
     const missed = h.manager.listRuns().find((run) => !run.manual)!;

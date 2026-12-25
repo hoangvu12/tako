@@ -105,7 +105,7 @@ const VERBS: Record<string, { options: ParseArgsOptionsConfig; positionals: numb
 
 export const HEADLESS_VERBS: ReadonlySet<string> = new Set(Object.keys(VERBS).map((verb) => verb.split(" ")[0]!));
 
-/** Verbs that change something; control-dusk refuses them on a discovered server. */
+/** Verbs that change something; control-tako refuses them on a discovered server. */
 export const MUTATING_VERBS: ReadonlySet<string> = new Set([
   "send", "run", "interrupt", "new-bot", "set-model", "edit", "team apply", "engine set",
 ]);

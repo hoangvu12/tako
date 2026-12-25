@@ -1,7 +1,7 @@
 // propose_profile applies at once with an Undo. The owner's card (direct-apply.ts) is re-validated at confirm time, since it can sit open for days.
 import { soulDiffLines } from "../../packages/shared/line-diff.ts";
 import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
-import { isMausColor, MAUS_COLOR_NAMES } from "../../packages/shared/wire.ts";
+import { isTakoColor, TAKO_COLOR_NAMES } from "../../packages/shared/wire.ts";
 import { REPLY_STYLES, type ReplyStyle } from "../../packages/shared/reply-style.ts";
 import { PINNABLE_TAKO_FACES } from "../../packages/shared/tako-faces.ts";
 import { takoBodyId, takoLookId } from "../../packages/shared/tako-looks.ts";
@@ -137,8 +137,8 @@ function parseChanges(input: unknown): ProfileRequestChanges {
     throw new ProfileRequestError(CHOOSE_ONE);
   }
   const { cwd: rawCwd, color: rawColor, mascotExpression: rawFace, voiceNotes: rawVoiceNotes, ...profileInput } = input as Record<string, unknown>;
-  if (rawColor !== undefined && !isMausColor(rawColor)) {
-    throw new ProfileRequestError(`color must be one of ${MAUS_COLOR_NAMES.join(", ")}`);
+  if (rawColor !== undefined && !isTakoColor(rawColor)) {
+    throw new ProfileRequestError(`color must be one of ${TAKO_COLOR_NAMES.join(", ")}`);
   }
   if (rawFace !== undefined && rawFace !== "" && !(PINNABLE_TAKO_FACES as readonly unknown[]).includes(rawFace)) {
     throw new ProfileRequestError(`mascotExpression must be one of ${PINNABLE_TAKO_FACES.join(", ")}, or "" for none`);
@@ -463,7 +463,7 @@ export class ProfileRequestService {
       const rest = proposedLook === undefined ? others : { ...others, look: takoLookId(proposedLook) };
       const { color, look, takoBody, mascotExpression, replyStyle, ...validated }: ProfileRequestChanges = Object.keys(rest).length ? parseChanges(rest) : {};
       const patch: Parameters<ProfileRequestStore["patchBotProfile"]>[1] = {
-        ...validated, ...(isMausColor(color) ? { color } : {}), ...(look === undefined ? {} : { look }),
+        ...validated, ...(isTakoColor(color) ? { color } : {}), ...(look === undefined ? {} : { look }),
         ...(takoBody === undefined ? {} : { takoBody: takoBodyId(takoBody) }),
         ...(mascotExpression === undefined ? {} : { mascotExpression: mascotExpression || null }),
         ...(isReplyStyle(replyStyle) ? { replyStyle } : {}), lastProfileRequestId: payload.requestId,

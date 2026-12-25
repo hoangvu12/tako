@@ -14,16 +14,16 @@ Object.defineProperty(window, "localStorage", { configurable: true, value: { get
 
 const android = { kind: "android", native: true, appVersion: "0.2.48-nightly.202612180204", openExternal: vi.fn(async () => {}) } as unknown as MobilePlatform;
 const newer = "0.2.48-nightly.202612190204";
-const ourApk = `https://github.com/hoangvu12/tako/releases/download/v${newer}/DuskBot-Nightly-${newer}.apk`;
+const ourApk = `https://github.com/hoangvu12/tako/releases/download/v${newer}/Tako-Nightly-${newer}.apk`;
 const fetched: string[] = [];
 
 async function show(answers: { old: boolean; apk: boolean }) {
   fetched.length = 0;
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     fetched.push(url);
-    if (url === "/.well-known/duskbot/environment") return Response.json({ capabilities: { api: 1, minMobile: answers.old ? 99 : 1 } });
+    if (url === "/.well-known/tako/environment") return Response.json({ capabilities: { api: 1, minMobile: answers.old ? 99 : 1 } });
     if (url === "https://github.com/hoangvu12/tako/releases/download/feed/latest.json") return Response.json({ v: 1, version: newer, ...(answers.apk ? { android: { version: newer, code: 507004, url: ourApk } } : {}) });
-    return Response.json({ v: 1, version: "9.9.9", android: { version: "9.9.9", code: 999999, url: "https://github.com/someone/else/releases/latest/download/DuskBot.apk" } });
+    return Response.json({ v: 1, version: "9.9.9", android: { version: "9.9.9", code: 999999, url: "https://github.com/someone/else/releases/latest/download/Tako.apk" } });
   }));
   const host = document.createElement("div");
   host.setAttribute("data-home-list", "");
@@ -52,15 +52,15 @@ describe("update cards on the home list", () => {
     expect(card!.className).not.toMatch(/\b(fixed|absolute|sticky)\b|\bz-\d/);
     act(() => host.querySelector<HTMLButtonElement>('[aria-label="Not now"]')!.click());
     expect(host.querySelector("[data-apk-update]")).toBeNull();
-    expect(localStorage.getItem(`dusk-apk-line:${newer}`)).toBe("1");
+    expect(localStorage.getItem(`tako-apk-line:${newer}`)).toBe("1");
     act(() => root.unmount());
   });
 
-  it("the newer-APK card names our nightly and downloads it from our releases, never asking dusk.bot", async () => {
+  it("the newer-APK card names our nightly and downloads it from our releases, never asking tako.example", async () => {
     const { host, root } = await show({ old: false, apk: true });
     act(() => host.querySelector<HTMLButtonElement>("[data-apk-update] button")!.click());
     expect(android.openExternal).toHaveBeenCalledWith(ourApk);
-    expect(fetched.filter((url) => url.includes("dusk.bot"))).toEqual([]);
+    expect(fetched.filter((url) => url.includes("tako.example"))).toEqual([]);
     act(() => root.unmount());
   });
 });

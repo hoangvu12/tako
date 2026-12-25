@@ -1,6 +1,6 @@
-# Deploy dusk bot on a VPS
+# Deploy Tako on a VPS
 
-From a blank Linux server to dusk bot running on it around the clock, reachable from your laptop, the desktop app and your phone, with your bots working while every laptop is closed. It assumes nothing beyond being able to open a terminal and paste commands. About twenty minutes, most of it waiting.
+From a blank Linux server to Tako running on it around the clock, reachable from your laptop, the desktop app and your phone, with your bots working while every laptop is closed. It assumes nothing beyond being able to open a terminal and paste commands. About twenty minutes, most of it waiting.
 
 Two ways to make the server reachable are covered. Pick one; the rest of the guide is the same.
 
@@ -9,7 +9,7 @@ Two ways to make the server reachable are covered. Pick one; the rest of the gui
 | **A. Your Tailscale network** (the release package, `--tailscale`) | Tailscale on the server and your devices | only your tailnet | the most private; nothing public at all |
 | **B. Your own domain** (Docker + Caddy) | a domain name, ports 80/443 | anyone with a pairing code, over HTTPS | a permanent address you own |
 
-Whichever you pick, the login is the same: you **pair** each device once with a short code and it stays signed in. A session lasts 30 days; using it with half that or less left renews it to a full 30, up to 180 days from pairing (`DUSK_SESSION_TTL_DAYS` and `DUSK_SESSION_MAX_DAYS` change both numbers). There is no password.
+Whichever you pick, the login is the same: you **pair** each device once with a short code and it stays signed in. A session lasts 30 days; using it with half that or less left renews it to a full 30, up to 180 days from pairing (`TAKO_SESSION_TTL_DAYS` and `TAKO_SESSION_MAX_DAYS` change both numbers). There is no password.
 
 ## Hetzner launch check (2026-09-07)
 
@@ -54,29 +54,29 @@ ssh root@YOUR_SERVER_IP
 ```
 
 For path A, use the same unprivileged Linux account for setup and the
-running service. The examples below use `maus` with home `/home/maus`. From an
+running service. The examples below use `tako` with home `/home/tako`. From an
 administrator shell, create it if it does not already exist, then switch to it:
 
 ```sh
-sudo useradd --create-home --shell /bin/bash maus
-sudo -iu maus
+sudo useradd --create-home --shell /bin/bash tako
+sudo -iu tako
 ```
 
-The login shell also changes into `/home/maus`; run setup there, not from `/root`.
+The login shell also changes into `/home/tako`; run setup there, not from `/root`.
 Run the `tako` commands and engine sign-ins below in this account. Keep a separate
 administrator shell for system packages and systemd. If you already signed in as
-root, sign in again as `maus`; those accounts have different homes and credentials.
+root, sign in again as `tako`; those accounts have different homes and credentials.
 
 ## Path A: your Tailscale network
 
 1. From the administrator shell, install Tailscale on the server and sign in
    (`curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`). Enable HTTPS certificates for your
    tailnet once in the admin console (DNS → HTTPS Certificates).
-2. From the `maus` shell, install the server package from a release on
+2. From the `tako` shell, install the server package from a release on
    https://github.com/hoangvu12/tako/releases, replacing `X.Y.Z` with its version:
 
    ```sh
-   npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/download/vX.Y.Z/duskbot-X.Y.Z.tgz
+   npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/download/vX.Y.Z/tako-X.Y.Z.tgz
    export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
    ```
 
@@ -85,15 +85,15 @@ root, sign in again as `maus`; those accounts have different homes and credentia
 4. Make a pairing link with `tako pair --label desktop`, and in the app choose **Add your own server** and paste
    what it printed.
 
-Tailscale terminates HTTPS with its own certificate and the pairing link uses the server's MagicDNS name (`https://maus.tail1234.ts.net`). Only devices on your tailnet can reach it, which is a very good property for a server that can run tools.
+Tailscale terminates HTTPS with its own certificate and the pairing link uses the server's MagicDNS name (`https://tako.tail1234.ts.net`). Only devices on your tailnet can reach it, which is a very good property for a server that can run tools.
 
-Older guides used `duskbot login` and `duskbot serve --tunnel`. Those sign in to a secure access service that dusk.bot does not run today, so they fail; use path A or B.
+Older guides used `tako login` and `tako serve --tunnel`. Those sign in to a secure access service that dusk.bot does not run today, so they fail; use path A or B.
 
 ## Path B: your own domain, with Docker
 
-One container for the server plus Caddy for HTTPS at `https://maus.example.com`.
+One container for the server plus Caddy for HTTPS at `https://tako.example.com`.
 
-1. **Point a name at the server.** In your DNS provider add an **A record** (name `maus`, value the server's public IP). After a few minutes `ping maus.example.com` should answer with that IP. Ports 80 and 443 must be open; most providers open them by default.
+1. **Point a name at the server.** In your DNS provider add an **A record** (name `tako`, value the server's public IP). After a few minutes `ping tako.example.com` should answer with that IP. Ports 80 and 443 must be open; most providers open them by default.
 2. **Install Docker:**
 
    ```sh
@@ -106,7 +106,7 @@ One container for the server plus Caddy for HTTPS at `https://maus.example.com`.
    ```sh
    git clone https://github.com/hoangvu12/tako && cd tako/deploy
    cp .env.example .env
-   nano .env                # DOMAIN=maus.example.com ; ENGINES=@anthropic-ai/claude-code @openai/codex
+   nano .env                # DOMAIN=tako.example.com ; ENGINES=@anthropic-ai/claude-code @openai/codex
    ```
 
    The published image has Claude Code and Codex. `ENGINES` lists the engine CLIs baked in when you build the image yourself (`docker compose up -d --build`), separated by spaces; other engines install from Settings → Models.
@@ -114,16 +114,16 @@ One container for the server plus Caddy for HTTPS at `https://maus.example.com`.
 4. **Start it:**
 
    ```sh
-   docker compose pull dusk && docker compose up -d
-   docker compose ps        # dusk "healthy", caddy "running"
+   docker compose pull tako && docker compose up -d
+   docker compose ps        # tako "healthy", caddy "running"
    ```
 
-   Caddy requests the certificate on its own; give it a minute. Then `https://maus.example.com` shows a page asking for a pairing code. That is correct: nothing works until you pair.
+   Caddy requests the certificate on its own; give it a minute. Then `https://tako.example.com` shows a page asking for a pairing code. That is correct: nothing works until you pair.
 
 In this path, every `tako …` command below is run inside the container instead:
 
 ```sh
-docker compose exec dusk node dist-server/duskbot.js pair --label "My MacBook"
+docker compose exec tako node dist-server/tako.js pair --label "My MacBook"
 ```
 
 ## Give the bots a browser (optional)
@@ -136,7 +136,7 @@ administrator shell:
 sudo -H tako browser install --with-deps
 ```
 
-Then install the browser in the service account's home, from the `maus` shell:
+Then install the browser in the service account's home, from the `tako` shell:
 
 ```sh
 tako browser install
@@ -148,9 +148,9 @@ the service account's browser. Both commands must finish successfully. If
 cannot find it: run the exact command `tako browser install` prints, which
 names node and the CLI by path.
 
-On Linux ARM64, agent-browser's own installer fetches no Chrome, so dusk bot
+On Linux ARM64, agent-browser's own installer fetches no Chrome, so Tako
 downloads its pinned Chrome for Testing for ARM64 into the data directory
-(`~/.duskbot/tools/chrome`) and `--with-deps` installs the libraries and `unzip`
+(`~/.tako/tools/chrome`) and `--with-deps` installs the libraries and `unzip`
 itself.
 
 On Ubuntu 24.04, AppArmor may also require [administrator sandbox setup](#ubuntu-2404-browser-sandbox).
@@ -161,9 +161,9 @@ gets its own isolated session whose logins persist across restarts.
 
 ## Install and sign the engines in
 
-The npm dusk bot package does not install model engine CLIs. For path A,
+The npm Tako package does not install model engine CLIs. For path A,
 install the engine you use in the service account, then sign it in. For example,
-from the `maus` shell, for Claude:
+from the `tako` shell, for Claude:
 
 ```sh
 npm install --global --prefix "$HOME/.local" @anthropic-ai/claude-code
@@ -174,10 +174,10 @@ claude
 For Codex, use `@openai/codex` as the npm package and run `codex login --device-auth`
 to sign in from a headless server. Complete the CLI's account flow in your browser. Repeat only for the
 engines you use. For path B, run the installed CLI inside the container, for
-example `docker compose exec dusk claude`.
+example `docker compose exec tako claude`.
 
 Engine logins belong to the service user's home (for example `~/.codex` and
-`~/.claude`), separately from dusk bot's `~/.duskbot`. Keep that home when
+`~/.claude`), separately from Tako's `~/.tako`. Keep that home when
 restarting or upgrading. The server adds `~/.local/bin` to the PATH it gives engines.
 
 ## Pair your first device
@@ -191,7 +191,7 @@ tako pair --label "Kitchen iPad"
 ```
 pairing code:  RR8Y-BLR6-H939
 expires:       10:59:45 AM (single use)
-open or scan:  https://maus.tail1234.ts.net/pair#code=RR8Y-BLR6-H939
+open or scan:  https://tako.tail1234.ts.net/pair#code=RR8Y-BLR6-H939
 ```
 
 - **A browser:** open the link. The code is filled in; press **Connect**. That browser is paired for 30 days, renewed on use as above.
@@ -212,25 +212,25 @@ tako status                # what the server says about itself
 
 ## Keep it running
 
-`tako serve` is a plain foreground process. For path A, stop it with Ctrl-C, then from the `maus` shell write a
+`tako serve` is a plain foreground process. For path A, stop it with Ctrl-C, then from the `tako` shell write a
 systemd unit for the same options:
 
 ```sh
 tako service install --tailscale
 ```
 
-It writes `~/.duskbot/duskbot.service` (running `tako serve --tailscale --no-pair` as `maus`) and prints the three
+It writes `~/.tako/tako.service` (running `tako serve --tailscale --no-pair` as `tako`) and prints the three
 commands that install and start it; run them from the administrator shell:
 
 ```sh
-sudo install -m 644 /home/maus/.duskbot/duskbot.service /etc/systemd/system/duskbot.service
+sudo install -m 644 /home/tako/.tako/tako.service /etc/systemd/system/tako.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now duskbot
-journalctl -u duskbot -f            # the server's log
+sudo systemctl enable --now tako
+journalctl -u tako -f            # the server's log
 ```
 
 Behind your own HTTPS domain, use `--domain your.host` instead of `--tailscale`. Run `tako service install` again with
-other options to change them, then `sudo systemctl daemon-reload && sudo systemctl restart duskbot`. `--no-pair` skips
+other options to change them, then `sudo systemctl daemon-reload && sudo systemctl restart tako`. `--no-pair` skips
 printing a code at every restart; mint one with `tako pair` when you need it. Docker (path B) restarts on its own
 (`restart: unless-stopped`).
 
@@ -243,7 +243,7 @@ When you travel, it moves with the device you use. With devices in two zones, th
 over after three hours without use. Only your own devices count, never a guest's.
 
 To fix one zone instead, add `Environment=TZ=Area/City` (for example `TZ=Asia/Kolkata`) under `[Service]` in
-`/etc/systemd/system/duskbot.service`. `TZ` always wins.
+`/etc/systemd/system/tako.service`. `TZ` always wins.
 
 ## Update
 
@@ -251,15 +251,15 @@ To fix one zone instead, add `Environment=TZ=Area/City` (for example `TZ=Asia/Ko
   while no bot is working
   ([self-hosting](self-hosting.md#a-server-installed-from-the-release-package-updates-itself));
   `tako update --check` says whether a newer release is out and what changed, and `tako update` installs it now
-  (verified against the signed release; then `sudo systemctl restart duskbot`).
-- **Path B:** `cd tako/deploy && docker compose pull dusk && docker compose up -d`.
+  (verified against the signed release; then `sudo systemctl restart tako`).
+- **Path B:** `cd tako/deploy && docker compose pull tako && docker compose up -d`.
 
 Routines and queued work survive a restart. A teammate turn running at that moment runs again once at the next start, told to check what it already did, and the bot that asked for it is told. A person's own turn and a running routine are not run again: the conversation says it was interrupted. Update between runs where you can.
 
 ## Back up
 
 Stop the server before copying its SQLite database: Ctrl-C for a foreground
-process, or `sudo systemctl stop duskbot` from the administrator shell for
+process, or `sudo systemctl stop tako` from the administrator shell for
 the service above. Stop any engine processes and managed desktops still writing
 files you intend to back up.
 
@@ -268,8 +268,8 @@ credentials, and paired sessions). Run it from the service account's shell:
 
 ```sh
 umask 077
-backup_dir=$(mktemp -d "$PWD/duskbot-backup.XXXXXX")
-tar czf "$backup_dir/duskbot-data.tgz" -C "$HOME" .duskbot
+backup_dir=$(mktemp -d "$PWD/tako-backup.XXXXXX")
+tar czf "$backup_dir/tako-data.tgz" -C "$HOME" .tako
 ```
 
 A full backup also needs your engine credential/configuration paths, such as
@@ -279,20 +279,20 @@ any configured home/data-directory overrides, and workspaces outside the app
 directory. These are not included in the command above.
 
 For path B, the whole `/data` volume includes the container's CLI homes. From
-`dusk bot/deploy`, stop the app before archiving; `deploy_data` is the default
+`Tako/deploy`, stop the app before archiving; `deploy_data` is the default
 volume name, so use your actual volume name if you changed the Compose project:
 
 ```sh
-docker compose stop dusk
-backup_dir=$(mktemp -d "$PWD/duskbot-backup.XXXXXX")
-docker run --rm -v deploy_data:/data:ro -v "$backup_dir":/b alpine sh -c 'umask 077; tar czf /b/duskbot-data.tgz -C /data .'
+docker compose stop tako
+backup_dir=$(mktemp -d "$PWD/tako-backup.XXXXXX")
+docker run --rm -v deploy_data:/data:ro -v "$backup_dir":/b alpine sh -c 'umask 077; tar czf /b/tako-data.tgz -C /data .'
 ```
 
 Each command creates a fresh private folder in the current directory, so it
 cannot overwrite an older archive with more permissive access. Keep the
 archive inside that folder privately on another machine. Restore with the server stopped,
 using the same paths and original ownership. After backup or restore, start the
-service with `sudo systemctl start duskbot`, or `docker compose start dusk`.
+service with `sudo systemctl start tako`, or `docker compose start tako`.
 
 ## The rules the setup relies on
 
@@ -302,7 +302,7 @@ Read this before putting anything else in front of the server.
 - A request that arrives through a proxy or the tunnel is treated as remote and needs a session, whatever headers it carries. A proxy of your own (nginx, Traefik, Cloudflare Tunnel) must forward the real `Host` and add `X-Forwarded-For` and `X-Forwarded-Proto`, must not buffer the event stream, and must **not** rewrite `Host` to `127.0.0.1`.
 - Pairing is the login. Want a second wall in front of it? Path B's `Caddyfile` has a commented `basic_auth` block for a shared password.
 - The session cookie is marked `Secure`; do not serve this over plain HTTP on the public internet.
-- The one thing a stranger can read is `/.well-known/duskbot/environment` (the server's id, label, version, capabilities) and `/api/health` (only the app name). Everything else answers "pair this device".
+- The one thing a stranger can read is `/.well-known/tako/environment` (the server's id, label, version, capabilities) and `/api/health` (only the app name). Everything else answers "pair this device".
 
 ## Troubleshooting
 
@@ -316,9 +316,9 @@ Read this before putting anything else in front of the server.
 
 **A bot says the engine is not signed in.** Sign that engine in again on the server.
 
-**What does the server think it is?** `https://<address>/.well-known/duskbot/environment` is public and shows its id, label, version and capabilities; `tako status` prints the same on the server.
+**What does the server think it is?** `https://<address>/.well-known/tako/environment` is public and shows its id, label, version and capabilities; `tako status` prints the same on the server.
 
-**Something else.** `journalctl -u duskbot --since -10m` (or `docker compose logs dusk --tail 100`) shows the server's startup lines. Paste them with your question in the community channel.
+**Something else.** `journalctl -u tako --since -10m` (or `docker compose logs tako --tail 100`) shows the server's startup lines. Paste them with your question in the community channel.
 
 ### Ubuntu 24.04 browser sandbox
 
@@ -331,12 +331,12 @@ For path A, an administrator can allow only a trusted, root-owned Chrome
 copy. Find the service user's downloaded executable:
 
 ```sh
-find /home/maus/.agent-browser/browsers -type f -name chrome -executable
+find /home/tako/.agent-browser/browsers -type f -name chrome -executable
 ```
 
-On Linux ARM64 it is `/home/maus/.duskbot/tools/chrome/VERSION/linux-arm64/chrome-linux-arm64/chrome`
-instead: copy its `chrome-linux-arm64` directory to `/opt/duskbot-browser/chrome-VERSION`
-(`sudo cp -R /home/maus/.duskbot/tools/chrome/VERSION/linux-arm64/chrome-linux-arm64 /opt/duskbot-browser/chrome-VERSION`)
+On Linux ARM64 it is `/home/tako/.tako/tools/chrome/VERSION/linux-arm64/chrome-linux-arm64/chrome`
+instead: copy its `chrome-linux-arm64` directory to `/opt/tako-browser/chrome-VERSION`
+(`sudo cp -R /home/tako/.tako/tools/chrome/VERSION/linux-arm64/chrome-linux-arm64 /opt/tako-browser/chrome-VERSION`)
 and follow the rest unchanged.
 
 Use its actual `chrome-VERSION` directory in every path below; `VERSION` is a
@@ -344,13 +344,13 @@ placeholder, not a fixed Chrome release. Copy the whole directory, including its
 libraries, to a new location that the service user cannot modify:
 
 ```sh
-sudo install -d -o root -g root -m 0755 /opt/duskbot-browser
-sudo cp -R /home/maus/.agent-browser/browsers/chrome-VERSION /opt/duskbot-browser/
-sudo chown -R root:root /opt/duskbot-browser/chrome-VERSION
-sudo chmod -R go-w /opt/duskbot-browser/chrome-VERSION
+sudo install -d -o root -g root -m 0755 /opt/tako-browser
+sudo cp -R /home/tako/.agent-browser/browsers/chrome-VERSION /opt/tako-browser/
+sudo chown -R root:root /opt/tako-browser/chrome-VERSION
+sudo chmod -R go-w /opt/tako-browser/chrome-VERSION
 ```
 
-Save this as the root-owned `/etc/apparmor.d/duskbot-chrome`, replacing
+Save this as the root-owned `/etc/apparmor.d/tako-chrome`, replacing
 `VERSION` with the same value. Keep the exact executable path: a wildcard under
 the writable service home would also allow replacement executables.
 
@@ -358,7 +358,7 @@ the writable service home would also allow replacement executables.
 abi <abi/4.0>,
 include <tunables/global>
 
-profile duskbot-chrome /opt/duskbot-browser/chrome-VERSION/chrome flags=(unconfined) {
+profile tako-chrome /opt/tako-browser/chrome-VERSION/chrome flags=(unconfined) {
   userns,
 }
 ```
@@ -366,19 +366,19 @@ profile duskbot-chrome /opt/duskbot-browser/chrome-VERSION/chrome flags=(unconfi
 Load the profile:
 
 ```sh
-sudo apparmor_parser -r /etc/apparmor.d/duskbot-chrome
+sudo apparmor_parser -r /etc/apparmor.d/tako-chrome
 ```
 
 Add the following line under `[Service]` in the systemd unit above, again using
 the exact installed version, then run `sudo systemctl daemon-reload` and
-`sudo systemctl restart duskbot`:
+`sudo systemctl restart tako`:
 
 ```ini
-Environment=AGENT_BROWSER_EXECUTABLE_PATH=/opt/duskbot-browser/chrome-VERSION/chrome
+Environment=AGENT_BROWSER_EXECUTABLE_PATH=/opt/tako-browser/chrome-VERSION/chrome
 ```
 
 For a foreground server, export `AGENT_BROWSER_EXECUTABLE_PATH` to that same
-path in the `maus` shell before starting `serve`. After a Chrome update, copy the
+path in the `tako` shell before starting `serve`. After a Chrome update, copy the
 new version and update both the AppArmor profile and service environment; the
 root-owned copy is not updated by the browser installer. Keep
 `kernel.apparmor_restrict_unprivileged_userns=1`.
@@ -388,24 +388,24 @@ root-owned copy is not updated by the browser installer. Keep
 On Ubuntu 24.04, read-only script checks fail with "bubblewrap is installed but
 this computer will not let it make the namespaces a script check runs in" until
 AppArmor lets `bwrap` make user namespaces. Save this profile as the root-owned
-`/etc/apparmor.d/duskbot-bwrap`. Checks with `access: "full"` run outside the
+`/etc/apparmor.d/tako-bwrap`. Checks with `access: "full"` run outside the
 sandbox and do not need it.
 
 ```text
 abi <abi/4.0>,
 include <tunables/global>
 
-profile duskbot-bwrap /usr/bin/bwrap flags=(unconfined) {
+profile tako-bwrap /usr/bin/bwrap flags=(unconfined) {
   userns,
 
-  include if exists <local/duskbot-bwrap>
+  include if exists <local/tako-bwrap>
 }
 ```
 
 Load the profile:
 
 ```sh
-sudo apparmor_parser -r /etc/apparmor.d/duskbot-bwrap
+sudo apparmor_parser -r /etc/apparmor.d/tako-bwrap
 ```
 
 Keep `kernel.apparmor_restrict_unprivileged_userns=1`.

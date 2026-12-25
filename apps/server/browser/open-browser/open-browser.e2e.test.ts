@@ -25,7 +25,7 @@ const EXTENSION = "jgbjfehgebkpdhkhddhflpoikfkeanfh";
 const chromeProgram = findChrome();
 const engine = browserEngineStatus();
 const enabled = process.platform === "linux" && chromeProgram !== null && engine.kind === "ready";
-if (!enabled) console.info("skipping the person's open browser: it needs Linux, Google Chrome and agent-browser (DUSK_AGENT_BROWSER_PATH)");
+if (!enabled) console.info("skipping the person's open browser: it needs Linux, Google Chrome and agent-browser (TAKO_AGENT_BROWSER_PATH)");
 
 type Bot = Pick<WireBot, "id" | "threadId">;
 interface Sent { name: string; city: string; files: Record<string, string> }
@@ -148,7 +148,7 @@ async function startTurn(bot: Bot, text: string) {
 }
 
 async function fillLogin({ agents }: Awaited<ReturnType<typeof startTurn>>, bot: Bot, submit = true): Promise<{ ok: boolean; text: string }> {
-  const response = await fetch(`${agents.DUSK_HARNESS_URL}/api/internal/fill-login`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agents.DUSK_COMMS_TOKEN}` }, body: JSON.stringify({ fromBotId: bot.id, fromThreadId: bot.threadId, submit }) });
+  const response = await fetch(`${agents.TAKO_HARNESS_URL}/api/internal/fill-login`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agents.TAKO_COMMS_TOKEN}` }, body: JSON.stringify({ fromBotId: bot.id, fromThreadId: bot.threadId, submit }) });
   return await response.json() as { ok: boolean; text: string };
 }
 
@@ -189,10 +189,10 @@ async function watch(bot: Bot, enough: (seen: Array<{ event: string; data: any }
 
 describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_000 }, () => {
   beforeAll(async () => {
-    scratch = mkdtempSync("/tmp/dusk-open-browser-");
+    scratch = mkdtempSync("/tmp/tako-open-browser-");
     await answerSite();
     linked = await launchLinkedServers(["home", "desk"], {
-      env: { XDG_RUNTIME_DIR: scratch, DUSK_TEST_DESKTOP_COMPUTER_USE: "1", DUSK_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts"), ...(engine.kind === "ready" ? { DUSK_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
+      env: { XDG_RUNTIME_DIR: scratch, TAKO_TEST_DESKTOP_COMPUTER_USE: "1", TAKO_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts"), ...(engine.kind === "ready" ? { TAKO_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
       instances: { claude: {
         driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
         environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish") },
@@ -243,7 +243,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     let told = (await use("click", { selector: "#report" })).text;
     await soon(async () => (told += (await use("get_title")).text)).toEqual(expect.stringContaining("Downloaded on this computer: "));
     const path = /Downloaded on this computer: (.+)\. attach_file/.exec(told)![1];
-    const attached = await fetch(`${agents.DUSK_HARNESS_URL}/api/internal/attach-file`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agents.DUSK_COMMS_TOKEN}` }, body: JSON.stringify({ path }) });
+    const attached = await fetch(`${agents.TAKO_HARNESS_URL}/api/internal/attach-file`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agents.TAKO_COMMS_TOKEN}` }, body: JSON.stringify({ path }) });
     expect(await attached.json()).toMatchObject({ name: "report.txt" });
     const [file] = ((await api("GET", `threads/${bot.threadId}/messages?limit=50`)).body.messages as WireMessage[]).flatMap(({ attachments = [] }) => attachments);
     expect(readFileSync(file!.path, "utf8")).toBe("the report");

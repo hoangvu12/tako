@@ -59,7 +59,7 @@ describe("helper worktrees", () => {
   });
 
   it("says git is missing, not that the folder is no repository, when git cannot be found", async () => {
-    vi.stubEnv("DUSK_TEST_SEALED_PATH", "1");
+    vi.stubEnv("TAKO_TEST_SEALED_PATH", "1");
     vi.stubEnv("PATH", join(root, "empty"));
     resetPathCache();
     try {

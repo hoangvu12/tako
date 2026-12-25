@@ -35,7 +35,7 @@ export function SettingsRow({ icon, label, detail, value, onClick, href, chevron
       {detail && <span className="block text-[14px] leading-5 text-ink-secondary">{detail}</span>}
     </span>
     {value != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-ink-secondary">{value}</span>}
-    {chevron && <ChevronRight aria-hidden size={18} className={cn("shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--dusk-ease-out) motion-reduce:transition-none", expanded && "rotate-90")} />}
+    {chevron && <ChevronRight aria-hidden size={18} className={cn("shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--tako-ease-out) motion-reduce:transition-none", expanded && "rotate-90")} />}
   </>;
   if (href) return <a href={href} onClick={onClick} data-settings-row="" className={className}>{content}</a>;
   if (onClick) return <button type="button" aria-expanded={expanded} onClick={onClick} data-settings-row="" className={className}>{content}</button>;

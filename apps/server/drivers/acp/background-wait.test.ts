@@ -20,7 +20,7 @@ describe("Antigravity background calls", () => {
   });
 
   it("waits on timers only until a while past the last one fires, and on other work up to the cap", () => {
-    vi.stubEnv("DUSK_ACP_BACKGROUND_WAIT_MS", String(10 * 60_000));
+    vi.stubEnv("TAKO_ACP_BACKGROUND_WAIT_MS", String(10 * 60_000));
     expect(backgroundWaitMs([{ kind: "wakes", firesInMs: 30_000 }, { kind: "wakes", firesInMs: 60_000 }])).toBe(60_000 + WAKE_QUIET_MS);
     expect(backgroundWaitMs([{ kind: "wakes", firesInMs: 30_000 }, { kind: "wakes" }])).toBe(10 * 60_000);
     expect(backgroundWaitMs([{ kind: "wakes", firesInMs: 9 * 60_000 }])).toBe(10 * 60_000);

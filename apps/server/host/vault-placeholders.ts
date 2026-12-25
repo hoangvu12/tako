@@ -110,5 +110,5 @@ export const TOOL_ARGUMENTS = (path: readonly string[]): boolean => path[0] === 
 export const maskHeld = <T>(value: T): T => mapStrings(value, scrubHeldSecrets) as T;
 
 function useText(placeholder: string, name: string): string {
-  return `${placeholder} stands for ${name}, for you in this conversation, for an hour. Put it where the value goes: in a command run as ${SECRET_RUN_COMMAND} <command> (in its arguments or environment, e.g. TOKEN=${placeholder} ${SECRET_RUN_COMMAND} <command>), in text you type on a computer or in the browser, or in an mcp_server field. dusk swaps in the value as it runs and shows it as •••••• in output; you never see it. Never put it in a command without ${SECRET_RUN_COMMAND}.`;
+  return `${placeholder} stands for ${name}, for you in this conversation, for an hour. Put it where the value goes: in a command run as ${SECRET_RUN_COMMAND} <command> (in its arguments or environment, e.g. TOKEN=${placeholder} ${SECRET_RUN_COMMAND} <command>), in text you type on a computer or in the browser, or in an mcp_server field. Tako swaps in the value as it runs and shows it as •••••• in output; you never see it. Never put it in a command without ${SECRET_RUN_COMMAND}.`;
 }

@@ -50,11 +50,11 @@ async function turnToken(server: LinkedServer, { id, threadId }: Bot): Promise<s
   const dump = join(server.dataDir, "fake-claude-dump.json");
   rmSync(dump, { force: true });
   await api(server, "POST", `bots/${id}/messages`, { text: "Tell me when the report is ready", threadId });
-  return await vi.waitFor(() => agentsEnv(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN!, POLL);
+  return await vi.waitFor(() => agentsEnv(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN!, POLL);
 }
 
 beforeAll(async () => {
-  gates = mkdtempSync(join(tmpdir(), "dusk-automations-"));
+  gates = mkdtempSync(join(tmpdir(), "tako-automations-"));
   gate = join(gates, "finish");
   writeFileSync(gate, "");
   linked = await launchLinkedServers(["home-a", "laptop-c"], { env: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate } });

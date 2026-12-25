@@ -114,7 +114,7 @@ function CardWord({ says, state, isBusy }: { says: string; state: DesignCardPayl
   return (
     <span data-design-state={state} className="flex min-w-0 max-w-[60%] shrink-0 items-center text-[13px] leading-[18px] text-ink-secondary">
       <span key={says} dir="auto" className={cn("truncate", says !== first && !reduced && "turn-phrase-in")}>{says}</span>
-      <span onTransitionEnd={() => setHasDots(isBusy)} className={cn("flex shrink-0 justify-end overflow-hidden", !reduced && "transition-[width,opacity] duration-200 ease-(--dusk-ease-out)", isBusy ? "w-[27px]" : "w-0 opacity-0")}>
+      <span onTransitionEnd={() => setHasDots(isBusy)} className={cn("flex shrink-0 justify-end overflow-hidden", !reduced && "transition-[width,opacity] duration-200 ease-(--tako-ease-out)", isBusy ? "w-[27px]" : "w-0 opacity-0")}>
         {(reduced ? isBusy : hasDots) && <WorkingDots size={3.5} />}
       </span>
     </span>

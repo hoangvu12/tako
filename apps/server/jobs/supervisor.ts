@@ -105,7 +105,7 @@ export const CPU_WINDOW_MS = 5 * 60_000;
 const STOP_GRACE_MS = 3_000;
 export const NOTE_MAX_CHARS = 4_000;
 
-export const JOB_TOKEN_PREFIX = "dusk_job_";
+export const JOB_TOKEN_PREFIX = "tako_job_";
 
 const recordSchema = z.object({
   id: z.string().min(1), botId: z.string().min(1), threadId: z.string().min(1), label: z.string().min(1), command: z.string().min(1),

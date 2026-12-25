@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { request } from "../../scripts/mcp-server.ts";
 
 const SETTLED = ". Read it with assignment_status";
@@ -9,7 +9,7 @@ const SETTLED = ". Read it with assignment_status";
 it("makes no chat for a routine, a wait, a webhook or a teammate's work", async () => {
   const session = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
   const { url, dataDir } = session.info;
-  const cli = (...args: string[]) => runControlDusk(args, { env: { DUSK_URL: url } }) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: url } }) as Promise<any>;
   const api = (path: string, body?: unknown, method = "POST") =>
     request(path, body === undefined ? { method } : { method, body: JSON.stringify(body) }, url) as Promise<any>;
   const evidence: unknown[] = [];

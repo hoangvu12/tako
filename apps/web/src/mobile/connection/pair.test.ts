@@ -8,7 +8,7 @@ import { installAbortSignalAny } from "../abort-any";
 import { registerPushForConnection } from "./push";
 import { outboxKey } from "./active";
 
-const credential = `dusk_pair_${"a".repeat(43)}`;
+const credential = `tako_pair_${"a".repeat(43)}`;
 const payload: MobilePairingPayload = { v: 1, transport: "https", origin: "https://workspace.test", credential };
 
 function fakePlatform() {
@@ -27,23 +27,23 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("typed pairing", () => {
   it("parses phone links and 12-character workspace codes without inventing credentials", () => {
-    expect(parseTypedPairing(`duskbot://pair?address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject(payload);
+    expect(parseTypedPairing(`tako://pair?address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject(payload);
     expect(parseTypedPairing("workspace.test abcd1234efgh")).toEqual({ ...payload, v: 1, credential: "", code: "ABCD1234EFGH" });
     expect((parseTypedPairing(" https://workspace.test:8443 ABCD1234EFGH ") as MobilePairingPayload)?.origin).toBe("https://workspace.test:8443");
   });
 
   it("reads a server's own browser sign-in QR (https://host/pair#code=), which the phone redeems with that server", () => {
-    const browserQr = { v: 1, transport: "https", origin: "https://dusk.example.test", credential: "", code: "ABCDEFGHJKLM" };
-    expect(parseTypedPairing("https://dusk.example.test/pair#code=ABCD-EFGH-JKLM")).toEqual(browserQr);
-    expect(readScanned(" https://dusk.example.test:8443/pair#code=abcdefghjklm ")).toEqual({ kind: "pair", payload: { ...browserQr, origin: "https://dusk.example.test:8443" } });
+    const browserQr = { v: 1, transport: "https", origin: "https://tako.example.test", credential: "", code: "ABCDEFGHJKLM" };
+    expect(parseTypedPairing("https://tako.example.test/pair#code=ABCD-EFGH-JKLM")).toEqual(browserQr);
+    expect(readScanned(" https://tako.example.test:8443/pair#code=abcdefghjklm ")).toEqual({ kind: "pair", payload: { ...browserQr, origin: "https://tako.example.test:8443" } });
   });
 
-  it.each(["http://dusk.example.test/pair#code=ABCD-EFGH-JKLM", "https://person:secret@dusk.example.test/pair#code=ABCD-EFGH-JKLM", "https://dusk.example.test/elsewhere#code=ABCD-EFGH-JKLM",
-    "https://dusk.example.test/pair?next=1#code=ABCD-EFGH-JKLM", "https://dusk.example.test/pair#code=ABCD", "https://dusk.example.test/pair#token=ABCD-EFGH-JKLM"])("rejects the browser QR look-alike %s", (input) => {
+  it.each(["http://tako.example.test/pair#code=ABCD-EFGH-JKLM", "https://person:secret@tako.example.test/pair#code=ABCD-EFGH-JKLM", "https://tako.example.test/elsewhere#code=ABCD-EFGH-JKLM",
+    "https://tako.example.test/pair?next=1#code=ABCD-EFGH-JKLM", "https://tako.example.test/pair#code=ABCD", "https://tako.example.test/pair#token=ABCD-EFGH-JKLM"])("rejects the browser QR look-alike %s", (input) => {
     expect(parseTypedPairing(input)).toBeNull();
   });
 
-  it.each(["workspace.test 123456", "http://workspace.test ABCD1234EFGH", "https://person:secret@workspace.test ABCD1234EFGH", "https://workspace.test/path ABCD1234EFGH", "https://workspace.test?query ABCD1234EFGH", "https://workspace.test#fragment ABCD1234EFGH", "https://workspace.test\\elsewhere ABCD1234EFGH", "duskbot://pair?address=workspace.test", "unrelated text"])("rejects %s", (input) => {
+  it.each(["workspace.test 123456", "http://workspace.test ABCD1234EFGH", "https://person:secret@workspace.test ABCD1234EFGH", "https://workspace.test/path ABCD1234EFGH", "https://workspace.test?query ABCD1234EFGH", "https://workspace.test#fragment ABCD1234EFGH", "https://workspace.test\\elsewhere ABCD1234EFGH", "tako://pair?address=workspace.test", "unrelated text"])("rejects %s", (input) => {
     expect(parseTypedPairing(input)).toBeNull();
   });
 });
@@ -71,7 +71,7 @@ describe("pairing exchange", () => {
     const retry = JSON.parse(String(fetcher.mock.calls[1][1]?.body));
     expect(first.pairRequestId).toBe(retry.pairRequestId);
     expect(first).toMatchObject({ credential, deviceName: "Test phone" });
-    expect([...preferences.keys()]).toEqual([expect.stringMatching(/^dusk\.mobile\.pairAttempt\.[a-f0-9]{12}$/)]);
+    expect([...preferences.keys()]).toEqual([expect.stringMatching(/^tako\.mobile\.pairAttempt\.[a-f0-9]{12}$/)]);
     expect([...preferences.values()]).not.toContain(credential);
     expect(result.record).toMatchObject({ label: "Studio", environmentId: "studio", sessionId: "session-1", capabilities: { computerControl: true, routines: true, notifications: true, settingsWrite: true, openOnDesktop: false } });
     expect(result.record.sessionRef).toBe(`token.${result.record.id}`);
@@ -161,7 +161,7 @@ function v2Payload(): MobileLinkPayload {
 }
 function v2Answer(): MobileRedeemResponse {
   return {
-    token: "dusk_sess_test", workspace: { name: "Studio", environmentId: "studio", kind: "vps" }, scopes: ["client", "admin"],
+    token: "tako_sess_test", workspace: { name: "Studio", environmentId: "studio", kind: "vps" }, scopes: ["client", "admin"],
     device: { id: "device-1", name: "Test phone", platform: "ios", createdAt: 1, lastSeenAt: 1, expiresAt: 1000, push: null },
   };
 }
@@ -198,7 +198,7 @@ describe("v2 pairing", () => {
     const { platform, preferences, secrets } = fakePlatform();
     const source = pairingFromPayload(v2Payload());
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => {
-      expect(preferences.get("dusk.mobile.attempt.grant-id")).toBeTruthy();
+      expect(preferences.get("tako.mobile.attempt.grant-id")).toBeTruthy();
       throw new TypeError("lost response");
     });
     vi.stubGlobal("fetch", fetcher);
@@ -223,7 +223,7 @@ describe("v2 pairing", () => {
     const [first, second] = fetcher.mock.calls.map((call) => JSON.parse(String(call[1]?.body)).device.install);
     expect(first).toMatch(/^[0-9a-f-]{36}$/);
     expect(second).toBe(first);
-    expect(preferences.get("dusk.mobile.install")).toBe(first);
+    expect(preferences.get("tako.mobile.install")).toBe(first);
   });
 
   it("times a grant that says when it was issued on the phone's own clock, so a computer an hour slow still pairs", async () => {
@@ -236,7 +236,7 @@ describe("v2 pairing", () => {
     await expect(redeemPairing(late, platform)).resolves.toMatchObject({ token: expect.any(String) });
     expect(fetcher).toHaveBeenCalled();
     fetcher.mockClear();
-    preferences.set("dusk.mobile.grantSeen.grant-id", String(Date.now() - 11 * 60_000));
+    preferences.set("tako.mobile.grantSeen.grant-id", String(Date.now() - 11 * 60_000));
     await expect(redeemPairing(late, platform)).rejects.toMatchObject({ code: "expired" });
     expect(fetcher).not.toHaveBeenCalled();
   });
@@ -319,10 +319,10 @@ describe("workspace reconnect", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it("opens a dusk cloud whose edge says it sleeps instead of calling it unreachable: no read could ever wake it", async () => {
+  it("opens a Tako cloud whose edge says it sleeps instead of calling it unreachable: no read could ever wake it", async () => {
     const { record, token, platform } = await saved();
     record.via = [{ kind: "https", url: "https://workspace.test" }];
-    const asleep = () => new Response("asleep", { status: 503, headers: { "x-dusk-cloud-power": "asleep", "retry-after": "5" } });
+    const asleep = () => new Response("asleep", { status: 503, headers: { "x-tako-cloud-power": "asleep", "retry-after": "5" } });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(asleep()));
     expect(await connectToWorkspace(record, token, platform, new AbortController().signal)).toEqual({ kind: "bearer", origin: "https://workspace.test", token, asleep: true });
     // a plain outage is still unreachable
@@ -373,7 +373,7 @@ describe("workspace reconnect", () => {
     preferences.set(outboxKey(record.id), "[]");
     await store.remove(record.id);
     expect(preferences.has(outboxKey(record.id))).toBe(false);
-    expect(deleted).toEqual([`dusk-transcripts.${record.id}`]);
+    expect(deleted).toEqual([`tako-transcripts.${record.id}`]);
   });
 
   it("keeps what was written offline when the same installation is linked again, and drops the old link's chats", async () => {
@@ -386,19 +386,19 @@ describe("workspace reconnect", () => {
     await store.save(again, "token-2");
     expect(preferences.has(outboxKey(record.id))).toBe(false);
     expect(preferences.get(outboxKey(again.id))).toBe("[\"held\"]");
-    expect(deleted).toEqual([`dusk-transcripts.${record.id}`]);
+    expect(deleted).toEqual([`tako-transcripts.${record.id}`]);
   });
 
-  it("replaces a dusk cloud linked again at its new address, and keeps two places that only share an address fallback", async () => {
+  it("replaces a Tako cloud linked again at its new address, and keeps two places that only share an address fallback", async () => {
     const { record, token, platform, preferences } = await saved();
     deletedShelves();
     const store = createConnectionStore(platform);
-    const cloud = { ...record, transport: "https" as const, origin: "https://old.dusk.bot", environmentId: "env-cloud", via: undefined };
+    const cloud = { ...record, transport: "https" as const, origin: "https://old.tako.example", environmentId: "env-cloud", via: undefined };
     await store.save(cloud, token);
     preferences.set(outboxKey(cloud.id), "[\"held\"]");
-    const moved = { ...cloud, id: `${cloud.id}-moved`, sessionRef: `token.${cloud.id}-moved` as const, origin: "https://new.dusk.bot" };
+    const moved = { ...cloud, id: `${cloud.id}-moved`, sessionRef: `token.${cloud.id}-moved` as const, origin: "https://new.tako.example" };
     await store.save(moved, "token-2");
-    expect((await store.list()).map((one) => one.origin)).toEqual(["https://new.dusk.bot"]);
+    expect((await store.list()).map((one) => one.origin)).toEqual(["https://new.tako.example"]);
     expect(preferences.get(outboxKey(moved.id))).toBe("[\"held\"]");
     const bare = { ...cloud, id: "bare-a", sessionRef: "token.bare-a" as const, origin: "https://a.example", environmentId: "https://a.example" };
     await store.save(bare, "token-3");
@@ -468,7 +468,7 @@ describe("push registration", () => {
     const { platform, fetcher, preferences, record } = await fixture();
     fetcher.mockRejectedValueOnce(new Error("offline"));
     await expect(registerPushForConnection(platform)).resolves.toBeUndefined();
-    expect(preferences.has(`dusk.mobile.push.${record.id}`)).toBe(false);
+    expect(preferences.has(`tako.mobile.push.${record.id}`)).toBe(false);
     await registerPushForConnection(platform);
     expect(puts(fetcher)).toHaveLength(2);
     platform.native = false;
@@ -484,14 +484,14 @@ describe("the app's own scanner reads every qr the desktop, the site or an older
     via: [{ kind: "https", url: "https://studio.example" }],
   });
 
-  it("pairs from this computer's qr and the bare duskbot:// link alike", () => {
+  it("pairs from this computer's qr and the bare tako:// link alike", () => {
     for (const text of [pairingQrLink(v2), `${v2}&c=QWERTYPLKMNB`, v2, ` ${v2} `]) {
       expect(readScanned(text), text).toMatchObject({ kind: "pair", payload: { v: 2, credential: "s3cret", grantId: "g1" } });
     }
   });
 
   it("pairs from an older server or companion qr", () => {
-    expect(readScanned(`duskbot://pair?address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject({ kind: "pair", payload: { origin: "https://workspace.test" } });
+    expect(readScanned(`tako://pair?address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject({ kind: "pair", payload: { origin: "https://workspace.test" } });
   });
 
   it("takes no typed code, of 8 letters or 12", () => {
@@ -543,7 +543,7 @@ describe("why a pairing failed", () => {
     try {
       await expect(redeemPairing(pairingFromPayload(v2Payload()), fakePlatform().platform)).rejects.toMatchObject({ code: "unsupported" });
       installAbortSignalAny();
-      await expect(redeemPairing(pairingFromPayload(v2Payload()), fakePlatform().platform)).resolves.toMatchObject({ token: "dusk_sess_test" });
+      await expect(redeemPairing(pairingFromPayload(v2Payload()), fakePlatform().platform)).resolves.toMatchObject({ token: "tako_sess_test" });
     } finally { Object.defineProperty(AbortSignal, "any", { value: native, writable: true, configurable: true }); }
   });
 

@@ -974,11 +974,11 @@ describe("Store", () => {
     const bot = store.createBot();
     expect(bot.cloudBackend).toBe("vps");
     expect(store.patchBot(bot.id, { cloudBackend: "box" })?.cloudBackend).toBe("vps");
-    process.env.DUSK_VPS_DOCKER = "local";
+    process.env.TAKO_VPS_DOCKER = "local";
     try {
       expect(store.createBot().cloudBackend).toBe("vps");
     } finally {
-      delete process.env.DUSK_VPS_DOCKER;
+      delete process.env.TAKO_VPS_DOCKER;
     }
   });
 
@@ -1036,7 +1036,7 @@ describe("Store", () => {
   });
 
   it("moves the bots that browsed in the person's own Chrome to this computer, and keeps their profile as a plain one", () => {
-    vi.stubEnv("DUSK_DESKTOP_PARENT", "1");
+    vi.stubEnv("TAKO_DESKTOP_PARENT", "1");
     try {
       const store = new Store(selection);
       const [inTheirChrome, onVps, elsewhere] = [store.createBot(), store.createBot(), store.createBot()];
@@ -1179,7 +1179,7 @@ describe("Store", () => {
     const store = new Store(selection);
     const chief = store.createBot({ name: "Chief", section: "Ops" });
     store.patchBot(chief.id, { chiefOfStaff: true });
-    const folder = mkdtempSync(join(tmpdir(), "dusk-store-cwd-"));
+    const folder = mkdtempSync(join(tmpdir(), "tako-store-cwd-"));
     store.applyTeamSetup({ version: 1, requestId: "setup-cwd", botId: chief.id, threadId: chief.threadId,
       reason: "Requested", createdAt: 1, requesterRevision: "fixture", newTeams: [], operations: [
         { action: "create", botId: "cwd-bot", threadId: "cwd-thread", fields: { name: "Foldered", section: "Ops", modelSelection: selection(), cwd: folder } },
@@ -1450,7 +1450,7 @@ describe("Store", () => {
     expect(reloaded.bots[0]?.chiefOfStaff).toBe(true);
   });
 
-  it("seedIfEmpty makes the new install's Chief its Dusk in chrome, introduced, and no bot after it takes chrome or silver in turn", () => {
+  it("seedIfEmpty makes the new install's Chief its Tako in chrome, introduced, and no bot after it takes chrome or silver in turn", () => {
     const store = new Store(selection);
     store.seedIfEmpty();
     const chief = store.bots[0]!;
@@ -2065,7 +2065,7 @@ describe("Store redacts bot-authored secrets on write", () => {
               name: `Use ${key}`,
               instructions: `Send a request with ${key}`,
               schedule: { type: "daily", time: "09:00", weekdays: [1] },
-              runOn: "maus",
+              runOn: "here",
               durationMinutes: 30,
             },
           },

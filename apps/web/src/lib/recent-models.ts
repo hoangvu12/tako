@@ -3,9 +3,9 @@ import { parseStarred } from "./starred-models";
 import { savedHere } from "@/lib/saved";
 
 /** The models picked last on this device, newest first, as starKeys. */
-export const RECENT_MODELS_KEY = "duskbot.recentModels.v1";
+export const RECENT_MODELS_KEY = "tako.recentModels.v1";
 export const RECENT_MODELS_KEPT = 6;
-const CHANGED = "dusk-recent-models";
+const CHANGED = "tako-recent-models";
 const NONE: readonly string[] = Object.freeze([]);
 
 export function withRecent(list: readonly string[], key: string): string[] {

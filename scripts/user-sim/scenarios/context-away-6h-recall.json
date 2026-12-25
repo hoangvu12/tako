@@ -2,7 +2,7 @@
   "title": "A long offsite-planning chat, 7 hours away, then a follow-up that needs an early detail",
   "world": "founder",
   "tags": ["compaction", "memory"],
-  "source": "Ram (2026-11-26): Hermes reset his context after 6 hours and searched the old chat when needed; dusk bot should start lean after hours away and still know the details.",
+  "source": "Ram (2026-11-26): Hermes reset his context after 6 hours and searched the old chat when needed; Tako should start lean after hours away and still know the details.",
   "steps": [
     {
       "chat": {

@@ -41,7 +41,7 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
 
   ...each("MobilePlatform", { notAPersons: "the page keeps notifications in step with what was read" }, "setViewingThread", "removeDeliveredNotifications", "setBadge"),
   ...each("MobilePlatform", { notAPersons: "the page keeps the bots' pictures for notifications in step" }, "cacheNotificationAvatars"),
-  ...each("MobilePlatform.turnActivity", { notAPersons: "the page shows a running turn on the lock screen; the switch for it is dusk.mobile.liveActivity in the saved list" }, "start", "update", "end"),
+  ...each("MobilePlatform.turnActivity", { notAPersons: "the page shows a running turn on the lock screen; the switch for it is tako.mobile.liveActivity in the saved list" }, "start", "update", "end"),
   ...each("MobilePlatform.shortcuts", { notAPersons: "the page keeps Siri's list of bots in step" }, "setBots", "forget"),
   ...each("MobilePlatform", { notAPersons: "the page closes the sign-in page it opened once the sign-in is done" }, "closeBrowser"),
   ...each("MobilePlatform.camera", { notAPersons: "the page shows that a scanned code is being read" }, "start().busy"),

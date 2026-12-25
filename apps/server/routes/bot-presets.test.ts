@@ -21,7 +21,7 @@ afterEach(async () => {
 });
 
 async function serve() {
-  const folder = mkdtempSync(join(tmpdir(), "dusk-preset-routes-"));
+  const folder = mkdtempSync(join(tmpdir(), "tako-preset-routes-"));
   folders.push(folder);
   const presets = createPresetStore(join(folder, "presets.json"));
   const routes = [createBotPresetRoutes({ presets })];

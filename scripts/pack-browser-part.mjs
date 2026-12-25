@@ -3,8 +3,8 @@
 // writes the parts.json the app ships, which pins the zip's size and SHA-256. The app verifies both before using it.
 //   node scripts/pack-browser-part.mjs [--target darwin-arm64] [--reuse]
 // --reuse pins the ad hoc signed zip already in release/ (the one the browser-parts release serves) instead of packing.
-// env: DUSK_PARTS_SIGN_IDENTITY (else MAC_SIGN_IDENTITY, else CSC_NAME, else ad hoc), DUSK_PARTS_KEYCHAIN
-// (else MAC_KEYCHAIN, else CSC_KEYCHAIN), DUSK_PARTS_BASE_URL (default: the browser-parts release).
+// env: TAKO_PARTS_SIGN_IDENTITY (else MAC_SIGN_IDENTITY, else CSC_NAME, else ad hoc), TAKO_PARTS_KEYCHAIN
+// (else MAC_KEYCHAIN, else CSC_KEYCHAIN), TAKO_PARTS_BASE_URL (default: the browser-parts release).
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -25,13 +25,13 @@ export function browserPartId(target) {
 
 export const partFileName = (target) => `${browserPartId(target)}.zip`;
 
-export function partUrl(target, base = process.env.DUSK_PARTS_BASE_URL || DOWNLOADS_BASE) {
+export function partUrl(target, base = process.env.TAKO_PARTS_BASE_URL || DOWNLOADS_BASE) {
   return `${base.replace(/\/$/, "")}/${partFileName(target)}`;
 }
 
 export function signingIdentity(env = process.env) {
-  const named = env.DUSK_PARTS_SIGN_IDENTITY || env.MAC_SIGN_IDENTITY || env.CSC_NAME || "-";
-  const keychain = env.DUSK_PARTS_KEYCHAIN || env.MAC_KEYCHAIN || env.CSC_KEYCHAIN || "";
+  const named = env.TAKO_PARTS_SIGN_IDENTITY || env.MAC_SIGN_IDENTITY || env.CSC_NAME || "-";
+  const keychain = env.TAKO_PARTS_KEYCHAIN || env.MAC_KEYCHAIN || env.CSC_KEYCHAIN || "";
   return { identity: named === "-" || named.startsWith("Developer ID Application: ") ? named : `Developer ID Application: ${named}`, keychain };
 }
 

@@ -11,7 +11,7 @@ afterEach(async () => { while (cleanups.length) await cleanups.pop()!(); });
 async function fixture() {
   const fake = await startFakeDiscord({ token: TOKEN });
   cleanups.push(() => fake.close());
-  const rig = chatAppRig({ env: { DUSK_DISCORD_API_URL: fake.origin } });
+  const rig = chatAppRig({ env: { TAKO_DISCORD_API_URL: fake.origin } });
   cleanups.push(() => rig.close());
   const said = (words: string | RegExp) => until(() => fake.posted().find((call) => typeof words === "string" ? call.body.content === words : words.test(String(call.body.content))));
   return Object.assign(rig, { fake, said });

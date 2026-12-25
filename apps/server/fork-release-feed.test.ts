@@ -23,11 +23,11 @@ const sha = (data: string | Buffer) => createHash("sha256").update(data).digest(
 
 async function fakeFeed(manifest: (sums: string) => unknown) {
   const tgz = Buffer.from(`the ${NEXT} package`);
-  const sums = `${sha("exe")}  DuskBot-${NEXT}-setup.exe\n${sha(tgz)}  duskbot-${NEXT}.tgz\n`;
+  const sums = `${sha("exe")}  Tako-${NEXT}-setup.exe\n${sha(tgz)}  tako-${NEXT}.tgz\n`;
   const files = new Map<string, string | Buffer>([
     ["/download/feed/latest.json", JSON.stringify(manifest(sums))],
     [`/download/v${NEXT}/SHA256SUMS`, sums],
-    [`/download/v${NEXT}/duskbot-${NEXT}.tgz`, tgz],
+    [`/download/v${NEXT}/tako-${NEXT}.tgz`, tgz],
   ]);
   const asked: string[] = [];
   const server: Server = createServer((req, res) => {
@@ -54,7 +54,7 @@ const network = (base: string): typeof fetch => (input, init) => {
   return Promise.reject(new TypeError("fetch failed: blocked in this test"));
 };
 
-beforeEach(() => { blocked = []; vi.stubEnv("DUSK_RELEASE_PUBLIC_KEYS", `${ours.kid}:${ours.x}`); });
+beforeEach(() => { blocked = []; vi.stubEnv("TAKO_RELEASE_PUBLIC_KEYS", `${ours.kid}:${ours.x}`); });
 afterEach(async () => { await feed?.close(); feed = null; resetDesktopUpdateCacheForTests(); vi.unstubAllEnvs(); });
 
 const signedBy = (key: string) => (sums: string) => releaseManifest(sums, NEXT, key);
@@ -76,8 +76,8 @@ describe("updates come from the fork's own releases", () => {
 
   it("refuses an unsigned manifest and one signed by another key", async () => {
     for (const manifest of [
-      (sums: string) => ({ v: 1, version: NEXT, sha256sums: sha(sums), signature: "(dry run: DUSK_RELEASE_SIGNING_KEY is not set)" }),
-      (sums: string) => { vi.stubEnv("DUSK_RELEASE_PUBLIC_KEYS", `${stranger.kid}:${stranger.x}`); return releaseManifest(sums, NEXT, stranger.signing); },
+      (sums: string) => ({ v: 1, version: NEXT, sha256sums: sha(sums), signature: "(dry run: TAKO_RELEASE_SIGNING_KEY is not set)" }),
+      (sums: string) => { vi.stubEnv("TAKO_RELEASE_PUBLIC_KEYS", `${stranger.kid}:${stranger.x}`); return releaseManifest(sums, NEXT, stranger.signing); },
     ]) {
       feed = await fakeFeed(manifest);
       resetDesktopUpdateCacheForTests();
@@ -90,23 +90,23 @@ describe("updates come from the fork's own releases", () => {
 
   it("tako update installs the next nightly from the feed after checking it against the signed sums", async () => {
     feed = await fakeFeed(signedBy(ours.signing));
-    const prefix = mkdtempSync(join(tmpdir(), "dusk-fork-feed-"));
+    const prefix = mkdtempSync(join(tmpdir(), "tako-fork-feed-"));
     try {
-      const packageDir = join(prefix, "lib", "node_modules", "duskbot");
+      const packageDir = join(prefix, "lib", "node_modules", "tako");
       mkdirSync(join(packageDir, "dist-server"), { recursive: true });
-      writeFileSync(join(packageDir, "package.json"), JSON.stringify({ name: "duskbot", version: RUNNING }));
+      writeFileSync(join(packageDir, "package.json"), JSON.stringify({ name: "tako", version: RUNNING }));
       const installed: string[] = [], out: string[] = [], err: string[] = [];
       const probes: UpdateProbes = {
         current: RUNNING, serverRoot: join(packageDir, "dist-server"), dataDir: join(prefix, "data"), platform: "linux", home: prefix, isTTY: false,
-        env: { DUSK_RELEASE_FEED: `${feed.base}/download`, DUSK_RELEASE_PUBLIC_KEYS: `${ours.kid}:${ours.x}` },
+        env: { TAKO_RELEASE_FEED: `${feed.base}/download`, TAKO_RELEASE_PUBLIC_KEYS: `${ours.kid}:${ours.x}` },
         fetch: network(feed.base), exists: () => false, writable: () => true, confirm: async () => true,
         run: async (_file, args) => {
           const at = args.indexOf("--prefix");
           if (at >= 0) {
             installed.push(args.at(-1)!);
-            const staged = join(args[at + 1]!, "lib", "node_modules", "duskbot");
+            const staged = join(args[at + 1]!, "lib", "node_modules", "tako");
             mkdirSync(staged, { recursive: true });
-            writeFileSync(join(staged, "package.json"), JSON.stringify({ name: "duskbot", version: NEXT }));
+            writeFileSync(join(staged, "package.json"), JSON.stringify({ name: "tako", version: NEXT }));
           }
           return { code: 0, stdout: args.at(-1) === "--version" ? `${NEXT}\n` : "", stderr: "" };
         },
@@ -115,9 +115,9 @@ describe("updates come from the fork's own releases", () => {
       expect(await runUpdate({ command: "update", check: false, yes: true, json: false, verbose: true }, probes)).toBe(0);
       expect(err).toEqual([]);
       expect(out).toContain(`Installed Tako ${NEXT}.`);
-      expect(installed).toEqual([expect.stringMatching(new RegExp(`duskbot-${NEXT.replace(/\./g, "\\.")}\\.tgz$`))]);
+      expect(installed).toEqual([expect.stringMatching(new RegExp(`tako-${NEXT.replace(/\./g, "\\.")}\\.tgz$`))]);
       expect(new Set(feed.asked.filter((path) => !path.startsWith("/objects")))).toEqual(new Set([
-        "/download/feed/latest.json", "/download/feed/changelog.json", `/download/v${NEXT}/SHA256SUMS`, `/download/v${NEXT}/duskbot-${NEXT}.tgz`,
+        "/download/feed/latest.json", "/download/feed/changelog.json", `/download/v${NEXT}/SHA256SUMS`, `/download/v${NEXT}/tako-${NEXT}.tgz`,
       ]));
       expect(blocked).toEqual([]);
     } finally {

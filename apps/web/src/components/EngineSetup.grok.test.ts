@@ -23,8 +23,8 @@ const desktop = { platform: "darwin", openInstallTerminal: vi.fn(async () => tru
 
 let host: HTMLDivElement;
 let root: Root;
-function render(engine: InstanceInfo, duskDesktop: object | undefined): string {
-  vi.stubGlobal("duskDesktop", duskDesktop);
+function render(engine: InstanceInfo, takoDesktop: object | undefined): string {
+  vi.stubGlobal("takoDesktop", takoDesktop);
   const store = { state: { config: {} }, dispatch: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as unknown as ReturnType<typeof useStore>;
   flushSync(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(EngineSetup, { instance: engine }) })));
   return host.innerHTML;
@@ -65,8 +65,8 @@ describe("Grok cannot run here: an xAI key instead", () => {
   it.each([
     ["a server's page in a browser", undefined],
     ["the desktop app's own window", desktop],
-  ] as const)("says so in one line, with the xAI key's own field right there on %s", (_where, duskDesktop) => {
-    const html = render(missing, duskDesktop);
+  ] as const)("says so in one line, with the xAI key's own field right there on %s", (_where, takoDesktop) => {
+    const html = render(missing, takoDesktop);
     expect(grokKeyInstead(missing)).toBe(true);
     expect(html).toContain("data-engine-setup-key-instead");
     expect(html).toContain(NOT_INSTALLED);
@@ -78,7 +78,7 @@ describe("Grok cannot run here: an xAI key instead", () => {
     expect(html).not.toContain("Terminal");
   });
 
-  it("installs Grok in place wherever dusk bot can, and never shows the installer command", () => {
+  it("installs Grok in place wherever Tako can, and never shows the installer command", () => {
     const installable = { ...missing, install: { ...missing.install, server: { script: true } } };
     for (const where of [undefined, desktop]) {
       const html = render(installable, where);
@@ -92,7 +92,7 @@ describe("Grok cannot run here: an xAI key instead", () => {
   });
 
   it("is about Grok Build alone, and only while it cannot run", () => {
-    vi.stubGlobal("duskDesktop", undefined);
+    vi.stubGlobal("takoDesktop", undefined);
     expect(grokKeyInstead(signedOut)).toBe(false);
     expect(grokKeyInstead({ ...missing, driverKind: "kimiAgent" })).toBe(false);
   });

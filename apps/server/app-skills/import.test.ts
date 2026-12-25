@@ -26,7 +26,7 @@ const updates = async () => Object.fromEntries([...await imports().updates()].ma
 
 beforeEach(() => {
   rmSync(APP_SKILLS_DIR, { recursive: true, force: true });
-  home = mkdtempSync(join(tmpdir(), "dusk-skill-import-"));
+  home = mkdtempSync(join(tmpdir(), "tako-skill-import-"));
 });
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 

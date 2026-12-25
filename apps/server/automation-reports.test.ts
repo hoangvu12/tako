@@ -84,7 +84,7 @@ function fixture(options: { threadLanguage?: (threadId: string) => string | unde
     store.patchTask(bot.id, threadId, { routineRunId: id });
     if (said !== null) store.appendMessage(threadId, { role: "bot", kind: "text", text: said, turnId: `turn-${id}`, turnTerminal: true });
     const run: RoutineRun = {
-      id, routineId: `routine-${name}`, routineName: name, target: "bot", botId: bot.id, runOn: "maus", scheduledFor: Date.now(),
+      id, routineId: `routine-${name}`, routineName: name, target: "bot", botId: bot.id, runOn: "here", scheduledFor: Date.now(),
       status: "completed", manual: false, triggerSource: "schedule", threadId, resultsThreadId: main, createdAt: Date.now(), ...extra,
     };
     runs.set(id, run);
@@ -138,7 +138,7 @@ describe("automation reports", () => {
 
   it("counts a run in the person's own chat that sent nothing as quiet, and tells no one", () => {
     const f = fixture();
-    const run: RoutineRun = { id: "run-here", routineId: "routine-here", routineName: "Group watch", target: "bot", botId: f.bot.id, runOn: "maus",
+    const run: RoutineRun = { id: "run-here", routineId: "routine-here", routineName: "Group watch", target: "bot", botId: f.bot.id, runOn: "here",
       scheduledFor: 0, status: "completed", manual: false, triggerSource: "schedule", threadId: f.main, resultsThreadId: f.main, createdAt: 0 };
     f.runs.set(run.id, run);
     expect(f.reports.quietInItsChat(run, "turn-q")).toBe(true);

@@ -5,7 +5,7 @@ import { automationStatus, runLine } from "./automations";
 import { isLimitSkip, routineRunLabel, routineRunTone, routineRunsOn } from "./routine-display";
 
 describe("where a routine runs", () => {
-  it("on a desktop, a routine starts while dusk bot is open there", () => {
+  it("on a desktop, a routine starts while Tako is open there", () => {
     expect(routineRunsOn({})).toEqual({
       label: "This computer", hint: "Starts while Tako is open here.",
     });
@@ -33,7 +33,7 @@ describe("a run's status", () => {
 });
 
 describe("a run the weekly limit skipped", () => {
-  const run = (extra: Partial<RoutineRun>): RoutineRun => ({ id: "r", routineId: "x", routineName: "Digest", target: "bot", botId: "b", runOn: "maus",
+  const run = (extra: Partial<RoutineRun>): RoutineRun => ({ id: "r", routineId: "x", routineName: "Digest", target: "bot", botId: "b", runOn: "here",
     scheduledFor: 0, status: "missed", manual: false, createdAt: 0, ...extra });
 
   it("reads as skipped, never as a failure that needs the person", () => {

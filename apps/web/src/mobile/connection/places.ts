@@ -24,7 +24,7 @@ export function linkedPlaces({ records, activeId, connected }: {
   });
 }
 
-const COUNT_KEY = "dusk.mobile.places.count";
+const COUNT_KEY = "tako.mobile.places.count";
 const rememberedCount = new WeakMap<MobilePlatform, number>();
 
 export type PlacesState = {

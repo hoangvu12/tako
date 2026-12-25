@@ -8,13 +8,13 @@ import { classifyContinuable, writeTurnHandoff } from "./turn-continuation.ts";
 let temp: string | undefined;
 afterEach(() => {
   if (temp) { rmSync(temp, { recursive: true, force: true }); temp = undefined; }
-  delete process.env.DUSK_DATA_DIR;
+  delete process.env.TAKO_DATA_DIR;
   vi.restoreAllMocks();
 });
 
 function withTempDataDir(): string {
-  temp = mkdtempSync(join(tmpdir(), "dusk-handoff-"));
-  process.env.DUSK_DATA_DIR = temp;
+  temp = mkdtempSync(join(tmpdir(), "tako-handoff-"));
+  process.env.TAKO_DATA_DIR = temp;
   return temp;
 }
 

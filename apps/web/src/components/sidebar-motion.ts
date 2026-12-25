@@ -76,7 +76,7 @@ function sameScroll(from: Element, to: Element) {
   source.forEach((node, index) => { if (node.scrollTop && copy[index]) copy[index]!.scrollTop = node.scrollTop; });
 }
 
-const MARK_DRAWING = "[data-dusk-mark] > svg";
+const MARK_DRAWING = "[data-tako-mark] > svg";
 
 function mirrorMarks(mirror: MutationObserver, twins: Map<Node, Element>, from: Element, to: Element) {
   const copies = to.querySelectorAll(MARK_DRAWING);

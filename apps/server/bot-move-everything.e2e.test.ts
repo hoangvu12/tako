@@ -90,7 +90,7 @@ function whole(server: LinkedServer, bot: string) {
 }
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["laptop-c", "desktop-f", "server-a"], { scripted: true, wires: true, env: { DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY } });
+  linked = await launchLinkedServers(["laptop-c", "desktop-f", "server-a"], { scripted: true, wires: true, env: { TAKO_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY } });
   [laptopC, desktopF, serverA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
 }, 120_000);
 
@@ -285,7 +285,7 @@ function broughtAlong(server: LinkedServer, bot: string, chats: readonly string[
 }
 
 async function asTheBot(server: LinkedServer, bot: { id: string; threadId: string }, may: object): Promise<{ authorization: string }> {
-  const { token } = await ok(server, "POST", "testing/internal-capability", { botId: bot.id, threadId: bot.threadId, ...may }, { "x-dusk-test-capability": CAPABILITY_KEY });
+  const { token } = await ok(server, "POST", "testing/internal-capability", { botId: bot.id, threadId: bot.threadId, ...may }, { "x-tako-test-capability": CAPABILITY_KEY });
   return { authorization: `Bearer ${token}` };
 }
 async function dataTool(server: LinkedServer, bot: { id: string; threadId: string }, name: string, args: object): Promise<any> {

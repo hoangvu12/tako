@@ -8,15 +8,15 @@ import { armIdleClose, sessionIdlePolicy, stopIdleClose } from "./session-idle.t
 export const CODEX_IDLE_MS = 5 * 60_000;
 const UNSUBSCRIBE_TIMEOUT_MS = 5_000;
 
-/** DUSK_CODEX_SESSION_IDLE_MS (or DUSK_SESSION_IDLE_MS) when set, else five minutes or the box's shorter default. */
+/** TAKO_CODEX_SESSION_IDLE_MS (or TAKO_SESSION_IDLE_MS) when set, else five minutes or the box's shorter default. */
 export function codexIdleMs(env: Record<string, string | undefined> = process.env): number {
   const policy = sessionIdlePolicy("CODEX", env);
-  return env.DUSK_CODEX_SESSION_IDLE_MS || env.DUSK_SESSION_IDLE_MS ? policy.idleMs : Math.min(CODEX_IDLE_MS, policy.idleMs);
+  return env.TAKO_CODEX_SESSION_IDLE_MS || env.TAKO_SESSION_IDLE_MS ? policy.idleMs : Math.min(CODEX_IDLE_MS, policy.idleMs);
 }
 
-/** DUSK_CODEX_WARM=0 starts one app-server per turn, as before warm reuse. */
+/** TAKO_CODEX_WARM=0 starts one app-server per turn, as before warm reuse. */
 export function codexWarmEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return env.DUSK_CODEX_WARM !== "0";
+  return env.TAKO_CODEX_WARM !== "0";
 }
 
 /** What one app-server was launched with. Two turns with the same key may share a process. */
@@ -29,7 +29,7 @@ export interface CodexUsageTotal { input: number; output: number; cachedInput: n
 
 /** A native thread this process has loaded, and what it was loaded with. */
 export interface LoadedThread {
-  duskThreadId: string;
+  takoThreadId: string;
   /** The thread-level overrides it was started or resumed with: Codex rejoins a loaded thread without applying new ones. */
   contract: string;
   /** The approval parameters as the start or resume reply resolved them. */

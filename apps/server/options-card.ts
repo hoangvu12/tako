@@ -3,12 +3,12 @@ import {
   WATCHER_OPTIONS_CARD_BOT_ID,
   type OptionsCardInput,
 } from "../../packages/shared/options-card.ts";
-import type { MausColor } from "../../packages/shared/wire.ts";
+import type { TakoColor } from "../../packages/shared/wire.ts";
 
 interface OptionsCardBot {
   id: string;
   name: string;
-  color: MausColor;
+  color: TakoColor;
 }
 
 export interface OptionsCardStore {
@@ -17,7 +17,7 @@ export interface OptionsCardStore {
     message: {
       role: "bot";
       kind: "options";
-      from: { botId: string; name: string; color: MausColor };
+      from: { botId: string; name: string; color: TakoColor };
       card: OptionsCardInput;
     },
   ): { id: string };

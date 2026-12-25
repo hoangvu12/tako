@@ -133,7 +133,7 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     busy = new Set();
     clock = 1_000_000;
     timers = [];
-    data = mkdtempSync(join(tmpdir(), "dusk-tested-ai-"));
+    data = mkdtempSync(join(tmpdir(), "tako-tested-ai-"));
     store = new FakeStore(() => pick);
     tested = make();
   });
@@ -458,7 +458,7 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
       keep();
       engines = new Map();
       rmSync(data, { recursive: true, force: true });
-      data = mkdtempSync(join(tmpdir(), "dusk-tested-ai-"));
+      data = mkdtempSync(join(tmpdir(), "tako-tested-ai-"));
       answers.gemini = async () => "OK";
       instances = [ready("opencodeGo", "opencodeGo", { freeFallback: true }), gemini];
       tested = make();
@@ -583,13 +583,13 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
 });
 
 describe("test messages in the background", () => {
-  it("are on unless DUSK_AI_CHECKS=0, and under vitest only when a test asks for them, so fake engines log only the turns a test sends", () => {
+  it("are on unless TAKO_AI_CHECKS=0, and under vitest only when a test asks for them, so fake engines log only the turns a test sends", () => {
     expect(backgroundAiChecks({})).toBe(true);
-    expect(backgroundAiChecks({ DUSK_AI_CHECKS: "0" })).toBe(false);
-    expect(backgroundAiChecks({ DUSK_AI_CHECKS: " 0 " })).toBe(false);
+    expect(backgroundAiChecks({ TAKO_AI_CHECKS: "0" })).toBe(false);
+    expect(backgroundAiChecks({ TAKO_AI_CHECKS: " 0 " })).toBe(false);
     expect(backgroundAiChecks({ VITEST: "true" })).toBe(false);
-    expect(backgroundAiChecks({ VITEST: "true", DUSK_AI_CHECKS: "1" })).toBe(true);
-    expect(backgroundAiChecks({ DUSK_TEST_SEALED_PATH: "1" })).toBe(false);
-    expect(backgroundAiChecks({ DUSK_TEST_SEALED_PATH: "1", DUSK_AI_CHECKS: "1" })).toBe(true);
+    expect(backgroundAiChecks({ VITEST: "true", TAKO_AI_CHECKS: "1" })).toBe(true);
+    expect(backgroundAiChecks({ TAKO_TEST_SEALED_PATH: "1" })).toBe(false);
+    expect(backgroundAiChecks({ TAKO_TEST_SEALED_PATH: "1", TAKO_AI_CHECKS: "1" })).toBe(true);
   });
 });

@@ -14,7 +14,7 @@ import { appPermissionHandlers } from "../apps/desktop/app-permissions.mjs";
 // Chromium can write cache files after app.quit. The Node parent owns cleanup
 // so the disposable profile is removed only after the Electron child exits.
 if (!process.versions.electron) {
-  const data = mkdtempSync(join(tmpdir(), "dusk-permission-smoke-"));
+  const data = mkdtempSync(join(tmpdir(), "tako-permission-smoke-"));
   let code = 1;
   try {
     const result = spawnSync(electron, [fileURLToPath(import.meta.url), data], { stdio: "inherit", timeout: 40_000 });

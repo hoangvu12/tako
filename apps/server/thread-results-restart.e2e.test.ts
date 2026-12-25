@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 type Line = { role: string; kind: string; text?: string };
@@ -18,12 +18,12 @@ const gate = (name: string) => join(scratch, name);
 const plan = (server: LinkedServer, script: Array<Record<string, unknown>>) => writeFileSync(server.planPath, JSON.stringify({ [bot.id]: { script } }));
 const BACK = { key: "back", match: ["[thread id:"], repeat: true, reply: "Noted." };
 const lines = async (server: LinkedServer, threadId: string): Promise<Line[]> =>
-  ((await runControlDusk(["messages", "--bot", bot.id, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: Line[] }).messages;
+  ((await runControlTako(["messages", "--bot", bot.id, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: Line[] }).messages;
 const handed = async (title: string) => (await lines(desktopD, bot.threadId)).filter((line) => line.role === "user" && line.text?.startsWith(`#${title} `)).map((line) => line.text);
-const settle = () => runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
+const settle = () => runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
 const send = async (text: string) => {
   await settle();
-  await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", desktopD.url]);
+  await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", desktopD.url]);
 };
 const reportHeard = (title: string) => {
   const file = join(desktopD.dataDir, "remote-threads.json");
@@ -32,7 +32,7 @@ const reportHeard = (title: string) => {
 };
 
 beforeAll(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-results-restart-"));
+  scratch = mkdtempSync(join(tmpdir(), "tako-results-restart-"));
   linked = await launchLinkedServers(["desktop-d", "server-a"], { scripted: true });
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
   bot = ((await (await fetch(`${desktopD.url}/api/bots?messages=0`)).json()) as { bots: Array<{ id: string; threadId: string }> }).bots[0]!;

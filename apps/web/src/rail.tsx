@@ -15,7 +15,7 @@ watchStaleChunks();
 
 // The accounts sheet's page over the window (apps/desktop/chrome-rail.mjs): see-through but for the sheet. Only the
 // desktop's preload gives this app's page this bridge; anywhere else this address is the app.
-if (window.duskDesktop?.rail?.expand) {
+if (window.takoDesktop?.rail?.expand) {
   applySkinChoice(readSkinChoice());
   applyFont(readFont());
   document.documentElement.style.background = document.body.style.background = "transparent";

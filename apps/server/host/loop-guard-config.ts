@@ -7,11 +7,11 @@ const MAX_CORRECTIVE_ROUNDS = 5;
 
 /** The `loopGuard` section of config.json. */
 export const loopGuardConfigSchema = z.object({
-  /** Off unless true; DUSK_LOOP_GUARD=1 switches it on too. */
+  /** Off unless true; TAKO_LOOP_GUARD=1 switches it on too. */
   enabled: z.boolean().optional(),
   /** Identical failures in a row before the note; 5 when unset. */
   steerAt: count.optional(),
-  /** Identical failures in a row before the turn is stopped; unset never stops. DUSK_LOOP_GUARD_STOP_AT wins; null clears. */
+  /** Identical failures in a row before the turn is stopped; unset never stops. TAKO_LOOP_GUARD_STOP_AT wins; null clears. */
   stopAt: count.nullable().optional(),
   /** For bots on API models: times a turn that answers after a failed tool call is sent back to re-run it; 0 when unset. */
   correctiveRounds: z.number().int().min(0).max(MAX_CORRECTIVE_ROUNDS).optional(),

@@ -7,7 +7,7 @@ import Capacitor
 @objc(DeviceVoicePlugin)
 public class DeviceVoicePlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate {
     public let identifier = "DeviceVoicePlugin"
-    public let jsName = "DuskVoice"
+    public let jsName = "TakoVoice"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise)

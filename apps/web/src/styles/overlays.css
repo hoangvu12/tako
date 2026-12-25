@@ -158,12 +158,12 @@
 /* the page moves on a registered length placed at whole pixels, so its text is never resampled at a fractional
    offset mid-slide */
 @property --wipe-x { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }
-@keyframes window-page-push-in { from { --wipe-x: calc(100% * var(--dusk-inline-sign, 1)); } }
-@keyframes window-page-pop-in { from { opacity: 0; --wipe-x: calc(-30% * var(--dusk-inline-sign, 1)); } }
+@keyframes window-page-push-in { from { --wipe-x: calc(100% * var(--tako-inline-sign, 1)); } }
+@keyframes window-page-pop-in { from { opacity: 0; --wipe-x: calc(-30% * var(--tako-inline-sign, 1)); } }
 .templates-sheet[data-wipe-in="push"] > :not(.settings-close),
 .ca-dialog[data-wipe-in="pop"] > .ca-layout > :not(.ca-close) {
   translate: round(nearest, var(--wipe-x), 1px) 0;
-  animation: window-page-push-in calc(200ms * var(--motion-scale, 1)) var(--dusk-ease-out) backwards;
+  animation: window-page-push-in calc(200ms * var(--motion-scale, 1)) var(--tako-ease-out) backwards;
 }
 .ca-dialog[data-wipe-in="pop"] > .ca-layout > :not(.ca-close) { animation-name: window-page-pop-in; }
 @media (prefers-reduced-motion: reduce) {

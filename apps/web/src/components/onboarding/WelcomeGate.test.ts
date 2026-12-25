@@ -24,7 +24,7 @@ vi.mock("@/state/store", () => ({ api: store.api, useStore: () => ({ state: stor
 vi.mock("@/lib/email-gate", () => ({ emailGateDone: () => false }));
 // The gate's job is choosing; the flow itself has its own recipe.
 vi.mock("./WelcomeFlow", () => ({ WelcomeFlow: () => null }));
-vi.mock("@/components/Avatar", () => ({ MausAvatar: () => null }));
+vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => null }));
 import { useWelcomeViewer, welcomeHoldsCover, WelcomeFlowScreen, WelcomeGate } from "./WelcomeGate";
 
 type Node = ReactElement<Record<string, unknown> & { onClick?: () => void; onClose?: () => void; onDone?: (botId: string | null) => void; children?: ReactNode }>;
@@ -54,9 +54,9 @@ function storage() {
 }
 
 const fresh = { onboarding: EMPTY_ONBOARDING };
-const LOCAL_PAGE = { duskDesktop: { platform: "darwin", app: { ownPage: true }, workspaces: {} } };
+const LOCAL_PAGE = { takoDesktop: { platform: "darwin", app: { ownPage: true }, workspaces: {} } };
 // remote pages get only the bridge's reduced subset.
-const REMOTE_PAGE = { duskDesktop: { platform: "darwin", workspaces: {}, getCapabilities: () => ({}) } };
+const REMOTE_PAGE = { takoDesktop: { platform: "darwin", workspaces: {}, getCapabilities: () => ({}) } };
 beforeEach(() => {
   fixture.values = [];
   fixture.index = 0;
@@ -83,7 +83,7 @@ describe("who gets the welcome flow", () => {
 
   it("lands in the chat with the bot the person chose on the Chief screen", () => {
     vi.stubGlobal("window", LOCAL_PAGE);
-    store.state = { ...store.state, bots: [{ id: "maus", chiefOfStaff: true }, { id: "research" }] };
+    store.state = { ...store.state, bots: [{ id: "milo", chiefOfStaff: true }, { id: "research" }] };
     gate(LOCAL_VIEWER).tree!.props.onDone!("research");
     expect(store.dispatch).toHaveBeenCalledWith({ type: "select", id: "research" });
     expect(store.dispatch).toHaveBeenCalledWith({ type: "toggleWelcome", open: false });
@@ -128,30 +128,30 @@ describe("who gets the welcome flow", () => {
     const panelOpens = () => store.dispatch.mock.calls.filter(([action]) => action.type === "toggleSettings");
     const wide = (phone: boolean, docks = !phone) => ({ ...LOCAL_PAGE, matchMedia: (query: string) => ({ matches: query.includes("max-width") ? phone : docks }) });
     vi.stubGlobal("window", wide(false));
-    store.state = { ...store.state, bots: [{ id: "maus", chiefOfStaff: true }] };
-    gate(LOCAL_VIEWER).tree!.props.onDone!("maus");
+    store.state = { ...store.state, bots: [{ id: "milo", chiefOfStaff: true }] };
+    gate(LOCAL_VIEWER).tree!.props.onDone!("milo");
     expect(panelOpens()).toEqual([[openPanel]]);
     expect(store.dispatch.mock.calls.map(([action]) => action.type)).toEqual(["toggleWelcome", "select", "toggleSettings"]);
 
     fixture.values = [];
     store.dispatch.mockReset();
     vi.stubGlobal("window", wide(false, false));
-    gate(LOCAL_VIEWER).tree!.props.onDone!("maus");
-    expect(store.dispatch, "1040 px: the chat, clean").toHaveBeenCalledWith({ type: "select", id: "maus" });
+    gate(LOCAL_VIEWER).tree!.props.onDone!("milo");
+    expect(store.dispatch, "1040 px: the chat, clean").toHaveBeenCalledWith({ type: "select", id: "milo" });
     expect(panelOpens()).toEqual([]);
 
     fixture.values = [];
     store.dispatch.mockReset();
     vi.stubGlobal("window", wide(true));
-    gate(LOCAL_VIEWER).tree!.props.onDone!("maus");
-    expect(store.dispatch).toHaveBeenCalledWith({ type: "select", id: "maus" });
+    gate(LOCAL_VIEWER).tree!.props.onDone!("milo");
+    expect(store.dispatch).toHaveBeenCalledWith({ type: "select", id: "milo" });
     expect(panelOpens()).toEqual([]);
 
     fixture.values = [];
     store.dispatch.mockReset();
     vi.stubGlobal("window", wide(false));
     store.state = { ...store.state, welcomeOpen: true, config: { onboarding: { ...EMPTY_ONBOARDING, completedAt: "2026-10-23T00:00:00.000Z", version: WELCOME_VERSION } } };
-    gate(LOCAL_VIEWER).tree!.props.onDone!("maus");
+    gate(LOCAL_VIEWER).tree!.props.onDone!("milo");
     expect(panelOpens()).toEqual([]);
   });
 

@@ -15,7 +15,7 @@ export const updateFirst = (device: string): string => `Update Tako on ${device}
 
 export const PARCEL_UPLOAD = "parcel";
 
-export const UNANSWERED_MS = Number(process.env.DUSK_TEST_MOVE_UNANSWERED_MS) || 3 * 60_000;
+export const UNANSWERED_MS = Number(process.env.TAKO_TEST_MOVE_UNANSWERED_MS) || 3 * 60_000;
 
 export const movePart = linkRoute("bot-move-part", z.object({ bot: botId, upload: z.string().regex(/^[\w-]{1,64}$/u), offset: z.number().int().min(0), data: z.string() }),
   z.object({ received: z.number().int() }));

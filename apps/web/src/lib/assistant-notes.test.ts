@@ -120,11 +120,11 @@ describe("bringing notes in", () => {
     });
     f.runBotMove.mockResolvedValue([{ report: { bots: [{ id: "r" }], failed: [] } }]);
     const dispatch = vi.fn();
-    const outcome = await importNotes(`Here you go:\n${notes()}`, { bots: [], aboutMe: "I bake.", firstBotId: "dusk", dispatch });
+    const outcome = await importNotes(`Here you go:\n${notes()}`, { bots: [], aboutMe: "I bake.", firstBotId: "tako", dispatch });
     const about = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/config")![1].body).profile.aboutMe;
     expect(about).toMatch(/^I bake\.\n\n- \d{4}-\d{2}-\d{2} · learned by Claude · Name is Sam\./);
     expect(about).toContain("Be brief.");
-    expect(library.kept.get("dusk:memory/notes-from-claude.md")).toEqual(["- Bakery launch in March."]);
+    expect(library.kept.get("tako:memory/notes-from-claude.md")).toEqual(["- Bakery launch in March."]);
     expect(f.runBotMove.mock.calls[0]![0].apps[0].preview.plans.map((plan: { name: string }) => plan.name)).toEqual(["Recipe helper"]);
     expect(dispatch).toHaveBeenCalledWith({ type: "profileSaved", profile: { aboutMe: about } });
     expect(notesOutcomeLine(outcome)).toBe("Brought in from Claude: 2 things about you, 1 memory, and 1 bot.");
@@ -145,14 +145,14 @@ describe("bringing notes in", () => {
     f.runBotMove.mockResolvedValue([{ report: { bots: [], failed: [] } }]);
     const part2 = notes({ version: 2, about_me: { basics: ["Name is Sam."] }, memories: [], open_threads: ["Pick a payment provider."], bots: [recipe] });
     const outcome = await importNotes(part2, {
-      bots: [{ id: "recipe", name: "Recipe helper", installedPackage: { id: packageId } } as never], aboutMe: "", firstBotId: "dusk", dispatch: vi.fn(),
+      bots: [{ id: "recipe", name: "Recipe helper", installedPackage: { id: packageId } } as never], aboutMe: "", firstBotId: "tako", dispatch: vi.fn(),
     });
-    expect(library.kept.get("dusk:memory/open-threads-from-claude.md")).toContain("- Pick a payment provider.");
+    expect(library.kept.get("tako:memory/open-threads-from-claude.md")).toContain("- Pick a payment provider.");
     expect(library.kept.get("recipe:memory/notes-from-claude.md"), "the bot from part 1 gets part 2's memories").toContain("- Sam bakes sourdough.");
     expect(outcome).toMatchObject({ threads: 1, joined: 1, bots: 0 });
     expect(notesOutcomeLine(outcome)).toBe("Brought in from Claude: 2 things about you, 1 open thread, and 1 bot already here, with more.");
-    await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/bots/dusk/import-note", expect.objectContaining({ method: "POST" })));
-    const said = f.api.mock.calls.filter(([path]) => path === "/api/bots/dusk/import-note").map(([, init]) => JSON.parse(init.body));
+    await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/bots/tako/import-note", expect.objectContaining({ method: "POST" })));
+    const said = f.api.mock.calls.filter(([path]) => path === "/api/bots/tako/import-note").map(([, init]) => JSON.parse(init.body));
     expect(said[0], "first it says it got them").toEqual({ from: ["Claude"], start: true });
     const note = said.at(-1);
     expect(note).toMatchObject({ from: ["Claude"], facts: 2, threads: 1, joined: 1 });
@@ -164,9 +164,9 @@ describe("bringing notes in", () => {
       if (path === "/api/config") return { profile: JSON.parse(init!.body!).profile };
       return library.answer(path, init) ?? { ok: true };
     });
-    const said = () => f.api.mock.calls.filter(([path]) => path === "/api/bots/dusk/import-note").map(([, init]) => JSON.parse(init.body));
+    const said = () => f.api.mock.calls.filter(([path]) => path === "/api/bots/tako/import-note").map(([, init]) => JSON.parse(init.body));
     let about = "";
-    const context = () => ({ bots: [], aboutMe: about, firstBotId: "dusk", dispatch: (action: Action) => { if (action.type === "profileSaved") about = action.profile.aboutMe ?? about; } });
+    const context = () => ({ bots: [], aboutMe: about, firstBotId: "tako", dispatch: (action: Action) => { if (action.type === "profileSaved") about = action.profile.aboutMe ?? about; } });
     const text = notes({ bots: [] });
     await importNotes(text, context());
     f.api.mockClear();
@@ -187,11 +187,11 @@ describe("bringing notes in", () => {
       return library.answer(path, init) ?? { ok: true };
     });
     f.runBotMove.mockImplementation(async () => [{ report: { bots: [{ id: "r", name: "Recipe helper", routines: 0 }], failed: [] } }]);
-    const context = { bots: [], aboutMe: "", firstBotId: "dusk", dispatch: vi.fn() };
+    const context = { bots: [], aboutMe: "", firstBotId: "tako", dispatch: vi.fn() };
     const [first, second] = await Promise.all([importNotes(notes(), context), importNotes(notes(), context, { via: "drop" })]);
     expect(second).toBe(first);
     expect(f.runBotMove).toHaveBeenCalledOnce();
-    expect(f.api.mock.calls.filter(([path, init]) => path === "/api/bots/dusk/import-note" && JSON.parse(init.body).start)).toHaveLength(1);
+    expect(f.api.mock.calls.filter(([path, init]) => path === "/api/bots/tako/import-note" && JSON.parse(init.body).start)).toHaveLength(1);
     await importNotes(notes(), context);
     expect(f.runBotMove, "once it is done, the same notes may come in again").toHaveBeenCalledTimes(2);
   });
@@ -207,11 +207,11 @@ describe("bringing notes in", () => {
       if (path === "/api/config") return { profile: JSON.parse(init!.body!).profile };
       return library.answer(path, init) ?? { ok: true };
     });
-    const outcome = await importNotes(notes({ about_me: [...long, ...short], instructions: "", bots: [] }), { bots: [], aboutMe: "", firstBotId: "dusk", dispatch: vi.fn() });
-    expect(library.kept.get("dusk:memory/about-you-from-claude.md")).toEqual(expect.arrayContaining([...long, ...short.slice(-2)].map((fact) => `- ${fact}`)));
+    const outcome = await importNotes(notes({ about_me: [...long, ...short], instructions: "", bots: [] }), { bots: [], aboutMe: "", firstBotId: "tako", dispatch: vi.fn() });
+    expect(library.kept.get("tako:memory/about-you-from-claude.md")).toEqual(expect.arrayContaining([...long, ...short.slice(-2)].map((fact) => `- ${fact}`)));
     expect(outcome).toMatchObject({ facts: 80, aboutInMemory: 12 });
     expect(notesOutcomeLine(outcome)).toBe("Brought in from Claude: 80 things about you, 12 more things about you, kept in memory, and 1 memory.");
-    const note = JSON.parse(f.api.mock.calls.findLast(([path]) => path === "/api/bots/dusk/import-note")![1].body);
+    const note = JSON.parse(f.api.mock.calls.findLast(([path]) => path === "/api/bots/tako/import-note")![1].body);
     expect(note).toMatchObject({ facts: 80, aboutInMemory: 12 });
   });
 
@@ -223,20 +223,20 @@ describe("bringing notes in", () => {
       if (path === "/api/config") return { profile: JSON.parse(init!.body!).profile };
       if (path === "/api/routines" && init?.method === "POST") { routines.push({ ...JSON.parse(init.body!), id: `r${routines.length}` }); return { routine: {} }; }
       if (path === "/api/routines") return { routines };
-      if (path === "/api/bots/dusk/skills") return { skills };
-      if (path === "/api/bots/dusk/skill-template") { skills.push({ name: JSON.parse(init!.body!).name }); return { installed: {} }; }
+      if (path === "/api/bots/tako/skills") return { skills };
+      if (path === "/api/bots/tako/skill-template") { skills.push({ name: JSON.parse(init!.body!).name }); return { installed: {} }; }
       return library.answer(path, init) ?? { ok: true };
     });
     const md = [
-      "---", "format: dusk-bot-notes", "version: 3", "from: Gemini", "---", "",
+      "---", "format: tako-notes", "version: 3", "from: Gemini", "---", "",
       "# Routines", "## Morning brief", "- Cron: 0 8 * * 1-5", "- Time zone: Europe/Lisbon", "~~~text", "Summarize my inbox.", "~~~",
       "## Someday", "- Schedule: whenever it rains", "~~~text", "Tell me to take an umbrella.", "~~~",
-      "# Skills", "## Tone check", "- When to use: before I send an email", "~~~text", "Flag anything curt.", "~~~", "", "END OF DUSK BOT NOTES",
+      "# Skills", "## Tone check", "- When to use: before I send an email", "~~~text", "Flag anything curt.", "~~~", "", "END OF TAKO NOTES",
     ].join("\n");
-    const context = { bots: [], aboutMe: "", firstBotId: "dusk", dispatch: vi.fn() };
+    const context = { bots: [], aboutMe: "", firstBotId: "tako", dispatch: vi.fn() };
     const outcome = await importNotes(md, context);
-    expect(routines).toEqual([{ id: "r0", botId: "dusk", name: "Morning brief", prompt: "Summarize my inbox.", enabled: false, schedule: { type: "cron", expression: "0 8 * * 1-5", timeZone: "Europe/Lisbon" } }]);
-    const skill = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/bots/dusk/skill-template")![1].body);
+    expect(routines).toEqual([{ id: "r0", botId: "tako", name: "Morning brief", prompt: "Summarize my inbox.", enabled: false, schedule: { type: "cron", expression: "0 8 * * 1-5", timeZone: "Europe/Lisbon" } }]);
+    const skill = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/bots/tako/skill-template")![1].body);
     expect(skill).toMatchObject({ name: "tone-check", description: "before I send an email", enabled: false, source: "notes from Gemini" });
     expect(skill.text).toContain("Flag anything curt.");
     expect(outcome).toMatchObject({ routines: 1, skills: 1, threads: 1 });
@@ -260,14 +260,14 @@ describe("bringing notes in", () => {
       .toEqual({ names: ["claude-notes.json"], text: notes() });
     expect(await notesInFiles([file("readme.md", "plain")])).toBeNull();
     // the file the prompt asks for now: markdown with front matter, dropped or picked into any chat
-    const md = "---\nformat: dusk-bot-notes\nversion: 3\nfrom: Grok\n---\n\n# Memories\n- Likes tea\n\nEND OF DUSK BOT NOTES\n";
+    const md = "---\nformat: tako-notes\nversion: 3\nfrom: Grok\n---\n\n# Memories\n- Likes tea\n\nEND OF TAKO NOTES\n";
     expect(looksLikeNotes(md)).toBe(true);
-    expect(await notesInFiles([file("notes.md", "# my notes\n- nothing here"), file("dusk-bot-notes.md", md)])).toEqual({ names: ["dusk-bot-notes.md"], text: md });
+    expect(await notesInFiles([file("notes.md", "# my notes\n- nothing here"), file("tako-notes.md", md)])).toEqual({ names: ["tako-notes.md"], text: md });
   });
 });
 
 describe("the notes file in Downloads", () => {
-  const context = () => ({ bots: [], aboutMe: "", firstBotId: "dusk", dispatch: vi.fn() });
+  const context = () => ({ bots: [], aboutMe: "", firstBotId: "tako", dispatch: vi.fn() });
   const serve = (files: Array<{ name: string; modifiedAt: number; text: string }>) => {
     const library = notesLibrary();
     f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
@@ -298,12 +298,12 @@ describe("the notes file in Downloads", () => {
     f.copy.mockResolvedValue("copied");
     await copyNotesPrompt(1_000);
     f.runBotMove.mockResolvedValue([{ report: { bots: [], failed: [] } }]);
-    serve([{ name: "dusk-bot-notes.json", modifiedAt: 2_000, text: notes({ bots: [] }) }]);
+    serve([{ name: "tako-notes.json", modifiedAt: 2_000, text: notes({ bots: [] }) }]);
     const outcome = await takeNotesFromDownloads(context(), 3_000);
     expect(outcome).toMatchObject({ from: "Claude", memories: 1 });
-    await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/bots/dusk/import-note", expect.anything()));
-    expect(JSON.parse(f.api.mock.calls.findLast(([path]) => path === "/api/bots/dusk/import-note")![1].body)).toMatchObject({ via: "downloads", from: ["Claude"] });
-    expect(notesWatch()!.taken).toEqual(["dusk-bot-notes.json:2000"]);
+    await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/bots/tako/import-note", expect.anything()));
+    expect(JSON.parse(f.api.mock.calls.findLast(([path]) => path === "/api/bots/tako/import-note")![1].body)).toMatchObject({ via: "downloads", from: ["Claude"] });
+    expect(notesWatch()!.taken).toEqual(["tako-notes.json:2000"]);
     f.api.mockClear();
     expect(await takeNotesFromDownloads(context(), 4_000), "the same file never twice").toBeNull();
     expect(f.api.mock.calls.filter(([path]) => String(path).includes("/library/notes"))).toEqual([]);
@@ -313,21 +313,21 @@ describe("the notes file in Downloads", () => {
     f.copy.mockResolvedValue("copied");
     await copyNotesPrompt(5_000);
     f.runBotMove.mockResolvedValue([{ report: { bots: [], failed: [] } }]);
-    serve([{ name: "dusk-bot-notes.md", modifiedAt: 1_000, text: notes({ bots: [] }) }]);
+    serve([{ name: "tako-notes.md", modifiedAt: 1_000, text: notes({ bots: [] }) }]);
     expect(await takeNotesFromDownloads(context(), 6_000), "not brought in by itself").toBeNull();
     expect(f.api.mock.calls.filter(([path]) => String(path).includes("/library/notes"))).toEqual([]);
-    expect(notesOffer()).toMatchObject({ name: "dusk-bot-notes.md", modifiedAt: 1_000 });
+    expect(notesOffer()).toMatchObject({ name: "tako-notes.md", modifiedAt: 1_000 });
     expect(await takeNotesFromDownloads(context(), 7_000)).toBeNull();
     const outcome = await bringOfferedNotesIn(context());
     expect(outcome).toMatchObject({ from: "Claude", memories: 1 });
     expect(notesOffer()).toBeNull();
-    expect(notesWatch()!.taken).toEqual(["dusk-bot-notes.md:1000"]);
+    expect(notesWatch()!.taken).toEqual(["tako-notes.md:1000"]);
   });
 
   it("a file offered and turned down is not offered again", async () => {
     f.copy.mockResolvedValue("copied");
     await copyNotesPrompt(5_000);
-    serve([{ name: "dusk-bot-notes.md", modifiedAt: 1_000, text: notes({ bots: [] }) }]);
+    serve([{ name: "tako-notes.md", modifiedAt: 1_000, text: notes({ bots: [] }) }]);
     await takeNotesFromDownloads(context(), 6_000);
     dismissNotesOffer();
     expect(notesOffer()).toBeNull();

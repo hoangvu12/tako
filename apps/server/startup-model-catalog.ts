@@ -166,7 +166,7 @@ export function openStartupModelCatalog(input: {
 export type ReadsWithoutFreshList = WeakMap<object, { lastAt: number; count: number }>;
 
 /** Reads again, one engine at a time, each list last read over its `maxAge` ago (null: not now): a server that runs for
- * days (dusk cloud) otherwise keeps the list it started with. */
+ * days (Tako cloud) otherwise keeps the list it started with. */
 export async function refreshStaleModelLists<T extends Pick<ProviderInstance, "instanceId" | "refreshModels">>(
   instances: ReadonlyArray<T>,
   now = Date.now(),

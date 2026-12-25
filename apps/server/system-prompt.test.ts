@@ -288,7 +288,7 @@ describe("shared sentences", () => {
     );
   });
 
-  it("routes a change to dusk through the tool made for it, and treats a result waiting on the person as not done", () => {
+  it("routes a change to Tako through the tool made for it, and treats a result waiting on the person as not done", () => {
     expect(PROFILE_PROMPT).toContain("change yourself with propose_profile and your engine with propose_model");
     expect(PROFILE_PROMPT).toContain("tako_action when no other tool does it");
     expect(PROFILE_PROMPT).toContain("A result that waits for their OK isn't done: say it waits for them and end the turn.");
@@ -503,9 +503,9 @@ describe("the secrets rule in a one-to-one chat", () => {
   });
 });
 
-describe("changing dusk", () => {
+describe("changing tako", () => {
   it("answers a how question with checked steps and only offers to do it", () => {
-    expect(PROFILE_PROMPT).toContain("Never click through the app. Asked how, give the steps read_skill dusk-app or a tako_action search shows without running it (else say you can't confirm where it is), then offer to do it if a tool can.");
+    expect(PROFILE_PROMPT).toContain("Never click through the app. Asked how, give the steps read_skill tako-app or a tako_action search shows without running it (else say you can't confirm where it is), then offer to do it if a tool can.");
   });
 
   it("lets the bot delete only what was asked, and pause an automation only when its watch is over or its sign-in keeps failing", () => {

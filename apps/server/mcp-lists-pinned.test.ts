@@ -22,7 +22,7 @@ describe("each bot's MCP servers, written down once at the update", () => {
   });
 
   it("writes them only the first time", () => {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-mcp-pinned-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-mcp-pinned-"));
     const patched: string[] = [];
     for (let start = 0; start < 2; start++) pinMcpListsOnce(dataDir, () => mcpListsToPin([{ id: "coder" }], servers), (botId) => patched.push(botId));
     expect(patched).toEqual(["coder"]);
@@ -57,7 +57,7 @@ describe("the person's Claude Code servers at the update", () => {
     ["on", { claudeUserMcp: true, claudeUserSkills: false }, [true, false], { claudeUserSkills: false }],
     ["off", { claudeUserMcp: false, claudeUserSkills: true }, [false, false], { claudeUserSkills: true }],
   ])("the old switch, left %s, counts at one start only, and the file keeps its other settings", (_state, saved, seen, left) => {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-old-switch-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-old-switch-"));
     const file = join(dataDir, "app-settings.json");
     writeFileSync(file, JSON.stringify(saved));
     const starts: boolean[] = [];

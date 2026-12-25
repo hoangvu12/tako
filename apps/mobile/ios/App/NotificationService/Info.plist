@@ -20,8 +20,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>DuskKeychainGroup</key>
-	<string>$(AppIdentifierPrefix)bot.dusk.shared</string>
+	<key>TakoKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)io.github.hoangvu12.tako.shared</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

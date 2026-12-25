@@ -1,18 +1,18 @@
 # Proactive routines
 
-Dusk keeps an eye on the person's day with one ordinary routine,
+Tako keeps an eye on the person's day with one ordinary routine,
 "Keep an eye on my day". It is on by default: on a personal install or Cloud
-that can reach connected apps, Dusk makes it, daily at 08:00 in the person's
+that can reach connected apps, Tako makes it, daily at 08:00 in the person's
 time zone (`apps/server/time-zone.ts`), with no card.
 Pausing or deleting it is the off switch, and it is never made again after
-that. Before it was on by default, Dusk asked with a card (**Turn it on** /
+that. Before it was on by default, Tako asked with a card (**Turn it on** /
 **Not now**): Not now is kept and the watch is never made, an unanswered card
 is marked on when the watch is made, and Turn it on still works. A bot that
 already has a briefing routine gets no second one, and a watch made earlier on a 15-minute schedule is left as it is. It is built from
 four upgrades every routine can use.
 The bot that is proactive is the one `proactiveOwner` names
-(`apps/server/host/proactive-owner.ts`): the place's Dusk, shown in the sidebar or
-not, and the main Chief only where there is no Dusk.
+(`apps/server/host/proactive-owner.ts`): the place's Tako, shown in the sidebar or
+not, and the main Chief only where there is no Tako.
 There is no second bot and no separate watcher: the
 routine engine (`apps/server/routines.ts`) runs it like any other routine, on the
 desktop, headless and on a Cloud.
@@ -26,36 +26,36 @@ turn them back on when the person returns (`apps/server/host/away-guard.ts`).
 
 ## Who owns it
 
-- **A new install.** Its first bot is Dusk, which is also its Chief. The
-  routine, the brief and the intro's line about the day are Dusk's.
-- **An install that had a Chief before Dusk.** The Chief stays the Chief.
-  The first time the server starts with Dusk there, the Chief's "Keep an eye
-  on my day" becomes Dusk's. It is the same routine, moved, so everything
+- **A new install.** Its first bot is Tako, which is also its Chief. The
+  routine, the brief and the intro's line about the day are Tako's.
+- **An install that had a Chief before Tako.** The Chief stays the Chief.
+  The first time the server starts with Tako there, the Chief's "Keep an eye
+  on my day" becomes Tako's. It is the same routine, moved, so everything
   the person set stays: on or paused, the instructions they edited, the checks'
   cursors and seen ids, and the day's run count. The brief's chat becomes
-  Dusk's own conversation, and its next card says again what it does. Cards
+  Tako's own conversation, and its next card says again what it does. Cards
   already posted stay where they were.
 - **The handover is safe to repeat.** It waits while a run of the routine is
   queued or working. `watch.json` records which bot each briefing routine was
   handed to, so it happens once: a routine the person later puts back on the
   Chief stays there. A restart between the steps finishes them at the next
   start, and a computer frozen by a move to My Cloud hands nothing over.
-- **One on at a time.** When a briefing routine lands on Dusk, handed over
+- **One on at a time.** When a briefing routine lands on Tako, handed over
   or arrived with it in a move, it is the one. Every other briefing routine is
   paused, never deleted, so the inbox is never read twice and a paused routine
   stays paused.
-- **Hidden from the sidebar.** Dusk keeps working: the brief is posted to its
+- **Hidden from the sidebar.** Tako keeps working: the brief is posted to its
   chat, and the notification and the first open of the day open that chat.
 
 ## What the person sees
 
-- **The brief.** One ordinary chat message a day from Dusk, in a fixed chat
-  of Dusk's, edited in place, written with no AI. It exists only once it has
+- **The brief.** One ordinary chat message a day from Tako, in a fixed chat
+  of Tako's, edited in place, written with no AI. It exists only once it has
   something for the person (something that needs them, an important email or a
   meeting today); an empty brief is never posted. It opens on the first open of
   the day and after three hours away. Any other moment, it never takes the
   screen from the chat in use. No title or date: the first one ever says once
-  what it does and that the person can tell Dusk to stop or change it. Then:
+  what it does and that the person can tell Tako to stop or change it. Then:
   1. "Quick heads-up, N things need you:" and a short list (six at most, then
      "and N more"): emails waiting on a reply, failed or missed routines,
      meetings that clash, an app that can't be read ("Couldn't read Gmail:
@@ -102,7 +102,7 @@ there is no brief at all. Its row says
    `apps/server/read-and-draft.ts`. Everything is allow-only:
    - the run runs at Ask, and the server refuses every request in it outright,
      never as a card;
-   - its dusk bot routes are conversation reads, its own results, the
+   - its Tako routes are conversation reads, its own results, the
      engine's hooks and the connected-apps relay;
    - through the relay it reads Gmail and Google Calendar, and may write one
      draft per thread, replying to that thread's sender, in a thread its checks
@@ -115,7 +115,7 @@ there is no brief at all. Its row says
    - its conversation stays out of recall, recent work, `list_threads` and Chief
      notices.
 
-   The model work needs an engine whose every tool use reaches dusk bot's
+   The model work needs an engine whose every tool use reaches Tako's
    answerer (Claude today). On any other engine the watch sorts no mail and
    prepares no meeting, says so in the brief, and still does what needs no AI.
 4. **Deliver to the brief** (`deliver: "brief"`): results become brief rows,
@@ -134,14 +134,14 @@ schedule and posts what it prints as the bot's reply. No AI turn runs.
 - **`access: "full"`.** Runs it outside the fence, as the server's user, so it can
   write files. A bot cannot grant this alone: the person approves it on a card.
   The card also says the script posts without the AI.
-- **`saveTo` (tool: `check.save_to`).** dusk bot writes each new output to a file in
+- **`saveTo` (tool: `check.save_to`).** Tako writes each new output to a file in
   the bot's own folder (`workspaces/<bot>/<path>`), so a script's results can be
   used locally with no full access card. The path must stay inside the folder,
   is never followed through a link, and never lands on `MEMORY.md`, `memory/`,
   `SOUL.md` or `skills/`. It replaces the file each time, or with
   `saveMode: "append"` (`check.save_mode`) adds a `## <time>` line and the output,
   keeping the newest 1 MB. A test run saves nothing (`apps/server/routine-save.ts`).
-- **On dusk cloud.** Script checks run there too, in the bot's box exactly as
+- **On Tako cloud.** Script checks run there too, in the bot's box exactly as
   background jobs do (docs/background-jobs.md "Where it runs": its mounts,
   egress gate, seccomp filter and environment allow-list, `HOME` in
   `workspaces/<bot>/.jobs/home`). Only the owner's own chat may set one up, as on
@@ -188,11 +188,11 @@ schedule and posts what it prints as the bot's reply. No AI turn runs.
   start. A scripted test install without the fake connected-apps service
   behaves as before.
 - Routines carry `checks`, `access` and `deliver` through Cloud moves and team
-  backups. The watch moves to My Cloud with Dusk. A move carries Dusk
+  backups. The watch moves to My Cloud with Tako. A move carries Tako
   when it has a routine the person set up, paused or changed, even if nobody
-  has opened Dusk; the watch exactly as the server made it does not count.
+  has opened Tako; the watch exactly as the server made it does not count.
   On My Cloud the arrived watch pauses My Cloud's own. The move freeze pauses the watch like any routine, so two
-  homes never watch the same inbox. Dusk never moves into a team.
+  homes never watch the same inbox. Tako never moves into a team.
 
 ## Intentions become automations when they are said
 

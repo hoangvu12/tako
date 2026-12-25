@@ -62,8 +62,8 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
   const [adding, setAdding] = useState(0);
   useEffect(() => {
     const addPlace = () => setAdding((n) => n + 1);
-    window.addEventListener("dusk:add-place", addPlace);
-    return () => window.removeEventListener("dusk:add-place", addPlace);
+    window.addEventListener("tako:add-place", addPlace);
+    return () => window.removeEventListener("tako:add-place", addPlace);
   }, []);
   // the app never reads the shelf shared by every workspace again; it may still hold an unlinked one's chats
   useEffect(() => { if (platform.native) void forgetTranscriptShelf(null); }, [platform]);
@@ -217,8 +217,8 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
       if (parsed) setIncoming({ payload: parsed, sequence: ++sequence.current });
     };
     const stop = platform.onAppUrl?.(receive);
-    window.addEventListener("dusk:pair-link", customLink);
-    return () => { stop?.(); window.removeEventListener("dusk:pair-link", customLink); };
+    window.addEventListener("tako:pair-link", customLink);
+    return () => { stop?.(); window.removeEventListener("tako:pair-link", customLink); };
   }, [platform]);
 
   /** Linked: the app mounts on the new installation straight away, under the success moment, so Home is loaded by the
@@ -268,7 +268,7 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     </Suspense>
   );
   const onboarding = state.kind !== "ready" || (forcePair && !entered);
-  if (state.kind === "loading" && !incoming && !forcePair) return <div className="dusk-mobile flex size-full items-center justify-center bg-app"><MascotLoader naps={false} /></div>;
+  if (state.kind === "loading" && !incoming && !forcePair) return <div className="tako-mobile flex size-full items-center justify-center bg-app"><MascotLoader naps={false} /></div>;
   if (state.kind === "offline" && !forcePair) {
     const addPlace = () => setAdding((n) => n + 1);
     if (!incoming && adding === 0) return <>{success}<Unreachable record={state.record} others={state.others} attempts={state.attempts} trying={state.trying} refused={state.refused === true} onRetry={retry} onSwitch={switchTo} onRemove={() => removePlace(state.record.id, state.others[0]?.id)}

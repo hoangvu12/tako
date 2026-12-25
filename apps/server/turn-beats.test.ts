@@ -184,7 +184,7 @@ describe("turn beats", () => {
 
   it("acks a work ask within a few seconds even when the engine streams no thinking, tool or text", async () => {
     const { beats, posts, send } = setup();
-    beats.start({ botId: "b", threadId: THREAD, text: "pls add this in dusk https://mcpservers.org/servers/inkwell-finance/dagon-mcp", attachments: 0, unattended: false });
+    beats.start({ botId: "b", threadId: THREAD, text: "pls add this in Tako https://mcpservers.org/servers/inkwell-finance/dagon-mcp", attachments: 0, unattended: false });
     send(event({ type: "turn.started" }));
     await vi.advanceTimersByTimeAsync(4_500);
     expect(posts).toEqual([]);

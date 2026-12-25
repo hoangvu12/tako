@@ -1,6 +1,6 @@
 import { registerHooks } from 'node:module';
-const dataDir = process.env.DUSK_DATA_DIR;
-if (!dataDir || dataDir !== process.env.HOME || process.env.DUSK_TEST_LINK_CLOCK !== '1') {
+const dataDir = process.env.TAKO_DATA_DIR;
+if (!dataDir || dataDir !== process.env.HOME || process.env.TAKO_TEST_LINK_CLOCK !== '1') {
   throw new Error('The link clock requires an explicitly isolated fixture');
 }
 const seams = [

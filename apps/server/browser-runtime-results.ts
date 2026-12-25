@@ -42,7 +42,7 @@ export function asToolResult(result: unknown): ToolResult {
   return { content, ...(record?.isError === true ? { isError: true } : {}) };
 }
 
-/** One timed browser action (ms), logged with DUSK_BROWSER_TIMING=1; `inFlight` is this session's work already running. */
+/** One timed browser action (ms), logged with TAKO_BROWSER_TIMING=1; `inFlight` is this session's work already running. */
 export interface BrowserTiming {
   session: string;
   tool: string;

@@ -37,7 +37,7 @@ export function WebhookSettings({ bot, webhook, saves, actions, onMoved }: {
       </Row>
       <Row name="run-on" label={t("automations.editor.app.runOn")} error={saves.errors["run-on"]}>
         <SelectPill aria-label={t("automations.editor.app.runOn")} value={runOn} className={selectCls} onChange={pickRunOn}
-          options={[{ value: "maus", label: t("automations.editor.app.thisComputer") }, { value: "cloud", label: t("automations.editor.app.cloud"), disabled: !cloudReady && runOn !== "cloud" }]} />
+          options={[{ value: "here", label: t("automations.editor.app.thisComputer") }, { value: "cloud", label: t("automations.editor.app.cloud"), disabled: !cloudReady && runOn !== "cloud" }]} />
       </Row>
       <Row name="events" label={t("automations.editor.app.events")} hint={t("automations.editor.app.eventsHelp")} error={saves.errors.events}>
         <SavedField aria-label={t("automations.editor.app.events")} placeholder="push, workflow_run" value={(webhook.eventTypes ?? []).join(", ")}

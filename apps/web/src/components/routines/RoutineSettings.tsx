@@ -96,7 +96,7 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
   );
 }
 
-const iconCls = "-translate-y-px in-[.dusk-mobile]:translate-y-0";
+const iconCls = "-translate-y-px in-[.tako-mobile]:translate-y-0";
 
 export function AddressLabel({ copied, has }: { copied: boolean; has: boolean }) {
   return (

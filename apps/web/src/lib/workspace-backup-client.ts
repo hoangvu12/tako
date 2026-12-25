@@ -1,7 +1,7 @@
 import { WORKSPACE_BACKUP_CLIENT_KEYS, type WorkspaceBackupClientState } from "../../../../packages/shared/workspace-backup-client";
 import { savedHere, type SavedStorage } from "@/lib/saved";
 
-export const WORKSPACE_RESTORE_MARKER = "dusk-pending-workspace-restore";
+export const WORKSPACE_RESTORE_MARKER = "tako-pending-workspace-restore";
 
 export function collectWorkspaceClientState(storage: Pick<SavedStorage, "getItem"> = savedHere()): WorkspaceBackupClientState {
   const result: WorkspaceBackupClientState = {};

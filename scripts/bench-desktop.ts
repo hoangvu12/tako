@@ -25,8 +25,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
-import { runControlDusk, verificationServerArgs, verificationServerEnvironment } from "./control-dusk.ts";
-import { installedChrome } from "./testing/control-dusk-ui.ts";
+import { runControlTako, verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
+import { installedChrome } from "./testing/control-tako-ui.ts";
 import { FRAMES_START, FRAMES_STOP, launchChrome, switchExpression, TRANSCRIPT_BOX, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
 import { interactions } from "./testing/bench-interactions.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
@@ -51,14 +51,14 @@ const { values } = parseArgs({
 const only = new Set((values.only ?? PHASES.join(",")).split(",").map((phase) => phase.trim()).filter(Boolean));
 for (const phase of only) if (!(PHASES as readonly string[]).includes(phase)) throw new Error(`unknown phase ${phase}; phases: ${PHASES.join(", ")}`);
 const IDLE_MS = Number(values["idle-seconds"]) * 1000;
-const STORAGE = { "dusk-analytics-opt-out": "1", "dusk-email-gate": "skipped", "dusk-simple-mode-prompt": "1", "grok-move-2026-11": "1", "dusk-advanced-mode": values.advanced ? "1" : "0" };
+const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": values.advanced ? "1" : "0" };
 const log = (line: string) => process.stderr.write(`bench-desktop: ${line}\n`);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const round = (value: number, digits = 1) => Math.round(value * 10 ** digits) / 10 ** digits;
 const median = (samples: number[]) => { const sorted = [...samples].sort((a, b) => a - b); return sorted.length ? sorted[Math.floor(sorted.length / 2)]! : NaN; };
 const percentile = (samples: number[], p: number) => { const sorted = [...samples].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))] ?? NaN; };
 const kb = (bytes: number) => round(bytes / 1024);
-const work = mkdtempSync(join(tmpdir(), "duskbot-bench-work-"));
+const work = mkdtempSync(join(tmpdir(), "tako-bench-work-"));
 const cleanups: Array<() => Promise<void>> = [];
 
 // A long markdown answer the fake engine streams in small chunks, after a run of tool calls.
@@ -91,7 +91,7 @@ function platformEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
 }
 
 function newDataDir(): string {
-  const dir = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "duskbot-bench-"));
+  const dir = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "tako-bench-"));
   mkdirSync(join(dir, "tmp"), { recursive: true });
   writeFileSync(join(dir, "config.json"), JSON.stringify({
     features: { smartSetupChoices: false },
@@ -107,9 +107,9 @@ async function startFixture(options: { dataDir?: string; staticDir?: string; fak
   const port = await freePortBlock([0, 1]);
   const env = verificationServerEnvironment(platformEnv(options.fake), dataDir, port);
   const tallyPath = join(dataDir, "bench-tally.json");
-  env.DUSK_BENCH_TALLY = tallyPath;
-  if (options.staticDir) env.DUSK_STATIC_DIR = options.staticDir;
-  if (options.bundle) env.DUSK_SERVER_COMPILE_CACHE = options.bundle.cache;
+  env.TAKO_BENCH_TALLY = tallyPath;
+  if (options.staticDir) env.TAKO_STATIC_DIR = options.staticDir;
+  if (options.bundle) env.TAKO_SERVER_COMPILE_CACHE = options.bundle.cache;
   const hook = ["--import", pathToFileURL(join(ROOT, "scripts", "testing", "bench-server-tally.mjs")).href];
   const args = options.bundle ? [...hook, options.bundle.entry] : [...hook, ...verificationServerArgs(env)];
   const logPath = join(work, `server-${port}.log`);
@@ -123,7 +123,7 @@ async function startFixture(options: { dataDir?: string; staticDir?: string; fak
     if (child.exitCode !== null) break;
     try {
       const response = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) });
-      if (response.ok && (await response.json() as { app?: string }).app === "duskbot") { readyMs = performance.now() - started; break; }
+      if (response.ok && (await response.json() as { app?: string }).app === "tako") { readyMs = performance.now() - started; break; }
     } catch { /* not listening yet */ }
     await sleep(25);
   }
@@ -191,7 +191,7 @@ async function serveDist(dir: string, target: string): Promise<{ url: string; cl
   const upstream = new URL(target);
   const server: Server = createServer((req, res) => {
     const path = (req.url ?? "/").split("?")[0]!;
-    if (path.startsWith("/api") || path.startsWith("/.well-known/duskbot")) {
+    if (path.startsWith("/api") || path.startsWith("/.well-known/tako")) {
       const forward = httpRequest({ host: upstream.hostname, port: upstream.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
         res.writeHead(answer.statusCode ?? 502, answer.headers);
         answer.pipe(res);
@@ -325,7 +325,7 @@ async function bundleServer(): Promise<string> {
   await build({
     entryPoints: [join(ROOT, "apps", "server", "index.ts")], bundle: true, platform: "node", target: "node20", format: "esm", outdir, logLevel: "warning", minifyWhitespace: true, minifySyntax: true, lineLimit: 500,
     plugins: [{ name: "yaml-esm", setup(builder) { builder.onResolve({ filter: /^yaml$/ }, () => ({ path: join(ROOT, "node_modules", "yaml", "browser", "index.js") })); } }, serverLocalePlugin],
-    banner: { js: 'import { createRequire as __duskCreateRequire } from "node:module";\nconst require = __duskCreateRequire(import.meta.url);' },
+    banner: { js: 'import { createRequire as __takoCreateRequire } from "node:module";\nconst require = __takoCreateRequire(import.meta.url);' },
   });
   copyFileSync(join(ROOT, "scripts", "desktop-server-entry.mjs"), join(outdir, "desktop-entry.mjs"));
   return join(outdir, "desktop-entry.mjs");
@@ -444,7 +444,7 @@ async function idleWindow(chrome: Chrome, pages: Record<string, Page>, fixture: 
 }
 
 async function waitTurn(fixture: Fixture, botId: string) {
-  return await runControlDusk(["wait", "--bot", botId, "--timeout", "180", "--for", "turn", "--url", fixture.url]) as { status?: string; messages?: Array<{ id?: string; kind?: string; role?: string }> };
+  return await runControlTako(["wait", "--bot", botId, "--timeout", "180", "--for", "turn", "--url", fixture.url]) as { status?: string; messages?: Array<{ id?: string; kind?: string; role?: string }> };
 }
 
 /** One streamed reply with tool calls into `botId`'s open chat, measured in the page, Chrome and the server. */
@@ -454,7 +454,7 @@ async function streamTurn(chrome: Chrome, page: Page, fixture: Fixture, botId: s
   const cpu0 = await chrome.cpu();
   const tally0 = await fixture.tally();
   const started = performance.now();
-  await runControlDusk(["send", "--bot", botId, "--text", "Write the long report, please.", "--url", fixture.url]);
+  await runControlTako(["send", "--bot", botId, "--text", "Write the long report, please.", "--url", fixture.url]);
   await sleep(4_000);
   const animationsMidTurn = await page.evaluate<Record<string, number>>(RUNNING_ANIMATIONS);
   const settled = await waitTurn(fixture, botId);
@@ -493,7 +493,7 @@ async function streamTurn(chrome: Chrome, page: Page, fixture: Fixture, botId: s
 }
 
 async function newBot(fixture: Fixture, name: string): Promise<string> {
-  const created = await runControlDusk(["new-bot", "--name", name, "--url", fixture.url]) as { bot: { id: string } };
+  const created = await runControlTako(["new-bot", "--name", name, "--url", fixture.url]) as { bot: { id: string } };
   return created.bot.id;
 }
 
@@ -582,7 +582,7 @@ async function main() {
 
   let chrome: Chrome | undefined;
   if (needsUi) {
-    if (!chromePath) throw new Error("no Chrome: run `control-dusk ui launch` once, or pass --chrome PATH");
+    if (!chromePath) throw new Error("no Chrome: run `control-tako ui launch` once, or pass --chrome PATH");
     chrome = await launchChrome(chromePath);
     cleanups.push(() => chrome!.close());
   }
@@ -663,7 +663,7 @@ async function main() {
     log("seeding the big workspace");
     const dataDir = newDataDir();
     const seedOut = execFileSync(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts", "testing", "bench-desktop-seed.ts"), values.bots!, values.threads!, values.messages!], {
-      cwd: ROOT, encoding: "utf8", env: { ...platformEnv(), PATH: dirname(process.execPath), HOME: dataDir, DUSK_DATA_DIR: dataDir, TMPDIR: join(dataDir, "tmp") }, maxBuffer: 16 * 1024 * 1024,
+      cwd: ROOT, encoding: "utf8", env: { ...platformEnv(), PATH: dirname(process.execPath), HOME: dataDir, TAKO_DATA_DIR: dataDir, TMPDIR: join(dataDir, "tmp") }, maxBuffer: 16 * 1024 * 1024,
     });
     const seeded = JSON.parse(seedOut.trim().split("\n").at(-1)!) as { bigBotId: string; bigThreadId: string; bigLastMessageId: string; otherBotId: string; otherThreadId: string; otherSideThreadId: string; bots: number; threads: number; bigMessages: number };
     return { dataDir, seeded };

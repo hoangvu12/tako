@@ -7,7 +7,7 @@ import test from "node:test";
 import { repointDeadTaskbarPins } from "./taskbar-pins.mjs";
 
 test("a pin left on the app's old exe opens the new one, and every other pin stays as it is", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "dusk-pins-"));
+  const root = mkdtempSync(join(tmpdir(), "tako-pins-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const app = join(root, "app"), folder = join(root, "pins"), execPath = join(app, "Tako.exe"), helper = join(app, "helper.exe"), gone = join(root, "games", "gone.exe");
   for (const made of [app, folder]) mkdirSync(made);

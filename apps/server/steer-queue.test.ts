@@ -824,8 +824,8 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
 
   beforeAll(async () => {
     chmodSync(FAKE_CLI, 0o755);
-    home = mkdtempSync(join(tmpdir(), "dusk-steer-test-"));
-    mkdirSync(join(home, ".duskbot"), { recursive: true });
+    home = mkdtempSync(join(tmpdir(), "tako-steer-test-"));
+    mkdirSync(join(home, ".tako"), { recursive: true });
     mkdirSync(join(home, "gates"), { recursive: true });
     drainGate = join(home, "gates", "drain.gate");
     stopGate = join(home, "gates", "stop.gate");
@@ -833,7 +833,7 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     earlyGate = join(home, "gates", "early-provider.gate");
     receiptGate = join(home, "gates", "receipt-provider.gate");
     dispatchGate = join(home, "gates", "early-dispatch.gate");
-    evidencePath = join(tmpdir(), `dusk-steer-evidence-${Date.now()}-${process.pid}.json`);
+    evidencePath = join(tmpdir(), `tako-steer-evidence-${Date.now()}-${process.pid}.json`);
     // Delay only the adapter's returned acknowledgment, reproducing completion before sendTurn resolves.
     const prelude = join(home, "delayed-dispatch.mjs");
     writeFileSync(prelude, [
@@ -878,7 +878,7 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
       '};',
     ].join("\n"));
     writeFileSync(
-      join(home, ".duskbot", "config.json"),
+      join(home, ".tako", "config.json"),
       JSON.stringify({
         // the echo repeats the whole prompt, and warm's "You're right" example would read as an
         // agreed correction and start a carry-on turn; casual has no such line
@@ -917,10 +917,10 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     const port = await freePortBlock([0, 1]);
     base = `http://127.0.0.1:${port}`;
     const env: NodeJS.ProcessEnv = {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       HOME: home,
       USERPROFILE: home,
-      DUSK_PORT: String(port),
+      TAKO_PORT: String(port),
     };
     if (process.env.PATH) env.PATH = process.env.PATH;
     // Without SystemRoot, winsock fails to initialize in the child.
@@ -982,7 +982,7 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     const queued = await api("POST", `/api/bots/${bot.id}/messages`, body);
     expect(queued.body).toMatchObject({ queued: true, queueId: expect.any(String) });
     const receipt = () => {
-      const database = new DatabaseSync(join(home, ".duskbot", "messages.db"), { readOnly: true });
+      const database = new DatabaseSync(join(home, ".tako", "messages.db"), { readOnly: true });
       try { return database.prepare("SELECT status FROM chat_followups WHERE id = ?").get(queued.body.queueId); }
       finally { database.close(); }
     };

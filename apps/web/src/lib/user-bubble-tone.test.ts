@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { contrastRatio, toOklch } from "./color-contrast";
-import { MASCOT_INK, MAUS_COLORS, MAUS_COLOR_NAMES, type MausColor } from "./mascot";
+import { MASCOT_INK, TAKO_COLORS, TAKO_COLOR_NAMES, type TakoColor } from "./mascot";
 import {
   BUBBLE_TOKEN_MIN,
   bothSchemes,
@@ -13,7 +13,7 @@ import {
   type Scheme,
 } from "./user-bubble-tone";
 
-const EXPECTED_BUBBLE: Record<MausColor, { light: string; dark: string }> = {
+const EXPECTED_BUBBLE: Record<TakoColor, { light: string; dark: string }> = {
   green: { light: "#10a760", dark: "#03a35d" },
   blue: { light: "#286ef9", dark: "#286ef9" },
   red: { light: "#ef3a3f", dark: "#ef3a3f" },
@@ -36,7 +36,7 @@ const EXPECTED_BUBBLE: Record<MausColor, { light: string; dark: string }> = {
 
 const SCHEMES: Scheme[] = ["light", "dark"];
 const BUBBLE_INK: Record<Scheme, string> = { light: "#ffffff", dark: "#f5f5f5" };
-const cases = MAUS_COLOR_NAMES.flatMap((color) => SCHEMES.map((scheme) => [color, scheme] as const));
+const cases = TAKO_COLOR_NAMES.flatMap((color) => SCHEMES.map((scheme) => [color, scheme] as const));
 
 describe("user bubble tone", () => {
   it.each(cases)("fills %s in %s from the mascot palette under white text", (color, scheme) => {
@@ -64,7 +64,7 @@ describe("user bubble tone", () => {
         expect(Math.min(delta, 360 - delta), `${color} ${scheme} hue drift`).toBeLessThan(1);
       }
     }
-    expect(MAUS_COLOR_NAMES.filter((color) => userBubbleTone(color).ink !== "light-dark(#ffffff, #f5f5f5)")).toEqual([]);
+    expect(TAKO_COLOR_NAMES.filter((color) => userBubbleTone(color).ink !== "light-dark(#ffffff, #f5f5f5)")).toEqual([]);
   });
 
   it("gives every chromatic bot its own fill while keeping silver and chrome neutral", () => {
@@ -73,7 +73,7 @@ describe("user bubble tone", () => {
     expect(grokFills("chrome")).toEqual(grokFills("silver"));
   });
 
-  it.each(MAUS_COLOR_NAMES)("paints %s with css that follows the color-scheme, flat for Simple mode", (color) => {
+  it.each(TAKO_COLOR_NAMES)("paints %s with css that follows the color-scheme, flat for Simple mode", (color) => {
     const light = userBubbleTone(color, "light");
     const dark = userBubbleTone(color, "dark");
     const tone = userBubbleTone(color);
@@ -117,8 +117,8 @@ describe("user bubble tone", () => {
     expect(contrastRatio(tone.successInk, tone.success), "success fill").toBeGreaterThanOrEqual(min);
     expect(tone.selection).not.toBe(fill);
     expect(contrastRatio(tone.selectionInk, tone.selection), "selection").toBeGreaterThanOrEqual(min);
-    for (const mention of MAUS_COLOR_NAMES) {
-      const chip = mentionChipBackground(MAUS_COLORS[mention], tone.inset);
+    for (const mention of TAKO_COLOR_NAMES) {
+      const chip = mentionChipBackground(TAKO_COLORS[mention], tone.inset);
       expect(contrastRatio(tone.ink, chip), `mention ${mention}`).toBeGreaterThanOrEqual(min);
     }
   });

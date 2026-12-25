@@ -9,8 +9,8 @@ import { startJob } from "./design-job-player.ts";
 import { ferryJob } from "./design-jobs.ts";
 import { CANVAS, CARD, openDesignsApp, type DesignsApp } from "./designs-app.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1";
-if (!enabled) console.log("skipping the Canvas's exports: set DUSK_UI_E2E=1 to run them in an isolated browser");
+const enabled = process.env.TAKO_UI_E2E === "1";
+if (!enabled) console.log("skipping the Canvas's exports: set TAKO_UI_E2E=1 to run them in an isolated browser");
 
 const BUTTON = `${CANVAS} [data-canvas-export]`;
 const MENU = "[data-canvas-export-menu]";

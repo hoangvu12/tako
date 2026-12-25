@@ -22,7 +22,7 @@ const turnHoldingScript = (dir: string, id: string) => {
 };
 
 function codexMount(dump: { argv: string[]; env: Record<string, string> }): McpMount | undefined {
-  const setting = (name: string) => dump.argv.find((arg) => arg.startsWith(`mcp_servers.duskbot_apps.${name}=`))?.slice(`mcp_servers.duskbot_apps.${name}=`.length);
+  const setting = (name: string) => dump.argv.find((arg) => arg.startsWith(`mcp_servers.tako_apps.${name}=`))?.slice(`mcp_servers.tako_apps.${name}=`.length);
   const command = setting("command");
   if (!command) return undefined;
   const named = JSON.parse(setting("env_vars") ?? "[]") as string[];
@@ -123,7 +123,7 @@ async function grantLevelsWhileStopped(): Promise<void> {
 
 beforeAll(async () => {
   app = await startStandInApp();
-  server = await launchRestartableServer({ env: { DUSK_APP_CATALOG_DIR: app.catalogDir } });
+  server = await launchRestartableServer({ env: { TAKO_APP_CATALOG_DIR: app.catalogDir } });
   await server.stop();
   const configFile = join(server.dataDir, "config.json"), config = JSON.parse(readFileSync(configFile, "utf8"));
   for (const engine of ENGINES) for (const level of LEVELS) config.instances[idOf(engine, level)] = engine.instance(server.dataDir, idOf(engine, level));

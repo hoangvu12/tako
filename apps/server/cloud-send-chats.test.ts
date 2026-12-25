@@ -34,7 +34,7 @@ function cloudOf(threadIds: readonly string[]): Store {
   for (const threadId of threadIds) deleteThread(threadId);
   return fresh();
 }
-const take = (cloud: Store, pages: readonly SentConversation[]) => addSentChats(cloud, DATA_DIR, "/elsewhere/.duskbot", pages, { busy: () => false });
+const take = (cloud: Store, pages: readonly SentConversation[]) => addSentChats(cloud, DATA_DIR, "/elsewhere/.tako", pages, { busy: () => false });
 
 describe("this computer's chats, by row", () => {
   it("lists each bot conversation's newest row, and hands the rows after a point a page at a time", () => {
@@ -100,7 +100,7 @@ describe("on My Cloud", () => {
     const store = fresh();
     const ava = store.createBot({ name: "Ava" }, { seedMessages: false });
     const row = (id: string, at: number, parentId: string | null): Message => ({ id, at, parentId, role: "user", kind: "text", text: id });
-    const none = addSentChats(store, DATA_DIR, "/elsewhere/.duskbot", [
+    const none = addSentChats(store, DATA_DIR, "/elsewhere/.tako", [
       { bot: "not-here", threadId: "t-nobody", task: null, rows: [row("x1", 1, null)], leaf: "x1", sent: false },
       { bot: ava.id, threadId: ava.threadId, task: null, rows: [row("a1", 1, null)], leaf: "a1", sent: false },
       { bot: ava.id, threadId: "t-gone", task: { threadId: "t-gone", title: "Gone", createdAt: 1, resumeCursors: {} }, rows: [row("g2", 5, "g1")], leaf: "g2", sent: true },
@@ -110,7 +110,7 @@ describe("on My Cloud", () => {
     expect(store.messagesFor("t-gone")).toEqual([]);
 
     // A conversation My Cloud lacks and never had arrives whole, with only what a conversation is.
-    const added = addSentChats(store, DATA_DIR, "/elsewhere/.duskbot", [
+    const added = addSentChats(store, DATA_DIR, "/elsewhere/.tako", [
       { bot: ava.id, threadId: "t-new", task: { threadId: "t-new", title: "Plans", createdAt: 1, resumeCursors: { claude: "session" }, busy: true } as never,
         rows: [row("n1", 1, null), row("n2", 2, "n1")], leaf: "n2", sent: false },
       { bot: ava.id, threadId: ava.threadId, task: null, rows: [row("a1", 3, null)], leaf: "a1", sent: false },
@@ -118,7 +118,7 @@ describe("on My Cloud", () => {
     expect(added).toEqual({ conversations: 1, messages: 3, accepted: ["t-new", ava.threadId], waiting: [], removed: [] });
     expect(store.bot(ava.id)!.tasks!.find((task) => task.threadId === "t-new")).toMatchObject({ title: "Plans", resumeCursors: {} });
     // The next rows of both, alone: added after what is there, nothing twice.
-    const next = addSentChats(store, DATA_DIR, "/elsewhere/.duskbot", [
+    const next = addSentChats(store, DATA_DIR, "/elsewhere/.tako", [
       { bot: ava.id, threadId: "t-new", task: null, rows: [row("n3", 4, "n2")], leaf: "n3", sent: true },
       { bot: ava.id, threadId: ava.threadId, task: null, rows: [row("a1", 3, null), row("a2", 5, "a1")], leaf: "a2", sent: true },
     ], { busy: () => false });
@@ -316,7 +316,7 @@ describe("POST /api/cloud-send/chats", () => {
     writeFileSync(join(DATA_DIR, ".backups", "last-restore.json"), JSON.stringify({ restored: true, id: "3f0c2a8e-1b2c-4d3e-8f4a-5b6c7d8e9f00",
       summary: { createdAt: "2026-10-01T09:00:00.000Z" } }), { mode: 0o600 });
     const september = Date.parse("2026-09-15T10:00:00.000Z");
-    const { store, answered } = await post({ v: 1, dataDir: "/work-pc/.duskbot", conversations: [{ bot: owner.id, threadId: "t-sept", sent: false,
+    const { store, answered } = await post({ v: 1, dataDir: "/work-pc/.tako", conversations: [{ bot: owner.id, threadId: "t-sept", sent: false,
       task: { threadId: "t-sept", title: "September close", createdAt: september },
       rows: [{ id: "s1", at: september, parentId: null, role: "user", kind: "text", text: "Close September" }], leaf: "s1" }] });
     expect(answered).toEqual({ status: 200, body: { conversations: 1, messages: 1, accepted: ["t-sept"], waiting: [], removed: [] } });
@@ -336,7 +336,7 @@ describe("over the owner's own session", () => {
     }).then(() => answered);
   };
   const sent = (bot: string, threadId: string, rows: Message[], extra: Record<string, unknown> = {}) =>
-    ({ v: 1, dataDir: "/desk/.duskbot", conversations: [{ bot, threadId, task: null, rows, leaf: rows.at(-1)!.id, sent: false, ...extra }] });
+    ({ v: 1, dataDir: "/desk/.tako", conversations: [{ bot, threadId, task: null, rows, leaf: rows.at(-1)!.id, sent: false, ...extra }] });
   const typed = (id: string, at: number, parentId: string | null): Message => ({ id, at, parentId, role: "user", kind: "text", text: id });
 
   it("a bot conversation's lines its owner wrote, and the cards it answered, arrive as My Cloud's owner's", async () => {

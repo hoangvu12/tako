@@ -8,8 +8,8 @@ import { ONE_PASSWORD_MALFORMED, ONE_PASSWORD_REFUSED } from "./onepassword.ts";
 import type { TotpKey } from "./totp.ts";
 import type { HandedVaultSecret } from "./vault-copy.ts";
 
-export const LOGIN_HANDOFF_REQUEST = "duskbot:login-handoff";
-export const LOGIN_HANDOFF_RESULT = "duskbot:login-handoff-result";
+export const LOGIN_HANDOFF_REQUEST = "tako:login-handoff";
+export const LOGIN_HANDOFF_RESULT = "tako:login-handoff-result";
 
 export type LoginHandoffWhat = { kind: "1password" } | { kind: "login"; id: string };
 export type ConnectionHandoffWhat =

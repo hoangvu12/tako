@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const POLL = { timeout: 30_000, interval: 250 };
@@ -45,7 +45,7 @@ async function tell(server: LinkedServer, bot: Bot, words: string, reply: string
   script(server, bot, words, reply, steps);
   expect((await api(server, "POST", `bots/${bot.id}/messages`, { text: words })).status).toBeLessThan(300);
   const said = await turnsOn(server, words);
-  await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", server.url]);
+  await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", server.url]);
   return said;
 }
 

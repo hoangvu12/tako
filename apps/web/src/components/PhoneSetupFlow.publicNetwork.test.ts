@@ -11,7 +11,7 @@ const state: CompanionState = {
   keepAwake: false,
   port: 8810,
   devices: [],
-  pairing: { code: "123456", token: `dusk_pair_${"a".repeat(43)}`, expiresAt: Date.now() + 120_000 },
+  pairing: { code: "123456", token: `tako_pair_${"a".repeat(43)}`, expiresAt: Date.now() + 120_000 },
   lan: "192.168.1.34",
   publicNetwork: "Wi-Fi",
 };
@@ -22,7 +22,7 @@ const controller = (over: Partial<PhoneSetupController>): PhoneSetupController =
   phase: "qr",
   busy: false,
   error: null,
-  pairingLink: "duskbot://pair?address=192.168.1.34%3A8810",
+  pairingLink: "tako://pair?address=192.168.1.34%3A8810",
   secondsLeft: 120,
   address: "192.168.1.34",
   pairingPort: 8810,

@@ -26,11 +26,11 @@ beforeEach(() => {
       phones = phones.filter((phone) => !path.endsWith(phone.id));
       return json({ ok: true });
     }
-    if (path === "/api/mobile/pairing") return json({ payload: {}, link: "duskbot://pair?m=offer", expiresAt: Date.now() + 600_000 });
+    if (path === "/api/mobile/pairing") return json({ payload: {}, link: "tako://pair?m=offer", expiresAt: Date.now() + 600_000 });
     throw new Error(`Unexpected fixture request: ${path}`);
   }));
   const change = (id: string, over: object) => { computer = { ...computer, devices: computer.devices.map((phone) => (phone.id === id ? { ...phone, ...over } : phone)) }; return computer; };
-  vi.stubGlobal("duskDesktop", { requireUserPresence: async () => true, companion: {
+  vi.stubGlobal("takoDesktop", { requireUserPresence: async () => true, companion: {
     state: async () => computer,
     start: async () => computer,
     cloudDesktop: async (id: string, allowed: boolean) => change(id, { cloudDesktopAccess: allowed }),

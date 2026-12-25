@@ -1,7 +1,7 @@
 # user-sim
 
-Simulated people get real work done with dusk bot, over several conversations and days, so changes to the bot are
-judged on facts. Each scenario gets its own headless dusk bot server from `--repo` (its own data folder under the
+Simulated people get real work done with Tako, over several conversations and days, so changes to the bot are
+judged on facts. Each scenario gets its own headless Tako server from `--repo` (its own data folder under the
 system temp folder, nothing from this Mac's real bots), the bot engine on `--model` through the gateway, and a person's
 world:
 
@@ -10,7 +10,7 @@ world:
   so every send, invite, post, comment, refund and note is ground truth. A step can make a tool fail N times.
 - **Home folder**: files the person keeps (`~/Documents/...`).
 - **Clock** (`clock.mjs`, preloaded into the server and the apps): the simulation starts on the world's weekday and
-  time in the person's time zone, and `advance` steps move days ahead in seconds. dusk bot's due timer reads the wall
+  time in the person's time zone, and `advance` steps move days ahead in seconds. Tako's due timer reads the wall
   clock every minute, so routines whose time passes run within a minute.
 - **The person** (`person.ts`): gpt-6.2-sol playing the persona toward each conversation's goal, typing in their style.
 
@@ -47,7 +47,7 @@ needless questions, recall, turns, tool steps, time to first text, turn latency,
 With one model run per scenario, expect a scenario or two to flip between runs on noise alone; use `--repeat 2` or
 more before trusting a single flip.
 
-Run it on the Mac (never on contabo). The gateway key comes from `DUSK_EVAL_KEY` or the mchat `.env`
+Run it on the Mac (never on contabo). The gateway key comes from `TAKO_EVAL_KEY` or the mchat `.env`
 (`scripts/memory-eval/sandbox.ts`). A rerun into the same `--out` skips scenarios already in `results.jsonl`.
 `--out` gets `results.jsonl`, `summary.json`, `summary.md` and one transcript per scenario in `transcripts/`.
 A scenario takes 3 to 12 minutes; `--parallel 4` runs the library in about an hour.
@@ -138,7 +138,7 @@ teased by its developer and a finance bot whose person shifts register should an
 banter, while a companion bot keeps its humor. The Poke bar does not fit a work bot, so pair them with
 `vibe.ts pair <A> <B> --rubric fit` (clear output, voice fits the role, done, tactful).
 
-`--engine codex` runs the bot on dusk's Codex driver with its own `CODEX_HOME` in the sandbox and the gateway as its
+`--engine codex` runs the bot on Tako's Codex driver with its own `CODEX_HOME` in the sandbox and the gateway as its
 Company endpoint, so a voice change is checked where the prompt is appended to Codex's own instructions. Two
 `everyday-*` scenarios are plain casual chats (a hello that drifts into one small ask), for personality from the first
 message rather than only when teased.

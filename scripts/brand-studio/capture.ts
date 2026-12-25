@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { agentBrowser, runControlDuskUi, sessionEnv, type UiHandle } from "../testing/control-dusk-ui.ts";
+import { agentBrowser, runControlTakoUi, sessionEnv, type UiHandle } from "../testing/control-tako-ui.ts";
 import { fixtureApi } from "../testing/preview-fixture.ts";
 import { dataFilePath, ENTRIES, fill, plannedShots, readRecipe, readSteps, WORD, type CaptureStep, type CaptureView } from "./recipe.ts";
 
@@ -57,7 +57,7 @@ const HELP = `brand screen studio: screenshot an app view on an isolated fixture
   --app [STATE=]DIR  the checkout whose app is captured (default: this one). Repeat with a state each,
                    before=DIR and after=DIR, to capture a pair in step from two checkouts
   --entry NAME     the preview page for --steps: ${ENTRIES.join(", ")} (default threads)
-  --script JSON    the fake engine's turn for --steps, as \`control-dusk ui launch --script\` takes it
+  --script JSON    the fake engine's turn for --steps, as \`control-tako ui launch --script\` takes it
   --slug SLUG      what the capture shows, in lowercase-with-hyphens (default: the recipe's file name)
   --state STATE    before, after or any lowercase-with-hyphens word (default after), for an --app with no state
   --out-dir DIR    where <slug>.<state>.raw.png goes (default qa-assets, or the recipe's folder)
@@ -93,7 +93,7 @@ interface Session {
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 async function launchFixture(view: CaptureView, app: CaptureApp): Promise<Session> {
-  const args = ["--experimental-strip-types", join(app.root, "scripts/control-dusk.ts"), "ui", "launch", "--entry", view.entry];
+  const args = ["--experimental-strip-types", join(app.root, "scripts/control-tako.ts"), "ui", "launch", "--entry", view.entry];
   if (view.script) args.push("--script", JSON.stringify(view.script));
   if (view.toolCalls) args.push("--tool-calls", JSON.stringify(view.toolCalls));
   const child = spawn(process.execPath, args, { cwd: app.root, stdio: ["ignore", "pipe", "pipe"] });
@@ -109,7 +109,7 @@ async function launchFixture(view: CaptureView, app: CaptureApp): Promise<Sessio
       child.once("exit", (code) => fail(new Error(`the ${app.state} fixture ended before it was ready (exit ${code}): ${stderr.slice(-600)}`)));
     });
     const handle = JSON.parse(readFileSync(handlePath, "utf8")) as UiHandle;
-    return { state: app.state, child, handle, ui: (verb, ...rest) => runControlDuskUi([verb, "--ui", handlePath, ...rest]) };
+    return { state: app.state, child, handle, ui: (verb, ...rest) => runControlTakoUi([verb, "--ui", handlePath, ...rest]) };
   } catch (error) {
     await stopFixture(child);
     throw error;
@@ -203,7 +203,7 @@ function readApps(given: string[] | undefined, state: string): CaptureApp[] {
     return { state: named ? named[1]! : state, root: resolve(named ? named[2]! : value) };
   });
   for (const app of apps) {
-    if (!existsSync(join(app.root, "scripts/control-dusk.ts"))) throw new UsageError(`--app ${app.root} is not a dusk bot checkout`);
+    if (!existsSync(join(app.root, "scripts/control-tako.ts"))) throw new UsageError(`--app ${app.root} is not a Tako checkout`);
   }
   if (new Set(apps.map((app) => app.state)).size !== apps.length) throw new UsageError("give each --app its own state, as before=DIR and after=DIR");
   return apps;

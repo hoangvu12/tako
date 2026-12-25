@@ -72,7 +72,7 @@ beforeEach(() => {
   f.instances = [engine("grok", "grokAgent", "Grok", false), engine("claude", "claudeAgent", "Claude", false), engine("codex", "codex", "Codex", false)];
   f.dispatch.mockReset();
   f.fail = false;
-  vi.stubGlobal("duskDesktop", undefined);
+  vi.stubGlobal("takoDesktop", undefined);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

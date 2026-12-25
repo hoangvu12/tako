@@ -16,16 +16,16 @@ describe("choices the page saves", () => {
   });
 
   it("a new choice fails until it is answered, and its answer fails once the choice is gone", () => {
-    const added = [...savedWays(), "dusk-new-choice"];
-    const answered = { ...SAVED_ANSWERS, "dusk-new-choice": { action: "ui.set" } };
-    expect(rollCall("saved", added, SAVED_ANSWERS)).toEqual({ ...NOTHING_WRONG, noAnswer: ["dusk-new-choice"] });
+    const added = [...savedWays(), "tako-new-choice"];
+    const answered = { ...SAVED_ANSWERS, "tako-new-choice": { action: "ui.set" } };
+    expect(rollCall("saved", added, SAVED_ANSWERS)).toEqual({ ...NOTHING_WRONG, noAnswer: ["tako-new-choice"] });
     expect(rollCall("saved", added, answered)).toEqual(NOTHING_WRONG);
-    expect(rollCall("saved", savedWays(), answered)).toEqual({ ...NOTHING_WRONG, answerForNothing: ["dusk-new-choice"] });
+    expect(rollCall("saved", savedWays(), answered)).toEqual({ ...NOTHING_WRONG, answerForNothing: ["tako-new-choice"] });
   });
 
   it("tells a name in use from one no code has, with and without an id in it", () => {
-    const page = { "apps/web/src/a.ts": 'const KEY = "dusk-a";\nconst keyOf = (id: string) => `dusk-b:${id}` as const;', "apps/web/src/lib/saved-names.ts": '"dusk-c": "choice"' };
-    expect(unusedNames(["dusk-a", "dusk-b:<id>", "dusk-c", "dusk-d:<id>"], page)).toEqual(["dusk-c", "dusk-d:<id>"]);
+    const page = { "apps/web/src/a.ts": 'const KEY = "tako-a";\nconst keyOf = (id: string) => `tako-b:${id}` as const;', "apps/web/src/lib/saved-names.ts": '"tako-c": "choice"' };
+    expect(unusedNames(["tako-a", "tako-b:<id>", "tako-c", "tako-d:<id>"], page)).toEqual(["tako-c", "tako-d:<id>"]);
   });
 });
 

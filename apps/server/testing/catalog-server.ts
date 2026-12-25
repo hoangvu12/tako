@@ -28,7 +28,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
  * CATALOG_CALLS in its env it appends each tools/call's params to that file, one JSON line each; CATALOG_RESULTS, a JSON
  * object of tool name to MCP result, answers those tools with that result. */
 export function catalogServer(names: readonly string[]): { dir: string; server: { command: string; args: string[]; env: Record<string, string> } } {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-catalog-mcp-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-catalog-mcp-"));
   const script = join(dir, "catalog.mjs");
   writeFileSync(script, CATALOG_SERVER);
   return { dir, server: { command: process.execPath, args: [script], env: { CATALOG_TOOLS: JSON.stringify(names) } } };

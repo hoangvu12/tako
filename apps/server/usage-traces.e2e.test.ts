@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { request } from "../../scripts/mcp-server.ts";
 import type { TraceDetail, TraceList, TraceNode, TraceTool, TraceTurn } from "../../packages/shared/usage-trace.ts";
 
@@ -11,7 +11,7 @@ const toolsOf = (turn: TraceTurn): TraceTool[] => turn.children.flatMap((child) 
 
 it("traces a person's message to the Chief through the teammate it delegated to and the tools that teammate used", async () => {
   const session = await launchVerificationServer({ ...process.env }, undefined, undefined, undefined, { scripted: true });
-  const cli = (...args: string[]) => runControlDusk(args, { env: { DUSK_URL: session.info.url } }) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: session.info.url } }) as Promise<any>;
   const api = (path: string, body?: unknown, method = "POST") => request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, session.info.url) as Promise<any>;
   try {
     const chief = (await cli("new-bot", "--name", "Clive", "--section", "Leadership")).bot;
@@ -54,7 +54,7 @@ it("traces a person's message to the Chief through the teammate it delegated to 
     const research = nested.find((turn) => turn.botId === researcher.id)!;
     expect(toolsOf(research).map((tool) => tool.name)).toEqual(["list_bots", "list_threads"]);
     for (const tool of toolsOf(research)) {
-      expect(tool).toMatchObject({ timedBy: "dusk", status: "ok", icon: "bots" });
+      expect(tool).toMatchObject({ timedBy: "tako", status: "ok", icon: "bots" });
       expect(tool.endedAt! - tool.startedAt).toBeGreaterThanOrEqual(0);
       expect(tool.startedAt).toBeGreaterThanOrEqual(research.startedAt);
       expect(tool.endedAt!).toBeLessThanOrEqual(research.endedAt!);

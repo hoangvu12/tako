@@ -18,7 +18,7 @@ const keystore = SecureStorage as unknown as {
   internalRemoveItem(options: { prefixedKey: string; sync: boolean }): Promise<{ success: boolean }>;
   internalGetPrefixedKeys(options: { prefix: string; sync: boolean }): Promise<{ keys: string[] }>;
 };
-const SECRET_PREFIX = "dusk.";
+const SECRET_PREFIX = "tako.";
 /** the prefix every Keychain/Keystore item had under the app's first name */
 import { BarcodeScanner, BarcodeFormat, GoogleBarcodeScannerModuleInstallState, Resolution } from "@capacitor-mlkit/barcode-scanning";
 import { keychainSecrets } from "@/mobile/keychain";
@@ -85,7 +85,7 @@ async function shareFileNatively(file: File): Promise<void> {
 }
 
 /** The app's own pull-down menu (ios/App/App/PulldownMenuPlugin.swift): a UIMenu opened over a control in the page. */
-const DuskPulldown = registerPlugin<{ show(options: { x: number; y: number; width: number; height: number; items: SystemMenuAction[]; cancel: string }): Promise<{ key?: string } | undefined> }>("DuskPulldown");
+const TakoPulldown = registerPlugin<{ show(options: { x: number; y: number; width: number; height: number; items: SystemMenuAction[]; cancel: string }): Promise<{ key?: string } | undefined> }>("TakoPulldown");
 /** The app's own bar and sheet (ios/App/App/Chrome.swift): the web view's controller in the system's navigation bar and
  * sheet presentation. */
 interface ChromePlugin {
@@ -110,7 +110,7 @@ interface ChromePlugin {
   addListener(event: "searchChange", listener: (event: { text?: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: "searchCancel", listener: () => void): Promise<PluginListenerHandle>;
 }
-const DuskChrome = registerPlugin<ChromePlugin>("DuskChrome");
+const TakoChrome = registerPlugin<ChromePlugin>("TakoChrome");
 
 function nativeChrome(plugin: ChromePlugin, push = false): MobileChrome {
   const quiet = (work: Promise<unknown>) => work.then(() => {}, () => {});
@@ -139,13 +139,13 @@ function nativeChrome(plugin: ChromePlugin, push = false): MobileChrome {
 }
 
 /** The app's own controls (ios/App/App/ControlsPlugin.swift): UISegmentedControl, UISwitch and UIButton pop-ups over the page. */
-const DuskControls = registerPlugin<{
+const TakoControls = registerPlugin<{
   place(options: { id: string } & SystemControl & ControlPlace): Promise<{ tracked?: boolean }>;
   trigger(options: { id: string }): Promise<{ triggered?: boolean }>;
   remove(options: { id: string }): Promise<void>;
   reset(): Promise<void>;
   addListener(event: "change", listener: (event: { id?: string; selected?: number; on?: boolean; value?: string }) => void): Promise<PluginListenerHandle>;
-}>("DuskControls");
+}>("TakoControls");
 
 /** Native UIKit alerts and SwiftUI modal forms (ios/App/App/NativeDialogPlugin.swift). */
 interface DialogPlugin {
@@ -155,8 +155,8 @@ interface DialogPlugin {
   dismissForm(): Promise<void>;
   addListener(event: "formSubmit", listener: (event: { id?: string; values?: Record<string, string> }) => void): Promise<PluginListenerHandle>;
 }
-const DuskBrowser = registerPlugin<{ open(options: { url: string }): Promise<void>; close(): Promise<void> }>("DuskBrowser");
-const DuskDialog = registerPlugin<DialogPlugin>("DuskDialog");
+const TakoBrowser = registerPlugin<{ open(options: { url: string }): Promise<void>; close(): Promise<void> }>("TakoBrowser");
+const TakoDialog = registerPlugin<DialogPlugin>("TakoDialog");
 
 let nextNativeFormId = 0;
 
@@ -207,8 +207,8 @@ function nativeDialogs(plugin: DialogPlugin): SystemDialogs {
 }
 
 /** The app's own look on the system's surfaces (ios/App/App/AppearancePlugin.swift). */
-const DuskAppearance = registerPlugin<{ set(options: { scheme: "system" | "light" | "dark" }): Promise<void> }>("DuskAppearance");
-const DuskClipboard = registerPlugin<{ read(): Promise<{ text?: string }>; write(options: { text: string }): Promise<void> }>("DuskClipboard");
+const TakoAppearance = registerPlugin<{ set(options: { scheme: "system" | "light" | "dark" }): Promise<void> }>("TakoAppearance");
+const TakoClipboard = registerPlugin<{ read(): Promise<{ text?: string }>; write(options: { text: string }): Promise<void> }>("TakoClipboard");
 
 /** The app's own dictation(ios/App/App/SpeechRecognizerPlugin.swift, android .../SpeechRecognizerPlugin.java): the
  * phone's recognizer, offline where it can be. Events carry the session number `start` was given. */
@@ -224,7 +224,7 @@ export interface SpeechPlugin {
   addListener(event: "level", listener: (event: { level?: number; session?: number }) => void): Promise<PluginListenerHandle>;
   addListener(event: "end", listener: (event: { code?: number; reason?: string; session?: number }) => void): Promise<PluginListenerHandle>;
 }
-const DuskSpeech = registerPlugin<SpeechPlugin>("DuskSpeech");
+const TakoSpeech = registerPlugin<SpeechPlugin>("TakoSpeech");
 
 /** The phone's own voice (ios/App/App/DeviceVoicePlugin.swift: AVSpeechSynthesizer, android .../DeviceVoicePlugin.java:
  * TextToSpeech). `speak` settles when the words are done, stopped or failed. */
@@ -233,7 +233,7 @@ export interface VoicePlugin {
   stop(): Promise<void>;
   addListener(event: "start", listener: (event: { id?: number }) => void): Promise<PluginListenerHandle>;
 }
-const DuskVoice = registerPlugin<VoicePlugin>("DuskVoice");
+const TakoVoice = registerPlugin<VoicePlugin>("TakoVoice");
 
 interface GlassCapabilities {
   acks?: boolean;
@@ -275,7 +275,7 @@ interface GlassPlugin {
   pill(options: { slot: "top" | "bottom"; state: FloatingPillGlassState | null; clearId?: string; instant?: boolean }): Promise<void>;
   addListener(event: "glass", listener: (event: GlassEvent | { type: "paste"; files: NativeFile[] }) => void): Promise<PluginListenerHandle>;
 }
-const DuskGlass = registerPlugin<GlassPlugin>("DuskGlass");
+const TakoGlass = registerPlugin<GlassPlugin>("TakoGlass");
 
 /** A file the app wrote to its tmp folder for the page (ios/App/App/PickerPlugin.swift). */
 interface NativeFile { path: string; name: string; type: string }
@@ -309,11 +309,11 @@ interface PickerSourceFrame {
   radius?: number;
 }
 /** The composer's photo library, camera and Files pickers (ios/App/App/PickerPlugin.swift). */
-const DuskPicker = registerPlugin<{
+const TakoPicker = registerPlugin<{
   photos(options: { multiple: boolean; maxBytes?: number; labels?: PickerLabels; source?: PickerSourceFrame }): Promise<PickedAnswer>;
   files(options: { multiple: boolean }): Promise<{ files: NativeFile[] }>;
   camera(options?: { maxBytes?: number; labels?: PickerLabels; source?: PickerSourceFrame }): Promise<PickedAnswer>;
-}>("DuskPicker");
+}>("TakoPicker");
 
 function composerSourceFrame(): PickerSourceFrame | undefined {
   if (typeof document === "undefined") return undefined;
@@ -423,7 +423,7 @@ interface MenuPlugin {
   resolve(options: { id: string; content: NativeMenuContent }): Promise<void>;
   addListener(event: "menu", listener: (event: NativeMenuEvent) => void): Promise<PluginListenerHandle>;
 }
-const DuskMenu = registerPlugin<MenuPlugin>("DuskMenu");
+const TakoMenu = registerPlugin<MenuPlugin>("TakoMenu");
 
 export function menuBridge(plugin: MenuPlugin): MenuBridge {
   const quiet = (work: Promise<unknown>) => { void work.catch(() => {}); };
@@ -440,7 +440,7 @@ interface OrientationPlugin {
   allowLandscape(options: { on: boolean }): Promise<void>;
   rotate(options: { to: "portrait" | "landscape" }): Promise<void>;
 }
-const DuskOrientation = registerPlugin<OrientationPlugin>("DuskOrientation");
+const TakoOrientation = registerPlugin<OrientationPlugin>("TakoOrientation");
 
 /** ActivityKit and the Live Activity's buttons (ios/App/App/TurnActivityPlugin.swift). */
 interface TurnActivityPlugin {
@@ -453,7 +453,7 @@ interface TurnActivityPlugin {
   addListener(event: "startToken", listener: (event: { token: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: "action", listener: (event: NativeAction) => void): Promise<PluginListenerHandle>;
 }
-const DuskTurnActivity = registerPlugin<TurnActivityPlugin>("DuskTurnActivity");
+const TakoTurnActivity = registerPlugin<TurnActivityPlugin>("TakoTurnActivity");
 
 interface NotificationsPlugin {
   setViewing(options: { threadId: string | null }): Promise<void>;
@@ -467,29 +467,29 @@ interface NotificationsPlugin {
   takeOpened(): Promise<{ actions: NativeAction[] }>;
   addListener(event: "action", listener: (event: NativeAction) => void): Promise<PluginListenerHandle>;
 }
-const DuskNotifications = registerPlugin<NotificationsPlugin>("DuskNotifications");
+const TakoNotifications = registerPlugin<NotificationsPlugin>("TakoNotifications");
 /** android only (android/.../PushSetupPlugin.java): whether the build carries a Firebase config, without which push
  * registration crashes the app */
-const DuskPushSetup = registerPlugin<{ configured(): Promise<{ configured: boolean }> }>("DuskPushSetup");
-const DuskHaptics = registerPlugin<{ play(options: { kind: string }): Promise<void> }>("DuskHaptics");
+const TakoPushSetup = registerPlugin<{ configured(): Promise<{ configured: boolean }> }>("TakoPushSetup");
+const TakoHaptics = registerPlugin<{ play(options: { kind: string }): Promise<void> }>("TakoHaptics");
 interface ShortcutsPlugin {
   setBots(options: { place: string; placeName: string; bots: ShortcutBot[]; places: string[] }): Promise<void>;
   forget(): Promise<void>;
   take(): Promise<{ actions: unknown[] }>;
   addListener(event: "arrived", listener: () => void): Promise<PluginListenerHandle>;
 }
-const DuskShortcuts = registerPlugin<ShortcutsPlugin>("DuskShortcuts");
+const TakoShortcuts = registerPlugin<ShortcutsPlugin>("TakoShortcuts");
 
 /** Each run the native inbox holds goes to `listener` once; a run made before the page loaded is waiting there. */
 function shortcutsBridge(): ShortcutsBridge {
   return {
-    setBots: (update) => { void DuskShortcuts.setBots(update).catch(() => {}); },
-    forget: () => { void DuskShortcuts.forget().catch(() => {}); },
+    setBots: (update) => { void TakoShortcuts.setBots(update).catch(() => {}); },
+    forget: () => { void TakoShortcuts.forget().catch(() => {}); },
     onAction(listener) {
-      const take = () => void DuskShortcuts.take().then(({ actions }) => {
+      const take = () => void TakoShortcuts.take().then(({ actions }) => {
         for (const raw of actions) { const action = shortcutAction(raw); if (action) listener(action); }
       }).catch(() => {});
-      const stop = unsubscribe([DuskShortcuts.addListener("arrived", take)]);
+      const stop = unsubscribe([TakoShortcuts.addListener("arrived", take)]);
       take();
       return stop;
     },
@@ -503,7 +503,7 @@ interface InsetsPlugin {
   addListener(event: "keyboard", listener: (event: { height: number; settled: boolean; duration?: number; at?: number }) => void): Promise<PluginListenerHandle>;
   addListener(event: "back", listener: (event: { phase: "start" | "progress" | "cancel" | "commit"; progress?: number }) => void): Promise<PluginListenerHandle>;
 }
-const DuskInsets = registerPlugin<InsetsPlugin>("DuskInsets");
+const TakoInsets = registerPlugin<InsetsPlugin>("TakoInsets");
 /** android only (android/.../SseStreamPlugin.java): native HttpURLConnection streaming for cross-origin
  * SSE (/api/events) and relay NDJSON (/to-app?wait=25&stream=1) reads that Android WebView blocks as mixed content
  * or CORS preflights from https://localhost. */
@@ -525,7 +525,7 @@ export interface StreamPlugin {
   addListener(event: "chunk", listener: (event: { id: string; data: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: "end", listener: (event: { id: string; error?: string }) => void): Promise<PluginListenerHandle>;
 }
-const DuskStream = registerPlugin<StreamPlugin>("DuskStream");
+const TakoStream = registerPlugin<StreamPlugin>("TakoStream");
 
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -568,7 +568,7 @@ export function createNativeStreamFetch(plugin: StreamPlugin, webFetch?: typeof 
     let parsed = new URL(request.url);
     const pageOrigin = typeof window !== "undefined" ? window.location?.origin : "";
     // Capacitor 8's iOS scheme handler forwards the WebView's Origin header on /_capacitor_http_interceptor_;
-    // when running against a dev server (http://...), unwrap and send via native DuskStream without Origin.
+    // when running against a dev server (http://...), unwrap and send via native TakoStream without Origin.
     if (pageOrigin.startsWith("http://") && parsed.pathname === "/_capacitor_http_interceptor_") {
       const target = parsed.searchParams.get("u");
       if (target && /^https?:\/\//i.test(target)) parsed = new URL(target);
@@ -682,19 +682,19 @@ export function createNativeStreamFetch(plugin: StreamPlugin, webFetch?: typeof 
 
 async function groundHex(): Promise<string> {
   const { cssHex } = await import("@/mobile/native-glass");
-  const root = document.querySelector(".dusk-mobile") ?? document.documentElement;
+  const root = document.querySelector(".tako-mobile") ?? document.documentElement;
   return cssHex(getComputedStyle(root).getPropertyValue("--color-app")) ?? "";
 }
 
 function turnActivityBridge(): TurnActivityBridge {
   return {
-    async start(attributes, state) { return (await DuskTurnActivity.start({ attributes, state })).id ?? null; },
-    update: (id, state) => DuskTurnActivity.update({ id, state }),
-    end: (id, state, now) => DuskTurnActivity.end({ id, state, ...(now ? { now } : {}) }),
-    list: async () => (await DuskTurnActivity.list()).activities,
-    onToken: (listener) => unsubscribe([DuskTurnActivity.addListener("token", listener)]),
-    onStartToken: (listener) => unsubscribe([DuskTurnActivity.addListener("startToken", ({ token }) => listener(token))]),
-    lineKey: async () => (await DuskTurnActivity.lineKey()).key ?? null,
+    async start(attributes, state) { return (await TakoTurnActivity.start({ attributes, state })).id ?? null; },
+    update: (id, state) => TakoTurnActivity.update({ id, state }),
+    end: (id, state, now) => TakoTurnActivity.end({ id, state, ...(now ? { now } : {}) }),
+    list: async () => (await TakoTurnActivity.list()).activities,
+    onToken: (listener) => unsubscribe([TakoTurnActivity.addListener("token", listener)]),
+    onStartToken: (listener) => unsubscribe([TakoTurnActivity.addListener("startToken", ({ token }) => listener(token))]),
+    lineKey: async () => (await TakoTurnActivity.lineKey()).key ?? null,
   };
 }
 
@@ -1005,11 +1005,11 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     // WKWebView draws a form bar (previous, next, Done) over the keyboard; a chat has one field and its own send
     void Keyboard.setAccessoryBarVisible({ isVisible: false }).catch(() => {});
   }
-  if (!streamInstalled && Capacitor.isPluginAvailable("DuskStream")) {
+  if (!streamInstalled && Capacitor.isPluginAvailable("TakoStream")) {
     streamInstalled = true;
     const win = window as Window & { CapacitorWebFetch?: typeof fetch };
     const origWebFetch = (win.CapacitorWebFetch ?? window.fetch).bind(window);
-    win.CapacitorWebFetch = createNativeStreamFetch(DuskStream, origWebFetch);
+    win.CapacitorWebFetch = createNativeStreamFetch(TakoStream, origWebFetch);
   }
   if (kind === "android" && !cleartextGuarded) {
     cleartextGuarded = true;
@@ -1029,12 +1029,12 @@ export async function nativePlatform(): Promise<MobilePlatform> {
   if (kind === "ios" && Capacitor.isPluginAvailable("QrScanner")) void bounded(QrScanner.stopScan(), "scanner");
   const [info, chrome, , , glass, menu, pushSetup] = await Promise.all([
     bounded(App.getInfo(), "app info"),
-    bounded(kind === "ios" && Capacitor.isPluginAvailable("DuskChrome") ? DuskChrome.reset().then(() => DuskChrome.info()) : Promise.resolve(undefined), "chrome"),
-    bounded(kind === "ios" && Capacitor.isPluginAvailable("DuskControls") ? DuskControls.reset() : Promise.resolve(), "controls"),
+    bounded(kind === "ios" && Capacitor.isPluginAvailable("TakoChrome") ? TakoChrome.reset().then(() => TakoChrome.info()) : Promise.resolve(undefined), "chrome"),
+    bounded(kind === "ios" && Capacitor.isPluginAvailable("TakoControls") ? TakoControls.reset() : Promise.resolve(), "controls"),
     bounded(overlayReady ?? Promise.resolve(), "status bar"),
-    kind === "ios" && Capacitor.isPluginAvailable("DuskGlass") ? bounded(DuskGlass.clear().then(() => DuskGlass.supported(), () => DuskGlass.supported()), "glass") : undefined,
-    kind === "ios" && Capacitor.isPluginAvailable("DuskMenu") ? bounded(DuskMenu.supported(), "menu") : undefined,
-    kind === "android" && Capacitor.isPluginAvailable("DuskPushSetup") ? bounded(DuskPushSetup.configured(), "push setup") : undefined,
+    kind === "ios" && Capacitor.isPluginAvailable("TakoGlass") ? bounded(TakoGlass.clear().then(() => TakoGlass.supported(), () => TakoGlass.supported()), "glass") : undefined,
+    kind === "ios" && Capacitor.isPluginAvailable("TakoMenu") ? bounded(TakoMenu.supported(), "menu") : undefined,
+    kind === "android" && Capacitor.isPluginAvailable("TakoPushSetup") ? bounded(TakoPushSetup.configured(), "push setup") : undefined,
   ]);
   const pushOn = kind === "ios" || Boolean(pushSetup?.configured);
   let pendingLaunchUrl: string | undefined;
@@ -1052,22 +1052,22 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     },
     prefix: SECRET_PREFIX, ios: kind === "ios", active: async () => (await App.getState()).isActive, prefs,
   });
-  const speech = Capacitor.isPluginAvailable("DuskSpeech");
-  const voice = Capacitor.isPluginAvailable("DuskVoice");
-  const turnActivityOn = kind === "ios" && Capacitor.isPluginAvailable("DuskTurnActivity");
-  const notificationsOn = Capacitor.isPluginAvailable("DuskNotifications");
+  const speech = Capacitor.isPluginAvailable("TakoSpeech");
+  const voice = Capacitor.isPluginAvailable("TakoVoice");
+  const turnActivityOn = kind === "ios" && Capacitor.isPluginAvailable("TakoTurnActivity");
+  const notificationsOn = Capacitor.isPluginAvailable("TakoNotifications");
   const taps = createNotificationTaps();
   // one native listener, added before the page's: a cold start hands its tap only to the first
   if (pushOn) void PushNotifications.addListener("pushNotificationActionPerformed", ({ actionId, inputValue, notification }) => {
     taps.feed({ actionId, ...(inputValue ? { inputValue } : {}), data: notification.data ?? {} });
   }).catch(() => {});
   if (notificationsOn && kind === "android") {
-    void DuskNotifications.addListener("action", taps.feed)
-      .then(() => DuskNotifications.takeOpened())
+    void TakoNotifications.addListener("action", taps.feed)
+      .then(() => TakoNotifications.takeOpened())
       .then(({ actions }) => { for (const action of actions) taps.feed(action); })
       .catch(() => {});
   }
-  const insetsOn = kind === "android" && Capacitor.isPluginAvailable("DuskInsets");
+  const insetsOn = kind === "android" && Capacitor.isPluginAvailable("TakoInsets");
   const backs: Array<() => boolean> = [];
   let backButton: Promise<PluginListenerHandle> | undefined;
   const atRoot = new WeakSet<() => boolean>();
@@ -1079,7 +1079,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     const gesture = insetsOn && Boolean(gestureOwner) && backs.at(-1) === gestureOwner;
     if (gesture !== gestureOn) {
       gestureOn = gesture;
-      void DuskInsets.setBackGesture({ on: gesture }).catch(() => {});
+      void TakoInsets.setBackGesture({ on: gesture }).catch(() => {});
     }
     const on = backs.some((one) => !atRoot.has(one));
     if (kind !== "android" || on === backOn) return;
@@ -1087,26 +1087,26 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     void App.toggleBackButtonHandler({ enabled: on }).catch(() => {});
   };
   if (insetsOn) {
-    void DuskInsets.addListener("back", ({ phase, progress }) => {
+    void TakoInsets.addListener("back", ({ phase, progress }) => {
       const event: BackGestureEvent = phase === "start" || phase === "progress" ? { phase, progress: progress ?? 0 } : { phase };
       const taken = gestures.reduce((any, listener) => listener(event) || any, false);
       if (phase === "commit" && !taken && !handleBack(backs)) void App.minimizeApp().catch(() => {});
     }).catch(() => {});
   }
-  if (kind === "ios" && Capacitor.isPluginAvailable("DuskPicker")) {
+  if (kind === "ios" && Capacitor.isPluginAvailable("TakoPicker")) {
     setNativeAttach({
-      photos: async () => pickedPhotos(await DuskPicker.photos({ multiple: true, maxBytes: FILE_MAX_BYTES, labels: pickerLabels(), source: composerSourceFrame() })),
-      files: async () => nativeFiles((await DuskPicker.files({ multiple: true })).files),
-      camera: async () => pickedPhotos(await DuskPicker.camera({ maxBytes: FILE_MAX_BYTES, labels: pickerLabels(), source: composerSourceFrame() })),
+      photos: async () => pickedPhotos(await TakoPicker.photos({ multiple: true, maxBytes: FILE_MAX_BYTES, labels: pickerLabels(), source: composerSourceFrame() })),
+      files: async () => nativeFiles((await TakoPicker.files({ multiple: true })).files),
+      camera: async () => pickedPhotos(await TakoPicker.camera({ maxBytes: FILE_MAX_BYTES, labels: pickerLabels(), source: composerSourceFrame() })),
     });
   }
   registerPhoneVoice({
     os: kind,
-    speech: speech ? phoneSpeech(DuskSpeech) : undefined,
-    voice: voice ? phoneVoiceOut(DuskVoice) : undefined,
+    speech: speech ? phoneSpeech(TakoSpeech) : undefined,
+    voice: voice ? phoneVoiceOut(TakoVoice) : undefined,
     secrets,
     prefs,
-    openSettings: speech ? () => DuskSpeech.openSettings() : undefined,
+    openSettings: speech ? () => TakoSpeech.openSettings() : undefined,
   });
 
   return {
@@ -1114,11 +1114,11 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     native: true,
     appVersion: info?.version || __APP_VERSION__,
     deviceName: () => kind === "ios" ? "iPhone" : "Android phone",
-    glass: glass?.supported ? glassBridge(DuskGlass, glass) : undefined,
-    menu: menu?.supported ? menuBridge(DuskMenu) : undefined,
-    orientation: Capacitor.isPluginAvailable("DuskOrientation") ? orientationBridge(DuskOrientation) : undefined,
+    glass: glass?.supported ? glassBridge(TakoGlass, glass) : undefined,
+    menu: menu?.supported ? menuBridge(TakoMenu) : undefined,
+    orientation: Capacitor.isPluginAvailable("TakoOrientation") ? orientationBridge(TakoOrientation) : undefined,
     haptic(type) {
-      if (Capacitor.isPluginAvailable("DuskHaptics")) { void DuskHaptics.play({ kind: type }).catch(() => {}); return; }
+      if (Capacitor.isPluginAvailable("TakoHaptics")) { void TakoHaptics.play({ kind: type }).catch(() => {}); return; }
       void (async () => {
         switch (type) {
           case "light": case "soft":
@@ -1142,7 +1142,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     },
     onKeyboard(listener) {
       if (insetsOn) {
-        return unsubscribe([DuskInsets.addListener("keyboard", ({ height, settled, duration, at }) => listener({ height, phase: settled ? "did" : "will", duration, at }))]);
+        return unsubscribe([TakoInsets.addListener("keyboard", ({ height, settled, duration, at }) => listener({ height, phase: settled ? "did" : "will", duration, at }))]);
       }
       const settled = [
         Keyboard.addListener("keyboardDidShow", ({ keyboardHeight }) => listener({ height: keyboardHeight, phase: "did" })),
@@ -1150,7 +1150,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       ];
       // with the glass chrome a move comes from the notification the native composer rides, with its timing
       if (glass?.supported) {
-        return unsubscribe([...settled, DuskGlass.addListener("glass", (event) => {
+        return unsubscribe([...settled, TakoGlass.addListener("glass", (event) => {
           if (event.type === "keyboard") listener({ height: event.height, phase: event.settled ? "did" : "will", duration: event.duration, at: event.at, lift: event.lift });
         })]);
       }
@@ -1163,19 +1163,19 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     hideKeyboard() {
       void Keyboard.hide().catch(() => {});
     },
-    keyboardMode: insetsOn ? (ride) => { void DuskInsets.setMode({ ride }).catch(() => {}); } : undefined,
+    keyboardMode: insetsOn ? (ride) => { void TakoInsets.setMode({ ride }).catch(() => {}); } : undefined,
     setStatusBar(style) {
       if (insetsOn) {
         paintBars = () => {
           const camera = document.documentElement.classList.contains("mobile-scanning");
-          void groundHex().then((ground) => DuskInsets.setBars({ status: style, ground, camera })).catch(() => {});
+          void groundHex().then((ground) => TakoInsets.setBars({ status: style, ground, camera })).catch(() => {});
         };
         paintBars();
         return;
       }
       void StatusBar.setStyle({ style: style === "dark" ? Style.Light : Style.Dark }).catch(() => {});
     },
-    setAppearance: kind === "ios" && Capacitor.isPluginAvailable("DuskAppearance") ? (scheme) => { void DuskAppearance.set({ scheme }).catch(() => {}); } : undefined,
+    setAppearance: kind === "ios" && Capacitor.isPluginAvailable("TakoAppearance") ? (scheme) => { void TakoAppearance.set({ scheme }).catch(() => {}); } : undefined,
     onBack(listener) {
       backs.push(listener);
       backButton ??= App.addListener("backButton", () => {
@@ -1220,19 +1220,19 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     },
     prefs,
     secrets,
-    chrome: chrome?.native ? nativeChrome(DuskChrome, chrome.push === true) : undefined,
-    controls: chrome?.native && Capacitor.isPluginAvailable("DuskControls") ? {
-      place: async (id, control, place) => { try { return (await DuskControls.place({ id, ...control, ...place })).tracked === true; } catch { return false; } },
-      trigger: async (id) => { try { return (await DuskControls.trigger({ id })).triggered === true; } catch { return false; } },
-      remove: (id) => { void DuskControls.remove({ id }).catch(() => {}); },
-      onChange: (listener) => unsubscribe([DuskControls.addListener("change", ({ id, selected, on, value }) => {
+    chrome: chrome?.native ? nativeChrome(TakoChrome, chrome.push === true) : undefined,
+    controls: chrome?.native && Capacitor.isPluginAvailable("TakoControls") ? {
+      place: async (id, control, place) => { try { return (await TakoControls.place({ id, ...control, ...place })).tracked === true; } catch { return false; } },
+      trigger: async (id) => { try { return (await TakoControls.trigger({ id })).triggered === true; } catch { return false; } },
+      remove: (id) => { void TakoControls.remove({ id }).catch(() => {}); },
+      onChange: (listener) => unsubscribe([TakoControls.addListener("change", ({ id, selected, on, value }) => {
         const next = typeof selected === "number" ? selected : typeof on === "boolean" ? on : value;
         if (typeof id === "string" && next !== undefined) listener(id, next);
       })]),
     } : undefined,
-    dialogs: kind === "ios" && Capacitor.isPluginAvailable("DuskDialog") ? nativeDialogs(DuskDialog) : undefined,
-    showMenu: kind === "ios" && Capacitor.isPluginAvailable("DuskPulldown") ? async (anchor, items) => {
-      try { return (await DuskPulldown.show({ ...anchor, items, cancel: t("mobile.settings.cancel") }))?.key ?? null; } catch { return null; }
+    dialogs: kind === "ios" && Capacitor.isPluginAvailable("TakoDialog") ? nativeDialogs(TakoDialog) : undefined,
+    showMenu: kind === "ios" && Capacitor.isPluginAvailable("TakoPulldown") ? async (anchor, items) => {
+      try { return (await TakoPulldown.show({ ...anchor, items, cancel: t("mobile.settings.cancel") }))?.key ?? null; } catch { return null; }
     } : undefined,
     scanQr: kind === "android" ? async () => {
       try {
@@ -1249,9 +1249,9 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     } : undefined,
     camera: kind === "ios" ? (Capacitor.isPluginAvailable("QrScanner") ? scannerCamera(iosScanner) : undefined) : scannerCamera(androidScanner),
     async readClipboard() {
-      if (kind === "ios" && Capacitor.isPluginAvailable("DuskClipboard")) {
+      if (kind === "ios" && Capacitor.isPluginAvailable("TakoClipboard")) {
         try {
-          const { text } = await DuskClipboard.read();
+          const { text } = await TakoClipboard.read();
           return typeof text === "string" ? text : null;
         } catch {
           return null;
@@ -1260,9 +1260,9 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       try { return await navigator.clipboard?.readText() ?? null; } catch { return null; }
     },
     async writeClipboard(text) {
-      if (kind === "ios" && Capacitor.isPluginAvailable("DuskClipboard")) {
+      if (kind === "ios" && Capacitor.isPluginAvailable("TakoClipboard")) {
         try {
-          await DuskClipboard.write({ text });
+          await TakoClipboard.write({ text });
           return true;
         } catch {}
       }
@@ -1278,10 +1278,10 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     // browser view takes web pages only
     async openExternal(url) {
       if (!/^https?:/i.test(url)) { window.location.href = url; return; }
-      if (kind === "ios") await DuskBrowser.open({ url });
+      if (kind === "ios") await TakoBrowser.open({ url });
       else await Browser.open({ url, presentationStyle: "popover" });
     },
-    closeBrowser() { void (kind === "ios" ? DuskBrowser : Browser).close().catch(() => {}); },
+    closeBrowser() { void (kind === "ios" ? TakoBrowser : Browser).close().catch(() => {}); },
     share: async (data) => { await Share.share(data); },
     shareFile: Capacitor.isPluginAvailable("Filesystem") ? shareFileNatively : undefined,
     registerPush: pushOn ? async (options) => {
@@ -1324,22 +1324,22 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       return receive === "granted" || receive === "denied" ? receive : "prompt";
     } : undefined,
     openPushSettings: pushOn ? (kind === "ios" ? iosScanner : androidScanner).openSettings : undefined,
-    setViewingThread: notificationsOn ? (threadId) => { void DuskNotifications.setViewing({ threadId }).catch(() => {}); } : undefined,
+    setViewingThread: notificationsOn ? (threadId) => { void TakoNotifications.setViewing({ threadId }).catch(() => {}); } : undefined,
     async deliveredNotifications() {
       try {
-        return notificationsOn ? (await DuskNotifications.delivered()).notifications : [];
+        return notificationsOn ? (await TakoNotifications.delivered()).notifications : [];
       } catch {
         return [];
       }
     },
     async removeDeliveredNotifications(ids) {
       if (!ids.length || !notificationsOn) return;
-      try { await DuskNotifications.remove({ ids: [...ids] }); } catch {}
+      try { await TakoNotifications.remove({ ids: [...ids] }); } catch {}
     },
-    setBadge: notificationsOn ? (count) => { void DuskNotifications.setBadge({ count }).catch(() => {}); } : undefined,
-    pushPreviewKey: notificationsOn ? async () => { try { return (await DuskNotifications.previewKey()).key ?? null; } catch { return null; } } : undefined,
+    setBadge: notificationsOn ? (count) => { void TakoNotifications.setBadge({ count }).catch(() => {}); } : undefined,
+    pushPreviewKey: notificationsOn ? async () => { try { return (await TakoNotifications.previewKey()).key ?? null; } catch { return null; } } : undefined,
     pushDraws: notificationsOn && kind === "android",
-    cacheNotificationAvatars: notificationsOn ? async (avatars) => { try { await DuskNotifications.cacheAvatars({ avatars: [...avatars] }); } catch {} } : undefined,
+    cacheNotificationAvatars: notificationsOn ? async (avatars) => { try { await TakoNotifications.cacheAvatars({ avatars: [...avatars] }); } catch {} } : undefined,
     onNotificationOpen: (listener) => taps.onOpen(listener),
     onPushReceived: pushOn ? (listener) => unsubscribe([PushNotifications.addListener("pushNotificationReceived", ({ data }) => {
       const target = pushedChat(data ?? {});
@@ -1348,10 +1348,10 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     launchOpens: () => taps.waiting() || Boolean(pendingLaunchUrl),
     onPhoneAction(listener) {
       const stops = [taps.onAction(listener)];
-      if (kind === "ios" && Capacitor.isPluginAvailable("DuskTurnActivity")) stops.push(unsubscribe([DuskTurnActivity.addListener("action", listener)]));
+      if (kind === "ios" && Capacitor.isPluginAvailable("TakoTurnActivity")) stops.push(unsubscribe([TakoTurnActivity.addListener("action", listener)]));
       return () => { for (const stop of stops) stop(); };
     },
     turnActivity: turnActivityOn ? turnActivityBridge() : undefined,
-    shortcuts: Capacitor.isPluginAvailable("DuskShortcuts") ? shortcutsBridge() : undefined,
+    shortcuts: Capacitor.isPluginAvailable("TakoShortcuts") ? shortcutsBridge() : undefined,
   };
 }

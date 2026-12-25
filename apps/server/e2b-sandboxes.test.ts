@@ -14,7 +14,7 @@ let dataDir: string;
 let fake: Awaited<ReturnType<typeof startFakeE2b>>;
 let clock: number;
 
-const host = (botId: string) => `dusk-e2b-test-${botId}`;
+const host = (botId: string) => `tako-e2b-test-${botId}`;
 
 function provider(apiKey: string | (() => Promise<string>) = API_KEY) {
   return createE2bSandboxes({ dir: join(dataDir, "e2b"), apiKey: typeof apiKey === "string" ? () => apiKey : apiKey, hostFor: host, endpoints: fake.endpoints, now: () => clock });
@@ -39,7 +39,7 @@ function sshConnect(e2b: E2bSandboxes, botId: string): Promise<string> {
 }
 
 beforeEach(async () => {
-  dataDir = mkdtempSync(join(tmpdir(), "dusk-e2b-"));
+  dataDir = mkdtempSync(join(tmpdir(), "tako-e2b-"));
   clock = Date.parse("2026-12-16T09:00:00Z");
   fake = await startFakeE2b({ apiKey: API_KEY });
 });
@@ -50,7 +50,7 @@ afterEach(async () => {
 });
 
 describe("E2B sandboxes", () => {
-  it("creates one sandbox per bot on first use from the dusk template, pausing on E2B's timeout, with the bot's SSH key installed", async () => {
+  it("creates one sandbox per bot on first use from the Tako template, pausing on E2B's timeout, with the bot's SSH key installed", async () => {
     const e2b = provider();
     await e2b.wake("bot-a");
     await e2b.wake("bot-a");

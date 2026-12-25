@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 it("leaves automations, teammates and recent work out of a turn's prompt, and trigger_info and list_bots read them live", async () => {
   const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
@@ -17,7 +17,7 @@ it("leaves automations, teammates and recent work out of a turn's prompt, and tr
     expect(response.ok, JSON.stringify(value)).toBe(true);
     return value;
   };
-  const cli = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   try {
     const { bot } = await cli("new-bot", "--name", "Payment fixture");
     const { bot: helper } = await cli("new-bot", "--name", "Ledger helper");

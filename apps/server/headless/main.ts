@@ -73,7 +73,7 @@ export const VERB_HELP: Record<string, string> = {
   Get a token for a workspace you reach over the network, saved to FILE (only you can read it).
   On this computer's own server the code is made for you; elsewhere, get one from
   Settings → Computer → Advanced → Use in a browser.
-  Then use it: --url URL --token-file FILE (or DUSK_URL and DUSK_TOKEN).`,
+  Then use it: --url URL --token-file FILE (or TAKO_URL and TAKO_TOKEN).`,
   mcp: "tako mcp\n  Serve the Tako MCP tools on stdin and stdout, for an agent (docs/mcp-server.md).",
 };
 
@@ -82,7 +82,7 @@ export interface HeadlessOptions {
   io?: HeadlessIo;
   callTool?: ClientDeps["callTool"];
   request?: ClientDeps["request"];
-  /** control-dusk: never change something on a server it merely found. */
+  /** control-tako: never change something on a server it merely found. */
   requireExplicitForMutations?: boolean;
   defaultWaitMs?: number;
   signal?: AbortSignal;

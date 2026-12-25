@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react"
 import { t } from "@/lib/i18n";
 import { savedHere } from "@/lib/saved";
 
-const preference = "duskbot.frameMeter";
-const history = "duskbot.slowFrames";
+const preference = "tako.frameMeter";
+const history = "tako.slowFrames";
 const listeners = new Set<() => void>();
 export const screenLabels = { chat: "composer.mention.chat", side: "side.label", settings: "settings.title", dialog: "ambient.demo.window" } as const;
 type SlowFrame = { at: number; ms: number; screen: keyof typeof screenLabels; source: string; trigger: string; script: number; layout: number };

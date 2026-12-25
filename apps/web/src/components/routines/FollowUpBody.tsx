@@ -57,9 +57,9 @@ export function FollowUpBody({ bot, item, onOpenChat }: { bot: Bot; item: WaitFo
       </Surface>
       {followUp && (
         <Surface data-routine-card="then">
-          <div className="px-3.5 py-2 in-[.dusk-mobile]:px-4">
-            <h3 className="m-0 text-[13px] font-medium leading-[18px] text-ink in-[.dusk-mobile]:text-[15px]">{t("followUp.then")}</h3>
-            <p dir="auto" className="m-0 mt-1 whitespace-pre-wrap wrap-anywhere text-[14px] leading-[21px] text-ink-secondary in-[.dusk-mobile]:text-[16px]">{followUp}</p>
+          <div className="px-3.5 py-2 in-[.tako-mobile]:px-4">
+            <h3 className="m-0 text-[13px] font-medium leading-[18px] text-ink in-[.tako-mobile]:text-[15px]">{t("followUp.then")}</h3>
+            <p dir="auto" className="m-0 mt-1 whitespace-pre-wrap wrap-anywhere text-[14px] leading-[21px] text-ink-secondary in-[.tako-mobile]:text-[16px]">{followUp}</p>
           </div>
         </Surface>
       )}

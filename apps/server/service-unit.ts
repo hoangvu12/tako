@@ -15,8 +15,8 @@ export interface ServiceSpec {
   label?: string;
 }
 
-export const SYSTEMD_UNIT_NAME = "duskbot.service";
-export const LAUNCHD_LABEL = "bot.dusk.serve";
+export const SYSTEMD_UNIT_NAME = "tako.service";
+export const LAUNCHD_LABEL = "io.github.hoangvu12.tako.serve";
 
 function quoteSystemd(value: string): string {
   // systemd's ExecStart splits on whitespace and understands double quotes.
@@ -44,7 +44,7 @@ export function systemdUnit(spec: ServiceSpec): string {
     `User=${spec.user}`,
     `WorkingDirectory=${spec.home}`,
     `Environment=HOME=${spec.home}`,
-    `Environment=DUSK_DATA_DIR=${spec.dataDir}`,
+    `Environment=TAKO_DATA_DIR=${spec.dataDir}`,
     `ExecStart=${serviceCommand(spec).map(quoteSystemd).join(" ")}`,
     "Restart=always",
     "RestartSec=3",
@@ -81,7 +81,7 @@ export function launchdPlist(spec: ServiceSpec): string {
     "\t<dict>",
     "\t\t<key>HOME</key>",
     `\t\t<string>${xml(spec.home)}</string>`,
-    "\t\t<key>DUSK_DATA_DIR</key>",
+    "\t\t<key>TAKO_DATA_DIR</key>",
     `\t\t<string>${xml(spec.dataDir)}</string>`,
     "\t\t<key>PATH</key>",
     "\t\t<string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>",
@@ -106,7 +106,7 @@ export function launchdPlist(spec: ServiceSpec): string {
 export function unstableInstallWarning(script: string): string | null {
   const normalized = script.replace(/\\/g, "/");
   if (/\/_npx\//.test(normalized) || /\/\.npm\/_npx\//.test(normalized)) {
-    return `this command runs from an npx cache (${dirname(script)}), which npm may delete at any time. Install the private package permanently first (npm install --global --prefix "$HOME/.local" ./duskbot-private.tgz) and run \`tako service install\` from that install.`;
+    return `this command runs from an npx cache (${dirname(script)}), which npm may delete at any time. Install the private package permanently first (npm install --global --prefix "$HOME/.local" ./tako-private.tgz) and run \`tako service install\` from that install.`;
   }
   return null;
 }
@@ -133,8 +133,8 @@ export function servicePlan(platform: NodeJS.Platform, dataDir: string, home = h
   return null;
 }
 
-export const SENTINEL_LAUNCHD_LABEL = "bot.dusk.sentinel";
-export const SENTINEL_SYSTEMD_NAME = "duskbot-sentinel";
+export const SENTINEL_LAUNCHD_LABEL = "io.github.hoangvu12.tako.sentinel";
+export const SENTINEL_SYSTEMD_NAME = "tako-sentinel";
 export const SENTINEL_INTERVAL_SECONDS = 120;
 
 export type SentinelServiceSpec = Pick<ServiceSpec, "node" | "script" | "dataDir" | "home"> & {
@@ -149,9 +149,9 @@ export function shippedSentinelCli(
 ): { node: string; script: string } | null {
   const candidates = platform === "darwin"
     ? ["/Applications", join(home, "Applications")].map((folder) => ({
-      node: join(folder, "Tako.app", "Contents", "MacOS", "Tako"), script: join(folder, "Tako.app", "Contents", "Resources", "server", "duskbot.js"),
+      node: join(folder, "Tako.app", "Contents", "MacOS", "Tako"), script: join(folder, "Tako.app", "Contents", "Resources", "server", "tako.js"),
     }))
-    : platform === "linux" ? [{ node: "/opt/dusk-bot/duskbot", script: "/opt/dusk-bot/resources/server/duskbot.js" }] : [];
+    : platform === "linux" ? [{ node: "/opt/tako/tako", script: "/opt/tako/resources/server/tako.js" }] : [];
   return candidates.find((cli) => exists(cli.node) && exists(cli.script) && hasSentinel(cli.script)) ?? null;
 }
 
@@ -313,6 +313,6 @@ export function currentUser(): string {
   try {
     return userInfo().username;
   } catch {
-    return process.env.USER || process.env.USERNAME || "duskbot";
+    return process.env.USER || process.env.USERNAME || "tako";
   }
 }

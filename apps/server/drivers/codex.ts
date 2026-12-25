@@ -123,7 +123,7 @@ function decodeManagedCodex(raw: object): NonNullable<CodexConfig["managed"]> {
   return { url: url.href.replace(/\/$/, ""), models: value.models as string[] };
 }
 
-const PRIVATE_ENV_FAMILIES = ["DUSK_GATE_CONFIG_", "DUSK_REMOTE_MCP_CONFIG_", OWN_MCP_ENV_FAMILY];
+const PRIVATE_ENV_FAMILIES = ["TAKO_GATE_CONFIG_", "TAKO_REMOTE_MCP_CONFIG_", OWN_MCP_ENV_FAMILY];
 const PROXY_LITERAL_ENV = ["NODE_USE_ENV_PROXY", "NO_PROXY", "no_proxy"];
 const SHELL_ESSENTIALS = new Set(["PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "TERM", "LANG", "TZ"]);
 
@@ -284,7 +284,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       // A leaked API key silently flips Codex's own ChatGPT login to pay-as-you-go.
       delete env.OPENAI_API_KEY;
       stripWorkspaceCredentialEnv(env);
-      delete env.DUSK_CHATGPT_TOKEN;
+      delete env.TAKO_CHATGPT_TOKEN;
       if (plan) env.CODEX_HOME = join(planDirectory, "codex");
       return env;
     };
@@ -403,10 +403,10 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     const active = new Map<string, Turn>();
     const engineCommands = createEngineCommands(), shellCommands = codexCommands(engineCommands);
     const appServers = new CodexAppServerPool({ label: instanceId, compacted: (server, nativeThreadId, phase) => {
-      const duskThreadId = server.threads.get(nativeThreadId)?.duskThreadId;
-      if (!duskThreadId) return;
-      if (phase === "ended") forgetCodexVolatile(duskThreadId, nativeThreadId);
-      emit({ ...base(duskThreadId, active.get(duskThreadId)?.turnId), type: "context.compaction", phase, ...compactedSize(phase, active.get(duskThreadId)) });
+      const takoThreadId = server.threads.get(nativeThreadId)?.takoThreadId;
+      if (!takoThreadId) return;
+      if (phase === "ended") forgetCodexVolatile(takoThreadId, nativeThreadId);
+      emit({ ...base(takoThreadId, active.get(takoThreadId)?.turnId), type: "context.compaction", phase, ...compactedSize(phase, active.get(takoThreadId)) });
     } });
 
     const emit = (event: RuntimeEvent) => {
@@ -453,8 +453,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         if (!config.managed.models.includes(turn.model)) {
           throw new Error("Company model access is unavailable: " + turn.model + " is not approved for your organization. Reconnect your organization; personal billing will not be used.");
         }
-        if (!input.environment.DUSK_COMPANY_API_KEY) {
-          throw new Error("Company model access is unavailable: DUSK_COMPANY_API_KEY is missing. Reconnect your organization; personal billing will not be used.");
+        if (!input.environment.TAKO_COMPANY_API_KEY) {
+          throw new Error("Company model access is unavailable: TAKO_COMPANY_API_KEY is missing. Reconnect your organization; personal billing will not be used.");
         }
         if (!input.environment.CODEX_HOME) {
           throw new Error("Company model access is unavailable: CODEX_HOME is missing. Reconnect your organization; personal billing will not be used.");
@@ -471,7 +471,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       const approvalMode: ApprovalMode = turn.approvalMode ?? (config.fullAuto ? "full" : "ask");
       for (const [name, server] of Object.entries(turn.integrations?.custom ?? {})) {
         if ("url" in server) continue;
-        // Saving a server refuses every DUSK_ name, so only the harness itself puts the restart count and the test-run wrapper here.
+        // Saving a server refuses every TAKO_ name, so only the harness itself puts the restart count and the test-run wrapper here.
         const reserved = Object.entries(server.env).find(([key, value]) => !HARNESS_SET_MCP_ENV.has(key) && isReservedMcpEnvEntry(key, value));
         if (reserved) {
           throw new Error(`Custom MCP server “${name}” cannot set reserved environment variable “${reserved[0]}”`);
@@ -512,7 +512,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       const launchAttempt = async (attempt: number, cold = false): Promise<void> => {
         const env = childEnv();
         const launchedLogin = chatgptTurn ? storedCodexLogin(env) : null;
-        if (planToken) env.DUSK_CHATGPT_TOKEN = planToken;
+        if (planToken) env.TAKO_CHATGPT_TOKEN = planToken;
         const appServerArgs = ["app-server", ...(plan ? chatgptPlanCodexArgs() : config.managed ? managedCodexArgs(config.managed) : codexLocalProviderArgs(env, turn.model)), ...codexToolSurfaceArgs(),
           // Native shell snapshots can restore variables the shell policy removed.
           ...(turn.toolScope === undefined ? [] : ["-c", "features.shell_snapshot=false"]),
@@ -527,7 +527,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const literalEnvs = new Map<string, Record<string, string>>();
         const scopedServer = (name: string, mountName: string, server: McpServerSpec): StdioMcpSpec | null => {
           if (!canUseMcpServer(turn.toolScope, name)) return null;
-          // Every URL server goes through dusk bot's remote proxy: Codex's own client adds fields
+          // Every URL server goes through Tako's remote proxy: Codex's own client adds fields
           // strict servers refuse (codex-cli 0.160.1 sends elicitation.form/url; rmcp 3.2 can add
           // schemaValidation), and Codex does not speak SSE. A plan turn has no tool_search, so its URL
           // servers use the proxy's tool directory.
@@ -537,8 +537,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           const hash = createHash("sha256").update(mountName).digest("hex");
           // Codex starts MCP children with only a few env names.
           const proxy = turn.toolScope === undefined && "url" in server
-            ? mcpStdioServer(server, { nodeEnv: { ELECTRON_RUN_AS_NODE: "1" }, ...(directory ? { directory: { name } } : {}), configEnvName: `DUSK_REMOTE_MCP_CONFIG_${hash}`, sourceEnv: env, apps })
-            : gateServer({ name, server, botId: turn.botId, threadId, budget: 0, toolScope: turn.toolScope, nodeEnv: { ELECTRON_RUN_AS_NODE: "1" }, configEnvName: `DUSK_GATE_CONFIG_${hash}`, directory, sourceEnv: env, apps });
+            ? mcpStdioServer(server, { nodeEnv: { ELECTRON_RUN_AS_NODE: "1" }, ...(directory ? { directory: { name } } : {}), configEnvName: `TAKO_REMOTE_MCP_CONFIG_${hash}`, sourceEnv: env, apps })
+            : gateServer({ name, server, botId: turn.botId, threadId, budget: 0, toolScope: turn.toolScope, nodeEnv: { ELECTRON_RUN_AS_NODE: "1" }, configEnvName: `TAKO_GATE_CONFIG_${hash}`, directory, sourceEnv: env, apps });
           if (proxy && directory) directoryMounts.add(mountName);
           if (!proxy) return null;
           const shared = { ...proxy.env };
@@ -559,21 +559,21 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             appServerArgs.push(...codexParallelMcpArgs(name, mountName, cliVersionSeen));
           }
         };
-        if (turn.integrations?.apps) mountSelected("apps", "duskbot_apps", turn.integrations.apps, "approve");
-        if (selectedMcp.has("duskbot_apps")) appServerArgs.push("-c", `mcp_servers.duskbot_apps.tool_timeout_sec=${APPS_TOOL_TIMEOUT_SECONDS}`);
+        if (turn.integrations?.apps) mountSelected("apps", "tako_apps", turn.integrations.apps, "approve");
+        if (selectedMcp.has("tako_apps")) appServerArgs.push("-c", `mcp_servers.tako_apps.tool_timeout_sec=${APPS_TOOL_TIMEOUT_SECONDS}`);
         if (turn.integrations?.agents) {
-          // dusk bot's own coordination tools never ask: "auto" quiets only read-only tools.
+          // Tako's own coordination tools never ask: "auto" quiets only read-only tools.
           mountSelected("agents", "agents", turn.integrations.agents, "approve"); if (selectedMcp.has("agents")) appServerArgs.push("-c", `mcp_servers.agents.tool_timeout_sec=${AGENTS_TOOL_TIMEOUT_SECONDS}`);
         }
         if (turn.integrations?.localComputer) {
           // OpenAI refuses a tool namespace named "computer" (400 reserved namespace, 2026-11); codex ends an mcp call after 60 s by default, and waking a computer can take longer
-          mountSelected("computer", "duskbot_computer", turn.integrations.localComputer); if (selectedMcp.has("duskbot_computer")) appServerArgs.push("-c", `mcp_servers.duskbot_computer.tool_timeout_sec=${COMPUTER_TOOL_TIMEOUT_SECONDS}`);
+          mountSelected("computer", "tako_computer", turn.integrations.localComputer); if (selectedMcp.has("tako_computer")) appServerArgs.push("-c", `mcp_servers.tako_computer.tool_timeout_sec=${COMPUTER_TOOL_TIMEOUT_SECONDS}`);
         }
         if (turn.integrations?.browser) {
           // OpenAI's Responses API refuses a tool namespace named "browser" (400 "reserved namespace 'browser'", 2026-11).
-          // codex ends an mcp call after 60 s by default, while dusk bot may take up to its 120 s budget to answer one; a
+          // codex ends an mcp call after 60 s by default, while Tako may take up to its 120 s budget to answer one; a
           // call codex gave up on still holds the browser, so every next call waited behind it and was refused as busy
-          mountSelected("browser", "duskbot_browser", turn.integrations.browser); if (selectedMcp.has("duskbot_browser")) appServerArgs.push("-c", `mcp_servers.duskbot_browser.tool_timeout_sec=${COMPUTER_TOOL_TIMEOUT_SECONDS}`);
+          mountSelected("browser", "tako_browser", turn.integrations.browser); if (selectedMcp.has("tako_browser")) appServerArgs.push("-c", `mcp_servers.tako_browser.tool_timeout_sec=${COMPUTER_TOOL_TIMEOUT_SECONDS}`);
         }
         for (const name of ["data", "email"] as const) if (turn.integrations?.[name]) { mountSelected(name, name, turn.integrations[name]); if (selectedMcp.has(name)) appServerArgs.push("-c", `mcp_servers.${name}.tool_timeout_sec=${COMPUTER_TOOL_TIMEOUT_SECONDS}`); }
         // A `-c` override merges with a same-named server in config.toml, and stdio over url is
@@ -592,7 +592,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const mountedEnv = [...mountedNames].filter((name) => env[name] !== undefined && !SHELL_ESSENTIALS.has(name) && !name.startsWith("LC_")
           && (name === "ELECTRON_RUN_AS_NODE" || baseEnv.get(name) !== env[name]));
         const privateEnv = [...new Set([
-          ...(turn.toolScope !== undefined ? ["DUSK_GATE_CONFIG_*"] : []),
+          ...(turn.toolScope !== undefined ? ["TAKO_GATE_CONFIG_*"] : []),
           ...PRIVATE_ENV_FAMILIES.filter((family) => mountedEnv.some((name) => name.startsWith(family))).map((family) => `${family}*`),
           ...mountedEnv.filter((name) => !PRIVATE_ENV_FAMILIES.some((family) => name.startsWith(family))).sort(),
         ])];
@@ -1396,7 +1396,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             throw new Error("Codex could not confirm its shell environment policy. No prompt was sent.");
           }
           selectionConfig.config = { ...selectionConfig.config,
-            ...extendShellExclusions((rawPolicy ?? {}) as Record<string, unknown>, [...(plan ? ["DUSK_CHATGPT_TOKEN"] : []), ...privateEnv]) };
+            ...extendShellExclusions((rawPolicy ?? {}) as Record<string, unknown>, [...(plan ? ["TAKO_CHATGPT_TOKEN"] : []), ...privateEnv]) };
         }
         if (turn.toolScope !== undefined) {
           const catalog = (effectiveConfig as { mcp_servers?: unknown } | null)?.mcp_servers;
@@ -1443,7 +1443,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         // only Full may synthesize approvals.
         autoAcceptPermissions = approvalMode === "full";
         const selection = config.managed
-          ? { model: turn.model, modelProvider: "dusk_company" }
+          ? { model: turn.model, modelProvider: "tako_company" }
           : config.authMode === "chatgpt-plan"
             ? { model: turn.model, modelProvider: "openai_chatgpt_plan" }
             : decodeCodexSelection(turn.model);
@@ -1456,7 +1456,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const loaded = cursor ? server.threads.get(cursor) : undefined;
         if (loaded && loaded.contract !== contract) throw new StaleWarmThread();
         const remember = (id: string, path: unknown) => server.threads.set(id, {
-          duskThreadId: threadId, contract, approval: approvalParams, ...(typeof path === "string" ? { rolloutPath: path } : {}), lastUsed: Date.now(),
+          takoThreadId: threadId, contract, approval: approvalParams, ...(typeof path === "string" ? { rolloutPath: path } : {}), lastUsed: Date.now(),
         });
         if (cursor && loaded) {
           // Still loaded here with these settings: resuming would only rejoin it.
@@ -1629,7 +1629,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     const { version } = probe; cliVersionSeen = version;
     if (planAuth) return { state: "available", version, chatgptPlan: true, billing: "subscription", ...await planAuth.snapshot(), update: await codexReleaseUpdate(version, config.cli),
       ...(planWarning ? { warning: { title: "Check ChatGPT connection", message: planWarning } } : {}) };
-    if (config.managed) return { state: "available", version, authenticated: Boolean(input.environment.DUSK_COMPANY_API_KEY && input.environment.CODEX_HOME), billing: "metered" };
+    if (config.managed) return { state: "available", version, authenticated: Boolean(input.environment.TAKO_COMPANY_API_KEY && input.environment.CODEX_HOME), billing: "metered" };
     const previousCliVersion = modelsCliVersion;
     modelsCliVersion = version;
     if (previousCliVersion !== null && previousCliVersion !== version) { await appServers.closeIdle(); await refreshModels(); }
@@ -1660,12 +1660,12 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     if (planAuth) {
       if (planSigningOut) throw new Error("This ChatGPT account is being disconnected.");
       if (!models.options.length) await refreshModels();
-      env.DUSK_CHATGPT_TOKEN = await planAuth.accessToken();
+      env.TAKO_CHATGPT_TOKEN = await planAuth.accessToken();
       if (planSigningOut || disposed) throw new Error("This ChatGPT account is being disconnected.");
       mkdirSync(join(planDirectory, "codex"), { recursive: true, mode: 0o700 });
       providerArgs = chatgptPlanCodexArgs();
     } else if (config.managed) {
-      if (!input.environment.DUSK_COMPANY_API_KEY || !input.environment.CODEX_HOME) {
+      if (!input.environment.TAKO_COMPANY_API_KEY || !input.environment.CODEX_HOME) {
         throw new Error("Company model access is unavailable. Reconnect your organization; personal billing will not be used.");
       }
       providerArgs = managedCodexArgs(config.managed);

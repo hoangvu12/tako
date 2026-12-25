@@ -8,14 +8,14 @@ import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./te
 
 const POLL = { timeout: 60_000, interval: 250 };
 const LONG = "t".repeat(198);
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 const FILES: Record<string, Buffer> = Object.fromEntries(Object.entries({
   "report:2025": "colon", "_report-2025_": "underscores", "plus+and@at.txt": "plus and at", "with  two spaces .txt": "spaces", "caf\u00e9 \u00fcber.txt": "accents",
   "\u{1f331} seeds.txt": "emoji", [`${"n".repeat(250)}.txt`]: "long", "Case.txt": "upper", "case.txt": "lower", "empty.txt": "", "node_modules/tool/index.js": "module",
   "memory/notes+ideas.md": "- 2026-11-02 \u00b7 Ideas\n", "memory/log/archive@2025.md": "- 2026-11-02 \u00b7 Archive\n", "memory/plants.md": "- 2026-11-02 \u00b7 Basil likes sun\n",
 }).map(([path, text]) => [path, Buffer.from(text)]));
 FILES["large.bin"] = randomBytes(3_000_000);
-const SECRET = ".duskbot-secrets/shop-key";
+const SECRET = ".tako-secrets/shop-key";
 
 let linked: LinkedServers;
 let home: LinkedServer;
@@ -45,15 +45,15 @@ const memoryOf = async (server: LinkedServer, bot: string) => {
 };
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
-  linked = await launchLinkedServers(["home", "server-a"], { scripted: true, wires: true, env: { DUSK_TEST_MOVE_UNANSWERED_MS: "5000" } });
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
+  linked = await launchLinkedServers(["home", "server-a"], { scripted: true, wires: true, env: { TAKO_TEST_MOVE_UNANSWERED_MS: "5000" } });
   [home, serverA] = linked.servers as [LinkedServer, LinkedServer];
 }, 120_000);
 
 afterAll(async () => {
   await linked?.close();
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 it.runIf(process.platform === "linux")("moves every file of a bot whatever its name, names the ones with secrets first, and keeps the bot when a file arrives wrong", async () => {

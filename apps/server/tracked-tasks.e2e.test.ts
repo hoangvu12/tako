@@ -1,13 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { request } from "../../scripts/mcp-server.ts";
 import { WORKER_WRITE_REFUSAL } from "./agent-tool-policy.ts";
 
 it("tracks a thread's job from launch to review, keeps the thread from writing memory, refuses a second thread for it, cancels what a stop ends, and shows only the safe part", async () => {
   const session = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
-  const cli = (...args: string[]) => runControlDusk(args, { env: { DUSK_URL: session.info.url } }) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: session.info.url } }) as Promise<any>;
   const api = (path: string, method = "GET") => request(path, { method }, session.info.url) as Promise<any>;
   try {
     const planner = (await cli("new-bot", "--name", "Planner")).bot;

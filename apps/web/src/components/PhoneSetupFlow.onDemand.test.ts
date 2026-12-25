@@ -32,7 +32,7 @@ function desktop() {
         companion = {
           ...companion,
           pairing: open
-            ? { code: "123456", token: `dusk_pair_${"a".repeat(43)}`, expiresAt: Date.now() + 120_000 }
+            ? { code: "123456", token: `tako_pair_${"a".repeat(43)}`, expiresAt: Date.now() + 120_000 }
             : null,
         };
         return companion;
@@ -61,11 +61,11 @@ beforeEach(() => {
 afterEach(() => {
   flushSync(() => root.unmount());
   host.remove();
-  delete (globalThis as { duskDesktop?: unknown }).duskDesktop;
+  delete (globalThis as { takoDesktop?: unknown }).takoDesktop;
 });
 
 async function startPairing(fake: ReturnType<typeof desktop>) {
-  (globalThis as { duskDesktop?: unknown }).duskDesktop = fake.bridge;
+  (globalThis as { takoDesktop?: unknown }).takoDesktop = fake.bridge;
   flushSync(() => root.render(createElement(PhoneSetupFlow)));
   await vi.waitFor(() => expect(button("Pair")?.disabled).toBe(false));
   button("Pair")!.click();

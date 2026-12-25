@@ -73,15 +73,15 @@ names the rows list. Today:
 
 | App | Flow | Redirect | Client env | Notes |
 |---|---|---|---|---|
-| GitHub | device | none | `DUSK_GITHUB_APP_CLIENT_ID` | GitHub App, not registered yet |
-| Google Drive | device | none | `DUSK_GOOGLE_DRIVE_CLIENT_ID`, `_SECRET` | `drive.file` only |
-| Notion | code | `http://127.0.0.1:<port>/api/app-tokens/callback` | `DUSK_OAUTH_NOTION_*` | Basic auth, JSON body |
-| Linear | code | same | `DUSK_OAUTH_LINEAR_*` | token goes to Linear's MCP |
-| Airtable | code | same | `DUSK_OAUTH_AIRTABLE_*` | Basic auth |
-| Todoist | code | same | `DUSK_OAUTH_TODOIST_*` | |
-| ClickUp | code | same | `DUSK_OAUTH_CLICKUP_*` | |
-| Dropbox | code | same | `DUSK_OAUTH_DROPBOX_CLIENT_ID` | PKCE only, no secret; Dropbox's own MCP refuses unreviewed clients |
-| Trello | fragment | same | `DUSK_OAUTH_TRELLO_API_KEY` | the API key is public |
+| GitHub | device | none | `TAKO_GITHUB_APP_CLIENT_ID` | GitHub App, not registered yet |
+| Google Drive | device | none | `TAKO_GOOGLE_DRIVE_CLIENT_ID`, `_SECRET` | `drive.file` only |
+| Notion | code | `http://127.0.0.1:<port>/api/app-tokens/callback` | `TAKO_OAUTH_NOTION_*` | Basic auth, JSON body |
+| Linear | code | same | `TAKO_OAUTH_LINEAR_*` | token goes to Linear's MCP |
+| Airtable | code | same | `TAKO_OAUTH_AIRTABLE_*` | Basic auth |
+| Todoist | code | same | `TAKO_OAUTH_TODOIST_*` | |
+| ClickUp | code | same | `TAKO_OAUTH_CLICKUP_*` | |
+| Dropbox | code | same | `TAKO_OAUTH_DROPBOX_CLIENT_ID` | PKCE only, no secret; Dropbox's own MCP refuses unreviewed clients |
+| Trello | fragment | same | `TAKO_OAUTH_TRELLO_API_KEY` | the API key is public |
 
 Not native, on purpose: Slack and Calendly accept no loopback redirect, Spotify's app is capped at 5 allowlisted
 users, and GitLab and Miro already sign in through their own MCP servers. Never add a sensitive or restricted Google

@@ -4,7 +4,7 @@ import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const SETTLE_MS = 20_000;
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 let linked: LinkedServers;
 let desktopD: LinkedServer;
@@ -27,7 +27,7 @@ async function within<T>(read: () => Promise<T>, done: (value: T) => boolean, ms
   }
 }
 
-const keepsOwnDusk = async (server: LinkedServer) => ((await (await fetch(`${server.url}/api/bots?messages=0`, { headers: { [OWN_ONLY_HEADER]: "1" } })).json() as { bots: Array<{ defaultBot?: object }> }).bots)
+const keepsOwnTako = async (server: LinkedServer) => ((await (await fetch(`${server.url}/api/bots?messages=0`, { headers: { [OWN_ONLY_HEADER]: "1" } })).json() as { bots: Array<{ defaultBot?: object }> }).bots)
   .some((bot) => bot.defaultBot);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const listed = async (server: LinkedServer) => (await api(server, "GET", "/api/bots?messages=0")).body.bots as Array<{ id: string; name: string; section?: string | null }>;
@@ -44,11 +44,11 @@ async function everyDeviceShows(order: string[]): Promise<void> {
 }
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   linked = await launchLinkedServers(["desktop-d", "server-a", "laptop-c"]);
   [desktopD, serverA, laptopC] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   expect((await api(desktopD, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
-  for (const server of [desktopD, laptopC]) expect(await within(() => keepsOwnDusk(server), (kept) => !kept), `${server.host} keeps its own dusk bot`).toBe(false);
+  for (const server of [desktopD, laptopC]) expect(await within(() => keepsOwnTako(server), (kept) => !kept), `${server.host} keeps its own Tako`).toBe(false);
   for (const [server, name] of [[desktopD, "Alpha"], [desktopD, "Bravo"], [laptopC, "Charlie"], [serverA, "Delta"]] as const) {
     const bot = (await api(server, "POST", "/api/bots", { name })).body.bot as { id: string };
     ids[name] = bot.id;
@@ -60,8 +60,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await linked?.close();
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 describe("the sidebar bot order", () => {

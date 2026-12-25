@@ -23,9 +23,9 @@ const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_
 const CHIEF_TARGET_TOOLS = ["propose_profile", "propose_model"];
 const CHIEF_PROFILE_TARGET = " A Chief of Staff may pass for_bot_id (from list_bots) for a requested change to another bot.";
 const TEAMWORK_TOOLS = ["coordinate_bots", "assignment_status", "list_bots", "list_threads", "close_thread", "start_thread"];
-const DUSK_TOOLS = ["list_unread_notifications", "mark_notifications_read"];
-/** Dusk's tools may make its list at most this much longer than the same Chief's without them. */
-const DUSK_ADDS = 0.02;
+const TAKO_TOOLS = ["list_unread_notifications", "mark_notifications_read"];
+/** Tako's tools may make its list at most this much longer than the same Chief's without them. */
+const TAKO_ADDS = 0.02;
 const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "research_endpoint", "research_call"];
 const FULL = "skills+voice+x+team";
 
@@ -42,8 +42,8 @@ const BUDGET_BASELINE: Record<string, number> = {
   "skills+voice+x": 97502,
   "skills+voice+x+team": 97502,
   "default+legacy-switches": 88365,
-  "default+dusk": 89016,
-  "skills+voice+dusk": 92739,
+  "default+tako": 89016,
+  "skills+voice+tako": 92739,
   "default+no-computer-pick": 86743,
   "default+opened": 64939,
 };
@@ -52,10 +52,10 @@ const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
 
 /** One tools/list `result` from a fresh proxy, sliced out of the raw stdout line, never re-serialized. */
 async function toolsListWire(entry: string, env: Record<string, string>): Promise<string> {
-  // A developer shell or a dusk bot turn can carry DUSK_* switches; the profile must be the only source.
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("DUSK_")));
+  // A developer shell or a Tako turn can carry TAKO_* switches; the profile must be the only source.
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("TAKO_")));
   const child = spawn(process.execPath, [entry], {
-    env: { ...inherited, DUSK_HARNESS_URL: "http://127.0.0.1:9", DUSK_BOT_ID: "bot-golden", DUSK_THREAD_ID: "thread-golden", DUSK_COMMS_TOKEN: "unused", DUSK_TURN_DEPTH: "0", ...env },
+    env: { ...inherited, TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_BOT_ID: "bot-golden", TAKO_THREAD_ID: "thread-golden", TAKO_COMMS_TOKEN: "unused", TAKO_TURN_DEPTH: "0", ...env },
     stdio: ["pipe", "pipe", "inherit"],
   });
   try {
@@ -98,7 +98,7 @@ const writeJson = (path: string, value: unknown) => {
 };
 
 let wires: Record<string, string> = {};
-const withTriggers = () => Object.fromEntries(Object.entries(wires).filter(([name]) => PROFILES[name]!.env.DUSK_OPENED_THREAD !== "1"));
+const withTriggers = () => Object.fromEntries(Object.entries(wires).filter(([name]) => PROFILES[name]!.env.TAKO_OPENED_THREAD !== "1"));
 
 beforeAll(async () => {
   wires = await wireForEveryProfile(PROXY_SOURCE);
@@ -128,14 +128,14 @@ describe("agents proxy tools/list golden", () => {
     const names = (name: string) => toolsOf(wires[name]!).map((tool) => tool.name);
     for (const [name, { env }] of Object.entries(PROFILES)) {
       const leftOut = new Set([
-        ...(env.DUSK_VOICE_NOTES === "1" ? [] : ["send_voice_note"]),
-        ...(env.DUSK_SKILL_AUTHORING_ENABLED === "1" ? [] : ["skills_list", "skill_manage"]),
-        ...(env.DUSK_RESEARCH === "1" ? [] : RESEARCH_TOOLS),
-        ...(env.DUSK_CHIEF_OF_STAFF === "1" ? [] : CHIEF_ONLY_TOOLS),
-        ...(env.DUSK_COMPUTER_SELECTION === "1" ? [] : ["select_computer"]),
-        ...(env.DUSK_OPENED_THREAD === "1" ? OPENER_ONLY_AGENT_TOOL_NAMES : []),
+        ...(env.TAKO_VOICE_NOTES === "1" ? [] : ["send_voice_note"]),
+        ...(env.TAKO_SKILL_AUTHORING_ENABLED === "1" ? [] : ["skills_list", "skill_manage"]),
+        ...(env.TAKO_RESEARCH === "1" ? [] : RESEARCH_TOOLS),
+        ...(env.TAKO_CHIEF_OF_STAFF === "1" ? [] : CHIEF_ONLY_TOOLS),
+        ...(env.TAKO_COMPUTER_SELECTION === "1" ? [] : ["select_computer"]),
+        ...(env.TAKO_OPENED_THREAD === "1" ? OPENER_ONLY_AGENT_TOOL_NAMES : []),
       ]);
-      expect(names(name), name).toEqual([...names(FULL).filter((tool) => !leftOut.has(tool)), ...(env.DUSK_DEFAULT_BOT === "1" ? DUSK_TOOLS : [])]);
+      expect(names(name), name).toEqual([...names(FULL).filter((tool) => !leftOut.has(tool)), ...(env.TAKO_DEFAULT_BOT === "1" ? TAKO_TOOLS : [])]);
     }
   });
 
@@ -143,8 +143,8 @@ describe("agents proxy tools/list golden", () => {
     const full = new Map(toolsOf(wires[FULL]!).map((tool) => [tool.name, JSON.stringify(tool)]));
     for (const [name, profile] of Object.entries(PROFILES)) {
       for (const tool of toolsOf(wires[name]!)) {
-        if (profile.env.DUSK_CHIEF_OF_STAFF === "0" && CHIEF_TARGET_TOOLS.includes(tool.name)) continue;
-        if (profile.env.DUSK_DEFAULT_BOT === "1" && DUSK_TOOLS.includes(tool.name)) continue;
+        if (profile.env.TAKO_CHIEF_OF_STAFF === "0" && CHIEF_TARGET_TOOLS.includes(tool.name)) continue;
+        if (profile.env.TAKO_DEFAULT_BOT === "1" && TAKO_TOOLS.includes(tool.name)) continue;
         expect(JSON.stringify(tool), `${name}: ${tool.name}`).toBe(full.get(tool.name));
       }
     }
@@ -182,7 +182,7 @@ describe("agents proxy tools/list golden", () => {
 
   it("shows only a Chief of Staff the Chief-only tools, and for_bot_id on another bot's profile or model", () => {
     type SchemaTool = Tool & { description: string; inputSchema: { properties: Record<string, unknown> } };
-    const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.env.DUSK_CHIEF_OF_STAFF === "0");
+    const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.env.TAKO_CHIEF_OF_STAFF === "0");
     expect(nonChief).toHaveLength(4);
     for (const name of nonChief) {
       const chiefTools = toolsOf(wires[name.startsWith("non-chief") ? name.replace("non-chief", "default") : name.replace("+non-chief", "")]!) as SchemaTool[];
@@ -209,7 +209,7 @@ describe("agents proxy tools/list golden", () => {
   it("shows the X and research tools only where research is on, and adds nothing else", () => {
     for (const [name, profile] of Object.entries(PROFILES)) {
       const names = toolsOf(wires[name]!).map((tool) => tool.name);
-      for (const tool of RESEARCH_TOOLS) expect(names.includes(tool), `${name}: ${tool}`).toBe(profile.env.DUSK_X_RESEARCH === "1" && profile.env.DUSK_RESEARCH === "1");
+      for (const tool of RESEARCH_TOOLS) expect(names.includes(tool), `${name}: ${tool}`).toBe(profile.env.TAKO_X_RESEARCH === "1" && profile.env.TAKO_RESEARCH === "1");
     }
     const switchedOn = Object.keys(PROFILES).filter((name) => name.endsWith("+x"));
     expect(switchedOn).toHaveLength(1);
@@ -217,14 +217,14 @@ describe("agents proxy tools/list golden", () => {
       const without = toolsOf(wires[name.slice(0, -"+x".length)]!).map((tool) => tool.name);
       expect(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => !RESEARCH_TOOLS.includes(tool))).toEqual(without);
       // A plan's relay can have X without research: x_search alone, and nothing else changes.
-      const xOnly = availableTools(catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", ...PROFILES[name]!.env, DUSK_RESEARCH: "0" })).map((tool) => tool.name);
+      const xOnly = availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "bot-golden", ...PROFILES[name]!.env, TAKO_RESEARCH: "0" })).map((tool) => tool.name);
       expect(xOnly).toEqual(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => tool === "x_search" || !RESEARCH_TOOLS.includes(tool)));
     }
   });
 
   it("is what the catalog module computes in-process, so another front end mounts the same tools", () => {
     for (const [name, profile] of Object.entries(PROFILES)) {
-      const tools = availableTools(catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", ...profile.env }));
+      const tools = availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "bot-golden", ...profile.env }));
       expect(JSON.stringify({ tools }), name).toBe(wires[name]);
     }
   });
@@ -252,7 +252,7 @@ describe("agents proxy tools/list from the packaged bundle", () => {
 
   it("serves the same bytes with no source tree beside it", async () => {
       // Same esbuild options as scripts/bundle-server.mjs: the proxy runs as its own process from one inlined file.
-    directory = realpathSync(mkdtempSync(join(tmpdir(), "dusk-agents-proxy-bundle-")));
+    directory = realpathSync(mkdtempSync(join(tmpdir(), "tako-agents-proxy-bundle-")));
     await build({
       entryPoints: [PROXY_SOURCE],
       bundle: true,
@@ -271,12 +271,12 @@ describe("agents proxy tools/list from the packaged bundle", () => {
 });
 
 describe("agents proxy tools/list wire size", () => {
-  it.each(Object.keys(PROFILES).filter((name) => name.endsWith("+dusk")))("%s adds at most 2% to the same Chief's list", (name) => {
-    const without = name.slice(0, -"+dusk".length);
+  it.each(Object.keys(PROFILES).filter((name) => name.endsWith("+tako")))("%s adds at most 2% to the same Chief's list", (name) => {
+    const without = name.slice(0, -"+tako".length);
     const tools = toolsOf(wires[name]!).map((tool) => tool.name);
-    expect(tools.slice(-DUSK_TOOLS.length)).toEqual(DUSK_TOOLS);
-    expect(tools.slice(0, -DUSK_TOOLS.length)).toEqual(toolsOf(wires[without]!).map((tool) => tool.name));
-    expect(bytes(wires[name]!)).toBeLessThanOrEqual(Math.floor(bytes(wires[without]!) * (1 + DUSK_ADDS)));
+    expect(tools.slice(-TAKO_TOOLS.length)).toEqual(TAKO_TOOLS);
+    expect(tools.slice(0, -TAKO_TOOLS.length)).toEqual(toolsOf(wires[without]!).map((tool) => tool.name));
+    expect(bytes(wires[name]!)).toBeLessThanOrEqual(Math.floor(bytes(wires[without]!) * (1 + TAKO_ADDS)));
   });
 
   it.each(Object.keys(PROFILES))("%s stays within 2% of its budget baseline", (name) => {

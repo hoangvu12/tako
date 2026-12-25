@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { peerLine, peerRequest, threadMail } from "./peer-message";
 
 const NOTE = (opening: string, name: string, rest: string) =>
-  `[${opening} @${name}, another bot in this dusk bot workspace${rest}]`;
+  `[${opening} @${name}, another bot in this Tako workspace${rest}]`;
 
 describe("peerLine", () => {
   it("is null for the person's own line and for bot lines", () => {

@@ -94,7 +94,7 @@ function Page() {
       <BotEditorStore value={store}>
         <ThreadRefsProvider>
           {phone ? (
-            <div className="dusk-mobile relative h-screen bg-app text-ink">
+            <div className="tako-mobile relative h-screen bg-app text-ink">
               <NavStack base={<ChatView bot={bot} />} pageKey={state.dm ? "dm" : null} onBack={close}
                 page={state.dm && <DmScreen dm={state.dm} onBack={close} onMessage={(id) => { close(); send({ type: "select", id }); }} />} />
             </div>

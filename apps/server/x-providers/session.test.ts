@@ -43,7 +43,7 @@ describe("X sign-in route", () => {
     expect(read.mock.calls[0]![1]).toMatchObject({ url: "https://x.com/search?q=openai%20science&src=typed_query&f=live", ops: ["SearchTimeline"] });
     expect(answer.posts.map((post) => post.id)).toEqual(["2123900000000000001", "2123899406550528422", "2123862344422088794", "2123856316187975756"]);
     expect(answer.posts.find((post) => post.text === "an ad")).toBeUndefined();
-    expect(answer.posts[0]).toMatchObject({ author: "@maus", isReply: true, likes: 3, views: 40, createdAt: "2026-11-20T23:00:00.000Z" });
+    expect(answer.posts[0]).toMatchObject({ author: "@milo", isReply: true, likes: 3, views: 40, createdAt: "2026-11-20T23:00:00.000Z" });
     expect(answer.posts[1]).toMatchObject({ author: "@OpenAI", likes: 1423 });
     expect(answer.newestId).toBe("2123900000000000001");
   });

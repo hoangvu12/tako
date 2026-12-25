@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 it("keeps a post webhook's lines in a hidden Updates thread and lands each in the starred chat, a new one after the old was deleted", async () => {
   const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
@@ -16,7 +16,7 @@ it("keeps a post webhook's lines in a hidden Updates thread and lands each in th
   const updates = async (botId: string) => ((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === botId).tasks as any[])
     .filter((task) => task.title === "Updates");
   try {
-    const { bot } = await runControlDusk(["new-bot", "--name", "Poster", "--url", url]) as any;
+    const { bot } = await runControlTako(["new-bot", "--name", "Poster", "--url", url]) as any;
     const hook = await api("POST", "/api/webhooks", { name: "Deploys", prompt: "", botId: bot.id, delivery: "post" }, 201);
     const deliver = (text: string) => fetch(hook.credential.url, {
       method: "POST", headers: { authorization: `Bearer ${hook.credential.secret}`, "content-type": "application/json" }, body: JSON.stringify({ text }),

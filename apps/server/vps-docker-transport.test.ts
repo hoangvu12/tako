@@ -4,15 +4,15 @@ import { failedTurnTool, failedTurnCause } from "../../packages/shared/failed-tu
 import { computerSkippedNote, continuesWithoutComputer } from "./surface.ts";
 import { SERVER_REPAIR_COMMAND, dockerUnreachableProblem, isGateSocket, isTransientDockerTransport, retryTransient } from "./vps-docker-transport.ts";
 
-const GATE_EOF = 'error during connect: Get "http://%2Frun%2Fduskbot-docker%2Fdocker.sock/v1.56/images/ghcr.io/hoangvu12/dusk-desktop:v6/json": EOF';
+const GATE_EOF = 'error during connect: Get "http://%2Frun%2Ftako-docker%2Fdocker.sock/v1.56/images/ghcr.io/hoangvu12/tako-desktop:v6/json": EOF';
 const RAW = `Docker over SSH failed while checking the VPS: ${GATE_EOF}`;
 
 describe("docker transport failures on a VPS", () => {
   it("reads a dropped gate connection, a restarting gate or daemon and the gate's own 502 as transient", () => {
     for (const message of [
       GATE_EOF,
-      "Cannot connect: dial unix /run/duskbot-docker/docker.sock: connect: no such file or directory",
-      "dial unix /run/duskbot-docker/docker.sock: connect: connection refused",
+      "Cannot connect: dial unix /run/tako-docker/docker.sock: connect: no such file or directory",
+      "dial unix /run/tako-docker/docker.sock: connect: connection refused",
       "Error response from daemon: docker gate: docker closed the connection before answering; try again",
       "Docker-over-SSH command timed out",
       "read: connection reset by peer",
@@ -41,16 +41,16 @@ describe("docker transport failures on a VPS", () => {
       expect(here).toBe(`${COMPUTER_UNREACHABLE} If it keeps happening, run ${SERVER_REPAIR_COMMAND} on the server.`);
       expect(dockerUnreachableProblem(GATE_EOF, { thisServer: true, alias: "this-server" }, () => false)).toBe(COMPUTER_UNREACHABLE);
       for (const text of [here, dockerUnreachableProblem(GATE_EOF, { thisServer: false, alias: "vps" })]) {
-        expect(text).not.toMatch(/%2F|docker\.sock|EOF|error during connect|duskbot-docker/);
+        expect(text).not.toMatch(/%2F|docker\.sock|EOF|error during connect|tako-docker/);
       }
-      expect(warn.mock.calls.at(-1)?.[0]).toContain("%2Frun%2Fduskbot-docker");
+      expect(warn.mock.calls.at(-1)?.[0]).toContain("%2Frun%2Ftako-docker");
     } finally {
       warn.mockRestore();
     }
   });
 
   it("knows a docker gate's socket from Docker's own", () => {
-    expect(["unix:///run/duskbot-docker/docker.sock", "unix:///var/run/docker.sock", undefined].map(isGateSocket)).toEqual([true, false, false]);
+    expect(["unix:///run/tako-docker/docker.sock", "unix:///var/run/docker.sock", undefined].map(isGateSocket)).toEqual([true, false, false]);
   });
 });
 

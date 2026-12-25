@@ -79,10 +79,10 @@ export function botDesktopRunArgs(input: {
     "--shm-size", "512m",
     // a reboot leaves desktops asleep: they wake one by one when a bot needs one, never all at once
     "--restart", "no",
-    "-e", `DUSK_MODE=${input.mode}`,
-    "-e", "DUSK_BROWSER_AT_START=off",
+    "-e", `TAKO_MODE=${input.mode}`,
+    "-e", "TAKO_BROWSER_AT_START=off",
     "-e", `VNC_PW=${input.viewerSecret}`,
-    ...(!free && blocked.length ? ["-e", `DUSK_BLOCK_EXTRA=${blocked.join(",")}`] : []),
+    ...(!free && blocked.length ? ["-e", `TAKO_BLOCK_EXTRA=${blocked.join(",")}`] : []),
     input.imageRef,
   ];
 }
@@ -111,7 +111,7 @@ export function hostAddressProbeArgs(imageRef: string): string[] {
 
 /** Whether host-fence.sh's rules are in the host's netfilter: reading them needs NET_ADMIN, nothing is changed. */
 export function hostFenceProbeArgs(imageRef: string): string[] {
-  return probe(imageRef, ["--cap-add", "NET_ADMIN", "--security-opt", "no-new-privileges"], "/usr/local/bin/omb-host-fence", ["--check"]);
+  return probe(imageRef, ["--cap-add", "NET_ADMIN", "--security-opt", "no-new-privileges"], "/usr/local/bin/tako-host-fence", ["--check"]);
 }
 
 export function parseHostAddresses(output: string): string[] {
@@ -134,14 +134,14 @@ export interface HostIsolation {
 }
 
 /** From `docker info --format '{{json .}}'`: gVisor under Runtimes, remapping under SecurityOptions.
- * DUSK_VPS_GVISOR=off skips gVisor even when installed. */
+ * TAKO_VPS_GVISOR=off skips gVisor even when installed. */
 export function hostIsolation(infoJson: string, env: NodeJS.ProcessEnv = process.env): HostIsolation {
   try {
     const info = JSON.parse(infoJson) as { Runtimes?: Record<string, unknown> | null; SecurityOptions?: unknown } | null;
     const runsc = Boolean(info?.Runtimes && typeof info.Runtimes === "object" && "runsc" in info.Runtimes);
     const options = Array.isArray(info?.SecurityOptions) ? info.SecurityOptions : [];
     return {
-      runtime: runsc && env.DUSK_VPS_GVISOR !== "off" ? "runsc" : null,
+      runtime: runsc && env.TAKO_VPS_GVISOR !== "off" ? "runsc" : null,
       userns: options.some((option) => typeof option === "string" && /(^|,)name=userns(,|$)/.test(option)),
     };
   } catch {
@@ -151,7 +151,7 @@ export function hostIsolation(infoJson: string, env: NodeJS.ProcessEnv = process
 
 /** free only when the host fences the network and something stronger than plain runc guards the kernel. */
 export function botDesktopMode(fenced: boolean, isolation: HostIsolation, env: NodeJS.ProcessEnv = process.env): BotDesktopMode {
-  if (env.DUSK_VPS_BOX === "strict") return "strict";
+  if (env.TAKO_VPS_BOX === "strict") return "strict";
   return fenced && (isolation.runtime === "runsc" || isolation.userns) ? "free" : "strict";
 }
 
@@ -232,7 +232,7 @@ function envValue(env: string[] | undefined, name: string): string | undefined {
 export function containerBotDesktopMode(labels: Record<string, string> | undefined, env: string[] | undefined): BotDesktopMode | undefined {
   const mode = labels?.[BOT_DESKTOP_MODE_LABEL];
   if (mode !== "free" && mode !== "strict") return undefined;
-  const envMode = envValue(env, "DUSK_MODE") ?? "strict";
+  const envMode = envValue(env, "TAKO_MODE") ?? "strict";
   return envMode === mode ? mode : undefined;
 }
 
@@ -257,10 +257,10 @@ export type BotDesktopProgress = "pulling" | "building" | "strict" | "unchanged"
 
 /**
  * The build folder for BOT_DESKTOP_IMAGE that ships with this server (deploy/bot-desktop beside dist-server or server),
- * or DUSK_BOT_DESKTOP_KIT. Null unless its Dockerfile builds exactly BOT_DESKTOP_VERSION and docker can read it (not in an asar).
+ * or TAKO_BOT_DESKTOP_KIT. Null unless its Dockerfile builds exactly BOT_DESKTOP_VERSION and docker can read it (not in an asar).
  */
 export function botDesktopKit(env: NodeJS.ProcessEnv = process.env): string | null {
-  const dir = env.DUSK_BOT_DESKTOP_KIT?.trim() ? resolve(env.DUSK_BOT_DESKTOP_KIT.trim()) : ["../deploy/bot-desktop", "../../deploy/bot-desktop"].map((kit) => fileURLToPath(new URL(kit, import.meta.url))).find((kit) => existsSync(kit)) ?? fileURLToPath(new URL("../deploy/bot-desktop", import.meta.url));
+  const dir = env.TAKO_BOT_DESKTOP_KIT?.trim() ? resolve(env.TAKO_BOT_DESKTOP_KIT.trim()) : ["../deploy/bot-desktop", "../../deploy/bot-desktop"].map((kit) => fileURLToPath(new URL(kit, import.meta.url))).find((kit) => existsSync(kit)) ?? fileURLToPath(new URL("../deploy/bot-desktop", import.meta.url));
   if (dir.split(sep).some((part) => part.endsWith(".asar"))) return null;
   const dockerfile = `${dir}${sep}Dockerfile`;
   if (!existsSync(dockerfile)) return null;
@@ -288,7 +288,7 @@ export const hostBuildTiming = { pollMs: 5_000, limitMs: 45 * 60_000 };
 
 /**
  * A managed cloud home's machine builds the image itself, as root beside the docker gate (which never builds), and
- * says how it goes in the file DUSK_BOT_DESKTOP_HOST_BUILD names: building, ready or failed. Waits for it.
+ * says how it goes in the file TAKO_BOT_DESKTOP_HOST_BUILD names: building, ready or failed. Waits for it.
  */
 async function waitForHostBuild(run: DockerRun, statusFile: string): Promise<void> {
   const until = Date.now() + hostBuildTiming.limitMs;
@@ -317,7 +317,7 @@ async function obtainBotDesktopImage(run: DockerRun, onProgress?: (step: BotDesk
   const pullError = await run(["pull", BOT_DESKTOP_IMAGE], 15 * 60_000).then(() => null, (error: unknown) => error);
   if (!pullError) return;
   console.warn(`bot computer image: could not pull ${BOT_DESKTOP_IMAGE}: ${lastLine(pullError)}`);
-  const hostBuild = process.env.DUSK_BOT_DESKTOP_HOST_BUILD?.trim();
+  const hostBuild = process.env.TAKO_BOT_DESKTOP_HOST_BUILD?.trim();
   if (hostBuild) {
     onProgress?.("building");
     return waitForHostBuild(run, hostBuild);
@@ -404,7 +404,7 @@ export async function provisionBotDesktop(run: DockerRun, input: {
   /** runs once the image is ready, just before the new desktop is created (an update sets the old one aside here) */
   beforeCreate?: () => Promise<void>;
 }): Promise<BotDesktopMode> {
-  const key = input.hostKey ? JSON.stringify([input.hostKey, input.imageId, process.env.DUSK_VPS_GVISOR, process.env.DUSK_VPS_BOX]) : null;
+  const key = input.hostKey ? JSON.stringify([input.hostKey, input.imageId, process.env.TAKO_VPS_GVISOR, process.env.TAKO_VPS_BOX]) : null;
   let preparation = key ? pendingPreparations.get(key) : undefined;
   if (!preparation) {
     preparation = prepareBotDesktop(run, input.imageId, input.onProgress);

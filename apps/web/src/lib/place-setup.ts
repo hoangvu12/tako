@@ -56,7 +56,7 @@ export function pairingLink(address: string, code: string): { link: string } | {
 
 export function canAddOwnServer(): boolean {
   if (typeof window === "undefined") return false;
-  return Boolean(window.duskDesktop?.workspaces?.add) && window.duskDesktop?.app?.ownPage !== false;
+  return Boolean(window.takoDesktop?.workspaces?.add) && window.takoDesktop?.app?.ownPage !== false;
 }
 
 export function pageIsOnThisComputer(): boolean {
@@ -64,7 +64,7 @@ export function pageIsOnThisComputer(): boolean {
 }
 
 export function serverInstallCommand(version: string): string {
-  return `npm install -g ${RELEASES_PAGE}/download/v${version}/duskbot-${version}.tgz`;
+  return `npm install -g ${RELEASES_PAGE}/download/v${version}/tako-${version}.tgz`;
 }
 
 export type PlaceSetupStart = "choose" | "server";

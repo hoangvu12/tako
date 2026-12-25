@@ -199,7 +199,7 @@ export function squirrelBytes(root, bundleId, since, fs = { readdirSync, statSyn
 
 /** the CFBundleIdentifier of the app at `bundle`, which names Squirrel.Mac's folders */
 export function macBundleId(bundle, read = (file) => readFileSync(file, "utf8")) {
-  try { return /<key>CFBundleIdentifier<\/key>\s*<string>([^<]+)<\/string>/.exec(read(join(bundle, "Contents", "Info.plist")))?.[1] ?? "bot.dusk.app"; } catch { return "bot.dusk.app"; }
+  try { return /<key>CFBundleIdentifier<\/key>\s*<string>([^<]+)<\/string>/.exec(read(join(bundle, "Contents", "Info.plist")))?.[1] ?? "io.github.hoangvu12.tako"; } catch { return "io.github.hoangvu12.tako"; }
 }
 
 /** an install that went nowhere for its whole timeout; each says where, and all of them are tried again quietly */

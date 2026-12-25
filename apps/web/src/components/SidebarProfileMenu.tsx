@@ -92,7 +92,7 @@ export function profileInitials(profile?: { name?: string; email?: string }): st
 export function useComputerName(enabled: boolean): string | null {
   const [name, setName] = useState<string | null>(null);
   useEffect(() => {
-    const bridge = window.duskDesktop?.desktopProfile;
+    const bridge = window.takoDesktop?.desktopProfile;
     if (!enabled || !bridge) return;
     let active = true;
     void (async () => {
@@ -150,7 +150,7 @@ export function simpleUpdateTop(entry: Pick<UpdateEntry, "phase" | "source" | "c
  * point at the download page, ignoring the staged rollout that updater follows
  */
 async function ownAppUpdater(): Promise<AppUpdateBridge | null> {
-  const bridge = window.duskDesktop?.appUpdate;
+  const bridge = window.takoDesktop?.appUpdate;
   if (!bridge?.download || showsOtherServer()) return null;
   const state = await bridge.state().catch(() => null);
   return state?.mode === "self" ? bridge : null;

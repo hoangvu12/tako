@@ -11,7 +11,7 @@ describe("a failed reply's line", () => {
   it("is one plain sentence per kind, whatever the engine said", () => {
     for (const kind of Object.keys(ERROR_KIND_OF) as FailureKind[]) {
       const line = failedReplyDetail(kind, "Claude", false);
-      expect(line, kind).toMatch(/^(?:dusk bot|[A-Z])[^\n]{8,140}\.$/);
+      expect(line, kind).toMatch(/^(?:Tako|[A-Z])[^\n]{8,140}\.$/);
       expect(rawDetailIn(line), kind).toBeNull();
     }
   });
@@ -31,7 +31,7 @@ describe("a failed reply's line", () => {
     expect(kind("upstream HTTP 429: Too Many Requests")).toBe("busy");
     expect(kind("Request timed out after 120s")).toBe("no_reply");
     expect(kind("You've hit your usage limit")).toBe("usage_limit");
-    expect(kind("Interrupted by another dusk bot restart after resuming once; not resumed again.")).toBe("interrupted");
+    expect(kind("Interrupted by another Tako restart after resuming once; not resumed again.")).toBe("interrupted");
     expect(kind("The model refused this request.")).toBe("other");
   });
 
@@ -43,7 +43,7 @@ describe("a failed reply's line", () => {
     const line = failurePreviewLine(tool, hermes);
     expect(line).toContain("hermes setup");
     expect(line).not.toMatch(/Update the key/u);
-    // an AI on a key saved in dusk bot keeps the Settings line
+    // an AI on a key saved in Tako keeps the Settings line
     const keyed = { ...claude, access: "api" } as InstanceInfo;
     expect(failurePreviewLine(tool, keyed)).toMatch(/Update the key/u);
   });

@@ -97,7 +97,7 @@ export function createAppsHost(deps: AppsHostDeps) {
     async mount({ token, bot, names }: { token: string; bot: DoorBot; names: PlainNames }): Promise<{ command: string; args: string[]; env: Record<string, string> }> {
       const listed = (await tools.plain(bot, names)).map((tool) => tool.name).join(",");
       return { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "connectors"],
-        env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("connectors")]: token, DUSK_HARNESS_URL: deps.harnessUrl, ...(listed ? { [APP_TOOLS_SESSION_KEY_ENV]: listed } : {}) } };
+        env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("connectors")]: token, TAKO_HARNESS_URL: deps.harnessUrl, ...(listed ? { [APP_TOOLS_SESSION_KEY_ENV]: listed } : {}) } };
     },
     async handle(body: unknown, turn: DoorTurn, names: PlainNames): Promise<{ tools: unknown[] } | AppToolResult> {
       const { method, params } = (body ?? {}) as { method?: unknown; params?: { name?: unknown; arguments?: unknown } };

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { LATE_MS, lateRoutineRun, RECENT_MS } from "./late-routine";
 
 const NOW = Date.UTC(2026, 10, 12, 12);
-const routine = { id: "r1", name: "Morning brief", enabled: true, runOn: "maus" as const, schedule: { type: "daily" } as never };
+const routine = { id: "r1", name: "Morning brief", enabled: true, runOn: "here" as const, schedule: { type: "daily" } as never };
 const run = (patch: Record<string, unknown> = {}) => ({
-  id: "run1", routineId: "r1", runOn: "maus" as const, manual: false, status: "completed" as const,
+  id: "run1", routineId: "r1", runOn: "here" as const, manual: false, status: "completed" as const,
   scheduledFor: NOW - 4 * 3_600_000, startedAt: NOW - 4 * 3_600_000 + LATE_MS, ...patch,
 }) as never;
 

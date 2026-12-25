@@ -1,28 +1,28 @@
 import type { MarkState } from "@/components/mascot-engine";
 import { botShowsUnread } from "./bot-unread";
 import { lastNonReceipt } from "./receipts";
-import type { MausColor } from "../../../../packages/shared/wire";
+import type { TakoColor } from "../../../../packages/shared/wire";
 import { MASCOT_INK } from "../../../../packages/shared/bot-colors";
 import { PINNABLE_TAKO_FACES } from "../../../../packages/shared/tako-faces";
 import type { LocaleKey } from "@/locales";
 
-export { MAUS_COLOR_NAMES, type MausColor } from "../../../../packages/shared/wire";
+export { TAKO_COLOR_NAMES, type TakoColor } from "../../../../packages/shared/wire";
 export { MASCOT_INK };
 
 /** The states a bot's face can be pinned to or streamed as. */
-export const MAUS_STATES = [
+export const TAKO_STATES = [
   "sleeping", "waking", "idle", "listening", "thinking", "searching", "working", "excited", "surprised", "suspicious",
   "angry", "drowsy", "happy", "curious", "confused", "bored", "proud", "shy", "sad", "laughing", "scared", "playful",
   "celebrate", "orbit", "radar", "progress", "spawning", "humming", "loading", "dictating", "sending", "receiving",
   "uploading", "writing", "notifying", "alerting", "bouncing", "dragging", "powering-down",
 ] as const satisfies readonly MarkState[];
 
-export type MausState = MarkState;
+export type TakoState = MarkState;
 
 /** Each bot colour's base paint for avatars, messages, mentions, and identity tokens. */
-export const MAUS_COLORS: Record<MausColor, string> = MASCOT_INK;
+export const TAKO_COLORS: Record<TakoColor, string> = MASCOT_INK;
 
-export const MAUS_COLOR_LABEL: Record<MausColor, LocaleKey> = {
+export const TAKO_COLOR_LABEL: Record<TakoColor, LocaleKey> = {
   green: "mascotColor.green",
   blue: "mascotColor.blue",
   red: "mascotColor.red",
@@ -43,7 +43,7 @@ export const MAUS_COLOR_LABEL: Record<MausColor, LocaleKey> = {
   grey: "mascotColor.grey",
 };
 
-export const PICKER_COLORS: MausColor[] = ["blue", "cyan", "teal", "green", "yellow", "orange", "coral", "red", "pink", "purple", "plum", "lavender", "indigo", "lime", "grey"];
+export const PICKER_COLORS: TakoColor[] = ["blue", "cyan", "teal", "green", "yellow", "orange", "coral", "red", "pink", "purple", "plum", "lavender", "indigo", "lime", "grey"];
 
 /** Bodies in picker rows of five. */
 export function rowsOfFive<T>(items: readonly T[]): T[][] {
@@ -55,13 +55,13 @@ export function rowsOfFive<T>(items: readonly T[]): T[][] {
 /** Polished steel, light to dark, for the chrome swatch. */
 export const CHROME_GRADIENT: [string, string, string] = ["#EAEEF2", "#B3BAC4", "#69727D"];
 
-export function colorSwatch(color: MausColor): string {
+export function colorSwatch(color: TakoColor): string {
   if (color !== "chrome") return MASCOT_INK[color];
   const [light, mid, dark] = CHROME_GRADIENT;
   return `radial-gradient(circle at 34% 28%, ${light} 0%, ${mid} 52%, ${dark} 100%)`;
 }
 
-export const MAUS_MOTIONS = [
+export const TAKO_MOTIONS = [
   "arrive",
   "switch",
   "customize",
@@ -76,18 +76,18 @@ export const MAUS_MOTIONS = [
   "failure",
 ] as const;
 
-export type MausMotion = "none" | (typeof MAUS_MOTIONS)[number];
+export type TakoMotion = "none" | (typeof TAKO_MOTIONS)[number];
 
-const KNOWN_STATES = new Set<string>(MAUS_STATES);
+const KNOWN_STATES = new Set<string>(TAKO_STATES);
 
-export function normalizeState(value: string | null | undefined): MausState | null {
-  return value && KNOWN_STATES.has(value) ? (value as MausState) : null;
+export function normalizeState(value: string | null | undefined): TakoState | null {
+  return value && KNOWN_STATES.has(value) ? (value as TakoState) : null;
 }
 
-export const PICKABLE_STATES: readonly MausState[] = PINNABLE_TAKO_FACES;
+export const PICKABLE_STATES: readonly TakoState[] = PINNABLE_TAKO_FACES;
 
 /** Pinned faces older versions saved under other names. */
-const PINNED_ALIASES: Record<string, MausState> = { focused: "working", sleepy: "drowsy", worried: "scared" };
+const PINNED_ALIASES: Record<string, TakoState> = { focused: "working", sleepy: "drowsy", worried: "scared" };
 
 /** Cards that wait on the person until they answer. */
 const AWAITING_KINDS = new Set(["options"]);

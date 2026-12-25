@@ -1,6 +1,6 @@
 // Preloaded into the server (node --import) so the whole process lives on a shifted wall clock: Date.now(), new Date()
 // and Date() read real time plus the offset in milliseconds kept in the file named by TZ_SHIFT_FILE. The file is read
-// at most every 250 ms. Timers still run on real time; dusk bot's due timer looks at the wall clock every minute, so a
+// at most every 250 ms. Timers still run on real time; Tako's due timer looks at the wall clock every minute, so a
 // routine whose time the shift passes starts within a minute.
 import { readFileSync } from "node:fs";
 

@@ -12,10 +12,10 @@ afterEach(async () => { for (const fixture of fixtures.splice(0)) await fixture.
 
 // background jobs refuse Windows by design (apps/server/jobs/launch.ts), so they run where jobs can
 describe.skipIf(process.platform === "win32")("background jobs host", () => {
-  it("a job's dusk-notify becomes a run of the bot through the event path, and --tell a line in its chat", async () => {
+  it("a job's tako-notify becomes a run of the bot through the event path, and --tell a line in its chat", async () => {
     const fixture = await jobsFixture({ secrets: { "Deals token": "tok-123456789" } });
     fixtures.push(fixture);
-    writeFileSync(join(fixture.workspace, "watch.sh"), 'echo "token is $DEALS_TOKEN"\ndusk-notify "deal with Acme moved to contract"\ndusk-notify --tell "watching the deals group now"\nsleep 30\n');
+    writeFileSync(join(fixture.workspace, "watch.sh"), 'echo "token is $DEALS_TOKEN"\ntako-notify "deal with Acme moved to contract"\ntako-notify --tell "watching the deals group now"\nsleep 30\n');
     const started = await fixture.call({ action: "start", label: "Deal watch", command: "sh watch.sh", secrets: { DEALS_TOKEN: "Deals token" }, on_notify: "Tell Ana only when a deal moves forward." });
     expect(started.status, JSON.stringify(started.body)).toBe(201);
     expect(String(started.body.text)).toContain("keeps running after this turn");
@@ -44,13 +44,13 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     expect((await fixture.call({ action: "stop", id: started.body.id })).status).toBe(200);
   }, 30_000);
 
-  it("refuses what a turn may not do, a secret not in the Vault, a folder outside the bot's, and dusk bot's own names", async () => {
+  it("refuses what a turn may not do, a secret not in the Vault, a folder outside the bot's, and Tako's own names", async () => {
     const fixture = await jobsFixture();
     fixtures.push(fixture);
     expect(await fixture.call({ action: "start", label: "x", command: "true" }, { ...PERSON_TURN, outsideDriven: true })).toEqual({ status: 403, body: { error: JOB_MESSAGES.notPerson } });
     expect((await fixture.call({ action: "start", label: "x", command: "true", secrets: { T: "Missing" } })).body.error).toContain("not in the person's Vault");
     expect((await fixture.call({ action: "start", label: "x", command: "true", cwd: "/etc" })).body.error).toContain("cwd must be inside");
-    expect((await fixture.call({ action: "start", label: "x", command: "true", env: { DUSK_JOB_TOKEN: "x" } })).body.error).toContain("set by Tako");
+    expect((await fixture.call({ action: "start", label: "x", command: "true", env: { TAKO_JOB_TOKEN: "x" } })).body.error).toContain("set by Tako");
     expect((await fixture.call({ action: "start", label: "x", template: "telegram_watch" })).body.error).toContain("needs secret");
     expect((await fixture.call({ action: "list" }, { ...PERSON_TURN, outsideDriven: true })).status).toBe(200);
     expect(jobTurnRefusal({ ...PERSON_TURN, personStarted: false, routineRun: true }, "stop")).toBeNull();
@@ -109,8 +109,8 @@ describe("telegram_watch", () => {
     expect(notesFor(updates as never, ["friends"], []).map((one) => one.offset)).toEqual([3]);
   });
   it("talks to a test Bot API only on loopback, Telegram otherwise", () => {
-    expect(apiBase({ DUSK_TELEGRAM_API_URL: "http://127.0.0.1:9123" })).toBe("http://127.0.0.1:9123");
-    expect(apiBase({ DUSK_TELEGRAM_API_URL: "http://evil.example:80" })).toBe("https://api.telegram.org");
+    expect(apiBase({ TAKO_TELEGRAM_API_URL: "http://127.0.0.1:9123" })).toBe("http://127.0.0.1:9123");
+    expect(apiBase({ TAKO_TELEGRAM_API_URL: "http://evil.example:80" })).toBe("https://api.telegram.org");
     expect(apiBase({})).toBe("https://api.telegram.org");
   });
 });

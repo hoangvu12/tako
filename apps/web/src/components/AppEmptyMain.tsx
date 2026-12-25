@@ -2,7 +2,7 @@ import { Plus, RotateCcw } from "../icons";
 import type { loadingLine } from "@/lib/app-loading";
 import { t } from "@/lib/i18n";
 import { retryLoad, type AppState } from "@/state/store";
-import { MausAvatar } from "./Avatar";
+import { TakoAvatar } from "./Avatar";
 import { ChatNotice } from "./ChatErrorBanner";
 import { openCreateBot } from "./CreateBotDialog";
 import { WindowDragStrip } from "./DesktopCapabilities";
@@ -16,7 +16,7 @@ export function AppEmptyMain({ loading, notice, say }: { loading: ReturnType<typ
     <main data-app-loading={loading.text} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-3 bg-app px-4 text-center">
       <WindowDragStrip />
       <div className="w-full max-w-md"><ChatNotice notice={notice} /></div>
-      <div aria-hidden="true"><MausAvatar color="chrome" size={56} state={loading.busy ? "loading" : "idle"} /></div>
+      <div aria-hidden="true"><TakoAvatar color="chrome" size={56} state={loading.busy ? "loading" : "idle"} /></div>
       <div className="flex flex-col gap-1" role={loading.busy ? "status" : loading.failed ? "alert" : undefined}>
         <p className="text-[14px] font-medium leading-5 text-ink">{t(loading.text)}</p>
         {loading.busy && say && <p className="text-[13px] leading-[18px] tracking-[0.015em] text-ink/[0.56]">{say}</p>}

@@ -18,7 +18,7 @@ const REACTION: Record<MarkReaction, MoveName> = {
   hop: "hop", greet: "head-bob", startle: "fast-bounce", cheer: "jump-flip", nod: "head-bob", spin: "jump-flip", wiggle: "jelly", lookAround: "looks-behind", open: "fast-bounce", tap: "fast-bounce",
 };
 
-export interface DuskMarkProps {
+export interface TakoMarkProps {
   look?: string | null;
   body?: string | null;
   colour: string;
@@ -38,7 +38,7 @@ export interface DuskMarkProps {
   style?: CSSProperties;
 }
 
-export interface DuskMarkHandle {
+export interface TakoMarkHandle {
   blink: () => void;
   spin: () => void;
   setExpression: (index: number) => void;
@@ -48,7 +48,7 @@ export interface DuskMarkHandle {
 
 const expressionState = (index: number) => EXPRESSION_STATES[((index % EXPRESSION_STATES.length) + EXPRESSION_STATES.length) % EXPRESSION_STATES.length]!;
 
-export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskMark(
+export const TakoMark = forwardRef<TakoMarkHandle, TakoMarkProps>(function TakoMark(
   { look, body, colour, eyes, state = "idle", size = 44, animated = true, gaze = null, expression, label, hovered = false, idleBeats = false, botId, className, style },
   ref,
 ) {
@@ -125,7 +125,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
 
   return (
     <span
-      data-dusk-mark=""
+      data-tako-mark=""
       data-look={lookId}
       data-body={bodyId}
       data-state={state}

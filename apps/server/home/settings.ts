@@ -28,7 +28,7 @@ export const SHARED_SETTINGS = [
   "onboarding.hintsSeen", "onboarding.reelSeen",
   "anthropic.everyClaudeBot", "tts.provider", "tts.voice", "tts.model", "tts.fishModel", "live.voice", "live.readTypedReplies", "live.idleMinutes",
 ] as const;
-const NEVER_OFFERED_BACK = new Set(["onboarding.hintsSeen", "onboarding.reelSeen", "ui.duskbot.sidebarCollapsedSections.v1"]);
+const NEVER_OFFERED_BACK = new Set(["onboarding.hintsSeen", "onboarding.reelSeen", "ui.tako.sidebarCollapsedSections.v1"]);
 const APP_ACCOUNT = /^app\.([a-z0-9_-]{1,80})\.account$/u;
 
 const settingSchema = z.object({ value: z.json(), at: z.number(), from: z.string() });
@@ -47,7 +47,7 @@ export type Applied = { ok: true } | { ok: false; status: number; error: string 
 
 export const valueAt = (root: unknown, path: string): unknown => path.split(".").reduce<unknown>((node, part) =>
   node && typeof node === "object" && !Array.isArray(node) ? (node as Record<string, unknown>)[part] : undefined, root);
-export const settingDigest = (key: string, value: unknown) => createHash("sha256").update(`omb-setting:${key}:${JSON.stringify(value ?? null)}`).digest("hex");
+export const settingDigest = (key: string, value: unknown) => createHash("sha256").update(`tako-setting:${key}:${JSON.stringify(value ?? null)}`).digest("hex");
 const CLEARED = "";
 export const patchFor = (key: string, value: unknown) => key.split(".").reduceRight<unknown>((inner, part) => ({ [part]: inner }), value ?? CLEARED) as Record<string, unknown>;
 

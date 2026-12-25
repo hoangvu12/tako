@@ -8,7 +8,7 @@ import WebKit
 @objc(ControlsPlugin)
 public class ControlsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ControlsPlugin"
-    public let jsName = "DuskControls"
+    public let jsName = "TakoControls"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "place", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "trigger", returnType: CAPPluginReturnPromise),

@@ -62,7 +62,7 @@ const askedFor = (ownerId: string) => until(() => existsSync(askedLog)
   : [], calls => calls.length > 0);
 
 beforeAll(async () => {
-  fixtureHome = mkdtempSync(join(tmpdir(), "dusk-chat-vps-"));
+  fixtureHome = mkdtempSync(join(tmpdir(), "tako-chat-vps-"));
   stateFile = join(fixtureHome, "vm.json");
   dumpFile = join(fixtureHome, "dump.json");
   finishFile = join(fixtureHome, "finish");
@@ -88,15 +88,15 @@ beforeAll(async () => {
   child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href,
     "--import", pathToFileURL(join(ROOT, "apps/server/testing/desktop-parent.mjs")).href, join(ROOT, "apps/server/index.ts")], {
     cwd: ROOT, env: {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
-      PATH: engineFreePath(fixtureHome), DUSK_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: fixtureHome, USERPROFILE: fixtureHome, DUSK_DATA_DIR: data,
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+      PATH: engineFreePath(fixtureHome), TAKO_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+      HOME: fixtureHome, USERPROFILE: fixtureHome, TAKO_DATA_DIR: data,
       APPDATA: join(fixtureHome, "appdata"), LOCALAPPDATA: join(fixtureHome, "localappdata"),
       TEMP: fixtureHome, TMP: fixtureHome, TMPDIR: fixtureHome,
-      DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui, DUSK_TEST_VM_STATE: stateFile,
-      DUSK_TEST_VPS_STATE: vpsStateFile,
-      DUSK_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
-      DUSK_TEST_DESKTOP_COMPUTER_USE: "1",
+      TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui, TAKO_TEST_VM_STATE: stateFile,
+      TAKO_TEST_VPS_STATE: vpsStateFile,
+      TAKO_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
+      TAKO_TEST_DESKTOP_COMPUTER_USE: "1",
     }, stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout!.on("data", () => {});
@@ -169,7 +169,7 @@ describe("a bot's VPS computer on the real isolated server", () => {
       await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chromium on the VPS computer" });
       const before: any = await dump();
       if (computer(before)) expect(await relayAnswers(computer(before))).toBe(true);
-      const token = agentsEnv(before.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+      const token = agentsEnv(before.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
       const options = await (await fetch(base + "/api/internal/computer/select", { headers: { authorization: `Bearer ${token}` } })).json() as any;
       expect(options.options.find((option: any) => option.surface === "cloud")).toMatchObject({ available: true, ready: false,
         canStart: state !== "missing-auto", canCreate: state === "missing-auto" });

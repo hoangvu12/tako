@@ -14,7 +14,7 @@ const NOW = Date.parse("2026-11-20T10:00:00Z");
 const DAY = 24 * 60 * 60_000;
 
 function fakes(prompt = "Summarize my Gmail") {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-guard-proactive-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-guard-proactive-"));
   dirs.push(dir);
   let now = NOW;
   const routine = {
@@ -40,7 +40,7 @@ function fakes(prompt = "Summarize my Gmail") {
   });
   let n = 0;
   const finish = (status: "completed" | "failed", apps: string[] = [], over: Partial<RoutineRun> = {}) => {
-    const run = { id: `run-${++n}`, routineId: routine.id, routineName: routine.name, botId: "b1", target: "bot", runOn: "maus", manual: false,
+    const run = { id: `run-${++n}`, routineId: routine.id, routineName: routine.name, botId: "b1", target: "bot", runOn: "here", manual: false,
       scheduledFor: now, status, createdAt: now + n, finishedAt: now + n, ...(status === "failed" ? { error: `failed ${n}` } : {}), ...over } as RoutineRun;
     runs.push(run);
     signedOut.set(run.id, apps);

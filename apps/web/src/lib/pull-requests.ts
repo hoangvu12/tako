@@ -7,7 +7,7 @@ import { savedHere } from "@/lib/saved";
 
 const REFRESH_MS = 120_000;
 const STALE_MS = 115_000;
-const ANSWERED = "dusk-pull-requests-answered";
+const ANSWERED = "tako-pull-requests-answered";
 
 type Known = PullRequest | "unasked" | "unreadable";
 

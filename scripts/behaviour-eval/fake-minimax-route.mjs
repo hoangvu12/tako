@@ -1,6 +1,6 @@
 // Loaded into the sandbox server with --import: its fetch calls to MiniMax's hosts go to the fake at
-// DUSK_EVAL_FAKE_MINIMAX (loopback only), with the host it meant in x-fake-host. Every other request is untouched.
-const target = process.env.DUSK_EVAL_FAKE_MINIMAX ?? "";
+// TAKO_EVAL_FAKE_MINIMAX (loopback only), with the host it meant in x-fake-host. Every other request is untouched.
+const target = process.env.TAKO_EVAL_FAKE_MINIMAX ?? "";
 const HOSTS = new Set(["api.minimax.io", "api.minimax.cn", "api.minimaxi.com"]);
 if (/^http:\/\/127\.0\.0\.1:\d+$/.test(target)) {
   const real = globalThis.fetch;

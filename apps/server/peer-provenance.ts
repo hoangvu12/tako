@@ -168,6 +168,6 @@ export function labelledLine(line: ProvenanceLine, text: string, labels: LineLab
 }
 
 export function peerProvenanceAuthor(text: string): string | null {
-  const opening = /^\[(?:Message from @(.+?), another bot in this dusk bot workspace|From @(.+?) \(bot\) · message · )/i.exec(text);
+  const opening = /^\[(?:Message from @(.+?), another bot in this Tako workspace|From @(.+?) \(bot\) · message · )/i.exec(text);
   return opening?.[1] ?? opening?.[2] ?? null;
 }

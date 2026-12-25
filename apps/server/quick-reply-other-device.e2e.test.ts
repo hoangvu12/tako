@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
@@ -38,7 +38,7 @@ const pairedPerson = async (server: LinkedServer): Promise<string> => {
 const messages = async (server: LinkedServer, threadId: string): Promise<any[]> => (await api(server, "GET", `/api/threads/${threadId}/messages?limit=200`)).body.messages ?? [];
 
 beforeAll(async () => {
-  gates = mkdtempSync(join(tmpdir(), "dusk-quick-elsewhere-"));
+  gates = mkdtempSync(join(tmpdir(), "tako-quick-elsewhere-"));
   release = join(gates, "release");
   linked = await launchLinkedServers(["desktop", "home"], {
     instances: {
@@ -66,7 +66,7 @@ afterAll(async () => {
 }, 60_000);
 
 const busyBotOnHome = async (name: string, token?: string): Promise<{ id: string; threadId: string }> => {
-  const { id } = (await runControlDusk(["new-bot", "--name", name, "--url", home.url]) as { bot: { id: string } }).bot;
+  const { id } = (await runControlTako(["new-bot", "--name", name, "--url", home.url]) as { bot: { id: string } }).bot;
   const threadId = await vi.waitFor(async () => {
     const listed = (await api(desktop, "GET", "/api/bots?messages=0")).body.bots?.find((bot: { id: string }) => bot.id === id);
     if (!listed) throw new Error("the desktop does not list the home's bot yet");
@@ -95,7 +95,7 @@ describe("reply while working, for a bot on another of the person's devices", ()
   it("a message from a program on this headless device is steered in with no quick reply, even when it claims to be the person", async () => {
     const { id, threadId } = await busyBotOnHome("Pip");
 
-    const asked = await api(desktop, "POST", `/api/bots/${id}/messages`, { text: "are you done yet?", threadId }, undefined, { "x-dusk-person": "1" });
+    const asked = await api(desktop, "POST", `/api/bots/${id}/messages`, { text: "are you done yet?", threadId }, undefined, { "x-tako-person": "1" });
     expect(asked.status).toBe(202);
     expect(asked.body.steered).toBe(true);
     await vi.waitFor(() => {

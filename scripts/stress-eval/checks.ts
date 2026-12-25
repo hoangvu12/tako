@@ -47,7 +47,7 @@ export async function hardChecks(base: string, threads: ThreadLog[], timings: Ar
       for (const m of text.matchAll(/https?:\/\/[^\s)\]>"'`]+/g)) {
         const url = m[0].replace(/[.,;:!?]+$/, "");
         if (result.links.some((l) => l.url === url) || /127\.0\.0\.1|localhost|t\.me\/sage_\d+_bot/.test(url)) continue;
-        const status = await fetch(url, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 (Macintosh) dusk-stress-eval" }, signal: AbortSignal.timeout(12_000) })
+        const status = await fetch(url, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 (Macintosh) tako-stress-eval" }, signal: AbortSignal.timeout(12_000) })
           .then(async (r) => { await r.arrayBuffer().catch(() => null); return r.status; }).catch((e: Error) => e.name === "TimeoutError" ? "timeout" : "unreachable");
         result.links.push({ url, status });
       }

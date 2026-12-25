@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 import { useStore, type Action, type Bot } from "@/state/store";
 import { Card, NavRow } from "./bot-panel/rows";
 
-/** Hiding Dusk is the Settings switch turned off: one place says whether it is in the sidebar. */
+/** Hiding Tako is the Settings switch turned off: one place says whether it is in the sidebar. */
 export function showDefaultBot(dispatch: (action: Action) => void, bot: Pick<Bot, "id" | "name">, shown: boolean): void {
   dispatch({ type: "updateBot", botId: bot.id, patch: { sidebarHidden: !shown } });
   if (!shown) dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("defaultBot.hidden", { name: bot.name }) } });
@@ -29,7 +29,7 @@ export function HideDefaultBotItem({ bot, onDone, className = "flex w-full items
   );
 }
 
-/** Bot settings: Dusk is never deleted, only taken off the sidebar. */
+/** Bot settings: Tako is never deleted, only taken off the sidebar. */
 export function DefaultBotHideRow({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   if (!bot.defaultBot || bot.sidebarHidden) return null;

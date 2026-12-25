@@ -19,7 +19,7 @@ const button = "mt-5 w-full rounded-md bg-accent px-4 py-2 text-[14px] font-medi
 const fieldLabel = "mt-4 block text-[12px] font-medium text-ink-secondary";
 
 /** Only the desktop app pairs from a link at once; a browser asks, so a sent link cannot sign it in unseen. */
-export function pairsAutomatically(initialCode: string | null, desktop = typeof window !== "undefined" && Boolean(window.duskDesktop?.workspaces)): boolean {
+export function pairsAutomatically(initialCode: string | null, desktop = typeof window !== "undefined" && Boolean(window.takoDesktop?.workspaces)): boolean {
   return Boolean(initialCode) && desktop;
 }
 
@@ -66,7 +66,7 @@ export function PairPage({ initialCode, reason }: { initialCode: string | null; 
   }, []);
 
   useEffect(() => {
-    void fetch("/.well-known/duskbot/environment")
+    void fetch("/.well-known/tako/environment")
       .then((r) => (r.ok ? r.json() : null))
       .then((d: EnvironmentDescriptor | null) => setEnvironment(d))
       .catch(() => setEnvironment(null));

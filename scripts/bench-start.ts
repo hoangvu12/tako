@@ -1,5 +1,5 @@
 #!/usr/bin/env -S node --experimental-strip-types
-// How long dusk bot takes to open, on a disposable fake-engine fixture with the test bots, in headless Chrome. See
+// How long Tako takes to open, on a disposable fake-engine fixture with the test bots, in headless Chrome. See
 // docs/verification/speed.md ("Start time").
 //   node --experimental-strip-types scripts/bench-start.ts [--runs 5] [--rtt 300] [--only desktop,phone]
 //     [--chrome PATH] [--no-sandbox] [--ui-dist DIR] [--phone-dist DIR] [--delay-static] [--requests] [--json FILE]
@@ -21,8 +21,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
-import { verificationServerArgs, verificationServerEnvironment } from "./control-dusk.ts";
-import { installedChrome } from "./testing/control-dusk-ui.ts";
+import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
+import { installedChrome } from "./testing/control-tako-ui.ts";
 import { launchChrome, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
@@ -33,7 +33,7 @@ const { values: opts } = parseArgs({
     runs: { type: "string", default: "5" },
     rtt: { type: "string", default: "300" },
     only: { type: "string", default: "desktop,phone" },
-    chrome: { type: "string", default: process.env.DUSK_BENCH_CHROME ?? "" },
+    chrome: { type: "string", default: process.env.TAKO_BENCH_CHROME ?? "" },
     "ui-dist": { type: "string" },
     "phone-dist": { type: "string" },
     "delay-static": { type: "boolean", default: false },
@@ -46,8 +46,8 @@ const RUNS = Number(opts.runs);
 const RTT_MS = Number(opts.rtt);
 const only = new Set(opts.only!.split(",").map((part) => part.trim()));
 const QUIET_MS = 800;
-const STORAGE = { "dusk-analytics-opt-out": "1", "dusk-email-gate": "skipped", "dusk-simple-mode-prompt": "1", "grok-move-2026-11": "1", "dusk-advanced-mode": "0" };
-const OPEN_CHAT_KEY = "dusk.mobile.openChat";
+const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": "0" };
+const OPEN_CHAT_KEY = "tako.mobile.openChat";
 
 const log = (line: string) => process.stderr.write(`bench-start: ${line}\n`);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -57,7 +57,7 @@ const median = (values: number[]) => {
 };
 const round = (value: number) => Math.round(value);
 const cleanups: Array<() => Promise<void>> = [];
-const work = mkdtempSync(join(tmpdir(), "duskbot-bench-start-"));
+const work = mkdtempSync(join(tmpdir(), "tako-bench-start-"));
 cleanups.push(() => removeTempDir(work));
 
 async function buildInto(configFile: string, outDir: string) {
@@ -79,7 +79,7 @@ interface BotRow { id: string; threadId: string; busy?: boolean; working?: boole
 interface Fixture { url: string; stop(): Promise<void>; bots(withMessages?: boolean): Promise<BotRow[]>; api(method: string, path: string, body?: unknown): Promise<unknown> }
 
 function newDataDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "duskbot-bench-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-bench-"));
   mkdirSync(join(dir, "tmp"), { recursive: true });
   writeFileSync(join(dir, "config.json"), JSON.stringify({
     features: { smartSetupChoices: false },
@@ -106,8 +106,8 @@ async function startFixture(staticDir: string): Promise<Fixture> {
   const dataDir = newDataDir();
   const port = await freePortBlock([0, 1]);
   const env = verificationServerEnvironment({}, dataDir, port);
-  env.DUSK_STATIC_DIR = staticDir;
-  env.DUSK_NO_TEST_BOTS = "1";
+  env.TAKO_STATIC_DIR = staticDir;
+  env.TAKO_NO_TEST_BOTS = "1";
   const logFd = openSync(join(work, `server-${port}.log`), "a", 0o600);
   const child: ChildProcess = spawn(process.execPath, verificationServerArgs(env), { cwd: ROOT, env, stdio: ["ignore", logFd, logFd] });
   closeSync(logFd);
@@ -300,7 +300,7 @@ async function measure(chrome: Chrome, area: string, url: string, want: Paramete
 
 async function main() {
   const chromePath = opts.chrome || installedChrome() || "";
-  if (!chromePath || !existsSync(chromePath)) throw new Error("no Chrome found: pass --chrome PATH (or DUSK_BENCH_CHROME)");
+  if (!chromePath || !existsSync(chromePath)) throw new Error("no Chrome found: pass --chrome PATH (or TAKO_BENCH_CHROME)");
   const uiDist = only.has("desktop") ? await distFor(opts["ui-dist"], "vite.config.ts", "ui") : "";
   const phoneDist = only.has("phone") ? await distFor(opts["phone-dist"], "apps/mobile/vite.config.ts", "phone") : "";
   // Chrome on a Linux machine that blocks unprivileged user namespaces needs --no-sandbox; launchChrome takes no flags

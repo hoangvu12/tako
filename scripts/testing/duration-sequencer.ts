@@ -7,7 +7,7 @@ import { E2E, hostE2eOnly, isPortableE2e } from "./host-e2e.ts";
 
 // Vitest's --shard cuts equal-count slices; this balances them by recorded
 // seconds instead (slowest first, each to the shard with the least time so
-// far), and `--shard=n/8` on the same OS with the same DUSK_VITEST_E2E picks
+// far), and `--shard=n/8` on the same OS with the same TAKO_VITEST_E2E picks
 // the same files as that CI shard.
 export const SHARD_WEIGHTS_FILE = "scripts/testing/vitest-shard-weights.json";
 
@@ -97,7 +97,7 @@ export class DurationSequencer extends BaseSequencer {
       `duration-sequencer: shard ${shard.index}/${shard.count} runs ${mine.length} of ${files.length} files, ` +
       `~${Math.round(loads[shard.index - 1])}s recorded; ${found} of ${listed} weighted files found`,
     );
-    const runsWholeSuite = !process.env.DUSK_VITEST_SUBSET;
+    const runsWholeSuite = !process.env.TAKO_VITEST_SUBSET;
     if (process.env.GITHUB_ACTIONS === "true" && runsWholeSuite && found < listed * 0.9) {
       this.ctx.logger.log(
         `::warning title=duration-sequencer::Only ${found} of ${listed} weighted test files were found, so shards fall ` +

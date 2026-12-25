@@ -64,7 +64,7 @@ export function normalizeAntigravityTurn(turn: SendTurnInput, offeredModels: rea
 
 /** Google retires models per account and tier (Gemini 3.8 Flash left Antigravity on 2026-11-30), and Antigravity CLI
  * answers `session/set_config_option` for an id it no longer offers with -32602, so a saved pick it lacks runs the
- * account's default instead: dusk bot's catalog default when offered, else the session's own current model. */
+ * account's default instead: Tako's catalog default when offered, else the session's own current model. */
 export function antigravityFallbackModel(sessionConfig: unknown, catalogDefault: string): string | null {
   const offered = offeredModels(sessionConfig, "model");
   if (catalogDefault && offered.includes(catalogDefault)) return catalogDefault;

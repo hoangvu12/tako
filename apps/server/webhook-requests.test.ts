@@ -28,7 +28,7 @@ class MemoryStore implements WebhookRequestStore {
 }
 
 function harness() {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-webhook-requests-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-webhook-requests-"));
   dirs.push(dir);
   let now = Date.parse("2026-10-17T10:00:00Z");
   const queued: Array<{ webhookId: string; prompt: string }> = [];
@@ -55,7 +55,7 @@ describe("WebhookRequestService", () => {
     const applied = service.submit({ botId: "bot-a", threadId: "thread-a", operation: create });
     expect(applied).toMatchObject({ state: "applied", action: "create" });
     const [webhook] = webhooks.list();
-    expect(webhook).toMatchObject({ id: applied.resultId, botId: "bot-a", enabled: true, prompt: create.webhook.instructions, runOn: "maus" });
+    expect(webhook).toMatchObject({ id: applied.resultId, botId: "bot-a", enabled: true, prompt: create.webhook.instructions, runOn: "here" });
     const [message] = store.messagesFor("thread-a");
     expect(message!.card).toMatchObject({ answered: "allow", autoApplied: true, dismissed: true, options: [], tool: "create_trigger",
       webhookRequest: { version: 1, botId: "bot-a", threadId: "thread-a", resultId: webhook!.id, operation: { action: "create" } } });
@@ -150,7 +150,7 @@ describe("WebhookRequestService", () => {
     service.submit({ botId: "bot-a", threadId: "thread-a", operation: { action: "run_now", webhookId: created.resultId }, payload: { email: "maya@loomware.co" } });
     expect(queued[0]!.prompt).toContain("maya@loomware.co");
     expect(queued[0]!.prompt).not.toContain("Test webhook delivery");
-    expect(queued[0]!.prompt).not.toMatch(/webhook tester|dusk\.test|Delivery ID: test-/);
+    expect(queued[0]!.prompt).not.toMatch(/webhook tester|tako\.test|Delivery ID: test-/);
   });
 
   it("refuses to save when the requesting turn already ended, changing nothing", () => {

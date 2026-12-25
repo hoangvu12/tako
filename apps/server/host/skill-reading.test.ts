@@ -52,7 +52,7 @@ describe("skills for engines with no file tools", () => {
   });
 });
 
-it("read_skill reads a skill that ships with dusk bot by its name, and finds it by a query", async () => {
+it("read_skill reads a skill that ships with Tako by its name, and finds it by a query", async () => {
   const bundled = loadBundledSkills(new URL("../../../skills", import.meta.url).pathname);
   const { skills: reading, newBot } = botsWithSkills({ bundled: () => bundled });
   const bot = newBot();

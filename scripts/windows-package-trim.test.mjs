@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 function windowsApp() {
-  const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-after-pack-win-"));
+  const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "tako-after-pack-win-"));
   temporaryDirectories.push(appOutDir);
   const resources = path.join(appOutDir, "resources");
   const files = [

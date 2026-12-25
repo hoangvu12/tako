@@ -6,11 +6,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchVerificationServer, runControlDusk } from "./control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "./control-tako.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 
 const shots = resolve(process.argv[2] ?? "panel-resize-shots");
-const CHROME = process.env.DUSK_CDP_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.TAKO_CDP_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const [WIDTH, HEIGHT] = [1440, 900];
 
 async function openChrome(profile: string) {
@@ -64,14 +64,14 @@ async function openChrome(profile: string) {
 const fixture = await launchVerificationServer();
 let ui: MountedPreview | undefined;
 try {
-  await runControlDusk(["new-bot", "--name", "Research", "--url", fixture.info.url]);
+  await runControlTako(["new-bot", "--name", "Research", "--url", fixture.info.url]);
   const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url } });
   await api("PATCH", "/api/config", { language: "en" }).catch(() => {});
   const { bots } = await api("GET", "/api/bots?messages=0") as { bots: Array<{ id: string }> };
   await api("PATCH", `/api/bots/${bots[0]!.id}`, { color: "blue" });
   ui = await mountPreview(fixture, { entry: "/scripts/testing/threads-preview.tsx", route: "/__threads.html", title: "Panel resize", logLevel: "warn" });
   mkdirSync(shots, { recursive: true });
-  const profile = mkdtempSync(join(tmpdir(), "dusk-panel-resize-chrome-"));
+  const profile = mkdtempSync(join(tmpdir(), "tako-panel-resize-chrome-"));
   const chrome = await openChrome(profile);
   try {
     await chrome.send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
@@ -82,7 +82,7 @@ try {
     const open = async (skin: string, stored: number | null, tab = "Details") => {
       await chrome.send("Page.navigate", { url: ui!.previewUrl });
       await chrome.until(`Boolean(document.querySelector('main'))`, "the chat");
-      await chrome.evaluate(`localStorage.setItem('dusk-skin', ${JSON.stringify(skin)}); localStorage.setItem('duskbot.rightSide.v1', ${JSON.stringify(JSON.stringify({ draggedWidth: stored }))})`);
+      await chrome.evaluate(`localStorage.setItem('tako-skin', ${JSON.stringify(skin)}); localStorage.setItem('tako.rightSide.v1', ${JSON.stringify(JSON.stringify({ draggedWidth: stored }))})`);
       await chrome.send("Page.reload");
       await chrome.until(`Boolean(document.querySelector('button[aria-label="Open Research\\'s profile"]'))`, "the profile button");
       await delay(800);
@@ -106,7 +106,7 @@ try {
     await chrome.mouse("mouseReleased", x - 180, 400);
     await delay(300);
     check(await panelWidth() === 756, `a drag of 180px leaves it at 756px (${await panelWidth()})`);
-    check(await chrome.evaluate(`JSON.parse(localStorage.getItem('duskbot.rightSide.v1')).draggedWidth`) === 756, "and keeps 756 for the next open");
+    check(await chrome.evaluate(`JSON.parse(localStorage.getItem('tako.rightSide.v1')).draggedWidth`) === 756, "and keeps 756 for the next open");
     x = await edgeX();
     await chrome.mouse("mousePressed", x, 400);
     for (let step = 1; step <= 20; step++) { await chrome.mouse("mouseMoved", x - step * 60, 400); await delay(16); }

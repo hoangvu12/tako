@@ -4,7 +4,7 @@ import { SELF_CAP_STOP, stripOf } from "./routine-quiet.ts";
 import { createRoutineSelfCap } from "./routine-self-cap.ts";
 import type { RoutineRun } from "./routines.ts";
 
-const run = (extra: Partial<RoutineRun> = {}): RoutineRun => ({ id: "run-1", routineId: "r1", routineName: "Digest", target: "bot", botId: "b", runOn: "maus",
+const run = (extra: Partial<RoutineRun> = {}): RoutineRun => ({ id: "run-1", routineId: "r1", routineName: "Digest", target: "bot", botId: "b", runOn: "here",
   scheduledFor: 0, status: "running", manual: false, createdAt: 0, threadId: "t1", ...extra });
 
 function harness(current: RoutineRun | null, usual: number | null, perToken = 0.001) {

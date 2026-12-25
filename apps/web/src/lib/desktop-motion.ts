@@ -75,13 +75,13 @@ export const DESKTOP_MOTIONS: Record<DesktopMotionPick, DesktopMotion> = {
 /** The desktop's motion. At A every surface keeps the motion it ships with. */
 export const DESKTOP_MOTION: DesktopMotion = DESKTOP_MOTIONS.b;
 
-const SOFT = "var(--dusk-spring-soft)";
+const SOFT = "var(--tako-spring-soft)";
 
 /** A curve as CSS: a bezier, the global ease-out (null), a spring as linear(), or the app's soft spring. */
 export function cssCurve(curve: Curve | null | "soft" | "ease" | "release"): string {
   if (curve === "soft") return SOFT;
   if (curve === "ease") return "ease";
-  if (curve === "release") return "var(--dusk-ease-release)";
+  if (curve === "release") return "var(--tako-ease-release)";
   if (curve === null) return cssBezier(MOTION.easeOut);
   if ("stiffness" in curve) return springTiming(curve.stiffness, curve.damping).easing;
   return cssBezier(curve);

@@ -15,7 +15,7 @@ afterEach(() => {
 
 const alive = (pid: number | undefined) => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch { return false; } };
 
-function harness(patch: Partial<SupervisorOptions> = {}, root = mkdtempSync(join(tmpdir(), "dusk-jobs-"))) {
+function harness(patch: Partial<SupervisorOptions> = {}, root = mkdtempSync(join(tmpdir(), "tako-jobs-"))) {
   roots.push(root);
   const delivered: Array<{ job: JobRecord; note: JobNote }> = [], crashing: Array<{ job: JobRecord; tail: string }> = [], tokens: string[] = [];
   const options: SupervisorOptions = {
@@ -139,7 +139,7 @@ describe.skipIf(process.platform === "win32")("background job supervisor", () =>
     expect(supervisor.notify(token, { text: "x".repeat(5_000), tell: false })).toMatchObject({ ok: false, status: 413 });
     supervisor.stop(job.id, "bot-a");
     expect(supervisor.notify(token, { text: "late", tell: false })).toMatchObject({ ok: false, status: 401 });
-    expect(supervisor.notify("dusk_job_nope", { text: "x", tell: false })).toMatchObject({ ok: false, status: 401 });
+    expect(supervisor.notify("tako_job_nope", { text: "x", tell: false })).toMatchObject({ ok: false, status: 401 });
   });
 
   it("ends a run that uses too much memory and starts it again", async () => {

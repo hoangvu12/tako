@@ -4,7 +4,7 @@ The bots' virtual computer: a small dark Linux desktop in a hardened container, 
 on their own computer. Bots drive its windows with agent-desktop and its Chromium with agent-browser; people see it
 through noVNC when they take control.
 
-Image: `ghcr.io/hoangvu12/dusk-desktop:v7` (`BOT_DESKTOP_IMAGE` in `packages/shared/bot-desktop.ts`). linux/arm64 and
+Image: `ghcr.io/hoangvu12/tako-desktop:v7` (`BOT_DESKTOP_IMAGE` in `packages/shared/bot-desktop.ts`). linux/arm64 and
 linux/amd64, pushed with `deploy/bot-desktop/build.sh --push` and pulled anonymously, so the package is public.
 
 ## What is inside
@@ -14,14 +14,14 @@ linux/amd64, pushed with `deploy/bot-desktop/build.sh --push` and pulled anonymo
 | Base | Debian 13 trixie slim | current, multi-arch, security updates for Chromium |
 | Display | TigerVNC `Xvnc` :1, 1280x800 | X server and VNC in one process, no polling, low CPU |
 | Viewer | noVNC 1.6.0 web client + websockify on :6901 | the harness's existing path (`vnc.html`, `/websockify`, `VNC_PW`) |
-| Windows | Openbox, theme `OMB` | flat square 1px frames, Inter titles, no menus |
+| Windows | Openbox, theme `TAKO` | flat square 1px frames, Inter titles, no menus |
 | Compositor | none | no rounded corners, shadows or fades: less CPU, still frames for VNC |
 | Dock | tint2, launchers only | three color app icons (`icons/*.svg` from Papirus, see `icons/README.md`), no shelf, no taskbar |
 | Browser | Chromium (both arches) | Google Chrome has no Linux arm64 build; one browser everywhere |
 | Terminal | xfce4-terminal | software-rendered VTE (kitty/alacritty need GL), no menubar, `#111111`, block cursor |
 | Files | Thunar | behind the middle dock icon; Papirus-Dark icons here and in every GTK file dialog |
 | Control | agent-desktop 1.4.1 and its clipboard helper (pinned by version and SHA-256) | the tool a bot has on every computer; the server starts it per chat with `docker exec`, nothing of it runs before that |
-| Pointer | none drawn on the desktop: cursor theme `omb-hidden` (`blank-cursors.py`) | no frozen system pointer in the picture, screenshots or recordings; the app draws the bot's pointer over its live view from where each action landed (`apps/server/computers/virtual/bot-pointer.ts`) |
+| Pointer | none drawn on the desktop: cursor theme `tako-hidden` (`blank-cursors.py`) | no frozen system pointer in the picture, screenshots or recordings; the app draws the bot's pointer over its live view from where each action landed (`apps/server/computers/virtual/bot-pointer.ts`) |
 
 The image keeps Papirus icons for installed applications, their symlink targets, and every file, folder and action
 icon. Unused application icons are removed at build time by `trim-icons.py`; newly installed applications can supply
@@ -35,7 +35,7 @@ mature thing to stream from.
 ## Wallpaper: one file
 
 `wallpaper/wallpaper.png` is cover-scaled onto black at the screen size when the image is built. Swap that one
-file (any `wallpaper.*` ImageMagick reads) and rebuild. A person can also drop `~/.config/omb/wallpaper.png` into a
+file (any `wallpaper.*` ImageMagick reads) and rebuild. A person can also drop `~/.config/tako/wallpaper.png` into a
 running box. The current file (two reaching hands as a white-dot halftone) came from the user; its source and license
 are not recorded here, so confirm the right to ship it before publishing the image.
 
@@ -49,7 +49,7 @@ are not recorded here, so confirm the right to ship it before publishing the ima
   `Downloads`, the browser profile, or anything the person put on the desktop. A file shown in chat was copied into the
   app's own attachment store by `attach_file`, so clearing scratch never breaks a chat image.
 - Chromium never saves or offers to save passwords (`PasswordManagerEnabled` and `PasswordLeakDetectionEnabled` off
-  in `rootfs/etc/chromium/policies/managed/omb.json`); sign-ins come from the Vault through `fill_login`. Its disk
+  in `rootfs/etc/chromium/policies/managed/tako.json`); sign-ins come from the Vault through `fill_login`. Its disk
   cache is capped at 256 MB (`DiskCacheSize`).
 
 ## Two modes
@@ -71,8 +71,8 @@ that keeps what is installed across restarts (recreating the box from the image 
   no Docker socket, no published ports, 4 GiB memory (no swap), 2 CPUs, 4096 pids.
 
 **strict** (automatic fallback when the host has no fence or neither gVisor nor remapping): the box fences itself.
-PID 1 applies `omb-firewall` with `NET_ADMIN`, then the session runs as uid 1000 under `no-new-privileges`, which also
-makes `sudo` inert. Read-only root filesystem; same network rules plus the host's own addresses (`DUSK_BLOCK_EXTRA`).
+PID 1 applies `tako-firewall` with `NET_ADMIN`, then the session runs as uid 1000 under `no-new-privileges`, which also
+makes `sudo` inert. Read-only root filesystem; same network rules plus the host's own addresses (`TAKO_BLOCK_EXTRA`).
 
 ## How the harness starts it
 
@@ -81,18 +81,18 @@ makes `sudo` inert. Read-only root filesystem; same network rules plus the host'
 The placeholders below use `apps/desktop/app-names.mjs`: `<name>` uses `DOCKER_NAMES.vpsPrefix`,
 `<desktop-network>` is `DOCKER_NAMES.desktopNetwork`, and each `<...-label>` is `DOCKER_NAMES.label("...")`.
 
-1. `docker pull ghcr.io/hoangvu12/dusk-desktop:v7` unless present. If the pull fails (not published, private
+1. `docker pull ghcr.io/hoangvu12/tako-desktop:v7` unless present. If the pull fails (not published, private
    package, registry down) it builds the image on the docker host from this folder as shipped with the server
-   (`deploy/bot-desktop/` beside `dist-server/`, or `DUSK_BOT_DESKTOP_KIT`), only when its Dockerfile's
+   (`deploy/bot-desktop/` beside `dist-server/`, or `TAKO_BOT_DESKTOP_KIT`), only when its Dockerfile's
    `ARG BOT_DESKTOP_VERSION` equals `BOT_DESKTOP_VERSION`; the turn's chat says the build is running. When neither
    works (or the server reaches docker through the docker gate, which forwards no build), provisioning refuses with a
    short try-again message (docker's own output goes to the server log) and creates nothing.
 2. `docker network create --driver bridge --opt com.docker.network.bridge.enable_icc=false
-   --opt com.docker.network.bridge.name=omb-desk0 --label <vps-network-label>=1 <desktop-network>`
-3. `docker info` for `runsc` (gVisor) and `name=userns` (remapping); `DUSK_VPS_GVISOR=off` skips gVisor.
+   --opt com.docker.network.bridge.name=tako-desk0 --label <vps-network-label>=1 <desktop-network>`
+3. `docker info` for `runsc` (gVisor) and `name=userns` (remapping); `TAKO_VPS_GVISOR=off` skips gVisor.
 4. Fence check: `docker run --rm --network host --userns host --cap-drop ALL --cap-add NET_ADMIN --read-only
-   --security-opt no-new-privileges --entrypoint /usr/local/bin/omb-host-fence <image> --check` (reads netfilter only).
-   `DUSK_VPS_BOX=strict` forces strict.
+   --security-opt no-new-privileges --entrypoint /usr/local/bin/tako-host-fence <image> --check` (reads netfilter only).
+   `TAKO_VPS_BOX=strict` forces strict.
 5. Free:
 
 ```sh
@@ -106,11 +106,11 @@ docker run -d --name <name> --hostname bot \
   --cap-drop ALL --cap-add AUDIT_WRITE --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add FSETID \
   --cap-add KILL --cap-add NET_BIND_SERVICE --cap-add SETGID --cap-add SETUID --cap-add SYS_CHROOT \
   --ipc private --cgroupns private --memory 1536m --memory-swap 1536m --cpu-shares 256 --oom-score-adj 500 \
-  --cpus 2 --pids-limit 4096 --shm-size 512m --restart no -e DUSK_MODE=free -e VNC_PW=<random> <image id>
+  --cpus 2 --pids-limit 4096 --shm-size 512m --restart no -e TAKO_MODE=free -e VNC_PW=<random> <image id>
 ```
 
    Strict instead: `--read-only`, `--cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID` only,
-   `--security-opt no-new-privileges`, `-e DUSK_MODE=strict`, and `-e DUSK_BLOCK_EXTRA=<host addresses>` read with a
+   `--security-opt no-new-privileges`, `-e TAKO_MODE=strict`, and `-e TAKO_BLOCK_EXTRA=<host addresses>` read with a
    one-shot `ip -o addr show scope global` probe in the host's network namespace.
 
 The status check (`apps/server/vps-computer.ts`) refuses a container whose flags, mounts, network, labels or image differ
@@ -120,8 +120,8 @@ the bot's own screen (`apps/server/computers/virtual/virtual-screen.ts`), small 
 `docker volume rm <name>-home` when the bot's files should go too.
 
 The Local VM (`apps/server/container-computer.ts`) starts the same image with Docker, Podman or Apple `container` on the
-person's own computer: `DUSK_MODE=free` with only `SETUID` and `SETGID`, the viewer on a loopback port, and a folder of
-the person's computer at `/home/cua/workspace`, where `omb-session` keeps Chromium's profile and `~/.local`.
+person's own computer: `TAKO_MODE=free` with only `SETUID` and `SETGID`, the viewer on a loopback port, and a folder of
+the person's computer at `/home/cua/workspace`, where `tako-session` keeps Chromium's profile and `~/.local`.
 
 ## Host setup the box expects
 
@@ -153,15 +153,15 @@ restart Docker (it creates the `dockremap` user; images are pulled again into a 
 **3. The network fence.** Install `host-fence.sh` and its unit so it is applied at every boot after Docker:
 
 ```sh
-install -m 0755 deploy/bot-desktop/host-fence.sh /usr/local/sbin/omb-host-fence
-install -m 0644 deploy/bot-desktop/omb-box-fence.service /etc/systemd/system/omb-box-fence.service
-systemctl daemon-reload && systemctl enable --now omb-box-fence.service
-/usr/local/sbin/omb-host-fence --check && echo fenced
+install -m 0755 deploy/bot-desktop/host-fence.sh /usr/local/sbin/tako-host-fence
+install -m 0644 deploy/bot-desktop/tako-box-fence.service /etc/systemd/system/tako-box-fence.service
+systemctl daemon-reload && systemctl enable --now tako-box-fence.service
+/usr/local/sbin/tako-host-fence --check && echo fenced
 ```
 
-It adds chains `OMB-BOX-IN` (from `INPUT -i omb-desk0`: only replies to connections the host opened, and TCP to the host's egress proxy port, `DUSK_EGRESS_PORT`, 3129 by default) and `OMB-BOX-FWD`
-(from `DOCKER-USER -i omb-desk0`: drop box-to-box and every private, loopback, CGNAT, link-local and reserved range,
-then the internet), and drops all IPv6 from `omb-desk0`. It uses the host's `iptables` (nft on Ubuntu 24.04).
+It adds chains `TAKO-BOX-IN` (from `INPUT -i tako-desk0`: only replies to connections the host opened, and TCP to the host's egress proxy port, `TAKO_EGRESS_PORT`, 3129 by default) and `TAKO-BOX-FWD`
+(from `DOCKER-USER -i tako-desk0`: drop box-to-box and every private, loopback, CGNAT, link-local and reserved range,
+then the internet), and drops all IPv6 from `tako-desk0`. It uses the host's `iptables` (nft on Ubuntu 24.04).
 `--remove` takes it away. The fence never comes down on its own.
 
 **4. Nothing else.** No published ports and no firewall openings: SSH stays the only way in.

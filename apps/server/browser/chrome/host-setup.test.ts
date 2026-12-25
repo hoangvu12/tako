@@ -15,8 +15,8 @@ afterAll(async () => { for (const folder of folders) await removeTempDir(folder)
 
 describe("host setup", () => {
   it("pins the AppArmor exemption to one root-owned executable", () => {
-    const profile = appArmorProfile("/opt/dusk-bot/resources/chrome/chrome");
-    expect(profile).toContain('profile duskbot-chrome "/opt/dusk-bot/resources/chrome/chrome" flags=(unconfined)');
+    const profile = appArmorProfile("/opt/tako/resources/chrome/chrome");
+    expect(profile).toContain('profile tako-chrome "/opt/tako/resources/chrome/chrome" flags=(unconfined)');
     expect(profile).toContain("userns,");
     for (const path of ["/opt/**/chrome", "/home/a/chrome", "relative/chrome", "/opt/a\nb/chrome", "/opt/a\tb/chrome", "/opt/a\u2028b/chrome", "/opt/a\0b/chrome", '/opt/a"b/chrome', "/opt/a\\b/chrome"]) expect(() => appArmorProfile(path)).toThrow();
   });
@@ -28,11 +28,11 @@ describe("host setup", () => {
     expect(diagnosis?.message).toMatch(/tako browser setup/);
     expect(await diagnoseLaunchFailure({ executable: "/opt/chrome", output: "something else", platform: "darwin" })).toBeNull();
     expect(sandboxDisabled({})).toBe(false);
-    expect(sandboxDisabled({ DUSK_BROWSER_SANDBOX: "0" })).toBe(true);
+    expect(sandboxDisabled({ TAKO_BROWSER_SANDBOX: "0" })).toBe(true);
   });
 
   it.skipIf(process.platform === "win32")("asks the browser's own loader which libraries are missing, in the environment the browser launched with", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-host-setup-test-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-host-setup-test-"));
     folders.push(dir);
     const chrome = join(dir, "chrome");
     writeFileSync(chrome, `#!/bin/sh\nprintf '%s' "$HOME" > '${dir}/home'\necho "chrome: error while loading shared libraries: libnss3.so: cannot open shared object file" >&2\nexit 127\n`, { mode: 0o755 });
@@ -111,8 +111,8 @@ describe("browser setup", () => {
 
 describe("commands printed for sudo", () => {
   it("name node and the CLI by path, since sudo's PATH has no ~/.local/bin tako", () => {
-    expect(sudoCommand("browser install --with-deps", "/usr/bin/node", "/home/maus/.local/bin/tako")).toBe("sudo /usr/bin/node /home/maus/.local/bin/tako browser install --with-deps");
-    expect(sudoCommand("browser setup", "/home/maus/.nvm/versions/node/v22.1.0/bin/node", "/home/maus/my tools/duskbot")).toBe("sudo /home/maus/.nvm/versions/node/v22.1.0/bin/node '/home/maus/my tools/duskbot' browser setup");
+    expect(sudoCommand("browser install --with-deps", "/usr/bin/node", "/home/milo/.local/bin/tako")).toBe("sudo /usr/bin/node /home/milo/.local/bin/tako browser install --with-deps");
+    expect(sudoCommand("browser setup", "/home/milo/.nvm/versions/node/v22.1.0/bin/node", "/home/milo/my tools/tako")).toBe("sudo /home/milo/.nvm/versions/node/v22.1.0/bin/node '/home/milo/my tools/tako' browser setup");
     expect(sudoCommand("browser setup", "/usr/bin/node", "")).toBe("sudo tako browser setup");
   });
 });

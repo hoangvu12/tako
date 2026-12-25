@@ -17,7 +17,7 @@ const FAILS = {
 } as const;
 
 describe.skipIf(process.platform === "win32")("a pull request read again", () => {
-  const bin = mkdtempSync(join(tmpdir(), "dusk-gh-"));
+  const bin = mkdtempSync(join(tmpdir(), "tako-gh-"));
   const github = (mode: "answers" | keyof typeof FAILS) => writeFileSync(join(bin, "answer.json"), JSON.stringify(mode === "answers" ? { output: JSON.stringify(PULL) } : { words: FAILS[mode][0], exit: FAILS[mode][1] }));
   const pass = (minutes: number) => vi.setSystemTime(Date.now() + minutes * MINUTES);
 
@@ -28,7 +28,7 @@ if (words) { console.error(words); process.exit(exit); }
 console.log(process.argv[2] === "api" ? "mara-k" : output);
 `);
     chmodSync(join(bin, "gh"), 0o755);
-    vi.stubEnv("DUSK_EXTRA_PATH", bin);
+    vi.stubEnv("TAKO_EXTRA_PATH", bin);
     vi.useFakeTimers({ toFake: ["Date"] });
   });
   afterAll(async () => {

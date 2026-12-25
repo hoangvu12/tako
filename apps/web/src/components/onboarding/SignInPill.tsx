@@ -45,7 +45,7 @@ export function useConnectFlow() {
       return (instances ?? []) as unknown as ConnectInstance[];
     },
     open: openSignInPage,
-    ...(window.duskDesktop?.authRelay ? { relay: window.duskDesktop.authRelay } : {}),
+    ...(window.takoDesktop?.authRelay ? { relay: window.takoDesktop.authRelay } : {}),
     trail: (ev, fields) => trail(ev, fields),
     waking: () => cloudAsleep() || cloudWaking(),
   }), [dispatch, request, elsewhere]);

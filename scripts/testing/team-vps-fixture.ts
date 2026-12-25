@@ -8,7 +8,7 @@ import { fakeVnc } from "./fake-vnc.ts";
 import { FAKE_SSH_RUNS_DOCKER_ON_BOX } from "./fake-ssh-box.ts";
 
 export async function createTeamVpsFixture(options: { frames?: boolean; missingInitially?: boolean; hold?: string; screens?: boolean; holdScreenshots?: boolean } = {}) {
-  const directory = mkdtempSync(join(tmpdir(), "dusk-team-vps-fixture-"));
+  const directory = mkdtempSync(join(tmpdir(), "tako-team-vps-fixture-"));
   const binDir = join(directory, "bin");
   const records = join(directory, "computers");
   const screenRecords = join(directory, "screens");
@@ -75,9 +75,9 @@ else if (['start','stop','rm'].includes(args[0])) {
   if(args[0]==='rm')fs.unlinkSync(path.join(records,row.Id+'.json'));
   else {row.State={Running:args[0]==='start',Status:args[0]==='start'?'running':'exited'};save(row);}out='';
 } else if (args[0] === 'exec') {
-  const controller=args.indexOf('/usr/local/bin/omb-screen');
+  const controller=args.indexOf('/usr/local/bin/tako-screen');
   if(controller>=0) {
-    if(!${JSON.stringify(options.screens === true)}){process.stderr.write('omb-screen: no such file');process.exit(127);}
+    if(!${JSON.stringify(options.screens === true)}){process.stderr.write('tako-screen: no such file');process.exit(127);}
     const action=args[controller+1], display=Number(args[controller+2]), botHash=args[controller+3], generation=args[controller+4];
     const file=path.join(screens,display+'.json');
     const current=()=>fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;

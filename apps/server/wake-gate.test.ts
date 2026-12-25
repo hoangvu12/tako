@@ -59,7 +59,7 @@ describe("the wake gate", () => {
 
 describe("routines due while the computer slept", () => {
   it("wait until the network is back after a wake, then each runs once", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-wake-gate-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-wake-gate-"));
     dirs.push(dir);
     const start = Date.parse("2026-09-13T08:00:00Z");
     let now = start;
@@ -73,7 +73,7 @@ describe("routines due while the computer slept", () => {
       startTurn: async (_botId, threadId) => { started.push(threadId); },
       heldAfterWake: () => gate.held(),
     });
-    manager.create({ name: "Hourly digest", prompt: "Summarise", botId: "maus-1", schedule: { type: "interval", everyMinutes: 60, anchorAt: start + 60_000 } });
+    manager.create({ name: "Hourly digest", prompt: "Summarise", botId: "milo-1", schedule: { type: "interval", everyMinutes: 60, anchorAt: start + 60_000 } });
 
     gate.note("suspend");
     now = start + 5 * 60 * 60_000;

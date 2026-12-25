@@ -30,7 +30,7 @@ afterEach(async () => {
   host.remove();
   vi.clearAllMocks();
   await loadLocale("en");
-  delete window.duskDesktop;
+  delete window.takoDesktop;
 });
 
 function search(value: string): string[] {
@@ -61,7 +61,7 @@ describe("Command palette and Settings", () => {
 
   it("finds pointing only where the app can point at the screen", () => {
     expect(search("screen").some((row) => row.startsWith("Point and ask"))).toBe(false);
-    window.duskDesktop = { point: {} } as typeof window.duskDesktop;
+    window.takoDesktop = { point: {} } as typeof window.takoDesktop;
     expect(search("screen").some((row) => row.startsWith("Point and ask"))).toBe(true);
   });
 

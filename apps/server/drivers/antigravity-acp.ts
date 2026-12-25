@@ -101,7 +101,7 @@ function isRemovedAntigravityEnvKey(key: string): boolean {
     || REMOVED_ENVIRONMENT_PREFIXES.some((prefix) => upper.startsWith(prefix));
 }
 
-const BROWSER_MARKER = "__DUSK_ANTIGRAVITY_AUTH_URL__";
+const BROWSER_MARKER = "__TAKO_ANTIGRAVITY_AUTH_URL__";
 const browserHelperSource =
   `process.stderr.on("error",()=>process.exit(0)).write(` +
   `"${BROWSER_MARKER}"+JSON.stringify(process.argv[1])+"\\n",` +
@@ -118,7 +118,7 @@ export function takeLines(buffer: string): { lines: string[]; rest: string } {
 }
 
 // Antigravity CLI 1.5+ enables its built-in skills and customizations by default (`--include-default-customizations=true`),
-// injecting Antigravity-specific workflows and prompts into dusk bot sessions unless explicitly disabled.
+// injecting Antigravity-specific workflows and prompts into Tako sessions unless explicitly disabled.
 export function antigravityAcpArgs(profileDirectory: string): string[] {
   return [
     "acp",
@@ -257,7 +257,7 @@ export async function prepareAntigravityProfile(input: {
     PYTHONUNBUFFERED: "1",
     ELECTRON_RUN_AS_NODE: "1",
   });
-  // On Windows the runtime unpacks 0.34-1.26 GB into TEMP per launch: one dusk bot folder per instance,
+  // On Windows the runtime unpacks 0.34-1.26 GB into TEMP per launch: one Tako folder per instance,
   // stable so the pooled spawn contract (which hashes this env) holds.
   let tempDirectory: string | undefined;
   if (platform === "win32") {
@@ -482,7 +482,7 @@ export class AntigravityAcpClient {
     };
     const initialized = await this.request("initialize", {
       protocolVersion: 1,
-      clientInfo: { name: "duskbot", version: "0.0.0" },
+      clientInfo: { name: "tako", version: "0.0.0" },
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
     }, Math.min(windowMs, Math.max(0, deadline - Date.now())), expired);
     this.initializationComplete = true;
@@ -650,7 +650,7 @@ export function isValidAntigravityInitializeResult(
 }
 
 export async function validateAntigravityRuntime(runtime: AntigravityRuntime, expectedVersion: string): Promise<void> {
-  const profileDirectory = await mkdtemp(join(tmpdir(), "dusk-antigravity-verify-"));
+  const profileDirectory = await mkdtemp(join(tmpdir(), "tako-antigravity-verify-"));
   let client: AntigravityAcpClient | undefined;
   let tempDirectory: string | undefined;
   let failed = false;

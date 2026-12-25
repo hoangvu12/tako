@@ -10,7 +10,7 @@ const fixture = (name: string): any => JSON.parse(readFileSync(join(FIXTURES, na
 let home: string;
 
 async function installation(options: { servers?: Record<string, unknown> } = {}) {
-  home = mkdtempSync(join(tmpdir(), "dusk-package-import-"));
+  home = mkdtempSync(join(tmpdir(), "tako-package-import-"));
   vi.resetModules();
   vi.stubEnv("HOME", home);
   vi.stubEnv("USERPROFILE", home);
@@ -107,7 +107,7 @@ describe("importing a whole team", () => {
     expect(app.events.filter((kind) => kind === "bot")).toHaveLength(3);
   });
 
-  it("brings a new install's chrome Dusk back in chrome from its own export", async () => {
+  it("brings a new install's chrome Tako back in chrome from its own export", async () => {
     const app = await installation();
     app.store.seedIfEmpty();
     const { createBotPackageExport } = await import("./package-export.ts");

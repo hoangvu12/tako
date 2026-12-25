@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { openSse, type SseRecorder } from "./testing/sse.ts";
 import { withoutTurnClock } from "./testing/turn-clock-text.ts";
@@ -49,7 +49,7 @@ describe.skipIf(process.platform === "win32")("direct final-screen settlement", 
   };
 
   beforeEach(async () => {
-    fixture = mkdtempSync(join(tmpdir(), "dusk-screen-settle-"));
+    fixture = mkdtempSync(join(tmpdir(), "tako-screen-settle-"));
     evidence = [];
     const browser = join(fixture, "agent-browser");
     // The harness takes every picture over the engine's loopback relay

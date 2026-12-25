@@ -8,12 +8,12 @@ const html = (url) => decodeURIComponent(url.slice("data:text/html;charset=utf-8
 
 test("server fails: the page says so in plain words with Try again and a way to report it", () => {
   for (const reason of Object.keys(SERVER_FAILURES)) {
-    const page = html(buildErrorPage({ reason, logDir: "/Users/me/Library/Logs/dusk bot" }));
+    const page = html(buildErrorPage({ reason, logDir: "/Users/me/Library/Logs/Tako" }));
     assert.match(page, /<h1>Tako couldn't start<\/h1>/);
     assert.ok(page.includes(SERVER_FAILURES[reason].replace(/'/g, "&#39;")), reason);
     assert.ok(page.includes(`<a href="${SERVER_PAGE_ACTIONS.retry}">Try again</a>`));
     assert.ok(page.includes(`<a href="${SERVER_PAGE_ACTIONS.report}">Report the problem</a>`));
-    assert.ok(page.includes(join("/Users/me/Library/Logs/dusk bot", "server.log")));
+    assert.ok(page.includes(join("/Users/me/Library/Logs/Tako", "server.log")));
     assert.doesNotMatch(page, /health checks|8799|—/, "no internals, no em dash");
   }
 });

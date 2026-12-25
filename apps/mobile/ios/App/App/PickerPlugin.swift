@@ -35,7 +35,7 @@ struct PickOutcome {
 /// which the page reads back through the web view's file scheme.
 enum PickedFiles {
     static func makeTempFolder() -> URL? {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dusk-picks", isDirectory: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tako-picks", isDirectory: true)
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         do { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) } catch { return nil }
         return dir
@@ -177,7 +177,7 @@ final class PastingTextView: UITextView {
 @objc(PickerPlugin)
 public class PickerPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate {
     public let identifier = "PickerPlugin"
-    public let jsName = "DuskPicker"
+    public let jsName = "TakoPicker"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "photos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "files", returnType: CAPPluginReturnPromise),
@@ -207,7 +207,7 @@ public class PickerPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate
     }
 
     private func glassPlugin() -> GlassChromePlugin? {
-        (bridge?.plugin(withName: "DuskGlass") ?? bridge?.plugin(withName: "GlassChromePlugin")) as? GlassChromePlugin
+        (bridge?.plugin(withName: "TakoGlass") ?? bridge?.plugin(withName: "GlassChromePlugin")) as? GlassChromePlugin
     }
 
     private func makeMorphContext(for presenter: UIViewController, sourceObject: JSObject?) -> MediaPickerMorphContext? {

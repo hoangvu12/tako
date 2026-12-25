@@ -3,7 +3,7 @@ import { USAGE_LIMIT } from "./retry.ts";
 import { CODEX_USAGE_LIMIT_REACHED } from "../../../packages/shared/codex-usage-limit.ts";
 import { failureCode, failureOf, policyRefusalCode, rpcFailureCode } from "../../../packages/shared/usage-signals.ts";
 
-/** How a Codex turn reaches OpenAI: dusk bot's ChatGPT plan, Codex's own sign-in, or any other provider. */
+/** How a Codex turn reaches OpenAI: Tako's ChatGPT plan, Codex's own sign-in, or any other provider. */
 export type CodexRoute = "plan" | "own" | "other";
 
 // codex-cli 0.160.1 holding no login sends no Authorization header and gets this 401.
@@ -13,7 +13,7 @@ export function codexNotSignedIn(): string {
   return "Codex isn't signed in on this computer. Sign in to Codex in Settings → Models → ChatGPT.";
 }
 
-/** Codex's own words name ChatGPT's plans ("Upgrade to Pro"), which read as Dusk's. codex-cli 0.160.1 ends them
+/** Codex's own words name ChatGPT's plans ("Upgrade to Pro"), which read as Tako's. codex-cli 0.160.1 ends them
  * with "Try again at 5:23 PM." or "…or try again at Oct 17th, 2026 5:23 PM.", in its local time. */
 export function codexLimitMessage(said: string, timeZone = hostTimeZone()): string {
   const resets = /\btry again at ([^.]+)/i.exec(said)?.[1]?.trim();
@@ -64,7 +64,7 @@ export function codexLimitFacts(raw: string, route: CodexRoute, codexErrorInfo?:
 // "The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account."
 const ACCOUNT_MODEL_REFUSED = /model is not supported when using Codex with a ChatGPT account/i;
 
-/** A ChatGPT sign-in, dusk bot's ChatGPT plan or Codex's own, refused because its account can't use the selected model. */
+/** A ChatGPT sign-in, Tako's ChatGPT plan or Codex's own, refused because its account can't use the selected model. */
 export function codexAccountRefusedModel(value: string, route: CodexRoute): boolean {
   return route !== "other" && ACCOUNT_MODEL_REFUSED.test(value);
 }

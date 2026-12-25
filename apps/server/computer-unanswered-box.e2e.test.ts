@@ -11,7 +11,7 @@ import { launchRestartableServer, type RestartableServer } from "./testing/resta
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const BOX_KEY = `-----BEGIN OPENSSH PRIVATE KEY-----\n${randomBytes(48).toString("base64")}\n-----END OPENSSH PRIVATE KEY-----`;
 const BOX = "10.0.0.9";
-const envBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const envBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 let server: RestartableServer;
 let directory: string;
@@ -64,7 +64,7 @@ async function autoBotOnTheBox(name: string) {
 
 describe.skipIf(process.platform === "win32")("an Auto bot whose SSH computer doesn't answer", () => {
   beforeAll(async () => {
-    directory = mkdtempSync(join(tmpdir(), "dusk-unanswered-box-"));
+    directory = mkdtempSync(join(tmpdir(), "tako-unanswered-box-"));
     const bin = join(directory, "bin");
     mkdirSync(bin);
     sshLog = join(directory, "ssh.jsonl");
@@ -88,7 +88,7 @@ describe.skipIf(process.platform === "win32")("an Auto bot whose SSH computer do
   process.stderr.write('ssh: connect to host ${BOX} port 22: Connection refused');
   process.exit(255);
   `, { mode: 0o700 });
-    process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+    process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
     server = await launchRestartableServer({ pathFirst: bin, instances: { claude: {
       driver: "claudeAgent", config: { cli: join(ROOT, "apps/server/testing/fake-claude-cli.ts") },
       environment: { FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_TOOL_RESULTS: resultsFile },
@@ -101,8 +101,8 @@ describe.skipIf(process.platform === "win32")("an Auto bot whose SSH computer do
   afterAll(async () => {
     await server?.close();
     if (directory) rmSync(directory, { recursive: true, force: true });
-    if (envBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-    else process.env.DUSK_VERIFY_HOME_OUTSIDE = envBefore;
+    if (envBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+    else process.env.TAKO_VERIFY_HOME_OUTSIDE = envBefore;
   }, 60_000);
 
   it("offers a fresh server's scheduled run the computer's tools without contacting the box", async () => {

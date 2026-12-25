@@ -14,7 +14,7 @@ import {
 
 const scratch: string[] = [];
 afterEach(() => { for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true }); });
-const temp = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-agy-signin-")); scratch.push(dir); return dir; };
+const temp = () => { const dir = mkdtempSync(join(tmpdir(), "tako-agy-signin-")); scratch.push(dir); return dir; };
 const token = (refresh: string | null, access = "a") => JSON.stringify({ token: { access_token: access, ...(refresh ? { refresh_token: refresh } : {}), expiry: "2099-01-01T00:00:00Z" }, id_token_email: "x@example.test" });
 const paths = (dir: string) => { mkdirSync(dir, { recursive: true }); return { tokenPath: join(dir, "antigravity-oauth-token"), legacyTokenPath: join(dir, "acp_token.json") }; };
 
@@ -104,8 +104,8 @@ describe("every install type keeps its sign-in in the profile it renews", () => 
   const types: Array<{ name: string; platform: NodeJS.Platform; baseEnv: NodeJS.ProcessEnv }> = [
     { name: "desktop on macOS or Linux", platform: "darwin", baseEnv: { PATH: process.env.PATH, HOME: "/Users/someone" } },
     { name: "desktop on Windows", platform: "win32", baseEnv: { PATH: process.env.PATH, USERPROFILE: "C:\\Users\\someone" } },
-    { name: "dusk cloud (HOME=/data)", platform: "linux", baseEnv: { PATH: process.env.PATH, HOME: "/data" } },
-    { name: "own server under a service user over ssh", platform: "linux", baseEnv: { PATH: process.env.PATH, HOME: "/home/dusk", SSH_CONNECTION: "10.0.0.2 5 10.0.0.1 22" } },
+    { name: "tako cloud (HOME=/data)", platform: "linux", baseEnv: { PATH: process.env.PATH, HOME: "/data" } },
+    { name: "own server under a service user over ssh", platform: "linux", baseEnv: { PATH: process.env.PATH, HOME: "/home/tako", SSH_CONNECTION: "10.0.0.2 5 10.0.0.1 22" } },
     { name: "own server under systemd with no HOME", platform: "linux", baseEnv: { PATH: process.env.PATH } },
   ];
   it.each(types)("$name: file storage inside the data folder, never the keyring or HOME", async ({ platform, baseEnv }) => {

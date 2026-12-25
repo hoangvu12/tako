@@ -18,7 +18,7 @@ function harness({ taken = false, ...options } = {}) {
     return proc;
   };
   const child = createDevServerChild({
-    fork, entry: "/repo/server/dev-server.ts", env: { DUSK_PORT: "8871" }, port: 8871,
+    fork, entry: "/repo/server/dev-server.ts", env: { TAKO_PORT: "8871" }, port: 8871,
     connectToApp: (proc) => proc.postMessage("the app's keys"), taken: async () => taken, restartDelayMs: 1, ...options,
   });
   return { child, forked };
@@ -26,8 +26,8 @@ function harness({ taken = false, ...options } = {}) {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 test("only in a source checkout that asked for it", () => {
-  assert.equal(devOwnServerWanted({ DUSK_DEV_OWN_SERVER: "1" }, false), true);
-  assert.equal(devOwnServerWanted({ DUSK_DEV_OWN_SERVER: "1" }, true), false);
+  assert.equal(devOwnServerWanted({ TAKO_DEV_OWN_SERVER: "1" }, false), true);
+  assert.equal(devOwnServerWanted({ TAKO_DEV_OWN_SERVER: "1" }, true), false);
   assert.equal(devOwnServerWanted({}, false), false);
 });
 

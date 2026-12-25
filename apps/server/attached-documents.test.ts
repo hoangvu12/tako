@@ -9,7 +9,7 @@ import { documentText } from "./document-text.ts";
 import { pdfFixture } from "./testing/pdf-fixture.ts";
 import { buildZip } from "./testing/zip-fixture.ts";
 
-const home = mkdtempSync(join(tmpdir(), "dusk-attached-documents-"));
+const home = mkdtempSync(join(tmpdir(), "tako-attached-documents-"));
 const attachmentsDir = join(home, "attachments");
 const cacheDir = join(home, "attachment-text");
 mkdirSync(attachmentsDir);

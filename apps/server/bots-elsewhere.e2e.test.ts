@@ -35,7 +35,7 @@ async function whileOffline(server: LinkedServer, check: () => Promise<void>): P
 }
 
 beforeAll(async () => {
-  gates = mkdtempSync(join(tmpdir(), "dusk-bots-elsewhere-"));
+  gates = mkdtempSync(join(tmpdir(), "takos-elsewhere-"));
   gate = join(gates, "finish");
   writeFileSync(gate, "");
   linked = await launchLinkedServers(["home-a", "laptop-c"], { env: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate } });
@@ -139,8 +139,8 @@ describe.each([
     rmSync(gate, { force: true });
     try {
       await api(here(), "POST", `bots/${own().id}/messages`, { text: "Look it up", threadId: own().threadId });
-      const token = await vi.waitFor(() => agentsEnv(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN!, POLL);
-      const found = await api(here(), "POST", "internal/dusk-action", { action: "search", input: { q: "walrus" } }, token);
+      const token = await vi.waitFor(() => agentsEnv(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN!, POLL);
+      const found = await api(here(), "POST", "internal/tako-action", { action: "search", input: { q: "walrus" } }, token);
       expect(found.text).toContain(bot().threadId);
     } finally {
       writeFileSync(gate, "");

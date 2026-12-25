@@ -15,7 +15,7 @@ export type WorkspacePlace = ReturnType<typeof useWorkspacePlace>;
  * here.
  */
 export function useWorkspacePlace() {
-  const bridge = window.duskDesktop?.workspaces;
+  const bridge = window.takoDesktop?.workspaces;
   const [current, setCurrent] = useState<{ local: boolean; name: string; origin?: string; color?: string } | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");

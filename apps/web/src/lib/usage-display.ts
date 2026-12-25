@@ -4,7 +4,7 @@ import { savedHereIfAllowed } from "@/lib/saved";
 /** How a usage figure reads: the share already spent, or the share still available. */
 export type UsageDisplay = "used" | "left";
 
-export const USAGE_DISPLAY_KEY = "dusk-usage-display";
+export const USAGE_DISPLAY_KEY = "tako-usage-display";
 
 let sessionChoice: UsageDisplay | undefined;
 const listeners = new Set<() => void>();

@@ -16,7 +16,7 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 const fixture = (name: string) => readFileSync(join(import.meta.dirname, "fixtures", name));
 const PNG = encodePng(2, 1, Buffer.alloc(8, 200));
 
-function harness(answers: Record<string, Partial<Answer>>, dir = mkdtempSync(join(tmpdir(), "dusk-link-preview-"))) {
+function harness(answers: Record<string, Partial<Answer>>, dir = mkdtempSync(join(tmpdir(), "tako-link-preview-"))) {
   dirs.push(dir);
   const asked: string[] = [];
   let clock = 1_000_000;
@@ -135,7 +135,7 @@ describe("link previews", () => {
     const { previews, asked } = harness({
       [`https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=en&token=${syndicationToken(id)}`]: { type: "application/json", body: fixture("tweet.json") },
     });
-    expect(await previews.get(`https://x.com/duskbot/status/${id}`)).toMatchObject({ title: "dusk bot (@duskbot)", siteName: "X", video: true });
+    expect(await previews.get(`https://x.com/tako/status/${id}`)).toMatchObject({ title: "Tako (@tako)", siteName: "X", video: true });
     expect(asked.some((href) => href.startsWith("https://x.com/"))).toBe(false);
   });
 
@@ -146,7 +146,7 @@ describe("link previews", () => {
       return { status: 200, location: null, type: "text/html", body: fixture("article.html"), truncated: false };
     };
     const resolve = async (_host: string): Promise<LookupAddress[]> => [{ address: "93.184.215.14", family: 4 }];
-    const dir = mkdtempSync(join(tmpdir(), "dusk-link-preview-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-link-preview-"));
     dirs.push(dir);
     const previews = createLinkPreviews({ dir, net: { resolve, request }, now: () => 1_000_000 });
     const builds = Array.from({ length: 12 }, (_, n) => previews.get(`https://many.example/${n}`));

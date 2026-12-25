@@ -175,7 +175,7 @@ describe("runtime store", () => {
 
   // a home with 40 bots and a month of delegated work: the start's read of the open roots sorts more than the page cache
   it.skipIf(process.platform === "win32")("reads and ends work on a big store when no temp file can be written, as on a home whose root disk is full", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-runtime-big-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-runtime-big-"));
     try {
       const path = join(dir, "runtime.db"), store = openRuntimeStore(path), long = "brief ".repeat(900);
       for (let bot = 0; bot < 40; bot++) for (let n = 0; n < 20; n++) {
@@ -277,7 +277,7 @@ describe("runtime store: a root's cards and continuation", () => {
 
 describe("a full disk in a transaction", () => {
   it("makes room before it starts and never runs the work twice, so counters inside it are not counted again", async () => {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-runtime-room-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-runtime-room-"));
     let free = 500 * 1024 * 1024, clock = 0;
     configureDiskRoom({ dataDir, reserveBytes: 8 * 1024 * 1024, space: () => ({ totalBytes: 1024 ** 3, freeBytes: free }), now: () => (clock += 1000) });
     try {

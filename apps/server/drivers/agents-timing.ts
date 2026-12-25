@@ -1,4 +1,4 @@
-// dusk bot's own timing of each agents tool call, sent to the harness before the call's answer goes back to the engine, so the
+// Tako's own timing of each agents tool call, sent to the harness before the call's answer goes back to the engine, so the
 // receipt is in the turn before the engine can end it and the trace shows the server's measure on every engine. A lost
 // receipt costs only the timing, never the call.
 import { toolDetail, toolErrorLine } from "../usage-trace/detail.ts";

@@ -49,7 +49,7 @@ export const MINT_RETRY_MS = [1_500, 4_000] as const;
 export type NoRoute = "server" | "computer";
 
 export function noRouteFix(): NoRoute {
-  return typeof window === "undefined" || !window.duskDesktop || desktopShowsOtherServer() ? "server" : "computer";
+  return typeof window === "undefined" || !window.takoDesktop || desktopShowsOtherServer() ? "server" : "computer";
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -422,11 +422,11 @@ export function MobilePairingCard({ direct, thisComputer }: {
     [data-reduced-motion="true"] .phone-link-wait { animation-play-state: paused; }
     .phone-wipe { display: grid; }
     .phone-wipe[data-wiping] { overflow: clip; }
-    .phone-wipe-layer { position: relative; z-index: 0; grid-area: 1 / 1; min-width: 0; animation-duration: ${WIPE_MS}ms; animation-timing-function: var(--dusk-ease-out); }
+    .phone-wipe-layer { position: relative; z-index: 0; grid-area: 1 / 1; min-width: 0; animation-duration: ${WIPE_MS}ms; animation-timing-function: var(--tako-ease-out); }
     .phone-wipe-layer[data-wipe-out] { pointer-events: none; animation-fill-mode: forwards; }
     .phone-wipe-layer[data-wipe] { animation-duration: 150ms; }
-    .phone-wipe-layer[data-wipe]:not([data-wipe-out]) { z-index: 1; animation-name: dusk-fade-in; }
-    .phone-wipe-layer[data-wipe-out] { animation-name: dusk-fade-out; }
+    .phone-wipe-layer[data-wipe]:not([data-wipe-out]) { z-index: 1; animation-name: tako-fade-in; }
+    .phone-wipe-layer[data-wipe-out] { animation-name: tako-fade-out; }
   `}</style>
   );
   const directView = () => {

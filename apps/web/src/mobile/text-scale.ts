@@ -11,7 +11,7 @@ export const TEXT_SCALE_MAX = 1.35;
 export type TextSize = "system" | "small" | "default" | "large" | "larger";
 export const TEXT_SIZES: readonly TextSize[] = ["system", "small", "default", "large", "larger"];
 const FIXED: Record<Exclude<TextSize, "system">, number> = { small: 0.88, default: 1, large: 1.12, larger: 1.25 };
-const KEY = "dusk.mobile.textSize";
+const KEY = "tako.mobile.textSize";
 const REFERENCE_PX = 100;
 /** iOS hands a web view the new Larger Text size a moment after the app is back in front, so it is read again then. */
 export const RESUME_REMEASURE_MS = 600;
@@ -88,7 +88,7 @@ export function followSystemTextSize(platform: Pick<MobilePlatform, "kind" | "on
     if (percent === applied) return;
     applied = percent;
     zoom(percent);
-    window.dispatchEvent(new Event("dusk:text-scale"));
+    window.dispatchEvent(new Event("tako:text-scale"));
   };
   let settle: ReturnType<typeof setTimeout> | undefined;
   const resumed = () => {

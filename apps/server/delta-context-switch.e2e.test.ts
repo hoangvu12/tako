@@ -292,7 +292,7 @@ it("moves a Codex chat to a new thread with its history when the person clears a
   const next = f.turns().at(-1);
   expect(next.resumedThread).toBeTruthy();
   expect(f.prompt(next)).not.toContain("ORCHID_7Q");
-}, { codex: {}, env: { DUSK_CODEX_WARM: "0" } }), hostTimeout(90_000));
+}, { codex: {}, env: { TAKO_CODEX_WARM: "0" } }), hostTimeout(90_000));
 
 it("keeps today's fresh return on a Claude CLI that cannot refresh a resumed system prompt", () => fixture(async (f) => {
   await warmUp(f);

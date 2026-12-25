@@ -64,7 +64,7 @@ describe("sidebar top row", () => {
   const desktop = () => vi.stubGlobal("window", {
     innerWidth: 1280,
     location: { protocol: "http:", search: "" },
-    duskDesktop: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } },
+    takoDesktop: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } },
   });
   const topRow = (html: string) => {
     const start = html.indexOf("data-sidebar-top-row");

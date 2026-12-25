@@ -41,12 +41,12 @@ async function desktopAndLaptop(desktop: Before, laptop: Before) {
   for (const { settings } of devices) settings.start();
   return devices as [Settings, Settings];
 }
-const skin = ({ settings }: Settings) => settings.ui()["dusk-skin"]!.value;
+const skin = ({ settings }: Settings) => settings.ui()["tako-skin"]!.value;
 
 it("the first time, the later choice is used on both, what only one had reaches the other, and the earlier choice is offered", async () => {
   const [desk, book] = await desktopAndLaptop(
-    { config: { language: "de", profile: { name: "Alex" } }, changedAt: { language: 100, "ui.dusk-skin": 900 }, ui: { "dusk-skin": "midnight" } },
-    { config: { language: "fr", talkingStyle: "casual" }, changedAt: { language: 200, "ui.dusk-skin": 300 }, ui: { "dusk-skin": "linen" }, accounts: { gmail: "work" } },
+    { config: { language: "de", profile: { name: "Alex" } }, changedAt: { language: 100, "ui.tako-skin": 900 }, ui: { "tako-skin": "midnight" } },
+    { config: { language: "fr", talkingStyle: "casual" }, changedAt: { language: 200, "ui.tako-skin": 300 }, ui: { "tako-skin": "linen" }, accounts: { gmail: "work" } },
   );
   await vi.waitFor(() => {
     for (const one of [desk, book]) {
@@ -54,13 +54,13 @@ it("the first time, the later choice is used on both, what only one had reaches 
       expect(skin(one)).toBe("midnight");
       expect(one.settings.kept.list()).toEqual(expect.arrayContaining([
         expect.objectContaining({ name: "language", value: "de", from: "desktop", at: 100 }),
-        expect.objectContaining({ name: "ui.dusk-skin", value: "linen", from: "laptop", at: 300 }),
+        expect.objectContaining({ name: "ui.tako-skin", value: "linen", from: "laptop", at: 300 }),
       ]));
     }
   }, SHOWS);
   const offered = (key: string) => desk.settings.kept.list().find((one) => one.name === key)!.id;
   await desk.settings.kept.use(offered("language"));
-  desk.settings.kept.remove(offered("ui.dusk-skin"));
+  desk.settings.kept.remove(offered("ui.tako-skin"));
   await vi.waitFor(() => {
     for (const one of [desk, book]) expect([one.here.config.language, skin(one), one.settings.kept.list()]).toEqual(["de", "midnight", []]);
   }, SHOWS);

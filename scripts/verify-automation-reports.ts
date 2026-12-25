@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
-import { launchVerificationServer, runControlDusk } from "./control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "./control-tako.ts";
 import { fixtureApi, mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
 import { agentsEnv } from "../apps/server/testing/mounted-mcp.ts";
 
@@ -17,7 +17,7 @@ let ui: MountedPreview | undefined;
 let broker: Socket | undefined;
 const evidence: unknown[] = [];
 const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url }, observe: (call) => { if (call.method !== "GET") evidence.push(call); } });
-const control = (args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+const control = (args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
 const say = (line: Record<string, unknown>) => console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));
 async function until<T>(check: () => T | Promise<T>, timeoutMs = 120_000): Promise<NonNullable<T>> {
   const deadline = Date.now() + timeoutMs;
@@ -52,7 +52,7 @@ try {
     reply("", "run-5"),
     { ...reply("", "later"), repeat: true },
   ] } }));
-  ui = await mountPreview(fixture, { entry: "/scripts/testing/threads-preview.tsx", route: "/__automations.html", title: "Isolated dusk bot Automations", logLevel: "silent" });
+  ui = await mountPreview(fixture, { entry: "/scripts/testing/threads-preview.tsx", route: "/__automations.html", title: "Isolated Tako Automations", logLevel: "silent" });
   say({ ...fixture.info, previewUrl: ui.previewUrl, botId, mainThreadId: main });
 
   await control(["send", "--bot", botId, "--task", main, "--text", "Watch my inbox and tell me when Acme writes."]);
@@ -69,7 +69,7 @@ try {
         const current = (await runsOf())[3];
         if (current?.status !== "running" || !existsSync(fixture.fixtureDumpPath)) return null;
         const launch = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
-        return agentsEnv(launch.mcpConfig?.mcpServers?.agents)?.DUSK_THREAD_ID === current.threadId ? launch.askSocket as string : null;
+        return agentsEnv(launch.mcpConfig?.mcpServers?.agents)?.TAKO_THREAD_ID === current.threadId ? launch.askSocket as string : null;
       });
       broker = connect(started);
       broker.on("error", () => {});

@@ -5,7 +5,7 @@ import { dirname, join, relative } from "node:path";
 import { json } from "node:stream/consumers";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
-import { DEVICE_THREAD_CARD, DUSK_ACTION_CARD } from "../../packages/shared/ask-first.ts";
+import { DEVICE_THREAD_CARD, TAKO_ACTION_CARD } from "../../packages/shared/ask-first.ts";
 import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
 import type { Design, DesignSummary } from "../../packages/shared/design/design.ts";
 import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../packages/shared/design/live.ts";
@@ -99,14 +99,14 @@ function callAs(caller: LinkedServer, to: LinkedServer, route: string, input: un
   return new Promise((resolve, reject) => {
     const sent = request({
       host: to.address, port: linked.linkPort, path: `/link/${route}`, method: "POST", localAddress: caller.address,
-      headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body), "x-dusk-device": caller.id },
+      headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body), "x-tako-device": caller.id },
     }, (answer) => void json(answer).then((said) => resolve({ status: answer.statusCode!, body: said }), reject));
     sent.on("error", reject).end(body);
   });
 }
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["home-a", "laptop-c", "desktop-f"], { scripted: true, wires: true, env: { DUSK_TEST_MOVE_UNANSWERED_MS: "5000" } });
+  linked = await launchLinkedServers(["home-a", "laptop-c", "desktop-f"], { scripted: true, wires: true, env: { TAKO_TEST_MOVE_UNANSWERED_MS: "5000" } });
   [home, laptop, desktop] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   await api(home, "PUT", "/api/home", { home: home.id });
 }, 120_000);
@@ -295,10 +295,10 @@ it("asks the person in the helper's own chat before it deletes a Design on anoth
   await expect.poll(helper, POLL).toBeTruthy();
   const threadId = await helper();
 
-  expect(await answers(home, threadId, DUSK_ACTION_CARD, "deny")).toMatchObject({ title: "Delete a Design", subtitle: '"Old", 1 Screen' });
+  expect(await answers(home, threadId, TAKO_ACTION_CARD, "deny")).toMatchObject({ title: "Delete a Design", subtitle: '"Old", 1 Screen' });
   await expect.poll(async () => (await cards(home, bot.threadId)).length, POLL).toBe(1);
   expect(await listed(laptop, bot)).toHaveLength(1);
-  await answers(home, threadId, DUSK_ACTION_CARD, "allow");
+  await answers(home, threadId, TAKO_ACTION_CARD, "allow");
   await expect.poll(() => listed(laptop, bot), POLL).toEqual([]);
   letGo(home, "dee-tidy");
   const [, denied, deleted] = contentOf(await turnOf(home, bot, "tidy"));

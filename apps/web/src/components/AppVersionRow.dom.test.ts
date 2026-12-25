@@ -88,7 +88,7 @@ it("the sidebar shows no line after the app updated, and marks it seen", async (
 });
 
 it("keeps the linked workspace's own update row, with the app's own beside it", async () => {
-  vi.stubGlobal("duskDesktop", { app: { ownPage: false }, appUpdate: bridge });
+  vi.stubGlobal("takoDesktop", { app: { ownPage: false }, appUpdate: bridge });
   try {
     await act(async () => { root.render(createElement(AppVersionRow, { fallback: createElement("p", { "data-fallback": "" }) })); });
     expect(host.querySelector("[data-fallback]")).not.toBeNull();
@@ -98,7 +98,7 @@ it("keeps the linked workspace's own update row, with the app's own beside it", 
 
 it("an update the app can't install itself offers the download, never the latest version", async () => {
   await mount();
-  await hear({ ...now, available: "0.2.32", manual: { version: "0.2.32", url: "https://dusk.bot/download" } });
+  await hear({ ...now, available: "0.2.32", manual: { version: "0.2.32", url: "https://tako.example/download" } });
   expect(row()?.textContent).toContain("Download 0.2.32");
   expect(row()?.textContent).not.toContain("latest");
   await act(async () => { button()?.click(); });
@@ -121,7 +121,7 @@ it("a dropped download says it is retrying", async () => {
 });
 
 it("on another server's page (a place, or this app as a client of one) the app's own update has its row, beside the server's", async () => {
-  window.duskDesktop = { app: { version: "0.2.26", ownPage: false } } as unknown as typeof window.duskDesktop;
+  window.takoDesktop = { app: { version: "0.2.26", ownPage: false } } as unknown as typeof window.takoDesktop;
   try {
     now = { ready: "0.2.28", available: "0.2.28", progress: 1, mode: "self" };
     await act(async () => { root.render(createElement(AppVersionRow, { bridge, other: true, fallback: createElement("p", { "data-fallback": "" }, "Server 0.2.28") })); });
@@ -131,18 +131,18 @@ it("on another server's page (a place, or this app as a client of one) the app's
     await act(async () => { button()?.click(); });
     expect(bridge.restart).toHaveBeenCalledTimes(1);
   } finally {
-    delete (window as { duskDesktop?: unknown }).duskDesktop;
+    delete (window as { takoDesktop?: unknown }).takoDesktop;
   }
 });
 
 it("finds the app's updater on another server's page, which main hands it to", async () => {
-  window.duskDesktop = { app: { version: "0.2.26", ownPage: false }, appUpdate: bridge } as unknown as typeof window.duskDesktop;
+  window.takoDesktop = { app: { version: "0.2.26", ownPage: false }, appUpdate: bridge } as unknown as typeof window.takoDesktop;
   try {
     now = { ready: "0.2.28", mode: "self" };
     await act(async () => { root.render(createElement(AppVersionRow, { fallback: createElement("p", { "data-fallback": "" }) })); });
     expect(row()?.textContent).toContain("Restart to update");
     expect(row()?.textContent).toContain("Tako app 0.2.26");
   } finally {
-    delete (window as { duskDesktop?: unknown }).duskDesktop;
+    delete (window as { takoDesktop?: unknown }).takoDesktop;
   }
 });

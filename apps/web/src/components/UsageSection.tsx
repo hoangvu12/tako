@@ -111,7 +111,7 @@ export function GroupBars({ groupBy, groups }: { groupBy: UsageGroupBy; groups: 
 function GroupRows({ period, range, groupBy, version, split }: { period: UsagePeriod; range: { from: string; to: string }; groupBy: UsageGroupBy; version: number; split: boolean }) {
   const { value: usage, failed, retry } = useUsageGroups(range, groupBy, version);
   const asking = isAsking(usage);
-  const { shows, places } = useHeldList(`dusk-usage-rows-${groupBy}-${period}`, {
+  const { shows, places } = useHeldList(`tako-usage-rows-${groupBy}-${period}`, {
     known: usage !== null, asking, rows: usage ? topGroups(usage.groups).length : 0, fixedRows: usage && split ? devicesInSplit(usage.devices, usage) : 0,
   });
   if (failed) return <LoadFailedRow text={t("common.loadFailed")} onRetry={retry} />;

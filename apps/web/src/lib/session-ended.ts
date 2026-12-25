@@ -3,7 +3,7 @@ import { readSessionState } from "./session";
 import { savedInWindow } from "@/lib/saved";
 
 export const SESSION_ENDED_REASON = "your session ended. pair this device again to keep using it.";
-const ENDED_KEY = "dusk.session-ended";
+const ENDED_KEY = "tako.session-ended";
 
 let ended = false;
 let checking: Promise<void> | null = null;

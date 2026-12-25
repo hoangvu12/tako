@@ -84,7 +84,7 @@ beforeEach(() => {
   flushBotPatches.mockImplementation(async () => null);
   openExternal.mockClear();
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubGlobal("duskDesktop", { openExternal });
+  vi.stubGlobal("takoDesktop", { openExternal });
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -113,7 +113,7 @@ describe("drawing a widget", () => {
     mount(row(sample("pullRequests")));
     const card = find('[data-widget="w1"]')!;
     expect(card.getAttribute("aria-label")).toBe("Pull requests");
-    expect(card.textContent).toContain("dusk-mobile");
+    expect(card.textContent).toContain("tako-mobile");
     expect(card.textContent).toContain("3 open");
     const rows = all('[role="listitem"] > button');
     expect(rows.map((item) => item.textContent)).toEqual([
@@ -191,7 +191,7 @@ describe("drawing a widget", () => {
     act(() => find<HTMLButtonElement>(`button[title="${t("attach.externalHidden")}"]`)!.click());
     const image = find<HTMLImageElement>("img")!;
     expect(image.getAttribute("src")).toBe("https://example.com/og.png");
-    expect(image.getAttribute("alt")).toBe("Dusk");
+    expect(image.getAttribute("alt")).toBe("Tako");
     expect(image.getAttribute("loading")).toBe("lazy");
     expect(image.getAttribute("referrerpolicy")).toBe("no-referrer");
     expect(Number.parseFloat(image.style.aspectRatio)).toBeCloseTo(16 / 9);

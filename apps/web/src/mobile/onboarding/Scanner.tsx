@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Flashlight, FlashlightOff, Link2, X } from "../../icons";
-import { MausAvatar } from "@/components/Avatar";
+import { TakoAvatar } from "@/components/Avatar";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { t } from "@/lib/i18n";
 import { haptic } from "../haptics";
@@ -139,11 +139,11 @@ export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: 
         ))}
         {!busy && !unavailable && (
           <div aria-hidden className="absolute inset-x-6 top-6 overflow-hidden" style={{ height: frame - 48 }}>
-            <span className="dusk-scanline absolute inset-x-0 top-0 block h-16" style={{ ["--scan-travel" as string]: `${frame - 48 - 64}px`, background: "linear-gradient(180deg, transparent, rgb(255 255 255 / 0.14) 70%, rgb(255 255 255 / 0.55) 100%)", borderRadius: 2 }} />
+            <span className="tako-scanline absolute inset-x-0 top-0 block h-16" style={{ ["--scan-travel" as string]: `${frame - 48 - 64}px`, background: "linear-gradient(180deg, transparent, rgb(255 255 255 / 0.14) 70%, rgb(255 255 255 / 0.55) 100%)", borderRadius: 2 }} />
           </div>
         )}
         <div aria-hidden className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[62%]">
-          <MausAvatar color="blue" size={64} state={busy ? "working" : seen ? "happy" : "curious"} gaze={{ x: 0, y: 1 }} label="" />
+          <TakoAvatar color="blue" size={64} state={busy ? "working" : seen ? "happy" : "curious"} gaze={{ x: 0, y: 1 }} label="" />
         </div>
         {unavailable && (
           <div className="absolute inset-0 flex items-center justify-center px-8 text-center text-[15px] leading-6 text-white/75">{t("mobile.onboarding.noCamera")}</div>

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import type { LiveSettings } from "../../packages/shared/wire.ts";
 import { sealedConfigBody } from "./testing/sealed-config.ts";
 

@@ -12,7 +12,7 @@ const STOP_GUARD = program("stop-guard");
 const AGENT_DESKTOP = program("agent-desktop");
 const canShowAndStopBots = process.platform === "win32" && existsSync(STOP_GUARD) && existsSync(AGENT_DESKTOP);
 
-export const agentDesktopEnv = canShowAndStopBots ? { DUSK_AGENT_DESKTOP_PATH: AGENT_DESKTOP } : {};
+export const agentDesktopEnv = canShowAndStopBots ? { TAKO_AGENT_DESKTOP_PATH: AGENT_DESKTOP } : {};
 
 const CARD_PICTURE = { width: 352, jpegQuality: 70 };
 

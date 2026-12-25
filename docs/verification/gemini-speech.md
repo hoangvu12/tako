@@ -7,7 +7,7 @@ pnpm exec vp test run apps/server/tts/gemini.test.ts scripts/testing/key-readbac
 ```
 
 The server fixture uses `launchVerificationServer`, a temporary home and the
-fake engine. It restarts only that child with `DUSK_GEMINI_TTS_API` pointing to
+fake engine. It restarts only that child with `TAKO_GEMINI_TTS_API` pointing to
 a loopback stand-in. No Google account, real credential or microphone is used.
 
 The checks save and remove the Gemini key through `/api/config`, including

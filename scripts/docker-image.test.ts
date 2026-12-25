@@ -81,21 +81,21 @@ describe("container images", () => {
     // modes are fixed where the files are built, in a stage that is not shipped
     const build = all.find(s => s.name === "build")!.steps.find(step => step.op === "RUN" && step.args.startsWith("pnpm build:server"))!;
     expect(build.args).toMatch(/ && chmod -R go-w dist dist-server skills$/);
-    expect(chain("server").filter(step => step.args.includes("--from=build")).every(step => step.args.startsWith("--from=build --chown=maus:maus "))).toBe(true);
+    expect(chain("server").filter(step => step.args.includes("--from=build")).every(step => step.args.startsWith("--from=build --chown=tako:tako "))).toBe(true);
   });
 
   it("keeps the image's runtime contract", () => {
     const last = (steps: Step[], op: string) => steps.filter(step => step.op === op).at(-1)?.args;
     const server = chain("server");
-    expect(last(server, "USER")).toBe("maus");
+    expect(last(server, "USER")).toBe("tako");
     expect(last(server, "VOLUME")).toBe('["/data"]');
     expect(last(server, "CMD")).toBe('["node", "dist-server/server-launcher.js"]');
     expect(last(server, "HEALTHCHECK")).toContain("http://127.0.0.1:8799/api/health");
-    expect(last(chain("runtime"), "ENV")).toMatch(/^AGENT_BROWSER_EXECUTABLE_PATH=\/opt\/duskbot-browser\/chrome .*NODE_ENV=production$/);
+    expect(last(chain("runtime"), "ENV")).toMatch(/^AGENT_BROWSER_EXECUTABLE_PATH=\/opt\/tako-browser\/chrome .*NODE_ENV=production$/);
   });
 
   it("pins the direct screen path's UDP range once: the image's ENV, the server's EXPOSE, compose's ports", () => {
-    const range = /(?:^|\s)DUSK_SCREEN_DIRECT_PORTS=(\S+)/.exec(chain("runtime").filter(step => step.op === "ENV").map(step => step.args).join(" "))?.[1];
+    const range = /(?:^|\s)TAKO_SCREEN_DIRECT_PORTS=(\S+)/.exec(chain("runtime").filter(step => step.op === "ENV").map(step => step.args).join(" "))?.[1];
     expect(range).toBeDefined();
     // the server reads it, and it stays below Linux's ephemeral ports (32768 and up), so outgoing sockets never hold one
     const parsed = directPortRange(range)!;
@@ -103,7 +103,7 @@ describe("container images", () => {
     expect(parsed.portRangeEnd).toBeLessThan(32768);
     expect(chain("server").filter(step => step.op === "EXPOSE").map(step => step.args)).toContain(`${range}/udp`);
     const compose = parse(readFileSync(new URL("../deploy/docker-compose.yml", import.meta.url), "utf8"));
-    expect(compose.services.dusk.ports).toContain(`${range}:${range}/udp`);
+    expect(compose.services.tako.ports).toContain(`${range}:${range}/udp`);
   });
 
   it("never runs a build step with HOME on the volume, so nothing lands in what a fresh volume starts with", () => {
@@ -121,7 +121,7 @@ describe("container images", () => {
     expect(end).toBeGreaterThan(start);
     const check = args.slice(start, end);
     const status = (target: string, content: string) => {
-      const root = mkdtempSync(join(tmpdir(), "dusk-agent-browser-"));
+      const root = mkdtempSync(join(tmpdir(), "tako-agent-browser-"));
       temporaryDirectories.push(root);
       const bin = join(root, "lib/node_modules/agent-browser/bin");
       mkdirSync(bin, { recursive: true });
@@ -145,11 +145,11 @@ describe("container images", () => {
     expect(build.steps.indexOf(stage)).toBeGreaterThan(declared);
     if (process.platform !== "win32") {
       for (const [targetArch, arch] of [["amd64", "x64"], ["arm64", "arm64"], ["", "x64"]]) {
-        const root = mkdtempSync(join(tmpdir(), "dusk-duckdb-arch-"));
+        const root = mkdtempSync(join(tmpdir(), "tako-duckdb-arch-"));
         temporaryDirectories.push(root);
         mkdirSync(join(root, "scripts"));
         // A stand-in for the staging script: it stages the CPU it is told to, and records which.
-        writeFileSync(join(root, "scripts/prepare-duckdb.mjs"), 'import { mkdirSync, writeFileSync } from "node:fs"; const d = `dist-native/duckdb/linux-${process.env.DUSK_DUCKDB_ARCH}`; mkdirSync(d, { recursive: true }); writeFileSync(`${d}/arch`, process.env.DUSK_DUCKDB_ARCH);');
+        writeFileSync(join(root, "scripts/prepare-duckdb.mjs"), 'import { mkdirSync, writeFileSync } from "node:fs"; const d = `dist-native/duckdb/linux-${process.env.TAKO_DUCKDB_ARCH}`; mkdirSync(d, { recursive: true }); writeFileSync(`${d}/arch`, process.env.TAKO_DUCKDB_ARCH);');
         const result = spawnSync("sh", ["-c", stage.args], { cwd: root, env: { PATH: process.env.PATH, TARGETARCH: targetArch }, encoding: "utf8" });
         expect(result.status, `${targetArch}: ${result.stderr}`).toBe(0);
         expect(readdirSync(join(root, "dist-native/duckdb")), targetArch).toEqual(["target"]);
@@ -159,7 +159,7 @@ describe("container images", () => {
     // Chrome for Testing has no Linux ARM64 build: an arm64 image takes Debian's Chromium at the same path.
     const runtime = chain("runtime");
     expect(runtime.slice(0, runtime.indexOf(browserRun()))).toContainEqual({ op: "ARG", args: "TARGETARCH" });
-    expect(browserRun().args).toMatch(/if \[ "\$TARGETARCH" = arm64 \]; then .*apt-get install -y --no-install-recommends chromium .*ln -s \/usr\/lib\/chromium\/chromium \/opt\/duskbot-browser\/chrome; +else .*agent-browser install .*; +fi/);
+    expect(browserRun().args).toMatch(/if \[ "\$TARGETARCH" = arm64 \]; then .*apt-get install -y --no-install-recommends chromium .*ln -s \/usr\/lib\/chromium\/chromium \/opt\/tako-browser\/chrome; +else .*agent-browser install .*; +fi/);
   });
 
   it("keys the browser layer on the versions it installs, so a release rebuilds it", () => {
@@ -174,14 +174,14 @@ describe("container images", () => {
   });
 
   it("names the compose server after its domain, so phones and pairing links keep one name across updates", () => {
-    const service = parse(readFileSync(new URL("../deploy/docker-compose.yml", import.meta.url), "utf8")).services.dusk;
+    const service = parse(readFileSync(new URL("../deploy/docker-compose.yml", import.meta.url), "utf8")).services.tako;
     // without it the name is the container id, which changes on every pull and up
-    expect(service.environment.DUSK_ENVIRONMENT_LABEL).toBe("${DUSK_LABEL:-${DOMAIN}}");
+    expect(service.environment.TAKO_ENVIRONMENT_LABEL).toBe("${TAKO_LABEL:-${DOMAIN}}");
   });
 
   it("pulls the server image from the namespace the docs name", () => {
-    const service = parse(readFileSync(new URL("../deploy/docker-compose.yml", import.meta.url), "utf8")).services.dusk;
-    expect(service.image).toBe("${DUSK_IMAGE:-ghcr.io/hoangvu12/tako:latest}");
+    const service = parse(readFileSync(new URL("../deploy/docker-compose.yml", import.meta.url), "utf8")).services.tako;
+    expect(service.image).toBe("${TAKO_IMAGE:-ghcr.io/hoangvu12/tako:latest}");
     // compose builds only when asked to (--build), so `pull` gets the published image
     expect(service.pull_policy).toBeUndefined();
     expect(service.build.dockerfile).toBe("deploy/docker/Dockerfile");
@@ -193,10 +193,10 @@ describe("container images", () => {
   });
 
   // An init collects browser processes whose parents exit, and Chrome gets the
-  // shared memory dusk bot's desktop containers give it.
+  // shared memory Tako's desktop containers give it.
   it("runs the compose service of the server image with an init and Chrome's shared memory", () => {
     for (const file of ["../deploy/docker-compose.yml"]) {
-      const service = parse(readFileSync(new URL(file, import.meta.url), "utf8")).services.dusk;
+      const service = parse(readFileSync(new URL(file, import.meta.url), "utf8")).services.tako;
       expect(service.init, file).toBe(true);
       expect(service.shm_size, file).toBe("512m");
     }

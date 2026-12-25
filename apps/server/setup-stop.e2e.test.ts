@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 it("ends a reply stopped while its setup waits on an MCP server quietly, never as a failed reply", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-setup-stop-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-setup-stop-"));
   const gate = join(scratch, "release");
   const server = join(scratch, "slow-start.mjs");
   // never answers initialize, so the turn's MCP start check waits until the test lets the process exit
@@ -31,11 +31,11 @@ it("ends a reply stopped while its setup waits on an MCP server quietly, never a
     await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Hello there", sendId: "setup-stop-e2e-send-0001" }, 202);
     await expect.poll(async () => (await api("GET", "/api/bots")).bots.find((b: any) => b.id === bot.id)?.busy, { timeout: 5_000 }).toBe(true);
 
-    await runControlDusk(["interrupt", "--bot", bot.id, "--task", bot.threadId, "--url", fixture.info.url]);
+    await runControlTako(["interrupt", "--bot", bot.id, "--task", bot.threadId, "--url", fixture.info.url]);
     writeFileSync(gate, "");
     // the start check gives up once the process exits; the setup then reaches its next integration
     await new Promise((resolve) => setTimeout(resolve, 1_500));
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "15", "--url", fixture.info.url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "15", "--url", fixture.info.url]);
 
     const rows = await messages(bot.threadId);
     expect(rows.filter((row) => row.kind === "activity" && row.tool && failedTurnCause(row.tool.name) !== null).map((row) => row.tool.name)).toEqual([]);

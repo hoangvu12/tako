@@ -43,7 +43,7 @@ const controlReady = controlToken ? Promise.resolve() : new Promise<void>((resol
 parentPort?.on("message", ({ data }) => {
   if (!data || typeof data !== "object") return;
   const message = data as Record<string, unknown>;
-  if (message.type !== "duskbot:companion-mutation-token") return;
+  if (message.type !== "tako:companion-mutation-token") return;
   if (typeof message.token === "string" && /^[A-Za-z0-9_-]{43}$/.test(message.token)) {
     mutationToken = message.token;
   }
@@ -59,15 +59,15 @@ const num = (value: string | undefined, fallback: number): number => {
   return Number.isInteger(parsed) && parsed > 0 && parsed < 65536 ? parsed : fallback;
 };
 
-const HARNESS_PORT = num(process.env.DUSK_PORT, 8799);
-const WEBHOOK_PORT = num(process.env.DUSK_WEBHOOK_PORT, HARNESS_PORT + 1);
-const COMPANION_PORT = num(process.env.DUSK_COMPANION_PORT, 8810);
-const CONTROL_PORT = num(process.env.DUSK_CONTROL_PORT, 8811);
-const SERVICE_TYPE = "_duskbot._tcp";
-let hostedUrl = hostedCompanionUrl(process.env.DUSK_COMPANION_HOSTED_URL);
-const PRIVATE_ORIGIN = companionOriginSocket(process.env.DUSK_COMPANION_INTERNAL_ORIGIN);
+const HARNESS_PORT = num(process.env.TAKO_PORT, 8799);
+const WEBHOOK_PORT = num(process.env.TAKO_WEBHOOK_PORT, HARNESS_PORT + 1);
+const COMPANION_PORT = num(process.env.TAKO_COMPANION_PORT, 8810);
+const CONTROL_PORT = num(process.env.TAKO_CONTROL_PORT, 8811);
+const SERVICE_TYPE = "_tako._tcp";
+let hostedUrl = hostedCompanionUrl(process.env.TAKO_COMPANION_HOSTED_URL);
+const PRIVATE_ORIGIN = companionOriginSocket(process.env.TAKO_COMPANION_INTERNAL_ORIGIN);
 const SECRET_PUBLIC_KEY = normalizedPhoneSecretPublicKey(
-  process.env.DUSK_PHONE_SECRET_PUBLIC_KEY ?? "",
+  process.env.TAKO_PHONE_SECRET_PUBLIC_KEY ?? "",
 );
 
 /** Checked up front: the collision is a race, and the loser's error surfaces
@@ -82,10 +82,10 @@ const conflict = (name: string, port: number): string | null => {
   return owner ? `${name} is set to port ${port}, which is ${owner}` : null;
 };
 
-const nameFromEnv = process.env.DUSK_COMPANION_NAME?.trim() || "";
+const nameFromEnv = process.env.TAKO_COMPANION_NAME?.trim() || "";
 let cachedName = nameFromEnv;
 
-const machineName = (): string => cachedName || "dusk bot";
+const machineName = (): string => cachedName || "Tako";
 
 /** True when the name changed. */
 async function refreshMachineName(): Promise<boolean> {
@@ -133,7 +133,7 @@ const service = (): ServiceInfo => ({
 const connectedDevices = createConnectedDeviceTracker();
 const proxy = createProxyHandler({
     harnessPort: HARNESS_PORT,
-    webhookPort: num(process.env.DUSK_WEBHOOK_PORT, HARNESS_PORT + 1),
+    webhookPort: num(process.env.TAKO_WEBHOOK_PORT, HARNESS_PORT + 1),
     mobile,
     mutationToken: parentPort ? () => mutationToken : undefined,
     // Also stamps lastSeenAt.
@@ -181,7 +181,7 @@ const listen = (server: ReturnType<typeof createServer>, port: number, host: str
     const onError = (error: NodeJS.ErrnoException) => {
       server.removeListener("listening", onListening);
       const hint = `: another copy of the companion may already be running; ${
-        port === COMPANION_PORT ? "DUSK_COMPANION_PORT" : "DUSK_CONTROL_PORT"
+        port === COMPANION_PORT ? "TAKO_COMPANION_PORT" : "TAKO_CONTROL_PORT"
       } chooses a different one`;
       reject(
         error.code === "EADDRINUSE"
@@ -205,13 +205,13 @@ const listen = (server: ReturnType<typeof createServer>, port: number, host: str
 
 async function main(): Promise<void> {
   const clash =
-    conflict("DUSK_COMPANION_PORT", COMPANION_PORT) ?? conflict("DUSK_CONTROL_PORT", CONTROL_PORT);
+    conflict("TAKO_COMPANION_PORT", COMPANION_PORT) ?? conflict("TAKO_CONTROL_PORT", CONTROL_PORT);
   if (clash) throw new Error(`${clash}. Pick another port.`);
 
   // 127.0.0.1 and 0.0.0.0 on one port collide; name it rather than EADDRINUSE.
   if (COMPANION_PORT === CONTROL_PORT) {
     throw new Error(
-      `DUSK_COMPANION_PORT and DUSK_CONTROL_PORT are both port ${COMPANION_PORT}, and they cannot share one: ` +
+      `TAKO_COMPANION_PORT and TAKO_CONTROL_PORT are both port ${COMPANION_PORT}, and they cannot share one: ` +
         `the first is open to your network and the second must never be. Pick another port.`,
     );
   }

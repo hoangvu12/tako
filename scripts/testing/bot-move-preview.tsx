@@ -8,10 +8,10 @@ import "../../apps/web/src/styles.css";
 import "../../apps/web/src/styles/overlays.css";
 import "../../apps/web/src/styles/motion.css";
 
-window.duskDesktop = {
+window.takoDesktop = {
   platform: "darwin",
   getCapabilities: async () => initialDesktopCapabilities(),
   onCapabilitiesChanged: () => () => {},
-} as unknown as typeof window.duskDesktop;
+} as unknown as typeof window.takoDesktop;
 applySkinChoice(readSkinChoice());
 createRoot(document.getElementById("root")!).render(<App />);

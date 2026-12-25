@@ -11,15 +11,15 @@ afterEach(() => {
 });
 
 describe("where voice input runs", () => {
-  it("offers speech services on a dusk cloud the person chose, whose page has the voice bridge", () => {
+  it("offers speech services on a Tako cloud the person chose, whose page has the voice bridge", () => {
     capabilities.remote = true;
-    vi.stubGlobal("window", { duskDesktop: { platform: "win32", voiceInput: {} } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "win32", voiceInput: {} } });
     expect(currentVoiceDevice()).toEqual({ kind: "desktop", os: "windows", system: "windows-speech", providers: true, ownServer: false });
   });
 
   it("keeps a bare remote page, which gets no voice bridge, to the built-in recognizer", () => {
     capabilities.remote = true;
-    vi.stubGlobal("window", { duskDesktop: { platform: "darwin" } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "darwin" } });
     expect(currentVoiceDevice()).toMatchObject({ kind: "desktop", os: "mac", providers: false });
   });
 });

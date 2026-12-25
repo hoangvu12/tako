@@ -24,7 +24,7 @@ const weights = Buffer.from("multilingual weights ".repeat(30));
 const fakeFile = (name: string): ModelFile => ({ path: `parakeet/${name}`, url: `https://models.example/${name}`, bytes: weights.length, sha256: createHash("sha256").update(weights).digest("hex") });
 
 async function fixture() {
-  const dir = mkdtempSync(path.join(tmpdir(), "dusk-voice-host-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "tako-voice-host-"));
   dirs.push(dir);
   const calls: string[] = [];
   const engine: VoiceProcess = {

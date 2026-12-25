@@ -7,7 +7,7 @@ const PAGES_WITHOUT_THE_APP = new Set(["/reconnect", "/pair", "/desktop-viewer"]
 
 function hold() {
   if (PAGES_WITHOUT_THE_APP.has(location.pathname)) return;
-  const look = window.duskDesktop?.workspaces?.takeLook?.();
+  const look = window.takoDesktop?.workspaces?.takeLook?.();
   if (!look) return;
   (window as unknown as Record<string, unknown>)[HANDED_KEY] = look;
   if (!look.ink || !look.ground) return;

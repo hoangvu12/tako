@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 async function harness(independent: boolean, initiallyEnabled = true) {
   const vps = await createTeamVpsFixture({ screens: independent });
   let fixture;
-  try { fixture = await launchVerificationServer({ DUSK_TEST_VPS_IDLE_CLOCK: "1" }, undefined, vps.localVm); }
+  try { fixture = await launchVerificationServer({ TAKO_TEST_VPS_IDLE_CLOCK: "1" }, undefined, vps.localVm); }
   catch (error) { await vps.close(); throw error; }
   const api = async (method: string, path: string, body?: unknown) => {
     const response = await fetch(fixture.info.url + path, { method, headers: { "content-type": "application/json", origin: fixture.info.url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -115,7 +115,7 @@ it.skipIf(process.platform === "win32")("retires exactly the changed or deleted 
     expect(h.state().entries.some((entry: any) => entry.target.botId === sibling.id)).toBe(false);
     expect(h.state().entries.find((entry: any) => !entry.target.botId).lastActivityAt).toBe(resourceClock);
     expect(h.containers()[0].State.Running).toBe(true);
-    expect(h.commands().filter(args => args.includes("stop") && args.includes("/usr/local/bin/omb-screen")).map(args => args.at(-1))).toEqual([a.viewerKey, b.viewerKey]);
+    expect(h.commands().filter(args => args.includes("stop") && args.includes("/usr/local/bin/tako-screen")).map(args => args.at(-1))).toEqual([a.viewerKey, b.viewerKey]);
     expect(h.commands().some(args => args[0] === "stop" || args[0] === "rm")).toBe(false);
   } finally { await h.close(); }
 }, 25_000);
@@ -126,7 +126,7 @@ it.skipIf(process.platform === "win32")("validates requests before screen cleanu
   try {
     const first = await h.bot("Cleanup refusal"), sibling = await h.bot("Unaffected sibling");
     await h.wake(first.id); const b = await h.wake(sibling.id);
-    const stops = () => h.commands().filter(args => args.includes("/usr/local/bin/omb-screen") && args.includes("stop"));
+    const stops = () => h.commands().filter(args => args.includes("/usr/local/bin/tako-screen") && args.includes("stop"));
     expect((await h.api("PATCH", `/api/bots/${first.id}`, { computer: ["off"] })).status).toBe(400);
     expect(stops()).toEqual([]);
     const forged = await fetch(h.fixture.info.url + `/api/bots/${first.id}`, { method: "PATCH", headers: { "content-type": "application/json", origin: "https://untrusted.invalid" }, body: JSON.stringify({ computer: "off" }) });

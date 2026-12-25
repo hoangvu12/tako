@@ -2,7 +2,7 @@
 // on a turn that has run a while, it says what is happening at once instead of
 // starting the turn's opening quiet over. It never counts seconds.
 // Needs the pinned agent-browser binary: runs when one resolves (tools
-// directory, DUSK_AGENT_BROWSER_PATH or PATH) or DUSK_UI_E2E=1 asks for the
+// directory, TAKO_AGENT_BROWSER_PATH or PATH) or TAKO_UI_E2E=1 asks for the
 // verified download; otherwise skipped.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -13,25 +13,25 @@ import { afterAll, afterEach, describe, expect, it } from "vite-plus/test";
 
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { removeTempDir, waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlDusk } from "../control-dusk.ts";
-import { UI_TOOLS_DIR } from "./control-dusk-ui.ts";
+import { runControlTako } from "../control-tako.ts";
+import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
 import { fixtureApi } from "./preview-fixture.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const CLI = join(ROOT, "scripts", "control-dusk.ts");
-const forced = process.env.DUSK_UI_E2E === "1";
+const CLI = join(ROOT, "scripts", "control-tako.ts");
+const forced = process.env.TAKO_UI_E2E === "1";
 const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
 const enabled = forced || Boolean(binary);
 if (!enabled) {
-  console.log(`skipping thinking-timer ui e2e: no agent-browser binary resolves (looked in ${UI_TOOLS_DIR}, DUSK_AGENT_BROWSER_PATH and PATH); set DUSK_UI_E2E=1 to install the pinned release`);
+  console.log(`skipping thinking-timer ui e2e: no agent-browser binary resolves (looked in ${UI_TOOLS_DIR}, TAKO_AGENT_BROWSER_PATH and PATH); set TAKO_UI_E2E=1 to install the pinned release`);
 }
 const run = enabled ? it : it.skip;
 // A cold run downloads the binary and Chrome; a warm one launches in seconds.
 const LAUNCH_TIMEOUT_MS = forced ? 600_000 : 180_000;
 
-// DUSK_UI_EVIDENCE_DIR keeps the screenshot (CI uploads it); otherwise it is temporary.
-const evidenceDir = process.env.DUSK_UI_EVIDENCE_DIR ? resolve(ROOT, process.env.DUSK_UI_EVIDENCE_DIR) : mkdtempSync(join(tmpdir(), "dusk-ui-evidence-"));
-const ownsEvidenceDir = !process.env.DUSK_UI_EVIDENCE_DIR;
+// TAKO_UI_EVIDENCE_DIR keeps the screenshot (CI uploads it); otherwise it is temporary.
+const evidenceDir = process.env.TAKO_UI_EVIDENCE_DIR ? resolve(ROOT, process.env.TAKO_UI_EVIDENCE_DIR) : mkdtempSync(join(tmpdir(), "tako-ui-evidence-"));
+const ownsEvidenceDir = !process.env.TAKO_UI_EVIDENCE_DIR;
 
 interface Launched {
   child: ReturnType<typeof spawn>;
@@ -86,7 +86,7 @@ function launch(args: string[]): Promise<Launched> {
 }
 
 const ui = (verb: string, handle: string, ...args: string[]) =>
-  runControlDusk(["ui", verb, "--ui", handle, ...args]) as Promise<Record<string, any>>;
+  runControlTako(["ui", verb, "--ui", handle, ...args]) as Promise<Record<string, any>>;
 
 /** A seconds count as the old readout wrote it ("42s", "1m 05s"): the line and its tooltip never show one. */
 const SECONDS = /\b\d+s\b|\b\d+m \d{2}s\b/;

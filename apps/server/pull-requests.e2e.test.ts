@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 const OPEN = {
@@ -11,7 +11,7 @@ const OPEN = {
 };
 
 it.skipIf(process.platform === "win32")("reads a linked pull request with this computer's gh, once for all its owner's windows and for nobody else", async () => {
-  const bin = mkdtempSync(join(tmpdir(), "dusk-gh-"));
+  const bin = mkdtempSync(join(tmpdir(), "tako-gh-"));
   const calls = join(bin, "calls.txt");
   writeFileSync(join(bin, "gh"), `#!/usr/bin/env node
 const args = process.argv.slice(2);
@@ -22,7 +22,7 @@ else process.exit(1);
 `);
   chmodSync(join(bin, "gh"), 0o755);
   const links = "https://github.com/birch/tide-times/pull/118 and https://github.com/birch/private/pull/14";
-  const fixture = await launchVerificationServer({ DUSK_EXTRA_PATH: bin, FAKE_CLAUDE_REPLIES: JSON.stringify([links]) });
+  const fixture = await launchVerificationServer({ TAKO_EXTRA_PATH: bin, FAKE_CLAUDE_REPLIES: JSON.stringify([links]) });
   try {
     const { url } = fixture.info;
     const api = async (path: string, body?: unknown, token?: string) => {

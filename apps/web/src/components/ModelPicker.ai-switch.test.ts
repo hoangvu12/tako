@@ -37,7 +37,7 @@ const codex = {
   models: { default: "gpt-5.6", options: [{ id: "gpt-5.6", label: "GPT-5.6" }] },
 } as unknown as InstanceInfo;
 const busyBot = {
-  id: "maus", threadId: "thread-1", name: "Maus", title: "", description: "", notifications: true, color: "green", unread: false,
+  id: "milo", threadId: "thread-1", name: "Milo", title: "", description: "", notifications: true, color: "green", unread: false,
   busy: true, modelSelection: { instanceId: "opencodeGo", model: "free" }, messages: [],
 } as unknown as Bot;
 
@@ -69,7 +69,7 @@ describe("the header model chip and Switch AI", () => {
   it("opens while the bot works (a pick is for the next message), and Switch AI opens it by itself", () => {
     expect(trigger().disabled).toBe(false);
     expect(document.querySelector("[data-model-picker-content]")).toBeNull();
-    act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "header" }));
+    act(() => requestAiSwitch({ botId: "milo", threadId: "thread-1", turnId: "turn-1", place: "header" }));
     expect(document.querySelector("[data-model-picker-content]")).not.toBeNull();
   });
 
@@ -77,7 +77,7 @@ describe("the header model chip and Switch AI", () => {
     fixture.advanced = false;
     fixture.instances = [{ ...opencode, capabilities: { effortLevels: ["low", "high"] } }, codex];
     act(() => root.render(createElement(ModelPicker, { bot: busyBot, threadId: "thread-1", contained: true })));
-    act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "panel" }));
+    act(() => requestAiSwitch({ botId: "milo", threadId: "thread-1", turnId: "turn-1", place: "panel" }));
     expect(document.querySelector("[data-model-picker-content]")).not.toBeNull();
     expect(document.querySelector("[data-effort-trigger]")).toBeNull();
   });
@@ -87,7 +87,7 @@ describe("the header model chip and Switch AI", () => {
     fixture.instances = [{ ...opencode, capabilities: { effortLevels: ["low", "high"] } }, codex];
     const show = (bot: Bot) => act(() => root.render(createElement(ModelPicker, { bot, threadId: "thread-1" })));
     show(busyBot);
-    act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "header" }));
+    act(() => requestAiSwitch({ botId: "milo", threadId: "thread-1", turnId: "turn-1", place: "header" }));
     expect(document.querySelector("[data-model-picker-content]")).not.toBeNull();
     expect(document.querySelector("[data-effort-trigger]")).toBeNull();
     show({ ...busyBot, busy: false });
@@ -95,7 +95,7 @@ describe("the header model chip and Switch AI", () => {
   });
 
   it("ignores an intent for another place", () => {
-    act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "panel" }));
+    act(() => requestAiSwitch({ botId: "milo", threadId: "thread-1", turnId: "turn-1", place: "panel" }));
     expect(document.querySelector("[data-model-picker-content]")).toBeNull();
   });
 });
@@ -117,7 +117,7 @@ describe("a picker that opens before its engine has listed its models", () => {
   };
 
   it.each([
-    ["Switch AI", () => act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "header" }))],
+    ["Switch AI", () => act(() => requestAiSwitch({ botId: "milo", threadId: "thread-1", turnId: "turn-1", place: "header" }))],
     ["the model chip", () => {
       act(() => root.render(createElement(ModelPicker, { bot: { ...onClaude, busy: false }, threadId: "thread-1" })));
       act(() => trigger().click());

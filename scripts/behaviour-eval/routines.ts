@@ -232,7 +232,7 @@ function score(scenario: Scenario, seededIds: string[], before: Snapshot, after:
   };
 }
 
-process.env.DUSK_NO_TEST_BOTS = "1";
+process.env.TAKO_NO_TEST_BOTS = "1";
 const only = values.only ? new Set(values.only.split(",")) : null;
 const models = values.models!.split(",").map((one) => one.trim()).filter(Boolean);
 const gateway = gatewayFromEnv(models[0]!);

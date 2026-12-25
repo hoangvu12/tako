@@ -31,7 +31,7 @@ beforeEach(() => {
     state: vi.fn(async () => current),
     set: vi.fn(async (change: Partial<TalkShortcutState>) => (current = { ...current, ...change })),
   };
-  (window as unknown as { duskDesktop: unknown }).duskDesktop = { talkShortcut: bridge };
+  (window as unknown as { takoDesktop: unknown }).takoDesktop = { talkShortcut: bridge };
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -39,18 +39,18 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => { root.unmount(); });
   host.remove();
-  delete (window as unknown as { duskDesktop?: unknown }).duskDesktop;
+  delete (window as unknown as { takoDesktop?: unknown }).takoDesktop;
   vi.unstubAllGlobals();
 });
 
 describe("TalkShortcutRow", () => {
   it("is not shown without the bridge or where Apple speech is unavailable", async () => {
-    (window as unknown as { duskDesktop: unknown }).duskDesktop = {};
+    (window as unknown as { takoDesktop: unknown }).takoDesktop = {};
     await show();
     expect(host.textContent).toBe("");
     await act(async () => { root.unmount(); });
     root = createRoot(host);
-    (window as unknown as { duskDesktop: unknown }).duskDesktop = { talkShortcut: bridge };
+    (window as unknown as { takoDesktop: unknown }).takoDesktop = { talkShortcut: bridge };
     current = { ...base, available: false };
     await show();
     expect(host.textContent).toBe("");

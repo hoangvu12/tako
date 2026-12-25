@@ -16,8 +16,8 @@ test("answers the harness with Chromium's resolution for the origin only", async
   const asked = [];
   const receive = answering(async (url) => { asked.push(url); return "PROXY proxy.corp:8080; DIRECT"; });
   const proc = child();
-  assert.equal(receive(proc, { type: "duskbot:resolve-proxy", requestId: "r1", url: "https://models.dev/api.json?x=1" }), true);
-  assert.deepEqual(await proc.next, { type: "duskbot:resolve-proxy-result", requestId: "r1", rule: "PROXY proxy.corp:8080; DIRECT" });
+  assert.equal(receive(proc, { type: "tako:resolve-proxy", requestId: "r1", url: "https://models.dev/api.json?x=1" }), true);
+  assert.deepEqual(await proc.next, { type: "tako:resolve-proxy-result", requestId: "r1", rule: "PROXY proxy.corp:8080; DIRECT" });
   assert.deepEqual(asked, ["https://models.dev/"]);
 });
 
@@ -26,8 +26,8 @@ test("answers null without asking for a url that is not http(s), and when resolv
   const receive = answering(async (url) => { asked.push(url); throw new Error("not ready"); });
   for (const [url, requestId] of [["file:///etc/passwd", "a"], ["not a url", "b"], ["https://models.dev/", "c"]]) {
     const proc = child();
-    assert.equal(receive(proc, { type: "duskbot:resolve-proxy", requestId, url }), true);
-    assert.deepEqual(await proc.next, { type: "duskbot:resolve-proxy-result", requestId, rule: null });
+    assert.equal(receive(proc, { type: "tako:resolve-proxy", requestId, url }), true);
+    assert.deepEqual(await proc.next, { type: "tako:resolve-proxy-result", requestId, rule: null });
   }
   assert.deepEqual(asked, ["https://models.dev/"]);
 });
@@ -35,8 +35,8 @@ test("answers null without asking for a url that is not http(s), and when resolv
 test("leaves other messages to other handlers and ignores one without an id", () => {
   const receive = answering(() => "DIRECT");
   const proc = child();
-  assert.equal(receive(proc, { type: "duskbot:companion-endpoints", requestId: "x" }), false);
+  assert.equal(receive(proc, { type: "tako:companion-endpoints", requestId: "x" }), false);
   assert.equal(receive(proc, null), false);
-  assert.equal(receive(proc, { type: "duskbot:resolve-proxy", url: "https://models.dev/" }), true);
+  assert.equal(receive(proc, { type: "tako:resolve-proxy", url: "https://models.dev/" }), true);
   assert.deepEqual(proc.sent, []);
 });

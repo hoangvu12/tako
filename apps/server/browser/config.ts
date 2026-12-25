@@ -4,7 +4,7 @@ import { z } from "zod";
 import { browserEgressConfigSchema, type BrowserEgressConfig } from "./egress/policy.ts";
 
 export const browserEngineConfigSchema = z.object({
-  idleTimeoutMinutes: z.number().int().min(1).max(60).optional(), // an unused browser closes after this; 40 when unset, 3 on dusk cloud
+  idleTimeoutMinutes: z.number().int().min(1).max(60).optional(), // an unused browser closes after this; 40 when unset, 3 on Tako cloud
   egress: browserEgressConfigSchema.optional(),
 });
 

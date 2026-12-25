@@ -3,13 +3,13 @@ import { mascotFaceColorSchema } from "./bot-avatar.ts";
 import { carriedFactSchema } from "./memory-library.ts";
 import { MESSENGER_PLATFORMS } from "./messengers.ts";
 import { MAX_CATCH_UP_MINUTES } from "./routines.ts";
-import { CONNECTOR_SLUG_PATTERN, CONNECTOR_TOOL_NAME_PATTERN, MAUS_COLOR_NAMES } from "./wire.ts";
+import { CONNECTOR_SLUG_PATTERN, CONNECTOR_TOOL_NAME_PATTERN, TAKO_COLOR_NAMES } from "./wire.ts";
 import { parseToolScope, type ToolScope } from "./tool-scope.ts";
 
 const key = z.string().min(1).max(200);
 const name = z.string().trim().min(1).max(200);
 const timestamp = z.number().finite().nonnegative();
-const color = z.enum(MAUS_COLOR_NAMES);
+const color = z.enum(TAKO_COLOR_NAMES);
 const message = z.object({
   id: key,
   role: z.enum(["bot", "user"]),
@@ -113,7 +113,7 @@ const backupSchema = z.object({
   routines: z.array(z.object({
     name, prompt: z.string().trim().min(1).max(200_000),
     target: z.enum(["bot", "room-goal"]), botId: key,
-    runOn: z.enum(["maus", "cloud"]), schedule,
+    runOn: z.enum(["here", "cloud"]), schedule,
     durationMinutes: z.number().finite().positive(),
     timeoutMinutes: z.number().int().min(5).max(240).optional(),
     catchUpMinutes: z.number().int().min(0).max(MAX_CATCH_UP_MINUTES).optional(),
@@ -151,7 +151,7 @@ export function parseTeamBackup(input: unknown): TeamBackup {
   }
   for (const routine of backup.routines) {
     if (!bots.has(routine.botId)) throw new Error("Invalid backup: unknown routine bot");
-    if (routine.target === "room-goal" && routine.runOn !== "maus") throw new Error("Invalid backup: goals must run on this computer");
+    if (routine.target === "room-goal" && routine.runOn !== "here") throw new Error("Invalid backup: goals must run on this computer");
   }
   for (const entry of backup.bots) {
     const tasks = unique(entry.tasks.map((task) => task.key), "task key");

@@ -76,7 +76,7 @@ describe("notification actions from another linked place", () => {
 
   it("does not send a notification reply to the currently open, wrong place", () => {
     const home = mount("home");
-    act(() => fire({ actionId: "dusk.reply", inputValue: "Answer from fixture", data: { kind: "done", environmentId: "env-cloud", botId: "cloud-bot", threadId: "cloud-thread", id: "notification-2" } }));
+    act(() => fire({ actionId: "tako.reply", inputValue: "Answer from fixture", data: { kind: "done", environmentId: "env-cloud", botId: "cloud-bot", threadId: "cloud-thread", id: "notification-2" } }));
     expect(home.switchTo).toHaveBeenCalledWith("cloud");
     expect(home.dispatch).not.toHaveBeenCalled();
 
@@ -87,7 +87,7 @@ describe("notification actions from another linked place", () => {
 
   it("drops a held action if the requested place did not become active", () => {
     const home = mount("home");
-    act(() => fire({ actionId: "dusk.approve", data: { kind: "approval", environmentId: "env-cloud", botId: "cloud-bot", threadId: "cloud-thread", requestId: "ask-1" } }));
+    act(() => fire({ actionId: "tako.approve", data: { kind: "approval", environmentId: "env-cloud", botId: "cloud-bot", threadId: "cloud-thread", requestId: "ask-1" } }));
     expect(home.switchTo).toHaveBeenCalledWith("cloud");
     expect(home.dispatch).not.toHaveBeenCalled();
 
@@ -113,7 +113,7 @@ describe("notification actions before the live stream is open", () => {
 
   it("sends a reply only once the stream is open", () => {
     const home = mount("home", { hydrated: true, connected: false } as AppState);
-    act(() => fire({ ...tap, actionId: "dusk.reply", inputValue: "On my way" }));
+    act(() => fire({ ...tap, actionId: "tako.reply", inputValue: "On my way" }));
     expect(home.openTarget).not.toHaveBeenCalled();
     expect(home.dispatch).not.toHaveBeenCalled();
 
@@ -123,7 +123,7 @@ describe("notification actions before the live stream is open", () => {
 
   it("keeps the chat tapped last on screen when an earlier approve runs after it", () => {
     const home = mount("home", { connected: false } as AppState);
-    act(() => fire({ actionId: "dusk.approve", data: { kind: "approval", environmentId: "env-home", botId: "bot-a", threadId: "thread-a", requestId: "ask-a" } }));
+    act(() => fire({ actionId: "tako.approve", data: { kind: "approval", environmentId: "env-home", botId: "bot-a", threadId: "thread-a", requestId: "ask-a" } }));
     act(() => fire({ actionId: "tap", data: { kind: "done", environmentId: "env-home", botId: "bot-b", threadId: "thread-b" } }));
 
     home.render({ hydrated: true, connected: false } as AppState);
@@ -156,7 +156,7 @@ describe("a tap before the server answers", () => {
     const app = mount("home", saved);
     act(() => fire({ actionId: "tap", data: { kind: "done", environmentId: "env-home", botId: "nova", threadId: "nova-thread", id: "n-1" } }));
     expect(app.openTarget).toHaveBeenCalledWith({ environmentId: "env-home", botId: "nova", threadId: "nova-thread" });
-    act(() => fire({ actionId: "dusk.reply", inputValue: "on it", data: { kind: "done", environmentId: "env-home", botId: "nova", threadId: "nova-thread", id: "n-2" } }));
+    act(() => fire({ actionId: "tako.reply", inputValue: "on it", data: { kind: "done", environmentId: "env-home", botId: "nova", threadId: "nova-thread", id: "n-2" } }));
     expect(app.dispatch).not.toHaveBeenCalled();
     app.render({ ...saved, hydrated: true, source: "fresh", connected: true } as AppState);
     expect(app.dispatch).toHaveBeenCalledWith({ type: "send", botId: "nova", text: "on it", threadId: "nova-thread" });
@@ -180,9 +180,9 @@ describe("what opened the app", () => {
     expect(launchOpening({ launchOpens: () => taps.waiting() })).toBe(true);
     taps.onAction(() => {});
     expect(taps.waiting(), "taken by the page").toBe(false);
-    sessionStorage.setItem("dusk.mobile.phoneAction.held", "{}");
+    sessionStorage.setItem("tako.mobile.phoneAction.held", "{}");
     expect(launchOpening({})).toBe(true);
-    sessionStorage.removeItem("dusk.mobile.phoneAction.held");
+    sessionStorage.removeItem("tako.mobile.phoneAction.held");
     expect(launchOpening({})).toBe(false);
   });
 });

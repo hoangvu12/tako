@@ -4,7 +4,7 @@ import { request as httpsRequest } from "node:https";
 import { join } from "node:path";
 import { connect as tlsConnect } from "node:tls";
 
-import { sendJobNote } from "./dusk-notify.ts";
+import { sendJobNote } from "./tako-notify.ts";
 
 /** `id` is Telegram's message_id, the same for a message and its edits, so a run can tell a new post from one it logged. */
 export interface TelegramMessage { chat: string; chatId: number; id?: number; from: string; text: string; at: number }
@@ -119,9 +119,9 @@ function get(url: string, timeoutMs: number): Promise<{ status: number; body: st
   });
 }
 
-/** A test Bot API on loopback only (DUSK_TELEGRAM_API_URL, as the chat app host reads it); anything else is Telegram. */
+/** A test Bot API on loopback only (TAKO_TELEGRAM_API_URL, as the chat app host reads it); anything else is Telegram. */
 export function apiBase(env: NodeJS.ProcessEnv = process.env): string {
-  const value = env.DUSK_TELEGRAM_API_URL;
+  const value = env.TAKO_TELEGRAM_API_URL;
   return value && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value) ? value : "https://api.telegram.org";
 }
 
@@ -145,7 +145,7 @@ async function main(): Promise<void> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not set: start the job with the token's Vault label in secret.");
   const chats = list(process.env.TELEGRAM_WATCH_CHATS), keywords = list(process.env.TELEGRAM_WATCH_KEYWORDS);
-  const dir = process.env.DUSK_JOB_DIR ?? ".";
+  const dir = process.env.TAKO_JOB_DIR ?? ".";
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "telegram-watch.json");
   let state: State = {};
@@ -190,8 +190,8 @@ async function main(): Promise<void> {
     let taken = true;
     for (const note of notesFor(updates, chats, keywords)) {
       const sent = await sendJobNote(note.text, false);
-      // Not taken (dusk bot restarting, too many at once): what was not delivered is read again on the next poll.
-      if (!sent.ok) { taken = false; console.error(`dusk-notify: ${sent.body}`); break; }
+      // Not taken (Tako restarting, too many at once): what was not delivered is read again on the next poll.
+      if (!sent.ok) { taken = false; console.error(`tako-notify: ${sent.body}`); break; }
       if (note.offset > (state.offset ?? 0)) { state.offset = note.offset; save(); }
     }
     if (!taken) { await new Promise((resolve) => setTimeout(resolve, 15_000)); continue; }

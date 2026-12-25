@@ -55,11 +55,11 @@ const agentsHeaders = (settings: Record<string, string>, token = "agents-capabil
   [AGENTS_ENV_HEADER]: Buffer.from(JSON.stringify(settings)).toString("base64url") });
 const toolNames = async (response: Response) => ((await response.json()) as { result: { tools: Array<{ name: string }> } }).result.tools.map((tool) => tool.name);
 
-describe("dusk bot's own MCP servers over HTTP", () => {
+describe("Tako's own MCP servers over HTTP", () => {
   it("answers a browser session the way its stdio proxy does, with the turn's capability on every call", async () => {
     const init = await post("browser", { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {} } });
     expect(init.status).toBe(200);
-    expect(await init.json()).toMatchObject({ id: 1, result: { protocolVersion: "2025-06-18", serverInfo: { name: "duskbot-browser" } } });
+    expect(await init.json()).toMatchObject({ id: 1, result: { protocolVersion: "2025-06-18", serverInfo: { name: "tako-browser" } } });
     const notice = await post("browser", { jsonrpc: "2.0", method: "notifications/initialized" });
     expect([notice.status, await notice.text()]).toEqual([202, ""]);
     expect(await (await post("browser", { jsonrpc: "2.0", id: 2, method: "tools/list" })).json())
@@ -84,12 +84,12 @@ describe("dusk bot's own MCP servers over HTTP", () => {
 
   it("serves the agents server with the bot's own settings, and calls the harness as the bot its bearer was minted for", async () => {
     const worker = await toolNames(await post("agents", { jsonrpc: "2.0", id: 1, method: "tools/list" }, agentsHeaders({}, "worker-capability")));
-    const chief = await toolNames(await post("agents", { jsonrpc: "2.0", id: 1, method: "tools/list" }, agentsHeaders({ DUSK_CHIEF_OF_STAFF: "1" })));
+    const chief = await toolNames(await post("agents", { jsonrpc: "2.0", id: 1, method: "tools/list" }, agentsHeaders({ TAKO_CHIEF_OF_STAFF: "1" })));
     expect(worker).toContain("coordinate_bots");
     expect(chief.length).toBeGreaterThan(worker.length);
     internalCalls.length = 0;
     const call = await (await post("agents", { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_bots", arguments: {} } },
-      agentsHeaders({ DUSK_BOT_ID: "w2", DUSK_THREAD_ID: "t2", DUSK_HARNESS_URL: "http://203.0.113.9:1" }))).json();
+      agentsHeaders({ TAKO_BOT_ID: "w2", TAKO_THREAD_ID: "t2", TAKO_HARNESS_URL: "http://203.0.113.9:1" }))).json();
     expect(call).toMatchObject({ id: 2, result: { content: [{ type: "text", text: expect.stringContaining("W1") }] } });
     expect(internalCalls).toEqual([
       expect.objectContaining({ path: "/api/internal/agents?self=chief", authorization: "Bearer agents-capability" }),

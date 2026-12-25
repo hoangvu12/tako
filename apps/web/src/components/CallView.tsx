@@ -63,7 +63,7 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
   const builtInVoice = useLocalVoiceCall() === true;
   const supported = builtInVoice || (capabilitiesReady && !capabilityHelp);
   useDeviceVoiceAvailable();
-  // a provider picked without its key, or a server with no voice (a dusk cloud, a Windows PC): this device's voice speaks
+  // a provider picked without its key, or a server with no voice (a Tako cloud, a Windows PC): this device's voice speaks
   const localVoice = builtInVoice || state.config?.tts?.standIn === "system" || localSystemVoiceActive(state.config?.tts, bot.voice);
   const configured = localVoice || Boolean(state.config?.tts?.configured);
   const voiceReady =

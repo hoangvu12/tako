@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 // the menus as the app ships; the developer row is checked on its own below
-vi.stubEnv("VITE_DUSK_DEV_TOOLS", "0");
+vi.stubEnv("VITE_TAKO_DEV_TOOLS", "0");
 vi.mock("react-dom", async (importOriginal) => ({ ...await importOriginal<typeof import("react-dom")>(), createPortal: (children: unknown) => children }));
 
 import {
@@ -153,13 +153,13 @@ describe("profileMenuItems", () => {
   });
 
   it("adds start fresh after about in a developer build, never over the chat", async () => {
-    vi.stubEnv("VITE_DUSK_DEV_TOOLS", "");
+    vi.stubEnv("VITE_TAKO_DEV_TOOLS", "");
     try {
       const items = build();
       expect(items.map((item) => item.key)).toEqual(["usage", "phone-app", "shortcuts", "about", "dev-fresh-install", "settings"]);
       expect(items.find((item) => item.key === "dev-fresh-install")!.label).toBe("Dev: start fresh on this computer");
     } finally {
-      vi.stubEnv("VITE_DUSK_DEV_TOOLS", "0");
+      vi.stubEnv("VITE_TAKO_DEV_TOOLS", "0");
     }
   });
 
@@ -207,7 +207,7 @@ describe("Simple mode's account menu", () => {
   });
 
   it("raises an update that is ready or failed to its own top row with a pill, and lists it only there", () => {
-    const update = { key: "update", label: "Restart to update to dusk bot 0.2.0", subtitle: "notes", attention: true, onSelect: noop };
+    const update = { key: "update", label: "Restart to update to Tako 0.2.0", subtitle: "notes", attention: true, onSelect: noop };
     const items = build({ update, updateTop: { label: "update ready", action: "restart" } });
     expect(groups(items)[0]).toEqual(["update"]);
     expect(items[0]).toMatchObject({ label: "update ready", subtitle: undefined, attention: false });

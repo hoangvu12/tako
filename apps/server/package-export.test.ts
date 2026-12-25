@@ -11,7 +11,7 @@ describe("package export", () => {
       name: "Monthly team", authorName: "Tester",
       bots: [{ id: "b1", threadId: "t1", name: "Lead", color: "green", createdAt: 1 } as BotRecord],
       routines: [{ id: "r1", name: "Close the month", prompt: "Prepare a report", target: "bot", botId: "b1",
-        runOn: "maus", enabled: true, schedule, durationMinutes: 30, nextRunAt: 1, createdAt: 1, updatedAt: 1,
+        runOn: "here", enabled: true, schedule, durationMinutes: 30, nextRunAt: 1, createdAt: 1, updatedAt: 1,
         overlap: "queue", skippedRuns: 4, lastSkippedAt: 1, failureStreak: 2 }],
     });
     expect(exported.package.routines?.[0]).toMatchObject({ schedule, enabledAfterInstall: false });
@@ -64,7 +64,7 @@ describe("package export", () => {
           prompt: "Verify release readiness.",
           target: "bot",
           botId: "private-id",
-          runOn: "maus",
+          runOn: "here",
           enabled: true,
           schedule: { type: "daily", time: "09:00", weekdays: [1] },
           durationMinutes: 30,
@@ -85,7 +85,7 @@ describe("package export", () => {
           prompt: "Review the release together.",
           target: "room-goal",
           botId: "private-id",
-          runOn: "maus",
+          runOn: "here",
           enabled: true,
           schedule: { type: "daily", time: "10:00", weekdays: [1] },
           durationMinutes: 30,
@@ -99,7 +99,7 @@ describe("package export", () => {
           prompt: "Watch release readiness.",
           target: "bot",
           botId: "private-id",
-          runOn: "maus",
+          runOn: "here",
           enabled: true,
           schedule: {
             type: "interval",

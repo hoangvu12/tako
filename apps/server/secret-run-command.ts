@@ -35,9 +35,9 @@ export function writeSecretRunToken(file: string, token: string): void {
 }
 
 export function secretRunEnv(run: { url: string; tokenFile: string } | undefined): Record<string, string> {
-  return run ? { DUSK_PLACEHOLDER_URL: run.url, DUSK_PLACEHOLDER_FILE: run.tokenFile } : {};
+  return run ? { TAKO_PLACEHOLDER_URL: run.url, TAKO_PLACEHOLDER_FILE: run.tokenFile } : {};
 }
 
 export function takoCliEnv(run: { url: string; tokenFile: string } | undefined): Record<string, string> {
-  return run ? { DUSK_TAKO_URL: run.url, DUSK_TAKO_FILE: run.tokenFile } : {};
+  return run ? { TAKO_CLI_URL: run.url, TAKO_CLI_TOKEN_FILE: run.tokenFile } : {};
 }

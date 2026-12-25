@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { TAKO_MANAGE_PATH } from "../drivers/agents-manage-tool.ts";
+import { createTakoManage } from "./tako-manage.ts";
+
+async function call(body: unknown) {
+  let answer: { status: number; body: Record<string, string> } | undefined;
+  await createTakoManage({ config: () => ({ language: "en", apiKey: "secret-key" }) }).internal({ method: "POST", path: TAKO_MANAGE_PATH, res: {} as never, readBody: async () => body,
+    json: ((_res: unknown, status: number, out: Record<string, string>) => { answer = { status, body: out }; }) as never });
+  return answer!;
+}
+
+describe("manage_tako", () => {
+  it("reads the app's settings, never a key", async () => {
+    const got = await call({});
+    expect(got.status).toBe(200);
+    expect(got.body.text).toContain("language: \"en\"");
+    expect(got.body.text).not.toContain("secret-key");
+  });
+
+  it("sends a bot's settings to get_bot", async () => {
+    expect(await call({ bot: "quill" })).toEqual({ status: 400, body: { error: "manage_tako takes nothing; read a bot's settings with get_bot." } });
+  });
+});

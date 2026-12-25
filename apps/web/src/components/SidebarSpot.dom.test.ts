@@ -30,7 +30,7 @@ beforeEach(() => {
     removeItem: (key: string) => void saved.delete(key),
   });
   now = { ready: null, available: null, progress: null, mode: "self" };
-  (window as unknown as { duskDesktop: unknown }).duskDesktop = { appUpdate: bridge, openExternal };
+  (window as unknown as { takoDesktop: unknown }).takoDesktop = { appUpdate: bridge, openExternal };
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -125,7 +125,7 @@ describe("the sidebar's update spot", () => {
   });
 
   it("on Windows and Linux: Download update, which opens the installer", async () => {
-    now = { ready: null, available: "0.2.7", progress: null, mode: "notice", manual: { version: "0.2.7", url: "https://dusk.bot/releases/0.2.7/DuskBot-0.2.7-setup.exe" } };
+    now = { ready: null, available: "0.2.7", progress: null, mode: "notice", manual: { version: "0.2.7", url: "https://tako.example/releases/0.2.7/Tako-0.2.7-setup.exe" } };
     await mount();
     expect(spot()?.dataset.appUpdateState).toBe("manual");
     expect(spot()?.textContent).toBe("Download update");
@@ -142,14 +142,14 @@ describe("the sidebar's update spot", () => {
   });
 
   it("offers the app's own restart in the desktop app, and is empty in a browser", async () => {
-    (window as unknown as { duskDesktop: unknown }).duskDesktop = { appUpdate: bridge };
+    (window as unknown as { takoDesktop: unknown }).takoDesktop = { appUpdate: bridge };
     now = { ready: "0.2.7", available: "0.2.7", progress: null, mode: "self" };
     await mount();
     expect(spot()?.dataset.sidebarSpot).toBe("update");
     expect(spot()?.textContent).toContain("Restart to update");
     await act(async () => { root.unmount(); });
     root = createRoot(host);
-    (window as unknown as { duskDesktop: unknown }).duskDesktop = undefined;
+    (window as unknown as { takoDesktop: unknown }).takoDesktop = undefined;
     await mount();
     expect(spot()).toBeNull();
   });
@@ -185,7 +185,7 @@ describe("the sidebar's update spot", () => {
 describe("spotFor while a download runs", () => {
   it("shows the download, not the download page, when main also names a manual install", async () => {
     const { spotFor } = await import("./SidebarSpot");
-    const update = { ready: null, available: "0.2.37", progress: 0.07, mode: "notice", manual: { version: "0.2.37", url: "https://dusk.bot/download" } } as unknown as AppUpdateState;
+    const update = { ready: null, available: "0.2.37", progress: 0.07, mode: "notice", manual: { version: "0.2.37", url: "https://tako.example/download" } } as unknown as AppUpdateState;
     expect(spotFor(update, false, false)).toEqual({ kind: "downloading", version: "0.2.37", percent: 7 });
     expect(spotFor({ ...update, progress: null } as AppUpdateState, false, false).kind).toBe("manual");
   });

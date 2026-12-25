@@ -50,7 +50,7 @@ const claudeCodeSkill = (name: string, text = skillMd(name)) => {
 };
 beforeEach(() => {
   rmSync(APP_SKILLS_DIR, { recursive: true, force: true });
-  home = mkdtempSync(join(tmpdir(), "dusk-skill-manage-"));
+  home = mkdtempSync(join(tmpdir(), "tako-skill-manage-"));
 });
 afterEach(() => {
   vi.unstubAllGlobals();

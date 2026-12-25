@@ -15,20 +15,20 @@
 //   node apps/mobile/scripts/asc.mjs submit [--yes]          check everything App Review needs; --yes attaches the newest
 //                                                            valid build to the version and submits it
 //
-// Reads APPLE_API_KEY_ID, APPLE_API_ISSUER, APPLE_API_KEY_PATH from the environment, else ~/.config/duskbot/dusk.env.
+// Reads APPLE_API_KEY_ID, APPLE_API_ISSUER, APPLE_API_KEY_PATH from the environment, else ~/.config/tako/tako.env.
 // Never prints the key or the token.
 import { createHash, createPrivateKey, sign } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
-const BUNDLE_ID = "bot.dusk.mobile";
-const GROUP = "dusk team";
+const BUNDLE_ID = "io.github.hoangvu12.tako.mobile";
+const GROUP = "tako team";
 const API = "https://api.appstoreconnect.apple.com";
 
 function env(name) {
   if (process.env[name]) return process.env[name];
-  const file = process.env.DUSK_ENV_FILE ?? join(homedir(), ".config/duskbot/dusk.env");
+  const file = process.env.TAKO_ENV_FILE ?? join(homedir(), ".config/tako/tako.env");
   if (!existsSync(file)) return "";
   const line = readFileSync(file, "utf8").split("\n").find((l) => l.startsWith(`${name}=`));
   return line ? line.slice(name.length + 1).trim().replace(/^(["'])(.*)\1$/, "$2") : "";
@@ -118,7 +118,7 @@ async function distCert(csrPath, outPath) {
 }
 
 /** makes (or remakes) the App Store profile for the app with one certificate and writes it */
-async function storeProfile(certId, outPath, name = "dusk bot App Store", identifier = BUNDLE_ID, appIdName = undefined) {
+async function storeProfile(certId, outPath, name = "Tako App Store", identifier = BUNDLE_ID, appIdName = undefined) {
   const bundle = await bundleIdRecord(identifier, appIdName);
   const { data: existing } = await call("GET", `/v1/profiles?filter[name]=${encodeURIComponent(name)}&limit=10`);
   for (const old of existing) await call("DELETE", `/v1/profiles/${old.id}`).then(() => console.log(`removed the old profile ${old.id}`));
@@ -175,9 +175,9 @@ async function metadata(file) {
   await call("PATCH", `/v1/appStoreVersions/${version.id}`, { data: { type: "appStoreVersions", id: version.id, attributes: { copyright } } });
   await call("PATCH", `/v1/appStoreVersionLocalizations/${local.id}`, { data: { type: "appStoreVersionLocalizations", id: local.id, attributes: text } });
   console.log(`version ${version.attributes.versionString}: copyright, description, keywords, promotional text, support and marketing URLs`);
-  // the notes, the demo account and the contact; the demo values and the phone come from dusk.env, never the repo
+  // the notes, the demo account and the contact; the demo values and the phone come from tako.env, never the repo
   const review = reviewDetail(want.reviewNotes);
-  if (review.missing.length) { console.log(`review details skipped: add ${review.missing.join(", ")} to dusk.env (App Store Connect refuses the notes without a contact)`); return false; }
+  if (review.missing.length) { console.log(`review details skipped: add ${review.missing.join(", ")} to tako.env (App Store Connect refuses the notes without a contact)`); return false; }
   const detail = await call("GET", `/v1/appStoreVersions/${version.id}/appStoreReviewDetail`).catch(() => ({ data: null }));
   if (detail.data) await call("PATCH", `/v1/appStoreReviewDetails/${detail.data.id}`, { data: { type: "appStoreReviewDetails", id: detail.data.id, attributes: review.attributes } });
   else await call("POST", "/v1/appStoreReviewDetails", { data: { type: "appStoreReviewDetails", attributes: review.attributes, relationships: { appStoreVersion: { data: { type: "appStoreVersions", id: version.id } } } } });
@@ -185,10 +185,10 @@ async function metadata(file) {
   return true;
 }
 
-/** App Review's section: the notes with the demo account filled in, and the contact. Reports what dusk.env still lacks. */
+/** App Review's section: the notes with the demo account filled in, and the contact. Reports what tako.env still lacks. */
 function reviewDetail(notes) {
-  const email = env("DUSK_REVIEW_EMAIL"), code = env("DUSK_REVIEW_CODE"), phone = env("APP_REVIEW_CONTACT_PHONE");
-  const missing = [["DUSK_REVIEW_EMAIL", email], ["DUSK_REVIEW_CODE", code], ["APP_REVIEW_CONTACT_PHONE (like +91 98765 43210)", phone]].filter(([, v]) => !v).map(([k]) => k);
+  const email = env("TAKO_REVIEW_EMAIL"), code = env("TAKO_REVIEW_CODE"), phone = env("APP_REVIEW_CONTACT_PHONE");
+  const missing = [["TAKO_REVIEW_EMAIL", email], ["TAKO_REVIEW_CODE", code], ["APP_REVIEW_CONTACT_PHONE (like +91 98765 43210)", phone]].filter(([, v]) => !v).map(([k]) => k);
   if (phone && !/^\+\d[\d ()-]{6,}$/.test(phone)) missing.push("APP_REVIEW_CONTACT_PHONE must start with + and the country code");
   const filled = notes.replace("[REVIEW EMAIL]", email).replace(/\[REVIEW CODE[^\]]*\]/, `${code} (fixed for this account; no email is sent)`);
   return { missing, attributes: {
@@ -237,7 +237,7 @@ async function submit(yes) {
   if (!shots) problems.push("no finished screenshots: node apps/mobile/scripts/asc.mjs screenshots docs/store/ios/6.9");
   else ok(`${shots} screenshots`);
   const review = reviewDetail(JSON.parse(readFileSync(new URL("../store/app-store.json", import.meta.url), "utf8")).reviewNotes);
-  if (review.missing.length) problems.push(`review details: add ${review.missing.join(", ")} to dusk.env, then run metadata`);
+  if (review.missing.length) problems.push(`review details: add ${review.missing.join(", ")} to tako.env, then run metadata`);
   else {
     const detail = await call("GET", `/v1/appStoreVersions/${version.id}/appStoreReviewDetail`).catch(() => ({ data: null }));
     const a = detail.data?.attributes ?? {};
@@ -295,7 +295,7 @@ async function publicTestflight(limit) {
   const one = await app();
   const want = JSON.parse(readFileSync(new URL("../store/app-store.json", import.meta.url), "utf8"));
   const review = reviewDetail(want.reviewNotes);
-  if (review.missing.length) throw new Error(`add ${review.missing.join(", ")} to dusk.env first`);
+  if (review.missing.length) throw new Error(`add ${review.missing.join(", ")} to tako.env first`);
   // the beta listing: what testers read, and where their feedback goes
   const { data: locs } = await call("GET", `/v1/apps/${one.id}/betaAppLocalizations?limit=50`);
   const listing = { feedbackEmail: review.attributes.contactEmail, description: want.version.description.slice(0, 3900),
@@ -335,9 +335,9 @@ const run = {
   get: async () => console.log(JSON.stringify(await call("GET", rest[0]), null, 1)),
   "dist-cert": () => distCert(rest[0], rest[1]),
   "store-profile": () => storeProfile(rest[0], rest[1], rest[2]),
-  "widget-profile": () => storeProfile(rest[0], rest[1], rest[2] ?? "dusk bot Live Activity App Store", `${BUNDLE_ID}.activity`, "dusk bot Live Activity"),
-  "notification-profile": () => storeProfile(rest[0], rest[1], rest[2] ?? "dusk bot Notifications App Store", `${BUNDLE_ID}.notifications`, "dusk bot Notifications"),
-  "share-profile": () => storeProfile(rest[0], rest[1], rest[2] ?? "dusk bot Share App Store", `${BUNDLE_ID}.share`, "dusk bot Share"),
+  "widget-profile": () => storeProfile(rest[0], rest[1], rest[2] ?? "Tako Live Activity App Store", `${BUNDLE_ID}.activity`, "Tako Live Activity"),
+  "notification-profile": () => storeProfile(rest[0], rest[1], rest[2] ?? "Tako Notifications App Store", `${BUNDLE_ID}.notifications`, "Tako Notifications"),
+  "share-profile": () => storeProfile(rest[0], rest[1], rest[2] ?? "Tako Share App Store", `${BUNDLE_ID}.share`, "Tako Share"),
   metadata: () => metadata(rest[0] ?? new URL("../store/app-store.json", import.meta.url).pathname),
   screenshots: () => screenshots(rest[0], rest[1] ?? "APP_IPHONE_67"),
   submit: () => submit(rest.includes("--yes")),

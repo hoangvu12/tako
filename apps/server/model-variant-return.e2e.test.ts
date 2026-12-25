@@ -3,7 +3,7 @@ import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "no
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 it("blocks a turn when an offline engine returns without support for its saved variant", async () => {
@@ -34,13 +34,13 @@ it("blocks a turn when an offline engine returns without support for its saved v
     };
     writeFileSync(configPath, JSON.stringify(config));
     const env: NodeJS.ProcessEnv = {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
-      HOME: dataDir, USERPROFILE: dataDir, DUSK_DATA_DIR: dataDir,
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+      HOME: dataDir, USERPROFILE: dataDir, TAKO_DATA_DIR: dataDir,
       APPDATA: join(dataDir, "AppData", "Roaming"), LOCALAPPDATA: join(dataDir, "AppData", "Local"),
       XDG_CONFIG_HOME: join(dataDir, ".config"), XDG_CACHE_HOME: join(dataDir, ".cache"),
       XDG_DATA_HOME: join(dataDir, ".local", "share"), HERMES_HOME: join(dataDir, ".hermes"),
       TEMP: join(dataDir, "tmp"), TMP: join(dataDir, "tmp"), TMPDIR: join(dataDir, "tmp"),
-      DUSK_PORT: new URL(url).port, DUSK_WEBHOOK_PORT: String(Number(new URL(url).port) + 1),
+      TAKO_PORT: new URL(url).port, TAKO_WEBHOOK_PORT: String(Number(new URL(url).port) + 1),
       PATH: dirname(process.execPath), FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: fixture.fixtureDumpPath,
     };
     for (const key of ["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"]) {

@@ -21,7 +21,7 @@ describe("sanitizeInput", () => {
   });
 
   describe("script check post and access", () => {
-    const base = { name: "Report", prompt: "Post it", botId: "b1", runOn: "maus", schedule: { type: "interval", everyMinutes: 60 } };
+    const base = { name: "Report", prompt: "Post it", botId: "b1", runOn: "here", schedule: { type: "interval", everyMinutes: 60 } };
     const kept = (probe: unknown) => sanitizeInput({ ...base, probe } as unknown as RoutineInput, Date.now()).probe;
 
     it("keeps post and access on a script check", () => {

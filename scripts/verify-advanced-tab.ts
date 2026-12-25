@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchVerificationServer } from "./control-dusk.ts";
+import { launchVerificationServer } from "./control-tako.ts";
 import { openHeadlessChrome, type HeadlessPage } from "./testing/headless-chrome.ts";
 import { fixtureApi, mountPreview } from "./testing/preview-fixture.ts";
 import { advancedModePatch } from "../packages/shared/advanced-features.ts";
@@ -39,11 +39,11 @@ try {
   for (const name of ["Nova", "Quill"]) await api("POST", "/api/bots", { name }).catch(() => {});
   const desk = await mountPreview(fixture, { entry: "/scripts/testing/advanced-tab-preview.tsx", route: "/__advanced.html", title: "Advanced", logLevel: "warn" });
   closers.push(desk.close);
-  const phone = await mountPreview(fixture, { entry: "/scripts/testing/updates-ui-phone.tsx", route: "/__advanced-phone.html", title: "dusk bot", logLevel: "warn",
+  const phone = await mountPreview(fixture, { entry: "/scripts/testing/updates-ui-phone.tsx", route: "/__advanced-phone.html", title: "Tako", logLevel: "warn",
     viewport: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" });
   closers.push(phone.close);
   mkdirSync(shots, { recursive: true });
-  const profile = mkdtempSync(join(tmpdir(), "dusk-advanced-chrome-"));
+  const profile = mkdtempSync(join(tmpdir(), "tako-advanced-chrome-"));
   const page = await openHeadlessChrome(profile);
   const report: Record<string, unknown> = {};
   const save = async (name: string) => { const file = join(shots, `${name}.png`); writeFileSync(file, await page.capture()); console.log(file); };
@@ -57,7 +57,7 @@ try {
       if (kind === "phone") {
         await go(`${phone.previewUrl}?os=android&v=1.2.12&feed=current&server=current&scheme=${dark ? "dark" : "light"}`);
         await delay(800);
-        await page.evaluate(`localStorage.setItem("dusk.mobile.introSeen", "1")`);
+        await page.evaluate(`localStorage.setItem("tako.mobile.introSeen", "1")`);
         await go(`${phone.previewUrl}?os=android&v=1.2.12&feed=current&server=current&scheme=${dark ? "dark" : "light"}`);
         await page.until(`Boolean(document.querySelector('[aria-label^="you and settings" i]'))`, 60_000);
         await delay(1000);

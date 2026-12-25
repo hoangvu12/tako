@@ -55,7 +55,7 @@ beforeEach(() => {
   setLocale("en");
   const shortcut = { available: true, enabled: false, key: "f8", keys: [{ id: "f8", label: "F8" }], taken: false };
   vi.stubGlobal("Notification", Object.assign(class {}, { permission: "granted" }));
-  vi.stubGlobal("duskDesktop", {
+  vi.stubGlobal("takoDesktop", {
     platform: "win32",
     talkShortcut: { state: async () => shortcut },
     point: { shortcut: async () => shortcut },
@@ -112,24 +112,24 @@ it.each(APP_PLACES.filter(({ target, steps }) => target.kind === "settings" && !
 });
 
 it("shows a place by the app's words for it in the person's language, not the bot's", async () => {
-  await say("Open [somewhere](duskbot://settings/add-login).");
+  await say("Open [somewhere](tako://settings/add-login).");
   expect(chip()!.textContent).toBe("Settings › Vault");
   await loadLocale("de");
-  await say("Open [somewhere](duskbot://settings/add-login).");
+  await say("Open [somewhere](tako://settings/add-login).");
   expect(chip()!.textContent).toMatch(/^Einstellungen › /);
 });
 
 it("opens the settings of the bot that wrote it, or of the bot its link names", async () => {
-  await say("See [x](duskbot://settings/bot-permissions).");
+  await say("See [x](tako://settings/bot-permissions).");
   expect(chip()!.textContent).toBe("Nova › Advanced › Permissions");
-  await say("See [x](duskbot://settings/bot-permissions?bot=scout).");
+  await say("See [x](tako://settings/bot-permissions?bot=scout).");
   expect(chip()!.textContent).toBe("Scout › Advanced › Permissions");
   await press();
   expect(settings()!.textContent).toContain("Permissions");
 });
 
 it("leaves the words of a link to a place the app doesn't have", async () => {
-  await say("Open [Old page](duskbot://settings/gone).");
+  await say("Open [Old page](tako://settings/gone).");
   expect(document.body.textContent).toContain("Open Old page.");
   expect(document.querySelector("a, button")).toBeNull();
 });

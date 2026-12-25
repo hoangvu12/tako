@@ -15,7 +15,7 @@ describe("the agents server's settings", () => {
   });
 
   it("defer: only the hot tools stay always loaded for Claude, the rest are marked for tool search", () => {
-    const env = { DUSK_BOT_ID: "b", DUSK_THREAD_ID: "t", DUSK_MEMORY_ENABLED: "1" };
+    const env = { TAKO_BOT_ID: "b", TAKO_THREAD_ID: "t", TAKO_MEMORY_ENABLED: "1" };
     const meta = (tool: object) => (tool as { _meta?: Record<string, unknown> })._meta?.["anthropic/alwaysLoad"];
     const plain = agentsToolList(env).listed;
     expect(plain.some((tool) => meta(tool) !== undefined), "other engines see the catalog unchanged").toBe(false);
@@ -29,16 +29,16 @@ describe("the agents server's settings", () => {
   });
 
   it("tells an engine at the handshake that run_command reaches the person's other Devices, only when they have some", async () => {
-    const env = { DUSK_BOT_ID: "b", DUSK_THREAD_ID: "t" };
+    const env = { TAKO_BOT_ID: "b", TAKO_THREAD_ID: "t" };
     const handshake = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "client", version: "1" } } };
     const instructions = async (extra: Record<string, string>) =>
       ((await agentsMcp({ ...env, ...extra })(handshake)) as { result: { instructions?: string } }).result.instructions;
-    expect(await instructions({ DUSK_DEVICES: "1" })).toMatch(/\brun_command\b.*\bDevices\b/);
+    expect(await instructions({ TAKO_DEVICES: "1" })).toMatch(/\brun_command\b.*\bDevices\b/);
     expect(await instructions({})).toBeUndefined();
   });
 
   it("marks listed tools always-loaded when running under the Antigravity schema profile", async () => {
-    const baseEnv = { DUSK_BOT_ID: "b", DUSK_THREAD_ID: "t", DUSK_MEMORY_ENABLED: "1" };
+    const baseEnv = { TAKO_BOT_ID: "b", TAKO_THREAD_ID: "t", TAKO_MEMORY_ENABLED: "1" };
     const plain = await agentsMcp(baseEnv)({ jsonrpc: "2.0", id: 1, method: "tools/list" }) as { result: { tools: Array<{ name: string; _meta?: Record<string, unknown> }> } };
     expect(plain.result.tools.some((tool) => tool._meta?.["antigravity/alwaysLoad"] !== undefined)).toBe(false);
 

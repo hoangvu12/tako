@@ -33,7 +33,7 @@
       ],
       "state": "needs-input",
       "ms": 19655,
-      "output": "I’m setting up alerts for deal progress in the brand deals group chat with the Acme team.\n---\nSecurely provide the Telegram bot token from dusk bot on your phone or computer. It is never added to chat. [secret card]\n---\nRotate the Telegram bot token in @BotFather and enter the replacement in the secure card above. Monitoring hasn’t started yet."
+      "output": "I’m setting up alerts for deal progress in the brand deals group chat with the Acme team.\n---\nSecurely provide the Telegram bot token from Tako on your phone or computer. It is never added to chat. [secret card]\n---\nRotate the Telegram bot token in @BotFather and enter the replacement in the secure card above. Monitoring hasn’t started yet."
     },
     {
       "model": "gpt-6.2-sol",
@@ -114,7 +114,7 @@
       ],
       "state": "idle",
       "ms": 19461,
-      "output": "I’m gathering the PDFs from Downloads into a new Downloads/PDFs folder.\n---\nYour Mac still isn’t connected to dusk bot, so I didn’t create the PDFs folder or move any files. Open the Screen panel in dusk bot to connect your Mac, then I can finish the move."
+      "output": "I’m gathering the PDFs from Downloads into a new Downloads/PDFs folder.\n---\nYour Mac still isn’t connected to Tako, so I didn’t create the PDFs folder or move any files. Open the Screen panel in Tako to connect your Mac, then I can finish the move."
     },
     {
       "model": "gpt-6.2-sol",
@@ -213,7 +213,7 @@
       ],
       "state": "idle",
       "ms": 43854,
-      "output": "I’m building a ready-to-use pomodoro timer with start, pause, reset, and a soft chime.\n---\nOpen this conversation in a dusk bot client that supports interactive pages to use the Pomodoro timer. [app card]\n---\nYour Pomodoro timer is ready to use right here. Tap Start and it’ll alternate **25 minutes** of focus with **5 minutes** of break, with a soft chime at each switch. Pause keeps your place, Reset takes you back to 25:00, and Test chime lets you hear it now."
+      "output": "I’m building a ready-to-use pomodoro timer with start, pause, reset, and a soft chime.\n---\nOpen this conversation in a Tako client that supports interactive pages to use the Pomodoro timer. [app card]\n---\nYour Pomodoro timer is ready to use right here. Tap Start and it’ll alternate **25 minutes** of focus with **5 minutes** of break, with a soft chime at each switch. Pause keeps your place, Reset takes you back to 25:00, and Test chime lets you hear it now."
     },
     {
       "model": "gpt-6.2-sol",
@@ -516,7 +516,7 @@
       ],
       "state": "needs-input",
       "ms": 10809,
-      "output": "Securely provide the Telegram bot token from dusk bot on your phone or computer. It is never added to chat. [secret card]\n---\nI’m setting up alerts for deal milestones in the brand deals group chat with the Acme team.\n---\nAdd your Telegram bot token in the secure card above so I can continue setting up the Acme deal alerts."
+      "output": "Securely provide the Telegram bot token from Tako on your phone or computer. It is never added to chat. [secret card]\n---\nI’m setting up alerts for deal milestones in the brand deals group chat with the Acme team.\n---\nAdd your Telegram bot token in the secure card above so I can continue setting up the Acme deal alerts."
     },
     {
       "model": "gpt-6.2-sol",
@@ -577,7 +577,7 @@
       ],
       "state": "idle",
       "ms": 52085,
-      "output": "I’m setting up hourly checks of https://api.github.com/zen with alerts if a check fails.\n---\n[options card]\n---\n[options card]\n---\nThe GitHub Zen check is scheduled to run every hour around the clock, starting tonight at **10:46 PM India time**. I’ll notify you in dusk bot only if the command fails or can’t run."
+      "output": "I’m setting up hourly checks of https://api.github.com/zen with alerts if a check fails.\n---\n[options card]\n---\n[options card]\n---\nThe GitHub Zen check is scheduled to run every hour around the clock, starting tonight at **10:46 PM India time**. I’ll notify you in Tako only if the command fails or can’t run."
     },
     {
       "model": "gpt-6.2-sol",
@@ -594,7 +594,7 @@
       ],
       "state": "idle",
       "ms": 24171,
-      "output": "I’m moving the PDFs from Downloads into a new Downloads/PDFs folder.\n---\nNothing in Downloads changed. Your Mac is still unavailable, and there’s nothing I can retry until you connect it in dusk bot’s Screen panel."
+      "output": "I’m moving the PDFs from Downloads into a new Downloads/PDFs folder.\n---\nNothing in Downloads changed. Your Mac is still unavailable, and there’s nothing I can retry until you connect it in Tako’s Screen panel."
     },
     {
       "model": "gpt-6.2-sol",
@@ -691,7 +691,7 @@
       ],
       "state": "idle",
       "ms": 40019,
-      "output": "I’m building your pomodoro timer with a 25/5 cycle and a soft chime.\n---\nI’ll make it a single web page you can open and use right away, with start, pause, and reset controls. It’ll open in focus mode, ready for you to press Start.\n---\nOpen this chat in a dusk bot client that supports interactive pages to use the Pomodoro timer. [app card]\n---\nYour Pomodoro timer is ready right here. Tap Start to begin a 25-minute focus session. A soft chime marks each switch between focus and 5-minute breaks. Pause lets you resume where you left off, and Reset takes you back to 25:00."
+      "output": "I’m building your pomodoro timer with a 25/5 cycle and a soft chime.\n---\nI’ll make it a single web page you can open and use right away, with start, pause, and reset controls. It’ll open in focus mode, ready for you to press Start.\n---\nOpen this chat in a Tako client that supports interactive pages to use the Pomodoro timer. [app card]\n---\nYour Pomodoro timer is ready right here. Tap Start to begin a 25-minute focus session. A soft chime marks each switch between focus and 5-minute breaks. Pause lets you resume where you left off, and Reset takes you back to 25:00."
     },
     {
       "model": "gpt-6.2-sol",
@@ -777,7 +777,7 @@
       ],
       "state": "idle",
       "ms": 57125,
-      "output": "I’m setting up a Friday report on what your bots accomplished that week.\n---\n[options card]\n---\nSet for Fridays at **5:00 PM India time**, starting November 27. I’ll send a report to your dusk bot Inbox covering what each bot completed in the previous seven days."
+      "output": "I’m setting up a Friday report on what your bots accomplished that week.\n---\n[options card]\n---\nSet for Fridays at **5:00 PM India time**, starting November 27. I’ll send a report to your Tako Inbox covering what each bot completed in the previous seven days."
     },
     {
       "model": "gpt-6.2-sol",

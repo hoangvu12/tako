@@ -3,7 +3,7 @@ import { act, createElement, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { BotAvatar, MausAvatar, type MausAvatarHandle, type MausAvatarProps } from "./Avatar";
+import { BotAvatar, TakoAvatar, type TakoAvatarHandle, type TakoAvatarProps } from "./Avatar";
 import { UNREAD_NOTICE_MS, useUnreadNotice } from "./unread-notice";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -58,10 +58,10 @@ afterEach(() => {
   host.remove();
 });
 
-const render = (avatars: Array<Partial<MausAvatarProps> & { ref?: React.Ref<MausAvatarHandle> }>) =>
-  act(() => root.render(avatars.map((props, key) => createElement(MausAvatar, { key, color: "green", ...props }))));
+const render = (avatars: Array<Partial<TakoAvatarProps> & { ref?: React.Ref<TakoAvatarHandle> }>) =>
+  act(() => root.render(avatars.map((props, key) => createElement(TakoAvatar, { key, color: "green", ...props }))));
 const run = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
-const markOf = () => host.querySelector("[data-dusk-mark]")!;
+const markOf = () => host.querySelector("[data-tako-mark]")!;
 /** The box the engine draws in: the mark's body, fitted inside the mark. */
 const drawnOf = () => markOf().firstElementChild!;
 /** Frames the shared loop asks for over `ms`, after the marks have had `settle` ms. */
@@ -92,8 +92,8 @@ describe("marks on the shared loop", () => {
     render([{ state: "sleeping", animated: false, size: 24 }]);
     run(100);
     expect(markOf().getAttribute("data-state")).toBe("sleeping");
-    expect(host.querySelector("[data-dusk-mark] svg")).not.toBeNull();
-    expect(host.querySelector("[data-dusk-mark] canvas")).toBeNull();
+    expect(host.querySelector("[data-tako-mark] svg")).not.toBeNull();
+    expect(host.querySelector("[data-tako-mark] canvas")).toBeNull();
     expect(framesOver(2000)).toBe(0);
   });
 
@@ -158,7 +158,7 @@ describe("marks on the shared loop", () => {
   });
 
   it("lets an idle mascot settle to no frames, and wakes it for a blink of eyes drawn open", () => {
-    const ref = createRef<MausAvatarHandle>();
+    const ref = createRef<TakoAvatarHandle>();
     render([{ state: "idle", size: 24, look: "wide-eyes", ref }]);
     run(1000);
     expect(framesOver(2000)).toBe(0);
@@ -193,7 +193,7 @@ describe("marks on the shared loop", () => {
   });
 
   it("keeps a spin going when the tako changes look in the middle of it", () => {
-    const ref = createRef<MausAvatarHandle>();
+    const ref = createRef<TakoAvatarHandle>();
     const drawing = () => document.getElementById(markOf().querySelector("use")!.getAttribute("href")!.slice(1))!.innerHTML;
     const spunInto = (first: string) => {
       render([{ botId: "quill", look: first, ref }]);
@@ -220,7 +220,7 @@ describe("marks on the shared loop", () => {
 
   it("lets an unread mascot play its notice, then draws nothing while the news waits", () => {
     function Row({ unread }: { unread: boolean }) {
-      return createElement(MausAvatar, { color: "green", state: unread ? "notifying" : "idle", size: 42, animated: useUnreadNotice(unread) });
+      return createElement(TakoAvatar, { color: "green", state: unread ? "notifying" : "idle", size: 42, animated: useUnreadNotice(unread) });
     }
     act(() => root.render(createElement(Row, { unread: false })));
     run(200);
@@ -243,7 +243,7 @@ describe("marks on the shared loop", () => {
   it("holds still under reduced motion: no move, blink or spin", () => {
     reducedMotion = true;
     act(() => { for (const listener of motionListeners) listener(); });
-    const ref = createRef<MausAvatarHandle>();
+    const ref = createRef<TakoAvatarHandle>();
     render([{ state: "celebrate", size: 64, ref }]);
     run(200);
     act(() => { ref.current!.blink(); ref.current!.spin(); });

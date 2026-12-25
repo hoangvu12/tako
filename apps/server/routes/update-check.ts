@@ -56,9 +56,9 @@ export function createUpdateCheckRoutes(deps: UpdateCheckRouteDeps): RouteHandle
 
 export function serverUpdatesFor(where: { desktopManaged: boolean; dataDir: string }, owner: (auth: RequestAuth) => boolean,
   busy: () => string[], maintenance: WorkspaceBackupMaintenance, restart: () => void) {
-  const image = process.env.DUSK_COMPOSE_IMAGE;
+  const image = process.env.TAKO_COMPOSE_IMAGE;
   const install = installKind({ ...where, serverRoot: SERVER_ROOT });
-  const released = createUpdateChecker({ current: serverVersion(), composeImage: image, releaseImage: process.env.DUSK_RELEASE_IMAGE, install });
+  const released = createUpdateChecker({ current: serverVersion(), composeImage: image, releaseImage: process.env.TAKO_RELEASE_IMAGE, install });
   const idle = () => busy().length === 0;
   const self = install === "npm" ? (() => {
     const deps = { install, current: serverVersion(), serverRoot: SERVER_ROOT, dataDir: where.dataDir, env: process.env };

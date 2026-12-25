@@ -2,11 +2,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { request } from "../../scripts/mcp-server.ts";
 
 it("stops the threads a request opened on itself when the person stops the chat that asked", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-stop-threads-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-stop-threads-"));
   const fixture = await launchVerificationServer({
     ...process.env,
     FAKE_CLAUDE_MCP_TOOLS: JSON.stringify([{ tool: "start_thread", arguments: { title: "Invoice sweep", message: "go through last quarter's invoices" } }]),
@@ -14,7 +14,7 @@ it("stops the threads a request opened on itself when the person stops the chat 
     FAKE_CLAUDE_RELEASE: join(scratch, "never"),
     FAKE_CLAUDE_REPLIES: JSON.stringify(["Working on it."]),
   });
-  const cli = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   const tasks = async (botId: string) => (((await request("/api/bots?messages=0", {}, fixture.info.url)) as any).bots as any[]).find((one) => one.id === botId)?.tasks as Array<{ threadId: string; busy?: boolean; title?: string; background?: boolean }>;
   try {
     const { bot } = await cli("new-bot", "--name", "Sweeper");

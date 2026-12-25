@@ -23,7 +23,7 @@ export const READ_PAGES_DEFINITION = {
 
 type Reader = (url: string) => Promise<PageRead>;
 
-/** A refusal is about this reader only: a page on the computer dusk bot runs on is still reachable from a job there. */
+/** A refusal is about this reader only: a page on the computer Tako runs on is still reachable from a job there. */
 const LOCAL_PAGE_ROUTE = "This reader opens only public pages, but a page on this computer is still yours to check: a background job (background_job) runs on this computer and can read it on a schedule, and so can your shell or browser when you have them. Only a page on another machine of theirs needs that machine under Works on.";
 
 function onThisComputer(raw: string): boolean {

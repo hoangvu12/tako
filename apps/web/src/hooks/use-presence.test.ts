@@ -39,7 +39,7 @@ function rerender(state: AppState, dispatch: (action: Action) => void) {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 type Listener = { scope: "window" | "document"; name: string; fn: () => void; options?: unknown };
-function stubDom(options: { visibilityState?: "visible" | "hidden"; duskDesktop?: unknown } = {}) {
+function stubDom(options: { visibilityState?: "visible" | "hidden"; takoDesktop?: unknown } = {}) {
   const added: Listener[] = [];
   const removed: Listener[] = [];
   const target = (scope: Listener["scope"]) => ({
@@ -47,7 +47,7 @@ function stubDom(options: { visibilityState?: "visible" | "hidden"; duskDesktop?
     removeEventListener: (name: string, fn: () => void) => { removed.push({ scope, name, fn }); },
   });
   const doc = { ...target("document"), visibilityState: options.visibilityState ?? "visible" };
-  vi.stubGlobal("window", { duskDesktop: options.duskDesktop, ...target("window") });
+  vi.stubGlobal("window", { takoDesktop: options.takoDesktop, ...target("window") });
   vi.stubGlobal("document", doc);
   const fire = (name: string) => { for (const listener of added.filter((entry) => entry.name === name)) listener.fn(); };
   return { added, removed, doc, fire };

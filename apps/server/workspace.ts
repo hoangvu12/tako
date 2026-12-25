@@ -1,4 +1,4 @@
-// Per-bot workspaces (~/.duskbot/workspaces/<botId>/) that double as file-based memory.
+// Per-bot workspaces (~/.tako/workspaces/<botId>/) that double as file-based memory.
 import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 

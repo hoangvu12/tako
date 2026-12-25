@@ -233,7 +233,7 @@ async function waitOut(reader: PageReader, { deadline, fresh = false, now = Date
   return { report, probe };
 }
 
-/** What a bot does about a check or block that did not clear: never solve it, let dusk bot's recovery run, ask last. */
+/** What a bot does about a check or block that did not clear: never solve it, let Tako's recovery run, ask last. */
 const BLOCKED_NEXT = "Never click it, solve it or try to hide that you are a bot. Do not wait or reload yourself: call request_sign_in with the site and human_check true now. " +
   "Tako waits it out, reloads once and tries the person's own connection before anyone is asked, and tells you what to do next.";
 

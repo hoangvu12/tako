@@ -4,24 +4,24 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   BotAvatar,
-  MausAvatar,
+  TakoAvatar,
   resolveBotAvatarOutcome,
   type BotAvatarProps,
-  type MausAvatarProps,
+  type TakoAvatarProps,
 } from "./Avatar";
 
 const attr = (markup: string, name: string) => markup.match(new RegExp(`data-${name}="([^"]+)"`))?.[1];
 const lookOf = (markup: string) => attr(markup, "look");
 
-const render = (props: Partial<MausAvatarProps>) =>
-  renderToStaticMarkup(createElement(MausAvatar, { color: "green", animated: false, ...props }));
+const render = (props: Partial<TakoAvatarProps>) =>
+  renderToStaticMarkup(createElement(TakoAvatar, { color: "green", animated: false, ...props }));
 
 const renderBot = (bot: Partial<BotAvatarProps["bot"]>) =>
   renderToStaticMarkup(
     createElement(BotAvatar, { bot: { color: "green", ...bot }, animated: false }),
   );
 
-describe("MausAvatar look", () => {
+describe("TakoAvatar look", () => {
   it("is the plain tako when no look is given", () => {
     expect(lookOf(render({}))).toBe("plain");
   });
@@ -62,7 +62,7 @@ describe("mascot facial feature colors", () => {
   it("does not paint features over an uploaded image", () => {
     const markup = renderBot({ mascotFaceColor: "black", avatarUrl: "/api/attachments/photo.png", avatarCrop: "circle" });
     expect(markup).toContain("<img");
-    expect(markup).not.toContain("data-dusk-mark");
+    expect(markup).not.toContain("data-tako-mark");
   });
 });
 
@@ -97,13 +97,13 @@ describe("BotAvatar's two avatar outcomes", () => {
   it("renders the gradient mascot when the crop is mascot, image or not", () => {
     const markup = renderBot({ avatarUrl: "/api/attachments/cat.webp", avatarCrop: "mascot" });
     expect(markup).not.toContain("<img");
-    expect(markup).toContain("data-dusk-mark");
+    expect(markup).toContain("data-tako-mark");
   });
 
   it("falls back to the gradient mascot when a flat crop has no valid image", () => {
     const markup = renderBot({ avatarUrl: undefined, avatarCrop: "circle" });
     expect(markup).not.toContain("<img");
-    expect(markup).toContain("data-dusk-mark");
+    expect(markup).toContain("data-tako-mark");
   });
 });
 

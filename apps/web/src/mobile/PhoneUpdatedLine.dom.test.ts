@@ -26,7 +26,7 @@ beforeEach(() => {
   saved = new Map();
   launch.updated = true;
   launch.newest = "0.2.35";
-  saved.set("dusk-whats-new:phone-release", "0.2.32");
+  saved.set("tako-whats-new:phone-release", "0.2.32");
   vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value), removeItem: (key: string) => void saved.delete(key) });
   host = document.createElement("div");
   document.body.append(host);
@@ -59,7 +59,7 @@ describe("PhoneUpdatedLine on every 5th version", () => {
   });
 
   it("shows nothing on a fresh install", async () => {
-    saved.delete("dusk-whats-new:phone-release");
+    saved.delete("tako-whats-new:phone-release");
     await render();
     expect(sheet()).toBeNull();
   });

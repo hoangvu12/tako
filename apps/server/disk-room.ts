@@ -26,7 +26,7 @@ interface Room { dir: string; file: string; spare: string; target: number; slice
 let room: Room | null = null;
 let checkedAt = 0, lastFree = Number.POSITIVE_INFINITY;
 
-/** The reserve size from DUSK_DISK_RESERVE_MB (0 turns it off), else 64 MiB. */
+/** The reserve size from TAKO_DISK_RESERVE_MB (0 turns it off), else 64 MiB. */
 export function reserveBytesFromEnv(value: string | undefined): number {
   if (value === undefined || value.trim() === "") return DEFAULT_RESERVE_BYTES;
   const mb = Number(value);

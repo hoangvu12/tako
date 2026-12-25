@@ -13,8 +13,8 @@ import { filesFolder } from "../kept-files.ts";
 import { createExporter } from "./exporter.ts";
 import { saveIn } from "./saving.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
-if (!enabled) console.info("skipping the exported PDF e2e: no Chrome at DUSK_CDP_CHROME");
+const enabled = process.env.TAKO_UI_E2E === "1" || existsSync(CHROME_PATH);
+if (!enabled) console.info("skipping the exported PDF e2e: no Chrome at TAKO_CDP_CHROME");
 
 const INK = "#101014", SCALE = 2, CLOSE_UP = 16, CORNER = 32;
 const POINTS_PER_PIXEL = 72 / 96, ROUNDED_BY_CHROME = 0.55;
@@ -29,7 +29,7 @@ const GLASSES = designOf(
 interface Page { w: number; h: number; words: string; seen: DecodedPng; coloursInTheCorner: string[] }
 
 describe.skipIf(!enabled)("a Design exported as a PDF", () => {
-  const root = mkdtempSync(join(tmpdir(), "dusk-design-pdf-"));
+  const root = mkdtempSync(join(tmpdir(), "tako-design-pdf-"));
   const dir = join(root, "designs");
   const exporter = createExporter(dir, () => CHROME_PATH);
   let viewer: HeadlessPage;

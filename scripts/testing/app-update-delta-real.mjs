@@ -1,5 +1,5 @@
 // a delta update between two real files over real HTTP: a server on 127.0.0.1 serves the new file and its block map
-// the way GitHub and dusk.bot do (one Range per request), and the updater's own download (apps/desktop/app-update-delta.mjs)
+// the way GitHub and tako.example do (one Range per request), and the updater's own download (apps/desktop/app-update-delta.mjs)
 // builds the new file from the old one and the ranges it lacks. the first range request is cut off part way, so the
 // delta resumes. it prints the bytes the server sent, and fails unless the result has the new file's sha256 and the
 // server sent less than a third of it.
@@ -17,7 +17,7 @@ import { hashOf } from "../../apps/desktop/app-update-download.mjs";
 const [from, to] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 if (!from || !to) { console.error("usage: app-update-delta-real.mjs <old file> <new file> [--keep]"); process.exit(2); }
 const keep = process.argv.includes("--keep");
-const work = mkdtempSync(join(tmpdir(), "dusk-delta-real-"));
+const work = mkdtempSync(join(tmpdir(), "tako-delta-real-"));
 const say = (line) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${line}`);
 const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
 

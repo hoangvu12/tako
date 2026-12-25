@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 
 type Task = { threadId: string; title: string; parent?: { threadId: string }; subagent?: { status: string } };
 type Message = { role: string; kind: string; text?: string; tool?: { name: string; ok?: boolean; input?: string; output?: string }; opened?: { threadId: string; title: string; state: string }; peerAsk?: { name: string }; turnTerminal?: boolean };
@@ -33,7 +33,7 @@ const subagentsOf = async (threadId: string) => (await get<{ bots: Array<{ id: s
 
 beforeAll(async () => {
   fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_SCRIPT: JSON.stringify(SCRIPT) });
-  const cli = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   const { bot } = await cli("new-bot", "--name", "Sage");
   botId = bot.id;
   mainThread = bot.activeTaskId;

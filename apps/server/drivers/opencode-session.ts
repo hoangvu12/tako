@@ -24,6 +24,6 @@ export function opencodeSessionHeaders(apiUrl: string, session?: string): Record
   if (!opencodeHost(apiUrl)) return {};
   return {
     "x-opencode-session": session ?? `ses_${randomBytes(13).toString("hex")}`,
-    "user-agent": `dusk-bot/${process.env.DUSK_APP_VERSION || "dev"}`,
+    "user-agent": `tako/${process.env.TAKO_APP_VERSION || "dev"}`,
   };
 }

@@ -12,7 +12,7 @@ import { daysBetween, flushSpans, readSpans } from "./spans.ts";
 const T0 = Date.UTC(2026, 9, 22, 9, 0, 0);
 const dirs: string[] = [];
 const dataDir = () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-trace-recorder-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-trace-recorder-"));
   dirs.push(dir);
   return dir;
 };
@@ -125,7 +125,7 @@ describe("trace recorder", () => {
     expect(tools[1]).toMatchObject({ status: "ended", endedAt: T0 + 1_200, detail: "example.com/pricing" });
   });
 
-  it("takes dusk bot's own timing for the tools it serves, and keeps a served call the engine never reported", async () => {
+  it("takes Tako's own timing for the tools it serves, and keeps a served call the engine never reported", async () => {
     const dir = dataDir();
     const recorder = createTraceRecorder({ dataDir: dir });
     recorder.observe(started("bot", "t1", 0));
@@ -138,12 +138,12 @@ describe("trace recorder", () => {
     await flushSpans(dir);
     const spans = (await readSpans(dir, daysBetween(T0, T0), new Set(["bot:t1"]))).get("bot:t1")!;
     expect(spans.filter((span) => span.kind === "tool").map((span) => span.kind === "tool" && [span.name, span.startedAt - T0, span.endedAt! - T0, span.timedBy, span.status]))
-      .toEqual([["mcp__agents__coordinate_bots", 1_150, 1_900, "dusk", "ok"], ["list_bots", 3_000, 3_400, "dusk", "error"]]);
+      .toEqual([["mcp__agents__coordinate_bots", 1_150, 1_900, "tako", "ok"], ["list_bots", 3_000, 3_400, "tako", "error"]]);
     expect(spans.filter((span) => span.kind === "step").map((span) => [span.startedAt - T0, span.endedAt! - T0]))
       .toEqual([[0, 1_000], [2_000, 3_000], [3_400, 5_000]]);
   });
 
-  it("times the browser, computer and app calls dusk bot answers itself, and reads their failure from the answer", async () => {
+  it("times the browser, computer and app calls Tako answers itself, and reads their failure from the answer", async () => {
     const recorder = createTraceRecorder({ dataDir: dataDir() });
     recorder.observe(event("bot", "t1", Date.now() - T0, { type: "turn.started" }));
     const server = createServer(async (req, res) => {
@@ -161,8 +161,8 @@ describe("trace recorder", () => {
     server.close();
     const tools = recorder.liveTurns()[0]!.spans.filter((span) => span.kind === "tool");
     expect(tools.map((tool) => tool.kind === "tool" && [tool.name, tool.status, tool.timedBy, tool.detail, tool.error])).toEqual([
-      ["agent_browser_open", "ok", "dusk", "figma.com/pricing", undefined],
-      ["agent_browser_click", "error", "dusk", undefined, "Element @e12 is not visible"],
+      ["agent_browser_open", "ok", "tako", "figma.com/pricing", undefined],
+      ["agent_browser_click", "error", "tako", undefined, "Element @e12 is not visible"],
     ]);
     expect(tools.every((tool) => tool.endedAt! - tool.startedAt >= 25)).toBe(true);
   });

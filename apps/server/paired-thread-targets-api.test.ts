@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 
 describe("paired thread targets through an isolated HTTP fixture", () => {
   let fixture: VerificationServer;
@@ -72,7 +72,7 @@ describe("paired thread targets through an isolated HTTP fixture", () => {
       expect(result.status, `${method} ${suffix}`).toBe(409);
       expect(result.body.error).toMatch(/Update the Tako app on this device.*choose a thread/);
     }
-    const legacyPhone = await api("POST", `/api/bots/${bot.id}/read`, undefined, { "x-dusk-companion": "1", "x-dusk-companion-device": "fixture-phone" });
+    const legacyPhone = await api("POST", `/api/bots/${bot.id}/read`, undefined, { "x-tako-companion": "1", "x-tako-companion-device": "fixture-phone" });
     expect(legacyPhone.status).toBe(409);
     expect((await page(threadA)).messages).toEqual(beforeA.messages);
     expect((await page(threadB)).messages).toEqual(beforeB.messages);
@@ -139,8 +139,8 @@ describe("paired thread targets through an isolated HTTP fixture", () => {
     const before = await page(bot.threadId);
     const spoofed = await api("POST", `/api/bots/${bot.id}/messages`, { text: "Unauthorized", threadId: bot.threadId }, {
       "x-forwarded-for": "203.0.113.5",
-      "x-dusk-companion": "1",
-      "x-dusk-companion-device": "not-authenticated",
+      "x-tako-companion": "1",
+      "x-tako-companion-device": "not-authenticated",
     });
     expect(spoofed.status).toBe(403);
     expect((await page(bot.threadId)).messages).toEqual(before.messages);

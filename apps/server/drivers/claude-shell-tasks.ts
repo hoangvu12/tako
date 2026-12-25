@@ -1,6 +1,6 @@
 import type { ClaudeCliVersion } from "./claude-cli-version.ts";
 
-/** The first Claude CLI whose running command dusk moves to the background when the person sends mid-turn, with the
+/** The first Claude CLI whose running command Tako moves to the background when the person sends mid-turn, with the
  * Agent SDK's `background_tasks` control request (`Query.backgroundTasks(toolUseId)`); the desktop app's own send-now
  * needs this version. */
 export const CLAUDE_SEND_NOW_FLOOR: ClaudeCliVersion = [2, 1, 352];

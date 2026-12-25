@@ -69,8 +69,8 @@ function file(): TeamBackup {
       saved("archived", "Archived", { hidden: true }),
     ],
     routines: [
-      { name: "Daily", prompt: "Report progress", target: "bot", botId: "mira", runOn: "maus", durationMinutes: 30, schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] } },
-      { name: "Standup", prompt: "Discuss progress", target: "room-goal", botId: "mira", runOn: "maus", durationMinutes: 30, schedule: { type: "interval", everyMinutes: 30, anchorAt: 0 } },
+      { name: "Daily", prompt: "Report progress", target: "bot", botId: "mira", runOn: "here", durationMinutes: 30, schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] } },
+      { name: "Standup", prompt: "Discuss progress", target: "room-goal", botId: "mira", runOn: "here", durationMinutes: 30, schedule: { type: "interval", everyMinutes: 30, anchorAt: 0 } },
     ],
   };
 }
@@ -94,8 +94,8 @@ describe("importing a team backup an older version saved", () => {
 
   it("restores a silver bot in silver", () => {
     const { store, routines } = fixture();
-    const restored = importTeamBackup(store, routines, { ...file(), bots: [saved("dusk", "Dusk", { color: "silver" })], routines: [] }, selection());
-    expect(restored.bots[0]).toMatchObject({ name: "Dusk", color: "silver" });
+    const restored = importTeamBackup(store, routines, { ...file(), bots: [saved("tako", "Tako", { color: "silver" })], routines: [] }, selection());
+    expect(restored.bots[0]).toMatchObject({ name: "Tako", color: "silver" });
   });
 
   it("restores a bot saved before tako bodies, wearing a dropped hat, with its colour, as plain and no body, and a tall bot as tall", () => {

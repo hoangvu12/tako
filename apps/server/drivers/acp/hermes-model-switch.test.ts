@@ -1,4 +1,4 @@
-// A Hermes chat must run the model picked now, on the next turn, whether the switch happened in dusk bot's
+// A Hermes chat must run the model picked now, on the next turn, whether the switch happened in Tako's
 // picker or in Hermes' own config.yaml, in a warm process or after a restart that resumes the session.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 function hermesHome(model: string, servable: string[]) {
-  const home = mkdtempSync(join(tmpdir(), "dusk-hermes-switch-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-hermes-switch-"));
   homes.push(home);
   const dir = join(home, ".hermes");
   mkdirSync(dir, { recursive: true });

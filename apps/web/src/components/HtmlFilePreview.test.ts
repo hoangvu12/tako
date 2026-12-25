@@ -89,7 +89,7 @@ describe("OpenInBrowserButton", () => {
   const button = () => renderToStaticMarkup(createElement(OpenInBrowserButton, { source: "<p>hi</p>", name: "report.html", onError: () => undefined }));
 
   it("shows on the desktop app that holds the file", () => {
-    vi.stubGlobal("window", { duskDesktop: { openHtmlInBrowser: async () => true } });
+    vi.stubGlobal("window", { takoDesktop: { openHtmlInBrowser: async () => true } });
     expect(button()).toContain('aria-label="Open report.html in your browser"');
   });
 

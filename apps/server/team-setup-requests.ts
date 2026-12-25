@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { MAUS_COLOR_NAMES } from "../../packages/shared/wire.ts";
+import { TAKO_COLOR_NAMES } from "../../packages/shared/wire.ts";
 import { takoLookId } from "../../packages/shared/tako-looks.ts";
 import { soulDiffLines } from "../../packages/shared/line-diff.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
@@ -23,7 +23,7 @@ const fieldsSchema = z.object({
   chiefOfStaff: z.boolean().optional(),
   name: z.string().optional(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(),
   cwd: z.string().optional(),
-  color: z.enum(MAUS_COLOR_NAMES).optional(),
+  color: z.enum(TAKO_COLOR_NAMES).optional(),
   mascotBody: z.string().nullable().optional(),
   look: z.string().nullable().optional(),
   takoBody: z.string().nullable().optional(),

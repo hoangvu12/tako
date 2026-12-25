@@ -6,7 +6,7 @@ import { createProxyHandler, proxyHeadersTimeoutMs } from "../src/proxy.ts";
 import type { CompanionEndpoint } from "../src/endpoints.ts";
 import { scrub } from "../src/wire.ts";
 
-const TOKEN = "dusk_test_token";
+const TOKEN = "tako_test_token";
 
 /** Nested past any plausible stack, so `scrub`'s recursion gives out while
  * JSON.parse does not. The payload is what the scrubber is meant to remove. */
@@ -50,8 +50,8 @@ const device = async (
 
 beforeAll(async () => {
   harness = createServer((req, res) => {
-    companionMarker = String(req.headers["x-dusk-companion"] ?? "");
-    companionDevice = String(req.headers["x-dusk-companion-device"] ?? "");
+    companionMarker = String(req.headers["x-tako-companion"] ?? "");
+    companionDevice = String(req.headers["x-tako-companion-device"] ?? "");
     companionRange = String(req.headers.range ?? "");
     respond(res);
   });
@@ -103,7 +103,7 @@ describe("preparing a harness response for a device", () => {
       for (const path of ["computer/join", "computer/screenshot", "local-computer/screenshot", "local-computer/join"]) {
         const { status, text } = await device(`/api/bots/b1/${path}`, "POST");
         expect(status).toBe(403);
-        expect(text).toContain("enable it in dusk bot");
+        expect(text).toContain("enable it in Tako");
         expect(text).toContain("Settings → Remote access");
       }
     } finally {
@@ -131,7 +131,7 @@ describe("preparing a harness response for a device", () => {
     const response = await fetch(`http://127.0.0.1:${sidecarPort}/api/bots`, {
       headers: {
         authorization: `Bearer ${TOKEN}`,
-        "x-dusk-companion-device": "another-phone",
+        "x-tako-companion-device": "another-phone",
       },
     });
     expect(response.status).toBe(200);

@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 type Answer = { status: 429; retryAfter?: string } | { status: 402 } | { status: 200 };
@@ -74,7 +74,7 @@ async function withRateLimitFixture(check: (fixture: Fixture) => Promise<void>) 
     expect(response.ok, `${method} ${path}: ${JSON.stringify(result)}`).toBe(true);
     return result;
   };
-  const control = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
+  const control = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
   try {
     await waitForExit(fixture.child, { signal: "SIGTERM" });
     const log = openSync(logPath, "a", 0o600);
@@ -82,9 +82,9 @@ async function withRateLimitFixture(check: (fixture: Fixture) => Promise<void>) 
       "--experimental-strip-types", "--import", new URL("./testing/limit-clock-hooks.mjs", import.meta.url).href, fileURLToPath(new URL("./index.ts", import.meta.url)),
     ], {
       cwd: fileURLToPath(new URL("../..", import.meta.url)),
-      env: { ...verificationServerEnvironment({}, dataDir, Number(new URL(url).port)), DUSK_TEST_LIMIT_CLOCK: "1", FAKE_CHAT_RETRY_SCALE: "0.01",
+      env: { ...verificationServerEnvironment({}, dataDir, Number(new URL(url).port)), TAKO_TEST_LIMIT_CLOCK: "1", FAKE_CHAT_RETRY_SCALE: "0.01",
         // the fixture's signed-in fake Claude would otherwise carry the turn on: these tests are about a key with no other AI
-        DUSK_QUOTA_SWITCH: "0" },
+        TAKO_QUOTA_SWITCH: "0" },
       stdio: ["ignore", log, log],
     });
     closeSync(log);

@@ -92,7 +92,7 @@ export function isGlassDark(): boolean {
   const html = typeof document === "undefined" ? null : document.documentElement;
   if (html?.dataset?.skin === "grok-dark") return true;
   if (html?.dataset?.skin === "grok-light") return false;
-  const shell = html?.querySelector?.<HTMLElement>(".dusk-mobile");
+  const shell = html?.querySelector?.<HTMLElement>(".tako-mobile");
   if (shell?.dataset?.scheme === "dark") return true;
   if (shell?.dataset?.scheme === "light") return false;
   return globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches === true;
@@ -103,7 +103,7 @@ let safeInsetListening = false;
 
 export function safeInsetPx(edge: "top" | "bottom"): number {
   if (typeof document === "undefined" || !document.body) return 0;
-  const host = document.querySelector<HTMLElement>(".dusk-mobile") ?? document.body;
+  const host = document.querySelector<HTMLElement>(".tako-mobile") ?? document.body;
   const w = typeof window === "undefined" ? 0 : window.innerWidth;
   const h = typeof window === "undefined" ? 0 : window.innerHeight;
   if (!safeInsetListening && typeof window !== "undefined") {

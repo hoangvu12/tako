@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { savedHereIfAllowed } from "@/lib/saved";
 
-export const RUN_CARD_KEY = "dusk-show-run-card";
+export const RUN_CARD_KEY = "tako-show-run-card";
 
 let sessionChoice: boolean | undefined;
 const listeners = new Set<() => void>();

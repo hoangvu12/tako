@@ -77,15 +77,15 @@ export async function mountPreview(
     root: REPO_ROOT,
     // one optimizer per cache: two previews of one entry (a gallery and its first-run copy) start at once, and a second
     // optimizer committing into the first one's deps folder swaps the files under the page it is loading
-    cacheDir: join(REPO_ROOT, ".dusk-scratch", "vite-previews", createHash("sha256").update(`${entry}\n${route}`).digest("hex").slice(0, 16)),
+    cacheDir: join(REPO_ROOT, ".tako-scratch", "vite-previews", createHash("sha256").update(`${entry}\n${route}`).digest("hex").slice(0, 16)),
     optimizeDeps: { entries: [join(REPO_ROOT, entry.replace(/^\/+/, ""))] },
     ...(logLevel ? { logLevel } : {}),
     // the app as it ships: no developer-only controls floating over the page (devToolsShown)
-    define: { "import.meta.env.VITE_DUSK_DEV_TOOLS": JSON.stringify("0") },
+    define: { "import.meta.env.VITE_TAKO_DEV_TOOLS": JSON.stringify("0") },
     // A worktree's node_modules may be a link to another checkout's: its files (the fonts) are served from there.
     server: { host: "127.0.0.1", port, strictPort: true, ...(options.hmr === false ? { hmr: false } : {}), fs: { allow: [REPO_ROOT, realpathSync(join(REPO_ROOT, "node_modules"))] }, proxy: {
       "/api": { target: fixture.info.url, ws: true, ...(proxyHeaders ? { headers: proxyHeaders } : {}) },
-      "/.well-known/duskbot/environment": { target: fixture.info.url, ...(proxyHeaders ? { headers: proxyHeaders } : {}) },
+      "/.well-known/tako/environment": { target: fixture.info.url, ...(proxyHeaders ? { headers: proxyHeaders } : {}) },
     } },
     plugins: [{
       name: "isolated-preview",

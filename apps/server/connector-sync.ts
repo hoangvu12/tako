@@ -73,14 +73,14 @@ export interface SyncListing {
   signedOut: Record<string, number>;
 }
 
-export const tokenDigest = (access: string) => createHash("sha256").update(`omb-connector:${access}`).digest("hex");
+export const tokenDigest = (access: string) => createHash("sha256").update(`tako-connector:${access}`).digest("hex");
 
 /** An app's own settings in a digest: the same at two places when they are set the same. */
 export function settingsDigest(server: StoredRemoteMcpServer): string {
   const { runsOn: _runsOn, ...own } = server;
   const sorted = (value: unknown): unknown => Array.isArray(value) ? value.map(sorted)
     : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted((value as Record<string, unknown>)[key])])) : value;
-  return createHash("sha256").update(`omb-connector-settings:${JSON.stringify(sorted({ ...own, apps: own.apps !== false }))}`).digest("hex");
+  return createHash("sha256").update(`tako-connector-settings:${JSON.stringify(sorted({ ...own, apps: own.apps !== false }))}`).digest("hex");
 }
 
 /** A server reached by URL that any place of the person's can reach: not one only this computer's network reaches, and

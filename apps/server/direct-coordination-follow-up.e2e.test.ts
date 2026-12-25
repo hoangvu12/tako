@@ -288,7 +288,7 @@ it("tells the Chief a teammate's turn stopped because its engine's settings chan
 }), 45_000);
 
 const withStatusAnswer = (answer: string) => {
-  const routes = join(mkdtempSync(join(tmpdir(), "dusk-status-reply-")), "routes.json");
+  const routes = join(mkdtempSync(join(tmpdir(), "tako-status-reply-")), "routes.json");
   writeFileSync(routes, JSON.stringify({ "<teammate_reply>": answer }));
   return { FAKE_CLAUDE_TEXT_ROUTES: routes };
 };

@@ -23,7 +23,7 @@ export function htmlPreviewDocument(source: string): string {
 }
 
 export function htmlBrowserBridge(): ((source: string, name: string) => Promise<unknown>) | undefined {
-  return typeof window === "undefined" ? undefined : window.duskDesktop?.openHtmlInBrowser;
+  return typeof window === "undefined" ? undefined : window.takoDesktop?.openHtmlInBrowser;
 }
 
 export function useFilePreview(path: string, name: string, message?: MessageAttachmentContext) {

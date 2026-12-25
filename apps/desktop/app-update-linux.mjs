@@ -80,7 +80,7 @@ function flush(file) {
 }
 
 /** the arguments the relaunched AppImage gets: the person's own switches (--no-sandbox and the like), never a one-shot link */
-export const relaunchArgs = (argv) => argv.filter((arg) => arg.startsWith("--") && arg !== "--dusk-hidden");
+export const relaunchArgs = (argv) => argv.filter((arg) => arg.startsWith("--") && arg !== "--tako-hidden");
 
 /** createAppUpdater's options for the AppImage at `env.APPIMAGE` (main adds what every platform shares) */
 export function appImageUpdates({ app, dir, env = process.env, argv = process.argv, log }) {

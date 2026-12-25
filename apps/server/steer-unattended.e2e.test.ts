@@ -62,8 +62,8 @@ function ask(conn: Socket, id: string, command: string): { answered: () => boole
 posixOnly("a steered message does not lift the unattended mark on its own", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLAUDE, 0o755);
-    home = mkdtempSync(join(tmpdir(), "dusk-steer-unattended-"));
-    const data = join(home, ".duskbot");
+    home = mkdtempSync(join(tmpdir(), "tako-steer-unattended-"));
+    const data = join(home, ".tako");
     mkdirSync(data, { recursive: true });
     finishGate = join(home, "finish.gate");
     launches = join(home, "launches");
@@ -82,12 +82,12 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
       env: {
-        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+        TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         HOME: home,
         USERPROFILE: home,
-        DUSK_PORT: String(port),
-        DUSK_WEBHOOK_PORT: String(port + 1),
+        TAKO_PORT: String(port),
+        TAKO_WEBHOOK_PORT: String(port + 1),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -121,7 +121,7 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
       name: "Nightly build",
       prompt: "Handle the incoming build event",
       botId: bot.id,
-      runOn: "maus",
+      runOn: "here",
     });
     expect(hook.status).toBe(201);
     const delivered = await fetch(hook.body.credential.url, {

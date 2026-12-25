@@ -11,7 +11,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 function scratch() {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-vault-copy-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-vault-copy-"));
   dirs.push(dir);
   return dir;
 }

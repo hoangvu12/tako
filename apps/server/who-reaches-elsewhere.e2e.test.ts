@@ -28,7 +28,7 @@ const once = (bot: Bot, name: string) => ({ name, prompt: "Hi", botId: bot.id, s
 const ids = (rows: Array<{ id: string }>) => rows.map((row) => row.id);
 
 beforeAll(async () => {
-  gates = mkdtempSync(join(tmpdir(), "dusk-who-reaches-"));
+  gates = mkdtempSync(join(tmpdir(), "tako-who-reaches-"));
   gate = join(gates, "finish");
   writeFileSync(gate, "");
   linked = await launchLinkedServers(["home-a", "laptop-c"], { env: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate } });
@@ -87,7 +87,7 @@ describe("another device's bot", () => {
     rmSync(gate, { force: true });
     try {
       await api(home, "POST", `bots/${writer.id}/messages`, { text: "Work on it", threadId: writer.threadId });
-      const token = await vi.waitFor(() => agentsEnv(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN!, POLL);
+      const token = await vi.waitFor(() => agentsEnv(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN!, POLL);
       const wait = { label: "the report", kind: "file_exists", path: join(gates, "never"), follow_up: "Say so." };
       expect((await api(home, "POST", "internal/waits", wait, token)).status).toBe(201);
       expect((await api(home, "POST", on(laptop, "internal/waits"), wait, token)).status).toBe(401);

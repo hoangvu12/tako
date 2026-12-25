@@ -17,7 +17,7 @@ const TEST_NOTE = [
 
 const soul = (text) => `${text.trim()}\n${TEST_NOTE}`;
 
-/** key, name, title, description, color (MAUS_COLOR_NAMES), mascotBody (BOT_BODY_IDS), soul */
+/** key, name, title, description, color (TAKO_COLOR_NAMES), mascotBody (BOT_BODY_IDS), soul */
 export const BOTS = [
   {
     key: "nova", name: "Nova", title: "Market researcher", color: "blue", mascotBody: "hex",

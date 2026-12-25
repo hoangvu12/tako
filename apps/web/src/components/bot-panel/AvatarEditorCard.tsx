@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type 
 import { cn } from "@/lib/cn";
 import { clipboardImageFiles } from "@/lib/composer-attachments";
 import { t } from "@/lib/i18n";
-import { MAUS_COLOR_LABEL, PICKER_COLORS, colorSwatch, type MausState } from "@/lib/mascot";
+import { TAKO_COLOR_LABEL, PICKER_COLORS, colorSwatch, type TakoState } from "@/lib/mascot";
 import { phoneApp } from "@/lib/store-app";
 import type { LocaleKey } from "@/locales";
 import type { Bot } from "@/state/store";
@@ -20,7 +20,7 @@ type TakoPick = Pick<AvatarPatch, "takoBody" | "look">;
 
 export function AvatarEditorCard({ bot, onPatch, onClose }: {
   bot: Bot;
-  activeState: MausState;
+  activeState: TakoState;
   onPatch: (patch: AvatarPatch) => void;
   onClose: () => void;
 }) {
@@ -106,8 +106,8 @@ export function AvatarEditorCard({ bot, onPatch, onClose }: {
                   key={color}
                   type="button"
                   aria-pressed={bot.color === color}
-                  aria-label={t("botPanel.avatar.colorNamed", { color: t(MAUS_COLOR_LABEL[color]) })}
-                  title={t(MAUS_COLOR_LABEL[color])}
+                  aria-label={t("botPanel.avatar.colorNamed", { color: t(TAKO_COLOR_LABEL[color]) })}
+                  title={t(TAKO_COLOR_LABEL[color])}
                   onClick={() => onPatch({ color })}
                   className="flex size-8 cursor-pointer items-center justify-center rounded-full border border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >

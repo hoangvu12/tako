@@ -9,7 +9,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const POLL = { timeout: 60_000, interval: 250 };
-const scratch = mkdtempSync(join(tmpdir(), "dusk-move-limit-"));
+const scratch = mkdtempSync(join(tmpdir(), "tako-move-limit-"));
 const limitedFile = join(scratch, "limited.json");
 const promptsFile = join(scratch, "prompts.jsonl");
 const engine = (displayName: string) => ({

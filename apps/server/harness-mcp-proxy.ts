@@ -1,4 +1,4 @@
-// Only a turn-scoped capability crosses into the agent process; engine commands, session names and provider credentials stay in dusk bot.
+// Only a turn-scoped capability crosses into the agent process; engine commands, session names and provider credentials stay in Tako.
 import { pathToFileURL } from "node:url";
 
 import { failure, harnessMcpRequest, MAX_INPUT_BYTES, MAX_OUTPUT_BYTES, parseHarnessMcpKind, type HarnessMcpKind, type RpcId } from "./harness-mcp-request.ts";
@@ -11,7 +11,7 @@ export { harnessMcpRequest } from "./harness-mcp-request.ts";
 const MAX_PENDING = 16;
 
 function run(kind: HarnessMcpKind): void {
-  const connection = { url: process.env.DUSK_HARNESS_URL ?? "", token: process.env[harnessMcpTokenEnv(kind)] ?? "", kind, toolLimit: toolLimitFromEnv(), schemaProfile: toolSchemaProfileFromEnv() };
+  const connection = { url: process.env.TAKO_HARNESS_URL ?? "", token: process.env[harnessMcpTokenEnv(kind)] ?? "", kind, toolLimit: toolLimitFromEnv(), schemaProfile: toolSchemaProfileFromEnv() };
   let input = Buffer.alloc(0);
   let pending = 0;
   const output = (message: unknown) => {

@@ -49,7 +49,7 @@ describe("composer drafts", () => {
     setDraft(store, "bot:one", "hello");
     setDraft(store, "bot:one", "");
     store.setItem(
-      "dusk-draft-attachments",
+      "tako-draft-attachments",
       JSON.stringify({ "bot:one": [{ kind: "paste", id: "broken" }] }),
     );
 
@@ -146,7 +146,7 @@ describe("composer drafts", () => {
   it("ignores malformed stored outbox sends", async () => {
     const store = memoryStore();
     vi.stubGlobal("localStorage", store);
-    store.setItem("dusk-draft-failed-sends", JSON.stringify({ "bot:x": [{ id: "a", text: "no send id" }, "junk"], "bot:y": "junk" }));
+    store.setItem("tako-draft-failed-sends", JSON.stringify({ "bot:x": [{ id: "a", text: "no send id" }, "junk"], "bot:y": "junk" }));
     vi.resetModules();
     const reloaded = await import("../web/src/lib/drafts.ts");
     expect(reloaded.failedComposerSends("bot:x")).toEqual([]);

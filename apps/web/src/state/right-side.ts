@@ -142,7 +142,7 @@ export function forgetChat(side: RightSide, chatId: string): RightSide {
   return { ...side, chats };
 }
 
-const KEY = "duskbot.rightSide.v1";
+const KEY = "tako.rightSide.v1";
 
 export function saveRightSide(side: RightSide): void {
   try {

@@ -17,7 +17,7 @@ function harness(file?: string) {
   let task = 0;
   const started: string[] = [];
   if (!file) {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-routine-away-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-routine-away-"));
     dirs.push(dir);
     file = join(dir, "routines.json");
   }
@@ -27,7 +27,7 @@ function harness(file?: string) {
     startTurn: async (_botId, threadId) => { started.push(threadId); },
   };
   const manager = new RoutineManager(options);
-  const hourly = (name: string, enabled = true) => manager.create({ name, prompt: `Do ${name}`, botId: "maus-1", enabled,
+  const hourly = (name: string, enabled = true) => manager.create({ name, prompt: `Do ${name}`, botId: "milo-1", enabled,
     schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR } });
   const routine = (id: string) => manager.listRoutines().find((candidate) => candidate.id === id)!;
   return { manager, file, started, hourly, routine, setNow: (at: number) => { now = at; }};
@@ -68,7 +68,7 @@ describe("routines pause while the person is away, and come back when they say s
 
   it("turns a routine that waits for the AI's limit back on, though nobody knows yet when that is", () => {
     const h = harness();
-    const waits = h.manager.create({ name: "Finish the report", prompt: "Finish it", botId: "maus-1", schedule: { type: "limit_reset", engine: "claude" } });
+    const waits = h.manager.create({ name: "Finish the report", prompt: "Finish it", botId: "milo-1", schedule: { type: "limit_reset", engine: "claude" } });
     h.manager.pauseAll("away");
     h.manager.endAway("resume");
     expect(h.routine(waits.id).enabled).toBe(true);
@@ -95,7 +95,7 @@ describe("routines pause while the person is away, and come back when they say s
 
   it("leaves a one-time run whose time passed while it waited over, never late", () => {
     const h = harness();
-    const once = h.manager.create({ name: "Send the recap", prompt: "Send it", botId: "maus-1", schedule: { type: "once", at: START + HOUR } });
+    const once = h.manager.create({ name: "Send the recap", prompt: "Send it", botId: "milo-1", schedule: { type: "once", at: START + HOUR } });
     h.manager.pauseAll("away");
     h.setNow(START + 3 * HOUR);
     h.manager.endAway("resume");

@@ -16,14 +16,14 @@ describe("independent browser admission", () => {
     const abort = new AbortController();
     const requireLive = vi.fn();
     await ensureVpsScreenBrowser(runner, "workspace-vps", id, target, { signal: abort.signal, requireLive });
-    expect(runner).toHaveBeenCalledExactlyOnceWith(["-H", "ssh://workspace-vps", "exec", "-u", "cua", id, "/usr/local/bin/omb-screen", "browser-ensure", "21", target.botHash, target.generation], { timeoutMs: 15000, signal: abort.signal });
+    expect(runner).toHaveBeenCalledExactlyOnceWith(["-H", "ssh://workspace-vps", "exec", "-u", "cua", id, "/usr/local/bin/tako-screen", "browser-ensure", "21", target.botHash, target.generation], { timeoutMs: 15000, signal: abort.signal });
     expect(requireLive).toHaveBeenCalledTimes(2);
   });
-  it.each([SCREEN_BROWSER_LOW_MEMORY, `omb-screen: ${SCREEN_BROWSER_LOW_MEMORY}`])("returns actionable admission failure for only the exact static low-memory message", async message => {
+  it.each([SCREEN_BROWSER_LOW_MEMORY, `tako-screen: ${SCREEN_BROWSER_LOW_MEMORY}`])("returns actionable admission failure for only the exact static low-memory message", async message => {
     const runner = vi.fn<VpsCommandRunner>().mockRejectedValue(new Error(message));
     await expect(ensureVpsScreenBrowser(runner, "workspace-vps", id, target)).rejects.toMatchObject({ status: 429, message: SCREEN_BROWSER_LOW_MEMORY });
   });
-  it.each([`secret ${SCREEN_BROWSER_LOW_MEMORY}`, `omb-screen: ${SCREEN_BROWSER_LOW_MEMORY}\nsecret`, "SSH key secret", JSON.stringify({ version: 2, error: "secret" })])("redacts unvalidated guest or transport errors", async message => {
+  it.each([`secret ${SCREEN_BROWSER_LOW_MEMORY}`, `tako-screen: ${SCREEN_BROWSER_LOW_MEMORY}\nsecret`, "SSH key secret", JSON.stringify({ version: 2, error: "secret" })])("redacts unvalidated guest or transport errors", async message => {
     const runner = vi.fn<VpsCommandRunner>().mockRejectedValue(new Error(message));
     await expect(ensureVpsScreenBrowser(runner, "workspace-vps", id, target)).rejects.toMatchObject({ status: 502, message: "The bot browser did not become ready. Retry, or update the bot desktop image if this continues." });
   });

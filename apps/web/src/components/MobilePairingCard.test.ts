@@ -13,9 +13,9 @@ describe("mobile workspace pairing", () => {
   it("sends a server of your own shown in the desktop window to its setup command, and this computer to Try again", () => {
     const page = globalThis as { window?: unknown };
     try {
-      page.window = { duskDesktop: { app: { ownPage: false } } };
+      page.window = { takoDesktop: { app: { ownPage: false } } };
       expect(noRouteFix()).toBe("server");
-      page.window = { duskDesktop: { app: { ownPage: true } } };
+      page.window = { takoDesktop: { app: { ownPage: true } } };
       expect(noRouteFix()).toBe("computer");
     } finally { delete page.window; }
   });
@@ -56,7 +56,7 @@ describe("mobile workspace pairing", () => {
   it("tells a server with no way in for phones the command that turns phone access on", () => {
     const source = readFileSync(new URL("./MobilePairingCard.tsx", import.meta.url), "utf8");
     expect(source).toContain('cause instanceof ApiError && cause.body?.code === "unreachable"');
-    // duskbot isn't on npm: the installer puts it on the server's PATH, so npx would only 404
+    // tako isn't on npm: the installer puts it on the server's PATH, so npx would only 404
     expect(source).toContain('const PHONE_ACCESS_COMMAND = "tako setup";');
     expect((en as Record<string, string>)["settings.phone.unreachable"]).toMatch(/run this and pick phone access/);
   });

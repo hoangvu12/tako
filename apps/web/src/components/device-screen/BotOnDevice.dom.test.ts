@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   now = using("tab");
   watched = [];
-  window.duskDesktop = {} as typeof window.duskDesktop;
+  window.takoDesktop = {} as typeof window.takoDesktop;
   vi.stubGlobal("EventSource", class { constructor(address: string) { watched.push(address); } close() {} addEventListener() {} removeEventListener() {} });
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const path = String(input);
@@ -41,7 +41,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   document.body.replaceChildren();
-  delete window.duskDesktop;
+  delete window.takoDesktop;
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -103,7 +103,7 @@ describe("the Computer tab of a bot that works on one of the person's computers"
     ["in its app", "This is the computer you're at."],
     ["on a phone", "Open the Tako app on a computer to watch."],
   ])("doesn't mirror the computer Tako runs on, seen %s", async (where, says) => {
-    if (where === "on a phone") delete window.duskDesktop;
+    if (where === "on a phone") delete window.takoDesktop;
     now = using("screen");
     workshop.self = true;
     await showTab();

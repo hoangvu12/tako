@@ -97,7 +97,7 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(OrientationPlugin())
         bridge?.registerPluginInstance(TurnActivityPlugin())
         bridge?.registerPluginInstance(PhoneNotificationsPlugin())
-        bridge?.registerPluginInstance(DuskHapticsPlugin())
+        bridge?.registerPluginInstance(TakoHapticsPlugin())
         bridge?.registerPluginInstance(PickerPlugin())
         bridge?.registerPluginInstance(ShortcutsPlugin())
         bridge?.registerPluginInstance(AppearancePlugin())
@@ -149,7 +149,7 @@ class AppViewController: CAPBridgeViewController {
 @objc(OrientationPlugin)
 public class OrientationPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "OrientationPlugin"
-    public let jsName = "DuskOrientation"
+    public let jsName = "TakoOrientation"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "allowLandscape", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "rotate", returnType: CAPPluginReturnPromise),

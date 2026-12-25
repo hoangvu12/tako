@@ -1,4 +1,4 @@
-# Self-hosting the dusk bot server
+# Self-hosting the Tako server
 
 Run the harness server on an always-on Linux box (a VPS, a home server, a
 Mac mini in a closet) and pair browsers, the desktop app, or phones with it.
@@ -15,7 +15,7 @@ The npm CLI supports a managed public tunnel, Tailscale, or your own proxy.
 > every bot. How far a local request is trusted is in
 > [Loopback trust](#loopback-trust-owner-or-service) below.
 
-Step by step, for a server you do not have yet: [Deploy dusk bot on a
+Step by step, for a server you do not have yet: [Deploy Tako on a
 VPS](deploy-vps.md) walks through the ways in (Tailscale, own domain), signing
 engines in, pairing, keeping it running, updating and backups. This page is the
 reference behind it.
@@ -23,12 +23,12 @@ reference behind it.
 ## Your own server, linked to the app
 
 On a Linux server with Node 24 or newer, as the unprivileged user that will run
-dusk bot, install the server package from a release on
+Tako, install the server package from a release on
 https://github.com/hoangvu12/tako/releases, keep it running, and make a
 pairing link for the app:
 
 ```sh
-npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/download/v<version>/duskbot-<version>.tgz
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/download/v<version>/tako-<version>.tgz
 export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
 tako service install --tailscale    # writes the systemd unit and prints the sudo lines that start it
 tako pair --label desktop
@@ -76,14 +76,14 @@ On any machine with Node 24 or newer (a VPS, a Mac mini, a Raspberry Pi), instal
 server and CLI from the newest GitHub release, then start it:
 
 ```sh
-npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/tako.tgz
 export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
 tako start
 ```
 
 The package is not on the npm registry, so installing it by name with npm or npx
-does not work. Every release has the package as `duskbot-<version>.tgz` (and
-`duskbot.tgz`, always the newest) on https://github.com/hoangvu12/tako/releases.
+does not work. Every release has the package as `tako-<version>.tgz` (and
+`tako.tgz`, always the newest) on https://github.com/hoangvu12/tako/releases.
 
 First launch asks you to choose AI access, connect an account or API key,
 and choose the default model for new bots. Existing sign-ins can be reused;
@@ -91,7 +91,7 @@ Codex also offers device-code login for SSH. API-key connections currently
 support chat, not agent tools or computer use. The [setup guide](cli-onboarding.md)
 explains the choices, key storage, and how to run setup again safely.
 
-It then starts the server and keeps your data in `~/.duskbot`. If you
+It then starts the server and keeps your data in `~/.tako`. If you
 choose phone access, it prints a pairing link and QR code only after checking
 the HTTPS connection. Choosing **Skip for now** keeps the workspace local-only
 and creates no pairing invitation. Use `tako setup` to configure without starting, or
@@ -102,7 +102,7 @@ The npm package does not include engine CLIs (`claude`, `codex`, …); setup
 can offer to install and sign in supported engines on this machine.
 Run setup, engine authentication, and the server as the same unprivileged
 operating-system user. Engine credentials live in that user's CLI-specific
-directories, not all under `.duskbot`.
+directories, not all under `.tako`.
 
 For a Linux service, the [VPS guide](deploy-vps.md#before-you-start) shows the
 account setup, engine installation, and browser dependency installation.
@@ -120,7 +120,7 @@ is present. Ways to make the server reachable from elsewhere:
 - **Your own domain, still one command:**
 
   ```sh
-  tako serve --domain maus.example.com
+  tako serve --domain tako.example.com
   ```
 
   Point the domain's A record at this machine and open ports 80 and 443.
@@ -130,7 +130,7 @@ is present. Ways to make the server reachable from elsewhere:
   and 443 as a normal user needs one privilege grant; when Caddy reports the
   refusal, `serve` prints the exact `setcap` command to run once.
 - **Behind your own proxy or domain:** `tako serve --public-url
-  https://maus.example.com`, with the proxy rules from "Putting a proxy in
+  https://tako.example.com`, with the proxy rules from "Putting a proxy in
   front".
 
 Later: `tako pair --label "Kitchen iPad"` for another device
@@ -143,14 +143,14 @@ running](deploy-vps.md#keep-it-running)).
 ## Connect ChatGPT from the browser
 
 A browser paired with Full access can connect an installed Codex CLI without opening a
-terminal: **Settings → Models → ChatGPT → Connect ChatGPT**. dusk bot starts
+terminal: **Settings → Models → ChatGPT → Connect ChatGPT**. Tako starts
 `codex login --device-auth` on the server and shows a one-time code. Choose
 **Open ChatGPT sign-in**, enter the code on OpenAI's page, and complete sign-in
-with your own account. dusk bot checks for completion and refreshes the model list.
+with your own account. Tako checks for completion and refreshes the model list.
 You can cancel or request a fresh code after it expires.
 
 The server still needs Codex installed and runs it as the same operating-system
-user as dusk bot. Your password never goes through dusk bot; Codex stores its credentials
+user as Tako. Your password never goes through Tako; Codex stores its credentials
 on the server. Treat server access and backups as sensitive. Device-code login
 may need enabling in ChatGPT security settings or by your workspace admin; see
 [OpenAI's headless authentication guide](https://learn.chatgpt.com/docs/auth#login-on-headless-devices).
@@ -159,7 +159,7 @@ other providers retain their existing sign-in methods.
 
 Once connected, Settings shows the account email when Codex can report it.
 To switch accounts, open **Manage account and sign-in** under that line
-and choose **Sign out of ChatGPT**: dusk bot runs `codex logout` on the server as
+and choose **Sign out of ChatGPT**: Tako runs `codex logout` on the server as
 the same user and confirms with `codex login status`. New ChatGPT tasks need
 a connected account. Stop running Codex tasks before switching: sign-out does
 not cancel work already in progress. API-key logins are not removed by this
@@ -174,7 +174,7 @@ Give a self-hosted server its own domain when you start it:
   server, which gets the certificate itself. Point the domain's DNS **A** record
   at the server's public IPv4 and open ports 80 and 443.
 - Behind a reverse proxy of your own, start it with
-  `tako serve --public-url https://bots.yourcompany.com`. Keep dusk bot on
+  `tako serve --public-url https://bots.yourcompany.com`. Keep Tako on
   loopback, forward the original Host and proxy headers, and keep event streams
   unbuffered; the [supplied Caddyfile](../deploy/Caddyfile) is the reference.
 
@@ -188,18 +188,18 @@ One tenant = one container for the server plus Caddy for HTTPS.
 Requirements: Docker with Compose, a DNS name pointing at the machine, and
 ports 80/443 open. Also open UDP 30000-30063 if you can: the live screen of a
 bot's computer then goes straight to the app (WebRTC) instead of through a
-relay. The image sets that range as `DUSK_SCREEN_DIRECT_PORTS` and the compose
+relay. The image sets that range as `TAKO_SCREEN_DIRECT_PORTS` and the compose
 file publishes it; with it closed, screens still work over the relay.
 
 ```sh
 git clone https://github.com/hoangvu12/tako && cd tako/deploy
 cp .env.example .env            # set DOMAIN
-docker compose pull dusk && docker compose up -d
+docker compose pull tako && docker compose up -d
 ```
 
 That uses the image published for each release
 (`ghcr.io/hoangvu12/tako`, tagged `v…` and `latest`, for amd64 and
-arm64, with Claude Code and Codex installed). Set `DUSK_IMAGE` in `.env` to
+arm64, with Claude Code and Codex installed). Set `TAKO_IMAGE` in `.env` to
 pin a version. To build from your checkout instead, with the engines
 `ENGINES` lists: `docker compose up -d --build`. The server owner can also [update from the workspace](#update-an-official-compose-server-from-its-workspace) after installing the optional host helper.
 
@@ -208,15 +208,15 @@ the `data` volume, so they survive restarts and image upgrades) and mint a
 pairing code for your first device:
 
 ```sh
-docker compose exec dusk claude                       # each CLI you listed in ENGINES
-docker compose exec dusk node dist-server/duskbot.js pair # prints a code, a link and a QR
+docker compose exec tako claude                       # each CLI you listed in ENGINES
+docker compose exec tako node dist-server/tako.js pair # prints a code, a link and a QR
 ```
 
 Open the link (`https://<DOMAIN>/pair#code=…`) in a browser and it is
 paired; see "Using it from your computer" for what a session is. Webhook
 URLs (`https://<DOMAIN>/hooks/wh_…`) work without a session, and that is the
 base the app prints on new hooks because the stack sets
-`DUSK_WEBHOOK_PUBLIC_URL`.
+`TAKO_WEBHOOK_PUBLIC_URL`.
 
 What the stack does, so you can adapt it:
 
@@ -232,7 +232,7 @@ What the stack does, so you can adapt it:
   own pairing is the login. A shared-password `basic_auth` block is there,
   commented out, if you want a second wall in front of pairing.
 
-Upgrade with `docker compose pull dusk && docker compose up -d` (or
+Upgrade with `docker compose pull tako && docker compose up -d` (or
 `git pull && docker compose up -d --build`). State (chats, routines,
 engine logins, paired sessions) is on the `data` volume; back that up.
 
@@ -242,7 +242,7 @@ installed first, because those layers sit beneath the app and stay cached
 across code changes. To pick up the current ones, rebuild with a new tag:
 
 ```sh
-docker compose build --build-arg CHROME_CACHE_TAG=$(date +%F) dusk && docker compose up -d
+docker compose build --build-arg CHROME_CACHE_TAG=$(date +%F) tako && docker compose up -d
 ```
 
 ## From source
@@ -251,18 +251,18 @@ Requirements: Node 24+, pnpm, and at least one agent CLI installed and
 signed in on the server.
 
 ```sh
-git clone https://github.com/hoangvu12/tako && cd duskbot
+git clone https://github.com/hoangvu12/tako && cd tako
 pnpm install
 
 # choose where data lives and start the server
-DUSK_DATA_DIR="$HOME/.duskbot" DUSK_PORT=8799 \
+TAKO_DATA_DIR="$HOME/.tako" TAKO_PORT=8799 \
   node --experimental-strip-types apps/server/index.ts
 ```
 
 For something durable, let the CLI write the service for you:
 
 ```sh
-tako service install --domain maus.example.com   # or --tailscale, or nothing
+tako service install --domain tako.example.com   # or --tailscale, or nothing
 ```
 
 It renders a systemd unit (Linux) or a launchd agent (macOS) that runs the
@@ -282,10 +282,10 @@ rely on routines running unattended.
 
 Engines whose installer is an npm package (Claude Code, Codex, OpenCode,
 MiniMax, pi) can be installed and updated from **Settings → Models** when
-npm is on the server's PATH. dusk bot runs `npm install -g` as its own user into
+npm is on the server's PATH. Tako runs `npm install -g` as its own user into
 `<data dir>/tools/npm`, so nothing needs sudo and nothing touches a global
 prefix; that folder goes ahead of everything else on the engines' PATH, so
-the copy dusk bot installed is the one bots run. The package name comes from the
+the copy Tako installed is the one bots run. The package name comes from the
 engine's own install descriptor, never from the browser. Engines installed
 by a `curl | bash` script still need the command on the server.
 
@@ -301,7 +301,7 @@ that makes one read-only request to the provider from the server.
   to sign in, and Settings → Models shows "workspace API key" instead of a
   person. Remove the key to go back to personal logins. The server's own
   `ANTHROPIC_API_KEY` environment variable is deliberately ignored; use the
-  page, `config.json`, or `DUSK_ANTHROPIC_API_KEY`.
+  page, `config.json`, or `TAKO_ANTHROPIC_API_KEY`.
 - **OpenAI-compatible API key and base URL**: OpenRouter by default, or Groq,
   Together, a gateway, or `https://api.openai.com/v1` for OpenAI itself. This
   powers the OpenAI-compatible engine. Codex has no key path by design and
@@ -317,7 +317,7 @@ Like `opencode` in a terminal, it reads provider keys from its environment
 (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
 `KIMI_API_KEY`, `MOONSHOT_API_KEY`, `MINIMAX_API_KEY`) and offers those
 providers' models, billed to that key. It does so only where the server's
-environment is one person's own: never on dusk cloud.
+environment is one person's own: never on Tako cloud.
 Providers added with `opencode auth login` work everywhere.
 
 ## Signing the engines in without a terminal
@@ -347,13 +347,13 @@ reach it. On the server:
 ```sh
 tako pair                             # the app's one-line install
 tako pair                         # npm install
-pnpm dusk pair                                # from a checkout
-docker compose exec dusk node dist-server/duskbot.js pair   # Docker
+pnpm Tako pair                                # from a checkout
+docker compose exec tako node dist-server/tako.js pair   # Docker
 ```
 
 It prints a 12-character code (single use, five minutes) and, when the
-server knows its public address (`DUSK_PUBLIC_URL`, set by the Docker stack),
-a link like `https://maus.example.com/pair#code=XXXX-XXXX-XXXX`. Open the
+server knows its public address (`TAKO_PUBLIC_URL`, set by the Docker stack),
+a link like `https://tako.example.com/pair#code=XXXX-XXXX-XXXX`. Open the
 link, or open `/pair` on the address you use and type the code. The browser
 gets a session cookie (30 days, renewed on use up to 180 days from pairing, revocable) and the app loads. Sessions are
 listed and revoked at `GET`/`DELETE /api/auth/sessions` for now; a Settings
@@ -414,7 +414,7 @@ To move by hand instead, export a backup from this computer in **Settings →
 Advanced → Backups → Export full backup**, then import it on the server in
 **Settings → Advanced → Backups → Import backup**. API keys, engine sign-ins and paired devices stay where they
 are on both sides; routines arrive paused. An older desktop app's **Copy this
-computer here** is answered with "Update dusk bot to bring your bots here by
+computer here** is answered with "Update Tako to bring your bots here by
 itself."
 
 Only conversations you start yourself on that server can use what you share;
@@ -444,7 +444,7 @@ and take a 5-minute ticket from `POST /api/auth/stream-ticket` for the
 event stream, because `EventSource` cannot set headers:
 `GET /api/events?ticket=…`.
 
-`GET /.well-known/duskbot/environment` is public and tells a client what
+`GET /.well-known/tako/environment` is public and tells a client what
 it is talking to: a stable `environmentId`, the label, the version and
 capabilities. Saved connections check the id so a reused address that now
 points at a different server is refused loudly.
@@ -488,11 +488,11 @@ its window adds the app's own per-launch owner header to every request and
 WebSocket it sends to its server, and no other Electron session may reach the
 server at all.
 
-For development, `pnpm dev:server` sets `DUSK_DEV_TRUST_LOCAL_BROWSER=1`, so a
+For development, `pnpm dev:server` sets `TAKO_DEV_TRUST_LOCAL_BROWSER=1`, so a
 browser on Vite's dev page (`pnpm dev`) is the owner as before. The server
 honours it only when it runs from source with owner trust, logs a warning, and
-ignores it in a build, the desktop app and dusk cloud.
-Run `DUSK_DEV_TRUST_LOCAL_BROWSER=0 pnpm dev:server` to try the sign-in.
+ignores it in a build, the desktop app and Tako cloud.
+Run `TAKO_DEV_TRUST_LOCAL_BROWSER=0 pnpm dev:server` to try the sign-in.
 
 ### Loopback trust: owner or service
 
@@ -505,13 +505,13 @@ loopback request **without a session** is trusted, and logs it:
 
 ```
 local requests: owner trust (self-hosted default)
-local requests: service trust (DUSK_LOOPBACK_TRUST); without a session, loopback may use only health, reading bots and threads, opening a thread, following a request and bot capability routes
+local requests: service trust (TAKO_LOOPBACK_TRUST); without a session, loopback may use only health, reading bots and threads, opening a thread, following a request and bot capability routes
 ```
 
 | Trust | Default for | A session-less loopback request may |
 |---|---|---|
 | `owner` | a self-hosted server, the desktop app | do everything, as today |
-| `service` | dusk cloud; any server with `DUSK_LOOPBACK_TRUST=service` | read health, who-am-I, the bot list, a thread's messages and a bot's picture; open a thread; watch and stop an exact request; withdraw a queued line; **decline** a card; use the bots' own capability routes (`/api/internal/*`, which check their own per-turn token) |
+| `service` | Tako cloud; any server with `TAKO_LOOPBACK_TRUST=service` | read health, who-am-I, the bot list, a thread's messages and a bot's picture; open a thread; watch and stop an exact request; withdraw a queued line; **decline** a card; use the bots' own capability routes (`/api/internal/*`, which check their own per-turn token) |
 
 Under `service`, everything else from loopback needs a real session and
 answers 403: settings and keys (`/api/config`), instances, MCP servers,
@@ -519,10 +519,10 @@ webhooks, sessions and pairing, usage, budgets,
 the decision log, workspace backups, creating or loosening bots, and
 approving or answering any card. Paired sessions keep their own scopes.
 
-Set `DUSK_LOOPBACK_TRUST=service` on a self-hosted server you pair chat-only devices with.
-`DUSK_LOOPBACK_TRUST=owner` grants local callers owner access. Any other value
+Set `TAKO_LOOPBACK_TRUST=service` on a self-hosted server you pair chat-only devices with.
+`TAKO_LOOPBACK_TRUST=owner` grants local callers owner access. Any other value
 means `service`. The desktop app ignores the setting: its local changes
-already need the app's own per-launch capability. dusk cloud ignores
+already need the app's own per-launch capability. Tako cloud ignores
 it too and is always `service`.
 
 With `service` on a self-hosted server:
@@ -536,7 +536,7 @@ With `service` on a self-hosted server:
   terminal, are refused like any other admin change and say so. Pair from
   Settings → Computer → Advanced → Use in a browser while signed in as an admin.
 - A browser on an SSH tunnel gets the sign-in page instead of the app.
-- The MCP server script works with `DUSK_TOKEN` set to a paired session.
+- The MCP server script works with `TAKO_TOKEN` set to a paired session.
 
 **What `service` does not close yet.** Any bot's shell can still read
 every bot's threads, open a thread, stop a request and decline a card. It
@@ -547,7 +547,7 @@ user for engines, a separate change.
 
 ### Who may answer a card
 
-Approval cards are the provider's own (see the approval modes); dusk bot
+Approval cards are the provider's own (see the approval modes); Tako
 adds none. Any device signed in to the server may answer one. A session-less
 local caller under `service` trust may only decline, and a chat-only device
 cannot save what came in from outside or review shared memory.
@@ -561,8 +561,8 @@ Files people attach, and pictures a bot shows inline, live in the
 `attachments` folder of the data directory. Nothing there is deleted, since
 old messages still point at it, so the server stops taking new files once the
 folder holds 512 MB. To allow more, set
-`DUSK_ATTACHMENTS_MAX_BYTES` in the server's environment and restart, for
-example `DUSK_ATTACHMENTS_MAX_BYTES=4294967296` for 4 GB.
+`TAKO_ATTACHMENTS_MAX_BYTES` in the server's environment and restart, for
+example `TAKO_ATTACHMENTS_MAX_BYTES=4294967296` for 4 GB.
 
 ## Putting a proxy in front
 
@@ -579,8 +579,8 @@ Any reverse proxy works, given three things:
 3. **Do not buffer** the event stream (`flush_interval -1` in Caddy,
    `proxy_buffering off` in nginx); the UI streams events over SSE.
 
-Plus one convenience: set `DUSK_PUBLIC_URL=https://your.domain` so pairing
-links, and `DUSK_WEBHOOK_PUBLIC_URL=https://your.domain` so hook URLs, are
+Plus one convenience: set `TAKO_PUBLIC_URL=https://your.domain` so pairing
+links, and `TAKO_WEBHOOK_PUBLIC_URL=https://your.domain` so hook URLs, are
 printed with the public address. [`deploy/Caddyfile`](../deploy/Caddyfile)
 is the reference implementation.
 
@@ -588,7 +588,7 @@ is the reference implementation.
 
 In a paired admin browser, as in the desktop app, **Take control** turns the
 Computer panel's picture into the live desktop for Local VMs and your own VPS,
-through the same address as dusk bot; **Full screen** fills the window with
+through the same address as Tako; **Full screen** fills the window with
 the same session. Shared, per-bot and pool Local VMs connect through their
 managed container's loopback port. VPS desktops connect
 through an SSH tunnel opened by the server. Neither needs an additional public
@@ -645,11 +645,11 @@ Pair the phone app with `--phone`:
 ```sh
 tako pair --phone ios                                    # or android
 tako pair --phone ios --public-url https://your-domain   # an address the server does not know itself
-docker compose exec dusk node dist-server/duskbot.js pair --phone android --public-url https://your-domain
+docker compose exec tako node dist-server/tako.js pair --phone android --public-url https://your-domain
 ```
 
 It prints a QR (scan it with the camera, or in the app under **Add a computer or
-server**). The phone reaches the server at its HTTPS address (`DUSK_PUBLIC_URL`,
+server**). The phone reaches the server at its HTTPS address (`TAKO_PUBLIC_URL`,
 `--domain`, `--tailscale`, `--tunnel`, or the `--public-url` you pass, which the
 server first checks answers as itself). With none of those it makes no code and
 says so, with what to run. `--phone` also names the push
@@ -697,9 +697,9 @@ Owners can read the same over the API:
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" \
-  "https://maus.example.com/api/usage?from=2026-09-01&to=2026-09-30&groupBy=user"
+  "https://tako.example.com/api/usage?from=2026-09-01&to=2026-09-30&groupBy=user"
 curl -H "Authorization: Bearer $TOKEN" -o usage.csv \
-  "https://maus.example.com/api/usage.csv?from=2026-09-01&to=2026-09-30"
+  "https://tako.example.com/api/usage.csv?from=2026-09-01&to=2026-09-30"
 ```
 
 Dates are inclusive, in the server's time zone (yours, unless `TZ` fixes another), at most a year apart; without them you get the
@@ -744,7 +744,7 @@ it in plain words. It is a usage limit when its words say so, or when it is a
 a shorter wait is a rate limit to try again after. A reply that only quotes
 such an error among other words stays a reply.
 
-This is on by default. Start the server with `DUSK_QUOTA_SWITCH=0` to switch it
+This is on by default. Start the server with `TAKO_QUOTA_SWITCH=0` to switch it
 off: then only the backups Automatic recovery names take over, and the
 notification says the bot waits. Any other value, or none, leaves it on. It
 has no setting in `config.json` yet.
@@ -796,7 +796,7 @@ or picks a model for it or one of its conversations: it moves only after a
 test result, only to an engine that answered, and only away from one whose
 latest test missed or that is signed out or turned off, or up to a better
 one. A status read that timed out moves nothing. No other bot ever moves. To stop the
-background test messages, start the server with `DUSK_AI_CHECKS=0`.
+background test messages, start the server with `TAKO_AI_CHECKS=0`.
 
 ### The decision log
 
@@ -806,13 +806,13 @@ device label, `loopback` for the owner, `worker` for a session-less local
 service) — is appended to `<data dir>/decisions/YYYY-MM.ndjson` (0600,
 credentials redacted). Month files are kept for at least 180 days; set
 `decisions.retentionDays` in `config.json` (or through `PUT /api/config`),
-or `DUSK_DECISION_RETENTION_DAYS`, to keep them longer or shorter (1–3650
+or `TAKO_DECISION_RETENTION_DAYS`, to keep them longer or shorter (1–3650
 days; the environment wins). A month is deleted only once all of it is older
 than the window. An older server's `decisions.ndjson` and `.1` are still read
 and age out the same way. Admins can read it back:
 
 ```sh
-curl -H "Authorization: Bearer $TOKEN" "https://maus.example.com/api/decisions?limit=200"
+curl -H "Authorization: Bearer $TOKEN" "https://tako.example.com/api/decisions?limit=200"
 ```
 
 ### Thread logs
@@ -841,7 +841,7 @@ a filesystem in an image file or on a loop device is not on it.
 
 It is off unless you switch it on: set `safetyFloor.enabled` to `true` in
 `config.json` (or through `PUT /api/config`), or start the server with
-`DUSK_SAFETY_FLOOR=1`, which turns it on whatever the file says.
+`TAKO_SAFETY_FLOOR=1`, which turns it on whatever the file says.
 `GET /api/config` reports whether it is in force as `safetyFloor.enabled`.
 
 **It is not applied on a Windows server yet.** There the setting is accepted
@@ -906,8 +906,8 @@ umask 077
 BOT_ID=your-bot-id
 THREAD_ID=your-existing-thread-id
 TOKEN=$(openssl rand -hex 32)
-printf '{ "%s": {"token":"%s","threadId":"%s"} }\n' "$BOT_ID" "$TOKEN" "$THREAD_ID" > ~/.duskbot/external-runtimes.json
-chmod 600 ~/.duskbot/external-runtimes.json
+printf '{ "%s": {"token":"%s","threadId":"%s"} }\n' "$BOT_ID" "$TOKEN" "$THREAD_ID" > ~/.tako/external-runtimes.json
+chmod 600 ~/.tako/external-runtimes.json
 ```
 
 Keep the file private (`600` on Unix; restrict its Windows file permissions).
@@ -922,8 +922,8 @@ The runtime runs the bundled MCP bridge from the source checkout with the same
 bot, thread and token (replace the port with your server's actual address):
 
 ```sh
-DUSK_HARNESS_URL=http://127.0.0.1:8799 DUSK_BOT_ID=$BOT_ID DUSK_THREAD_ID=$THREAD_ID \
-  DUSK_COMMS_TOKEN=$TOKEN DUSK_EXTERNAL_RUNTIME=1 \
+TAKO_HARNESS_URL=http://127.0.0.1:8799 TAKO_BOT_ID=$BOT_ID TAKO_THREAD_ID=$THREAD_ID \
+  TAKO_COMMS_TOKEN=$TOKEN TAKO_EXTERNAL_RUNTIME=1 \
   node --experimental-strip-types apps/server/drivers/agents-proxy.ts
 ```
 
@@ -961,14 +961,14 @@ and 20 times in one turn. That notice only tells you. The loop guard, which is
 off by default, also tells the bot:
 
 - Set `loopGuard.enabled` to `true` in `config.json` (or through
-  `PUT /api/config`), or start the server with `DUSK_LOOP_GUARD=1`. When the
+  `PUT /api/config`), or start the server with `TAKO_LOOP_GUARD=1`. When the
   same whole shell command fails the same way five times in a row
   (`loopGuard.steerAt`, 2-1000), the server puts one short note into the
   running turn saying so. A command that succeeds, or that fails differently,
   ends the count, so a turn that re-runs its tests after each edit or polls a
   build is left alone.
 - Stopping the turn is a separate choice. Set `loopGuard.stopAt` (2-1000), or
-  `DUSK_LOOP_GUARD_STOP_AT`, and the turn is stopped at that many identical
+  `TAKO_LOOP_GUARD_STOP_AT`, and the turn is stopped at that many identical
   failures in a row, with a line in the chat that names the command and offers
   Retry. Leave it unset and the guard never stops a turn. A wait that fails
   until something is ready (`curl -f` against a server that is still starting)
@@ -989,15 +989,15 @@ that succeed. A tool call that was denied is never sent back.
 ## A turn that goes silent
 
 The server stops a turn that has sent it nothing for 20 minutes
-(`DUSK_TURN_STALL_MS`) and says why in the chat. Engines report a tool only
+(`TAKO_TURN_STALL_MS`) and says why in the chat. Engines report a tool only
 when it starts and when it ends, so while one of the turn's tools is still
-running the turn may stay silent for up to `DUSK_TOOL_STALL_MS` (default 2
+running the turn may stay silent for up to `TAKO_TOOL_STALL_MS` (default 2
 hours). Any event from the turn starts the silence over, and time spent waiting
 on a person or a computer never counts. Either way the turn stops with "no
 activity for N minutes".
 
-Both take whole milliseconds. `DUSK_TURN_STALL_MS` is never below 60000 (one
-minute) and `DUSK_TOOL_STALL_MS` never below `DUSK_TURN_STALL_MS`. A value that
+Both take whole milliseconds. `TAKO_TURN_STALL_MS` is never below 60000 (one
+minute) and `TAKO_TOOL_STALL_MS` never below `TAKO_TURN_STALL_MS`. A value that
 is not a positive finite number (empty, `65m`, `0`, a negative number,
 `Infinity`, `1e309`) leaves the default. Set them in the server's environment
 and restart it; the restart stops every running turn.
@@ -1006,7 +1006,7 @@ and restart it; the restart stops every running turn.
 
 ## Updating
 
-`tako update --check` tells you whether a newer dusk bot is out, lists
+`tako update --check` tells you whether a newer Tako is out, lists
 what changed for the server and the CLI since your version (from
 https://dusk.bot/releases/changelog.json, with the issue or pull request for
 each line) and names the one step that updates this install. It never changes
@@ -1018,11 +1018,11 @@ What `tako update` does, by how the server was installed:
 
 | Install | What `tako update` does |
 |---|---|
-| npm (`npm install --global --prefix …`) | Downloads the release's `duskbot-X.Y.Z.tgz`, checks its sha256 against the release's `SHA256SUMS`, whose own hash the signed `latest.json` vouches for, installs it beside the running copy, starts it once (`--version`) and swaps it in, keeping the copy before as `.duskbot-previous`. A download on a terminal shows one progress line. Asks first; `--yes` skips the question, and without a terminal it only looks. Then restart the server (`sudo systemctl restart duskbot` for a `tako service install` unit). A server started with `tako serve` or its service does all of this by itself (below). |
-| Docker or Podman | Prints the host step: `docker compose pull dusk && docker compose up -d` in the deploy folder, or the tag to set when `DUSK_IMAGE` is pinned. |
+| npm (`npm install --global --prefix …`) | Downloads the release's `tako-X.Y.Z.tgz`, checks its sha256 against the release's `SHA256SUMS`, whose own hash the signed `latest.json` vouches for, installs it beside the running copy, starts it once (`--version`) and swaps it in, keeping the copy before as `.tako-previous`. A download on a terminal shows one progress line. Asks first; `--yes` skips the question, and without a terminal it only looks. Then restart the server (`sudo systemctl restart tako` for a `tako service install` unit). A server started with `tako serve` or its service does all of this by itself (below). |
+| Docker or Podman | Prints the host step: `docker compose pull tako && docker compose up -d` in the deploy folder, or the tag to set when `TAKO_IMAGE` is pinned. |
 | Desktop app | The app runs and updates its server. |
 | git checkout | Prints `git pull && pnpm install && pnpm build:server`, then restart. |
-| dusk cloud | Kept up to date for you. |
+| Tako cloud | Kept up to date for you. |
 
 ### A server installed from the release package updates itself
 
@@ -1038,7 +1038,7 @@ new server dies before it settles, the copy before goes back and that release is
 ```sh
 tako version                 # "updates itself", or why not
 tako update --no-auto        # stop updating by itself (this data folder); --auto turns it back on
-DUSK_AUTO_UPDATE=0              # in the service's environment: off for this machine
+TAKO_AUTO_UPDATE=0              # in the service's environment: off for this machine
 ```
 
 It does not run, and says why in the server log (`update: automatic updates are not running: …`), when the server was
@@ -1047,12 +1047,12 @@ run `sudo tako update` instead) and for an `npx` copy. A server
 installed before this release gets it after one `tako update` and a restart.
 
 Every release also attaches the server package to its GitHub release:
-`duskbot-X.Y.Z.tgz` at
+`tako-X.Y.Z.tgz` at
 `https://github.com/hoangvu12/tako/releases/download/vX.Y.Z/`, and
 the newest one at
-`https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz`,
+`https://github.com/hoangvu12/tako/releases/latest/download/tako.tgz`,
 with its hash in that release's `SHA256SUMS`. To install by hand, check the hash
-first, then `npm install --global --prefix "$HOME/.local" ./duskbot-X.Y.Z.tgz`.
+first, then `npm install --global --prefix "$HOME/.local" ./tako-X.Y.Z.tgz`.
 Releases before 0.2.32 did not attach it; build those from source.
 
 Routines and queued work survive restarts. A teammate turn in flight runs
@@ -1070,19 +1070,19 @@ and stop/start commands.
 
 ### Update an official Compose server from its workspace
 
-On a server running an official image release containing the update check, open **Settings → Updates → Check for updates** in the server's web UI or its linked desktop workspace. The check compares the running server version with the latest stable GitHub release. An operator using a version tag or digest keeps control of that pin. The normal `docker compose pull dusk && docker compose up -d` procedure still works.
+On a server running an official image release containing the update check, open **Settings → Updates → Check for updates** in the server's web UI or its linked desktop workspace. The check compares the running server version with the latest stable GitHub release. An operator using a version tag or digest keeps control of that pin. The normal `docker compose pull tako && docker compose up -d` procedure still works.
 
-**Bootstrapping from 0.2.22** requires one manual upgrade to a release containing this feature. Use the updated Compose file to identify your configured image and enable the optional host integration. Keep the existing project name, directory, overrides and `.env` (including `DOMAIN` and `DUSK_IMAGE`).
+**Bootstrapping from 0.2.22** requires one manual upgrade to a release containing this feature. Use the updated Compose file to identify your configured image and enable the optional host integration. Keep the existing project name, directory, overrides and `.env` (including `DOMAIN` and `TAKO_IMAGE`).
 
 #### Install the optional host updater
 
 The **Update now** action supports a single-owner workspace on a Linux Docker host using the published `ghcr.io/hoangvu12/tako:latest` image and the official Caddy sidecar. Run the helper as the host account that already manages this project, with its usual Docker context and Compose environment. It needs Python 3.9+ and Docker Compose v2 with `config --hash` and `up --wait`. Keep the deployment files and helper under the operator's control.
 
-1. In the existing `deploy` directory, create the socket directory with `install -d -m 700 .dusk-updater && install -d -m 755 .dusk-updater/socket`. Add the volume in [the updater override](../deploy/compose-updater/override.yml) to the existing `dusk` service's overrides. If you have no override yet, copy that file to `docker-compose.override.yml`. Keep the override in every subsequent Compose invocation.
-2. At an idle moment, run `docker compose up -d --no-build dusk caddy` to mount the directory. The server gets a read-only mount containing one narrow control socket. Docker credentials and the Docker socket stay on the host.
-3. From the same directory, run `python3 compose-updater/updater.py`, or install [the example user service](../deploy/compose-updater/dusk-compose-updater.service) in `~/.config/systemd/user/`. Set its `WorkingDirectory` to this deployment and supply any project environment your normal Compose commands need. Run `systemctl --user daemon-reload && systemctl --user enable --now dusk-compose-updater.service`. For unattended operation the user service manager must run after logout and at boot.
+1. In the existing `deploy` directory, create the socket directory with `install -d -m 700 .tako-updater && install -d -m 755 .tako-updater/socket`. Add the volume in [the updater override](../deploy/compose-updater/override.yml) to the existing `tako` service's overrides. If you have no override yet, copy that file to `docker-compose.override.yml`. Keep the override in every subsequent Compose invocation.
+2. At an idle moment, run `docker compose up -d --no-build Tako caddy` to mount the directory. The server gets a read-only mount containing one narrow control socket. Docker credentials and the Docker socket stay on the host.
+3. From the same directory, run `python3 compose-updater/updater.py`, or install [the example user service](../deploy/compose-updater/tako-compose-updater.service) in `~/.config/systemd/user/`. Set its `WorkingDirectory` to this deployment and supply any project environment your normal Compose commands need. Run `systemctl --user daemon-reload && systemctl --user enable --now tako-compose-updater.service`. For unattended operation the user service manager must run after logout and at boot.
 4. Sign in as the server owner and check again. Select **Update now**, or turn off **Automatically update this server when idle**. A helper started for the first time has automatic updates on; one installed before keeps the setting it had. The server checks the helper every five minutes and caches successful release lookups for one hour. After a failed install, inspect the message and retry manually.
 
 The updater pulls the official version tag and the configured `latest` image and checks that their image IDs match. Just before replacement the server reserves an idle window. New turns and workspace writes wait or receive a retry response. Compose replaces the server and reconnects Caddy with the project's existing volumes. The helper checks the resulting image ID, running version, health response and Caddy network namespace before reporting success.
 
-If the workspace cannot reconnect, run `docker compose ps -a` and `docker compose logs --tail=100 dusk caddy` on the host. For the example service, use `journalctl --user -u dusk-compose-updater.service`. The helper's last result and opt-in live on the operator's host, outside the container and its workspace backups. Inspect the last result with `curl --unix-socket .dusk-updater/socket/control.sock http://localhost/status`. To recover a failed deployment, set `DUSK_IMAGE` to the intended published tag in the existing project, then run the manual Compose upgrade when idle. Stopping the helper returns updates to manual operation.
+If the workspace cannot reconnect, run `docker compose ps -a` and `docker compose logs --tail=100 Tako caddy` on the host. For the example service, use `journalctl --user -u tako-compose-updater.service`. The helper's last result and opt-in live on the operator's host, outside the container and its workspace backups. Inspect the last result with `curl --unix-socket .tako-updater/socket/control.sock http://localhost/status`. To recover a failed deployment, set `TAKO_IMAGE` to the intended published tag in the existing project, then run the manual Compose upgrade when idle. Stopping the helper returns updates to manual operation.

@@ -3,14 +3,14 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { request } from "../../scripts/mcp-server.ts";
 
 async function setup(env: NodeJS.ProcessEnv) {
   const session = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_VERSION: "2.1.270", ...env }, undefined, undefined, undefined, { scripted: true });
   const api = async (path: string, body?: unknown) =>
     await request(path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }, session.info.url) as any;
-  const cli = async (...args: string[]) => await runControlDusk(args, { env: { DUSK_URL: session.info.url } }) as any;
+  const cli = async (...args: string[]) => await runControlTako(args, { env: { TAKO_URL: session.info.url } }) as any;
   const bot = (await cli("new-bot", "--name", "Ledger")).bot;
   const plan = join(session.info.dataDir, "room-plan.json");
   writeFileSync(plan, JSON.stringify({ [bot.id]: { reply: "Noted." } }));
@@ -25,7 +25,7 @@ async function setup(env: NodeJS.ProcessEnv) {
 }
 
 it("a typed /reset, /new or /clear resets nothing until confirmed, and /compact in the bot's own chat goes to the engine as the bare command, under a divider", async () => {
-  const prompts = join(tmpdir(), `dusk-chat-commands-${randomUUID()}.jsonl`);
+  const prompts = join(tmpdir(), `tako-chat-commands-${randomUUID()}.jsonl`);
   const f = await setup({ FAKE_CLAUDE_PROMPTS: prompts });
   try {
     const thread = f.bot.activeTaskId;
@@ -47,7 +47,7 @@ it("a typed /reset, /new or /clear resets nothing until confirmed, and /compact 
 }, 120_000);
 
 it("New chat from /new in the app opens with the bot's greeting and keeps a chat nothing was said in", async () => {
-  const textLog = join(tmpdir(), `dusk-greeting-${randomUUID()}.jsonl`);
+  const textLog = join(tmpdir(), `tako-greeting-${randomUUID()}.jsonl`);
   writeFileSync(textLog, "");
   const f = await setup({ FAKE_CLAUDE_TEXT_LOG: textLog });
   try {
@@ -80,7 +80,7 @@ it("New chat from /new in the app opens with the bot's greeting and keeps a chat
 }, 120_000);
 
 it("greets from the bot's notes, and from none of them once its memory is off", async () => {
-  const textLog = join(tmpdir(), `dusk-greeting-${randomUUID()}.jsonl`);
+  const textLog = join(tmpdir(), `tako-greeting-${randomUUID()}.jsonl`);
   writeFileSync(textLog, "");
   const f = await setup({ FAKE_CLAUDE_TEXT_LOG: textLog });
   const newChat = async () => {

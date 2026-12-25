@@ -4,7 +4,7 @@ import Foundation
 
 /// A bot's turn on the lock screen and in the Dynamic Island. The bot host pushes the same JSON (content-state,
 /// attributes), so a field here is a field there.
-struct DuskTurnAttributes: ActivityAttributes {
+struct TakoTurnAttributes: ActivityAttributes {
     struct Ask: Codable, Hashable {
         /// "approve" or "answer"
         var kind: String
@@ -33,7 +33,7 @@ struct DuskTurnAttributes: ActivityAttributes {
     var body: String
 }
 
-extension DuskTurnAttributes.ContentState {
+extension TakoTurnAttributes.ContentState {
     var started: Date { Date(timeIntervalSince1970: startedAt) }
     var ended: Bool { phase == "done" || phase == "stopped" }
 
@@ -48,8 +48,8 @@ extension DuskTurnAttributes.ContentState {
 /// What a Live Activity button asked the app to do, kept until the page takes it: the button opens the app, and the page
 /// may not be listening yet.
 enum PhoneActionInbox {
-    static let posted = Notification.Name("DuskPhoneActionPosted")
-    private static let key = "dusk.phoneActions"
+    static let posted = Notification.Name("TakoPhoneActionPosted")
+    private static let key = "tako.phoneActions"
 
     static func post(_ action: [String: Any]) {
         var list = UserDefaults.standard.array(forKey: key) ?? []
@@ -80,7 +80,7 @@ struct CloseTurnActivityIntent: LiveActivityIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        for activity in Activity<DuskTurnAttributes>.activities where activity.attributes.threadId == threadId {
+        for activity in Activity<TakoTurnAttributes>.activities where activity.attributes.threadId == threadId {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
         return .result()
@@ -108,7 +108,7 @@ struct ApproveAskIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         let data: [String: Any] = ["requestId": requestId, "threadId": threadId, "botId": botId]
-        PhoneActionInbox.post(["actionId": "dusk.approve", "data": data])
+        PhoneActionInbox.post(["actionId": "tako.approve", "data": data])
         return .result()
     }
 }

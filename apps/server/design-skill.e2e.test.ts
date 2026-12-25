@@ -2,12 +2,12 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { connectMcp } from "./testing/mounted-mcp.ts";
 
 it("a turn carries one line of the design skill whatever it is about, and its pages open whole through read_skill", async () => {
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang" });
-  const cli = (...args: string[]) => runControlDusk(args, { env: { DUSK_URL: fixture.info.url } }) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: fixture.info.url } }) as Promise<any>;
   try {
     const { bot } = await cli("new-bot", "--name", "Ledger");
     const turn = async (text: string) => {
@@ -36,7 +36,7 @@ it("a turn carries one line of the design skill whatever it is about, and its pa
     await cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30");
     const asked = await turn("Make a mockup of a landing page for the bake sale");
     expect(asked.designLines).toEqual(plain.designLines);
-    expect(asked.system).not.toContain("<dusk-skill");
+    expect(asked.system).not.toContain("<tako-skill");
   } finally {
     await fixture.close();
   }

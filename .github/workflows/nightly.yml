@@ -1,6 +1,6 @@
 name: nightly
 
-# The fork's main: dusk bot with our changes as commits. Tested with the
+# The fork's main: Tako with our changes as commits. Tested with the
 # repo's own suite, built as a Windows installer, the Linux server package and
 # the Android app, and published as a release. A red job stops the run
 # before `publish`, so the last good release stays.
@@ -119,7 +119,7 @@ jobs:
           pnpm typecheck:tsc
           pnpm exec tsc -p apps/server/tsconfig.build.json
           pnpm check:electron
-          pnpm --filter @duskbot/mobile typecheck
+          pnpm --filter @tako/mobile typecheck
           pnpm mobile:build
 
   vitest:
@@ -141,9 +141,9 @@ jobs:
         working-directory: src
         env:
           CI: "true"
-          DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
-          DUSK_VITEST_E2E: all
-          DUSK_VITEST_WORKERS: "4"
+          TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_WORKERS: "4"
         run: vp test run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions
       - name: once more, what was red (the job stays red)
         if: ${{ failure() && steps.tests.outcome == 'failure' }}
@@ -151,15 +151,15 @@ jobs:
         timeout-minutes: 6
         working-directory: src
         env:
-          DUSK_VITEST_E2E: all
-          DUSK_VITEST_WORKERS: "4"
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_WORKERS: "4"
         run: |
           vp test run --last-failed --reporter=default
           echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"
       - if: ${{ !cancelled() }}
         working-directory: src
         env:
-          DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+          TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
         run: node scripts/testing/ci-retry-summary.mjs
 
   mail:
@@ -199,8 +199,8 @@ jobs:
         working-directory: src
         run: |
           res=release/win-unpacked/resources
-          HOME="$RUNNER_TEMP/dusk-smoke" USERPROFILE="$RUNNER_TEMP/dusk-smoke" \
-            DUSK_PORT=21987 node "$res/server/index.js" > "$RUNNER_TEMP/server.log" 2>&1 &
+          HOME="$RUNNER_TEMP/tako-smoke" USERPROFILE="$RUNNER_TEMP/tako-smoke" \
+            TAKO_PORT=21987 node "$res/server/index.js" > "$RUNNER_TEMP/server.log" 2>&1 &
           pid=$!
           for _ in $(seq 1 90); do
             if curl -fsS --max-time 2 http://127.0.0.1:21987/api/health >/dev/null 2>&1; then
@@ -237,7 +237,7 @@ jobs:
           if-no-files-found: error
 
   # The server and CLI as upstream's npm package (release.yml's "Server and
-  # CLI package"): `npm i -g duskbot-<version>.tgz`, then `tako serve`.
+  # CLI package"): `npm i -g tako-<version>.tgz`, then `tako serve`.
   linux-server:
     needs: prepare
     if: needs.prepare.outputs.build == 'true'
@@ -270,10 +270,10 @@ jobs:
       - name: install the package and start its server
         run: |
           v="${{ needs.prepare.outputs.version }}"
-          python3 src/.github/nightly/check-license.py --license src/LICENSE "src/release/duskbot-$v.tgz"
+          python3 src/.github/nightly/check-license.py --license src/LICENSE "src/release/tako-$v.tgz"
           prefix="$RUNNER_TEMP/prefix"
-          npm install --global --prefix "$prefix" "src/release/duskbot-$v.tgz"
-          HOME="$RUNNER_TEMP/home" DUSK_PORT=21988 "$prefix/bin/tako" serve > "$RUNNER_TEMP/server.log" 2>&1 &
+          npm install --global --prefix "$prefix" "src/release/tako-$v.tgz"
+          HOME="$RUNNER_TEMP/home" TAKO_PORT=21988 "$prefix/bin/tako" serve > "$RUNNER_TEMP/server.log" 2>&1 &
           pid=$!
           for _ in $(seq 1 90); do
             if curl -fsS --max-time 2 http://127.0.0.1:21988/api/health >/dev/null 2>&1; then
@@ -288,7 +288,7 @@ jobs:
         with:
           name: linux-server
           compression-level: 0
-          path: src/release/duskbot-${{ needs.prepare.outputs.version }}.tgz
+          path: src/release/tako-${{ needs.prepare.outputs.version }}.tgz
           if-no-files-found: error
       - if: steps.packaged.outcome != 'success' || steps.electron-tests.outcome != 'success'
         run: exit 1
@@ -373,8 +373,8 @@ jobs:
         env:
           ELECTRON_BUILDER_COMPRESSION_LEVEL: "3"
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-          DUSK_MAC_ARCHES: arm64
-          DUSK_MAC_ARCHES_PARTIAL: "1"
+          TAKO_MAC_ARCHES: arm64
+          TAKO_MAC_ARCHES_PARTIAL: "1"
         run: |
           node .github/nightly/skip-static-gates.mjs
           pnpm package:prepare
@@ -392,7 +392,7 @@ jobs:
           bash .github/nightly/smoke-desktop.sh "$RUNNER_TEMP/app.log" /Applications/Tako.app/Contents/MacOS/Tako
       - name: the app's logs
         if: failure()
-        run: find ~/Library/Logs ~/.duskbot -name '*.log' -exec tail -n 80 {} + 2>/dev/null || true
+        run: find ~/Library/Logs ~/.tako -name '*.log' -exec tail -n 80 {} + 2>/dev/null || true
       - name: the license is in the app
         working-directory: src
         run: |
@@ -423,7 +423,7 @@ jobs:
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       RELEASE: ${{ github.ref == 'refs/heads/main' && inputs.publish }}
-      APP_ID: bot.dusk.mobile.nightly
+      APP_ID: io.github.hoangvu12.tako.mobile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -465,22 +465,22 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           code=$(( ($(date -u +%s) - $(date -u -d 2026-01-01T00:00:00Z +%s)) / 60 ))
-          export DUSK_ANDROID_VERSION_NAME="$VERSION" DUSK_ANDROID_VERSION_CODE="$code"
-          export DUSK_ANDROID_KEYSTORE="$RUNNER_TEMP/android.keystore" DUSK_ANDROID_GOOGLE_SERVICES="$RUNNER_TEMP/google-services.json"
-          export DUSK_ANDROID_APK_OUT="$RUNNER_TEMP/apk"
+          export TAKO_ANDROID_VERSION_NAME="$VERSION" TAKO_ANDROID_VERSION_CODE="$code"
+          export TAKO_ANDROID_KEYSTORE="$RUNNER_TEMP/android.keystore" TAKO_ANDROID_GOOGLE_SERVICES="$RUNNER_TEMP/google-services.json"
+          export TAKO_ANDROID_APK_OUT="$RUNNER_TEMP/apk"
           if [ "$RELEASE" = true ]; then
             for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
               [ -n "${!name}" ] || { echo "::error::the $name secret is not set; a published APK must be signed with our key"; exit 1; }
             done
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$DUSK_ANDROID_KEYSTORE"
-            export DUSK_ANDROID_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" DUSK_ANDROID_KEY_ALIAS="$ANDROID_KEY_ALIAS" DUSK_ANDROID_KEY_PASSWORD="$ANDROID_KEY_PASSWORD"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$TAKO_ANDROID_KEYSTORE"
+            export TAKO_ANDROID_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" TAKO_ANDROID_KEY_ALIAS="$ANDROID_KEY_ALIAS" TAKO_ANDROID_KEY_PASSWORD="$ANDROID_KEY_PASSWORD"
           else
-            export DUSK_ANDROID_KEYSTORE_PASSWORD="check-$GITHUB_RUN_ID" DUSK_ANDROID_KEY_PASSWORD="check-$GITHUB_RUN_ID" DUSK_ANDROID_KEY_ALIAS=check
-            keytool -genkeypair -keystore "$DUSK_ANDROID_KEYSTORE" -alias check -keyalg RSA -keysize 2048 -validity 2 \
-              -storepass "$DUSK_ANDROID_KEYSTORE_PASSWORD" -keypass "$DUSK_ANDROID_KEY_PASSWORD" -dname "CN=dusk nightly check" > /dev/null
+            export TAKO_ANDROID_KEYSTORE_PASSWORD="check-$GITHUB_RUN_ID" TAKO_ANDROID_KEY_PASSWORD="check-$GITHUB_RUN_ID" TAKO_ANDROID_KEY_ALIAS=check
+            keytool -genkeypair -keystore "$TAKO_ANDROID_KEYSTORE" -alias check -keyalg RSA -keysize 2048 -validity 2 \
+              -storepass "$TAKO_ANDROID_KEYSTORE_PASSWORD" -keypass "$TAKO_ANDROID_KEY_PASSWORD" -dname "CN=Tako nightly check" > /dev/null
           fi
-          cat > "$DUSK_ANDROID_GOOGLE_SERVICES" <<JSON
-          {"project_info":{"project_number":"000000000000","project_id":"dusk-nightly-no-push","storage_bucket":"dusk-nightly-no-push.appspot.com"},
+          cat > "$TAKO_ANDROID_GOOGLE_SERVICES" <<JSON
+          {"project_info":{"project_number":"000000000000","project_id":"tako-nightly-no-push","storage_bucket":"tako-nightly-no-push.appspot.com"},
            "client":[{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000000","android_client_info":{"package_name": "$APP_ID"}},
            "oauth_client":[],"api_key":[{"current_key":"no-push"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],
            "configuration_version":"1"}
@@ -489,16 +489,16 @@ jobs:
             echo "::warning::the APK build failed once (Maven Central answers runners with 429 now and then); retrying in 60 s"
             sleep 60
             apps/mobile/scripts/build-android-apk.sh; }
-          rm -f "$DUSK_ANDROID_KEYSTORE"
-          apk="$DUSK_ANDROID_APK_OUT/Tako-$VERSION.apk"
-          mv "$DUSK_ANDROID_APK_OUT/dusk-bot-$VERSION.apk" "$apk"
+          rm -f "$TAKO_ANDROID_KEYSTORE"
+          apk="$TAKO_ANDROID_APK_OUT/Tako-$VERSION.apk"
+          mv "$TAKO_ANDROID_APK_OUT/tako-$VERSION.apk" "$apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           "${tools}aapt2" dump badging "$apk" | grep -q "package: name='$APP_ID' versionCode='$code' versionName='$VERSION'" || {
             echo "::error::the APK is not $APP_ID $VERSION (code $code)"; exit 1; }
           for abi in arm64-v8a armeabi-v7a; do
             unzip -l "$apk" | grep -q "lib/$abi/" || { echo "::error::the APK has no $abi libraries"; exit 1; }
           done
-          (cd "$DUSK_ANDROID_APK_OUT" && sha256sum "${apk##*/}" > "${apk##*/}.sha256")
+          (cd "$TAKO_ANDROID_APK_OUT" && sha256sum "${apk##*/}" > "${apk##*/}.sha256")
           echo "code=$code" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -610,7 +610,7 @@ jobs:
           bash src/.github/nightly/server-image.sh tag "v$VERSION" "@$AMD64" "@$ARM64"
       - name: release
         env:
-          DUSK_RELEASE_SIGNING_KEY: ${{ secrets.DUSK_RELEASE_SIGNING_KEY }}
+          TAKO_RELEASE_SIGNING_KEY: ${{ secrets.DUSK_RELEASE_SIGNING_KEY }}
           ANDROID_CODE: ${{ needs.android.outputs.code }}
         run: |
           files=$(bash src/.github/nightly/write-sums-list-uploads.sh dist src/LICENSE)
@@ -619,7 +619,7 @@ jobs:
             import { releaseManifest } from "./src/scripts/release-manifest.ts";
             const { VERSION, ANDROID_CODE, GITHUB_REPOSITORY } = process.env;
             const android = { version: VERSION, code: Number(ANDROID_CODE), url: `https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/Tako-${VERSION}.apk` };
-            const manifest = releaseManifest(readFileSync("dist/SHA256SUMS", "utf8"), VERSION, process.env.DUSK_RELEASE_SIGNING_KEY, Date.now(), { android });
+            const manifest = releaseManifest(readFileSync("dist/SHA256SUMS", "utf8"), VERSION, process.env.TAKO_RELEASE_SIGNING_KEY, Date.now(), { android });
             writeFileSync("dist/latest.json", `${JSON.stringify(manifest, null, 2)}\n`);'
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Tako $VERSION" --notes-file dist/report.md --latest \

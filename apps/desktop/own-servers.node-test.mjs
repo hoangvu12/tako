@@ -81,8 +81,8 @@ test("a sign-in or sign-out throws away the check that is going, and whoever wai
 test("a session changes with a new value or when it goes, not when its cookie is renewed", () => {
   const cookies = new EventEmitter(), changed = [];
   watchSessions(cookies, (host) => changed.push(host));
-  const set = (value, name = "dusk_session_1_a") => cookies.emit("changed", {}, { name, domain: "garage.example.test", value }, "explicit", false);
-  const goes = (cause) => cookies.emit("changed", {}, { name: "dusk_session_1_a", domain: "garage.example.test", value: "one" }, cause, true);
+  const set = (value, name = "tako_session_1_a") => cookies.emit("changed", {}, { name, domain: "garage.example.test", value }, "explicit", false);
+  const goes = (cause) => cookies.emit("changed", {}, { name: "tako_session_1_a", domain: "garage.example.test", value: "one" }, cause, true);
   set("one");
   goes("overwrite"); set("one");
   set("light", "theme");

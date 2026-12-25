@@ -66,7 +66,7 @@ beforeEach(() => {
   fixture.values = [];
   fixture.dispatch.mockReset();
   fixture.api.mockReset();
-  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1280, innerHeight: 800, duskDesktop: undefined, setTimeout, clearTimeout }));
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1280, innerHeight: 800, takoDesktop: undefined, setTimeout, clearTimeout }));
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.stubGlobal("document", { body: {} });
 });
@@ -77,7 +77,7 @@ describe("a sidebar with no bot in it", () => {
   const empty = () => sidebar().filter((node) => node.type === SidebarEmpty);
 
   it("says so when every bot is hidden or archived, instead of an empty column", () => {
-    fixture.state = { ...initialState, hydrated: true, bots: [left("dusk", { defaultBot: { person: "" }, sidebarHidden: true }), left("scout", { hidden: true })], selectedId: "scout", activeView: "chat" };
+    fixture.state = { ...initialState, hydrated: true, bots: [left("tako", { defaultBot: { person: "" }, sidebarHidden: true }), left("scout", { hidden: true })], selectedId: "scout", activeView: "chat" };
     expect(empty()).toHaveLength(1);
   });
 

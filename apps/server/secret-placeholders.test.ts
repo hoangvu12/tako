@@ -18,7 +18,7 @@ describe("a Vault secret behind a placeholder", () => {
   it("is issued under its name with a made-up code, and swapped in wherever a string holds it", async () => {
     const { placeholders } = vault();
     const placeholder = placeholders.issue(ATLAS, TOKEN, "GITHUB_TOKEN");
-    expect(placeholder).toMatch(/^⟦dusk:GITHUB_TOKEN:[0-9a-f]{16}⟧$/u);
+    expect(placeholder).toMatch(/^⟦tako:GITHUB_TOKEN:[0-9a-f]{16}⟧$/u);
     expect(placeholders.issue(ATLAS, TOKEN, "GITHUB_TOKEN")).not.toBe(placeholder);
     const resolved = await placeholders.resolve({ argv: ["gh", "api", "user"], env: { GH_TOKEN: placeholder, AUTH: `Bearer ${placeholder}` } }, ATLAS);
     expect(resolved).toEqual({ ok: true, value: { argv: ["gh", "api", "user"], env: { GH_TOKEN: VALUE, AUTH: `Bearer ${VALUE}` } }, used: [{ name: "GITHUB_TOKEN", value: VALUE, hidden: true }] });
@@ -29,8 +29,8 @@ describe("a Vault secret behind a placeholder", () => {
     const login = (field: "username" | "password"): VaultSecret => ({ kind: "login", host: "signin.example.test", username: "person@example.test", field });
     const user = placeholders.issue(ATLAS, login("username"), "example.test login");
     const password = placeholders.issue(ATLAS, login("password"), "example.test login");
-    expect(user).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_USERNAME:/u);
-    expect(password).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_PASSWORD:/u);
+    expect(user).toMatch(/^⟦tako:EXAMPLE_TEST_LOGIN_USERNAME:/u);
+    expect(password).toMatch(/^⟦tako:EXAMPLE_TEST_LOGIN_PASSWORD:/u);
     const resolved = await placeholders.resolve([user, password], ATLAS);
     expect(resolved.ok && resolved.value).toEqual(["person@example.test", VALUE]);
     expect(resolved.ok && resolved.used.map((one) => one.hidden)).toEqual([false, true]);
@@ -42,8 +42,8 @@ describe("a Vault secret behind a placeholder", () => {
     const refused = (result: Awaited<ReturnType<typeof placeholders.resolve>>) => !result.ok && result.error.includes(UNKNOWN_SECRET);
     expect(refused(await placeholders.resolve(placeholder, { botId: "hermes", threadId: "thread-1" }))).toBe(true);
     expect(refused(await placeholders.resolve(placeholder, { botId: "atlas", threadId: "thread-2" }))).toBe(true);
-    expect(refused(await placeholders.resolve("⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧", ATLAS))).toBe(true);
-    expect(refused(await placeholders.resolve("⟦dusk:made up⟧", ATLAS))).toBe(true);
+    expect(refused(await placeholders.resolve("⟦tako:GITHUB_TOKEN:0123456789abcdef⟧", ATLAS))).toBe(true);
+    expect(refused(await placeholders.resolve("⟦tako:made up⟧", ATLAS))).toBe(true);
     later(PLACEHOLDER_TTL_MS - 1);
     expect((await placeholders.resolve(placeholder, ATLAS)).ok).toBe(true);
     later(1);
@@ -53,7 +53,7 @@ describe("a Vault secret behind a placeholder", () => {
   it("refuses a whole call when one of its placeholders is refused, so nothing is half swapped", async () => {
     const { placeholders } = vault();
     const good = placeholders.issue(ATLAS, TOKEN, "GITHUB_TOKEN");
-    const result = await placeholders.resolve([good, "⟦dusk:OTHER:ffffffffffffffff⟧"], ATLAS);
+    const result = await placeholders.resolve([good, "⟦tako:OTHER:ffffffffffffffff⟧"], ATLAS);
     expect(result.ok).toBe(false);
     expect(JSON.stringify(result)).not.toContain(MARKER);
   });
@@ -72,9 +72,9 @@ describe("a Vault secret behind a placeholder", () => {
     expect(!result.ok && result.error).toContain("can't go in name");
   });
 
-  it("leaves ordinary text with dusk: or square brackets untouched", async () => {
+  it("leaves ordinary text with Tako: or square brackets untouched", async () => {
     const { placeholders } = vault();
-    const text = ["see dusk:notes", "[dusk:GITHUB_TOKEN:0123456789abcdef]", "a [b] ⟦c⟧ dusk:", "⟦dusk"];
+    const text = ["see tako:notes", "[tako:GITHUB_TOKEN:0123456789abcdef]", "a [b] ⟦c⟧ tako:", "⟦tako"];
     expect(await placeholders.resolve(text, ATLAS)).toEqual({ ok: true, value: text, used: [] });
   });
 

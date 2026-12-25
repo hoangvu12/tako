@@ -9,7 +9,7 @@ import { scoutProject, suggestTeam, type ProjectProfile } from "./project-scout.
 let dirs: string[] = [];
 
 function project(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-scout-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-scout-"));
   dirs.push(dir);
   for (const [path, content] of Object.entries(files)) {
     const full = join(dir, path);
@@ -27,12 +27,12 @@ afterEach(() => {
 describe("scoutProject", () => {
   it("names the project from the README and summarizes its first paragraph", () => {
     const dir = project({
-      "README.md": "[![ci](x)](y)\n# Maus Tracker\n\nTracks every maus in the house.\n\nMore prose.",
+      "README.md": "[![ci](x)](y)\n# Milo Tracker\n\nTracks every milo in the house.\n\nMore prose.",
       "package.json": JSON.stringify({ name: "not-this", description: "not this either" }),
     });
     const profile = scoutProject(dir);
-    expect(profile.name).toBe("Maus Tracker");
-    expect(profile.summary).toBe("Tracks every maus in the house.");
+    expect(profile.name).toBe("Milo Tracker");
+    expect(profile.summary).toBe("Tracks every milo in the house.");
   });
 
   it("falls back to package name, then folder name", () => {
@@ -86,8 +86,8 @@ describe("scoutProject", () => {
 
 describe("suggestTeam", () => {
   const profile: ProjectProfile = {
-    name: "Maus Tracker",
-    summary: "Tracks every maus in the house.",
+    name: "Milo Tracker",
+    summary: "Tracks every milo in the house.",
     stacks: ["TypeScript", "React"],
     signals: [
       { role: "frontend", evidence: ["react", "vite"] },
@@ -101,7 +101,7 @@ describe("suggestTeam", () => {
     expect(suggestion.reasons.frontend).toContain("react");
     expect(suggestion.manifest.team.description).toBe(profile.summary);
     const frontend = suggestion.manifest.team.members[1]!;
-    expect(frontend.description).toContain("Maus Tracker");
+    expect(frontend.description).toContain("Milo Tracker");
     expect(frontend.description).toContain("react, vite");
   });
 

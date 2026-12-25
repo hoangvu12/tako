@@ -1,7 +1,7 @@
 import { registerHooks } from 'node:module';
 import { join } from 'node:path';
-const dataDir = process.env.DUSK_DATA_DIR;
-if (!dataDir || dataDir !== process.env.HOME || process.env.DUSK_TEST_APPROVAL_CLOCK !== '1') {
+const dataDir = process.env.TAKO_DATA_DIR;
+if (!dataDir || dataDir !== process.env.HOME || process.env.TAKO_TEST_APPROVAL_CLOCK !== '1') {
   throw new Error('The approval clock requires an explicitly isolated fixture');
 }
 const marker = join(dataDir, 'expire-approvals');

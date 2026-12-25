@@ -91,7 +91,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const captionChrome = useCaptionChrome();
   const unreadCount = state.bots.filter((bot) => !bot.hidden && botShowsUnread(bot)).length;
   useEffect(() => {
-    if (!window.duskDesktop?.environments) return;
+    if (!window.takoDesktop?.environments) return;
     const open = () => dispatch({ type: "toggleAppSettings", open: true, section: "desktopWorkspaces" });
     // connect a server (the switcher, the rail's ＋): the guided setup at its ways to connect, never Settings; sharing this computer
     // with one still lands on its Settings page
@@ -104,7 +104,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       if (url.searchParams.has("share-computer")) open();
       else openPlaceSetup();
     }
-    return window.duskDesktop.environments.onOpenSettings?.(connect);
+    return window.takoDesktop.environments.onOpenSettings?.(connect);
   }, [dispatch]);
   useEffect(() => {
     const rest = takePhonePairingRequest(window.location.href);
@@ -195,7 +195,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
 
   useReadShownChatOnFocus();
   useEffect(() => {
-    if (window.duskDesktop?.setUnreadCount) window.duskDesktop.setUnreadCount(unreadCount);
+    if (window.takoDesktop?.setUnreadCount) window.takoDesktop.setUnreadCount(unreadCount);
     else showBrowserUnread(unreadCount);
   }, [unreadCount]);
 
@@ -211,13 +211,13 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   }, [state.selectedId, bot?.threadId, state.activeView, state.pluginsOpen, state.settingsOpen]);
 
   useEffect(() => {
-    return window.duskDesktop?.onOpenAppSettings?.(() => {
+    return window.takoDesktop?.onOpenAppSettings?.(() => {
       dispatch({ type: "toggleAppSettings", open: true });
     });
   }, [dispatch]);
 
   useEffect(() => {
-    return window.duskDesktop?.desktopViewer?.onState((viewer) => {
+    return window.takoDesktop?.desktopViewer?.onState((viewer) => {
       if (viewer.open || !viewer.contextId) return;
       const botId = viewer.contextId;
       void fetch(`/api/bots/${botId}/computer/control`, {

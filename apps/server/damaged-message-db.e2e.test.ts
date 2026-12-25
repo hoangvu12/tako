@@ -4,7 +4,7 @@ import { closeSync, openSync, readdirSync, rmSync, writeFileSync } from "node:fs
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 it("starts on a damaged messages.db, keeps the damaged file, and chats work after", async () => {

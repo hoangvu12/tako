@@ -9,15 +9,15 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/cn";
-import { MASCOT_INK, type MausColor, type MausMotion, type MausState } from "@/lib/mascot";
-import { DuskMark, type DuskMarkHandle } from "./mascot-view";
+import { MASCOT_INK, type TakoColor, type TakoMotion, type TakoState } from "@/lib/mascot";
+import { TakoMark, type TakoMarkHandle } from "./mascot-view";
 import { hoverGaze } from "./mascot-engine";
 import { avatarCropRadius, botAvatarProfile, clampAvatarFocus, clampAvatarZoom, mascotFaceInk, type BotAvatarCrop, type MascotFaceColor } from "../../../../packages/shared/bot-avatar";
 
 export const EYE_SCALE = 1.12;
 export const MOUTH_WEIGHT = 11;
 
-const MOTION_BEAT: Partial<Record<Exclude<MausMotion, "none">, "blink" | "spin" | "greet">> = {
+const MOTION_BEAT: Partial<Record<Exclude<TakoMotion, "none">, "blink" | "spin" | "greet">> = {
   arrive: "spin",
   switch: "greet",
   customize: "blink",
@@ -27,20 +27,20 @@ const MOTION_BEAT: Partial<Record<Exclude<MausMotion, "none">, "blink" | "spin" 
 };
 
 // a mark is one flat paint, no shading; a gradient paints with its middle stop
-const inkFor = (color: MausColor, gradient?: [string, string, string]): string => gradient?.[1] ?? MASCOT_INK[color] ?? MASCOT_INK.green;
+const inkFor = (color: TakoColor, gradient?: [string, string, string]): string => gradient?.[1] ?? MASCOT_INK[color] ?? MASCOT_INK.green;
 
-export type MausAvatarHandle = Pick<DuskMarkHandle, "blink" | "spin" | "setExpression"> & Partial<Pick<DuskMarkHandle, "greet" | "react">>;
+export type TakoAvatarHandle = Pick<TakoMarkHandle, "blink" | "spin" | "setExpression"> & Partial<Pick<TakoMarkHandle, "greet" | "react">>;
 
-export type MausAvatarProps = {
-  color: MausColor;
+export type TakoAvatarProps = {
+  color: TakoColor;
   /** Any mark state: idle rests, working and the other busy states move. */
-  state?: MausState;
+  state?: TakoState;
   /** CSS paint for the eyes, over the bot's face colour. */
   eyeInk?: string;
   expression?: number;
   size?: number;
   label?: string;
-  motion?: MausMotion;
+  motion?: TakoMotion;
   motionKey?: number;
   gaze?: { x?: number; y?: number };
   trackPointer?: boolean;
@@ -54,7 +54,7 @@ export type MausAvatarProps = {
   idleBeats?: boolean;
 };
 
-function MausAvatarComponent(
+function TakoAvatarComponent(
   {
     color,
     state = "idle",
@@ -74,11 +74,11 @@ function MausAvatarComponent(
     botId,
     hovered = false,
     idleBeats,
-  }: MausAvatarProps,
-  ref: React.Ref<MausAvatarHandle>,
+  }: TakoAvatarProps,
+  ref: React.Ref<TakoAvatarHandle>,
 ) {
   const faceInk = mascotFaceInk(faceColor);
-  const inner = useRef<DuskMarkHandle>(null);
+  const inner = useRef<TakoMarkHandle>(null);
   useImperativeHandle(ref, () => ({
     blink: () => inner.current?.blink(),
     spin: () => inner.current?.spin(),
@@ -113,7 +113,7 @@ function MausAvatarComponent(
       onPointerLeave={tracking ? forgetPointer : undefined}
       onPointerCancel={tracking ? forgetPointer : undefined}
     >
-      <DuskMark
+      <TakoMark
         ref={inner}
         look={lookId}
         body={body}
@@ -133,14 +133,14 @@ function MausAvatarComponent(
   );
 }
 
-export const MausAvatar = memo(forwardRef(MausAvatarComponent));
+export const TakoAvatar = memo(forwardRef(TakoAvatarComponent));
 
-export type BotAvatarProps = Omit<MausAvatarProps, "color" | "gradient"> & {
+export type BotAvatarProps = Omit<TakoAvatarProps, "color" | "gradient"> & {
   apartFromBot?: boolean;
   bot: {
     id?: string;
     name?: string;
-    color: MausColor;
+    color: TakoColor;
     avatarUrl?: string | null;
     avatarCrop?: BotAvatarCrop;
     avatarZoom?: number;
@@ -181,7 +181,7 @@ export function BotAvatar({ bot, size = 44, label, apartFromBot = false, ...masc
 
   if (outcome !== "flatImage") {
     return (
-      <MausAvatar
+      <TakoAvatar
         look={bot.look}
         body={bot.takoBody}
         {...mascotProps}

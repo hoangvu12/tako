@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { launchVerificationServer, type VerificationServer } from "./control-dusk.ts";
+import { launchVerificationServer, type VerificationServer } from "./control-tako.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 
 const OWN_KEY = "treg_verify_fixture_key";
@@ -22,14 +22,14 @@ async function serveStub(): Promise<{ server: Server; url: string }> {
 }
 
 const stub = await serveStub();
-const output = process.env.DUSK_UI_EVIDENCE_DIR || "/tmp/dusk-x-connector-evidence";
+const output = process.env.TAKO_UI_EVIDENCE_DIR || "/tmp/tako-x-connector-evidence";
 mkdirSync(output, { recursive: true });
-const { chromium } = await import(process.env.DUSK_VERIFY_PLAYWRIGHT || "playwright");
-const browser = await chromium.launch({ headless: true, executablePath: process.env.DUSK_VERIFY_BROWSER_CHROME || undefined, args: ["--use-mock-keychain", "--password-store=basic"] });
+const { chromium } = await import(process.env.TAKO_VERIFY_PLAYWRIGHT || "playwright");
+const browser = await chromium.launch({ headless: true, executablePath: process.env.TAKO_VERIFY_BROWSER_CHROME || undefined, args: ["--use-mock-keychain", "--password-store=basic"] });
 const opened: Array<{ fixture: VerificationServer; ui: MountedPreview }> = [];
 
 async function open() {
-  const fixture = await launchVerificationServer({ ...process.env, DUSK_TREG_URL: stub.url });
+  const fixture = await launchVerificationServer({ ...process.env, TAKO_TREG_URL: stub.url });
   const ui = await mountPreview(fixture, {
     entry: "/scripts/testing/whop-preview.tsx", route: "/__x.html", title: "Isolated X card",
   });

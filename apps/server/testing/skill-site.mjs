@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const RAW = "https://raw.githubusercontent.com/", site = process.env.DUSK_TEST_SKILL_SITE, real = globalThis.fetch;
+const RAW = "https://raw.githubusercontent.com/", site = process.env.TAKO_TEST_SKILL_SITE, real = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = String(input instanceof Request ? input.url : input);
   if (new URL(url).hostname === "127.0.0.1") return real(input, init);

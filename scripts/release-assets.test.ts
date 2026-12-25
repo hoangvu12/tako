@@ -14,7 +14,7 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 
 describe("block maps for delta updates", () => {
   it("are cut from each update file in the folder and listed in SHA256SUMS beside it", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-release-blocks-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-release-blocks-"));
     dirs.push(dir);
     const exe = randomBytes(300_000);
     writeFileSync(join(dir, "Tako-1.2.3-setup.exe"), exe);

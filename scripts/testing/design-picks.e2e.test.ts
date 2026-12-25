@@ -4,8 +4,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/
 import type { DesignNode } from "../../packages/shared/design/design.ts";
 import { CANVAS, CARD, CLOSE, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1";
-if (!enabled) console.log("skipping picks on the Canvas: set DUSK_UI_E2E=1 to run them in an isolated browser");
+const enabled = process.env.TAKO_UI_E2E === "1";
+if (!enabled) console.log("skipping picks on the Canvas: set TAKO_UI_E2E=1 to run them in an isolated browser");
 
 const [TODAY_TO_TRIP, SCREEN_W, SCREEN_H] = [470, 390, 844];
 const SCREEN_LEFT = { today: 0, trip: TODAY_TO_TRIP, packing: 2 * TODAY_TO_TRIP };

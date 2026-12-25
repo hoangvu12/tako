@@ -16,7 +16,7 @@ const KEEP = "Keep them on", PAUSE = "Pause all of them", NEVER = "Keep them on 
 let folder: string;
 beforeEach(() => {
   rmSync(DATA_DIR, { recursive: true, force: true });
-  folder = mkdtempSync(join(tmpdir(), "dusk-away-"));
+  folder = mkdtempSync(join(tmpdir(), "tako-away-"));
 });
 afterEach(() => {
   flushDeferredSaves();

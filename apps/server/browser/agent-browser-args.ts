@@ -28,7 +28,7 @@ export function refSelector(value: string): string {
   return ref ? `@${ref}` : value;
 }
 
-/** How long a script dusk bot wraps may run in the page: agent-browser 0.45.1 waits 120 s for a promise that never
+/** How long a script Tako wraps may run in the page: agent-browser 0.45.1 waits 120 s for a promise that never
  * settles, and runs nothing else for the browser meanwhile. */
 export const PAGE_SCRIPT_MS = 25_000;
 
@@ -159,7 +159,7 @@ export function plainXpath(selector: string): string | null {
   return /^\(?\/\//u.test(selector.trim()) ? `xpath=${selector.trim()}` : null;
 }
 
-export const PICK_ATTRIBUTE = "data-dusk-pick";
+export const PICK_ATTRIBUTE = "data-tako-pick";
 
 /**
  * Finds the one element a selector names in the page (light DOM), marks it with PICK_ATTRIBUTE and answers

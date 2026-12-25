@@ -21,9 +21,9 @@ import {
 const frame: NotifyFrame = {
   kind: "done",
   botId: "bot-1",
-  botName: "Maus",
+  botName: "Milo",
   threadId: "thread-1",
-  title: "Maus finished",
+  title: "Milo finished",
   body: "All done",
 };
 
@@ -61,10 +61,10 @@ describe("the desktop app on a Mac", () => {
   it("posts a system notification through main when a bot finishes while the window is not focused", async () => {
     const { notices } = installNotification("granted", false);
     const show = vi.fn(async (_note: object) => true);
-    vi.stubGlobal("window", { focus: vi.fn(), duskDesktop: { platform: "darwin", desktopNotifications: { show } } });
+    vi.stubGlobal("window", { focus: vi.fn(), takoDesktop: { platform: "darwin", desktopNotifications: { show } } });
     showNotification(frame, vi.fn(), "/avatars/bot-1.png", { inView: () => false });
     await vi.waitFor(() => expect(uiSounds.play).toHaveBeenCalledOnce());
-    expect(show).toHaveBeenCalledWith(expect.objectContaining({ title: "Maus finished", body: "All done", botId: "bot-1", threadId: "thread-1", picture: "/avatars/bot-1.png" }));
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ title: "Milo finished", body: "All done", botId: "bot-1", threadId: "thread-1", picture: "/avatars/bot-1.png" }));
     expect(show.mock.calls[0][0]).not.toHaveProperty("ask");
     expect(notices).toHaveLength(0);
   });
@@ -114,7 +114,7 @@ describe("desktop notifications", () => {
     const { notices } = installNotification("granted");
     showNotification(frame, vi.fn());
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ title: frame.title, options: { body: frame.body, tag: `duskbot:${frame.botId}` } });
+    expect(notices[0]).toMatchObject({ title: frame.title, options: { body: frame.body, tag: `tako:${frame.botId}` } });
   });
 
   it("stays quiet about a chat in view", () => {
@@ -131,7 +131,7 @@ describe("desktop notifications", () => {
     showNotification({ ...frame, kind: "spend", title: "Monthly spend limit reached" }, vi.fn(), "https://avatar.test/a.png", { inView: () => true });
 
     expect(notices).toHaveLength(1);
-    expect(notices[0]!.options).toMatchObject({ tag: "duskbot:spend", icon: undefined });
+    expect(notices[0]!.options).toMatchObject({ tag: "tako:spend", icon: undefined });
   });
 
   it("opens the exact detached task carried by the notification", () => {
@@ -158,10 +158,10 @@ describe("desktop notifications", () => {
       vi.fn(),
     );
 
-    expect(notices[0]?.options?.tag).toBe(`duskbot:${frame.botId}`);
-    expect(notices[1]?.options?.tag).toBe(`duskbot:${frame.botId}`);
+    expect(notices[0]?.options?.tag).toBe(`tako:${frame.botId}`);
+    expect(notices[1]?.options?.tag).toBe(`tako:${frame.botId}`);
     showNotification({ ...frame, botId: "bot-2" }, vi.fn());
-    expect(notices[2]?.options?.tag).toBe(`duskbot:bot-2`);
+    expect(notices[2]?.options?.tag).toBe(`tako:bot-2`);
   });
 
   it("carries the bot's avatar when its profile has one", () => {
@@ -181,7 +181,7 @@ describe("on the desktop app, where main shows the banner so its click outlives 
   function installBridge(answer: () => Promise<boolean>) {
     const installed = installNotification("granted");
     const show = vi.fn(answer);
-    vi.stubGlobal("window", { focus: vi.fn(), duskDesktop: { desktopNotifications: { show } } });
+    vi.stubGlobal("window", { focus: vi.fn(), takoDesktop: { desktopNotifications: { show } } });
     return { ...installed, show };
   }
 
@@ -190,7 +190,7 @@ describe("on the desktop app, where main shows the banner so its click outlives 
     showNotification(frame, vi.fn(), "/api/attachments/face.png");
     await flush();
     expect(show).toHaveBeenCalledWith({
-      title: frame.title, body: frame.body, tag: "duskbot:bot-1", silent: true, picture: "/api/attachments/face.png", botId: "bot-1", threadId: "thread-1",
+      title: frame.title, body: frame.body, tag: "tako:bot-1", silent: true, picture: "/api/attachments/face.png", botId: "bot-1", threadId: "thread-1",
     });
     expect(notices).toHaveLength(0);
   });
@@ -307,7 +307,7 @@ describe("a notification read anywhere", () => {
     const withdraw = vi.fn();
     showNotification({ ...frame, id: "n-1" }, vi.fn());
     (notices[0] as unknown as { close: () => void }).close = close;
-    vi.stubGlobal("window", { focus: vi.fn(), duskDesktop: { desktopNotifications: { show: vi.fn(), withdraw } } });
+    vi.stubGlobal("window", { focus: vi.fn(), takoDesktop: { desktopNotifications: { show: vi.fn(), withdraw } } });
     withdrawNotifications(["n-1", "n-2"]);
     expect(close).toHaveBeenCalledOnce();
     expect(withdraw).toHaveBeenCalledWith(["n-1", "n-2"]);
@@ -319,7 +319,7 @@ describe("a notification read anywhere", () => {
     installNotification("granted");
     const show = vi.fn(async () => true);
     const onShown = vi.fn();
-    vi.stubGlobal("window", { focus: vi.fn(), duskDesktop: { desktopNotifications: { show } } });
+    vi.stubGlobal("window", { focus: vi.fn(), takoDesktop: { desktopNotifications: { show } } });
     showNotification({ ...frame, id: "n-9" }, vi.fn(), undefined, { onShown });
     await vi.waitFor(() => expect(onShown).toHaveBeenCalledOnce());
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ id: "n-9" }));

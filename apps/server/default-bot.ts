@@ -9,10 +9,10 @@ import type { BotRecord, Message, Store } from "./store.ts";
 
 export type DefaultBotStore = Pick<Store, "bots" | "bot" | "createBot" | "patchBot" | "appendMessage" | "messagesFor" | "setChiefOfStaff">;
 
-/** Where this place (key "") is recorded as having had its Dusk, so one that is gone is never made twice. */
+/** Where this place (key "") is recorded as having had its Tako, so one that is gone is never made twice. */
 const LEDGER = "default-bot.json";
 
-/** The colour a new install gave its Dusk before Chrome, which an adopted Dusk trades for Chrome. */
+/** The colour a new install gave its Tako before Chrome, which an adopted Tako trades for Chrome. */
 const STARTER_COLOR = "silver";
 
 export const HELPER_ASKS = ["Help me plan my week", "Watch a price for me", "Research something for me"];
@@ -34,7 +34,7 @@ export function defaultBotPatchRefusal(bot: BotRecord | null, body: Record<strin
   return defaultBotRefusal(body.chiefOfStaff === false ? { ...bot, chiefOfStaff: false } : bot, bots);
 }
 
-/** The English intro: who Dusk is, what it does here, and what to start with, its options the first jobs. Clients that
+/** The English intro: who Tako is, what it does here, and what to start with, its options the first jobs. Clients that
  * know `helperIntro` say it in the viewer's own language. */
 export function helperIntroMessage(bot: Pick<BotRecord, "name" | "chiefOfStaff">): Omit<Message, "id" | "at"> {
   // the Chief's own chat opens on one line and the first jobs, as the app shows it
@@ -67,7 +67,7 @@ function remember(dataDir: string, botId: string): void {
   writeFileAtomic(join(dataDir, LEDGER), JSON.stringify({ v: 1, places: { "": botId } }), { mode: 0o600 });
 }
 
-export function seededDusk(bots: readonly BotRecord[]): BotRecord | undefined {
+export function seededTako(bots: readonly BotRecord[]): BotRecord | undefined {
   const oldest = bots.reduce<BotRecord | undefined>((first, bot) => !first || bot.createdAt < first.createdAt ? bot : first, undefined);
   if (!oldest || oldest.hidden || oldest.movedTo || oldest.section?.trim() || oldest.installedPackage) return undefined;
   return oldest.name === DEFAULT_BOT_NAME || oldest.color === STARTER_COLOR ? oldest : undefined;
@@ -90,9 +90,9 @@ export function createDefaultBot(store: DefaultBotStore, options: { chief?: (id:
   return bot;
 }
 
-/** Makes sure this place has had its Dusk once: the one it has, the new
- * install's own adopted, or a new one. A Dusk that is gone is never made again. Two marked ones keep the oldest. A
- * place with no Chief of Staff at all gets Dusk as its Chief, so someone keeps an eye on the day; one that has a
+/** Makes sure this place has had its Tako once: the one it has, the new
+ * install's own adopted, or a new one. A Tako that is gone is never made again. Two marked ones keep the oldest. A
+ * place with no Chief of Staff at all gets Tako as its Chief, so someone keeps an eye on the day; one that has a
  * Chief keeps it. */
 
 export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: string }): BotRecord | null {
@@ -104,7 +104,7 @@ export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: str
     return marked[0];
   }
   if (Object.hasOwn(ledger(options.dataDir), "")) return null;
-  const adoptable = seededDusk(store.bots);
+  const adoptable = seededTako(store.bots);
   const chief = !store.bots.some((bot) => bot.chiefOfStaff && !bot.hidden) ? (id: string) => store.setChiefOfStaff(id) : undefined;
   let bot: BotRecord;
   if (adoptable) {
@@ -118,7 +118,7 @@ export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: str
   return bot;
 }
 
-/** A move brought this place's Dusk from another computer: it becomes the one Dusk here, and the one this place
+/** A move brought this place's Tako from another computer: it becomes the one Tako here, and the one this place
  * had becomes an ordinary bot (retireUnusedStarter archives it when nobody used it). */
 export function takeArrivingDefaultBot(store: Pick<Store, "bots" | "patchBot">, id: string): void {
   const arriving = store.bots.find((bot) => bot.id === id);
@@ -129,8 +129,8 @@ export function takeArrivingDefaultBot(store: Pick<Store, "bots" | "patchBot">, 
   if (!arriving.defaultBot) store.patchBot(id, { defaultBot: {} });
 }
 
-/** After a bot arrives by a move: the Dusk this place made for itself (by id, from the ledger), once it is neither
- * the Dusk nor the Chief and nobody has used it, is archived, so the move leaves one Dusk and nothing of the
+/** After a bot arrives by a move: the Tako this place made for itself (by id, from the ledger), once it is neither
+ * the Tako nor the Chief and nobody has used it, is archived, so the move leaves one Tako and nothing of the
  * person's is lost. */
 export function retireUnusedStarter(store: Pick<Store, "bot" | "patchBot" | "messagesFor">, dataDir: string): void {
   const own = ledger(dataDir)[""];

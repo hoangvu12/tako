@@ -47,7 +47,7 @@ def log(*parts):
 
 def cache_root():
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
-    return os.path.join(base, "dusk-song-id")
+    return os.path.join(base, "tako-song-id")
 
 
 UV_VERSION = "0.13.4"
@@ -101,7 +101,7 @@ def ensure_packages():
         return
     except ImportError:
         pass
-    if os.environ.get("DUSK_SONG_ID_BOOTSTRAPPED"):
+    if os.environ.get("TAKO_SONG_ID_BOOTSTRAPPED"):
         fail("setup", "the song tools could not be installed", "Check the internet connection and run this again.")
     uv = find_uv()
     log("installing the song tools (first run only)")
@@ -109,7 +109,7 @@ def ensure_packages():
     for package in PACKAGES:
         args += ["--with", package]
     args += ["python", os.path.abspath(__file__), *sys.argv[1:]]
-    env = dict(os.environ, DUSK_SONG_ID_BOOTSTRAPPED="1")
+    env = dict(os.environ, TAKO_SONG_ID_BOOTSTRAPPED="1")
     sys.exit(subprocess.call(args, env=env))
 
 

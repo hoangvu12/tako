@@ -55,7 +55,7 @@ describe("call modes", () => {
   });
 
   it("hangs up from the call button while this window is on a Live call", () => {
-    vi.stubGlobal("window", { duskDesktop: { speechStop: vi.fn(async () => {}) } });
+    vi.stubGlobal("window", { takoDesktop: { speechStop: vi.fn(async () => {}) } });
     setCallMode("live");
     configureLiveMedia({ getUserMedia: () => new Promise<MediaStream>(() => {}) });
     void startLiveCall({ botId: bot.id, threadId: bot.threadId });
@@ -65,7 +65,7 @@ describe("call modes", () => {
   });
 
   it("blocks other chats' call buttons while this window is on a Live call", () => {
-    vi.stubGlobal("window", { duskDesktop: { speechStop: vi.fn(async () => {}) } });
+    vi.stubGlobal("window", { takoDesktop: { speechStop: vi.fn(async () => {}) } });
     configureLiveMedia({ getUserMedia: () => new Promise<MediaStream>(() => {}) });
     void startLiveCall({ botId: bot.id, threadId: bot.threadId });
     for (const mode of ["live", "turns"] as const) {
@@ -76,7 +76,7 @@ describe("call modes", () => {
   });
 
   it("says Live calls use the person's own OpenAI key, with a way to API keys, under the call button when the harness has none", async () => {
-    vi.stubGlobal("window", { duskDesktop: { speechStop: vi.fn(async () => {}) } });
+    vi.stubGlobal("window", { takoDesktop: { speechStop: vi.fn(async () => {}) } });
     const track = { enabled: true, stop: vi.fn() };
     configureLiveMedia({
       getUserMedia: async () => ({ getTracks: () => [track], getAudioTracks: () => [track] }) as unknown as MediaStream,
@@ -114,7 +114,7 @@ describe("call modes", () => {
   });
 
   it("leaves a Live call to the call bar, and Take turns is a bar under the chat that never covers it", async () => {
-    vi.stubGlobal("window", { duskDesktop: { speechStop: vi.fn(async () => {}) } });
+    vi.stubGlobal("window", { takoDesktop: { speechStop: vi.fn(async () => {}) } });
     configureLiveMedia({ getUserMedia: () => new Promise<MediaStream>(() => {}) });
     void startLiveCall({ botId: bot.id, threadId: bot.threadId });
     expect(render(createElement(CallOverlay, { bot }))).toBe("");

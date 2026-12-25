@@ -1,5 +1,5 @@
 // A loopback Telegram Bot API for many bots at once (any well-formed token is its own bot), so each conversation gets a
-// token of its own: the chat app host and the telegram_watch job reach it through DUSK_TELEGRAM_API_URL.
+// token of its own: the chat app host and the telegram_watch job reach it through TAKO_TELEGRAM_API_URL.
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 

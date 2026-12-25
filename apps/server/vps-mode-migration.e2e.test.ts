@@ -14,7 +14,7 @@ const homes: string[] = [];
 
 async function boot(home: string): Promise<ChildProcess> {
   let stderr = "";
-  const env: NodeJS.ProcessEnv = { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", HOME: home, USERPROFILE: home, DUSK_PORT: String(PORT), DUSK_VPS_DOCKER: "ssh" };
+  const env: NodeJS.ProcessEnv = { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT), TAKO_VPS_DOCKER: "ssh" };
   if (process.env.PATH) env.PATH = process.env.PATH;
   if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
   const child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], { cwd: join(SERVER_DIR, "..", ".."), env, stdio: ["ignore", "ignore", "pipe"] });
@@ -31,10 +31,10 @@ async function boot(home: string): Promise<ChildProcess> {
 }
 
 function freshHome(config: object): { home: string; configFile: string } {
-  const home = mkdtempSync(join(tmpdir(), "dusk-vps-mode-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-vps-mode-"));
   homes.push(home);
-  mkdirSync(join(home, ".duskbot"), { recursive: true });
-  const configFile = join(home, ".duskbot", "config.json");
+  mkdirSync(join(home, ".tako"), { recursive: true });
+  const configFile = join(home, ".tako", "config.json");
   writeFileSync(configFile, JSON.stringify(config));
   return { home, configFile };
 }

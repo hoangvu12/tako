@@ -20,7 +20,7 @@ let linked: LinkedServers;
 let desktopD: LinkedServer;
 let serverA: LinkedServer;
 let laptopC: LinkedServer;
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 async function api<T = any>(server: LinkedServer, path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
   const response = await fetch(`${server.url}${path}`, {
@@ -46,7 +46,7 @@ const loginNames = (server: LinkedServer) => api<{ logins: Array<{ username: str
 const vaultLabels = (server: LinkedServer) => api<{ secrets: Array<{ label: string }> }>(server, "/api/saved-secrets").then((answer) => answer.body.secrets.map((secret) => secret.label));
 const sections = (server: LinkedServer) => api<{ sections: string[] }>(server, "/api/sidebar-sections").then((answer) => answer.body.sections);
 const mcpServers = (server: LinkedServer) => api<{ servers: Array<{ name: string }> }>(server, "/api/mcp/servers").then((answer) => answer.body.servers.map((one) => one.name));
-const sidebarOrder = (server: LinkedServer) => api<{ prefs: Record<string, { value: string | null }> }>(server, "/api/settings-sync/ui").then((answer) => answer.body.prefs["duskbot.sidebarSectionOrder.v1"]?.value);
+const sidebarOrder = (server: LinkedServer) => api<{ prefs: Record<string, { value: string | null }> }>(server, "/api/settings-sync/ui").then((answer) => answer.body.prefs["tako.sidebarSectionOrder.v1"]?.value);
 const appLabels = (server: LinkedServer) => api<{ accounts: Array<{ label: string }> }>(server, "/api/app-tokens").then((answer) => answer.body.accounts.map((account) => account.label));
 const threadLimit =(server: LinkedServer) => api(server, "/api/config").then((answer) => answer.body.threads?.maxConcurrentPerBot);
 const newBotComputer = (server: LinkedServer) => api(server, "/api/bot-defaults").then((answer) => answer.body.defaults?.profile?.computer);
@@ -76,7 +76,7 @@ function pullFrom(to: LinkedServer, from: LinkedServer, key: string): Promise<st
   return new Promise((resolve, reject) => {
     const body = JSON.stringify({ key, versions: {} });
     const req = request({ host: to.address, port: linked.linkPort, path: "/link/home-pull", method: "POST", localAddress: from.address,
-      headers: { "content-type": "application/json", "x-dusk-device": from.id } }, (res) => {
+      headers: { "content-type": "application/json", "x-tako-device": from.id } }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
       res.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
@@ -87,15 +87,15 @@ function pullFrom(to: LinkedServer, from: LinkedServer, key: string): Promise<st
 }
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   linked = await launchLinkedServers(["desktop-d", "server-a", "laptop-c"]);
   [desktopD, serverA, laptopC] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
 }, 120_000);
 
 afterAll(async () => {
   await linked?.close();
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 describe("Home and shared settings", () => {
@@ -116,7 +116,7 @@ describe("Home and shared settings", () => {
     expect((await api(desktopD, "/api/sidebar-sections", { method: "POST", body: { name: "Research" } })).status).toBeLessThan(300);
     expect((await api(desktopD, "/api/mcp/servers", { method: "POST", body: { name: "notes", type: "http", url: "https://notes.example.invalid/mcp", enabled: false } })).status).toBeLessThan(300);
     const order = JSON.stringify(["section:Research", "builtin:bots"]);
-    expect((await api(desktopD, "/api/settings-sync/ui", { method: "PUT", body: { name: "duskbot.sidebarSectionOrder.v1", value: order, at: Date.now() } })).status).toBe(200);
+    expect((await api(desktopD, "/api/settings-sync/ui", { method: "PUT", body: { name: "tako.sidebarSectionOrder.v1", value: order, at: Date.now() } })).status).toBe(200);
 
     expect(await within(() => loginNames(laptopC), (names) => names.includes("owner"))).toEqual(["owner"]);
     expect(await within(() => vaultLabels(laptopC), (labels) => labels.length > 0)).toEqual(["Shop API key"]);

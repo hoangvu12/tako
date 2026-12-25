@@ -6,7 +6,7 @@ Run the focused regression tests and the isolated HTTP workflow:
 pnpm exec vp test run apps/server/peer-approval.test.ts apps/server/runtime-coordinator.test.ts apps/server/peer-approval.e2e.test.ts
 ```
 
-The HTTP test uses `launchVerificationServer` and `control-dusk` with disposable
+The HTTP test uses `launchVerificationServer` and `control-tako` with disposable
 data and the repository's fake Claude engine. It stops the initial server and
 restarts that same fixture with a provider turn that stays open. Unit tests
 advance fake timers by days to prove a card never expires.

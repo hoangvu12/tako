@@ -68,7 +68,7 @@ function slidePushLayers(
 }
 
 function underlyingSheet(pageEl: HTMLElement | null): HTMLElement | null {
-  const shell = pageEl?.closest(".dusk-mobile") ?? document.querySelector(".dusk-mobile");
+  const shell = pageEl?.closest(".tako-mobile") ?? document.querySelector(".tako-mobile");
   if (!shell) return null;
   const pushed = shell.querySelectorAll<HTMLElement>("[data-phone-pushed-page]:not([data-leaving])");
   for (let i = pushed.length - 1; i >= 0; i -= 1) {
@@ -276,7 +276,7 @@ function NativeSheetPush({
         </div>
       </PushSettledContext.Provider>
     </PushDepthContext.Provider>,
-    document.querySelector(".dusk-mobile") ?? document.body,
+    document.querySelector(".tako-mobile") ?? document.body,
   );
 }
 
@@ -578,6 +578,6 @@ function WebSheetPush({
         </motion.div>
       </PushSettledContext.Provider>
     </PushDepthContext.Provider>,
-    document.querySelector(".dusk-mobile") ?? document.body,
+    document.querySelector(".tako-mobile") ?? document.body,
   );
 }

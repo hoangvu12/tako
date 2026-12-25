@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import type { WireComputer } from "../../packages/shared/computers.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 import { startFakeE2b } from "./testing/fake-e2b.ts";
@@ -21,7 +21,7 @@ let scratch: string;
 let toolsFile: string;
 let boxComputer: WireComputer;
 let e2bComputer: WireComputer;
-const ENV_KEYS = ["DUSK_E2B_API_URL", "DUSK_VERIFY_HOME_OUTSIDE", "FAKE_CLAUDE_MCP_TOOLS_FILE", "FAKE_CLAUDE_REPLIES"] as const;
+const ENV_KEYS = ["TAKO_E2B_API_URL", "TAKO_VERIFY_HOME_OUTSIDE", "FAKE_CLAUDE_MCP_TOOLS_FILE", "FAKE_CLAUDE_REPLIES"] as const;
 const envBefore = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 
 async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
@@ -43,7 +43,7 @@ async function autoBot(name: string): Promise<Bot> {
 }
 
 const sandboxesOf = (botId: string) => [...fake.sandboxes.values()]
-  .filter((sandbox) => (sandbox.create.metadata as Record<string, string>).duskBot === createHash("sha256").update(botId).digest("hex").slice(0, 16));
+  .filter((sandbox) => (sandbox.create.metadata as Record<string, string>).takoBot === createHash("sha256").update(botId).digest("hex").slice(0, 16));
 type Activity = { kind?: string; tool?: { name: string; output?: string } };
 const activities = async (threadId: string) => ((await api<{ messages: Activity[] }>(`/api/threads/${threadId}/messages`)).body.messages).filter((line) => line.kind === "activity");
 const notes = async (threadId: string) => (await activities(threadId)).map((line) => line.tool?.name);
@@ -52,8 +52,8 @@ const resultJson = (text: string | undefined) => JSON.parse((text ?? "").replace
 async function selectComputerAnswer(bot: Bot, threadId: string, text: string, tools: unknown[]): Promise<string | undefined> {
   writeFileSync(toolsFile, JSON.stringify(tools));
   const before = (await activities(threadId)).length;
-  await runControlDusk(["send", "--bot", bot.id, "--task", threadId, "--text", text, "--url", server.url]);
-  await runControlDusk(["wait", "--bot", bot.id, "--task", threadId, "--timeout", "60", "--for", "job", "--url", server.url]);
+  await runControlTako(["send", "--bot", bot.id, "--task", threadId, "--text", text, "--url", server.url]);
+  await runControlTako(["wait", "--bot", bot.id, "--task", threadId, "--timeout", "60", "--for", "job", "--url", server.url]);
   const call = (await activities(threadId)).slice(before).find((line) => line.tool?.name === "mcp__agents__select_computer");
   if (call?.tool?.output === undefined) return undefined;
   return (JSON.parse(call.tool.output) as Array<{ text: unknown }>).map((part) => typeof part.text === "string" ? part.text : JSON.stringify(part.text)).join("");
@@ -64,15 +64,15 @@ const sshDir = () => dirname(execFileSync(process.platform === "win32" ? "where"
 describe("Auto picks the owner's SSH box first and E2B when it can't, and select_computer picks by name", () => {
   beforeAll(async () => {
     fake = await startFakeE2b({ apiKey: E2B_KEY });
-    scratch = mkdtempSync(join(tmpdir(), "dusk-computer-choice-"));
+    scratch = mkdtempSync(join(tmpdir(), "tako-computer-choice-"));
     toolsFile = join(scratch, "tools.json");
     writeFileSync(toolsFile, "[]");
     Object.assign(process.env, {
-      DUSK_E2B_API_URL: fake.endpoints.apiUrl, DUSK_VERIFY_HOME_OUTSIDE: "1",
+      TAKO_E2B_API_URL: fake.endpoints.apiUrl, TAKO_VERIFY_HOME_OUTSIDE: "1",
       FAKE_CLAUDE_MCP_TOOLS_FILE: toolsFile, FAKE_CLAUDE_REPLIES: JSON.stringify(["Done."]),
     });
     server = await launchRestartableServer({ pathFirst: sshDir() });
-    const box = await api<{ computer: WireComputer }>("/api/computers", { method: "POST", body: { name: "Studio box", address: "dusk@127.0.0.1:1", secret: BOX_KEY } });
+    const box = await api<{ computer: WireComputer }>("/api/computers", { method: "POST", body: { name: "Studio box", address: "tako@127.0.0.1:1", secret: BOX_KEY } });
     expect(box.status, JSON.stringify(box.body)).toBe(201);
     boxComputer = box.body.computer;
     const e2b = await api<{ computer: WireComputer }>("/api/computers", { method: "POST", body: { kind: "e2b", name: "E2B", address: "", secret: E2B_KEY } });

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 type Entry = { key: string; match: string[]; repeat?: boolean; [field: string]: unknown };
@@ -20,7 +20,7 @@ const api = async (server: LinkedServer, method: string, path: string, body?: un
 };
 const listed = async (server: LinkedServer, id: string) => ((await api(server, "GET", "/api/bots?messages=0")).bots as Array<Bot & { deviceOffline?: boolean }>).find((one) => one.id === id);
 async function newBot(server: LinkedServer, name: string): Promise<Bot> {
-  const { id } = (await runControlDusk(["new-bot", "--name", name, "--url", server.url]) as { bot: { id: string } }).bot;
+  const { id } = (await runControlTako(["new-bot", "--name", name, "--url", server.url]) as { bot: { id: string } }).bot;
   return (await listed(server, id))!;
 }
 function script(server: LinkedServer, bot: Bot, ...entries: Entry[]): void {
@@ -39,10 +39,10 @@ async function turnOf(server: LinkedServer, key: string): Promise<Turn> {
   await expect.poll(() => turns(server).some((turn) => turn.planKey === key), { timeout: 60_000 }).toBe(true);
   return turns(server).find((turn) => turn.planKey === key)!;
 }
-const settle = (server: LinkedServer, bot: Bot, threadId = bot.threadId) => runControlDusk(["wait", "--bot", bot.id, "--task", threadId, "--timeout", "60", "--url", server.url]);
+const settle = (server: LinkedServer, bot: Bot, threadId = bot.threadId) => runControlTako(["wait", "--bot", bot.id, "--task", threadId, "--timeout", "60", "--url", server.url]);
 async function say(bot: Bot, text: string): Promise<void> {
   await settle(desktopD, bot);
-  await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", desktopD.url]);
+  await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", desktopD.url]);
 }
 const rows = async (server: LinkedServer, threadId: string) => (await api(server, "GET", `/api/threads/${threadId}/messages?limit=200`)).messages as Row[];
 const start = (title: string, message: string, more = {}) => ({ tool: "start_thread", arguments: { title, message, ...more } });
@@ -109,7 +109,7 @@ describe("work a bot hands on brings the person's own words", () => {
       { key: "lead-more", match: ["Round buttons"], steps: [{ tool: "list_threads", arguments: {}, capture: { form: "job (\\S+): \"Form\"" } }, { arguments: { job: "{{form}}", message: "Do the buttons too." } }], reply: "Passed on." });
 
     for (const [said, handled] of [["Keep the colours", "shared-form"], ["Take the train", "shared-trip"], ["Round buttons", "shared-buttons"]] as const) {
-      await runControlDusk(["send", "--bot", lead.id, "--task", lead.threadId, "--text", said, "--url", desktopD.url]);
+      await runControlTako(["send", "--bot", lead.id, "--task", lead.threadId, "--text", said, "--url", desktopD.url]);
       await turnOf(desktopD, handled);
     }
     writeFileSync(mayEnd, "");

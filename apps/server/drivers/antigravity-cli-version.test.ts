@@ -21,7 +21,7 @@ const scratch: string[] = [];
 const platform = process.platform;
 
 function folder(): string {
-  const directory = mkdtempSync(join(tmpdir(), "dusk-antigravity-version-"));
+  const directory = mkdtempSync(join(tmpdir(), "tako-antigravity-version-"));
   scratch.push(directory);
   return directory;
 }

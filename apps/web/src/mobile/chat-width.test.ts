@@ -83,7 +83,7 @@ async function draw(bot: Bot) {
 beforeAll(async () => {
   vi.stubGlobal("fetch", () => new Promise(() => {}));
   const shell = document.createElement("div");
-  shell.className = "dusk-mobile";
+  shell.className = "tako-mobile";
   shell.innerHTML = "<div data-mobile-chat></div>";
   document.body.append(shell);
   root = createRoot(shell.firstElementChild!);

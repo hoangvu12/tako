@@ -1344,7 +1344,7 @@
       "after": [
         "Watch example.com for changes [on interval]"
       ],
-      "reply": "On it\n\nexample.com is set to be checked every hour, starting today at 6:56 PM India time\n\nI’ll message you in dusk bot whenever the visible content changes"
+      "reply": "On it\n\nexample.com is set to be checked every hour, starting today at 6:56 PM India time\n\nI’ll message you in Tako whenever the visible content changes"
     },
     {
       "id": "implicit-duplicate",

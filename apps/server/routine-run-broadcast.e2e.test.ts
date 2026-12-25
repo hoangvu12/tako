@@ -74,8 +74,8 @@ function openStream() {
 posixOnly("a routine run's task on the event stream", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLI, 0o755);
-    home = mkdtempSync(join(tmpdir(), "dusk-routine-broadcast-"));
-    const data = join(home, ".duskbot");
+    home = mkdtempSync(join(tmpdir(), "tako-routine-broadcast-"));
+    const data = join(home, ".tako");
     mkdirSync(data, { recursive: true });
     writeFileSync(join(data, "config.json"), JSON.stringify({
       instances: { grok: { driver: "grokAgent", config: { cli: FAKE_CLI, fullAuto: false } } },
@@ -87,9 +87,9 @@ posixOnly("a routine run's task on the event stream", () => {
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
       env: {
-        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+        TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
-        HOME: home, DUSK_PORT: String(PORT), DUSK_WEBHOOK_PORT: String(PORT + 1),
+        HOME: home, TAKO_PORT: String(PORT), TAKO_WEBHOOK_PORT: String(PORT + 1),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });

@@ -15,8 +15,8 @@ export const HEADLESS_USAGE = `Drive a running workspace (scripts, CI, other age
   tako connect URL --code CODE --out FILE              get a token for a workspace elsewhere
   tako new-bot | set-model | edit | mcp
 
-  Server: --url URL (or DUSK_URL), --port N (or DUSK_PORT), else this computer's.
-  Token: DUSK_TOKEN or --token-file FILE. --json prints one JSON document;
+  Server: --url URL (or TAKO_URL), --port N (or TAKO_PORT), else this computer's.
+  Token: TAKO_TOKEN or --token-file FILE. --json prints one JSON document;
   progress goes to stderr (--quiet drops it). tako help VERB for the details.`;
 
 export const USAGE = `tako: your team of AI bots, ready in a few steps
@@ -104,7 +104,7 @@ ${HEADLESS_USAGE}
 
 Install once from the private archive your operator supplies, then type
 \`tako\` (add $HOME/.local/bin to PATH if needed). Node 24+ is required.
-  npm install --global --prefix "$HOME/.local" ./duskbot-private.tgz
+  npm install --global --prefix "$HOME/.local" ./tako-private.tgz
 The desktop's Add your VPS flow installs it on a server for you.
 `;
 

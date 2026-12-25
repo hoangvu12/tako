@@ -4,4 +4,4 @@ import { createContext } from "react";
 export const ActiveConnection = createContext<string | null>(null);
 
 /** where a connection's unsent messages wait (apps/web/src/mobile/outbox.ts) */
-export const outboxKey = (connection: string) => `dusk.mobile.outbox.${connection}` as const;
+export const outboxKey = (connection: string) => `tako.mobile.outbox.${connection}` as const;

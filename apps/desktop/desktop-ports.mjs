@@ -22,7 +22,7 @@ export function companionPorts(harnessPort, { packaged = true } = {}) {
 
 /**
  * The ports a companion launches on: its control port, which only main speaks to, moves on past one another program
- * holds (a dev app's harness on DUSK_PORT=8811 beside the packaged app), so it never keeps the companion from starting.
+ * holds (a dev app's harness on TAKO_PORT=8811 beside the packaged app), so it never keeps the companion from starting.
  */
 export async function companionLaunchPorts(harnessPort, { packaged = true, taken = portTaken } = {}) {
   const ports = companionPorts(harnessPort, { packaged });

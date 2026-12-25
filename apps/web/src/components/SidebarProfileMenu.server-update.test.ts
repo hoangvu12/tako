@@ -42,7 +42,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("in the app on another server, says the update is that server's, for whoever runs it", async () => {
   const workspaces = { state: vi.fn(async () => ({ local: false, name: "Office Mac", origin: "https://bots.example.test" })) };
-  expect(await checkedRow({ duskDesktop: { app: { version: "0.1.127", ownPage: false }, workspaces }, location: { host: "bots.example.test" } })).toEqual({
+  expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: false }, workspaces }, location: { host: "bots.example.test" } })).toEqual({
     label: "Office Mac can update to 0.1.127",
     subtitle: "Whoever runs that server updates it with: tako update, then restarts it",
     attention: true,
@@ -51,7 +51,7 @@ it("in the app on another server, says the update is that server's, for whoever 
 
 it("names the server by its address until the app says its saved name", async () => {
   const workspaces = { state: vi.fn(() => new Promise(() => {})) };
-  expect((await checkedRow({ duskDesktop: { app: { version: "0.1.127", ownPage: false }, workspaces }, location: { host: "bots.example.test" } })).label)
+  expect((await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: false }, workspaces }, location: { host: "bots.example.test" } })).label)
     .toBe("bots.example.test can update to 0.1.127");
 });
 
@@ -62,14 +62,14 @@ it("keeps today's row in a browser on that server and in the app on this compute
     attention: true,
   };
   expect(await checkedRow({ location: { host: "bots.example.test" } })).toEqual(today);
-  expect(await checkedRow({ duskDesktop: { app: { version: "0.1.127", ownPage: true } }, location: { host: "127.0.0.1:8799" } })).toEqual(today);
+  expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: true } }, location: { host: "127.0.0.1:8799" } })).toEqual(today);
 });
 
 
 it("sends Update now and the idle update preference to the linked workspace", async () => {
   const compose = { supported: true, automatic: false, phase: "idle" as const };
   f.check = { install: "docker", current: "0.2.22", latest: "0.2.23", available: true, compose };
-  const row = await checkedRow({ location: { host: "office.example.test" }, duskDesktop: { app: { ownPage: false }, workspaces: { state: async () => ({ local: false, name: "Office" }) } } });
+  const row = await checkedRow({ location: { host: "office.example.test" }, takoDesktop: { app: { ownPage: false }, workspaces: { state: async () => ({ local: false, name: "Office" }) } } });
   expect(row.label).toBe("Update Office to 0.2.23");
   f.check = { ...compose, automatic: true };
   entry!.toggleAutomatic!();
@@ -84,31 +84,31 @@ it("sends Update now and the idle update preference to the linked workspace", as
   expect(entry!.pending).toBe(true);
 });
 
-// a mac on 0.2.32 outside 0.2.33's staged rollout: its server sees 0.2.33 on dusk.bot, its own updater holds it back
-const heldDesktop: ServerUpdateCheck = { current: "0.2.32", install: "desktop", latest: "0.2.33", available: true, releaseUrl: "https://dusk.bot/download" };
+// a mac on 0.2.32 outside 0.2.33's staged rollout: its server sees 0.2.33 on tako.example, its own updater holds it back
+const heldDesktop: ServerUpdateCheck = { current: "0.2.32", install: "desktop", latest: "0.2.33", available: true, releaseUrl: "https://tako.example/download" };
 
 it("in a mac app that installs its own updates, checks through that updater and never points at the download page", async () => {
   f.check = heldDesktop;
   vi.mocked(api).mockClear();
   const appUpdate = { state: vi.fn(async () => ({ ready: null, available: null, manual: null, mode: "self" })), download: vi.fn(async () => null), onState: () => () => {}, restart: vi.fn() };
-  const row = await checkedRow({ duskDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate }, location: { host: "127.0.0.1:8799" } });
+  const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate }, location: { host: "127.0.0.1:8799" } });
   expect(appUpdate.download).toHaveBeenCalledOnce();
   expect(api).not.toHaveBeenCalledWith("/api/updates/check", expect.anything());
   expect(row.label).toBe("You're up to date");
-  expect(row.subtitle ?? "").not.toMatch(/dusk\.bot/);
+  expect(row.subtitle ?? "").not.toMatch(/tako\.example/);
 });
 
 it("leaves a found update to the app's own updater rather than a download link", async () => {
   f.check = heldDesktop;
   const appUpdate = { state: vi.fn(async () => ({ ready: "0.2.33", available: "0.2.33", manual: null, mode: "self" })), download: vi.fn(async () => "0.2.33"), onState: () => () => {}, restart: vi.fn() };
-  const row = await checkedRow({ duskDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate }, location: { host: "127.0.0.1:8799" } });
+  const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate }, location: { host: "127.0.0.1:8799" } });
   expect(row).toEqual({ label: "Check for updates", subtitle: undefined, attention: false });
 });
 
 it("keeps the server's download link where the app can't install its own update (a .deb)", async () => {
   f.check = heldDesktop;
   const appUpdate = { state: vi.fn(async () => ({ ready: null, mode: "notice" })), download: vi.fn(async () => null), onState: () => () => {}, restart: vi.fn() };
-  const row = await checkedRow({ duskDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate }, location: { host: "127.0.0.1:8799" } });
+  const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate }, location: { host: "127.0.0.1:8799" } });
   expect(appUpdate.download).not.toHaveBeenCalled();
-  expect(row.subtitle).toBe("Download it from dusk.bot/download");
+  expect(row.subtitle).toBe("Download it from tako.example/download");
 });

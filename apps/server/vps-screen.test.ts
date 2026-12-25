@@ -17,8 +17,8 @@ describe("VPS independent screen runtime", () => {
     const abort = new AbortController();
     await createVpsScreenRuntime({ runner }).reset(container, abort.signal);
     expect(runner.mock.calls.map(([args]) => args)).toEqual([
-      ["-H", "ssh://workspace-vps", "exec", "-u", "cua", container.containerId, "/usr/local/bin/omb-screen", "version"],
-      ["-H", "ssh://workspace-vps", "exec", "-u", "cua", container.containerId, "/usr/local/bin/omb-screen", "reset"],
+      ["-H", "ssh://workspace-vps", "exec", "-u", "cua", container.containerId, "/usr/local/bin/tako-screen", "version"],
+      ["-H", "ssh://workspace-vps", "exec", "-u", "cua", container.containerId, "/usr/local/bin/tako-screen", "reset"],
     ]);
     expect(runner.mock.calls.map(([, options]) => options?.timeoutMs)).toEqual([5000, 20000]);
     expect(runner.mock.calls.every(([, options]) => options?.signal === abort.signal)).toBe(true);
@@ -31,7 +31,7 @@ describe("VPS independent screen runtime", () => {
     expect(runner.mock.calls[0]![0]).not.toContain("rm");
   });
   it("distinguishes a missing guest controller from a failed VPS transport", async () => {
-    const missing = vi.fn<VpsCommandRunner>().mockRejectedValue(new Error("exec /usr/local/bin/omb-screen: no such file"));
+    const missing = vi.fn<VpsCommandRunner>().mockRejectedValue(new Error("exec /usr/local/bin/tako-screen: no such file"));
     await expect(createVpsScreenRuntime({ runner: missing }).reset(container, new AbortController().signal)).rejects.toThrow(/Update/);
     const offline = new Error("SSH transport timed out");
     const runner = vi.fn<VpsCommandRunner>().mockRejectedValue(offline);
@@ -57,8 +57,8 @@ describe("VPS independent screen runtime", () => {
     await expect(createVpsScreenRuntime({ runner }).start(container, screen, new AbortController().signal)).rejects.toThrow(/confirm its bot and generation/);
     expect(runner.mock.calls[1]![0].slice(-4)).toEqual(["stop", "2", screen.botHash, screen.generation]);
   });
-  it("tries a display another screen still holds once more after a stop, and never shows omb-screen's own cause", async () => {
-    const busy = new Error("omb-screen: An independent screen port is already in use");
+  it("tries a display another screen still holds once more after a stop, and never shows tako-screen's own cause", async () => {
+    const busy = new Error("tako-screen: An independent screen port is already in use");
     const runner = vi.fn<VpsCommandRunner>().mockRejectedValueOnce(busy).mockResolvedValueOnce(output({})).mockResolvedValueOnce(output(ready));
     await createVpsScreenRuntime({ runner }).start(container, screen, new AbortController().signal);
     expect(runner.mock.calls.map(([args]) => args.at(-4))).toEqual(["ensure", "stop", "ensure"]);
@@ -67,11 +67,11 @@ describe("VPS independent screen runtime", () => {
     const error = await createVpsScreenRuntime({ runner: still }).start(container, screen, new AbortController().signal).then(() => null, (e: unknown) => e as Error & { status?: number });
     if (!error) throw new Error("it started");
     expect(error.message).toBe("The bot's screen didn't start. Retry in a moment.");
-    expect(error.message).not.toMatch(/omb-screen/i);
+    expect(error.message).not.toMatch(/tako-screen/i);
     expect(error.status).toBe(503);
     expect(warn.mock.calls.flat().some(line => String(line).includes("already in use"))).toBe(true);
     warn.mockRestore();
-    const low = vi.fn<VpsCommandRunner>().mockRejectedValueOnce(new Error("omb-screen: This computer is low on memory. Close an unused browser or use a larger computer, then retry.")).mockResolvedValue(output({}));
+    const low = vi.fn<VpsCommandRunner>().mockRejectedValueOnce(new Error("tako-screen: This computer is low on memory. Close an unused browser or use a larger computer, then retry.")).mockResolvedValue(output({}));
     await expect(createVpsScreenRuntime({ runner: low }).start(container, screen, new AbortController().signal)).rejects.toThrow(/low on memory/);
   });
   it("does not issue commands for an already cancelled screen request", async () => {

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 const jsonl = (path: string) => existsSync(path)
@@ -30,7 +30,7 @@ async function fixture(test: (f: any) => Promise<void>) {
       "const after = (flag) => { const i = argv.indexOf(flag); return i === -1 ? null : argv[i + 1] ?? null; };",
       `import { agentsEnv } from ${JSON.stringify(pathToFileURL(fileURLToPath(new URL("./testing/mounted-mcp.ts", import.meta.url))).href)};`,
       'let servers = {}; try { servers = JSON.parse(readFileSync(after("--mcp-config"), "utf8")).mcpServers ?? {}; } catch {}',
-      `if (after("--resume") || after("--session-id")) appendFileSync(${JSON.stringify(launchesPath)}, JSON.stringify({ resume: after("--resume"), servers: Object.keys(servers), token: agentsEnv(servers.agents).DUSK_COMMS_TOKEN ?? null, control: servers.computer?.env?.DUSK_CONTROL_TOKEN ?? null }) + "\\n");`,
+      `if (after("--resume") || after("--session-id")) appendFileSync(${JSON.stringify(launchesPath)}, JSON.stringify({ resume: after("--resume"), servers: Object.keys(servers), token: agentsEnv(servers.agents).TAKO_COMMS_TOKEN ?? null, control: servers.computer?.env?.TAKO_CONTROL_TOKEN ?? null }) + "\\n");`,
       `await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL("./testing/fake-claude-cli.ts", import.meta.url))).href)});`,
     ].join("\n"), { mode: 0o700 });
     const browser = join(dataDir, "agent-browser.mjs");
@@ -54,7 +54,7 @@ async function fixture(test: (f: any) => Promise<void>) {
       cwd: fileURLToPath(new URL("../..", import.meta.url)),
       env: {
         ...verificationServerEnvironment({ FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_RELEASE: release }, dataDir, Number(new URL(url).port)),
-        ...(withBrowser ? { DUSK_AGENT_BROWSER_PATH: browser } : {}),
+        ...(withBrowser ? { TAKO_AGENT_BROWSER_PATH: browser } : {}),
       },
       stdio: ["ignore", log, log],
     });
@@ -63,7 +63,7 @@ async function fixture(test: (f: any) => Promise<void>) {
       try { return (await fetch(url + "/api/health", { signal: AbortSignal.timeout(1_000) })).ok; } catch { return false; }
     }, { timeout: 20_000 }).toBe(true);
 
-    const cli = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
+    const cli = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
     const api = async (method: string, path: string, body?: unknown, token?: string) => {
       const response = await fetch(url + path, {
         method,

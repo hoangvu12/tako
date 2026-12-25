@@ -5,8 +5,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { BUNDLED_FONTS } from "../../packages/shared/design-drawing/fonts.ts";
 import { CANVAS, CARD, CLOSE, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1";
-if (!enabled) console.log("skipping the Canvas: set DUSK_UI_E2E=1 to run it in an isolated browser");
+const enabled = process.env.TAKO_UI_E2E === "1";
+if (!enabled) console.log("skipping the Canvas: set TAKO_UI_E2E=1 to run it in an isolated browser");
 
 const BAR = 60;
 const PILL = "[data-chathead-pill]";

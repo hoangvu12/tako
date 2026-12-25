@@ -9,7 +9,7 @@ import { phoneActionFrom, type PhoneAction } from "./phone-actions";
 import type { MobilePlatform } from "./platform";
 import { savedInWindow } from "@/lib/saved";
 
-const HELD_KEY = "dusk.mobile.phoneAction.held";
+const HELD_KEY = "tako.mobile.phoneAction.held";
 
 function hold(action: PhoneAction): string | null {
   try {

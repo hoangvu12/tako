@@ -44,7 +44,7 @@ function functionsOf({ name, api, sent }: Exposed): { way: string; anyChannel: b
       } else if (value && typeof value === "object") walk(value as Bridge, `${prefix}${key}.`);
     }
   };
-  walk(api, name === "duskDesktop" ? "" : `${name}.`);
+  walk(api, name === "takoDesktop" ? "" : `${name}.`);
   return found;
 }
 
@@ -94,10 +94,10 @@ function menusIn(source: Source): string[] {
   return ways;
 }
 
-const OUR_LINK = /^\^?duskbot:(?:\\?\/){2}([a-z][\w-]*)/;
+const OUR_LINK = /^\^?tako:(?:\\?\/){2}([a-z][\w-]*)/;
 
 function linksIn(source: Source): string[] {
-  if (!/\bduskbot:/.test(source.text)) return [];
+  if (!/\btako:/.test(source.text)) return [];
   const hosts: string[] = [];
   eachNode(source, (node) => {
     const written = ts.isStringLiteralLike(node) ? node.text : ts.isRegularExpressionLiteral(node) ? node.text.slice(1) : "";
@@ -105,7 +105,7 @@ function linksIn(source: Source): string[] {
     if (host) hosts.push(host);
     if (ts.isBinaryExpression(node) && node.left.getText().endsWith(".hostname") && ts.isStringLiteralLike(node.right) && /^[a-z][\w-]*$/.test(node.right.text)) hosts.push(node.right.text);
   });
-  return hosts.map((host) => `link duskbot://${host}`);
+  return hosts.map((host) => `link tako://${host}`);
 }
 
 export const shellIn = (sources: readonly Source[]): string[] => unique([...windowFunctionsIn(sources), ...sources.flatMap(menusIn), ...sources.flatMap(linksIn)]);

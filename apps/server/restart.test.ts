@@ -23,7 +23,7 @@ it("one policy counts for every launcher: again only on 75, not while stopping, 
   expect(policy.again(RESTART_EXIT_CODE)).toBe(false);
 });
 
-const options = { command: "serve", port: 8799, dataDir: "/tmp/omb", tailscale: false, client: false, pair: true, json: false } as CliOptions;
+const options = { command: "serve", port: 8799, dataDir: "/tmp/tako", tailscale: false, client: false, pair: true, json: false } as CliOptions;
 
 it("`serve` starts the server again in the same process on 75, without a second pairing code or browser tab", async () => {
   const codes = [RESTART_EXIT_CODE, RESTART_EXIT_CODE, 0];
@@ -34,7 +34,7 @@ it("`serve` starts the server again in the same process on 75, without a second 
   } finally { log.mockRestore(); }
   expect(runs).toHaveLength(3);
   expect(runs[0]).toBe(options);
-  for (const rerun of runs.slice(1)) expect(rerun).toMatchObject({ pair: false, open: false, port: 8799, dataDir: "/tmp/omb" });
+  for (const rerun of runs.slice(1)) expect(rerun).toMatchObject({ pair: false, open: false, port: 8799, dataDir: "/tmp/tako" });
 });
 
 it("`serve` stops after five restarts in a row, and passes any other exit straight through", async () => {
@@ -62,7 +62,7 @@ it("`serve` starts the server again once on the version before when a self-updat
     expect(await serveUntilStopped(options, async (next) => { launches.push(next); return codes.shift()!; }, Date.now, rollBack)).toBe(0);
     expect(launches).toHaveLength(2);
     expect(launches[1]).toMatchObject({ pair: false, open: false });
-    expect(rollBack).toHaveBeenCalledExactlyOnceWith("/tmp/omb");
+    expect(rollBack).toHaveBeenCalledExactlyOnceWith("/tmp/tako");
     const never = vi.fn(async () => true);
     expect(await serveUntilStopped(options, async () => 0, Date.now, never)).toBe(0);
     expect(never).not.toHaveBeenCalled();

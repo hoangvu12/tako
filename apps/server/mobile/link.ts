@@ -389,7 +389,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
     const own = deps.workspace().environmentId;
     if (!own) return null;
     try {
-      const response = await (deps.fetch ?? fetch)(`${origin}/.well-known/duskbot/environment`, { redirect: "error", signal: AbortSignal.timeout(ORIGIN_CHECK_MS) });
+      const response = await (deps.fetch ?? fetch)(`${origin}/.well-known/tako/environment`, { redirect: "error", signal: AbortSignal.timeout(ORIGIN_CHECK_MS) });
       const descriptor = await response.json().catch(() => null) as { environmentId?: unknown } | null;
       return response.ok && descriptor?.environmentId === own ? origin : null;
     } catch { return null; }
@@ -495,7 +495,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
       const registration = device.push;
       const base = { id: device.id, name: device.name, platform: device.platform, service: registration?.service ?? null };
       if (!registration) return { ...base, outcome: "unregistered" as const };
-      const message: PushMessage = { id: `push-test-${randomUUID()}`, kind: "test", title: "Test notification", botId: "dusk", botName: "Tako", threadId: "push-test" };
+      const message: PushMessage = { id: `push-test-${randomUUID()}`, kind: "test", title: "Test notification", botId: "tako", botName: "Tako", threadId: "push-test" };
       const outcome = await push.send({ service: registration.service, token: registration.token, ...(registration.environment ? { environment: registration.environment } : {}) }, message).catch(() => "failed" as const);
       if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
       return { ...base, outcome: outcome === "refused" ? "failed" as const : outcome };

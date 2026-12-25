@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 
-export const CHROME_PATH = process.env.DUSK_CDP_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+export const CHROME_PATH = process.env.TAKO_CDP_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 export interface HeadlessPage {
   send: (method: string, params?: object) => Promise<any>;

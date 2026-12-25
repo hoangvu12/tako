@@ -23,8 +23,8 @@ enum ShareHandoff {
     /// a share older than this was given up on (the app never opened): it is dropped rather than turning up later
     static let keptFor: TimeInterval = 30 * 60
 
-    private static let service = "bot.dusk.share"
-    private static var group: String? { Bundle.main.object(forInfoDictionaryKey: "DuskKeychainGroup") as? String }
+    private static let service = "io.github.hoangvu12.tako.share"
+    private static var group: String? { Bundle.main.object(forInfoDictionaryKey: "TakoKeychainGroup") as? String }
 
     private static func query(_ account: String) -> [String: Any] {
         var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]

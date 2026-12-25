@@ -18,7 +18,7 @@ export function BootCover({ busy, hold = false, first, say }: { busy: boolean; h
   const waiting = busy || switching || hold;
 
   useEffect(() => {
-    const workspaces = window.duskDesktop?.workspaces;
+    const workspaces = window.takoDesktop?.workspaces;
     return workspaces?.onSwitching?.((on) => {
       if (on) {
         restartLoadingLaunch();

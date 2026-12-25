@@ -80,7 +80,7 @@ export async function neverVisibleCheck(root, profile) {
   mkdirSync(join(profile, "never-visible"), { recursive: true });
   const child = spawn(binary, ["-r", join(root, "scripts", "smoke", "electron-smoke-shim.cjs"), join(root, "scripts", "smoke", "never-visible-check.mjs"),
     `--user-data-dir=${join(profile, "never-visible")}`, "--use-mock-keychain", "--password-store=basic"],
-  { cwd: root, env: { PATH: process.env.PATH, HOME: join(profile, "never-visible"), DUSK_SMOKE_EVENTS: events, DUSK_SMOKE_PROFILE: join(profile, "never-visible") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  { cwd: root, env: { PATH: process.env.PATH, HOME: join(profile, "never-visible"), TAKO_SMOKE_EVENTS: events, TAKO_SMOKE_PROFILE: join(profile, "never-visible") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   launched.add(child);
   let output = "";
   child.stdout.on("data", (chunk) => { output += chunk; });
@@ -96,7 +96,7 @@ export async function neverVisibleCheck(root, profile) {
 export async function launchSmokeApp({ root, profile, env: extra = {}, log: print = () => {} }) {
   trapExit();
   await neverVisibleCheck(root, profile);
-  const home = join(profile, "home"), userData = join(profile, "electron"), dataDir = join(home, ".duskbot");
+  const home = join(profile, "home"), userData = join(profile, "electron"), dataDir = join(home, ".tako");
   for (const dir of [home, userData, dataDir]) mkdirSync(dir, { recursive: true });
   const eventsFile = join(profile, "events.jsonl");
   rmSync(eventsFile, { force: true });
@@ -104,8 +104,8 @@ export async function launchSmokeApp({ root, profile, env: extra = {}, log: prin
   rmSync(join(userData, "DevToolsActivePort"), { force: true });
   const port = await freePort(), uiPort = await freePort(), webhookPort = await freePort();
   const requireFromRoot = createRequire(join(root, "package.json"));
-  // vite.config.ts reads DUSK_PORT for its /api proxy when it loads
-  process.env.DUSK_PORT = String(port);
+  // vite.config.ts reads TAKO_PORT for its /api proxy when it loads
+  process.env.TAKO_PORT = String(port);
   const { createServer } = await import(pathToFileURL(requireFromRoot.resolve("vite")).href);
   const vite = await createServer({
     configFile: join(root, "apps", "web", "vite.config.ts"), logLevel: "error",
@@ -117,10 +117,10 @@ export async function launchSmokeApp({ root, profile, env: extra = {}, log: prin
   let output = "";
   const env = {
     PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMPDIR: join(profile, "tmp"), LANG: "en_US.UTF-8",
-    DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(webhookPort), DUSK_DATA_DIR: dataDir,
-    DUSK_DEV_OWN_SERVER: "1", DUSK_DEV_SERVER_WATCH: "0", DUSK_NO_TEST_BOTS: "1",
+    TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort), TAKO_DATA_DIR: dataDir,
+    TAKO_DEV_OWN_SERVER: "1", TAKO_DEV_SERVER_WATCH: "0", TAKO_NO_TEST_BOTS: "1",
     ELECTRON_START_URL: `http://127.0.0.1:${uiPort}`,
-    DUSK_SMOKE_EVENTS: eventsFile, DUSK_SMOKE_LINKS: join(profile, "links.txt"), DUSK_SMOKE_PROFILE: profile, DUSK_LOG_DIR: join(profile, "app-paths", "logs"),
+    TAKO_SMOKE_EVENTS: eventsFile, TAKO_SMOKE_LINKS: join(profile, "links.txt"), TAKO_SMOKE_PROFILE: profile, TAKO_LOG_DIR: join(profile, "app-paths", "logs"),
     ...extra,
   };
   mkdirSync(env.TMPDIR, { recursive: true });
@@ -154,7 +154,7 @@ export async function launchSmokeApp({ root, profile, env: extra = {}, log: prin
   const app = {
     root, profile, port, uiPort, cdpPort, eventsFile,
     output: () => output,
-    /** hands a duskbot:// link to the app, as the OS does when a page opens one */
+    /** hands a tako:// link to the app, as the OS does when a page opens one */
     openLink: (url) => appendFileSync(join(profile, "links.txt"), `${url}\n`),
     events: () => { try { return readFileSync(eventsFile, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)); } catch { return []; } },
     /** windows the shim caught visible: any is a failure of the run */

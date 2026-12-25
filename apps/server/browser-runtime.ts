@@ -23,7 +23,7 @@ import { agentBrowserTypeInLines, runAgentBrowserTypeInLines } from "./line-brea
 import { asToolResult, firstText, idleClosedNote, PERSON_ACTED, PERSON_RESTARTED, resultChars, type BrowserTiming, lostCallToolError, recoveredResult, stillBusyToolError, stuckBrowserToolError, toolNameOf, type ToolResult } from "./browser-runtime-results.ts";
 import { BATCH_TOOL } from "./browser/tools.ts";
 import { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL, RELAYED_TOOLS, type RelayedToolSpec } from "./browser-relayed-tools.ts";
-import { withDuskTools } from "./browser/offered-tools.ts";
+import { withTakoTools } from "./browser/offered-tools.ts";
 import { agentBrowserArguments, NAVIGATING, newTabNavigated, openStillShowing, refusesAutomatedSignIn, withNote, snapshotMissedSelector, WHOLE_PAGE_NOTE, pickPageSelector, readAfterOpen, withAgentBrowserArguments, withPickNote } from "./browser/agent-browser-args.ts";
 
 /** The hosts whose bot check cleared in each browser. */
@@ -109,7 +109,7 @@ class BrowserClient {
     this.child.on("close", () => { void this.stop(new TransportError("Browser connection closed.")); });
     this.ready = this.rpc("initialize", {
       protocolVersion: "2024-11-05", capabilities: {},
-      clientInfo: { name: "duskbot-browser", version: "1" },
+      clientInfo: { name: "tako-browser", version: "1" },
     }, Math.max(this.requestTimeoutMs, HANDSHAKE_TIMEOUT_MS)).then((result) => {
       if (!result || typeof result !== "object" || !("protocolVersion" in result)) {
         throw new TransportError("Browser engine returned an invalid handshake.");
@@ -233,7 +233,7 @@ class BrowserClient {
 export type ApplyViewport = (spec: BrowserSpawnSpec, size: PageSize) => Promise<unknown>;
 
 type LaunchSpec = { command: string; env?: Record<string, string | undefined> };
-/** The browser the engine starts, prepared by dusk bot. */
+/** The browser the engine starts, prepared by Tako. */
 export interface BrowserLaunch {
   /** Before the engine may start the browser; rejects with a message for the bot while it cannot start yet. */
   ready(spec: LaunchSpec): Promise<void>;
@@ -511,7 +511,7 @@ export class BrowserRuntime {
     const gate = this.gate(session);
     if (method === "tools/call") await this.heldBack(session, deadline, beforeDispatch);
     if (gate.uncertain) {
-      if (method === "tools/list") return withDuskTools(this.toolLists.get(session) ?? { tools: [] });
+      if (method === "tools/list") return withTakoTools(this.toolLists.get(session) ?? { tools: [] });
       const lostCall = gate.lostCall;
       if (lostCall === null) return stuckBrowserToolError();
       beforeDispatch?.();
@@ -552,7 +552,7 @@ export class BrowserRuntime {
         const heldNote = this.holds.note(session);
         if (toolName === "agent_browser_eval" && await this.holds.refuses(session, pageUrl)) return { isError: true, content: [{ type: "text", text: heldNote ?? SECRET_ON_PAGE }] };
         if (toolName === "agent_browser_screenshot" && await this.holds.hidesPage(session)) return { isError: true, content: [{ type: "text", text: NO_PICTURE }] };
-        // Launch and session parameters dusk bot owns never reach the engine from a call.
+        // Launch and session parameters Tako owns never reach the engine from a call.
         const stripped = method === "tools/call" ? stripHarnessOwnedArguments(withAgentBrowserArguments(withoutDialogAnswer(params))) : params;
         const labelled = toolName === "agent_browser_tab_new" && ctx
           ? { ...stripped as object, arguments: this.threadTabs.labelNewTab(ctx.threadId, ((stripped as { arguments?: Record<string, unknown> }).arguments) ?? {}) } : stripped;
@@ -634,7 +634,7 @@ export class BrowserRuntime {
         }
         beforeDispatch?.();
         if (method === "tools/list") {
-          const tools = withDuskTools(slimBrowserToolList(result));
+          const tools = withTakoTools(slimBrowserToolList(result));
           this.toolLists.set(session, tools);
           return tools;
         }

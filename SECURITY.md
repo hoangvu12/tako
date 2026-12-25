@@ -20,7 +20,7 @@ public disclosure with us. There is no bug bounty yet.
 
 ## Scope
 
-dusk.bot (including the dashboard and API) and the dusk bot desktop and phone apps.
+dusk.bot (including the dashboard and API) and the Tako desktop and phone apps.
 Denial of service, social engineering and third-party providers are out of scope.
 
 The full policy, including safe harbour for good-faith research, is at [dusk.bot/security](https://dusk.bot/security)

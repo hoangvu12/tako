@@ -2,7 +2,7 @@ import { MASCOT_INK } from "@/lib/mascot";
 import { mascotFaceInk, showsOwnPicture } from "../../../../packages/shared/bot-avatar";
 import { BotAvatar, type BotAvatarProps } from "./Avatar";
 import { useBotMarkState, type MarkBot } from "./mascot-presence";
-import { DuskMark } from "./mascot-view";
+import { TakoMark } from "./mascot-view";
 
 type WorkingBot = MarkBot & BotAvatarProps["bot"] & { id: string };
 
@@ -10,7 +10,7 @@ export function WorkingMascot({ bot, size }: { bot: WorkingBot; size: number }) 
   const state = useBotMarkState(bot);
   if (showsOwnPicture(bot)) return <BotAvatar bot={bot} size={size} state={state} label="" />;
   return (
-    <DuskMark
+    <TakoMark
       look={bot.look}
       body={bot.takoBody}
       colour={MASCOT_INK[bot.color] ?? MASCOT_INK.green}

@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 
-export const BLOCKS_KIND = "dusk-blocks";
+export const BLOCKS_KIND = "tako-blocks";
 export const BLOCKS_V = 1;
 export const BLOCK_PARAMS = Object.freeze({ min: 16 * 1024, avg: 64 * 1024, max: 256 * 1024 });
 /** a map text longer than this is refused before it is parsed */
@@ -20,7 +20,7 @@ export const blocksName = (name) => `${name}.blocks`;
 // fixed forever for BLOCKS_V 1: a release's map and an app's cut of its base must agree byte for byte
 const GEAR = (() => {
   const table = new Int32Array(256);
-  for (let i = 0; i < 256; i += 1) table[i] = createHash("sha256").update(`dusk-gear-${i}`).digest().readInt32BE(0);
+  for (let i = 0; i < 256; i += 1) table[i] = createHash("sha256").update(`tako-gear-${i}`).digest().readInt32BE(0);
   return table;
 })();
 

@@ -26,7 +26,7 @@ const WAIT = { name: "desktop_observe", arguments: { command: "wait" } };
 const SYSTEM = { win32: "Windows", darwin: "macOS", linux: "Linux" }[process.platform as string];
 const CARRIED_ON = "The computer selection is now";
 const STILL_ASKING = "The person hasn't answered yet whether you may use this computer, so nothing ran. The question is in front of them. Call again to keep waiting.";
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 let scratch: string;
 let linked: LinkedServers;
@@ -100,12 +100,12 @@ const answers = () => lines(join(scratch, "results.jsonl")).map(({ ok, content }
 const using = async (bot: Bot) => (await api(home, "GET", `bots/${bot.id}/computer-use?threadId=${bot.threadId}`)).body.using;
 
 beforeAll(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-your-devices-"));
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  scratch = mkdtempSync(join(tmpdir(), "tako-your-devices-"));
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   const sshTools = dirname(execFileSync(process.platform === "win32" ? "where" : "which", ["ssh-keygen"], { encoding: "utf8" }).split(/\r?\n/)[0]!);
   linked = await launchLinkedServers(["server-a", "desktop-d"], {
     pathFirst: sshTools,
-    env: { DUSK_TEST_DESKTOP_COMPUTER_USE: "1", DUSK_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts") },
+    env: { TAKO_TEST_DESKTOP_COMPUTER_USE: "1", TAKO_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts") },
     instances: { claude: {
       driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
       environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish") },
@@ -118,8 +118,8 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => {
   await linked?.close();
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
   if (scratch) await removeTempDir(scratch);
 }, 60_000);
 beforeEach(() => { for (const server of linked.servers) for (const file of [askedFile(server), app(server, "told.jsonl")]) rmSync(file, { force: true }); });
@@ -155,8 +155,8 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
   it("gets none when it is set to work on no computer", async () => {
     const { bot } = (await api(home, "POST", "bots", { name: "Oz", greeting: false })).body;
     expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: "off" })).status).toBe(200);
-    const { DUSK_COMMS_TOKEN } = agentsEnv((await mountedFor(bot, "Press the button anyway")).agents);
-    const headers = { authorization: `Bearer ${DUSK_COMMS_TOKEN}` };
+    const { TAKO_COMMS_TOKEN } = agentsEnv((await mountedFor(bot, "Press the button anyway")).agents);
+    const headers = { authorization: `Bearer ${TAKO_COMMS_TOKEN}` };
     expect((await api(home, "GET", "internal/computer/choice", undefined, headers)).body).toEqual({ computers: [], chosen: null });
     expect(await api(home, "POST", "internal/computer/choice", { name: "desktop-d" }, headers))
       .toEqual({ status: 403, body: { error: expect.stringContaining("Works on setting is Off") } });
@@ -168,7 +168,7 @@ describe("a bot on a device that picks a computer of its own", { timeout: 90_000
   let studio: string;
   beforeAll(async () => {
     const secret = `-----BEGIN OPENSSH PRIVATE KEY-----\n${randomBytes(48).toString("base64")}\n-----END OPENSSH PRIVATE KEY-----`;
-    const added = await api(home, "POST", "computers", { name: "Studio box", address: "dusk@127.0.0.1:1", secret });
+    const added = await api(home, "POST", "computers", { name: "Studio box", address: "tako@127.0.0.1:1", secret });
     expect(added.status, JSON.stringify(added.body)).toBe(201);
     studio = added.body.computer.id;
   });
@@ -363,9 +363,9 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     };
     const report = file("Documents", "Báo cáo 100%.txt"), older = file("Documents", "older.txt"), hidden = file(".private", "key.txt");
     utimesSync(older, new Date(), new Date(Date.now() - 3_600_000));
-    const { DUSK_HARNESS_URL, DUSK_COMMS_TOKEN } = agentsEnv(mounted.agents);
+    const { TAKO_HARNESS_URL, TAKO_COMMS_TOKEN } = agentsEnv(mounted.agents);
     const attach = async (path: string) => {
-      const response = await fetch(`${DUSK_HARNESS_URL}/api/internal/attach-file`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${DUSK_COMMS_TOKEN}` }, body: JSON.stringify({ path: pathToFileURL(path).href }) });
+      const response = await fetch(`${TAKO_HARNESS_URL}/api/internal/attach-file`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${TAKO_COMMS_TOKEN}` }, body: JSON.stringify({ path: pathToFileURL(path).href }) });
       return await response.json() as { name?: string; error?: string };
     };
     expect((await attach(report)).error).toContain("can't be attached");

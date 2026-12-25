@@ -24,7 +24,7 @@ test("a pairing link keeps its code in the hash; a code anywhere else is refused
 });
 
 test("self-hosted pairing supports custom HTTPS and Cloudflare names without Tailscale", () => {
-  for (const origin of ["https://bots.example.com", "https://example.trycloudflare.com", "https://c-example.cloud.dusk.bot"]) {
+  for (const origin of ["https://bots.example.com", "https://example.trycloudflare.com", "https://c-example.cloud.tako.example"]) {
     const link = `${origin}/pair#code=ABCD-EFGH-JKLM`;
     assert.deepEqual(env.parsePairingLink(link), {
       origin, code: "ABCD-EFGH-JKLM", url: link,
@@ -180,7 +180,7 @@ test("a file from a newer version reads as no saved servers", () => {
 
 test("a saved second folder on this computer is left out, and This computer opens when it was the open one", () => {
   const saved = { version: 2, activeId: "l1", environments: [
-    { id: "l1", kind: "local", name: "Work", dataDir: "/Users/me/.duskbot-work" },
+    { id: "l1", kind: "local", name: "Work", dataDir: "/Users/me/.tako-work" },
     { id: "r1", kind: "remote", name: "Office", origin: "https://box.example" },
   ] };
   assert.deepEqual(env.parseEnvironments(saved), { environments: [{ id: "r1", kind: "remote", name: "Office", origin: "https://box.example" }], activeId: "local" });

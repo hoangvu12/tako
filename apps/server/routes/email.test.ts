@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 it("a phone connects a mailbox with its password sealed for that address and those servers only", async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), "dusk-email-routes-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "tako-email-routes-"));
   dirs.push(dataDir);
   const service = createEmailService({ dataDir, guard: openGuard, test: { mailbox: async () => ({ messages: 3 }), sending: async () => {} } });
   const sealer = createCardSealer();

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { contrastRatio, fromOklch, mixSrgb, toneForSurface, toOklch } from "./color-contrast";
-import { MASCOT_INK, MAUS_COLOR_NAMES, MAUS_COLORS, type MausColor } from "./mascot";
+import { MASCOT_INK, TAKO_COLOR_NAMES, TAKO_COLORS, type TakoColor } from "./mascot";
 
 const WHITE = "#ffffff";
 const BLACK = "#000000";
@@ -24,7 +24,7 @@ const NEUTRAL_FILL: Record<Scheme, GrokFill> = {
   dark: { bubble: "#3b3b3b", button: "#f5f5f5", hover: "#dbdbdb", ink: DARK_INK, buttonInk: "#121212" },
 };
 
-const isNeutral = (color: MausColor): boolean => color === "silver" || color === "chrome";
+const isNeutral = (color: TakoColor): boolean => color === "silver" || color === "chrome";
 
 function fillForInk(hex: string, ink: string, min: number): string {
   if (contrastRatio(ink, hex) >= min) return hex;
@@ -48,7 +48,7 @@ function shiftLightness(hex: string, delta: number): string {
   return fromOklch({ l: Math.max(0, Math.min(1, l + delta)), c, h });
 }
 
-function chromaticFill(color: MausColor, scheme: Scheme): GrokFill {
+function chromaticFill(color: TakoColor, scheme: Scheme): GrokFill {
   const ink = scheme === "light" ? WHITE : DARK_INK;
   const bubble = fillForInk(MASCOT_INK[color], ink, BUBBLE_TOKEN_MIN);
   const hover = shiftLightness(bubble, scheme === "light" ? -HOVER_LIGHTNESS_STEP : HOVER_LIGHTNESS_STEP);
@@ -56,15 +56,15 @@ function chromaticFill(color: MausColor, scheme: Scheme): GrokFill {
 }
 
 const BOT_FILLS = Object.fromEntries(
-  MAUS_COLOR_NAMES.map((color) => [
+  TAKO_COLOR_NAMES.map((color) => [
     color,
     isNeutral(color)
       ? NEUTRAL_FILL
       : { light: chromaticFill(color, "light"), dark: chromaticFill(color, "dark") },
   ]),
-) as Record<MausColor, Record<Scheme, GrokFill>>;
+) as Record<TakoColor, Record<Scheme, GrokFill>>;
 
-export function grokFill(color: MausColor, scheme: Scheme): GrokFill {
+export function grokFill(color: TakoColor, scheme: Scheme): GrokFill {
   return BOT_FILLS[color][scheme];
 }
 
@@ -73,7 +73,7 @@ export function bothSchemes(light: string, dark: string): string {
 }
 
 const BOT_ACCENT_TEXT = Object.fromEntries(
-  MAUS_COLOR_NAMES.map((color) => [
+  TAKO_COLOR_NAMES.map((color) => [
     color,
     isNeutral(color)
       ? "var(--color-ink)"
@@ -82,13 +82,13 @@ const BOT_ACCENT_TEXT = Object.fromEntries(
           toneForSurface(MASCOT_INK[color], GROK_DARK_APP, 4.5),
         ),
   ]),
-) as Record<MausColor, string>;
+) as Record<TakoColor, string>;
 
-export function grokAccentText(color: MausColor): string {
+export function grokAccentText(color: TakoColor): string {
   return BOT_ACCENT_TEXT[color];
 }
 
-export function grokFills(color: MausColor): GrokFill {
+export function grokFills(color: TakoColor): GrokFill {
   const light = grokFill(color, "light");
   const dark = grokFill(color, "dark");
   return Object.fromEntries(Object.entries(light).map(([key, value]) => [key, bothSchemes(value, dark[key as keyof GrokFill])])) as GrokFill;
@@ -158,7 +158,7 @@ function darkInkOn(fill: string): string {
   return contrastRatio(INK, fill) >= contrastRatio(WHITE, fill) ? INK : WHITE;
 }
 
-function toneOn(color: MausColor, { bubble: background, ink }: GrokFill): UserBubbleTone {
+function toneOn(color: TakoColor, { bubble: background, ink }: GrokFill): UserBubbleTone {
   const body = contrastRatio(ink, background);
   const secondary = quiet(ink, background, Math.min(6.2, Math.max(BUBBLE_TOKEN_MIN, body * 0.82)));
   let tertiary = quiet(ink, background, Math.min(4.5, Math.max(BUBBLE_TOKEN_MIN, body * 0.68)));
@@ -168,7 +168,7 @@ function toneOn(color: MausColor, { bubble: background, ink }: GrokFill): UserBu
   const step = dim ? WHITE : BLACK;
   const inset = mixSrgb(BLACK, background, 0.2);
   const raised = mixSrgb(step, background, 0.1);
-  const accent = lightEnough(MAUS_COLORS[color], background, BUBBLE_TOKEN_MIN);
+  const accent = lightEnough(TAKO_COLORS[color], background, BUBBLE_TOKEN_MIN);
   const danger = lightEnough("#ff6d80", background, BUBBLE_TOKEN_MIN);
   const success = lightEnough("#7ddead", background, BUBBLE_TOKEN_MIN);
   return {
@@ -197,7 +197,7 @@ function toneOn(color: MausColor, { bubble: background, ink }: GrokFill): UserBu
 }
 
 /** The bubble's tokens in one scheme as plain hex, or, with no scheme, as css values that follow the color-scheme. */
-export function userBubbleTone(color: MausColor, scheme?: Scheme): UserBubbleTone {
+export function userBubbleTone(color: TakoColor, scheme?: Scheme): UserBubbleTone {
   if (scheme) return toneOn(color, grokFill(color, scheme));
   const light = toneOn(color, grokFill(color, "light"));
   const dark = toneOn(color, grokFill(color, "dark"));
@@ -219,7 +219,7 @@ export function quoteSurface(inset: string, background: string): string {
 }
 
 /** `flat`: Simple mode's one even fill, the tone's background with no gloss over it. */
-export function userBubbleStyle(color: MausColor, { flat = false }: { flat?: boolean } = {}): CSSProperties {
+export function userBubbleStyle(color: TakoColor, { flat = false }: { flat?: boolean } = {}): CSSProperties {
   const tone = userBubbleTone(color);
   return {
     backgroundColor: tone.background,
@@ -250,6 +250,6 @@ export function userBubbleStyle(color: MausColor, { flat = false }: { flat?: boo
 
 /** Grok's per-colour fills, as css values that follow the color-scheme. Here rather than in chat-bubble, so the home
  * page's composer can read them without pulling the chat (and the store) into its bundle. */
-export const GROK_BOT_FILLS: Partial<Record<MausColor, GrokFill>> = Object.fromEntries(
-  MAUS_COLOR_NAMES.map((color) => [color, grokFills(color)]),
+export const GROK_BOT_FILLS: Partial<Record<TakoColor, GrokFill>> = Object.fromEntries(
+  TAKO_COLOR_NAMES.map((color) => [color, grokFills(color)]),
 );

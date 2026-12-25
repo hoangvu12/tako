@@ -9,7 +9,7 @@ const render = (tool: Parameters<typeof ToolActivity>[0]["tool"]) => renderToSta
 
 describe("ToolActivity", () => {
   it("names a tool it has no verb for in plain words", () => {
-    expect(render({ name: "mcp__dusk__computer_batch", ok: true, input: '{"actions":[]}' })).toContain("Use the screen · Completed · tool details");
+    expect(render({ name: "mcp__tako__computer_batch", ok: true, input: '{"actions":[]}' })).toContain("Use the screen · Completed · tool details");
   });
 
   it("shows the line the harness wrote for an MCP server change", () => {
@@ -40,7 +40,7 @@ describe("ActivityRun", () => {
   const steps = [
     { id: "a", at: 1, role: "bot" as const, kind: "activity" as const, tool: { name: "Bash", ok: true, summary: "ls" } },
     { id: "b", at: 2, role: "bot" as const, kind: "activity" as const, tool: { name: "ls -la /tmp", ok: true, summary: "ls -la /tmp" } },
-    { id: "c", at: 3, role: "bot" as const, kind: "activity" as const, tool: { name: "mcp__dusk__screenshot", ok: true } },
+    { id: "c", at: 3, role: "bot" as const, kind: "activity" as const, tool: { name: "mcp__tako__screenshot", ok: true } },
   ];
 
   it("sums a folded run up in plain words", () => {
@@ -53,7 +53,7 @@ describe("ActivityRun at narrow widths", () => {
   it("lets the run's row shrink and truncate its summary instead of running off the screen", () => {
     const steps = [
       { id: "a", at: 1, role: "bot" as const, kind: "activity" as const, tool: { name: "Read", ok: true } },
-      { id: "b", at: 2, role: "bot" as const, kind: "activity" as const, tool: { name: "mcp__dusk__screenshot", ok: true } },
+      { id: "b", at: 2, role: "bot" as const, kind: "activity" as const, tool: { name: "mcp__tako__screenshot", ok: true } },
     ];
     const html = renderToStaticMarkup(createElement(ActivityRun, { messages: steps, children: null }));
     expect(html).toMatch(/<button[^>]*class="-ms-2 flex min-w-0 max-w-full /);

@@ -4,7 +4,7 @@
  * The fields a bot may propose for itself (`cwd` is the working folder its
  * tools run in; "" means its private workspace; `notifications`,
  * `speakReplies` and `voiceNotes` are the alert and voice toggles; `color`
- * one of MAUS_COLOR_NAMES; `look` one of TAKO_LOOK_IDS; `takoBody` one of TAKO_BODY_IDS; `mascotExpression`
+ * one of TAKO_COLOR_NAMES; `look` one of TAKO_LOOK_IDS; `takoBody` one of TAKO_BODY_IDS; `mascotExpression`
  * the pinned face, one of PINNABLE_TAKO_FACES, "" for none; `replyStyle` one of REPLY_STYLES; `voice` the
  * voice its replies are spoken in, "" for the app's). `before` is the snapshot
  * the user was shown; `expectedRevision` is a hash of the target's whole

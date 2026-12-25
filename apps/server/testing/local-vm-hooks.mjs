@@ -1,6 +1,6 @@
 import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
-const state = process.env.DUSK_TEST_VM_STATE;
+const state = process.env.TAKO_TEST_VM_STATE;
 if (!state) throw new Error('An explicit isolated VM state file is required');
 const actual = new URL('../container-computer.ts?actual', import.meta.url).href;
 const atomic = new URL('../atomic.ts', import.meta.url).href;
@@ -10,7 +10,7 @@ const fakeDesktop = fileURLToPath(new URL('./fake-agent-desktop.ts', import.meta
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.endsWith('/container-computer.ts')) return { url: mock, shortCircuit: true };
-    if (specifier.endsWith('/vps-computer.ts') && process.env.DUSK_TEST_VPS_STATE) return { url: vpsMock, shortCircuit: true };
+    if (specifier.endsWith('/vps-computer.ts') && process.env.TAKO_TEST_VPS_STATE) return { url: vpsMock, shortCircuit: true };
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {

@@ -21,7 +21,7 @@ it("adds an SSH box that signs in with a token, sending the token as the secret 
   vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
     if (path === "/api/computers" && init?.method === "POST") {
       posted.push(JSON.parse(String(init.body)));
-      return new Response(JSON.stringify({ computer: { id: "abcdefabcdef", kind: "ssh", name: "Token box", address: "203.0.113.7:2222", alias: "dusk-computer-abcdefabcdef" } }), { status: 201 });
+      return new Response(JSON.stringify({ computer: { id: "abcdefabcdef", kind: "ssh", name: "Token box", address: "203.0.113.7:2222", alias: "tako-computer-abcdefabcdef" } }), { status: 201 });
     }
     if (path === "/api/computers") return new Response(JSON.stringify({ computers: [] }));
     if (path === "/api/computers/vps") return new Response(JSON.stringify({ configured: false, available: false, problem: null, instances: [] }));
@@ -58,8 +58,8 @@ it("adds an SSH box that signs in with a token, sending the token as the secret 
   }
 });
 
-const GARAGE = { id: "0a1b2c3d4e5f", kind: "ssh", name: "Garage box", address: "sam@203.0.113.7:22", alias: "dusk-computer-0a1b2c3d4e5f" };
-const desktop = (over: object) => ({ name: "duskbot-vps-aaaaaaaaaaaa", state: "running", vpsAlias: GARAGE.alias, ownerBotId: "b1", ownerName: "Nova", orphaned: false, inUse: false, ...over });
+const GARAGE = { id: "0a1b2c3d4e5f", kind: "ssh", name: "Garage box", address: "sam@203.0.113.7:22", alias: "tako-computer-0a1b2c3d4e5f" };
+const desktop = (over: object) => ({ name: "tako-vps-aaaaaaaaaaaa", state: "running", vpsAlias: GARAGE.alias, ownerBotId: "b1", ownerName: "Nova", orphaned: false, inUse: false, ...over });
 
 async function showDesktops(instances: object[], more: object = {}) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -86,15 +86,15 @@ async function showDesktops(instances: object[], more: object = {}) {
 it("lists each bot's desktop, one with no computer of its own named by where it is, and a leftover by its id", async () => {
   const shown = await showDesktops([
     desktop({}),
-    desktop({ name: "duskbot-vps-bbbbbbbbbbbb", state: "exited", vpsAlias: "own-host", ownerName: "Quill" }),
-    desktop({ name: "duskbot-vps-cccc12345678", state: "dead", ownerName: null, orphaned: true }),
+    desktop({ name: "tako-vps-bbbbbbbbbbbb", state: "exited", vpsAlias: "own-host", ownerName: "Quill" }),
+    desktop({ name: "tako-vps-cccc12345678", state: "dead", ownerName: null, orphaned: true }),
   ]);
   expect(shown.rows().map((row) => row.textContent)).toEqual([
     "Nova's desktopRunningRestartRemove",
     "Leftover desktop · ID 12345678Needs attentionRemove",
     "Quill's desktopown-hostStoppedRemove",
   ]);
-  expect(shown.container.textContent).not.toContain("dusk-computer-");
+  expect(shown.container.textContent).not.toContain("tako-computer-");
   await shown.close();
 });
 
@@ -105,7 +105,7 @@ it("removes a desktop only once it is confirmed, naming the desktop and where it
   expect(dialog.textContent).toContain("Remove Nova's desktop?");
   expect(shown.posted).toEqual([]);
   await act(async () => shown.button(dialog, "Remove")!.click());
-  await vi.waitFor(() => expect(shown.posted).toEqual([{ path: "/api/computers/vps/duskbot-vps-aaaaaaaaaaaa/remove", body: { confirmName: "duskbot-vps-aaaaaaaaaaaa", alias: GARAGE.alias } }]));
+  await vi.waitFor(() => expect(shown.posted).toEqual([{ path: "/api/computers/vps/tako-vps-aaaaaaaaaaaa/remove", body: { confirmName: "tako-vps-aaaaaaaaaaaa", alias: GARAGE.alias } }]));
   await vi.waitFor(() => expect(shown.rows()).toEqual([]));
   await shown.close();
 });

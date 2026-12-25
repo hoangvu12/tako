@@ -9,7 +9,7 @@ import { saveScriptOutput, savedText, SAVED_MAX_BYTES } from "./routine-save.ts"
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
-const tempDir = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-save-")); dirs.push(dir); return dir; };
+const tempDir = () => { const dir = mkdtempSync(join(tmpdir(), "tako-save-")); dirs.push(dir); return dir; };
 
 describe("a script check's save_to", () => {
   it("is a plain path inside the bot's folder, never its memory, personality or skills", () => {

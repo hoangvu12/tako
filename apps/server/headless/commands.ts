@@ -35,7 +35,7 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
   const availableEngines = instances.filter(ready).map((instance) => instance.instanceId);
   const quietly = <T>(read: Promise<T>) => read.catch(() => null);
   const [server, session, config, fleet] = await Promise.all([
-    quietly(client.json<Rec>("/.well-known/duskbot/environment")),
+    quietly(client.json<Rec>("/.well-known/tako/environment")),
     quietly(client.json<Rec>("/api/auth/session")),
     quietly(client.json<Rec>("/api/config")),
     quietly(client.json<Rec>("/api/bots?messages=0")),
@@ -48,19 +48,19 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
   const brokenEngines = instances.filter((instance) => botsOn.has(instance.instanceId) && !ready(instance));
   const problems: string[] = [];
   const warnings: string[] = [];
-  const isDusk = health.app === "duskbot";
-  if (!isDusk) problems.push(`${client.baseUrl} answered, but it is not Tako`);
+  const isTako = health.app === "tako";
+  if (!isTako) problems.push(`${client.baseUrl} answered, but it is not Tako`);
   const tooOld = Boolean(server) && server!.capabilities?.jobs !== true;
   if (tooOld) problems.push(`Tako ${server!.version ?? "(unknown version)"} is too old for the headless commands: it cannot report a conversation's job`);
-  if (isDusk) (availableEngines.length ? warnings : problems).push(...brokenEngines.map((instance) => engineProblem(instance, botsOn.get(instance.instanceId)!)));
-  if (isDusk && !availableEngines.length && !brokenEngines.length) problems.push("no engine is available: set one up with `tako engine set KIND --key-env VAR`");
+  if (isTako) (availableEngines.length ? warnings : problems).push(...brokenEngines.map((instance) => engineProblem(instance, botsOn.get(instance.instanceId)!)));
+  if (isTako && !availableEngines.length && !brokenEngines.length) problems.push("no engine is available: set one up with `tako engine set KIND --key-env VAR`");
   if (session?.kind === "session" && typeof session.expiresAt === "number" && session.expiresAt - Date.now() < 14 * DAY) {
     warnings.push(`this session expires in ${Math.max(0, Math.floor((session.expiresAt - Date.now()) / DAY))} days: get a new one with tako connect`);
   }
   const browser = config?.browserEngine ?? null;
   if (browser && browser.kind !== "engine") warnings.push(`bots have no built-in browser here: ${browser.reason ?? "not installed"}${browser.installable ? " (install it with `tako browser install`)" : ""}`);
   if (browser?.kind === "engine" && browser.noBrowser === true) warnings.push("bots have no built-in browser here: the engine is installed, but there is no Chrome or Chromium for it to start (install one with `tako browser install` as the user running serve)");
-  const ok = isDusk && !tooOld && availableEngines.length > 0;
+  const ok = isTako && !tooOld && availableEngines.length > 0;
   const who = !session ? "unknown" : session.kind === "loopback"
     ? `this computer${session.trust === "service" ? " (as a local service, not the owner)" : " (the owner)"}`
     : `session "${session.label || "unnamed"}" with ${Array.isArray(session.scopes) && session.scopes.includes("admin") ? "full access" : "chat access"}${typeof session.expiresAt === "number" ? `, until ${new Date(session.expiresAt).toISOString().slice(0, 10)}` : ""}`;
@@ -72,7 +72,7 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
         ...(session.expiresAt !== undefined ? { expiresAt: session.expiresAt } : {}), ...(session.trust ? { trust: session.trust } : {}) } : null,
       browser, problems, warnings,
     },
-    exitCode: ok ? EXIT.done : isDusk && !tooOld ? EXIT.failed : EXIT.unreachable,
+    exitCode: ok ? EXIT.done : isTako && !tooOld ? EXIT.failed : EXIT.unreachable,
     human: [
       `${server ? `Tako ${server.version} ("${server.label}")` : "Tako"} at ${client.baseUrl}: ${ok ? "ready" : "not ready"}`,
       `You are: ${who}`,

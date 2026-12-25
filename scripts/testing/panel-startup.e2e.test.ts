@@ -1,14 +1,14 @@
 import { writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../control-tako.ts";
 import { closeBrowserSession } from "../../apps/server/browser-engine.ts";
-import { agentBrowser, ensureUiBrowser, sessionEnv } from "./control-dusk-ui.ts";
+import { agentBrowser, ensureUiBrowser, sessionEnv } from "./control-tako-ui.ts";
 import { fixtureApi, mountPreview } from "./preview-fixture.ts";
 
 // a real Chrome needs the sandbox the renderer smoke job sets up (Ubuntu 24.04 blocks it elsewhere), so it runs there
-const enabled = process.env.DUSK_UI_E2E === "1";
-if (!enabled) console.log("skipping panel startup: set DUSK_UI_E2E=1 to run it in an isolated browser");
+const enabled = process.env.TAKO_UI_E2E === "1";
+if (!enabled) console.log("skipping panel startup: set TAKO_UI_E2E=1 to run it in an isolated browser");
 
 it.skipIf(!enabled)("paints the saved panel mascot with the first chat while engine and computer status remain pending", async () => {
   const tools = await ensureUiBrowser();
@@ -18,7 +18,7 @@ it.skipIf(!enabled)("paints the saved panel mascot with the first chat while eng
   let preview: Awaited<ReturnType<typeof mountPreview>> | undefined;
   let env: ReturnType<typeof sessionEnv> | undefined;
   try {
-    await runControlDusk(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
+    await runControlTako(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
     const api = fixtureApi(fixture.info.url);
     const pepper = (await api("GET", "/api/bots")).bots.find((bot: { name: string }) => bot.name === "Pepper");
     await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });

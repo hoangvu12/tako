@@ -50,10 +50,10 @@ describe("turn activity state", () => {
 
 describe("push categories", () => {
   it("offers approve and deny only for an approval with its ask", () => {
-    expect(pushCategory({ kind: "approval", requestId: "r" })).toBe("dusk.approval");
+    expect(pushCategory({ kind: "approval", requestId: "r" })).toBe("tako.approval");
     expect(pushCategory({ kind: "approval" })).toBeUndefined();
-    expect(pushCategory({ kind: "question" })).toBe("dusk.question");
-    expect(pushCategory({ kind: "done" })).toBe("dusk.message");
+    expect(pushCategory({ kind: "question" })).toBe("tako.question");
+    expect(pushCategory({ kind: "done" })).toBe("tako.message");
     expect(pushCategory({ kind: "spend" })).toBeUndefined();
   });
 });

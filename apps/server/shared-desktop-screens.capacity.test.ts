@@ -53,7 +53,7 @@ describe("twenty on-demand bot screens", () => {
     await broker.close();
   });
   it("admits the twentieth canonical viewer/CDP target and refuses any port outside the managed range", () => {
-    expect(independentScreenTarget("last-bot", 21)).toMatchObject({ display: 21, viewerPort: 6921, cdpPort: 9243, runtimeDir: "/run/user/1000/omb-screens/21" });
+    expect(independentScreenTarget("last-bot", 21)).toMatchObject({ display: 21, viewerPort: 6921, cdpPort: 9243, runtimeDir: "/run/user/1000/tako-screens/21" });
     expect(() => independentScreenTarget("outside", 22 as 21)).toThrow();
     for (const port of [6901, 6902, 6921]) expect(isManagedScreenViewerPort(port)).toBe(true);
     for (const port of [6900, 6922, 9243, 6902.5, NaN]) expect(isManagedScreenViewerPort(port)).toBe(false);

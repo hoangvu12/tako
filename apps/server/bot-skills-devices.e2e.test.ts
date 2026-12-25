@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { AppSkillWire } from "../../packages/shared/app-skills.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { skillMd } from "./testing/app-skills.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { openSse } from "./testing/sse.ts";
@@ -17,7 +17,7 @@ type Step = Record<string, unknown> & { tool?: "skill_manage" };
 
 const POLL = { timeout: 60_000, interval: 250 };
 const LINK = "https://raw.githubusercontent.com/acme/skills/main/SKILL.md";
-const site = mkdtempSync(join(tmpdir(), "dusk-skill-site-"));
+const site = mkdtempSync(join(tmpdir(), "tako-skill-site-"));
 
 let linked: LinkedServers, deviceA: LinkedServer, deviceB: LinkedServer;
 let lead: Bot, nova: Bot, courier: Bot;
@@ -46,7 +46,7 @@ async function ask(text: string, steps: Step[]): Promise<Array<{ text: string; e
   const evidence = `${deviceA.planPath}.evidence.jsonl`;
   const turn = () => (existsSync(evidence) ? readFileSync(evidence, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as Turn) : []).find((one) => one.planKey === text);
   await vi.waitFor(() => { if (!turn()) throw new Error(`Lead has not taken the turn: ${text}`); }, POLL);
-  await runControlDusk(["wait", "--bot", lead.id, "--task", lead.threadId, "--timeout", "60", "--url", deviceA.url]);
+  await runControlTako(["wait", "--bot", lead.id, "--task", lead.threadId, "--timeout", "60", "--url", deviceA.url]);
   return turn()!.evidence.flatMap(({ step, response }) => step && response?.result
     ? [{ text: response.result.content.map((part) => part.text).join("\n"), error: response.result.isError === true }] : []);
 }
@@ -57,7 +57,7 @@ beforeAll(async () => {
   mkdirSync(join(site, "acme", "skills", "main"), { recursive: true });
   writeFileSync(join(site, "acme", "skills", "main", "SKILL.md"), skillMd("packing", "Packs a bag."));
   linked = await launchLinkedServers(["device-a", "device-b"], { scripted: true,
-    env: { DUSK_TEST_SKILL_SITE: site, NODE_OPTIONS: `--import ${pathToFileURL(join(import.meta.dirname, "testing", "skill-site.mjs")).href}` } });
+    env: { TAKO_TEST_SKILL_SITE: site, NODE_OPTIONS: `--import ${pathToFileURL(join(import.meta.dirname, "testing", "skill-site.mjs")).href}` } });
   [deviceA, deviceB] = linked.servers as [LinkedServer, LinkedServer];
   await api(deviceA, "PUT", "/api/home", { home: deviceA.id });
   lead = (await api(deviceA, "POST", "/api/bots", { name: "Lead" })).bot;

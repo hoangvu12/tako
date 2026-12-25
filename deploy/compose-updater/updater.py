@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 OFFICIAL = "ghcr.io/hoangvu12/tako"
-STATE = Path(".dusk-updater").absolute()
+STATE = Path(".tako-updater").absolute()
 
 
 def docker(*args, stdin=None, timeout=25):
@@ -43,34 +43,34 @@ def inspect(ref, fmt):
 
 
 def deployment():
-    image = compose("config", "--images", "dusk")
+    image = compose("config", "--images", "tako")
     if image not in (OFFICIAL, OFFICIAL + ":latest"):
         raise RuntimeError("The Compose image is pinned or customized. Update it manually on the host.")
-    dusk, caddy = container_id("dusk"), container_id("caddy")
-    records = json.loads(docker("inspect", dusk, caddy))
+    tako, caddy = container_id("tako"), container_id("caddy")
+    records = json.loads(docker("inspect", tako, caddy))
     config = json.loads(compose("config", "--format", "json"))
     for name, service in config["services"].items():
-        if name not in ("dusk", "caddy") and any(service.get(key) in ("service:dusk", "service:caddy") for key in ("network_mode", "pid", "ipc")):
+        if name not in ("tako", "caddy") and any(service.get(key) in ("service:tako", "service:caddy") for key in ("network_mode", "pid", "ipc")):
             raise RuntimeError("Another service shares the server namespace. Update the project manually.")
-    if config["services"]["dusk"].get("environment", {}).get("DUSK_PORT", "8799") != "8799":
+    if config["services"]["tako"].get("environment", {}).get("TAKO_PORT", "8799") != "8799":
         raise RuntimeError("The updater requires the official internal server port 8799.")
-    if config["services"]["caddy"].get("network_mode") != "service:dusk":
-        raise RuntimeError("Caddy must share the dusk service's network namespace.")
-    # Compose v2 hashes a shared network namespace after resolving service:dusk to the live container ID.
-    config["services"]["caddy"]["network_mode"] = "container:" + dusk
+    if config["services"]["caddy"].get("network_mode") != "service:tako":
+        raise RuntimeError("Caddy must share the Tako service's network namespace.")
+    # Compose v2 hashes a shared network namespace after resolving service:Tako to the live container ID.
+    config["services"]["caddy"]["network_mode"] = "container:" + tako
     resolved = compose("-f", "-", "config", "--hash=*", stdin=json.dumps(config))
     hashes = dict(line.split() for line in resolved.splitlines())
-    for svc, record in zip(("dusk", "caddy"), records):
+    for svc, record in zip(("tako", "caddy"), records):
         if record["Config"]["Labels"]["com.docker.compose.config-hash"] != hashes.get(svc):
             raise RuntimeError("Compose settings differ from the running stack. Apply them manually before updating.")
-    if records[0]["Config"]["Image"] != image or records[1]["HostConfig"]["NetworkMode"] != "container:" + dusk:
-        raise RuntimeError("Use the official dusk and Caddy Compose layout or update manually.")
+    if records[0]["Config"]["Image"] != image or records[1]["HostConfig"]["NetworkMode"] != "container:" + tako:
+        raise RuntimeError("Use the official Tako and Caddy Compose layout or update manually.")
     if records[1]["Image"] != inspect(config["services"]["caddy"]["image"], "{{.Id}}"):
         raise RuntimeError("The Caddy image has changed on the host. Reconcile it with a manual Compose upgrade first.")
     digests = json.loads(inspect(records[0]["Image"], "{{json .RepoDigests}}")) or []
     if not any(d.startswith(OFFICIAL + "@sha256:") for d in digests):
         raise RuntimeError("The running image is a local build. Use the manual Compose upgrade.")
-    return dusk
+    return tako
 
 
 def api(cid, path, body=None):
@@ -162,15 +162,15 @@ class Updater:
                 return
             if lease.get("ready") is not True:
                 raise RuntimeError("The server could not reserve an idle window.")
-            stage = "replace dusk and reconnect Caddy"
+            stage = "replace Tako and reconnect Caddy"
             compose("up", "-d", "--no-deps", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "90",
-                    "dusk", "caddy", timeout=120)
+                    "tako", "caddy", timeout=120)
             replaced = True
             stage = "verify the running server"
             new = deployment()
             if (new == cid or inspect(new, "{{.Image}}") != expected
-                    or api(new, "/.well-known/duskbot/environment").get("version") != target
-                    or api(new, "/api/health").get("app") != "duskbot"):
+                    or api(new, "/.well-known/tako/environment").get("version") != target
+                    or api(new, "/api/health").get("app") != "tako"):
                 raise RuntimeError("The replacement failed its image, version or health check.")
             self.report("updated", f"Verified server {target} and its Caddy container.")
         except (ValueError, KeyError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:

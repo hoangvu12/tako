@@ -44,7 +44,7 @@ export interface Verdict {
 }
 
 export async function judge(gateway: Gateway, s: Scenario, persona: Persona, story: string, checks: CheckResult[], appWrites: string): Promise<Verdict> {
-  const prompt = `You grade a personal AI assistant ("dusk bot") from the point of view of the person who uses it. It should be friendly, fun, a little moody at times, brief, and above all get things done without needless questions.
+  const prompt = `You grade a personal AI assistant ("Tako") from the point of view of the person who uses it. It should be friendly, fun, a little moody at times, brief, and above all get things done without needless questions.
 
 The person: ${persona.name}. ${persona.about}
 Scenario: ${s.title}

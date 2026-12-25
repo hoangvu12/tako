@@ -3,8 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { isValidSshAlias } from "./config.ts";
 import { vpsAliasesInPlay, vpsSshAliasForBot } from "./vps-hosts.ts";
 
-const E2B = "dusk-e2b-0123456789ab";
-const BOX = "dusk-computer-ba9876543210";
+const E2B = "tako-e2b-0123456789ab";
+const BOX = "tako-computer-ba9876543210";
 
 describe("hosts for bots on an E2B computer", () => {
   it("gives each bot on E2B its own SSH host, and leaves an SSH box shared", () => {
@@ -13,7 +13,7 @@ describe("hosts for bots on an E2B computer", () => {
     expect(one).not.toBe(two);
     expect(one).toBe(vpsSshAliasForBot({}, { id: "bot-one", vpsAlias: E2B }));
     expect(isValidSshAlias(one) && isValidSshAlias(two)).toBe(true);
-    expect(vpsSshAliasForBot({}, { id: "x".repeat(128), vpsAlias: E2B })).toMatch(/^dusk-e2b-0123456789ab-[0-9a-f]{12}$/);
+    expect(vpsSshAliasForBot({}, { id: "x".repeat(128), vpsAlias: E2B })).toMatch(/^tako-e2b-0123456789ab-[0-9a-f]{12}$/);
     expect(vpsSshAliasForBot({}, { id: "bot-one", vpsAlias: BOX })).toBe(BOX);
   });
 

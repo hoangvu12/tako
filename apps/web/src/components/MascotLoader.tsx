@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { MarkState } from "./mascot-engine";
-import { DuskMark, type DuskMarkHandle } from "./mascot-view";
+import { TakoMark, type TakoMarkHandle } from "./mascot-view";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -46,7 +46,7 @@ export function MascotLoader({ leaving = false, onExit, onGone, waking = false, 
 }) {
   const [look] = useState(() => loadingLaunch());
   const reduced = useReducedMotion() ?? false;
-  const mark = useRef<DuskMarkHandle>(null);
+  const mark = useRef<TakoMarkHandle>(null);
   const gone = useRef(onGone);
   gone.current = onGone;
   const exit = useRef(onExit);
@@ -118,7 +118,7 @@ export function MascotLoader({ leaving = false, onExit, onGone, waking = false, 
     <div data-mascot-loader={phase} data-loader-face={phase === "waiting" ? now.face : "happy"} className={cn("relative flex flex-col items-center", className)}
       style={{ width: size, height: size, opacity: shown && !exiting ? 1 : 0, transition: `opacity ${exiting ? EXIT_MS : 200}ms ${EASE_OUT}` }}>
       <span role="status" className="sr-only">{t("loading.status")}</span>
-      <DuskMark ref={mark} colour={MASCOT_INK[look.color]} state={state} size={size} animated={!reduced} />
+      <TakoMark ref={mark} colour={MASCOT_INK[look.color]} state={state} size={size} animated={!reduced} />
       <span aria-hidden style={{ opacity: exiting ? 0 : 1, transition: "opacity 120ms ease-out" }} className={cn("absolute left-1/2 top-full mt-7 grid -translate-x-1/2 place-items-center text-[16px] font-medium leading-[22px] text-ink-secondary", say ? "w-[min(300px,calc(100vw-48px))]" : "h-[22px] w-[260px]", lineClassName)}>
         <AnimatePresence initial={false}>
           <motion.span

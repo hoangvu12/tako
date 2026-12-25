@@ -9,7 +9,7 @@ import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const FAKE_MCP = fileURLToPath(new URL("./testing/fake-mcp-server.ts", import.meta.url));
-const scratch = mkdtempSync(join(tmpdir(), "dusk-move-keeps-"));
+const scratch = mkdtempSync(join(tmpdir(), "tako-move-keeps-"));
 const OWN_ONLY = { [OWN_ONLY_HEADER]: "1" };
 const POLL = { timeout: 60_000, interval: 250 };
 

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import type { WireMessage } from "../../packages/shared/wire.ts";
 import { agentsProxyLaunch } from "./agents-bridge-switch.ts";
 import { createToolBridge, type BridgeTool } from "./drivers/agents-bridge.ts";
@@ -8,7 +8,7 @@ import { gateServer } from "./mcp-gate-config.ts";
 import { AGENTS_TOOL_BRIDGE_PROMPT } from "./system-prompt.ts";
 import { turnEvidence } from "./turn-outcome.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
-import { childEnv } from "./testing/dusk-env.ts";
+import { childEnv } from "./testing/tako-env.ts";
 import { AGENTS_ENV_HEADER } from "./routes/own-mcp-http-path.ts";
 import { agentsEnv, connectMcp, type McpMount } from "./testing/mounted-mcp.ts";
 
@@ -34,7 +34,7 @@ async function withFixture(run: (helpers: {
         const response = await fetch(`${fixture.info.url}${path}`, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
         return { status: response.status, body: await response.json() };
       },
-      control: (args) => runControlDusk([...args, "--url", fixture.info.url]),
+      control: (args) => runControlTako([...args, "--url", fixture.info.url]),
       launched: async () => {
         // a one-shot helper call (a usage note on a stopped chat since 8768dfd42) dumps too, with no MCP servers: not a turn
         let value: Launched | null = null;
@@ -86,7 +86,7 @@ it("keeps a turn on the whole catalog until the switch is on, then mounts the br
     await control(["send", "--bot", bot.id, "--text", "Stay active."]);
     const before = await launched();
     const unbridged = before.mcpConfig.mcpServers.agents!;
-    expect(agentsEnv(unbridged).DUSK_AGENTS_TOOL_BRIDGE).toBe("0");
+    expect(agentsEnv(unbridged).TAKO_AGENTS_TOOL_BRIDGE).toBe("0");
     expect(before.systemPrompt).not.toContain("find_tool");
     let whole: BridgeTool[] = [];
     await withServer(unbridged, async (ask) => {
@@ -111,14 +111,14 @@ it("keeps a turn on the whole catalog until the switch is on, then mounts the br
     const after = await launched();
     expect(after.pid).not.toBe(before.pid);
     const bridged = after.mcpConfig.mcpServers.agents!;
-    expect(agentsEnv(bridged).DUSK_AGENTS_TOOL_BRIDGE).toBe("1");
+    expect(agentsEnv(bridged).TAKO_AGENTS_TOOL_BRIDGE).toBe("1");
     expect(after.systemPrompt).toContain(AGENTS_TOOL_BRIDGE_PROMPT);
     // the rest of the prompt still names its tools as it did; the one rule covers them
     for (const prompt of [before.systemPrompt, after.systemPrompt]) expect(prompt).toContain("read trigger_info, then trigger action=create");
     // said once
     expect(after.systemPrompt.split(AGENTS_TOOL_BRIDGE_PROMPT)).toHaveLength(2);
     // a fixture bot is not a Chief of Staff, so propose_team_setup is not one of its tools
-    expect(agentsEnv(bridged).DUSK_CHIEF_OF_STAFF).toBe("0");
+    expect(agentsEnv(bridged).TAKO_CHIEF_OF_STAFF).toBe("0");
 
     await withServer(bridged, async (ask) => {
       const list = await ask("tools/list");
@@ -190,8 +190,8 @@ it("leaves every gate and limit where it was: a tool selection and a Chief-only 
     const gatedTurn = await launched();
     // With a selection the engine is handed the gate, which starts the proxy.
     const gate = gatedTurn.mcpConfig.mcpServers.agents!;
-    expect(JSON.parse(gate.env!.DUSK_GATE_TOOL_SCOPE!)).toEqual(toolScope);
-    expect((JSON.parse(gate.env!.DUSK_GATE_UPSTREAM!) as McpMount).env!.DUSK_AGENTS_TOOL_BRIDGE).toBe("0");
+    expect(JSON.parse(gate.env!.TAKO_GATE_TOOL_SCOPE!)).toEqual(toolScope);
+    expect((JSON.parse(gate.env!.TAKO_GATE_UPSTREAM!) as McpMount).env!.TAKO_AGENTS_TOOL_BRIDGE).toBe("0");
     expect(gatedTurn.systemPrompt).not.toContain("find_tool");
     await withServer(gate, async (ask) => {
       const list = await ask("tools/list");
@@ -210,10 +210,10 @@ it("leaves every gate and limit where it was: a tool selection and a Chief-only 
     await control(["send", "--bot", bot.id, "--text", "Stay active."]);
     const turn = await launched();
     const bridged = turn.mcpConfig.mcpServers.agents!;
-    expect(agentsEnv(bridged).DUSK_AGENTS_TOOL_BRIDGE).toBe("1");
-    expect(agentsEnv(bridged).DUSK_BOT_ID).toBe(bot.id);
+    expect(agentsEnv(bridged).TAKO_AGENTS_TOOL_BRIDGE).toBe("1");
+    expect(agentsEnv(bridged).TAKO_BOT_ID).toBe(bot.id);
 
-    await withServer(withForgedAgentsSettings(bridged, { DUSK_CHIEF_OF_STAFF: "1" }), async (ask) => {
+    await withServer(withForgedAgentsSettings(bridged, { TAKO_CHIEF_OF_STAFF: "1" }), async (ask) => {
       const retry = { bot_id: "someone", thread_id: "somewhere" };
       const direct = await call(ask, "retry_thread", retry);
       const throughBridge = await use(ask, "retry_thread", retry);

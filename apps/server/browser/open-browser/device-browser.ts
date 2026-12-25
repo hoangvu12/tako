@@ -68,7 +68,7 @@ function newsOf() {
   return {
     hear({ method, params = {} }: CdpEvent): void {
       if (method === "Tako.notOpened") {
-        const line = `${new URL(String(params.url)).host} wasn't opened (blocked: ${REFUSAL_TEXT.dusk}).`;
+        const line = `${new URL(String(params.url)).host} wasn't opened (blocked: ${REFUSAL_TEXT.tako}).`;
         if (!ended.includes(line)) ended.push(line);
       }
       if (method === "Browser.downloadWillBegin") running.set(params.guid, params.suggestedFilename);

@@ -151,7 +151,7 @@ describe("PATCH /api/bots/:id vpsAlias relocation guard", () => {
     const member = { kind: "session", via: "bearer", scopes: ["client"], session: { id: "s", label: "Laptop", scopes: ["client"] } } as unknown as RequestAuth;
 
     const fromMember = await patch(bot.id, { vpsAlias: "gamma-vps" }, { auth: member });
-    const fromPhone = await patch(bot.id, { vpsAlias: "gamma-vps" }, { headers: { "x-dusk-companion": "1" } });
+    const fromPhone = await patch(bot.id, { vpsAlias: "gamma-vps" }, { headers: { "x-tako-companion": "1" } });
 
     expect(fromMember.status).toBe(403);
     expect(fromMember.body.error).toMatch(/not "vpsAlias"/);
@@ -256,7 +256,7 @@ describe("PATCH /api/bots/:id connectorScopes", () => {
     const { store, bot, patch } = fixture();
 
     const client = await patch(bot.id, { connectorScopes: { apps: { gmail: "write" } } }, { auth: { kind: "session", via: "bearer", scopes: ["client"], session: { id: "s-phone", label: "Phone" } } as unknown as RequestAuth });
-    const paired = await patch(bot.id, { connectorScopes: { apps: { gmail: "write" } } }, { headers: { "x-dusk-companion": "1" } });
+    const paired = await patch(bot.id, { connectorScopes: { apps: { gmail: "write" } } }, { headers: { "x-tako-companion": "1" } });
 
     expect(client.status).toBe(403);
     expect(paired.status).toBe(403);
@@ -306,7 +306,7 @@ describe("PATCH /api/bots/:id mainThreadChoice", () => {
   it("refuses a client session and a paired device", async () => {
     const { store, bot, patch } = fixture();
     const client = await patch(bot.id, { mainThreadChoice: bot.threadId }, { auth: { kind: "session", via: "bearer", scopes: ["client"], session: { id: "s-phone", label: "Phone" } } as unknown as RequestAuth });
-    const paired = await patch(bot.id, { mainThreadChoice: bot.threadId }, { headers: { "x-dusk-companion": "1" } });
+    const paired = await patch(bot.id, { mainThreadChoice: bot.threadId }, { headers: { "x-tako-companion": "1" } });
     expect(client.status).toBe(403);
     expect(paired.status).toBe(403);
     expect(store.bot(bot.id)?.mainThreadChoice).toBeUndefined();

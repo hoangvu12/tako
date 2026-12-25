@@ -40,7 +40,7 @@ it("shows the asking bot's chat that a one-way message failed, and sends it once
   // The failed send reports an incident to Clive, the lead's Chief; answering it must not send the task again.
   f.plan[f.chief.id] = { steps: [{ arguments: {
     title: "Task", bot_ids: [f.lead.id], message: "Try the task", reply: "none",
-  } }], reply: "Sent", byPrompt: [{ promptIncludes: "[From dusk bot · incident report", plan: { reply: "Noted the failed send" } }] };
+  } }], reply: "Sent", byPrompt: [{ promptIncludes: "[From Tako · incident report", plan: { reply: "Noted the failed send" } }] };
   f.plan[f.lead.id] = { fail: true };
   await f.start();
   expect((await f.wait()).status).toBe("settled");
@@ -296,7 +296,7 @@ it("finishes a self-opened job after its human branch is abandoned", () => fixtu
 }), 45_000);
 
 it("returns a nested coordinated result after Claude retries a transient provider exit", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-coordination-retry-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-coordination-retry-"));
   try {
     await fixture(async f => {
       await f.start();

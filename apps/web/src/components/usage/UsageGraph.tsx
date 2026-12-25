@@ -87,7 +87,7 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
   const hadToAsk = useRef(false);
   if (asking) hadToAsk.current = true;
   const names = report?.series.map(nameOf) ?? [];
-  const lastNames = useLastOrder("dusk-usage-legend", report && !asking ? names : null);
+  const lastNames = useLastOrder("tako-usage-legend", report && !asking ? names : null);
   const heldNames = !report || hadToAsk.current ? lastNames.filter((name) => !names.includes(name)) : [];
   useLayoutEffect(() => {
     const el = box.current;

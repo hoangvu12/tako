@@ -142,7 +142,7 @@ function useFocusOnConnect(connectedIds: readonly string[]) {
     const now = new Set(key ? key.split(",") : []);
     const before = seen.current;
     seen.current = now;
-    if (before && [...now].some((id) => !before.has(id))) void window.duskDesktop?.focusWindow?.().catch(() => {});
+    if (before && [...now].some((id) => !before.has(id))) void window.takoDesktop?.focusWindow?.().catch(() => {});
   }, [key]);
 }
 

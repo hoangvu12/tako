@@ -27,7 +27,7 @@ const standup: CalendarEvent = {
 
 function setup(options: { needsYou?: NeedsYouItem[]; language?: string; session?: BriefDeps["session"]; timeZone?: string } = {}) {
   let watching = true;
-  const dir = mkdtempSync(join(tmpdir(), "dusk-brief-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-brief-"));
   dirs.push(dir);
   let now = Date.parse("2026-10-22T08:00:00Z");
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
@@ -53,7 +53,7 @@ function setup(options: { needsYou?: NeedsYouItem[]; language?: string; session?
   const watchRun = (key: string, reply: string): RoutineRun => {
     const runThread = store.createTask(chief.id, "Keep an eye on my day", false)!.threadId;
     store.appendMessage(runThread, { role: "bot", kind: "text", text: reply, turnId: "turn-1" });
-    return { id: `run-${key}`, routineId: "watch", routineName: "Keep an eye on my day", target: "bot", botId: chief.id, runOn: "maus", scheduledFor: now, status: "completed",
+    return { id: `run-${key}`, routineId: "watch", routineName: "Keep an eye on my day", target: "bot", botId: chief.id, runOn: "here", scheduledFor: now, status: "completed",
       manual: false, threadId: runThread, checkKey: key, deliver: "brief", access: "read-and-draft", createdAt: now };
   };
   return {
@@ -75,7 +75,7 @@ describe("the brief", () => {
     expect(message.widget).toBeUndefined();
     expect(message.text).toBe([
       ENGLISH_BRIEF.intro,
-      `Quick heads-up, one thing needs you:\n- [Juno asked you](<duskbot://thread/${juno.threadId}?bot=${juno.id}>): Should I book the 9:40 flight to Lisbon?`,
+      `Quick heads-up, one thing needs you:\n- [Juno asked you](<tako://thread/${juno.threadId}?bot=${juno.id}>): Should I book the 9:40 flight to Lisbon?`,
     ].join("\n\n"));
     expect(message.text).not.toMatch(/Your brief|Thursday|October/);
     expect(s.notified).toEqual(["Your brief: 1 needs you"]);
@@ -99,7 +99,7 @@ describe("the brief", () => {
     const s = setup({ needsYou: [{ kind: "signed-out", id: "sign-in", at: 0, instanceId: "claude", botIds: [] }], timeZone: "America/New_York" });
     s.advance(21_643);
     const run = (name: string, finishedAt: number): RoutineRun => ({
-      id: name, routineId: name, routineName: name, target: "bot", botId: s.chief.id, runOn: "maus",
+      id: name, routineId: name, routineName: name, target: "bot", botId: s.chief.id, runOn: "here",
       scheduledFor: finishedAt, status, manual: false, createdAt: finishedAt, finishedAt,
     });
     s.runs.push(run("Before midnight", Date.parse("2026-10-22T03:59:59.999Z")), run("After midnight", Date.parse("2026-10-22T04:00:00.001Z")));

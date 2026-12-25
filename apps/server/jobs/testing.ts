@@ -1,4 +1,4 @@
-// A jobs host on a real loopback server, for the tests: the bot's tool route and dusk-notify's route answer as in the
+// A jobs host on a real loopback server, for the tests: the bot's tool route and tako-notify's route answer as in the
 // server, runs and chat lines are recorded instead of started.
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -12,7 +12,7 @@ import { createJobsHost, JOB_NOTIFY_PATH, JOBS_PATH, type JobTurn } from "./host
 export const PERSON_TURN: JobTurn = { owned: true, guest: false, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, asksFirst: false };
 
 export async function jobsFixture(options: { root?: string; dataDir?: string; secrets?: Record<string, string>; port?: number } = {}) {
-  const root = options.root ?? mkdtempSync(join(tmpdir(), "dusk-jobs-host-"));
+  const root = options.root ?? mkdtempSync(join(tmpdir(), "tako-jobs-host-"));
   const dataDir = options.dataDir ?? join(root, "data");
   const workspace = join(dataDir, "workspaces", "bot-a");
   mkdirSync(workspace, { recursive: true });

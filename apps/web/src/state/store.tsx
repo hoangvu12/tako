@@ -46,7 +46,7 @@ export { awayFromMainThread, botOpensTo, markedThread, openBot, openBotRow, open
 import type { TurnDigest } from "../../../../packages/shared/digest";
 import type { ToolScope } from "../../../../packages/shared/tool-scope";
 import type { ModelVariantOption, RuntimeEvent } from "../../../../packages/shared/runtime-events";
-import type { MausColor, MausMotion } from "@/lib/mascot";
+import type { TakoColor, TakoMotion } from "@/lib/mascot";
 import type { BotAvatarCrop } from "../../../../packages/shared/bot-avatar";
 import { approvalModeFor, type ApprovalMode } from "../../../../packages/shared/approval-mode";
 import { askResetBridge, desktopCapabilitiesNow } from "@/lib/desktop";
@@ -97,7 +97,7 @@ import { useSelectedTranscript } from "./use-selected-transcript";
 import { useTranscriptCache } from "./use-transcript-cache";
 import { useReadOnArrival } from "./use-read-on-arrival";
 
-export type { MausColor } from "@/lib/mascot";
+export type { TakoColor } from "@/lib/mascot";
 export type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 
 export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "computer" | "waitRequest" | "stopped" | "mcpRequest" | "appAction" | "send" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask" | "skillsChange" | "settingsChange"> {
@@ -172,7 +172,7 @@ export interface Message extends Pick<import("../../../../packages/shared/wire")
   parentId?: string | null;
   replyToId?: string;
   sendId?: string;
-  from?: { botId: string; name: string; color: MausColor };
+  from?: { botId: string; name: string; color: TakoColor };
   peerAsk?: { botId: string; name: string; unattended?: boolean };
   roomRequest?: { id: string; phase: "request" | "result" };
   handoff?: import("../../../../packages/shared/handoff-line").HandoffLine;
@@ -263,7 +263,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   soul?: string;
   soulDrift?: boolean;
   notifications: boolean;
-  color: MausColor;
+  color: TakoColor;
   mascotExpression?: string | null;
   mascotBody?: StoredBodyId | null;
   avatarUrl?: string | null;
@@ -490,7 +490,7 @@ export interface AppState {
   hydrated?: true;
   /** the first chat snapshot failed; it is being asked for again (`retryLoad` asks now) */
   loadFailed?: true;
-  /** the first chat snapshot is waiting for the person's dusk cloud to wake; asked for again every moment meanwhile */
+  /** the first chat snapshot is waiting for the person's Tako cloud to wake; asked for again every moment meanwhile */
   loadWaking?: true;
   /** what still loads after the open chat is drawn: the side data (engines, settings, routines, notifications,
    *  webhooks) and the other chats' messages; a loading mark shows beside the name while either is syncing */
@@ -506,7 +506,7 @@ export interface AppState {
   mascotMotion: {
     botId: string;
     nonce: number;
-    kind: Exclude<MausMotion, "none">;
+    kind: Exclude<TakoMotion, "none">;
   } | null;
   pendingQueued: Record<string, Array<{ queueId: string; text: string; runsAlone?: true; reason?: SteerQueueReason }>>;
   consumedQueueIds: Record<string, true>;
@@ -619,7 +619,7 @@ export type Action =
   | { type: "regenerateTaskTitle"; botId: string; threadId: string; onSettled?: (ok: boolean) => void }
   | { type: "deleteTask"; botId: string; threadId: string }
   | { type: "newBot"; section?: string; device?: string; preserveSelection?: boolean; onCreated?: (bot: Bot) => void; onError?: (message: string) => void;
-      choices?: { name: string; color: MausColor; look: TakoLookId; body: TakoBodyId } }
+      choices?: { name: string; color: TakoColor; look: TakoLookId; body: TakoBodyId } }
   | { type: "botCreationPending"; on: boolean }
   | { type: "updateTask"; botId: string; threadId: string; patch: TaskUpdatePatch }
   | { type: "refreshTaskPermissions"; botId: string; threadId: string; acknowledgeLocalAuto?: boolean }
@@ -712,7 +712,7 @@ function updateBot(state: AppState, botId: string, fn: (b: Bot) => Bot): AppStat
 function withMascotMotion(
   state: AppState,
   botId: string,
-  kind: Exclude<MausMotion, "none">,
+  kind: Exclude<TakoMotion, "none">,
 ): AppState {
   return {
     ...state,
@@ -1661,8 +1661,8 @@ type TrustedApprovalBridge = {
 };
 
 export function desktopApprovalBridge(): TrustedApprovalBridge | undefined {
-  if (typeof window === "undefined" || !window.duskDesktop?.approvals) return undefined;
-  return desktopCapabilitiesNow().host.packaged ? window.duskDesktop.approvals : undefined;
+  if (typeof window === "undefined" || !window.takoDesktop?.approvals) return undefined;
+  return desktopCapabilitiesNow().host.packaged ? window.takoDesktop.approvals : undefined;
 }
 
 export async function persistTaskApproval(
@@ -2714,7 +2714,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         } while (alive && rehydrateRequested);
         if (!alive) return false;
         if (!loaded) {
-          // a dusk cloud waking up answers nothing useful for a while: keep asking every moment, not as a failure
+          // a Tako cloud waking up answers nothing useful for a while: keep asking every moment, not as a failure
           if (!wakeGaveUp && cloudWakingLoad(chatError, wakingSince > 0) && Date.now() - (wakingSince ||= Date.now()) < WAKING_LOAD_MS) {
             rawDispatch({ type: "loadWaking" });
             clearTimeout(loadRetry);

@@ -246,7 +246,7 @@ const routine = (fields: Partial<GrokRoutine> & Pick<GrokRoutine, "name" | "inst
 
 const MINUTE = 60_000;
 
-/** An "every N" schedule as a repeating one from now; outside dusk bot's 5 minutes to a day, null. */
+/** An "every N" schedule as a repeating one from now; outside Tako's 5 minutes to a day, null. */
 function everySchedule(ms: number, now: number): PackageRoutineSchedule | null {
   const minutes = Math.round(ms / MINUTE);
   return Number.isFinite(minutes) && minutes >= 5 && minutes <= 1_440 ? { type: "interval", everyMinutes: minutes, anchorAt: now } : null;

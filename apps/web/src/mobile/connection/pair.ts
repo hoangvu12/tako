@@ -14,7 +14,7 @@ const lapsed = (expiresAt: number | undefined) => Boolean(expiresAt && expiresAt
  * clock alone, so a phone or computer clock set wrong never ends it early. */
 async function grantLapsed(payload: MobilePairingPayload, platform: MobilePlatform): Promise<boolean> {
   if (payload.issuedAt === undefined || !payload.grantId || !payload.expiresAt) return lapsed(payload.expiresAt);
-  const key = `dusk.mobile.grantSeen.${payload.grantId}` as const, now = Date.now();
+  const key = `tako.mobile.grantSeen.${payload.grantId}` as const, now = Date.now();
   const seen = Number(await platform.prefs.get(key));
   if (!Number.isSafeInteger(seen) || seen <= 0 || seen > now) { await platform.prefs.set(key, String(now)); return false; }
   return now - seen >= payload.expiresAt - payload.issuedAt;
@@ -67,7 +67,7 @@ export function pairingLinkIsNewer(input: string): boolean {
 
 export function parseTypedPairing(input: string): MobilePairingPayload | null {
   const value = input.trim();
-  if (value.startsWith("duskbot:")) return parseMobilePairingLink(value);
+  if (value.startsWith("tako:")) return parseMobilePairingLink(value);
   const browserQr = serverSignInQr(value);
   if (browserQr) return browserQr;
   const match = /^(\S+)\s+([A-Za-z0-9]{12})$/.exec(value);
@@ -92,7 +92,7 @@ function serverSignInQr(value: string): MobilePairingPayload | null {
 
 const pendingAttempts = new WeakMap<MobilePlatform, Map<string, Promise<string>>>();
 
-const INSTALL_KEY = "dusk.mobile.install";
+const INSTALL_KEY = "tako.mobile.install";
 
 /** this app install's own id, made on first use and kept in its preferences */
 export async function installId(platform: MobilePlatform): Promise<string> {
@@ -108,7 +108,7 @@ async function attemptId(payload: TypedPairing, platform: MobilePlatform, origin
   if (!subtle) throw new PairError("unsupported");
   const digest = await subtle.digest("SHA-256", new TextEncoder().encode(payload.credential || `${origin}\0${payload.code}`));
   const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, 12);
-  const key = payload.via ? `dusk.mobile.attempt.${payload.grantId}` as const : `dusk.mobile.pairAttempt.${hash}` as const;
+  const key = payload.via ? `tako.mobile.attempt.${payload.grantId}` as const : `tako.mobile.pairAttempt.${hash}` as const;
   let attempts = pendingAttempts.get(platform);
   if (!attempts) { attempts = new Map(); pendingAttempts.set(platform, attempts); }
   const existing = attempts.get(key);
@@ -156,7 +156,7 @@ async function redeemLegacyPairing(payload: MobilePairingPayload, platform: Mobi
     origin = new URL(payload.origin ?? "");
     if (!(["https:", ...(payload.transport === "companion" ? ["http:"] : [])].includes(origin.protocol)) || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) throw new PairError("invalid");
   } catch { throw new PairError("invalid"); }
-  if (payload.credential ? !/^dusk_pair_[A-Za-z0-9_-]{43}$/.test(payload.credential) : !(payload.transport === "companion" ? /^\d{6}$/ : /^[A-Za-z0-9]{12}$/).test(payload.code ?? "")) throw new PairError("invalid");
+  if (payload.credential ? !/^tako_pair_[A-Za-z0-9_-]{43}$/.test(payload.credential) : !(payload.transport === "companion" ? /^\d{6}$/ : /^[A-Za-z0-9]{12}$/).test(payload.code ?? "")) throw new PairError("invalid");
   if (lapsed(payload.expiresAt)) throw new PairError("expired");
   try {
     const pairRequestId = await attemptId(payload, platform, origin.origin);

@@ -18,7 +18,7 @@ import { IntroChips } from "./HelperSetup";
 import { usePrefersReducedMotion } from "./mascot-clock";
 import { connectedAppIds, preloadConnectedApps } from "@/lib/connected-apps";
 
-/** How long after the part before each part arrives, when a first run has just landed here: Dusk's one message, then
+/** How long after the part before each part arrives, when a first run has just landed here: Tako's one message, then
  * its starter card and the chips. */
 export const INTRO_TIMING = { first: 300, card: 700 } as const;
 const LOOK_MS = 3_000;
@@ -34,7 +34,7 @@ const ASK_LABEL: Record<IntroAsk, LocaleKey> = {
   research: "helperIntro.ask.research",
 };
 
-/** Dusk's one opening message: who it is and that it wants one real job. A Dusk that is not the Chief keeps its helper's
+/** Tako's one opening message: who it is and that it wants one real job. A Tako that is not the Chief keeps its helper's
  * hello and what it does. */
 export function introLine(input: { name: string; chief: boolean; person?: string }): string {
   if (input.chief) return t("helperIntro.single", { name: input.name });
@@ -42,7 +42,7 @@ export function introLine(input: { name: string; chief: boolean; person?: string
   return `${hello} ${lead}`;
 }
 
-/** Dusk's three lines: who it is, what it does here, and that it is looking around. A Dusk that is not the Chief
+/** Tako's three lines: who it is, what it does here, and that it is looking around. A Tako that is not the Chief
  * keeps its helper's lines. */
 export function introLines(input: { name: string; chief: boolean; person?: string }): string[] {
   const lead = input.chief ? t("helperIntro.lead.chiefOfStaff") : t("helperIntro.lead.helper");
@@ -126,7 +126,7 @@ function StarterCard({ asks, color, onSend }: { asks: readonly IntroAsk[]; color
   );
 }
 
-/** Dusk's first messages in Simple mode, in the viewer's language: one message, then a starter card of three first jobs
+/** Tako's first messages in Simple mode, in the viewer's language: one message, then a starter card of three first jobs
  * and the person's own words, with chips for what is still missing. Card and chips go once the person writes anything
  * after it (`answered`). An older intro keeps the follow-up it already wrote (helperFollowup) under the message. */
 export function SimpleHelperIntro({ botId, threadId, message, answered, followup }: {

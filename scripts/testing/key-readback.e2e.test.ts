@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
-import { launchVerificationServer, verificationServerArgs, verificationServerEnvironment, type VerificationServer } from "../control-dusk.ts";
+import { launchVerificationServer, verificationServerArgs, verificationServerEnvironment, type VerificationServer } from "../control-tako.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { hostTimeout } from "../../apps/server/testing/host-timeout.ts";
 
@@ -68,9 +68,9 @@ beforeAll(async () => {
   await waitForExit(fixture.child, { signal: "SIGTERM" });
   const env = {
     ...verificationServerEnvironment({}, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
-    DUSK_GEMINI_TTS_API: `${origin}/gemini`,
-    DUSK_ELEVENLABS_API: `${origin}/eleven`, DUSK_FISH_AUDIO_API: `${origin}/fish`,
-    DUSK_DEEPGRAM_API: `${origin}/deepgram`, DUSK_CARTESIA_API: `${origin}/cartesia`, DUSK_ASSEMBLYAI_API: `${origin}/assemblyai`,
+    TAKO_GEMINI_TTS_API: `${origin}/gemini`,
+    TAKO_ELEVENLABS_API: `${origin}/eleven`, TAKO_FISH_AUDIO_API: `${origin}/fish`,
+    TAKO_DEEPGRAM_API: `${origin}/deepgram`, TAKO_CARTESIA_API: `${origin}/cartesia`, TAKO_ASSEMBLYAI_API: `${origin}/assemblyai`,
   };
   const log = openSync(fixture.info.logPath, "a", 0o600);
   server = spawn(process.execPath, verificationServerArgs(env), { cwd: fileURLToPath(ROOT), env, stdio: ["ignore", log, log] });

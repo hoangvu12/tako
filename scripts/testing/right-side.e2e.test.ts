@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { CARD, CLOSE, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1";
-if (!enabled) console.log("skipping the right side: set DUSK_UI_E2E=1 to run it in an isolated browser");
+const enabled = process.env.TAKO_UI_E2E === "1";
+if (!enabled) console.log("skipping the right side: set TAKO_UI_E2E=1 to run it in an isolated browser");
 
-const evidence = process.env.DUSK_UI_EVIDENCE_DIR;
+const evidence = process.env.TAKO_UI_EVIDENCE_DIR;
 const SIDE = "[data-side-column]";
 const HELPER_BOX = `${SIDE} textarea`;
 const PLUS = "[data-side-plus]";
@@ -47,7 +47,7 @@ describe.skipIf(!enabled)("the right side", () => {
     return { all: all.map((one) => one.dataset.sideTab), front: all.find((one) => one.querySelector("[aria-selected=true]"))?.dataset.sideTab };
   })()`);
 
-  const script = mkdtempSync(join(tmpdir(), "dusk-right-side-"));
+  const script = mkdtempSync(join(tmpdir(), "tako-right-side-"));
   const calls = join(script, "calls.json");
   const reply = join(script, "reply.txt");
   const release = join(script, "release");
@@ -269,7 +269,7 @@ describe.skipIf(!enabled)("the right side", () => {
 
   it("steps through the tabs and closes the front one from the keyboard in the desktop app", async () => {
     await load();
-    await app.evaluate("window.duskDesktop = {}; true");
+    await app.evaluate("window.takoDesktop = {}; true");
     await openAll();
     const front = async () => (await tabs()).front;
     await app.press("Tab", "Tab", true);
@@ -382,7 +382,7 @@ describe.skipIf(!enabled)("the right side", () => {
     for (const type of ["mousePressed", "mouseReleased"]) await app.request("Input.dispatchMouseEvent", { type, x: design.x + 30, y: design.y + 18, button: "middle", clickCount: 1 });
     await app.settled();
     expect((await tabs()).all).toEqual(["bot", "helper", "document"]);
-    await app.evaluate(`(() => { const side = JSON.parse(localStorage.getItem("duskbot.rightSide.v1")); localStorage.setItem("duskbot.rightSide.v1", JSON.stringify({ ...side, appTabs: [{ kind: "inbox" }], appFront: "inbox" })); })()`);
+    await app.evaluate(`(() => { const side = JSON.parse(localStorage.getItem("tako.rightSide.v1")); localStorage.setItem("tako.rightSide.v1", JSON.stringify({ ...side, appTabs: [{ kind: "inbox" }], appFront: "inbox" })); })()`);
     await app.reload();
     await app.settled();
     expect((await tabs()).front).toBe("inbox");

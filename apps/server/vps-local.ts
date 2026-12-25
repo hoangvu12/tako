@@ -13,20 +13,20 @@ export const THIS_SERVER_VPS = "this-server";
 const RECHECK_MS = 10_000;
 let known: { at: number; value: boolean } | null = null;
 
-/** DUSK_VPS_DOCKER=local forces it on, =ssh off; otherwise the link agent's tunnel file on Linux says so. */
+/** TAKO_VPS_DOCKER=local forces it on, =ssh off; otherwise the link agent's tunnel file on Linux says so. */
 export function detectThisServerVps(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
   home: string = env.HOME || homedir(),
 ): boolean {
-  if (env.DUSK_VPS_DOCKER === "local") return true;
-  if (env.DUSK_VPS_DOCKER === "ssh" || platform !== "linux") return false;
-  return existsSync(join(home, ".config", "duskbot-link", "tunnel.json"));
+  if (env.TAKO_VPS_DOCKER === "local") return true;
+  if (env.TAKO_VPS_DOCKER === "ssh" || platform !== "linux") return false;
+  return existsSync(join(home, ".config", "tako-link", "tunnel.json"));
 }
 
 /** Rechecked every few seconds: the link step writes the tunnel file after the server first starts. */
 export function vpsIsThisServer(now = Date.now()): boolean {
-  const forced = process.env.DUSK_VPS_DOCKER;
+  const forced = process.env.TAKO_VPS_DOCKER;
   if (forced === "local" || forced === "ssh") return forced === "local";
   if (!known || now - known.at >= RECHECK_MS) known = { at: now, value: detectThisServerVps() };
   return known.value;
@@ -93,7 +93,7 @@ def dial():
 s = dial()
 if s is None:
     try:
-        subprocess.run(["/usr/local/bin/omb-screen", "primary-browser-ensure"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=True)
+        subprocess.run(["/usr/local/bin/tako-screen", "primary-browser-ensure"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=True)
     except (OSError, subprocess.SubprocessError):
         sys.exit(4)
     for _ in range(150):
@@ -127,7 +127,7 @@ export function boxChromeExecArgs(container: string, screen?: IndependentScreenT
   if (!/^[a-z0-9][a-z0-9_.-]{0,127}$/i.test(container)) throw new Error("invalid container");
   if (screen) {
     const args = independentScreenExecArgs(container, "ensure", screen);
-    return ["exec", "-i", "-u", "cua", container, "/usr/local/bin/omb-screen", "relay", ...args.slice(-3)];
+    return ["exec", "-i", "-u", "cua", container, "/usr/local/bin/tako-screen", "relay", ...args.slice(-3)];
   }
   return ["exec", "-i", "-u", "1000:1000", container, "python3", "-I", "-c", BOX_CHROME_RELAY];
 }

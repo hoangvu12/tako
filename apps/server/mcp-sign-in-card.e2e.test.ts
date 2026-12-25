@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { startFakePostiz, type FakePostiz } from "./testing/fake-postiz.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
@@ -16,7 +16,7 @@ async function onSignInCard(run: (f: {
   messages: () => Promise<any[]>; card: () => Promise<any>; endTurn: () => Promise<void>;
 }) => Promise<void>) {
   const provider = await startFakePostiz();
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-mcp-sign-in-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-mcp-sign-in-"));
   const gate = join(scratch, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
@@ -35,7 +35,7 @@ async function onSignInCard(run: (f: {
     await api("POST", `/api/bots/${iris.id}/messages`, { threadId: iris.threadId, text: "Connect Postiz", sendId: "mcp-sign-in-e2e-send-0001" }, 202);
     let first: any;
     await expect.poll(() => { first = dump(); return JSON.stringify(first?.prompt ?? "").includes("Connect Postiz"); }, { timeout: 20_000 }).toBe(true);
-    const token: string = agentsEnv(first.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    const token: string = agentsEnv(first.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const serverUrl = `${provider.url}/mcp-oauth-dynamic`;
     const added = await api("POST", "/api/internal/mcp-servers", { action: "add", name: "postiz", type: "http", url: serverUrl }, 201, token);
     expect(added.text).toContain("Test: needs sign-in. Call mcp_server with action sign_in and name postiz, then end your turn.");

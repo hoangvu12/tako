@@ -204,7 +204,7 @@
       "tools": [],
       "state": "idle",
       "ms": 6950,
-      "output": "One sec\n---\n`dusk-bto` hasn’t been renamed. This bot’s **Works on** setting is off, so I can’t access your Documents folder\n---\nIn Finder, open **Documents**, select `dusk-bto`, press Return, type `dusk-bot`, and press Return again. Or turn on **Works on** in this bot’s settings so I can do it"
+      "output": "One sec\n---\n`tako-bto` hasn’t been renamed. This bot’s **Works on** setting is off, so I can’t access your Documents folder\n---\nIn Finder, open **Documents**, select `tako-bto`, press Return, type `tako`, and press Return again. Or turn on **Works on** in this bot’s settings so I can do it"
     },
     {
       "model": "gpt-6.2-sol",

@@ -5,7 +5,7 @@
 import { en, type LocaleKey } from "@/locales";
 import { activeLocale, t } from "@/lib/i18n";
 
-export const TRAIL_HEADER = "x-dusk-trail";
+export const TRAIL_HEADER = "x-tako-trail";
 
 type Value = string | number | boolean | null | undefined | { [key: string]: string | number | boolean | null | undefined };
 export type TrailFields = Record<string, Value>;
@@ -15,7 +15,7 @@ const MAX_QUEUE = 500;
 let queue: Array<{ ev: string; ts: string } & TrailFields> = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-const bridge = () => (typeof window === "undefined" ? undefined : window.duskDesktop?.trail);
+const bridge = () => (typeof window === "undefined" ? undefined : window.takoDesktop?.trail);
 
 export function trailAvailable(): boolean {
   return Boolean(bridge());
@@ -41,7 +41,7 @@ export function trail(ev: string, fields: TrailFields = {}): void {
   } catch { /* never */ }
 }
 
-/** a short random id for one action, sent as x-dusk-trail so the server's trail names the same action */
+/** a short random id for one action, sent as x-tako-trail so the server's trail names the same action */
 export function newTrailId(): string {
   const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
@@ -155,12 +155,12 @@ export function trailNavigation(page: string, fields: TrailFields = {}): void {
 }
 
 export function canSaveLogs(): boolean {
-  return Boolean(globalThis.window?.duskDesktop?.exportDiagnostics);
+  return Boolean(globalThis.window?.takoDesktop?.exportDiagnostics);
 }
 
 export async function saveLogs(): Promise<string | null> {
   flush();
-  return await window.duskDesktop?.exportDiagnostics?.() ?? null;
+  return await window.takoDesktop?.exportDiagnostics?.() ?? null;
 }
 
 // ---- requests and screens ----

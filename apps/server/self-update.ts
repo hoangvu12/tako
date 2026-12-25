@@ -3,7 +3,7 @@
 // (apps/server/cli-update.ts stageNpm, the same checks `tako update` makes), and only once no bot is working swaps it in
 // and exits with RESTART_EXIT_CODE, which that parent answers with a fresh start on the new code. The new version judges
 // itself on boot: a failed self-test puts the previous package back. A version that will not start at all is put back
-// by the parent (apps/server/cli.ts serveUntilStopped). Off with DUSK_AUTO_UPDATE=0 or `tako update --no-auto`.
+// by the parent (apps/server/cli.ts serveUntilStopped). Off with TAKO_AUTO_UPDATE=0 or `tako update --no-auto`.
 import {
   defaultUpdateProbes, fetchSignedRelease, installedVersion, npmInstallOf, rollbackNpm, stageNpm, swapNpm, takeUpdateLock, UpdateError,
   type StagedNpm, type UpdateProbes,
@@ -38,7 +38,7 @@ export interface SelfUpdaterDeps {
 export function selfUpdateBlocked(deps: Pick<SelfUpdaterDeps, "install" | "serverRoot" | "dataDir" | "env">, probes: Pick<UpdateProbes, "platform" | "writable">): string | null {
   if (deps.install !== "npm") return `this install (${deps.install}) is updated another way`;
   const off = automaticOff(deps.env, deps.dataDir);
-  if (off) return off === "env" ? "DUSK_AUTO_UPDATE turns automatic updates off" : "automatic updates are off (tako update --auto turns them on)";
+  if (off) return off === "env" ? "TAKO_AUTO_UPDATE turns automatic updates off" : "automatic updates are off (tako update --auto turns them on)";
   const where = npmInstallOf(deps.serverRoot, probes.platform);
   if (!where) return "this copy does not run from a lasting npm install";
   if (deps.env[SERVE_PARENT_ENV] !== "1") return "it was not started by tako serve, so nothing would start the new version";
@@ -119,7 +119,7 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
     tick,
     start() {
       // a test feed may also ask for an early first look, never the real one
-      const early = deps.env.DUSK_RELEASE_FEED ? Number(deps.env.DUSK_AUTO_UPDATE_FIRST_LOOK_MS) : NaN;
+      const early = deps.env.TAKO_RELEASE_FEED ? Number(deps.env.TAKO_AUTO_UPDATE_FIRST_LOOK_MS) : NaN;
       loop(Number.isFinite(early) && early >= 0 ? early : FIRST_LOOK_MS + Math.floor(random() * 2 * 60_000));
     },
     /** after the boot self-test: keeps an update that passed, puts the previous package back when it failed */

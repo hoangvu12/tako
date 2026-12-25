@@ -31,18 +31,18 @@ const changelog = {
 };
 
 function feed(opts: { sums?: string; cli?: object | null; tamperSums?: boolean; signedBy?: string; changelog?: unknown; served?: Buffer } = {}) {
-  const sums = opts.sums ?? `${sha("dmg")}  DuskBot-0.2.33-arm64.dmg\n${sha(tgz)}  duskbot-0.2.33.tgz\n${sha(tgz)}  duskbot.tgz\n`;
+  const sums = opts.sums ?? `${sha("dmg")}  Tako-0.2.33-arm64.dmg\n${sha(tgz)}  tako-0.2.33.tgz\n${sha(tgz)}  tako.tgz\n`;
   const key = opts.signedBy ?? signingKey;
   const manifest = {
     v: 1, version: "0.2.33", sha256sums: sha(sums),
-    signature: signRelease({ kind: "desktop", name: "dusk bot", version: "0.2.33", sha256: sha(sums), signedAt: 1 }, key),
-    ...(opts.cli === null ? {} : { cli: opts.cli ?? { version: "0.2.33", url: `${FEED}/v0.2.33/duskbot-0.2.33.tgz`, sha256: sha(tgz) } }),
+    signature: signRelease({ kind: "desktop", name: "Tako", version: "0.2.33", sha256: sha(sums), signedAt: 1 }, key),
+    ...(opts.cli === null ? {} : { cli: opts.cli ?? { version: "0.2.33", url: `${FEED}/v0.2.33/tako-0.2.33.tgz`, sha256: sha(tgz) } }),
   };
   const files: Record<string, string | Buffer> = {
     [`${FEED}/feed/latest.json`]: JSON.stringify(manifest),
     [`${FEED}/feed/changelog.json`]: JSON.stringify(opts.changelog ?? changelog),
-    [`${FEED}/v0.2.33/SHA256SUMS`]: opts.tamperSums ? `${sums}${"c".repeat(64)}  duskbot-evil.tgz\n` : sums,
-    [`${FEED}/v0.2.33/duskbot-0.2.33.tgz`]: opts.served ?? tgz,
+    [`${FEED}/v0.2.33/SHA256SUMS`]: opts.tamperSums ? `${sums}${"c".repeat(64)}  tako-evil.tgz\n` : sums,
+    [`${FEED}/v0.2.33/tako-0.2.33.tgz`]: opts.served ?? tgz,
   };
   return vi.fn(async (url: string | URL | Request) => {
     const body = files[String(url)];
@@ -54,11 +54,11 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 function npmRoot() {
-  const prefix = mkdtempSync(join(tmpdir(), "dusk-cli-update-"));
+  const prefix = mkdtempSync(join(tmpdir(), "tako-cli-update-"));
   dirs.push(prefix);
-  const packageDir = join(prefix, "lib", "node_modules", "duskbot");
+  const packageDir = join(prefix, "lib", "node_modules", "tako");
   mkdirSync(join(packageDir, "dist-server"), { recursive: true });
-  writeFileSync(join(packageDir, "package.json"), JSON.stringify({ name: "duskbot", version: "0.2.31" }));
+  writeFileSync(join(packageDir, "package.json"), JSON.stringify({ name: "tako", version: "0.2.31" }));
   return { prefix, packageDir, serverRoot: join(packageDir, "dist-server") };
 }
 
@@ -69,26 +69,26 @@ function probes(patch: Partial<UpdateProbes> & { markers?: string[] } = {}) {
     // a stand-in npm: installs the tarball's version under the prefix it is given; the staged copy answers --version
     const at = args.indexOf("--prefix");
     if (at >= 0) {
-      const dir = join(args[at + 1]!, "lib", "node_modules", "duskbot");
+      const dir = join(args[at + 1]!, "lib", "node_modules", "tako");
       mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "duskbot", version: "0.2.33" }));
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "tako", version: "0.2.33" }));
     }
     return { code: 0, stdout: args.at(-1) === "--version" ? "0.2.33\n" : "", stderr: "" };
   });
-  const dataDir = mkdtempSync(join(tmpdir(), "dusk-cli-data-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "tako-cli-data-"));
   dirs.push(dataDir);
   const value: UpdateProbes = {
     current: "0.2.31",
-    serverRoot: ["", "srv", "duskbot", "dist-server"].join(sep),
+    serverRoot: ["", "srv", "tako", "dist-server"].join(sep),
     dataDir,
-    env: { DUSK_RELEASE_FEED: FEED, DUSK_RELEASE_PUBLIC_KEYS: `${kid}:${x}` },
+    env: { TAKO_RELEASE_FEED: FEED, TAKO_RELEASE_PUBLIC_KEYS: `${kid}:${x}` },
     platform: "linux", home: "/home/me", isTTY: false,
     fetch: feed() as unknown as typeof fetch,
     exists: (path) => markers.has(path),
     writable: () => true,
     run,
     confirm: vi.fn(async () => true),
-    tmpDir: () => { const dir = mkdtempSync(join(tmpdir(), "dusk-cli-dl-")); dirs.push(dir); return dir; },
+    tmpDir: () => { const dir = mkdtempSync(join(tmpdir(), "tako-cli-dl-")); dirs.push(dir); return dir; },
     log: (line) => out.push(line),
     error: (line) => err.push(line),
     progress: (line, done) => progress.push(`${line}${done ? " [end]" : ""}`),
@@ -109,11 +109,11 @@ describe("tako update arguments", () => {
   });
 
   it("finds the npm prefix the running copy lives under, and refuses an npx cache", () => {
-    expect(npmInstallOf(["", "home", "dusk", ".local", "lib", "node_modules", "duskbot", "dist-server"].join(sep), "linux"))
-      .toEqual({ prefix: ["", "home", "dusk", ".local"].join(sep), packageDir: ["", "home", "dusk", ".local", "lib", "node_modules", "duskbot"].join(sep), modules: ["", "home", "dusk", ".local", "lib", "node_modules"].join(sep) });
-    expect(npmInstallOf(["", "usr", "lib", "node_modules", "duskbot", "dist-server"].join(sep), "linux")?.prefix).toBe(["", "usr"].join(sep));
-    expect(npmInstallOf(["", "home", "me", ".npm", "_npx", "abc", "node_modules", "duskbot", "dist-server"].join(sep), "linux")).toBeNull();
-    expect(npmInstallOf(["", "work", "app", "node_modules", "duskbot", "dist-server"].join(sep), "linux")).toBeNull();
+    expect(npmInstallOf(["", "home", "tako", ".local", "lib", "node_modules", "tako", "dist-server"].join(sep), "linux"))
+      .toEqual({ prefix: ["", "home", "tako", ".local"].join(sep), packageDir: ["", "home", "tako", ".local", "lib", "node_modules", "tako"].join(sep), modules: ["", "home", "tako", ".local", "lib", "node_modules"].join(sep) });
+    expect(npmInstallOf(["", "usr", "lib", "node_modules", "tako", "dist-server"].join(sep), "linux")?.prefix).toBe(["", "usr"].join(sep));
+    expect(npmInstallOf(["", "home", "me", ".npm", "_npx", "abc", "node_modules", "tako", "dist-server"].join(sep), "linux")).toBeNull();
+    expect(npmInstallOf(["", "work", "app", "node_modules", "tako", "dist-server"].join(sep), "linux")).toBeNull();
   });
 });
 
@@ -165,15 +165,15 @@ describe("tako update for each install", () => {
     const root = npmRoot();
     const p = probes({ serverRoot: root.serverRoot });
     expect(await runUpdate(args({ yes: true }), p.value)).toBe(0);
-    const next = join(root.prefix, "lib", "node_modules", ".duskbot-next");
+    const next = join(root.prefix, "lib", "node_modules", ".tako-next");
     expect(p.run.mock.calls).toEqual([
-      ["npm", ["install", "--global", "--no-fund", "--no-audit", "--prefix", next, expect.stringMatching(/duskbot-0\.2\.33\.tgz$/)]],
-      [process.execPath, [join(next, "lib", "node_modules", "duskbot", "cli.js"), "--version"]],
+      ["npm", ["install", "--global", "--no-fund", "--no-audit", "--prefix", next, expect.stringMatching(/tako-0\.2\.33\.tgz$/)]],
+      [process.execPath, [join(next, "lib", "node_modules", "tako", "cli.js"), "--version"]],
     ]);
     expect(JSON.parse(readFileSync(join(root.packageDir, "package.json"), "utf8")).version).toBe("0.2.33");
-    expect(JSON.parse(readFileSync(join(root.prefix, "lib", "node_modules", ".duskbot-previous", "package.json"), "utf8")).version).toBe("0.2.31");
+    expect(JSON.parse(readFileSync(join(root.prefix, "lib", "node_modules", ".tako-previous", "package.json"), "utf8")).version).toBe("0.2.31");
     expect(existsSync(next)).toBe(false);
-    expect(existsSync(join(root.prefix, "lib", "node_modules", ".duskbot-update.lock"))).toBe(false);
+    expect(existsSync(join(root.prefix, "lib", "node_modules", ".tako-update.lock"))).toBe(false);
     expect(p.out.slice(-2)).toEqual(["Installed Tako 0.2.33.", "If the server is running, stop it and start it again to use the new version."]);
   });
 
@@ -196,7 +196,7 @@ describe("tako update for each install", () => {
     expect(await runUpdate(args({ yes: true }), p.value)).toBe(1);
     expect(p.err).toEqual(["The new version didn't start in a test run, so nothing was changed."]);
     expect(JSON.parse(readFileSync(join(root.packageDir, "package.json"), "utf8")).version).toBe("0.2.31");
-    expect(existsSync(join(root.prefix, "lib", "node_modules", ".duskbot-next"))).toBe(false);
+    expect(existsSync(join(root.prefix, "lib", "node_modules", ".tako-next"))).toBe(false);
   });
 
   it("npm: the copy a swap replaced goes back in place", async () => {
@@ -218,7 +218,7 @@ describe("tako update for each install", () => {
     expect(p.out.at(-1)).toBe("Automatic updates are off. tako update --auto turns them back on.");
     expect(await runUpdate({ ...args(), auto: true }, p.value)).toBe(0);
     expect(readSelfUpdate(p.value.dataDir).automatic).toBe(true);
-    const env = probes({ serverRoot: root.serverRoot, env: { DUSK_AUTO_UPDATE: "0" } });
+    const env = probes({ serverRoot: root.serverRoot, env: { TAKO_AUTO_UPDATE: "0" } });
     expect(await runUpdate(args({ command: "version" }), env.value)).toBe(0);
     expect(env.out).toEqual([`Tako 0.2.31 (npm, ${root.prefix}, automatic updates off)`]);
     const docker = probes({ markers: ["/.dockerenv"] });
@@ -228,9 +228,9 @@ describe("tako update for each install", () => {
 
   it("npm: names the service restart when tako service install made one", async () => {
     const root = npmRoot();
-    const p = probes({ serverRoot: root.serverRoot, markers: ["/etc/systemd/system/duskbot.service"] });
+    const p = probes({ serverRoot: root.serverRoot, markers: ["/etc/systemd/system/tako.service"] });
     expect(await runUpdate(args({ yes: true }), p.value)).toBe(0);
-    expect(p.out.at(-1)).toBe("Restart the server to use it: sudo systemctl restart duskbot");
+    expect(p.out.at(-1)).toBe("Restart the server to use it: sudo systemctl restart tako");
   });
 
   it("npm: asks first on a terminal, and only looks without one", async () => {
@@ -260,7 +260,7 @@ describe("tako update for each install", () => {
     const tampered = probes({ serverRoot: root.serverRoot, fetch: feed({ tamperSums: true }) as unknown as typeof fetch });
     expect(await runUpdate(args({ yes: true }), tampered.value)).toBe(1);
     expect(tampered.err).toEqual(["The release checksums don't match the signed release, so nothing was installed."]);
-    const listed = probes({ serverRoot: root.serverRoot, fetch: feed({ cli: { version: "0.2.33", url: `${FEED}/v0.2.33/duskbot-0.2.33.tgz`, sha256: "b".repeat(64) } }) as unknown as typeof fetch });
+    const listed = probes({ serverRoot: root.serverRoot, fetch: feed({ cli: { version: "0.2.33", url: `${FEED}/v0.2.33/tako-0.2.33.tgz`, sha256: "b".repeat(64) } }) as unknown as typeof fetch });
     expect(await runUpdate(args({ yes: true }), listed.value)).toBe(1);
     expect(listed.err).toEqual(["The release names a server package that doesn't match its checksums, so nothing was installed."]);
     for (const p of [tampered, listed]) expect(p.run).not.toHaveBeenCalled();
@@ -270,8 +270,8 @@ describe("tako update for each install", () => {
     const root = npmRoot();
     const fallback = probes({ serverRoot: root.serverRoot, fetch: feed({ cli: null }) as unknown as typeof fetch });
     expect(await runUpdate(args({ yes: true }), fallback.value)).toBe(0);
-    expect((fallback.value.fetch as ReturnType<typeof vi.fn>).mock.calls.map(call => String(call[0]))).toContain(`${FEED}/v0.2.33/duskbot-0.2.33.tgz`);
-    const missing = probes({ serverRoot: npmRoot().serverRoot, fetch: feed({ cli: null, sums: `${sha("dmg")}  DuskBot-0.2.33-arm64.dmg\n` }) as unknown as typeof fetch });
+    expect((fallback.value.fetch as ReturnType<typeof vi.fn>).mock.calls.map(call => String(call[0]))).toContain(`${FEED}/v0.2.33/tako-0.2.33.tgz`);
+    const missing = probes({ serverRoot: npmRoot().serverRoot, fetch: feed({ cli: null, sums: `${sha("dmg")}  Tako-0.2.33-arm64.dmg\n` }) as unknown as typeof fetch });
     expect(await runUpdate(args({ yes: true }), missing.value)).toBe(1);
     expect(missing.err).toEqual(["The server package for 0.2.33 isn't published, so nothing was installed. See https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md"]);
   });
@@ -290,20 +290,20 @@ describe("tako update for each install", () => {
   });
 
   it("trusts extra keys only with a feed of its own", async () => {
-    const p = probes({ env: { DUSK_RELEASE_PUBLIC_KEYS: `${kid}:${x}` }, fetch: vi.fn(async (url: string | URL | Request) => feed()(String(url).replace(RELEASE_FEED, FEED))) as unknown as typeof fetch });
+    const p = probes({ env: { TAKO_RELEASE_PUBLIC_KEYS: `${kid}:${x}` }, fetch: vi.fn(async (url: string | URL | Request) => feed()(String(url).replace(RELEASE_FEED, FEED))) as unknown as typeof fetch });
     expect(await runUpdate(args({ check: true }), p.value)).toBe(1);
     expect(p.err[0]).toMatch(/signature check/);
   });
 
   it.each([
-    ["docker", ["/.dockerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: docker compose pull dusk && docker compose up -d"],
-    ["docker", ["/.dockerenv"], { DUSK_COMPOSE_IMAGE: "ghcr.io/hoangvu12/tako:v0.2.31" }, "This server runs in a container pinned to ghcr.io/hoangvu12/tako:v0.2.31. On the host, set DUSK_IMAGE to ghcr.io/hoangvu12/tako:v0.2.33, then run: docker compose up -d"],
-    ["podman", ["/run/.containerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: podman compose pull dusk && podman compose up -d"],
-    ["desktop", [], { DUSK_DESKTOP_PARENT: "1" }, "The Tako app runs this server and updates it. Update the app, or get it from https://github.com/hoangvu12/tako/releases"],
-    ["git", [join(["", "srv", "duskbot", "dist-server"].join(sep), "..", ".git")], {}, `This server runs from a git checkout. In ${["", "srv", "duskbot"].join(sep)}, run: git pull && pnpm install && pnpm build:server, then restart the server.`],
+    ["docker", ["/.dockerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: docker compose pull tako && docker compose up -d"],
+    ["docker", ["/.dockerenv"], { TAKO_COMPOSE_IMAGE: "ghcr.io/hoangvu12/tako:v0.2.31" }, "This server runs in a container pinned to ghcr.io/hoangvu12/tako:v0.2.31. On the host, set TAKO_IMAGE to ghcr.io/hoangvu12/tako:v0.2.33, then run: docker compose up -d"],
+    ["podman", ["/run/.containerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: podman compose pull tako && podman compose up -d"],
+    ["desktop", [], { TAKO_DESKTOP_PARENT: "1" }, "The Tako app runs this server and updates it. Update the app, or get it from https://github.com/hoangvu12/tako/releases"],
+    ["git", [join(["", "srv", "tako", "dist-server"].join(sep), "..", ".git")], {}, `This server runs from a git checkout. In ${["", "srv", "tako"].join(sep)}, run: git pull && pnpm install && pnpm build:server, then restart the server.`],
     ["unknown", [], {}, "Get the server package from https://github.com/hoangvu12/tako/releases/tag/v0.2.33 and follow https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md"],
   ] as const)("%s: shows the news and the one step that updates it, and changes nothing", async (kind, markers, env, step) => {
-    const p = probes({ markers: [...markers], env: { DUSK_RELEASE_FEED: FEED, DUSK_RELEASE_PUBLIC_KEYS: `${kid}:${x}`, ...env } });
+    const p = probes({ markers: [...markers], env: { TAKO_RELEASE_FEED: FEED, TAKO_RELEASE_PUBLIC_KEYS: `${kid}:${x}`, ...env } });
     expect(detectInstall(p.value)).toBe(kind);
     expect(await runUpdate(args({ yes: true }), p.value)).toBe(EXIT_UPDATE_AVAILABLE);
     expect(p.out[0]).toBe("Tako 0.2.33 is out (you have 0.2.31).");
@@ -318,7 +318,7 @@ describe("tako update for each install", () => {
     expect(p.out).toHaveLength(1);
     expect(JSON.parse(p.out[0]!)).toEqual({
       current: "0.2.31", latest: "0.2.33", available: true, install: "docker", changes: [], changelog: "https://github.com/hoangvu12/tako/releases",
-      action: { kind: "command", command: "docker compose pull dusk && docker compose up -d", message: expect.stringContaining("docker compose pull dusk") },
+      action: { kind: "command", command: "docker compose pull tako && docker compose up -d", message: expect.stringContaining("docker compose pull tako") },
     });
   });
 

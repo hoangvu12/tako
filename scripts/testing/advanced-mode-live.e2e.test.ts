@@ -1,32 +1,32 @@
 // A live turn in advanced mode through the real server and the whole app (the fake engine plays a scripted turn whose
 // tools are held long enough to be seen running), in headless Chrome: a screencast and a frame trace record it while
 // it streams, a row is opened mid-turn and the turn folds when the reply lands. Fails on a remount, a flash, jitter,
-// a height pop or a chat that lets go of the bottom. Evidence goes to DUSK_ADVANCED_DIR (default
-// .dusk-scratch/verify-evidence/advanced-mode-live).
+// a height pop or a chat that lets go of the bottom. Evidence goes to TAKO_ADVANCED_DIR (default
+// .tako-scratch/verify-evidence/advanced-mode-live).
 //
-//   DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/advanced-mode-live.e2e.test.ts
-//   DUSK_ADVANCED_WIDTH=390 DUSK_ADVANCED_SKIN=grok-dark for the phone width or dark.
+//   TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/advanced-mode-live.e2e.test.ts
+//   TAKO_ADVANCED_WIDTH=390 TAKO_ADVANCED_SKIN=grok-dark for the phone width or dark.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
-import { ensureUiBrowser } from "./control-dusk-ui.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../control-tako.ts";
+import { ensureUiBrowser } from "./control-tako-ui.ts";
 import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
 import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 import { openHeadlessPage, type HeadlessPage } from "./advanced-mode/browser.ts";
 import { analyzeTrace, RECORDER, unpinned, type TraceFrame } from "./advanced-mode/frame-trace.ts";
 import { LIVE_TURN_SCRIPT, LIVE_TURN_REPLY } from "./advanced-mode/live-turn.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1";
-if (!enabled) console.log("skipping the advanced mode live turn: set DUSK_UI_E2E=1 for isolated browser qualification");
+const enabled = process.env.TAKO_UI_E2E === "1";
+if (!enabled) console.log("skipping the advanced mode live turn: set TAKO_UI_E2E=1 for isolated browser qualification");
 
 (enabled ? it : it.skip)("plays a live turn in advanced mode without flicker", async () => {
   let fixture: VerificationServer | undefined;
   let preview: MountedPreview | undefined;
   let page: HeadlessPage | undefined;
-  const width = Number(process.env.DUSK_ADVANCED_WIDTH ?? 1000);
-  const skin = process.env.DUSK_ADVANCED_SKIN ?? "grok";
-  const evidence = process.env.DUSK_ADVANCED_DIR || join(REPO_ROOT, ".dusk-scratch", "verify-evidence", "advanced-mode-live");
+  const width = Number(process.env.TAKO_ADVANCED_WIDTH ?? 1000);
+  const skin = process.env.TAKO_ADVANCED_SKIN ?? "grok";
+  const evidence = process.env.TAKO_ADVANCED_DIR || join(REPO_ROOT, ".tako-scratch", "verify-evidence", "advanced-mode-live");
   mkdirSync(join(evidence, "frames"), { recursive: true });
   try {
     const tools = await ensureUiBrowser();
@@ -36,7 +36,7 @@ if (!enabled) console.log("skipping the advanced mode live turn: set DUSK_UI_E2E
     await api("PATCH", "/api/config", { language: "en", features: { advancedMode: true } });
     const { bots } = await api("GET", "/api/bots");
     for (const bot of bots.filter((bot: { defaultBot?: unknown }) => bot.defaultBot)) await api("PATCH", `/api/bots/${bot.id}`, { welcomed: true });
-    await runControlDusk(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
+    await runControlTako(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
     for (const one of (await api("GET", "/api/bots")).bots) await api("PATCH", `/api/bots/${one.id}`, { color: one.name === "Pepper" ? "orange" : "silver" });
     preview = await mountPreview(fixture, { entry: "/scripts/testing/threads-preview.tsx", route: "/__threads.html", title: "Advanced mode live", logLevel: "warn", hmr: false });
     page = await openHeadlessPage(tools.chrome, fixture.info.dataDir);
@@ -49,7 +49,7 @@ if (!enabled) console.log("skipping the advanced mode live turn: set DUSK_UI_E2E
       writeFileSync(join(evidence, "frames", file), Buffer.from(params.data, "base64"));
       void request("Page.screencastFrameAck", { sessionId: params.sessionId }).catch(() => undefined);
     });
-    await request("Page.addScriptToEvaluateOnNewDocument", { source: `try { for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); localStorage.setItem("dusk-skin-grok", "1"); localStorage.setItem("dusk-skin", ${JSON.stringify(skin)}); } catch {}` });
+    await request("Page.addScriptToEvaluateOnNewDocument", { source: `try { for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); localStorage.setItem("tako-skin-grok", "1"); localStorage.setItem("tako-skin", ${JSON.stringify(skin)}); } catch {}` });
     await request("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 1, mobile: width < 500 });
     await request("Page.navigate", { url: preview.previewUrl });
     await expect.poll(() => evaluate(`Boolean(document.querySelector('textarea[aria-label="Message Pepper"]'))`).catch(() => false), { timeout: 120_000 }).toBe(true);

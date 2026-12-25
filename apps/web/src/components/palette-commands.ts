@@ -50,7 +50,7 @@ export function settingsCommands(): SettingsCommand[] {
     icon: pane.icon,
     target: pane.id,
   }));
-  const rows = [...SETTING_ROWS, ...(window.duskDesktop?.point ? [POINT_ROW] : [])].map((row): SettingsCommand => ({
+  const rows = [...SETTING_ROWS, ...(window.takoDesktop?.point ? [POINT_ROW] : [])].map((row): SettingsCommand => ({
     id: `setting-${row.id}`,
     name: t(row.titleKey),
     detail: t("palette.inSettings", { pane: t(row.paneKey) }),

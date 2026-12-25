@@ -4,7 +4,7 @@ import test from "node:test";
 import { BOT_PARTS, itemKey, parseSendSummary, planSend } from "./cloud-send-parts.mjs";
 import { botPatch, CloudSendError, createCloudSend, parseSendState, unanswered } from "./cloud-send.mjs";
 
-const CLOUD = "https://dusk-u-1.fly.dev";
+const CLOUD = "https://tako-u-1.fly.dev";
 const SUMMARY = "/api/cloud-send?move=1";
 const summary = (items) => ({ v: 1, appVersion: "0.1.117", items });
 const bot = (id, parts, extra = {}) => ({ key: itemKey.bot(id), kind: "bot", label: id, id, parts, ...extra });
@@ -66,7 +66,7 @@ function fakeSides({ cloudItems = [], localItems = [], refuse = {}, library = []
       route = unscoped(route);
       calls.push(`${method} ${route}`);
       bodies[`${method} ${route}`] ??= body;
-      if (route === "/.well-known/duskbot/environment") return TAKES_MOVES;
+      if (route === "/.well-known/tako/environment") return TAKES_MOVES;
       if (route === SUMMARY) return reply(200, summary(cloudItems));
       if (refuse[route]) return reply(refuse[route].status, { error: refuse[route].error });
       return reply(200, {});
@@ -135,7 +135,7 @@ test("chats by row: the cursor moves only past what the other computer took; one
   sides.deps.local = async (scopedRoute) => {
     const route = unscoped(scopedRoute);
     if (route.startsWith("/api/cloud-send/chats/ids?")) return new Response(JSON.stringify({ v: 1, ids: [], path: [], leaf: null, more: false }), { status: 200 });
-    if (route === "/api/cloud-send/chats") return new Response(JSON.stringify({ v: 1, dataDir: "/desk/.duskbot", conversations: heads() }), { status: 200 });
+    if (route === "/api/cloud-send/chats") return new Response(JSON.stringify({ v: 1, dataDir: "/desk/.tako", conversations: heads() }), { status: 200 });
     const asked = /^\/api\/cloud-send\/chats\/rows\?thread=([\w-]+)&after=(\d+)&id=/u.exec(route);
     if (asked) {
       const list = rows[asked[1]], from = Number(asked[2]);
@@ -187,7 +187,7 @@ function chatSides({ threads, page = 300, answer = () => "accepted", onPost = ()
   sides.deps.local = async (scopedRoute) => {
     const route = unscoped(scopedRoute);
     if (route.startsWith("/api/cloud-send/chats/ids?")) return new Response(JSON.stringify({ v: 1, ids: [], path: [], leaf: null, more: false }), { status: 200 });
-    if (route === "/api/cloud-send/chats") return json({ v: 1, dataDir: "/desk/.duskbot", conversations: Object.entries(rows).map(([threadId, list]) => ({ bot: "ember", threadId, last: list.length, lastId: list.at(-1).id, busy: false })) });
+    if (route === "/api/cloud-send/chats") return json({ v: 1, dataDir: "/desk/.tako", conversations: Object.entries(rows).map(([threadId, list]) => ({ bot: "ember", threadId, last: list.length, lastId: list.at(-1).id, busy: false })) });
     const asked = /^\/api\/cloud-send\/chats\/rows\?thread=([\w-]+)&after=(\d+)&id=/u.exec(route);
     if (asked) {
       onRead(asked[1]);

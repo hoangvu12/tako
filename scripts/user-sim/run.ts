@@ -1,4 +1,4 @@
-// People getting real work done with dusk bot. Each scenario gets its own dusk bot server from --repo (an isolated data
+// People getting real work done with Tako. Each scenario gets its own Tako server from --repo (an isolated data
 // folder, the bot engine on --model through the gateway), a person's world in stateful connected apps (connectors.mjs
 // as MCP servers) and home folder, a shifted wall clock (clock.mjs) so days pass in minutes, and a simulated person
 // (person.ts) who talks to the bot over several conversations and days. Afterwards, ground-truth checks (checks.ts) and
@@ -170,7 +170,7 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
   // a live run on Codex keeps its own CODEX_HOME in the sandbox and reaches the gateway as its Company endpoint
   const codex = values.engine === "codex";
   const instance = codex
-    ? { driver: "codex", displayName: "Codex", environment: { DUSK_COMPANY_API_KEY: gateway.key, CODEX_HOME: join(root, "codex-home") }, config: { managed: { url: botUrl, models: [values.model] } } }
+    ? { driver: "codex", displayName: "Codex", environment: { TAKO_COMPANY_API_KEY: gateway.key, CODEX_HOME: join(root, "codex-home") }, config: { managed: { url: botUrl, models: [values.model] } } }
     : { driver: "openai-compat", displayName: "OpenAI", config: { url: botUrl, key: gateway.key, model: values.model } };
   if (codex) mkdirSync(join(root, "codex-home"), { recursive: true });
   const config = {
@@ -179,7 +179,7 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
   };
   const launch = async (): Promise<StressServer> => {
     for (let attempt = 0; ; attempt++) {
-      try { return await launchServer(values.repo!, root, gateway, [values.model!], config, undefined, { env: { NODE_OPTIONS: preload, TZ_SHIFT_FILE: shiftFile, TZ: tz, DUSK_IDLE_SWEEP_MS: "20000", ...(s.computer ? { DUSK_SELF_HOSTED: "1" } : {}), PATH: `${bin}:${process.env.PATH ?? ""}` }, ...(codex ? { engine: "codex" as const } : {}) }); }
+      try { return await launchServer(values.repo!, root, gateway, [values.model!], config, undefined, { env: { NODE_OPTIONS: preload, TZ_SHIFT_FILE: shiftFile, TZ: tz, TAKO_IDLE_SWEEP_MS: "20000", ...(s.computer ? { TAKO_SELF_HOSTED: "1" } : {}), PATH: `${bin}:${process.env.PATH ?? ""}` }, ...(codex ? { engine: "codex" as const } : {}) }); }
       catch (error) { if (attempt >= 3) throw error; await sleep(2_000 + Math.random() * 5_000); }
     }
   };

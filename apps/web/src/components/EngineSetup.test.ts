@@ -8,7 +8,7 @@ import { StoreProvider, type InstanceInfo } from "@/state/store";
 afterEach(() => vi.unstubAllGlobals());
 
 it("chooses the server installer even when the client has a different OS", () => {
-  vi.stubGlobal("window", { duskDesktop: { platform: "win32" } });
+  vi.stubGlobal("window", { takoDesktop: { platform: "win32" } });
   expect(installCommandFor({ platform: "linux", command: { linux: "linux-install", win32: "windows-install" } })).toBe("linux-install");
   expect(installCommandFor({ platform: "linux", command: { win32: "windows-only" } })).toBeNull();
 });
@@ -55,7 +55,7 @@ describe("managed engine setup errors", () => {
   }
 
   function render(engine: InstanceInfo): string {
-    vi.stubGlobal("window", { duskDesktop: { platform: "darwin" } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "darwin" } });
     return renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineSetup, { instance: engine })));
   }
 
@@ -70,7 +70,7 @@ describe("managed engine setup errors", () => {
   });
 
   it("wraps long Antigravity profile paths inside the setup panel", () => {
-    const reason = `/home/dusk/.duskbot/providers/antigravity/${"provider-config-".repeat(5)}settings.json`;
+    const reason = `/home/tako/.tako/providers/antigravity/${"provider-config-".repeat(5)}settings.json`;
     const snapshots = [
       { state: "unavailable" as const, reason },
       { state: "unavailable" as const, authenticationUnavailableReason: reason },
@@ -120,7 +120,7 @@ describe("managed engine setup errors", () => {
 });
 
 it("says in plain words that an engine saved with a driver this build lacks can't be used, never the server's log line", () => {
-  vi.stubGlobal("window", { duskDesktop: { platform: "darwin" } });
+  vi.stubGlobal("window", { takoDesktop: { platform: "darwin" } });
   const engine: InstanceInfo = {
     ...instance({ state: "unavailable", reason: 'unknown driver "not-a-real-driver": kept as configured, unavailable here' }),
     instanceId: "openaiCompat", driverKind: "not-a-real-driver", displayName: "not-a-real-driver", unknownDriver: true,
@@ -134,7 +134,7 @@ it("says in plain words that an engine saved with a driver this build lacks can'
 
 describe("engines set up with a key in Settings", () => {
   it("takes the base URL and the key right in the card, never sending the person to Settings", () => {
-    vi.stubGlobal("window", { duskDesktop: { platform: "darwin" } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "darwin" } });
     const engine: InstanceInfo = {
       ...instance({ state: "unavailable", reason: "No API key: open Settings → API keys." }),
       instanceId: "openaiCompat",
@@ -155,7 +155,7 @@ describe("engines set up with a key in Settings", () => {
   });
 
   it("still offers the install when a key engine's own CLI is missing, and the key once it is installed", () => {
-    vi.stubGlobal("window", { duskDesktop: { platform: "darwin" } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "darwin" } });
     const dsh = (snapshot: InstanceInfo["snapshot"]): InstanceInfo => ({
       ...instance(snapshot),
       instanceId: "deepseek",
@@ -195,7 +195,7 @@ describe("install from Settings on the server", () => {
     };
   }
   function render(engine: InstanceInfo): string {
-    vi.stubGlobal("window", { duskDesktop: { platform: "linux" } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "linux" } });
     return renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineSetup, { instance: engine })));
   }
 
@@ -218,7 +218,7 @@ describe("install from Settings on the server", () => {
   });
 
   it("keeps a quiet setup's probe reason behind Details, in plain grey, never as an alert", () => {
-    vi.stubGlobal("window", { duskDesktop: { platform: "linux" } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "linux" } });
     const reason = "`kimi` isn't installed yet: the probe timed out.";
     const engine = npmEngine({ state: "unavailable", reason });
     const quiet = renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineSetup, { instance: engine, quiet: true })));
@@ -307,7 +307,7 @@ describe("install from Settings on the server", () => {
 
   it("turns the update notice into a button when the server can update", () => {
     const update = { title: "Kimi update available", message: "Newer models need it.", command: "npm install -g kimi-fixture@latest" };
-    vi.stubGlobal("window", { duskDesktop: { platform: "linux" } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "linux" } });
     const withServer = renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineUpdateNotice, { update, instance: npmEngine({ state: "available", authenticated: true }) })));
     expect(withServer).toContain("Update Kimi here");
     expect(withServer).not.toContain("Prefer a terminal?");
@@ -319,7 +319,7 @@ describe("install from Settings on the server", () => {
 
 describe("server device-code sign-in", () => {
   it("offers the distinct ChatGPT plan connection without the legacy Codex command", () => {
-    vi.stubGlobal("window", { duskDesktop: { platform: "linux" } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "linux" } });
     const engine: InstanceInfo = {
       ...instance({ state: "available", authenticated: false, chatgptPlan: true }),
       instanceId: "chatgpt", displayName: "ChatGPT plan", driverKind: "codex",
@@ -333,7 +333,7 @@ describe("server device-code sign-in", () => {
   });
 
   it("explains unavailable hosted plan auth without offering a broken login or install", () => {
-    vi.stubGlobal("window", { duskDesktop: { platform: "linux" } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "linux" } });
     const engine: InstanceInfo = {
       ...instance({ state: "unavailable", authenticated: false, chatgptPlan: true, authenticationUnavailableReason: "Hosted ChatGPT plan access requires approval." }),
       instanceId: "chatgpt", displayName: "ChatGPT plan", driverKind: "codex",
@@ -347,7 +347,7 @@ describe("server device-code sign-in", () => {
   });
 
   it("uses the supported browser sign-in flow instead of asking a remote user to run a command", () => {
-    vi.stubGlobal("window", { duskDesktop: { platform: "linux" } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "linux" } });
     const engine: InstanceInfo = {
       ...instance({ state: "available", authenticated: false }),
       instanceId: "codex",
@@ -363,7 +363,7 @@ describe("server device-code sign-in", () => {
   });
 
   it("does not ask to sign in when installing a CLI for local-model injection", () => {
-    vi.stubGlobal("window", { duskDesktop: { platform: "linux" } });
+    vi.stubGlobal("window", { takoDesktop: { platform: "linux" } });
     const engine: InstanceInfo = {
       ...instance({ state: "available", authenticated: false }),
       authentication: { method: "device-code" },
@@ -379,8 +379,8 @@ describe("API-key engine setup", () => {
   function keyEngine(driverKind: string, snapshot: InstanceInfo["snapshot"]): InstanceInfo {
     return { ...instance(snapshot), instanceId: driverKind, driverKind, displayName: "Grok (API)", access: "api", install: { docsUrl: "https://console.x.ai" } };
   }
-  const render = (engine: InstanceInfo, duskDesktop: Record<string, unknown> = { platform: "darwin" }) => {
-    vi.stubGlobal("window", { duskDesktop });
+  const render = (engine: InstanceInfo, takoDesktop: Record<string, unknown> = { platform: "darwin" }) => {
+    vi.stubGlobal("window", { takoDesktop });
     return renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineSetup, { instance: engine })));
   };
 

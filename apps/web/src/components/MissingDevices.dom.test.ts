@@ -24,7 +24,7 @@ const SAYS_SO = "laptop-c can't be reached, so this may be incomplete.";
 const juniper: Bot = { id: "juniper", threadId: "thread", name: "Juniper", title: "", description: "", color: "green", device: LAPTOP, deviceOffline: false,
   modelSelection: { instanceId: "x", model: "x" }, notifications: true, unread: false, messages: [] };
 const atlas: Bot = { ...juniper, id: "atlas", threadId: "atlas-thread", name: "Atlas", device: undefined, deviceOffline: undefined };
-const routine = { id: "r1", name: "Morning summary", prompt: "Summarize", target: "bot", botId: juniper.id, runOn: "maus", enabled: true, durationMinutes: 30, createdAt: 1, updatedAt: 1,
+const routine = { id: "r1", name: "Morning summary", prompt: "Summarize", target: "bot", botId: juniper.id, runOn: "here", enabled: true, durationMinutes: 30, createdAt: 1, updatedAt: 1,
   schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, nextRunAt: Date.now() + 3_600_000 } as Routine;
 
 let root: Root | undefined;

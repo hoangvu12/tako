@@ -5,8 +5,8 @@ import Security
 /// Text sealed to this phone's X25519 key: ephemeral public key (32) | nonce (12) | AES-256-GCM ciphertext | tag (16),
 /// base64url, the AES key HKDF-SHA256(X25519 shared secret, salt, info "seal"). The salt says what the text is for.
 enum SealedText {
-    static let turnLineSalt = "dusk-turn-line-v1"
-    static let pushPreviewSalt = "dusk-push-preview-v1"
+    static let turnLineSalt = "tako-turn-line-v1"
+    static let pushPreviewSalt = "tako-push-preview-v1"
 
     static func open(_ sealed: String, with key: Curve25519.KeyAgreement.PrivateKey, salt: String) -> String? {
         guard let raw = unbase64url(sealed), raw.count > 60 else { return nil }
@@ -36,9 +36,9 @@ enum SealedText {
 /// the app, its Live Activity and its notification extension share, readable after the first unlock so a locked phone
 /// can show the text.
 enum TurnLineKey {
-    private static let service = "bot.dusk.turn-line"
+    private static let service = "io.github.hoangvu12.tako.turn-line"
     private static let account = "line-key"
-    private static var group: String? { Bundle.main.object(forInfoDictionaryKey: "DuskKeychainGroup") as? String }
+    private static var group: String? { Bundle.main.object(forInfoDictionaryKey: "TakoKeychainGroup") as? String }
 
     private static func query() -> [String: Any] {
         var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]

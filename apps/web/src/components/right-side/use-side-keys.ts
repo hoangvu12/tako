@@ -11,7 +11,7 @@ export function useSideKeys({ chatId, hasBot, shown }: { chatId: string; hasBot:
   const closeTab = useCloseTab();
   const side = state.rightSide ?? emptyRightSide;
   useEffect(() => {
-    if (!shown || !window.duskDesktop) return;
+    if (!shown || !window.takoDesktop) return;
     const front = frontTab(side, chatId);
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || document.querySelector("[aria-modal=true]")) return;

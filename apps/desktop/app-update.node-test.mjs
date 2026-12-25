@@ -13,14 +13,14 @@ const { privateKey } = generateKeyPairSync("ed25519");
 const keys = [{ kid: "test-desk", x: createPublicKey(privateKey).export({ format: "jwk" }).x }];
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 function manifest(version, sums, kid = "test-desk", key = privateKey) {
-  const head = `r1.${kid}.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "dusk bot", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
+  const head = `r1.${kid}.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "Tako", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
   return { v: 1, version, sha256sums: sha(sums), signature: `${head}.${sign(null, Buffer.from(head), key).toString("base64url")}` };
 }
 const IDLE = { ready: null, available: null, progress: null, checking: false, failed: false, retrying: false, blocked: null, manual: null };
 const noWait = { wait: async () => {} };
 const POLICY = "https://policy.test/update-policy.json";
 
-/** a Response for `body`, honouring a Range header like GitHub and dusk.bot do */
+/** a Response for `body`, honouring a Range header like GitHub and tako.example do */
 function served(body, init = {}) {
   const bytes = Buffer.from(body);
   const range = /^bytes=(\d+)-(\d*)$/.exec(init.headers?.range ?? "");
@@ -39,15 +39,15 @@ function breaks(bytes, how, total = bytes.length * 4) {
 
 /** a release `version` on the network, its zip `zip`, and an updater around it */
 function world({ version = "1.1.0", current = "1.0.0", signed = true, zip = Buffer.from("zip bytes"), sumsZip = zip, manifestKey = privateKey, prepare = async () => {}, drop = [], blocked = null, installs = true, platform = "darwin", extra = {}, download = noWait, options = {}, moreSums = "" } = {}) {
-  const sums = `${sha(sumsZip)}  DuskBot-${version}-arm64.zip\n${sha("x")}  DuskBot-${version}-x64.zip\n${sha("exe")}  DuskBot-${version}-setup.exe\n${sha("deb")}  DuskBot-${version}-amd64.deb\n${moreSums}`;
+  const sums = `${sha(sumsZip)}  Tako-${version}-arm64.zip\n${sha("x")}  Tako-${version}-x64.zip\n${sha("exe")}  Tako-${version}-setup.exe\n${sha("deb")}  Tako-${version}-amd64.deb\n${moreSums}`;
   const routes = new Map([
     [DESKTOP_MANIFEST_URL, JSON.stringify(manifest(version, sums, "test-desk", manifestKey))],
     [sumsUrl(version), sums],
-    [zipUrl(version, `DuskBot-${version}-arm64.zip`), zip],
+    [zipUrl(version, `Tako-${version}-arm64.zip`), zip],
     ...Object.entries(extra),
   ]);
   for (const url of drop) routes.delete(url);
-  const w = { told: 0, prepared: [], installed: 0, states: [], fetched: [], failures: [], routes, dir: mkdtempSync(join(tmpdir(), "dusk-app-update-")), quiet: false, timers: [] };
+  const w = { told: 0, prepared: [], installed: 0, states: [], fetched: [], failures: [], routes, dir: mkdtempSync(join(tmpdir(), "tako-app-update-")), quiet: false, timers: [] };
   w.updater = createAppUpdater({
     current, arch: "arm64", dir: w.dir, keys, signed: async () => signed, blocked: async () => blocked, installs, platform, download,
     fetchImpl: async (url, init) => {
@@ -133,7 +133,7 @@ test("a policy that pauses after the download keeps the quiet restart from happe
 });
 
 test("an install keeps its rollout bucket", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-bucket-")), file = join(dir, "b.json");
+  const dir = mkdtempSync(join(tmpdir(), "tako-bucket-")), file = join(dir, "b.json");
   assert.equal(storedBucket(file, () => 0.42), 42);
   assert.equal(storedBucket(file, () => 0.99), 42);
   rmSync(dir, { recursive: true, force: true });
@@ -287,7 +287,7 @@ test("squirrel unpacking past its timeout is tried again quietly at the next che
 });
 
 test("a connection that goes quiet is given up after the stall time and resumed, not waited on for half an hour", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-stall-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-stall-"));
   const zip = Buffer.alloc(10_000, 9);
   const seen = [];
   let tries = 0;
@@ -302,7 +302,7 @@ test("a connection that goes quiet is given up after the stall time and resumed,
 });
 
 test("a link that keeps stalling but keeps moving finishes in one check, on either source, instead of running out of tries", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-flaky-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-flaky-"));
   const zip = Buffer.alloc(40_000, 4);
   const asked = [], waits = [];
   // each try sends 3000 more bytes, then the connection goes quiet: fourteen tries for the whole file
@@ -336,7 +336,7 @@ test("a mac that wakes mid-download goes on at once from where it got", async ()
 });
 
 test("it gives up after its tries with the last reason, and a full disk stops at once", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-tries-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-tries-"));
   let tries = 0;
   const waits = [];
   await assert.rejects(resumableDownload({ sources: ["https://a.test/z"], file: join(dir, "z.zip"), sha256: sha("z"), attempts: 3, wait: async (ms) => { waits.push(ms); },
@@ -351,7 +351,7 @@ test("it gives up after its tries with the last reason, and a full disk stops at
 });
 
 test("a .part longer than the file (416) is checked as it is, and a finished file is never fetched again", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-done-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-done-"));
   const zip = Buffer.from("all of it");
   writeFileSync(join(dir, "z.zip.part"), zip);
   const seen = [];
@@ -365,17 +365,17 @@ test("failure reasons are short words with no paths, urls or quoted text", () =>
   assert.equal(failReason(new TypeError("terminated", { cause: { code: "UND_ERR_SOCKET" } })), "terminated_und_err_socket");
   assert.equal(failReason(new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } })), "enotfound");
   assert.equal(failReason(Object.assign(new Error("EACCES: permission denied, open '/Users/sam/Library/x'"), { code: "EACCES" })), "no_access");
-  assert.equal(failReason(new Error("Cannot update while running on a read-only volume. The application is on /Volumes/dusk bot/DuskBot.app")), "cannot_update_while_running_on_a_read_on");
+  assert.equal(failReason(new Error("Cannot update while running on a read-only volume. The application is on /Volumes/Tako/Tako.app")), "cannot_update_while_running_on_a_read_on");
   assert.equal(failReason(new Error("could not open /Users/sam/Library/Application Support/x and https://example.com/a?b=c 'sam@example.com'")), "could_not_open");
   assert.equal(failReason(new DOMException("The operation was aborted due to timeout", "TimeoutError")), "timeout");
   for (const reason of ["terminated_und_err_socket", "no_access", "cannot_update_while_running_on_a_read_on"]) assert.match(reason, /^[a-z][a-z0-9_]{0,39}$/);
 });
 
 test("a translocated or disk-image copy is asked to move, an unwritable folder downloads by hand, and nothing is downloaded", async () => {
-  assert.equal(updatePlace("/private/var/folders/x/T/AppTranslocation/ABC/d/DuskBot.app", () => true), "move");
-  assert.equal(updatePlace("/Volumes/dusk bot/DuskBot.app", () => false), "move");
-  assert.equal(updatePlace("/Applications/DuskBot.app", () => false), "readonly");
-  assert.equal(updatePlace("/Applications/DuskBot.app", () => true), null);
+  assert.equal(updatePlace("/private/var/folders/x/T/AppTranslocation/ABC/d/Tako.app", () => true), "move");
+  assert.equal(updatePlace("/Volumes/Tako/Tako.app", () => false), "move");
+  assert.equal(updatePlace("/Applications/Tako.app", () => false), "readonly");
+  assert.equal(updatePlace("/Applications/Tako.app", () => true), null);
   const move = world({ blocked: "move" });
   assert.equal(await move.updater.check(), null);
   assert.deepEqual(move.updater.state(), { ...IDLE, available: "1.1.0", blocked: "move" });
@@ -417,8 +417,8 @@ test("a release's own files are found by their name", () => {
 test("verifiedRelease and zipIn read only what they vouch for", () => {
   assert.equal(verifiedRelease({ signature: "r1.rel-2026-11.e30.AAAA" }), null);
   assert.equal(verifiedRelease({}), null);
-  assert.deepEqual(zipIn(`${"a".repeat(64)}  DuskBot-1.2.3-x64.zip\n`, "1.2.3", "x64"), { name: "DuskBot-1.2.3-x64.zip", sha256: "a".repeat(64) });
-  assert.equal(zipIn(`${"a".repeat(64)}  DuskBot-1.2.3-x64.zip\n`, "1.2.3", "arm64"), null);
+  assert.deepEqual(zipIn(`${"a".repeat(64)}  Tako-1.2.3-x64.zip\n`, "1.2.3", "x64"), { name: "Tako-1.2.3-x64.zip", sha256: "a".repeat(64) });
+  assert.equal(zipIn(`${"a".repeat(64)}  Tako-1.2.3-x64.zip\n`, "1.2.3", "arm64"), null);
 });
 
 test("quiet: away (locked, or idle and not typing) and nothing running", async () => {
@@ -493,7 +493,7 @@ test("Squirrel.Mac gets the verified zip from a feed on 127.0.0.1 at an unguessa
   const { EventEmitter } = await import("node:events");
   const { squirrelInstaller } = await import("./app-update.mjs");
   const { writeFileSync } = await import("node:fs");
-  const dir = mkdtempSync(join(tmpdir(), "dusk-squirrel-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-squirrel-"));
   const file = join(dir, "Tako-1.1.0-arm64.zip");
   writeFileSync(file, "the zip");
   const updater = Object.assign(new EventEmitter(), {
@@ -536,7 +536,7 @@ function fakeSquirrel({ take = "all" } = {}) {
     quitAndInstall() {},
   }));
 }
-const zipFile = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-squirrel-")); const file = join(dir, "Tako-1.1.0-arm64.zip"); writeFileSync(file, Buffer.alloc(200_000, 1)); return { dir, file }; };
+const zipFile = () => { const dir = mkdtempSync(join(tmpdir(), "tako-squirrel-")); const file = join(dir, "Tako-1.1.0-arm64.zip"); writeFileSync(file, Buffer.alloc(200_000, 1)); return { dir, file }; };
 const until = async (check) => { while (!check()) await new Promise((resolve) => setTimeout(resolve, 5)); };
 
 test("a slow disk is waited on while Squirrel.Mac's folder keeps growing, past the time it may sit still", async () => {
@@ -563,7 +563,7 @@ test("a zip Squirrel.Mac refuses for its signature is remembered for that versio
   assert.equal(installer.failed("1.1.0"), false);
   const preparing = installer.prepare(file, "1.1.0");
   await until(() => updater.took);
-  updater.emit("error", new Error("Code signature at URL file:///x/Dusk%20Bot.app/ did not pass validation: code failed to satisfy specified code requirement(s)"));
+  updater.emit("error", new Error("Code signature at URL file:///x/Tako%20Bot.app/ did not pass validation: code failed to satisfy specified code requirement(s)"));
   await assert.rejects(preparing, /did not pass validation/);
   assert.equal(installer.failed("1.1.0"), true);
   assert.equal(installer.failed("1.1.1"), false);
@@ -594,15 +594,15 @@ test("Squirrel.Mac going nowhere fails with where it stopped: never asked, stopp
 test("Squirrel.Mac's bytes count only this app's ShipIt folders made since the install began", async () => {
   const { squirrelBytes } = await import("./app-update.mjs");
   const { mkdirSync } = await import("node:fs");
-  const root = mkdtempSync(join(tmpdir(), "dusk-tmp-"));
-  assert.equal(squirrelBytes(root, "bot.dusk.app", 0), null);
-  mkdirSync(join(root, "bot.dusk.app.ShipIt.aaaa", "Dusk Bot.app", "Contents"), { recursive: true });
-  writeFileSync(join(root, "bot.dusk.app.ShipIt.aaaa", "update.zip"), Buffer.alloc(300));
-  writeFileSync(join(root, "bot.dusk.app.ShipIt.aaaa", "Dusk Bot.app", "Contents", "Info.plist"), Buffer.alloc(50));
+  const root = mkdtempSync(join(tmpdir(), "tako-tmp-"));
+  assert.equal(squirrelBytes(root, "io.github.hoangvu12.tako", 0), null);
+  mkdirSync(join(root, "io.github.hoangvu12.tako.ShipIt.aaaa", "Tako.app", "Contents"), { recursive: true });
+  writeFileSync(join(root, "io.github.hoangvu12.tako.ShipIt.aaaa", "update.zip"), Buffer.alloc(300));
+  writeFileSync(join(root, "io.github.hoangvu12.tako.ShipIt.aaaa", "Tako.app", "Contents", "Info.plist"), Buffer.alloc(50));
   mkdirSync(join(root, "com.other.app.ShipIt.bbbb"));
   writeFileSync(join(root, "com.other.app.ShipIt.bbbb", "update.zip"), Buffer.alloc(999));
-  assert.equal(squirrelBytes(root, "bot.dusk.app", 0), 350);
-  assert.equal(squirrelBytes(root, "bot.dusk.app", Date.now() + 60_000), null, "a folder from an earlier try is not this one");
+  assert.equal(squirrelBytes(root, "io.github.hoangvu12.tako", 0), 350);
+  assert.equal(squirrelBytes(root, "io.github.hoangvu12.tako", Date.now() + 60_000), null, "a folder from an earlier try is not this one");
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -632,7 +632,7 @@ test("the chosen server's page hears this app's own update and may restart into 
 test("a release with a block map is fetched as a delta from the update this app installed, which is then removed", async () => {
   const old = randomBytes(3 * 1024 * 1024);
   const zip = Buffer.concat([old.subarray(0, 1_000_000), Buffer.from("what changed"), old.subarray(1_000_000)]);
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-map-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-map-"));
   writeFileSync(join(scratch, "z"), zip);
   const map = await blockMap(join(scratch, "z"));
   rmSync(scratch, { recursive: true, force: true });
@@ -642,8 +642,8 @@ test("a release with a block map is fetched as a delta from the update this app 
     [blocksSources("1.1.0", name)[0]]: map,
     [zipAt]: (init) => { ranges.push(init?.headers?.range ?? "whole"); return served(zip, init); },
   }, options: { log: (line) => logs.push(line) } });
-  writeFileSync(join(w.dir, "DuskBot-1.0.0-arm64.zip"), old);
-  writeFileSync(join(w.dir, "DuskBot-0.9.0-arm64.zip"), "older");
+  writeFileSync(join(w.dir, "Tako-1.0.0-arm64.zip"), old);
+  writeFileSync(join(w.dir, "Tako-0.9.0-arm64.zip"), "older");
   assert.equal(await w.updater.check(), "1.1.0");
   assert.deepEqual(w.prepared[0].bytes, zip);
   assert.ok(ranges.length > 0 && ranges.every((r) => /^bytes=\d+-\d+$/.test(r)), ranges.join(" "));
@@ -652,7 +652,7 @@ test("a release with a block map is fetched as a delta from the update this app 
   done(w);
 
   const plain = world({ zip });
-  writeFileSync(join(plain.dir, "DuskBot-1.0.0-arm64.zip"), old);
+  writeFileSync(join(plain.dir, "Tako-1.0.0-arm64.zip"), old);
   assert.equal(await plain.updater.check(), "1.1.0");
   assert.ok(!plain.fetched.some((url) => url.endsWith(".blocks")));
   assert.deepEqual(readdirSync(plain.dir).sort(), ["Tako-1.1.0-arm64.zip"]);

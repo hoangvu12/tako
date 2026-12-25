@@ -25,8 +25,8 @@ export function createDeviceMoves(deps: Omit<SendDeps, "link"> & Omit<ReceiveDep
     if (change.type === "bot.deleted" || change.type === "bot.left") forgetBotAccounts(change.botId, deps.dataDir);
   });
   const receiver = createDeviceMoveReceiver(deps);
-  const { routes, moveDuskTo, start, leaving } = createDeviceMoveSender(deps);
-  return { routes, moveDuskTo, leaving, start: () => { receiver.start(); start(); } };
+  const { routes, moveTakoTo, start, leaving } = createDeviceMoveSender(deps);
+  return { routes, moveTakoTo, leaving, start: () => { receiver.start(); start(); } };
 }
 
 export function botRunsHere(store: Pick<Store, "ownBot">, deviceId: string): (botId: string) => boolean {

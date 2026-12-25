@@ -1,6 +1,6 @@
 // An opt-in timeline of the island and the dock, for when they behave differently on someone's Mac than anywhere they
-// can be watched: DUSK_AMBIENT_TRACE=1 (or `trace: true` in ambient-prefs.json) writes one line per event, with its time
-// to the millisecond, to ~/Library/Logs/Dusk Bot/ambient-trace.log (the app's own logs folder elsewhere). Pointer
+// can be watched: TAKO_AMBIENT_TRACE=1 (or `trace: true` in ambient-prefs.json) writes one line per event, with its time
+// to the millisecond, to ~/Library/Logs/Tako/ambient-trace.log (the app's own logs folder elsewhere). Pointer
 // crossings, open and close, CSS transitions, settled signals and every window action main takes. Off by default; no
 // message text ever goes in.
 import { appendFile, mkdirSync } from "node:fs";
@@ -11,13 +11,13 @@ export const TRACE_FILE = "ambient-trace.log";
 
 export function traceFolder(platform = process.platform, logs = null, env = process.env) {
   // a dev or test run: its own logs folder (dev-log-dir.mjs), never the installed app's
-  if (env.DUSK_LOG_DIR) return env.DUSK_LOG_DIR;
-  return platform === "darwin" ? join(homedir(), "Library", "Logs", "Dusk Bot") : logs ?? join(homedir(), ".duskbot", "logs");
+  if (env.TAKO_LOG_DIR) return env.TAKO_LOG_DIR;
+  return platform === "darwin" ? join(homedir(), "Library", "Logs", "Tako") : logs ?? join(homedir(), ".tako", "logs");
 }
 
 /** Whether tracing is on: the environment, or the person's prefs file. */
 export function traceWanted(env = process.env, prefs = null) {
-  return env.DUSK_AMBIENT_TRACE === "1" || prefs?.trace === true;
+  return env.TAKO_AMBIENT_TRACE === "1" || prefs?.trace === true;
 }
 
 /**

@@ -73,7 +73,7 @@ function filesSides({ here, there = [], free = 1e12, conflictAt = [] }) {
     entry: () => state, persist() {}, scoped: (route) => route,
     refusal: (answer, fallback) => answer.body?.error ?? fallback,
   });
-  const ctx = { origin: "https://dusk-u-1.fly.dev", session, result: { failed } };
+  const ctx = { origin: "https://tako-u-1.fly.dev", session, result: { failed } };
   return { kinds, ctx, stored, uploads, failed, state };
 }
 

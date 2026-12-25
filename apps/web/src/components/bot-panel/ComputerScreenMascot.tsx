@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
-import { MausAvatar } from "../Avatar";
+import { TakoAvatar } from "../Avatar";
 import "./computer-tab.css";
 
 const ASLEEP_GREY = "color-mix(in srgb, var(--color-ink) 56%, transparent)";
@@ -17,7 +17,7 @@ export function AsleepMascot({ bot }: { bot: Bot }) {
   return (
     <span data-asleep-mascot="" className="relative flex size-8">
       <span className="computer-asleep-breathe flex">
-        <MausAvatar color={bot.color} look={bot.look} body={bot.takoBody} gradient={[ASLEEP_GREY, ASLEEP_GREY, ASLEEP_GREY]} size={32} state="sleeping" label={bot.name} />
+        <TakoAvatar color={bot.color} look={bot.look} body={bot.takoBody} gradient={[ASLEEP_GREY, ASLEEP_GREY, ASLEEP_GREY]} size={32} state="sleeping" label={bot.name} />
       </span>
       <span aria-hidden="true" className="absolute inset-[4px_4px_28px_28px]">
         {[0, 4, 8].map((left) => <span key={left} className="computer-asleep-z" style={{ left }} />)}
@@ -33,7 +33,7 @@ export function ComputerWaking({ bot, cover = false, updating = false }: { bot: 
   return (
     <div data-computer-waking="" role="status" className={cn("pointer-events-none absolute inset-0 z-[3]", cover ? "flex flex-col items-center justify-center gap-2 bg-[rgb(20,20,20)] text-center" : COMPUTER_FILL_CLASS)}>
       <span data-waking-mascot="" className="flex">
-        <MausAvatar color={bot.color} look={bot.look} body={bot.takoBody} gradient={[grey, grey, grey]} size={cover ? 56 : 32} state="waking" label={bot.name} />
+        <TakoAvatar color={bot.color} look={bot.look} body={bot.takoBody} gradient={[grey, grey, grey]} size={cover ? 56 : 32} state="waking" label={bot.name} />
       </span>
       <span className={cn("max-w-[80%] text-pretty", cover ? "computer-waking-text text-[12px] leading-4" : "computer-waking-line font-medium")}>
         {t(updating ? "botPanel.screen.updating" : "computer.botWaking", { name: bot.name })}

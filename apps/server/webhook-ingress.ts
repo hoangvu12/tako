@@ -71,7 +71,7 @@ function header(req: IncomingMessage, name: string): string | undefined {
 function bearerSecret(req: IncomingMessage): string {
   const authorization = header(req, "authorization") ?? "";
   const match = authorization.match(/^Bearer\s+(.+)$/i);
-  return match?.[1]?.trim() || header(req, "x-dusk-secret")?.trim() || "";
+  return match?.[1]?.trim() || header(req, "x-tako-secret")?.trim() || "";
 }
 
 function deliveryId(req: IncomingMessage): string | undefined {
@@ -113,7 +113,7 @@ export function createWebhookIngressHandler(manager: WebhookManager, claimReques
       return json(res, 400, { error: "Invalid request URL" });
     }
     if (req.method === "GET" && url.pathname === "/health") {
-      return json(res, 200, { app: "duskbot-webhooks", ready: true });
+      return json(res, 200, { app: "tako-webhooks", ready: true });
     }
     const match = url.pathname.match(/^\/hooks\/(wh_[A-Za-z0-9_-]+)(?:\/([^/]+))?$/);
     if (!match) return json(res, 404, { error: "Unknown webhook endpoint" });
@@ -215,7 +215,7 @@ export async function listenWebhookIngress(
     throw new Error("Webhook receiver did not get a TCP address");
   }
   const { port } = address.data;
-  const tailnet = tailnetListener("duskbot webhook receiver", port, serve, IDLE_HTTP_SERVER);
+  const tailnet = tailnetListener("tako webhook receiver", port, serve, IDLE_HTTP_SERVER);
   return {
     server,
     host,

@@ -1,8 +1,8 @@
-// duskbot://thread/<thread-id>?bot=<bot-id>, duskbot://bot/<bot-id> and duskbot://apps/<app-id> (the account website's
+// tako://thread/<thread-id>?bot=<bot-id>, tako://bot/<bot-id> and tako://apps/<app-id> (the account website's
 // connect, opening that app's page in Connect Apps). The page checks them strictly against its chats and its app
 // catalog; opening one never sends, interrupts, creates or connects anything.
-const CHAT_LINK_PREFIXES = ["duskbot://thread/", "duskbot://bot/"];
-const APP_LINK = /^duskbot:\/\/apps\/[a-z0-9][a-z0-9_.-]{0,79}\/?$/i;
+const CHAT_LINK_PREFIXES = ["tako://thread/", "tako://bot/"];
+const APP_LINK = /^tako:\/\/apps\/[a-z0-9][a-z0-9_.-]{0,79}\/?$/i;
 const MAX_LINK_LENGTH = 1024;
 
 export function chatLinkFrom(value) {

@@ -18,12 +18,12 @@ export function appMountFor(name: string, turn: Pick<SendTurnInput, "integration
   const app = turn.integrations?.mcpApps?.[name];
   const agents = turn.integrations?.agents?.env;
   if (!app || !Object.hasOwn(turn.integrations?.custom ?? {}, name)) return undefined;
-  if (!agents?.DUSK_HARNESS_URL || !agents.DUSK_COMMS_TOKEN) return undefined;
-  return { server: name, harnessUrl: agents.DUSK_HARNESS_URL, token: agents.DUSK_COMMS_TOKEN, extension: app.extension };
+  if (!agents?.TAKO_HARNESS_URL || !agents.TAKO_COMMS_TOKEN) return undefined;
+  return { server: name, harnessUrl: agents.TAKO_HARNESS_URL, token: agents.TAKO_COMMS_TOKEN, extension: app.extension };
 }
 
 export function resultBudget(env: NodeJS.ProcessEnv = process.env): number {
-  const raw = env.DUSK_MCP_RESULT_BUDGET;
+  const raw = env.TAKO_MCP_RESULT_BUDGET;
   if (raw === undefined || raw === "") return SPILL_BYTES;
   const parsed = Number(raw);
   return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : SPILL_BYTES;
@@ -118,9 +118,9 @@ export function mcpStdioServer(server: unknown, options: StdioServerOptions = {}
     directory = JSON.stringify({ name: options.directory.name, ...(scope.scope ? { toolScope: scope.scope } : {}) });
   }
   const settings = {
-    DUSK_REMOTE_MCP_SERVER: JSON.stringify(remote),
+    TAKO_REMOTE_MCP_SERVER: JSON.stringify(remote),
     [REMOTE_MCP_CACHE_ENV]: join(DATA_DIR, "remote-mcp-cache"),
-    ...(directory ? { DUSK_REMOTE_MCP_DIRECTORY: directory } : {}),
+    ...(directory ? { TAKO_REMOTE_MCP_DIRECTORY: directory } : {}),
     ...(options.apps ? { [REMOTE_MCP_APPS_ENV]: JSON.stringify(options.apps) } : {}),
   };
   return {
@@ -153,7 +153,7 @@ export function gateServer(input: {
   apps?: AppMount;
   /** The engine's provider limits each listed tool schema, so the gate fits them to its profile. */
   schemaProfile?: ToolSchemaProfileId;
-  /** The engine's provider limits how many tools a request carries: the gate lists at most DUSK_TOOL_LIMIT of them. */
+  /** The engine's provider limits how many tools a request carries: the gate lists at most TAKO_TOOL_LIMIT of them. */
   limitsTools?: boolean;
 }): { command: string; args: string[]; env: Record<string, string> } | null {
   const { name, server, budget, apps, schemaProfile, limitsTools } = input;
@@ -184,15 +184,15 @@ export function gateServer(input: {
   // whatever the turn decided earlier.
   const upstream = scoped && name === "agents" ? unbridgedServer(spec) : spec;
   const env = {
-    DUSK_GATE_NAME: name,
-    DUSK_GATE_UPSTREAM: JSON.stringify({ command: upstream.command, args: upstream.args ?? [], env: upstream.env ?? {} }),
-    ...(input.botId ? { DUSK_GATE_OUTPUT_DIR: agentToolsDir({ botId: input.botId, threadId: input.threadId }) } : {}),
-    DUSK_GATE_BUDGET: String(budget),
-    ...(scoped ? { DUSK_GATE_TOOL_SCOPE: JSON.stringify(parsed.scope) } : {}),
-    ...(directory ? { DUSK_GATE_DIRECTORY: "1" } : {}),
+    TAKO_GATE_NAME: name,
+    TAKO_GATE_UPSTREAM: JSON.stringify({ command: upstream.command, args: upstream.args ?? [], env: upstream.env ?? {} }),
+    ...(input.botId ? { TAKO_GATE_OUTPUT_DIR: agentToolsDir({ botId: input.botId, threadId: input.threadId }) } : {}),
+    TAKO_GATE_BUDGET: String(budget),
+    ...(scoped ? { TAKO_GATE_TOOL_SCOPE: JSON.stringify(parsed.scope) } : {}),
+    ...(directory ? { TAKO_GATE_DIRECTORY: "1" } : {}),
     ...(apps && !remote ? { [GATE_APPS_ENV]: JSON.stringify(apps) } : {}),
   };
-  if (input.configEnvName && ((!scoped && !(apps && !remote)) || !/^DUSK_GATE_CONFIG_[a-f0-9]{64}$/.test(input.configEnvName))) {
+  if (input.configEnvName && ((!scoped && !(apps && !remote)) || !/^TAKO_GATE_CONFIG_[a-f0-9]{64}$/.test(input.configEnvName))) {
     throw new Error("Invalid private MCP gate configuration.");
   }
   return {

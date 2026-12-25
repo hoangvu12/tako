@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 const MCP_FIXTURE = `
 import { createInterface } from 'node:readline';
@@ -76,7 +76,7 @@ it("runs several routines of one bot through its starred chat one at a time, eac
     await api("PATCH", "/api/mcp/servers/orders", { enabled: true });
     const { bot } = await api("POST", "/api/bots", { name: "Shop helper" });
     await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["orders"], approvalMode: "full" });
-    await runControlDusk(["set-model", "--bot", bot.id, "--instance", "openaiCompat", "--model", "fixture-model", "--url", fixture.info.url]);
+    await runControlTako(["set-model", "--bot", bot.id, "--instance", "openaiCompat", "--model", "fixture-model", "--url", fixture.info.url]);
     const routines: any[] = [];
     for (let job = 1; job <= JOBS; job++) {
       routines.push((await api("POST", "/api/routines", {

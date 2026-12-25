@@ -1,4 +1,4 @@
-// ~/.duskbot/config.json, with env vars overriding its credentials.
+// ~/.tako/config.json, with env vars overriding its credentials.
 import { dataDirFor } from "../desktop/app-names.mjs";
 import { readFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
@@ -335,7 +335,7 @@ const appConfigSchema = z.object({
     fishModel: z.enum(FISH_TTS_MODELS).optional(),
   }).optional(),
   live: liveConfigSchema.optional(),
-  /** Non-secret profile details; aboutMe is shared with every bot. `accountName` and `accountFace`: the dusk cloud
+  /** Non-secret profile details; aboutMe is shared with every bot. `accountName` and `accountFace`: the Tako cloud
    * account's name and avatar last synced from the desktop app so paired phones render the same identity. */
   profile: z.object({ name: optionalText, email: optionalText, aboutMe: z.string().max(24_000).optional(), avatarUrl: z.union([z.literal(""), botAvatarUrlSchema]).optional(), accountName: optionalText, accountFace: accountFaceSchema.nullable().optional() }).optional(),
   /** UI language override (BCP-47, lowercase), absent follows the system; what a paired phone calls this computer, "" for the default. */
@@ -343,7 +343,7 @@ const appConfigSchema = z.object({
   mcp: mcpConfigSchema.optional(),
   context: z.object(replaySettings).optional(),
   threads: threadsConfigSchema.optional(),
-  /** Minimum days of decision-log month files kept; DUSK_DECISION_RETENTION_DAYS wins. */
+  /** Minimum days of decision-log month files kept; TAKO_DECISION_RETENTION_DAYS wins. */
   decisions: z.object({ retentionDays: z.number().int().min(1).max(3650).optional() }).strict().optional(),
   loopGuard: loopGuardConfigSchema.optional(),
   safetyFloor: z.object({ enabled: z.boolean().optional() }).strict().optional(), // off by default: safetyFloorEnabled in apps/server/safety-floor-gate.ts
@@ -563,7 +563,7 @@ export const advancedModeEnabled = (cfg: Pick<AppConfig, "features">): boolean =
 export const advancedStopInComposerEnabled = (cfg: Pick<AppConfig, "features">): boolean => cfg.features?.advancedStopInComposer ?? advancedModeEnabled(cfg);
 
 export function builtInBrowserOffered(env: NodeJS.ProcessEnv = process.env): boolean {
-  return Boolean(env.DUSK_AGENT_BROWSER_PATH?.trim());
+  return Boolean(env.TAKO_AGENT_BROWSER_PATH?.trim());
 }
 
 export const browserToolsEnabled = (cfg: AppConfig): boolean => cfg.features?.browser !== false;
@@ -596,7 +596,7 @@ export function changedInstanceIds(before: Record<string, unknown>, after: Recor
     .filter((id) => !isDeepStrictEqual(before[id], after[id]));
 }
 
-export const DATA_DIR = dataDirFor(process.env.DUSK_DATA_DIR, homedir());
+export const DATA_DIR = dataDirFor(process.env.TAKO_DATA_DIR, homedir());
 export const EVENTS_DIR = join(DATA_DIR, "events");
 export const NATIVE_DIR = join(DATA_DIR, "native");
 
@@ -650,19 +650,19 @@ export function loadConfig(): AppConfig {
   const file: AppConfig = structuredClone(storedConfig.read() ?? {});
   if (sealedKeys.some(({ id }) => isConnection(id)) && !Object.keys(file.instances ?? {}).length) file.instances = persistableInstanceConfigs({});
   const cfg = withKeys(file, sealedKeys);
-  for (const [name, env] of [["mistral", "MISTRAL_API_KEY"], ["cerebras", "CEREBRAS_API_KEY"], ["groq", "DUSK_GROQ_API_KEY"], ["meta", "DUSK_META_API_KEY"],
-    ["deepseek", "DUSK_DEEPSEEK_API_KEY"], ["greenference", "DUSK_GREENFERENCE_API_KEY"], ["xai", "XAI_API_KEY"]] as const) {
+  for (const [name, env] of [["mistral", "MISTRAL_API_KEY"], ["cerebras", "CEREBRAS_API_KEY"], ["groq", "TAKO_GROQ_API_KEY"], ["meta", "TAKO_META_API_KEY"],
+    ["deepseek", "TAKO_DEEPSEEK_API_KEY"], ["greenference", "TAKO_GREENFERENCE_API_KEY"], ["xai", "XAI_API_KEY"]] as const) {
     cfg[name] = { ...cfg[name], ...(process.env[env] !== undefined ? { key: process.env[env] } : {}) };
   }
-  if (process.env.DUSK_TREG_KEY !== undefined) cfg.treg = { ...cfg.treg, key: process.env.DUSK_TREG_KEY };
+  if (process.env.TAKO_TREG_KEY !== undefined) cfg.treg = { ...cfg.treg, key: process.env.TAKO_TREG_KEY };
   // Never ANTHROPIC_API_KEY: an operator's stray variable must not move every Claude bot onto API billing.
   cfg.anthropic = { ...cfg.anthropic };
-  if (process.env.DUSK_ANTHROPIC_API_KEY !== undefined) cfg.anthropic.key = process.env.DUSK_ANTHROPIC_API_KEY;
-  if (process.env.DUSK_ANTHROPIC_API_URL !== undefined) cfg.anthropic.url = process.env.DUSK_ANTHROPIC_API_URL;
+  if (process.env.TAKO_ANTHROPIC_API_KEY !== undefined) cfg.anthropic.key = process.env.TAKO_ANTHROPIC_API_KEY;
+  if (process.env.TAKO_ANTHROPIC_API_URL !== undefined) cfg.anthropic.url = process.env.TAKO_ANTHROPIC_API_URL;
   cfg.openai = { ...cfg.openai };
-  if (process.env.DUSK_OPENAI_API_KEY !== undefined) cfg.openai.key = process.env.DUSK_OPENAI_API_KEY;
+  if (process.env.TAKO_OPENAI_API_KEY !== undefined) cfg.openai.key = process.env.TAKO_OPENAI_API_KEY;
   cfg.openrouter = { ...cfg.openrouter };
-  if (process.env.DUSK_OPENROUTER_API_KEY !== undefined) cfg.openrouter.key = process.env.DUSK_OPENROUTER_API_KEY;
+  if (process.env.TAKO_OPENROUTER_API_KEY !== undefined) cfg.openrouter.key = process.env.TAKO_OPENROUTER_API_KEY;
   cfg.openaiCompat = { ...cfg.openaiCompat };
   if (process.env.OPENAI_COMPAT_API_KEY !== undefined) cfg.openaiCompat.key = process.env.OPENAI_COMPAT_API_KEY;
   if (process.env.OPENAI_COMPAT_URL !== undefined) cfg.openaiCompat.url = process.env.OPENAI_COMPAT_URL;
@@ -671,14 +671,14 @@ export function loadConfig(): AppConfig {
   cfg.opencodeGo = { ...cfg.opencodeGo };
   if (process.env.OPENCODE_API_KEY !== undefined) cfg.opencodeGo.apiKey = process.env.OPENCODE_API_KEY;
   cfg.tts = { ...cfg.tts };
-  if (process.env.DUSK_TTS_KEY !== undefined) cfg.tts.key = process.env.DUSK_TTS_KEY;
-  const presetVoice = process.env.DUSK_TTS_DEFAULT_VOICE?.trim();
+  if (process.env.TAKO_TTS_KEY !== undefined) cfg.tts.key = process.env.TAKO_TTS_KEY;
+  const presetVoice = process.env.TAKO_TTS_DEFAULT_VOICE?.trim();
   if (presetVoice && !cfg.tts.voice?.trim() && (cfg.tts.provider ?? "elevenlabs") === "elevenlabs") cfg.tts.voice = presetVoice;
-  if (process.env.DUSK_FISH_AUDIO_API_KEY !== undefined) cfg.tts.fishKey = process.env.DUSK_FISH_AUDIO_API_KEY;
-  if (process.env.DUSK_GEMINI_API_KEY !== undefined) cfg.tts.geminiKey = process.env.DUSK_GEMINI_API_KEY;
-  if (process.env.DUSK_DEEPGRAM_API_KEY !== undefined) cfg.tts.deepgramKey = process.env.DUSK_DEEPGRAM_API_KEY;
-  if (process.env.DUSK_CARTESIA_API_KEY !== undefined) cfg.tts.cartesiaKey = process.env.DUSK_CARTESIA_API_KEY;
-  if (process.env.DUSK_ASSEMBLYAI_API_KEY !== undefined) cfg.tts.assemblyAiKey = process.env.DUSK_ASSEMBLYAI_API_KEY;
+  if (process.env.TAKO_FISH_AUDIO_API_KEY !== undefined) cfg.tts.fishKey = process.env.TAKO_FISH_AUDIO_API_KEY;
+  if (process.env.TAKO_GEMINI_API_KEY !== undefined) cfg.tts.geminiKey = process.env.TAKO_GEMINI_API_KEY;
+  if (process.env.TAKO_DEEPGRAM_API_KEY !== undefined) cfg.tts.deepgramKey = process.env.TAKO_DEEPGRAM_API_KEY;
+  if (process.env.TAKO_CARTESIA_API_KEY !== undefined) cfg.tts.cartesiaKey = process.env.TAKO_CARTESIA_API_KEY;
+  if (process.env.TAKO_ASSEMBLYAI_API_KEY !== undefined) cfg.tts.assemblyAiKey = process.env.TAKO_ASSEMBLYAI_API_KEY;
   cfg.live = liveConfigWithEnv(cfg.live);
   return cfg;
 }
@@ -725,25 +725,25 @@ function credentialEnv(patch: Partial<Omit<AppConfig, "threads" | "newBots">>): 
   return [
     [patch.xai?.key, "XAI_API_KEY"],
     [patch.mistral?.key, "MISTRAL_API_KEY"],
-    [patch.cerebras?.key, "CEREBRAS_API_KEY"], [patch.treg?.key, "DUSK_TREG_KEY"],
-    [patch.groq?.key, "DUSK_GROQ_API_KEY"],
-    [patch.greenference?.key, "DUSK_GREENFERENCE_API_KEY"],
-    [patch.meta?.key, "DUSK_META_API_KEY"],
-    [patch.deepseek?.key, "DUSK_DEEPSEEK_API_KEY"],
-    [patch.anthropic?.key, "DUSK_ANTHROPIC_API_KEY"],
+    [patch.cerebras?.key, "CEREBRAS_API_KEY"], [patch.treg?.key, "TAKO_TREG_KEY"],
+    [patch.groq?.key, "TAKO_GROQ_API_KEY"],
+    [patch.greenference?.key, "TAKO_GREENFERENCE_API_KEY"],
+    [patch.meta?.key, "TAKO_META_API_KEY"],
+    [patch.deepseek?.key, "TAKO_DEEPSEEK_API_KEY"],
+    [patch.anthropic?.key, "TAKO_ANTHROPIC_API_KEY"],
     [patch.openaiCompat?.key, "OPENAI_COMPAT_API_KEY"],
-    [patch.openai?.key, "DUSK_OPENAI_API_KEY"],
-    [patch.openrouter?.key, "DUSK_OPENROUTER_API_KEY"],
+    [patch.openai?.key, "TAKO_OPENAI_API_KEY"],
+    [patch.openrouter?.key, "TAKO_OPENROUTER_API_KEY"],
     [patch.opencodeGo?.apiKey, "OPENCODE_API_KEY"],
-    [patch.tts?.key, "DUSK_TTS_KEY"],
-    [patch.tts?.fishKey, "DUSK_FISH_AUDIO_API_KEY"],
-    [patch.tts?.geminiKey, "DUSK_GEMINI_API_KEY"],
-    [patch.tts?.deepgramKey, "DUSK_DEEPGRAM_API_KEY"],
-    [patch.tts?.cartesiaKey, "DUSK_CARTESIA_API_KEY"],
-    [patch.tts?.assemblyAiKey, "DUSK_ASSEMBLYAI_API_KEY"],
-    [patch.live?.key, "DUSK_OPENAI_LIVE_KEY"],
+    [patch.tts?.key, "TAKO_TTS_KEY"],
+    [patch.tts?.fishKey, "TAKO_FISH_AUDIO_API_KEY"],
+    [patch.tts?.geminiKey, "TAKO_GEMINI_API_KEY"],
+    [patch.tts?.deepgramKey, "TAKO_DEEPGRAM_API_KEY"],
+    [patch.tts?.cartesiaKey, "TAKO_CARTESIA_API_KEY"],
+    [patch.tts?.assemblyAiKey, "TAKO_ASSEMBLYAI_API_KEY"],
+    [patch.live?.key, "TAKO_OPENAI_LIVE_KEY"],
     [patch.openaiCompat?.url, "OPENAI_COMPAT_URL"],
-    [patch.anthropic?.url, "DUSK_ANTHROPIC_API_URL"],
+    [patch.anthropic?.url, "TAKO_ANTHROPIC_API_URL"],
     [patch.openaiCompat?.model, "OPENAI_COMPAT_MODEL"],
     [patch.openaiCompat?.provider, "OPENAI_COMPAT_PROVIDER"],
     ...liveSettingEnv(patch.live),
@@ -762,7 +762,7 @@ function openCodeProviderKeyNameRefusal(name: string): string | undefined {
     return "Use the name the provider reads its key from: capitals, ending in _API_KEY, _KEY or _TOKEN, such as VENICE_API_KEY.";
   }
   if (name === "OPENCODE_API_KEY") return "Save the OpenCode key in the OpenCode API key box instead.";
-  const reserved = name.startsWith("OPENCODE_") || name.startsWith("DUSK_")
+  const reserved = name.startsWith("OPENCODE_") || name.startsWith("TAKO_")
     || (WORKSPACE_CREDENTIAL_ENV as readonly string[]).includes(name)
     || ((PROVIDER_CREDENTIAL_ENV as readonly string[]).includes(name) && !(OPENCODE_PROVIDER_ENV as readonly string[]).includes(name));
   return reserved ? `Tako keeps ${name} for itself, so OpenCode can't be given it here. Put this key in opencode.json instead.` : undefined;
@@ -1064,9 +1064,9 @@ function injectedEnvironment(cfg: AppConfig, instanceId: string, driver: string)
   if (driver === "grok" && cfg.xai?.key) environment.set("XAI_API_KEY", cfg.xai.key);
   if (driver === "claudeAgent") for (const [name, value] of Object.entries(anthropicKeyEnv(cfg.anthropic, instanceId === CLAUDE_API_INSTANCE))) environment.set(name, value);
   if (driver === "openai-compat" && instanceId === OPENAI_API_INSTANCE) {
-    if (cfg.openai?.key) environment.set("DUSK_OPENAI_API_KEY", cfg.openai.key);
+    if (cfg.openai?.key) environment.set("TAKO_OPENAI_API_KEY", cfg.openai.key);
   } else if (driver === "openai-compat" && instanceId === OPENROUTER_API_INSTANCE) {
-    if (cfg.openrouter?.key) environment.set("DUSK_OPENROUTER_API_KEY", cfg.openrouter.key);
+    if (cfg.openrouter?.key) environment.set("TAKO_OPENROUTER_API_KEY", cfg.openrouter.key);
   } else {
     if (driver === "openai-compat" && cfg.openaiCompat?.key)
       environment.set("OPENAI_COMPAT_API_KEY", cfg.openaiCompat.key);

@@ -8,7 +8,7 @@ const fixture = (name: string): any => JSON.parse(readFileSync(join(FIXTURES, na
 let home: string;
 
 async function installation() {
-  home = mkdtempSync(join(tmpdir(), "dusk-presets-"));
+  home = mkdtempSync(join(tmpdir(), "tako-presets-"));
   vi.resetModules();
   vi.stubEnv("HOME", home);
   vi.stubEnv("USERPROFILE", home);

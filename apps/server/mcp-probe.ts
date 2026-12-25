@@ -31,7 +31,7 @@ export const SIGN_IN_REQUIRED = "This server needs you to sign in.";
 /** A tool name no server defines, so calling it runs nothing and the answer says only whether tool calls need a sign-in.
  * Observed 2026-10-31: mcp.agentcard.sh answers it HTTP 401 with `resource_metadata`; huggingface.co/mcp, whose sign-in is
  * optional and which also serves an RFC 9728 document, answers JSON-RPC -32602 "not found". */
-export const SIGN_IN_CHECK_TOOL = "duskbot.sign-in-check";
+export const SIGN_IN_CHECK_TOOL = "tako.sign-in-check";
 const SIGN_IN_CHECK_MS = 5_000;
 const DISCOVERY_MS = 5_000;
 /** How MCP servers word a refused key in a JSON-RPC error when they answer it with HTTP 200. */
@@ -181,7 +181,7 @@ async function probeRemoteMcpServer(
 
 const INITIALIZE = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "Tako", version: "probe" } };
 
-/** Always reaped, never inherits dusk bot credentials. */
+/** Always reaped, never inherits Tako credentials. */
 function probeStdioMcpServer(
   server: StoredStdioMcpServer,
   timeoutMs: number,

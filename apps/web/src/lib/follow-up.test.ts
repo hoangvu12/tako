@@ -70,8 +70,8 @@ describe("the follow-up setting", () => {
   });
 
   it("falls back to steering on a stored value it does not know, a queue saved under the old key, or storage it cannot read", async () => {
-    local.setItem("dusk-follow-up-v2", "restart");
-    local.setItem("dusk-follow-up", "queue");
+    local.setItem("tako-follow-up-v2", "restart");
+    local.setItem("tako-follow-up", "queue");
     const setting = await import("./follow-up");
     expect(setting.readFollowUpDefault()).toBe("steer");
     vi.resetModules();

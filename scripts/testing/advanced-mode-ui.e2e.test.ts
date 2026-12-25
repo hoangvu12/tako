@@ -1,31 +1,31 @@
 // Advanced mode in the real ChatView: the chat gallery's advanced scenarios with the setting off (normal chat, no tool
 // steps) and on, desktop and phone, light and dark, folded and opened, plus a frame recording of a turn playing in
-// (frames/ and frames.json, the screencast with its timestamps). Evidence goes to DUSK_ADVANCED_DIR (default
-// .dusk-scratch/verify-evidence/advanced-mode).
+// (frames/ and frames.json, the screencast with its timestamps). Evidence goes to TAKO_ADVANCED_DIR (default
+// .tako-scratch/verify-evidence/advanced-mode).
 //
-//   DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/advanced-mode-ui.e2e.test.ts
-//   DUSK_ADVANCED_SKINS=grok narrows the run.
+//   TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/advanced-mode-ui.e2e.test.ts
+//   TAKO_ADVANCED_SKINS=grok narrows the run.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../control-tako.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { ensureUiBrowser } from "./control-dusk-ui.ts";
+import { ensureUiBrowser } from "./control-tako-ui.ts";
 import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
 import { ADVANCED_SCENARIOS } from "./chat-gallery/advanced-fixtures.ts";
 import { connect } from "./chat-gallery/cdp.ts";
 import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 import { analyzeTrace, RECORDER, unpinned, type TraceFrame } from "./advanced-mode/frame-trace.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1";
-if (!enabled) console.log("skipping advanced mode: set DUSK_UI_E2E=1 for isolated browser qualification");
+const enabled = process.env.TAKO_UI_E2E === "1";
+if (!enabled) console.log("skipping advanced mode: set TAKO_UI_E2E=1 for isolated browser qualification");
 
 const VIEWPORTS = [
   { id: "desktop", width: 1100, height: 900, touch: false },
   { id: "phone", width: 390, height: 844, touch: true },
 ] as const;
-const SKINS = (process.env.DUSK_ADVANCED_SKINS ?? "grok,grok-dark").split(",");
+const SKINS = (process.env.TAKO_ADVANCED_SKINS ?? "grok,grok-dark").split(",");
 
 // opens every turn, the first explore group, each failed call, the first edit and the running call, so one picture shows each body
 const OPEN_DETAILS = `(async () => {
@@ -44,7 +44,7 @@ const OPEN_DETAILS = `(async () => {
   let preview: MountedPreview | undefined;
   let chrome: ChildProcess | undefined;
   let cdp: Awaited<ReturnType<typeof connect>> | undefined;
-  const evidence = process.env.DUSK_ADVANCED_DIR || join(REPO_ROOT, ".dusk-scratch", "verify-evidence", "advanced-mode");
+  const evidence = process.env.TAKO_ADVANCED_DIR || join(REPO_ROOT, ".tako-scratch", "verify-evidence", "advanced-mode");
   mkdirSync(evidence, { recursive: true });
   try {
     const tools = await ensureUiBrowser();
@@ -54,7 +54,7 @@ const OPEN_DETAILS = `(async () => {
     await api("PATCH", "/api/config", { language: "en" });
     const { bots } = await api("GET", "/api/bots");
     for (const bot of bots.filter((bot: { defaultBot?: unknown }) => bot.defaultBot)) await api("PATCH", `/api/bots/${bot.id}`, { welcomed: true });
-    await runControlDusk(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
+    await runControlTako(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
     for (const one of (await api("GET", "/api/bots")).bots) await api("PATCH", `/api/bots/${one.id}`, { color: one.name === "Pepper" ? "orange" : "silver" });
     preview = await mountPreview(fixture, { entry: "/scripts/testing/chat-gallery-preview.tsx", route: "/__chat-gallery.html", title: "Advanced mode", logLevel: "warn", hmr: false });
     const profile = join(fixture.info.dataDir, "chrome");
@@ -136,7 +136,7 @@ const OPEN_DETAILS = `(async () => {
 
     // the motion, as real frames: a turn playing in (each step lands running, then finishes; the turn stays open at
     // the reply), then a row and the turn closed and opened again
-    if (process.env.DUSK_ADVANCED_RECORD !== "0") {
+    if (process.env.TAKO_ADVANCED_RECORD !== "0") {
       if (VIEWPORTS[1].touch) await request("Emulation.setTouchEmulationEnabled", { enabled: false });
       await api("PATCH", "/api/config", { features: { advancedMode: true } });
       const frames = join(evidence, "frames");

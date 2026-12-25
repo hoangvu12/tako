@@ -35,7 +35,7 @@ const unicodeTablePlugin = {
 // only through a require of its own (esbuild otherwise throws "Dynamic require
 // of "events" is not supported" when it loads).
 const NODE_REQUIRE = {
-  js: 'import { createRequire as __duskCreateRequire } from "node:module";\nconst require = __duskCreateRequire(import.meta.url);',
+  js: 'import { createRequire as __takoCreateRequire } from "node:module";\nconst require = __takoCreateRequire(import.meta.url);',
 };
 
 // Every file run as its own process.
@@ -43,7 +43,7 @@ const ENTRY_POINTS = [
   "index.ts",
   "message-search.worker.ts",
   // the `tako` command
-  "duskbot.ts",
+  "tako.ts",
   "pair-cli.ts",
   "workspace-backup.worker.ts",
   "pdf-text.worker.ts",
@@ -55,7 +55,7 @@ const ENTRY_POINTS = [
   "server-launcher.ts",
   "proxy-paths.ts",
   // the hook helper Claude Code runs at PostToolUse/PreCompact/SessionStart/Stop
-  "hooks/dusk-hook.ts",
+  "hooks/tako-hook.ts",
   "hooks/own-hook.ts",
   "secret-run.ts",
   "tako-cli.ts",
@@ -70,7 +70,7 @@ const ENTRY_POINTS = [
   // the built-in voice's ONNX Runtime, apart from the harness
   "local-voice/voice-worker.ts",
   // background jobs (apps/server/jobs): the notify helper and the Telegram watcher run as programs of their own
-  "jobs/dusk-notify.ts",
+  "jobs/tako-notify.ts",
   "jobs/telegram-watch.ts",
   "app-actions/runner.ts",
   // started by the person's browser, for the bots' own tabs in it
@@ -101,8 +101,8 @@ await build({
   plugins: [yamlEsmPlugin, unicodeTablePlugin, serverLocalePlugin],
   external: ["./seal/deps.bundle.mjs"],
   banner: NODE_REQUIRE,
-  // dusk bot's own OAuth clients (packages/shared/native-connectors.json), from the release environment
-  define: { DUSK_BUILD_DEVICE_CLIENTS: JSON.stringify(JSON.stringify(nativeClients())) },
+  // Tako's own OAuth clients (packages/shared/native-connectors.json), from the release environment
+  define: { TAKO_BUILD_DEVICE_CLIENTS: JSON.stringify(JSON.stringify(nativeClients())) },
 });
 
 // External MCP clients launch this as an independent stdio process, so release

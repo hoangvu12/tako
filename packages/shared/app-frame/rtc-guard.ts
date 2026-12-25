@@ -37,7 +37,7 @@ export function rtcGuardMain(win: Win, label: string): void {
     frame.remove();
     if (!warned) {
       warned = true;
-      w.console.warn(`dusk: frames inside ${label} are not available.`);
+      w.console.warn(`tako: frames inside ${label} are not available.`);
     }
   };
 

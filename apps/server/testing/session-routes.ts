@@ -14,10 +14,10 @@ export async function serveSessionRoutes(): Promise<() => Promise<void>> {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const saved = process.env.DUSK_PORT;
-  process.env.DUSK_PORT = String((server.address() as AddressInfo).port);
+  const saved = process.env.TAKO_PORT;
+  process.env.TAKO_PORT = String((server.address() as AddressInfo).port);
   return async () => {
-    if (saved === undefined) delete process.env.DUSK_PORT; else process.env.DUSK_PORT = saved;
+    if (saved === undefined) delete process.env.TAKO_PORT; else process.env.TAKO_PORT = saved;
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   };

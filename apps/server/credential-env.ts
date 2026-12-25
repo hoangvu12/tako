@@ -6,35 +6,35 @@ export const WORKSPACE_CREDENTIAL_ENV = [
   "XAI_API_KEY",
   "MISTRAL_API_KEY",
   "CEREBRAS_API_KEY",
-  "DUSK_GROQ_API_KEY",
-  "DUSK_GREENFERENCE_API_KEY",
-  "DUSK_META_API_KEY",
-  "DUSK_DEEPSEEK_API_KEY",
-  "DUSK_ANTHROPIC_API_KEY",
-  "DUSK_ANTHROPIC_API_URL",
+  "TAKO_GROQ_API_KEY",
+  "TAKO_GREENFERENCE_API_KEY",
+  "TAKO_META_API_KEY",
+  "TAKO_DEEPSEEK_API_KEY",
+  "TAKO_ANTHROPIC_API_KEY",
+  "TAKO_ANTHROPIC_API_URL",
   "OPENAI_COMPAT_API_KEY",
   "OPENAI_COMPAT_URL",
-  "DUSK_OPENAI_API_KEY",
-  "DUSK_OPENROUTER_API_KEY",
+  "TAKO_OPENAI_API_KEY",
+  "TAKO_OPENROUTER_API_KEY",
   "BOX_TOKEN",
   "OPENCODE_API_KEY",
-  "DUSK_TTS_KEY",
-  "DUSK_FISH_AUDIO_API_KEY",
-  "DUSK_GEMINI_API_KEY",
-  "DUSK_DEEPGRAM_API_KEY",
-  "DUSK_CARTESIA_API_KEY",
-  "DUSK_ASSEMBLYAI_API_KEY",
-  "DUSK_OPENAI_LIVE_KEY", "DUSK_TREG_KEY",
+  "TAKO_TTS_KEY",
+  "TAKO_FISH_AUDIO_API_KEY",
+  "TAKO_GEMINI_API_KEY",
+  "TAKO_DEEPGRAM_API_KEY",
+  "TAKO_CARTESIA_API_KEY",
+  "TAKO_ASSEMBLYAI_API_KEY",
+  "TAKO_OPENAI_LIVE_KEY", "TAKO_TREG_KEY",
   "COMPOSIO_API_KEY",
-  "DUSK_COMPOSIO_BROKER_TOKEN",
-  "DUSK_CLOUD_CONNECTED_APPS_GRANT",
+  "TAKO_COMPOSIO_BROKER_TOKEN",
+  "TAKO_CLOUD_CONNECTED_APPS_GRANT",
   // Not credentials, but they point a shell-capable agent at app-owned state.
-  "DUSK_BROWSER_CONNECTION", "DUSK_USER_DATA",
+  "TAKO_BROWSER_CONNECTION", "TAKO_USER_DATA",
 ] as const;
 
-/** Operator secrets only this process reads, plus every `DUSK_CLOUD_` var (the underscore leaves out DUSK_CLOUDFLARED_PATH). */
-export const CONTROL_PLANE_ENV = ["DUSK_LICENSE_KEY", "DUSK_INSTALLATION_CREDENTIAL"] as const;
-export const CONTROL_PLANE_ENV_PREFIX = "DUSK_CLOUD_";
+/** Operator secrets only this process reads, plus every `TAKO_CLOUD_` var (the underscore leaves out TAKO_CLOUDFLARED_PATH). */
+export const CONTROL_PLANE_ENV = ["TAKO_LICENSE_KEY", "TAKO_INSTALLATION_CREDENTIAL"] as const;
+export const CONTROL_PLANE_ENV_PREFIX = "TAKO_CLOUD_";
 
 /** Names compare case-insensitively because Windows environments do. */
 export function stripControlPlaneEnv(env: Record<string, string | undefined>): void {

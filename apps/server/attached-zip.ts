@@ -15,7 +15,7 @@ export const ZIP_LIMITS = {
   listed: 200,
 } as const;
 
-const MANIFEST = ".dusk-unpacked.json";
+const MANIFEST = ".tako-unpacked.json";
 const UNIX_TYPE_MASK = 0o170000;
 const UNIX_FILE = 0o100000;
 const UNIX_DIRECTORY = 0o040000;

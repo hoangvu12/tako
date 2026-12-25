@@ -135,7 +135,7 @@ function verifyCloudflaredResources(resources, label, { directoryMode = 0o755 } 
 const appImage = exactlyOne(".AppImage");
 const deb = exactlyOne(".deb");
 const unpacked = path.join(releaseDir, "linux-unpacked");
-const executable = path.join(unpacked, "duskbot");
+const executable = path.join(unpacked, "tako");
 const resources = path.join(unpacked, "resources");
 
 requireExecutable(appImage);
@@ -154,7 +154,7 @@ const fields = execFileSync(
   { encoding: "utf8" },
 );
 for (const expected of [
-  "Package: duskbot",
+  "Package: tako",
   "Architecture: amd64",
   "Maintainer: Tako <hoangvu12@users.noreply.github.com>",
   "Section: utils",
@@ -164,17 +164,17 @@ for (const expected of [
 }
 
 // Chromium splits the setuid sandbox's path on spaces, so an install folder with a space crashes every launch on
-// Ubuntu 24.04 ("failed to execvp: /opt/Dusk"). package:linux sets a space-free productName for this.
+// Ubuntu 24.04 ("failed to execvp: /opt/Tako"). package:linux sets a space-free productName for this.
 const debPaths = execFileSync("dpkg-deb", ["--contents", deb], { encoding: "utf8" })
   .split("\n").map((line) => line.replace(/^.*?\s\.\//, "/").replace(/ -> .*$/, "")).filter((entry) => entry.startsWith("/opt/") && entry !== "/opt/");
 if (!debPaths.length) fail("DEB installs nothing under /opt");
-for (const entry of debPaths) if (!entry.startsWith("/opt/dusk-bot/")) fail(`DEB installs outside /opt/dusk-bot: ${entry}`);
+for (const entry of debPaths) if (!entry.startsWith("/opt/tako/")) fail(`DEB installs outside /opt/tako: ${entry}`);
 if (debPaths.some((entry) => /\s/.test(entry.split("/")[2] ?? ""))) fail("the DEB install folder has a space in it");
 
-const extracted = mkdtempSync(path.join(tmpdir(), "dusk-deb-verify-"));
+const extracted = mkdtempSync(path.join(tmpdir(), "tako-deb-verify-"));
 try {
   execFileSync("dpkg-deb", ["--extract", deb, extracted]);
-  const debAppRoot = path.join(extracted, "opt", "dusk-bot");
+  const debAppRoot = path.join(extracted, "opt", "tako");
   requireDirectoryMode(debAppRoot, 0o755);
   const debResources = path.join(debAppRoot, "resources");
   requireDirectoryMode(debResources, 0o755);
@@ -187,7 +187,7 @@ try {
     "usr",
     "share",
     "applications",
-    "bot.dusk.app.desktop",
+    "io.github.hoangvu12.tako.desktop",
   );
   const scalableIcon = path.join(
     extracted,
@@ -197,16 +197,16 @@ try {
     "hicolor",
     "scalable",
     "apps",
-    "duskbot.svg",
+    "tako.svg",
   );
   requireFile(desktopFile);
   requireFile(scalableIcon);
   const desktop = readFileSync(desktopFile, "utf8");
   for (const expected of [
     "Name=Tako",
-    "Exec=/opt/dusk-bot/duskbot %U",
-    "Icon=duskbot",
-    "StartupWMClass=bot.dusk.app",
+    "Exec=/opt/tako/tako %U",
+    "Icon=tako",
+    "StartupWMClass=io.github.hoangvu12.tako",
     "Categories=Utility;",
   ]) {
     if (!desktop.includes(expected)) fail(`desktop entry is missing ${JSON.stringify(expected)}`);
@@ -216,7 +216,7 @@ try {
   rmSync(extracted, { recursive: true, force: true });
 }
 
-const appImageExtracted = mkdtempSync(path.join(tmpdir(), "dusk-appimage-verify-"));
+const appImageExtracted = mkdtempSync(path.join(tmpdir(), "tako-appimage-verify-"));
 try {
   const offset = execFileSync(appImage, ["--appimage-offset"], {
     encoding: "utf8",

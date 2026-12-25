@@ -14,7 +14,7 @@ export const mask = (value: string) => (REDACTION_MARKER.test(value) ? value : `
 // credentials match.
 
 const KEY_SHAPES: Array<[RegExp, string]> = [
-  [/\bom[dg]_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "DUSK_DEVICE_KEY"],
+  [/\bom[dg]_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "TAKO_DEVICE_KEY"],
   [/\bsk-ant-[A-Za-z0-9_-]{12,}/g, "ANTHROPIC_API_KEY"],
   [/\bsk-or-[A-Za-z0-9_-]{13,}/g, "OPENROUTER_API_KEY"],
   [/\bsk-(?!ant-|or-)(?:proj-|live-|test-)?[A-Za-z0-9_-]{16,}/g, "OPENAI_API_KEY"],
@@ -37,9 +37,9 @@ const KEY_SHAPES: Array<[RegExp, string]> = [
   [/\bwhsec_[A-Za-z0-9_-]{20,}/g, "WEBHOOK_SECRET"],
   [/\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "SENDGRID_API_KEY"],
   [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "ACCESS_TOKEN"],
-  [/\bdusk_sess_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "DUSK_SESSION"],
-  [/\bdusk_tick_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])/g, "DUSK_TICKET"],
-  [/\bdusk_pair_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "DUSK_PAIRING_KEY"],
+  [/\btako_sess_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "TAKO_SESSION"],
+  [/\btako_tick_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])/g, "TAKO_TICKET"],
+  [/\btako_pair_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "TAKO_PAIRING_KEY"],
 ];
 const KEY_PREFIX_TESTS = KEY_SHAPES.map(([re]) => new RegExp(re.source));
 const PRIVATE_KEY_BLOCK = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
@@ -89,7 +89,7 @@ const SECRET_FLAG = /(--(?:token|password|passwd|api-key|apikey|secret|access-ke
 /** `scheme://user:secret@host`, the password in a URL's userinfo. */
 const URL_USERINFO = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"]+:)([^\s/@'"«»]+)(@)/gi;
 /** A pairing link's `m` payload is the workspace grant in base64 and its `c` is the typed code: the address may stay. */
-const PAIR_LINK = /\bduskbot:\/\/pair\?[^\s'"<>]*/gi;
+const PAIR_LINK = /\btako:\/\/pair\?[^\s'"<>]*/gi;
 const PAIR_LINK_VALUE = /([?&#](?:m|c)=)([A-Za-z0-9_-]{4,})/gi;
 
 // A saved website password has no shape: it is known by value. The server

@@ -13,7 +13,7 @@ export interface PeerLine {
 
 /** The one note, `[From @X (bot) · message | assignment · …]`, and the openings rows stored before it carry. */
 const PROVENANCE_NOTE =
-  /^\[(?:From @([^·\]]+?) \(bot\) · (message|assignment|consultation)(?: [^·\]]*)? · |(Message from|Delegated by|Thread opened by) @([^,\]]+), another bot in this dusk bot workspace)[^\]]*\]\s*/i;
+  /^\[(?:From @([^·\]]+?) \(bot\) · (message|assignment|consultation)(?: [^·\]]*)? · |(Message from|Delegated by|Thread opened by) @([^,\]]+), another bot in this Tako workspace)[^\]]*\]\s*/i;
 
 const OLD_REQUEST_HEADING = /(?:^|\n\n)Brief from @[^\n]*:\n/;
 

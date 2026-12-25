@@ -4,13 +4,13 @@ import { AnimatePresence } from "motion/react";
 import { useEffect, useId, useRef, useState, type FocusEvent as ReactFocusEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS, type TakoBodyId, type TakoLookId } from "../../../../packages/shared/tako-looks";
 import { takeImportName } from "../../../../packages/shared/import-name";
-import { MAUS_COLOR_LABEL, PICKER_COLORS, colorSwatch, type MausColor } from "@/lib/mascot";
+import { TAKO_COLOR_LABEL, PICKER_COLORS, colorSwatch, type TakoColor } from "@/lib/mascot";
 import { useStore } from "@/state/store";
 import { prefetchBotDefaults } from "@/lib/bot-defaults-prefetch";
 import { CREATE_BOT_EVENT, openCreateBot, takeCreateBotSection } from "@/lib/create-bot-request";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import { MausAvatar, type MausAvatarHandle } from "./Avatar";
+import { TakoAvatar, type TakoAvatarHandle } from "./Avatar";
 import { focusComposerWhenShown } from "./AskCard";
 import { Icon } from "./Icon";
 import { hoverGaze } from "./mascot-engine";
@@ -46,11 +46,11 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
 
   const [lookId, setLookId] = useState<TakoLookId>(() => pick(TAKO_LOOK_IDS));
   const [bodyId, setBodyId] = useState<TakoBodyId>(() => pick(TAKO_BODY_IDS));
-  const [color, setColor] = useState<MausColor>(() => pick(PICKER_COLORS));
+  const [color, setColor] = useState<TakoColor>(() => pick(PICKER_COLORS));
   const [device, setDevice] = useState<string>();
   const dialog = useRef<HTMLDivElement>(null);
   const played = useDialogMotion();
-  const mascot = useRef<MausAvatarHandle>(null);
+  const mascot = useRef<TakoAvatarHandle>(null);
   const preview = useRef<HTMLSpanElement>(null);
   const [gaze, setGaze] = useState<{ x: number; y: number }>(FACING);
   const titleId = useId();
@@ -83,7 +83,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
   const rest = () => setGaze(FACING);
   const pickLook = (id: TakoLookId) => { if (id !== lookId) { setLookId(id); mascot.current?.react?.("hop"); } };
   const pickBody = (id: TakoBodyId) => { if (id !== bodyId) { setBodyId(id); mascot.current?.react?.("hop"); } };
-  const pickColor = (next: MausColor) => { if (next !== color) { setColor(next); mascot.current?.react?.("wiggle"); } };
+  const pickColor = (next: TakoColor) => { if (next !== color) { setColor(next); mascot.current?.react?.("wiggle"); } };
   const rename = (next: string) => {
     if (!name.trim() && next.trim()) mascot.current?.react?.("greet");
     setName(next);
@@ -148,7 +148,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
           <div className="settings-scroll">
             <div className={cn("settings-pane", SIMPLE_BUTTONS)} style={{ gap: 20, paddingBottom: 12 }}>
               <span ref={preview} className="flex self-center pt-9" data-create-bot-preview>
-                <MausAvatar ref={mascot} look={lookId} body={bodyId} color={color} size={88} gaze={gaze} />
+                <TakoAvatar ref={mascot} look={lookId} body={bodyId} color={color} size={88} gaze={gaze} />
               </span>
               <div className={SIMPLE_CARD}>
                 <input
@@ -171,7 +171,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
                       <button
                         key={swatch}
                         type="button"
-                        aria-label={t("botPanel.avatar.colorNamed", { color: t(MAUS_COLOR_LABEL[swatch]) })}
+                        aria-label={t("botPanel.avatar.colorNamed", { color: t(TAKO_COLOR_LABEL[swatch]) })}
                         aria-pressed={swatch === color}
                         onClick={() => pickColor(swatch)}
                         {...watch}

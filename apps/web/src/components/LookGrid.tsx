@@ -4,8 +4,8 @@ import type { MascotFaceColor } from "../../../../packages/shared/bot-avatar";
 import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { cn } from "@/lib/cn";
-import type { MausColor } from "@/lib/mascot";
-import { MausAvatar } from "./Avatar";
+import type { TakoColor } from "@/lib/mascot";
+import { TakoAvatar } from "./Avatar";
 
 const TILE = 44;
 const MARK = 28;
@@ -18,7 +18,7 @@ const PICKED_CLASS = "bg-raised shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-
 export const lookName = (id: TakoLookId) => upperFirst(id.replace(/-/g, " "));
 
 export function LookGrid({ color, faceColor, selected, disabled, onPick, onPointerEnter, onFocus, onPointerLeave, onBlur }: {
-  color: MausColor;
+  color: TakoColor;
   faceColor?: MascotFaceColor | null;
   selected: TakoLookId | null;
   disabled?: boolean;
@@ -56,7 +56,7 @@ export function LookGrid({ color, faceColor, selected, disabled, onPick, onPoint
                 style={{ maxWidth: TILE, height: TILE }}
               >
                 <span className="absolute left-1/2 -translate-x-1/2" style={{ top: ROOM_ABOVE }}>
-                  <MausAvatar look={id} color={color} faceColor={faceColor} size={MARK} animated={false} trackPointer={false} />
+                  <TakoAvatar look={id} color={color} faceColor={faceColor} size={MARK} animated={false} trackPointer={false} />
                 </span>
               </button>
             ))}
@@ -68,7 +68,7 @@ export function LookGrid({ color, faceColor, selected, disabled, onPick, onPoint
 }
 
 export function BodyGrid({ color, faceColor, selected, disabled, onPick, onPointerEnter, onFocus, onPointerLeave, onBlur }: {
-  color: MausColor;
+  color: TakoColor;
   faceColor?: MascotFaceColor | null;
   selected: TakoBodyId | null;
   disabled?: boolean;
@@ -101,7 +101,7 @@ export function BodyGrid({ color, faceColor, selected, disabled, onPick, onPoint
           style={{ maxWidth: BODY_TILE, height: BODY_TILE }}
         >
           <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2">
-            <MausAvatar body={id} color={color} faceColor={faceColor} size={BODY_MARK} animated={false} trackPointer={false} />
+            <TakoAvatar body={id} color={color} faceColor={faceColor} size={BODY_MARK} animated={false} trackPointer={false} />
           </span>
         </button>
       ))}

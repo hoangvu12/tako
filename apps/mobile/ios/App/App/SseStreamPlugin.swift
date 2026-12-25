@@ -1,7 +1,7 @@
 import Capacitor
 import Foundation
 
-/// Native HTTP streaming client for iOS (`DuskStream`), matching Android's `SseStreamPlugin.java`.
+/// Native HTTP streaming client for iOS (`TakoStream`), matching Android's `SseStreamPlugin.java`.
 ///
 /// WKWebView `fetch` (`CapacitorWebFetch`) attaches the page's `Origin` header, which triggers CORS
 /// preflights and fails against companions whenever the app loads from a dev server URL instead of
@@ -10,7 +10,7 @@ import Foundation
 @objc(SseStreamPlugin)
 public class SseStreamPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SseStreamPlugin"
-    public let jsName = "DuskStream"
+    public let jsName = "TakoStream"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "close", returnType: CAPPluginReturnPromise),
@@ -139,7 +139,7 @@ public class SseStreamPlugin: CAPPlugin, CAPBridgedPlugin {
     private let queue: OperationQueue = {
         let q = OperationQueue()
         q.maxConcurrentOperationCount = 1
-        q.name = "bot.dusk.mobile.sse-stream"
+        q.name = "io.github.hoangvu12.tako.mobile.sse-stream"
         return q
     }()
     private let delegate = SessionDelegate()

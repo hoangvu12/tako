@@ -76,7 +76,7 @@ export async function enterRenewal(source: RenewalSource | null, clock: RenewalC
   const now = clock.now ?? Date.now;
   if (!source || !source.due(now())) return NONE;
   const sleep = clock.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref?.()));
-  const dir = clock.lockDir ?? join(tmpdir(), "dusk-login-renewal");
+  const dir = clock.lockDir ?? join(tmpdir(), "tako-login-renewal");
   const path = lockPath(source.key, dir);
   try { mkdirSync(dir, { recursive: true, mode: 0o700 }); } catch { return NONE; }
   const end = now() + (clock.waitMs ?? RENEWAL_WAIT_MS);

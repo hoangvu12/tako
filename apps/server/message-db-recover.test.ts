@@ -8,7 +8,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) removeTempDir(dir); vi.restoreAllMocks(); });
-const scratch = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-msgdb-")); dirs.push(dir); return dir; };
+const scratch = () => { const dir = mkdtempSync(join(tmpdir(), "tako-msgdb-")); dirs.push(dir); return dir; };
 const schema = (db: DatabaseSync) => closedOnThrow(db, (db) => { db.exec("CREATE TABLE IF NOT EXISTS messages (thread_id TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (thread_id, id))"); return db; });
 
 it("moves a file that is not a database aside, keeps it, and opens a fresh one instead of throwing", () => {

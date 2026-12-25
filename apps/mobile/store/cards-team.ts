@@ -2,10 +2,10 @@ import {
   BOOKED, BOOKING_AT_EIGHT, BOOKING_FORM, BOOKING_PICKED, BOOKING_SENT, FROM_THE_RESTAURANT, MENU_BY_EMAIL, PLACE, PLACE_DATA, PREFERENCES,
   RUNS_BY_ENGINE, RUNS_THIS_WEEK, uiCardRow,
 } from "../../../scripts/testing/chat-gallery/ui-card-samples.ts";
-import { UI_DUSK_CATALOG } from "../../../packages/shared/ui-card-functions.ts";
+import { UI_TAKO_CATALOG } from "../../../packages/shared/ui-card-functions.ts";
 
 const card = (...args: Parameters<typeof uiCardRow>) => ({ kind: "ui", ...uiCardRow(...args) });
-const dusk = { catalogId: UI_DUSK_CATALOG };
+const tako = { catalogId: UI_TAKO_CATALOG };
 
 export const CARD_BOTS = [
   {
@@ -29,12 +29,12 @@ export const CARD_BOTS = [
     chat: [
       ["me", "Can you book us a table at Osteria Lume on Friday? Two of us, around half seven.", 40],
       ["Pip", "Sure. I picked 19:30, change anything you like and tap Book table.", 39],
-      ["Pip", "", 39, card(BOOKING_FORM, { version: 1 }, { ...dusk, dataModel: BOOKING_PICKED })],
+      ["Pip", "", 39, card(BOOKING_FORM, { version: 1 }, { ...tako, dataModel: BOOKING_PICKED })],
       ["me", "Also remember how we like to eat out.", 30],
       ["Pip", "Tell me here and I will keep it for next time.", 29],
       ["Pip", "", 29, card(PREFERENCES, { version: 1 }, { dataModel: { likes: { seating: ["out"], budget: 45, extras: ["cake"], course: ["soup"] } } })],
       ["Pip", "Booked. Osteria Lume has you down for Friday at 19:30.", 10],
-      ["Pip", "", 10, card(BOOKED, { version: 2, done: true }, { ...dusk, dataModel: BOOKING_SENT })],
+      ["Pip", "", 10, card(BOOKED, { version: 2, done: true }, { ...tako, dataModel: BOOKING_SENT })],
     ],
   },
   {
@@ -42,10 +42,10 @@ export const CARD_BOTS = [
     chat: [
       ["me", "Tell me about Osteria Lume before I book.", 50],
       ["Echo", "Here it is. The menu is in its own tab, and you can flip through the rooms.", 49],
-      ["Echo", "", 49, card(PLACE, { version: 1 }, { ...dusk, dataModel: PLACE_DATA })],
+      ["Echo", "", 49, card(PLACE, { version: 1 }, { ...tako, dataModel: PLACE_DATA })],
       ["me", "Did everyone confirm for Friday?", 20],
       ["Echo", "Three of four so far. The restaurant also sent a voice note and a short room tour.", 19],
-      ["Echo", "", 19, card(FROM_THE_RESTAURANT, { version: 1 }, dusk)],
+      ["Echo", "", 19, card(FROM_THE_RESTAURANT, { version: 1 }, tako)],
     ],
   },
   {
@@ -53,7 +53,7 @@ export const CARD_BOTS = [
     chat: [
       ["me", "How much have my bots used this month?", 60],
       ["Quill", "Here is the week so far and where you stand on the monthly limit. Tap an engine to narrow it down.", 59],
-      ["Quill", "", 59, card(RUNS_BY_ENGINE, { version: 1 }, { ...dusk, dataModel: RUNS_THIS_WEEK })],
+      ["Quill", "", 59, card(RUNS_BY_ENGINE, { version: 1 }, { ...tako, dataModel: RUNS_THIS_WEEK })],
       ["me", "Can Osteria Lume send me their menu?", 20],
       ["Quill", "They can email it. Put in your address and tap Send the menu.", 19],
       ["Quill", "", 19, card(MENU_BY_EMAIL, { version: 1 }, { dataModel: { email: "ana@example" } })],

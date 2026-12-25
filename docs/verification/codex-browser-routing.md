@@ -1,6 +1,6 @@
 # Codex browser routing
 
-Codex bot processes use dusk bot's selected browser/desktop bridge. Process-local overrides disable the bundled desktop-only browser/computer plugins; they do not uninstall plugins, change the user's Codex configuration, or disable native web search.
+Codex bot processes use Tako's selected browser/desktop bridge. Process-local overrides disable the bundled desktop-only browser/computer plugins; they do not uninstall plugins, change the user's Codex configuration, or disable native web search.
 
 ## Regression checks
 
@@ -15,12 +15,12 @@ Check navigation errors stay errors, failed navigation is not replayed, and succ
 
 These checks spend real model quota. Each script launches a temporary server and bot; never point it at a live workspace. Provide absolute paths through these environment variables:
 
-- `DUSK_VERIFY_CODEX_CLI`: installed Codex executable.
-- `DUSK_VERIFY_CODEX_AUTH`: existing Codex sign-in file. Copied into the temporary fixture only, removed on cleanup, never included in the report.
-- `DUSK_VERIFY_OUTPUT`: local evidence directory; do not commit raw transcripts or screenshots containing private data.
-- `DUSK_VERIFY_MODELS`: optional comma-separated models (default `gpt-5.6-luna`).
+- `TAKO_VERIFY_CODEX_CLI`: installed Codex executable.
+- `TAKO_VERIFY_CODEX_AUTH`: existing Codex sign-in file. Copied into the temporary fixture only, removed on cleanup, never included in the report.
+- `TAKO_VERIFY_OUTPUT`: local evidence directory; do not commit raw transcripts or screenshots containing private data.
+- `TAKO_VERIFY_MODELS`: optional comma-separated models (default `gpt-5.6-luna`).
 
-For browser acceptance, also set `DUSK_VERIFY_BROWSER_BINARY` to the installed pinned agent-browser executable and `DUSK_VERIFY_BROWSER_CHROME` to Chrome. Run:
+For browser acceptance, also set `TAKO_VERIFY_BROWSER_BINARY` to the installed pinned agent-browser executable and `TAKO_VERIFY_BROWSER_CHROME` to Chrome. Run:
 
 ```sh
 node --experimental-strip-types scripts/verify-codex-browser-acceptance.ts

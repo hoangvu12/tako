@@ -10,7 +10,7 @@ describe("the $BROWSER a sign-in CLI is given, which records its link and opens 
   it("on Windows too: a batch file, so Claude Code's own localhost tab is not opened next to the app's", () => {
     const recorder = browserRecorder("win32");
     try {
-      expect(recorder.env.BROWSER).toMatch(/dusk-signin-[^\\/]+[\\/]open\.cmd$/);
+      expect(recorder.env.BROWSER).toMatch(/tako-signin-[^\\/]+[\\/]open\.cmd$/);
       const script = readFileSync(recorder.env.BROWSER, "utf8");
       expect(script.split("\r\n")).toEqual([
         "@echo off",

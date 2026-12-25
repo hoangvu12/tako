@@ -32,7 +32,7 @@ export interface ShortcutsBridge {
 const ID = /^[\w:.-]{1,200}$/;
 const SHARE_IMAGES = 4;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
-const HELD_KEY = "dusk.mobile.shortcut.held";
+const HELD_KEY = "tako.mobile.shortcut.held";
 
 function shareAction(raw: Record<string, unknown>): ShortcutAction | null {
   const { place, botId, text, images } = raw;

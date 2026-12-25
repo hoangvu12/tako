@@ -2,7 +2,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/../../.."
-name=dusk-test-mail
+name=tako-test-mail
 certificate=$(mktemp)
 trap 'docker rm -f "$name" > /dev/null 2>&1; rm -f "$certificate"' EXIT
 
@@ -15,7 +15,7 @@ for _ in $(seq 30); do
 done
 if [ -z "${ready:-}" ]; then docker logs "$name"; exit 1; fi
 
-DUSK_EMAIL_REAL_TEST=1 DUSK_VITEST_E2E=all NODE_EXTRA_CA_CERTS=$certificate \
+TAKO_EMAIL_REAL_TEST=1 TAKO_VITEST_E2E=all NODE_EXTRA_CA_CERTS=$certificate \
   pnpm exec vp test run apps/server/email/real-server.test.ts apps/server/email-connector.e2e.test.ts || {
     status=$?
     docker logs "$name"

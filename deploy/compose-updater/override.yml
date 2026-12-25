@@ -1,4 +1,4 @@
 services:
-  dusk:
+  tako:
     volumes:
-      - ./.dusk-updater/socket:/run/dusk-compose-updater:ro
+      - ./.tako-updater/socket:/run/tako-compose-updater:ro

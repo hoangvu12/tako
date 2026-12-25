@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { DevicesView } from "../../packages/shared/device-link.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const SOUL = "Sign every reply as the gardener of Desk D.";
@@ -21,7 +21,7 @@ const turn = (server: LinkedServer, key: string) => turns(server).find((one) => 
 const started = (server: LinkedServer, key: string, title: string) => (turn(server, key)?.evidence.find((entry) => entry.step?.tool === "start_thread" && entry.step.arguments?.title === title)?.response?.result?.content ?? [])
   .map((part) => part.text).join("\n");
 const lines = async (server: LinkedServer, threadId: string): Promise<Array<{ role: string; text?: string }>> =>
-  ((await runControlDusk(["messages", "--bot", bot.id, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: Array<{ role: string; text?: string }> }).messages;
+  ((await runControlTako(["messages", "--bot", bot.id, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: Array<{ role: string; text?: string }> }).messages;
 const open = (title: string, device: string) => ({ tool: "start_thread", arguments: { title, message: `Research ${title}.`, device } });
 const back = { key: "back", match: ["finished [thread id:"], repeat: true, reply: "Read a thread's result." };
 const plan = (server: LinkedServer, script: unknown[]) => writeFileSync(server.planPath, JSON.stringify({ [bot.id]: { script } }));
@@ -47,7 +47,7 @@ describe("a thread on another Device that starts a thread on a third", () => {
     plan(desktopD, [{ key: "hop-a", match: ["HOPS"], steps: [open("Hop B", "server-a")], reply: "Started Hop B." }, back]);
     plan(serverA, [{ key: "hop-b", match: ["Research Hop B"], steps: [open("Hop C", "laptop-c")], reply: "Started Hop C." }, back]);
     plan(laptopC, [{ key: "hop-c", match: ["Research Hop C"], reply: "Hop C done." }]);
-    await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "HOPS: research this two Devices away", "--url", desktopD.url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "HOPS: research this two Devices away", "--url", desktopD.url]);
 
     await expect.poll(() => started(serverA, "hop-b", "Hop C"), { timeout: 60_000 }).toMatch(/^Started thread #Hop C on laptop-c /);
     await expect.poll(() => turn(laptopC, "hop-c"), { timeout: 60_000 }).toBeDefined();
@@ -60,7 +60,7 @@ describe("a thread on another Device that starts a thread on a third", () => {
     await expect.poll(async () => (await lines(serverA, hopB)).some((line) => line.role === "user" && line.text === `#Hop C on laptop-c finished [thread id: ${hopC}]:\n\nHop C done.`), { timeout: 60_000 }).toBe(true);
     await expect.poll(() => turns(serverA).some((one) => one.planKey === "back" && one.threadId === hopB), { timeout: 60_000 }).toBe(true);
     await expect.poll(async () => (await lines(desktopD, bot.threadId)).some((line) => line.role === "user" && line.text === `#Hop B on server-a finished [thread id: ${hopB}]:\n\nRead a thread's result.`), { timeout: 60_000 }).toBe(true);
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
     expect([...turns(desktopD), ...turns(serverA), ...turns(laptopC)].some((one) => one.unplanned)).toBe(false);
   }, 240_000);
 
@@ -70,7 +70,7 @@ describe("a thread on another Device that starts a thread on a third", () => {
       { key: "hop-d", match: ["Research Hop D"], reply: "Hop D done." }, back,
     ]);
     plan(serverA, [{ key: "hop-b2", match: ["Research Hop B2"], steps: [open("Hop D", "desktop-d")], reply: "Started Hop D." }, back]);
-    await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "HOP BACK: research this here, by way of Server A", "--url", desktopD.url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "HOP BACK: research this here, by way of Server A", "--url", desktopD.url]);
 
     await expect.poll(() => started(serverA, "hop-b2", "Hop D"), { timeout: 60_000 }).toMatch(/^Started thread #Hop D on desktop-d /);
     const hopB2 = turn(serverA, "hop-b2")!.threadId!;
@@ -81,7 +81,7 @@ describe("a thread on another Device that starts a thread on a third", () => {
     expect(ran.system).toContain(SOUL);
     expect(ran.system).not.toContain("This thread runs on this device for you");
 
-    const own = ((await (await fetch(`${desktopD.url}/api/bots?messages=0`, { headers: { "x-dusk-own-only": "1" } })).json()) as { bots: Array<{ id: string; tasks: Array<{ threadId: string; hostedOn?: string; parent?: { threadId: string } }> }> })
+    const own = ((await (await fetch(`${desktopD.url}/api/bots?messages=0`, { headers: { "x-tako-own-only": "1" } })).json()) as { bots: Array<{ id: string; tasks: Array<{ threadId: string; hostedOn?: string; parent?: { threadId: string } }> }> })
       .bots.find((one) => one.id === bot.id)!.tasks.find((task) => task.threadId === hopD);
     expect(own).toMatchObject({ parent: { threadId: hopB2 } });
     expect(own?.hostedOn).toBeUndefined();
@@ -91,7 +91,7 @@ describe("a thread on another Device that starts a thread on a third", () => {
     await expect.poll(async () => (await lines(serverA, hopB2)).some((line) => line.role === "user" && line.text === `#Hop D on desktop-d finished [thread id: ${hopD}]:\n\nHop D done.`), { timeout: 60_000 }).toBe(true);
     await expect.poll(() => turns(serverA).some((one) => one.planKey === "back" && one.threadId === hopB2), { timeout: 60_000 }).toBe(true);
     await expect.poll(async () => (await lines(desktopD, bot.threadId)).some((line) => line.text?.startsWith("#Hop B2 on server-a finished")), { timeout: 60_000 }).toBe(true);
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
     expect((await lines(desktopD, bot.threadId)).filter((line) => line.text?.includes("Hop D done."))).toEqual([]);
     expect([...turns(desktopD), ...turns(serverA)].some((one) => one.unplanned)).toBe(false);
   }, 240_000);

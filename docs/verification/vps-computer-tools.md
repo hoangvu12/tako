@@ -38,9 +38,9 @@ The desktop's Chromium opens when the browser tools or `fill_login` need it, and
 ```sh
 pnpm exec vp test run apps/server/vps-exec.test.ts apps/server/computers/virtual apps/server/vps-routing.test.ts
 pnpm exec vp test run apps/server/host/desktop-login.test.ts apps/server/host/fill-login-turn.test.ts apps/server/host/secret-cards.test.ts apps/server/bot-logins.test.ts
-DUSK_CDP_E2E=1 pnpm exec vp test run apps/server/box-login-page.e2e.test.ts   # a real Chromium behind a DevTools port, as on the desktop
+TAKO_CDP_E2E=1 pnpm exec vp test run apps/server/box-login-page.e2e.test.ts   # a real Chromium behind a DevTools port, as on the desktop
 ```
 
 On a live VPS, the same argv `vpsExecArgs` builds can be run by hand against a bot's container
-(`docker exec -u cua -w /home/cua/workspace ... sh -c '<wrapper>' dusk-exec 60 'ls -l' MARK:`); it prints the output and
+(`docker exec -u cua -w /home/cua/workspace ... sh -c '<wrapper>' tako-exec 60 'ls -l' MARK:`); it prints the output and
 `MARK:<exit code>` on stderr.

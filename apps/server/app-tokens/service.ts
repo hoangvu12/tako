@@ -1,5 +1,5 @@
 // Token apps end to end: check a pasted token live, keep it sealed, and add the app as an MCP server bots already know
-// how to use (the vendor's own, or dusk bot's api_request endpoint); sign-ins to dusk bot's own OAuth apps.
+// how to use (the vendor's own, or Tako's api_request endpoint); sign-ins to Tako's own OAuth apps.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -280,7 +280,7 @@ export function createTokenApps(deps: TokenAppsDeps) {
     return PASS;
   };
 
-  /** dusk bot's own MCP endpoint for an api app. Security: loopback only, and the entry's own 256-bit bearer. */
+  /** Tako's own MCP endpoint for an api app. Security: loopback only, and the entry's own 256-bit bearer. */
   async function mcp(req: IncomingMessage, res: ServerResponse, path: string, method: string, body: () => Promise<unknown>, json: (res: ServerResponse, status: number, body: unknown) => void) {
     const account = store.get(path.slice(APP_TOKENS_MCP_PREFIX.length));
     const presented = /^Bearer ([a-f0-9]{64})$/u.exec(req.headers.authorization ?? "")?.[1];

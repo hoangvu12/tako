@@ -1,11 +1,11 @@
 // Read-only dry run of "bring what you already use" against this computer's real home: what each tool would bring,
-// in counts and kinds only. Writes nothing (dusk bot's data folder is pointed at a throwaway one), uploads nothing,
+// in counts and kinds only. Writes nothing (Tako's data folder is pointed at a throwaway one), uploads nothing,
 // prints no names, text or values. Run: node --experimental-strip-types scripts/import-dry-run.ts
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-process.env.DUSK_DATA_DIR = mkdtempSync(join(tmpdir(), "dusk-dry-run-"));
+process.env.TAKO_DATA_DIR = mkdtempSync(join(tmpdir(), "tako-dry-run-"));
 const { lookForBots } = await import("../apps/server/bot-move-local.ts");
 const { detectSetup, findSkills, thisMachine } = await import("../apps/server/setup-import.ts");
 const { grokMovePlan } = await import("../packages/shared/grok-import.ts");

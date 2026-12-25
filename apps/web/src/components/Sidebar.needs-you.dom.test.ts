@@ -29,7 +29,7 @@ const bot = (id: string, section: string | undefined, minutesAgo: number, extra:
 });
 
 const fleet = (): Bot[] => [
-  bot("dusk", undefined, 1, { chiefOfStaff: true }, { unread: true }),
+  bot("tako", undefined, 1, { chiefOfStaff: true }, { unread: true }),
   bot("pinny", undefined, 1, { pinned: true }, { unread: true }),
   bot("scout", "Home", 90),
   bot("archivist", "Home", 80),
@@ -117,7 +117,7 @@ describe("Needs you in the sidebar", () => {
   });
 
   it("a bot whose turn fails moves to Needs you with today's failed-turn line, and opening its chat puts it back", () => {
-    storage.set("duskbot.sidebarNeedsYou", "off");
+    storage.set("tako.sidebarNeedsYou", "off");
     change((bots) => bots.map((each) => each.id === "archivist"
       ? { ...each, messages: [...each.messages, { id: "fail", role: "bot", kind: "activity", tool: failedTurnTool("codex exited with code 137"), at: NOW - 5 * MINUTE }] }
       : each));
@@ -125,7 +125,7 @@ describe("Needs you in the sidebar", () => {
     const todaysLine = row("archivist").getAttribute("aria-description");
     expect(todaysLine).toBeTruthy();
 
-    storage.delete("duskbot.sidebarNeedsYou");
+    storage.delete("tako.sidebarNeedsYou");
     draw();
     expect(ids(needsYou())).toEqual(["archivist"]);
     expect(row("archivist").getAttribute("aria-description")).toBe(todaysLine);
@@ -225,7 +225,7 @@ describe("Needs you in the sidebar", () => {
     expect(ids(needsYou())).toEqual(["solo"]);
     expect(group("Side")).toBeNull();
     expect(document.querySelector("[data-sidebar-tiles] [data-sidebar-bot-row=pinny]")).not.toBeNull();
-    expect(ids(needsYou())).not.toContain("dusk");
+    expect(ids(needsYou())).not.toContain("tako");
 
     change(patchTask("solo", { activity: "idle" }));
     expect(ids(group("Side"))).toEqual(["solo"]);
@@ -287,7 +287,7 @@ describe("Bot order", () => {
   });
 
   it("stays Recent activity for a person who picked it", () => {
-    storage.set("duskbot.sidebarBotOrder", "recent");
+    storage.set("tako.sidebarBotOrder", "recent");
     mount();
     expect(shown()).toBe("Recent activity");
   });

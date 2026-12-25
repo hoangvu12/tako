@@ -54,7 +54,7 @@ export async function loadLatestFeed(fetchImpl: typeof fetch = (...args) => fetc
   }
 }
 
-const seenKey = (surface: string) => `dusk-whats-new:${surface}` as const;
+const seenKey = (surface: string) => `tako-whats-new:${surface}` as const;
 
 /**
  * The version this surface ran before, when this launch is the first of a newer one; null otherwise (a first install
@@ -113,10 +113,10 @@ export function crossesMilestone(from: string, to: string): boolean {
 
 export interface PendingUpdate { from: string | null; to: string }
 
-const pendingKey = (surface: string) => `dusk-whats-new:pending:${surface}` as const;
-const toldKey = (surface: string) => `dusk-whats-new:told:${surface}` as const;
-const digestKey = (surface: string) => `dusk-whats-new:digest:${surface}` as const;
-const shownKey = (surface: string) => `dusk-whats-new:shown:${surface}` as const;
+const pendingKey = (surface: string) => `tako-whats-new:pending:${surface}` as const;
+const toldKey = (surface: string) => `tako-whats-new:told:${surface}` as const;
+const digestKey = (surface: string) => `tako-whats-new:digest:${surface}` as const;
+const shownKey = (surface: string) => `tako-whats-new:shown:${surface}` as const;
 
 /** a release told with no notes shown, whose notes are owed once to a surface that never showed any */
 export const OWED_WITHOUT_NOTES = "0.2.37";

@@ -1,5 +1,5 @@
 // A routine's script check (RoutineProbe kind "script"): one command line run without any AI, its output compared
-// with the last run's or, with `post`, posted as the bot's reply. Only dusk bot's base environment reaches it, never its
+// with the last run's or, with `post`, posted as the bot's reply. Only Tako's base environment reaches it, never its
 // keys. Security: under sandbox-exec on macOS and bubblewrap on Linux it writes only to a scratch folder and reads none
 // of the person's keys; it runs bare only where neither exists, and a bwrap the kernel refuses fails the check instead.
 // With `access: "full"` (set only through the person's card) it runs with no fence at all, as the server's user, able
@@ -33,7 +33,7 @@ export function wakeAsked(output: string): boolean | undefined {
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
 /** Under HOME: what a script check may never read. */
-const PRIVATE_READS = [".ssh", ".gnupg", ".aws", ".config/duskbot", ".duskbot", ".netrc", "Library/Keychains", "Library/Cookies"];
+const PRIVATE_READS = [".ssh", ".gnupg", ".aws", ".config/tako", ".tako", ".netrc", "Library/Keychains", "Library/Cookies"];
 const quoted = (path: string) => JSON.stringify(path);
 
 /** The macOS sandbox profile (sandbox-exec, Seatbelt SBPL): everything allowed but writes outside `scratch` and reads
@@ -94,7 +94,7 @@ export function runCheckScript(command: string, options: { env?: NodeJS.ProcessE
   const boxed = seatbelt || bwrap !== null;
   let scratch: string | undefined;
   if (boxed) {
-    scratch = join(tmpdir(), "dusk-script-checks");
+    scratch = join(tmpdir(), "tako-script-checks");
     mkdirSync(scratch, { recursive: true, mode: 0o700 });
     scratch = realpathSync(scratch);
     env.TMPDIR = scratch;

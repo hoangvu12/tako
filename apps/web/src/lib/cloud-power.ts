@@ -6,9 +6,9 @@
 
 /** Background requests (polls nobody asked for just now) carry this header, so the home doesn't count them as someone
  * using it (server/cloud-power.ts `countsAsActivity`). */
-export const BACKGROUND_HEADER = "x-dusk-background";
+export const BACKGROUND_HEADER = "x-tako-background";
 export const BACKGROUND_HEADERS: Record<string, string> = { [BACKGROUND_HEADER]: "1" };
-export const CLOUD_POWER_HEADER = "x-dusk-cloud-power";
+export const CLOUD_POWER_HEADER = "x-tako-cloud-power";
 const WAKE_PATH = "/api/cloud/wake";
 export type PageWakeIntent = "type" | "click";
 /** A page with no touch, key press or return to it for this long is left alone, so its home can sleep. */

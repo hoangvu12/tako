@@ -25,7 +25,7 @@ node --experimental-strip-types scripts/memory-eval/run.ts --repo /path/to/check
   `recall_memory` finds), About me from `/api/config`, and the Vault's address book from `/api/vault/contacts`.
   History facts and lines held for review never load and are never recalled, so "current memory" is About me, the
   shared profile and each bot's live facts.
-- **Gateway** (live and run.ts). `DUSK_EVAL_URL` and `DUSK_EVAL_KEY`, else `MCHAT_BASE_URL` and `MCHAT_API_KEY`
+- **Gateway** (live and run.ts). `TAKO_EVAL_URL` and `TAKO_EVAL_KEY`, else `MCHAT_BASE_URL` and `MCHAT_API_KEY`
   from `~/Desktop/code/mchat/.env`. The key never leaves the eval process and the sandbox's own `config.json`
   (0600), and is never printed.
 - **Corpus** (`corpus.ts`). One invented person, Dana, January to November 2026, with three bots: Scout (personal
@@ -159,7 +159,7 @@ current lines 89 at the start, 93 at the end; About me 1,983 to 2,605 characters
 ### Memory v2
 
 Run on 2026-11-15 on main after the memory v2 commits, with the local embedding model
-(`DUSK_MEMORY_EMBED=1 DUSK_MODEL_DIR=<a folder holding the model>`), the same model and judge as the baseline
+(`TAKO_MEMORY_EMBED=1 TAKO_MODEL_DIR=<a folder holding the model>`), the same model and judge as the baseline
 (`results/v2-offline-c.json`, `results/v2-live-a.json`, `results/v2-live-b.json`; run b adds the change that moves a
 bot's copy of a person fact into About me).
 

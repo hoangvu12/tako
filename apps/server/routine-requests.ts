@@ -180,7 +180,7 @@ function text(value: string, field: string, max: number): string {
 }
 
 function runOn(value: RoutineRequestRunOn | undefined): RoutineRequestRunOn {
-  return value ?? "maus";
+  return value ?? "here";
 }
 
 function wholeMinutes<T extends number | null | undefined>(value: T, field: string, min: number, max: number): T {
@@ -955,7 +955,7 @@ export class RoutineRequestService {
     };
     if (args.from) messageInput.from = args.from;
     const owner = operation.forBot?.botId ?? botId;
-    // A submitted change always applies: dusk bot shows no confirmation card of its own. The grant only names why.
+    // A submitted change always applies: Tako shows no confirmation card of its own. The grant only names why.
     const grant = submitted ? this.autoApply?.(botId, threadId, owner) ?? null : null;
     const automatic = submitted;
     // Check and append stay adjacent and synchronous, so no other proposal can interleave.

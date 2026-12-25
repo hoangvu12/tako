@@ -9,7 +9,7 @@ const MEMORY_PROBE =
   'k() { { sed -n "s/^oom_kill //p" /sys/fs/cgroup/memory.events || sed -n "s/^oom_kill //p" /sys/fs/cgroup/memory/memory.oom_control; } 2>/dev/null | head -n 1; }; ' +
   'l() { cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null | head -n 1; }; ';
 
-/** `sh -c` script for `<script> dusk-exec <seconds> <command> <marker>`: runs the command under `timeout` and ends stderr
+/** `sh -c` script for `<script> tako-exec <seconds> <command> <marker>`: runs the command under `timeout` and ends stderr
  * with `<marker><exit code> <oom kills before> <oom kills after> <memory limit>`, "-" for what the box can't tell. */
 export const EXEC_WRAPPER = MEMORY_PROBE +
   'b=$(k); timeout -k 5 "$1" sh -lc "$2"; code=$?; a=$(k); m=$(l); printf "\\n%s%s %s %s %s\\n" "$3" "$code" "${b:--}" "${a:--}" "${m:--}" >&2';

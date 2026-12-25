@@ -15,7 +15,7 @@ export function storagePrefs(storage: Pick<SavedStorage, "getItem" | "setItem" |
 
 /** The workspace this window talks to, so another server's unsent messages never go to this one. */
 export function desktopOutboxKey(origin = globalThis.location?.origin ?? "") {
-  return `duskbot.outbox.v1:${origin}` as const;
+  return `tako.outbox.v1:${origin}` as const;
 }
 
 /** A message that could not reach the server stays in the chat as sending and goes again, with the same sendId, as soon

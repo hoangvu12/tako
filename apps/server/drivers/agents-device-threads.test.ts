@@ -4,7 +4,7 @@ import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 type Schema = { properties: Record<string, unknown>; required?: string[] };
 
 function startThread(env: Record<string, string>) {
-  const tool = availableTools(catalogProfileFromEnv({ DUSK_COMPUTER_SELECTION: "1", ...env })).find((one) => one.name === "start_thread");
+  const tool = availableTools(catalogProfileFromEnv({ TAKO_COMPUTER_SELECTION: "1", ...env })).find((one) => one.name === "start_thread");
   return tool && { description: tool.description, schema: tool.inputSchema as Schema };
 }
 
@@ -17,7 +17,7 @@ describe("start_thread", () => {
   });
 
   it("takes an optional device when other devices are known", () => {
-    const tool = startThread({ DUSK_DEVICES: "1" })!;
+    const tool = startThread({ TAKO_DEVICES: "1" })!;
     expect(tool.schema.properties).toHaveProperty("device");
     expect(tool.schema.required).not.toContain("device");
     expect(tool.description).toContain("With device, the thread runs on another of your devices instead");

@@ -28,7 +28,7 @@ async function connect(person: string, body: object = {}) {
 
 beforeEach(async () => {
   ahead = 0;
-  dataDir = mkdtempSync(join(tmpdir(), "dusk-app-accounts-"));
+  dataDir = mkdtempSync(join(tmpdir(), "tako-app-accounts-"));
   activepieces = fakeActivepieces();
   device = await appAccountsDevice({ dataDir, activepieces, now });
 });

@@ -16,7 +16,7 @@ import { endCall } from "@/lib/call";
 import { activityPreview } from "@/lib/failed-turn";
 import { configureLiveMedia, resetLiveMedia, startLiveCall } from "@/lib/live-call-media";
 
-const FAILED = { name: "error: this computer isn't a place on your dusk cloud: its bots run in the cloud.", ok: false };
+const FAILED = { name: "error: this computer isn't a place on your Tako cloud: its bots run in the cloud.", ok: false };
 const plainLine = (tool: typeof FAILED) => activityPreview(tool, undefined).replaceAll("'", "&#x27;");
 
 const bot = (overrides: Partial<Bot> = {}): Bot => ({
@@ -162,9 +162,9 @@ describe("BotListItem", () => {
 
   it("previews the last reply as plain text, without its markdown", () => {
     const markup = renderRow(bot({
-      messages: [{ id: "b1", role: "bot", kind: "text", text: "I read **[goatedgrokbotalternative/duskbot](https://github.com/goatedgrokbotalternative/duskbot)**. Run `pnpm install` first.", at: 1 }] as Bot["messages"],
+      messages: [{ id: "b1", role: "bot", kind: "text", text: "I read **[goatedgrokbotalternative/tako](https://github.com/goatedgrokbotalternative/tako)**. Run `pnpm install` first.", at: 1 }] as Bot["messages"],
     }));
-    expect(markup).toContain(">I read goatedgrokbotalternative/duskbot. Run pnpm install first.<");
+    expect(markup).toContain(">I read goatedgrokbotalternative/tako. Run pnpm install first.<");
     expect(markup).not.toContain("**");
     expect(markup).not.toContain("](https://");
   });
@@ -172,7 +172,7 @@ describe("BotListItem", () => {
   it("marks the bot this window is on a Live call with by a green phone badge", () => {
     expect(renderRow(bot())).not.toContain('data-testid="live-call-badge"');
 
-    vi.stubGlobal("window", { duskDesktop: { speechStop: vi.fn(async () => {}) } });
+    vi.stubGlobal("window", { takoDesktop: { speechStop: vi.fn(async () => {}) } });
     configureLiveMedia({ getUserMedia: () => new Promise<MediaStream>(() => {}) });
     void startLiveCall({ botId: "atlas", threadId: "thread-atlas" });
 

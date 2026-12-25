@@ -54,23 +54,23 @@ pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets
 
 ```sh
 pnpm exec vp test run apps/web/src/lib/bot-presets.test.ts apps/web/src/lib/team-import.test.ts apps/web/src/lib/create-configured-bot.test.ts
-DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/presets-ui.e2e.test.ts --silent=false
+TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/presets-ui.e2e.test.ts --silent=false
 ```
 
 The first command covers the Starting role grouping, the draft fields a preset
 fills (never the model, computer, approval or connected apps), the picture,
 the summary lines, creation passing the preset and leaving its skills and
 notes to the server, and the preset file's import preview. The second owns a
-disposable `control-dusk ui` app: **Templates → Import** of a preset file shows "Preset bots
+disposable `control-tako ui` app: **Templates → Import** of a preset file shows "Preset bots
 and skills · no section", and **Add presets** adds it. Screenshots go to
-`.dusk-scratch/verify-evidence/presets-*.png`. CI runs it in the advisory
+`.tako-scratch/verify-evidence/presets-*.png`. CI runs it in the advisory
 renderer smoke job next to the Share team recipe.
 
 ## 2026-09-24: what was actually run
 
 On macOS (arm64) against disposable fixtures only: `pnpm typecheck`,
 `pnpm lint`, `pnpm i18n:check`, every command above (including the
-headless-renderer run with `DUSK_UI_E2E=1`),
+headless-renderer run with `TAKO_UI_E2E=1`),
 `apps/server/team-package-skills.e2e.test.ts`, `apps/server/bot-package.test.ts`,
 `apps/server/index.test.ts`, `apps/server/request-auth.test.ts`,
 `apps/server/new-bot-defaults.test.ts`, `apps/server/new-bot-defaults.e2e.test.ts`,

@@ -19,10 +19,10 @@ vi.mock("react", async original => ({ ...await original<typeof import("react")>(
 }));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: f.dispatch }), api: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/lib/email-gate", () => ({ emailGateDone: () => false }));
-// Who Dusk belongs to: unknown (as before the session answers) unless a test says otherwise.
-vi.mock("@/lib/brand", () => ({ productName: () => "dusk bot" }));
-vi.mock("./mascot-view", () => ({ DuskMark: () => null }));
-vi.mock("./Avatar", async original => ({ ...await original<typeof import("./Avatar")>(), MausAvatar: () => null }));
+// Who Tako belongs to: unknown (as before the session answers) unless a test says otherwise.
+vi.mock("@/lib/brand", () => ({ productName: () => "Tako" }));
+vi.mock("./mascot-view", () => ({ TakoMark: () => null }));
+vi.mock("./Avatar", async original => ({ ...await original<typeof import("./Avatar")>(), TakoAvatar: () => null }));
 vi.mock("@/components/EngineLibrary", () => ({ engineReady: (instance: { snapshot: { state: string; authenticated?: boolean } }) =>
   instance.snapshot.state === "available" && instance.snapshot.authenticated !== false }));
 import { AppNotices } from "./AppNotices";
@@ -60,20 +60,20 @@ function desktopMachine(): Desktop {
 
 function windowOn(origin: string, { click = true } = {}) {
   const page: Page = origin === LOCAL_ORIGIN ? "local" : "server";
-  let duskDesktop: Record<string, unknown> = {};
+  let takoDesktop: Record<string, unknown> = {};
   vm.runInNewContext(PRELOAD, {
-    process: { platform: "darwin", argv: [`--dusk-local-origin=${LOCAL_ORIGIN}`] },
+    process: { platform: "darwin", argv: [`--tako-local-origin=${LOCAL_ORIGIN}`] },
     location: { origin }, navigator: { userActivation: { isActive: click } }, TextEncoder,
-    require: () => ({ webUtils: {}, contextBridge: { exposeInMainWorld: (_name: string, value: Record<string, unknown>) => { duskDesktop = value; } },
+    require: () => ({ webUtils: {}, contextBridge: { exposeInMainWorld: (_name: string, value: Record<string, unknown>) => { takoDesktop = value; } },
       ipcRenderer: { on() {}, removeListener() {}, send() {},
         sendSync: (channel: string) => { const event = { page, returnValue: undefined as unknown }; desk.listeners.get(channel)?.(event); return event.returnValue; },
         invoke: async (channel: string, ...args: unknown[]) => desk.handlers.get(channel)?.({ page }, ...args) } }),
   });
   const fakes: Record<string, unknown> = { openExternal: vi.fn(async () => true), organization: undefined };
-  return { ...duskDesktop, ...Object.fromEntries(Object.entries(fakes).filter(([key]) => key in duskDesktop)) };
+  return { ...takoDesktop, ...Object.fromEntries(Object.entries(fakes).filter(([key]) => key in takoDesktop)) };
 }
 const showWindow = (origin: string, options?: { click?: boolean }) => {
-  vi.stubGlobal("window", { duskDesktop: windowOn(origin, options), addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  vi.stubGlobal("window", { takoDesktop: windowOn(origin, options), addEventListener: vi.fn(), removeEventListener: vi.fn() });
 };
 
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
@@ -120,9 +120,9 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); setLocale("en"); })
 
 describe("a routine on this computer while it sleeps", () => {
   it("gets keeping it awake while plugged in", async () => {
-    returning(); f.state.routines = [{ id: "r", enabled: true, runOn: "maus" }];
+    returning(); f.state.routines = [{ id: "r", enabled: true, runOn: "here" }];
     const keepAwakePluggedIn = vi.fn(async () => {});
-    (window.duskDesktop as Record<string, unknown>).routines = { wakeState: async () => ({ pluggedIn: false, sleptAt: NOW }), keepAwakePluggedIn };
+    (window.takoDesktop as Record<string, unknown>).routines = { wakeState: async () => ({ pluggedIn: false, sleptAt: NOW }), keepAwakePluggedIn };
     const html = await launch();
     expect(html).toContain("Your routines won&#x27;t run while this Mac sleeps");
     press("Keep Mac awake while plugged in");
@@ -130,15 +130,15 @@ describe("a routine on this computer while it sleeps", () => {
   });
 
   it("stays quiet about routines another device runs", async () => {
-    returning(); f.state.routines = [{ id: "r", botId: "away", enabled: true, runOn: "maus" }];
+    returning(); f.state.routines = [{ id: "r", botId: "away", enabled: true, runOn: "here" }];
     f.state.bots = [...f.state.bots, { id: "away", device: { id: "laptop-c", name: "laptop-c" }, deviceOffline: false }];
-    (window.duskDesktop as Record<string, unknown>).routines = { wakeState: async () => ({ pluggedIn: false, sleptAt: NOW }), keepAwakePluggedIn: async () => {} };
+    (window.takoDesktop as Record<string, unknown>).routines = { wakeState: async () => ({ pluggedIn: false, sleptAt: NOW }), keepAwakePluggedIn: async () => {} };
     expect(await launch()).not.toContain("while this Mac sleeps");
   });
 
   it("waits for the first conversation after meeting the Chief to have a reply", async () => {
-    f.state.routines = [{ id: "r", enabled: true, runOn: "maus" }];
-    (window.duskDesktop as Record<string, unknown>).routines = { wakeState: async () => ({ pluggedIn: false, sleptAt: NOW }), keepAwakePluggedIn: vi.fn(async () => {}) };
+    f.state.routines = [{ id: "r", enabled: true, runOn: "here" }];
+    (window.takoDesktop as Record<string, unknown>).routines = { wakeState: async () => ({ pluggedIn: false, sleptAt: NOW }), keepAwakePluggedIn: vi.fn(async () => {}) };
     f.state.config.onboarding.hintsSeen = [MET_CHIEF_HINT];
     f.state.bots = [{ tasks: [{ threadId: "first", usage: { turns: 0 } }] }];
     expect(await launch()).toBe("");

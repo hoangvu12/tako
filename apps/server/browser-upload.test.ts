@@ -10,7 +10,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) removeTempDir(dir); });
 
 function folders() {
-  const base = realpathSync.native(mkdtempSync(join(tmpdir(), "dusk-upload-")));
+  const base = realpathSync.native(mkdtempSync(join(tmpdir(), "tako-upload-")));
   dirs.push(base);
   const attachments = join(base, "attachments"), workspace = join(base, "workspace"), outside = join(base, "outside");
   for (const dir of [attachments, workspace, outside]) mkdirSync(dir);
@@ -94,13 +94,13 @@ describe("the name a page sees", () => {
 
 describe("the files a browser elsewhere is given", () => {
   it("copies every file into one folder, under the person's name or its own", async () => {
-    const root = realpathSync.native(mkdtempSync(join(tmpdir(), "dusk-staged-upload-")));
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), "tako-staged-upload-")));
     const source = join(root, "work", "report.txt"), stored = join(root, "attachments", "a1b2.pdf");
     mkdirSync(dirname(source), { recursive: true });
     mkdirSync(dirname(stored), { recursive: true });
     writeFileSync(source, "report");
     writeFileSync(stored, "pdf");
-    const folder = join(root, "profile", "dusk-uploads");
+    const folder = join(root, "profile", "tako-uploads");
     const linked = await namedUploadPaths([{ file: source, name: null }, { file: stored, name: "Invoice.pdf" }], folder, Date.now(), { everyFile: true });
     expect(linked.every((path) => path.startsWith(folder + sep))).toBe(true);
     expect(linked.map((path) => basename(path))).toEqual(["report.txt", "Invoice.pdf"]);

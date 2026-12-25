@@ -34,8 +34,8 @@ let fetchSpy: ReturnType<typeof vi.spyOn>;
 
 function makePlatform(records: MobileConnectionRecord[], activeId: string) {
   prefs = new Map([
-    ["dusk.mobile.connections.v1", JSON.stringify(records)],
-    ["dusk.mobile.active.v1", activeId],
+    ["tako.mobile.connections.v1", JSON.stringify(records)],
+    ["tako.mobile.active.v1", activeId],
   ]);
   secrets = new Map(records.map((entry) => [entry.sessionRef, `secret-${entry.id}`]));
   platform = {
@@ -63,7 +63,7 @@ async function mountSettings() {
         { value: platform },
         createElement(
           "div",
-          { className: "dusk-mobile" },
+          { className: "tako-mobile" },
           createElement(SettingsSheet, {
             sheet: { kind: "settings" },
             open: true,
@@ -129,7 +129,7 @@ describe("Settings Computers row 3-dots menu", () => {
     await act(async () => { save.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
-    const saved = JSON.parse(prefs.get("dusk.mobile.connections.v1")!) as MobileConnectionRecord[];
+    const saved = JSON.parse(prefs.get("tako.mobile.connections.v1")!) as MobileConnectionRecord[];
     expect(saved[0]!.label).toBe("Karol's MacBook");
     expect(host.querySelector("[data-testid='mobile-place']")?.textContent).toContain("Karol's MacBook");
   });
@@ -152,7 +152,7 @@ describe("Settings Computers row 3-dots menu", () => {
     await act(async () => { confirm.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
-    const saved = JSON.parse(prefs.get("dusk.mobile.connections.v1")!) as MobileConnectionRecord[];
+    const saved = JSON.parse(prefs.get("tako.mobile.connections.v1")!) as MobileConnectionRecord[];
     expect(saved.map((one) => one.id)).toEqual(["mac"]);
     expect([...host.querySelectorAll("[data-testid='mobile-place']")].map((el) => el.textContent)).toEqual(["Studio MacOnline"]);
   });
@@ -207,7 +207,7 @@ describe("Settings Computers row 3-dots menu", () => {
     await act(async () => { confirm.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
-    const saved = JSON.parse(prefs.get("dusk.mobile.connections.v1")!) as MobileConnectionRecord[];
+    const saved = JSON.parse(prefs.get("tako.mobile.connections.v1")!) as MobileConnectionRecord[];
     expect(saved.map((one) => one.id)).toEqual(["mac"]);
   });
 
@@ -246,7 +246,7 @@ describe("Settings Computers row 3-dots menu", () => {
       tone: "danger",
     }));
     expect(host.querySelector("[data-confirm-action]")).toBeNull();
-    const saved = JSON.parse(prefs.get("dusk.mobile.connections.v1")!) as MobileConnectionRecord[];
+    const saved = JSON.parse(prefs.get("tako.mobile.connections.v1")!) as MobileConnectionRecord[];
     expect(saved.map((one) => one.id)).toEqual(["mac"]);
   });
 });

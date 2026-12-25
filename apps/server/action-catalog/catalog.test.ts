@@ -29,8 +29,8 @@ describe("the Action catalog", () => {
   });
 
   it("sends the person to a place in the app by its link and what to press there", () => {
-    expect(describeAction(findAction("login.add")!)).toContain("(the person's to do, in [Settings › Vault](duskbot://settings/add-login), then New item › Add login;");
-    expect(describeAction(findAction("bot.set-outbound")!)).toContain("[the bot › Advanced › Permissions](duskbot://settings/bot-permissions)");
+    expect(describeAction(findAction("login.add")!)).toContain("(the person's to do, in [Settings › Vault](tako://settings/add-login), then New item › Add login;");
+    expect(describeAction(findAction("bot.set-outbound")!)).toContain("[the bot › Advanced › Permissions](tako://settings/bot-permissions)");
     expect(describeAction(findAction("card.respond")!)).toContain("(the person's to do, in Approval card in the chat;");
   });
 

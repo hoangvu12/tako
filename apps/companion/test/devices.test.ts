@@ -27,7 +27,7 @@ describe("DeviceRegistry", () => {
     const registry = new DeviceRegistry();
     const { token, device } = pair(registry);
 
-    expect(token.startsWith("dusk_")).toBe(true);
+    expect(token.startsWith("tako_")).toBe(true);
     expect(registry.authenticate(token)?.id).toBe(device.id);
 
     const raw = readFileSync(join(DATA_DIR, "devices.json"), "utf8");
@@ -93,7 +93,7 @@ describe("DeviceRegistry", () => {
 
     expect(registry.authenticate(undefined)).toBeNull();
     expect(registry.authenticate("")).toBeNull();
-    expect(registry.authenticate("dusk_nope")).toBeNull();
+    expect(registry.authenticate("tako_nope")).toBeNull();
     expect(registry.authenticate(token.slice(0, -1))).toBeNull();
     expect(registry.authenticate(`${token}x`)).toBeNull();
   });
@@ -142,7 +142,7 @@ describe("DeviceRegistry", () => {
     expect(registry.redeem(credential, "iPhone", "different-request-id")).toMatchObject({
       error: expect.stringContaining("no pairing"),
     });
-    expect(registry.redeem("dusk_pair_wrong", "iPhone", requestId)).toMatchObject({
+    expect(registry.redeem("tako_pair_wrong", "iPhone", requestId)).toMatchObject({
       error: expect.stringContaining("no pairing"),
     });
   });
@@ -214,7 +214,7 @@ describe("DeviceRegistry", () => {
     const registry = new DeviceRegistry();
     const { code, token } = registry.openPairing();
 
-    expect(token).toMatch(/^dusk_pair_[A-Za-z0-9_-]{43}$/);
+    expect(token).toMatch(/^tako_pair_[A-Za-z0-9_-]{43}$/);
     expect(registry.redeem(token, "iPhone")).toHaveProperty("token");
     expect(registry.redeem(code, "iPad")).toMatchObject({
       error: expect.stringContaining("no pairing"),
@@ -364,21 +364,21 @@ describe("cleanDeviceName", () => {
 
 describe("bearerToken", () => {
   it("reads only a well-formed Bearer header", () => {
-    expect(bearerToken("Bearer dusk_abc")).toBe("dusk_abc");
-    expect(bearerToken("  Bearer dusk_abc  ")).toBe("dusk_abc");
-    expect(bearerToken("dusk_abc")).toBeUndefined();
-    expect(bearerToken("Basic dusk_abc")).toBeUndefined();
+    expect(bearerToken("Bearer tako_abc")).toBe("tako_abc");
+    expect(bearerToken("  Bearer tako_abc  ")).toBe("tako_abc");
+    expect(bearerToken("tako_abc")).toBeUndefined();
+    expect(bearerToken("Basic tako_abc")).toBeUndefined();
     expect(bearerToken(undefined)).toBeUndefined();
   });
 
   it("matches the scheme however it is cased", () => {
-    expect(bearerToken("bearer dusk_abc")).toBe("dusk_abc");
-    expect(bearerToken("BEARER dusk_abc")).toBe("dusk_abc");
-    expect(bearerToken("BeArEr dusk_abc")).toBe("dusk_abc");
-    expect(bearerToken("BeArEr\tdusk_abc")).toBe("dusk_abc");
+    expect(bearerToken("bearer tako_abc")).toBe("tako_abc");
+    expect(bearerToken("BEARER tako_abc")).toBe("tako_abc");
+    expect(bearerToken("BeArEr tako_abc")).toBe("tako_abc");
+    expect(bearerToken("BeArEr\ttako_abc")).toBe("tako_abc");
     expect(bearerToken("Bearer ")).toBeUndefined();
     expect(bearerToken("Bearer   ")).toBeUndefined();
-    expect(bearerToken("Bearerdusk_abc")).toBeUndefined();
+    expect(bearerToken("Bearertako_abc")).toBeUndefined();
   });
 });
 

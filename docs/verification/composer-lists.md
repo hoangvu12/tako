@@ -20,16 +20,16 @@ takes it back. Enter (or the chosen send key) still sends.
 Launch a fixture and run the recipe against the printed handle:
 
 ```sh
-node --experimental-strip-types scripts/control-dusk.ts ui launch \
+node --experimental-strip-types scripts/control-tako.ts ui launch \
   --script '[{"text":"Looks complete. Pack an adapter for the chargers too."}]'
-node --experimental-strip-types scripts/verify-composer-lists-ui.ts /tmp/duskbot-verify-data-XXXXXX/ui.json
+node --experimental-strip-types scripts/verify-composer-lists-ui.ts /tmp/tako-verify-data-XXXXXX/ui.json
 ```
 
 It types an invented packing list into the real composer and proves each rule
 above by the field's value and caret, the browser's own undo taking a
 continued marker back, and Enter still sending the whole message. It saves
-`composer.png` and `sent.png` under `.dusk-scratch/verify-evidence/composer-lists/`
-and asserts an error-free renderer console. `control-dusk` sends keys over
+`composer.png` and `sent.png` under `.tako-scratch/verify-evidence/composer-lists/`
+and asserts an error-free renderer console. `control-tako` sends keys over
 CDP, which carries no macOS editing command, so the recipe calls the browser's
 undo command directly rather than pressing ⌘Z.
 

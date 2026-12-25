@@ -25,7 +25,7 @@ export async function until<T>(read: () => T | undefined | null | false, ms = 8_
 
 export function chatAppRig(options: { env: NodeJS.ProcessEnv; hostDeps?: Partial<MessengerHostDeps> }) {
   rmSync(DATA_DIR, { recursive: true, force: true });
-  const dataDir = mkdtempSync(join(tmpdir(), "dusk-chat-apps-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "tako-chat-apps-"));
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
   const bot = store.createBot({ name: "Nova" });
   const accepted: DirectSendInput[] = [];

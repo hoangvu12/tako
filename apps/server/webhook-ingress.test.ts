@@ -30,7 +30,7 @@ let manager: WebhookManager;
 const queued: Array<Record<string, unknown>> = [];
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "dusk-webhook-ingress-"));
+  dir = mkdtempSync(join(tmpdir(), "tako-webhook-ingress-"));
   manager = new WebhookManager({
     file: join(dir, "webhooks.json"),
     botState: () => "ready",
@@ -39,7 +39,7 @@ beforeAll(async () => {
       return { id: `run-${queued.length}` };
     },
   });
-  const created = manager.create({ name: "Build event", prompt: "Review the build", botId: "maus-1" });
+  const created = manager.create({ name: "Build event", prompt: "Review the build", botId: "milo-1" });
   endpointId = created.webhook.endpointId;
   secret = created.secret;
   ingress = await listenWebhookIngress(manager, { port: 0 });
@@ -67,10 +67,10 @@ describe("webhook-only ingress", () => {
       await new Promise<void>((resolve) => guarded.server.close(() => resolve()));
     }
   });
-  it("exposes health but nothing from the main dusk bot API", async () => {
+  it("exposes health but nothing from the main Tako API", async () => {
     const health = await fetch(`${ingress.baseUrl}/health`);
     expect(health.status).toBe(200);
-    expect(await health.json()).toEqual({ app: "duskbot-webhooks", ready: true });
+    expect(await health.json()).toEqual({ app: "tako-webhooks", ready: true });
     expect((await fetch(`${ingress.baseUrl}/api/bots`)).status).toBe(404);
   });
 
@@ -102,7 +102,7 @@ describe("webhook-only ingress", () => {
   });
 
   it("reads a body's event type when no header names it, so a form webhook limited to its event still runs", async () => {
-    const form = manager.create({ name: "Tally form", prompt: "Welcome the person", botId: "maus-1", eventTypes: ["FORM_RESPONSE"] });
+    const form = manager.create({ name: "Tally form", prompt: "Welcome the person", botId: "milo-1", eventTypes: ["FORM_RESPONSE"] });
     const send = (eventType: string) => fetch(`${ingress.baseUrl}/hooks/${form.webhook.endpointId}/${form.secret}`, {
       method: "POST",
       headers: { "content-type": "application/json", "tally-signature": "c2lnbmF0dXJl" },
@@ -131,7 +131,7 @@ describe("webhook-only ingress", () => {
   });
 
   it("captures a verification event without queueing work", async () => {
-    const created = manager.create({ name: "Verify", prompt: "", botId: "maus-1", enabled: false, verificationPending: true });
+    const created = manager.create({ name: "Verify", prompt: "", botId: "milo-1", enabled: false, verificationPending: true });
     const before = queued.length;
     const response = await fetch(webhookCredential(ingress.baseUrl, created.webhook.endpointId, created.secret).url, {
       method: "POST",
@@ -201,7 +201,7 @@ describe("requests with a wrong secret", () => {
   });
 
   it("neither evicts real deliveries nor rewrites the file for each request", async () => {
-    const floodDir = mkdtempSync(join(tmpdir(), "dusk-webhook-flood-"));
+    const floodDir = mkdtempSync(join(tmpdir(), "tako-webhook-flood-"));
     const file = join(floodDir, "webhooks.json");
     const emitted = new Set<string>();
     let runs = 0;
@@ -211,7 +211,7 @@ describe("requests with a wrong secret", () => {
       enqueue: () => ({ id: `flood-run-${++runs}` }),
       emit: (frame) => { if (frame.kind === "webhook.attempt") emitted.add(frame.attempt.id); },
     });
-    const created = flooded.create({ name: "CI", prompt: "Review", botId: "maus-1" });
+    const created = flooded.create({ name: "CI", prompt: "Review", botId: "milo-1" });
     const receiver = await listenWebhookIngress(flooded, { port: 0 });
     const url = `${receiver.baseUrl}/hooks/${created.webhook.endpointId}`;
     const deliver = (id: string) => fetch(url, {

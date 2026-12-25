@@ -5,11 +5,11 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
 it.each(["manual", "scheduled"])("contains a %s check's rejection after its result was saved", (mode) => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-check-failure-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-check-failure-"));
   try {
     const child = spawnSync(process.execPath, ["--experimental-strip-types", "apps/server/testing/routine-check-failures.ts", dir, mode], {
       encoding: "utf8", timeout: 10_000,
-      env: { ...process.env, HOME: dir, USERPROFILE: dir, DUSK_DATA_DIR: dir },
+      env: { ...process.env, HOME: dir, USERPROFILE: dir, TAKO_DATA_DIR: dir },
     });
     expect(child.status, child.stderr).toBe(0);
     expect(child.stdout).toContain("fixture survived");

@@ -14,7 +14,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 function setup(options: { fenced?: boolean; bot?: Partial<DoorBot>; timeZone?: string; busy?: () => boolean; saved?: object } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-routine-checks-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-routine-checks-"));
   dirs.push(dir);
   let now = Date.parse("2026-10-22T08:00:00Z");
   const { reads, google, others, state, setAccounts } = googleReads({ bot: () => options.bot ?? {} });
@@ -29,7 +29,7 @@ function setup(options: { fenced?: boolean; bot?: Partial<DoorBot>; timeZone?: s
     ...(options.busy ? { busy: options.busy } : {}),
   });
   const routine = (extra: Partial<Routine> = {}): Routine => ({
-    id: "watch", name: "Keep an eye on my day", prompt: "Check my day.", target: "bot", botId: "chief", runOn: "maus", enabled: true,
+    id: "watch", name: "Keep an eye on my day", prompt: "Check my day.", target: "bot", botId: "chief", runOn: "here", enabled: true,
     schedule: { type: "interval", everyMinutes: 15, anchorAt: 0 }, durationMinutes: 30, nextRunAt: null, createdAt: now - 60 * MINUTE, updatedAt: 0,
     checks: ["calendar", "mail", "runs"], access: "read-and-draft", deliver: "brief", ...extra,
   });
@@ -51,7 +51,7 @@ function setup(options: { fenced?: boolean; bot?: Partial<DoorBot>; timeZone?: s
 }
 
 const run = (key: string, status: RoutineRun["status"], deliver?: "brief"): RoutineRun => ({
-  id: `run-${key}`, routineId: "watch", routineName: "Keep an eye on my day", target: "bot", botId: "chief", runOn: "maus", scheduledFor: 0,
+  id: `run-${key}`, routineId: "watch", routineName: "Keep an eye on my day", target: "bot", botId: "chief", runOn: "here", scheduledFor: 0,
   status, manual: false, checkKey: key, createdAt: 0, ...(deliver ? { deliver } : {}),
 });
 

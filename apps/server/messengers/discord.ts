@@ -22,9 +22,9 @@ const INVITE_PERMISSIONS = String((1 << 6) | (1 << 10) | (1 << 11) | (1 << 15) |
 const TEXT_MAX = 2_000;
 const UPLOAD_MAX = 10 * 1024 * 1024;
 
-/** A test Discord on loopback (DUSK_DISCORD_API_URL, its gateway on the same origin); anything else is discord.com. */
+/** A test Discord on loopback (TAKO_DISCORD_API_URL, its gateway on the same origin); anything else is discord.com. */
 export function discordApiBase(env: NodeJS.ProcessEnv = process.env): string {
-  const value = env.DUSK_DISCORD_API_URL;
+  const value = env.TAKO_DISCORD_API_URL;
   return value && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value) ? `${value}/api/v10` : "https://discord.com/api/v10";
 }
 
@@ -256,7 +256,7 @@ export function createDiscordGateway(deps: DiscordGatewayDeps) {
         }, interval);
         heartbeat.unref?.();
         if (sessionId && resumeUrl) sendOp(6, { token, session_id: sessionId, seq });
-        else sendOp(2, { token, intents: DISCORD_INTENTS, properties: { os: process.platform, browser: "dusk bot", device: "dusk bot" } });
+        else sendOp(2, { token, intents: DISCORD_INTENTS, properties: { os: process.platform, browser: "Tako", device: "Tako" } });
       } else if (payload.op === 11) acked = true;
       else if (payload.op === 1) sendOp(1, seq);
       else if (payload.op === 7) ws.close(4000, "reconnect");

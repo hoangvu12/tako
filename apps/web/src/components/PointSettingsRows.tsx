@@ -5,7 +5,7 @@ import { SettingsSelect } from "./SettingsSelect";
 import { SettingRow, Switch } from "./SettingsPrimitives";
 
 export function PointSettingsRows() {
-  const bridge = window.duskDesktop?.point;
+  const bridge = window.takoDesktop?.point;
   const [state, setState] = useState<PointShortcutState | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);

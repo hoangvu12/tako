@@ -1,6 +1,6 @@
 // The same call with the same arguments getting the same answer three times in one turn (OpenClaw's tool-repeat-guard,
 // Hermes Agent's tool_guardrails): the turn gets one note to change approach, never a stop. Only lookups through MCP,
-// connected apps and dusk bot's own search tools count: an engine's reads and edits, a browser's scrolls and clicks, and
+// connected apps and Tako's own search tools count: an engine's reads and edits, a browser's scrolls and clicks, and
 // waiting and status tools repeat for good reasons, and shell commands are the loop guard's own.
 import { createHash } from "node:crypto";
 
@@ -51,7 +51,7 @@ export class SameAnswers {
   }
 }
 
-/** Opened as `[dusk bot …]`, which model-written text cannot open. */
+/** Opened as `[Tako …]`, which model-written text cannot open. */
 export function sameAnswerNote(tool: string): string {
   return `[Tako app: ${tool.replace(/[[\]\n]/g, " ").slice(0, 80)} got the same answer to the same call ${SAME_ANSWER_AT} times. Calling it again will not change that: change the query, use another source, or answer with what you have.]`;
 }

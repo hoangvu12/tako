@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { join } from 'node:path';
-const dataDir = process.env.DUSK_DATA_DIR;
-if (!dataDir || dataDir !== process.env.HOME || process.env.DUSK_TEST_MEMORY_GATE !== '1') {
+const dataDir = process.env.TAKO_DATA_DIR;
+if (!dataDir || dataDir !== process.env.HOME || process.env.TAKO_TEST_MEMORY_GATE !== '1') {
   throw new Error('The memory gate seam requires an explicitly isolated fixture');
 }
 const file = join(dataDir, 'host-memory.json');
-globalThis.__duskTestHostMemory = () => JSON.parse(readFileSync(file, 'utf8'));
+globalThis.__takoTestHostMemory = () => JSON.parse(readFileSync(file, 'utf8'));
 const gate = new URL('../engine-memory.ts', import.meta.url).href;
 registerHooks({
   load(url, context, nextLoad) {
@@ -15,6 +15,6 @@ registerHooks({
     const source = String(result.source);
     const anchor = /export const engineMemory = new EngineMemory\(\{ enabled: [^\n]*\}\);/;
     if (!anchor.test(source)) throw new Error('Memory gate seam changed');
-    return { ...result, source: source.replace(anchor, 'export const engineMemory = new EngineMemory({ enabled: true, read: () => globalThis.__duskTestHostMemory(), groups: () => new Map(), tickMs: 100 });') };
+    return { ...result, source: source.replace(anchor, 'export const engineMemory = new EngineMemory({ enabled: true, read: () => globalThis.__takoTestHostMemory(), groups: () => new Map(), tickMs: 100 });') };
   },
 });

@@ -61,14 +61,14 @@ describe("a computer whose network adapters cannot be listed", () => {
 
   it("keeps the mDNS responder alive through a query, and answers once the adapters list again", async () => {
     const responder = new MdnsResponder({ port: 0, multicast: false });
-    const service = { name: "Test computer", type: "_duskbot._tcp", host: "dusk-test.local", port: 8443, addresses: ["192.168.1.42"], txt: ["v=1"] };
+    const service = { name: "Test computer", type: "_tako._tcp", host: "tako-test.local", port: 8443, addresses: ["192.168.1.42"], txt: ["v=1"] };
     expect(await responder.advertise(service)).toBe(true);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       os.refuse = true;
-      expect(await ask(responder.address()!, query("_duskbot._tcp.local"), 500)).toBeNull();
+      expect(await ask(responder.address()!, query("_tako._tcp.local"), 500)).toBeNull();
       os.refuse = false;
-      expect(await ask(responder.address()!, query("_duskbot._tcp.local"), 5_000)).not.toBeNull();
+      expect(await ask(responder.address()!, query("_tako._tcp.local"), 5_000)).not.toBeNull();
     } finally {
       warn.mockRestore();
       await responder.stop();

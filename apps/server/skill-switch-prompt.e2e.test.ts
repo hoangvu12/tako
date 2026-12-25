@@ -3,13 +3,13 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 import { LOCAL_HOSTS } from "./drivers/local-inject.ts";
 import { skillMd } from "./testing/app-skills.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { requestParts, startModelStandIn, type ModelStandIn } from "./testing/model-stand-in.ts";
 
-const engineFolder = process.env.DUSK_LIVE_ENGINE_FOLDER;
+const engineFolder = process.env.TAKO_LIVE_ENGINE_FOLDER;
 const ALL_REAL: { id: string; model: string; takoSays: null | "off" | "both" | "lists"; ownFolder?: true; elsewhere?: true }[] = [
   { id: "claudeReal", model: "claude-opus-5-6", takoSays: "off" },
   { id: "codexReal", model: "standin::gpt-5.6", takoSays: null },
@@ -23,10 +23,10 @@ const ALL_REAL: { id: string; model: string; takoSays: null | "off" | "both" | "
   { id: "qwenReal", model: "stand-in(openai)", takoSays: "both", ownFolder: true },
   { id: "grokReal", model: "exo::stand-in", takoSays: null },
 ];
-const REAL = ALL_REAL.filter(({ id }) => process.env.DUSK_LIVE_ENGINES?.split(",").includes(id) ?? true);
+const REAL = ALL_REAL.filter(({ id }) => process.env.TAKO_LIVE_ENGINES?.split(",").includes(id) ?? true);
 const ALPHA = "alpha-skill", BETA = "beta-skill";
 
-const scratch = mkdtempSync(join(tmpdir(), "dusk-skill-switch-"));
+const scratch = mkdtempSync(join(tmpdir(), "tako-skill-switch-"));
 let fixture: VerificationServer, provider: ModelStandIn;
 
 function realInstances(url: string) {
@@ -88,8 +88,8 @@ async function conversation(instance: string, model: string, cwd?: string) {
   let messages = 0;
   const turn = async () => {
     const from = provider.requests.length, text = `message number ${++messages}`;
-    await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", fixture.info.url]);
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", fixture.info.url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", fixture.info.url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", fixture.info.url]);
     await settledAfterReplyReminder(bot.id);
     const parts = provider.requests.slice(from).filter((body) => (body.tools || body.contents) && [text, name].every((said) => JSON.stringify(body).includes(said))).map(requestParts);
     return parts[0] ?? [];
@@ -120,7 +120,7 @@ async function requestGrowthAcrossSwitches(instance: string, model: string, cwd?
 beforeAll(async () => {
   const exoPort = Number(new URL(LOCAL_HOSTS.find(({ id }) => id === "exo")!.baseUrl).port);
   provider = await startModelStandIn(engineFolder && REAL.some(({ model }) => model.startsWith("exo::")) ? exoPort : 0);
-  fixture = await launchVerificationServer(engineFolder ? { ...process.env, DUSK_ALLOW_REAL_ENGINES: "1", DUSK_QUOTA_SWITCH: "0", DUSK_TEST_INSTANCES: JSON.stringify(realInstances(provider.url)) } : process.env);
+  fixture = await launchVerificationServer(engineFolder ? { ...process.env, TAKO_ALLOW_REAL_ENGINES: "1", TAKO_QUOTA_SWITCH: "0", TAKO_TEST_INSTANCES: JSON.stringify(realInstances(provider.url)) } : process.env);
   await api("PATCH", "/api/config", { openaiCompat: { key: "stand-in", url: `${provider.url}/v1`, model: "stand-in" } });
   for (const name of [ALPHA, BETA]) await api("POST", "/api/app-skills", { text: skillMd(name) });
 }, 120_000);

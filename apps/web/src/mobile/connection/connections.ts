@@ -8,12 +8,12 @@ import { PairError } from "./pair";
 import { raceRoutes, routeTryMs, routeHeadStart, routeKey, routeOrder, type RouteOutcome } from "./route-order";
 import { asleepAnswer, wakingAnswer } from "@/lib/cloud-power";
 
-/** `asleep`: the place's edge said its dusk cloud sleeps (or is waking). It is still the place: the app opens on it and
+/** `asleep`: the place's edge said its Tako cloud sleeps (or is waking). It is still the place: the app opens on it and
  * wakes it, because the edge never wakes a cloud for a read, so asking again could never get past this answer. */
 export type WorkspaceTransport = PhoneTransport & { asleep?: true };
 
 /** where a phone keeps the `routeKey` of the route that last reached a place */
-const lastRouteKey = (id: string) => `dusk.mobile.route.${id}` as const;
+const lastRouteKey = (id: string) => `tako.mobile.route.${id}` as const;
 
 function placeRoutes(record: MobileConnectionRecord): MobileTransport[] {
   if (record.via) return mobileTransports(record.via);
@@ -87,7 +87,7 @@ async function moveOutbox(platform: MobilePlatform, from: string, to: string): P
   await platform.prefs.set(outboxKey(to), held);
 }
 
-/** The same installation linked again: at the same address, or a dusk cloud (https, with its own environment id) that
+/** The same installation linked again: at the same address, or a Tako cloud (https, with its own environment id) that
  * moved to another one, whose old address will never answer again. */
 function sameInstallation(a: MobileConnectionRecord, b: MobileConnectionRecord): boolean {
   if (a.environmentId !== b.environmentId) return false;
@@ -96,8 +96,8 @@ function sameInstallation(a: MobileConnectionRecord, b: MobileConnectionRecord):
   return a.transport === "https" && b.transport === "https" && ownId(a) && ownId(b);
 }
 
-export const CONNECTIONS_KEY = "dusk.mobile.connections.v1";
-const ACTIVE_KEY = "dusk.mobile.active.v1";
+export const CONNECTIONS_KEY = "tako.mobile.connections.v1";
+const ACTIVE_KEY = "tako.mobile.active.v1";
 type ActiveConnection = { record: MobileConnectionRecord; token: string };
 type ConnectionStore = {
   list(): Promise<MobileConnectionRecord[]>;
@@ -152,7 +152,7 @@ export function createConnectionStore(platform: MobilePlatform): ConnectionStore
         if (open) await platform.prefs.set(ACTIVE_KEY, saved.id);
         for (const old of replaced) if (old.sessionRef !== saved.sessionRef) {
           await platform.secrets.remove(old.sessionRef);
-          await platform.prefs.remove(`dusk.mobile.push.${old.id}`);
+          await platform.prefs.remove(`tako.mobile.push.${old.id}`);
           await platform.prefs.remove(lastRouteKey(old.id));
           await moveOutbox(platform, old.id, saved.id);
           // IndexedDB can stall in WKWebView; the saved list never waits on it
@@ -174,7 +174,7 @@ export function createConnectionStore(platform: MobilePlatform): ConnectionStore
         const records = await read();
         if (await platform.prefs.get(ACTIVE_KEY) === id) await platform.prefs.remove(ACTIVE_KEY);
         await platform.secrets.remove(`token.${id}`);
-        await platform.prefs.remove(`dusk.mobile.push.${id}`);
+        await platform.prefs.remove(`tako.mobile.push.${id}`);
         await platform.prefs.remove(outboxKey(id));
         await platform.prefs.remove(lastRouteKey(id));
         void forgetTranscriptShelf(id).catch(() => {});

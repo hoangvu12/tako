@@ -305,7 +305,7 @@ describe("phone setup flow", () => {
   });
 
   it("requires pairing(true) to return a healthy live pairing window", () => {
-    const token = `dusk_pair_${"a".repeat(43)}`;
+    const token = `tako_pair_${"a".repeat(43)}`;
     const fresh = {
       code: "123456",
       token,

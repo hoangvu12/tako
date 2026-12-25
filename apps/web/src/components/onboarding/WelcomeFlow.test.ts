@@ -15,7 +15,7 @@ vi.mock("@/state/api", () => ({ api: f.api }));
 // the directory has its own tests; here only that More providers opens it
 vi.mock("@/components/models/ModelDirectory", () => ({ ModelDirectory: () => null }));
 vi.mock("@/lib/email-gate", () => ({ setEmailGateDone: vi.fn() }));
-vi.mock("@/components/Avatar", () => ({ BotAvatar: () => null, MausAvatar: () => null }));
+vi.mock("@/components/Avatar", () => ({ BotAvatar: () => null, TakoAvatar: () => null }));
 vi.mock("@/components/mascot-clock", () => ({ usePrefersReducedMotion: () => true }));
 vi.mock("@/components/EngineSetup", async (original) => {
   const { createElement: h } = await import("react");
@@ -40,7 +40,7 @@ const freeOpenCode = {
 } as InstanceInfo;
 const nothingSignedIn = () => [signedOut("chatgpt", "codex", "ChatGPT plan", "browser-pkce"), signedOut("claude", "claudeAgent", "Claude"),
   signedOut("cursor", "cursorAgent", "Cursor", "device-code"), signedOut("githubCopilot", "copilotAgent", "GitHub Copilot", "device-code")];
-const maus = { id: "maus", threadId: "t", name: "Dusk", title: "", description: "", notifications: true, color: "chrome", unread: false,
+const milo = { id: "milo", threadId: "t", name: "Tako", title: "", description: "", notifications: true, color: "chrome", unread: false,
   modelSelection: { instanceId: "claude", model: "m" }, messages: [], defaultBot: {}, chiefOfStaff: true };
 
 let host: HTMLDivElement, root: Root;
@@ -90,7 +90,7 @@ beforeEach(() => {
     return path === "/api/instances" ? { instances: f.state.instances } : JSON.parse(init?.body ?? "{}");
   });
   // a fresh computer: nothing of the person's own signed in, the free model ready
-  f.state = { hydrated: true, instances: [freeOpenCode, ...nothingSignedIn()], config: { onboarding: EMPTY_ONBOARDING, profile: { name: "" } }, bots: [maus] };
+  f.state = { hydrated: true, instances: [freeOpenCode, ...nothingSignedIn()], config: { onboarding: EMPTY_ONBOARDING, profile: { name: "" } }, bots: [milo] };
   stageIntro(null);
   host = document.createElement("div");
   document.body.append(host);
@@ -115,16 +115,16 @@ describe("the welcome", () => {
     expect(document.body.querySelector("textarea"), "nothing asks for a job").toBeNull();
   });
 
-  it("with Claude already signed in here, goes from Get started straight to Dusk's chat on Claude, connected in the background", async () => {
-    f.state = { ...f.state, instances: [freeOpenCode, { ...claude(true, "passed"), found: true }], bots: [{ ...maus, modelSelection: { instanceId: "opencodeGo", model: "opencode/big-pickle" } }] };
+  it("with Claude already signed in here, goes from Get started straight to Tako's chat on Claude, connected in the background", async () => {
+    f.state = { ...f.state, instances: [freeOpenCode, { ...claude(true, "passed"), found: true }], bots: [{ ...milo, modelSelection: { instanceId: "opencodeGo", model: "opencode/big-pickle" } }] };
     await show();
     await press("Get started");
     expect(step(), "no AI step: the chat opens from here").not.toBe("ai");
     const chose = f.api.mock.calls.filter(([path, init]) => path === "/api/instances/claude" && init?.method === "PATCH");
     expect(chose.map(([, init]) => JSON.parse(init.body)), "marked as theirs with no tap").toEqual([{ chosen: true }]);
-    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
-    expect(introStaged("maus")).toBe(true);
-    expect(f.dispatch, "Dusk's first chat runs on Claude, not the free model").toHaveBeenCalledWith({ type: "updateBot", botId: "maus", patch: { modelSelection: { instanceId: "claude", model: "m" } } });
+    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("milo");
+    expect(introStaged("milo")).toBe(true);
+    expect(f.dispatch, "Tako's first chat runs on Claude, not the free model").toHaveBeenCalledWith({ type: "updateBot", botId: "milo", patch: { modelSelection: { instanceId: "claude", model: "m" } } });
     await act(async () => {});
     expect(saved()).toEqual([{ onboarding: expect.objectContaining({ version: WELCOME_VERSION, hintsSeen: [MET_CHIEF_HINT] }) }]);
   });
@@ -179,7 +179,7 @@ describe("connecting an AI", () => {
 
   it("shows connected AIs first, as connected and not to be pressed again, with Continue ready and more still to add", async () => {
     const focus = vi.fn(async () => true);
-    vi.stubGlobal("duskDesktop", { focusWindow: focus });
+    vi.stubGlobal("takoDesktop", { focusWindow: focus });
     f.state = { ...f.state, instances: [cursor(true), { ...claude(true), instanceId: "chatgpt", driverKind: "codex", displayName: "ChatGPT plan" } as InstanceInfo, signedOut("claude", "claudeAgent", "Claude")] };
     await show({ initialBeat: "ai" });
     expect(title()).toBe("Connect your AI");
@@ -192,7 +192,7 @@ describe("connecting an AI", () => {
     expect(button("Continue")?.disabled).toBe(false);
     expect(document.body.querySelector("button[data-funnel-ai=claude]"), "another can still be added").not.toBeNull();
     await press("Continue");
-    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
+    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("milo");
   });
 
   it("with nothing connected, Continue goes on with the free model and says so; a found sign-in that didn't answer isn't connected and says why", async () => {
@@ -266,8 +266,8 @@ describe("bringing skills", () => {
     await act(async () => { rows().find((row) => row.textContent?.startsWith("claude-4"))!.click(); });
     await act(async () => { rows().find((row) => row.textContent?.startsWith("sql-check"))!.click(); });
     await press("Import 4 skills");
-    expect(brought()).toEqual([{ ids: ["id-claude-6", "id-claude-5", "id-claude-3", "id-sql-check"], botId: "maus" }]);
-    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
+    expect(brought()).toEqual([{ ids: ["id-claude-6", "id-claude-5", "id-claude-3", "id-sql-check"], botId: "milo" }]);
+    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("milo");
   });
 
   it("with a few, is one list without a search, and Not now brings nothing", async () => {
@@ -278,7 +278,7 @@ describe("bringing skills", () => {
     expect(ticked()).toEqual(["emailDoes email"]);
     await press("Not now");
     expect(brought()).toEqual([]);
-    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
+    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("milo");
   });
 
   it("stays when one can't come in and says which, so it can be tried again or left", async () => {
@@ -311,10 +311,10 @@ describe("bringing skills", () => {
 });
 
 describe("on the desktop app", () => {
-  const desktop = (extra: Record<string, unknown> = {}) => vi.stubGlobal("duskDesktop", { app: { ownPage: true }, requireUserPresence: async () => true, ...extra });
+  const desktop = (extra: Record<string, unknown> = {}) => vi.stubGlobal("takoDesktop", { app: { ownPage: true }, requireUserPresence: async () => true, ...extra });
 
   it("with nothing of the person's own here, is two screens: the hello, then connecting an AI, then the chat; never where bots live, bringing in or the phone", async () => {
-    vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
+    vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
     desktop({ platform: "darwin" });
     await show();
     expect(step()).toBe("welcome");
@@ -326,8 +326,8 @@ describe("on the desktop app", () => {
     expect(step()).toBe("welcome");
     await press("Get started");
     await goesOn();
-    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
-    expect(introStaged("maus"), "Dusk speaks first in its chat").toBe(true);
+    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("milo");
+    expect(introStaged("milo"), "Tako speaks first in its chat").toBe(true);
   });
 
   it("warms the free model up while the hello shows", async () => {
@@ -341,7 +341,7 @@ describe("on the desktop app", () => {
   it("a run saved on a screen it no longer shows resumes on the AI choice", async () => {
     desktop();
     for (const beat of ["account", "checkout", "place", "bring", "making", "phone", "permissions"]) {
-      localStorage.setItem("dusk.onboarding.welcomeDraft", JSON.stringify({ version: WELCOME_VERSION, beat }));
+      localStorage.setItem("tako.onboarding.welcomeDraft", JSON.stringify({ version: WELCOME_VERSION, beat }));
       await show();
       expect(step(), beat).toBe("ai");
       await act(async () => root.unmount());
@@ -350,17 +350,17 @@ describe("on the desktop app", () => {
   });
 });
 
-describe("Dusk as the Chief", () => {
-  it("makes Dusk the Chief only where there is none", async () => {
-    f.state = { ...f.state, bots: [{ ...maus, chiefOfStaff: false }] };
+describe("Tako as the Chief", () => {
+  it("makes Tako the Chief only where there is none", async () => {
+    f.state = { ...f.state, bots: [{ ...milo, chiefOfStaff: false }] };
     await show();
     await press("Get started");
     await goesOn();
-    expect(f.dispatch).toHaveBeenCalledWith({ type: "updateBot", botId: "maus", patch: { welcomed: true, chiefOfStaff: true } });
+    expect(f.dispatch).toHaveBeenCalledWith({ type: "updateBot", botId: "milo", patch: { welcomed: true, chiefOfStaff: true } });
   });
 
   it("lands on no bot where another bot is already the Chief", async () => {
-    f.state = { ...f.state, bots: [{ ...maus, chiefOfStaff: false }, { ...maus, id: "research", threadId: "r", name: "Research", defaultBot: undefined, chiefOfStaff: true }] };
+    f.state = { ...f.state, bots: [{ ...milo, chiefOfStaff: false }, { ...milo, id: "research", threadId: "r", name: "Research", defaultBot: undefined, chiefOfStaff: true }] };
     await show();
     await press("Get started");
     await goesOn();
@@ -378,7 +378,7 @@ describe("other first runs", () => {
     await act(async () => {});
     expect(f.onDone).toHaveBeenCalledOnce();
     expect(saved()[0].onboarding).not.toHaveProperty("hintsSeen");
-    expect(introStaged("maus"), "a replay lands in a chat that may be long under way").toBe(false);
+    expect(introStaged("milo"), "a replay lands in a chat that may be long under way").toBe(false);
   });
 });
 
@@ -388,7 +388,7 @@ describe("the funnel's back button", () => {
     const { DesktopCapabilitiesProvider } = await import("../DesktopCapabilities");
     const { cacheDesktopCapabilities, initialDesktopCapabilities } = await import("@/lib/desktop");
     const backAt = async (platform: string | null) => {
-      vi.stubGlobal("duskDesktop", platform ? { platform, getCapabilities: async () => initialDesktopCapabilities() } : undefined);
+      vi.stubGlobal("takoDesktop", platform ? { platform, getCapabilities: async () => initialDesktopCapabilities() } : undefined);
       cacheDesktopCapabilities(initialDesktopCapabilities());
       await act(async () => { root.render(createElement(DesktopCapabilitiesProvider, null, createElement(FunnelBar, { at: 1, count: 3, onBack: () => {} }))); });
       await settle();

@@ -21,7 +21,7 @@ function fakeHost(options: { root?: boolean; managers?: string[]; t64?: string[]
   return { deps, calls, lines };
 }
 
-describe("Chrome's Linux libraries, installed by dusk bot where agent-browser installs none", () => {
+describe("Chrome's Linux libraries, installed by Tako where agent-browser installs none", () => {
   it("picks Ubuntu 24.04's t64 names where they exist and installs unzip too", async () => {
     const host = fakeHost({ t64: ["libasound2t64", "libgtk-3-0t64"] });
     await installChromeLibraries(host.deps);

@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 
 async function open(driver: ReturnType<typeof createOpenCodeDriver>, instanceId: string, environment: (scratch: string) => Record<string, string>) {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-cloud-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-cloud-"));
   const instance = await driver.create({
     instanceId, displayName: instanceId, enabled: true,
     config: { cli: FAKE_CLI, fullAuto: false, workspace: scratch },

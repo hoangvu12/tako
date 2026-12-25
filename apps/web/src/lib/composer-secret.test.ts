@@ -43,7 +43,7 @@ describe("the Vault dialog's key and name", () => {
 
   it("suggests the name a key goes by, numbered when the message already names one stored under it", () => {
     expect(suggestedName("ghp_FAKEFAKEFAKEFAKEFAKE0123", "")).toBe("GITHUB_TOKEN");
-    expect(suggestedName("sk-or-v1-FAKEFAKEFAKEFAKE0123", "a [OPENROUTER_API_KEY](duskbot://vault/OPENROUTER_API_KEY) and")).toBe("OPENROUTER_API_KEY_2");
+    expect(suggestedName("sk-or-v1-FAKEFAKEFAKEFAKE0123", "a [OPENROUTER_API_KEY](tako://vault/OPENROUTER_API_KEY) and")).toBe("OPENROUTER_API_KEY_2");
     expect(suggestedName(KEY, "")).toBe("ANTHROPIC_API_KEY");
   });
 });

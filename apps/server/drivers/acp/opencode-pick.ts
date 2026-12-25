@@ -18,7 +18,7 @@ export interface OpenCodePickDeps {
 }
 
 /** "0" keeps an outdated OpenCode on PATH instead of installing the pinned build for it. */
-export const OPENCODE_AUTO_INSTALL_ENV = "DUSK_OPENCODE_AUTO_INSTALL";
+export const OPENCODE_AUTO_INSTALL_ENV = "TAKO_OPENCODE_AUTO_INSTALL";
 
 const versions = new Map<string, Promise<string | null>>();
 

@@ -1,6 +1,6 @@
-// Values a person typed into a bot's card for a secret dusk bot does not keep itself.
+// Values a person typed into a bot's card for a secret Tako does not keep itself.
 // Security: a `ref` value stays in this process's memory, behind a one-use reference bound to the asking bot and
-// conversation that only dusk bot's own tools accept. A `file` value goes to an owner-only file in a private folder
+// conversation that only Tako's own tools accept. A `file` value goes to an owner-only file in a private folder
 // of that bot's own workspace (or the Local VM workspace its turn runs in); nothing that syncs, backs up, moves, links,
 // attaches, publishes or uploads workspace files carries that folder (inSecretFolder), and no move carries a card's file. Neither value is ever logged,
 // and while either lives, held-secret redaction masks it in transcripts, events and logs.
@@ -97,7 +97,7 @@ export class SecretVault {
     return ref;
   }
 
-  /** Writes the card's value to `<home>/.duskbot-secrets/<thread>/<card>` (0600, in 0700 folders); returns its path
+  /** Writes the card's value to `<home>/.tako-secrets/<thread>/<card>` (0600, in 0700 folders); returns its path
    * as the bot's commands see it. */
   saveFile(owner: SecretOwner, messageId: string, value: string, home: SecretFileHome): string {
     if (!ID.test(owner.threadId) || !ID.test(messageId)) throw new Error("invalid conversation or card id");

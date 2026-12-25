@@ -93,8 +93,8 @@ let localPort = 0;
 let socketDir = "";
 
 beforeAll(async () => {
-  socketDir = mkdtempSync(join(tmpdir(), "dusk-gzip-"));
-  tunnelPath = process.platform === "win32" ? `\\\\.\\pipe\\dusk-gzip-test-${process.pid}-${Date.now()}` : join(socketDir, "t.sock");
+  socketDir = mkdtempSync(join(tmpdir(), "tako-gzip-"));
+  tunnelPath = process.platform === "win32" ? `\\\\.\\pipe\\tako-gzip-test-${process.pid}-${Date.now()}` : join(socketDir, "t.sock");
   tunnel = createServer(gzipTunnelReplies(handler));
   local = createServer(handler);
   await new Promise<void>((resolve) => tunnel.listen(tunnelPath, resolve));

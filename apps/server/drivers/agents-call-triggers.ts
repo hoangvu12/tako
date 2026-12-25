@@ -229,8 +229,8 @@ function routineFields(args: Json): { fields: Json; error?: string } {
   }
   const runOn = args.run_on ?? args.runOn;
   const timeoutMinutes = args.timeout_minutes ?? args.timeoutMinutes;
-  if (runOn != null && runOn !== "maus" && runOn !== "cloud") {
-    return { fields, error: 'Use run_on="maus" for the bot’s current model and configured computer, or run_on="cloud" for its sandboxed computer on your own connected VPS.' };
+  if (runOn != null && runOn !== "here" && runOn !== "cloud") {
+    return { fields, error: 'Use run_on="here" for the bot’s current model and configured computer, or run_on="cloud" for its sandboxed computer on your own connected VPS.' };
   }
   if (timeoutMinutes != null && (
     typeof timeoutMinutes !== "number" || !Number.isInteger(timeoutMinutes) || timeoutMinutes < 5 || timeoutMinutes > 240
@@ -598,7 +598,7 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
     return withConcerns(await request({ action: "create", kind: "schedule", routine, ...(forBotId ? { forBotId } : {}) }, context, `Created the trigger “${String(fields.name)}”`), forBotId, context);
   }
   if (when === "schedule") {
-    // a routine that runs after others still checks once a day, so a report missed while dusk bot was off is caught
+    // a routine that runs after others still checks once a day, so a report missed while Tako was off is caught
     if (!fields.schedule && jsonRecord(fields.chain) && Array.isArray(fields.chain.after)) fields.schedule = normalizeScheduleInput({ schedule: { type: "interval", every_minutes: 1_440 } }).schedule;
     if (!fields.schedule) return { text: "A schedule trigger needs schedule.", isError: true };
     if (fields.eventTypes) return { text: "webhook_event_types applies only to when=webhook.", isError: true };

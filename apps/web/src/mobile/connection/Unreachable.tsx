@@ -48,7 +48,7 @@ export function Unreachable({ record, others, attempts, trying, refused = false,
   }, [trying, onRetry, platform]);
 
   return (
-    <main className="dusk-mobile relative flex size-full flex-col overflow-hidden bg-app text-ink" aria-busy={trying}>
+    <main className="tako-mobile relative flex size-full flex-col overflow-hidden bg-app text-ink" aria-busy={trying}>
       <Screen art={<TakoPicture look="laptop" state="sad" size={96} />} actions={<>
         <button type="button" disabled={trying} className={PRIMARY} onClick={onRetry}>{trying ? <WorkingDots /> : <><RotateCw size={18} />{t("mobile.onboarding.retry")}</>}</button>
         {refused

@@ -18,14 +18,14 @@ check(NotificationPresentation.options(threadId: "", viewing: "") == banner, "an
 
 let fromHost = UNMutableNotificationContent()
 fromHost.threadIdentifier = "aps-thread"
-fromHost.userInfo = ["dusk": ["threadId": "t9", "id": "n1"]]
+fromHost.userInfo = ["tako": ["threadId": "t9", "id": "n1"]]
 check(NotificationPresentation.threadId(of: fromHost) == "t9", "the bot host's own thread id comes first")
 let apsOnly = UNMutableNotificationContent()
 apsOnly.threadIdentifier = "t3"
 check(NotificationPresentation.threadId(of: apsOnly) == "t3", "else the APNs thread-id")
 check(NotificationPresentation.threadId(of: UNMutableNotificationContent()) == nil, "none at all is nil")
 
-check(NotificationPresentation.field("botId", of: ["dusk": ["botId": ""]]) == nil, "an empty field is nil")
+check(NotificationPresentation.field("botId", of: ["tako": ["botId": ""]]) == nil, "an empty field is nil")
 
 let delivered: [(identifier: String, threadId: String?, id: String?)] = [
     (identifier: "n1", threadId: "t1", id: "n1"),
@@ -33,15 +33,15 @@ let delivered: [(identifier: String, threadId: String?, id: String?)] = [
     (identifier: "n3", threadId: "t1", id: "n3"),
     (identifier: "n4", threadId: "t2", id: "n4"),
 ]
-check(NotificationPresentation.readIdentifiers(delivered, read: ["dusk": ["kind": "read", "threadId": "t1", "id": "n2", "ids": "n1,n2"]]) == ["n1", "sys-2"],
+check(NotificationPresentation.readIdentifiers(delivered, read: ["tako": ["kind": "read", "threadId": "t1", "id": "n2", "ids": "n1,n2"]]) == ["n1", "sys-2"],
       "a read takes away the ones it names, by collapse id or the host's id, and leaves a newer one in that chat")
-check(NotificationPresentation.readIdentifiers(delivered, read: ["dusk": ["kind": "read", "threadId": "t1", "id": "n9", "ids": "n8,n9"]]) == [],
+check(NotificationPresentation.readIdentifiers(delivered, read: ["tako": ["kind": "read", "threadId": "t1", "id": "n9", "ids": "n8,n9"]]) == [],
       "a read whose notifications are already gone removes nothing, not the newer ones")
-check(NotificationPresentation.readIdentifiers(delivered, read: ["dusk": ["kind": "read", "threadId": "t1", "id": "n3"]]) == ["n3"],
+check(NotificationPresentation.readIdentifiers(delivered, read: ["tako": ["kind": "read", "threadId": "t1", "id": "n3"]]) == ["n3"],
       "a read with no list names its id alone")
-check(NotificationPresentation.readIdentifiers(delivered, read: ["dusk": ["kind": "read", "threadId": "t2", "ids": "n1,n4"]]) == ["n4"],
+check(NotificationPresentation.readIdentifiers(delivered, read: ["tako": ["kind": "read", "threadId": "t2", "ids": "n1,n4"]]) == ["n4"],
       "never one from another conversation")
-check(NotificationPresentation.readIdentifiers(delivered, read: ["dusk": ["kind": "read", "ids": "n1"]]) == [], "a read with no conversation removes nothing")
+check(NotificationPresentation.readIdentifiers(delivered, read: ["tako": ["kind": "read", "ids": "n1"]]) == [], "a read with no conversation removes nothing")
 
 // sealed by Node (crypto x25519 + hkdf + aes-256-gcm, as the bot host does) to the key 32 bytes of 0x07
 let previewKey = try! Curve25519.KeyAgreement.PrivateKey(rawRepresentation: Data(repeating: 7, count: 32))

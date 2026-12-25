@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import { deviceWord } from "./vps-link/parts";
 import { savedHere } from "@/lib/saved";
 
-const SEEN = "dusk-mac-empty-seen";
+const SEEN = "tako-mac-empty-seen";
 const watchers = new Set<() => void>();
 function seenPlaces(): string {
   try { return savedHere().getItem(SEEN) ?? "[]"; } catch { return "[]"; }
@@ -44,8 +44,8 @@ export function MacEmptyMain({ from, onClose }: { from: ElsewherePlace; onClose:
   const rail = usePlaces();
   const switchThere = () => {
     if (busy) return;
-    const workspaces = window.duskDesktop?.workspaces;
-    const go = rail.places.some((place) => place.id === from.id) && workspaces?.open ? workspaces.open(from.id) : window.duskDesktop?.elsewhere?.open(from.id);
+    const workspaces = window.takoDesktop?.workspaces;
+    const go = rail.places.some((place) => place.id === from.id) && workspaces?.open ? workspaces.open(from.id) : window.takoDesktop?.elsewhere?.open(from.id);
     if (!go) return;
     setBusy(true); setError("");
     void Promise.resolve(go).then((opened) => { if (opened === false) setError(t("macEmpty.failed", { name })); }, () => setError(t("macEmpty.failed", { name }))).finally(() => setBusy(false));

@@ -64,11 +64,11 @@ afterEach(() => { vi.unstubAllGlobals(); });
 describe("bot-first sidebar", () => {
   it("previews a tool step in plain words in Simple", () => {
     fixture.advanced = false;
-    const messages: Bot["messages"] = [{ id: "step", role: "bot", kind: "activity", at: 1, tool: { name: "mcp__dusk__computer_batch", ok: true } }];
+    const messages: Bot["messages"] = [{ id: "step", role: "bot", kind: "activity", at: 1, tool: { name: "mcp__tako__computer_batch", ok: true } }];
     const candidate = { ...bot, messages, tasks: [], projects: [] };
     const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
     expect(markup).toContain("Use the screen");
-    expect(markup).not.toContain("mcp__dusk__computer_batch");
+    expect(markup).not.toContain("mcp__tako__computer_batch");
   });
 
   it.each([

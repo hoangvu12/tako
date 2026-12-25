@@ -3,7 +3,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, r
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
-import { launchVerificationServer, verificationServerEnvironment, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, verificationServerEnvironment, type VerificationServer } from "../../scripts/control-tako.ts";
 import { SessionRegistry } from "./sessions.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
@@ -38,7 +38,7 @@ const bot = async (name: string) => {
 };
 const mint = async (botId: string, threadId: string, kind = "connectors") => {
   const response = await fetch(fixture.info.url + "/api/testing/internal-capability", {
-    method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": key },
+    method: "POST", headers: { "content-type": "application/json", "x-tako-test-capability": key },
     body: JSON.stringify({ botId, threadId, kind }),
   });
   expect(response.status).toBe(201);
@@ -133,8 +133,8 @@ beforeAll(async () => {
   const log = openSync(fixture.info.logPath, "a", 0o600);
   child = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
     cwd: fileURLToPath(new URL("../..", import.meta.url)),
-    env: { ...verificationServerEnvironment({ DUSK_APP_CATALOG_DIR: apps.catalogDir }, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
-      DUSK_TEST_INTERNAL_CAPABILITY_KEY: key },
+    env: { ...verificationServerEnvironment({ TAKO_APP_CATALOG_DIR: apps.catalogDir }, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
+      TAKO_TEST_INTERNAL_CAPABILITY_KEY: key },
     stdio: ["ignore", log, log],
   });
   closeSync(log);

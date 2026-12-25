@@ -7,7 +7,7 @@ import { expect, it } from "vite-plus/test";
 import { removeTempDir, waitForExit } from "./cleanup.ts";
 
 it.each([true, false])("Codex dump isolates account probes when turns-only is %s", async (turnsOnly) => {
-  const home = mkdtempSync(join(tmpdir(), "dusk-codex-dump-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-codex-dump-"));
   const dump = join(home, "calls.json");
   const children: ChildProcess[] = [];
   const start = () => {

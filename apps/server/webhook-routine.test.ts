@@ -9,7 +9,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 function harness() {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-webhook-routine-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-webhook-routine-"));
   dirs.push(dir);
   const routines = new Map<string, { name: string; prompt: string }>([["r1", { name: "Price watch", prompt: "Check the price and tell me if it dropped." }]]);
   const queued: Array<{ prompt: string; webhookName: string; webhookId: string }> = [];

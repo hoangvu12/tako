@@ -263,13 +263,13 @@ describe("VoiceCallSession", () => {
   });
 
   it("mends the names it hears against the person's bots and the products they use", async () => {
-    const { session, actions, frames, settle } = harness({ heard: ["Ask juno to check the Duskbot logs?"], vocabulary: voiceVocabulary({ bots: [{ name: "Juno" }] }) });
+    const { session, actions, frames, settle } = harness({ heard: ["Ask juno to check the Tako logs?"], vocabulary: voiceVocabulary({ bots: [{ name: "Juno" }] }) });
     await session.start();
     await frames(QUIET, 15);
     await frames(VOICE, 25);
     await frames(QUIET, 22);
     await settle();
-    expect(actions.sent.map(([text]) => text)).toEqual(["Ask Juno to check the dusk bot logs?"]);
+    expect(actions.sent.map(([text]) => text)).toEqual(["Ask Juno to check the Tako logs?"]);
   });
 
   it("only dips the bot for a short noise, then lets it finish", async () => {

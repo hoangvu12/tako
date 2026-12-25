@@ -21,7 +21,7 @@ describe("idle browser close transport", () => {
     const screen = independentScreenTarget("screen-bot", 5);
     const run = vi.fn<VpsCommandRunner>().mockResolvedValue({ stdout: "{}", stderr: "" });
     await closeVpsBrowser({ ...target, botId: screen.botId, screen }, () => true, undefined, run);
-    expect(run.mock.calls[0]![0]).toEqual(["-H", "ssh://fixture-vps", "exec", "-u", "cua", target.containerId, "/usr/local/bin/omb-screen", "browser-close", "5", screen.botHash, screen.generation]);
+    expect(run.mock.calls[0]![0]).toEqual(["-H", "ssh://fixture-vps", "exec", "-u", "cua", target.containerId, "/usr/local/bin/tako-screen", "browser-close", "5", screen.botHash, screen.generation]);
   });
   it("refuses cancelled and malformed identities before any command", async () => {
     const run = vi.fn<VpsCommandRunner>();

@@ -13,7 +13,7 @@ struct ShortcutBot: Codable, Hashable {
 /// The bots Siri, Spotlight and the Shortcuts app offer, as the page last listed them per place, in the app's own
 /// defaults: the intents run in the app's process, so no app group is needed.
 enum ShortcutBots {
-    private static let key = "dusk.shortcuts.bots.v1"
+    private static let key = "tako.shortcuts.bots.v1"
     private struct Place: Codable { let name: String; let bots: [Bot] }
     private struct Bot: Codable { let id: String; let name: String }
 
@@ -47,7 +47,7 @@ enum ShortcutBots {
 @MainActor
 final class ShortcutInbox {
     static let shared = ShortcutInbox()
-    nonisolated static let arrived = Notification.Name("DuskShortcutArrived")
+    nonisolated static let arrived = Notification.Name("TakoShortcutArrived")
     private var waiting: [JSObject] = []
 
     func post(kind: String, bot: ShortcutBot, text: String? = nil) {
@@ -76,7 +76,7 @@ final class ShortcutInbox {
 @objc(ShortcutsPlugin)
 public class ShortcutsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ShortcutsPlugin"
-    public let jsName = "DuskShortcuts"
+    public let jsName = "TakoShortcuts"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "setBots", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "forget", returnType: CAPPluginReturnPromise),
@@ -106,13 +106,13 @@ public class ShortcutsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let kept = Set((call.getArray("places") ?? []).compactMap { $0 as? String })
         ShortcutBots.save(place: place, placeName: placeName, bots: bots, kept: kept.union([place]))
-        DuskAppShortcuts.updateAppShortcutParameters()
+        TakoAppShortcuts.updateAppShortcutParameters()
         call.resolve()
     }
 
     @objc func forget(_ call: CAPPluginCall) {
         ShortcutBots.forget()
-        DuskAppShortcuts.updateAppShortcutParameters()
+        TakoAppShortcuts.updateAppShortcutParameters()
         call.resolve()
     }
 

@@ -14,7 +14,7 @@ const studio = device("Studio", "darwin"), attic = device("Attic", "linux");
 const unavailable = new Map<string, ComputerUnavailable>([[studio.id, "unsupported"], [attic.id, "no-app"]]);
 
 let dataDir: string;
-beforeEach(() => { dataDir = mkdtempSync(join(tmpdir(), "dusk-computer-choice-")); });
+beforeEach(() => { dataDir = mkdtempSync(join(tmpdir(), "tako-computer-choice-")); });
 afterEach(() => removeTempDir(dataDir));
 
 async function ask(method: "GET" | "POST", name?: string) {

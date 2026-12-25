@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 it("answers a bot's yes-or-no question with a 👍, and the bot goes on by itself", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-reactions-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-reactions-"));
   const promptLog = join(scratch, "prompts.jsonl");
   const fixture = await launchVerificationServer({
     // replies that claim nothing done, so the claim check (no send tool runs here) never sends one back
@@ -108,7 +108,7 @@ it("answers a bot's yes-or-no question with a 👍, and the bot goes on by itsel
 type Fixture = Awaited<ReturnType<typeof launchVerificationServer>>;
 
 it("leaves a conversation's title alone when a 👍 is the first thing the person says in it", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-reaction-title-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-reaction-title-"));
   const fixture = await launchVerificationServer({
     FAKE_CLAUDE_REPLIES: JSON.stringify(["Happy to help. What first?"]),
     FAKE_CLAUDE_REPLY_STATE: join(scratch, "reply-state"),
@@ -146,7 +146,7 @@ function client(fixture: Fixture, evidence: unknown[]) {
 }
 
 it("allows an open approval with a 👍 on its card and denies one with a 👎", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-reaction-cards-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-reaction-cards-"));
   const gate = join(scratch, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_FINISH_GATE: gate });
   const evidence: unknown[] = [];
