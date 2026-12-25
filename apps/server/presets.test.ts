@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -65,6 +65,15 @@ afterEach(async () => {
 });
 
 describe("preset store", () => {
+  it("keeps a damaged file beside the new one when the next import saves", async () => {
+    const app = await installation();
+    writeFileSync(app.presetFile, "{damaged");
+    app.presetStore.register(app.parsePackageDocument(fixture("full-team.v2.json")), { source: "file", installId: "one" });
+    expect(app.presetStore.list().length).toBeGreaterThan(0);
+    const aside = readdirSync(home).filter((name) => name.startsWith("presets.json.unreadable-"));
+    expect(aside.map((name) => readFileSync(join(home, name), "utf8"))).toEqual(["{damaged"]);
+  });
+
   it("adds a team file's presets as file presets, once per identical file, and a failed import removes them again", async () => {
     const app = await installation();
     const document = app.parsePackageDocument(fixture("full-team.v2.json"));

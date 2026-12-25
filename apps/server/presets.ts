@@ -1,6 +1,6 @@
 // A preset is an allowlist (persona, looks, playbooks, skills, notes): nothing it says can widen what a bot may do.
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 
@@ -141,8 +141,9 @@ export function createPresetStore(file: string = PRESETS_FILE): PresetStore {
   const load = (): PresetFile => {
     const empty: PresetFile = { version: 1, presets: [], content: Object.create(null) };
     if (!existsSync(file)) return empty;
+    const text = readFileSync(file, "utf8");
     try {
-      const parsed = fileSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+      const parsed = fileSchema.parse(JSON.parse(text));
       const presets = parsed.presets.flatMap((value) => {
         const row = storedPresetSchema.safeParse(value);
         return row.success ? [row.data] : [];
@@ -154,6 +155,9 @@ export function createPresetStore(file: string = PRESETS_FILE): PresetStore {
       }
       return { version: 1, presets, content };
     } catch {
+      const aside = `${file}.unreadable-${Date.now()}`;
+      renameSync(file, aside);
+      console.error(`[presets] ${file} could not be read; kept it as ${aside}`);
       return empty;
     }
   };
