@@ -396,7 +396,7 @@ import { profileRevision, profileSnapshot } from "./profile-revision.ts";
 import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
 import { OutboundCounts } from "./outbound-counts.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
-import { createEmailCards } from "./email/cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchases } from "./computer-purchase.ts"; import { purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
+import { createEmailCards } from "./email/cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { COMPUTER_PURCHASE_REFUSAL, computerPurchases } from "./computer-purchase.ts"; import { seeTabsOrSayWhyNot } from "./browser/open-browser/tab-addresses.ts"; import { purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
 import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { GROUP_ENGINE_REFUSAL, GROUP_ALLOWED_PARTS, GROUP_REFUSAL, GROUP_ALLOWED_TOOLS, groupRouteRefused } from "./group-fence.ts"; import type { MessengerPlatform } from "../../packages/shared/messengers.ts";
 import { addressFor } from "./webhook-address.ts";
 import { assertModelVariantSupported } from "./member-turn.ts";
@@ -9659,17 +9659,18 @@ const deviceComputers = createDeviceComputers({
   changed: ({ botId, threadId }, using) => broadcast({ kind: "computer-use", botId, threadId, using }),
 });
 const browserSessionOf = ({ botId, threadId }: InternalCapability) => currentBrowserSession(botId, botForThread(botId, threadId)?.browserProfile);
-const browserAtCheckout = async (turn: InternalCapability, signal: AbortSignal) => {
-  const browserSession = browserSessionOf(turn);
-  if (purchaseGate.hasObserved(browserSession)) await browserCall({ ...turn, browserSession }, { method: "tools/call", params: { name: "agent_browser_get_url" } }, signal).catch(() => null);
-  return purchaseGate.atCheckout(browserSession);
+const refusalInBrowser = async (turn: InternalCapability, signal: AbortSignal) => {
+  const browserSession = browserSessionOf(turn), device = deviceComputers.target(turn);
+  if (!purchaseGate.hasObserved(browserSession)) return null;
+  const unread = device ? await seeTabsOrSayWhyNot(browserSession, device, signal) : await browserCall({ ...turn, browserSession }, { method: "tools/call", params: { name: "agent_browser_get_url" } }, signal).then(() => null, () => null);
+  return unread ?? (purchaseGate.atCheckout(browserSession) ? COMPUTER_PURCHASE_REFUSAL : null);
 };
 const computerTools = createComputerTools<InternalCapability>({
   desktopTools: DESKTOP_TOOL_DEFINITIONS,
   target: (turn) => deviceComputers.target(turn) ?? virtualComputers.target(turn),
   whyNoTarget: pickFirst,
   browser: async (turn, name, args, signal) => await browserCall({ ...turn, browserSession: browserSessionOf(turn) }, { method: "tools/call", params: { name, arguments: args } }, signal) as ToolResult,
-  refusal: async (turn, _name, args, signal) => { const before = await computerPurchases.refusal(turn.threadId, args, () => browserAtCheckout(turn, signal)) ?? (deviceComputers.target(turn) ? null : await virtualComputers.wakeOrSayWhyNot(turn, signal)); if (before) return before; const state = await computerCallGate(turn, signal); return state.held ? controlRefusal(state) : null; },
+  refusal: async (turn, _name, args, signal) => { const before = await computerPurchases.refusal(turn.threadId, args, () => refusalInBrowser(turn, signal)) ?? (deviceComputers.target(turn) ? null : await virtualComputers.wakeOrSayWhyNot(turn, signal)); if (before) return before; const state = await computerCallGate(turn, signal); return state.held ? controlRefusal(state) : null; },
   withSecrets: (turn, args) => vaultPlaceholders.swappedOrRefused(turn, args, () => true),
   masked: maskHeld, requireActive: requireActiveCapability,
   used: (turn, _name, _args, result) => { computerPurchases.seen(turn.threadId, result); noteVpsTurnActivity(turn); },

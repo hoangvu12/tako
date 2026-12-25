@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { COMPUTER_USE_STOPPED, createDesktopCommands } from "../../../desktop/desktop-commands.mjs";
 import { newSecret, openBrowsers, saveAddress } from "../../browser/open-browser/address.ts";
 import { createDeviceBrowser } from "../../browser/open-browser/device-browser.ts";
+import { TAB_ADDRESSES_TOOL } from "../../browser/open-browser/tab-addresses.ts";
 import { createDesktopApp, type ParentPort } from "../../desktop-app.ts";
 import { rasterInfo } from "../../site-icons.ts";
 import { computerApp } from "./computer-app.ts";
@@ -88,6 +89,8 @@ describe("the picture on the chat's card", () => {
     expect(await control.picture("pc", OPEN)).toMatch(/^small ./);
     const asked = readFileSync(join(dataDir, ".agent-desktop", "asked.jsonl"), "utf8").trim().split("\n");
     expect(JSON.parse(asked.at(-1)!)).toEqual({ tool: "desktop_screenshot", arguments: { screen: 0 } });
+    await control.call("pc", { ...OPEN, tool: TAB_ADDRESSES_TOOL, arguments: {} }, signal);
+    expect(await control.picture("pc", OPEN)).not.toBe("small page of letters");
     cancelDebugging([OPEN.chat]);
     expect(await control.picture("pc", OPEN)).toBeNull();
   });

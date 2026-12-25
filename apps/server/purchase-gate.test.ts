@@ -76,6 +76,36 @@ describe("the browser's purchase gate", () => {
     purchaseGate.forget("s-now");
   });
 
+  it("decides by the address a tab is at as it does by the one the browser names", () => {
+    const shop = "https://shop.example/product/1", payment = 'Page t1: "Checkout" at https://shop.example/step-3';
+    for (const [seen, now, atCheckout] of [
+      [shop, "https://shop.example/checkout", true],
+      [payment, shop, false],
+      [payment, "https://shop.example/step-3", true],
+      [payment, "about:blank", true],
+      [payment, "chrome-error://chromewebdata/", true],
+      [shop, "about:blank", false],
+    ] as const) {
+      const [asked, looked] = [new PurchaseGate(), new PurchaseGate()];
+      for (const gate of [asked, looked]) gate.observe("s1", { content: [{ type: "text", text: seen }] });
+      asked.observe("s1", { content: [{ type: "text", text: now }] });
+      looked.seeTabs("s1", [now]);
+      expect([asked.atCheckout("s1"), looked.atCheckout("s1")], `${seen}, then ${now}`).toEqual([atCheckout, atCheckout]);
+    }
+  });
+
+  it("counts a checkout among several addresses, and stays with the page last seen when there is none", () => {
+    const { gate } = at(agentBrowserSnapshot);
+    gate.seeTabs("s1", []);
+    expect(gate.atCheckout("s1")).toBe(false);
+    gate.seeTabs("s1", ["https://news.example/", "https://shop.example/checkout"]);
+    expect(gate.atCheckout("s1")).toBe(true);
+    gate.seeTabs("s1", []);
+    expect(gate.atCheckout("s1")).toBe(true);
+    gate.seeTabs("s1", ["https://news.example/"]);
+    expect(gate.atCheckout("s1")).toBe(false);
+  });
+
   it("names a click by point from the page and gates it like a ref; one it cannot name counts on a checkout page", async () => {
     const answer = (name: string | null) => async () => name;
     const { gate } = at(agentBrowserSnapshot);

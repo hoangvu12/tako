@@ -1,6 +1,7 @@
 import type { ComputerAnswer, ComputerInUse, ComputerMay, ComputerQuestion, ComputerStop, ComputerUnavailable, ComputerUseView } from "../../../packages/shared/computer-use.ts";
 import type { WireEvent } from "../../../packages/shared/bot-work.ts";
 import { settledWithin } from "../auto-vm-claims.ts";
+import { TAB_ADDRESSES_TOOL } from "../browser/open-browser/tab-addresses.ts";
 import { closesItsTabs, isBrowserTool } from "../browser/tools.ts";
 import { CONTROL_WAIT_MS } from "../control-client.ts";
 import type { ToolResult } from "./code-mode/script-tool.ts";
@@ -94,7 +95,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
   };
 
   function noteUse(entry: OpenTurn, tool: string): void {
-    if (of(entry.turn) !== entry) return;
+    if (tool === TAB_ADDRESSES_TOOL || of(entry.turn) !== entry) return;
     entry.used = true;
     const watch = isBrowserTool(tool) && entry.watch !== "screen" ? "tab" : "screen";
     if (entry.watch === watch) return;

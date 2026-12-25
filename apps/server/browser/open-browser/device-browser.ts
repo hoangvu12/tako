@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { resolve } from "node:path";
+import { z } from "zod";
 
 import { agentBrowserIntegration, browserEngineEncryptionKey, closeBrowserSession, inRunningBrowser, prepareBrowserSessionState } from "../../browser-engine.ts";
 import { BrowserLive } from "../../browser-live.ts";
 import { relayCommand, relayDevTools, relayFrame, relayInput, relayPorts, relayTarget } from "../../browser-relay.ts";
 import { BROWSER_UPLOAD_TOOL } from "../../browser-relayed-tools.ts";
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../browser-runtime.ts";
-import { connectCdp, type Cdp, type CdpEvent } from "../../browser-sites.ts";
+import { BrowserGone, BrowserRefusal, connectCdp, type Cdp, type CdpEvent } from "../../browser-sites.ts";
 import { uploadableFiles } from "../../browser-upload.ts";
 import type { DeviceBrowser } from "../../computers/device-control/device-control.ts";
 import { inWords, type DesktopAnswer } from "../../computers/device-control/desktop-session.ts";
@@ -25,6 +26,7 @@ import { botAddress, type OpenBrowser } from "./address.ts";
 import { DEVICE_LOGIN_TOOL, fillUnlessStopped, loginToFill } from "./device-login.ts";
 import type { TabAction, TabView } from "./device-tab-view.ts";
 import { uploadsOf } from "./device-uploads.ts";
+import { TAB_ADDRESSES_TOOL, tabAddresses } from "./tab-addresses.ts";
 
 const CONNECT_MS = 5_000;
 const CLOSE_MS = 5_000;
@@ -40,6 +42,10 @@ const NO_TAB = "You have no tab open in the person's browser, so nothing ran. Ta
 const CLOSED = "Your tabs in the person's browser are closed.";
 export const NOT_THERE = "The bot isn't working in this browser now.";
 export const GONE = 410;
+const UNREAD = "The address of the page in your browser couldn't be read, so nothing ran. Try again.";
+const TURNED_OFF_IN_BROWSER = -32011;
+
+const isAway = (error: unknown) => error instanceof BrowserGone || error instanceof BrowserRefusal && error.code === TURNED_OFF_IN_BROWSER;
 
 class NothingRan extends Error {}
 const nothingRan = (error: Error): never => { throw error instanceof NothingRan ? error : new NothingRan(`${error.message} Nothing ran.`); };
@@ -235,7 +241,24 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
     return { content: [{ type: "text", text: outcome.text }], isError: !outcome.ok, structuredContent: outcome };
   }
 
+  /** Asked without attaching to the tabs: Chrome's debugging bar would move the pages in every window of the person. */
+  async function addressesOf(chat: string, botName: string): Promise<string[]> {
+    const browser = browserOf.get(chat);
+    if (!browser) return [];
+    try {
+      const relay = await connectCdp(botAddress(browser, { id: chat, name: botName }), CONNECT_MS);
+      const { targetInfos } = await relay.send("Target.getTargets").finally(relay.close);
+      return z.array(tabAddresses).parse(targetInfos).flatMap(({ addresses }) => addresses);
+    } catch (error) {
+      if (isAway(error)) return [];
+      throw new NothingRan(UNREAD);
+    }
+  }
+
   async function run(chat: string, botName: string, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer> {
+    if (tool === TAB_ADDRESSES_TOOL) {
+      return { content: [], isError: false, structuredContent: { addresses: await addressesOf(chat, botName) } satisfies z.infer<typeof tabAddresses> };
+    }
     if (tool === BROWSER_UPLOAD_TOOL) {
       const files = uploadableFiles(args.files, [uploadsOf(dataDir, chat)]);
       if ("error" in files) return inWords(files.error);
