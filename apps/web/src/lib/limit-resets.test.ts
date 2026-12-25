@@ -10,10 +10,16 @@ const blocked: EngineLimit = { engine: "claude", name: "Claude", driver: "claude
 describe("noteTurnForLimits", () => {
   beforeEach(() => api.mockClear());
 
-  it("asks again when a turn works while an engine reads as at its limit, so the banner goes", () => {
+  it("asks again when a turn works on an engine that reads as at its limit, so the banner goes", () => {
     rememberLimits({ checkedAt: 1, engines: [blocked] });
-    noteTurnForLimits({ type: "turn.completed", ok: true });
+    noteTurnForLimits({ type: "turn.completed", ok: true, providerInstanceId: "claude" });
     expect(api).toHaveBeenCalledWith("/api/limit-resets?refresh=1");
+  });
+
+  it("leaves a turn on another engine to the poll while one is at its limit", () => {
+    rememberLimits({ checkedAt: 1, engines: [blocked] });
+    noteTurnForLimits({ type: "turn.completed", ok: true, providerInstanceId: "codex" });
+    expect(api).not.toHaveBeenCalled();
   });
 
   it("asks again when a turn is refused by a limit", () => {
