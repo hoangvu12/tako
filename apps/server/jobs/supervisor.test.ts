@@ -181,11 +181,12 @@ describe.skipIf(process.platform === "win32")("background job supervisor", () =>
     expect(supervisor.logs(job.id, "bot-a")).toContain("hello");
   });
 
-  it("leaves one job when two replacements start at the same time", async () => {
-    const { supervisor } = harness();
-    await supervisor.start(spec("sleep 30"));
-    await Promise.all([supervisor.start(spec("sleep 31")), supervisor.start(spec("sleep 32"))]);
-    expect(supervisor.list("bot-a").map((job) => job.command)).toEqual(["sleep 32"]);
+  it("keeps the running job when the system refuses to start its replacement's process", async () => {
+    const { supervisor, root } = harness();
+    const { job } = await supervisor.start(spec("sleep 30"));
+    await expect(supervisor.start(spec("sleep 31", { cwd: join(root, "gone") }))).rejects.toThrow("ENOENT");
+    expect(supervisor.list("bot-a")).toMatchObject([{ id: job.id, state: "running" }]);
+    expect(alive(job.pid)).toBe(true);
   });
 
   it("caps jobs per bot, replaces one with the same label, and removes a deleted bot's jobs", async () => {

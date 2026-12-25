@@ -330,8 +330,9 @@ export class JobSupervisor {
   private async launchNow(job: JobRecord): Promise<void> {
     const token = JOB_TOKEN_PREFIX + randomBytes(24).toString("base64url");
     const launched = await this.options.launch(job, token), child = launched.process;
+    if (!child.pid) throw await new Promise<Error>((failed) => { child.once("error", failed); });
     if (this.closed || job.state !== "running" || !this.jobs.includes(job)) {
-      if (child.pid) this.killGroup(child.pid, "SIGKILL");
+      this.killGroup(child.pid, "SIGKILL");
       return;
     }
     const startedAt = this.now();
@@ -340,11 +341,9 @@ export class JobSupervisor {
     this.tokens.set(token, job.id);
     job.starts += 1;
     job.lastStartAt = startedAt;
-    if (child.pid) {
-      job.pid = child.pid;
-      const stamp = this.options.stamp?.(child.pid);
-      if (stamp) job.pidStamp = stamp; else delete job.pidStamp;
-    }
+    job.pid = child.pid;
+    const stamp = this.options.stamp?.(child.pid);
+    if (stamp) job.pidStamp = stamp; else delete job.pidStamp;
     const redactor = outputRedactor(live.secrets);
     const open = new Set(OUTPUTS.filter((name) => child[name]));
     for (const name of open) {
