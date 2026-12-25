@@ -1,7 +1,7 @@
 // `pnpm dev:app [electron args]`: the Vite UI plus the desktop app, which runs the harness from source as its own
 // child (apps/desktop/dev-server-child.mjs). TAKO_PORT, TAKO_UI_PORT and TAKO_DATA_DIR work as they do for dev:server and dev;
 // unset, the app uses ~/.tako-dev and a free port (8819 up when 8799 is held), so it runs beside the installed app.
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import os from "node:os";
@@ -20,9 +20,6 @@ delete env.ELECTRON_RUN_AS_NODE;
 // a relaunch inside the app (Start fresh, desktop remote change) asks this runner to restart Electron; Vite stays up
 const relaunchFile = path.join(os.tmpdir(), `tako-dev-relaunch-${process.pid}.json`);
 env.TAKO_DEV_RELAUNCH_FILE = relaunchFile;
-
-const prepared = spawnSync(process.execPath, ["scripts/prepare-cloudflared.mjs", "--current"], { cwd: root, stdio: "inherit" });
-if (prepared.status !== 0) process.exit(prepared.status ?? 1);
 
 const children = new Set();
 let ending = false;

@@ -32,8 +32,11 @@ const PRELUDE = `(ask, sleep, log, commands) => {
     globalThis.app = (name, action, input) => run(text(name))(action, input);
     return shown;
   }
-  globalThis.desktop = run("desktop");
-  globalThis.browser = run("browser");
+  if (commands === "tako") globalThis.tako = run("tako");
+  else {
+    globalThis.desktop = run("desktop");
+    globalThis.browser = run("browser");
+  }
   globalThis.sleep = async (ms) => { await sleep(ms); };
   const say = (...values) => { log(values.map(shown).join(" ")); };
   globalThis.console = { log: say, info: say, debug: say, warn: say, error: say };

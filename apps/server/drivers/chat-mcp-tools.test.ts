@@ -271,12 +271,11 @@ describe("Chat MCP session", () => {
   it("keeps the operator's control-plane secrets from a chat bot's tool servers, but not what the descriptor grants", async () => {
     const secrets = ["TAKO_CLOUD_READY_TOKEN", "TAKO_CLOUD_BOOTSTRAP", "TAKO_LICENSE_KEY", "TAKO_INSTALLATION_CREDENTIAL"];
     for (const name of secrets) vi.stubEnv(name, "should-not-leak");
-    vi.stubEnv("TAKO_CLOUDFLARED_PATH", "/usr/local/bin/cloudflared");
     const f = fixture();
     f.server.env = { ...f.server.env, TAKO_COMMS_TOKEN: "turn-capability" };
     await f.mount();
     const seen = f.read().tako;
-    expect(seen).toMatchObject({ TAKO_CLOUDFLARED_PATH: "/usr/local/bin/cloudflared", TAKO_COMMS_TOKEN: "turn-capability" });
+    expect(seen).toMatchObject({ TAKO_COMMS_TOKEN: "turn-capability" });
     for (const name of secrets) expect(seen).not.toHaveProperty(name);
   });
 

@@ -114,5 +114,5 @@ const ACTION: Readonly<Record<string, string>> = { create_tracked_tasks: "create
 
 export async function callTrackedTaskTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const { ok, body } = await context.client.apiResponse("/api/internal/tracked-tasks", { method: "POST", body: JSON.stringify({ ...args, action: ACTION[name] }) });
-  return ok ? { text: String(body.text) } : { text: String(body.error ?? "Couldn't reach your tasks."), isError: true };
+  return ok ? { text: String(body.text), structured: body.data as Json | undefined } : { text: String(body.error ?? "Couldn't reach your tasks."), isError: true };
 }

@@ -537,7 +537,7 @@
     "apps/server/subagent-views.e2e.test.ts": 1,
     "apps/server/surface-pins.e2e.test.ts": 106,
     "apps/server/tailscale-owner.e2e.test.ts": 54,
-    "apps/server/tako-cli.e2e.test.ts": 16,
+    "apps/server/tako-script.e2e.test.ts": 16,
     "apps/server/talk-server.e2e.test.ts": 1,
     "apps/server/team-lifecycle.e2e.test.ts": 13,
     "apps/server/team-package-skills.e2e.test.ts": 3,
