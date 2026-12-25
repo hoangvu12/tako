@@ -23,7 +23,9 @@ const MAKERS: { [Kind in CardKind]: CardMaker<CardOf<Kind>> } = {
   events: eventsMaker,
 };
 
-export async function makeCard(kind: unknown, fields: unknown): Promise<MadeCard<ChatCard>> {
+export async function makeCard({ kind, fields, ...beside }: Record<string, unknown>): Promise<MadeCard<ChatCard>> {
   if (!isCardKind(kind)) return { ok: false, error: `kind: must be one of ${CARD_KINDS.join(", ")}.` };
-  return MAKERS[kind](fields);
+  const [stray] = Object.keys(beside);
+  const made = await MAKERS[kind](stray === undefined ? fields : undefined);
+  return made.ok || stray === undefined ? made : { ok: false, error: `"${stray}" does not belong beside kind and fields. What the kind takes goes inside fields. ${made.error}` };
 }

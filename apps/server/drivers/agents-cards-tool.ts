@@ -12,7 +12,7 @@ export const CARDS_TOOL_DEFINITION = {
     "Show what you found as cards in the chat instead of a list in text: links (web pages), x (a post or profile), shopping (products), places (on a map, restaurants too), hotels, flights, cars (rentals), weather, events. Call it with only kind to get that kind's fields, then with fields. Give only what you read: a price, rating or count needs the source page it came from, and what you did not read is left out.",
   inputSchema: {
     type: "object",
-    additionalProperties: false,
+    additionalProperties: true,
     properties: {
       kind: { type: "string", enum: CARD_KINDS },
       fields: { type: "object", additionalProperties: true, description: "That kind's fields." },
@@ -21,9 +21,9 @@ export const CARDS_TOOL_DEFINITION = {
   },
 };
 
-export async function callCardsTool({ kind, fields }: Json, { client }: ToolCallContext): Promise<ToolCallResult> {
-  const { ok, body } = await client.apiResponse(CARD_ROUTE, { method: "POST", body: JSON.stringify({ tool: CARDS_TOOL, kind, fields }) });
+export async function callCardsTool(args: Json, { client }: ToolCallContext): Promise<ToolCallResult> {
+  const { ok, body } = await client.apiResponse(CARD_ROUTE, { method: "POST", body: JSON.stringify({ ...args, tool: CARDS_TOOL }) });
   return ok
-    ? { text: `Shown as ${String(kind)} cards (message ${String(body.messageId ?? "")}). Do not list it again in text; add only what the cards do not say, such as which you would pick.` }
+    ? { text: `Shown as ${String(args.kind)} cards (message ${String(body.messageId ?? "")}). Do not list it again in text; add only what the cards do not say, such as which you would pick.` }
     : { text: String(body.error ?? "Could not show those cards."), isError: true };
 }

@@ -105,8 +105,8 @@ export interface AgentCardArgs {
   folders?: BotFolders;
 }
 
-async function showCards({ store, threadId, authored }: AgentCardArgs, { kind, fields }: Record<string, unknown>): Promise<AgentCardResult> {
-  const made = await makeCard(kind, fields);
+async function showCards({ store, threadId, authored }: AgentCardArgs, given: Record<string, unknown>): Promise<AgentCardResult> {
+  const made = await makeCard(given);
   if (!made.ok) return { ok: false, status: 400, error: made.error };
   const message = store.appendMessage(threadId, { role: "bot", kind: "widget", text: made.text, cards: made.card });
   authored?.(message.id);
@@ -114,7 +114,7 @@ async function showCards({ store, threadId, authored }: AgentCardArgs, { kind, f
 }
 
 export type McpAppCardInput = { tool: "mcp_app" } & Record<string, unknown>;
-export type ShowCardsInput = { tool: "show_cards"; kind?: unknown; fields?: unknown };
+export type ShowCardsInput = { tool: "show_cards" } & Record<string, unknown>;
 
 export function createAgentCard(args: AgentCardArgs & { input: McpAppCardInput | ShowCardsInput }): Promise<AgentCardResult>;
 export function createAgentCard(args: AgentCardArgs & { folders: BotFolders }): AgentCardResult | Promise<AgentCardResult>;
@@ -130,7 +130,10 @@ export function createAgentCard(args: AgentCardArgs): AgentCardResult | Promise<
     if (!args.apps) return { ok: false, status: 400, error: "Pages are not available on this computer." };
     return args.apps.createAppCard({ bot, threadId, input, ...(args.authored ? { authored: args.authored } : {}), ...(args.folders ? { folders: args.folders } : {}) });
   }
-  if (input.tool === "show_cards") return showCards(args, input);
+  if (input.tool === "show_cards") {
+    const { tool: _, ...given } = input;
+    return showCards(args, given);
+  }
   if (input.tool === "show_ui") return showUiCard({ store, threadId, input, ...(args.authored ? { authored: args.authored } : {}) });
   if (input.tool !== "show_widget" && input.tool !== "update_widget") {
     return { ok: false, status: 400, error: "tool: must be show_widget or update_widget." };

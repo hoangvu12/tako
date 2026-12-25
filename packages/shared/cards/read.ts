@@ -1,7 +1,6 @@
 import { isRecord } from "../json.ts";
 import { CardRefusal, type Money, type Rating, type Source, type Sourced } from "./card.ts";
 
-/** Providers send a field the model left out as null. */
 const isAbsent = (value: unknown): value is null | undefined => value === undefined || value === null;
 
 export function readFields<Name extends string>(value: unknown, names: readonly Name[], at: string): Partial<Record<Name, unknown>> {
@@ -35,10 +34,10 @@ export function readHttps(value: unknown, at: string): string | undefined {
   return url.href;
 }
 
-export function readNumber(value: unknown, at: string, { min, max = Number.MAX_SAFE_INTEGER }: { min: number; max?: number }): number | undefined {
+export function readNumber(value: unknown, at: string, { min, max = Number.MAX_SAFE_INTEGER, whole = false }: { min: number; max?: number; whole?: boolean }): number | undefined {
   if (isAbsent(value)) return undefined;
-  if (typeof value !== "number" || !(value >= min && value <= max)) {
-    throw new CardRefusal(`${at}: must be a number ${max === Number.MAX_SAFE_INTEGER ? `from ${min}` : `from ${min} to ${max}`}.`);
+  if (typeof value !== "number" || !(value >= min && value <= max) || (whole && !Number.isInteger(value))) {
+    throw new CardRefusal(`${at}: must be a ${whole ? "whole " : ""}number ${max === Number.MAX_SAFE_INTEGER ? `from ${min}` : `from ${min} to ${max}`}.`);
   }
   return value;
 }
@@ -53,21 +52,27 @@ export function readMoney(value: unknown, at: string): Money | undefined {
 export function readRating(value: unknown, at: string): Rating | undefined {
   if (isAbsent(value)) return undefined;
   const fields = readFields(value, ["value", "count"], at);
-  const count = readNumber(fields.count, `${at}.count`, { min: 0 });
+  const count = readNumber(fields.count, `${at}.count`, { min: 0, whole: true });
   return { value: needed(readNumber(fields.value, `${at}.value`, { min: 0, max: 5 }), `${at}.value`), ...(count !== undefined ? { count } : {}) };
 }
 
-export const SOURCE_FIELDS = "{name, url, read_at?}";
+export const SOURCE_FIELDS = '{name, url, read_at?}, read_at being when you read it, if not just now, like "2026-12-25T19:40:00Z"';
+
+const DATE_AND_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/u;
+
+function readTime(value: unknown, at: string): number {
+  const time = typeof value === "string" && DATE_AND_TIME.test(value) ? Date.parse(value) : NaN;
+  if (Number.isNaN(time)) throw new CardRefusal(`${at}: must be a full date and time with its zone, like "2026-12-25T19:40:00Z".`);
+  return time;
+}
 
 export function readSource(value: unknown, at: string, now: number): Source | undefined {
   if (isAbsent(value)) return undefined;
   const fields = readFields(value, ["name", "url", "read_at"], at);
-  const readAt = isAbsent(fields.read_at) ? now : Date.parse(String(fields.read_at));
-  if (Number.isNaN(readAt)) throw new CardRefusal(`${at}.read_at: must be an ISO date and time.`);
   return {
     name: needed(readText(fields.name, `${at}.name`, 80), `${at}.name`),
     url: needed(readHttps(fields.url, `${at}.url`), `${at}.url`),
-    readAt,
+    readAt: isAbsent(fields.read_at) ? now : readTime(fields.read_at, `${at}.read_at`),
   };
 }
 
