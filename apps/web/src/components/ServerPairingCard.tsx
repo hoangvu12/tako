@@ -25,15 +25,6 @@ interface PairedDevice {
   label: string;
   scopes: string[];
   lastSeenAt: number;
-  expiresAt: number;
-}
-
-/**
- * Security: only the owner on its own machine or an admin session may pair; a chat-only session must not even see the
- * offer.
- */
-export function canPairDevices(state: SessionState | null): boolean {
-  return isOwnerOrAdmin(state);
 }
 
 export function ServerPairingCard() {
@@ -53,8 +44,8 @@ export function ServerPairingCard() {
   async function loadDevices() {
     try {
       const body = await api("/api/auth/sessions");
-      setDevices(Array.isArray(body?.sessions) ? body.sessions : []);
-      setCurrent(typeof body?.current === "string" ? body.current : null);
+      setDevices(body.sessions);
+      setCurrent(body.current);
       setSessionError(null);
     } catch (e) {
       setSessionError(t("remote.serverPairing.error", { error: friendlyError(e) }));
@@ -63,7 +54,7 @@ export function ServerPairingCard() {
 
   useEffect(() => {
     void readSessionState().then(async (state) => {
-      if (canPairDevices(state)) {
+      if (isOwnerOrAdmin(state)) {
         void loadDevices();
         const pairing = await api("/api/auth/pairing").catch(() => null);
         if (typeof pairing?.publicUrl === "string") setAddress(pairing.publicUrl);
@@ -72,7 +63,7 @@ export function ServerPairingCard() {
     });
   }, []);
 
-  useRereadOn(["sign-ins"], () => { if (canPairDevices(session)) void loadDevices(); });
+  useRereadOn(["sign-ins"], () => { if (isOwnerOrAdmin(session)) void loadDevices(); });
 
   useEffect(() => {
     if (!offer) return;
@@ -84,7 +75,8 @@ export function ServerPairingCard() {
   const base = address ?? location.origin;
   const onlyHere = isLoopbackHost(new URL(base).hostname);
   const intro = <PageIntro>{t(onlyHere ? "settings.elsewhere.introHere" : "settings.elsewhere.intro")}</PageIntro>;
-  if (!canPairDevices(session)) {
+  // Security: only the owner on its own machine or an admin session may pair; a chat-only session must not even see the offer.
+  if (!isOwnerOrAdmin(session)) {
     return (
       <div data-settings-elsewhere="" className="flex flex-col gap-5">
         {intro}

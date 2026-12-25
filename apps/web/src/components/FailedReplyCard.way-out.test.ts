@@ -1,30 +1,15 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { fixture, showFailedReply, unmount } from "@/testing/failed-reply-card";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 
-const fixture = vi.hoisted(() => {
-  const fetched = vi.fn((_url: RequestInfo | URL, _init?: RequestInit) => new Promise<Response>(() => {}));
-  vi.stubGlobal("fetch", fetched);
-  return { fetched, dispatch: vi.fn(), bots: [] as Bot[], instances: [] as InstanceInfo[] };
-});
-vi.mock("@/state/store", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/state/store")>();
-  return { ...original, useStore: () => ({ state: { ...original.initialState, config: {}, instances: fixture.instances, bots: fixture.bots }, dispatch: fixture.dispatch }) };
-});
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "darwin" } }, ready: true }),
 }));
 
-const { FailedReplyCard } = await import("./FailedReplyCard");
-const { trailingRows } = await import("@/lib/failed-reply");
-
-// failures older than a day leave the card, so these rows are recent
 const T0 = Date.now();
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 fixture.instances = [{ instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", snapshot: { state: "available", authenticated: true } } as InstanceInfo];
 fixture.bots = [{ id: "echo", name: "Echo", modelSelection: { instanceId: "claude", model: "sonnet" } } as Bot];
@@ -35,17 +20,13 @@ const failed = (cause: string, patch: Partial<NonNullable<Message["tool"]>> = {}
   id: `failed-${++seq}`, role: "bot", kind: "activity", at: T0 + 2, tool: { name: `error: ${cause}`, ok: false, ...patch },
 });
 
-let root: ReturnType<typeof createRoot> | null = null;
-const show = async (message: Message, onRetry?: () => void) => {
-  document.body.innerHTML = "";
-  root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => { root!.render(createElement(FailedReplyCard, { rows: trailingRows([ask, message]), botId: "echo", threadId: "main", onRetry })); });
-  return [...document.querySelectorAll<HTMLButtonElement>("[data-chat-error] button:not([aria-label])")];
-};
+const show = (message: Message, onRetry?: () => void) => showFailedReply([ask, message], { onRetry });
+const fetched = vi.fn((_url: RequestInfo | URL, _init?: RequestInit) => new Promise<Response>(() => {}));
+vi.stubGlobal("fetch", fetched);
 const labels = (buttons: HTMLButtonElement[]) => buttons.map((button) => button.textContent);
 
 beforeEach(() => fixture.dispatch.mockClear());
-afterEach(async () => { await act(async () => root?.unmount()); root = null; });
+afterEach(unmount);
 
 describe("a failure card always offers a way on", () => {
   it("out of credits: Switch AI, which opens the bot's AI settings", async () => {
@@ -71,7 +52,7 @@ describe("a failure card always offers a way on", () => {
     expect(buttons).toHaveLength(1);
     expect(buttons[0]!.textContent).not.toBe("Switch AI");
     await act(async () => buttons[0]!.click());
-    expect(fixture.fetched.mock.calls.map(([url, init]) => [String(url).replace(/^.*\/api\//, "/api/"), init?.body])).toContainEqual(["/api/limit-resets/continue", JSON.stringify({ botId: "echo", threadId: "main" })]);
+    expect(fetched.mock.calls.map(([url, init]) => [String(url).replace(/^.*\/api\//, "/api/"), init?.body])).toContainEqual(["/api/limit-resets/continue", JSON.stringify({ botId: "echo", threadId: "main" })]);
   });
 
   it("a failure nothing can retry: Switch AI instead of nothing", async () => {
@@ -99,7 +80,6 @@ describe("a failure with its own fix", () => {
 describe("a refusal a setting fixes", () => {
   it("offers the setting that fixes it, never the generic sentence", async () => {
     expect(labels(await show(failed("The provider rejected this key. Change it in Settings → API keys.", { reason: "key_rejected" }), vi.fn()))).toEqual(["Update key", "Try again"]);
-    expect(labels(await show(failed("This bot's folder launch was moved or deleted. Pick a folder in the bot's settings.", { reason: "folder_gone" }), vi.fn()))).toEqual(["Working folder", "Try again"]);
   });
 });
 

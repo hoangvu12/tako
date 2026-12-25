@@ -36,7 +36,6 @@ describe("file grants in the visible conversation", () => {
     const reports = Array.from({ length: 25 }, (_, index) => `/workspace/report-${index}.md`);
     const value = bot([reply("shared", "[configuration](/etc/hosts)"), digest([...hidden, "/etc/hosts", ...reports])]);
     expect(recentChangedFiles(value)).toEqual(["/etc/hosts", ...reports.slice(0, 19)]);
-    expect(recentChangedFiles(value, 20, true)).toEqual(hidden.slice(0, 20));
   });
 
   it("keeps the newest shared message and its authored encoded URL", () => {

@@ -25,16 +25,3 @@ export function localComputerDisabledReason({
   if (capabilities.remote) return t("computer.problem.localRemoteServer");
   return capabilities.host.label === "browser" ? t("computer.problem.localNeedsApp") : null;
 }
-
-export function persistedComputerSelectionMatches({
-  computer,
-  cloudBackend,
-  persistedBot,
-}: {
-  computer: Bot["computer"];
-  cloudBackend: NonNullable<Bot["cloudBackend"]>;
-  persistedBot: Pick<Bot, "computer" | "cloudBackend">;
-}): boolean {
-  return persistedBot.computer === computer
-    && (persistedBot.cloudBackend ?? "vps") === cloudBackend;
-}

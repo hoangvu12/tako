@@ -1,14 +1,14 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ExternalLink, Loader2, LockKeyhole, RefreshCw } from "../icons";
 
-import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, isConfigCredentialTarget, isCredentialTargetId } from "../../../../packages/shared/credential-request";
+import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, isConfigCredentialTarget } from "../../../../packages/shared/credential-request";
 import { cn } from "@/lib/cn";
 import { connectOnePassword } from "@/lib/logins";
 import { useBotDeviceConfigSaver } from "@/lib/config-saver";
 import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
-import { api, ApiError, useStore, type Bot, type Message } from "@/state/store";
+import { api, ApiError, useStore, type Message } from "@/state/store";
 import { friendlyError, plainErrorLine } from "@/lib/plain-error";
 import { ASK_QUIET_BUTTON, AskCard, CARD_FIELD, CardSettledRow, cardPrimary, returnFocusToComposer } from "./AskCard";
 import { EmailServerInputs } from "./EmailCard";
@@ -24,14 +24,12 @@ import { takeOfferedSecret, watchOfferedSecrets } from "@/lib/composer-secret";
 // Security: the value goes straight to the host's settings, never into the chat. A custom secret leaves this app only
 // sealed for the server that keeps it, so a relay between them (the VPS tunnel, a Cloud's proxy) never reads it.
 
-/** What a failed send says: the server's own plain words, never a stack, a module address or a crypto error. */
 export function secretErrorLine(error: unknown): string {
   if (error instanceof SealTrustError) return t("seal.untrusted");
   if (error instanceof ApiError) return friendlyError(error, t("secretCard.sendFailed"));
   return t("secretCard.sendFailed");
 }
 
-/** Grok's settled secret card: one row, the key in its tile, "Secrets", then one grey line with what happened. */
 export function SecretSettledRow({ label, status, tone = "done", title, action, detail }: {
   label: string;
   status: string;
@@ -46,7 +44,6 @@ export function SecretSettledRow({ label, status, tone = "done", title, action, 
   );
 }
 
-/** Takes a value the composer moved here instead of sending it, and puts the caret in the card's field. */
 function TakesOfferedSecret({ cardId, onTake }: { cardId: string; onTake: (value: string) => void }) {
   useEffect(() => {
     const take = () => {
@@ -63,7 +60,6 @@ function TakesOfferedSecret({ cardId, onTake }: { cardId: string; onTake: (value
 
 type SecretRequestCardProps = {
   botId: string;
-  color?: Bot["color"];
   threadId: string;
   message: Message;
 };
@@ -98,7 +94,6 @@ function SecretRequestCardBody({
   const [address, setAddress] = useState(secret.address ?? "");
   const [server, setServer] = useState<EmailServerFields>({});
   const [needsServer, setNeedsServer] = useState(false);
-  // Grok's default: a custom secret is saved to the Vault so the bot can use it again; off, it is used once and forgotten.
   const [remember, setRemember] = useState(true);
   const endpoint = `/api/bots/${encodeURIComponent(botId)}/secret-cards/${encodeURIComponent(message.id)}`;
   const error = localError ?? (secret.error ? plainErrorLine(secret.error) ?? friendlyError(secret.error) : undefined);
@@ -119,7 +114,6 @@ function SecretRequestCardBody({
     : declined
       ? `You chose not to provide this credential. ${productName()} could not resume the bot yet.`
       : custom && secret.reason ? secret.reason : secret.description;
-  if (!custom && !isCredentialTargetId(secret.target)) return <SecretSettledRow label={secret.label} tone="off" status="This credential request is no longer supported." />;
 
   const notSent = (error: unknown) => answerFailed({ botId, threadId, messageId: message.id }, () => setLocalError(secretErrorLine(error)));
 
@@ -164,7 +158,6 @@ function SecretRequestCardBody({
       try {
         await send(prepared.sealKey);
       } catch (error) {
-        // The server restarted between the two steps: seal once more for its new key.
         const fresh = (error as { body?: { sealKey?: CardSealKey } }).body?.sealKey;
         if (!fresh || fresh.keyId === prepared.sealKey.keyId) throw error;
         await send(fresh);
@@ -175,7 +168,6 @@ function SecretRequestCardBody({
       returnFocusToComposer();
     } catch (error) {
       if ((error as { body?: { needsServer?: unknown } }).body?.needsServer === true) setNeedsServer(true);
-      // what was typed stays in the fields, so trying again is one press
       notSent(error);
     } finally {
       setSaving(false);
@@ -320,7 +312,7 @@ function SecretRequestCardBody({
             <LockKeyhole size={12} aria-hidden="true" className="shrink-0" />
             {passwordsDiffer ? <span role="alert" className="min-w-0 text-danger">{t("secretCard.backup.differ")}</span> : <span className="min-w-0">{note}</span>}
           </span>
-          <button type="submit" disabled={saving || (!value.trim() && !savedLocally) || (email && !address.trim()) || (backup && (value.length < 12 || again !== value))} className={submit.className} style={submit.style}>
+          <button type="submit" disabled={saving || (!value.trim() && !savedLocally) || (email && !address.trim()) || (backup && (value.length < 12 || again !== value))} className={submit}>
             {saving && <Loader2 size={14} className="animate-spin" />}
             {savedLocally ? "Continue task" : backup ? t("secretCard.backup.make") : custom ? t("secretCard.submit") : "Save securely"}
           </button>

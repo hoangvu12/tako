@@ -13,24 +13,22 @@ afterEach(() => vi.unstubAllGlobals());
 
 const record = (hintsSeen: string[] = []): OnboardingStatus => ({ ...EMPTY_ONBOARDING, completedAt: "2026-09-01", version: 1, hintsSeen });
 const facts = (values: Partial<NoticeFacts> = {}): NoticeFacts => Object.fromEntries(NOTICES.map(id => [id, values[id] ?? false])) as NoticeFacts;
-const none = () => false;
 
 it("queues the import before the sleeping routine", () => {
-  expect(nextNotice(facts({ [BRING_NOTICE]: true, [ROUTINE_SLEEP_NOTICE]: true }), none)).toBe(BRING_NOTICE);
-  expect(nextNotice(facts({ [ROUTINE_SLEEP_NOTICE]: true }), none)).toBe(ROUTINE_SLEEP_NOTICE);
-  expect(nextNotice(facts(), none)).toBeNull();
+  expect(nextNotice(facts({ [BRING_NOTICE]: true, [ROUTINE_SLEEP_NOTICE]: true }))).toBe(BRING_NOTICE);
+  expect(nextNotice(facts({ [ROUTINE_SLEEP_NOTICE]: true }))).toBe(ROUTINE_SLEEP_NOTICE);
+  expect(nextNotice(facts())).toBeNull();
 });
 
-it("waits for unknown state and skips notices already dismissed", () => {
+it("waits for unknown state", () => {
   const due = { ...facts({ [ROUTINE_SLEEP_NOTICE]: true }), [BRING_NOTICE]: null };
-  expect(nextNotice(due, none)).toBeNull();
-  expect(nextNotice(due, id => id === BRING_NOTICE)).toBe(ROUTINE_SLEEP_NOTICE);
+  expect(nextNotice(due)).toBeNull();
 });
 
 it("keeps the launch quiet after its first notice closes", () => {
   const due = facts({ [WHATS_NEW_NOTICE]: true, [ROUTINE_SLEEP_NOTICE]: true });
-  expect(nextNotice(due, none)).toBe(WHATS_NEW_NOTICE);
-  expect(nextNotice(due, id => id === WHATS_NEW_NOTICE, WHATS_NEW_NOTICE)).toBeNull();
+  expect(nextNotice(due)).toBe(WHATS_NEW_NOTICE);
+  expect(nextNotice({ ...due, [WHATS_NEW_NOTICE]: false }, WHATS_NEW_NOTICE)).toBeNull();
 });
 
 it("keeps the first launch claim", () => {

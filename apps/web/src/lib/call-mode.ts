@@ -1,24 +1,12 @@
 import { useSyncExternalStore } from "react";
-import type { LocaleKey } from "@/locales";
-import { desktopCapabilitiesNow } from "./desktop";
 import { t } from "./i18n";
 import { savedHere } from "@/lib/saved";
 
 export type CallMode = "turns" | "live";
 export const CALL_MODE_KEY = "tako.callMode.v1";
 
-export const CALL_MODES: ReadonlyArray<{ id: CallMode; label: LocaleKey }> = [
-  { id: "turns", label: "call.mode.turns" },
-  { id: "live", label: "call.mode.live" },
-];
-
 export function liveDisclosure({ azure = false }: { azure?: boolean } = {}): string {
   return t(azure ? "call.live.disclosureAzure" : "call.live.disclosure");
-}
-
-export function callModeHint(mode: CallMode): string {
-  if (mode === "live") return `${t("call.mode.liveHint")} ${liveDisclosure()}`;
-  return t(desktopCapabilitiesNow().dictation.engine === "fish-audio" ? "call.mode.turnsHintFish" : "call.mode.turnsHint");
 }
 
 export function effectiveCallMode(stored: CallMode, { turnsHere, canLive }: { turnsHere: boolean; canLive: boolean }): CallMode {

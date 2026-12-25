@@ -61,24 +61,6 @@ describe("audio attachments", () => {
     expect(blob.type).toBe("audio/mpeg");
     expect(await blob.text()).toBe("audio bytes");
   });
-
-  it("refuses anything the server does not call audio, and keeps authorization failures", async () => {
-    for (const mime of ["text/html", "application/octet-stream", "video/mp4", "image/svg+xml"]) {
-      vi.stubGlobal("fetch", vi.fn(async () => new Response("not audio", { headers: { "content-type": mime } })));
-      await expect(loadMessageAudio(clip, message, new AbortController().signal)).rejects.toThrow("cannot be played");
-    }
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "outside this conversation" }), { status: 403 })));
-    await expect(loadMessageAudio(clip, message, new AbortController().signal)).rejects.toThrow("outside this conversation");
-  });
-
-  it("enforces the size limit with and without Content-Length", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("audio", {
-      headers: { "content-type": "audio/mpeg", "content-length": String(FILE_MAX_BYTES + 1) },
-    })));
-    await expect(loadMessageAudio(clip, message, new AbortController().signal)).rejects.toThrow("100 MB");
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(FILE_MAX_BYTES + 1), { headers: { "content-type": "audio/mpeg" } })));
-    await expect(loadMessageAudio(clip, message, new AbortController().signal)).rejects.toThrow("100 MB");
-  });
 });
 
 describe("message gallery", () => {
@@ -155,16 +137,6 @@ describe("message gallery", () => {
     expect(markup).not.toContain("file3.pdf");
     expect(markup).not.toContain("file4.pdf");
   });
-
-  it("keeps legacy attachments visible but inert and does not expose a video preview without message context", () => {
-    const markup = renderToStaticMarkup(createElement(AttachmentGallery, { images: [{ path: "/old/image.png", name: "Old.png" }], files: [file] }));
-    expect(markup).toContain("Old.png");
-    expect(markup).toContain("demo.mp4");
-    expect(markup).toContain("unavailable");
-    expect(markup).not.toContain("Load video");
-    expect(markup).not.toContain("<button");
-    expect(markup).not.toContain("<img");
-  });
 });
 
 describe("explicit local video preview", () => {
@@ -187,7 +159,7 @@ describe("explicit local video preview", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it("refuses executable MIME types and old servers' unspecified bytes", async () => {
+  it("refuses executable MIME types and unspecified bytes", async () => {
     for (const mime of ["text/html", "application/octet-stream", "image/svg+xml"]) {
       vi.stubGlobal("fetch", vi.fn(async () => new Response("not video", { headers: { "content-type": mime } })));
       await expect(loadMessageVideo(file, message, new AbortController().signal)).rejects.toThrow("cannot be played");

@@ -13,12 +13,10 @@ import type { Action, Bot } from "@/state/store";
 import { moveBotsToSection, renameDepartment, saveBotOrder, useMayMoveBots } from "./bot-sections";
 import { friendlyError } from "@/lib/plain-error";
 
-/** The department being named, before it exists. The server trims names and never keeps a control character. */
 export const NEW_DEPARTMENT = "\u0000new";
 
 export type BotRowDrag = {
   row(botId: string): { onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void; onDragStart: (event: DragEvent<HTMLElement>) => void };
-  /** whether Alt+Up/Down moves a row within its list: not while the lists sort themselves */
   steps(): boolean;
   step(botId: string, direction: -1 | 1): void;
 };
@@ -27,12 +25,8 @@ export type SectionNaming = { value: string; label: string; onCommit: (name: str
 
 type Naming = { kind: "new"; botIds: string[]; name: string } | { kind: "rename"; section: string };
 
-/** `ranks`: the lists are sorted by recent activity, each bot's place in that order; a drag then only changes section. */
 type Arranged = { enabled: boolean; lists: BotLists; bots: Bot[]; taken: string[]; ranks: ReadonlyMap<string, number> | null };
 
-const failure = (cause: unknown) => (friendlyError(cause));
-
-/** The lifted row: the composer's surface and the popover shadow, over the rows it slides past. */
 export function botRowDropClass(dragging: boolean | undefined): string {
   return cn(dragging && "relative z-20 rounded-[12px] bg-composer shadow-(--shadow-popover)");
 }
@@ -40,7 +34,6 @@ export function botRowDropClass(dragging: boolean | undefined): string {
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 const LIFT_SCALE = "1.02";
 
-/** The click a drag ends with opens nothing: swallowed until the button is up and its click has gone by. */
 function swallowClick(held: boolean) {
   const swallow = (event: Event) => { event.preventDefault(); event.stopPropagation(); };
   const release = () => window.setTimeout(() => window.removeEventListener("click", swallow, true), 0);
@@ -58,12 +51,9 @@ function scrollerOf(element: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** One drag, from the press to the row settling: everything moves by inline transforms, so React draws nothing per
- * frame and the rows' layout is read once, when the row lifts. */
 type Session = {
   botId: string;
   wrapper: HTMLElement;
-  pointerId: number;
   scroller: HTMLElement;
   view: { top: number; bottom: number; left: number; width: number };
   snapshot: ReorderSnapshot;
@@ -71,21 +61,16 @@ type Session = {
   zoneEls: Map<string, HTMLElement>;
   originTop: number;
   height: number;
-  /** The pointer's offset into the row, so the row keeps the spot it was grabbed by. */
   grab: number;
   clientY: number;
   target: ReorderTarget | null;
   shifts: ReorderShifts;
   line: HTMLElement;
   frame: number;
-  /** whether the button or finger is still down */
   held: boolean;
   restore: () => void;
 };
 
-/** Dragging bots within and between the rows outside any department and each department's, Discord's way: the row lifts
- * after a few pixels (a short hold on touch), the rest slide to make room, Escape puts everything back. Alt+Up/Down does
- * the same from the keyboard. Also the name field a new or renamed department shows in its heading. */
 export function useSidebarBotDrag({ dispatch, announce, onNamed, onRenamed, onError, onCancelled }: {
   dispatch: Dispatch<Action>;
   announce: (text: string) => void;
@@ -95,13 +80,11 @@ export function useSidebarBotDrag({ dispatch, announce, onNamed, onRenamed, onEr
   onCancelled: () => void;
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
-  /** a folded section the row would go into, its heading marked */
   const [into, setInto] = useState<string | null>(null);
   const [naming, setNaming] = useState<Naming | null>(null);
   const mayMove = useMayMoveBots();
   const latest = useRef<Arranged>({ enabled: false, lists: new Map(), bots: [], taken: [], ranks: null });
   const session = useRef<Session | null>(null);
-  /** a row still gliding into place: no new drag until it lands */
   const settling = useRef(false);
   const pending = useRef<(() => void) | null>(null);
   const controller = useRef<BotRowDrag | null>(null);
@@ -134,7 +117,6 @@ export function useSidebarBotDrag({ dispatch, announce, onNamed, onRenamed, onEr
       element.style.transform = shift ? `translate3d(0, ${shift}px, 0)` : "";
     }
   };
-  /** the dragged row's own transform, less what its section is moved by */
   const own = (s: Session, top: number) => top - s.originTop - (s.shifts.zones.get(zoneIdOf(s, s.botId)) ?? 0);
   const zoneIdOf = (s: Session, botId: string) => {
     const list = s.snapshot.rows.find((row) => row.id === botId)?.list;
@@ -167,7 +149,6 @@ export function useSidebarBotDrag({ dispatch, announce, onNamed, onRenamed, onEr
     s.frame = requestAnimationFrame(frame);
   };
 
-  /** Lets go: the row glides into its gap, or back to where it was, and only then does the order change. */
   const settle = (cancelled: boolean) => {
     const s = session.current;
     if (!s) return;
@@ -266,7 +247,7 @@ export function useSidebarBotDrag({ dispatch, announce, onNamed, onRenamed, onEr
       body.style.userSelect = before.select;
     };
     const s: Session = {
-      botId: press.botId, wrapper: press.wrapper, pointerId: press.pointerId, scroller,
+      botId: press.botId, wrapper: press.wrapper, scroller,
       view: { top: box.top, bottom: box.bottom, left: box.left, width: box.width },
       snapshot: { rows, zones, gap }, rowEls, zoneEls, originTop: dragged.top, height: dragged.height,
       grab: toContent(press.clientY) - dragged.top, clientY: press.clientY, target: null, shifts: reorderShifts({ rows, zones, gap }, press.botId, null), line, frame: 0, held: true, restore,
@@ -331,13 +312,13 @@ export function useSidebarBotDrag({ dispatch, announce, onNamed, onRenamed, onEr
       return;
     }
     const to = nextRename(current.section, draft);
-    if (to) renameDepartment(dispatch, current.section, to).then(() => onRenamed(current.section, to), (cause) => onError(failure(cause)));
+    if (to) renameDepartment(dispatch, current.section, to).then(() => onRenamed(current.section, to), (cause) => onError(friendlyError(cause)));
   };
 
   return {
     pending: naming?.kind === "new" ? [NEW_DEPARTMENT] : [],
     preview: <T extends Bot>(bots: T[]): T[] => naming?.kind === "new" ? bots.map((bot) => (naming.botIds.includes(bot.id) ? { ...bot, section: NEW_DEPARTMENT } : bot)) : bots,
-    startNew: (botIds: string[]) => startNew(botIds),
+    startNew,
     startRename: (section: string) => setNaming({ kind: "rename", section }),
     arrange({ enabled, main, sectioned, departments, bots, taken, ranks = null }: {
       enabled: boolean; main: Bot[]; sectioned: Bot[]; departments: string[]; bots: Bot[]; taken: string[]; ranks?: ReadonlyMap<string, number> | null;
@@ -349,7 +330,6 @@ export function useSidebarBotDrag({ dispatch, announce, onNamed, onRenamed, onEr
       const active = movable && dragging !== null && botListOf(lists, dragging) !== undefined ? dragging : null;
       const listFor = (sectionId: string) => (sectionId === BOTS_SECTION_ID ? "" : userSectionName(sectionId));
       return {
-        /** the list a section's rows belong to, for the drag to find; none where bots cannot be dropped */
         list: (sectionId: string): string | undefined => {
           const list = listFor(sectionId);
           return movable && list !== null && lists.has(list) ? list : undefined;

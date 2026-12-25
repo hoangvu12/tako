@@ -19,8 +19,6 @@ import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { UsageBars } from "./EngineUsage";
 
-/** One item list for the chat's ⋯ menu wherever it sits. The Simple bot panel draws the same items as rows, and its
- * Share button holds the two that export. */
 export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: SidebarMenuItem[]; on: boolean } {
   const bot = useMemo(() => currentTaskBot(profile), [profile]);
   const messages = useMemo(() => visibleMessages(bot), [bot]);
@@ -37,7 +35,6 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
   const transcript = () => formatTranscriptMarkdown({ title: bot.name, messages, botName: bot.name });
   const selection = profile.modelSelection;
   const modelName = phoneHeader && selection ? answeringModelName(state.instances, answeringModel(profile, bot.threadId, selection)) : "";
-  // On a phone the header drops the profile pill's click target, the model chip and the Bot's screen button; they live here.
   const phoneItems: SidebarMenuItem[] = phoneHeader ? [
     {
       key: "profile",
@@ -129,10 +126,6 @@ function RoundChatMoreMenu({ bot, phoneHeader }: { bot: Bot; phoneHeader: boolea
   );
 }
 
-/**
- * The chat's ⋯ menu as a round button, for a spot outside the chat such as the bot panel's top bar: find in
- * conversation (opens the chat's find bar), threads the sidebar hides, share, usage and activity.
- */
 export function ChatMoreMenu({ bot, phoneHeader = false }: { bot: Bot; phoneHeader?: boolean }): JSX.Element {
   // Keyed by thread so a "Copied" note never follows the panel into another conversation.
   return <RoundChatMoreMenu key={bot.threadId} bot={bot} phoneHeader={phoneHeader} />;

@@ -3,7 +3,6 @@ import type { Bot, InstanceInfo } from "@/state/store";
 import {
   instanceSupportsLocalComputer,
   localComputerDisabledReason,
-  persistedComputerSelectionMatches,
 } from "./local-computer";
 
 describe("local computer UI eligibility", () => {
@@ -30,14 +29,6 @@ describe("local computer UI eligibility", () => {
         bot,
       ),
     ).toBe(true);
-  });
-
-  it("rejects a changed destination", () => {
-    const expected = { computer: "cloud" as const, cloudBackend: "vps" as const };
-    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: expected })).toBe(true);
-    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: "cloud" } })).toBe(true);
-    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: undefined } })).toBe(false);
-    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: "vm" } })).toBe(false);
   });
 });
 

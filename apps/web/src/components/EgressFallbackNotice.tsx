@@ -2,13 +2,11 @@ import { useEffect } from "react";
 import { egressRouteState, type EgressStatus } from "../../../../packages/shared/computer-egress";
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { serverHas } from "@/lib/server-compat";
 import { savedHere } from "@/lib/saved";
 
 const SEEN_KEY = "tako-egress-fallback-seen";
 const POLL_MS = 60_000;
 
-/** Once ever: a quiet note when "Route traffic through this computer" is on and the person's computer is offline. */
 export function EgressFallbackNotice() {
   const { dispatch } = useStore();
   useEffect(() => {
@@ -17,11 +15,9 @@ export function EgressFallbackNotice() {
     if (seen) return;
     const abort = new AbortController();
     let timer = 0;
-    // a link that is still coming up reads offline for a moment: only a second offline answer in a row says so
     let offlineBefore = false;
     const check = async () => {
       try {
-        if (!(await serverHas("computerEgress"))) { window.clearInterval(timer); return; }
         const response = await fetch("/api/computer/egress", { signal: abort.signal, cache: "no-store" });
         if (response.status === 404 || response.status === 403) { window.clearInterval(timer); return; }
         if (!response.ok) return;

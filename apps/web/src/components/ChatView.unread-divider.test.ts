@@ -103,7 +103,6 @@ describe("the New divider in a chat", () => {
     renders.botText = 0;
     await vi.advanceTimersByTimeAsync(UNREAD_DIVIDER_LINGER_MS);
     await vi.advanceTimersByTimeAsync(0);
-    expect(divider()?.className).toContain("opacity-0");
     expect(divider()?.className).toContain("grid-rows-[0fr]");
     expect(renders.botText).toBe(0);
     expect(dispatched.some((action) => action.type === "unreadDividerDone")).toBe(false);

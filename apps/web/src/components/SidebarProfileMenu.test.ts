@@ -2,22 +2,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-// the menus as the app ships; the developer row is checked on its own below
 vi.stubEnv("VITE_TAKO_DEV_TOOLS", "0");
 vi.mock("react-dom", async (importOriginal) => ({ ...await importOriginal<typeof import("react-dom")>(), createPortal: (children: unknown) => children }));
 
 import {
   phoneMenuItems,
   placeMenuItems,
-  planUsageSummary,
   profileInitials,
   profileMenuItems,
-  resetsIn,
-  simplePhoneItems,
-  simpleUpdateTop,
   accountLabel,
-  toolMenuItems,
-  type PlanUsageWindows,
   profileLabel,
   grokProfileMenuItems,
   ProfileFace,
@@ -30,9 +23,7 @@ import {
   type PhonePairingTarget,
 } from "@/lib/phone-pairing";
 import { PhoneAppDialog } from "./PhoneAppDialog";
-import type { SidebarMenuItem } from "./SidebarPopoverMenu";
 import { InitialsAvatar } from "./Avatar";
-
 
 describe("profileInitials", () => {
   it("takes the first letter of the first two words", () => {
@@ -113,23 +104,19 @@ describe("the phone entries", () => {
 });
 
 describe("the Connect your phone dialog", () => {
-  const render = (open: boolean) => {
+  const render = () => {
     vi.stubGlobal("window", { addEventListener: () => {}, removeEventListener: () => {}, location: { href: "http://127.0.0.1/", origin: "http://127.0.0.1" } });
     vi.stubGlobal("document", { body: {} });
     try {
-      return renderToStaticMarkup(createElement(PhoneAppDialog, { open, onClose: () => {} }));
+      return renderToStaticMarkup(createElement(PhoneAppDialog, { onClose: () => {} }));
     } finally {
       vi.unstubAllGlobals();
     }
   };
 
   it("opens on the code itself", () => {
-    const html = render(true);
+    const html = render();
     expect(html).toContain("Connect your phone");
-  });
-
-  it("is not drawn while closed", () => {
-    expect(render(false)).toBe("");
   });
 });
 
@@ -137,14 +124,14 @@ describe("profileMenuItems", () => {
   const noop = () => {};
   const build = (patch: Partial<Parameters<typeof profileMenuItems>[0]> = {}) => profileMenuItems({
     phone: [{ key: "phone-app", label: "Get the phone app", onSelect: noop }],
-    update: null,
+    update: { key: "update", label: "check for updates", onSelect: noop },
     onUsage: noop, onSettings: noop, onShortcuts: noop, onAbout: noop,
     ...patch,
   });
 
-  it("lists usage, the phone, shortcuts, about and settings in one group", () => {
+  it("lists usage, the phone, shortcuts, about, settings and the update in one group", () => {
     const items = build();
-    expect(items.map((item) => item.key)).toEqual(["usage", "phone-app", "shortcuts", "about", "settings"]);
+    expect(items.map((item) => item.key)).toEqual(["usage", "phone-app", "shortcuts", "about", "settings", "update"]);
     expect(items.some((item) => item.separatorBefore)).toBe(false);
   });
 
@@ -152,16 +139,11 @@ describe("profileMenuItems", () => {
     vi.stubEnv("VITE_TAKO_DEV_TOOLS", "");
     try {
       const items = build();
-      expect(items.map((item) => item.key)).toEqual(["usage", "phone-app", "shortcuts", "about", "dev-fresh-install", "settings"]);
+      expect(items.map((item) => item.key)).toEqual(["usage", "phone-app", "shortcuts", "about", "dev-fresh-install", "settings", "update"]);
       expect(items.find((item) => item.key === "dev-fresh-install")!.label).toBe("Dev: start fresh on this computer");
     } finally {
       vi.stubEnv("VITE_TAKO_DEV_TOOLS", "0");
     }
-  });
-
-  it("keeps the update entry beside settings", () => {
-    const update = { key: "update", label: "check for updates", onSelect: noop };
-    expect(build({ update }).map((item) => item.key)).toEqual(["usage", "phone-app", "shortcuts", "about", "settings", "update"]);
   });
 
   it("opens the Usage page of Settings", () => {
@@ -172,8 +154,6 @@ describe("profileMenuItems", () => {
 });
 
 describe("Simple mode's account menu", () => {
-  const noop = () => {};
-  const tools = toolMenuItems({ archived: { count: 2, open: noop } });
   const place = (patch: Partial<Parameters<typeof placeMenuItems>[0]> = {}) => ({
     bridge: { state: async () => ({ local: true, name: "This computer" }), menu: async () => {} },
     current: { local: true, name: "This computer" },
@@ -181,70 +161,9 @@ describe("Simple mode's account menu", () => {
     switchable: true,
     ...patch,
   });
-  const build = (patch: Partial<Parameters<typeof profileMenuItems>[0]> = {}) => profileMenuItems({
-    phone: simplePhoneItems({ connected: false, onGetApp: noop }),
-    update: { key: "update", label: "check for updates", onSelect: noop },
-    simple: { tools, places: placeMenuItems(place()) },
-    onUsage: noop, onSettings: noop, onShortcuts: noop, onAbout: noop,
-    ...patch,
-  });
-  const groups = (items: SidebarMenuItem[]) => items.reduce<string[][]>((all, item) => {
-    if (item.separatorBefore || all.length === 0) all.push([]);
-    all[all.length - 1]!.push(item.key);
-    return all;
-  }, []);
-
-  it("leads with usage, the phone app, shortcuts, about, Settings and the update, then Archived bots, then where this window is and Cloud", () => {
-    expect(groups(build())).toEqual([
-      ["usage", "phone-app", "shortcuts", "about", "settings", "update"],
-      ["archived"],
-      ["place"],
-    ]);
-  });
-
-  it("raises an update that is ready or failed to its own top row with a pill, and lists it only there", () => {
-    const update = { key: "update", label: "Restart to update to Tako 0.2.0", subtitle: "notes", attention: true, onSelect: noop };
-    const items = build({ update, updateTop: { label: "update ready", action: "restart" } });
-    expect(groups(items)[0]).toEqual(["update"]);
-    expect(items[0]).toMatchObject({ label: "update ready", subtitle: undefined, attention: false });
-    expect(renderToStaticMarkup(createElement("div", null, items[0]!.trailing))).toContain(">restart</span>");
-    expect(items[1]!.separatorBefore).toBe(true);
-    expect(items.filter((item) => item.key === "update")).toHaveLength(1);
-  });
-
-  it("raises a newer server and nothing else", () => {
-    expect(simpleUpdateTop({ source: "server", phase: "available" })).toEqual({ label: "Update ready", action: "Install" });
-    expect(simpleUpdateTop({ source: "server", phase: "reload" })).toEqual({ label: "Update ready", action: "Restart" });
-    for (const phase of ["idle", "checking", "up-to-date"] as const) expect(simpleUpdateTop({ source: "server", phase })).toBeNull();
-    expect(simpleUpdateTop({ source: "server", phase: "error" })).toBeNull();
-    expect(simpleUpdateTop(null)).toBeNull();
-  });
-
-  it("gives the usage row a trailing meta and a chevron, with the reset as its second line", () => {
-    const usage = build({ usageSummary: { value: "12% used", weekly: true, resets: "resets in 3 days" } })[0]!;
-    expect(usage).toMatchObject({ label: "Weekly usage", value: "12% used", subtitle: "resets in 3 days", chevron: true });
-    expect(build()[0]).toMatchObject({ label: "Usage", chevron: true });
-    expect(build()[0]!.value).toBeUndefined();
-  });
-
-  it("keeps Advanced's account menu as it was", () => {
-    const items = build({ simple: undefined, usageSummary: { value: "12% used" } });
-    expect(items.map((item) => item.key)).toEqual(["usage", "phone-app", "shortcuts", "about", "settings", "update"]);
-    expect(items[0]!.chevron).toBeUndefined();
-  });
-
-  it("lists Archived bots while there are any, and no Files or Automations page", () => {
-    const open = vi.fn();
-    const items = toolMenuItems({ archived: { count: 3, open } });
-    expect(items.map((item) => [item.key, item.value])).toEqual([["archived", "3"]]);
-    items[0]!.onSelect();
-    expect(open).toHaveBeenCalledOnce();
-    expect(toolMenuItems({ archived: { count: 0, open } }).map((item) => item.key)).toEqual([]);
-  });
-
   it("names the account button after the person and whatever its dot is raised for", () => {
-    expect(accountLabel("You", { automationsNeedYou: false, update: null })).toBe("You");
-    expect(accountLabel("Ada", { automationsNeedYou: true, update: "Update failed. Try again." })).toBe("Ada · Automations need you · Update failed. Try again.");
+    expect(accountLabel("You", { automationsNeedYou: false })).toBe("You");
+    expect(accountLabel("Ada", { automationsNeedYou: true })).toBe("Ada · Automations need you");
   });
 
   it("draws a person instead of a question mark for someone with no name, at the trigger's own size", () => {
@@ -270,42 +189,6 @@ describe("Simple mode's account menu", () => {
   it("offers no place row when the window's place can't be switched", () => {
     expect(placeMenuItems(place({ switchable: false }))).toEqual([]);
   });
-
-  it("shows one Get the phone app row, dotted while this computer's phone is connected", () => {
-    expect(simplePhoneItems({ connected: true, onGetApp: noop }).map((item) => [item.key, Boolean(item.trailing)])).toEqual([["phone-app", true]]);
-    expect(simplePhoneItems({ connected: false, onGetApp: noop })[0]!.trailing).toBeUndefined();
-  });
-});
-
-describe("the usage meta", () => {
-  const now = Date.parse("2026-10-27T12:00:00Z");
-  const window = (usedPercent: number | null, resetsAt: string | null = null) => ({ available: usedPercent !== null, usedPercent, resetsAt });
-  const provider = (patch: Partial<PlanUsageWindows["providers"][number]> = {}) => ({ ok: true, plan: null, weekly: window(null), fiveHour: window(null), ...patch });
-
-  it("reads the tightest weekly window, then the 5-hour one, with when it resets", () => {
-    const report = { providers: [provider({ weekly: window(12, "2026-10-30T12:00:00Z") }), provider({ weekly: window(31.6, "2026-10-28T12:00:00Z") }), provider({ ok: false, weekly: window(90) })] };
-    expect(planUsageSummary(report, now)).toEqual({ value: "32% used", weekly: true, resets: "Resets tomorrow" });
-    expect(planUsageSummary({ providers: [provider({ fiveHour: window(40, "2026-10-27T15:00:00Z") })] }, now)).toEqual({ value: "40% used", weekly: false, resets: "Resets in 3 hours" });
-  });
-
-  it("falls back to a plan's monthly budget when it has no rolling window", () => {
-    const report = { providers: [provider({ extra: [{ label: "Monthly spend", usedPercent: 9.3 }, { label: "Other", usedPercent: 80 }] })] };
-    expect(planUsageSummary(report, now)).toEqual({ value: "9% used" });
-    expect(planUsageSummary({ providers: [provider({ extra: [{ label: "Other", usedPercent: 80 }] })] }, now)).toBeNull();
-  });
-
-  it("shows nothing without a percent, not even the plan's name", () => {
-    expect(planUsageSummary({ providers: [provider({ plan: "Max" })] }, now)).toBeNull();
-    expect(planUsageSummary({ providers: [provider()] }, now)).toBeNull();
-    expect(planUsageSummary(null, now)).toBeNull();
-  });
-
-  it("says when a reset is days away, and nothing once it has passed", () => {
-    expect(resetsIn(now + 3 * 86_400_000, now)).toBe("Resets in 3 days");
-    expect(resetsIn(now - 1, now)).toBeUndefined();
-    expect(resetsIn(null, now)).toBeUndefined();
-  });
-
 });
 
 describe("grok's profile menu", () => {

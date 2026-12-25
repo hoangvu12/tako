@@ -1,27 +1,15 @@
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { atlas } from "@/testing/atlas-bot";
 
-import { BotEditorStore, initialState, StoreProvider, type AppState, type Bot } from "@/state/store";
+import { BotEditorStore, initialState, StoreProvider, type AppState } from "@/state/store";
 import { endCall } from "@/lib/call";
 import { configureLiveMedia, resetLiveMedia, startLiveCall } from "@/lib/live-call-media";
 import { LiveCallBar } from "./LiveCallBar";
 import { LiveCallSettings } from "./LiveCallSettings";
 import { LiveKeySetup } from "./LiveKeySetup";
 import type { LiveSettings } from "../../../../packages/shared/wire";
-
-const bot: Bot = {
-  id: "atlas",
-  threadId: "thread-atlas",
-  name: "Atlas",
-  title: "",
-  description: "",
-  notifications: true,
-  color: "green",
-  unread: false,
-  modelSelection: { instanceId: "claude", model: "test" },
-  messages: [],
-};
 
 const render = (element: ReturnType<typeof createElement>) =>
   renderToStaticMarkup(createElement(StoreProvider, null, element));
@@ -34,7 +22,7 @@ afterEach(() => {
 
 describe("LiveCallBar", () => {
   it("renders nothing without a call", () => {
-    expect(render(createElement(LiveCallBar, { bot }))).toBe("");
+    expect(render(createElement(LiveCallBar, { bot: atlas }))).toBe("");
   });
 
   it("shows the hint when the window blocked the call's audio", async () => {
@@ -56,17 +44,17 @@ describe("LiveCallBar", () => {
       request: () => new Promise(() => {}),
       playRemote: async () => { throw new Error("autoplay blocked"); },
     });
-    void startLiveCall({ botId: bot.id, threadId: bot.threadId });
+    void startLiveCall({ botId: atlas.id, threadId: atlas.threadId });
     await vi.waitFor(() => expect(peer.ontrack).not.toBeNull());
     peer.ontrack!({ track: {} });
-    await vi.waitFor(() => expect(render(createElement(LiveCallBar, { bot }))).toContain("Click anywhere in the window to hear the call."));
+    await vi.waitFor(() => expect(render(createElement(LiveCallBar, { bot: atlas }))).toContain("Click anywhere in the window to hear the call."));
   });
 
   it("shows the call's controls while this window connects", () => {
     vi.stubGlobal("window", { takoDesktop: { speechStop: vi.fn(async () => {}) } });
     configureLiveMedia({ getUserMedia: () => new Promise<MediaStream>(() => {}) });
-    void startLiveCall({ botId: bot.id, threadId: bot.threadId });
-    const markup = render(createElement(LiveCallBar, { bot }));
+    void startLiveCall({ botId: atlas.id, threadId: atlas.threadId });
+    const markup = render(createElement(LiveCallBar, { bot: atlas }));
     expect(markup).toContain("Live with Atlas · Connecting…");
     expect(markup).toContain('aria-label="Call settings"');
     expect(markup).toContain('aria-label="Mute"');
@@ -76,8 +64,8 @@ describe("LiveCallBar", () => {
   it("takes clicks itself, inside the composer dock that lets them through", () => {
     vi.stubGlobal("window", { takoDesktop: { speechStop: vi.fn(async () => {}) } });
     configureLiveMedia({ getUserMedia: () => new Promise<MediaStream>(() => {}) });
-    void startLiveCall({ botId: bot.id, threadId: bot.threadId });
-    const markup = render(createElement(LiveCallBar, { bot }));
+    void startLiveCall({ botId: atlas.id, threadId: atlas.threadId });
+    const markup = render(createElement(LiveCallBar, { bot: atlas }));
     expect(markup).toMatch(/^<div role="region"[^>]* class="pointer-events-auto /);
   });
 
@@ -91,8 +79,8 @@ describe("LiveCallBar", () => {
       capabilities: () => ({ dictation: { available: false, engine: "none", onDevice: false, reasonCode: "remote-server" } }) as DesktopCapabilities,
       pageMicrophone: async () => pageMic,
     });
-    await startLiveCall({ botId: bot.id, threadId: bot.threadId });
-    const markup = render(createElement(LiveCallBar, { bot }));
+    await startLiveCall({ botId: atlas.id, threadId: atlas.threadId });
+    const markup = render(createElement(LiveCallBar, { bot: atlas }));
     expect(markup).toContain(text);
     expect(markup).toContain(`aria-label="${action}"`);
     expect(markup).not.toContain(`aria-label="${other}"`);
@@ -106,8 +94,8 @@ describe("LiveCallBar", () => {
       capabilities: () => ({ dictation: { available: true, engine: "none", onDevice: false } }) as unknown as DesktopCapabilities,
       pageMicrophone: async () => undefined,
     });
-    await startLiveCall({ botId: bot.id, threadId: bot.threadId });
-    const markup = render(createElement(LiveCallBar, { bot }));
+    await startLiveCall({ botId: atlas.id, threadId: atlas.threadId });
+    const markup = render(createElement(LiveCallBar, { bot: atlas }));
     expect(markup).toContain('data-open-system-settings="mic"');
     expect(markup).toContain("Open System Settings");
   });
@@ -115,8 +103,8 @@ describe("LiveCallBar", () => {
   it("names the keyboard chords on the mute and hang-up buttons", () => {
     vi.stubGlobal("window", { takoDesktop: { platform: "darwin", speechStop: vi.fn(async () => {}) } });
     configureLiveMedia({ getUserMedia: () => new Promise<MediaStream>(() => {}) });
-    void startLiveCall({ botId: bot.id, threadId: bot.threadId });
-    const markup = render(createElement(LiveCallBar, { bot }));
+    void startLiveCall({ botId: atlas.id, threadId: atlas.threadId });
+    const markup = render(createElement(LiveCallBar, { bot: atlas }));
     expect(markup).toContain('title="Mute (⌘⇧M)"');
     expect(markup).toContain('aria-keyshortcuts="Meta+Shift+M"');
     expect(markup).toContain('title="Hang up (⌘⇧H)"');
@@ -182,7 +170,6 @@ describe("LiveKeySetup", () => {
     expect(markup).toContain("Live calls use OpenAI GPT-live");
     expect(markup).toContain(`A live call sends your voice to OpenAI, along with the chat&#x27;s recent messages, the bot&#x27;s answers and the details of any approval it asks for. The OpenAI key stays on your computer.`);
     expect(markup).toContain('aria-label="OpenAI API key for live calls"');
-    expect(markup).toContain("Save and start the call");
-    expect(render(createElement(LiveKeySetup, { onSaved: vi.fn(), compact: true }))).toContain(">Save<");
+    expect(markup).toContain(">Save<");
   });
 });

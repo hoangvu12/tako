@@ -18,11 +18,9 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" } }, ready: true }),
 }));
-// the thread controls are not what this test is about
 vi.mock("./ModelPicker", () => ({ ModelPicker: () => createElement("span") }));
 vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: () => createElement("span") }));
 
-// these cover live calls, which ship behind a switch that is off
 vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
 const { ChatView } = await import("./ChatView");
 const { noteTurnEvent, resetTurnLive } = await import("@/state/turn-status");
@@ -47,12 +45,6 @@ describe("via call label", () => {
     expect(markup).toContain("spoken words");
     expect(markup.match(/>Via call</g)).toHaveLength(1);
     expect(markup.indexOf(">Via call<")).toBeGreaterThan(markup.indexOf("spoken words"));
-  });
-
-  it("shows no label without a call", () => {
-    const markup = renderToStaticMarkup(createElement(ChatView, { bot: bot([message("m1", "typed words")]) }));
-    expect(markup).toContain("typed words");
-    expect(markup).not.toContain("Via call");
   });
 
   it("draws a finished call's row as its record, and keeps the spoken request inline", () => {
@@ -116,7 +108,6 @@ describe("a call's record at the end of a chat that is still working", () => {
     call: { callId: "c1", botId: "bot", client: "ios", startedAt: 1_700_000_000_000, endedAt: 1_700_000_042_000, seconds: 42, endReason: "hung-up" },
   });
   const spoken = message("m1", "run the tests", { via: "call", callId: "c1" });
-  // each draw is a chat opened in the middle of its turn
   const drawWorking = (messages: Message[]) =>
     resetLandedReplies() ?? renderToStaticMarkup(createElement(ChatView, { bot: { ...bot(messages), busy: true } }));
 

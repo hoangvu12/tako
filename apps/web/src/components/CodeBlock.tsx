@@ -25,7 +25,6 @@ function rememberHighlight(key: string, html: string) {
   }
 }
 
-/** A short stable hash for cache keys. */
 export const codeHash = (s: string) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
@@ -86,7 +85,7 @@ function armShikiWorkerIdle(): void {
   if (!shikiWorker || shikiPending.size > 0) return;
   shikiWorkerIdle = setTimeout(() => {
     shikiWorkerIdle = null;
-    if (shikiPending.size === 0) stopShikiWorker();
+    stopShikiWorker();
   }, SHIKI_WORKER_IDLE_MS);
 }
 
@@ -100,7 +99,7 @@ function getShikiWorker(): Worker {
     shikiPending.delete(reply.id);
     if (reply.ok) waiter.resolve(reply.html);
     else waiter.reject(new Error(reply.error));
-    if (shikiPending.size === 0) armShikiWorkerIdle();
+    armShikiWorkerIdle();
   };
   worker.onerror = () => {
     stopShikiWorker();
@@ -136,19 +135,14 @@ export interface CodeBlockProps {
 }
 
 const PLATE_BUTTON_SMALL = "composer-press inline-flex size-5 touch:size-7 items-center justify-center rounded-[4px] border border-transparent bg-composer text-ink/[0.66] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
-/** Grok's copy-code button: a 24px white key with a hairline and a small drop, top right of the block. */
 const PLATE_BUTTON = "composer-press inline-flex size-6 touch:size-8 items-center justify-center rounded-[6px] border border-transparent bg-composer text-ink/[0.66] shadow-[0_1px_3px_rgb(28_28_28/0.12)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
-/** The hover plate on a code block or diagram: Copy, and a ⋯ menu for the rest. It shows on hover, on
- * keyboard focus and always on touch screens, and stays while its menu is open. */
 export function CodePlate({ copied, onCopy, copyLabel, items, small = false, expand }: {
   copied: "idle" | "copied" | "failed";
   onCopy: () => void;
   copyLabel: string;
   items: SidebarMenuItem[];
-  /** A key before Copy that opens the block full screen, as a diagram's does. */
   expand?: { label: string; onClick: () => void };
-  /** Grok's key on a fenced block with a language: 20px, a 4px corner and no drop. */
   small?: boolean;
 }) {
   const button = small ? PLATE_BUTTON_SMALL : PLATE_BUTTON;
@@ -172,8 +166,6 @@ export function CodePlate({ copied, onCopy, copyLabel, items, small = false, exp
   );
 }
 
-/** Shiki's markup for a fence, from the cache when it was drawn before; null while it loads and for a fence with no
- * language, which stays plain in the bubble's grey as grok does. */
 export function useHighlightedCode(code: string, lang: string): { __html: string } | null {
   const highlightable = code.length <= HIGHLIGHT_MAX_CHARS && Boolean(lang.trim());
   const [html, setHtml] = useState<string | null>(() => highlightable ? highlightCache.get(highlightKey(lang, code)) ?? null : null);
@@ -183,7 +175,7 @@ export function useHighlightedCode(code: string, lang: string): { __html: string
     const cached = highlightCache.get(key);
     if (cached) return setHtml(cached);
     let alive = true;
-    highlightFence(code, lang || "text")
+    highlightFence(code, lang)
       .then((out) => {
         if (!alive) return;
         rememberHighlight(key, out);
@@ -199,7 +191,6 @@ export function useHighlightedCode(code: string, lang: string): { __html: string
   return useMemo(() => (html ? { __html: html } : null), [html]);
 }
 
-/** The words a fence's language reads as on a label: "TypeScript" for ts, the fence's own word for one we don't name. */
 export function codeLanguageLabel(lang: string): string {
   const requested = lang.trim().toLowerCase();
   if (PLAIN_LANGS.has(requested)) return "";
@@ -218,21 +209,7 @@ const LANGUAGE_NAMES: Record<GrammarFile, string> = {
 export function CodeBlock({ code, lang, initialWrap = false }: CodeBlockProps) {
   const markup = useHighlightedCode(code, lang);
   const { state: copied, copy } = useCopyFeedback(code);
-  const wrapLines = initialWrap;
   const phone = phoneBridge();
-
-  const body = (pad: string, plainInk: string) => markup ? (
-    <div
-      className={cn(`text-[13px] [&_pre]:!bg-transparent [&_pre]:m-0 ${pad}`, wrapLines
-        ? "whitespace-pre-wrap break-words overflow-x-hidden [&_pre]:!whitespace-pre-wrap [&_pre]:!break-words [&_code]:!whitespace-pre-wrap [&_code]:!break-words"
-        : "overflow-x-auto")}
-      dangerouslySetInnerHTML={markup}
-    />
-  ) : (
-    <pre className={cn(`text-[13px] ${pad.replaceAll("[&_pre]:", "")}`, plainInk, wrapLines ? "whitespace-pre-wrap break-words overflow-x-hidden" : "overflow-x-auto")}>
-      {code}
-    </pre>
-  );
 
   const label = codeLanguageLabel(lang);
   const open = phone ? () => phone.view({ kind: "code", code, lang }) : undefined;
@@ -240,10 +217,20 @@ export function CodeBlock({ code, lang, initialWrap = false }: CodeBlockProps) {
     <div dir="ltr" data-lang={lang.trim() || undefined} className="chat-code-block group/code relative my-2.5 overflow-hidden rounded-lg bg-ink/[0.04]"
       onClick={open && ((event) => { if (!(event.target as Element).closest("button, a")) open(); })}>
       {phone && label && <span data-code-label className="pointer-events-none absolute start-3 top-2.5 text-[12px] leading-4 font-medium text-ink-tertiary">{label}</span>}
-      {/* grok's code block offers copy alone; the phone adds a key that opens it full screen */}
       <CodePlate copied={copied} onCopy={copy} copyLabel={t("code.copyTitle")} small={Boolean(lang.trim())} items={[]}
         expand={open && { label: t("code.open"), onClick: open }} />
-      {body("leading-5 [&_pre]:px-3 [&_pre]:py-2", "text-ink-secondary")}
+      {markup ? (
+        <div
+          className={cn("text-[13px] [&_pre]:!bg-transparent [&_pre]:m-0 leading-5 [&_pre]:px-3 [&_pre]:py-2", initialWrap
+            ? "whitespace-pre-wrap break-words overflow-x-hidden [&_pre]:!whitespace-pre-wrap [&_pre]:!break-words [&_code]:!whitespace-pre-wrap [&_code]:!break-words"
+            : "overflow-x-auto")}
+          dangerouslySetInnerHTML={markup}
+        />
+      ) : (
+        <pre className={cn("text-[13px] leading-5 px-3 py-2 text-ink-secondary", initialWrap ? "whitespace-pre-wrap break-words overflow-x-hidden" : "overflow-x-auto")}>
+          {code}
+        </pre>
+      )}
     </div>
   );
 }

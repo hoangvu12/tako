@@ -3,25 +3,14 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { atlas } from "@/testing/atlas-bot";
 
 import { endCall } from "@/lib/call";
 import { configureLiveMedia, resetLiveMedia, startLiveCall } from "@/lib/live-call-media";
-import { StoreProvider, type Bot } from "@/state/store";
+import { StoreProvider } from "@/state/store";
 import { LiveCallBar } from "./LiveCallBar";
 
-const bot: Bot = {
-  id: "atlas",
-  threadId: "thread-atlas",
-  name: "Atlas",
-  title: "",
-  description: "",
-  notifications: true,
-  color: "green",
-  unread: false,
-  modelSelection: { instanceId: "claude", model: "test" },
-  messages: [],
-};
-const call = { callId: "c1", botId: bot.id, threadId: bot.threadId, client: "desktop", voice: "marin", startedAt: 5, status: "connecting" } as const;
+const call = { callId: "c1", botId: atlas.id, threadId: atlas.threadId, client: "desktop", voice: "marin", startedAt: 5, status: "connecting" } as const;
 const onServerPage = () => ({ dictation: { available: false, engine: "none", onDevice: false, reasonCode: "remote-server" } }) as DesktopCapabilities;
 const blocked = async (): Promise<MediaStream> => { throw new DOMException("denied", "NotAllowedError"); };
 const track = { enabled: true, stop: () => {} };
@@ -41,7 +30,7 @@ const peer = () => ({
 
 let host: HTMLDivElement;
 let root: Root;
-const render = () => flushSync(() => root.render(createElement(StoreProvider, null, createElement(LiveCallBar, { bot }))));
+const render = () => flushSync(() => root.render(createElement(StoreProvider, null, createElement(LiveCallBar, { bot: atlas }))));
 const button = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
 beforeEach(() => {
@@ -61,7 +50,7 @@ describe("LiveCallBar's notice button", () => {
     const openInBrowser = vi.fn();
     const request = vi.fn();
     configureLiveMedia({ getUserMedia: blocked, capabilities: onServerPage, pageMicrophone: async () => "refused", openInBrowser, request: request as never });
-    await startLiveCall({ botId: bot.id, threadId: bot.threadId });
+    await startLiveCall({ botId: atlas.id, threadId: atlas.threadId });
     render();
     const open = button("Open in browser");
     expect(open).not.toBeNull();
@@ -86,7 +75,7 @@ describe("LiveCallBar's notice button", () => {
       pageMicrophone: async () => "allowed",
       openInBrowser,
     });
-    await startLiveCall({ botId: bot.id, threadId: bot.threadId });
+    await startLiveCall({ botId: atlas.id, threadId: atlas.threadId });
     render();
     const retry = button("Try again");
     expect(retry).not.toBeNull();

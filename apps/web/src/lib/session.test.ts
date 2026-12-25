@@ -39,6 +39,7 @@ describe("who the served UI is on its own machine", () => {
     expect(isOwnerOrAdmin(service)).toBe(false);
     expect(isOwnerOrAdmin({ kind: "session", id: "s", label: "l", scopes: ["client"], expiresAt: 1 })).toBe(false);
     expect(isOwnerOrAdmin({ kind: "session", id: "s", label: "l", scopes: ["admin", "client"], expiresAt: 1 })).toBe(true);
+    expect(isOwnerOrAdmin({ kind: "unauthenticated", error: "pair" })).toBe(false);
     expect(isOwnerOrAdmin(null)).toBe(false);
   });
 });

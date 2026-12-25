@@ -1,27 +1,14 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { fixture, showFailedReply, unmount } from "@/testing/failed-reply-card";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 
-const fixture = vi.hoisted(() => {
-  vi.stubGlobal("fetch", () => new Promise(() => {}));
-  return { dispatch: vi.fn(), bots: [] as Bot[], instances: [] as InstanceInfo[] };
-});
-vi.mock("@/state/store", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/state/store")>();
-  return { ...original, useStore: () => ({ state: { ...original.initialState, config: {}, instances: fixture.instances, bots: fixture.bots }, dispatch: fixture.dispatch }) };
-});
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "darwin" } }, ready: true }),
 }));
 vi.mock("./onboarding/ConnectAi", () => ({ ConnectAiDialog: () => createElement("div", { "data-connect-ai-dialog": "" }) }));
-
-const { FailedReplyCard } = await import("./FailedReplyCard");
-const { trailingRows } = await import("@/lib/failed-reply");
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const T0 = Date.now();
 const free = { instanceId: "opencodeGo", driverKind: "opencodeGo", displayName: "OpenCode", snapshot: { state: "available", authenticated: true, freeFallback: true } } as InstanceInfo;
@@ -34,8 +21,6 @@ const noReply: Message = {
   tool: { name: "error: No free backup model answered just now, so this message got no reply.", ok: false, reason: "no_ai" },
 };
 
-let root: ReturnType<typeof createRoot> | null = null;
-// the owner's 75 s wait: the turn ended on the reply watchdog, with nothing that says the free backup was the cause
 const timedOut: Message = {
   id: "timed-out", role: "bot", kind: "activity", at: T0 + 2,
   tool: { name: "error: The reply timed out.", ok: false, reason: "timeout" },
@@ -43,12 +28,10 @@ const timedOut: Message = {
 const retry = vi.fn();
 const show = async (instances: InstanceInfo[], failed: Message = noReply) => {
   fixture.instances = instances;
-  document.body.innerHTML = "";
-  root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => { root!.render(createElement(FailedReplyCard, { rows: trailingRows([ask, failed]), botId: "echo", threadId: "main", onRetry: retry })); });
+  await showFailedReply([ask, failed], { onRetry: retry });
   return document.querySelector("[data-chat-error]");
 };
-afterEach(async () => { await act(async () => root?.unmount()); root = null; });
+afterEach(unmount);
 
 describe("a first reply with no AI connected", () => {
   it("is a card to connect one: the way to connect first, a quiet try again after it", async () => {
@@ -70,7 +53,7 @@ describe("a first reply with no AI connected", () => {
       const card = await show(instances, timedOut);
       expect(card?.textContent).toContain("Connect your AI to keep chatting");
       expect(card?.textContent).not.toMatch(/failed|timed out/i);
-      await act(async () => root?.unmount()); root = null;
+      await unmount();
     }
   });
 

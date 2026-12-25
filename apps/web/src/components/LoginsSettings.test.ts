@@ -9,7 +9,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
   api: fixture.api,
   useStore: () => ({ state: { bots: [{ id: "pepper", name: "Pepper" }, { id: "quill", name: "Quill" }], config: fixture.config }, dispatch: vi.fn() }),
 }));
-// every password, 2FA key and token leaves sealed (apps/web/src/lib/sealed-send.ts has its own tests): the fake names what it sealed, never the value
 vi.mock("@/lib/sealed-send", () => ({
   sendSealed: async (purpose: string, target: string[], values: Record<string, string>, send: (sealed: unknown) => Promise<unknown>) => {
     const names = Object.keys(values).filter((name) => values[name]).sort();
@@ -17,7 +16,6 @@ vi.mock("@/lib/sealed-send", () => ({
   },
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
-// the Vault's saved secrets load on their own (SavedSecretsSettings.tsx); these tests count the logins calls only
 vi.mock("./SavedSecretsSettings", () => ({ useSavedSecrets: () => ({ secrets: [], error: null, load: async () => {}, remove: async () => {} }), SavedSecretDialog: () => null }));
 const { LoginsSettings, VaultNewItem } = await import("./LoginsSettings");
 
@@ -165,7 +163,6 @@ describe("Settings → Logins", () => {
       .mockResolvedValueOnce({ onePassword: OFF })
       .mockResolvedValueOnce({ logins: [], onePassword: OFF });
     await render();
-    // nothing about 1Password shows until it is connected: New item opens it
     expect(document.body.querySelector("[data-onepassword]")).toBeNull();
     await openOnePassword();
     expect(document.body.querySelector('[data-panel-modal="onepassword"]')!.textContent).toContain("service account that reads one vault");

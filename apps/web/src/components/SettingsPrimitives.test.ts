@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
-import { Card, SettingRow, Switch } from "./SettingsPrimitives";
+import { SettingRow, Switch } from "./SettingsPrimitives";
 
 describe("settings primitives", () => {
   it("lays out a labeled setting and keeps its status outside the control column", () => {
@@ -16,15 +16,10 @@ describe("settings primitives", () => {
     expect(html).toContain('<p role="alert">Could not save</p>');
   });
 
-  it("keeps the form card surface and native switch semantics", () => {
-    const html = renderToStaticMarkup(createElement(Card, {
-      title: "Profile",
-      children: createElement(Switch, { checked: true, disabled: true, "aria-label": "Analytics" }),
-    }));
-    expect(html).toContain("bg-card");
+  it("draws a native switch", () => {
+    const html = renderToStaticMarkup(createElement(Switch, { checked: true, disabled: true, "aria-label": "Analytics" }));
     expect(html).toContain('type="button" role="switch" aria-checked="true"');
     expect(html).toContain('aria-label="Analytics"');
     expect(html).toContain('disabled=""');
-    expect(html).toContain("motion-reduce:transition-none");
   });
 });

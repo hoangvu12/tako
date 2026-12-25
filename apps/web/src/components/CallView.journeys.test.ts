@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// Pages get the bridge the real preload builds for them and the capabilities the real builder reports.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -54,7 +53,8 @@ let pageMic: "allowed" | "refused" | undefined;
 let liveKey: string;
 let microphone: "allowed" | "refused";
 
-function desktopApp(platform: Platform, page: "this-computer" | "a-server"): { bridge: Bridge; desktop: Desktop } {
+function desktopApp(platform: Platform, page: "this-computer" | "a-server" | "a-chosen-server") {
+  const heard = new Set<(event: unknown, line: unknown) => void>();
   let bridge: Bridge | undefined;
   runInNewContext(PRELOAD, {
     process: { platform, argv: [`--tako-local-origin=${LOCAL_ORIGIN}`] },
@@ -64,34 +64,16 @@ function desktopApp(platform: Platform, page: "this-computer" | "a-server"): { b
     require: () => ({
       webUtils: {},
       contextBridge: { exposeInMainWorld: (_name: string, value: Bridge) => { bridge = value; } },
-      ipcRenderer: { on() {}, removeListener() {}, send() {}, invoke: async (channel: string, ...args: unknown[]) => answer(channel, args) },
-    }),
-  });
-  const capabilities = desktopCapabilities({ platform, remote: page === "a-server", env: {}, homeDir: "/Users/ada" });
-  return { bridge: bridge!, desktop: { capabilities, ready: true } };
-}
-/** Another server the person chose, open as the window's server: main answers place:page for it. */
-function chosenServer(platform: Platform) {
-  let bridge: Bridge | undefined;
-  const heard = new Set<(event: unknown, line: unknown) => void>();
-  runInNewContext(PRELOAD, {
-    process: { platform, argv: [`--tako-local-origin=${LOCAL_ORIGIN}`] },
-    location: { origin: "https://bots.example.test" },
-    TextEncoder,
-    localStorage: { getItem: () => null },
-    require: () => ({
-      webUtils: {},
-      contextBridge: { exposeInMainWorld: (_name: string, value: Bridge) => { bridge = value; } },
       ipcRenderer: {
         on: (channel: string, handler: (event: unknown, line: unknown) => void) => { if (channel === "speech:transcript") heard.add(handler); },
         removeListener: (_channel: string, handler: (event: unknown, line: unknown) => void) => { heard.delete(handler); },
         send() {},
-        sendSync: (channel: string) => channel === "place:page",
+        sendSync: (channel: string) => channel === "place:page" && page === "a-chosen-server",
         invoke: async (channel: string, ...args: unknown[]) => answer(channel, args),
       },
     }),
   });
-  const capabilities = desktopCapabilities({ platform, remote: true, placeSpeech: true, env: {}, homeDir: "/Users/ada" });
+  const capabilities = desktopCapabilities({ platform, remote: page !== "this-computer", placeSpeech: page === "a-chosen-server", env: {}, homeDir: "/Users/ada" });
   return { bridge: bridge!, desktop: { capabilities, ready: true }, say: (line: unknown) => { for (const handler of heard) handler({}, line); } };
 }
 async function answer(channel: string, args: unknown[]): Promise<unknown> {
@@ -155,7 +137,6 @@ const press = (element: Element | null) => {
   if (!element) throw new Error("nothing to press");
   flushSync(() => (element as HTMLElement).click());
 };
-const menuItems = () => Array.from(container.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
 const text = () => container.textContent ?? "";
 
 async function firstLiveCall() {
@@ -181,34 +162,6 @@ async function firstLiveCall() {
   expect(text()).not.toContain(KEY_NEEDED);
   expect(requests.filter(({ path }) => path === "/api/config")).toEqual([]);
   expect(invoked.map(({ channel }) => channel)).not.toContain("credential:set");
-}
-
-function expectTurnsDisabled(reason: string) {
-  press(container.querySelector('[aria-label="Call mode"]'));
-  const [turns, live] = menuItems();
-  expect(turns?.textContent).toContain("Take turns");
-  expect(turns?.getAttribute("aria-disabled")).toBe("true");
-  expect(turns?.textContent).toContain(reason);
-  expect(turns?.getAttribute("aria-checked")).toBe("false");
-  expect(live?.textContent).toContain("Live");
-  expect(live?.hasAttribute("aria-disabled")).toBe(false);
-  expect(live?.getAttribute("aria-checked")).toBe("true");
-  expect(document.activeElement).toBe(live);
-  const key = (name: string) => flushSync(() => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })));
-  key("ArrowUp");
-  expect(document.activeElement).toBe(turns);
-  key("ArrowDown");
-  expect(document.activeElement).toBe(live);
-  key("Home");
-  expect(document.activeElement).toBe(turns);
-  const mode = callMode();
-  press(turns);
-  expect(menuItems()).toHaveLength(2);
-  expect(callMode()).toBe(mode);
-  expect(currentCall()).toBeNull();
-  expect(getUserMedia).not.toHaveBeenCalled();
-  press(container.querySelector('[aria-label="Call mode"]'));
-  expect(menuItems()).toHaveLength(0);
 }
 
 beforeEach(() => {
@@ -264,46 +217,28 @@ describe("calling a bot off the Mac", () => {
       .toEqual(["POST /api/live/session", "POST /api/live/session"]);
   });
 
-  it("on a server's page in the Mac app, the call is Live, and Take turns says it works on This computer", async () => {
+  it("on a server's page in the Mac app, the call is Live", async () => {
     open(desktopApp("darwin", "a-server"));
     chat(SERVER);
-    expectTurnsDisabled("Calls where you take turns work with bots on this Mac. They listen with your Mac's own speech recognition, which only bots on this Mac can use.");
     await firstLiveCall();
   });
 
-  it.each(["win32", "linux"] as const)("on a server's page in the %s app, the call is Live, and Take turns says it works on This computer", async (platform) => {
+  it.each(["win32", "linux"] as const)("on a server's page in the %s app, the call is Live", async (platform) => {
     open(desktopApp(platform, "a-server"));
     chat(SERVER);
-    expectTurnsDisabled("Calls where you take turns work with bots on this computer. They listen from this computer's own window, so only bots on this computer can use them.");
     await firstLiveCall();
   });
 
-  // Windows listens on its own speech engine since 92025211a; Fish Audio is how Linux listens
-  it("on This computer in the win32 app with no Fish Audio key, Take turns is on and listening stays on this computer", () => {
-    open(desktopApp("win32", "this-computer"));
-    chat(THIS_COMPUTER);
-    press(container.querySelector('[aria-label="Call mode"]'));
-    const [turns] = menuItems();
-    expect(turns?.hasAttribute("aria-disabled")).toBe(false);
-    expect(turns?.textContent).toContain("Listening stays on this computer.");
-    expect(turns?.textContent).not.toContain("Fish Audio");
-  });
-
-  it.each(["linux"] as const)("on This computer in the %s app with no Fish Audio key, the call is Live, Take turns asks for the key, and Live points to API keys", async (platform) => {
+  it.each(["linux"] as const)("on This computer in the %s app with no Fish Audio key, the call is Live and points to API keys", async (platform) => {
     open(desktopApp(platform, "this-computer"));
     chat(THIS_COMPUTER);
-    expectTurnsDisabled("Add a Fish Audio key to take turns on calls. On this computer, take turns hears you through Fish Audio speech-to-text. Add a Fish Audio key in settings → API keys.");
     await firstLiveCall();
   });
 
-  it.each(["linux"] as const)("on This computer in the %s app with a Fish Audio key, Take turns is on and says where the voice goes", (platform) => {
+  it.each(["linux"] as const)("on This computer in the %s app with a Fish Audio key, Take turns is on", (platform) => {
     open(desktopApp(platform, "this-computer"));
     chat({ ...THIS_COMPUTER, savedKeys: { fishAudioKey: { configured: true } } } as AppState["config"]);
     expect(callButton()?.getAttribute("aria-label")).toBe("Call Ada");
-    press(container.querySelector('[aria-label="Call mode"]'));
-    const [turns] = menuItems();
-    expect(turns?.hasAttribute("aria-disabled")).toBe(false);
-    expect(turns?.textContent).toContain("Fish Audio turns what you say into text, so your voice goes to Fish Audio.");
   });
 
   it.each([
@@ -339,10 +274,6 @@ describe("calling a bot off the Mac", () => {
     open(desktopApp("darwin", "this-computer"));
     chat(THIS_COMPUTER);
     expect(callButton()?.getAttribute("aria-label")).toBe("Call Ada");
-    press(container.querySelector('[aria-label="Call mode"]'));
-    expect(menuItems().map((item) => [item.getAttribute("aria-disabled"), item.getAttribute("aria-checked")])).toEqual([[null, "true"], [null, "false"]]);
-    press(container.querySelector('[aria-label="Call mode"]'));
-
     press(callButton());
     expect(currentCall()).toBe("ada");
     expect(liveMedia().phase).toBe("idle");
@@ -361,7 +292,7 @@ describe("calling a bot wherever it runs", () => {
   const sent = () => actions.filter((action) => action.type === "send");
 
   it.each(["darwin", "win32"] as const)("on another server the person chose, in the %s app, Take turns listens here and each turn goes out as a message", async (platform) => {
-    const server = chosenServer(platform);
+    const server = desktopApp(platform, "a-chosen-server");
     open(server);
     chat(SERVER);
     expect(callButton()?.getAttribute("aria-label")).toBe("Call Ada");
@@ -397,7 +328,7 @@ describe("calling a bot wherever it runs", () => {
   });
 
   it("listens in the bot's own call language, as dictation would, when the panel names one", async () => {
-    const server = chosenServer("darwin");
+    const server = desktopApp("darwin", "a-chosen-server");
     open(server);
     chat(SERVER, { ...ada, voiceLanguage: "pt-BR" });
     press(callButton());

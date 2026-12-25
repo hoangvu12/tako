@@ -16,20 +16,16 @@ import { NavRow } from "./ListRows";
 import { SIMPLE_CARD } from "./SettingsPrimitives";
 import { KIND_ICON, kindWord } from "./WorkspacesSettings";
 
-/** Settings' rows on this screen: 48px tall, 12px corners and the soft hover the settings sheet gives them, on the card's
- * own tonal fill; the place holding the bots keeps a deeper fill. A row's note (data-row-note) sits under it unstyled. */
 const ROWS = cn(
   "[&_[data-settings-rows]]:gap-0.5",
   "[&_[data-settings-rows]>*:not([data-row-note])]:min-h-14 [&_[data-settings-rows]>*:not([data-row-note])]:gap-4 [&_[data-settings-rows]>*:not([data-row-note])]:rounded-[12px] [&_[data-settings-rows]>*:not([data-row-note])]:px-3 [&_[data-settings-rows]>*:not([data-row-note])]:py-2.5",
   "[&_[data-settings-rows]>*:not(:disabled,[data-lit],[data-row-note]):hover]:bg-ink/[0.035]",
 );
 
-/** One way to say how many bots: none, one, or a number. */
 function botWord(count: number): string {
   return count === 0 ? t("settings.logins.noBots") : count === 1 ? t("cloudSend.list.botOne") : t("cloudSend.list.bots", { count });
 }
 
-/** The places to list: main's own list when it has one, else this computer and the places main named. */
 function listed(rail: RailPlace[], here: ElsewherePlace[]): RailPlace[] {
   if (rail.length) return rail;
   return [{ id: "local", name: kindWord("computer"), color: null, kind: "computer", active: true },
@@ -45,7 +41,6 @@ export function BotsElsewhere() {
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   // the place being opened: the screen stays, saying so, until the window has gone there (main answers once it is over)
   const [opening, setOpening] = useState<string | null>(null);
-  // the place that last failed to open: its row says so and stays clickable
   const [failed, setFailed] = useState<string | null>(null);
   // the add-a-place sheet opens over this screen rather than hiding it, so closing the sheet comes back here
   const covered = state.appSettingsOpen;
@@ -72,12 +67,10 @@ export function BotsElsewhere() {
   useAmbientAway("places-hub", Boolean(screen));
   if (!screen || covered) return null;
 
-  // this computer, chosen: the normal app here, and the places are not offered by themselves again
   const stay = () => {
     void bridge?.stay().catch(() => {});
     setStayed(true);
   };
-  // an answer that reaches this page means the window stayed here, so the screen is itself again
   const open = (id: string) => {
     if (opening) return;
     const workspaces = window.takoDesktop?.workspaces;
@@ -102,8 +95,8 @@ export function BotsElsewhere() {
   );
 }
 
-export function PlacesHub({ places, counts, lit, opening = null, failed = null, onOpen, onAdd }: {
-  places: RailPlace[]; counts: Record<string, number>; lit: string; opening?: string | null; failed?: string | null;
+export function PlacesHub({ places, counts, lit, opening, failed, onOpen, onAdd }: {
+  places: RailPlace[]; counts: Record<string, number>; lit: string; opening: string | null; failed: string | null;
   onOpen: (id: string) => void; onAdd: () => void;
 }) {
   const busy = opening !== null;

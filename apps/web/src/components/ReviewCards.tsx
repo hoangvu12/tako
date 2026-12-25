@@ -25,7 +25,6 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-/** The email card's open edit, shared by its body and its buttons; null while it is not being edited. */
 export function useEmailDraft(requestId: string): [EmailDraft | null, (next: EmailDraft | null) => void] {
   const read = () => drafts.get(requestId) ?? null;
   const draft = useSyncExternalStore(subscribe, read, read);
@@ -41,7 +40,6 @@ const listOf = (addresses: readonly string[] | undefined) => (addresses ?? []).j
 
 export const draftOf = (email: EmailReview): EmailDraft => ({ to: listOf(email.to), cc: listOf(email.cc), bcc: listOf(email.bcc), subject: email.subject, body: email.body });
 
-/** The edits a draft makes, or null when an address does not read as one or the text is empty. */
 export function draftEdits(email: EmailReview, draft: EmailDraft): EmailEdits | null {
   const [to, cc, bcc] = [draft.to, draft.cc, draft.bcc].map((line) => line.split(/[,;]/u).map((part) => part.trim()).filter(Boolean)) as [string[], string[], string[]];
   const noTo = email.reply || (!to.length && !email.to.length);
@@ -58,7 +56,6 @@ export function draftEdits(email: EmailReview, draft: EmailDraft): EmailEdits | 
 
 export const messageDraftOf = (message: MessageReview): EmailDraft => ({ to: message.to, cc: "", bcc: "", subject: "", body: message.text });
 
-/** The edit a message draft makes, or null when its text is empty. */
 export const messageDraftEdits = (draft: EmailDraft): MessageEdits | null => draft.body.trim() ? { text: draft.body } : null;
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -189,7 +186,6 @@ function sendOutcome({ sendResult, ...card }: OptionCardData): Outcome {
   }
 }
 
-/** What a settled purchase, email or message card says happened. */
 function reviewOutcome(card: OptionCardData): Outcome {
   const allowed = card.answered === "allow" && !card.expired;
   if (card.purchase) {
@@ -214,7 +210,6 @@ function recordTitle(card: OptionCardData): string {
   return card.email && card.email.app === card.email.from ? t("email.title") : t("emailReview.recordTitle", { app: appOf(card) });
 }
 
-/** A purchase, email or message card once answered: what was bought or sent, kept in the chat as the record. */
 export function ReviewRecord({ card }: { card: OptionCardData }) {
   const outcome = reviewOutcome(card);
   return (

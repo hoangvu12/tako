@@ -1,11 +1,9 @@
-// Buttons are pressed by calling handlers off the rendered tree; the calls are observed through the call and Live media
-// modules.
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppState, Bot } from "@/state/store";
 
-const fixture = vi.hoisted(() => ({ liveConfigured: true, liveCall: null as AppState["liveCall"] }));
+const fixture = vi.hoisted(() => ({ liveCall: null as AppState["liveCall"] }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return {
@@ -16,7 +14,7 @@ vi.mock("@/state/store", async (importOriginal) => {
         liveCall: fixture.liveCall,
         config: {
           tts: { configured: true, ready: true, voice: "v" },
-          live: { configured: fixture.liveConfigured, voice: "marin", readTypedReplies: true, idleMinutes: 5 },
+          live: { configured: true, voice: "marin", readTypedReplies: true, idleMinutes: 5 },
         } as AppState["config"],
       },
       dispatch: vi.fn(),
@@ -27,7 +25,7 @@ vi.mock("./DesktopCapabilities", () => ({
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: true, engine: "apple-speech", onDevice: true } }, ready: true }),
 }));
 
-import { CallButton, CallModeMenu } from "./CallView";
+import { CallButton } from "./CallView";
 import { setCallMode } from "@/lib/call-mode";
 import { currentCall, endCall, startCall } from "@/lib/call";
 import { configureLiveMedia, liveMedia, resetLiveMedia, startLiveCall } from "@/lib/live-call-media";
@@ -68,7 +66,6 @@ function pressPhone() {
 }
 
 beforeEach(() => {
-  fixture.liveConfigured = true;
   fixture.liveCall = null;
   vi.stubGlobal("window", { takoDesktop: { speechStart: vi.fn(), speechStop: vi.fn(async () => {}) } });
   configureLiveMedia({ getUserMedia: () => new Promise<MediaStream>(() => {}) });
@@ -85,17 +82,6 @@ describe("the call button", () => {
     setCallMode("live");
     pressPhone();
     expect(liveMedia()).toMatchObject({ phase: "starting", botId: "atlas", threadId: "thread-atlas" });
-  });
-
-  it("asks for the microphone before the key when Live has none", () => {
-    fixture.liveConfigured = false;
-    setCallMode("live");
-    const getUserMedia = vi.fn(() => new Promise<MediaStream>(() => {}));
-    configureLiveMedia({ getUserMedia });
-    pressPhone();
-    expect(getUserMedia).toHaveBeenCalledTimes(1);
-    expect(liveMedia()).toMatchObject({ phase: "starting", botId: "atlas", threadId: "thread-atlas" });
-    expect(renderButton()).not.toContain("OpenAI API key");
   });
 
   it("hangs up this window's Live call", () => {
@@ -150,58 +136,5 @@ describe("the call button", () => {
       await vi.waitFor(() => expect(liveMedia().phase).toBe("failed"));
       expect(liveMedia().notice, pageMic).toContain(notice);
     }
-  });
-});
-
-describe("the call mode menu", () => {
-  it("opens upward from the composer", () => {
-    const props = { id: "m", mode: "live" as const, onChoose: vi.fn(), onClose: vi.fn() };
-    expect(renderToStaticMarkup(createElement(CallModeMenu, props))).toContain("bottom-full");
-  });
-
-  it("offers both modes as radio items, the current one checked", () => {
-    const markup = renderToStaticMarkup(createElement(CallModeMenu, { id: "m", mode: "live", onChoose: vi.fn(), onClose: vi.fn() }));
-    expect(markup).toContain('role="menu"');
-    expect(markup).toContain('aria-label="Call mode"');
-    const items = markup.split('role="menuitemradio"').slice(1);
-    expect(items).toHaveLength(2);
-    expect(items[0]).toContain(">Take turns<");
-    expect(items[0]).toMatch(/^ aria-checked="false"/);
-    expect(items[1]).toContain(">Live<");
-    expect(items[1]).toMatch(/^ aria-checked="true"/);
-  });
-
-  it("says where the OpenAI key stays", () => {
-    const props = { id: "m", mode: "live" as const, onChoose: vi.fn(), onClose: vi.fn() };
-    expect(renderToStaticMarkup(createElement(CallModeMenu, props))).toContain("The OpenAI key stays on your computer.");
-  });
-
-  it("shows Take turns disabled with its reason where this page can't take turns", () => {
-    const turnsUnavailable = {
-      label: "calls where you take turns need the desktop app",
-      reason: "they listen from this computer, so they need Tako on a Mac, Windows or Linux computer.",
-    };
-    const markup = renderToStaticMarkup(createElement(CallModeMenu, { id: "m", mode: "live", turnsUnavailable, onChoose: vi.fn(), onClose: vi.fn() }));
-    const [turns, live] = markup.split('role="menuitemradio"').slice(1);
-    expect(turns).toMatch(/^ aria-checked="false" aria-disabled="true"/);
-    expect(turns).not.toContain('disabled=""');
-    expect(turns).toContain(">Take turns<");
-    expect(turns).toContain("calls where you take turns need the desktop app. they listen from this computer, so they need Tako on a Mac, Windows or Linux computer.");
-    expect(turns).not.toContain("Listening stays on this computer");
-    expect(live).toMatch(/^ aria-checked="true"/);
-    expect(live).not.toMatch(/aria-disabled="true"|disabled=""/);
-    expect(renderToStaticMarkup(createElement(CallModeMenu, { id: "m", mode: "turns", onChoose: vi.fn(), onClose: vi.fn() }))).not.toMatch(/aria-disabled="true"|disabled=""/);
-  });
-
-  it("reports the chosen mode", () => {
-    const onChoose = vi.fn();
-    let tree: ReactNode = null;
-    function Capture() {
-      tree = CallModeMenu({ id: "m", mode: "live", onChoose, onClose: vi.fn() });
-      return tree;
-    }
-    renderToStaticMarkup(createElement(Capture));
-    findElement(tree, (props) => props.role === "menuitemradio" && props["aria-checked"] === false)?.props.onClick?.();
-    expect(onChoose).toHaveBeenCalledWith("turns");
   });
 });

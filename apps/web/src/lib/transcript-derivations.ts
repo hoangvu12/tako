@@ -3,30 +3,15 @@ import { activeLocale, t } from "@/lib/i18n";
 import { lastNonReceipt } from "@/lib/receipts";
 
 export interface TranscriptLookups {
-  editVersions(message: Message): readonly Message[] | undefined;
   replyTarget(message: Message): Message | undefined;
   retryableId: string | undefined;
 }
 
 export function transcriptLookups(all: readonly Message[], branch: readonly Message[]): TranscriptLookups {
   const byId = new Map<string, Message>();
-  const forks = new Map<string | null, Message[]>();
-  for (const message of all) {
-    byId.set(message.id, message);
-    if (message.role !== "user" || message.kind !== "text") continue;
-    const parent = message.parentId ?? null;
-    const siblings = forks.get(parent);
-    if (siblings) siblings.push(message);
-    else forks.set(parent, [message]);
-  }
-  for (const siblings of forks.values()) siblings.sort((a, b) => a.at - b.at);
+  for (const message of all) byId.set(message.id, message);
   const retryableId = lastNonReceipt(branch)?.id;
   return {
-    editVersions(message) {
-      if (message.role !== "user" || message.kind !== "text") return undefined;
-      const versions = forks.get(message.parentId ?? null);
-      return versions && versions.length > 1 ? versions : undefined;
-    },
     replyTarget: (message) => (message.replyToId ? byId.get(message.replyToId) : undefined),
     retryableId,
   };

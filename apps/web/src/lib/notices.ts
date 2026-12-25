@@ -18,9 +18,9 @@ export type NoticeId = (typeof NOTICES)[number];
 
 export type NoticeFacts = Record<NoticeId, boolean | null>;
 
-export function nextNotice(facts: NoticeFacts, seen: (id: NoticeId) => boolean, launch: NoticeId | null = null): NoticeId | null {
+export function nextNotice(facts: NoticeFacts, launch: NoticeId | null = null): NoticeId | null {
   for (const id of NOTICES) {
-    if (seen(id) || (launch !== null && id !== launch)) continue;
+    if (launch !== null && id !== launch) continue;
     if (facts[id] === null) return null;
     if (facts[id]) return id;
   }

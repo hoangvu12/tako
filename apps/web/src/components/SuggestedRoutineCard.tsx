@@ -50,7 +50,7 @@ export function SuggestedRoutineCard({ threadId, botName, message }: { threadId:
           <button type="button" onClick={() => void answer("deny")} disabled={sending !== null} className={cardSecondary(CARD_BUTTON_MD)}>
             {label("deny", t("chat.suggestedRoutine.dismiss"))}
           </button>
-          <button type="button" onClick={() => void answer("allow")} disabled={sending !== null} className={add.className} style={add.style}>
+          <button type="button" onClick={() => void answer("allow")} disabled={sending !== null} className={add}>
             {label("allow", t("common.add"))}
           </button>
         </>

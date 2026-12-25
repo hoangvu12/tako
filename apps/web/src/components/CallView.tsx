@@ -3,13 +3,13 @@
 // silence; the helper ends the stream.
 import { Icon } from "./Icon";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { AudioLines, Check, ChevronDown, Loader2, Phone, PhoneOff } from "../icons";
+import { AudioLines, Loader2, PhoneOff } from "../icons";
 
 import { useStore, visibleMessages, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "./MenuMotion";
 import { currentCall, deferCallCleanup, endCall, startCall, takeCallAsk, useCallAsk, useOnCall } from "@/lib/call";
-import { CALL_MODES, callModeHint, effectiveCallMode, setCallMode, useCallMode, type CallMode } from "@/lib/call-mode";
+import { effectiveCallMode, liveDisclosure, setCallMode, useCallMode, type CallMode } from "@/lib/call-mode";
 import { NO, YES } from "../../../../packages/shared/call-consent";
 import { spokenProgressLine, spokenProgressOf } from "../../../../packages/shared/spoken-progress";
 import { dismissStartPrompt, hangUpLiveCall, isLiveCallRunning, startLiveCall, useLiveMedia } from "@/lib/live-call-media";
@@ -20,18 +20,16 @@ import { primeDeviceVoice, useDeviceVoiceAvailable } from "@/lib/device-voice";
 import { useSpeech } from "@/lib/tts/useSpeech";
 import { pushToTalkKeys, usePushToTalk } from "@/lib/push-to-talk";
 import { BotAvatar } from "./Avatar";
-import { navigateThreadMenu } from "./BotProjects";
 import { LiveKeyNeeded } from "./LiveKeyNeeded";
 import { liveLineHeldElsewhere } from "./LiveCallBar";
 import { isRoutineApproval, isSkillApproval, pendingApprovals, spokenApprovalPrompt } from "./PendingApproval";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
-import { callCapabilityHelp, type CallCapabilityHelp } from "@/lib/call-capability";
+import { callCapabilityHelp } from "@/lib/call-capability";
 import { browserListener, phoneListener, serverListeningReady, listensHere, speechBridge } from "@/lib/speech";
 import { VoiceSetupDialog } from "./lazy-screens";
 import { useLocalVoiceCall } from "@/lib/voice-call/availability";
 import { progressWords } from "@/lib/voice-call/session";
 import { CALL_TONE, VoiceCall } from "./VoiceCallBar";
-import { MENU_SHEET } from "./menu-recipe";
 import { callLanguageFor } from "./bot-panel/voice-prefs";
 import { listenLocale } from "@/lib/voice-call/language";
 import { voicePrefs as voiceInputPrefs } from "@/lib/voice-input/prefs";
@@ -40,18 +38,10 @@ import { phoneVoice } from "@/lib/voice-input/device";
 type Phase = "listening" | "sending" | "working" | "speaking";
 const CALL_ENDPOINT_MS = 1_200;
 
-/** `panel`: the small round button beside the bot in its panel, with no chevron. */
-export type CallButtonPlacement = "composer" | "panel";
-
-/** `fill` (Simple composer): a round button in that colour with its glyph in `ink`, and no chevron; the bot's Voice chat
- * settings pick the call mode. */
-/** `inverse` (phone composer): one of the pill's own 32 px controls, a plain glyph in the quiet ink, like its mic. */
-/** `live`: offer a Live call beside the built-in voice. */
-export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff", inverse, live = true }: { bot: Bot; placement?: CallButtonPlacement; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
+export function CallButton({ bot, fill, ink = "#ffffff", inverse, live = true }: { bot: Bot; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
   const { state } = useStore();
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
   const media = useLiveMedia();
-  // Check Live first: startCall also marks the target as on a call.
   const liveRunning = isLiveCallRunning(media.phase);
   const onLiveCall = live && liveRunning && media.botId === bot.id;
   const liveElsewhere = liveRunning && media.botId !== bot.id;
@@ -63,7 +53,6 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
   const builtInVoice = useLocalVoiceCall() === true;
   const supported = builtInVoice || (capabilitiesReady && !capabilityHelp);
   useDeviceVoiceAvailable();
-  // a provider picked without its key, or a server with no voice (a Tako cloud, a Windows PC): this device's voice speaks
   const localVoice = builtInVoice || state.config?.tts?.standIn === "system" || localSystemVoiceActive(state.config?.tts, bot.voice);
   const configured = localVoice || Boolean(state.config?.tts?.configured);
   const voiceReady =
@@ -79,18 +68,13 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
   const [helpOpen, setHelpOpen] = useState(false);
   const [voiceSetupOpen, setVoiceSetupOpen] = useState(false);
   const helpMotion = useMenuMotion(Boolean(unavailable && helpOpen));
-  const [menuOpen, setMenuOpen] = useState(false);
   const startPrompt = live && !active && media.needsKey && media.botId === bot.id;
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const chevronRef = useRef<HTMLButtonElement>(null);
   const keyRef = useRef<HTMLDivElement>(null);
   const helpId = useId();
-  const menuId = useId();
   const keyId = useId();
   const elsewhereName = liveElsewhere ? state.bots.find((candidate) => candidate.id === media.botId)?.name : undefined;
-  const composer = placement === "composer";
-  const round = Boolean(fill) || Boolean(inverse) || placement === "panel";
   const label = active
     ? t("call.hangUpOn", { name: bot.name })
     : liveElsewhere
@@ -123,7 +107,6 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
 
   const closePopovers = useCallback(() => {
     setHelpOpen(false);
-    setMenuOpen(false);
     dismissStartPrompt(bot.id);
   }, [bot.id]);
 
@@ -131,7 +114,6 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
 
   const start = (next: CallMode) => {
     setHelpOpen(false);
-    setMenuOpen(false);
     if (next === "live" && live) {
       void startLiveCall({ botId: bot.id, threadId: bot.threadId });
       return;
@@ -153,7 +135,7 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
     else startRef.current(liveMode ? "live" : "turns");
   }, [callAsked, capabilitiesReady, active, liveElsewhere, unavailable, liveMode, bot.id]);
 
-  const popoverOpen = helpOpen || menuOpen || startPrompt;
+  const popoverOpen = helpOpen || startPrompt;
   useEffect(() => {
     if (!popoverOpen) return;
     const closeOnOutsideClick = (event: PointerEvent) => {
@@ -162,7 +144,7 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       closePopovers();
-      (menuOpen ? chevronRef : buttonRef).current?.focus();
+      buttonRef.current?.focus();
     };
     document.addEventListener("pointerdown", closeOnOutsideClick);
     document.addEventListener("keydown", closeOnEscape);
@@ -170,7 +152,7 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
       document.removeEventListener("pointerdown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [popoverOpen, menuOpen, closePopovers]);
+  }, [popoverOpen, closePopovers]);
 
   const keyShown = useRef(startPrompt);
   useEffect(() => {
@@ -196,7 +178,6 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
             return;
           }
           if (unavailable) {
-            setMenuOpen(false);
             setHelpOpen((open) => !open);
             return;
           }
@@ -206,72 +187,29 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
         aria-controls={unavailable ? helpId : startPrompt ? keyId : undefined}
         aria-label={label}
         title={label}
-        data-call-button={placement}
+        data-call-button="composer"
         data-call-active={active ? "" : undefined}
         style={fill && !active ? { backgroundColor: fill, color: ink } : undefined}
         className={cn(
-          "relative flex shrink-0 items-center justify-center disabled:opacity-60",
-          round ? "rounded-full transition-[color,background,filter]" : "rounded-l-3xl rounded-r-lg active:rounded-3xl transition-[color,background,border-radius]",
-          composer && fill ? "size-7" : "size-8",
+          "relative flex shrink-0 items-center justify-center rounded-full transition-[color,background,filter] disabled:opacity-60",
+          fill ? "size-7" : "size-8",
           active
             ? "bg-danger text-white hover:brightness-110"
             : inverse
-              ? "size-8 text-ink-tertiary hover:text-ink"
-            : fill
-              ? composer ? "composer-press hover:brightness-[0.88]" : "hover:brightness-110"
-            : composer
-              ? unavailable ? "bg-control text-ink-tertiary hover:text-ink-secondary" : "bg-control text-ink hover:bg-raised-hover"
-              : unavailable ? "bg-ink/[0.06] text-ink-tertiary hover:text-ink-secondary" : "bg-ink/[0.06] text-ink hover:bg-ink/[0.11]",
+              ? "text-ink-tertiary hover:text-ink"
+              : "composer-press hover:brightness-[0.88]",
         )}
       >
         {active
           ? <PhoneOff size={15} />
-          : composer ? fill ? <Icon name="waveform" variant="filled" size={16} className="composer-glyph" /> : <AudioLines size={16} aria-hidden="true" /> : <Phone size={15} />}
+          : fill ? <Icon name="waveform" variant="filled" size={16} className="composer-glyph" /> : <AudioLines size={16} aria-hidden="true" />}
       </button>
-      {live && !round && (
-        <button
-          ref={chevronRef}
-          type="button"
-          disabled={active || liveElsewhere}
-          onClick={() => {
-            const opening = !menuOpen;
-            closePopovers();
-            setMenuOpen(opening);
-          }}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          aria-controls={menuOpen ? menuId : undefined}
-          aria-label={t("call.mode.menu")}
-          title={t("call.mode.menu")}
-          className={cn(
-              "grid h-8 place-content-center",
-              "bg-control w-8 hover:bg-raised-hover text-ink-secondary hover:text-ink disabled:opacity-40 transition-colors",
-              "rounded-l-lg rounded-r-3xl active:rounded-3xl transition-[color,background,border-radius]",
-            )}
-        >
-          <ChevronDown size={13} className={cn("transition-transform", menuOpen && "rotate-180")} />
-        </button>
-      )}
-
-      {menuOpen && (
-        <CallModeMenu
-          id={menuId}
-          mode={mode}
-          turnsUnavailable={turnsHere ? null : capabilityHelp}
-          onClose={closePopovers}
-          onChoose={(next) => {
-            setCallMode(next);
-            start(next);
-          }}
-        />
-      )}
-
       {startPrompt && (
         <div
           ref={keyRef}
           id={keyId}
           data-call-popover=""
-          className={cn("animate-pop-in absolute right-0 z-30 max-h-[calc(100dvh-80px)] w-[340px] max-w-[90vw] overflow-y-auto overscroll-contain rounded-xl shadow-2xl", composer ? "bottom-full mb-1.5" : "top-full mt-1.5")}
+          className="animate-pop-in absolute right-0 bottom-full z-30 mb-1.5 max-h-[calc(100dvh-80px)] w-[340px] max-w-[90vw] overflow-y-auto overscroll-contain rounded-xl shadow-2xl"
         >
           <LiveKeyNeeded />
         </div>
@@ -283,7 +221,7 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
           role="group"
           data-call-popover=""
           aria-label={t("call.unavailable")}
-          className={cn("absolute right-0 z-30 w-[280px]", composer ? "bottom-full mb-1.5" : "mt-1.5", "rounded-xl border border-transparent bg-panel p-3 text-left shadow-2xl", helpMotion.className)} {...helpMotion.exitProps}
+          className={cn("absolute right-0 bottom-full z-30 mb-1.5 w-[280px] rounded-xl border border-transparent bg-panel p-3 text-left shadow-2xl", helpMotion.className)} {...helpMotion.exitProps}
         >
           <div className="text-[13px] font-medium text-ink">{t("call.unavailable")}</div>
           <div className="mt-1 text-[12px] leading-[1.45] text-ink-secondary">{reason}</div>
@@ -295,7 +233,7 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
                 start("live");
               }}
               className="mt-2.5 mr-2 rounded-lg border border-transparent px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-raised"
-              title={callModeHint("live")}
+              title={`${t("call.mode.liveHint")} ${liveDisclosure()}`}
             >
               {t("call.live.startInstead")}
             </button>
@@ -330,61 +268,6 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
           }}
         />
       )}
-    </div>
-  );
-}
-
-export function CallModeMenu({ id, mode, onChoose, onClose, turnsUnavailable = null }: {
-  id: string;
-  mode: CallMode;
-  turnsUnavailable?: CallCapabilityHelp | null;
-  onChoose: (mode: CallMode) => void;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
-  }, []);
-  return (
-    <div
-      ref={ref}
-      id={id}
-      role="menu"
-      aria-label={t("call.mode.menu")}
-      onKeyDown={(event) => {
-        if (event.key === "Tab") onClose();
-        else navigateThreadMenu(event);
-      }}
-      className={cn("animate-pop-in absolute right-0 z-30 w-[280px] text-left", MENU_SHEET, "bottom-full mb-1.5")}
-    >
-      {CALL_MODES.map((entry) => {
-        const unavailable = entry.id === "turns" ? turnsUnavailable : null;
-        return (
-          <button
-            key={entry.id}
-            type="button"
-            role="menuitemradio"
-            aria-checked={mode === entry.id}
-            // aria-disabled, not disabled: arrow keys skip a disabled item, so its reason would never be read out.
-            aria-disabled={unavailable ? true : undefined}
-            onClick={() => {
-              if (!unavailable) onChoose(entry.id);
-            }}
-            className={cn(
-              "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-menu-hover aria-disabled:cursor-default aria-disabled:hover:bg-transparent",
-              mode === entry.id && "bg-menu-active",
-            )}
-          >
-            <span className="min-w-0 flex-1">
-              <span className={cn("block text-[14px] leading-[18px]", unavailable ? "text-ink-tertiary" : "text-ink")}>{t(entry.label)}</span>
-              <span className="mt-0.5 block text-[12px] leading-[1.4] text-ink-secondary">
-                {unavailable ? `${unavailable.label}. ${unavailable.reason}` : callModeHint(entry.id)}
-              </span>
-            </span>
-            {mode === entry.id && <Check size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />}
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -604,11 +487,9 @@ function Call({ bot }: { bot: Bot }) {
       offEnd();
       void speechBridge()?.speechStop();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bot.id, bot.threadId, dispatch, hush, listen, move, sayThenListen]);
 
   useEffect(() => {
-    // The card may be resolved elsewhere (the approval UI, another client) while this call is open.
     let resumeAfterRoutine = false;
     if (askedApproval.current && approval?.requestId !== askedApproval.current.requestId) {
       resumeAfterRoutine = askedApproval.current.routine && askedApproval.current.submitted;
@@ -676,7 +557,6 @@ function Call({ bot }: { bot: Bot }) {
 
   useEffect(() => {
     if (bot.busy) {
-      // An open approval keeps the mic live for yes/no; every other busy phase is half-duplex and must close capture.
       if (phaseRef.current !== "speaking" && !askedApproval.current && !askedQuestion.current) {
         move("working");
         hush();

@@ -1,16 +1,10 @@
 import { createContext, use, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
-import { Check, Copy, X } from "../icons";
 import { Icon } from "./Icon";
 import { popoverClosesOnKey, usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { cn } from "@/lib/cn";
-import { useCopyFeedback } from "@/lib/copy-text";
-import { copyMessage } from "@/lib/message-copy";
 import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
-import { EASE_OUT, REDUCED, SPRING } from "@/lib/motion-presets";
-import { MotionSpan, useMotionReduced } from "./ui/SheetMotion";
 
 export const ACTION_ICON = { size: 16, strokeWidth: 1.6 } as const;
 
@@ -24,14 +18,10 @@ export type MessageMenuItem = {
   onSelect: () => void;
   title?: string;
   disabled?: boolean;
-  /** A line under the label, such as why the item is off. */
   note?: string;
-  /** Offered only while the chat's turn is not running. */
   idleOnly?: boolean;
 };
 
-/** Whether the chat's turn is running, apart from the row values every message reads: a turn starting or ending
- * re-renders only the few rows that show it, not every message. */
 export const ChatBusyContext = createContext(false);
 
 export const MESSAGE_ROW = "data-message-row";
@@ -39,24 +29,14 @@ export const MESSAGE_ROW = "data-message-row";
 const INTERACTIVE = "a, button, input, textarea, select, summary, label, [role=button], [contenteditable=true]";
 const LONG_PRESS_MS = 450;
 
-function focusVisible(target: EventTarget | null): boolean {
-  try {
-    return target instanceof Element && target.matches(":focus-visible");
-  } catch {
-    return false;
-  }
-}
-
 export function MessageActions({
   side,
   forceOpen = false,
-  className,
   menu: items = [],
   children,
 }: {
   side: "user" | "bot";
   forceOpen?: boolean;
-  className?: string;
   menu?: MessageMenuItem[];
   children?: ReactNode;
 }) {
@@ -84,7 +64,7 @@ export function MessageActions({
     let press: { x: number; y: number; at: number; timer: ReturnType<typeof setTimeout> } | null = null;
     const enter = (event: PointerEvent) => { if (event.pointerType !== "touch") setHovered(true); };
     const leave = (event: PointerEvent) => { if (event.pointerType !== "touch") setHovered(false); };
-    const focusIn = (event: FocusEvent) => setKeyboardFocus(focusVisible(event.target));
+    const focusIn = (event: FocusEvent) => setKeyboardFocus(event.target instanceof Element && event.target.matches(":focus-visible"));
     const focusOut = (event: FocusEvent) => {
       if (event.relatedTarget instanceof Node && row.contains(event.relatedTarget)) return;
       setKeyboardFocus(false);
@@ -146,7 +126,6 @@ export function MessageActions({
     if (!menuOpen) return;
     place();
     menuRef.current?.querySelector<HTMLButtonElement>("[role=menuitem]:not(:disabled)")?.focus({ preventScroll: true });
-    // the window can shrink while the menu is open: it measures again so it never runs past an edge
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   }, [menuOpen]);
@@ -154,14 +133,12 @@ export function MessageActions({
   function place() {
     const menuBox = menuRef.current?.getBoundingClientRect();
     const more = moreRef.current?.getBoundingClientRect();
-    // the composer floats over the transcript's bottom: a menu that would run under it opens upward
     const column = rootRef.current?.closest("main");
     const floor = column?.querySelector("[data-grok-inset]")?.getBoundingClientRect().top ?? window.innerHeight;
     if (menuBox && more) setMenuAbove(more.bottom + 4 + menuBox.height > Math.min(floor, window.innerHeight) - 8 && more.top - 4 - menuBox.height > 8);
     const rowBox = rootRef.current?.getBoundingClientRect();
     if (menuBox && rowBox) {
       const rtl = getComputedStyle(rootRef.current!).direction === "rtl";
-      // the chat column's sides, not the window's: the sidebar and the bot panel beside it cover what runs past them
       const sides = column?.getBoundingClientRect();
       const right = Math.min(window.innerWidth, sides?.width ? sides.right : window.innerWidth), left = Math.max(0, sides?.width ? sides.left : 0);
       const fitsRight = rowBox.left + menuBox.width <= right - 8;
@@ -191,7 +168,6 @@ export function MessageActions({
         "relative flex items-center gap-0.5 self-center transition-opacity duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
         mirrored && "flex-row-reverse",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
-        className,
       )}
       data-testid="message-actions"
       data-shown={shown ? "true" : undefined}
@@ -266,52 +242,5 @@ export function ReplyAction({ onReply, own = false }: { onReply: () => void; own
     <button type="button" onClick={onReply} aria-label={t("chat.replyToMessage")} title={t("chat.replyToMessage")} className={messageActionClass}>
       <Icon name={own ? "arrow-u-up-right" : "arrow-u-up-left"} size={14} />
     </button>
-  );
-}
-
-export function CopyButton({ text, className }: { text: string; className?: string }) {
-  const { state, copy } = useCopyFeedback(text, copyMessage);
-  const label = t(state === "copied" ? "chat.copyMessageDone" : state === "failed" ? "chat.copyMessageFailed" : "chat.copyMessage");
-  return (
-    <button
-      onClick={copy}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "rounded-md p-1.5 text-ink-secondary opacity-0 transition-opacity hover:bg-raised hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100",
-        state !== "idle" && "opacity-100",
-        className,
-      )}
-    >
-      <CopyGlyph state={state} />
-    </button>
-  );
-}
-
-/** The copy glyph turns away as the check (or the cross) pops in on the pop spring; coming back, the copy glyph fades
- * up from a little smaller. Reduced motion keeps only the crossfade. */
-export function CopyGlyph({ state }: { state: "idle" | "copied" | "failed" }) {
-  const reduced = useMotionReduced();
-  const still = { opacity: 0 };
-  return (
-    <span className="relative flex size-4 items-center justify-center">
-      <AnimatePresence initial={false}>
-        {state === "idle" ? (
-          <MotionSpan key="copy" className="absolute flex"
-            initial={reduced ? still : { opacity: 0, scale: 0.7 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0, transition: reduced ? REDUCED : SPRING.fade }}
-            exit={reduced ? { ...still, transition: REDUCED } : { opacity: 0, scale: 0.5, rotate: -40, transition: { duration: 0.15, ease: EASE_OUT } }}>
-            <Copy {...ACTION_ICON} />
-          </MotionSpan>
-        ) : (
-          <MotionSpan key={state} className="absolute flex"
-            initial={reduced ? still : { opacity: 0, scale: 0.5 }}
-            animate={{ opacity: 1, scale: 1, transition: reduced ? REDUCED : { ...SPRING.pop, opacity: { duration: 0.12, ease: EASE_OUT } } }}
-            exit={reduced ? { ...still, transition: REDUCED } : { opacity: 0, scale: 0.6, transition: { duration: 0.12, ease: EASE_OUT } }}>
-            {state === "copied" ? <Check {...ACTION_ICON} className="text-success" /> : <X {...ACTION_ICON} className="text-danger" />}
-          </MotionSpan>
-        )}
-      </AnimatePresence>
-    </span>
   );
 }

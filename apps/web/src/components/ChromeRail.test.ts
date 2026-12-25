@@ -9,18 +9,14 @@ afterEach(async () => { await act(async () => root?.unmount()); root = null; doc
 
 it("the rail's page draws no places, only what a sheet needs, in the skin of the page beside it, never keeping it as its own choice", async () => {
   let skinOf: (skin: string) => void = () => {};
-  const places = { places: [{ id: "local", name: "This computer", color: null, kind: "computer", active: true }, { id: "vps", name: "Office", color: null, kind: "server" }],
-    add: { link: true, address: false } };
   const applySkin = vi.fn(async () => true);
-  Object.assign(window, { takoDesktop: { applySkin, workspaces: { places: vi.fn(async () => places), open: vi.fn(), add: vi.fn(), onChanged: () => () => {} },
+  Object.assign(window, { takoDesktop: { applySkin, workspaces: { open: vi.fn(), add: vi.fn(), onChanged: () => () => {} },
     rail: { expand: vi.fn(async () => {}), onSkin: (callback: (skin: string) => void) => { skinOf = callback; return () => {}; } } } });
   const { ChromeRail } = await import("./ChromeRail");
-  const { refreshPlaces } = await import("@/lib/places");
   const host = document.createElement("div"); document.body.append(host);
   root = createRoot(host);
-  await act(async () => { await refreshPlaces(); root!.render(createElement(ChromeRail)); });
+  await act(async () => { root!.render(createElement(ChromeRail)); });
   await act(async () => { await Promise.resolve(); });
-  expect(host.querySelectorAll("[data-rail-place], [data-places-rail]"), "no strip of places, though main listed two").toHaveLength(0);
   act(() => skinOf("midnight"));
   expect(document.documentElement.dataset.skin).toBe("midnight");
   act(() => skinOf("<b>"));
