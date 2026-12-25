@@ -1,7 +1,7 @@
 import type { ResearchClient } from "../research.ts";
 import type { ServiceCredential } from "../service-credentials.ts";
-import { postList, X_MESSAGES, XResearchError, type XPostList } from "../x-research.ts";
-import { httpGet, rateLimited, unavailable, type HttpOptions } from "./http.ts";
+import { postList, X_MESSAGES, XResearchError, unavailable, type XPostList } from "../x-research.ts";
+import { httpGet, rateLimited, type HttpOptions } from "./http.ts";
 import { syndicationPosts } from "./syndication.ts";
 import { XSkip, type SearchInput, type XCall, type XProvider } from "./types.ts";
 
@@ -19,7 +19,6 @@ export function webQuery(query: string): { text: string; handle?: string } {
   return { text, ...(handle ? { handle } : {}) };
 }
 
-/** Post ids in the order the index ranked them, with the handle each link named. */
 export function statusLinks(text: string): Array<{ id: string; handle: string }> {
   const seen = new Set<string>();
   const links: Array<{ id: string; handle: string }> = [];

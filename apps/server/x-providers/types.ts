@@ -1,6 +1,3 @@
-// The routes x_search reads X through. Each answers the asks it can in the shapes apps/server/x-research.ts defines, throws
-// an XResearchError when it fails, and throws XSkip when it cannot take an ask at all (not set up for this person, or
-// not that kind of ask), which never counts against it.
 import type { ServiceCredential } from "../service-credentials.ts";
 import type { XPostList, XPostWithReplies, XProfile } from "../x-research.ts";
 
@@ -20,7 +17,6 @@ export interface PostInput { id: string; handle?: string; replies: boolean }
 
 export interface XProvider {
   readonly id: XProviderId;
-  /** An empty list from it is X's own answer (nothing matched), not a miss to look past. */
   readonly emptyIsAnswer: boolean;
   /** Its answers differ per person (their own X sign-in), so they are cached apart. */
   readonly personal?: boolean;
@@ -30,12 +26,10 @@ export interface XProvider {
   profile?(handle: string, call: XCall): Promise<XProfile>;
 }
 
-/** Why a route did not take an ask. `paced`: a watch asked again too soon, so nothing was read. */
 export type XSkipReason = "not_set_up" | "not_for_this" | "paced" | "cooling_down" | "signed_out" | "daily_cap" | "busy";
 
 export class XSkip extends Error {
   readonly reason: XSkipReason;
-  /** A sentence the person should hear once, carried to the answer as its note. */
   readonly tell?: string;
   constructor(reason: XSkipReason, tell?: string) {
     super(reason);

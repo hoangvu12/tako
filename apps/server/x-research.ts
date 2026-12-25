@@ -1,7 +1,5 @@
 import type { ServiceCredential } from "./service-credentials.ts";
 
-/** Posts one call may return. Fifty compact posts stay under the agents
- * server's result cap. */
 export const MAX_POSTS = 50;
 export const DEFAULT_POSTS = 20;
 const REPLIES_PAGE = 20;
@@ -25,7 +23,6 @@ export const TREG_X_ENDPOINTS = {
 export type XResearchErrorCode = "bad_input" | "bad_key" | "no_credit" | "rate_limited" | "not_found" | "unavailable" | "in_progress";
 export const TREG_TOP_UP_URL = "https://treg.to";
 
-/** Every sentence a bot or the Settings page can be shown about X research. */
 export const X_MESSAGES = {
   noKey: "Research isn't set up on this server. Add a treg key in Settings → Models → API keys.",
   botOff: "Research is off for this bot. Turn it on in this bot's settings under Access.",
@@ -34,15 +31,11 @@ export const X_MESSAGES = {
   unavailable: "X research is temporarily unavailable. Try again shortly.",
   postNotFound: "That X post was not found. It may be deleted or private.",
   accountNotFound: (handle: string) => `No X account named @${handle}.`,
-  /** Every route failed: one plain sentence and the same ask on X, for the person to open. */
   allDown: (openOnX: string) => `X search isn't answering right now. Open it on X: ${openOnX}`,
-  /** A search answered from a web search index: X posts it found, often days old. */
   olderOnly: "Older posts only: without a live X route, this comes from a web search index and can be days behind. Do not use it to watch for new posts.",
-  /** A watch asked again within its pacing window: nothing was read, so its sinceId stays as it is. */
   paced: "Checked less than 15 minutes ago, so nothing was read this time. Keep the same sinceId and check again later.",
 } as const;
 
-/** The same ask on X, for a person to open: a search (latest first), an account, or a post. */
 export function openOnX(ask: { query: string; sort?: "latest" | "top" } | { handle: string } | { id: string; handle?: string }): string {
   if ("query" in ask) return `https://x.com/search?q=${encodeURIComponent(ask.query)}&f=${ask.sort === "top" ? "top" : "live"}`;
   if ("id" in ask) return `https://x.com/${ask.handle ?? "i"}/status/${ask.id}`;
@@ -74,9 +67,6 @@ export interface XPost {
   isReply?: boolean;
   quoted?: XQuoted;
 }
-/** `newestId` and `more` come first so they survive any cut. `freshness` "days": found through a web search index, so
- * possibly days old and never complete; such a list carries no `newestId`, so nothing builds a watch on it. `note`: a
- * sentence for the bot about this answer. */
 export interface XPostList { newestId?: string; more: boolean; freshness?: "days"; note?: string; posts: XPost[] }
 export interface XPostWithReplies { post: XPost; replies?: XPost[]; moreReplies?: boolean }
 export interface XProfile {
@@ -109,8 +99,6 @@ const X_HOSTS = new Set(["x.com", "www.x.com", "mobile.x.com", "twitter.com", "w
 /** First path parts that are X's own pages, never an account. */
 const RESERVED = new Set(["i", "home", "search", "explore", "settings", "notifications", "messages", "hashtag", "intent", "share", "compose", "login", "signup", "tos", "privacy"]);
 
-/** An X link, with or without https:// typed in front; null for anything
- * else (a bare handle, or a link to another site). */
 function xUrl(value: string): URL | null {
   const withScheme = /^(?:www\.|mobile\.)?(?:x|twitter)\.com\//i.test(value) ? `https://${value}` : value;
   try {
@@ -157,8 +145,6 @@ function idOf(...values: unknown[]): string | undefined {
   return undefined;
 }
 
-/** "@tako", "tako" or an x.com profile link (https:// optional) → "tako";
- * anything else, X's own pages included, → null. */
 export function normalizeHandle(raw: string): string | null {
   let value = raw.trim();
   const url = xUrl(value);
@@ -170,8 +156,6 @@ export function normalizeHandle(raw: string): string | null {
   return HANDLE.test(value) && !RESERVED.has(value.toLowerCase()) ? value : null;
 }
 
-/** A post id, and the author's handle when the link names one, from a bare id
- * or an x.com / twitter.com status link. */
 export function parsePostRef(raw: string): XPostRef | null {
   const value = raw.trim();
   if (POST_ID.test(value)) return { id: value };
@@ -185,13 +169,11 @@ export function parsePostRef(raw: string): XPostRef | null {
   return handle ? { id, handle } : { id };
 }
 
-/** Cut at a code point, so an emoji is never split in half. */
 function clip(value: string, limit: number): string {
   const points = Array.from(value);
   return points.length <= limit ? value : `${points.slice(0, limit).join("")}…`;
 }
 
-/** Unix seconds (or milliseconds), or a date string, as ISO time. */
 export function timeOf(value: unknown): string | undefined {
   const n = firstCount(value);
   const when = n !== undefined ? new Date(n < 1e12 ? n * 1000 : n) : typeof value === "string" ? new Date(value) : undefined;
@@ -268,7 +250,7 @@ function newestOf(posts: XPost[]): string | undefined {
   return newest?.toString();
 }
 
-const unavailable = () => new XResearchError("unavailable", X_MESSAGES.unavailable);
+export const unavailable = () => new XResearchError("unavailable", X_MESSAGES.unavailable);
 
 export function postList(posts: readonly XPost[], options: { limit: number; sinceId?: string; more?: boolean; freshness?: "days"; note?: string }): XPostList {
   const since = options.sinceId === undefined ? undefined : BigInt(options.sinceId);
@@ -302,7 +284,6 @@ function tregDetail(body: unknown): string | undefined {
 const micro = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
 export const dollarsText = (usd: number) => `$${usd >= 0.01 || usd === 0 ? usd.toFixed(2) : usd.toPrecision(2)}`;
 
-/** A refusal from treg itself, on the person's own key, as the sentence treg means: nothing here limits that key. */
 export function tregErrorFor(status: number, body: unknown, headers?: Headers): XResearchError {
   const detail = tregDetail(body);
   const callId = headers?.get("x-treg-call-id")?.trim();
@@ -333,7 +314,6 @@ export function tregErrorFor(status: number, body: unknown, headers?: Headers): 
   return new XResearchError("unavailable", `treg couldn't complete that request (HTTP ${status})${detail ? `: ${detail}` : ""}. Try again shortly.`);
 }
 
-/** Read the body in chunks and give up the moment it crosses the cap. */
 export async function readCapped(response: Response, maxBytes = MAX_BODY_BYTES): Promise<string> {
   const announced = Number(response.headers.get("content-length") ?? 0);
   if (announced > maxBytes) throw unavailable();
@@ -354,8 +334,6 @@ export async function readCapped(response: Response, maxBytes = MAX_BODY_BYTES):
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-/** The cheapest scraper first; only an outage (not a bad token, an empty
- * balance or a malformed request) earns the routed fallback. */
 async function withFallback<T>(primary: () => Promise<T>, fallback: () => Promise<T>): Promise<T> {
   try {
     return await primary();
@@ -368,7 +346,6 @@ async function withFallback<T>(primary: () => Promise<T>, fallback: () => Promis
 interface ListOptions {
   limit: number;
   sinceId?: string;
-  /** Newest-first lists stop paging once a page shows a post already seen. */
   newestFirst: boolean;
   keepReplies: boolean;
   /** Send limit and cursor (catalog endpoints; routed ones take neither). */
@@ -384,10 +361,9 @@ export function tregAuthHeaders(credential: ServiceCredential): Record<string, s
   return { "x-treg-token": credential.token };
 }
 
-export function createXClient(credential: ServiceCredential, options: { fetcher?: typeof fetch; timeoutMs?: number } = {}): XResearchClient {
+export function createXClient(credential: ServiceCredential, options: { fetcher?: typeof fetch } = {}): XResearchClient {
   const fetcher = options.fetcher ?? fetch;
   const base = credential.api.replace(/\/+$/, "");
-  const timeoutMs = options.timeoutMs ?? X_CLIENT_TIMEOUT_MS;
   const auth = tregAuthHeaders(credential);
 
   async function send(path: string, body: Row): Promise<Row> {
@@ -401,7 +377,7 @@ export function createXClient(credential: ServiceCredential, options: { fetcher?
         headers: { ...auth, accept: "application/json", "content-type": "application/json" },
         body: JSON.stringify(body),
         redirect: "error",
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(X_CLIENT_TIMEOUT_MS),
       });
       status = response.status;
       ok = response.ok;
