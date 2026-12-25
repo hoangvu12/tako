@@ -144,9 +144,10 @@ function probeLoginShellPath(): void {
   void readLoginShellPath(process.env.SHELL || "/bin/zsh").then((path) => {
     if (!path) return;
     loginShellPath = path;
+    if (cached === null) return;
     // Fallback dirs stay last, behind what the person's shell adds.
     const fallback = [...bundledAppDirs(), ...fallbackDirs].filter((d) => existsSync(d));
-    cached = mergePaths([...(cached ?? "").split(delimiter).filter((d) => !fallback.includes(d)), ...path.split(delimiter), ...fallback]);
+    cached = mergePaths([...cached.split(delimiter).filter((d) => !fallback.includes(d)), ...path.split(delimiter), ...fallback]);
   });
 }
 

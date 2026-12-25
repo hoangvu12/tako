@@ -2,7 +2,7 @@
 // the credential. Only its SHA-256 is stored: a stolen devices.json is not a
 // stolen fleet.
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
 import { DATA_DIR, ensureDataDir, writeFileAtomic } from "./state.ts";
@@ -99,6 +99,18 @@ function normalizeDevice(record: Partial<DeviceRecord> & { id: string; tokenHash
   };
 }
 
+function readDevices(): DeviceRecord[] {
+  const parsed = JSON.parse(readFileSync(DEVICES_FILE, "utf8"));
+  if (!Array.isArray(parsed?.devices)) throw new Error("devices.json holds no device list");
+  return parsed.devices
+    .filter(
+      (d: unknown): d is Partial<DeviceRecord> & { id: string; tokenHash: string } =>
+        typeof (d as DeviceRecord)?.id === "string" &&
+        typeof (d as DeviceRecord)?.tokenHash === "string",
+    )
+    .map(normalizeDevice);
+}
+
 export class DeviceRegistry {
   private devices: DeviceRecord[] = [];
   private window: PairingWindow | null = null;
@@ -112,35 +124,34 @@ export class DeviceRegistry {
    * gets defaults. */
   constructor() {
     try {
-      const parsed = JSON.parse(readFileSync(DEVICES_FILE, "utf8"));
-      if (Array.isArray(parsed?.devices)) {
-        this.devices = parsed.devices
-          .filter(
-            (d: unknown): d is Partial<DeviceRecord> & { id: string; tokenHash: string } =>
-              typeof (d as DeviceRecord)?.id === "string" &&
-              typeof (d as DeviceRecord)?.tokenHash === "string",
-          )
-          .map(normalizeDevice);
-      } else {
-        this.unreadable = true;
-      }
+      this.devices = readDevices();
     } catch (error) {
       this.unreadable = (error as NodeJS.ErrnoException)?.code !== "ENOENT";
     }
+  }
+
+  private recoverUnreadable() {
+    try {
+      this.devices = readDevices();
+    } catch (error) {
+      const readFailure = (error as NodeJS.ErrnoException).code;
+      if (readFailure && readFailure !== "ENOENT") throw error;
+      if (!readFailure) renameSync(DEVICES_FILE, `${DEVICES_FILE}.unreadable-${Date.now()}`);
+    }
+    this.unreadable = false;
   }
 
   /** Atomic: a torn file reads as empty and would sign every phone out. */
   private persist() {
     ensureDataDir();
     writeFileAtomic(DEVICES_FILE, JSON.stringify({ devices: this.devices }, null, 2));
-    this.unreadable = false;
   }
 
   list(): PublicDevice[] {
     return this.devices.map(({ tokenHash: _tokenHash, ...rest }) => rest);
   }
 
-  /** Until the next successful save. The list is then empty only because
+  /** Until the next pairing. The list is then empty only because
    * nothing could be read, so it must not read as "nothing is paired". */
   devicesUnreadable(): boolean {
     return this.unreadable;
@@ -219,6 +230,11 @@ export class DeviceRegistry {
     }
     // After the code check: a full fleet must not answer wrong guesses, which
     // would leak state and cost no attempts.
+    try {
+      if (this.unreadable) this.recoverUnreadable();
+    } catch (error) {
+      return { error: `could not save the pairing: ${(error as Error).message}` };
+    }
     if (this.devices.length >= MAX_DEVICES) return { error: "too many paired devices: remove one first" };
     // Consume the window without clearing a replay; `closePairing` clears both.
     this.window = null;

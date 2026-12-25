@@ -36,16 +36,6 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "TakoStream")
 public class SseStreamPlugin extends Plugin {
 
-    private static final class ActiveCall {
-        final HttpURLConnection conn;
-        final Thread thread;
-
-        ActiveCall(HttpURLConnection conn, Thread thread) {
-            this.conn = conn;
-            this.thread = thread;
-        }
-    }
-
     private final ConcurrentHashMap<String, ActiveCall> connections = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
@@ -121,6 +111,8 @@ public class SseStreamPlugin extends Plugin {
         final int connectTimeout = reqConnectTimeout != null && reqConnectTimeout > 0 ? reqConnectTimeout : 8_000;
         final boolean followRedirects = reqFollowRedirects != null && reqFollowRedirects;
 
+        final ActiveCall opening = new ActiveCall();
+        connections.put(id, opening);
         executor.execute(() -> {
             HttpURLConnection conn = null;
             boolean resolved = false;
@@ -134,7 +126,10 @@ public class SseStreamPlugin extends Plugin {
                 }
 
                 conn = openConnectionForUrl(url);
-                connections.put(id, new ActiveCall(conn, Thread.currentThread()));
+                if (!opening.startReading(conn)) {
+                    call.reject("closed");
+                    return;
+                }
 
                 String reqMethod = method != null ? method.toUpperCase(Locale.ROOT) : "GET";
                 conn.setRequestMethod(reqMethod);
@@ -271,6 +266,8 @@ public class SseStreamPlugin extends Plugin {
                     notifyListeners("end", end);
                 }
             } finally {
+                opening.doneReading();
+                connections.remove(id, opening);
                 if (conn != null) {
                     try {
                         conn.disconnect();
@@ -283,35 +280,18 @@ public class SseStreamPlugin extends Plugin {
     @PluginMethod
     public void close(PluginCall call) {
         final String id = call.getString("id");
-        final ActiveCall active = id != null ? connections.remove(id) : null;
-        if (active != null) {
-            try {
-                active.thread.interrupt();
-            } catch (Exception ignored) {}
-            executor.execute(() -> {
-                try {
-                    active.conn.disconnect();
-                } catch (Exception ignored) {}
-            });
-        }
+        cancel(id != null ? connections.remove(id) : null);
         call.resolve();
+    }
+
+    private void cancel(ActiveCall active) {
+        final HttpURLConnection conn = active != null ? active.cancel() : null;
+        if (conn != null) executor.execute(conn::disconnect);
     }
 
     @Override
     protected void handleOnDestroy() {
-        for (Map.Entry<String, ActiveCall> entry : connections.entrySet()) {
-            final ActiveCall active = connections.remove(entry.getKey());
-            if (active != null) {
-                try {
-                    active.thread.interrupt();
-                } catch (Exception ignored) {}
-                executor.execute(() -> {
-                    try {
-                        active.conn.disconnect();
-                    } catch (Exception ignored) {}
-                });
-            }
-        }
+        for (String id : connections.keySet()) cancel(connections.remove(id));
         executor.shutdown();
         super.handleOnDestroy();
     }

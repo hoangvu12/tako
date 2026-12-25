@@ -84,6 +84,7 @@ describe("the display, language and time zone the launcher gives Chrome", () => 
     expect(await primaryScreen("win32", {}, answer("1536x864\r\n"))).toEqual({ width: 1536, height: 864 });
     const xrandr = "Screen 0: minimum 8 x 8, current 4480 x 1440\nHDMI-1 connected 2560x1440+1920+0 (normal) 597mm x 336mm\neDP-1 connected primary 1920x1080+0+0 (normal) 344mm x 194mm\n";
     expect(await primaryScreen("linux", { DISPLAY: ":0" }, answer(xrandr))).toEqual({ width: 1920, height: 1080 });
+    expect(await primaryScreen("linux", { DISPLAY: ":0", GDK_SCALE: "2" }, answer(xrandr))).toEqual({ width: 960, height: 540 });
     expect(await primaryScreen("linux", {}, answer(xrandr))).toEqual({ width: 1920, height: 1080 });
     expect(await primaryScreen("darwin", {}, fail)).toEqual({ width: 1920, height: 1080 });
     expect(await primaryScreen("darwin", { TAKO_BROWSER_SCREEN: "2560x1440" }, fail)).toEqual({ width: 2560, height: 1440 });

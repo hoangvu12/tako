@@ -63,6 +63,8 @@ function answer(response: ServerResponse, text = "The operation is complete.") {
   sse(response, [chunk({ content: text }, "stop")]);
 }
 
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBv0AAAAASUVORK5CYII=";
+
 // MCP on the wire, without the production transport or a fake execution callback.
 const MCP_SCRIPT = `
 import { appendFileSync, writeFileSync } from "node:fs";
@@ -100,6 +102,10 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
       return;
     }
     if (name === "wait") await new Promise((resolve) => setTimeout(resolve, 30_000));
+    if (name === "screenshot") {
+      reply(request.id, { content: [{ type: "text", text: "Page shown." }, { type: "image", mimeType: "image/png", data: "${PNG}" }] });
+      return;
+    }
     if (!["write", "wait"].includes(name)) {
       appendFileSync(join(directory, "effects.ndjson"), JSON.stringify({ name, ...args }) + "\\n");
       reply(request.id, { content: [{ type: "text", text: "ok" }] });
@@ -196,10 +202,10 @@ async function fixture(script: Script, provider: Provider = "openai-compat", api
 }
 
 
-async function backupAi(script: (body: ChatRequest, response: ServerResponse) => void) {
+async function backupAi(script: (body: ChatRequest, response: ServerResponse) => void, model = "backup-model") {
   const seen: ChatRequest[] = [];
   const server = createServer(async (request, response) => {
-    if (request.method !== "POST") { response.setHeader("content-type", "application/json"); response.end('{"data":[]}'); return; }
+    if (request.method !== "POST") { response.setHeader("content-type", "application/json"); response.end(JSON.stringify({ data: [{ id: model, context_length: 65_536 }] })); return; }
     let data = "";
     for await (const part of request) data += part.toString();
     const body = JSON.parse(data) as ChatRequest;
@@ -211,13 +217,16 @@ async function backupAi(script: (body: ChatRequest, response: ServerResponse) =>
   if (!address || typeof address === "string") throw new Error("backup fixture did not bind TCP");
   const instance = await OpenAICompatDriver.create({ instanceId: randomUUID(), displayName: "Backup fixture", enabled: true,
     config: { url: `http://127.0.0.1:${address.port}/v1`, apiKeyEnv: "BACKUP_KEY" }, environment: { BACKUP_KEY: "backup-fixture-key" } });
+  await instance.refreshModels?.();
   cleanups.push(async () => {
     await instance.dispose();
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
-  return { seen, backup: { name: "Backup fixture", model: "backup-model", complete: instance.adapter.chatCompletion! } };
+  return { seen, backup: { name: "Backup fixture", model, complete: instance.adapter.chatCompletion!, seesImages: instance.adapter.chatSeesImages!(model) } };
 }
+
+const hasPicture = (body: ChatRequest) => body.messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === "image_url"));
 
 function refuse(response: ServerResponse, status: number, message: string) {
   response.writeHead(status, { "content-type": "application/json" });
@@ -287,7 +296,69 @@ describe("falling back mid-turn to the bot's backup AI", () => {
     expect(ROUTE_SKIP_MS).toBeLessThanOrEqual(10 * 60_000);
   });
 
-  it("never falls back once the reply has started showing, nor on a provider's safety block", async () => {
+  it("measures the context against the backup's own window", async () => {
+    const backup = await backupAi((_body, response) => sse(response, [chunk({ content: "Done." }, "stop"), { choices: [], usage: { prompt_tokens: 40, completion_tokens: 2 } }]));
+    const f = await fixture((_body, response) => refuse(response, 402, "Insufficient Balance"));
+    await f.start({ integrations: {}, chatBackups: () => [backup.backup] });
+    await f.completed();
+    expect(f.recorder.events.find((event) => event.type === "thread.token-usage.updated")).toMatchObject({ contextTokens: 42, contextWindow: 65_536 });
+  });
+
+  it("names the backup when it is the one that takes no tools", async () => {
+    const backup = await backupAi((body, response) => body.tools ? refuse(response, 400, "This model does not support tools") : answer(response, "Here is what I know."));
+    const f = await fixture((_body, response) => refuse(response, 402, "Insufficient Balance"));
+    await f.start({ approvalMode: "full", chatBackups: () => [backup.backup] });
+    await f.completed();
+    const notices = f.recorder.events.flatMap((event) => event.type === "runtime.notice" ? [event.message] : []);
+    expect(notices).toContainEqual(expect.stringContaining("backup-model can't use tools"));
+    expect(notices.join()).not.toContain("fixture-model");
+  });
+
+  it("names the backup when it is the one that finds the chat too large", async () => {
+    const backup = await backupAi((_body, response) => refuse(response, 413, "Request Entity Too Large"));
+    const f = await fixture((_body, response) => refuse(response, 402, "Insufficient Balance"));
+    await f.start({ integrations: {}, chatBackups: () => [backup.backup] });
+    expect(await f.completed()).toMatchObject({ ok: false });
+    const errors = f.recorder.events.flatMap((event) => event.type === "runtime.error" ? [event.message] : []);
+    expect(errors).toEqual([expect.stringContaining("backup-model")]);
+    expect(errors[0]).not.toContain("fixture-model");
+  });
+
+  it("offers a backup that turns out to take no pictures one screenshot, not every one", async () => {
+    let shots = 0;
+    const backup = await backupAi((body, response) => {
+      if (hasPicture(body)) return refuse(response, 400, "This model does not support image input");
+      if (shots === 2) return answer(response, "Both pages are fine.");
+      shots += 1;
+      sse(response, [chunk({ tool_calls: [toolCall("audit_screenshot", JSON.stringify({ name: `page ${shots}`, value: "x" }), `shot_${shots}`)] }, "tool_calls")]);
+    }, "backup-vl");
+    const f = await fixture((_body, response) => refuse(response, 402, "Insufficient Balance"));
+    await f.start({ approvalMode: "full", chatBackups: () => [backup.backup],
+      integrations: { custom: { audit: { ...f.integrations!.custom!.audit!, env: { FIXTURE_EXTRA_TOOLS: "screenshot" } } } } });
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(shots).toBe(2);
+    expect(backup.seen.filter(hasPicture)).toHaveLength(1);
+  });
+
+  it("sends a backup that sees no pictures none of the turn's, only words in their place", async () => {
+    const backup = await backupAi((_body, response) => answer(response, "I read it in words."));
+    const f = await fixture((_body, response, round) => round === 1
+      ? sse(response, [chunk({ tool_calls: [toolCall("audit_screenshot", '{"name":"page","value":"x"}', "shot")] }, "tool_calls")])
+      : refuse(response, 402, "Insufficient Balance"));
+    const picture = join(f.directory, "attached.png");
+    const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+    writeFileSync(picture, bytes);
+    await f.start({ model: "llava", approvalMode: "full", chatBackups: () => [backup.backup], images: [{ path: picture, mime: "image/png", bytes: bytes.length }],
+      integrations: { custom: { audit: { ...f.integrations!.custom!.audit!, env: { FIXTURE_EXTRA_TOOLS: "screenshot" } } } } });
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(f.requests.filter(hasPicture)).toHaveLength(2);
+    expect(backup.seen.length).toBeGreaterThanOrEqual(1);
+    expect(backup.seen.filter(hasPicture)).toEqual([]);
+    expect(JSON.stringify(backup.seen[0]!.messages)).toContain("The person attached image(s), but this model cannot see images.");
+    expect(JSON.stringify(backup.seen[0]!.messages)).toContain("Screenshot not shown: this model cannot see images.");
+  });
+
+  it("never falls back on a provider's safety block", async () => {
     const backup = await backupAi((_body, response) => answer(response));
     const blocked = await fixture((_body, response) => refuse(response, 400, "Your request was flagged by our content policy (content_policy_violation)"));
     await blocked.start({ approvalMode: "full", chatBackups: () => [backup.backup] });

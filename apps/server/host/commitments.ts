@@ -67,8 +67,10 @@ export function renderCommitments(list: Commitments): string {
   return [...HEADER, "## Open", ...list.open.map((item) => `- ${render(item)}`), "", "## Done", ...list.done.map((item) => `- ${render(item)}`), ""].join("\n");
 }
 
-function find(list: Commitments, text: string): number {
-  const exact = list.open.findIndex((item) => key(item.text) === key(text));
+const findExact = (list: Commitments, text: string): number => list.open.findIndex((item) => key(item.text) === key(text));
+
+function findByWords(list: Commitments, text: string): number {
+  const exact = findExact(list, text);
   if (exact >= 0) return exact;
   const asked = words(text);
   if (!asked.length) return -1;
@@ -81,7 +83,7 @@ export type CommitResult = "saved" | "known" | "closed" | "unknown";
 /** Adds or updates one open item, or closes it when `done`; done items older than a week leave. */
 export function withCommitment(list: Commitments, input: { text: string; who?: string; due?: string; done?: boolean }, today: string): { list: Commitments; result: CommitResult } {
   const kept = list.done.filter((item) => !item.done || days(item.done, today) <= DONE_KEPT_DAYS);
-  const at = find(list, input.text);
+  const at = input.done ? findByWords(list, input.text) : findExact(list, input.text);
   if (input.done) {
     if (at < 0) return { list, result: "unknown" };
     const closed = { ...list.open[at]!, done: today };

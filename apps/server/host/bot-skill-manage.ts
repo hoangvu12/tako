@@ -220,6 +220,7 @@ export function createBotSkillManage(deps: {
     const before = new Set(appSkills().map((skill) => skill.id));
     const { skills: brought, failed, filesLeftOut } = await imports.bringIn(wanted.map((skill) => skill.id));
     const skills = [...new Map([...brought, ...held.map(({ skill }) => skill!)].map((skill) => [skill.id, skill])).values()];
+    if (!skills.length) return refuse(400, `Nothing was imported: the text of ${some(failed)} can't be used.`);
     const switched = await switchFor(sender, to, skills.map((skill) => ({ name: skill.name, skill })), true);
     const added = skills.filter((skill) => !before.has(skill.id)), whose = namesOf(to);
     const undo = [...added.map(({ id, revision }) => ({ step: "added" as const, id, revision })), ...switched.undo];

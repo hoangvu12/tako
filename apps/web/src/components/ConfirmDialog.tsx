@@ -160,7 +160,7 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   const motion = phone ? phoneDialogMotion(reduced) : dialogMotion(reduced);
   const [opened, setOpened] = useState(open);
   useEffect(() => { if (open) setOpened(true); }, [open]);
-  useEffect(() => (phone && open ? closesOnBack(() => cancelAction.current()) : undefined), [phone, open]);
+  useEffect(() => (phone && open ? closesOnBack(() => { if (!pendingRef.current) cancelAction.current(); }) : undefined), [phone, open]);
   if ((!open && !opened) || typeof document === "undefined" || !document.body) return null;
   const portalRoot = phone ? (document.querySelector(".tako-mobile") ?? document.body) : document.body;
   return createPortal(
