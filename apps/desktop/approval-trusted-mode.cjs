@@ -123,7 +123,6 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
   }
   const pending = new Map();
   const usedRequestIds = new Set();
-  const latestRequestByBot = new Map();
 
   function nextMessage(botId, mode, acknowledgeLocalAuto = false, threadId, modelSelection, updateBotDefault, threadOnly = false, allThreads = false, refreshPermissions = false) {
     const message = trustedApprovalModeRequest(randomId(), botId, mode, acknowledgeLocalAuto, threadId, modelSelection, updateBotDefault, threadOnly, allThreads, refreshPermissions);
@@ -132,6 +131,16 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
     }
     usedRequestIds.add(message.requestId);
     return message;
+  }
+
+  const changedThread = (request) => request.threadOnly ? request.threadId : request.modelThreadId;
+
+  function supersedeOlder(requestId) {
+    const newer = pending.get(requestId);
+    for (const [olderId, older] of pending) {
+      if (olderId === requestId || older.botId !== newer.botId) continue;
+      if (newer.allThreads || changedThread(older) === changedThread(newer)) older.superseded = true;
+    }
   }
 
   function settle(requestId, action) {
@@ -177,14 +186,17 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
         reject,
         timer,
         posted: false,
+        superseded: false,
         phase: "setting",
         resultBot: null,
       });
       try {
         proc.postMessage(message);
         const waiting = pending.get(message.requestId);
-        if (waiting) waiting.posted = true;
-        latestRequestByBot.set(message.botId, message.requestId);
+        if (waiting) {
+          waiting.posted = true;
+          supersedeOlder(message.requestId);
+        }
       } catch (error) {
         settle(message.requestId, ({ reject: rejectPending }) => {
           rejectPending(error instanceof Error ? error : new Error(String(error)));
@@ -197,8 +209,7 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
   function failAmbiguously(requestId, error) {
     settle(requestId, (waiting) => {
       const elevated = waiting.mode === "full" || waiting.mode === "custom";
-      const isLatest = latestRequestByBot.get(waiting.botId) === requestId;
-      if (!waiting.posted || !elevated || !isLatest) {
+      if (!waiting.posted || !elevated || waiting.superseded) {
         waiting.reject(error);
         return;
       }

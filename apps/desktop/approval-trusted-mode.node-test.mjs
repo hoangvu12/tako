@@ -85,6 +85,32 @@ test("an uncertain scoped commit compensates only its own thread", async () => {
   await assert.rejects(pending, /not committed/);
 });
 
+test("a lost grant on one thread is revoked though another thread was changed after it", async () => {
+  const proc = fakeProcess();
+  const ids = [REQUEST_ID, REQUEST_ID_2, "123e4567-e89b-42d3-a456-426614174002"];
+  const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(...ids) });
+  const first = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
+  const second = coordinator.request(proc, "bot-1", "full", { threadId: "thread-2", threadOnly: true });
+  coordinator.receive(proc, { type: "approval-trusted-mode-result", requestId: REQUEST_ID_2, ok: false, error: "Finish this bot's pending approval change first" });
+  await assert.rejects(second, /pending approval change/);
+  coordinator.receive(proc, { type: "approval-trusted-mode-result", requestId: REQUEST_ID, ok: true, bot: { id: "another-bot", approvalMode: "full" } });
+  assert.deepEqual(proc.messages.at(-1), { type: "approval-trusted-mode-set", requestId: ids[2], botId: "bot-1", mode: "ask", threadId: "thread-1", threadOnly: true });
+  coordinator.receive(proc, { type: "approval-trusted-mode-result", requestId: ids[2], ok: true, bot: { id: "bot-1", approvalMode: "ask", tasks: [{ threadId: "thread-1", approvalMode: "ask" }] } });
+  await assert.rejects(first, /did not match/);
+});
+
+test("a lost grant leaves a newer choice for the same thread or for every thread alone", async () => {
+  for (const newer of [{ threadId: "thread-1", threadOnly: true }, { allThreads: true }]) {
+    const proc = fakeProcess();
+    const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2, "123e4567-e89b-42d3-a456-426614174002") });
+    const first = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
+    void coordinator.request(proc, "bot-1", "edits", newer).catch(() => {});
+    coordinator.receive(proc, { type: "approval-trusted-mode-result", requestId: REQUEST_ID, ok: true, bot: { id: "another-bot", approvalMode: "full" } });
+    assert.deepEqual(proc.messages.map(({ mode }) => mode), ["full", "edits"]);
+    await assert.rejects(first, /did not match/);
+  }
+});
+
 test("thread-only options reject missing or mixed scopes", () => {
   for (const mode of ["ask", "edits", "auto", "full", "custom"]) assert.equal(trustedApprovalModeRequest(REQUEST_ID, "bot-1", mode, false, "thread-1", undefined, undefined, true).threadOnly, true);
   assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", false, undefined, undefined, undefined, true), /thread-only/);
