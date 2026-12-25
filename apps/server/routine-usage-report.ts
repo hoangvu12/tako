@@ -22,9 +22,12 @@ const rounded = (period: UsagePeriod, priced: boolean) => ({
 });
 
 export function routineUsageReport(input: UsageReportInput) {
+  const rows = input.rows.filter((row) => input.bots.has(row.botId));
+  const used = rows.filter((row) => row.month.tokens > 0 || row.month.usd > 0);
+  const priced = used.length > 0 && used.every((row) => row.month.usd > 0);
+  const partlyPriced = !priced && used.some((row) => row.month.usd > 0);
   const merged = new Map<string, { botId: string; name: string; week: UsagePeriod; month: UsagePeriod }>();
-  for (const row of input.rows) {
-    if (!input.bots.has(row.botId)) continue;
+  for (const row of rows) {
     const id = input.runsRoutine.get(row.routineId) ?? row.routineId;
     const held = merged.get(id);
     if (!held) { merged.set(id, { botId: row.botId, name: row.name, week: { ...row.week }, month: { ...row.month } }); continue; }
@@ -32,8 +35,6 @@ export function routineUsageReport(input: UsageReportInput) {
       held[key].runs += row[key].runs; held[key].usd += row[key].usd; held[key].tokens += row[key].tokens;
     }
   }
-  const used = [...merged.values()].filter((row) => row.month.tokens > 0 || row.month.usd > 0);
-  const priced = used.length > 0 && used.every((row) => row.month.usd > 0);
   const ranked = [...merged.entries()]
     .sort(([, a], [, b]) => (priced ? b.month.usd - a.month.usd : b.month.tokens - a.month.tokens) || b.week.runs - a.week.runs)
     .slice(0, SHOWN)
@@ -53,7 +54,7 @@ export function routineUsageReport(input: UsageReportInput) {
     basis: priced ? "usd" : "tokens",
     automations: ranked,
     note: ranked.length
-      ? "Most used first. A frequent schedule that keeps checking for something is usually the cause: offer to run it less often, or give the routine an address (trigger_info include_address) so the app or a phone shortcut wakes it only when something happens. A person's own chats are not listed here."
+      ? `Most used first. ${partlyPriced ? "A usd amount leaves out runs on a model without a price, so compare by tokens. " : ""}A frequent schedule that keeps checking for something is usually the cause: offer to run it less often, or give the routine an address (trigger_info include_address) so the app or a phone shortcut wakes it only when something happens. A person's own chats are not listed here.`
       : "No automation of these bots used anything in the last 30 days; the usage is from chats.",
   };
 }
