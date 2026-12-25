@@ -185,15 +185,14 @@ export class JobSupervisor {
     return this.jobs.filter((job) => job.state === "running").length;
   }
 
-  /** Starts a job; one of this bot's with the same label is replaced. Throws a message for the bot when it can't. */
+  /** Starts a job; one of this bot's with the same label is replaced once the new one runs. Throws a message for the bot when it can't. */
   async start(spec: JobSpec): Promise<{ job: JobRecord; replaced: boolean }> {
-    const earlier = this.jobs.find((job) => job.botId === spec.botId && sameLabel(job.label, spec.label));
-    const others = this.jobs.filter((job) => job !== earlier && job.state === "running");
+    const earlier = this.jobs.filter((job) => job.botId === spec.botId && sameLabel(job.label, spec.label));
+    const others = this.jobs.filter((job) => !earlier.includes(job) && job.state === "running");
     if (others.filter((job) => job.botId === spec.botId).length >= this.limits.perBot) {
       throw new JobRefusal(`You already run ${this.limits.perBot} background jobs, the most one bot can. Stop one first (action list, then stop).`);
     }
     if (others.length >= this.limits.total) throw new JobRefusal("This computer already runs as many background jobs as it can. Stop one first.");
-    if (earlier) this.remove(earlier, "replaced");
     const job: JobRecord = { ...spec, id: randomUUID(), createdAt: this.now(), state: "running", starts: 0, crashes: 0 };
     this.jobs.push(job);
     try {
@@ -203,9 +202,10 @@ export class JobSupervisor {
       this.save();
       throw error;
     }
+    for (const old of earlier) this.remove(old, "replaced");
     this.save();
     this.startSampler();
-    return { job: { ...job }, replaced: Boolean(earlier) };
+    return { job: { ...job }, replaced: earlier.length > 0 };
   }
 
   /** Stops a job for good (it is kept in the list as stopped). */

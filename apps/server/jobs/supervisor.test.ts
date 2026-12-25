@@ -155,6 +155,25 @@ describe.skipIf(process.platform === "win32")("background job supervisor", () =>
     expect(supervisor.logs(job.id, "bot-a")).toContain("stopped this run: memory");
   });
 
+  it("keeps the running job and its log when its replacement cannot start", async () => {
+    const { supervisor, options } = harness();
+    const launch = options.launch;
+    options.launch = (job, token) => { if (job.command === "broken") throw new Error("The folder is gone."); return launch(job, token); };
+    const { job } = await supervisor.start(spec("echo hello; sleep 30"));
+    await expect.poll(() => supervisor.logs(job.id, "bot-a")).toContain("hello");
+    await expect(supervisor.start(spec("broken"))).rejects.toThrow("The folder is gone.");
+    expect(supervisor.list("bot-a")).toMatchObject([{ id: job.id, state: "running" }]);
+    expect(alive(job.pid)).toBe(true);
+    expect(supervisor.logs(job.id, "bot-a")).toContain("hello");
+  });
+
+  it("leaves one job when two replacements start at the same time", async () => {
+    const { supervisor } = harness();
+    await supervisor.start(spec("sleep 30"));
+    await Promise.all([supervisor.start(spec("sleep 31")), supervisor.start(spec("sleep 32"))]);
+    expect(supervisor.list("bot-a").map((job) => job.command)).toEqual(["sleep 32"]);
+  });
+
   it("caps jobs per bot, replaces one with the same label, and removes a deleted bot's jobs", async () => {
     const { supervisor } = harness({ limits: { perBot: 2, restartBaseMs: 20 } });
     const first = (await supervisor.start(spec("sleep 30", { label: "A" }))).job;
