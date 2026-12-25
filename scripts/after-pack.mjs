@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { parsePartsManifest } from "../apps/server/app-parts.ts";
-import { pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
+import { pinnedOnePasswordVersion, pinnedResvgVersion, verifyNativeModules } from "./prepare-native-modules.mjs";
 import { checkWindowsServer } from "./windows-package-trim.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,9 +29,9 @@ export async function validateBrowserPart(resources, target, required) {
   if (!browser || browser.target !== target) throw new Error(`parts.json pins no browser for ${target}`);
 }
 
-async function validateDuckdb(resources, platform, arch, required) {
-  const duckdb = path.join(resources, "duckdb");
-  const present = await lstat(duckdb).then(() => true, (error) => {
+async function validateNativeModules(resources, platform, arch, required) {
+  const nativeModules = path.join(resources, "native-modules");
+  const present = await lstat(nativeModules).then(() => true, (error) => {
     if (error?.code === "ENOENT") return false;
     throw error;
   });
@@ -39,12 +39,12 @@ async function validateDuckdb(resources, platform, arch, required) {
   // closed because electron-builder only warns about a missing `from`.
   if (!present && !required) return;
   if (!arch) throw new Error(`Unsupported native module architecture: ${arch}`);
-  await requireRealDirectory(duckdb, platform === "win32" ? undefined : 0o755);
-  await verifyDuckdbTree(duckdb, platform, arch, pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
+  await requireRealDirectory(nativeModules, platform === "win32" ? undefined : 0o755);
+  await verifyNativeModules(nativeModules, platform, arch, pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
 }
 
 async function stripLinuxAddon(resources) {
-  const modules = path.join(resources, "duckdb", "node_modules");
+  const modules = path.join(resources, "native-modules", "node_modules");
   await promisify(execFile)("strip", [
     "--strip-unneeded",
     path.join(modules, "@node-datachannel", "linux-x64-gnu", "node_datachannel.node"),
@@ -66,7 +66,7 @@ export default async function afterPack(context) {
   // electron-builder only warns about a missing extraResources file.
   if (context.electronPlatformName === "darwin") await validateBrowserPart(resources, `darwin-${arch}`, Boolean(context.packager));
   if (context.packager && context.electronPlatformName === "linux") await stripLinuxAddon(resources);
-  await validateDuckdb(resources, context.electronPlatformName, arch, Boolean(context.packager));
+  await validateNativeModules(resources, context.electronPlatformName, arch, Boolean(context.packager));
 
   if (context.electronPlatformName !== "linux") return;
 
