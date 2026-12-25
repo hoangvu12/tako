@@ -148,7 +148,7 @@ export function CompanionSection() {
         </div>
       )}
 
-      {c.phase === "intro" && c.error && <p role="alert" className="m-0 px-3 text-[13px] leading-[18px] text-danger">{c.error}</p>}
+      {c.phase === "intro" && c.error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-danger">{c.error}</p>}
       {advancedRow}
     </>
   );

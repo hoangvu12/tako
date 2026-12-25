@@ -8,6 +8,7 @@ import { copyText, type CopyFeedback } from "@/lib/copy-text";
 import { api, ApiError } from "@/state/store";
 import { isOwnerOrAdmin, readSessionState, type SessionState } from "../lib/session";
 import { lastSeen, minutesLeft } from "../lib/pairing-time";
+import { PageIntro } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
 import { Card as RowsCard, ItemRow, NoteRow } from "./ListRows";
 import { friendlyError } from "@/lib/plain-error";
@@ -82,7 +83,7 @@ export function ServerPairingCard() {
   if (!session) return null;
   const base = address ?? location.origin;
   const onlyHere = isLoopbackHost(new URL(base).hostname);
-  const intro = <p className="m-0 px-3 text-[13px] leading-[18px] text-ink-secondary">{t(onlyHere ? "settings.elsewhere.introHere" : "settings.elsewhere.intro")}</p>;
+  const intro = <PageIntro>{t(onlyHere ? "settings.elsewhere.introHere" : "settings.elsewhere.intro")}</PageIntro>;
   if (!canPairDevices(session)) {
     return (
       <div data-settings-elsewhere="" className="flex flex-col gap-5">
@@ -160,7 +161,7 @@ export function ServerPairingCard() {
           </div>
           {error ? <p role="alert" className="m-0 text-[13px] leading-[18px] text-danger">{error}</p> : null}
         </div>
-        <ItemRow icon={Shield} title={t("settings.s2.pairing.access")} hint={t("settings.mobile.accessHint")}>
+        <ItemRow icon={Shield} title={t("settings.s2.pairing.access")} hint={t("settings.elsewhere.accessHint")}>
           <SettingsSelect data-settings-select="pairing-scope" value={scope} aria-label={t("settings.s2.pairing.access")}
             options={[{ value: "admin", label: t("remote.serverPairing.scope.admin") }, { value: "client", label: t("remote.serverPairing.scope.client") }]}
             onChange={(event) => setScope(event.target.value === "client" ? "client" : "admin")} />
