@@ -70,8 +70,8 @@ export function serveIndexOnHome(deps: { dataDir: string; link: DeviceLink; isHo
     sections: store.sections,
   }, link.hasLeft);
 
-  store.onChange((change) => { if (change.type === "sections" && deps.isHome()) bump(); });
-  link.onLeftChanged(() => { if (deps.isHome()) bump(); });
+  store.onChange((change) => { if (change.type === "sections") bump(); });
+  link.onLeftChanged(bump);
 
   const rowsOfBots = (rows: OwnRows, wanted: (botId: string) => boolean): OwnRows =>
     ({ bots: rows.bots.filter((bot) => wanted(bot.id)), threads: rows.threads.filter((thread) => !thread.hostedTask && wanted(thread.botId)) });
@@ -113,14 +113,14 @@ export function serveIndexOnHome(deps: { dataDir: string; link: DeviceLink; isHo
 
   link.handle(indexRead, async ({ after, waitMs }) => {
     homeOnly();
-    if (version <= after && waitMs > 0) {
+    if (version === after && waitMs > 0) {
       await new Promise<void>((resolve) => {
         const wake = () => { waiting.delete(wake); clearTimeout(timer); resolve(); };
         const timer = setTimeout(wake, waitMs);
         waiting.add(wake);
       });
     }
-    return view();
+    return version === after ? { unchanged: true as const } : view();
   });
 
   link.handle(indexOrder, async ({ botIds }) => {
