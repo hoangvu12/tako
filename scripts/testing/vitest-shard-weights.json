@@ -648,7 +648,6 @@
     "scripts/testing/sidebar-drag-recent-ui.e2e.test.ts": 1,
     "scripts/testing/sidebar-drag-ui.e2e.test.ts": 1,
     "scripts/testing/sidebar-scroll-ui.e2e.test.ts": 1,
-    "scripts/testing/sliding-pills.e2e.test.ts": 1,
     "scripts/testing/smoothness.e2e.test.ts": 1,
     "scripts/testing/stop-feel.e2e.test.ts": 1,
     "scripts/testing/storage-ui.e2e.test.ts": 1,
