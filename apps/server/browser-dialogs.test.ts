@@ -163,6 +163,25 @@ describe("a navigation to a site that never answers", () => {
     expect(stoppedLoad(back)).toBe(true);
   });
 
+  it("is not stopped once its call has ended while the browser was still being reached", async () => {
+    const { dialogs, sent } = browser();
+    let reached: (url: string) => void = () => {};
+    let lookedAgain: () => void = () => {};
+    const looking = new Promise<void>((resolve) => { lookedAgain = resolve; });
+    let looks = 0;
+    const devTools = async () => {
+      if (looks++ === 0) return null;
+      lookedAgain();
+      return new Promise<string>((resolve) => { reached = resolve; });
+    };
+    const page = { content: [{ type: "text", text: "Example" }] };
+    await expect(dialogs.during("s", { name: "agent_browser_open", arguments: {} }, devTools, () => looking.then(() => page), 10)).resolves.toBe(page);
+    reached("ws://127.0.0.1:9222/devtools/browser/x");
+    await vi.waitFor(() => expect(sent).toContain("Target.setAutoAttach"));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(sent).not.toContain("Page.stopLoading");
+  });
+
   it("leaves a site that answers in time, and calls that do not navigate, alone", async () => {
     const { dialogs, devTools, sent } = browser();
     const page = { content: [{ type: "text", text: "Example" }] };

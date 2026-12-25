@@ -249,10 +249,11 @@ export class BotDialogs {
       if (open && !this.#personHolds(session)) { call.asked.push(open); void watched.watch.answer(call.accept, call.promptText); }
     }
     let stoppedAfter = 0;
+    let over = false;
     // the first open is what starts the browser, so its DevTools address is looked up only once it runs
     const stop = async (waitedMs: number) => {
       const watching = watched ?? (devTools && await this.#watch(session, devTools, true));
-      if (!watching || this.#personHolds(session)) return;
+      if (over || !watching || this.#personHolds(session)) return;
       stoppedAfter = waitedMs;
       await watching.watch.stopLoading();
     };
@@ -266,6 +267,7 @@ export class BotDialogs {
       if (!watched && (name === "agent_browser_open" || name === "agent_browser_tab_new")) this.#tried.delete(session);
       return call.asked.length ? withNote(withoutDialogWarning(result), call.asked.map((dialog) => dialogNote(dialog, call)).join("\n")) : result;
     } finally {
+      over = true;
       if (timer) clearTimeout(timer);
       if (watched?.call === call) watched.call = null;
     }
