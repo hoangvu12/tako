@@ -6811,7 +6811,7 @@ async function beginTurn(
   const instanceId = instance.instanceId;
   const automated = commsDepth > 0 || opts?.automationSource !== undefined
     || Boolean(opts?.unattended || opts?.cardContinuation || opts?.peerAsk || opts?.coordination || opts?.computerSelectionContinuation || opts?.compact);
-  const route = routeDirectTurn(bot, task, store.activePath(threadId), resolvedImages, instance, automated, quickFallback.refused(instance.instanceId), !automated && routineHost.allowance.saverOn()); turnBeats.start({ botId: bot.id, threadId, text: resolvedImages.text, attachments: resolvedImages.images.length, unattended: automated || spoken || Boolean(answer.quiet) || isUnattended(bot.id, threadId) });
+  const route = routeDirectTurn(bot.modelSelection, instance, !automated && routineHost.allowance.saverOn(), task.usage?.context?.tokens, quickFallback.refused(instance.instanceId)); turnBeats.start({ botId: bot.id, threadId, text: resolvedImages.text, attachments: resolvedImages.images.length, unattended: automated || spoken || Boolean(answer.quiet) || isUnattended(bot.id, threadId) });
   const { model, effort, variant } = route;
   assertModelVariantSupported({ variant, effort }, instance.adapter.capabilities);
   if (effort && !instance.adapter.capabilities.effortLevels?.includes(effort)) {

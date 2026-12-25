@@ -609,7 +609,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   channelMode?: "chat" | "goal";
   /** Which bot said this. */
   from?: { botId: string; name: string; color: string };
-  /** On a conversational bot's user line: the picker label of the quick model its reply ran on. */
+  /** On a person's line sent in Saver mode: the picker label of the quick model its reply ran on. */
   quickModel?: string;
   /** On a "Sent to" hand-off row: the done_when the sender set, redacted, so the chip can show what counts as finished. */
   doneWhen?: string;
