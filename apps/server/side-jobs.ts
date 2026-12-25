@@ -71,10 +71,10 @@ export interface SideJobs {
 
 type TextCall = (prompt: string, options?: TextGenerationOptions) => Promise<string>;
 
-const ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set(["compaction", "setup-suggestions", "status-reply", "new-chat-greeting", "thread-title", "import-schedule"]);
+const WAITED_ON_JOBS: ReadonlySet<SideJob> = new Set(["compaction", "setup-suggestions", "status-reply", "new-chat-greeting", "thread-title", "import-schedule"]);
 
 function ownCall(job: SideJob, instance: SideJobInstance): TextCall | undefined {
-  const call = ONE_OFF_ONLY.has(job) ? instance.generateText : instance.generateText ?? instance.generateMemoryText;
+  const call = WAITED_ON_JOBS.has(job) ? instance.generateText : instance.generateText ?? instance.generateMemoryText;
   return call?.bind(instance);
 }
 

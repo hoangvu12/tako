@@ -506,6 +506,7 @@ export function ModelPicker({
     if (effort !== selection.effort) writeEffort(effort);
     close(true);
   };
+  const levelAppliesToNextMessage = !working || Boolean(threadId);
   const thinking: SimpleThinking | null = !ownThinking ? null
     : variantChoices(state, selection, threadId ?? bot.threadId) ? {
       variants: (
@@ -513,7 +514,7 @@ export function ModelPicker({
           label={<span className="shrink-0 text-[12px] font-medium leading-4 text-ink-tertiary">{t("botSettings.simple.thinking")}</span>} />
       ),
     }
-    : levels.length > 0 && (!working || threadId) ? { levels, current: selection.effort, onPick: pickEffort, onReset: () => pickEffort(undefined) }
+    : levels.length > 0 && levelAppliesToNextMessage ? { levels, current: selection.effort, onPick: pickEffort, onReset: () => pickEffort(undefined) }
     : null;
 
   const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {

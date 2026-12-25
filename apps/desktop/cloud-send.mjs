@@ -449,9 +449,9 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
       const attachments = await missingAttachments(session, Array.isArray(here.attachments) ? here.attachments : []);
       const ok = checkPassed({ gaps, chats, attachments });
       const short = new Set([...gaps.conversations, ...gaps.settings, ...chats.filter((entry) => entry.missing || entry.unstamped || entry.path === "broken").map((entry) => entry.threadId)]);
-      const names = ok ? {} : Object.fromEntries((here.items ?? []).filter((item) => item.kind === "bot" && item.id).map((item) => [item.id, item.label]));
-      const owners = ok ? {} : Object.fromEntries((here.conversations ?? []).filter((head) => short.has(head.threadId)).map((head) => [head.threadId, head.bot]));
-      return { ok, gaps, chats, attachments, names, owners };
+      const botNamesById = ok ? {} : Object.fromEntries((here.items ?? []).filter((item) => item.kind === "bot" && item.id).map((item) => [item.id, item.label]));
+      const botIdByShortThread = ok ? {} : Object.fromEntries((here.conversations ?? []).filter((head) => short.has(head.threadId)).map((head) => [head.threadId, head.bot]));
+      return { ok, gaps, chats, attachments, names: botNamesById, owners: botIdByShortThread };
     } finally {
       try { await session.close(); } catch {}
     }
