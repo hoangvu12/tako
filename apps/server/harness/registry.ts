@@ -13,7 +13,7 @@ import { withWslNotice } from "./wsl-launch.ts";
 import type { ModelCatalogStore } from "../model-catalog/catalog.ts";
 import { nameEngineModels } from "../model-catalog/engine-models.ts";
 import { onBatteryPower } from "../power-source.ts";
-import { CLI_ENGINE_LIST_REFRESH_MS, ENGINE_LIST_REFRESH_MS, refreshStaleModelLists } from "../startup-model-catalog.ts";
+import { CLI_ENGINE_LIST_REFRESH_MS, ENGINE_LIST_REFRESH_MS, refreshStaleModelLists, type ReadsWithoutFreshList } from "../startup-model-catalog.ts";
 export { engineMemory } from "../engine-memory.ts";
 import { clientInstall } from "../contracts.ts";
 import { DEFAULT_FLEET } from "../instance-fleets.ts";
@@ -163,16 +163,17 @@ export class ProviderRegistry {
 
   private freshenInBackground(onBattery: () => boolean): void {
     void this.modelCatalog?.refresh();
+    const readsWithoutFreshList: ReadsWithoutFreshList = new WeakMap();
     const schedule = () => {
       this.freshenTimer = setTimeout(() => {
-        void this.freshenModelLists({ skipCli: onBattery() }).catch(() => {}).finally(() => { if (this.freshenTimer) schedule(); });
+        void this.freshenModelLists({ skipCli: onBattery(), readsWithoutFreshList }).catch(() => {}).finally(() => { if (this.freshenTimer) schedule(); });
       }, MODEL_LISTS_FRESHEN_MS);
       this.freshenTimer.unref?.();
     };
     schedule();
   }
 
-  freshenModelLists(options: { catalogMaxAgeMs?: number; httpMaxAgeMs?: number; cliMaxAgeMs?: number; minGapMs?: number; skipCli?: boolean } = {}): Promise<boolean> {
+  freshenModelLists(options: { catalogMaxAgeMs?: number; httpMaxAgeMs?: number; cliMaxAgeMs?: number; minGapMs?: number; skipCli?: boolean; readsWithoutFreshList?: ReadsWithoutFreshList } = {}): Promise<boolean> {
     if (this.freshening) return this.freshening;
     const now = Date.now();
     if (now - this.lastFreshen < (options.minGapMs ?? 0)) return Promise.resolve(false);
@@ -184,7 +185,7 @@ export class ProviderRegistry {
       await this.modelCatalog?.refresh({ maxAgeMs: options.catalogMaxAgeMs }).catch(() => undefined);
       await refreshStaleModelLists(this.instances(), Date.now(), (instance) => this.cliTarget(instance.instanceId)?.cli
         ? options.skipCli ? null : cliMaxAgeMs
-        : httpMaxAgeMs);
+        : httpMaxAgeMs, options.readsWithoutFreshList);
       const changed = this.modelSignature() !== before;
       if (changed) {
         this.forgetSnapshots();
