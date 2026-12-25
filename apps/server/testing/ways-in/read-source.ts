@@ -7,7 +7,7 @@ export interface Source { file: string; text: string }
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const CODE = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs"]);
-const NOT_SHIPPED = new Set(["node_modules", "testing", "vendor", "fixtures", "dist"]);
+const NOT_SHIPPED = new Set(["node_modules", "testing", "stand-in", "vendor", "fixtures", "dist"]);
 
 export function sourcesUnder(folder: string): Source[] {
   const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

@@ -24,6 +24,14 @@ describe("tracked tasks", () => {
     expect(csv!.owner).toBe("quill");
   });
 
+  it("moves to another device with a task nobody owns", () => {
+    const context = ledger();
+    created(context, [{ title: "Venue shortlist", owner: "unowned" }]);
+    const arrived = `bot-${randomUUID()}`;
+    expect(mergeBotLedger(arrived, exportBotLedger(context.botId))).toBe(true);
+    expect(botTasks(arrived)).toMatchObject([{ title: "Venue shortlist", owner: "" }]);
+  });
+
   it("creates nothing when any entry is invalid, naming every problem", () => {
     const context = ledger();
     const result = createTrackedTasks(context, [{ title: "Fine" }, { body: "no title" }, { title: "Bad link", links: [{ pr_url: "ftp://x" }] }, { title: "Stranger", owner: "nobody" }]);

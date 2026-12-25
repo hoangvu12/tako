@@ -141,7 +141,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   const fixtureTemp = join(dataDir, "tmp");
   const home = verificationHome(parentEnv, dataDir);
   Object.assign(childEnv, {
-    TAKO_ZEN_LIVE_MODELS: "0",
     TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
     HOME: home,
     USERPROFILE: home,
@@ -180,10 +179,12 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // The built-in voice's downloaded models, so a fixture with a throwaway home does not fetch them again.
   if (parentEnv.TAKO_VOICE_MODELS_DIR) childEnv.TAKO_VOICE_MODELS_DIR = parentEnv.TAKO_VOICE_MODELS_DIR;
   // A loopback fake only: the key never reaches a real provider.
-  const liveUrl = parentEnv.TAKO_OPENAI_LIVE_URL?.trim() ?? "";
-  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(liveUrl)) {
-    childEnv.TAKO_OPENAI_LIVE_URL = liveUrl;
-    if (parentEnv.TAKO_OPENAI_LIVE_KEY) childEnv.TAKO_OPENAI_LIVE_KEY = parentEnv.TAKO_OPENAI_LIVE_KEY;
+  const callUrl = parentEnv.TAKO_DEEPGRAM_AGENT_URL?.trim() ?? "";
+  const callApi = parentEnv.TAKO_DEEPGRAM_API?.trim() ?? "";
+  if (/^ws:\/\/127\.0\.0\.1:\d{1,5}(?:\/|$)/.test(callUrl) && /^http:\/\/127\.0\.0\.1:\d{1,5}(?:\/|$)/.test(callApi)) {
+    childEnv.TAKO_DEEPGRAM_AGENT_URL = callUrl;
+    childEnv.TAKO_DEEPGRAM_API = callApi;
+    if (parentEnv.TAKO_DEEPGRAM_API_KEY) childEnv.TAKO_DEEPGRAM_API_KEY = parentEnv.TAKO_DEEPGRAM_API_KEY;
   }
   // Loopback chat-app fakes only (apps/server/testing/fake-telegram.ts, fake-discord.ts): a test token never reaches the real ones.
   for (const key of ["TAKO_TELEGRAM_API_URL", "TAKO_DISCORD_API_URL", "TAKO_E2B_API_URL"]) if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(parentEnv[key]?.trim() ?? "")) childEnv[key] = parentEnv[key]!.trim();
@@ -404,10 +405,11 @@ export async function launchVerificationServer(
       try {
         const timeout = AbortSignal.timeout(1_000);
         const response = await fetch(`${url}/api/health`, {
+          headers: { origin: url },
           signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         });
-        const body = response.ok ? await response.json() as { app?: string } : null;
-        if (body?.app === "tako") break;
+        const body = response.ok ? await response.json() as { pid?: number } : null;
+        if (body?.pid === child.pid) break;
       } catch {
       }
       if (Date.now() >= deadline) throw new Error(`verification server did not become ready; see ${logPath}${logTail()}`);

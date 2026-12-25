@@ -28,7 +28,7 @@ import {
 import { readSessionReport } from "./session-reports.ts";
 import { pickSessionModel, SessionModelControls, type AcpModelSelection } from "./session-model-controls.ts";
 import { acpVariantOption } from "./config-options.ts";
-import { advertisedVariant, coolFreeRung, FREE_POOL_LIMIT, FREE_PROBE_MS, FREE_PROBE_PROMPT, freeFailure, freeLadder, freeOneShot, freeRungLimited, nextFreeRung, probeFreeLadder, warmFreeModel, warmFreeRung, type FreeFailure, type FreeRung } from "./free-ladder.ts";
+import { advertisedVariant, coolFreeRung, FREE_POOL_LIMIT, freeFailure, freeLadder, freeOneShot, freeRungLimited, nextFreeRung, warmFreeRung, type FreeFailure, type FreeRung } from "./free-ladder.ts";
 import { trail } from "../../trail.ts";
 import { probeCliVersion } from "./version-probe.ts"; import { QuietRetries, untouchedTurn } from "./quiet-retry.ts";
 
@@ -131,8 +131,6 @@ export interface AcpSupport {
   /** The free models to try in turn when `model` is one of them, in order; null when `model` is no free backup model.
    * A free model that sends nothing within firstReplyMs() is given up on and the turn runs again on the next one. */
   freeModelOrder?(model: string, env: Record<string, string | undefined>, models: ModelCatalog): string[] | null;
-  /** Whether this instance should probe its free models at start-up, so a first message starts on one that answers. */
-  freeProbe?(env: Record<string, string | undefined>, models: ModelCatalog): boolean;
   /** Env var the runtime reads its new-session default model from, set at spawn so session/new runs
    * it. The runtime takes any id unchecked, so it is set only for a model this account offered. Not
    * part of the spawn contract. */
@@ -1797,21 +1795,6 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           try { rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
         }
       };
-
-      if (support.freeProbe && support.freeModelOrder) {
-        void (async () => {
-          if (startupModelRefresh) await startupModelRefresh;
-          const env = childEnv();
-          const asked = catalog.models.default;
-          const order = asked ? support.freeModelOrder!(asked, env, catalog.models) : null;
-          if (disposing || !order || warmFreeModel() || !support.freeProbe!(env, catalog.models)) return;
-          await probeFreeLadder(
-            freeLadder({ model: asked }, order, catalog.models),
-            (rung) => oneShotText(FREE_PROBE_PROMPT, { timeoutMs: FREE_PROBE_MS }, rung),
-            ({ rung, ok, ms, reason, suspended }) => trail("free_model.probe", { model: rung.model, variant: rung.variant ?? null, ok, ms, ...(reason ? { reason } : {}), ...(suspended ? { suspended } : {}) }),
-          );
-        })().catch(() => undefined);
-      }
 
       return {
         instanceId,

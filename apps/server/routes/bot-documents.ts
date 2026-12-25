@@ -6,8 +6,9 @@ import { join } from "node:path";
 
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { DOCUMENT_MAX_BYTES, documentCard, type ChatDocumentCard, type DocumentMeta, type DocumentWithContent } from "../../../packages/shared/documents.ts";
+import { titledFileName } from "../../../packages/shared/file-name.ts";
 import type { BotDocuments, DocumentResult } from "../bot-documents.ts";
-import { EXPORT_FORMATS, exportFileName, isExportFormat, renderDocument } from "../doc-render/index.ts";
+import { EXPORT_FORMATS, isExportFormat, renderDocument, type Printer } from "../doc-render/index.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -23,6 +24,7 @@ export interface DocumentRouteDeps {
   post(botId: string, threadId: string, text: string, card: ChatDocumentCard): string | null;
   /** Where a document exported as a file is written: a folder of the bot's own that attach_file and mail can send from. */
   exportDir?(botId: string): string;
+  printer(): Printer;
 }
 
 export interface DocumentInternalContext {
@@ -105,14 +107,14 @@ export function createDocumentRoutes(deps: DocumentRouteDeps) {
     });
   };
 
-  function exportFile(ctx: DocumentInternalContext, document: DocumentWithContent, format: unknown): void {
+  async function exportFile(ctx: DocumentInternalContext, document: DocumentWithContent, format: unknown): Promise<void> {
     if (!isExportFormat(format)) return void ctx.json(ctx.res, 400, { error: `export_as is one of ${EXPORT_FORMATS.join(", ")}.` });
     if (!deps.exportDir) return void ctx.json(ctx.res, 409, { error: "Files can't be made here." });
-    const made = renderDocument(document, format);
+    const made = await renderDocument(document, format, deps.printer());
     if ("error" in made) return void ctx.json(ctx.res, 400, { error: made.error });
     const dir = deps.exportDir(ctx.botId);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const path = join(dir, exportFileName(document.title, made.extension));
+    const path = join(dir, titledFileName(document.title, `.${made.extension}`, "document"));
     writeFileSync(path, made.bytes, { mode: 0o600 });
     return void ctx.json(ctx.res, 200, { path, text: `Made ${path} (${made.bytes.length} bytes) from "${document.title}" version ${document.version}. To show it here, attach_file with that path; to send it, pass the path as an attachment of the email.` });
   }

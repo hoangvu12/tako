@@ -72,7 +72,7 @@ describe("search", () => {
 
   it("answers mail with the apps that reach a mailbox, before the ones that only have mail in their name", () => {
     const listed = [["emailoctopus", "EmailOctopus"], ["mailchimp", "Mailchimp"], ["outlook", "Microsoft Outlook"]]
-      .map(([id, label]) => listingEntry({ id: id!, label: label!, about: "", categories: ["communication"], ways: [], actions: 1 }));
+      .map(([id, label]) => listingEntry({ id: id!, label: label!, about: "", categories: ["communication"], logo: "", ways: [], actions: 1 }));
     for (const query of ["mail", "email"]) {
       const found = searchApps([...nativeEntries(), ...listed], query).map((entry) => entry.id);
       expect(found[0], query).toBe("email");

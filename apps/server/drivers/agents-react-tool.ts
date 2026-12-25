@@ -1,11 +1,12 @@
 import { BOT_REACTIONS } from "../../../packages/shared/reactions.ts";
-import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
+import type { ToolCallResult } from "./agents-call.ts";
+import type { HarnessClient } from "./agents-client.ts";
 
 export const REACT_TOOL = "react";
 const BOT_REACT_PATH = "/api/internal/react";
 
-export async function callReactTool(args: Record<string, unknown>, context: ToolCallContext): Promise<ToolCallResult> {
-  const { ok, body } = await context.client.apiResponse(BOT_REACT_PATH, {
+export async function callReactTool(args: Record<string, unknown>, { client }: { client: Pick<HarnessClient, "apiResponse"> }): Promise<ToolCallResult> {
+  const { ok, body } = await client.apiResponse(BOT_REACT_PATH, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ emoji: args.emoji, ...(args.message_id !== undefined ? { message_id: args.message_id } : {}) }),
@@ -23,6 +24,7 @@ export const REACT_TOOL_DEFINITION = {
     properties: {
       emoji: { type: "string", enum: [...BOT_REACTIONS] },
       message_id: { type: "string", description: "Omit for their latest message; else an id from a session_search hit in this chat. Other ids are refused." },
+      end_turn: { type: "boolean", description: "true when the reaction is your whole reply: it ends the turn right there." },
     },
     required: ["emoji"],
   },

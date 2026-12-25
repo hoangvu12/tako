@@ -5,17 +5,17 @@ import type { WebSource } from "@/lib/tool-call-view";
 import { faviconHost } from "../ChatLinks";
 import "./advanced.css";
 
-/** A site's own icon (asked of the site by the app's server, never an icon service), a globe when it has none. */
-export function SiteIcon({ url }: { url: string }) {
+export function SiteIcon({ url, size = 14 }: { url: string; size?: number }) {
   const icon = siteIconUrl(faviconHost(url));
   const [failed, setFailed] = useState(false);
   return (
-    <span className="adv-site-icon" style={{ width: 14, height: 14 }} aria-hidden="true">
-      {icon && !failed ? <img src={icon} alt="" width={14} height={14} draggable={false} onError={() => setFailed(true)} /> : <Globe size={14} />}
+    <span className="adv-site-icon" style={{ width: size, height: size }} aria-hidden="true">
+      {icon && !failed ? <img src={icon} alt="" width={size} height={size} draggable={false} onError={() => setFailed(true)} /> : <Globe size={size} />}
     </span>
   );
 }
 
+/** Up to three site icons overlapping: the pages a search found, at a glance. */
 export function SiteStack({ sources }: { sources: readonly WebSource[] }) {
   return (
     <span className="adv-site-stack" aria-hidden="true">
@@ -24,6 +24,7 @@ export function SiteStack({ sources }: { sources: readonly WebSource[] }) {
   );
 }
 
+/** Each page as one line: its icon, its title, its site; opens in the browser. */
 export function SourceList({ sources }: { sources: readonly WebSource[] }) {
   return (
     <ul className="adv-sources">

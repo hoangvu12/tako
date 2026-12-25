@@ -57,8 +57,9 @@ export function acpPermissionCommand(rawInput: unknown, launchCwd: string | unde
 /** shellRequest for an ACP tool call: only a shell-typed call gets the descriptor, but any call naming a command
  * line carries it for the safety floor. */
 export function acpShellRequest(isShellCommand: boolean, rawInput: unknown, launchCwd: string | undefined): ReturnType<typeof shellRequest> {
-  const command = rawInput && typeof rawInput === "object" && !Array.isArray(rawInput) ? (rawInput as Record<string, unknown>).command : undefined;
-  return { command: isShellCommand ? acpPermissionCommand(rawInput, launchCwd) : undefined, commandLine: shellRequest(command, undefined).commandLine };
+  const input = rawInput && typeof rawInput === "object" && !Array.isArray(rawInput) ? rawInput as Record<string, unknown> : {};
+  const lines = new Set(COMMAND_KEYS.flatMap((key) => floorCommandLine(input[key]) ?? []));
+  return { command: isShellCommand ? acpPermissionCommand(rawInput, launchCwd) : undefined, commandLine: lines.size ? [...lines].join("\n") : undefined };
 }
 
 /** An ACP permission request's exact operation, for the driver's own session allow; null for a generic title with no input. */

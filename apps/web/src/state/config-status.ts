@@ -1,12 +1,12 @@
 // What GET /api/config tells the app about the server and its settings (re-exported by store.tsx).
-import type { EffortLevel, LiveSettings } from "../../../../packages/shared/wire";
+import type { EffortLevel } from "../../../../packages/shared/wire";
 import type { OnboardingStatus } from "@/lib/onboarding";
 import type { ConfigStatusFrame, ModelSelection } from "./store";
 
 /** A saved credential: whether it is set and, for admins, its last four characters. The key itself never comes back. */
 export interface SavedKey { configured: boolean; last4?: string }
 
-export type NestedKeyName = "ttsKey" | "fishAudioKey" | "geminiTtsKey" | "deepgramKey" | "cartesiaKey" | "assemblyAiKey" | "openaiLiveKey";
+export type NestedKeyName = "ttsKey" | "fishAudioKey" | "geminiTtsKey" | "deepgramKey" | "cartesiaKey" | "assemblyAiKey" | "sarvamKey" | "sonioxKey" | "ownServerKey";
 
 /** GET /api/config, configured flags only; secrets are never echoed. */
 export interface ConfigStatus {
@@ -55,8 +55,6 @@ export interface ConfigStatus {
   defaultModelSelection?: ModelSelection;
   /** A task on this Cloud is waiting for memory right now. */
   waitingForRoom?: boolean;
-  /** The free models are still downloading at this server's start; absent once they landed, failed or were never asked for. */
-  freeBackupDownloading?: true;
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
   localVm: { mode: "shared" | "per-bot" | "pool"; maxInstances: number; idleTimeoutMinutes?: number };
@@ -81,8 +79,7 @@ export interface ConfigStatus {
     /** Whether POST /api/tts/transcribe can hear speech, and the service name it would use. */
     listen?: { ready: boolean; provider?: string };
   };
-  /** Live calls (OpenAI GPT-Live): configured-or-not, never the key. */
-  live?: LiveSettings;
+  voice?: import("../../../../packages/shared/voice-services").VoiceSettings;
   savedKeys?: Partial<Record<NestedKeyName, SavedKey>>;
   apiKeys?: import("../../../../packages/shared/api-keys").ApiKeysStatus;
   /** who's using the app, collected in onboarding, shown in the sidebar */
@@ -152,7 +149,7 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     localVm: frame.localVm,
     opencodeGo: frame.opencodeGo,
     tts: frame.tts,
-    live: frame.live, savedKeys: frame.savedKeys, apiKeys: frame.apiKeys,
+    voice: frame.voice, savedKeys: frame.savedKeys, apiKeys: frame.apiKeys,
     profile: frame.profile,
     language: frame.language,
     talkingStyle: frame.talkingStyle, spokenProgress: frame.spokenProgress, voiceInput: frame.voiceInput, newBots: frame.newBots,

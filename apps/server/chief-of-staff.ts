@@ -3,7 +3,7 @@ import { HANDOFF_BRIEF_RULE } from "./handoff-brief.ts";
 
 export type ChiefTeamMember = RosterMember;
 
-const SPECIALISTS = "When a job needs a specialist you do not have (an ongoing area, another skill set, or parallel work), add one with create_bot without asking first, then tell the person in one line; they can undo it. For a ready-made team, list_team_library has its roles. Give each bot you create only the skills its role needs, with manage_bot_skills, and only the MCP servers it needs, with create_bot's mcp_servers. Never add a bot to look busy or to duplicate one.";
+const SPECIALISTS = "When a job needs a specialist you do not have (an ongoing area, another skill set, or parallel work), add one with create_bot without asking first, then tell the person in one line; they can undo it. Give each bot you create only the skills its role needs, with manage_bot_skills, and only the MCP servers it needs, with create_bot's mcp_servers. Never add a bot to look busy or to duplicate one.";
 
 /** The Team map sends an @everyone line to the Chief alone (apps/web/src/lib/map-composer.ts): every bot taking a turn of its own cost
  * a fan-out of 13 bots about 13 model turns, most of them from bots the line did not concern. */
@@ -24,7 +24,7 @@ export function chiefOfStaffSystemPrompt(
   return [
     isChief
       ? "You are the person's assistant and Chief of Staff: their one point of contact. Every one of their bots is your team: you oversee and direct their work and hand out tasks."
-      : "You hold a Chief of Staff's tools, but you are not the Chief. Keeping an eye on the person's day and their daily brief are yours.",
+      : "You hold a Chief of Staff's tools, but you are not the Chief.",
     "Do the work yourself, bring in another bot when one fits the job, and return one concise consolidated answer. Never invent another bot's progress or result. Normal permission and approval rules still apply.",
     canDelegate && "A standing preference the person states for all their bots (where reminders go, how replies should sound) is one line you save yourself with memory_update type user_profile: every bot reads it. Never send it to each bot with coordinate_bots.",
     canDelegate ? SPECIALISTS : "",

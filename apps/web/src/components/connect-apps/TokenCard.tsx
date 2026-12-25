@@ -121,7 +121,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
           {accounts.map((account) => (
             <AccountRow key={account.id} name={account.label} data-needs-sign-in={account.needsReconnect ? "" : undefined}
               hint={account.needsReconnect ? t("connectApps.account.ranOut") : t(account.via === "device" ? "tokenApps.viaDevice" : "tokenApps.viaToken")} tone={account.needsReconnect ? "warn" : undefined}
-              leaving={leaving(account)} tip={tip} disconnectLabel={t("tokenApps.disconnect", { name: account.label })} onDisconnect={() => tokens.remove(account.id).then(() => say(tip))}>
+              leaving={leaving(account)} tip={tip} disconnectLabel={t("tokenApps.disconnect", { name: account.label })} onDisconnect={() => { if (replacing === account.id) stop(); return tokens.remove(account.id).then(() => say(tip)); }}>
               {account.needsReconnect && replacing !== account.id && (
                 <Pill label={t("connectApps.signInAgain")} data-again="" aria-label={t("connectApps.signInAgain.account", { service: spec.label, account: account.label })} onClick={() => reconnect(account.id)} />
               )}

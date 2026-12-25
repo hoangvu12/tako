@@ -222,6 +222,22 @@ describe("connect flow stages", () => {
     expect(flow.state.stage).toBe("connected");
   });
 
+  it("still knows the sign-in page was opened after it turns a pasted code away", async () => {
+    const { flow } = harness([[{ instanceId: "antigravity", driverKind: "antigravityAgent", snapshot: { state: "available", authenticated: false }, authentication: { method: "paste-code" } }]], {
+      "POST /api/instances/antigravity/auth/start": () => ({ auth: { phase: "waiting", flowId: "ag1", authorizationUrl: "https://accounts.google.com/o/oauth2/auth?x=1" } }),
+      "GET /api/instances/antigravity/auth/status": () => Promise.reject(Object.assign(new Error("not found"), { status: 404 })),
+      "POST /api/instances/antigravity/auth/complete": () => Promise.reject(Object.assign(new Error("That code is not complete."), { status: 400 })),
+      "POST /api/instances/antigravity/auth/cancel": () => ({ ok: true }),
+    });
+    flow.start({ tile: "antigravity", candidates: ["antigravity"] });
+    await vi.advanceTimersByTimeAsync(0);
+    await flow.openAgain();
+    flow.submit("4/0A");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(flow.state).toMatchObject({ stage: "waiting", opened: true, problem: "That code is not complete." });
+    flow.cancel();
+  });
+
   it("keeps waiting on a paste-code provider whose auth status endpoint returns 404 (Antigravity)", async () => {
     let done = false;
     const antigravity = (authenticated: boolean): ConnectInstance => ({

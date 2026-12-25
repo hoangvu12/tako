@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Loader2 } from "../../icons";
 import { requiredFields, type Place } from "../../../../../packages/shared/model-providers";
 import { useStore, type InstanceInfo } from "@/state/store";
@@ -43,6 +43,8 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
   const [fields, setFields] = useState<ProviderFields>(model && provider.section === "custom" ? { model } : {});
   const [key, setKey] = useState("");
   const [check, setCheck] = useState<KeyCheckView | "checking" | null>(null);
+  const checkRun = useRef(0);
+  const dropCheck = () => { checkRun.current += 1; setCheck(null); };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const needsKey = !provider.keyless;
@@ -58,18 +60,21 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
 
   const set = (id: keyof ProviderFields, value: string) => {
     setFields((current) => ({ ...current, [id]: value }));
-    setCheck(null);
+    dropCheck();
   };
 
   const verify = async (withFields = fields, withKey = key): Promise<KeyCheckView | null> => {
     if (!readyWith(withFields, withKey)) return null;
+    const mine = ++checkRun.current;
     setCheck("checking");
     setError(null);
     try {
       const view = keyCheckView(await listModels(request, provider.id, withFields, withKey), provider.label);
+      if (mine !== checkRun.current) return null;
       setCheck(view);
       return view;
     } catch (cause) {
+      if (mine !== checkRun.current) return null;
       setCheck(null);
       setError(friendlyError(cause, t("models.check.unexpected")));
       return null;
@@ -162,7 +167,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
       )}
       {needsKey && (
         <FormField label={t("models.connect.key")}>
-          <input data-connect-key type="password" value={key} onChange={(event) => { setKey(event.target.value); setCheck(null); }}
+          <input data-connect-key type="password" value={key} onChange={(event) => { setKey(event.target.value); dropCheck(); }}
             onPaste={(event) => {
               const pasted = cleanKey(event.clipboardData.getData("text"));
               if (!pasted) return;

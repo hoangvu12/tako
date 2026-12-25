@@ -133,6 +133,7 @@ export function rowsBody(
   kind: "header" | "env",
 ): { ok: true; values: Record<string, string | true> } | { ok: false; error: McpMessage } {
   const values: Record<string, string | true> = {};
+  const seen = new Set<string>();
   for (const row of rows) {
     const name = row.name.trim();
     const value = kind === "header" ? rowValue(row).trim() : rowValue(row);
@@ -141,7 +142,9 @@ export function rowsBody(
     if (!(kind === "header" ? HEADER_NAME : ENV_NAME).test(name)) {
       return { ok: false, error: { key: kind === "header" ? "mcp.headers.invalidName" : "mcp.env.invalidName", params: { key: name } } };
     }
-    if (Object.hasOwn(values, name)) return { ok: false, error: { key: kind === "header" ? "mcp.headers.duplicate" : "mcp.env.duplicate", params: { key: name } } };
+    const sameName = kind === "header" ? name.toLowerCase() : name;
+    if (seen.has(sameName)) return { ok: false, error: { key: kind === "header" ? "mcp.headers.duplicate" : "mcp.env.duplicate", params: { key: name } } };
+    seen.add(sameName);
     if (value) values[name] = value;
     else if (row.saved) values[name] = true;
     else return { ok: false, error: { key: "mcp.err.missingValue", params: { name } } };

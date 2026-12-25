@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { DoorBot } from "./app-door/door.ts";
-import { calendarsFromData, eventsFromData, messageFromData, messageIdsFromData, profileFromData, threadFromData } from "./connected-reads.ts";
+import { calendarsFromData, eventsFromData, messageFromData, messageIdsFromData, profileFromData } from "./connected-reads.ts";
 import { account } from "./testing/fake-app-door.ts";
 import { CALENDAR, GMAIL, googleReads } from "./testing/fake-google.ts";
 
@@ -22,12 +22,11 @@ describe("reading Google's answers", () => {
     expect(unsafe!.joinUrl).toBeUndefined();
   });
 
-  it("reads message lists, messages, threads, profiles and the calendar list", () => {
+  it("reads message lists, messages, profiles and the calendar list", () => {
     expect(messageIdsFromData(fixture("google-gmail-list"))).toEqual({ ids: ["m-2", "m-1"], more: true });
     expect(messageFromData(fixture("google-gmail-message"))).toEqual({
       id: "m-1", threadId: "t-1", at: 1792548000000, from: "Ada <ada@pin.example>", subject: "Q3 numbers", preview: "Can you send Ada's Q3 numbers <today>?",
     });
-    expect(threadFromData(fixture("google-gmail-thread"))).toEqual([{ id: "m-1", at: 1792548000000, from: "ada@pin.example" }, { id: "m-2", at: 1792551600000, from: "omkar@example.test" }]);
     expect(profileFromData(fixture("google-gmail-profile"))).toBe("admin@example.test");
     expect(calendarsFromData(fixture("google-calendar-list")).filter((calendar) => calendar.read).map((calendar) => calendar.id))
       .toEqual(["admin@example.test", "team@group.calendar.google.com", "ada@example.test"]);
@@ -39,7 +38,6 @@ describe("reading Google's answers", () => {
     expect(() => messageIdsFromData({ messages: "none", resultSizeEstimate: 0 })).toThrow("no message list");
     expect(() => messageIdsFromData({ messages: [{ subject: "no id" }] })).toThrow("none of the Gmail messages could be read");
     expect(() => messageFromData({ id: "m-1" })).toThrow("could not be read");
-    expect(() => threadFromData({ id: "t-1" })).toThrow("no message list");
     expect(() => eventsFromData({ messages: [] }, { id: "primary", owned: true })).toThrow("no event list");
     expect(() => calendarsFromData({})).toThrow("no calendar list");
   });
@@ -70,12 +68,14 @@ describe("a check's reads", () => {
     expect(events.map((one) => [one.id, one.ownedCalendar])).toEqual([["mine", true], ["theirs", false]]);
   });
 
-  it("a message or thread that is gone is null; any other failure is an error", async () => {
+  it("leaves out a mail deleted since it was listed; any other failure is an error", async () => {
     const { reads, google } = googleReads();
     const session = await reads.open("b1");
-    expect([await session.message("nope"), await session.thread("nope")]).toEqual([null, null]);
+    google.mails = [mail("a", 1_000), mail("gone", 2_000)];
+    google.listedButGone.add("gone");
+    expect((await session.newMail(everything)).emails.map((email) => email.id)).toEqual(["a"]);
     google.down.gmail = 500;
-    await expect(session.message("nope")).rejects.toMatchObject({ why: "failed" });
+    await expect(session.newMail(everything)).rejects.toMatchObject({ why: "failed" });
   });
 
   it("take the mailbox's address from the account, or else ask Gmail", async () => {
@@ -116,13 +116,10 @@ describe("what a bot's limits leave to read", () => {
     expect(google.asked).toEqual([]);
   });
 
-  it("Gmail: a bot that may only search reads mail, and never a whole thread", async () => {
+  it("Gmail: a bot that may only search reads mail", async () => {
     const { session, google } = await allowed({ connectorTools: { gmail: { tools: ["gmail_search_email"] } } });
     google.mails = [mail("a", 1_000)];
     expect((await session.newMail(everything)).emails).toHaveLength(1);
-    const before = google.asked.length;
-    await expect(session.thread("t-a")).rejects.toThrow();
-    expect(google.asked).toHaveLength(before);
     expect(session.apps.googlecalendar).toBe("not-allowed");
   });
 
@@ -176,16 +173,8 @@ describe("which account is read", () => {
     setup.state.homeOffline = true;
     await expect(session.events(0, 1)).rejects.toMatchObject({ why: "home-offline" });
     expect((await setup.reads.open("b1")).apps).toEqual({ gmail: "home-offline", googlecalendar: "home-offline" });
-    await expect(setup.reads.anyConnected()).rejects.toThrow();
     setup.state.homeOffline = false;
     setup.setAccounts([{ ...GMAIL, needsReconnect: true }, CALENDAR]);
     expect((await setup.reads.open("b1")).apps).toEqual({ gmail: "signed-out", googlecalendar: "ready" });
-  });
-
-  it("Gmail or Google Calendar counts as connected, another app doesn't", async () => {
-    const setup = googleReads({ accounts: [account("slack-1", "slack")] });
-    expect(await setup.reads.anyConnected()).toBe(false);
-    setup.setAccounts([CALENDAR]);
-    expect(await setup.reads.anyConnected()).toBe(true);
   });
 });

@@ -341,7 +341,7 @@ function CallPill({ bot, snap, session, wave, transcript, voice, speed, account,
       )}
       <RoundButton
         buttonRef={gear}
-        label={t("call.live.settings")}
+        label={t("call.gear.title")}
         expanded={menu === "open"}
         popup="dialog"
         className={menu === "open" ? "bg-ink/[0.12] text-ink" : BUTTON_TONE}
@@ -421,7 +421,7 @@ function CallSettings({ voice, speed, closing, narrow, account, onVoice, onSpeed
   return (
     <div
       role="dialog"
-      aria-label={t("call.live.settings")}
+      aria-label={t("call.gear.title")}
       style={narrow ? { transformOrigin: "bottom left" } : undefined}
       className={cn(
         "voice-call-menu absolute bottom-full mb-2 w-[248px] rounded-2xl p-1.5 text-left",

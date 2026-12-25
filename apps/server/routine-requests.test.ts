@@ -414,7 +414,7 @@ describe("RoutineRequestService", () => {
 
     expect(routines.listRoutines()).toHaveLength(0);
     expect(proposed.timeZone).toBe("Asia/Kolkata");
-    expect(proposed.summary).toMatch(/Monday, Wednesday at 9:0[2-7] India time/);
+    expect(proposed.summary).toContain("Monday, Wednesday at 9:00 India time");
     expect(proposed.summary).not.toContain("Asia/Kolkata");
     const card = store.messagesFor("thread-a")[0]!.card!;
     expect(card.requestId).toBe(proposed.requestId);
@@ -422,7 +422,7 @@ describe("RoutineRequestService", () => {
     expect(card.options).toEqual(["Confirm", "Cancel"]);
     expect(card.routineRequest?.operation).toMatchObject({
       action: "create",
-      routine: { schedule: { type: "daily", time: expect.stringMatching(/^09:0[2-7]$/), weekdays: [1, 3] } },
+      routine: { schedule: { type: "daily", time: "09:00", weekdays: [1, 3] } },
     });
     expect(JSON.stringify(card)).not.toContain(secret);
     expect(JSON.stringify(card)).toContain("redacted");
@@ -1086,7 +1086,7 @@ describe("RoutineRequestService", () => {
       expect(service.resolve({ ...answer, behavior: "allow" })).toMatchObject({ state: "applied" });
       const [added] = routines.listRoutines();
       expect(added).toMatchObject({ name: shown.name, prompt: shown.instructions, enabled: true, schedule: shown.schedule });
-      expect(shown.schedule).toMatchObject({ window: { start: "07:00", end: "23:00" } });
+      expect(shown.schedule).not.toHaveProperty("window");
       expect(service.undo(answer)).toMatchObject({ state: "undone" });
       expect(routines.listRoutines()).toEqual([]);
     });
@@ -2168,12 +2168,10 @@ describe("a time the person named", () => {
     expect(routine.nextRunAt).toBe(Date.parse("2026-10-23T09:00:00Z"));
   });
 
-  it("keeps a named time in the computer's zone, and still moves one the bot picked on the hour", async () => {
-    const named = await applied(chaser({ type: "weekly", time: "09:00", weekdays, exact: true }));
-    expect(named.routine.schedule).toEqual({ type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] });
-    const picked = await applied(chaser({ type: "weekly", time: "09:00", weekdays }));
-    expect(picked.routine.schedule).toMatchObject({ type: "daily", time: expect.stringMatching(/^09:0[2-7]$/) });
-    const cron = await applied(chaser({ type: "cron", expression: "0 9 * * 1-5", timeZone: "Europe/London", exact: true }));
+  it("keeps a time on the hour to the minute, in the computer's zone and in a cron's own", async () => {
+    const weekly = await applied(chaser({ type: "weekly", time: "09:00", weekdays }));
+    expect(weekly.routine.schedule).toEqual({ type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] });
+    const cron = await applied(chaser({ type: "cron", expression: "0 9 * * 1-5", timeZone: "Europe/London" }));
     expect(cron.routine.schedule).toEqual({ type: "cron", expression: "0 9 * * 1-5", timeZone: "Europe/London" });
   });
 

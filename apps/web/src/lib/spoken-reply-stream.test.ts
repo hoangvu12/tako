@@ -281,7 +281,7 @@ describe("SpokenReplyStream", () => {
     const { sink, handles } = fakeSpeech();
     const stream = new SpokenReplyStream(sink);
     const liveCall = (botId: string, status: LiveCallStatus): LiveCallState =>
-      ({ callId: "c1", botId, threadId: "t", client: "desktop", voice: "vo", startedAt: 1, status });
+      ({ callId: "c1", botId, threadId: "t", client: "desktop", service: "deepgram", startedAt: 1, status });
     stream.onRuntimeEvent(deltaIn("t1", "One. Two. Three "), owner);
     stream.onRuntimeEvent(deltaIn("t2", "Four. Five. Six "), { botId: "other", voiceId: "vo" });
     await settle();

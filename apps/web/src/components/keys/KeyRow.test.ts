@@ -43,6 +43,18 @@ describe("an empty key row", () => {
 });
 
 describe("a saved key", () => {
+  it("shows the key masked to its last four, Connected with a check, and Replace and Remove beside it", () => {
+    fixture.config = { anthropic: { configured: true, last4: "a1b2" } };
+    const html = render({ id: "anthropic" });
+    expect(html).toContain("••••••••a1b2");
+    expect(html).toContain("Anthropic API key is saved and ends in a1b2");
+    expect(html).toContain(">Connected<");
+    expect(html).toContain("data-key-replace");
+    expect(html).toContain("data-key-remove");
+    expect(html).not.toContain("<input");
+    expect(html).toContain('data-key-state="saved"');
+  });
+
   it("says Saved, not Connected, for a key nothing can test", () => {
     fixture.config = { deepseek: { configured: true, last4: "9z9z" } };
     const html = render({ id: "deepseek" });
@@ -59,9 +71,9 @@ describe("a saved key", () => {
   });
 
   it("reads the keys kept inside other settings back from savedKeys", () => {
-    fixture.config = { savedKeys: { ttsKey: { configured: true, last4: "11aa" }, openaiLiveKey: { configured: true, last4: "22bb" } } };
+    fixture.config = { savedKeys: { ttsKey: { configured: true, last4: "11aa" }, deepgramKey: { configured: true, last4: "22bb" } } };
     expect(render({ id: "elevenlabs" })).toContain("••••••••11aa");
-    expect(render({ id: "liveKey" })).toContain("••••••••22bb");
+    expect(render({ id: "deepgram" })).toContain("••••••••22bb");
     expect(render({ id: "fishAudio" })).toContain("<input");
   });
 
@@ -88,6 +100,7 @@ describe("a saved key", () => {
     expect(html).toContain("Install DeepSeek Harness here");
     expect(html).toContain("••••••••9z9z");
 
+    // Nothing Tako can install here: no install offer.
     fixture.instances = [{ ...deepseek("unavailable"), install: { command: { linux: "npm install -g @deepseek-ai/dsh" } } } as InstanceInfo];
     expect(render({ id: "deepseek" })).not.toContain("data-key-engine-missing");
     fixture.instances = [deepseek("available")];
@@ -101,12 +114,27 @@ describe("a saved key", () => {
     expect(render({ id: "xai" })).not.toContain("data-key-engine-missing");
     fixture.instances = [{ ...deepseek("unavailable"), instanceId: "xaiApi", displayName: "xAI API", install: undefined }, grokCli];
     expect(render({ id: "xai" })).not.toContain("data-key-engine-missing");
+    // An unavailable engine with nothing to install doesn't hide one that has a command.
     fixture.config = { deepseek: { configured: true, last4: "9z9z" } };
     fixture.instances = [{ ...deepseek("unavailable"), displayName: "Other", install: undefined }, deepseek("unavailable")];
     expect(render({ id: "deepseek" })).toContain("Saved, but DeepSeek Harness isn&#x27;t installed on this computer yet");
     fixture.config = {};
     fixture.instances = [deepseek("unavailable")];
     expect(render({ id: "deepseek" })).not.toContain("data-key-engine-missing");
+  });
+});
+
+describe("a row that uses another row's key", () => {
+  it("shows the OpenAI key under its own name in Voice and calls, without a second Remove", () => {
+    fixture.config = { openai: { configured: true, last4: "a1b2" } };
+    const html = render({ id: "openai", row: "openaiVoice" });
+    expect(html).toContain('data-key-row="openaiVoice"');
+    expect(html).not.toContain("data-api-key-row");
+    expect(html).toContain("OpenAI voice");
+    expect(html).toContain("Listens and speaks with the key under OpenAI");
+    expect(html).toContain("••••••••a1b2");
+    expect(html).toContain("data-key-replace");
+    expect(html).not.toContain("data-key-remove");
   });
 });
 

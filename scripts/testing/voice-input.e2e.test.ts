@@ -10,7 +10,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, type VerificationServer } from "../control-tako.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { ensureUiBrowser } from "./control-tako-ui.ts";
-import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
+import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
 import { connect } from "./chat-gallery/cdp.ts";
 import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 
@@ -51,7 +51,8 @@ if (!enabled) console.log("skipping voice input screenshots: set TAKO_UI_E2E=1 f
     };
     const errors: string[] = [];
     cdp.on((method, params) => {
-      if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails?.exception?.description?.split("\n")[0] ?? params.exceptionDetails?.text);
+      const said = method === "Runtime.exceptionThrown" ? params.exceptionDetails?.exception?.description?.split("\n")[0] ?? params.exceptionDetails?.text : "";
+      if (said && !said.includes(NO_HOT_RELOAD_IN_A_PREVIEW)) errors.push(said);
     });
     await request("Page.enable");
     await request("Runtime.enable");
@@ -180,7 +181,8 @@ if (!enabled) console.log("skipping voice input screenshots: set TAKO_UI_E2E=1 f
     };
     const errors: string[] = [];
     cdp.on((method, params) => {
-      if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails?.exception?.description?.split("\n")[0] ?? params.exceptionDetails?.text);
+      const said = method === "Runtime.exceptionThrown" ? params.exceptionDetails?.exception?.description?.split("\n")[0] ?? params.exceptionDetails?.text : "";
+      if (said && !said.includes(NO_HOT_RELOAD_IN_A_PREVIEW)) errors.push(said);
     });
     await request("Page.enable");
     await request("Runtime.enable");

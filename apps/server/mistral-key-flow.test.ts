@@ -1,9 +1,9 @@
 import { createServer } from "node:http";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { fixtureApi } from "../../scripts/testing/preview-fixture.ts";
+import { launchRestartableServer } from "./testing/restartable-server.ts";
 import { openSse } from "./testing/sse.ts";
 
 let sends = 0;
@@ -46,27 +46,33 @@ it("Mistral keys persist, rotate, clear and reach real HTTP turns without leakin
   await new Promise<void>((resolve) => provider.listen(0, "127.0.0.1", resolve));
   const address = provider.address();
   if (!address || typeof address === "string") throw new Error("fixture provider has no port");
-  const fixture = await launchVerificationServer();
-  const api = fixtureApi(fixture.info.url);
-  const sse = await openSse(`${fixture.info.url}/api/events`);
+  const mistralIsTheFixture = `const real = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.hostname === "127.0.0.1") return real(input, init);
+      if (url.origin === "https://api.mistral.ai") return real("http://127.0.0.1:${address.port}" + url.pathname, init);
+      return Promise.reject(new TypeError("fetch failed"));
+    };`;
+  const fixture = await launchRestartableServer({
+    instances: { mistral: { driver: "mistral" } },
+    env: { NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(mistralIsTheFixture)}` },
+  });
+  const api = fixtureApi(fixture.url);
+  const sse = await openSse(`${fixture.url}/api/events`);
   try {
-    const missing = await fetch(`${fixture.info.url}/api/keys/test`, {
+    const missing = await fetch(`${fixture.url}/api/keys/test`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider: "mistral" }),
     });
     expect(missing.status).toBe(400);
-    const configPath = join(fixture.info.dataDir, "config.json");
-    const config = JSON.parse(readFileSync(configPath, "utf8"));
-    config.instances.mistral = { driver: "mistral", config: { url: `http://127.0.0.1:${address.port}/v1` } };
-    writeFileSync(configPath, JSON.stringify(config));
     const status = await api("PUT", "/api/config", {
       mistral: { key: "fixture-first-key" },
     });
     expect(status.mistral.configured).toBe(true);
     expect(JSON.stringify(status)).not.toContain("fixture-first-key");
-    expect(await api("POST", "/api/keys/test", { provider: "mistral", url: `http://127.0.0.1:${address.port}/v1` }))
+    expect(await api("POST", "/api/keys/test", { provider: "mistral" }))
       .toEqual({ ok: true, check: "models", models: ["fixture-model"], result: "works", model: "fixture-model" });
     for (const key of ["", "   ", 123]) {
-      const response = await fetch(`${fixture.info.url}/api/keys/test`, {
+      const response = await fetch(`${fixture.url}/api/keys/test`, {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider: "mistral", key }),
       });
       expect(response.status).toBe(400);
@@ -89,14 +95,14 @@ it("Mistral keys persist, rotate, clear and reach real HTTP turns without leakin
     await api("PUT", "/api/config", { mistral: { key: "fixture-replacement-key" } });
     await send("fixture reply 2");
     expect(received).toEqual(["Bearer fixture-first-key", "Bearer fixture-replacement-key"]);
-    const disk = JSON.parse(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8"));
+    const disk = JSON.parse(readFileSync(join(fixture.dataDir, "config.json"), "utf8"));
     expect(JSON.stringify(disk)).not.toContain("fixture-replacement-key");
     const cleared = await api("PUT", "/api/config", { mistral: { key: "" } });
     expect(cleared.mistral.configured).toBe(false);
     const { instances } = await api("GET", "/api/instances");
     expect(instances.find((instance: { instanceId: string }) => instance.instanceId === "mistral").snapshot.state).toBe("unavailable");
     const publicState = JSON.stringify([await api("GET", "/api/bots"), await api("GET", "/api/config"), sse.frames]);
-    const logs = readFileSync(fixture.info.logPath, "utf8");
+    const logs = readFileSync(fixture.logPath, "utf8");
     for (const key of ["fixture-first-key", "fixture-replacement-key"]) {
       expect(publicState).not.toContain(key);
       expect(logs).not.toContain(key);

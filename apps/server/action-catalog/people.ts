@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
+import { DICTATION_SERVICE_IDS, VOICE_SERVICE_IDS } from "../../../packages/shared/voice-services.ts";
 import { HEAR_MODELS } from "../local-voice/models.ts";
 import { action, type Action } from "./action.ts";
 export const PEOPLE: readonly Action[] = [
@@ -10,9 +12,6 @@ export const PEOPLE: readonly Action[] = [
   action("inbox.done", "POST /api/inbox/:id/done", "Mark news done", {}, { risk: "everyday" }),
   action("needs-you", "GET /api/needs-you", "See what needs me now", {}, { risk: "everyday" }),
   action("today", "GET /api/today", "Read the today report", { since: z.number() }, { risk: "everyday" }),
-  action("team-library.catalog", "GET /api/team-library/catalog", "Browse ready-made teams and bots", {}, { risk: "everyday" }),
-  action("team-library.team", "GET /api/team-library/teams/:id", "Preview a ready-made team", {}, { risk: "everyday" }),
-  action("team.import-library", "POST /api/teams/import", "Add a ready-made team or bot", { mode: z.literal("add"), library: z.string() }, { risk: "everyday", query: ["mode", "library"], writesInstructions: true }),
   action("team-library.github", "POST /api/team-library/github", "Load a team from a GitHub link", { url: z.string() }, { risk: "approval" }),
   action("team-library.grok", "POST /api/team-library/grok", "Preview a Grok Bot from its marketplace link", { url: z.string() }, { risk: "approval" }),
   action("team.import-file", "POST /api/teams/import", "Import a team or bot package file", { mode: z.literal("add"), document: z.unknown() }, { risk: "approval", query: ["mode"], body: "document-field", writesInstructions: true }),
@@ -32,10 +31,14 @@ export const PEOPLE: readonly Action[] = [
   action("voice.hear", "GET /api/voice/local/hear", "See hearing models", {}, { risk: "everyday" }),
   action("voice.hear-prepare", "POST /api/voice/local/hear/prepare", "Download a hearing model", { model: z.enum(HEAR_MODELS) }, { risk: "everyday" }),
   action("voice.hear-remove", "DELETE /api/voice/local/hear/:model", "Remove a hearing model", {}, { risk: "approval" }),
-  action("live.end", "POST /api/live/call/end", "End a live call", { callId: z.string() }, { risk: "everyday" }),
-  action("live.call", "GET /api/live/call", "See the live call", {}, { risk: "everyday" }),
-  action("live.settings", "PATCH /api/live/settings", "Change live call settings", { voice: z.string().optional(), readTypedReplies: z.boolean().optional(), idleMinutes: z.number().optional() }, { risk: "everyday" }),
-  action("live.set-provider", "PATCH /api/live/settings", "Choose the live call provider", { provider: z.string(), azureEndpoint: z.string().optional(), azureDeployment: z.string().optional() }, { risk: "approval" }),
+  action("live.end", "POST /api/voice/call/end", "End a live call", { callId: z.string() }, { risk: "everyday" }),
+  action("live.call", "GET /api/voice/call", "See the live call", {}, { risk: "everyday" }),
+  action("live.settings", "PATCH /api/voice/settings", "Choose which service calls and dictation use, the language spoken, and how calls behave", {
+    callService: z.enum([...VOICE_SERVICE_IDS, "local"]).optional(), dictationService: z.enum(DICTATION_SERVICE_IDS).optional(), language: z.enum(VOICE_LANGUAGE_CODES).optional(),
+    readTypedReplies: z.boolean().optional(), idleMinutes: z.number().optional(),
+  }, { risk: "everyday" }),
+  action("live.services", "GET /api/voice/services", "See the services calls and dictation can use", {}, { risk: "everyday" }),
+  action("live.voices", "GET /api/voice/services/:id/voices", "See the voices a call service has", {}, { risk: "everyday" }),
   action("workspace.set-banner", "PUT /api/workspace/banner", "Set the workspace banner picture", { base64: z.string() }, { risk: "approval", body: "base64-field" }),
   action("workspace.remove-banner", "DELETE /api/workspace/banner", "Remove the workspace banner", {}, { risk: "approval" }),
 ];

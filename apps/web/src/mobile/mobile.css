@@ -52,7 +52,7 @@ html[data-mobile-app][data-skin="grok-dark"] { --color-menu: #2a2a2d; }
 .tako-mobile .mobile-page { box-shadow: -12px 0 32px rgb(10 10 12 / .10); }
 /* the list under an open chat is out of sight: its working dots and other loops hold still until it shows again. Named
    loops only: a rule on every element under it restyles the whole list each time a chat opens and closes */
-.tako-mobile .mobile-nav > [inert] :is(.tako-breathe, .tako-zzz, .tako-typing-dot, .tako-character, .tako-orbit, .tako-orbit-dot, .status-shimmer) {
+.tako-mobile .mobile-nav > [inert] :is(.tako-breathe, .tako-zzz, .tako-typing-dot, .tako-character, .tako-orbit, .tako-orbit-dot, .status-shimmer, .status-sheen, .status-sheen > span, .thinking-sheen > span) {
   animation-play-state: paused !important;
 }
 

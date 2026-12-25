@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { attachmentAudioUrl } from "@/lib/composer-attachments";
 import { t } from "@/lib/i18n";
-import { isLiveCallRunning, useLiveMedia } from "@/lib/live-call-media";
+import { useCall } from "@/lib/call/link";
 import { speaker } from "@/lib/tts";
 import { cn } from "@/lib/cn";
 import { Icon } from "./Icon";
@@ -60,7 +60,7 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const bars = useMemo(() => decorativeBars(attachment.path, BAR_COUNT, (level) => 4 + level * level * 20), [attachment.path]);
   const transcript = attachment.text?.trim() ?? "";
-  const onLiveCall = isLiveCallRunning(useLiveMedia().phase);
+  const onLiveCall = useCall() !== null;
 
   useEffect(() => () => releaseRef.current?.(), []);
 

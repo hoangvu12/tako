@@ -69,18 +69,16 @@ export function loadChecks(value: unknown): RoutineCheck[] | undefined {
   return checks.length ? checks : undefined;
 }
 
-/** A routine's checks, access and delivery as it may hold them; a field out of range is left out. */
-export function withCheckFields<T extends Pick<Routine, "target" | "checks" | "access" | "deliver" | "probe" | "timing" | "ticks" | "schedule">>(routine: T): T {
+export function withCheckFields<T extends Pick<Routine, "target" | "checks" | "access" | "probe" | "timing" | "ticks" | "schedule">>(routine: T): T {
   const probe = routine.target === "bot" ? loadProbe(routine.probe) : undefined;
   const loaded = routine.target === "bot" ? loadChecks(routine.checks)?.filter((check) => check !== "probe" || probe) : undefined;
   const checks = loaded?.length ? loaded : undefined;
   const clean = { ...routine, checks,
     access: routine.access === "read-and-draft" ? "read-and-draft" as const : undefined,
-    deliver: routine.target === "bot" && routine.deliver === "brief" ? "brief" as const : undefined,
     probe: checks?.includes("probe") ? probe : undefined,
     timing: routine.timing === "around" && mayMove(routine.schedule) && !checks ? "around" as const : undefined,
     ticks: checks ? loadTicks(routine.ticks) : undefined };
-  return withoutUndefined(clean, ["checks", "access", "deliver", "probe", "timing", "ticks"]);
+  return withoutUndefined(clean, ["checks", "access", "probe", "timing", "ticks"]);
 }
 
 const instant = (value: unknown): number | undefined =>
@@ -90,6 +88,9 @@ function withoutUndefined<T extends object>(record: T, keys: ReadonlyArray<keyof
   for (const key of keys) if (record[key] === undefined) delete record[key];
   return record;
 }
+
+export const isRetiredDayWatch = (routine: Routine): boolean =>
+  routine.name === "Keep an eye on my day" && (routine as { deliver?: unknown }).deliver === "brief";
 
 /** Null when its schedule cannot load: the caller keeps it on disk, unscheduled. */
 export function loadRoutine(routine: Routine, now: number): Routine | null {
@@ -120,6 +121,7 @@ export function loadRoutine(routine: Routine, now: number): Routine | null {
     notes: typeof routine.notes === "string" && routine.notes.trim() ? routine.notes.slice(0, ROUTINE_NOTES_MAX) : undefined,
   };
   delete loaded.failureStreak;
+  delete (loaded as { deliver?: unknown }).deliver;
   return withCheckFields(withoutUndefined(loaded, ["timeoutMinutes", "catchUpMinutes", "runOnStartup", "installedPackage", "checkedAt", "checkTrouble", "wakeAt", "scriptRemoved", "changedFromOutside", "pausedAway", "notes"]));
 }
 
@@ -135,11 +137,10 @@ export function loadRun(run: RoutineRun): RoutineRun {
     sourceThreadId: persistedSourceThreadId.parse(run.sourceThreadId),
     resultsThreadId: persistedSourceThreadId.parse(run.resultsThreadId),
     access: run.access === "read-and-draft" ? "read-and-draft" : undefined,
-    deliver: run.deliver === "brief" ? "brief" : undefined,
     checkKey: typeof run.checkKey === "string" && /^[\w-]{1,128}$/.test(run.checkKey) ? run.checkKey : undefined,
     asked: loadAsk(run.asked),
   };
-  return withoutUndefined(loaded, ["timeoutMinutes", "access", "deliver", "checkKey", "asked"]);
+  return withoutUndefined(loaded, ["timeoutMinutes", "access", "checkKey", "asked"]);
 }
 
 const REQUEST_ACTIONS = new Set<RoutineRequestOperation["action"]>(["create", "update", "pause", "resume", "run_now", "delete"]);

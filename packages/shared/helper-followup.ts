@@ -29,7 +29,7 @@ export const FOLLOWUP_ENGLISH = {
   "helperIntro.followup.routinesNone": "no routines",
   "helperIntro.followup.routineOne": "1 routine",
   "helperIntro.followup.routines": "{count} routines",
-  "helperIntro.followup.offer": "If you'd like me to keep an eye on your day, I can connect your email and calendar so I can flag what matters each morning. Just say the word, or hand me whatever's on your plate today.",
+  "helperIntro.followup.handOver": "Hand me whatever's on your plate today, or ask me to set up a bot for something you do every week.",
   "helperIntro.followup.apps": "I can already use {apps}. Hand me whatever's on your plate today, or ask me to set up a bot for something you do every week.",
   "helperIntro.followup.more": "{count} more",
   "helperIntro.followup.noAi": "I looked around. Before I can do real work, I need an AI to think with. Sign in with an account you already have, like Claude or ChatGPT, and I'll take it from there.",
@@ -56,7 +56,7 @@ export function followupText(facts: HelperFollowupFacts, say: Say, list: (items:
     bots: counted(say, facts.bots, "helperIntro.followup.botsNone", "helperIntro.followup.botOne", "helperIntro.followup.bots"),
     routines: counted(say, facts.routines, "helperIntro.followup.routinesNone", "helperIntro.followup.routineOne", "helperIntro.followup.routines"),
   });
-  return `${found} ${middle} ${say("helperIntro.followup.offer")}`;
+  return `${found} ${middle} ${say("helperIntro.followup.handOver")}`;
 }
 
 /** The English the server stores, which the model reads. */

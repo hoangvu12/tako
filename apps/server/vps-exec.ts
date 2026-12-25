@@ -57,7 +57,7 @@ export async function vpsContainerExec(
     const detail = error instanceof Error ? error.message : "";
     throw refusal(/is not running|No such container/i.test(detail)
       ? "Your VPS computer is not running, so the command did not run. Call select_computer with surface cloud to wake it, then retry once."
-      : "The command could not reach your VPS computer, so it did not run. Retry once; if it fails again, tell the person the computer is unreachable.", 502);
+      : "The connection to your VPS computer failed, so the command may or may not have run. Check its effect before running it again; if the computer still can't be reached, tell the person.", 502);
   }
   const at = out.stderr.lastIndexOf(marker);
   if (at < 0) throw refusal("The command's result was lost on the way back from your VPS computer. Check its effect before running it again.", 502);

@@ -68,7 +68,7 @@ it("on the first run, the AIs already connected when the grid opens lead it, and
 
 it("on the first run, all eight cards show; one the server doesn't list is brought back by its tap", async () => {
   f.instances = [openrouter];
-  const onMissing = vi.fn(async () => {});
+  const onMissing = vi.fn(async () => true);
   await act(async () => { root.render(createElement(AiCards, { tested: null, onMissing })); });
   const cards = [...document.body.querySelectorAll<HTMLElement>("[data-funnel-ai]")];
   expect(cards.map((tile) => tile.dataset.funnelAi)).toEqual(["chatgpt", "claude", "grok", "antigravity", "cursor", "copilot", "openrouter", "local"]);
@@ -79,4 +79,10 @@ it("on the first run, all eight cards show; one the server doesn't list is broug
   root = createRoot(host);
   await act(async () => { root.render(createElement(AiCards, { tested: null })); });
   expect(document.body.querySelectorAll("[data-funnel-ai]").length, "elsewhere the grid shows what the server lists").toBe(1);
+});
+
+it("says why an AI could not be brought back", async () => {
+  await act(async () => { root.render(createElement(AiCards, { tested: null, onMissing: async () => { throw new Error("This computer is restarting."); } })); });
+  await act(async () => { document.body.querySelector<HTMLButtonElement>("[data-funnel-ai=claude]")!.click(); });
+  expect(document.body.querySelector("[role=alert]")?.textContent).toBe("This computer is restarting.");
 });
