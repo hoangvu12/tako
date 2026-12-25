@@ -9,7 +9,6 @@ import type { Action } from "./action-catalog/action.ts";
 import { requiredFields, routeCall } from "./action-catalog/call.ts";
 import { ACTION_CATALOG } from "./action-catalog/index.ts";
 import { AGENT_BROWSER_VERSION } from "./browser-engine-release.ts";
-import { TEAM_LIBRARY_RAW_ROOT } from "./team-library.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 
@@ -168,11 +167,6 @@ async function newWorld(): Promise<World> {
 }
 
 const TEAM = { format: "tako.team", version: 2, team: { name: "Sample", members: [{ key: "lead", name: "Lead", title: "Lead", description: "Leads.", appearance: { color: "purple" } }] } };
-const TEAM_FILE = "teams/sample/team.mausteam.json";
-const TEAM_CATALOG = { format: "tako.catalog", version: 1, teams: [
-  { slug: "sample", name: "Sample", summary: "A sample team.", category: "Sample", manifest: TEAM_FILE, readme: "teams/sample/README.md", members: 1, skills: [], requires: { apps: [] } },
-] };
-
 function onGithub(url: string, content: unknown): void {
   const file = join(rawGithub, new URL(url).pathname);
   mkdirSync(dirname(file), { recursive: true });
@@ -182,8 +176,6 @@ function onGithub(url: string, content: unknown): void {
 beforeAll(async () => {
   mkdirSync(programs);
   writeFileSync(join(programs, "agent-browser"), `#!/bin/sh\necho "agent-browser ${AGENT_BROWSER_VERSION}"\n`, { mode: 0o755 });
-  onGithub(`${TEAM_LIBRARY_RAW_ROOT}/catalog.json`, TEAM_CATALOG);
-  onGithub(`${TEAM_LIBRARY_RAW_ROOT}/${TEAM_FILE}`, TEAM);
   onGithub("https://raw.githubusercontent.com/example/sample/main/team.json", TEAM);
   server = await launchRestartableServer({ scripted: true, pathFirst: programs, env: {
     TAKO_TEST_SKILL_SITE: rawGithub, NODE_OPTIONS: `--import ${pathToFileURL(join(import.meta.dirname, "testing", "skill-site.mjs")).href}`,

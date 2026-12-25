@@ -379,7 +379,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "list_team_library",
-    description: "Ready-made bots (templates for create_bot); a Chief of Staff also gets ready-made teams with their roles (lead = the team's Chief).",
+    description: "Ready-made bots (templates for create_bot).",
     inputSchema: { type: "object", additionalProperties: false, properties: {} },
   },
   {

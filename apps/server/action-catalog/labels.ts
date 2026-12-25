@@ -354,7 +354,6 @@ export const ACTION_LABELS = {
   "webhook.delete": [["mobile.routines.actions", "common.delete"]],
   "inbox.read": { noControl: "the app does it when a line is opened" },
   "inbox.done": [["inbox.panel.title", "common.done"]],
-  "team.import-library": ["templates.addTeam"],
   "team-library.github": ["templates.loadLink"],
   "team-library.grok": ["templates.loadLink"],
   "team.import-file": ["templates.import", "templates.chooseFile"],

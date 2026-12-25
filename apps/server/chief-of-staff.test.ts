@@ -33,7 +33,6 @@ describe("chiefOfStaffSystemPrompt", () => {
     expect(prompt).toContain("Do the work yourself");
     expect(prompt).toContain("add one with create_bot without asking first, then tell the person in one line");
     expect(prompt).toContain("an ongoing area, another skill set, or parallel work");
-    expect(prompt).toContain("For a ready-made team, list_team_library has its roles");
     expect(prompt).toContain("Give each bot you create only the skills its role needs, with manage_bot_skills");
     expect(prompt, "a suggestion no longer waits on a card").not.toMatch(/suggestion|Not now/);
   });
