@@ -1132,6 +1132,7 @@ describe("tree.ts: the outward wording", () => {
     expect(outwardDetail(["git commit", "STRIPE_CREATE_REFUND", "SLACK_SEND_MESSAGE", "TWITTER_CREATION_OF_A_POST", "notes/share_note", "x"]))
       .toBe(`${INTERRUPTED_OUTWARD} committed (git commit), made a payment (STRIPE_CREATE_REFUND), sent a message (SLACK_SEND_MESSAGE), posted (TWITTER_CREATION_OF_A_POST) and 2 more; not resumed, so nothing is done twice.`);
     expect(outwardDetail(["DRIVE_SEND_FILE_TRANSFER", "STRIPE_CREATE_TRANSFER"])).toContain("sent a message (DRIVE_SEND_FILE_TRANSFER), made a payment (STRIPE_CREATE_TRANSFER)");
+    expect(outwardDetail(["DRIVE_TRANSFER_DOCUMENT", "BANK_TRANSFER_TO_OWNER"])).toContain("completed an outward action (DRIVE_TRANSFER_DOCUMENT), made a payment (BANK_TRANSFER_TO_OWNER)");
     expect(outwardDetail(["notes/share_note"])).toContain("completed an outward action (notes/share_note)");
     const long = outwardDetail([`git push ${"origin/".repeat(20)}`, "", "   "]);
     expect(long).toMatch(/^Interrupted by a Tako restart after it already pushed \(git push [^)]{0,40}\); not resumed, so nothing is done twice\.$/);

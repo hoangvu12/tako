@@ -9,7 +9,7 @@ const INTERRUPTED_OUTWARD_UNDER_ANY_NAME = /^Interrupted by a (?:Tako|Takodachi)
 
 const OUTWARD_SHOWN = 4;
 const OUTWARD_LABEL_MAX = 48;
-const PAYMENT = /pay(?!load)|charge|refund|^(?!.*(?:file|repo|owner)).*transfer/i;
+const PAYMENT = /pay(?!load)|charge|refund|^(?=.*(?:stripe|bank|wire|money|fund|cash|balance)).*transfer/i;
 
 function describeOutward(label: string): string {
   // Tool slugs join words with underscores (word characters), so these match without \b.
