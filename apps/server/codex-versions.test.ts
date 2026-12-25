@@ -8,7 +8,7 @@ import {
   activateManagedCodex, benchCodexVersion, codexVersionHeld, deactivateManagedCodex, linkedVersion, managedCodexBinDir, pruneManagedCodex, readCodexVersionsState,
   registerManagedCodexBin, stageCodexVersion, withCodexLock, writeCodexVersionsState, type NpmRunner,
 } from "./codex-versions.ts";
-import { codexVersionsRoot, engineInstallRoots } from "./engine-roots.ts";
+import { codexVersionsRoot } from "./engine-roots.ts";
 import { resetPathCacheForTests } from "./env-path.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
@@ -192,9 +192,5 @@ describe("codex versions side by side", () => {
       benched: [{ version: "0.177.2", until: 5, strikes: 1 }, { version: "x", until: 5, strikes: 1 }], baseline: "0.170.0", checked: { version: "0.177.3" }, staged: null });
     expect(readCodexVersionsState(data)).toEqual({ current: null, previous: "0.176.1", probation: { version: "0.177.3", okTurns: 2, failedTurns: 0 }, bad: ["0.177.0"],
       benched: [{ version: "0.177.2", until: 5, strikes: 1 }], baseline: "0.170.0", checked: { version: "0.177.3" }, staged: null });
-  });
-
-  it("is one of the engine folders a bot box shows read-only", () => {
-    expect(engineInstallRoots("/data")).toContain(codexVersionsRoot("/data"));
   });
 });

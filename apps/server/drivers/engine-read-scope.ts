@@ -1,11 +1,10 @@
-// What an engine's own file tools may touch on a host where the bot box is off, and inside it as a second line: the
-// server's data folder minus this bot's own folders, the server's SSH keys and app settings, and dusk bot's other
-// install folders. The bot box (apps/server/bot-box) is the real boundary; these rules are what the engines enforce themselves.
+// Security: what an engine's own file tools may not touch: the server's data folder minus this bot's own folders, the
+// server's SSH keys and app settings, and dusk bot's other install folders. The engines enforce these rules themselves.
 import { DATA_DIR_NAMES, LEGACY } from "../../desktop/legacy-names.mjs";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-import { boxUploadsDir, taskWorkspaceIds, under } from "../bot-box/plan.ts";
+import { savedFilesDir, taskWorkspaceIds, under } from "../conversation-folders.ts";
 import { AGENT_TOOLS_DIR } from "../tool-output-file.ts";
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -21,9 +20,6 @@ export interface ReadScopeInput {
   cwd: string;
   botId?: string;
   threadId: string;
-  /** The turn runs in the bot box, which hides the data folder: uploads reach it through the conversation's folder. */
-  boxed: boolean;
-  extraReadable?: readonly string[];
   extraReadOnly?: readonly string[];
 }
 
@@ -55,18 +51,18 @@ export function engineReadScope(input: ReadScopeInput): EngineReadScope {
   const botId = input.botId && ID.test(input.botId) ? input.botId : ids?.botId;
   const own = botId ? join(dataDir, "workspaces", botId) : null;
   const soul = botId ? join(dataDir, "bots", botId) : null;
-  const uploads = ids ? boxUploadsDir(dataDir, ids.botId, ids.threadId) : null;
+  const saved = ids ? savedFilesDir(dataDir, ids.botId, ids.threadId) : null;
   // a chat working in a project folder still reads its own folder: compaction saves the folded tool results there
   const chat = botId && ID.test(input.threadId) ? join(dataDir, "task-workspaces", botId, input.threadId) : null;
   const outputs = chat ? join(chat, AGENT_TOOLS_DIR) : null;
   const skills = join(dataDir, "app-skills", "files");
-  const unboxedOnly = input.boxed ? [] : [join(dataDir, "attachments"), ...(outputs ? [outputs] : []), ...(existsSync(skills) ? [skills] : [])];
   const granted = [...new Set([
     ...(own ? [own] : []),
     ...(chat && existsSync(chat) ? [chat] : []),
-    ...(uploads && (input.boxed || existsSync(uploads)) ? [uploads] : []),
-    ...unboxedOnly,
-    ...(input.extraReadable ?? []).map((path) => resolve(path)),
+    ...(saved && existsSync(saved) ? [saved] : []),
+    join(dataDir, "attachments"),
+    ...(outputs ? [outputs] : []),
+    ...(existsSync(skills) ? [skills] : []),
   ])];
   const readable = granted.filter((path) => !under(path, cwd));
   const readOnly = [...(soul ? [soul] : []), ...(input.extraReadOnly ?? [])];
@@ -80,7 +76,7 @@ export function engineReadScope(input: ReadScopeInput): EngineReadScope {
     ...[...DATA_DIR_NAMES.map((name) => [home, name]), [home, ".opengrokbot"], ...INSTALL_FAMILIES].flatMap(([parent, prefix]) =>
       children(parent!).filter((path) => basename(path).startsWith(prefix!))),
   ];
-  const missing = (input.boxed ? [uploads] : [outputs]).filter((dir): dir is string => dir !== null && readable.includes(dir) && !existsSync(dir));
+  const missing = outputs && readable.includes(outputs) && !existsSync(outputs) ? [outputs] : [];
   return { hidden: [...new Set(roots.flatMap((root) => around(root, keep)))], readable, readOnly, missing };
 }
 

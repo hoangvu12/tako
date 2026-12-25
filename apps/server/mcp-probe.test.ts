@@ -61,23 +61,20 @@ describe("custom MCP probe", () => {
     });
   });
 
-  it("starts a command as a bot's turn would: in the box, its configured environment vouched for, and from the bot's folder when it is one bot's", async () => {
-    const server = { command: process.execPath, args: ["--experimental-strip-types", fakeServer], env: { OP_SERVICE_ACCOUNT_TOKEN: "ops_synthetic" }, enabled: false };
+  it("starts a command as a bot's turn would, from the bot's folder when it is one bot's", async () => {
+    const server = { command: process.execPath, args: ["--experimental-strip-types", fakeServer], env: {}, enabled: false };
     const opts = async (options: Parameters<typeof probeMcpServer>[3]) => {
       spawned.length = 0;
       await expect(probeMcpServer(server, 5_000, undefined, options)).resolves.toMatchObject({ ok: true });
       return spawned[0]!.opts;
     };
     const anyBot = await opts({ asBot: {} });
-    expect(anyBot.box).toEqual({ allowEnv: ["OP_SERVICE_ACCOUNT_TOKEN"] });
     expect(anyBot).not.toHaveProperty("cwd");
     const folder = mkdtempSync(join(tmpdir(), "dusk-probe-bot-"));
     try {
-      expect(await opts({ asBot: { id: "ada", cwd: folder } })).toMatchObject({ cwd: folder, box: { botId: "ada", allowEnv: ["OP_SERVICE_ACCOUNT_TOKEN"] } });
+      expect(await opts({ asBot: { cwd: folder } })).toMatchObject({ cwd: folder });
     } finally { await removeTempDir(folder); }
-    const plain = await opts({});
-    expect(plain).not.toHaveProperty("box");
-    expect(plain.cwd).toBe(process.cwd());
+    expect((await opts({})).cwd).toBe(process.cwd());
   });
 
   it("times out a server that never completes initialization", async () => {

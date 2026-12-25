@@ -916,7 +916,6 @@
   "chat.line.appAdded": "Приложение {name} добавлено",
   "chat.line.appUpdated": "Приложение {name} обновлено",
   "chat.line.appRemoved": "Приложение {name} удалено",
-  "chat.line.appOffline": "{name}: не удалось подключиться",
   "chat.line.deviceOff": "{name} выключен или спит",
   "chat.line.deviceLost": "Связь с {name} потеряна",
   "chat.line.deviceLocked": "{name} заблокирован",

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { boxUploadsDir } from "../bot-box/plan.ts";
+import { savedFilesDir } from "../conversation-folders.ts";
 import { EmailError, openGuard } from "./client.ts";
 import { outsideRouteRefused } from "../host/outside-fence.ts";
 import { createEmailHost, EMAIL_INTERNAL_MCP_PATH, emailAccess, emailAllowedFor, type EmailBot, type EmailHostDeps } from "./host.ts";
@@ -41,7 +41,7 @@ describe("a turn's Email tools", () => {
     const service = createEmailService({ dataDir, guard: openGuard });
     let change: (event: { type: string; threadId?: string; botId?: string }) => void = () => {};
     createEmailHost({ service, dataDir, bot: () => null, appendMessage: () => {}, markOutside: () => {}, reviewSend: async () => ({ ok: true }), onChange: (listener) => { change = listener; } });
-    const file = (bot: string, thread: string) => { const folder = boxUploadsDir(dataDir, bot, thread); mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, "a.pdf"), "x"); return join(folder, "a.pdf"); };
+    const file = (bot: string, thread: string) => { const folder = savedFilesDir(dataDir, bot, thread); mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, "a.pdf"), "x"); return join(folder, "a.pdf"); };
     const [one, two, three] = [file("b1", "t1"), file("b1", "t2"), file("b2", "t3")];
     change({ type: "thread.deleted", threadId: "t1" });
     expect([existsSync(one), existsSync(two), existsSync(three)]).toEqual([false, true, true]);

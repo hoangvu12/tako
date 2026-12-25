@@ -9,7 +9,7 @@ import { connectorAccessDecision, describeConnectorScopes, type ConnectorScopes 
 import type { ConnectorToolGrant } from "../../../packages/shared/wire.ts";
 import { connectorRefusalText, connectorScopeRefusalText, evaluateConnectorTools } from "../connector-verdict.ts";
 import { appendDecision } from "../decision-log.ts";
-import { boxUploadsDir } from "../bot-box/plan.ts";
+import { savedFilesDir } from "../conversation-folders.ts";
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 import type { EmailCardDetails, OwnEmailAnswer } from "../outbound-hold.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "../proxy-paths.ts";
@@ -106,7 +106,7 @@ export function createEmailHost(deps: EmailHostDeps) {
       case "EMAIL_LIST_MAILBOXES": return emailText({ account: from, mailboxes: await run.listMailboxes(mailbox, guard) });
       case "EMAIL_LIST_MESSAGES": return emailText({ account: from, mailbox: box, ...await run.listMessages(mailbox, guard, { mailbox: box, limit, ...(args.before_uid ? { beforeUid: args.before_uid } : {}) }) });
       case "EMAIL_SEARCH_MESSAGES": return emailText({ account: from, mailbox: box, ...await run.searchMessages(mailbox, guard, { mailbox: box, limit, ...pick(args, ["text", "from", "to", "subject", "since", "before", "unread"]) }) });
-      case "EMAIL_READ_MESSAGE": return emailText({ account: from, mailbox: box, ...await run.readMessage(mailbox, guard, { mailbox: box, uid: args.uid, ...(args.save_attachments === true ? { saveTo: boxUploadsDir(deps.dataDir, capability.botId, capability.threadId) } : {}) }) });
+      case "EMAIL_READ_MESSAGE": return emailText({ account: from, mailbox: box, ...await run.readMessage(mailbox, guard, { mailbox: box, uid: args.uid, ...(args.save_attachments === true ? { saveTo: savedFilesDir(deps.dataDir, capability.botId, capability.threadId) } : {}) }) });
       case "EMAIL_MOVE_MESSAGES": return emailText({ account: from, from: box, to: args.to_mailbox, ...await run.moveMessages(mailbox, guard, { mailbox: box, uids: args.uids, to: args.to_mailbox }) });
       case "EMAIL_ARCHIVE_MESSAGES": return emailText({ account: from, from: box, ...await run.archiveMessages(mailbox, guard, { mailbox: box, uids: args.uids }) });
       case "EMAIL_MARK_MESSAGES": return emailText({ account: from, mailbox: box, ...pick(args, ["read", "flagged"]), ...await run.markMessages(mailbox, guard, { mailbox: box, uids: args.uids, ...pick(args, ["read", "flagged"]) }) });
@@ -190,7 +190,7 @@ export function createEmailHost(deps: EmailHostDeps) {
       if (isEmailRead(name)) deps.markOutside(capability.threadId);
       if (name === "EMAIL_SEND_MESSAGE") {
         if (![args.to, args.cc, args.bcc].some(Boolean)) return emailError("Say who it goes to, in to, cc or bcc.");
-        const attached = emailAttachments(args.attachments, [...(deps.attachableRoots?.(capability.botId, capability.threadId) ?? []), boxUploadsDir(deps.dataDir, capability.botId, capability.threadId)]);
+        const attached = emailAttachments(args.attachments, [...(deps.attachableRoots?.(capability.botId, capability.threadId) ?? []), savedFilesDir(deps.dataDir, capability.botId, capability.threadId)]);
         if (!attached.ok) return emailError(attached.error);
         const active = () => { try { assertActive(); return true; } catch { return false; } };
         let answers: Awaited<ReturnType<typeof answered>>;

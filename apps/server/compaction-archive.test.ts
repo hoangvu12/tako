@@ -55,7 +55,7 @@ it("archives only the calls between the last fold and this one, naming the file 
     row("m4", { text: "reply two" }),
     row("x4", { kind: "activity", turnId: "turn3", tool: { name: "Bash", itemId: "call-c", ok: true, output: "after the fold" } }),
   ];
-  const pointer = archiveFoldedTools({ botId: "b1", threadId: "t1", messages, afterId: "m2", throughId: "m4", taskDir: dir, boxed: false });
+  const pointer = archiveFoldedTools({ botId: "b1", threadId: "t1", messages, afterId: "m2", throughId: "m4", taskDir: dir });
   const path = join(dir, "context-archive", "through-m4.md");
   expect(pointer).toBe(archivePointer({ path, count: 1 }));
   const text = readFileSync(path, "utf8");
@@ -63,9 +63,5 @@ it("archives only the calls between the last fold and this one, naming the file 
   expect(text).toContain("preview of b");
   expect(text).not.toContain("already archived");
   expect(text).not.toContain("after the fold");
-  expect(archiveFoldedTools({ botId: "b1", threadId: "t1", messages, throughId: "gone", taskDir: dir, boxed: false })).toBeUndefined();
-  // the box mounts only the working folder: a boxed chat working elsewhere gets no pointer it could not follow
-  expect(archiveFoldedTools({ botId: "b1", threadId: "t1", messages, throughId: "m4", taskDir: dir, boxed: true, cwd: "/srv/project" })).toBeUndefined();
-  expect(archiveFoldedTools({ botId: "b1", threadId: "t1", messages, throughId: "m4", taskDir: dir, boxed: true, cwd: dir })).toContain("context-archive");
-  expect(archiveFoldedTools({ botId: "b1", threadId: "t1", messages, throughId: "m4", taskDir: dir, boxed: false, cwd: "/srv/project" })).toContain("context-archive");
+  expect(archiveFoldedTools({ botId: "b1", threadId: "t1", messages, throughId: "gone", taskDir: dir })).toBeUndefined();
 });

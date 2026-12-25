@@ -1,4 +1,3 @@
-import { brokerRemoteMcp, type BrokerTurn } from "./bot-box/broker-mcp.ts";
 import type { AppConfig } from "./config.ts";
 import type { McpServerSpec, SendTurnInput } from "./contracts.ts";
 import { parseStoredMcpServer } from "./mcp-registry.ts";
@@ -19,11 +18,9 @@ export function attachCustomMcp(
   integrations: Pick<NonNullable<SendTurnInput["integrations"]>, "custom" | "customResultBudgets">,
   custom: Record<string, McpServerSpec>,
   cfg: AppConfig,
-  /** The turn, so a URL server's secret headers stay with the credential broker on a boxed Cloud home (apps/server/bot-box). */
-  turn?: BrokerTurn,
 ): void {
   if (!Object.keys(custom).length) return;
-  integrations.custom = turn ? brokerRemoteMcp(custom, turn) : custom;
+  integrations.custom = custom;
   const budgets = customMcpResultBudgets(cfg, Object.keys(custom));
   if (Object.keys(budgets).length) integrations.customResultBudgets = budgets;
 }

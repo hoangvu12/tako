@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, unlinkSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { join } from "node:path";
 import { writeFileAtomic } from "./atomic.ts";
 import type { RemoteMcpSpec } from "./contracts.ts";
 import { McpRpcError } from "./mcp-http.ts";
@@ -11,14 +11,6 @@ const record = (value: unknown): value is Json => !!value && typeof value === "o
 const cursorKey = (params: unknown) => JSON.stringify(record(params) ? params.cursor ?? null : null);
 const nextCursor = (page: Json) => page.nextCursor === undefined || page.nextCursor === null || page.nextCursor === "" ? undefined : page.nextCursor;
 export const REMOTE_MCP_CACHE_ENV = "DUSK_REMOTE_MCP_CACHE_DIR";
-export const REMOTE_MCP_CACHE_ID_ENV = "DUSK_REMOTE_MCP_CACHE_ID";
-export const remoteMcpCacheIdentity = Symbol.for("duskbot.remoteMcpCacheIdentity");
-
-export function remoteMcpCacheDirectory(directory: string | undefined, home: string): string | undefined {
-  if (!directory || basename(directory) !== "remote-mcp-cache") return directory;
-  const child = relative(dirname(directory), home);
-  return child === "engine-home" || dirname(child) === "engine-homes" ? join(home, "remote-mcp-cache") : directory;
-}
 
 export function remoteMcpCacheKey(spec: RemoteMcpSpec, handshake: object): string {
   const headers = Object.entries(spec.headers).map(([key, value]) => [key.toLowerCase(), value]).sort(([a], [b]) => a!.localeCompare(b!));
@@ -62,13 +54,13 @@ export class RemoteMcpMetadataCache {
   private readonly changed: () => void;
 
   constructor(options: {
-    directory?: string; identity?: string; spec: RemoteMcpSpec; handshake: object; closed: AbortSignal;
+    directory?: string; spec: RemoteMcpSpec; handshake: object; closed: AbortSignal;
     initialize: (signal: AbortSignal) => Promise<unknown>;
     request: (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
     changed: () => void;
   }) {
     this.directory = options.directory;
-    this.file = options.directory ? join(options.directory, `${options.identity ? createHash("sha256").update(JSON.stringify([options.identity, options.handshake])).digest("hex") : remoteMcpCacheKey(options.spec, options.handshake)}.json`) : undefined;
+    this.file = options.directory ? join(options.directory, `${remoteMcpCacheKey(options.spec, options.handshake)}.json`) : undefined;
     this.initializeUpstream = options.initialize;
     this.requestUpstream = options.request;
     this.closed = options.closed;

@@ -81,7 +81,6 @@ describe("the line a message is drawn as", () => {
       ["Trying again", "ring", "quiet"],
       ["Reconnected", "", "quiet"],
       ["Paused at 3 of 50", "ring", "quiet"],
-      ["Linear didn't connect", "", "quiet"],
       ["Added app Linear", "", "quiet"],
       ["Updated app Linear", "", "quiet"],
       ["Removed app Linear", "", "quiet"],

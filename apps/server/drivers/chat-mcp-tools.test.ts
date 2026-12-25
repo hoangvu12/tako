@@ -280,17 +280,6 @@ describe("Chat MCP session", () => {
     for (const name of secrets) expect(seen).not.toHaveProperty(name);
   });
 
-  it("lets a configured server's own environment, a token included, through the bot box, and no built-in's", async () => {
-    const own = fixture(); const agents = fixture();
-    own.server.env = { ...own.server.env, OP_SERVICE_ACCOUNT_TOKEN: "ops_synthetic" };
-    spawned.length = 0;
-    const session = await mountChatTools({ agents: agents.server, custom: { onepassword: own.server } }, own.controller.signal);
-    sessions.push(session);
-    const of = (receipt: string) => spawned.find((entry) => entry.opts.env?.RECEIPT === receipt)!;
-    expect(of(own.receipt)).toMatchObject({ owner: "bot", opts: { box: { allowEnv: ["RECEIPT", "OP_SERVICE_ACCOUNT_TOKEN"] } } });
-    expect(of(agents.receipt).opts.box).toBeUndefined();
-  });
-
   it("paginates deterministically and keeps colliding names within 64 characters", async () => {
     const long = "x".repeat(100);
     const f = fixture(`

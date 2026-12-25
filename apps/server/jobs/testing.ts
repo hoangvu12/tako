@@ -7,13 +7,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { json, readBody } from "../harness/http.ts";
-import type { BoxRequest } from "../bot-box/plan.ts";
-import type { WrappedSpawn } from "../bot-box/box.ts";
 import { createJobsHost, JOB_NOTIFY_PATH, JOBS_PATH, type JobTurn } from "./host.ts";
 
 export const PERSON_TURN: JobTurn = { owned: true, guest: false, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, asksFirst: false };
 
-export async function jobsFixture(options: { root?: string; dataDir?: string; wrap?: (request: BoxRequest) => WrappedSpawn | null; secrets?: Record<string, string>; port?: number } = {}) {
+export async function jobsFixture(options: { root?: string; dataDir?: string; secrets?: Record<string, string>; port?: number } = {}) {
   const root = options.root ?? mkdtempSync(join(tmpdir(), "dusk-jobs-host-"));
   const dataDir = options.dataDir ?? join(root, "data");
   const workspace = join(dataDir, "workspaces", "bot-a");
@@ -31,7 +29,7 @@ export async function jobsFixture(options: { root?: string; dataDir?: string; wr
   else await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const port = (server.address() as AddressInfo).port;
   host = createJobsHost({
-    dataDir, port, wrap: options.wrap ?? (() => null),
+    dataDir, port,
     secret: async (label) => options.secrets?.[label] ?? null,
     store: {
       bot: (id: string) => (id === "bot-a" ? { id, name: "Scout", notifications: false } : null) as never,

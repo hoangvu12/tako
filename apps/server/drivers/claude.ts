@@ -9,16 +9,16 @@ import { join, dirname, isAbsolute, normalize } from "node:path";
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
 import { openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
 import { writeFileAtomicIfChanged } from "../atomic.ts";
-import { secretRunEnv, shellCommandFolders, takoCliEnv } from "../secret-run-command.ts";
+import { secretRunEnv, takoCliEnv } from "../secret-run-command.ts";
 import { augmentedPath } from "../env-path.ts";
-import { cliVersionReader, describeSpawnFailure, execCli, killCliTree, lentBotFolders, readOnlyBotFolders, spawnCli } from "../procs.ts";
+import { cliVersionReader, describeSpawnFailure, execCli, killCliTree, spawnCli } from "../procs.ts";
 import { claudeAuthStatus, type ClaudeAuthStatus } from "./claude-auth-status.ts";
 import { claudeLoginRenewed, claudeRefusalIsSignOut, enterClaudeRenewal, killClaudeTree } from "./claude-stored-login.ts";
 import { projectMcpServers } from "./claude-project-mcp.ts";
 import { claudeOwnSetupFolder } from "./claude-own-setup.ts";
 import { botSettingsFor, compactionSettingsFor, nodeHook, userInstructionsFor, userSettingsFor, withBotSettings } from "./claude-bot-settings.ts";
 import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
-import { claudeCommands, claudeTasksFolder } from "./claude-commands.ts"; import { createEngineCommands } from "./engine-commands.ts"; import { turnScratchFolder } from "../scratch-folders.ts";
+import { claudeCommands, claudeTasksFolder } from "./claude-commands.ts"; import { createEngineCommands } from "./engine-commands.ts";
 import { claudeAuthFailure, claudeAuthRecovery } from "./claude-auth-recovery.ts";
 import { claudeModelExtras } from "./claude-model-extras.ts";
 import { claudeModelList } from "./claude-model-discovery.ts";
@@ -52,7 +52,6 @@ import type {
   TextGenerationOptions,
 } from "../contracts.ts";
 import { appMountFor, customServerGate, gateServer } from "../mcp-gate-config.ts";
-import { botBox } from "../bot-box/box.ts";
 import { claudeDenyRules, engineReadScope } from "./engine-read-scope.ts";
 import { importedMcpServerName } from "../../../packages/shared/mcp-name.ts";
 import { allowsTool, canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
@@ -410,8 +409,6 @@ const fakeTimerScale = (name: string) => Number(process.env[name] ?? "1") || 1;
 const steerGraceScale = () => fakeTimerScale("FAKE_CLAUDE_STEER_GRACE_SCALE");
 const steerSilenceScale = () => fakeTimerScale("FAKE_CLAUDE_STEER_SILENCE_SCALE");
 
-/** In a folder of its own, which the bot box puts back read-only: a bind of the file alone would keep showing the box the
- * copy it was started with after a turn renames a new token over it. */
 export function hookTokenFile(threadId: string, botId?: string): string {
   const digest = createHash("sha256").update(`${botId ?? ""}\0${threadId}`).digest("hex").slice(0, 24);
   return join(DATA_DIR, "hook-tokens", digest, "token");
@@ -978,7 +975,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
       allowed.splice(0, allowed.length, ...allowed.filter((name) => Object.hasOwn(mcpServers, name.slice("mcp__".length).split("__")[0]!)));
       for (const name of OWN_HTTP_SERVERS) {
-        if (name === "agents" && botBox.enabled()) continue;
         const server = mcpServers[name] as { command?: unknown; args?: unknown; env?: Record<string, string>; alwaysLoad?: unknown } | undefined;
         if (typeof server?.command !== "string" || !Array.isArray(server.args)) continue;
         const endpoint = ownMcpOverHttp({ name, command: server.command, args: server.args as string[], env: server.env ?? {} });
@@ -1031,14 +1027,13 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const ownSetupFolder = userSetupDir && turn.ownEngineSetup ? claudeOwnSetupFolder(userSetupDir, DATA_DIR) : undefined;
       if (turn.guestConfined) own.permissions = GUEST_CLAUDE_PERMISSIONS;
       else {
-        const readScope = () => engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId, threadId, boxed: botBox.enabled(), extraReadable: [...readOnlyBotFolders(cwd), ...lentBotFolders(cwd)], extraReadOnly: ownSetupFolder ? [ownSetupFolder] : [] });
+        const readScope = () => engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId, threadId, extraReadOnly: ownSetupFolder ? [ownSetupFolder] : [] });
         let scope = readScope();
         if (scope.missing.length) {
           for (const dir of scope.missing) mkdirSync(dir, { recursive: true, mode: 0o700 });
           scope = readScope();
         }
-        // a boxed (server) turn reads only its own folders; on the person's own computer bots may read their files, but never the app's secrets
-        own.permissions = { blockReadsOutsideWorkingDirectories: botBox.enabled(), deny: claudeDenyRules(scope) };
+        own.permissions = { blockReadsOutsideWorkingDirectories: false, deny: claudeDenyRules(scope) };
         for (const dir of [...scope.readable, ...scope.readOnly]) if (existsSync(dir)) args.push("--add-dir", dir);
       }
       const movesCommandsToBackground = !turn.guestConfined && cliVersion !== null && versionAtLeast(cliVersion, CLAUDE_SEND_NOW_FLOOR);
@@ -1060,7 +1055,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         userInstructions,
         mcpServers, askUser: allowQuestion,
         cwd,
-        readOnly: readOnlyBotFolders(cwd),
         model: injected.model ?? null,
         base: env.ANTHROPIC_BASE_URL ?? null,
         configDir: env.CLAUDE_CONFIG_DIR ?? null,
@@ -1197,11 +1191,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
 
       let child: ReturnType<typeof spawnCli>;
-      const tempSharedWithBox = botBox.enabled() ? turnScratchFolder() : undefined;
-      const spawnEnv = tempSharedWithBox ? { ...env, CLAUDE_CODE_TMPDIR: tempSharedWithBox } : env;
       const renewal = await enterClaudeRenewal(env);
       try {
-        child = spawnCli(config.cli, args, { cwd, env: spawnEnv, stdio: ["pipe", "pipe", "pipe"], box: { ro: [...(hookTokenPath ? [dirname(hookTokenPath)] : []), ...shellCommandFolders(secretRun, takoCli)] } }, "bot");
+        child = spawnCli(config.cli, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] }, "bot");
       } catch (error) {
         renewal.release();
         cleanupUnownedLaunch();
@@ -1250,7 +1242,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           appendNative(threadId, { dir: "out", source: "claude.session", msg: request });
           void writeControl(request);
         } : null),
-        commands: claudeCommands(engineCommands, { threadId, folder: claudeTasksFolder(spawnEnv), control: writeControl }),
+        commands: claudeCommands(engineCommands, { threadId, folder: claudeTasksFolder(env), control: writeControl }),
         reloadSkills: () => void writeControl({ type: "control_request", request_id: randomUUID(), request: { subtype: "reload_skills" } }),
         subagents: new Map(),
         compaction: new ClaudeCompaction(),

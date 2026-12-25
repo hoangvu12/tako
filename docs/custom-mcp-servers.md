@@ -225,20 +225,8 @@ environment point into one of the bot's conversation folders, those files are
 first copied into the bot's own folder under `tools/`, and the server runs
 from the copy.
 
-Where bots are boxed (a Cloud), each bot's turn sees only its own folders.
-There a server whose files are in the bot's own folder (`workspaces/<bot>`) or
-its conversation folders is that bot's own: it starts only for that bot, and
-the `config.json` entry says so with `"bot": "<bot id>"`. A command that uses
-another bot's files is refused there. On a desktop every bot reaches every
-folder, so such a server stays every bot's. Servers you add in Settings stay
-every bot's. The first time bots run boxed after an update, a server no bot
-owns whose files are in the folders of one existing bot becomes that bot's own
-the same way, once, and you hear about it once: "The Blender tool only works
-for Iris, so it's off for your other bots."
-
 Each enabled command server is also started once for each bot that uses it,
-the way that bot's AI starts it (in the bot's box on a Cloud, from its own
-folder), when it is added, changed or turned on, before a bot's first turn
+the way that bot's AI starts it (from the bot's own folder), when it is added, changed or turned on, before a bot's first turn
 with it, and again whenever the bot's AI reports it did not connect. A server
 that doesn't start for a bot is left out of that bot's turns, so its failure
 doesn't follow every session or tool search; you hear about it once, the
@@ -296,8 +284,7 @@ limit, or half of it or more.
 
 Every engine except Claude Code reaches URL servers through dusk bot's own
 connector, the same one **Test** uses, so a server that passes Test works in
-chat too. On a Cloud whose bots run in their box, bots reach a URL server
-through the box's credential broker, and so does Test (docs/bot-box.md). Some servers refuse any handshake field they do not know, and the
+chat too. Some servers refuse any handshake field they do not know, and the
 engines' own MCP clients add such fields: a bot connecting by itself got "Tool
 not found" for every tool of a server that passed Test. Claude Code still
 connects by itself, since its handshake has only fields the MCP spec defines.
@@ -472,10 +459,7 @@ servers gets the enabled tools on its next task.
 - **Testing is bounded.** A command is stopped after the handshake (or eight
   seconds), its output is capped, and its stderr is never sent to the UI. It
   inherits none of dusk bot's workspace or provider credentials; only the
-  environment variables configured for that MCP server are added. Where bots
-  are boxed, a command server is tested in the box, as a bot's turn starts
-  it, and its configured variables pass the box's allow-list there, in the
-  test and in an API-model bot's turn alike. A test
+  environment variables configured for that MCP server are added. A test
   reads at most 32 MB (Whop's tool list alone is 1.2 MB), and a URL test
   reports only the HTTP status of a refusal.
 - **Addresses are checked.** A URL server needs a full `http://` or
