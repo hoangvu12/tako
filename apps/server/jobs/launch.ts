@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -49,7 +50,10 @@ export function jobsFolder(dataDir: string, botId: string): string {
 }
 
 export function labelSlug(label: string): string {
-  return label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "job";
+  const name = label.trim().toLowerCase();
+  const slug = name.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+  if (slug === name.replaceAll(" ", "-") && !name.includes("-")) return slug;
+  return `${slug || "job"}-${createHash("sha256").update(name).digest("hex").slice(0, 12)}`;
 }
 
 /** The command line that runs a script of Tako's own with the node it runs on (Electron's binary, as node). */

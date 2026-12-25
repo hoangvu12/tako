@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { cpuTimeMs, JOB_MESSAGES, jobTurnRefusal } from "./host.ts";
-import { envNameRefusal } from "./launch.ts";
+import { envNameRefusal, labelSlug } from "./launch.ts";
 import { apiBase, messagesOf, notesFor, wanted } from "./telegram-watch.ts";
 import { jobsFixture, PERSON_TURN } from "./testing.ts";
 
@@ -62,6 +62,13 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     expect(existsSync(fixture.workspace)).toBe(true);
     expect((await fixture.call({ action: "stop", id: started.body.id })).status).toBe(200);
   }, 30_000);
+
+  it("gives every label a state folder of its own, the same one for the same job", () => {
+    const labels = ["Deal watch", "Deal-watch", "Theo dõi giá", "Theo dỏi giá", "価格を見る", "天気を見る", "job"];
+    expect(new Set(labels.map(labelSlug)).size).toBe(labels.length);
+    expect(labelSlug("Deal watch")).toBe("deal-watch");
+    expect(labelSlug(" 価格を見る ")).toBe(labelSlug("価格を見る"));
+  });
 
   it("refuses what a turn may not do, a secret not in the Vault, a folder outside the bot's, and Tako's own names", async () => {
     const fixture = await jobsFixture();
