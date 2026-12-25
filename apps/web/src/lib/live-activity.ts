@@ -33,10 +33,6 @@ function narration(value: string): string {
   return trimmed;
 }
 
-export function liveActivityLabel(message?: Message): string {
-  return liveActivityPhrases(message).phrases[0];
-}
-
 const ALTERNATES: Partial<Record<LocaleKey, LocaleKey[]>> = {
   "chat.activity.thinking": [
     "chat.activity.alt.mullingItOver",
@@ -75,17 +71,6 @@ export type LiveActivityPhrases = {
 
 function phaseOf(key: LocaleKey): LiveActivityPhrases {
   return { phase: key, phrases: [key, ...(ALTERNATES[key] ?? [])].map((k) => t(k)) };
-}
-
-export function liveActivityPhrases(message?: Message): LiveActivityPhrases {
-  if (
-    message?.kind !== "activity" ||
-    !message.tool ||
-    message.tool.ok !== undefined
-  ) {
-    return phaseOf("chat.activity.thinking");
-  }
-  return toolActivityPhrases(message.tool);
 }
 
 export function activityStepLabel(tool: ActivityTool): string {
@@ -188,12 +173,7 @@ function hash(value: string): number {
 
 export function phraseAt(phrases: readonly string[], seed: string, step: number): string {
   if (phrases.length < 2 || step <= 0) return phrases[0] ?? "";
-  const rest = phrases.slice(1);
-  const order = rest
-    .map((phrase, index) => ({ phrase, rank: hash(`${seed}|${index}`) }))
-    .sort((a, b) => a.rank - b.rank)
-    .map((entry) => entry.phrase);
-  const cycle = [...order, phrases[0]];
+  const cycle = [...shuffled(phrases.slice(1), seed), phrases[0]];
   return cycle[(step - 1) % cycle.length];
 }
 
