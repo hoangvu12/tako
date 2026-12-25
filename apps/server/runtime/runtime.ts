@@ -789,7 +789,7 @@ export class Runtime {
     if (detail !== undefined) n.outcomeDetail = clip(detail, DETAIL_MAX); else delete n.outcomeDetail;
     if (status !== "completed" && detail !== undefined && n.result === "") n.result = clip(detail, RESULT_MAX);
     if (outcome === "refused" && detail !== undefined) { n.result = clip(detail, RESULT_MAX); }
-    delete n.question; delete n.decide; delete n.answer; delete n.restart; delete n.carrying;
+    delete n.question; delete n.decide; delete n.answer; delete n.restart; delete n.carrying; delete n.cards;
     const unfinished = helping(n).map(h => h.threadId);
     if (status === "completed" && isJob(n) && !runsAway(n)) {
       const along = this.safe("answered", () => this.runner.answered?.(n, n.helpers ?? []));
