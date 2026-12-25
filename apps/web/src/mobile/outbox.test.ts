@@ -94,6 +94,25 @@ describe("outbox", () => {
     expect(outbox.pending()).toEqual([]);
   });
 
+  it.each(["in an app left open", "after a restart"])("says which message is too old to send, and gives it up, %s", async (when) => {
+    const { prefs } = memoryPrefs();
+    let now = 2_000;
+    let outbox = createOutbox(prefs, "tako.mobile.outbox.k", () => now);
+    await outbox.ready;
+    outbox.hold(send("a", now)); outbox.keep("a");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    now += OUTBOX_MAX_AGE_MS;
+    if (when === "after a restart") outbox = createOutbox(prefs, "tako.mobile.outbox.k", () => now);
+    const told: Action[] = [];
+    await outbox.flush((action) => { told.push(action); });
+    expect(told).toEqual([
+      { type: "optimisticMessageRemoved", threadId: send("a").threadId, sendId: "a" },
+      { type: "error", message: expect.stringContaining(send("a").text) },
+    ]);
+    await outbox.flush((action) => { told.push(action); });
+    expect(told).toHaveLength(2);
+  });
+
   it("keeps every unsent message across a restart, however many", async () => {
     const { prefs } = memoryPrefs();
     const outbox = createOutbox(prefs, "tako.mobile.outbox.k", () => 2_000);

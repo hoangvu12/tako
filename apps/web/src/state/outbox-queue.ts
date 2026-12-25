@@ -1,5 +1,6 @@
 // Unsent messages kept until the server has them: each goes again with its own sendId once the live stream is back,
 // and the server never delivers one sendId twice.
+import { t } from "@/lib/i18n";
 import type { SavedName } from "@/lib/saved-names";
 import type { Action } from "./store";
 import type { OutboxSend, SendOutbox } from "./send-outbox";
@@ -50,15 +51,24 @@ export function createOutbox(prefs: OutboxPrefs, key: SavedName, now: () => numb
       const saved: unknown = JSON.parse(await prefs.get(key) ?? "[]");
       const known = new Set(entries.map((entry) => entry.sendId));
       // sends held before the saved list was read stay, after the older ones
-      const older = Array.isArray(saved) ? saved.filter(valid).filter((entry) => fresh(entry) && !known.has(entry.sendId)) : [];
+      const older = Array.isArray(saved) ? saved.filter(valid).filter((entry) => !known.has(entry.sendId)) : [];
       entries = [...older, ...entries];
     } catch {}
   })();
 
+  function giveUpOnExpired(dispatch: (action: Action) => void) {
+    const expired = entries.filter((entry) => !fresh(entry) && !inFlight.has(entry.sendId));
+    if (!expired.length) return;
+    entries = entries.filter((entry) => !expired.includes(entry));
+    persist();
+    for (const { threadId, sendId } of expired) dispatch({ type: "optimisticMessageRemoved", threadId, sendId });
+    dispatch({ type: "error", message: expired.map(({ text }) => t("composer.failed.notSent", { text })).join(" ") });
+  }
+
   /** one at a time, oldest first, so a conversation gets its messages in the order they were written */
   function next() {
     if (!send) { flushing = false; return; }
-    entries = entries.filter(fresh);
+    giveUpOnExpired(send);
     const entry = entries.find((one) => !inFlight.has(one.sendId));
     if (!entry || inFlight.size) { flushing = Boolean(entry && inFlight.size); return; }
     flushing = true;
