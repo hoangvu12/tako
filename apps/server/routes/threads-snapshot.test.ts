@@ -31,7 +31,7 @@ async function serve(store: Store, viewer: { kind: "all" | "member"; email?: str
   const deps = {
     store, viewerFor: () => viewer, visibleTo: () => new VisibleSet(store.bots, viewer),
     defaultPage: DEFAULT_PAGE, pageSize, ...pages,
-    publicBotQueuedMessages: () => ({}), wireBot: (bot: BotRecord) => ({ ...bot }),
+    publicBotQueuedMessages: () => ({}), wireBots: (bots: BotRecord[]) => bots.map((bot) => ({ ...bot })),
     botComputerControlSnapshot: () => ({ held: false, helpReason: null }),
     desktopMutationToken: () => undefined, companionMutationToken: () => undefined, cliOwnerToken: () => undefined,
   } as unknown as ThreadRouteDeps;

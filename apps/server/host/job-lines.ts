@@ -154,8 +154,9 @@ export function createJobLines(deps: JobLinesDeps) {
         text: `[Job ${job.id}, "${escapeNotes(jobTitle(job))}", was stopped by ${who}. Its work is over: don't go on with it.]` });
     },
 
-    openJobs(threadId: string): WireOpenBotJob[] {
-      return deps.active().filter((job) => job.job && !job.requester.device && job.requester.threadId === threadId).flatMap((job) => {
+    openJobs(): (threadId: string) => WireOpenBotJob[] {
+      const open = deps.active().filter((job) => job.job && !job.requester.device);
+      return (threadId) => open.filter((job) => job.requester.threadId === threadId).flatMap((job) => {
         const { state } = stateOf(job);
         return ENDED.has(state) ? [] : [{ id: job.id, peer: worker(job), title: jobTitle(job), startedAt: job.createdAt, state: state as WireOpenBotJob["state"] }];
       });

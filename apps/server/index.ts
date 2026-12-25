@@ -2456,7 +2456,8 @@ try {
 // Replay only after the secondary write above is durable.
 if (browserCleanupReferencesReconciled) browserCleanup.startPending();
 
-let threadsAwaitingTeammates = (): ReadonlySet<string> => new Set<string>(); let commandsOf: RunningCommands["of"] = () => []; let openBotJobs: JobLines["openJobs"] = () => [];
+let threadsAwaitingTeammates = (): ReadonlySet<string> => new Set<string>(); let commandsOf: RunningCommands["of"] = () => []; let openBotJobs: JobLines["openJobs"] = () => () => [];
+const readOpenWork = () => ({ awaiting: threadsAwaitingTeammates(), jobsOf: openBotJobs() });
 let cacheKeepWarmStatus = (_threadId: string): KeepWarmStatus | undefined => undefined;
 /** The thread's live takeover (limitFailovers, set once it exists): what it left and when it goes back. */
 let threadBackup: (task: TaskRecord, model: ModelSelection) => WireTask["backup"] | undefined = () => undefined;
@@ -2464,27 +2465,31 @@ const threadContexts = createThreadContexts({ store, onCompacted: skillsHost.lis
   const owner = store.botByThread(threadId), bot = owner && botForThread(owner.id, threadId);
   return { model: quickFallback.routedModel(threadId) ?? bot?.modelSelection.model, catalog: runningTurnInstance(bot, threadId)?.models };
 } });
-const wireTask = (task: TaskRecord, botModel: ModelSelection, awaiting = threadsAwaitingTeammates()): WireTask => {
+const wireTask = (task: TaskRecord, botModel: ModelSelection, work = readOpenWork()): WireTask => {
   // Snoozes heal on read against the server clock; the 0 sentinel ("until new activity") survives reads.
   const { snoozedUntil, ...base } = toWireTask(task, botModel);
   const keepWarm = cacheKeepWarmStatus(task.threadId);
-  const backup = threadBackup(task, base.modelSelection ?? botModel), commands = commandsOf(task.threadId), botJobs = openBotJobs(task.threadId);
-  const usage = threadContexts.usage(task.threadId, task), coordinated = { ...base, ...(usage ? { usage } : {}), waitingForTeammates: awaiting.has(task.threadId) && !task.busy, ...(commands.length ? { commands } : {}), ...(botJobs.length ? { botJobs } : {}), ...(keepWarm ? { cacheKeepWarm: keepWarm } : {}), ...(backup ? { backup } : {}) };
+  const backup = threadBackup(task, base.modelSelection ?? botModel), commands = commandsOf(task.threadId), botJobs = work.jobsOf(task.threadId);
+  const usage = threadContexts.usage(task.threadId, task), coordinated = { ...base, ...(usage ? { usage } : {}), waitingForTeammates: work.awaiting.has(task.threadId) && !task.busy, ...(commands.length ? { commands } : {}), ...(botJobs.length ? { botJobs } : {}), ...(keepWarm ? { cacheKeepWarm: keepWarm } : {}), ...(backup ? { backup } : {}) };
   const asleep = snoozedUntil === 0 || (snoozedUntil !== undefined && snoozedUntil > Date.now());
   return asleep ? { ...coordinated, snoozedUntil } : coordinated;
 };
 
 /** Strips provider session ids (resumeCursors) here, not at call sites, so no broadcast or paired phone ever gets them. */
-const wireBot = (bot: BotRecord): WireBot => {
+const wireBotWith = (bot: BotRecord, work: ReturnType<typeof readOpenWork>): WireBot => {
   const { resumeCursors: _resumeCursors, tasks, approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, mainThreadChoice: _mainThreadChoice, modelChosen: _modelChosen, ...rest } = bot;
   // Clients see Ask while an elevated grant awaits the desktop's confirmation, never a grant that may still roll back.
   const visible = approvalGrant && !approvalGrant.threadOnly
     ? { ...rest, approvalMode: "ask" as const, autoApprove: false }
     : { ...rest, approvalMode: approvalModeFor(rest) };
-  const awaiting = threadsAwaitingTeammates();
-  return { ...visible, waitingForTeammates: awaiting.has(bot.threadId) && !threadBusy(bot.id, bot.threadId),
+  return { ...visible, waitingForTeammates: work.awaiting.has(bot.threadId) && !threadBusy(bot.id, bot.threadId),
     mainThreadId: botMainThread(bot.id),
-    avatarUrl: visible.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, awaiting)) } : {}) };
+    avatarUrl: visible.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, work)) } : {}) };
+};
+const wireBot = (bot: BotRecord): WireBot => wireBotWith(bot, readOpenWork());
+const wireBots = (bots: BotRecord[]): WireBot[] => {
+  const work = readOpenWork();
+  return bots.map((bot) => wireBotWith(bot, work));
 };
 
 function toolScopeForTurn(botId: string, threadId: string) {
@@ -2497,8 +2502,8 @@ function toolScopeForTurn(botId: string, threadId: string) {
 
 const wireTrustedApprovalBot = (bot: NonNullable<ReturnType<typeof store.bot>>) => {
   const { resumeCursors: _resumeCursors, tasks, approvalGrant: _approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, mainThreadChoice: _mainThreadChoice, modelChosen: _modelChosen, ...rest } = bot;
-  const awaiting = threadsAwaitingTeammates();
-  return { ...rest, approvalMode: approvalModeFor(rest), mainThreadId: botMainThread(bot.id), avatarUrl: rest.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, awaiting)) } : {}) };
+  const work = readOpenWork();
+  return { ...rest, approvalMode: approvalModeFor(rest), mainThreadId: botMainThread(bot.id), avatarUrl: rest.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, work)) } : {}) };
 };
 
 const aboutYou = (bot: { id: string; name: string; memoryEnabled?: boolean }, f: { computer: ComputerPromptKind | null; browser: boolean; routines: boolean; apps: boolean; managedWrites: boolean }): PromptPart => ({
@@ -9834,7 +9839,7 @@ ROUTES.push(createThreadRoutes({
   desktopMutationToken: () => desktopMutationToken,
   companionMutationToken: () => companionMutationToken,
   cliOwnerToken: () => cliOwnerToken,
-  pageSize, messagePage, olderPage, messageWindow, publicBotQueuedMessages, wireBot,
+  pageSize, messagePage, olderPage, messageWindow, publicBotQueuedMessages, wireBot, wireBots,
   botComputerControlSnapshot, messageFileRootsForThread, referenceFileRoots: references.listRoots, viewerFor, visibleTo, coordinator,
   uploads: uploadsFor(createUploadOwners()),
   attachmentInUse: (name) => threadsReferencing(name).length > 0 || store.bots.some((bot) => bot.avatarUrl === `/api/attachments/${name}`),
