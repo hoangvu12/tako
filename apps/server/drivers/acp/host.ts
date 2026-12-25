@@ -287,6 +287,7 @@ export class AcpHost {
       link.heard();
     }
     if (msg.id !== undefined && (msg.result !== undefined || msg.error !== undefined)) {
+      this.#privateResponses.delete(msg.id);
       const pending = this.#pending.get(msg.id);
       if (!pending) return;
       this.#pending.delete(msg.id);
