@@ -4,14 +4,16 @@ import { createPortal } from "react-dom";
 import { useCall, type CallView } from "@/lib/call/link";
 import { useCallAwaitingSwitch } from "@/lib/call/press";
 import { cn } from "@/lib/cn";
+import { registerDockRider } from "@/lib/composer-dock";
 import { liveCallEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import { openThread, useStore, type Bot } from "@/state/store";
 import type { LiveCallState } from "../../../../../../packages/shared/wire";
 import { Icon } from "../../Icon";
+import { useMotionReduced } from "../../ui/SheetMotion";
 import { botColorOf, CallBar, CallFace } from "./CallBar";
 import { OtherDeviceNotice, SwitchNotice, TroubleNotice } from "./CallNotice";
-import { CallShape, shapeOf, type CallSeat, type Shape } from "./morph";
+import { CallShape, ONTO_MESSAGE_BOX, shapeOf, type CallSeat, type Shape } from "./morph";
 import { useCallClock, useCallPlace, useShownCall } from "./shown-call";
 import "./call.css";
 
@@ -76,6 +78,12 @@ export function CallOnMessageBox({ bot }: { bot: Bot }) {
   const place = useCallPlace(bot, shown?.call);
   const docked = shown && place === "message-box" ? shown : null;
   const span = useMessageBoxSpan(slot, shown !== null && place !== "elsewhere");
+  const reduced = useMotionReduced();
+  useLayoutEffect(() => {
+    const room = slot.current;
+    if (!room || reduced) return;
+    return registerDockRider(room, room.offsetHeight, ONTO_MESSAGE_BOX);
+  }, [reduced]);
   if (!liveCallEnabled()) return null;
   return (
     <>

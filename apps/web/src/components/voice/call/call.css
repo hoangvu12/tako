@@ -57,7 +57,6 @@
 
 .call-dock-slot {
   height: 0;
-  transition: height 380ms cubic-bezier(0.645, 0.045, 0.355, 1);
 }
 .call-dock-slot[data-open] {
   height: 60px;
@@ -85,7 +84,7 @@
   display: none;
 }
 
-:root[data-reduced-motion="true"] :is(.call-dock-slot, .call-card) {
+:root[data-reduced-motion="true"] .call-card {
   transition: none;
 }
 :root[data-reduced-motion="true"] .call-slide::after {
@@ -96,7 +95,7 @@
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.call-dock-slot, .call-card) {
+  .call-card {
     transition: none;
   }
   .call-slide::after {

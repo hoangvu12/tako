@@ -13,6 +13,7 @@ const RISE = "cubic-bezier(0.1, 0.6, 0.3, 1)";
 const HEAVY = "cubic-bezier(0.645, 0.045, 0.355, 1)";
 const ACCELERATE = "cubic-bezier(0.4, 0, 1, 1)";
 const OPENING = { duration: OPEN_MS, easing: RISE };
+export const ONTO_MESSAGE_BOX = { duration: DOCK_MS, easing: HEAVY };
 
 export type CallSeat = "top" | "dock" | "pill";
 
