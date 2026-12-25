@@ -11,6 +11,7 @@ const { FAKE_MUSE_TURN, FAKE_MUSE_INTERRUPT, FAKE_MUSE_EXIT_DELAY_MS } = process
 const savedNames = process.env.FAKE_MUSE_SAVED_NAMES;
 const resumeNames = process.env.FAKE_MUSE_RESUME_NAMES;
 const send = (frame) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...frame }) + "\n");
+let asking;
 const input = createInterface({ input: process.stdin });
 if (FAKE_MUSE_EXIT_DELAY_MS) input.on("close", () => setTimeout(() => process.exit(0), Number(FAKE_MUSE_EXIT_DELAY_MS)));
 input.on("line", (line) => {
@@ -45,6 +46,14 @@ input.on("line", (line) => {
   }
   if (method === "turn/interrupt" && FAKE_MUSE_INTERRUPT === "silent") return;
   send({ id, result: { commandId: params.commandId } });
+  if (FAKE_MUSE_TURN === "unreadable-question") {
+    if (method === "turn/start") {
+      asking = { sessionId: params.sessionId, turnId: params.commandId };
+      send({ method: "userInput/requested", params: { ...asking, userInputId: "u1", toolName: "ask_user", questions: [{ id: "q1" }] } });
+    }
+    if (method === "userInput/cancel" && params.userInputId === "u1") send({ method: "turn/completed", params: { ...asking, terminal: "completed" } });
+    return;
+  }
   if (method !== "turn/start" || FAKE_MUSE_TURN === "hang") return;
   const { sessionId, commandId: turnId } = params;
   if (FAKE_MUSE_TURN === "subagent") {

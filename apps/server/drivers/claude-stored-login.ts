@@ -9,8 +9,8 @@
 // Security invariant: tokens are only compared here, never returned, logged or kept.
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { userHome } from "../env-path.ts";
 import { killCliTree } from "../procs.ts";
 import { enterRenewal, type RenewalClock, type RenewalHold, type RenewalSource } from "./login-renewal.ts";
 
@@ -30,7 +30,7 @@ const ENV_LOGINS = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_A
 
 export function claudeCredentialsFile(env: NodeJS.ProcessEnv): string | null {
   if (ENV_LOGINS.some((name) => env[name]?.trim())) return null;
-  const home = env.HOME || env.USERPROFILE || homedir();
+  const home = userHome(env);
   const configured = env.CLAUDE_CONFIG_DIR?.trim() || join(home, ".claude");
   const dir = configured.startsWith("~/") ? join(home, configured.slice(2)) : configured;
   return isAbsolute(dir) ? join(dir, ".credentials.json") : null;
