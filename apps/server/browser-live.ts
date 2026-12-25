@@ -12,6 +12,7 @@ import { browserDaemonFile, closeBrowserSession } from "./browser-engine.ts";
 import { PageWatch, localDevToolsUrl } from "./browser-dialogs.ts";
 import type { Cdp, CdpListeners } from "./browser-sites.ts";
 import { relay } from "./browser-relay.ts";
+import { clip } from "./host/text-clip.ts";
 import { HOLD_LIMITS, HoldClock, type HoldLimits } from "./browser/hold.ts";
 import { BROWSER_HELD_ELSEWHERE } from "../../packages/shared/browser-held.ts";
 
@@ -138,12 +139,12 @@ export function normalizeBrowserLiveMessage(value: unknown): ObjectValue | null 
   if (!message) return null;
   if (message.type === "error") return { type: "error", retryable: true, message: "The browser stream was interrupted." };
   if (message.type === "url") return { type: "url", url: displayUrl(message.url) };
-  if (message.type === "tabs" && Array.isArray(message.tabs) && message.tabs.length <= 100) {
-    return { type: "tabs", tabs: message.tabs.flatMap((value) => {
+  if (message.type === "tabs" && Array.isArray(message.tabs)) {
+    return { type: "tabs", tabs: message.tabs.slice(0, 100).flatMap((value) => {
       const tab = object(value);
       if (!tab || typeof tab.tabId !== "string" || !/^t[1-9]\d{0,8}$/.test(tab.tabId)) return [];
       const threadId = threadOfTabLabel(tab.label);
-      return [{ tabId: tab.tabId, title: text(tab.title, 512) ? tab.title : "", url: displayUrl(tab.url), active: tab.active === true, ...(threadId ? { threadId } : {}) }];
+      return [{ tabId: tab.tabId, title: typeof tab.title === "string" ? clip(tab.title, 512) : "", url: displayUrl(tab.url), active: tab.active === true, ...(threadId ? { threadId } : {}) }];
     }) };
   }
   if (message.type === "status" && typeof message.connected === "boolean") {

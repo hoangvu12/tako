@@ -111,6 +111,12 @@ describe("browser viewer protocol boundary", () => {
   it.each(["console", "command", "result", "chat", "unknown"])("drops %s messages, including their private payloads", (type) => {
     expect(normalizeBrowserLiveMessage({ type, data: "secret", params: { password: "secret" } })).toBeNull();
   });
+  it("shortens a very long tab title, and shows the first 100 tabs of more", () => {
+    const tabs = Array.from({ length: 120 }, (_, at) => ({ tabId: `t${at + 1}`, title: "Long ".repeat(200), url: "https://example.com/", active: at === 0 }));
+    const shown = normalizeBrowserLiveMessage({ type: "tabs", tabs })!.tabs as Array<{ title: string }>;
+    expect(shown).toHaveLength(100);
+    expect(shown[0]!.title).toMatch(/^Long Long .*…$/u);
+  });
   it("projects frames and tab/status fields, never engine extras or raw error messages", () => {
     expect(normalizeBrowserLiveMessage({ ...frame, password: "secret" })).toEqual({ type: "frame", seq: 1, data: "/9j/AAAA", format: "jpeg", metadata: { ...frame.metadata, scrollOffsetX: 0, scrollOffsetY: 0 } });
     expect(normalizeBrowserLiveMessage({ type: "error", message: "secret arguments" })).toEqual({
