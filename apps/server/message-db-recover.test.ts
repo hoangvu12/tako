@@ -44,6 +44,50 @@ it("carries every readable row into the fresh database when the old one fails it
   db.close();
 });
 
+it("keeps every row after a damaged stretch longer than the rows it looks up one by one", () => {
+  const dir = scratch(), file = join(dir, "messages.db");
+  const old = schema(new DatabaseSync(file));
+  old.exec("PRAGMA journal_mode = DELETE");
+  const insert = old.prepare("INSERT INTO messages VALUES (?, ?, ?)");
+  old.exec("BEGIN");
+  for (let i = 0; i < 20_000; i++) insert.run("t1", `m${String(i).padStart(5, "0")}`, JSON.stringify({ text: "y".repeat(300) }));
+  old.exec("COMMIT");
+  old.close();
+  const bytes = readFileSync(file), from = Math.floor(bytes.length * 0.3 / 4096) * 4096;
+  bytes.fill(0x5a, from, from + 1_700_000);
+  writeFileSync(file, bytes);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { db } = openMessageDb(file, (path) => schema(new DatabaseSync(path)));
+  const kept = (id: string) => db.prepare("SELECT 1 AS kept FROM messages WHERE id = ?").get(id);
+  expect(kept("m19999")).toEqual({ kept: 1 });
+  expect((db.prepare("SELECT count(*) AS n FROM messages").get() as { n: number }).n).toBeGreaterThan(9_000);
+  db.close();
+});
+
+it("keeps the rows between two damaged stretches", () => {
+  const dir = scratch(), file = join(dir, "messages.db");
+  const old = schema(new DatabaseSync(file));
+  old.exec("PRAGMA journal_mode = DELETE");
+  const insert = old.prepare("INSERT INTO messages VALUES (?, ?, ?)");
+  const id = (n: number) => `m${String(n).padStart(5, "0")}`;
+  old.exec("BEGIN");
+  for (let i = 0; i < 10_000; i++) insert.run("t1", id(i), JSON.stringify({ id: id(i), text: "y".repeat(300) }));
+  old.exec("COMMIT");
+  old.close();
+  const bytes = readFileSync(file), TABLE_LEAF = 0x0d;
+  for (let page = 4096; page < bytes.length; page += 4096) {
+    if (bytes[page] !== TABLE_LEAF) continue;
+    const row = Number(/"id":"m(\d{5})"/.exec(bytes.toString("latin1", page, page + 4096))?.[1]);
+    if (row < 4_500 || (row > 7_900 && row < 8_600)) bytes.fill(0x5a, page, page + 4096);
+  }
+  writeFileSync(file, bytes);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { db } = openMessageDb(file, (path) => schema(new DatabaseSync(path)));
+  expect(db.prepare("SELECT count(*) AS n FROM messages WHERE id BETWEEN 'm04600' AND 'm07800'").get()).toEqual({ n: 3_201 });
+  expect(db.prepare("SELECT count(*) AS n FROM messages WHERE id >= 'm08700'").get()).toEqual({ n: 1_300 });
+  db.close();
+});
+
 it("leaves a healthy database alone", () => {
   const dir = scratch(), file = join(dir, "messages.db");
   const { db, recovered } = openMessageDb(file, (path) => schema(new DatabaseSync(path)));
