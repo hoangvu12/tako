@@ -1,6 +1,4 @@
-// Which Chrome the bots' browser runs. The person's installed Google Chrome comes first, unless an organization manages it:
-// its policies can switch off remote debugging or force extensions in. Then Chrome for Testing, pinned and downloaded once.
-// A machine with neither keeps the engine's own browser, and that stays its choice; nothing switches browsers mid-session.
+// A browser an organization manages is passed over: its policies can switch off remote debugging or force extensions in.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -10,7 +8,7 @@ import { chromeForTestingExecutable, chromeForTestingPin, type ChromeForTestingP
 
 export type ChromeSource = "installed" | "downloaded" | "named" | "agent-browser";
 
-export interface FoundChrome { path: string; source: ChromeSource }
+export interface FoundChrome { path: string; source: ChromeSource; name?: string }
 
 export type ChromePlan =
   /** `fallback` is the download to use when the installed Chrome cannot be started headless. */
@@ -38,12 +36,44 @@ export interface ChromeEngine {
   managed: boolean;
 }
 
-const MAC_CHROME_BINARY = "Contents/MacOS/Google Chrome";
+interface InstallableBrowser {
+  name: string;
+  mac: { bundleId: string; app: string };
+  windows?: { program: string; folder: string; policies: string };
+  linux: { programs: readonly string[]; policies: string };
+}
+
+const GOOGLE_CHROME: InstallableBrowser = {
+  name: "Google Chrome",
+  mac: { bundleId: "com.google.Chrome", app: "Google Chrome" },
+  windows: { program: "chrome.exe", folder: "Google\\Chrome\\Application", policies: "Google\\Chrome" },
+  linux: { programs: ["/opt/google/chrome/chrome"], policies: "/etc/opt/chrome/policies/managed" },
+};
+
+/** Brave comes last because its Shields change the pages a bot reads. Chromium's Snap is left out: its confinement keeps it
+ * from opening a profile, an upload or a download in a hidden folder such as ~/.tako. */
+const OTHER_BROWSERS: readonly InstallableBrowser[] = [
+  {
+    name: "Microsoft Edge",
+    mac: { bundleId: "com.microsoft.edgemac", app: "Microsoft Edge" },
+    windows: { program: "msedge.exe", folder: "Microsoft\\Edge\\Application", policies: "Microsoft\\Edge" },
+    linux: { programs: ["/opt/microsoft/msedge/msedge"], policies: "/etc/opt/edge/policies/managed" },
+  },
+  {
+    name: "Chromium",
+    mac: { bundleId: "org.chromium.Chromium", app: "Chromium" },
+    linux: { programs: ["/usr/lib/chromium/chromium", "/usr/lib64/chromium-browser/chromium-browser"], policies: "/etc/chromium/policies/managed" },
+  },
+  {
+    name: "Brave",
+    mac: { bundleId: "com.brave.Browser", app: "Brave Browser" },
+    windows: { program: "brave.exe", folder: "BraveSoftware\\Brave-Browser\\Application", policies: "BraveSoftware\\Brave" },
+    linux: { programs: ["/opt/brave.com/brave/brave"], policies: "/etc/brave/policies/managed" },
+  },
+];
+
 const MAC_POLICIES = "/Library/Managed Preferences";
-const WINDOWS_POLICIES = "HKLM\\SOFTWARE\\Policies\\Google\\Chrome";
-const WINDOWS_APP_PATHS = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\chrome.exe";
-const LINUX_CHROME = "/opt/google/chrome/chrome";
-const LINUX_POLICIES = "/etc/opt/chrome/policies/managed";
+const WINDOWS_APP_PATHS = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths";
 const AGENT_BROWSER_LAYOUTS: Partial<Record<NodeJS.Platform, string>> = {
   darwin: "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
   linux: "chrome",
@@ -57,36 +87,46 @@ export function isHeadlessShell(path: string): boolean {
   return /chrome-headless-shell/iu.test(path);
 }
 
-export function installedGoogleChrome(host: ChromeHost): string | null {
+function installedProgram(host: ChromeHost, { mac, windows, linux }: InstallableBrowser): string | null {
   const { join } = paths(host.platform);
   const candidates: string[] = [];
   if (host.platform === "darwin") {
-    const registered = host.appForBundleId("com.google.Chrome");
-    if (registered) candidates.push(join(registered, MAC_CHROME_BINARY));
-    candidates.push(join("/Applications/Google Chrome.app", MAC_CHROME_BINARY), join(host.home, "Applications/Google Chrome.app", MAC_CHROME_BINARY));
-  } else if (host.platform === "win32") {
+    const folders = [host.appForBundleId(mac.bundleId), `/Applications/${mac.app}.app`, join(host.home, "Applications", `${mac.app}.app`)];
+    for (const folder of folders) if (folder) candidates.push(join(folder, "Contents/MacOS", mac.app));
+  } else if (host.platform === "win32" && windows) {
     for (const hive of ["HKLM", "HKCU"]) {
-      const registered = host.registryValue(`${hive}\\${WINDOWS_APP_PATHS}`);
+      const registered = host.registryValue(`${hive}\\${WINDOWS_APP_PATHS}\\${windows.program}`);
       if (registered) candidates.push(registered.replace(/^"|"$/gu, ""));
     }
     for (const root of [host.env.ProgramFiles, host.env["ProgramFiles(x86)"], host.env.LOCALAPPDATA]) {
-      if (root) candidates.push(join(root, "Google", "Chrome", "Application", "chrome.exe"));
+      if (root) candidates.push(join(root, windows.folder, windows.program));
     }
   } else if (host.platform === "linux") {
-    candidates.push(LINUX_CHROME);
+    candidates.push(...linux.programs);
   }
   return candidates.find((candidate) => host.exists(candidate)) ?? null;
 }
 
-/** Machine policies only: a managed machine runs Chrome for Testing in profiles of Tako's own instead. */
-export function chromePolicyManaged(host: ChromeHost): boolean {
+export function installedGoogleChrome(host: ChromeHost): string | null {
+  return installedProgram(host, GOOGLE_CHROME);
+}
+
+function usableBrowser(host: ChromeHost, browsers: readonly InstallableBrowser[]): FoundChrome | null {
+  for (const browser of browsers) {
+    const path = installedProgram(host, browser);
+    if (path && !policyManaged(host, browser)) return { path, source: "installed", name: browser.name };
+  }
+  return null;
+}
+
+function policyManaged(host: ChromeHost, { mac, windows, linux }: InstallableBrowser): boolean {
   const { basename, join } = paths(host.platform);
   if (host.platform === "darwin") {
     const user = host.env.USER || basename(host.home);
-    return host.exists(join(MAC_POLICIES, "com.google.Chrome.plist")) || host.exists(join(MAC_POLICIES, user, "com.google.Chrome.plist"));
+    return host.exists(join(MAC_POLICIES, `${mac.bundleId}.plist`)) || host.exists(join(MAC_POLICIES, user, `${mac.bundleId}.plist`));
   }
-  if (host.platform === "win32") return host.registryKeyExists(WINDOWS_POLICIES);
-  if (host.platform === "linux") return host.list(LINUX_POLICIES).some((name) => name.endsWith(".json"));
+  if (host.platform === "win32") return windows !== undefined && host.registryKeyExists(`HKLM\\SOFTWARE\\Policies\\${windows.policies}`);
+  if (host.platform === "linux") return host.list(linux.policies).some((name) => name.endsWith(".json"));
   return false;
 }
 
@@ -100,11 +140,14 @@ export function agentBrowserChrome(host: ChromeHost): string | null {
   return versions.map((version) => join(browsers, version, layout)).find((candidate) => host.exists(candidate)) ?? null;
 }
 
-const LINUX_SYSTEM_CHROMES = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium", LINUX_CHROME];
+export const hasSnapChromium = (host: ChromeHost): boolean => host.platform === "linux" && host.exists("/snap/bin/chromium");
+
+const LINUX_SYSTEM_CHROMES = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium"];
 
 export function anyChrome(host: ChromeHost): string | null {
   const system = host.platform === "linux" ? LINUX_SYSTEM_CHROMES.find((path) => host.exists(path)) : undefined;
-  return installedGoogleChrome(host) ?? agentBrowserChrome(host) ?? system ?? null;
+  const other = () => OTHER_BROWSERS.map((browser) => installedProgram(host, browser)).find((path) => path !== null);
+  return installedGoogleChrome(host) ?? agentBrowserChrome(host) ?? other() ?? system ?? null;
 }
 
 /** agent-browser's own search when it keeps its own browser (a "legacy" plan): its cache, a system Chrome or Chromium,
@@ -130,16 +173,17 @@ export function resolveChromePlan(host: ChromeHost, engine: ChromeEngine | null)
   if (!engine?.managed) return { kind: "legacy", reason: "agent-browser was named, so it picks its own browser" };
   // Linux x64 takes the Chrome for Testing `agent-browser install` fetches; agent-browser fetches none for Linux ARM64.
   const pin = platform === "darwin" || platform === "win32" || (platform === "linux" && host.arch === "arm64") ? chromeForTestingPin(platform, host.arch) : null;
-  const installed = installedGoogleChrome(host);
-  if (installed && !chromePolicyManaged(host)) return { kind: "chrome", chrome: { path: installed, source: "installed" }, fallback: pin };
-  if (platform === "linux" && env.TAKO_RESOURCES_PATH) return { kind: "legacy", reason: installed ? "Google Chrome here is managed by an organization" : "Google Chrome is not installed" };
+  const google = usableBrowser(host, [GOOGLE_CHROME]);
+  if (google) return { kind: "chrome", chrome: google, fallback: pin };
   const own = agentBrowserChrome(host);
   if (own) return { kind: "chrome", chrome: { path: own, source: "agent-browser" }, fallback: null };
-  if (pin) {
-    const executable = chromeForTestingExecutable(host.dataDir, pin);
-    return host.exists(executable) ? { kind: "chrome", chrome: { path: executable, source: "downloaded" }, fallback: null } : { kind: "download", pin };
-  }
-  return { kind: "legacy", reason: installed ? "Google Chrome here is managed by an organization" : "no Chrome is installed and none is pinned for this platform" };
+  const downloaded = pin && chromeForTestingExecutable(host.dataDir, pin);
+  if (downloaded && host.exists(downloaded)) return { kind: "chrome", chrome: { path: downloaded, source: "downloaded" }, fallback: null };
+  const other = usableBrowser(host, OTHER_BROWSERS);
+  if (other) return { kind: "chrome", chrome: other, fallback: pin };
+  if (pin) return { kind: "download", pin };
+  const managed = [GOOGLE_CHROME, ...OTHER_BROWSERS].find((browser) => installedProgram(host, browser));
+  return { kind: "legacy", reason: managed ? `${managed.name} here is managed by an organization` : "no Chrome is installed and none is pinned for this platform" };
 }
 
 function registryQuery(args: string[]): string | null {

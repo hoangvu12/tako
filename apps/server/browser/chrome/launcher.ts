@@ -225,7 +225,7 @@ export class ChromeLauncher implements BrowserLaunch {
       identity = await this.identityOf(chrome);
     } catch (error) {
       if (plan.kind !== "chrome" || plan.chrome.source !== "installed" || !plan.fallback) throw error;
-      this.log(`browser: Google Chrome at ${chrome.path} could not start headless (${message(error)}); using Chrome for Testing`);
+      this.log(`browser: ${product(chrome)} at ${chrome.path} could not start headless (${message(error)}); using Chrome for Testing`);
       chrome = await this.download(plan.fallback);
       identity = await this.identityOf(chrome);
     }
@@ -293,7 +293,7 @@ export class ChromeLauncher implements BrowserLaunch {
   private engineBrowser(): string {
     const named = this.options.env.AGENT_BROWSER_EXECUTABLE_PATH?.trim();
     if (named) return named;
-    return this.options.env.TAKO_RESOURCES_PATH ? "the bundled Chromium headless shell" : "agent-browser's own browser";
+    return this.options.platform === "darwin" && this.options.env.TAKO_RESOURCES_PATH ? "the bundled Chromium headless shell" : "agent-browser's own browser";
   }
 
   private log(line: string): void {
@@ -303,7 +303,7 @@ export class ChromeLauncher implements BrowserLaunch {
 
 function product(chrome: FoundChrome, identity?: ChromeIdentity): string {
   if (identity?.userAgentMetadata.brands.some(({ brand }) => brand === "Google Chrome")) return "Google Chrome";
-  if (chrome.source === "installed") return "Google Chrome";
+  if (chrome.name) return chrome.name;
   return chrome.source === "downloaded" || /for Testing|chrome-(?:linux|mac|win)/iu.test(chrome.path) ? "Chrome for Testing" : "Chromium";
 }
 

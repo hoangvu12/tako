@@ -1,6 +1,7 @@
 # Bundled bot browser: upstream provenance and notices
 
-The desktop application ships two separate components:
+The Mac's browser part holds two separate components. The Linux packages carry
+only the first, with its three license files:
 
 - **agent-browser 0.45.1**, official Vercel release executables from
   <https://github.com/vercel-labs/agent-browser/releases/tag/v0.45.1>.
