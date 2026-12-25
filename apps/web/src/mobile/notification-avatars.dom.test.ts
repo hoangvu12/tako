@@ -11,7 +11,7 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(
 it("fetches a photo missed while the connection was down once it is back, and then leaves it alone", async () => {
   vi.useFakeTimers();
   let drawn = "";
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: (picture: { kind?: string }) => { drawn = picture.kind ?? "mark"; } } as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: (picture: { kind?: string }) => { drawn = picture.kind ?? "mark"; } } as never);
   vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation(() => `data:image/png;base64,${drawn}`);
   vi.stubGlobal("createImageBitmap", async () => ({ kind: "photo", width: 10, height: 10 }));
   vi.stubGlobal("Image", class { onload?: () => void; set src(_url: string) { queueMicrotask(() => this.onload?.()); } });
