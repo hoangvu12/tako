@@ -108,9 +108,10 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
         metadata: { ...SANDBOX_TAG, takoBot: botHash(botId), ...options.tags },
       });
     } catch (error) {
-      const message = createRefusal(error);
-      createBlock = { until: now() + CREATE_BLOCK_MS, key, message };
-      throw new Error(message, { cause: error });
+      const refusal = createRefusal(error);
+      if (!refusal) throw new Error(`E2B could not create a sandbox (${apiMessage(error)}).`, { cause: error });
+      createBlock = { until: now() + CREATE_BLOCK_MS, key, message: refusal };
+      throw new Error(refusal, { cause: error });
     }
     try {
       await authorize(e2b, sandbox, botId);
@@ -267,13 +268,13 @@ function apiMessage(error: unknown): string {
 const KEY_REFUSED = "E2B did not accept the API key. Check the E2B key in Settings > Computer.";
 const keyRefused = (error: unknown) => error instanceof E2bApiError && error.status === 401;
 
-function createRefusal(error: unknown): string {
+function createRefusal(error: unknown): string | null {
   if (keyRefused(error)) return KEY_REFUSED;
   const detail = apiMessage(error);
   if (error instanceof E2bApiError && (error.status === 402 || error.status === 403 || /credit|billing|quota|limit/i.test(detail))) {
     return `E2B refused to create a sandbox (${detail}). The E2B account may be out of credit or at its sandbox limit; add credit or free a sandbox in the E2B dashboard. Tako will not try again for 15 minutes.`;
   }
-  return `E2B could not create a sandbox (${detail}). Tako will not try again for 15 minutes.`;
+  return null;
 }
 
 const execFileAsync = promisify(execFile);

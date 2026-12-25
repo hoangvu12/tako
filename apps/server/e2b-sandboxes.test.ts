@@ -218,6 +218,13 @@ describe("E2B sandboxes", () => {
     expect(calls("POST", /^\/sandboxes$/)).toBe(2);
   });
 
+  it("asks again at the next action after E2B itself had trouble", async () => {
+    fake.refuseCreates(503, { code: 503, message: "upstream unavailable" });
+    const e2b = provider();
+    for (let attempt = 0; attempt < 2; attempt++) await expect(e2b.wake("bot-a")).rejects.toThrow("E2B could not create a sandbox (upstream unavailable).");
+    expect(calls("POST", /^\/sandboxes$/)).toBe(2);
+  });
+
   it("names the API key when E2B rejects it", async () => {
     await expect(provider("wrong").wake("bot-a")).rejects.toThrow("E2B did not accept the API key. Check the E2B key in Settings > Computer.");
     expect(fake.sandboxes.size).toBe(0);
