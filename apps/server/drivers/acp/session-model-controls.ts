@@ -102,7 +102,7 @@ export class SessionModelControls {
     if (!this.confirms(wanted)) {
       throw new Error(`${this.input.displayName} did not switch to ${wanted} (still ${selected ?? "unknown"})`);
     }
-    return selected ?? wanted ?? null;
+    return selected ?? wanted;
   }
 }
 

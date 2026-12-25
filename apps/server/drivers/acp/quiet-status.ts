@@ -312,9 +312,7 @@ export function sampleLinuxProc(root: number, since?: number, proc: ProcReader =
 /** A missing tool or a refused query reads as null (unknown), never as idle. With `since`, only the processes the tree
  * started from then on count, without the root: what one tool call is running, not the engine or its tool servers. */
 export function sampleProcessTree(pid: number, since?: number): Promise<ProcessSample> {
-  if (process.platform === "linux") {
-    try { return Promise.resolve(sampleLinuxProc(pid, since)); } catch { return Promise.resolve({ cpuMs: null, connections: null }); }
-  }
+  if (process.platform === "linux") return Promise.resolve(sampleLinuxProc(pid, since));
   return (process.platform === "win32" ? sampleWindows(pid, since) : samplePosix(pid, since))
     .catch(() => ({ cpuMs: null, connections: null }));
 }

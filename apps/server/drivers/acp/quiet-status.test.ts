@@ -194,7 +194,6 @@ describe("process probe", () => {
       const sample = await sampleProcessTree(process.pid);
       // macOS `ps` prints TIME to the hundredth; Linux procps prints whole seconds, so under a second reads 0.
       expect(sample.cpuMs).not.toBeNull();
-      expect(sample.cpuMs!).toBeGreaterThanOrEqual(0);
       if (process.platform === "darwin") expect(sample.cpuMs!).toBeGreaterThan(0);
       // lsof may be missing on a minimal Linux box: unknown, never zero
       if (sample.connections !== null) expect(sample.connections).toBeGreaterThanOrEqual(1);

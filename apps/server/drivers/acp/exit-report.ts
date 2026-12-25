@@ -60,20 +60,16 @@ export function maskDiagnosticLine(line: string): string {
   return trimmed.length > LINE_CHARS ? `${trimmed.slice(0, LINE_CHARS)}…` : trimmed;
 }
 
-/** The last few non-empty stderr lines, masked as each completes. A line longer than `partialChars` is dropped unread to its
+const KEEP_LINES = 3;
+const PARTIAL_CHARS = 64 * 1024;
+
+/** The last few non-empty stderr lines, masked as each completes. A line longer than `PARTIAL_CHARS` is dropped unread to its
  * end, and a private key's lines from BEGIN to END are never kept. */
 export class StderrTail {
   #partial = "";
   #lines: string[] = [];
   #droppingLine = false;
   #inKey = false;
-  readonly #keep: number;
-  readonly #partialChars: number;
-
-  constructor(keep = 3, partialChars = 64 * 1024) {
-    this.#keep = keep;
-    this.#partialChars = partialChars;
-  }
 
   write(chunk: string): void {
     let text = chunk;
@@ -85,10 +81,10 @@ export class StderrTail {
     }
     const parts = (this.#partial + text).split("\n");
     const rest = parts.pop() ?? "";
-    this.#droppingLine = rest.length > this.#partialChars;
+    this.#droppingLine = rest.length > PARTIAL_CHARS;
     this.#partial = this.#droppingLine ? "" : rest;
     const shown = parts.map((part) => this.#outsideKey(part)).filter((line): line is string => Boolean(line?.trim()));
-    for (const line of shown.slice(-this.#keep)) this.#remember(line);
+    for (const line of shown.slice(-KEEP_LINES)) this.#remember(line);
   }
 
   note(line: string): void {
@@ -110,7 +106,7 @@ export class StderrTail {
     const masked = maskDiagnosticLine(line.replace(/\r$/u, ""));
     if (!masked) return;
     this.#lines.push(masked);
-    if (this.#lines.length > this.#keep) this.#lines.shift();
+    if (this.#lines.length > KEEP_LINES) this.#lines.shift();
   }
 
   flush(): void {
