@@ -67,7 +67,7 @@ function summarize(frame: AnimationFrame): SlowFrame {
   let script = 0, layout = frame.styleAndLayoutStart ? Math.max(0, frame.startTime + frame.duration - frame.styleAndLayoutStart) : 0;
   let longest: FrameScript | undefined;
   for (const item of frame.scripts) {
-    const forced = item.forcedStyleAndLayoutDuration ?? 0;
+    const forced = item.forcedStyleAndLayoutDuration;
     layout += forced;
     script += Math.max(0, item.duration - forced);
     if (!longest || item.duration > longest.duration) longest = item;

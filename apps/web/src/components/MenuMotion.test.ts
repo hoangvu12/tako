@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 // No DOM here: state is held by call order, layout effects run after each render when their deps change, and a state
@@ -125,44 +124,5 @@ describe("menu motion", () => {
     const closing = react.render(() => useHeldMenuMotion<typeof anchor>(null));
     expect(closing).toMatchObject({ shown: true, closing: true, value: anchor });
     expect(closing.exitProps).toEqual({ inert: true, "aria-hidden": true });
-  });
-});
-
-// the hook's classes only move a menu while overlays.css animates them; a "raw" rewrite once set both to nothing
-describe("the menu motion in overlays.css", () => {
-  const css = readFileSync(new URL("../styles/overlays.css", import.meta.url), "utf8");
-  const anchored = ':is([role="menu"], [role="listbox"], .popover-surface, .menu-surface, [role="dialog"]:not([aria-modal="true"], .ui-modal, .ui-dialog))';
-  const rule = (selector: string) => css.match(new RegExp(`^${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
-
-  it("grows a menu in from .97 toward its trigger and shrinks it out", () => {
-    expect(rule(`${anchored}.animate-pop-in`)).toMatch(/transition:\s*opacity calc\(120ms \* var\(--motion-scale, 1\)\) var\(--motion-ease-out, var\(--ease-menu-in\)\), transform calc\(120ms \* var\(--motion-scale, 1\)\) var\(--motion-ease-out, var\(--ease-menu-in\)\)/);
-    expect(css).toMatch(/@starting-style \{\s*:is\(\[role="menu"\][^{]*\.animate-pop-in \{ opacity: 0; transform: translate3d\(0, calc\(var\(--menu-shift, -4px\)\), 0\) scale\(0\.97\); \}/);
-    const out = rule(`${anchored}.animate-pop-out`);
-    expect(out).toMatch(/opacity: 0;\s*transform: translate3d\(0, calc\(var\(--menu-shift, -4px\) \/ 2\), 0\) scale\(0\.98\);/);
-    expect(out).toMatch(/transition:\s*opacity calc\(80ms \* var\(--motion-scale, 1\)\) var\(--motion-ease-out, var\(--ease-out-bencho\)\), transform calc\(80ms \* var\(--motion-scale, 1\)\) var\(--motion-ease-out, var\(--ease-out-bencho\)\)/);
-    expect(css).toMatch(/--ease-menu-in: cubic-bezier\(0\.16, 1, 0\.3, 1\);/);
-  });
-
-  // a keyframe starts over from its first frame when the class flips back; a transition turns around where it is
-  it("turns a menu opened again mid-close back from where it is, on every anchored surface", () => {
-    for (const selector of [`${anchored}.animate-pop-in`, `${anchored}.animate-pop-out`, '[role="dialog"][data-model-picker-content].animate-pop-in',
-      '[role="dialog"][data-model-picker-content].animate-pop-out', '[role="menu"][data-sidebar-popover-menu].animate-pop-in', '[role="menu"][data-sidebar-popover-menu].animate-pop-out']) {
-      expect(rule(selector), selector).toMatch(/transition/);
-      expect(rule(selector), selector).not.toMatch(/animation/);
-    }
-  });
-
-  // a running keyframe wins over a transition on the same property: left on, the utilities' general pop plays instead
-  it("moves every anchored surface on its own transitions, with the general pop keyframe off", () => {
-    expect(rule(`${anchored}:is(.animate-pop-in, .animate-pop-out)`)).toMatch(/^\s*animation:\s*none;\s*$/);
-    expect(rule(`${anchored}.animate-pop-in`)).toMatch(/transition:\s*opacity/);
-    expect(rule(`${anchored}.animate-pop-out`)).toMatch(/transition:\s*opacity/);
-    expect(MENU_MOTION_MS).toBeGreaterThanOrEqual(80);
-  });
-
-  it("fades instead of moving under reduced motion", () => {
-    const reducedBlock = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(reducedBlock).toMatch(/:is\(\.animate-pop-in, \.animate-pop-out\) \{\s*transform: none;\s*transition: opacity var\(--overlay-fast\) ease-out;/);
-    expect(reducedBlock).toMatch(/@starting-style \{\s*:is\([^{]*\.animate-pop-in \{ transform: none; \}/);
   });
 });

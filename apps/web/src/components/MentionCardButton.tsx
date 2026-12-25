@@ -1,11 +1,9 @@
 import { AtSign } from "../icons";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { mentionInComposer } from "@/lib/mention-refs";
 import type { MessageRef } from "../../../../packages/shared/references";
 
-/** A card's @: puts the card's tag in the composer of the chat it sits in, so the next message points at it. */
-export function MentionCardButton({ threadId, value, className }: { threadId: string; value: MessageRef; className: string }) {
+export function MentionCardButton({ threadId, value }: { threadId: string; value: MessageRef }) {
   const label = t("composer.mention.cardAction", { title: value.label });
   return (
     <button
@@ -14,7 +12,7 @@ export function MentionCardButton({ threadId, value, className }: { threadId: st
       aria-label={label}
       title={label}
       onClick={() => mentionInComposer(threadId, value)}
-      className={cn("tako-press absolute top-3.5 inline-flex size-8 items-center justify-center rounded-full text-ink/[0.66] transition-[background-color,color] duration-(--tako-duration-normal) ease-(--tako-ease-out) hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", className)}
+      className="tako-press absolute end-12 top-3.5 inline-flex size-8 items-center justify-center rounded-full text-ink/[0.66] transition-[background-color,color] duration-(--tako-duration-normal) ease-(--tako-ease-out) hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
     >
       <AtSign size={14} aria-hidden="true" />
     </button>

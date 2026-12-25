@@ -88,7 +88,7 @@ describe("independent bot task state", () => {
     const before = JSON.stringify(bot);
     const save = vi.spyOn(store as unknown as { saveBots(): void }, "saveBots").mockImplementation(() => { throw new Error("fixture disk full"); });
     try {
-      expect(() => store.setAllThreadApprovalMode(bot.id, "full")).toThrow("fixture disk full");
+      expect(() => store.setAllThreadApprovalMode(bot.id, "full")).toThrow("Couldn't save the threads' permissions");
       expect(JSON.stringify(bot)).toBe(before);
       const restarted = new Store(selection);
       expect(restarted.tasks(bot.id).every(task => approvalModeFor(restarted.projectBotForTask(bot.id, task.threadId)!) === "ask")).toBe(true);

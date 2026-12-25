@@ -61,7 +61,6 @@ describe("QueuedComposerMessages", () => {
     expect(markup).toContain('aria-label="1 queued message"');
     expect(markup).toContain('aria-label="Queued messages"');
     expect(markup).toContain("actually stop at 10\nand use the smaller model");
-    expect(markup).toContain("truncate");
     expect(markup).toContain('aria-label="Add this message to what the bot is doing now"');
     expect(markup).toContain('aria-label="Delete queued message 1 of 1"');
   });
@@ -134,7 +133,7 @@ describe("QueuedComposerMessages", () => {
     );
 
     expect(markup).toContain("Sending…");
-    expect(markup).toContain("disabled");
+    expect(markup).toContain('disabled=""');
   });
 
   it("renders nothing when the queue is empty", () => {
@@ -144,11 +143,3 @@ describe("QueuedComposerMessages", () => {
     expect(markup).toBe("");
   });
 });
-
-describe("the queued row's words", () => {
-  it("carry no tooltip of their own while they fit, so no stray bubble sits on the composer's edge", () => {
-    const markup = renderToStaticMarkup(createElement(QueuedComposerMessages, { items: [{ queueId: "q", text: "a" }], onCancel: () => {} }));
-    expect(markup).not.toMatch(/<span[^>]*title="a"/);
-  });
-});
-

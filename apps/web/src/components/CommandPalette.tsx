@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { api, openBot, useStore, visibleMessages, type Action, type AppSettingsSection, type Bot } from "@/state/store";
+import { api, openBot, useStore, visibleMessages, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
 import { landOnSearchHit } from "@/lib/focus-message";
@@ -16,23 +16,14 @@ import { Icon, type IconName } from "./Icon";
 import { LazyMenuAvatar } from "./LazyMenuAvatar";
 import { botMatches, botPreview } from "./sidebar-preview";
 import { openBotSettingsPage } from "./bot-panel/panel-link";
-import { openServerMenu } from "./DesktopWorkspaceSwitcher";
 import { friendlyError } from "@/lib/plain-error";
-import { desktopMotion } from "@/lib/desktop-motion";
 import { usePaletteExits } from "./palette-exits";
-import { pacedMs } from "@/lib/motion-speed";
 import { openSettings } from "@/lib/open-settings";
 import { localizedTaskTitle } from "@/lib/task-title";
 import { botPageCommands, settingsCommands } from "./palette-commands";
 
-const FORMER_PLACE_WORD = "workspace";
-
-/** A row's 49px and the 2px gap under it. */
-const ROW_STEP = 51;
-
 const DRAWN_PREVIEW_LETTERS = 500;
 
-/** What a row does once picked: what it opens, or what it changes. */
 type Command = { id: string; name: string; detail?: string; also?: string; icon: IconName; run: () => void };
 
 type PaletteEntry =
@@ -73,14 +64,12 @@ function ranked<T>(items: readonly T[], name: (item: T) => string, query: string
     .map((entry) => entry.item);
 }
 
-/** The query's letters where they run together in the name, in the weight Grok Bot marks them with. */
 function Marked({ text, query }: { text: string; query: string }) {
   const at = query ? text.toLowerCase().indexOf(query) : -1;
   if (at < 0) return <>{text}</>;
   return <>{text.slice(0, at)}<span className="font-semibold">{text.slice(at, at + query.length)}</span>{text.slice(at + query.length)}</>;
 }
 
-/** The conversation a message result is in, unless the message is the one that titled it and already says it. */
 function conversationOf(hit: SearchHit): string {
   const title = hit.task?.replace(/…$/, "").trim() ?? "";
   return title && !hit.snippet.replace(/^…/, "").startsWith(title) ? localizedTaskTitle(hit.task ?? "") : "";
@@ -131,7 +120,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     onOpenChange?.(open);
   }, [onOpenChange, open]);
 
-  // Tab keeps to the search field, as Grok Bot's does: the page behind is out of reach while it is up.
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -173,19 +161,17 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   }, [cursor, messageHits]);
 
   if (!open) return null;
-  const { glideMs, rowsMs } = desktopMotion().palette;
 
-  const settings = (section: AppSettingsSection): Action => ({ type: "toggleAppSettings", open: true, section });
   const currentBot = state.bots.find((entry) => entry.id === state.selectedId);
   const places = window.takoDesktop?.workspaces;
   const appearance = t("palette.inSettings", { pane: t("settings.section.appearance") });
   const commands: Command[] = [
     { id: "new-bot", name: t("sidebar.grok.newBot"), icon: "plus", run: () => openCreateBot() },
-    ...(places ? [{ id: "switch-place", name: t("palette.switchPlace"), detail: t("palette.switchPlace.detail"), also: `${t("palette.also.switchPlace")} ${FORMER_PLACE_WORD}`, icon: "chevrons-up-down" as const, run: () => void openServerMenu(places).catch(() => {}) }] : []),
+    ...(places ? [{ id: "switch-place", name: t("palette.switchPlace"), detail: t("palette.switchPlace.detail"), also: t("palette.also.switchPlace"), icon: "chevrons-up-down" as const, run: () => void places.menu().catch(() => {}) }] : []),
     { id: "shortcuts", name: t("sidebar.menu.shortcuts"), detail: t("settings.w6.group.help"), also: t("palette.also.shortcuts"), icon: "keyboard", run: () => dispatch({ type: "toggleShortcuts", open: true }) },
     ...settingsCommands().map(({ target, ...command }): Command => ({ ...command, run: () => dispatch(openSettings(target)) })),
     ...(currentBot ? [{ id: "bot-settings", name: t("sidebar.grok.botSettings"), detail: currentBot.name, icon: "settings-gear" as const, run: () => openBotSettingsPage(dispatch, currentBot.id) }] : []),
-    { id: "connect-apps", name: t("sidebar.connectApps"), detail: t("settings.hint.appsPage"), also: t("palette.also.connectApps"), icon: "storefront", run: () => dispatch(settings("apps")) },
+    { id: "connect-apps", name: t("sidebar.connectApps"), detail: t("settings.hint.appsPage"), also: t("palette.also.connectApps"), icon: "storefront", run: () => dispatch(openSettings("apps")) },
     { id: "theme-system", name: t("palette.theme", { theme: t("settings.language.system") }), detail: appearance, also: t("palette.also.theme"), icon: "display", run: () => applySkinChoice("system") },
     { id: "theme-dark", name: t("palette.theme", { theme: t("settings.theme.dark") }), detail: appearance, also: t("palette.also.theme"), icon: "moon", run: () => applySkinChoice(THEME_SKINS.dark) },
     { id: "theme-light", name: t("palette.theme", { theme: t("settings.theme.light") }), detail: appearance, also: t("palette.also.theme"), icon: "sun", run: () => applySkinChoice(THEME_SKINS.light) },
@@ -232,7 +218,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (imeComposing(e.nativeEvent)) { e.stopPropagation(); return; }
-    // ⌘1 to ⌘9 open that bot from here too (the app's own shortcut); search steps aside for it.
     if ((e.metaKey || e.ctrlKey) && /^[1-9]$/.test(e.key)) { setOpen(false); return; }
     if (e.key === "Escape") {
       e.preventDefault();
@@ -266,7 +251,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
       onMouseMove={() => setCursor(index)}
       className={cn(
         "m-0 flex h-[49px] w-full shrink-0 cursor-pointer appearance-none items-center gap-2.5 rounded-[10px] border-0 py-1.5 pl-2 pr-2.5 text-left text-[13px] leading-[18px] tracking-[0.195px] text-ink outline-none",
-        index === selected && !glideMs ? "bg-ink/8" : "bg-transparent",
+        index === selected ? "bg-ink/8" : "bg-transparent",
       )}
       data-palette-row={key}
     >
@@ -291,7 +276,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   return (
     <div ref={exits.wrap} className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
       <div aria-hidden className="palette-scrim absolute inset-0 bg-scrim" onMouseDown={() => setOpen(false)} />
-      {/* opened often, so it opens and closes raw, as grok's does */}
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
       <div
         data-raw-dialog=""
@@ -332,7 +316,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
             aria-label={t("palette.results")}
             className="scroll-fade-list min-h-0 flex-1 overflow-y-auto"
           >
-            <div ref={exits.list} className={cn("flex flex-col gap-0.5 p-2", (glideMs > 0 || rowsMs > 0) && "relative isolate")}>
+            <div ref={exits.list} className="flex flex-col gap-0.5 p-2">
               {entries.map((entry, index) => {
                 if (entry.kind === "bot") {
                   const { bot } = entry;
@@ -363,8 +347,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                 const { command } = entry;
                 return row(`cmd:${command.id}`, index, entry, tile(command.icon), command.name, command.detail, t("palette.kind.action"));
               })}
-              {glideMs > 0 && <span aria-hidden data-palette-glide="" className="pointer-events-none absolute inset-x-2 top-2 -z-10 h-[49px] rounded-[10px] bg-ink/8"
-                style={{ transform: `translateY(${selected * ROW_STEP}px)`, transition: `transform ${pacedMs(glideMs)}ms var(--motion-ease-out, ease-out)` }} />}
             </div>
           </div>
         )}

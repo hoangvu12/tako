@@ -1,11 +1,9 @@
-import type { CSSProperties } from "react";
 import {
   AlarmClock,
   AppWindow,
   Archive,
   ArrowDown,
   ArrowLeft,
-  ArrowLeftRight,
   ArrowUp,
   ArrowUpRight,
   AudioLines,
@@ -15,7 +13,6 @@ import {
   Bot,
   Box,
   Brain,
-  Building2,
   Camera,
   ChartColumn,
   Check,
@@ -25,7 +22,6 @@ import {
   ChevronsUpDown,
   CircleAlert,
   CircleCheck,
-  CircleHelp,
   Clock,
   Cloud,
   CloudDownload,
@@ -63,7 +59,6 @@ import {
   Link,
   ListChecks,
   Lock,
-  LogOut,
   Mail,
   Maximize2,
   MessagesSquare,
@@ -103,7 +98,6 @@ import {
   Trash2,
   Undo2,
   User,
-  UserPlus,
   Users,
   Vault,
   Volume2,
@@ -117,11 +111,9 @@ import {
 import { cn } from "../lib/cn";
 import "../styles/icon.css";
 
-/** The app's named icons. Names stay stable so callers and stored ids never change. */
 export const ICONS = {
   "alarm-clock": AlarmClock,
   archive: Archive,
-  "arrow-bracket-from-left": LogOut,
   "arrow-bracket-from-up": Share,
   "arrow-bracket-to-down": Download,
   "arrow-down": ArrowDown,
@@ -133,14 +125,12 @@ export const ICONS = {
   "arrows-contract-simple": Minimize2,
   "arrows-expand": Expand,
   "arrows-expand-simple": Maximize2,
-  "arrows-left-right": ArrowLeftRight,
   bell: Bell,
   "bell-dot": BellDot,
   book: BookOpen,
   box: Box,
   brain: Brain,
   browser: AppWindow,
-  building: Building2,
   camera: Camera,
   "chart-bars": ChartColumn,
   "chat-bubbles": MessagesSquare,
@@ -208,13 +198,11 @@ export const ICONS = {
   "pencil-square": SquarePen,
   people: Users,
   person: User,
-  "person-add": UserPlus,
   pin: Pin,
   "pin-slash": PinOff,
   play: Play,
   plug: Plug,
   plus: Plus,
-  "question-circle": CircleHelp,
   refresh: RefreshCw,
   robot: Bot,
   search: Search,
@@ -239,36 +227,28 @@ export const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-export const ICON_SIZE = { xs: 10, sm: 12, base: 14, lg: 16, xl: 20, "2xl": 24 } as const;
-
 type Props = {
   name: IconName;
-  size?: number | keyof typeof ICON_SIZE;
+  size?: number;
   variant?: "outline" | "filled";
   className?: string;
-  style?: CSSProperties;
-  title?: string;
   "aria-label"?: string;
 };
 
-export function Icon({ name, size = 16, variant = "outline", className, style, title, "aria-label": label }: Props) {
+export function Icon({ name, size = 16, variant = "outline", className, "aria-label": label }: Props) {
   const Glyph = ICONS[name];
-  const px = typeof size === "number" ? size : ICON_SIZE[size];
   const fill = variant !== "filled" ? undefined : Glyph.hasSolid ? "solid" : "bold";
   return (
     <Glyph
       className={cn("ui-icon", className)}
       data-icon-name={name}
       data-icon-fill={fill}
-      size={px}
+      size={size}
       strokeWidth={fill === "bold" ? 2.25 : undefined}
       fill={fill === "solid" ? "currentColor" : undefined}
-      style={style}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-    >
-      {title ? <title>{title}</title> : null}
-    </Glyph>
+    />
   );
 }

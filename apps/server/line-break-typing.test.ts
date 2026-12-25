@@ -25,6 +25,11 @@ describe("agent_browser_type with line breaks", () => {
       { name: "agent_browser_press", arguments: { key: "Shift+Enter" }, line: 2 },
       { name: "agent_browser_type", arguments: { selector: "@e4", text: "there" }, line: 2 },
     ]);
+    expect(agentBrowserTypeInLines("agent_browser_type", { selector: "@e4", clear: true, text: "\nhello" })?.calls).toEqual([
+      { name: "agent_browser_type", arguments: { selector: "@e4", clear: true, text: "" }, line: 0 },
+      { name: "agent_browser_press", arguments: { key: "Shift+Enter" }, line: 1 },
+      { name: "agent_browser_type", arguments: { selector: "@e4", text: "hello" }, line: 1 },
+    ]);
     expect(agentBrowserTypeInLines("agent_browser_type", { selector: "@e4", text: "one line\n" })).toBeNull();
     expect(agentBrowserTypeInLines("agent_browser_fill", { selector: "@e4", text: "a\nb" })).toBeNull();
   });

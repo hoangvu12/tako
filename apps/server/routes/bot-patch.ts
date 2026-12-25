@@ -99,6 +99,9 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (body.pinned !== undefined && typeof body.pinned !== "boolean") {
         return json(res, 400, { error: "pinned must be true or false" });
       }
+      for (const key of ["hidden", "unread"] as const) {
+        if (body[key] !== undefined && typeof body[key] !== "boolean") return json(res, 400, { error: `${key} must be true or false` });
+      }
       const existingBot = store.bot(m[1]); const defaultBotRefused = defaultBotPatchRefusal(existingBot, body, store.bots);
       if (defaultBotRefused) return json(res, 400, { error: defaultBotRefused });
       const rawSelection = (body as Record<string, unknown>).modelSelection;
@@ -553,7 +556,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (existingBot?.computer === "local" && computerSpecified && requestedComputer !== "local") {
         await interruptAllDirectThreads(existingBot.id);
         const routine = routines!.activeBotRunForBot(existingBot.id);
-        if (routine) await routines!.cancelRun(routine.id);
+        if (routine) await routines!.cancelRun(routine.id, "Stopped because its bot moved to another computer");
       }
       const chiefMovedSections =
         Boolean(existingBot?.chiefOfStaff) &&

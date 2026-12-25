@@ -23,6 +23,7 @@ import {
   renewClaudeToken,
   type PlanFetchInit,
   type PlanHttpResponse,
+  type RenewalOutcome,
 } from "./plan-usage-renewal.ts";
 import {
   asRecord,
@@ -112,7 +113,7 @@ const PRODUCT_NAME: Record<PlanDriver, string> = {
 
 const rateLimitCooldowns = new Map<string, { until: number; streak: number }>();
 const lastGoodRows = new Map<string, PlanProviderRow>();
-const antigravityReadings = new Map<string, { at: number; row: PlanProviderRow | null }>();
+const antigravityReadings = new Map<string, { until: number; row: PlanProviderRow | null }>();
 let defaultAntigravityUsage: AntigravityUsageReader | null = null;
 const cursorPlanInfoCache = new Map<string, Record<string, unknown>>();
 const inFlightReports = new Map<string, Promise<PlanUsageReport>>();
@@ -261,6 +262,17 @@ function rowHasAnyWindow(row: PlanProviderRow): boolean {
   return row.fiveHour.available || row.weekly.available || row.extra.length > 0 || row.models.length > 0;
 }
 
+function withFreshWindows(known: PlanProviderRow, fresh: PlanProviderRow): PlanProviderRow {
+  return {
+    ...known,
+    plan: fresh.plan ?? known.plan,
+    fiveHour: fresh.fiveHour.available ? fresh.fiveHour : known.fiveHour,
+    weekly: fresh.weekly.available ? fresh.weekly : known.weekly,
+    extra: [...known.extra.filter((entry) => !fresh.extra.some(({ label }) => label === entry.label)), ...fresh.extra],
+    models: fresh.models.length ? fresh.models : known.models,
+  };
+}
+
 function pruneExpiredWindow(window: PlanWindow, now: number): PlanWindow {
   if (!window.available || !window.resetsAt) return window;
   const resetMs = Date.parse(window.resetsAt);
@@ -315,7 +327,7 @@ async function tryRenewCredential(
   credential: PlanCredential,
   turnedAway: boolean,
   deps: PlanUsageDeps,
-): Promise<{ status: "renewed"; token: string } | { status: "rejected" } | { status: "unchanged" }> {
+): Promise<RenewalOutcome> {
   const store = credential.store;
   const timeoutMs = deps.timeoutMs ?? PROVIDER_TIMEOUT_MS;
   if (!store || !credential.refreshToken) return { status: "unchanged" };
@@ -342,12 +354,10 @@ async function fetchProvider(
   // OpenCode's default fleet instance is the free Zen backup when no OpenCode Go subscription key is stored.
   if (account.driver === "opencode" && !credential.token && !credential.expired) return null;
 
-  const loginSeed = credential.refreshToken || credential.token;
+  const loginSeed = codexPerson(account, credential) || credential.refreshToken || credential.token;
   if (!loginSeed) return errorRow(account, signInAgain(account.driver));
 
-  const loginKey = createHash("sha256")
-    .update(`${account.driver}\0${credential.accountId ?? ""}\0${loginSeed}`)
-    .digest("hex");
+  const loginKey = signInKey(account, credential, loginSeed);
 
   let read = sameLogin.get(loginKey);
   if (!read) {
@@ -356,6 +366,22 @@ async function fetchProvider(
   }
   const result = await read;
   return result ? { ...result, id: account.id, name: account.name } : null;
+}
+
+/** A ChatGPT workspace's account id is the same for all its members, so the token's subject tells them apart. */
+function codexPerson(account: PlanAccount, credential: PlanCredential): string | null {
+  return account.driver === "codex" && credential.accountId ? jwtSubject(credential.token) : null;
+}
+
+function signInKey(account: PlanAccount, credential: PlanCredential, seed: string): string {
+  return createHash("sha256").update(`${account.driver}\0${credential.accountId ?? ""}\0${seed}`).digest("hex");
+}
+
+function move<T>(map: Map<string, T>, from: string, to: string): void {
+  const value = map.get(from);
+  if (value === undefined || from === to) return;
+  map.delete(from);
+  map.set(to, value);
 }
 
 async function fetchProviderForLogin(
@@ -372,11 +398,20 @@ async function fetchProviderForLogin(
   const cooldown = rateLimitCooldowns.get(loginKey);
   if (cooldown && cooldown.until > now) return cachedRowOr(errorRow(account, rateLimitedError(account.driver)));
 
+  const renewedAs = (refreshToken: string | undefined) => {
+    if (!refreshToken) return;
+    const next = signInKey(account, credential, refreshToken);
+    move(lastGoodRows, loginKey, next);
+    move(rateLimitCooldowns, loginKey, next);
+    loginKey = next;
+  };
+
   let token = credential.token;
   if ((credential.expired || !token) && credential.refreshToken && credential.store) {
     const renewed = await tryRenewCredential(credential, false, deps);
     if (renewed.status === "renewed") {
       token = renewed.token;
+      renewedAs(renewed.refreshToken);
     } else if (renewed.status === "rejected") {
       lastGoodRows.delete(loginKey);
       rateLimitCooldowns.delete(loginKey);
@@ -397,6 +432,7 @@ async function fetchProviderForLogin(
   if (outcome.kind === "auth" && credential.refreshToken && credential.store) {
     const renewed = await tryRenewCredential({ ...credential, token }, true, deps);
     if (renewed.status === "renewed" && renewed.token !== token) {
+      renewedAs(renewed.refreshToken);
       outcome = await fetchSignedIn(account, { ...credential, token: renewed.token }, now, deps);
     }
   }
@@ -411,11 +447,13 @@ async function fetchProviderForLogin(
     lastGoodRows.delete(loginKey);
     return outcome.row;
   }
-  if (outcome.kind === "rate_limit") {
-    recordRateLimit(loginKey, outcome.retryAfterMs ?? null, now);
-    return cachedRowOr(outcome.row);
+  if (outcome.kind === "rate_limit" || outcome.kind === "transient") {
+    if (outcome.kind === "rate_limit") recordRateLimit(loginKey, outcome.retryAfterMs ?? null, now);
+    const cached = cachedRowOr(outcome.row);
+    const row = outcome.row.ok ? withFreshWindows(cached, outcome.row) : cached;
+    if (row.ok) lastGoodRows.set(loginKey, row);
+    return row;
   }
-  if (outcome.kind === "transient") return cachedRowOr(outcome.row);
   return outcome.row;
 }
 
@@ -554,13 +592,16 @@ async function fetchGrok(
   if (authRejected(credits.status) || (authRejected(billing.status) && !credits.ok)) {
     return { kind: "auth", row: errorRow(account, signInAgain("grok")) };
   }
-  if (credits.status === 429 && !billing.ok) {
-    return { kind: "rate_limit", retryAfterMs: credits.retryAfterMs, row: errorRow(account, rateLimitedError("grok")) };
+  const limited = credits.status === 429;
+  if (limited || credits.status === 0 || credits.status >= 500) {
+    const row = billing.ok ? okRow(account, parseGrokUsage(null, billing.body, settings.ok ? settings.body : undefined))
+      : errorRow(account, limited ? rateLimitedError("grok") : couldNotReach("grok"));
+    return { kind: limited ? "rate_limit" : "transient", retryAfterMs: credits.retryAfterMs, row };
   }
   const creditsBody = credits.ok ? credits.body : null;
   const billingBody = billing.ok && !authRejected(billing.status) ? billing.body : null;
   if (creditsBody === null && billingBody === null) {
-    const transient = credits.status === 0 || credits.status >= 500 || billing.status === 0 || billing.status >= 500;
+    const transient = billing.status === 0 || billing.status >= 500;
     return { kind: transient ? "transient" : "other", row: errorRow(account, transient ? couldNotReach("grok") : unexpectedUsage("grok")) };
   }
   const windows = parseGrokUsage(creditsBody, billingBody ?? undefined, settings.ok ? settings.body : undefined);
@@ -569,9 +610,9 @@ async function fetchGrok(
 
 /** No sign-in token passes through Tako: the CLI reads and renews the profile's own sign-in. */
 async function fetchAntigravity(account: PlanAccount, now: number, deps: PlanUsageDeps): Promise<PlanProviderRow | null> {
-  const loginKey = createHash("sha256").update(`antigravity\0${account.id}`).digest("hex");
+  const loginKey = createHash("sha256").update(`antigravity\0${planUsageCacheKey([account])}`).digest("hex");
   const recent = antigravityReadings.get(loginKey);
-  if (!deps.refresh && recent && now - recent.at < ANTIGRAVITY_USAGE_CACHE_MS) {
+  if (!deps.refresh && recent && now < recent.until) {
     return recent.row ? { ...recent.row, id: account.id, name: account.name } : null;
   }
   const cachedRowOr = (fallback: PlanProviderRow): PlanProviderRow => {
@@ -583,17 +624,19 @@ async function fetchAntigravity(account: PlanAccount, now: number, deps: PlanUsa
 
   const reader = deps.antigravityUsage ?? (defaultAntigravityUsage ??= createAntigravityUsageReader());
   const read = await reader(account);
-  let row: PlanProviderRow | null;
+  let row: PlanProviderRow | null, holdMs = RATE_LIMIT_DEFAULT_MS;
   if (read.kind === "ok") {
     const windows = parseAntigravityCliUsage(read.body);
     if (windows) {
       row = okRow(account, windows);
+      holdMs = ANTIGRAVITY_USAGE_CACHE_MS;
       rateLimitCooldowns.delete(loginKey);
       lastGoodRows.set(loginKey, row);
     } else {
       row = cachedRowOr(errorRow(account, unexpectedUsage("antigravity")));
     }
   } else if (read.kind === "signed-out" || read.kind === "unsupported") {
+    holdMs = ANTIGRAVITY_USAGE_CACHE_MS;
     rateLimitCooldowns.delete(loginKey);
     lastGoodRows.delete(loginKey);
     row = read.kind === "signed-out" ? errorRow(account, signInAgain("antigravity")) : null;
@@ -603,7 +646,7 @@ async function fetchAntigravity(account: PlanAccount, now: number, deps: PlanUsa
   } else {
     row = cachedRowOr(errorRow(account, couldNotReach("antigravity")));
   }
-  antigravityReadings.set(loginKey, { at: now, row });
+  antigravityReadings.set(loginKey, { until: now + holdMs, row });
   return row;
 }
 

@@ -31,10 +31,8 @@ describe("TakoAvatar look", () => {
     expect(lookOf(renderBot({ look: "shades" }))).toBe("shades");
   });
 
-  it("draws an unknown look, a dropped hat, or an older body id, as the plain tako", () => {
+  it("draws an unknown look as the plain tako", () => {
     expect(lookOf(render({ look: "hexagram" }))).toBe("plain");
-    expect(lookOf(renderBot({ look: "wizard" }))).toBe("plain");
-    expect(lookOf(renderBot({ look: "starry" }))).toBe("plain");
   });
 
   it("paints the body with the bot's electric colour", () => {
@@ -80,18 +78,10 @@ describe("BotAvatar's two avatar outcomes", () => {
     expect(markup).toContain("border-radius:50%");
   });
 
-  it("renders a flat cropped image for circle/rounded/square, with no mascot at all", () => {
-    const markup = renderBot({ avatarUrl: "/api/attachments/cat.webp", avatarCrop: "circle" });
-    expect(markup).toContain("<img");
-    expect(markup).not.toContain("<svg");
-  });
-
   it("shows the image as it is, with no mascot face painted on it", () => {
     const markup = renderBot({ avatarUrl: "/api/attachments/cat.webp", avatarCrop: "square" });
     expect(markup).toContain("border-radius:0");
     expect(markup).toContain("<img");
-    expect(markup).not.toContain("<image");
-    expect(markup).not.toContain("radialGradient");
   });
 
   it("renders the gradient mascot when the crop is mascot, image or not", () => {

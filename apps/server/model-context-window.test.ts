@@ -33,6 +33,7 @@ describe("model context window fallback", () => {
     expect(modelContextWindow("global.anthropic.claude-fable-5-2")).toBe(1_000_000);
     expect(modelContextWindow("claude-fable-5-20")).toBe(200_000);
     expect(modelContextWindow("gpt-5.6-sol")).toBe(272_000);
+    expect(modelContextWindow("gpt-6.1-sol")).toBe(272_000);
     expect(modelContextWindow("gpt-4.1-mini")).toBe(1_000_000);
     expect(modelContextWindow("gemini-2.5-pro")).toBe(1_000_000);
     expect(modelContextWindow("grok-4.7")).toBe(500_000);

@@ -19,7 +19,7 @@ it("stops the threads a request opened on itself when the person stops the chat 
   try {
     const { bot } = await cli("new-bot", "--name", "Sweeper");
     await cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Sort out my invoices");
-    await expect.poll(async () => (await tasks(bot.id)).some((task) => task.title === "Invoice sweep" && task.background), { timeout: 30_000 }).toBe(true);
+    await expect.poll(async () => (await tasks(bot.id)).some((task) => task.title === "Invoice sweep" && task.background && task.busy), { timeout: 30_000 }).toBe(true);
 
     await cli("interrupt", "--bot", bot.id, "--task", bot.activeTaskId);
     expect((await cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30")).status).toBe("settled");
