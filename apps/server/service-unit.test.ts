@@ -36,6 +36,12 @@ describe("service units", () => {
     expect(systemdUnit({ ...spec, dataDir: "/home/milo/My Data", serveArgs: ["--data-dir", "/home/milo/My Data"] })).toContain('ExecStart=/usr/bin/node /usr/lib/node_modules/tako/cli.js serve --data-dir "/home/milo/My Data"');
   });
 
+  it("gives the service its whole home and data folder when their path has a space", () => {
+    const unit = systemdUnit({ ...spec, home: "/home/my milo", dataDir: "/home/my milo/.tako" });
+    expect(unit).toContain('Environment="HOME=/home/my milo"\n');
+    expect(unit).toContain('Environment="TAKO_DATA_DIR=/home/my milo/.tako"\n');
+  });
+
   it("renders a launchd agent that keeps the server alive and logs under the data dir", () => {
     const plist = launchdPlist({ ...spec, home: "/Users/milo", dataDir: "/Users/milo/.tako" });
     expect(plist).toContain("<string>io.github.hoangvu12.tako.serve</string>");
