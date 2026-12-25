@@ -11,6 +11,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type { ProviderAuthenticationStart, ProviderAuthenticationStatus } from "../contracts.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
+import { claudeCredentialsFile, claudeRenewalDue, readClaudeStoredLogin } from "./claude-stored-login.ts";
 import { canonicalPath } from "./device-auth.ts";
 import { browserRecorder, checkLoopbackCallback, forwardLoopbackCallback, isLoopbackCallback, loopbackOf, type Loopback } from "./loopback-callback.ts";
 
@@ -307,6 +308,7 @@ export class ClaudeLoginController {
   }
 
   private authStatus(env: NodeJS.ProcessEnv): Promise<"in" | "out" | "unknown"> {
+    if (claudeRenewalDue(readClaudeStoredLogin(claudeCredentialsFile(env)))) return Promise.resolve("in");
     return new Promise((resolveStatus) => {
       let child: ReturnType<typeof spawnCli>;
       try {
