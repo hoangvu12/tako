@@ -560,7 +560,7 @@ export function KeyRow({
             disabled={busy !== null && !dialog} onClick={openDialog} aria-label={`${action}: ${name}`}><KeyActionLabel>{action}</KeyActionLabel></button>
         </>}
       >
-        {!pointer && <KeptVersions of="key" entry={entry.id} />}
+        {!pointer && <KeptVersions of="key" entry={entry.id} insideRow />}
         {rowMessages && <div className="flex flex-col gap-1.5 ps-[calc(24px+var(--row-gap,8px))] pt-1">{rowMessages}</div>}
         <AnimatePresence>{dialog && (
           <FormDialog key="key"

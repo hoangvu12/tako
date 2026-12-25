@@ -189,8 +189,8 @@ export function keySection(entry: KeyEntry) {
 export function savedState(entry: KeyEntry, config: ConfigStatus | null | undefined): SavedState {
   if (!config) return { configured: false };
   if (entry.uses) return savedState(keyEntry(entry.uses), config);
-  if (config.apiKeys?.onHome.includes(entry.id)) return { configured: true };
-  return entry.target?.saved(config) ?? entry.status?.(config) ?? { configured: false };
+  const saved = entry.target?.saved(config) ?? entry.status?.(config) ?? { configured: false };
+  return saved.configured ? saved : { configured: config.apiKeys?.onHome.includes(entry.id) ?? false };
 }
 
 export function keyMatches(entry: KeyEntry, query: string): boolean {
