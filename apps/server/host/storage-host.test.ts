@@ -35,6 +35,7 @@ describe("the storage routes", () => {
     expect(report.body.cleanableBytes).toBeGreaterThanOrEqual(256 * 1024);
     expect(typeof report.body.almostFull).toBe("boolean");
 
+    host.onPressure();
     const cleaned = await call(host.routes, "POST", "/api/storage/clean") as { status: number; body: StorageCleanResult };
     expect(cleaned.status).toBe(200);
     expect(cleanComputers).toHaveBeenCalledTimes(1);

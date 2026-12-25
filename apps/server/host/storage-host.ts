@@ -29,7 +29,6 @@ export function createStorageHost(deps: StorageHostDeps) {
   function clean(reason: "pressure" | "almostFull" | "person"): Promise<Cleaned> {
     running ??= (async () => {
       const result = await cleanRegenerable(deps.plan);
-      if (reason === "person") await deps.cleanComputers();
       cleanedAt = now(); cached = null;
       if (result.freedBytes > 0 || reason !== "almostFull") {
         const kinds = result.kinds.map((k) => `${k.kind} ${Math.round(k.bytes / MIB)} MiB`).join(", ") || "nothing to clear";
@@ -66,6 +65,7 @@ export function createStorageHost(deps: StorageHostDeps) {
     if (path === "/api/storage" && method === "GET") { json(res, 200, await report()); return; }
     if (path === "/api/storage/clean" && method === "POST") {
       const cleaned = await clean("person");
+      await deps.cleanComputers();
       json(res, 200, { freedBytes: cleaned.freedBytes, storage: await report() });
       return;
     }
