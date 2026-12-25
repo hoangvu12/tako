@@ -9,7 +9,7 @@ const MAX_LINES = {
   "apps/server/index.ts": 12330,
   "apps/desktop/main.mjs": 2452,
   "apps/web/src/state/store.tsx": 3023,
-  "apps/server/drivers/codex.ts": 1804,
+  "apps/server/drivers/codex.ts": 1796,
   "apps/server/vps-computer.ts": 1416,
   "scripts/mcp-server.ts": 1161,
   "apps/server/container-computer.ts": 1224,

@@ -18,7 +18,7 @@ import { codexConfigChoices, codexConfigMcp, mountedMcpServerName } from "./code
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
 import { secretRunEnv } from "../secret-run-command.ts";
 import { engineReadScope } from "./engine-read-scope.ts";
-import { assertProfileApplied, namedApprovalParams, type CodexApprovalParams } from "./codex-read-profile.ts";
+import { assertProfileApplied, namedApprovalParams, withResolvedSandbox, type CodexApprovalParams } from "./codex-read-profile.ts";
 import { laterStartup, openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
 import { initializeCodexAppServer, noteCodexTurnFailure, reportCodexTurn } from "./codex-launch-report.ts";
 import { ChatGptPlanAuthController } from "./chatgpt-plan-auth.ts";
@@ -175,20 +175,6 @@ function extendShellExclusions(policy: Record<string, unknown>, patterns: readon
     ...Object.entries(table).filter(([pattern]) => !ours.has(pattern.toLowerCase())),
     ...patterns.map(pattern => [pattern, "exclude"]),
   ]) };
-}
-
-
-function withResolvedSandbox(params: CodexApprovalParams, session: unknown): CodexApprovalParams {
-  const requested = plainRecord(params.turn.sandboxPolicy);
-  if (!requested) return params;
-  const sandbox = plainRecord(plainRecord(session)?.sandbox);
-  if (!sandbox || typeof sandbox.type !== "string") {
-    throw new Error("Codex did not return its resolved sandbox policy. Update Codex, then retry; the turn was not started because its permissions could not be verified.");
-  }
-  if (sandbox.type !== requested.type) {
-    throw new Error("Codex did not apply the requested sandbox mode; cannot safely start the turn.");
-  }
-  return { ...params, turn: { ...params.turn, sandboxPolicy: sandbox } };
 }
 
 function legacyCustomApprovalParams(config: Record<string, unknown>): CodexApprovalParams {
