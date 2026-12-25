@@ -10,13 +10,15 @@ import { openSse, type SseRecorder } from "./testing/sse.ts";
 
 const POLL = { timeout: 30_000, interval: 100 };
 
-function heldBy({ frames }: SseRecorder, botId: string, start?: WireBot): WireBot | undefined {
+const withoutPage = ({ messages: _messages, hasMore: _hasMore, activeLeafId: _activeLeafId, ...bot }: any): WireBot => bot;
+
+function heldBy({ frames }: SseRecorder, start: WireBot): WireBot {
   let bot = start;
   for (const frame of frames) {
-    if (frame.bot?.id !== botId) continue;
-    const { messages: _messages, hasMore: _hasMore, activeLeafId: _activeLeafId, ...sent } = frame.bot;
+    if (frame.bot?.id !== start.id) continue;
+    const sent = withoutPage(frame.bot);
     if (frame.kind === "bot") bot = sent;
-    if (frame.kind === "bot.threads") bot = { ...sent, tasks: withChangedThreads(bot?.tasks, sent.tasks, frame.threadIds) };
+    if (frame.kind === "bot.threads") bot = { ...sent, tasks: withChangedThreads(bot.tasks, sent.tasks!, frame.threadIds) };
   }
   return bot;
 }
@@ -40,9 +42,10 @@ it("keeps a page that takes changed threads level with one that takes whole bots
     writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({ [bot.id]: { script: [{ key: "report", match: ["Write the report."], gateFile: gate, reply: "Report written." }] } }));
     const whole = await open("screens=off"), changed = await open("threads=changed");
     streams.push(whole, changed);
+    const start = withoutPage((await api("GET", "bots?messages=0")).bots.find((one: WireBot) => one.id === bot.id));
     const level = async (what: (held: WireBot) => boolean) => {
-      await vi.waitFor(() => expect(what(heldBy(whole, bot.id)!)).toBe(true), POLL);
-      await vi.waitFor(() => expect(heldBy(changed, bot.id)).toEqual(heldBy(whole, bot.id)), POLL);
+      await vi.waitFor(() => expect(what(heldBy(whole, start))).toBe(true), POLL);
+      await vi.waitFor(() => expect(heldBy(changed, start)).toEqual(heldBy(whole, start)), POLL);
     };
     const thread = (held: WireBot, threadId: string) => held.tasks!.find((task) => task.threadId === threadId);
 
@@ -50,17 +53,17 @@ it("keeps a page that takes changed threads level with one that takes whole bots
     await api("PATCH", `bots/${bot.id}/tasks/${threadIds[1]}`, { title: "Renamed" });
     await level((held) => thread(held, threadIds[1]!)?.title === "Renamed");
 
-    const beforeCut = heldBy(changed, bot.id)!;
+    const beforeCut = heldBy(changed, start);
     const cut = await open("threads=changed");
     const { cursor } = await cut.until((frame) => frame.kind === "hello");
     cut.close();
 
-    await api("POST", `bots/${bot.id}/messages`, { threadId: threadIds[2], text: "Write the report." });
-    await level((held) => thread(held, threadIds[2]!)?.busy === true);
+    await api("POST", `bots/${bot.id}/messages`, { threadId: threadIds[3], text: "Write the report." });
+    await level((held) => thread(held, threadIds[3]!)?.busy === true);
     writeFileSync(gate, "");
-    await level((held) => thread(held, threadIds[2]!)?.busy === false && thread(held, threadIds[2]!)?.unread === true);
-    await api("DELETE", `bots/${bot.id}/tasks/${threadIds[3]}`);
-    await level((held) => !thread(held, threadIds[3]!));
+    await level((held) => thread(held, threadIds[3]!)?.busy === false && thread(held, threadIds[3]!)?.unread === true);
+    await api("DELETE", `bots/${bot.id}/tasks/${threadIds[2]}`);
+    await level((held) => !thread(held, threadIds[2]!));
 
     expect(kindsFor(changed, bot.id)).toEqual(new Set(["bot", "bot.threads"]));
     expect(kindsFor(whole, bot.id)).toEqual(new Set(["bot"]));
@@ -68,7 +71,7 @@ it("keeps a page that takes changed threads level with one that takes whole bots
     const back = await open(`threads=changed&since=${encodeURIComponent(cursor)}`);
     streams.push(back);
     expect(await back.until((frame) => frame.kind === "hello")).toMatchObject({ resumed: true });
-    await vi.waitFor(() => expect(heldBy(back, bot.id, beforeCut)).toEqual(heldBy(whole, bot.id)), POLL);
+    await vi.waitFor(() => expect(heldBy(back, beforeCut)).toEqual(heldBy(whole, start)), POLL);
   } finally {
     for (const stream of streams) stream.close();
     await fixture.close();
@@ -89,7 +92,10 @@ it("shows a thread that runs on another device and a change made at home in the 
     await vi.waitFor(async () => expect((await s.api(serverA, "GET", "bots?messages=0")).body.bots.map((one: WireBot) => one.id)).toContain(bot.id), POLL);
     const [whole, changed, there] = await Promise.all([openSse(`${desktopD.url}/api/events`), openSse(`${desktopD.url}/api/events?threads=changed`), openSse(`${serverA.url}/api/events?threads=changed`)]);
     streams.push(whole, changed, there);
-    const hosted = (stream: SseRecorder) => heldBy(stream, bot.id)?.tasks?.find((task) => task.hostedOn === serverA.id);
+    const listed = async (server: typeof desktopD) => withoutPage((await s.api(server, "GET", "bots?messages=0")).body.bots.find((one: WireBot) => one.id === bot.id));
+    const here = await listed(desktopD), starts = new Map([[whole, here], [changed, here], [there, await listed(serverA)]]);
+    const shownIn = (stream: SseRecorder) => heldBy(stream, starts.get(stream)!);
+    const hosted = (stream: SseRecorder) => shownIn(stream).tasks?.find((task) => task.hostedOn === serverA.id);
 
     await s.say(bot, "Count them elsewhere.");
     await vi.waitFor(() => expect(hosted(changed)).toMatchObject({ title: "Count files", busy: true }), POLL);
@@ -100,9 +106,9 @@ it("shows a thread that runs on another device and a change made at home in the 
     const [second] = (await s.tasks(bot)).filter((task) => task.title === "Second");
     expect((await s.api(desktopD, "PATCH", `bots/${bot.id}/tasks/${second!.threadId}`, { title: "Renamed at home" })).status).toBe(200);
     for (const stream of streams) {
-      await vi.waitFor(() => expect(heldBy(stream, bot.id)?.tasks?.map((task) => task.title)).toEqual(expect.arrayContaining(["Renamed at home", "Third", "Count files"])), POLL);
+      await vi.waitFor(() => expect(shownIn(stream).tasks?.map((task) => task.title)).toEqual(expect.arrayContaining(["Renamed at home", "Third", "Count files"])), POLL);
     }
-    await vi.waitFor(() => expect(heldBy(changed, bot.id)).toEqual(heldBy(whole, bot.id)), POLL);
+    await vi.waitFor(() => expect(shownIn(changed)).toEqual(shownIn(whole)), POLL);
     expect(kindsFor(changed, bot.id)).toContain("bot.threads");
     expect(kindsFor(there, bot.id)).toEqual(new Set(["bot"]));
   } finally {
