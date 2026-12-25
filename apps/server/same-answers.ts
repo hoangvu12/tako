@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 export const SAME_ANSWER_AT = 3;
 const POLLING = /(?:^|[_\s:./-])(?:wait|waits|wait_until|status|poll|set_status|send_message|checklist|react|assignment_status|list_threads|sleep|screenshot|snapshot)(?:$|[_\s:./-])/i;
 const LOOKUP = /^mcp__|__|^use_tool$|^[A-Z][A-Z0-9]*_[A-Z0-9_]+$|^(?:web_search_many|x_search|research_call|research_search|session_search|read_pages|extract)$/;
-const HANDS_ON = /browser|computer|scroll|click|type|key|navigate|mouse|drag|screen/i;
+const HANDS_ON = /browser|computer|scroll|navigate|mouse|drag|screen|keyboard|hot_?key|key_?press|(?:double|triple|left|right|middle)_?click|type_?text|(?:^|[_\W])(?:click|type|key|(?:press|send|hold)_?keys?)(?:$|[_\W])/i;
 const MAX_KEYS = 256;
 
 const digest = (text: string) => createHash("sha256").update(text).digest("base64");

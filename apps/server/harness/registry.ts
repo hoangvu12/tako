@@ -135,7 +135,8 @@ export class ProviderRegistry {
       modelCatalog?: Pick<ModelCatalogStore, "get" | "refresh">;
       freshenInBackground?: boolean;
       onModelsChanged?: () => void;
-      onBattery?: () => boolean;
+      /** True while this machine runs on battery: background reads then leave out lists that start an engine's CLI. */
+      onBattery?: () => boolean | Promise<boolean>;
     } = {},
   ) {
     this.enginesBaseDir = options.enginesBaseDir;
@@ -149,12 +150,13 @@ export class ProviderRegistry {
     if (options.freshenInBackground) this.freshenInBackground(options.onBattery ?? onBatteryPower);
   }
 
-  private freshenInBackground(onBattery: () => boolean): void {
+  private freshenInBackground(onBattery: () => boolean | Promise<boolean>): void {
     void this.modelCatalog?.refresh();
     const readsWithoutFreshList: ReadsWithoutFreshList = new WeakMap();
+    const freshen = async () => this.freshenModelLists({ skipCli: await onBattery(), readsWithoutFreshList });
     const schedule = () => {
       this.freshenTimer = setTimeout(() => {
-        void this.freshenModelLists({ skipCli: onBattery(), readsWithoutFreshList }).catch(() => {}).finally(() => { if (this.freshenTimer) schedule(); });
+        void freshen().catch(() => {}).finally(() => { if (this.freshenTimer) schedule(); });
       }, MODEL_LISTS_FRESHEN_MS);
       this.freshenTimer.unref?.();
     };

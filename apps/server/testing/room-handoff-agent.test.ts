@@ -48,3 +48,11 @@ it("runs the script entry a turn was itself asked for, a one-shot entry once, an
   const evidence = readFileSync(`${plan}.evidence.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line));
   expect(evidence.map((record) => record.planKey ?? (record.unplanned ? "unplanned" : null))).toEqual(["loop", "job", "unplanned", "loop"]);
 }));
+
+it("runs a turn that starts while its script is half written, once the rest is there", () => withMcp(RESPONDER, async (run, dir) => {
+  const plan = join(dir, "plan.json"), script = JSON.stringify({ fixture: { reply: "Read the whole script" } });
+  writeFileSync(plan, script.slice(0, 20));
+  const turn = run();
+  writeFileSync(plan, script);
+  await expect(turn).resolves.toBe("Read the whole script");
+}));

@@ -1,6 +1,6 @@
 // A script check's output kept in the bot's own folder (RoutineProbe.saveTo). Tako writes it, not the script, so the
 // script stays in its fence. Security: the file must resolve inside the folder, and a link at its name is never followed.
-import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
@@ -10,6 +10,7 @@ import { workspaceRelative } from "./routine-quiet.ts";
 
 /** An appended file keeps its newest bytes up to this. */
 export const SAVED_MAX_BYTES = 1024 * 1024;
+const OUTSIDE = "its folder leads outside the bot's own folder";
 
 export function savedText(output: string): string {
   const lines = output.replace(/\s+$/, "").split(/\r?\n/);
@@ -26,9 +27,13 @@ export function saveScriptOutput(workspace: string, relative: string, output: st
     mkdirSync(workspace, { recursive: true, mode: 0o700 });
     const root = realpathSync(workspace);
     const target = join(root, path);
+    let existing = dirname(target);
+    while (!existsSync(existing)) existing = dirname(existing);
+    const leadsOutside = (reached: string) => reached !== root && !reached.startsWith(root + sep);
+    if (leadsOutside(realpathSync(existing))) return OUTSIDE;
     mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
     const folder = realpathSync(dirname(target));
-    if (folder !== root && !folder.startsWith(root + sep)) return "its folder leads outside the bot's own folder";
+    if (leadsOutside(folder)) return OUTSIDE;
     let before = "";
     try {
       const stat = lstatSync(target);

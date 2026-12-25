@@ -43,7 +43,20 @@ interface QueueEntry {
     relayed?: boolean;
     rowId?: string;
     mentions?: string[];
+    first?: true;
   }>;
+}
+
+type QueueItem = QueueEntry["items"][number];
+
+function yieldsToFirst(waiting: QueueItem, first: QueueItem): boolean {
+  return waiting.peerAsk !== undefined || waiting.unattended === true || waiting.queuedAt > first.queuedAt;
+}
+
+function insertInQueueOrder(items: QueueItem[], item: QueueItem): void {
+  const ahead = item.first ? items.findIndex((waiting) => yieldsToFirst(waiting, item)) : -1;
+  if (ahead < 0) items.push(item);
+  else items.splice(ahead, 0, item);
 }
 
 export type SteerQueueHead = Pick<QueueEntry["items"][number], "trigger" | "sender" | "peerAsk" | "origin" | "mentions">;
@@ -68,7 +81,7 @@ export function restoreSteeredMessages(owns: (botId: string, threadId: string) =
     }
     const { via, callId, origin: storedOrigin, ...payload } = row.payload;
     const origin = workOriginSchema.safeParse(storedOrigin);
-    entry.items.push({
+    insertInQueueOrder(entry.items, {
       ...payload,
       ...lineViaFields(via, callId),
       ...(origin.success ? { origin: origin.data } : {}),
@@ -138,11 +151,10 @@ export function queueSteeredMessage(
     ...(options.relayed ? { relayed: true } : {}),
     ...(options.rowId ? { rowId: options.rowId } : {}),
     ...(options.mentions?.length ? { mentions: options.mentions } : {}),
+    ...(options.first ? { first: true as const } : {}),
   };
   saveChatFollowup({ id, kind: "bot", ownerId: botId, threadId, payload: item });
-  const ahead = options.first ? entry.items.findIndex((other) => other.peerAsk !== undefined || other.unattended === true || other.queuedAt > item.queuedAt) : -1;
-  if (ahead < 0) entry.items.push(item);
-  else entry.items.splice(ahead, 0, item);
+  insertInQueueOrder(entry.items, item);
   queues.set(threadId, entry);
   changed();
   return { id };

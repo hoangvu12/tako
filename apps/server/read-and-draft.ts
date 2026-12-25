@@ -116,11 +116,18 @@ export function createReadAndDraft(deps: ReadAndDraftDeps) {
     if (!run || (READS.has(call.slug) && call.app.effect === "read")) return false;
     const reply = call.slug === DRAFT ? draftReply(call.arguments) : null;
     if (!reply || run.checkKey === undefined || !deps.mayDraft(run.checkKey, reply.threadId, reply.to)) return refuse(bot, threadId, call.slug);
-    deps.drafted(run.checkKey, reply.threadId);
     return false;
+  }
+
+  function claimDraft(threadId: string, call: AppCall): boolean {
+    const key = runOf(threadId)?.checkKey, reply = call.slug === DRAFT ? draftReply(call.arguments) : null;
+    if (key === undefined || !reply) return true;
+    if (!deps.mayDraft(key, reply.threadId, reply.to)) return false;
+    deps.drafted(key, reply.threadId);
+    return true;
   }
 
   const refusesConnecting = (bot: Pick<Bot, "id" | "name">, threadId: string): boolean => confines(threadId) && refuse(bot, threadId, "connect_apps");
 
-  return { confines, answers, refusesRoute, refusesAppCall, refusesConnecting };
+  return { confines, answers, refusesRoute, refusesAppCall, claimDraft, refusesConnecting };
 }

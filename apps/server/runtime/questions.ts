@@ -12,7 +12,7 @@ export const requesterDecides = (a: Pick<Assignment, "level" | "requester" | "or
 // account of their own, or say which of their accounts, mailboxes or logins to use. English and German stems; anything
 // else a bot can decide.
 const PERSON_ONLY = new RegExp([
-  "sign(?:ed|ing)?[- ]?(?:in|on)", "log(?:ged|ging)?[- ]?in", "login", "2fa", "two[- ]factor", "one[- ]time (?:code|password)", "otp\\b",
+  "sign(?:ed|ing)?[- ]?(?:in|on)(?:to|s)?\\b", "log(?:ged|ging)?[- ]?in(?:to|s)?\\b", "login", "2fa", "two[- ]factor", "one[- ]time (?:code|password)", "otp\\b",
   "verification code", "security code", "captcha", "passkey", "password", "passcode", "secret", "api[- ]?key", "access token",
   "credential", "pay\\b", "pays\\b", "paying", "payment", "purchas", "buy\\b", "buying", "credit card", "card details",
   "(?:your|their) (?:own )?accounts?\\b", "connect your", "anmeld", "einlogg", "passwort", "kennwort", "zugangsdaten", "schlüssel",

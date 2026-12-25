@@ -41,7 +41,7 @@ export const PARENT_NOT_ACTIVE = "parent_not_active: a helper can only be starte
 const defaultClock: Clock = { now: () => Date.now(), monotonic: () => performance.now() };
 
 type TurnPurpose = "answers_question" | "work";
-interface LiveTurn { controller: AbortController; purpose: TurnPurpose }
+interface LiveTurn { controller: AbortController; purpose: TurnPurpose; resumed: boolean; delivered: string[] }
 
 
 export class Runtime {
@@ -152,7 +152,7 @@ export class Runtime {
         ? { kind: "continue", text: result.text, note: result.continue.note, ...(result.continue.handoffPath ? { handoffPath: result.continue.handoffPath } : {}), ...evidence }
         : result.ok
           ? { kind: "completed", text: result.text, ...evidence }
-          : { kind: "failed", outcome: result.stalled ? "stalled" : "provider_error", text: result.text, ...evidence };
+          : { kind: "failed", outcome: result.stalled ? "stalled" : result.hostError ? "host_error" : "provider_error", text: result.text, ...evidence };
     try {
       this.withBatch(() => this.finishTurn(n, outcome, live));
     } catch (error) {
@@ -335,7 +335,8 @@ export class Runtime {
         ...(changes.length ? { changes } : {}),
         level: n.level, mode: n.mode,
       };
-      delivered = inbox.map(i => i.id);
+      const handed = new Set([...inbox.map(i => i.assignmentId), ...settled.map(c => c.id), ...asked.map(c => c.id)]);
+      delivered = this.store.inbox({ threadId: n.assignee.destination.threadId }).filter(i => handed.has(i.assignmentId)).map(i => i.id);
       carrying = asked.map(c => c.id);
       for (const one of [...news, ...changes]) one.inTurn = true;
     } catch (error) {
@@ -360,7 +361,7 @@ export class Runtime {
     this.heldFor.delete(n.id);
     this.touch(n, root);
     const controller = new AbortController();
-    const live: LiveTurn = { controller, purpose };
+    const live: LiveTurn = { controller, purpose, resumed, delivered };
     this.turns.set(n.id, live);
     let turn: Promise<RunResult>;
     try {
@@ -372,7 +373,7 @@ export class Runtime {
       result => this.turnEnded(n.id, live, result),
       error => {
         this.log(`run(${n.id}) threw: ${String(error)}`);
-        this.turnEnded(n.id, live, { kind: "failed", outcome: "provider_error", text: clip(String(error), 1000) });
+        this.turnEnded(n.id, live, { kind: "failed", outcome: "host_error", text: clip(String(error), 1000) });
       },
     ).finally(() => { if (this.turns.get(n.id) === live) this.turns.delete(n.id); });
     return true;
@@ -427,7 +428,7 @@ export class Runtime {
       return;
     }
     n.result = clip(result.text, RESULT_MAX);
-    if (result.kind === "completed" && result.statusOnly) n.statusOnly = true;
+    if (result.kind === "completed" && result.statusOnly) n.statusOnly = true; else delete n.statusOnly;
     const children = this.store.children(n.id);
     const unread = new Set(this.unread(n, children).map(i => i.assignmentId));
     if (helping(n).length || hasNews(n)
@@ -495,7 +496,7 @@ export class Runtime {
   answerFromOtherChat(id: string, text: string): boolean {
     const n = this.store.get(id);
     if (!n || isTerminal(n)) return false;
-    n.result = clip(text, RESULT_MAX);
+    n.result = clip(text, RESULT_MAX); delete n.statusOnly;
     this.withBatch(() => this.settle(n, "completed", "done"));
     return true;
   }
@@ -578,9 +579,10 @@ export class Runtime {
     this.turns.delete(id);
     live.controller.abort();
     const now = this.clock.now();
-    n.status = "queued"; n.lastActivityAt = now;
-    delete n.carrying;
+    this.store.markUndelivered(live.delivered);
     takeBackNews(n);
+    n.status = live.resumed && this.wakes(n) ? "resume" : "queued"; n.lastActivityAt = now;
+    delete n.carrying; delete n.restart;
     n.continuation = { note, count: continuations(this.store, n.id) + 1 };
     this.store.update(n, { kind: "continued", at: now, detail: "queued: restarted by its requester" });
     this.touch(n);
@@ -759,7 +761,7 @@ export class Runtime {
     if (detail !== undefined) n.outcomeDetail = clip(detail, DETAIL_MAX); else delete n.outcomeDetail;
     if (status !== "completed" && detail !== undefined && n.result === "") n.result = clip(detail, RESULT_MAX);
     if (outcome === "refused" && detail !== undefined) { n.result = clip(detail, RESULT_MAX); }
-    delete n.question; delete n.decide; delete n.answer; delete n.restart; delete n.carrying;
+    delete n.question; delete n.decide; delete n.answer; delete n.restart; delete n.carrying; delete n.cards;
     const unfinished = helping(n).map(h => h.threadId);
     if (status === "completed" && isJob(n) && !runsAway(n)) {
       const along = this.safe("answered", () => this.runner.answered?.(n, n.helpers ?? []));

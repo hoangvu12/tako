@@ -102,7 +102,7 @@ export function AttachmentPreviewDialog(props: PreviewDialogProps) {
     phone?.view({ kind: "images", images: items, index: initialIndex, onShow }, closePhone);
   }, [phone, items, initialIndex, onShow, closePhone]);
   useEffect(() => () => phone?.dismiss?.(closePhone), [phone, closePhone]);
-  return phone ? null : <PreviewDialog {...props} />;
+  return phone ? null : <PreviewDialog items={items} initialIndex={initialIndex} onShow={onShow} onClose={props.onClose} />;
 }
 
 type FeedbackKey = "attach.markUp.failed" | "attach.imageCopied" | "attach.copyImageFailed" | "attach.pathCopied" | "attach.copyPathFailed";
@@ -112,8 +112,7 @@ function ToolbarDivider() {
   return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-ink/[0.12]" />;
 }
 
-function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: PreviewDialogProps) {
-  const items = useMemo(() => (images?.length ? images : [image]), [images, image]);
+function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDialogProps, "onShow" | "onClose"> & { items: ViewerImage[]; initialIndex: number }) {
   const [picked, setPicked] = useState(items[initialIndex]!);
   const index = Math.max(0, items.indexOf(picked));
   const current = items[index]!;
@@ -360,11 +359,6 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
     const focusable = [...dialog.querySelectorAll<HTMLElement>(
       'button:not([disabled]):not([tabindex="-1"]), textarea, [href], [tabindex]:not([tabindex="-1"])',
     )];
-    if (focusable.length === 0) {
-      event.preventDefault();
-      dialog.focus();
-      return;
-    }
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     if (event.shiftKey && (document.activeElement === dialog || document.activeElement === first)) {

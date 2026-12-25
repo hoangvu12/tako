@@ -7,6 +7,7 @@ import { failureOf } from "../../packages/shared/usage-signals.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { clean, recordsBlock, recordsText } from "./records-block.ts";
 import type { Routine, RoutineCheckResult, RoutineChecks, RoutineRun } from "./routines.ts";
+import { dealtWith } from "./routine-outcomes.ts";
 import { SCRIPT_OUTPUT_MAX, wakeAsked, type ScriptResult } from "./routine-script.ts";
 import { fetchPublicPage, pageText, type PublicPage } from "./wait-probes.ts";
 
@@ -297,7 +298,7 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
         return {};
       }
       const key = `${KEY_PREFIX}${randomUUID()}`;
-      kept.pending = { [key]: { at: now(), value: reading.value, ...(seen ? { seen } : {}), ...(reading.price ? { price: reading.price } : {}), ...(last ? { last } : {}) } };
+      kept.pending = { [key]: { at: now(), value: reading.value, ...(seen ? { seen } : {}), ...(reading.price ? { price: reading.price } : {}), ...(last === undefined ? {} : { last }) } };
       keep();
       return { run: { key, prompt: prompt(routine, probe, kept, reading, fresh) } };
     },
@@ -312,7 +313,7 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       const kept = key ? ownerOf(key) : undefined;
       if (!key || !kept) return;
       const pending = kept.pending![key]!;
-      if (run.status === "completed") Object.assign(kept, { value: pending.value, at: now() }, pending.seen ? { seen: pending.seen } : {}, pending.price ? { price: pending.price } : {}, pending.last ? { last: pending.last } : {});
+      if (dealtWith(run)) Object.assign(kept, { value: pending.value, at: now() }, pending.seen ? { seen: pending.seen } : {}, pending.price ? { price: pending.price } : {}, pending.last === undefined ? {} : { last: pending.last });
       if (run.status === "completed" || run.status === "failed" || run.status === "cancelled" || run.status === "missed") {
         delete kept.pending![key];
         save();

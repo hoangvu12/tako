@@ -88,12 +88,16 @@ export function createInternalAiKeyRoutes(deps: {
     }
     const selection: ModelSelection = { instanceId: done.instanceId, model: done.model };
     const outcome: Record<KeySwitch, string[]> = { switched: [], needs_ok: [], failed: [] };
+    const keptModel: string[] = [];
     for (const one of targets.values()) {
-      const already = one.modelSelection.instanceId === selection.instanceId;
-      outcome[already ? "switched" : deps.switchModel(one, selection)].push(one.name);
+      const { instanceId, model } = one.modelSelection;
+      if (instanceId !== selection.instanceId) outcome[deps.switchModel(one, selection)].push(one.name);
+      else if (model === selection.model) outcome.switched.push(one.name);
+      else keptModel.push(`${one.name} already used it and stays on ${model}.`);
     }
     const lines = [lead, never];
     if (outcome.switched.length) lines.push(`${list(outcome.switched)} now ${outcome.switched.length === 1 ? "uses" : "use"} it with ${done.model}.`);
+    lines.push(...keptModel);
     if (outcome.needs_ok.length) lines.push(`${list(outcome.needs_ok)} stayed on ${outcome.needs_ok.length === 1 ? "its" : "their"} current AI: the switch would reset ${outcome.needs_ok.length === 1 ? "its" : "their"} permissions to Ask, which the person confirms by picking "${done.displayName}" in that bot's model menu.`);
     if (outcome.failed.length) lines.push(`${list(outcome.failed)} could not be switched right now; try again once ${outcome.failed.length === 1 ? "it is" : "they are"} free.`);
     if (unknown.length) lines.push(`No bot is called ${list(unknown)}.`);

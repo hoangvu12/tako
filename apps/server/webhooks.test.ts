@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -158,6 +158,56 @@ describe("WebhookManager", () => {
     expect(manager.authorize(untouched.webhook.endpointId, minted)).toBe(true);
     expect(manager.currentSecret(used.webhook.id, true)?.secret).toBeNull();
     expect(manager.authorize(used.webhook.endpointId, used.secret)).toBe(true);
+  });
+
+  it("does not bring back an automation's old address beside its new one", () => {
+    const h = harness();
+    const manager = new WebhookManager({ ...h.options, routinePrompt: () => ({ name: "Brief", prompt: "Write the brief." }) });
+    const address = () => manager.create({ name: "Brief", prompt: "", botId: "tako-sales", routineId: "r1" }).webhook.id;
+    const old = address();
+    manager.remove(old);
+    const current = address();
+    expect(manager.restore(old)).toBeNull();
+    expect(manager.list().map((webhook) => webhook.id)).toEqual([current]);
+  });
+
+  it("makes no webhook and no new key, and replaces or disowns no address, while the key cannot be read", () => {
+    const h = harness();
+    const kept = create(h.manager);
+    h.manager.setSigning(kept.webhook.id, { scheme: "github" });
+    const keyFile = join(h.file, "..", WEBHOOK_KEY_FILE);
+    const key = readFileSync(keyFile, "utf8");
+    rmSync(keyFile);
+    symlinkSync(keyFile, keyFile);
+    expect(() => create(h.manager)).toThrow();
+    expect(() => h.manager.rotateSecret(kept.webhook.id)).toThrow("Try again in a moment");
+    expect(h.manager.authorize(kept.webhook.endpointId, kept.secret)).toBe(true);
+    expect(() => h.manager.currentSecret(kept.webhook.id, true)).toThrow("Try again in a moment");
+    expect(() => h.manager.signatureProblem(kept.webhook.endpointId, Buffer.from("{}"), {})).toThrow("Try again in a moment");
+    rmSync(keyFile);
+    writeFileSync(keyFile, key);
+    expect(h.manager.list()).toHaveLength(1);
+    expect(h.manager.currentSecret(kept.webhook.id, false)?.secret).toBe(kept.secret);
+  });
+
+  it.each([["empty", () => ""], ["cut off", (key: string) => key.slice(0, 40)], ["malformed", (key: string) => `?${key}`]])("leaves a key file that is %s as it is, says how to go on, and keeps every address", (_, damage) => {
+    const h = harness();
+    const kept = create(h.manager);
+    h.manager.setSigning(kept.webhook.id, { scheme: "github" });
+    const keyFile = join(h.file, "..", WEBHOOK_KEY_FILE);
+    const key = readFileSync(keyFile, "utf8");
+    writeFileSync(keyFile, damage(key));
+    expect(() => create(h.manager)).toThrow(/webhook-key .* is damaged.*backup.*delete it/);
+    expect(() => h.manager.currentSecret(kept.webhook.id, true)).toThrow("is damaged");
+    expect(readFileSync(keyFile, "utf8")).toBe(damage(key));
+    expect(h.manager.authorize(kept.webhook.endpointId, kept.secret)).toBe(true);
+    writeFileSync(keyFile, key);
+    expect(h.manager.list()).toHaveLength(1);
+    expect(h.manager.currentSecret(kept.webhook.id, false)?.secret).toBe(kept.secret);
+    rmSync(keyFile);
+    const made = create(h.manager);
+    expect(h.manager.currentSecret(made.webhook.id, false)?.secret).toBe(made.secret);
+    expect(h.manager.authorize(kept.webhook.endpointId, kept.secret)).toBe(true);
   });
 
   it("turns an authenticated delivery into a queued, untrusted-data task", () => {
@@ -364,7 +414,7 @@ describe("WebhookManager", () => {
     h.queued.length = 0;
 
     h.setBot("missing");
-    expect(() => h.manager.receive(webhook.endpointId, secret, { payload: {}, eventName: "push" })).toThrow("no longer exists");
+    expect(() => h.manager.receive(webhook.endpointId, secret, { payload: {}, eventName: "push" })).toThrow("The assigned bot no longer exists");
 
     h.setBot("ready");
     h.setPending(3);
@@ -405,7 +455,7 @@ describe("turning a webhook back on, Run now, and a deleted bot's webhooks", () 
 
     expect(h.manager.list().map((trigger) => trigger.id)).toEqual([other.webhook.id]);
     expect(h.manager.listAttempts()).toEqual([]);
-    expect(h.cancelled).toContainEqual({ id: webhook.id, message: "The assigned TAKO was deleted" });
+    expect(h.cancelled).toContainEqual({ id: webhook.id, message: "The assigned bot was deleted" });
     expect(h.emitted).toContainEqual({ kind: "webhook.deleted", webhookId: webhook.id });
     expect(() => h.manager.receive(webhook.endpointId, secret, { payload: {} })).toThrow("Invalid webhook URL or secret");
     const saved = JSON.parse(readFileSync(h.file, "utf8"));

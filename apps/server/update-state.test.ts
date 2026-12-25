@@ -30,6 +30,15 @@ describe("update state", () => {
     expect(boot(dir, "1.4.2", 20, good).state.boot()).toBeNull();
   });
 
+  it("says 'updated' after a restart cut the first self-test short", async () => {
+    const dir = tmp();
+    await boot(dir, "1.4.1", 1, good).state.boot();
+    void boot(dir, "1.4.2", 10, { health: () => new Promise(() => {}) }).state.boot();
+    const { state } = boot(dir, "1.4.2", 20, good);
+    await state.boot();
+    expect(state.digest()).toMatchObject({ kind: "updated", version: "1.4.2" });
+  });
+
   it("fails the self-test only on what worked before, and then says nothing", async () => {
     const dir = tmp();
     await boot(dir, "1.0.0", 1, { ...good, connectors: async () => ({ gmail: false }) }).state.boot();
@@ -53,6 +62,13 @@ describe("update state", () => {
     expect(state.takeFreeReruns()).toEqual(["r1", "r3"]);
     expect(state.takeFreeReruns()).toEqual([]);
     expect(JSON.parse(readFileSync(join(dir, UPDATE_STATE_FILE), "utf8")).boots.map((b: { version: string }) => b.version)).toEqual(["2.0.0", "2.1.0", "2.0.0"]);
+  });
+
+  it("fails when the apps that worked before cannot be read at all", async () => {
+    const before = await runSelfTest(good, null);
+    const broken = { ...good, connectors: async () => { throw new Error("gone"); } };
+    expect((await runSelfTest(broken, before)).ok).toBe(false);
+    expect((await runSelfTest(broken, null)).ok).toBe(true);
   });
 
   it("health always counts, even on a first boot", async () => {

@@ -17,21 +17,17 @@ export function engineCheckError(name: string, message: string): string {
   return `${name} didn't answer. Check again in a minute.`;
 }
 
-const running = new Map<string, Promise<EngineCheck>>();
-
 export type CheckableEngine = Pick<ProviderInstance, "instanceId" | "displayName" | "driverKind" | "generateText" | "generateMemoryText">;
 
-/** `ok: null` for an engine without a one-off call to check with; one check per engine at a time. A check that outlasts
+/** `ok: null` for an engine without a one-off call to check with. A check that outlasts
  * `timeoutMs` fails then, whatever the engine does, and tells the engine to stop. */
 export function checkEngine(instance: CheckableEngine, options: { timeoutMs?: number } = {}): Promise<EngineCheck> {
   // Codex and the ACP engines have only the background call: a fresh process with no tools, which is all a check needs.
   const call = instance.generateText ?? instance.generateMemoryText;
   if (!call) return Promise.resolve({ ok: null });
   const name = instance.displayName || instance.driverKind;
-  const existing = running.get(instance.instanceId);
-  if (existing) return existing;
   const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
-  const pending = new Promise<EngineCheck>((resolve) => {
+  return new Promise<EngineCheck>((resolve) => {
     const stop = new AbortController();
     const timer = setTimeout(() => {
       stop.abort();
@@ -45,7 +41,5 @@ export function checkEngine(instance: CheckableEngine, options: { timeoutMs?: nu
         clearTimeout(timer);
         resolve(result);
       });
-  }).finally(() => running.delete(instance.instanceId));
-  running.set(instance.instanceId, pending);
-  return pending;
+  });
 }

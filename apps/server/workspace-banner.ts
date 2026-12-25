@@ -114,11 +114,12 @@ function cleanWebp(bytes: Buffer): CheckedBanner {
       kept.push(header);
     } else if (fourcc === "VP8 ") {
       if (size < 10 || data[3] !== 0x9d || data[4] !== 0x01 || data[5] !== 0x2a) throw new Damaged();
-      if (!width) { width = data.readUInt16LE(6) & 0x3fff; height = data.readUInt16LE(8) & 0x3fff; }
+      width = Math.max(width, data.readUInt16LE(6) & 0x3fff); height = Math.max(height, data.readUInt16LE(8) & 0x3fff);
       image = true; kept.push(bytes.subarray(at, Math.min(end, bytes.length)));
     } else if (fourcc === "VP8L") {
       if (size < 5 || data[0] !== 0x2f) throw new Damaged();
-      if (!width) { const bits = data.readUInt32LE(1); width = (bits & 0x3fff) + 1; height = ((bits >>> 14) & 0x3fff) + 1; }
+      const bits = data.readUInt32LE(1);
+      width = Math.max(width, (bits & 0x3fff) + 1); height = Math.max(height, ((bits >>> 14) & 0x3fff) + 1);
       image = true; kept.push(bytes.subarray(at, Math.min(end, bytes.length)));
     } else if (fourcc === "ALPH") {
       kept.push(bytes.subarray(at, Math.min(end, bytes.length)));

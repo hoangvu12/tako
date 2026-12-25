@@ -5,6 +5,12 @@ export function outcomesNewestFirst<T extends Outcome>(runs: readonly T[], routi
     .sort((a, b) => (b.finishedAt ?? b.createdAt) - (a.finishedAt ?? a.createdAt) || b.createdAt - a.createdAt);
 }
 
+/** Why a run may not start. */
+export interface RunHold { error: string; weeklyLimit?: true }
+
+export const dealtWith = (run: { status: string; stoppedByPerson?: true }): boolean => run.status === "completed" || run.stoppedByPerson === true;
+
+/** The run failed the same way the routine's previous outcome did. */
 export function failsLikeLastOutcome<T extends Outcome>(runs: readonly T[], run: T): boolean {
   const last = outcomesNewestFirst(runs, run.routineId, run.id)[0];
   return last?.status === "failed" && last.error === run.error;

@@ -807,8 +807,8 @@ export class Store {
     if (!anchorExists || t.activeLeafId === anchorId) return this.appendMessage(threadId, message);
     const full: Message = withMediaSizes({ id: newId(), at: Date.now(), ...redactBotAuthored(message), parentId: anchorId });
     const children = t.messages.filter((m) => m.parentId === anchorId);
-    t.messages.push(full);
     mdb.insertMessage(threadId, full);
+    t.messages.push(full);
     if (full.kind === "screen") {
       for (const pruned of pruneScreenFrames(t.messages)) {
         mdb.updateMessage(threadId, pruned);
@@ -848,9 +848,9 @@ export class Store {
       ...(refs?.length ? { refs } : {}),
     };
     Object.assign(full, withMediaSizes(full));
+    mdb.appendMessage(threadId, full);
     t.messages.push(full);
     t.activeLeafId = full.id;
-    mdb.appendMessage(threadId, full);
     this.noteThreadActivity(threadId, full.at, true);
     this.emit({ type: "message", threadId, message: full });
     this.emit({ type: "thread", threadId, activeLeafId: full.id });
@@ -866,8 +866,8 @@ export class Store {
       if (!children.length) break;
       cur = children.reduce((a, b) => (b.at >= a.at ? b : a)).id;
     }
-    t.activeLeafId = cur;
     mdb.setActiveLeaf(threadId, cur);
+    t.activeLeafId = cur;
     this.emit({ type: "thread", threadId, activeLeafId: cur });
     return cur;
   }
@@ -875,8 +875,8 @@ export class Store {
   truncateFrom(threadId: string, messageId: string): { activeLeafId: string } | null {
     const cut = truncateLeaf(this.activePath(threadId), messageId);
     if (!cut) return null;
-    this.thread(threadId).activeLeafId = cut.activeLeafId;
     mdb.setActiveLeaf(threadId, cut.activeLeafId);
+    this.thread(threadId).activeLeafId = cut.activeLeafId;
     this.emit({ type: "thread", threadId, activeLeafId: cut.activeLeafId });
     const bot = this.botByThread(threadId);
     const pin = bot ? this.taskByThread(bot.id, threadId)?.pinnedMessageId : undefined;
@@ -1055,7 +1055,7 @@ export class Store {
   }
 
   applyModelDefault(id: string, modelSelection: ModelSelection): BotRecord | null {
-    const previous = this.bot(id);
+    const previous = this.ownBot(id);
     if (!previous) return null;
     const next: BotRecord = { ...previous, modelSelection: structuredClone(modelSelection), modelChosen: undefined, tasks: this.withDefaultModel(previous, modelSelection) };
     this.saveBots(this.bots.map((candidate) => candidate.id === id ? next : candidate));
@@ -1646,9 +1646,10 @@ export class Store {
     const others = updateBotDefault ? this.withDefaultModel(bot, selection)! : bot.tasks!;
     const nextTasks = bot.tasks!.map((candidate, index) => candidate === task ? nextTask : others[index]!);
     const botPatch = updateBotDefault ? { modelSelection: structuredClone(selection), modelChosen: taskPatch.modelChosen, ...approval } : {};
-    this.saveBots(this.bots.map((candidate) => candidate === bot ? { ...bot, ...botPatch, tasks: nextTasks } : candidate));
-    bot.tasks!.forEach((candidate, index) => Object.assign(candidate, nextTasks[index]));
-    Object.assign(bot, botPatch);
+    this.commitBotChange(bot, "the thread's AI", () => {
+      bot.tasks!.forEach((candidate, index) => Object.assign(candidate, nextTasks[index]));
+      Object.assign(bot, botPatch);
+    });
     this.emit({ type: "bot", botId });
     return task;
   }
@@ -1666,11 +1667,11 @@ export class Store {
     });
     const moved = bot.tasks.filter((_, index) => patches[index]).map((task) => task.threadId);
     if (!moved.length) return [];
-    const nextTasks = bot.tasks.map((task, index) => patches[index] ? { ...task, ...patches[index] } : task);
-    this.saveBots(this.bots.map((candidate) => candidate === bot ? { ...bot, tasks: nextTasks } : candidate));
-    bot.tasks.forEach((task, index) => { if (patches[index]) Object.assign(task, patches[index]); });
-    const active = bot.tasks.find((task) => task.threadId === bot.threadId);
-    if (active) this.mirrorActiveTask(bot, active);
+    this.commitBotChange(bot, "the threads' AI", () => {
+      bot.tasks!.forEach((task, index) => { if (patches[index]) Object.assign(task, patches[index]); });
+      const active = bot.tasks!.find((task) => task.threadId === bot.threadId);
+      if (active) this.mirrorActiveTask(bot, active);
+    });
     this.emit({ type: "bot", botId });
     return moved;
   }
@@ -1679,11 +1680,10 @@ export class Store {
     const bot = this.bot(botId);
     if (!bot) return null;
     const patch = { approvalMode: mode, autoApprove: mode === "auto", ...(mode === "full" ? { alwaysAllow: [] } : {}) };
-    const tasks = (bot.tasks ?? []).map(task => ({ ...task, ...patch }));
-    const next = { ...bot, ...patch, approvalGrant: undefined, tasks };
-    this.saveBots(this.bots.map(candidate => candidate === bot ? next : candidate));
-    bot.tasks?.forEach((task, index) => Object.assign(task, tasks[index]));
-    Object.assign(bot, patch, { approvalGrant: undefined });
+    this.commitBotChange(bot, "the threads' permissions", () => {
+      for (const task of bot.tasks ?? []) Object.assign(task, structuredClone(patch));
+      Object.assign(bot, patch, { approvalGrant: undefined });
+    });
     this.emit({ type: "bot", botId });
     return bot;
   }

@@ -408,6 +408,24 @@ describe("Runtime: one tree, one lane", () => {
     invariants(w);
   });
 
+  it("a restart while a job reads its teammate's result hands it that result again", async () => {
+    let leadTurns = 0;
+    const w = world(a => a.assignee.botId === "lead" && ++leadTurns < 3 ? "hold" : undefined);
+    const root = w.runtime.begin(beginReq());
+    const lead = ok(w.runtime.enqueue(toBot("lead", root.id)));
+    w.runtime.tick();
+    const helper = ok(w.runtime.enqueue({ ...toBot("helper", lead.id), requester: { kind: "bot_turn", botId: "lead", threadId: "lead-work" } }));
+    w.runtime.tick(); await flush();
+    await w.runner.release(lead.id, { kind: "completed", text: "Waiting for the helper" });
+    w.runtime.tick();
+    expect(w.runner.runs.at(-1)).toMatchObject({ a: { id: lead.id }, input: { turn: "resume", settled: [{ id: helper.id }] } });
+    expect(w.runtime.restart(lead.id, "Use the v2 API instead")).toBe(true);
+    w.runtime.tick(); await flush();
+    expect(leadTurns).toBe(3);
+    expect(w.runner.runs.filter(r => r.a.id === lead.id).at(-1)!.input).toMatchObject({ turn: "resume", restartNote: "", settled: [{ id: helper.id }], continuation: { note: "Use the v2 API instead" } });
+    invariants(w);
+  });
+
   it("stops awaiting, and stop means stop: queued work is dropped and a teammate mid-turn is stopped too", async () => {
     const w = world(() => "hold");
     const root = w.runtime.begin(beginReq());
@@ -441,6 +459,33 @@ describe("Runtime: one tree, one lane", () => {
     expect(w.store.get(root.id)).toMatchObject({ status: "completed", outcome: "done", result: "I told the builder.", executions: 1 });
     expect(w.runner.reports.map(r => r.a.id)).toEqual([child.id, root.id]);
     invariants(w);
+  });
+
+  it("wakes the requester for the answer to a change sent while the teammate only acknowledged", async () => {
+    const w = world((a, input) => a.assignee.botId !== "builder" ? undefined : input.turn === "first" ? "hold" : { kind: "completed", text: "The total is 12." });
+    const root = w.runtime.begin(beginReq());
+    const child = ok(w.runtime.enqueue(toBot("builder", root.id)));
+    w.runtime.end(root.id, { ok: true, text: "I told the builder." });
+    w.runtime.tick();
+    w.runtime.change(child.id, { id: "c1", text: "Count the totals too" });
+    await w.runner.release(child.id, { kind: "completed", text: "Noted.", statusOnly: true });
+    w.runtime.tick(); await flush(); w.runtime.tick(); await flush();
+    expect(w.store.get(child.id)).toMatchObject({ status: "completed", result: "The total is 12." });
+    expect(w.runner.runs.map(r => r.a.id)).toEqual([child.id, child.id, root.id]);
+  });
+
+  it("wakes the requester for an answer given from another chat after the teammate only acknowledged", async () => {
+    const w = world(a => a.assignee.botId === "builder" ? "hold" : undefined);
+    const root = w.runtime.begin(beginReq());
+    const child = ok(w.runtime.enqueue(toBot("builder", root.id)));
+    w.runtime.end(root.id, { ok: true, text: "I told the builder." });
+    w.runtime.tick();
+    w.runtime.change(child.id, { id: "c1", text: "Count the totals too" });
+    await w.runner.release(child.id, { kind: "completed", text: "Noted.", statusOnly: true });
+    w.runtime.tick();
+    expect(w.runtime.answerFromOtherChat(child.id, "The total is 12.")).toBe(true);
+    w.runtime.tick(); await flush();
+    expect(w.runner.runs.map(r => r.a.id)).toEqual([child.id, child.id, root.id]);
   });
 
   it("takes no turn for results its running turn already got, and still resumes for one it did not", async () => {
@@ -589,7 +634,7 @@ describe("Runtime: one tree, one lane", () => {
     w.runner.script = () => { throw new Error("engine gone"); };
     const b = ok(w.runtime.enqueue(toBot("b", root.id)));
     w.runtime.tick(); await flush();
-    expect(w.store.get(b.id)).toMatchObject({ status: "failed", outcome: "provider_error", result: "Error: engine gone" });
+    expect(w.store.get(b.id)).toMatchObject({ status: "failed", outcome: "host_error", result: "Error: engine gone" });
     w.runtime.end(root.id, { ok: true, text: "" });
     w.runner.script = () => undefined;
     w.runtime.tick(); await flush();
@@ -720,6 +765,28 @@ describe("a resume turn a restart cut", () => {
     await second.runner.release(root.id, { kind: "completed", text: "reviewed" });
     expect(store.get(root.id)).toMatchObject({ status: "completed", executions: 3 });
     invariants(second);
+  });
+});
+
+describe("a rerun its requester restarts", () => {
+  it("is handed the same results and questions again", async () => {
+    const store = openRuntimeStore(":memory:");
+    const asks = (a: Assignment): RunResult | "hold" => a.assignee.botId === "tester" ? { kind: "needs_input", question: "Which region?" }
+      : a.assignee.botId === "builder" ? { kind: "completed", text: "built" } : "hold";
+    const first = world(asks, {}, store);
+    const root = first.runtime.begin(beginReq());
+    const child = ok(first.runtime.enqueue(toBot("builder", root.id))), asker = ok(first.runtime.enqueue(toBot("tester", root.id)));
+    first.runtime.tick(); await flush();
+    first.runtime.end(root.id, { ok: true, text: "handed out" });
+    first.runtime.tick();
+    expect(first.runner.runs.at(-1)).toMatchObject({ a: { id: root.id }, input: { settled: [{ id: child.id }], asked: [{ id: asker.id }] } });
+    first.runtime.close();
+    const second = world(asks, {}, store);
+    second.runtime.tick();
+    expect(second.runtime.restart(root.id, "Use the v2 API instead")).toBe(true);
+    second.runtime.tick();
+    expect(second.runner.runs.filter(r => r.a.id === root.id)).toHaveLength(2);
+    expect(second.runner.runs.at(-1)!.input).toMatchObject({ turn: "resume", settled: [{ id: child.id }], asked: [{ id: asker.id }], continuation: { note: "Use the v2 API instead" } });
   });
 });
 
@@ -1012,6 +1079,8 @@ describe("tree.ts: the outward wording", () => {
       .toBe("Interrupted by a Tako restart after it already pushed (git push), sent an email (GMAIL_SEND_EMAIL); not resumed, so nothing is done twice.");
     expect(outwardDetail(["git commit", "STRIPE_CREATE_REFUND", "SLACK_SEND_MESSAGE", "TWITTER_CREATION_OF_A_POST", "notes/share_note", "x"]))
       .toBe(`${INTERRUPTED_OUTWARD} committed (git commit), made a payment (STRIPE_CREATE_REFUND), sent a message (SLACK_SEND_MESSAGE), posted (TWITTER_CREATION_OF_A_POST) and 2 more; not resumed, so nothing is done twice.`);
+    expect(outwardDetail(["DRIVE_SEND_FILE_TRANSFER", "STRIPE_CREATE_TRANSFER"])).toContain("sent a message (DRIVE_SEND_FILE_TRANSFER), made a payment (STRIPE_CREATE_TRANSFER)");
+    expect(outwardDetail(["DRIVE_TRANSFER_DOCUMENT", "BANK_TRANSFER_TO_OWNER"])).toContain("completed an outward action (DRIVE_TRANSFER_DOCUMENT), made a payment (BANK_TRANSFER_TO_OWNER)");
     expect(outwardDetail(["notes/share_note"])).toContain("completed an outward action (notes/share_note)");
     const long = outwardDetail([`git push ${"origin/".repeat(20)}`, "", "   "]);
     expect(long).toMatch(/^Interrupted by a Tako restart after it already pushed \(git push [^)]{0,40}\); not resumed, so nothing is done twice\.$/);

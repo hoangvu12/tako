@@ -394,6 +394,13 @@ describe("RuntimeCoordinator: refusals", () => {
   });
 });
 
+it("records a turn the host could not start as the host's failure", () => {
+  const w = world();
+  begun(w, chief, "gen-1");
+  w.coordinator.endTurn("gen-1", { ok: false, text: "The folder is gone.", hostError: true });
+  expect(w.coordinator.node("gen-1")).toMatchObject({ status: "failed", outcome: "host_error" });
+});
+
 describe("RuntimeCoordinator: one answer to the same request from two teammates", () => {
   const lead: ConversationAddress = { botId: "lead", threadId: "lead-chat" };
   const builderForLead: ConversationAddress = { botId: "builder", threadId: "builder-work-2" };
@@ -420,6 +427,18 @@ describe("RuntimeCoordinator: one answer to the same request from two teammates"
     expect(w.coordinator.node(first.node.id)?.result).toBe("About 15 days.");
     expect(w.host.runs.filter((run) => run.node.botId === "builder")).toHaveLength(1);
     expect(w.host.reports.map((report) => report.child.id).sort()).toEqual([first.node.id, second.node.id].sort());
+  });
+
+  it("works on both when they are about different project folders", async () => {
+    const w = world(hold);
+    sharing(w);
+    const about = (source: ConversationAddress, generation: string, target: ConversationAddress, cwd: string) => {
+      begun(w, source, generation);
+      return w.coordinator.enqueue(source, generation, undefined, target, ASK, { folder: { cwd } }).id;
+    };
+    const first = about(chief, "gen-1", builder, "/projects/shop"), second = about(lead, "gen-2", builderForLead, "/projects/blog");
+    w.coordinator.tick(); await flush();
+    expect(w.host.runs.filter((run) => run.node.botId === "builder").map((run) => run.node.id)).toEqual([first, second]);
   });
 
   it("gives the answer at once when it came while the second request waited for its turn", async () => {
@@ -1206,6 +1225,22 @@ describe("RuntimeCoordinator: every turn a root (beginTurn, endTurn, answerNode,
       after.coordinator.close();
     } finally {
       await removeTempDir(dir);
+    }
+  });
+
+  it("a job restarted, or continued after its step cap, in the turn that handed work on reads that the work ended", async () => {
+    for (const next of ["restart", "cap"]) {
+      let turns = 0;
+      const w = world((node) => node.botId === "builder" && ++turns === 1 ? "hold" : undefined);
+      const { node } = send(w, chief, "gen-1", undefined, builder, "Build it");
+      w.coordinator.tick();
+      const test = send(w, builder, "gen-1", node.id, tester, "Test it").node;
+      w.coordinator.tick(); await flush();
+      expect(w.coordinator.node(test.id)?.status).toBe("completed");
+      if (next === "restart") expect(w.coordinator.restartAssignment(node.id, "Use the v2 API")).toBe(true);
+      else await w.host.release(node.id, { ok: true, text: "half", cap: { note: "Step cap." } });
+      w.coordinator.tick();
+      expect(w.host.runs.filter((run) => run.node.id === node.id).at(-1)!.text, next).toContain(`@tester finished job ${test.id}.`);
     }
   });
 

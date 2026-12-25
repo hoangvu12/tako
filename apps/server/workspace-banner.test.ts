@@ -66,6 +66,9 @@ describe("a workspace's banner picture, as the server keeps it", () => {
     expect(checkBanner(riff(riffChunk("VP8X", still), riffChunk("ANIM", Buffer.alloc(6)), riffChunk("ANMF", Buffer.alloc(16)))), "frames under a header that says still")
       .toEqual({ ok: false, refusal: "animated" });
 
+    const frame = Buffer.from([0, 0, 0, 0x9d, 0x01, 0x2a, 0, 0, 0, 0]); frame.writeUInt16LE(16_000, 6); frame.writeUInt16LE(50, 8);
+    expect(checkBanner(riff(riffChunk("VP8X", still), riffChunk("VP8 ", frame))), "a frame larger than its header says").toEqual({ ok: false, refusal: "dimensions" });
+
     expect(checkBanner(PNG_WITH_METADATA.subarray(0, 40))).toEqual({ ok: false, refusal: "damaged" });
     expect(checkBanner(JPEG_WITH_METADATA.subarray(0, JPEG_WITH_METADATA.length - 2)), "no end of image").toEqual({ ok: false, refusal: "damaged" });
     expect(checkBanner(withChunk(PNG_WITH_METADATA, chunk("ZZZZ"))), "a critical chunk it doesn't know").toEqual({ ok: false, refusal: "damaged" });

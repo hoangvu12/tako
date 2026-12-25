@@ -51,7 +51,6 @@ const ask: Message = { id: "u1", role: "user", kind: "text", text: "Write a 250 
 const stopped = () => container.querySelector("[data-turn-stopped]");
 const lines = () => [...container.querySelectorAll("[data-event-line]")].map((line) => line.textContent);
 const said = () => [...container.querySelectorAll("[data-message-row]")].map((row) => row.textContent ?? "");
-// the word comes once the working line has left (140ms)
 const settle = () => new Promise((done) => setTimeout(done, LINE_SPECS[WORKING_LINE].exitMs + 80));
 const press = () => sendStop(async () => ({ ok: true }), { type: "interrupt", botId: "scout", threadId: "t" }, () => {});
 

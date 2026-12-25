@@ -115,6 +115,29 @@ describe("WebhookRequestService", () => {
     expect(store.messagesFor("thread-a").filter((message) => message.card?.undone)).toHaveLength(3);
   });
 
+  it("undoes a change after an event has come in since", () => {
+    const { service, webhooks, queued, tick } = harness();
+    const created = service.submit({ botId: "bot-a", threadId: "thread-a", operation: create });
+    tick();
+    const updated = service.submit({ botId: "bot-a", threadId: "thread-a", operation: { action: "update", webhookId: created.resultId, changes: { name: "Renamed" } } });
+    tick();
+    webhooks.receiveTrusted(created.resultId, { payload: { lead: "Maya" } });
+    expect(queued).toHaveLength(1);
+    expect(service.undo({ botId: "bot-a", threadId: "thread-a", requestId: updated.requestId })).toMatchObject({ state: "undone" });
+    expect(webhooks.list()[0]).toMatchObject({ name: "Interested replies" });
+  });
+
+  it("undoes a change after a test event was captured since", () => {
+    const { service, webhooks, tick } = harness();
+    const { webhook, secret } = webhooks.create({ name: "Leads", prompt: "", botId: "bot-a", enabled: false, verificationPending: true });
+    tick();
+    const updated = service.submit({ botId: "bot-a", threadId: "thread-a", operation: { action: "update", webhookId: webhook.id, changes: { name: "Renamed" } } });
+    tick();
+    expect(webhooks.receive(webhook.endpointId, secret, { payload: { lead: "Maya" } })).toMatchObject({ captured: true });
+    expect(service.undo({ botId: "bot-a", threadId: "thread-a", requestId: updated.requestId })).toMatchObject({ state: "undone" });
+    expect(webhooks.list()[0]).toMatchObject({ name: "Leads" });
+  });
+
   it("undoes a create by deleting the webhook, and refuses once it changed since or from another conversation", () => {
     const { service, webhooks, tick } = harness();
     const created = service.submit({ botId: "bot-a", threadId: "thread-a", operation: create });

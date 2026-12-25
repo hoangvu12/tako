@@ -31,7 +31,7 @@ export async function runSelfTest(checks: SelfTestChecks, before: SelfTestResult
 }
 
 function regressedSince(before: SelfTestResult | null, name: string, result: CheckResult): boolean {
-  const workedBefore = before?.checks[name] === "ok";
+  const workedBefore = Object.entries(before?.checks ?? {}).some(([check, was]) => was === "ok" && (check === name || (name === "connectors" && check.startsWith("connector:"))));
   return result === "failed" && (name === "health" || workedBefore);
 }
 

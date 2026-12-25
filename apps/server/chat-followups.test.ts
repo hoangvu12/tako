@@ -107,6 +107,21 @@ describe("durable accepted follow-ups", () => {
     expect(store.messages).toHaveLength(1);
   });
 
+  it("runs the person's message, then the teammate's, also after a restart", async () => {
+    const store = storeFor("bot", "thread");
+    queueSteeredMessage("bot", "thread", "Nightly note", { peerAsk: { botId: "chief", name: "Chief" } });
+    queueSteeredMessage("bot", "thread", "is the PR up?", { sendId: "mine", first: true });
+    journal.closeMessageDb();
+    restoreSteeredMessages();
+    const ran: string[] = [];
+    const run: Parameters<typeof drainSteeredMessages>[1] = (_bot, _thread, prompt) => { ran.push(prompt); };
+    drainSteeredMessages(store, run);
+    await Promise.resolve();
+    drainSteeredMessages(store, run);
+    expect(ran).toEqual(["is the PR up?", "Nightly note"]);
+    expect(store.messages.map((message) => message.text)).toEqual(["is the PR up?", "Nightly note"]);
+  });
+
   it("does not publish or cancel in memory when its durable write fails", () => {
     const saved = queueSteeredMessage("bot", "thread", "keep");
     const save = vi.spyOn(journal, "saveChatFollowup").mockImplementation(() => { throw new Error("disk full"); });

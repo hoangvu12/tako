@@ -153,12 +153,21 @@ export function toolCallFactsFromSummary(summary: string): ToolCallFacts {
   return {};
 }
 
+function singular(word: string): string | null {
+  if (/[a-z]{3}[clnrt]ies$/i.test(word)) return word.slice(0, -3) + "y";
+  if (/(?:ss|x|zz|sh|[nrt]ch)es$/i.test(word)) return word.slice(0, -2);
+  if (!/^.{3,}s$/i.test(word) || /(?:ss|us|is|ies|ches|(?<![ao])uses|[iv]ases|yses)$/i.test(word)) return null;
+  return word.slice(0, -1);
+}
+
+/** The action a tool takes, in a few plain words: its title, else its name without the app's own prefix. */
 export function toolActionPhrase(tool: string, hint: McpToolHint | undefined, app: { id?: string; label: string }, single = false): string {
   const appWords = new Set([app.id, app.label].filter((word): word is string => Boolean(word)).map((word) => word.toLowerCase().replace(/[^a-z0-9]/g, "")));
   let words = hint?.title ? hint.title.split(/\s+/) : nameWords(tool);
   while (words.length > 1 && appWords.has(words[0]!.toLowerCase().replace(/[^a-z0-9]/g, ""))) words = words.slice(1);
   words = words.map((word, index) => (index > 0 && /^[A-Z][a-z]+$/.test(word) && !appWords.has(word.toLowerCase()) ? word.toLowerCase() : word));
-  if (single && words.length === 2 && /[^s]s$/i.test(words[1]!)) words = [words[0]!, "a", words[1]!.slice(0, -1)];
+  const one = single && words.length === 2 ? singular(words[1]!) : null;
+  if (one) words = [words[0]!, /^(?:[aio]|e(?!u)|u(?!ni|r[il]|s[aeu]))/i.test(one) ? "an" : "a", one];
   const phrase = words.join(" ");
   return phrase.charAt(0).toUpperCase() + phrase.slice(1);
 }

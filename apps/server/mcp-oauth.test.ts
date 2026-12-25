@@ -192,6 +192,15 @@ describe("McpOAuthManager tokens", () => {
     expect(oauth.isValid(`Bearer ${a}`)).toBe(true);
   });
 
+  it.each([["is renewed", {}], ["is refused", { rejectRefresh: true }], ["cannot be renewed because the server is gone", "gone" as const]])("keeps a sign-in that lands while the old one %s", async (_case, options) => {
+    await signedIn({ expiresIn: 60, ...(options === "gone" ? {} : options) });
+    if (options === "gone") await oauth.close();
+    const refreshing = manager.accessToken("docs", mcp.url);
+    manager.adopt("docs", mcp.url, { url: mcp.url, state: "signed-in", tokens: { access: "newer", expiresAt: Date.now() + 3_600_000 } }, () => true);
+    expect(await refreshing).toBe("newer");
+    expect(await manager.accessToken("docs", mcp.url)).toBe("newer");
+  });
+
   it("does not refresh a token with time left", async () => {
     await signedIn({ expiresIn: 3600 });
     await manager.accessToken("docs", mcp.url);
@@ -225,6 +234,16 @@ describe("McpOAuthManager tokens", () => {
     expect(oauth.counts.revoke).toBeGreaterThan(0);
     expect(manager.authState("docs", mcp.url)).toBe("none");
     expect(await manager.accessToken("docs", mcp.url)).toBeNull();
+  });
+
+  it("keeps a new sign-in that lands while the old one is still being signed out", async () => {
+    await signedIn();
+    oauth.options.beforeRevoke = async () => {
+      manager.adopt("docs", mcp.url, { url: mcp.url, state: "signed-in", tokens: { access: "newer" } }, () => true);
+    };
+    await manager.signOut("docs", mcp.url);
+    expect(oauth.counts.revoke).toBe(1);
+    expect(await manager.accessToken("docs", mcp.url)).toBe("newer");
   });
 
   it("remembers a server that needs sign-in until it is forgotten", async () => {

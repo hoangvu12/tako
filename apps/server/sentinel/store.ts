@@ -3,13 +3,14 @@ import { chmodSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeFileAtomic } from "../atomic.ts";
-import type { LogOffset } from "./sources.ts";
+import type { LogOffset, RowRef } from "./sources.ts";
 import type { Issue, Observation } from "./types.ts";
 
 export const ISSUES_FILE = "issues.jsonl";
 export const STATE_FILE = "state.json";
 
-export const STATE_VERSION = 2;
+/** Bump when state.json changes shape: another version's state is dropped and the next scan starts over. */
+export const STATE_VERSION = 3;
 
 export interface SentinelState {
   version: typeof STATE_VERSION;
@@ -17,11 +18,14 @@ export interface SentinelState {
   fingerprint: string | null;
   queueDueAt: number | null;
   logs: Record<string, LogOffset>;
+  /** Tool calls without an outcome at the last scan, looked up again however long they take. */
+  running: RowRef[];
+  /** Kept only while a later scan could still see the same occurrence again. */
   seen: Record<string, number>;
 }
 
 export function emptyState(): SentinelState {
-  return { version: STATE_VERSION, lastScanAt: null, fingerprint: null, queueDueAt: null, logs: {}, seen: {} };
+  return { version: STATE_VERSION, lastScanAt: null, fingerprint: null, queueDueAt: null, logs: {}, running: [], seen: {} };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -32,7 +36,8 @@ export function readState(out: string): SentinelState {
   try {
     const parsed = JSON.parse(readFileSync(join(out, STATE_FILE), "utf8")) as Partial<SentinelState>;
     if (!isRecord(parsed) || parsed.version !== STATE_VERSION) return emptyState();
-    if (!isRecord(parsed.logs) || !isRecord(parsed.seen)) return emptyState();
+    // a damaged field starts the whole state over rather than failing every scan
+    if (!isRecord(parsed.logs) || !isRecord(parsed.seen) || !Array.isArray(parsed.running)) return emptyState();
     if (parsed.lastScanAt !== null && !(typeof parsed.lastScanAt === "number" && Number.isFinite(parsed.lastScanAt))) return emptyState();
     if (typeof parsed.fingerprint !== "string" && parsed.fingerprint !== null) return emptyState();
     if (parsed.queueDueAt !== undefined && parsed.queueDueAt !== null && !Number.isFinite(parsed.queueDueAt)) return emptyState();

@@ -20,7 +20,6 @@ const CATEGORY_KEYS: Record<ReadyBotCategory, LocaleKey> = {
 
 export function ReadyBotGallery({ search, onDialog, onAdded }: {
   search: string;
-  /** A confirm is open over Templates, so Templates must leave its keys alone. */
   onDialog: (open: boolean) => void;
   onAdded: (bot: Bot) => void;
 }) {
@@ -32,7 +31,6 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
   useEffect(() => prefetchBotDefaults(), []);
   const fail = (id: string, reason: string) => { setFailure({ id, reason }); dispatch({ type: "error", message: reason }); };
   const ask = (id: string | null) => { setConfirming(id); onDialog(id !== null); };
-  // one click makes the bot, as Grok's create does; it is tuned afterwards in its settings
   const add = async (id: string, allowLocalAuto = false) => {
     const ready = readyBot(id);
     if (!ready || making || state.botCreationPending) return;
@@ -42,7 +40,6 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
     try {
       const defaults = startingTemplate(await readBotDefaults(), true);
       const draft = new BotCreationDraft(readyBotTemplate(defaults, ready), () => {});
-      // auto approvals on this computer need an explicit yes
       if (draft.bot.approvalMode === "auto" && draft.bot.computer === "local") {
         if (!allowLocalAuto) { ask(id); return; }
         draft.consent.acknowledgeLocalAuto = true;

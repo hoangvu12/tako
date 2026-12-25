@@ -28,7 +28,7 @@ describe("sentinel sources", () => {
     const wal = statSync(join(dir, "messages.db-wal"));
     expect(wal.size).toBeGreaterThan(0);
 
-    const records = readToolRecords(dir, 0, readThreadOwners(dir));
+    const records = readToolRecords(dir, 0, readThreadOwners(dir)).records;
     expect(records.map((r) => [r.id, r.botId])).toEqual([["m1", "b1"], ["m4", "b9"]]);
     expect(records[0]).toMatchObject({ type: "tool", tool: "mcp__agents__send", ok: false, text: "no layer 12", turnId: "u1", threadId: "t1" });
     // no write, no checkpoint: the rows are still only in the -wal
@@ -36,19 +36,19 @@ describe("sentinel sources", () => {
     expect(statSync(join(dir, "messages.db")).mtimeMs).toBe(main.mtimeMs);
     expect(statSync(join(dir, "messages.db-wal")).size).toBe(wal.size);
     fixture.activity({ threadId: "t1", id: "m5", at: 1_500, name: "Bash", ok: false, output: "exit 1" });
-    expect(readToolRecords(dir, 1_400, readThreadOwners(dir)).map((r) => r.id)).toEqual(["m5"]);
+    expect(readToolRecords(dir, 1_400, readThreadOwners(dir)).records.map((r) => r.id)).toEqual(["m5"]);
   });
 
   it("picks up a tool's outcome when its row is updated after the first read", () => {
     fixture.activity({ threadId: "t1", id: "m1", at: 1_000, name: "Bash" });
-    expect(readToolRecords(dir, 0, readThreadOwners(dir))).toEqual([]);
+    expect(readToolRecords(dir, 0, readThreadOwners(dir)).records).toEqual([]);
     fixture.activity({ threadId: "t1", id: "m1", at: 1_000, name: "Bash", ok: false, output: "exit 2" });
-    expect(readToolRecords(dir, 0, readThreadOwners(dir)).map((r) => r.id)).toEqual(["m1"]);
+    expect(readToolRecords(dir, 0, readThreadOwners(dir)).records.map((r) => r.id)).toEqual(["m1"]);
   });
 
   it("keeps a harness notice's sentence out of the tool name and takes bot names out of it", () => {
     fixture.activity({ threadId: "t1", id: "m1", at: 1_000, name: "Probe's work couldn't start", ok: false });
-    const [record] = readToolRecords(dir, 0, readThreadOwners(dir));
+    const [record] = readToolRecords(dir, 0, readThreadOwners(dir)).records;
     expect(record).toMatchObject({ tool: "harness_notice", text: "<bot>'s work couldn't start" });
   });
 
@@ -125,7 +125,7 @@ describe("sentinel sources", () => {
     try {
       const who = readThreadOwners(empty);
       expect(who.owners.size).toBe(0);
-      expect(readToolRecords(empty, 0, who)).toEqual([]);
+      expect(readToolRecords(empty, 0, who).records).toEqual([]);
       expect(readTurnRecords(empty, {}, who)).toEqual({ records: [], offsets: {} });
       expect(readQueueRecords(empty, 0, 0, who)).toEqual([]);
       expect(existsSync(join(empty, "messages.db"))).toBe(false);

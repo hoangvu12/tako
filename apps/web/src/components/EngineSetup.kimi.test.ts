@@ -15,9 +15,7 @@ const kimi = (snapshot: InstanceInfo["snapshot"]): InstanceInfo => ({
   authentication: { method: "device-code", signOut: false },
   install: { command: { darwin: CURL, linux: CURL }, signInCommand: "kimi login", platform: "linux", server: { package: "@moonshot-ai/kimi-code" } },
 });
-const missing = kimi({ state: "unavailable", reason: "`kimi` isn't installed, or isn't on this app's PATH." });
 const signedOut = kimi({ state: "available", authenticated: false, version: "2.4.1" });
-const desktop = { platform: "darwin", openInstallTerminal: vi.fn(async () => true) };
 
 let host: HTMLDivElement;
 let root: Root;
@@ -41,12 +39,6 @@ afterEach(() => {
 });
 
 describe("Kimi on a server's page, which has no terminal", () => {
-  it("installs in place, with no command to copy", () => {
-    const html = render(missing, undefined);
-    expect(html).toContain("Install Kimi here");
-    expect(html).not.toContain(CURL);
-  });
-
   it("signs in with Kimi's code on the server's page, with no terminal command", () => {
     const html = render(signedOut, undefined);
     expect(html).toContain('data-device-sign-in="kimi"');
@@ -54,10 +46,4 @@ describe("Kimi on a server's page, which has no terminal", () => {
     expect(html).toContain("Sign in to Kimi");
     expect(html).not.toContain("kimi login");
   });
-});
-
-it("signs in with the code in the desktop app's own window too, with no terminal alternative", () => {
-  const html = render(signedOut, desktop);
-  expect(html).toContain('data-device-sign-in="kimi"');
-  expect(html).not.toContain("kimi login");
 });

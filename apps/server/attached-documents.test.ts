@@ -51,6 +51,26 @@ describe("attached documents in the turn", () => {
     expect(result.text).toContain("Sheet: Leads\nName\tDeal\nKaveri Foods\t\t4200");
   });
 
+  it("leaves a Word paragraph's tab stops out of its text", async () => {
+    const path = upload(".docx", buildZip([{ name: "word/document.xml", data: '<w:p><w:r><w:t>Agenda</w:t></w:r></w:p><w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/><w:tab w:val="right" w:pos="9000"/></w:tabs></w:pPr><w:r><w:t>Budget</w:t></w:r></w:p>' }]));
+    expect((await read(tag(path, "agenda.docx"))).text).toContain("\nAgenda\nBudget\n");
+  });
+
+  it("leaves tab stops out when their list carries a namespace, and keeps the text after an empty list", async () => {
+    const path = upload(".docx", buildZip([{ name: "word/document.xml", data: '<w:p><w:pPr><w:tabs /></w:pPr><w:r><w:t>Agenda</w:t></w:r></w:p><w:p><w:pPr><w:tabs xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr><w:r><w:t>Budget</w:t></w:r></w:p>' }]));
+    expect((await read(tag(path, "agenda.docx"))).text).toContain("\nAgenda\nBudget\n");
+  });
+
+  it("keeps cells on their own text past an empty shared one, and leaves out Japanese reading aids", async () => {
+    const path = upload(".xlsx", buildZip([
+      { name: "xl/workbook.xml", data: '<workbook><sheets><sheet name="Kunden" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name: "xl/_rels/workbook.xml.rels", data: '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>' },
+      { name: "xl/sharedStrings.xml", data: '<sst><si/><si><t>東京</t><rPh sb="0" eb="2"><t>トウキョウ</t></rPh></si><si><t>Osaka</t></si></sst>' },
+      { name: "xl/worksheets/sheet1.xml", data: '<sheetData><row r="1"><c r="A1" t="s"><v>1</v></c><c r="B1" t="s"><v>2</v></c></row></sheetData>' },
+    ]));
+    expect((await read(tag(path, "kunden.xlsx"))).text).toContain("Sheet: Kunden\n東京\tOsaka\n");
+  });
+
   it("reads a workbook whose cells carry a prefix and no position, as some business software writes them", async () => {
     const path = upload(".xlsx", buildZip([
       { name: "xl/workbook.xml", data: '<x:workbook><x:sheets><x:sheet name="Orders" sheetId="1" r:id="rId1"/></x:sheets></x:workbook>' },

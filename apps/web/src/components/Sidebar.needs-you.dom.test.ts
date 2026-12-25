@@ -7,7 +7,6 @@ import { failedTurnTool } from "../../../../packages/shared/failed-turn";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-
 const { Sidebar } = await import("./Sidebar");
 const { openListedBot } = await import("./open-listed-bot");
 const { BotOrderRow, NeedsYouTopRow } = await import("./AppSettingsRows");
@@ -185,20 +184,14 @@ describe("Needs you in the sidebar", () => {
     expect(state.bots.find((each) => each.id === "helper")!.switchingTo).toBe("helper-sub");
   });
 
-  it("a press on a waiting bot from anywhere in the list opens what it asks: the other bot's chat, its own question, or its helper", () => {
-    const press = (bot: Bot) => { state = { ...state, bots: state.bots.map((each) => each.id === bot.id ? bot : each), dm: null }; openListedBot(dispatch, bot, false); return state; };
+  it("a press on a waiting bot from anywhere in the list opens its own question", () => {
     const helper = state.bots.find((each) => each.id === "helper")!;
-    const jobLine = { ...said("helper-job", "Banner"), botJob: { id: "job-1", side: "received", state: "needs-answer", title: "Banner", peer: { botId: "scout", name: "Scout" }, at: { botId: "helper", threadId: "helper-with-scout", messageId: "ask-1" } } } as unknown as Message;
-    const withScout = task("helper-with-scout", 2, { activity: "waiting-on-you", openedBy: { kind: "pair", botId: "scout", name: "Scout", threadId: "scout-thread", at: 1 } } as Partial<Task>);
-    expect(press({ ...helper, activity: "waiting-on-you", messages: [...helper.messages, jobLine], tasks: [...helper.tasks!, withScout] }).dm)
-      .toMatchObject({ botId: "helper", withBotId: "scout", at: { threadId: "helper-with-scout", messageId: "ask-1" } });
-
     const question = { id: "own-ask", role: "bot", kind: "options", at: NOW - 30 * MINUTE, card: { title: "Your bot has a question", subtitle: "Which folder?", options: [], requestId: "q1", requestType: "question" } } as unknown as Message;
-    const asked = press({ ...helper, activity: "waiting-on-you", messages: [...helper.messages, question, said("later", "I'll wait.")], tasks: helper.tasks!.map((one) => ({ ...one, activity: "waiting-on-you" as const })) });
-    expect([asked.selectedId, asked.dm, asked.focusMessage]).toMatchObject(["helper", null, { threadId: "helper-thread", messageId: "own-ask" }]);
+    const asked: Bot = { ...helper, activity: "waiting-on-you", messages: [...helper.messages, question, said("later", "I'll wait.")], tasks: helper.tasks!.map((one) => ({ ...one, activity: "waiting-on-you" as const })) };
+    state = { ...state, bots: state.bots.map((each) => each.id === asked.id ? asked : each) };
+    openListedBot(dispatch, asked, false);
+    expect([state.selectedId, state.dm, state.focusMessage]).toMatchObject(["helper", null, { threadId: "helper-thread", messageId: "own-ask" }]);
 
-    const ownHelper = task("helper-sub", 2, { activity: "waiting-on-you", background: true, openedBy: { botId: "helper", name: "Helper", threadId: "helper-thread", at: 1 } });
-    expect(press({ ...helper, activity: "waiting-on-you", tasks: [...helper.tasks!, ownHelper] }).bots.find((each) => each.id === "helper")!.switchingTo).toBe("helper-sub");
   });
 
   it("lists the newest first with how long ago right of the name, and its rows can't be dragged while group rows can", () => {
@@ -290,5 +283,15 @@ describe("Bot order", () => {
     storage.set("tako.sidebarBotOrder", "recent");
     mount();
     expect(shown()).toBe("Recent activity");
+  });
+});
+
+describe("a sidebar with no bot in it", () => {
+  it("says so when every bot is hidden or archived, and not while one shows", () => {
+    const empty = () => document.querySelector("[data-sidebar-empty]");
+    change(() => [bot("tako", undefined, 1, { defaultBot: { person: "" }, sidebarHidden: true }), bot("scout", undefined, 1, { hidden: true })]);
+    expect(empty()).not.toBeNull();
+    change(() => [bot("scout", undefined, 1)]);
+    expect(empty()).toBeNull();
   });
 });

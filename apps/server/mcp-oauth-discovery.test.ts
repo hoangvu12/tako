@@ -34,6 +34,12 @@ describe("resourceMetadataUrl", () => {
 });
 
 describe("discoverMcpAuth", () => {
+  it("reads metadata saved with a byte-order mark", async () => {
+    const marked = (async (input: string) => input === "https://auth.example.com/.well-known/oauth-authorization-server"
+      ? new Response(`\uFEFF${JSON.stringify(AS)}`) : new Response("not found", { status: 404 })) as typeof fetch;
+    expect(await discoverMcpAuth("https://auth.example.com/", null, { fetch: marked })).toMatchObject({ tokenEndpoint: AS.token_endpoint });
+  });
+
   it("follows the header hint to the authorization server", async () => {
     const { impl } = stubFetch({
       "https://mcp.example.com/prm": { resource: "https://mcp.example.com/mcp", authorization_servers: ["https://auth.example.com"], scopes_supported: ["read", "write"] },

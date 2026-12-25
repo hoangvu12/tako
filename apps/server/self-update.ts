@@ -124,9 +124,10 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
         return "kept";
       }
       const where = npmInstallOf(deps.serverRoot, probes.platform);
-      const back = where ? rollbackNpm(where) : false;
+      let back = false;
+      try { back = where ? rollbackNpm(where) : false; } catch (error) { say(`going back to ${pending.from} failed: ${cause(error)}`); }
       updateSelfUpdate(deps.dataDir, (state) => { state.pending = null; state.refused.push(pending.to); });
-      if (!back) { say(`${pending.to} failed its self-test and there is no previous copy to go back to`); return null; }
+      if (!back) { say(`${pending.to} failed its self-test and the previous version is not back in place`); return null; }
       say(`${pending.to} failed its self-test; going back to ${pending.from}`);
       restarting = true;
       deps.restart();

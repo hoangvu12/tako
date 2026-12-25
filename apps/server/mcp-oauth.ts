@@ -351,11 +351,12 @@ export class McpOAuthManager {
     this.cancel(name);
     const record = this.store.get(name, url);
     const token = record?.tokens?.refresh ?? record?.tokens?.access;
+    const client = record && this.recordClient(name, record);
+    this.store.delete(name);
     // a lent token is the holder's own: the holder revokes it when the sign-out reaches it (connector-sync)
     if (record?.revocationEndpoint && token && !record.lent) {
-      await postForm(record.revocationEndpoint, { token }, this.recordClient(name, record) ?? undefined).catch(() => undefined);
+      await postForm(record.revocationEndpoint, { token }, client ?? undefined).catch(() => undefined);
     }
-    this.store.delete(name);
   }
 
   forget(name: string): void {
@@ -459,16 +460,14 @@ export class McpOAuthManager {
       this.markNeedsSignIn(name, record.url);
       return null;
     }
-    let answer: Awaited<ReturnType<typeof postForm>>;
-    try {
-      answer = await postForm(record.tokenEndpoint, {
-        grant_type: "refresh_token",
-        refresh_token: tokens.refresh,
-        resource: record.url,
-      }, client);
-    } catch {
-      return stillValid ? tokens.access : null;
-    }
+    const answer = await postForm(record.tokenEndpoint, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh,
+      resource: record.url,
+    }, client).catch(() => null);
+    const kept = this.store.get(name, record.url);
+    if (kept?.tokens?.access !== tokens.access || kept.tokens.refresh !== tokens.refresh) return kept?.tokens?.access ?? null;
+    if (!answer) return stillValid ? tokens.access : null;
     const next = answer.status >= 200 && answer.status < 300 ? tokensFrom(answer.body, tokens) : null;
     if (!next) {
       const dead = (answer.status === 400 || answer.status === 401)
@@ -477,7 +476,6 @@ export class McpOAuthManager {
       this.markNeedsSignIn(name, record.url);
       return null;
     }
-    if (!this.store.get(name, record.url)) return null;
     this.store.put(name, { ...record, state: "signed-in", tokens: next });
     return next.access;
   }

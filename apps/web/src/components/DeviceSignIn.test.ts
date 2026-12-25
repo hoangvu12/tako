@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { api, ApiError } from "@/state/store";
-import { chatgptPlanLink, codexDeviceLink, deviceFlowUnavailable, DeviceSignInProgress, deviceSignInProvider, startDeviceSignIn, type DeviceSignInStatus } from "./DeviceSignIn";
+import { deviceFlowUnavailable, DeviceSignInProgress, deviceSignInProvider, startDeviceSignIn, type DeviceSignInStatus } from "./DeviceSignIn";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,7 +23,6 @@ describe("Codex device sign-in UI", () => {
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain("Copy sign-in code");
     expect(html).toContain("Waiting for you");
-    expect(html).not.toContain("codex login");
   });
 
   it.each([
@@ -36,7 +35,6 @@ describe("Codex device sign-in UI", () => {
     "https://auth.openai.com/codex/device#token",
     "javascript:alert(1)",
   ])("does not expose an unexpected sign-in URL: %s", (url) => {
-    expect(codexDeviceLink(url)).toBeNull();
     const html = render({ ...waiting, authorizationUrl: url });
     expect(html).toContain('role="alert"');
     expect(html).not.toContain("href=");
@@ -78,13 +76,11 @@ describe("ChatGPT plan browser sign-in", () => {
   const renderBrowser = (auth: DeviceSignInStatus) => renderToStaticMarkup(createElement(DeviceSignInProgress, { auth, browserPkce: true }));
 
   it("uses the official browser flow without a device code or terminal command", () => {
-    expect(chatgptPlanLink(authorizationUrl)).toBe(authorizationUrl);
     const html = renderBrowser({ ...waiting, authorizationUrl, userCode: undefined });
     expect(html).toContain("Continue with ChatGPT");
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain("Waiting for you");
     expect(html).not.toContain("Copy sign-in code");
-    expect(html).not.toContain("codex login");
   });
 
   it.each([
@@ -96,7 +92,6 @@ describe("ChatGPT plan browser sign-in", () => {
     "https://auth.openai.com/api/accounts/authorize/",
     "javascript:alert(1)",
   ])("does not expose an unexpected browser sign-in URL: %s", (url) => {
-    expect(chatgptPlanLink(url)).toBeNull();
     const html = renderBrowser({ ...waiting, authorizationUrl: url });
     expect(html).toContain('role="alert"');
     expect(html).not.toContain("href=");

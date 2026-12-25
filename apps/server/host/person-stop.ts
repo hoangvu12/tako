@@ -7,7 +7,7 @@ import type { UsageTrigger } from "../usage-ledger.ts";
 
 export interface PersonStopDeps {
   store: Pick<Store, "appendMessage" | "bot" | "botByThread" | "taskByThread" | "tasks">;
-  routines(): Pick<RoutineManager, "activeBotRunForBot" | "cancelRun"> | null;
+  routines(): Pick<RoutineManager, "activeBotRunInThread" | "cancelRun"> | null;
   handoffs(): Pick<Handoffs, "stoppedByPerson">;
   interruptDirectThread(botId: string, threadId: string): Promise<void>;
   clearUnattended(threadId: string): void;
@@ -40,8 +40,8 @@ export function createPersonStop(deps: PersonStopDeps) {
     if (deps.stopRunningJob(threadId)) return;
     if (deps.cancelHeld?.(threadId) && !deps.working(botId, threadId)) return;
     const routines = deps.routines();
-    const routine = routines?.activeBotRunForBot(botId);
-    if (routine?.threadId === threadId) {
+    const routine = routines?.activeBotRunInThread(threadId);
+    if (routine) {
       deps.stopGrace?.(threadId);
       await routines!.cancelRun(routine.id);
       return;

@@ -20,6 +20,7 @@ export interface RoutineFailureFacts {
   backupReady?: boolean;
   partial?: boolean;
   code?: string;
+  worked?: boolean;
 }
 
 export type RoutineFailureClass =
@@ -196,7 +197,7 @@ export function recoverRun(run: RoutineRun, failure: string, facts: RoutineFailu
     delete run.error; delete run.errorCode; delete run.stopReason;
     return { queued: true };
   }
-  if (verdict.kind === "retry" && verdict.cause === "failed" && !run.output) return { queued: false, error: `${failure} (not retried: it failed before doing anything)` };
+  if (verdict.kind === "retry" && verdict.cause === "failed" && !run.output && !facts.worked && run.retried === undefined) return { queued: false, error: `${failure} (not retried: it failed before doing anything)` };
   if (verdict.kind === "retry") return requeueOnce(run, verdict.cause, failure, now, facts.cause === "dispatch" ? now + NOT_READY_RETRY_MS : undefined) ? { queued: true } : { queued: false, error: again, ...notReady };
   if (verdict.kind === "final") return { queued: false, error: again, ...notReady };
   if (verdict.cause === "usage_limit" && facts.backupReady && requeueOnce(run, "usage_limit", failure, now, now + RETRY_MS)) {

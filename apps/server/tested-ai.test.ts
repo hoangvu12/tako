@@ -532,6 +532,24 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     expect(tested.info(instances[1]!)).toEqual({ aiTest: "failed", aiTestError: "claude isn't signed in on this computer anymore. Sign in again, then check again." });
   });
 
+  it("judges a new sign-in by its own test while the old one's is still under way", async () => {
+    let identity = "old-sign-in", answerOld!: (text: string) => void;
+    tested = make({ background: false, identity: () => identity });
+    const live = { ...engineFor("claude"), snapshot: async () => instances[1]!.snapshot };
+    let old!: ReturnType<typeof tested.check>;
+    await new Promise<void>((asked) => {
+      answers.claude = () => new Promise((resolve) => { answerOld = resolve; asked(); });
+      old = tested.check(live);
+    });
+    identity = "new-sign-in";
+    answers.claude = async () => { throw new Error("Not logged in · Please run /login"); };
+    const oldAnswered = new Promise<void>((resolve) => { setImmediate(() => { answerOld("OK"); resolve(); }); });
+    await expect(tested.check(live)).resolves.toMatchObject({ ok: false });
+    await oldAnswered;
+    await old;
+    expect(tested.info(instances[1]!)).toMatchObject({ aiTest: "failed" });
+  });
+
   it("sends nothing in the background where it is switched off, and still checks on request", async () => {
     tested = make({ background: false });
     await boot();

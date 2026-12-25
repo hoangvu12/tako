@@ -22,7 +22,7 @@ function QuestionAnswer({ row, threadId, asker }: AnswerProps) {
   const { answer } = useInboxActions();
   const question = singleQuestion(row);
   if (!question) return <QuestionCard threadId={threadId} asker={asker} message={asMessage(row)} />;
-  return <InboxQuestionAnswer row={row} question={question} asker={asker}
+  return <InboxQuestionAnswer row={row} question={question}
     onAnswer={(response, note) => answer(row, response, { note })} />;
 }
 
@@ -43,12 +43,12 @@ function ReviewAnswer(props: AnswerProps) {
 }
 
 function PasswordAnswer({ row, threadId, asker }: AnswerProps) {
-  return asker ? <SecretRequestCard botId={asker.id} color={asker.color} threadId={threadId} message={asMessage(row)} /> : null;
+  return asker ? <SecretRequestCard botId={asker.id} threadId={threadId} message={asMessage(row)} /> : null;
 }
 
-function ConnectAnswer({ row, threadId, asker }: AnswerProps) {
+function ConnectAnswer({ row, threadId }: AnswerProps) {
   const botId = row.from.botId;
-  return botId ? <ConnectorCard botId={botId} color={asker?.color} threadId={threadId} message={asMessage(row)} /> : null;
+  return botId ? <ConnectorCard botId={botId} threadId={threadId} message={asMessage(row)} /> : null;
 }
 
 function SignInAnswer({ row, threadId, asker }: AnswerProps) {
@@ -63,7 +63,7 @@ function DoneButton({ row }: AnswerProps) {
 }
 
 function ReplyAnswer(props: AnswerProps) {
-  const { row, threadId, asker } = props;
+  const { row, threadId } = props;
   const answerFailed = useAnswerFailed();
   const [reply, setReply] = useAnswerWords(row.id);
   const [sending, setSending] = useState(false);
@@ -85,7 +85,7 @@ function ReplyAnswer(props: AnswerProps) {
   };
   return (
     <div className="space-y-2">
-      <AskReply label={t("inbox.reply.placeholder")} placeholder={t("inbox.reply.placeholder")} color={asker?.color} value={reply} onChange={setReply}
+      <AskReply label={t("inbox.reply.placeholder")} placeholder={t("inbox.reply.placeholder")} value={reply} onChange={setReply}
         onSend={(text) => void send(text)} sending={sending} multiline />
       {failed && <AskError>{t("ask.error")}</AskError>}
       <DoneButton {...props} />

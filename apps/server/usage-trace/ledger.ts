@@ -55,8 +55,10 @@ async function loadMonth(file: string): Promise<UsageRow[]> {
   }
   const cached = cache.get(file);
   if (cached && cached.size === size) return cached.rows;
-  const rows = cached && cached.size < size ? cached.rows : [];
-  const consumed = await readFrom(file, cached && cached.size < size ? cached.size : 0, rows);
+  const known = cached && cached.size < size ? cached : { size: 0, rows: [] };
+  const added: UsageRow[] = [];
+  const consumed = await readFrom(file, known.size, added);
+  const rows = known.rows.concat(added);
   cache.delete(file);
   cache.set(file, { size: consumed, rows });
   if (cache.size > MAX_CACHED_MONTHS) cache.delete(cache.keys().next().value as string);

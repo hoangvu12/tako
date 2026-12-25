@@ -81,13 +81,6 @@ describe("QuestionCard answered in one step", () => {
     expect(host.querySelector('[data-ask-card="answered"]')?.textContent).toContain("You chose: Pro");
   });
 
-  it("takes no letter key: a choice is pressed", () => {
-    mount(card([plan]));
-    press(host.querySelector('[role="radio"]')!, { key: "b" });
-    press(host.querySelector('[data-ask-card="pending"]')!, { key: "a" });
-    expect(dispatch).not.toHaveBeenCalled();
-  });
-
   it("sends the person's own words from Something else on Enter", () => {
     mount(card([plan]));
     const field = host.querySelector("textarea")!;

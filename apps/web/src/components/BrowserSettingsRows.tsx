@@ -9,7 +9,6 @@ import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { SettingRow, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
 import { friendlyError } from "@/lib/plain-error";
 
-/** Saves one config change through PATCH /api/config, one at a time, and shows the server's answer or its error. */
 function useConfigSave() {
   const api = useDeviceApi();
   const { dispatch } = useStore();

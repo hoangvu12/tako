@@ -62,7 +62,7 @@ describe("free re-runs after an update was rolled back", () => {
     const ordinary = h.manager.runNow(routine.id)!;
     await h.manager.tick();
     await h.settle();
-    expect(h.manager.listRuns().find((run) => run.id === ordinary.id)?.status).toBe("missed");
+    expect(h.manager.listRuns().find((run) => run.id === ordinary.id)).toMatchObject({ status: "missed", weeklyLimit: true });
     expect(h.host.limitSkipped(ordinary.id)).toBe(true);
     expect(h.manager.listRoutines().find((one) => one.id === routine.id)!.strip!.at(-1)).toMatchObject({ outcome: "skipped" });
   });

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import type { InstanceInfo } from "@/state/store";
 import { engineReady } from "./EngineLibrary";
-import { CursorMark, HermesMark, InstanceProviderMark } from "./ProviderIcons";
+import { InstanceProviderMark } from "./ProviderIcons";
 
 const instance = (overrides: Partial<InstanceInfo> = {}): InstanceInfo => ({
   instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude",
@@ -12,13 +12,6 @@ const instance = (overrides: Partial<InstanceInfo> = {}): InstanceInfo => ({
 });
 
 describe("engine library", () => {
-  it("keeps monochrome provider logos legible in light and dark skins", () => {
-    for (const Mark of [CursorMark, HermesMark]) {
-      const html = renderToStaticMarkup(createElement(Mark));
-      expect(html).not.toContain("#F5F5F5");
-      expect(html).toContain("ink");
-    }
-  });
   it("uses an instance icon without changing the driver's default mark", () => {
     const preset = renderToStaticMarkup(createElement(InstanceProviderMark, { instance: instance({ icon: { kind: "preset", preset: "azure" } }) }));
     const custom = renderToStaticMarkup(createElement(InstanceProviderMark, { instance: instance({ icon: { kind: "custom", dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" } }) }));

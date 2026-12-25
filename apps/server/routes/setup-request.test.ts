@@ -11,13 +11,13 @@ import { PASS } from "./table.ts";
 
 const person: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
 
-function setup(options: { canSetUp?: boolean; sendFails?: boolean; hold?: Promise<void> } = {}) {
+function setup(options: { canSetUp?: boolean; sendFails?: Error; hold?: Promise<void> } = {}) {
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }), undefined, undefined, "en");
   const bot = store.createBot({ name: "Ava" });
   const sent: string[] = [];
   // As the messages route does: the person's line is stored, then its turn reads it as setup or as typed.
   const send = async (_auth: RequestAuth, botId: string, threadId: string, text: string) => {
-    if (options.sendFails) throw Object.assign(new Error("Ava is busy."), { status: 409 });
+    if (options.sendFails) throw options.sendFails;
     sent.push(text);
     await options.hold;
     const line = store.appendMessage(threadId, { role: "user", kind: "text", text });
@@ -46,6 +46,12 @@ describe("the Set me up route", () => {
     expect(s.waiting()).toBeDefined();
     expect(await s.call("POST", { threadId: s.bot.threadId })).toEqual({ status: 200, body: { ok: true, already: true } });
     expect(s.store.messagesFor(s.bot.threadId)).toHaveLength(2);
+  });
+
+  it("stops waiting for the answer when sending a pick fails unexpectedly", async () => {
+    const s = setup({ sendFails: new Error("disk I/O error") });
+    await expect(s.call("POST", { threadId: s.bot.threadId, text: "Research" })).rejects.toThrow("disk I/O error");
+    expect(s.waiting()).toBeUndefined();
   });
 
   it("clears the mark on DELETE, and closes the card", async () => {
@@ -87,7 +93,7 @@ describe("the Set me up route", () => {
     const s = setup();
     for (const text of ["", "   ", 7, "x".repeat(501)]) expect(await s.call("POST", { threadId: s.bot.threadId, text })).toMatchObject({ status: 400 });
     expect(s.waiting()).toBeUndefined();
-    const busy = setup({ sendFails: true });
+    const busy = setup({ sendFails: Object.assign(new Error("Ava is busy."), { status: 409 }) });
     expect(await busy.call("POST", { threadId: busy.bot.threadId, text: "Research and digging into topics" })).toEqual({ status: 409, body: { error: "Ava is busy." } });
     expect(busy.waiting()).toBeUndefined();
     expect(openSetupOffer(busy.store, busy.bot.id, busy.bot.threadId)).not.toBeNull();

@@ -1,8 +1,9 @@
-import { ROUTINE_AROUND_MS, runStrip, STRIP_RUNS, type RoutineAppEvent, type RoutineCheck, type RoutineCheckTick, type RoutineProbe, type RoutineStripEntry, type RoutineTiming } from "../../packages/shared/routines.ts";
+// Quiet, honest routines: what a probe check may read, and the strip of its last seven outcomes, which tells "didn't
+// fire" from "fired, nothing new". Pure over a routine and its runs.
+import { runStrip, STRIP_RUNS, type RoutineAppEvent, type RoutineCheckTick, type RoutineProbe, type RoutineStripEntry } from "../../packages/shared/routines.ts";
 export { SELF_CAP_STOP } from "../../packages/shared/routines.ts";
 import type { Routine, RoutineCheckResult, RoutineRun } from "./routines.ts";
 import { intervalHasRestrictions } from "./routine-intervals.ts";
-import type { RoutineSchedule } from "./routine-schedules.ts";
 
 const MAX_URL = 2_000;
 
@@ -78,31 +79,20 @@ export function loadProbe(value: unknown): RoutineProbe | undefined {
   try { return cleanProbe(value); } catch { return undefined; }
 }
 
-export const mayMove = (schedule: RoutineSchedule): boolean => schedule.type === "daily" || schedule.type === "cron" || schedule.type === "once";
-
-export function cleanTiming(value: unknown, schedule: RoutineSchedule, checks: readonly RoutineCheck[] | undefined): RoutineTiming | undefined {
-  if (value == null) return undefined;
-  if (value !== "around") throw new Error("Choose an exact time or around this time");
-  return mayMove(schedule) && !checks?.length ? "around" : undefined;
-}
-
-export const flexOf = (routine: Pick<Routine, "timing" | "schedule" | "checks">): number =>
-  routine.timing === "around" && mayMove(routine.schedule) && !routine.checks?.length ? ROUTINE_AROUND_MS : 0;
-
-export function quietPatch(patch: { probe?: RoutineProbe | null; timing?: RoutineTiming | null; prompt?: string }, routine: Pick<Routine, "probe" | "timing" | "prompt">) {
+/** The probe a patch leaves: its own, or the routine's when it names none. */
+export function quietPatch(patch: { probe?: RoutineProbe | null; prompt?: string }, routine: Pick<Routine, "probe" | "prompt">) {
   return {
     probe: Object.hasOwn(patch, "probe") ? patch.probe : checkFitsInstructions(routine.probe, routine.prompt, patch.prompt ?? routine.prompt) ? routine.probe : null,
-    timing: Object.hasOwn(patch, "timing") ? patch.timing : routine.timing,
   };
 }
 
 export const checkFitsInstructions = (probe: RoutineProbe | undefined, before: string, after: string): boolean => probe?.kind !== "apps" || before.trim() === after.trim();
 
-export function dropQuietFields(routine: Routine, clean: Pick<Routine, "probe" | "timing" | "checks">, removed: RoutineProbe | undefined): void {
+/** Drops the quiet fields an update cleared, and the probe's ticks once it has no checks. */
+export function dropQuietFields(routine: Routine, clean: Pick<Routine, "probe" | "checks">, removed: RoutineProbe | undefined): void {
   if (removed?.kind === "apps") routine.scriptRemoved = true;
   if (clean.probe) delete routine.scriptRemoved;
   if (!clean.probe) delete routine.probe;
-  if (!clean.timing) delete routine.timing;
   if (!clean.checks) delete routine.ticks;
 }
 

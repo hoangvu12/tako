@@ -3,6 +3,7 @@ import { isOutboundTool } from "../../packages/shared/outbound.ts";
 import { actionWordsWithoutAppName, usedActionName, usedAppAction } from "../../packages/shared/own-apps.ts";
 import type { RuntimeEvent } from "./contracts.ts";
 import { buildTurnDigest, digestTools } from "./digest.ts";
+import { unwrappedCommand } from "./drivers/codex-commands.ts";
 import { stopCause } from "./drivers/engine-errors.ts";
 import { turnActed } from "./drivers/provider-failover.ts";
 import type { TurnEvidence } from "./runtime/types.ts";
@@ -90,14 +91,49 @@ export function stoppedTurnOutcome(input: {
 }
 
 const SHELL_TOOL = /^(?:mcp__[\w-]+?__)?(?:bash|shell|exec|run_command|execute_command|run_shell_command|run_terminal_cmd|terminal)$/i;
-const GIT_OUTWARD = /\bgit\s+(commit|push)\b/g;
+const GIT_OUTWARD = /\bgit\s+(?:-[Cc]\s+\S+\s+)*(commit|push)\b/g;
 const MONEY_OUTWARD = /\b(pay|payment|charge|refund|transfer)\b/gi;
+const SHELL_PIECE = /[ \t]+|[\d&]?>(?:&\d| ?\/dev\/null)(?=[\s;|&]|$)|((?:'[^']*'|"(?:[^"\\$`]|\\[^\n]|\$(?=["|)\s]))*"|\\[^\n]|[^\s'"\\$`<>()|&;#{}])+)|(&&|\|\|?|[;\n])/gy;
+const QUOTING = /'([^']*)'|"((?:\\[^\n]|[^"\\])*)"|\\(.)/g;
+const READERS = new Set(["cat", "grep", "ls", "head", "tail", "wc", "diff", "cd", "pwd", "echo"]);
+const GIT_READERS = new Set(["log", "show", "diff", "status", "blame", "ls-files"]);
+const FIND_TEST = /^-(?:i?name|i?path|type|maxdepth|mindepth|not|o|or|a|and|size|mtime|newer|print0?)$/;
+const PRINTED_LINES = /^(?:\d+|\$)(?:,(?:\d+|\$))?p$/;
 const ERROR_CHARS = 200;
 const ERRORS_KEPT = 3;
 
 const toolRows = (rows: readonly Message[]) =>
   rows.filter((row) => row.role === "bot" && row.kind === "activity" && row.tool !== undefined);
 
+function shellCommand(tool: NonNullable<Message["tool"]>): string {
+  try {
+    const { command } = JSON.parse(tool.input ?? "") as { command?: unknown };
+    if (typeof command === "string") return unwrappedCommand(command);
+  } catch {}
+  return unwrappedCommand(tool.input ?? tool.summary ?? "");
+}
+
+function plainCommands(script: string): string[][] | null {
+  const commands: string[][] = [[]];
+  let read = 0;
+  for (const match of script.matchAll(SHELL_PIECE)) {
+    read += match[0].length;
+    if (match[2]) commands.push([]);
+    else if (match[1]) commands.at(-1)!.push(match[1].replace(QUOTING, (_, single?: string, double?: string, escaped?: string) => single ?? double ?? escaped ?? ""));
+  }
+  return read === script.length ? commands : null;
+}
+
+function onlyReads([name, ...args]: string[]): boolean {
+  if (name === undefined || READERS.has(name)) return true;
+  const options = args.filter((arg) => arg.startsWith("-"));
+  if (name === "rg") return !options.some((option) => /^--(?:pre|hostname-bin)/.test(option));
+  if (name === "find") return options.every((option) => FIND_TEST.test(option));
+  if (name === "sed") return args[0] === "-n" && options.length === 1 && PRINTED_LINES.test(args[1] ?? "");
+  return name === "git" && GIT_READERS.has(args[0] ?? "") && !options.some((option) => /^--(?:ou|ext)/.test(option));
+}
+
+/** The one outward-action classifier: the restart policy uses it so a cut turn that already acted never reruns. */
 export function outwardActions(rows: readonly Message[]): string[] {
   const labels: string[] = [];
   const add = (label: string) => { if (!labels.includes(label)) labels.push(label); };
@@ -110,7 +146,8 @@ export function outwardActions(rows: readonly Message[]): string[] {
     if (!SHELL_TOOL.test(tool.name)) continue;
     const command = [tool.input, tool.summary].filter((text): text is string => typeof text === "string").join("\n");
     for (const git of command.matchAll(GIT_OUTWARD)) add(`git ${git[1]}`);
-    for (const money of command.matchAll(MONEY_OUTWARD)) add(money[1]!.toLowerCase());
+    const ran = shellCommand(tool);
+    if (!plainCommands(ran)?.every(onlyReads)) for (const money of ran.matchAll(MONEY_OUTWARD)) add(money[1]!.toLowerCase());
   }
   return labels;
 }

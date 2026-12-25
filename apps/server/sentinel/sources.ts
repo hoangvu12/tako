@@ -54,15 +54,31 @@ interface ActivityJson {
   from?: { botId?: string; name?: string };
 }
 
-export function readToolRecords(dataDir: string, sinceAt: number, who: ThreadOwners): SentinelRecord[] {
+export interface RowRef {
+  threadId: string;
+  id: string;
+}
+
+interface ToolRow { thread_id: string; id: string; at: number; json: string }
+
+/** Activity rows are UPDATEd when a tool finishes, so this rereads an `at` window, and the calls still `running` before it. */
+export function readToolRecords(dataDir: string, sinceAt: number, who: ThreadOwners, running: readonly RowRef[] = []): { records: SentinelRecord[]; running: RowRef[] } {
   const rows = withReadOnlyDb(join(dataDir, "messages.db"), (db) => {
     const threads = db.prepare("SELECT DISTINCT thread_id FROM messages").all() as Array<{ thread_id: string }>;
-    const failed = db.prepare(`SELECT thread_id, id, at, json FROM messages
-      WHERE thread_id = ? AND at >= ? AND kind = 'activity' AND json_extract(json, '$.tool.ok') = 0`);
-    return threads.flatMap(({ thread_id }) => failed.all(thread_id, sinceAt) as Array<{ thread_id: string; id: string; at: number; json: string }>);
+    // messages_thread_at serves each of these; json_extract keeps the
+    // successful calls, nearly all of them, from crossing into JS at all.
+    const unsuccessful = `kind = 'activity' AND (json_extract(json, '$.tool.ok') = 0
+      OR (json_extract(json, '$.tool.ok') IS NULL AND json_extract(json, '$.tool.itemId') IS NOT NULL))`;
+    const recent = db.prepare(`SELECT thread_id, id, at, json FROM messages WHERE thread_id = ? AND at >= ? AND ${unsuccessful}`);
+    const earlier = db.prepare(`SELECT thread_id, id, at, json FROM messages WHERE thread_id = ? AND id = ? AND at < ? AND ${unsuccessful}`);
+    return [
+      ...threads.flatMap(({ thread_id }) => recent.all(thread_id, sinceAt) as unknown as ToolRow[]),
+      ...running.flatMap(({ threadId, id }) => earlier.all(threadId, id, sinceAt) as unknown as ToolRow[]),
+    ];
   }) ?? [];
   rows.sort((a, b) => a.at - b.at);
   const records: SentinelRecord[] = [];
+  const stillRunning: RowRef[] = [];
   for (const row of rows) {
     let message: ActivityJson;
     try {
@@ -70,9 +86,13 @@ export function readToolRecords(dataDir: string, sinceAt: number, who: ThreadOwn
     } catch {
       continue;
     }
-    const name = message.tool?.name ?? "";
+    if (message.tool?.ok !== false) {
+      stillRunning.push({ threadId: row.thread_id, id: row.id });
+      continue;
+    }
+    const name = message.tool.name ?? "";
     const notice = !isToolIdentifier(name);
-    const text = notice ? withoutNames(name, who.names) : (message.tool?.output ?? message.tool?.summary ?? "");
+    const text = notice ? withoutNames(name, who.names) : (message.tool.output ?? message.tool.summary ?? "");
     const botId = message.from?.botId ?? who.owners.get(row.thread_id);
     records.push({
       type: "tool", id: row.id, threadId: row.thread_id, at: Number(row.at), ok: false,
@@ -81,7 +101,7 @@ export function readToolRecords(dataDir: string, sinceAt: number, who: ThreadOwn
       ...(botId ? { botId } : {}),
     });
   }
-  return records;
+  return { records, running: stillRunning };
 }
 
 function withoutNames(text: string, names: string[]): string {

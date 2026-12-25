@@ -119,7 +119,7 @@ export async function listProviderModels(input: ListInput): Promise<ListResult> 
   if (!response.ok) return { ok: false, reason: "unexpected", status: response.status };
   let body: unknown;
   try { body = await response.json(); } catch { return { ok: false, reason: "unexpected", status: response.status }; }
-  const rows = Array.isArray((body as { data?: unknown })?.data) ? (body as { data: unknown[] }).data
+  const rows = Array.isArray(body) ? body : Array.isArray((body as { data?: unknown })?.data) ? (body as { data: unknown[] }).data
     : Array.isArray((body as { models?: unknown })?.models) ? (body as { models: unknown[] }).models : [];
   const ids = rows.map((row) => (row as { id?: unknown; name?: unknown })?.id ?? (row as { name?: unknown })?.name)
     .filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 256)

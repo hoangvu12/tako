@@ -1,15 +1,16 @@
 import type { Routine, RoutineRun } from "./routines.ts";
 import { DUE_CLOCK_MS } from "./due-timer.ts";
-import { flexOf } from "./routine-quiet.ts";
 import { activeMs, QUESTION_WAIT_MS } from "./routine-waits.ts";
 
 export const CATCH_UP_MS = 12 * 60 * 60_000;
-type CatchUp = Pick<Routine, "schedule" | "catchUpMinutes" | "timing" | "checks">;
+type CatchUp = Pick<Routine, "schedule" | "catchUpMinutes">;
 const ownCatchUp = (routine: CatchUp) =>
   routine.schedule.type === "once" || routine.schedule.type === "limit_reset" ? undefined : routine.catchUpMinutes;
+/** How late after its time a missed run may still start. A routine's own window has one due-clock
+ * tick on top, so a run that starts on time is never missed. A once routine and a limit reset keep the 12 hours. */
 export const catchUpMsOf = (routine: CatchUp) => {
   const minutes = ownCatchUp(routine);
-  return minutes === undefined ? CATCH_UP_MS : minutes * 60_000 + flexOf(routine) + DUE_CLOCK_MS;
+  return minutes === undefined ? CATCH_UP_MS : minutes * 60_000 + DUE_CLOCK_MS;
 };
 export const missedError = (routine: CatchUp) => {
   const minutes = ownCatchUp(routine);

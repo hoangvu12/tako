@@ -33,7 +33,6 @@ function ShortcutRow({ item, isMac }: { item: ShortcutItem; isMac: boolean }) {
   );
 }
 
-/** Grok's Keyboard shortcuts: every group at once in two columns, nothing to search and no footer. */
 export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModalProps) {
   const isMac = isMacPlatform();
   const sendKey = useSendKey();

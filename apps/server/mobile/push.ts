@@ -85,13 +85,16 @@ function messageData(message: PushMessage): Record<string, string> {
 const iconCount = (badge: number | undefined) => badge !== undefined && Number.isSafeInteger(badge) && badge >= 0 ? Math.min(badge, 9999) : undefined;
 const badgeOf = (message: PushMessage) => iconCount(message.badge);
 
+export const TEST_KIND = "test";
+const clearLine = (message: PushMessage) => message.kind === TEST_KIND ? message.title : "New message";
+
 /** Each push stacks under its conversation (`thread-id`); the app's extension opens the sealed preview (`mutable-content`). */
 export function apnsAlertBody(message: PushMessage): object {
   const category = pushCategory(message);
   const badge = badgeOf(message);
   return {
     aps: {
-      alert: { title: message.botName, body: "New message" }, sound: "default", "thread-id": message.threadId, "mutable-content": 1,
+      alert: { title: message.botName, body: clearLine(message) }, sound: "default", "thread-id": message.threadId, "mutable-content": 1,
       ...(badge !== undefined ? { badge } : {}), ...(category ? { category } : {}),
     },
     tako: messageData(message),
@@ -125,7 +128,7 @@ export function fcmMessage(target: PushTarget, message: PushMessage): object {
     };
   }
   return {
-    token: target.token, notification: { title: message.botName, body: "New message" }, data: messageData(message),
+    token: target.token, notification: { title: message.botName, body: clearLine(message) }, data: messageData(message),
     android: { priority: "high", notification: { channel_id: "messages", tag: message.threadId } },
   };
 }

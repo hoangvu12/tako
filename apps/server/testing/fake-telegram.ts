@@ -10,7 +10,7 @@ export async function startFakeTelegram(options: { token: string; bot?: { id: nu
   const queue: Array<Record<string, unknown>> = [];
   const files = new Map<string, { path: string; bytes: Buffer; mime: string }>();
   const waiters = new Set<() => void>();
-  const failures: Array<{ times: number; status: number; matches: (text: string) => boolean }> = [];
+  const failures: Array<{ times: number; status: number; method?: string; matches: (text: string) => boolean }> = [];
   let nextUpdate = 1, nextMessage = 100, webhook = { url: "", secret: "" };
   let commands: Array<{ command: string; description: string }> = [];
 
@@ -51,7 +51,7 @@ export async function startFakeTelegram(options: { token: string; bot?: { id: nu
     const read = await body(req), file = read.file;
     const params = { ...Object.fromEntries(url.searchParams), ...read.params };
     const call: FakeTelegramCall = { method: method!, token: token!, params, ...(file ? { file } : {}) };
-    const failing = method === "sendMessage" ? failures.find((one) => one.times > 0 && one.matches(String(params.text))) : undefined;
+    const failing = failures.find((one) => one.times > 0 && (one.method ?? "sendMessage") === method && one.matches(String(params.text)));
     if (failing) { failing.times--; return reply(failing.status, { ok: false, error_code: failing.status, description: "Not now" }); }
     calls.push(call);
     switch (method) {
@@ -116,7 +116,7 @@ export async function startFakeTelegram(options: { token: string; bot?: { id: nu
     react(input: { from: { id: number; first_name: string }; chatId: number; messageId: number; emoji: string }) {
       return push({ message_reaction: { chat: { id: input.chatId, type: "private" }, user: { ...input.from, is_bot: false }, message_id: input.messageId, date: 0, old_reaction: [], new_reaction: [{ type: "emoji", emoji: input.emoji }] } });
     },
-    fail(input: { times: number; status: number; matches?: (text: string) => boolean }) { failures.push({ times: input.times, status: input.status, matches: input.matches ?? (() => true) }); },
+    fail(input: { times: number; status: number; method?: string; matches?: (text: string) => boolean }) { failures.push({ times: input.times, status: input.status, method: input.method, matches: input.matches ?? (() => true) }); },
     addFile(fileId: string, bytes: Buffer, mime: string) { files.set(fileId, { path: `photos/${fileId}.jpg`, bytes, mime }); },
     sent(method = "sendMessage") { return calls.filter((call) => call.method === method); },
     close: () => new Promise<void>((resolve) => { for (const wake of Array.from(waiters)) wake(); server.closeAllConnections(); server.close(() => resolve()); }),

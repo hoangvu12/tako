@@ -18,6 +18,16 @@ import type { z } from "zod";
 
 import { withRoom } from "./disk-room.ts";
 
+/** null only when there is no such file; any other failure to read throws, where existsSync would answer false. */
+export function readFileIfPresent(path: string): Buffer | null {
+  try {
+    return readFileSync(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 export type AtomicWriteOptions = {
   mode?: number;
   durable?: boolean;

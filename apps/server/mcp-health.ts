@@ -66,8 +66,9 @@ export function createMcpHealth(deps: McpHealthDeps) {
   };
   const due = (check: McpStartCheck | undefined) => !check || now() - check.at >= (check.ok ? RECHECK_STARTED_MS : RECHECK_FAILED_MS);
 
-  const record = (name: string, server: CommandServer, botId: string, result: { ok: true } | { ok: false; error: string }) => {
-    const key = startKey(server);
+  const record = (name: string, server: CommandServer, botId: string, key: string, result: { ok: true } | { ok: false; error: string }) => {
+    const current = deps.servers()[name];
+    if (!current || startKey(current) !== key) return;
     const health = state[name]?.key === key && state[name]!.checks ? state[name]! : (state[name] = { key, checks: {} });
     health.checks[standsFor(server, botId)] = result.ok ? { ok: true, at: now() } : { ok: false, at: now(), error: result.error };
     const tell = !result.ok && !server.ownApp && health.told !== key;
@@ -79,12 +80,12 @@ export function createMcpHealth(deps: McpHealthDeps) {
   };
 
   const check = (name: string, server: CommandServer, botId: string): Promise<void> => {
-    const id = `${name}\u0000${standsFor(server, botId)}`;
+    const key = startKey(server), id = `${name}\u0000${standsFor(server, botId)}\u0000${key}`;
     const pending = running.get(id);
     if (pending) return pending;
     const work = (server.ownApp ? backgroundSlot : slot)(() => deps.start(name, server, botId))
       .catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }))
-      .then((result) => record(name, server, botId, result))
+      .then((result) => record(name, server, botId, key, result))
       .finally(() => running.delete(id));
     running.set(id, work);
     return work;

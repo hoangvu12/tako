@@ -1,4 +1,4 @@
-// What the chat bar shows while the person talks: a live waveform and one line of the words being said right now.
+import { motionReduced } from "@/lib/ghost-exit";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -8,16 +8,8 @@ import { previewText } from "@/lib/voice-input/preview";
 const BAR = 2;
 const GAP = 2;
 const STEP = BAR + GAP;
-/** A new bar enters this often; between bars the row glides by fractions of a step. */
 const SAMPLE_MS = 60;
 
-function motionReduced(): boolean {
-  if (typeof window === "undefined") return false;
-  return document.documentElement.dataset.reducedMotion === "true" || (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
-}
-
-/** Bars scroll in from the right at the voice's loudness. With reduced motion they stand still and only their
- * strength follows the voice. Without a level from the recognizer, a low steady pulse says it is listening. */
 export function VoiceWaveform({ levels, hasLevels, className }: { levels: LevelSource; hasLevels: boolean; className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -55,7 +47,6 @@ export function VoiceWaveform({ levels, hasLevels, className }: { levels: LevelS
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
       if (!hasLevels) target = 0.12 + 0.06 * Math.sin((now - started) / 260);
-      // quick to rise, slower to fall, like a meter
       level += (target - level) * (target > level ? 0.55 : 0.18);
       target *= 0.82;
       if (now - lastSample >= SAMPLE_MS) {
@@ -90,7 +81,6 @@ export function VoiceWaveform({ levels, hasLevels, className }: { levels: LevelS
   return <canvas ref={canvasRef} aria-hidden="true" data-voice-waveform="" className={cn("block h-5 text-ink/70", className)} />;
 }
 
-/** One line, its end always in view: older words slide off the left edge under a short fade. */
 function PreviewLine({ phase, preview }: { phase: DictationPhase; preview: string }) {
   const lineRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
@@ -112,7 +102,6 @@ function PreviewLine({ phase, preview }: { phase: DictationPhase; preview: strin
         (overflow || shown.startsWith("…")) && "[mask-image:linear-gradient(to_right,transparent,black_28px)]",
       )}
     >
-      {/* justify-end only while it overflows, so a short line still starts at the left */}
       <span ref={textRef} className={cn("shrink-0", !overflow && "me-auto", shown ? "text-ink" : "text-ink/40")}>{shown || waiting}</span>
     </div>
   );
@@ -123,7 +112,6 @@ export function ComposerVoiceStrip({ phase, preview, levels, hasLevels, compact 
   preview: string;
   levels: LevelSource;
   hasLevels: boolean;
-  /** The phone's narrower pill. */
   compact?: boolean;
   className?: string;
 }) {

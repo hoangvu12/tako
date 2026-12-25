@@ -179,6 +179,7 @@ interface Slot {
   client: Promise<AppClient>;
   opened?: AppClient;
   used: number;
+  running: number;
   idle?: ReturnType<typeof setTimeout>;
   tools?: { at: number; list: Promise<Json[]> };
 }
@@ -221,11 +222,7 @@ export class AppConnections {
     const key = this.key(name, server);
     let slot = this.slots.get(key);
     if (!slot) {
-      while (this.slots.size >= this.max) {
-        const oldest = [...this.slots.entries()].sort((a, b) => a[1].used - b[1].used)[0];
-        if (!oldest) break;
-        this.drop(oldest[0]);
-      }
+      this.closeIdleAbove(this.max - 1);
       const opening = this.open(server, {
         onNotification: (method) => {
           if (method === "notifications/tools/list_changed") {
@@ -234,7 +231,7 @@ export class AppConnections {
           }
         },
       }, extension, AbortSignal.timeout(REMOTE_MCP_STARTUP_MS));
-      const created: Slot = { name, server, client: opening, used: this.now() };
+      const created: Slot = { name, server, client: opening, used: this.now(), running: 0 };
       slot = created;
       this.slots.set(key, created);
       void opening.then((client) => { created.opened = client; }, () => { if (this.slots.get(key) === created) this.slots.delete(key); });
@@ -244,6 +241,14 @@ export class AppConnections {
     slot.idle = setTimeout(() => this.drop(key), this.idleMs);
     slot.idle.unref?.();
     return slot;
+  }
+
+  private closeIdleAbove(count: number): void {
+    while (this.slots.size > count) {
+      const oldest = [...this.slots.entries()].filter(([, open]) => open.running === 0).sort((a, b) => a[1].used - b[1].used)[0];
+      if (!oldest) return;
+      this.drop(oldest[0]);
+    }
   }
 
   private drop(key: string): void {
@@ -257,15 +262,25 @@ export class AppConnections {
   }
 
   async request(name: string, server: McpServerSpec, method: string, params: unknown, signal: AbortSignal, extension = true): Promise<unknown> {
+    try { return await this.ask(name, server, method, params, signal, extension); }
+    finally { this.closeIdleAbove(this.max); }
+  }
+
+  private async ask(name: string, server: McpServerSpec, method: string, params: unknown, signal: AbortSignal, extension: boolean): Promise<unknown> {
     const key = this.key(name, server);
     const slot = this.slot(name, server, extension);
+    slot.running++;
     try {
       const client = await slot.client;
       if (client.closed) throw new McpHttpError("network", "the server stopped");
       return await client.request(method, params, signal);
     } catch (error) {
-      if (connectionLost(error) && this.slots.get(key) === slot) this.drop(key);
+      const onlyThisFailed = signal.aborted || (error instanceof McpHttpError && (error.status ?? 0) >= 500);
+      const othersRun = onlyThisFailed && slot.running > 1;
+      if (connectionLost(error) && !othersRun && this.slots.get(key) === slot) this.drop(key);
       throw error;
+    } finally {
+      slot.running--;
     }
   }
 
@@ -277,7 +292,7 @@ export class AppConnections {
       const cursors = new Set<string>();
       let cursor: string | undefined;
       for (let page = 0; page < TOOL_PAGES; page += 1) {
-        const result = await this.request(name, server, "tools/list", cursor === undefined ? {} : { cursor }, signal, extension);
+        const result = await this.ask(name, server, "tools/list", cursor === undefined ? {} : { cursor }, signal, extension);
         if (!isRecord(result) || !Array.isArray(result.tools)) throw new McpHttpError("protocol", "invalid tool list");
         for (const tool of result.tools) if (isRecord(tool) && typeof tool.name === "string" && tool.name) tools.push(tool);
         const next = result.nextCursor;
@@ -290,7 +305,7 @@ export class AppConnections {
       return tools;
     })();
     slot.tools = { at: this.now(), list };
-    void list.catch(() => { if (slot.tools?.list === list) delete slot.tools; });
+    void list.catch(() => { if (slot.tools?.list === list) delete slot.tools; }).finally(() => this.closeIdleAbove(this.max));
     return list;
   }
 

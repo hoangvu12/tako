@@ -536,6 +536,55 @@ describe("plan usage fetcher", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
+  it("keeps Grok's weekly reading while its credits check is limited and shows the monthly one billing answers with", async () => {
+    let limited = false;
+    const fetchImpl = vi.fn<PlanFetch>(async (url) => {
+      if (url.includes("format=credits")) return limited ? jsonResponse({}, 429)
+        : jsonResponse({ config: { creditUsagePercent: 8, currentPeriod: { type: "WEEK", end: new Date(NOW + 86_400_000).toISOString() } } });
+      if (url.endsWith("/v1/settings")) return jsonResponse({});
+      return jsonResponse({ config: { creditUsagePercent: limited ? 55 : 40, currentPeriod: { type: "MONTH", end: new Date(NOW + 20 * 86_400_000).toISOString() } } });
+    });
+    const read = () => fetchPlanUsage([account("grok")], { fetch: fetchImpl, now: () => NOW, credentials: { read: () => ({ token: SECRET, accountId: null, expired: false }) } });
+    expect((await read()).providers[0]).toMatchObject({ ok: true, weekly: { usedPercent: 8 } });
+    limited = true;
+    expect((await read()).providers[0]).toMatchObject({ ok: true, weekly: { available: true, usedPercent: 8 }, extra: [{ label: "Monthly", usedPercent: 55 }] });
+  });
+
+  it("keeps Grok's weekly reading while its credits check fails and shows the monthly one billing answers with", async () => {
+    let down = false;
+    const fetchImpl = vi.fn<PlanFetch>(async (url) => {
+      if (url.includes("format=credits")) return down ? jsonResponse({}, 503)
+        : jsonResponse({ config: { creditUsagePercent: 8, currentPeriod: { type: "WEEK", end: new Date(NOW + 86_400_000).toISOString() } } });
+      if (url.endsWith("/v1/settings")) return jsonResponse({});
+      return jsonResponse({ config: { creditUsagePercent: down ? 55 : 40, currentPeriod: { type: "MONTH", end: new Date(NOW + 20 * 86_400_000).toISOString() } } });
+    });
+    const read = () => fetchPlanUsage([account("grok")], { fetch: fetchImpl, now: () => NOW, credentials: { read: () => ({ token: SECRET, accountId: null, expired: false }) } });
+    await read();
+    down = true;
+    expect((await read()).providers[0]).toMatchObject({ ok: true, weekly: { available: true, usedPercent: 8 }, extra: [{ label: "Monthly", usedPercent: 55 }] });
+  });
+
+  it("goes on showing Grok's billing reading while its credits check has been limited from the start", async () => {
+    const fetchImpl = vi.fn<PlanFetch>(async (url) => url.includes("format=credits") ? jsonResponse({}, 429)
+      : url.endsWith("/v1/settings") ? jsonResponse({})
+      : jsonResponse({ config: { creditUsagePercent: 40, currentPeriod: { type: "MONTH", end: new Date(NOW + 20 * 86_400_000).toISOString() } } }));
+    const read = (at: number) => fetchPlanUsage([account("grok")], { fetch: fetchImpl, now: () => at, credentials: { read: () => ({ token: SECRET, accountId: null, expired: false }) } });
+    await read(NOW);
+    expect((await read(NOW + 60_000)).providers[0]).toMatchObject({ ok: true, extra: [{ label: "Monthly", usedPercent: 40 }] });
+  });
+
+  it("keeps the last Codex reading when the read after its CLI renewed the sign-in is limited, and never another member's of the same workspace", async () => {
+    let limited = false;
+    const fetchImpl = vi.fn<PlanFetch>(async () => limited ? jsonResponse({}, 429)
+      : jsonResponse({ rate_limit: { primary_window: { used_percent: 55, limit_window_seconds: 604_800, reset_at: Math.floor(NOW / 1000) + 86_400 } } }));
+    const read = (sub: string, signIn: number) => fetchPlanUsage([account("codex")], { fetch: fetchImpl, now: () => NOW,
+      credentials: { read: () => ({ token: makeJwt({ sub, iat: signIn }), refreshToken: `refresh-${sub}-${signIn}`, accountId: "workspace", expired: false }) } });
+    expect((await read("ann", 1)).providers[0]).toMatchObject({ ok: true, weekly: { usedPercent: 55 } });
+    limited = true;
+    expect((await read("ann", 2)).providers[0]).toMatchObject({ ok: true, weekly: { usedPercent: 55 } });
+    expect((await read("ben", 1)).providers[0]).toMatchObject({ ok: false });
+  });
+
   it("does not share the cache when GROK_HOME changes", async () => {
     const fetchImpl = vi.fn<PlanFetch>(async () => jsonResponse({
       five_hour: { utilization: 25, resets_at: "2026-09-26T12:00:00.000Z" },
@@ -719,6 +768,28 @@ describe("plan usage fetcher", () => {
     expect(asciiJson({ café: "é" })).toBe('{"caf\\u00e9":"\\u00e9"}');
   });
 
+  it("keeps the last Claude reading when the read after a renewed sign-in is limited", async () => {
+    const dataDir = makeTempDir("tako-claude-renewed-");
+    const dir = join(dataDir, "providers", "claude-work");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "claude-old", refreshToken: "claude-old-refresh", expiresAt: NOW - 60_000 } }));
+    let limited = false;
+    const fetchImpl = vi.fn<PlanFetch>(async (url) => {
+      if (url.includes("/v1/oauth/token")) return jsonResponse({ access_token: "claude-new", refresh_token: "claude-new-refresh", expires_in: 28_800 });
+      if (limited) return jsonResponse({}, 429);
+      return jsonResponse({ seven_day: { utilization: 55, resets_at: new Date(NOW + 86_400_000).toISOString() } });
+    });
+    const read = () => fetchPlanUsage([account("claude", { configDir: dir })], {
+      fetch: fetchImpl,
+      now: () => NOW,
+      credentials: fileCredentialReader({ now: () => NOW, renewWithin: dataDir, env: { HOME: dir, USERPROFILE: dir },
+        readText: (path) => { try { return readFileSync(path, "utf8"); } catch { return null; } } }),
+    });
+    expect((await read()).providers[0]).toMatchObject({ ok: true, weekly: { usedPercent: 55 } });
+    limited = true;
+    expect((await read()).providers[0]).toMatchObject({ ok: true, weekly: { usedPercent: 55 } });
+  });
+
   it("honors 429 Retry-After cooldown, serves last-good windows while cooling, and coalesces concurrent loadPlanUsage reads", async () => {
     let calls = 0;
     let release!: () => void;
@@ -761,7 +832,7 @@ describe("plan usage fetcher", () => {
     expect(r5.providers[0]).toMatchObject({ ok: true, fiveHour: { available: false }, weekly: { available: true, usedPercent: 50 } });
   });
 
-  it("reads Codex keyring fallback, JWT account id, reset_after_seconds, and renews expired auth.json", async () => {
+  it("reads Codex keyring fallback, JWT account id, and reset_after_seconds", async () => {
     const dir = makeTempDir("tako-codex-");
     const jwt = makeJwt({
       exp: Math.floor((NOW + 3600_000) / 1000),
@@ -839,6 +910,19 @@ describe("plan usage fetcher", () => {
     await loadPlanUsage({ accounts, now: NOW + 61_000 + 30 * 60_000, fetch: fetchImpl, credentials, antigravityUsage });
     expect(antigravityUsage).toHaveBeenCalledTimes(3);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, AntigravityUsageRead]>([["a failed read", { kind: "failed" }], ["an answer with no usage in it", { kind: "ok", body: {} }]])("asks Antigravity again five minutes after %s, and at once when its program path changes", async (_what, first) => {
+    let next = first;
+    const antigravityUsage = vi.fn<AntigravityUsageReader>(async () => next);
+    const read = (now: number, extras: Partial<PlanAccount> = {}) => loadPlanUsage({ accounts: [account("antigravity", extras)], now,
+      fetch: async () => jsonResponse({}, 404), credentials: { read: () => ({ token: SECRET, accountId: null, expired: false }) }, antigravityUsage });
+    expect((await read(NOW)).providers[0]).toMatchObject({ ok: false });
+    next = { kind: "ok", body: AGY_USAGE_PRO };
+    expect((await read(NOW + 60_000)).providers[0]).toMatchObject({ ok: false });
+    expect((await read(NOW + 6 * 60_000)).providers[0]).toMatchObject({ ok: true, weekly: { usedPercent: 30 } });
+    next = { kind: "ok", body: AGY_USAGE_FREE };
+    expect((await read(NOW + 7 * 60_000, { cli: "/opt/agy" })).providers[0]).toMatchObject({ ok: true, weekly: { usedPercent: 0 } });
   });
 
   it("shows no Antigravity row when its CLI cannot read usage, a sign-in prompt when signed out, and the last reading while it fails", async () => {
