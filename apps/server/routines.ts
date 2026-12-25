@@ -106,6 +106,7 @@ export interface RoutineRun {
   manual: boolean; dryRun?: true;
   deferredAt?: number;
   deferredNoticeAt?: number;
+  stoppedByPerson?: true;
   /** A queued run starts no earlier than this. */
   retryAt?: number;
   retried?: RoutineRetryCause;
@@ -419,6 +420,12 @@ export class RoutineManager {
         candidate.botId === botId &&
         ["running", "waiting"].includes(candidate.status),
     );
+    return run ? cloneRun(run) : null;
+  }
+
+  activeBotRunInThread(threadId: string): RoutineRun | null {
+    const inThread = this.runs.filter((run) => run.target === "bot" && run.threadId === threadId);
+    const run = inThread.find(({ status }) => status === "running") ?? inThread.find(({ status }) => status === "waiting");
     return run ? cloneRun(run) : null;
   }
 
@@ -799,6 +806,7 @@ export class RoutineManager {
     run.attention = undefined;
     run.finishedAt = this.now();
     if (reason) run.error = reason;
+    else run.stoppedByPerson = true;
     this.saveLater();
     this.emitRun(run);
     if (run.threadId && started) {

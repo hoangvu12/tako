@@ -196,6 +196,35 @@ describe("a routine with nothing to report", () => {
   });
 });
 
+describe("a page check whose run the person stopped", () => {
+  it("doesn't start again for the same change, and does for the next one", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tako-routine-causes-")); dirs.push(dir);
+    let now = START, page = "Version 1.0";
+    const prompts: string[] = [];
+    const manager = new RoutineManager({
+      file: join(dir, "routines.json"), now: () => now, botState: () => "ready", createTask: () => ({ threadId: `thread-${prompts.length}` }),
+      startTurn: async (_botId, _threadId, prompt) => { prompts.push(prompt); },
+      checks: createRoutineProbes({ dataDir: dir, now: () => now, fetch: async () => ({ ok: true, url: new URL("https://example.com/"), headers: {}, body: Buffer.from(`<p>${page}</p>`) }) }),
+    });
+    const { id } = manager.create({ name: "Releases", prompt: "Tell me what changed.", botId: "b", schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "page", url: "https://example.com/" } });
+    const checkNow = async () => {
+      now += HOUR;
+      const run = manager.runNow(id)!;
+      await expect.poll(async () => { await manager.tick(); return manager.listRuns().find((one) => one.id === run.id)!.status; }).toMatch(/running|completed/);
+      return run.id;
+    };
+    await checkNow();
+    page = "Version 1.1";
+    await manager.cancelRun(await checkNow());
+    expect(prompts).toEqual([expect.stringContaining("Version 1.1")]);
+    await checkNow();
+    expect(prompts).toHaveLength(1);
+    page = "Version 1.2";
+    await checkNow();
+    expect(prompts).toEqual([expect.anything(), expect.stringContaining("Version 1.2")]);
+  });
+});
+
 describe("a routine's script that met a network blip", () => {
   const posting: RoutineProbe = { kind: "script", url: "", command: "report", post: true };
   const routine = { id: "r1", probe: posting, checks: ["probe"], prompt: "p" } as Routine;
