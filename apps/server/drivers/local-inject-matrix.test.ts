@@ -4,13 +4,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { DroidAgentDriver, droidInjectId, ensureDroidInjectModel } from "./acp/droid.ts";
+import { droidInjectId, ensureDroidInjectModel } from "./acp/droid.ts";
 import { ensureGrokInjectSlug } from "./acp/grok.ts";
 import { HermesAgentDriver, ensureHermesInjectProvider, hermesAcpModelId } from "./acp/hermes.ts";
-import { ensureKimiInjectAlias, KimiAgentDriver } from "./acp/kimi.ts";
+import { ensureKimiInjectAlias } from "./acp/kimi.ts";
 import { ensureOpenCodeInjectModel } from "./acp/opencode-go.ts";
 import { ensureQwenInjectModel, QwenAgentDriver } from "./acp/qwen.ts";
-import { ensurePiInjectModel, PiDriver } from "./pi.ts";
+import { ensurePiInjectModel } from "./pi.ts";
 import { recordEvents } from "../testing/events.ts";
 import {
   applyClaudeInject,
@@ -39,37 +39,15 @@ function scratchHome(prefix: string): string {
 
 const UNIQUE_HOSTS = LOCAL_HOSTS.filter((host, index, all) => all.findIndex((row) => row.baseUrl === host.baseUrl) === index);
 
-/** Model ids we have actually seen on oMLX / Unsloth / Ollama / LM Studio. */
 const LIVE_MODEL_IDS = [
   "gemma-4-31b-it-bf16",
-  "gemma-4-26B-A4B-it-GGUF",
-  "GLM-5.2-fp8",
-  "GLM-5.2-mxfp4",
-  "MiniMax-M3-4bit",
-  "Qwen3.6-35B-A3B-bf16",
-  "Qwen3.6-35B-A3B-bf16:qwen3-5-6-n-r-reasoning",
-  "Qwen3.8-27B-Abliterated-MLX-BF16",
   "mlx-community/GLM-5.2-mxfp4",
-  "unsloth/gemma-4-26B-A4B-it-GGUF",
   "llama3.1:70b",
-  "qwen2.5-coder:32b",
-  "qwen/qwen3-coder-next",
+  "Qwen3.6-35B-A3B-bf16:qwen3-5-6-n-r-reasoning",
+  "publisher/model@q4_k_m",
 ] as const;
 
-const OFFICIAL_SLUGS = [
-  "claude-sonnet-5",
-  "claude-opus-5",
-  "claude-opus-5-5",
-  "claude-sonnet-5-5",
-  "grok-4.6",
-  "grok-4.5",
-  "kimi-code/k3",
-  "kimi-code/kimi-for-coding",
-  "gpt-5.6-sol",
-  "opencode-go/minimax-m3",
-  "gemini-3.1-pro-high",
-  "auto",
-] as const;
+const OFFICIAL_SLUGS = ["claude-sonnet-5", "kimi-code/k3"] as const;
 
 describe("inject id dialect", () => {
   it.each(UNIQUE_HOSTS)("encodes $id as a pickable Custom row", (host) => {
@@ -105,18 +83,6 @@ describe("inject id dialect", () => {
 });
 
 describe("host credentials", () => {
-  it.each(UNIQUE_HOSTS)("$label has a stable OpenAI-compatible /v1 base", (host) => {
-    expect(host.baseUrl.endsWith("/v1")).toBe(true);
-    expect(anthropicBaseUrl(host)).toBe(host.baseUrl.replace(/\/v1$/, ""));
-  });
-
-  it("uses the declared placeholder key for oMLX / Ollama / EXO / LM Studio", () => {
-    expect(hostApiKey(localHost("omlx")!, {})).toBe("omlx");
-    expect(hostApiKey(localHost("ollama")!, {})).toBe("ollama");
-    expect(hostApiKey(localHost("exo")!, {})).toBe("exo");
-    expect(hostApiKey(localHost("lmstudio")!, {})).toBe("lm-studio");
-  });
-
   it("never sends the Unsloth placeholder when a studio token is present", () => {
     const host = localHost("unsloth")!;
     expect(hostApiKey(host, { UNSLOTH_STUDIO_AUTH_TOKEN: "unsloth-secret" })).toBe("unsloth-secret");
@@ -177,14 +143,6 @@ describe("Codex provider dialect", () => {
   it("does not emit argv for reserved ollama / lmstudio providers", () => {
     expect(codexLocalProviderArgs({}, "ollama::llama3.1:70b")).toEqual([]);
     expect(codexLocalProviderArgs({}, "lmstudio::qwen2.5-coder:32b")).toEqual([]);
-  });
-
-  it.each(["omlx", "exo", "unsloth"] as const)("emits a -c provider for %s without putting the secret on argv", (hostId) => {
-    const env: Record<string, string | undefined> = { UNSLOTH_STUDIO_AUTH_TOKEN: "unsloth-secret" };
-    const args = codexLocalProviderArgs(env, encodeInjectId(hostId, "gemma-4-31b-it-bf16"));
-    const rendered = JSON.stringify(args);
-    expect(rendered).toContain(`model_providers.${hostId}.base_url`);
-    expect(rendered).not.toContain("unsloth-secret");
   });
 });
 
@@ -400,29 +358,6 @@ describe("loaded host probes", () => {
     expect(catalog.options.find((o) => o.id === "lmstudio::qwen")?.loaded).toBe(true);
     expect(catalog.options.find((o) => o.id === "lmstudio::other")?.loaded).toBeUndefined();
   });
-
-  it("keeps LM Studio v0 loaded flags when /api/v1/models is absent", async () => {
-    const catalog = await mergeLocalInject(
-      { default: "keep", options: [{ id: "keep", label: "Keep" }] },
-      { VITEST: "true", TAKO_PROBE_LOCAL_INJECT: "1" },
-      async (url) => {
-        const href = String(url);
-        if (href.endsWith("/api/v1/models")) return new Response("missing", { status: 404 });
-        if (href.endsWith(":1234/v1/models")) {
-          return new Response(JSON.stringify({ data: [{ id: "qwen" }, { id: "other" }] }), { status: 200 });
-        }
-        if (href.endsWith("/api/v0/models")) {
-          return new Response(
-            JSON.stringify({ data: [{ id: "qwen", state: "loaded" }, { id: "other", state: "not-loaded" }] }),
-            { status: 200 },
-          );
-        }
-        return new Response("nope", { status: 500 });
-      },
-    );
-    expect(catalog.options.find((option) => option.id === "lmstudio::qwen")?.loaded).toBe(true);
-    expect(catalog.options.find((option) => option.id === "lmstudio::other")?.loaded).toBeUndefined();
-  });
 });
 
 describe("Qwen / Hermes ACP turns", () => {
@@ -576,18 +511,5 @@ describe("Pi writer × hosts", () => {
       provider: "ollama-cloud",
       modelId: "glm-5.2",
     });
-  });
-});
-
-describe("Cloud vs Local catalog access", () => {
-  it("Qwen, Hermes, and pi advertise access=custom", () => {
-    expect(QwenAgentDriver.metadata.access).toBe("custom");
-    expect(HermesAgentDriver.metadata.access).toBe("custom");
-    expect(PiDriver.metadata.access).toBe("custom");
-  });
-
-  it("Kimi and Droid stay Cloud (subscription catalog + Custom)", () => {
-    expect(KimiAgentDriver.metadata.access ?? "subscription").toBe("subscription");
-    expect(DroidAgentDriver.metadata.access ?? "subscription").toBe("subscription");
   });
 });

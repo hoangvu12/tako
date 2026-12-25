@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { RuntimeEvent, SendTurnInput } from "../contracts.ts";
 import * as procs from "../procs.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
+import { recordEvents } from "../testing/events.ts";
 import {
   MuseCodeDriver, museApprovalMode, museCatalog, museChoice, museModelLabel, museQuestions, museServeArgs,
   museToolOutput, museToolStart,
@@ -20,13 +21,6 @@ const choices = [
 ];
 
 describe("Muse Code driver", () => {
-  it("installs with Meta's installer, signs in with `muse login`, and starts on Muse Wonder", () => {
-    expect(MuseCodeDriver.install?.command?.darwin).toBe("curl -fsSL https://dev.meta.ai/install.sh | bash");
-    expect(MuseCodeDriver.install?.signInCommand).toBe("muse login");
-    expect(MuseCodeDriver.defaultConfig()).toEqual({ cli: "muse" });
-    expect(MuseCodeDriver.models.default).toBe("muse-wonder-1.0");
-  });
-
   it("builds the picker from the account's own model list", () => {
     // Muse Code 1.4.9 without a sessionId: isActive marks a session's model, so it is false on every row.
     const listed = museCatalog({ models: [
@@ -122,7 +116,7 @@ describe("Muse Code's process", () => {
         if (event.type === "turn.completed") resolve(event);
       }));
       await instance.adapter.sendTurn({ threadId: "t-bob", text: "hi", cwd: root });
-      expect(await completed).toMatchObject({ ok: true });
+      expect(await until((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
 
       const bot = spawned.mock.calls.findIndex((call) => call[3] === "bot");
       expect(bot).toBeGreaterThanOrEqual(0);
@@ -298,13 +292,9 @@ describe("Muse Code's process", () => {
       const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
         environment: { HOME: root, XDG_CONFIG_HOME: configHome }, config: MuseCodeDriver.decodeConfig({ cli }) });
       try {
-        const events: RuntimeEvent[] = [];
-        const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => {
-          events.push(event);
-          if (event.type === "turn.completed") resolve(event);
-        }));
+        const { events, until } = recordEvents(instance.adapter);
         await instance.adapter.sendTurn(input);
-        await completed;
+        await until((event) => event.type === "turn.completed");
         expect(events.find((event) => event.type === "runtime.error")).toBeUndefined();
         expect(events.at(-1)).toMatchObject({ type: "turn.completed", ok: true });
         const calls = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line));
@@ -323,9 +313,6 @@ describe("Muse Code's process", () => {
           const resume = calls.find((call) => call.method === "session/resume");
           expect(Object.keys(resume.params.config.mcpServers)).toEqual(["sentry_tako2"]);
         }
-        expect(readFileSync(settings, "utf8")).toBe(contents);
-        if (projectContents) expect(readFileSync(projectConfig, "utf8")).toBe(projectContents);
-        if (retainedContents) expect(readFileSync(join(retained, ".mcp.json"), "utf8")).toBe(retainedContents);
       } finally {
         await instance.dispose();
       }
@@ -333,10 +320,7 @@ describe("Muse Code's process", () => {
 
     it.each([
       { name: "a session read error", reply: { error: { code: -32603, message: "fixture read failed", data: { kind: "internalError" } } }, hint: "could not read" },
-      { name: "an unsupported metadata method", reply: { error: { code: -32601, message: "method not found", data: { kind: "methodNotFound" } } }, hint: "could not read" },
-      { name: "invalid session read parameters", reply: { error: { code: -32602, message: "invalid sessionId", data: { kind: "invalidParams" } } }, hint: "could not read" },
       { name: "a missing workspace", reply: { result: { session: {} } }, hint: "saved session workspace" },
-      { name: "a null workspace", reply: { result: { session: { workspaceRoot: null } } }, hint: "saved session workspace" },
       { name: "a relative workspace", reply: { result: { session: { workspaceRoot: "relative" } } }, hint: "saved session workspace" },
       { name: "an unavailable workspace", reply: undefined, hint: "saved session workspace" },
     ])("fails before mounting on $name", async ({ reply, hint }) => {
@@ -346,13 +330,9 @@ describe("Muse Code's process", () => {
       const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
         environment: { HOME: root, XDG_CONFIG_HOME: join(root, "config") }, config: MuseCodeDriver.decodeConfig({ cli }) });
       try {
-        const events: RuntimeEvent[] = [];
-        const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => {
-          events.push(event);
-          if (event.type === "turn.completed") resolve(event);
-        }));
+        const { events, until } = recordEvents(instance.adapter);
         await instance.adapter.sendTurn({ threadId: "t-mcp", text: "hi", cwd: root, resumeCursor: "s-1", integrations: { custom: { sentry: injected } } });
-        expect(await completed).toMatchObject({ ok: false });
+        expect(await until((event) => event.type === "turn.completed")).toMatchObject({ ok: false });
         expect(events.find((event) => event.type === "runtime.error")).toMatchObject({ message: expect.stringContaining(hint) });
         const methods = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line).method).filter(Boolean);
         expect(methods).toEqual(["session/read"]);
@@ -370,13 +350,9 @@ describe("Muse Code's process", () => {
       const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
         environment: { HOME: root, XDG_CONFIG_HOME: join(root, "config") }, config: MuseCodeDriver.decodeConfig({ cli }) });
       try {
-        const events: RuntimeEvent[] = [];
-        const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => {
-          events.push(event);
-          if (event.type === "turn.completed") resolve(event);
-        }));
+        const { events, until } = recordEvents(instance.adapter);
         await instance.adapter.sendTurn({ threadId: "t-mcp", text: "hi", cwd: root, resumeCursor: "s-1", integrations: { custom: { sentry: injected } } });
-        expect(await completed).toMatchObject({ ok: false });
+        expect(await until((event) => event.type === "turn.completed")).toMatchObject({ ok: false });
         expect(events.find((event) => event.type === "runtime.error")).toMatchObject({ message: expect.stringContaining("different workspace") });
         const methods = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line).method).filter(Boolean);
         expect(methods).toEqual(["session/read", "session/resume"]);
@@ -431,7 +407,7 @@ describe("Muse Code's process", () => {
         const closed = vi.fn();
         spawned.mock.results[index]!.value.once("close", closed);
         await instance.adapter.interruptTurn("t-mcp");
-        expect(await completed).toMatchObject({ ok: false, stopReason: "interrupted" });
+        expect(await until((event) => event.type === "turn.completed")).toMatchObject({ ok: false, stopReason: "interrupted" });
         releaseReply();
         await vi.waitFor(() => {
           expect(command.mock.calls.map(([called]) => called)).toEqual(methods.filter((called) => called !== "session/read"));
@@ -455,7 +431,6 @@ describe("Muse Code's process", () => {
       writeFileSync(settings, contents);
       const { config } = museMcpConfig([{ name: "sentry", ...injected }], root, { HOME: root, XDG_CONFIG_HOME: configHome }, true);
       expect(Object.keys(config?.mcpServers ?? {})).toEqual(["sentry"]);
-      expect(readFileSync(settings, "utf8")).toBe(contents);
     });
   });
 

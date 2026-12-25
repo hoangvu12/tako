@@ -127,7 +127,6 @@ export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
       reasoning: true,
       billing: "metered",
       includeUsageInCompleted: true,
-      noBodyError: "MiniMax returned no response body",
       nativeLog: {
         source: "minimax.chat.completions",
         outgoing: (_turn, messages, model) => ({ model, messageCount: messages.length }),

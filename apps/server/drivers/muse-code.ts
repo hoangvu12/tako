@@ -178,7 +178,6 @@ interface Pending {
   kind: "approval" | "question";
   sessionId: string;
   approval?: MuseApproval;
-  userInputId?: string;
   questions?: ProtocolAskQuestion[];
 }
 
@@ -201,7 +200,6 @@ interface Host {
   grantedMcp: boolean;
   mcpNames?: ReadonlyMap<string, string>;
   key: string;
-  closed: boolean;
 }
 
 interface ThreadState {
@@ -323,9 +321,9 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         await connection.flush();
         const granted = initialized.grantedCapabilities;
         const host: Host = {
-          connection, exited, key, closed: false,
+          connection, exited, key,
           grantedMcp: Array.isArray(granted) && granted.includes("sessionMcp"),
-          close: () => { host.closed = true; return connection.close(); },
+          close: () => connection.close(),
         };
         // Approval and question requests are receipts only: notifications open the cards, answers go as commands.
         connection.onServerRequest(async (request) => {
@@ -510,7 +508,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
           if (!active || typeof params.userInputId !== "string") return;
           const questions = museQuestions(params.questions);
           if (!questions) return;
-          state.pending.set(params.userInputId, { kind: "question", sessionId: String(params.sessionId), userInputId: params.userInputId, questions });
+          state.pending.set(params.userInputId, { kind: "question", sessionId: String(params.sessionId), questions });
           emit({ type: "request.opened", threadId, turnId: active.turnId, requestId: params.userInputId, requestType: "question",
             tool: String(params.toolName ?? "ask_user"), summary: questions[0].question.question, questions: questions.map(entry => entry.question) });
           return;
@@ -538,7 +536,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
       void host.exited.then(() => {
         if (state.host !== host) return;
         state.host = undefined;
-        if (!host.closed && state.active) failTurn(state, state.active, "Muse Code stopped unexpectedly. Send the message again to continue.");
+        if (state.active) failTurn(state, state.active, "Muse Code stopped unexpectedly. Send the message again to continue.");
       });
     };
 
@@ -565,7 +563,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         state.sessionId = undefined;
       }
       const cursor = !turn.sessionReset && typeof turn.resumeCursor === "string" ? turn.resumeCursor : undefined;
-      if (state.host && !state.host.closed && state.host.key === key && state.sessionId && (!cursor || cursor === state.sessionId)) {
+      if (state.host && state.host.key === key && state.sessionId && (!cursor || cursor === state.sessionId)) {
         if (state.approvalMode !== approvalMode) {
           await state.host.connection.command("session/setApprovalMode", { sessionId: state.sessionId, mode: approvalMode });
           state.approvalMode = approvalMode;
@@ -581,7 +579,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
       state.host = host;
       attach(state, host);
       const requireActiveHost = () => {
-        if (state.active?.turnId !== turnId || state.host !== host || host.closed) {
+        if (state.active?.turnId !== turnId || state.host !== host) {
           throw new Error("Muse Code was stopped while it was starting.");
         }
       };

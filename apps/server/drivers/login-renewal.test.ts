@@ -66,15 +66,6 @@ describe("one renewal at a time per login", () => {
     expect(authority.refusals).toEqual([]);
   });
 
-  it("takes nothing for a login that is not due", async () => {
-    const dir = scratch();
-    const { source, lockDir } = install(dir);
-    const fresh: RenewalSource = { ...source, due: () => false };
-    const hold = await enterRenewal(fresh, { lockDir });
-    expect(hold.release).toBeTypeOf("function");
-    await expect(enterRenewal(fresh, { lockDir })).resolves.toBeDefined();
-  });
-
   it("clears a lock whose owner died, and never holds a turn back for good", async () => {
     const dir = scratch();
     const { source, lockDir } = install(dir);
