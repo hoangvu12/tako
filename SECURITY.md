@@ -2,8 +2,8 @@
 
 ## Report a vulnerability
 
-Report it privately on GitHub: [Report a vulnerability](https://github.com/hoangvu12/tako/security/advisories/new). Please
-do not open a public issue or pull request for a security problem.
+Report it privately on GitHub: [Report a vulnerability](https://github.com/hoangvu12/tako/security/advisories/new),
+or email [talk@nguyenvu.dev](mailto:talk@nguyenvu.dev). Please do not open a public issue or pull request for a security problem.
 
 Include:
 
