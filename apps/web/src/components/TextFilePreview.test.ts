@@ -30,7 +30,7 @@ async function show(name: string, body: BodyInit, markdown: boolean) {
 }
 
 describe("filePreviewKind", () => {
-  it.each([["report.html", "html"], ["notes.md", "markdown"], ["Brief.MARKDOWN", "markdown"], ["notes.txt", "text"], ["run.log", "text"], ["data.json", "text"], ["ci.yaml", "text"], ["ci.yml", "text"], ["data.csv", "table"], ["export.TSV", "table"]] as const)(
+  it.each([["report.html", "html"], ["notes.md", "markdown"], ["Brief.MARKDOWN", "markdown"], ["notes.txt", "text"], ["run.log", "text"], ["data.json", "text"], ["ci.yaml", "text"], ["ci.yml", "text"], ["data.csv", "table"], ["export.TSV", "table"], ["report.pdf", "pdf"], ["REPORT.PDF", "pdf"]] as const)(
     "opens %s as %s", (name, kind) => expect(filePreviewKind(name)).toBe(kind));
   it.each(["photo.png", "notes.md.zip", "md", "archive.tar"])("saves %s at once", (name) => expect(filePreviewKind(name)).toBeNull());
 });

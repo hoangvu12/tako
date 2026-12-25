@@ -2,6 +2,7 @@ import type { BotRecord } from "./store.ts";
 import type { Routine } from "./routines.ts";
 import type { RoutineRequestSchedule } from "../../packages/shared/routine-request.ts";
 import { approvalModeFor } from "../../packages/shared/approval-mode.ts";
+import { hasOwnBrowser, onlyComputer } from "../../packages/shared/computers.ts";
 import { cronScheduleLabel } from "../../packages/shared/cron-label.ts";
 
 export interface BotOverview {
@@ -94,6 +95,13 @@ function clockTime(hhmm: string): string {
   });
 }
 
+function cadence(minutes: number): string {
+  if (minutes < 60) return `Every ${minutes} minute${minutes === 1 ? "" : "s"}`;
+  if (minutes === 60) return "Every hour";
+  if (minutes % 60 === 0) return `Every ${minutes / 60} hours`;
+  return `Every ${Math.floor(minutes / 60)} hour${Math.floor(minutes / 60) === 1 ? "" : "s"} ${minutes % 60} minutes`;
+}
+
 function schedulePhrase(schedule: OverviewFacts["routines"][number]["schedule"], timeZone: string): string {
   if (schedule.type === "cron") return cronScheduleLabel(schedule);
   if (schedule.type === "once") {
@@ -102,11 +110,13 @@ function schedulePhrase(schedule: OverviewFacts["routines"][number]["schedule"],
   }
   if (schedule.type === "limit_reset") return schedule.repeat === "every_reset" ? "Each time the AI usage limit resets" : "When the AI usage limit resets";
   if (schedule.type === "interval") {
-    const minutes = schedule.everyMinutes;
-    if (minutes < 60) return `Every ${minutes} minute${minutes === 1 ? "" : "s"}`;
-    if (minutes === 60) return "Every hour";
-    if (minutes % 60 === 0) return `Every ${minutes / 60} hours`;
-    return `Every ${Math.floor(minutes / 60)} hour${Math.floor(minutes / 60) === 1 ? "" : "s"} ${minutes % 60} minutes`;
+    const { weekdays = [], window, endsAt } = schedule;
+    return [
+      cadence(schedule.everyMinutes),
+      weekdays.length && weekdays.length < 7 ? ` on ${weekdays.join(",") === "1,2,3,4,5" ? "weekdays" : weekdays.map((day) => DAY_NAMES[day]).join(", ")}` : "",
+      window ? ` from ${clockTime(window.start)} to ${clockTime(window.end)}` : "",
+      endsAt === undefined ? "" : ` until ${new Date(endsAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone })}`,
+    ].join("");
   }
   const days = schedule.weekdays;
   const at = ` at ${clockTime(schedule.time)}`;
@@ -178,20 +188,8 @@ export function grantsSummary(connectorTools: BotRecord["connectorTools"]): BotO
 }
 
 function computerReach(computer: BotRecord["computer"]): string | null {
-  switch (computer) {
-    case "cloud":
-      return "Computer preference: cloud computer.";
-    case "vm":
-      return "Computer preference: Local VM.";
-    case "local":
-      return "Computer preference: this computer.";
-    case "browser":
-      return "Computer preference: browser only.";
-    case "off":
-      return null;
-    default:
-      return "Computer preference: Auto; availability is checked when a task starts.";
-  }
+  if (computer === "off") return null;
+  return onlyComputer(computer) ? "Uses one computer only." : "May use all of the person's computers.";
 }
 
 function reachesLines(facts: OverviewFacts): string[] {
@@ -206,7 +204,7 @@ function reachesLines(facts: OverviewFacts): string[] {
   } else if (couldUseApps(facts) && !apps.authoritative) {
     lines.push("Connected apps could not be checked.");
   }
-  if (facts.browserEnabled && facts.engine?.browserMcp && facts.bot.browser !== false && facts.bot.computer !== "off") lines.push("Has the built-in browser.");
+  if (facts.browserEnabled && facts.engine?.browserMcp && hasOwnBrowser(facts.bot)) lines.push("Has the built-in browser.");
   const peers = facts.sectionPeers;
   if (facts.engine?.agentsMcp && peers > 0 && facts.bot.peers?.length !== 0) {
     lines.push(Array.isArray(facts.bot.peers)

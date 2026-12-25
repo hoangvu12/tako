@@ -1,6 +1,6 @@
 import { splitLaunchNote } from "./launch-note.ts";
 import { spawn } from "node:child_process";
-import { appendFileSync, readFileSync, existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, existsSync, watch, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { waitForExit } from "./cleanup.ts";
@@ -34,6 +34,26 @@ export function ownTurnText(prompt: unknown): string {
     .replace(RECALLED_PASSAGES, "")
     .replace(PERSONS_WORDS_PASSED_ON, "")
     .replace(OPENED_FROM, "");
+}
+
+const HALF_WRITTEN_MS = 20_000;
+
+function readRewritten(path: string): Promise<any> {
+  return new Promise((resolve, reject) => {
+    let halfWritten: unknown;
+    const watcher = watch(path, { signal: AbortSignal.timeout(HALF_WRITTEN_MS) });
+    const read = () => {
+      try {
+        resolve(JSON.parse(readFileSync(path, "utf8")));
+      } catch (error) {
+        halfWritten = error;
+        if (error instanceof SyntaxError) return;
+      }
+      watcher.close();
+    };
+    watcher.on("change", read).on("close", () => reject(halfWritten));
+    read();
+  });
 }
 
 async function readPointed(integration: AgentsIntegration, text: string): Promise<string[]> {
@@ -78,7 +98,7 @@ async function serverToolCall(server: AgentsIntegration, name: string, args: unk
 
 /** Plan fields: `launch` replaces Claude's argv files; `progress`/`progressAfterGate` stream around the
  * gate; `approve` asks through Claude's permission-prompt tool (`replyIfDenied` otherwise);
- * `echoSteered` ends a scripted reply with what `steered` says was sent into the turn while it ran; `streamTools` reports each scripted step to `toolCall`, so the engine
+ * `echoSteered` reads what was sent into the turn while it ran and ends the scripted reply with it (after a turn that did not fail, Claude runs a message nobody read as its next turn); `streamTools` reports each scripted step to `toolCall`, so the engine
  * stream shows the calls a real turn would (the host's claim check reads them). */
 export interface ScriptedToolCall { id: string; tool: string; args: unknown; ok?: boolean; text?: string }
 export async function runRoomHandoffAgent(argv: string[], planPath: string, prompt?: unknown,
@@ -98,7 +118,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
     // `${planPath}.gates.json` [{ promptIncludes, gateFile }] holds a delegated reply until its gate exists.
     const gatesPath = `${planPath}.gates.json`;
     const taskText = String((prompt as any)?.message?.content ?? "");
-    for (const rule of existsSync(gatesPath) ? JSON.parse(readFileSync(gatesPath, "utf8")) as Array<{ promptIncludes: string; gateFile: string }> : []) {
+    for (const rule of existsSync(gatesPath) ? await readRewritten(gatesPath) as Array<{ promptIncludes: string; gateFile: string }> : []) {
       if (!taskText.includes(rule.promptIncludes) || existsSync(rule.gateFile)) continue;
       await new Promise<void>(resolve => {
         const timer = setInterval(() => {
@@ -120,10 +140,10 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
   const turnContext = `${system}\n${JSON.stringify(prompt)}`;
   const resumed = turnContext.includes(". Read it with assignment_status");
   // `byPrompt` [{ promptIncludes, plan }] picks a plan by what the turn was sent; first match wins.
-  const botPlan = JSON.parse(readFileSync(planPath, "utf8"))[botId] ?? {};
+  const botPlan = (await readRewritten(planPath))[botId] ?? {};
   const basePlan = (botPlan.byPrompt as Array<{ promptIncludes: string; plan: any }> | undefined)
     ?.find(rule => turnContext.includes(rule.promptIncludes))?.plan ?? botPlan;
-  const previous = existsSync(`${planPath}.evidence.jsonl`) ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
+  const previous = existsSync(`${planPath}.evidence.jsonl`) ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").split("\n").slice(0, -1).filter(Boolean).map(line => JSON.parse(line)) : [];
   const turnIndex = previous.filter(p => p.botId === botId).length;
   // `script`: an unscripted turn fails loudly, and one-shot entries win over `repeat` ones.
   const script = botPlan.script as ScriptEntry[] | undefined;
@@ -231,7 +251,8 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
       if (typeof plan.failWith === "string") throw new Error(plan.failWith);
       if (plan.failResumed && resumed) throw new Error("Scripted failure of a resumed turn");
       if (approval && approval.behavior !== "allow") return plan.replyIfDenied ?? `${plan.reply} (approval ${approval.behavior})`;
-      const echoed = plan.echoSteered && steered().length ? ` + steered: ${steered().join(" | ")}` : "";
+      const read = plan.echoSteered ? steered() : [];
+      const echoed = read.length ? ` + steered: ${read.join(" | ")}` : "";
       if (entry) return `${String(withCaptured(plan.reply ?? `Result from ${botId}`, captured))}${echoed}`;
       return basePlan.turns ? plan.reply : resumed ? plan.resumeReply ?? `Summary from ${botId}` : plan.reply ?? `Result from ${botId}`;
     })()]);

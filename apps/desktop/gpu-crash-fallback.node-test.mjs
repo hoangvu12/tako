@@ -81,3 +81,15 @@ test("installed before ready, it turns acceleration off for a launch after a cra
   for (let i = 0; i < 3; i += 1) first.emit("child-process-gone", {}, gpu());
   assert.equal(launch().off, 1);
 });
+
+test("a launch without acceleration says so once the app is ready, when its log can be written", () => {
+  const file = fileIn();
+  writeFileSync(file, JSON.stringify({ crashes: [], offSince: Date.now() }));
+  const app = Object.assign(new EventEmitter(), { disableHardwareAcceleration() {} });
+  let logIsUp = false;
+  const lines = [];
+  installGpuCrashFallback({ app, file, env: {}, log: (line) => { if (logIsUp) lines.push(line); } });
+  logIsUp = true;
+  app.emit("ready");
+  assert.match(lines.join("\n"), /hardware acceleration is off/);
+});

@@ -91,3 +91,19 @@ it("shows the servers of the person's AI apps with where they come from, and sig
   await flush();
   expect(host.textContent).toContain("Needs sign-in");
 });
+
+it("unlocks after a refresh that a switch was saved in the middle of", async () => {
+  const withApps = [{ ...listing[0], apps: true, hasApps: true }];
+  api.mockImplementation(async () => ({ servers: withApps }));
+  publishLiveFrame({ kind: "mcp.changed" });
+  await flush();
+  let saved!: (value: unknown) => void, refreshed!: (value: unknown) => void;
+  api.mockImplementationOnce(() => new Promise((resolve) => { saved = resolve; }));
+  await act(async () => { host.querySelector<HTMLButtonElement>("[data-mcp-apps=notes] [role=switch]")!.click(); });
+  api.mockImplementationOnce(() => new Promise((resolve) => { refreshed = resolve; }));
+  await act(async () => { button(/refresh/i).click(); });
+  expect(button(/edit.*notes/i).disabled).toBe(true);
+  await act(async () => { saved({ servers: withApps }); });
+  await act(async () => { refreshed({ servers: withApps }); });
+  expect(button(/edit.*notes/i).disabled).toBe(false);
+});

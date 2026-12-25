@@ -1,7 +1,7 @@
 // A one-on-one turn that stopped because an app needs reconnecting is carried on by itself once the person reconnects it:
 // the person should never have to type "reconnected". A turn waits on an app when a tool call came back refused for its
 // sign-in ("reconnect Notion in Connect apps"), or when its last words say the app needs reconnecting while the app's
-// sign-in is in fact one to redo. Each wait carries on once, within a day, and only while the chat is idle.
+// sign-in is in fact one to redo.
 import type { RuntimeEvent } from "../contracts.ts";
 
 export const RECONNECT_WAIT_MS = 24 * 60 * 60_000;
@@ -31,20 +31,19 @@ export function refusedApps(output: string): string[] {
   return [...output.matchAll(REFUSED)].map((match) => match[1]!.trim().toLowerCase());
 }
 
-export function reconnectNote(labels: readonly string[]): string {
+export function reconnectNote(...labels: string[]): string {
   return `[Tako app: the person reconnected ${labels.join(" and ")}, so ${labels.length === 1 ? "its" : "their"} tools work again. Carry on with the task that stopped for it, from where it stopped, without asking them to reconnect or repeating what you already said.]`;
 }
 
 interface Turn { refused: Set<string>; text: string }
-interface Wait { botId: string; servers: Map<string, string>; at: number }
+interface Wait { botId: string; servers: Map<string, string>; untold: Map<string, string>; at: number }
 
 export function createReconnectResume(deps: ReconnectResumeDeps) {
   const now = deps.now ?? Date.now;
   const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
   const turns = new Map<string, Turn>();
   const waits = new Map<string, Wait>();
-  /** Threads whose next turn is the carry-on this started, so its start keeps nothing else. */
-  const ours = new Set<string>();
+  const startingCarryOn = new Set<string>();
 
   function settle(threadId: string, turn: Turn): void {
     const botId = deps.botOf(threadId);
@@ -57,7 +56,23 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
       const label = app.label.toLowerCase();
       if (turn.refused.has(label) || (mentions && said.includes(label))) servers.set(app.server, app.label);
     }
-    if (servers.size) waits.set(threadId, { botId, servers, at: now() });
+    if (servers.size) waits.set(threadId, { botId, servers, untold: waits.get(threadId)?.untold ?? new Map(), at: now() });
+  }
+
+  function carryOn(threadId: string): void {
+    const wait = waits.get(threadId);
+    if (!wait?.untold.size || startingCarryOn.has(threadId) || deps.held(threadId)) return;
+    if (deps.botOf(threadId) !== wait.botId || now() - wait.at > RECONNECT_WAIT_MS) return void waits.delete(threadId);
+    const told = [...wait.untold];
+    wait.untold.clear();
+    startingCarryOn.add(threadId);
+    deps.carryOn(wait.botId, threadId, reconnectNote(...told.map(([, label]) => label))).then(() => {
+      if (!wait.servers.size && !wait.untold.size && waits.get(threadId) === wait) waits.delete(threadId);
+      deps.line(threadId);
+    }, () => {
+      startingCarryOn.delete(threadId);
+      for (const [server, label] of told) wait.servers.set(server, label);
+    });
   }
 
   return {
@@ -65,7 +80,7 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
       const { threadId } = event;
       if (event.type === "turn.started") {
         // the person wrote again (or anything else started): the chat moved on from the wait
-        if (ours.has(threadId)) ours.delete(threadId);
+        if (startingCarryOn.has(threadId)) startingCarryOn.delete(threadId);
         else waits.delete(threadId);
         turns.set(threadId, { refused: new Set(), text: "" });
         return;
@@ -80,22 +95,17 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
         turns.delete(threadId);
         if (event.type === "turn.completed" && (event.stopReason === "cancelled" || event.stopReason === "interrupted")) return;
         settle(threadId, turn);
+        later(() => carryOn(threadId), START_DELAY_MS);
       }
     },
 
-    /** The person finished reconnecting this server: every chat waiting on it carries on, once. */
     reconnected(server: string): void {
       for (const [threadId, wait] of waits) {
-        if (!wait.servers.has(server)) continue;
-        waits.delete(threadId);
-        if (now() - wait.at > RECONNECT_WAIT_MS) continue;
-        const labels = [...wait.servers.values()];
-        later(() => {
-          if (deps.held(threadId) || deps.botOf(threadId) !== wait.botId) return;
-          ours.add(threadId);
-          deps.line(threadId);
-          deps.carryOn(wait.botId, threadId, reconnectNote(labels)).catch(() => ours.delete(threadId));
-        }, START_DELAY_MS);
+        const label = wait.servers.get(server);
+        if (label === undefined) continue;
+        wait.servers.delete(server);
+        wait.untold.set(server, label);
+        later(() => carryOn(threadId), START_DELAY_MS);
       }
     },
 

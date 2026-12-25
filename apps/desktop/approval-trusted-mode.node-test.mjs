@@ -41,17 +41,17 @@ test("all-thread grants wait for committed thread modes and compensate the same 
 
 test("all-thread grants take every level but Custom, and reject mixed scopes", () => {
   for (const mode of ["ask", "edits", "auto", "full"]) {
-    assert.equal(trustedApprovalModeRequest(REQUEST_ID, "bot-1", mode, false, undefined, undefined, undefined, false, true).allThreads, true);
+    assert.equal(trustedApprovalModeRequest(REQUEST_ID, "bot-1", mode, undefined, undefined, undefined, false, true).allThreads, true);
   }
-  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "custom", false, undefined, undefined, undefined, false, true), /all-threads/);
-  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", false, "thread", undefined, undefined, false, true), /all-threads/);
+  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "custom", undefined, undefined, undefined, false, true), /all-threads/);
+  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", "thread", undefined, undefined, false, true), /all-threads/);
 });
 
 test("an all-thread Auto leaving Custom settles on its one reply, with no grant phases", async () => {
   const proc = fakeProcess();
   const coordinator = createTrustedApprovalModeCoordinator({ randomId: () => REQUEST_ID });
-  const pending = coordinator.request(proc, "bot-1", "auto", { allThreads: true, acknowledgeLocalAuto: true });
-  assert.deepEqual(proc.messages[0], { type: "approval-trusted-mode-set", requestId: REQUEST_ID, botId: "bot-1", mode: "auto", acknowledgeLocalAuto: true, allThreads: true });
+  const pending = coordinator.request(proc, "bot-1", "auto", { allThreads: true });
+  assert.deepEqual(proc.messages[0], { type: "approval-trusted-mode-set", requestId: REQUEST_ID, botId: "bot-1", mode: "auto", allThreads: true });
   const bot = { id: "bot-1", approvalMode: "auto", tasks: [{ threadId: "rules", approvalMode: "auto" }] };
   coordinator.receive(proc, { type: "approval-trusted-mode-result", requestId: REQUEST_ID, ok: true, bot });
   assert.deepEqual(await pending, bot);
@@ -85,20 +85,103 @@ test("an uncertain scoped commit compensates only its own thread", async () => {
   await assert.rejects(pending, /not committed/);
 });
 
+const REQUEST_ID_3 = "123e4567-e89b-42d3-a456-426614174002";
+const lost = (requestId) => ({ type: "approval-trusted-mode-result", requestId, ok: true, bot: { id: "another-bot", approvalMode: "full" } });
+const refused = (requestId) => ({ type: "approval-trusted-mode-result", requestId, ok: false, error: "Finish this bot's pending approval change first" });
+const applied = (requestId, approvalMode, threads) => ({
+  type: "approval-trusted-mode-result", requestId, ok: true,
+  bot: { id: "bot-1", approvalMode, tasks: Object.entries(threads).map(([threadId, mode]) => ({ threadId, approvalMode: mode })) },
+});
+
+test("a lost grant on one thread is revoked though another thread was changed after it", async () => {
+  const proc = fakeProcess();
+  const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2, REQUEST_ID_3) });
+  const first = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
+  const second = coordinator.request(proc, "bot-1", "edits", { threadId: "thread-2", threadOnly: true });
+  coordinator.receive(proc, applied(REQUEST_ID_2, "ask", { "thread-1": "full", "thread-2": "edits" }));
+  await second;
+  coordinator.receive(proc, lost(REQUEST_ID));
+  assert.deepEqual(proc.messages.at(-1), { type: "approval-trusted-mode-set", requestId: REQUEST_ID_3, botId: "bot-1", mode: "ask", threadId: "thread-1", threadOnly: true });
+  coordinator.receive(proc, applied(REQUEST_ID_3, "ask", { "thread-1": "ask", "thread-2": "edits" }));
+  await assert.rejects(first, /did not match/);
+});
+
+test("a lost grant waits for a newer choice over the same thread: applied, it stands; refused, the grant is revoked", async () => {
+  for (const newer of [{ threadId: "thread-1", threadOnly: true }, { allThreads: true }]) {
+    for (const lostFirst of [true, false]) {
+      const start = () => {
+        const proc = fakeProcess();
+        const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2, REQUEST_ID_3) });
+        const first = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
+        const second = coordinator.request(proc, "bot-1", "edits", newer);
+        const answer = (message) => {
+          for (const each of lostFirst ? [lost(REQUEST_ID), message] : [message, lost(REQUEST_ID)]) coordinator.receive(proc, each);
+        };
+        return { proc, coordinator, first, second, answer };
+      };
+
+      const kept = start();
+      kept.answer(applied(REQUEST_ID_2, "edits", { "thread-1": "edits" }));
+      assert.equal((await kept.second).approvalMode, "edits");
+      await assert.rejects(kept.first, /did not match/);
+      assert.deepEqual(kept.proc.messages.map(({ mode }) => mode), ["full", "edits"]);
+
+      const revoked = start();
+      revoked.answer(refused(REQUEST_ID_2));
+      await assert.rejects(revoked.second, /pending approval change/);
+      assert.deepEqual(revoked.proc.messages.at(-1), { type: "approval-trusted-mode-set", requestId: REQUEST_ID_3, botId: "bot-1", mode: "ask", threadId: "thread-1", threadOnly: true });
+      revoked.coordinator.receive(revoked.proc, applied(REQUEST_ID_3, "ask", { "thread-1": "ask" }));
+      await assert.rejects(revoked.first, /did not match/);
+    }
+  }
+});
+
+test("a lost grant for every thread is revoked everywhere but on a thread that chose the same level since", async () => {
+  const proc = fakeProcess();
+  const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2, REQUEST_ID_3, "123e4567-e89b-42d3-a456-426614174003", "123e4567-e89b-42d3-a456-426614174004") });
+  const first = coordinator.request(proc, "bot-1", "full", { allThreads: true });
+  const second = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
+  const granted = applied(REQUEST_ID_2, "full", { "thread-1": "full", "thread-2": "full", "thread-3": "edits" });
+  coordinator.receive(proc, granted);
+  for (const phase of ["confirm", "activate", "finalize"]) coordinator.receive(proc, { type: `approval-trusted-mode-${phase}-result`, requestId: REQUEST_ID_2, ok: true });
+  coordinator.receive(proc, { ...granted, type: "approval-trusted-mode-commit-result" });
+  await second;
+  coordinator.receive(proc, lost(REQUEST_ID));
+  const revokes = proc.messages.filter(({ type, mode }) => type === "approval-trusted-mode-set" && mode === "ask");
+  assert.deepEqual(revokes.map(({ mode, threadId, allThreads }) => ({ mode, threadId, allThreads })), [
+    { mode: "ask", threadId: undefined, allThreads: undefined },
+    { mode: "ask", threadId: "thread-2", allThreads: undefined },
+  ]);
+  for (const { requestId } of revokes) coordinator.receive(proc, applied(requestId, "ask", { "thread-1": "full", "thread-2": "ask", "thread-3": "edits" }));
+  await assert.rejects(first, /did not match/);
+});
+
+test("a lost grant still waiting on a newer choice fails when the server stops", async () => {
+  const proc = fakeProcess();
+  const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2) });
+  const first = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
+  const second = coordinator.request(proc, "bot-1", "edits", { threadId: "thread-1", threadOnly: true });
+  coordinator.receive(proc, lost(REQUEST_ID));
+  coordinator.rejectProcess(proc, "server stopped");
+  await assert.rejects(first, /server stopped/);
+  await assert.rejects(second, /server stopped/);
+  assert.equal(proc.messages.length, 2);
+});
+
 test("thread-only options reject missing or mixed scopes", () => {
-  for (const mode of ["ask", "edits", "auto", "full", "custom"]) assert.equal(trustedApprovalModeRequest(REQUEST_ID, "bot-1", mode, false, "thread-1", undefined, undefined, true).threadOnly, true);
-  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", false, undefined, undefined, undefined, true), /thread-only/);
-  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", false, "thread-1", undefined, true, true), /thread-only/);
+  for (const mode of ["ask", "edits", "auto", "full", "custom"]) assert.equal(trustedApprovalModeRequest(REQUEST_ID, "bot-1", mode, "thread-1", undefined, undefined, true).threadOnly, true);
+  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", undefined, undefined, undefined, true), /thread-only/);
+  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", "thread-1", undefined, true, true), /thread-only/);
 });
 
 test("permission refresh stays on one thread", () => {
-  const message = trustedApprovalModeRequest(REQUEST_ID, "bot-1", "auto", false, "thread-1", undefined, undefined, true, false, true);
+  const message = trustedApprovalModeRequest(REQUEST_ID, "bot-1", "auto", "thread-1", undefined, undefined, true, false, true);
   assert.equal(message.refreshPermissions, true);
   assert.equal(message.threadOnly, true);
   assert.equal(message.threadId, "thread-1");
-  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", false, "thread-1", undefined, undefined, false, false, true), /permission refresh/);
-  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", false, undefined, undefined, undefined, false, true, true), /permission refresh/);
-  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "ask", false, undefined, undefined, undefined, false, false, "yes"), /permission refresh/);
+  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", "thread-1", undefined, undefined, false, false, true), /permission refresh/);
+  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", undefined, undefined, undefined, false, true, true), /permission refresh/);
+  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "ask", undefined, undefined, undefined, false, false, "yes"), /permission refresh/);
 });
 
 function idSequence(...ids) {
@@ -113,15 +196,15 @@ function fakeProcess() {
 
 test("confirmed model switches use only scoped Ask requests", () => {
   const selection = { instanceId: "claude", model: "sonnet" };
-  assert.deepEqual(trustedApprovalModeRequest(REQUEST_ID, "bot-1", "ask", false, "thread-1", selection, false), {
+  assert.deepEqual(trustedApprovalModeRequest(REQUEST_ID, "bot-1", "ask", "thread-1", selection, false), {
     type: "approval-trusted-mode-set", requestId: REQUEST_ID, botId: "bot-1", mode: "ask",
     threadId: "thread-1", modelSelection: selection, updateBotDefault: false,
   });
   for (const mode of ["full", "custom", "auto"]) {
-    assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", mode, false, "thread-1", selection, true), /invalid confirmed model switch/);
+    assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", mode, "thread-1", selection, true), /invalid confirmed model switch/);
   }
-  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "ask", false, undefined, selection, true), /invalid confirmed model switch/);
-  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "ask", false, "thread-1", selection, "yes"), /invalid confirmed model switch/);
+  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "ask", undefined, selection, true), /invalid confirmed model switch/);
+  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "ask", "thread-1", selection, "yes"), /invalid confirmed model switch/);
 });
 
 test("a thread-only switch verifies the thread mode without changing the bot default", async () => {
@@ -137,11 +220,11 @@ test("a thread-only switch verifies the thread mode without changing the bot def
 });
 
 test("builds only bounded bot-scoped approval-mode requests", () => {
-  assert.equal(trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", false, "thread-1").threadId, "thread-1");
+  assert.equal(trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", "thread-1").threadId, "thread-1");
   for (const threadId of ["", "../another-thread", null, 42]) {
-    assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", false, threadId), /invalid thread/);
+    assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full", threadId), /invalid thread/);
   }
-  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "ask", false, "thread-1"), /invalid thread/);
+  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "ask", "thread-1"), /invalid thread/);
   assert.deepEqual(trustedApprovalModeRequest(REQUEST_ID, "bot-1", "full"), {
     type: "approval-trusted-mode-set",
     requestId: REQUEST_ID,
@@ -150,17 +233,9 @@ test("builds only bounded bot-scoped approval-mode requests", () => {
   });
   assert.equal(trustedApprovalModeRequest(REQUEST_ID, "bot-1", "custom").mode, "custom");
   assert.equal(trustedApprovalModeRequest(REQUEST_ID, "bot-1", "ask").mode, "ask");
-  assert.deepEqual(trustedApprovalModeRequest(REQUEST_ID, "bot-1", "auto", true), {
-    type: "approval-trusted-mode-set",
-    requestId: REQUEST_ID,
-    botId: "bot-1",
-    mode: "auto",
-    acknowledgeLocalAuto: true,
-  });
   assert.throws(() => trustedApprovalModeRequest("request-1", "bot-1", "full"), /request id/);
   assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "../another-bot", "full"), /bot id/);
   assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "unsafe"), /approval mode/);
-  assert.throws(() => trustedApprovalModeRequest(REQUEST_ID, "bot-1", "auto", "yes"), /acknowledgement/);
   assert.deepEqual(trustedApprovalModeConfirmation(REQUEST_ID, "bot-1", "full"), {
     type: "approval-trusted-mode-confirm",
     requestId: REQUEST_ID,
@@ -208,26 +283,6 @@ test("validates successful and failed trusted approval-mode results", () => {
     ok: true,
     bot: { id: "bot-1", approvalMode: "unsafe" },
   }), /invalid bot/);
-});
-
-test("carries the local Auto warning acknowledgement through the private channel", async () => {
-  const proc = fakeProcess();
-  const coordinator = createTrustedApprovalModeCoordinator({ randomId: () => REQUEST_ID, timeoutMs: 100 });
-  const pending = coordinator.request(proc, "bot-1", "auto", { acknowledgeLocalAuto: true });
-  assert.deepEqual(proc.messages[0], {
-    type: "approval-trusted-mode-set",
-    requestId: REQUEST_ID,
-    botId: "bot-1",
-    mode: "auto",
-    acknowledgeLocalAuto: true,
-  });
-  coordinator.receive(proc, {
-    type: "approval-trusted-mode-result",
-    requestId: REQUEST_ID,
-    ok: true,
-    bot: { id: "bot-1", approvalMode: "auto" },
-  });
-  assert.equal((await pending).approvalMode, "auto");
 });
 
 test("sends through one utility process and returns the matching server bot", async () => {

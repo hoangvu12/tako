@@ -1,7 +1,7 @@
 // Peers' words arrive as user-role lines; keyed on role alone they would read as the person's own.
 import type { WireMessage as Message } from "../../../../packages/shared/wire.ts";
 
-export type PeerDelivery = "ask_bot" | "delegate_bot" | "start_thread" | "coordinate_bots";
+export type PeerDelivery = "ask_bot" | "delegate_bot" | "coordinate_bots";
 
 export interface PeerLine {
   botId?: string;
@@ -13,7 +13,7 @@ export interface PeerLine {
 
 /** The one note, `[From @X (bot) · message | assignment · …]`, and the openings rows stored before it carry. */
 const PROVENANCE_NOTE =
-  /^\[(?:From @([^·\]]+?) \(bot\) · (message|assignment|consultation)(?: [^·\]]*)? · |(Message from|Delegated by|Thread opened by) @([^,\]]+), another bot in this Tako workspace)[^\]]*\]\s*/i;
+  /^\[(?:From @([^·\]]+?) \(bot\) · (message|assignment|consultation)(?: [^·\]]*)? · |(Message from|Delegated by) @([^,\]]+), another bot in this Tako workspace)[^\]]*\]\s*/i;
 
 const OLD_REQUEST_HEADING = /(?:^|\n\n)Brief from @[^\n]*:\n/;
 
@@ -27,7 +27,6 @@ const DELIVERY: Record<string, PeerDelivery> = {
   assignment: "delegate_bot",
   "Message from": "ask_bot",
   "Delegated by": "delegate_bot",
-  "Thread opened by": "start_thread",
 };
 
 export function peerLine(message: Pick<Message, "role" | "text" | "peerAsk">): PeerLine | null {

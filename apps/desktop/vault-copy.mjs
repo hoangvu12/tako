@@ -131,8 +131,8 @@ export async function listBots(dest, localRequest) {
   const answer = dest.kind === "local"
     ? await localWrite(localRequest, "GET", "/api/bots?messages=0")
     : await dest.call("GET", "/api/bots?messages=0").catch(() => null);
-  const bots = Array.isArray(answer?.body?.bots) ? answer.body.bots : [];
-  return bots.filter((bot) => typeof bot?.id === "string" && ID.test(bot.id))
+  if (!answer?.ok || !Array.isArray(answer.body?.bots)) throw new Error(`${dest.label} did not answer with its bots. Try again in a moment.`);
+  return answer.body.bots.filter((bot) => typeof bot?.id === "string" && ID.test(bot.id))
     .map((bot) => ({ id: bot.id, name: typeof bot.name === "string" ? bot.name.slice(0, 80) : bot.id }));
 }
 

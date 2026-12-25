@@ -1,5 +1,6 @@
 // `hookCoverage`: "full" when a hook or protocol delivered untruncated results, "preview" when only the driver's bounded
 // preview, "none" when the turn showed no tool activity.
+import { clip } from "./host/text-clip.ts";
 import type { MemoryJournalEntry } from "./memory-journal.ts";
 import type { Message } from "./store.ts";
 
@@ -103,7 +104,7 @@ function firstSentence(reply: string): string {
   const flat = reply.replace(/\s+/g, " ").trim();
   const end = flat.search(/[.!?](\s|$)/);
   const sentence = end === -1 ? flat : flat.slice(0, end + 1);
-  return sentence.slice(0, REPLY_CHARS);
+  return clip(sentence, REPLY_CHARS);
 }
 
 export function renderDigest(d: TurnDigest): string {

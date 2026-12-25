@@ -1,5 +1,3 @@
-// Hook-by-call-order harness: component state survives between renders, effects never run, and handlers are read off
-// the element tree.
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -48,7 +46,6 @@ vi.mock("@/lib/local-voice", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/local-voice")>();
   return { ...original, localSystemVoiceActive: (...args: Parameters<typeof original.localSystemVoiceActive>) => fixture.deviceVoice && original.localSystemVoiceActive(...args) };
 });
-// No exit animation, so the help card shows exactly while it is open.
 vi.mock("./MenuMotion", async (importOriginal) => ({
   ...await importOriginal<typeof import("./MenuMotion")>(),
   useMenuMotion: (open: boolean) => ({ shown: open, closing: false, className: "", exitProps: {} }),

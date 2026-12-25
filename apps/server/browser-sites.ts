@@ -191,6 +191,16 @@ function rewriteSavedState(directory: string, session: string, key: string, site
   }
 }
 
+export class BrowserGone extends Error {}
+
+export class BrowserRefusal extends Error {
+  readonly code: number | undefined;
+  constructor({ message, code }: { message?: string; code?: number }) {
+    super(message || "The browser refused a request.");
+    this.code = code;
+  }
+}
+
 export function connectCdp(url: string, timeoutMs = 10_000, listeners: CdpListeners = {}): Promise<Cdp> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
@@ -200,7 +210,7 @@ export function connectCdp(url: string, timeoutMs = 10_000, listeners: CdpListen
     const opening = setTimeout(() => { socket.close(); reject(new Error("The running browser did not answer.")); }, timeoutMs);
     socket.addEventListener("error", () => {
       clearTimeout(opening);
-      reject(new Error("Could not reach the running browser."));
+      reject(new BrowserGone("Could not reach the running browser."));
       failAll(new Error("The browser connection failed."));
     });
     socket.addEventListener("close", () => {
@@ -208,7 +218,7 @@ export function connectCdp(url: string, timeoutMs = 10_000, listeners: CdpListen
       listeners.closed?.();
     });
     socket.addEventListener("message", (event) => {
-      let message: { id?: number; method?: unknown; params?: Record<string, unknown>; sessionId?: string; result?: Record<string, unknown>; error?: { message?: string } };
+      let message: { id?: number; method?: unknown; params?: Record<string, unknown>; sessionId?: string; result?: Record<string, unknown>; error?: { message?: string; code?: number } };
       try { message = JSON.parse(String(event.data)); } catch { return; }
       if (message.id === undefined && typeof message.method === "string") {
         listeners.event?.({ method: message.method, params: message.params, sessionId: message.sessionId });
@@ -217,7 +227,7 @@ export function connectCdp(url: string, timeoutMs = 10_000, listeners: CdpListen
       const call = typeof message.id === "number" ? pending.get(message.id) : undefined;
       if (!call) return;
       pending.delete(message.id!);
-      if (message.error) call.fail(new Error(message.error.message || "The browser refused a request."));
+      if (message.error) call.fail(new BrowserRefusal(message.error));
       else call.done(message.result ?? {});
     });
     socket.addEventListener("open", () => {
@@ -253,6 +263,19 @@ async function onPage<T>(cdp: Cdp, target: PageTarget, act: (sessionId: string) 
   if (typeof sessionId !== "string") throw new Error("Could not open the running browser's page.");
   try { return await act(sessionId); }
   finally { await cdp.send("Target.detachFromTarget", { sessionId }).catch(() => undefined); }
+}
+
+export async function evaluateInEveryTabOrThrow(cdpUrl: string, expression: string): Promise<void> {
+  const cdp = await connectCdp(cdpUrl, 5_000);
+  try {
+    const ran = await Promise.allSettled((await pages(cdp)).map((page) => onPage(cdp, page, async (sessionId) => {
+      const { exceptionDetails } = await cdp.send("Runtime.evaluate", { expression }, sessionId);
+      if (exceptionDetails) throw new Error("The script failed in the page.");
+    })));
+    if (ran.some(({ status }) => status === "rejected")) throw new Error("A tab of the browser did not answer.");
+  } finally {
+    cdp.close();
+  }
 }
 
 function originOf(url: string): string | null {

@@ -5,10 +5,10 @@ import { Loader2 } from "../icons";
 
 import type { LoginBots, LoginSummary, OnePasswordStatus, OnePasswordVault } from "../../../../packages/shared/logins";
 import { useRereadOn } from "@/lib/list-changes";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { changeLogin, connectOnePassword, deleteLogin, disconnectOnePassword, grantVault, listLogins, refreshOnePassword } from "@/lib/logins";
 import { onePasswordSummary } from "@/lib/one-password-summary";
-import { relativeTime } from "@/lib/relative-time";
+import { localizedRelativeTime } from "@/lib/relative-time";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore } from "@/state/store";
 import { AddLoginDialog, ExactHostChoice } from "./AddLoginDialog";
@@ -36,7 +36,6 @@ const SOURCE_KEYS = {
   "1password": "settings.logins.source.1password",
 } as const;
 
-
 type VaultRequest = { kind: "login" | "onepassword"; nonce: number };
 let vaultRequest: VaultRequest | null = null;
 const vaultWatchers = new Set<() => void>();
@@ -46,7 +45,6 @@ function requestVault(kind: VaultRequest["kind"]) {
   for (const watch of Array.from(vaultWatchers)) watch();
 }
 
-/** Grok's black New item pill in the Vault's header, and its menu: a login, or a 1Password vault. */
 export function VaultNewItem() {
   const spot = useSpot(t("settings.vault.newItem"));
   const [open, setOpen] = useState(false);
@@ -79,7 +77,6 @@ export function VaultNewItem() {
 
 type VaultTab = "all" | "saved" | "secrets" | "onepassword";
 
-/** Remove beside a Vault item a bot's last use may have found wrong: a second press removes it for good. */
 function CheckRemove({ label, confirming, disabled, onPress }: { label: string; confirming: boolean; disabled?: boolean; onPress: () => void }) {
   return (
     <button type="button" data-vault-remove="" disabled={disabled} onClick={onPress}
@@ -91,15 +88,12 @@ function CheckRemove({ label, confirming, disabled, onPress }: { label: string; 
   );
 }
 
-/** "needs checking", after a hint, for an item a bot's last use may have found wrong. */
 const checkTag = (marked: number | undefined) => marked === undefined ? null : <span className="text-danger" data-vault-needs-check=""> · {t("settings.vault.needsCheck")}</span>;
 
 function KeyTile() {
   return <span className="flex size-6 items-center justify-center rounded-md border border-transparent bg-app text-ink/[0.68]"><Icon name="key" size={14} /></span>;
 }
 
-/** A login's site as Grok's rounded tile: the site's own icon once it loads, its first letter on a faint fill until
- * then or when the site has none. */
 function SiteTile({ site }: { site: string }) {
   const icon = siteIconUrl(site.replace(/^www\./, ""));
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -152,7 +146,7 @@ export function LoginsSettings() {
     try {
       const answer = await listLogins();
       setLogins(answer.logins);
-      setOnePassword(answer.onePassword ?? { connected: false });
+      setOnePassword(answer.onePassword);
       setError(null);
     }
     catch (cause) { setError(friendlyError(cause, t("settings.logins.loadError"))); }
@@ -215,7 +209,7 @@ export function LoginsSettings() {
   const ready = (logins !== null || error !== null) && saved_secrets.secrets !== null;
   const nothing = ready && logins !== null && logins.length === 0 && secrets.length === 0;
   const secretHint = (secret: SavedSecretSummary) => [botNames(secret.bots),
-    secret.lastUsedAt ? t("settings.logins.used", { when: relativeTime(secret.lastUsedAt) }) : t("settings.logins.neverUsed")].join(" · ");
+    secret.lastUsedAt ? t("settings.logins.used", { when: localizedRelativeTime(secret.lastUsedAt, activeLocale()) }) : t("settings.logins.neverUsed")].join(" · ");
   // nothing until the list is in: a frame that fills a moment later reads as "empty" first
   if (!ready) return null;
 
@@ -248,7 +242,7 @@ export function LoginsSettings() {
               <ul className="flex flex-col" data-logins-list>
                 {shown.map((login) => {
                   const details = [t(SOURCE_KEYS[login.source]), botNames(login.bots),
-                    login.lastUsedAt ? t("settings.logins.used", { when: relativeTime(login.lastUsedAt) }) : t("settings.logins.neverUsed")].join(" · ");
+                    login.lastUsedAt ? t("settings.logins.used", { when: localizedRelativeTime(login.lastUsedAt, activeLocale()) }) : t("settings.logins.neverUsed")].join(" · ");
                   const hosts = signInHostsLine(login);
                   const title = <span dir="ltr">{login.site}{login.hasTotp && <span className="font-normal text-ink-secondary"> · {t("settings.logins.twoFactor")}</span>}</span>;
                   const hint = <span dir="auto">{login.username || t("settings.logins.noUsername")}{hosts && <span data-login-hosts> · {hosts}</span>}{checkTag(login.needsCheck)}</span>;
@@ -323,11 +317,10 @@ export function LoginsSettings() {
 
 type VaultCopyPlace = { key: string; kind: string; label: string };
 
-/** The person's other places this page's Vault can copy to; null until known, or without this app's bridge. */
 function useVaultCopyPlaces(allowed: boolean): VaultCopyPlace[] | null {
   const [places, setPlaces] = useState<VaultCopyPlace[] | null>(null);
   useEffect(() => {
-    const bridge = typeof window === "undefined" ? undefined : window.takoDesktop?.vaultCopy;
+    const bridge = window.takoDesktop?.vaultCopy;
     if (!allowed || !bridge) return;
     let alive = true;
     bridge.places().then((answer) => { if (alive) setPlaces(answer.places); }, () => { if (alive) setPlaces([]); });
@@ -346,7 +339,7 @@ function VaultCopyDialog({
   onePassword: boolean;
   onClose: () => void;
 }) {
-  const [dest, setDest] = useState(places[0]?.key ?? "");
+  const [dest, setDest] = useState(places[0]!.key);
   const [pickedLogins, setPickedLogins] = useState<ReadonlySet<string>>(() => new Set());
   const [pickedSecrets, setPickedSecrets] = useState<ReadonlySet<string>>(() => new Set());
   const [pickedOnePassword, setPickedOnePassword] = useState(false);
@@ -357,7 +350,7 @@ function VaultCopyDialog({
   const [done, setDone] = useState<string | null>(null);
   useEffect(() => {
     const bridge = window.takoDesktop?.vaultCopy;
-    if (!bridge || !dest) return;
+    if (!bridge) return;
     let alive = true;
     setBotsThere([]);
     setForBots([]);
@@ -373,7 +366,7 @@ function VaultCopyDialog({
 
   const run = async () => {
     const bridge = window.takoDesktop?.vaultCopy;
-    if (!bridge || !dest || !picked) return;
+    if (!bridge || !picked) return;
     setBusy(true);
     setError(null);
     try {
@@ -448,7 +441,6 @@ function VaultCopyDialog({
   );
 }
 
-/** Where a login signs in beyond its site's own pages, or that it is kept to those hosts. */
 function signInHostsLine(login: LoginSummary): string | null {
   if (login.exactHost) return t("settings.logins.onlyOn", { hosts: login.hosts.join(", ") });
   const elsewhere = login.hosts.filter((host) => host !== login.site);
@@ -504,7 +496,6 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
   const [busy, setBusy] = useState<"connect" | "refresh" | "disconnect" | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // New item → 1Password opens the token dialog; nothing about 1Password shows until it is connected.
   const [seenNonce, setSeenNonce] = useState(openNonce);
   if (openNonce !== seenNonce) { setSeenNonce(openNonce); setToken(""); setError(null); setConnecting(true); }
   const run = async (kind: NonNullable<typeof busy>, work: () => Promise<OnePasswordStatus>) => {
@@ -551,19 +542,17 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
     <SettingsGroup label={t("settings.logins.onePassword.title")} block="onepassword">
       <section aria-label={t("settings.logins.onePassword.title")} data-onepassword>
         <SettingsRows>
-          <>
-              <ItemRow title={t("settings.logins.onePassword.title")}
-                hint={onePasswordSummary(status)} />
-              {status.error && <NoteRow tone="danger">{status.error}</NoteRow>}
-              {!!status.vaults?.length && (
-                <ul className="flex flex-col" aria-label={t("settings.logins.onePassword.vaults")}>
-                  {status.vaults.map((vault) => <VaultAccess key={vault.id} vault={vault} bots={bots} botNames={botNames} disabled={disabled} onChange={onChange} />)}
-                </ul>
-              )}
-              <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.refresh")}
-                value={busy === "refresh" ? <Loader2 size={13} className="animate-spin" /> : undefined} onClick={() => void run("refresh", () => refreshOnePassword())} />
-              <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void disconnect()} />
-          </>
+          <ItemRow title={t("settings.logins.onePassword.title")}
+            hint={onePasswordSummary(status)} />
+          {status.error && <NoteRow tone="danger">{status.error}</NoteRow>}
+          {!!status.vaults?.length && (
+            <ul className="flex flex-col" aria-label={t("settings.logins.onePassword.vaults")}>
+              {status.vaults.map((vault) => <VaultAccess key={vault.id} vault={vault} bots={bots} botNames={botNames} disabled={disabled} onChange={onChange} />)}
+            </ul>
+          )}
+          <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.refresh")}
+            value={busy === "refresh" ? <Loader2 size={13} className="animate-spin" /> : undefined} onClick={() => void run("refresh", () => refreshOnePassword())} />
+          <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void disconnect()} />
         </SettingsRows>
         {error && !connecting && <p role="alert" className="mt-2 px-3.5 text-[12px] leading-4 text-danger">{error}</p>}
       </section>

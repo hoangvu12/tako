@@ -117,9 +117,11 @@ describe("automation names", () => {
     expect(timelessName("Calculus midterm tomorrow")).toBe("Calculus midterm");
     expect(timelessName("Call the dentist tomorrow morning")).toBe("Call the dentist");
     expect(timelessName("Rent reminder (next week)")).toBe("Rent reminder");
+    for (const name of ["Call mom tomorrow at 9", "Call mom tomorrow 5pm", "Call mom (today, 17:00)", "Call mom tomorrow at 9:30 a.m."]) expect(timelessName(name)).toBe("Call mom");
     expect(timelessName("History essay due December 2")).toBe("History essay due December 2");
     expect(timelessName("Weekly review")).toBe("Weekly review");
     expect(timelessName("Tomorrow")).toBe("Tomorrow");
+    for (const name of ["Today's agenda", "Daily summary of today's meetings", "This week in AI"]) expect(timelessName(name)).toBe(name);
   });
   it("are cleaned when an automation is made or renamed", () => {
     const made = parseTriggerRequest({ fromBotId: "b", fromThreadId: "t", action: "create", kind: "schedule", routine: { name: "Calculus midterm tomorrow", instructions: "x" } }, () => "schedule");

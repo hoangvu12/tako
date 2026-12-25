@@ -61,6 +61,7 @@ export function createTokenApps(deps: TokenAppsDeps) {
   const now = deps.now ?? Date.now;
   const clients = deps.clients ?? deviceClients();
   const pending = new Map<string, PendingDevice>();
+  const renewals = new Map<string, Promise<TokenAccount>>();
 
   const scrub = (text: string) => store.secretValues().reduce((safe, secret) => (safe.includes(secret) ? safe.split(secret).join("[hidden]") : safe), text);
 
@@ -123,14 +124,22 @@ export function createTokenApps(deps: TokenAppsDeps) {
     return next;
   }
 
-  /** A signed-in token's next one, saved, and the vendor server's header with it: when it is about to expire, or when
-   * `force` says the app just refused it. A refresh token the vendor refuses marks the account for a reconnect. */
-  async function fresh(account: TokenAccount, force = false): Promise<TokenAccount> {
+  /** A vendor may take a refresh token only once, so an account renews one at a time. */
+  async function fresh(asked: TokenAccount, force = false): Promise<TokenAccount> {
+    const account = store.get(asked.id) ?? asked;
     if (account.needsReconnect || !account.fields.refresh) return account;
     if (!force && (!account.expiresAt || account.expiresAt - now() > REFRESH_AHEAD_MS)) return account;
+    const running = renewals.get(account.id);
+    if (running) return running;
+    const renewal = renew(account).finally(() => { renewals.delete(account.id); });
+    renewals.set(account.id, renewal);
+    return renewal;
+  }
+
+  async function renew(account: TokenAccount): Promise<TokenAccount> {
     const connector = nativeConnector(account.app);
     const client = clients[account.app];
-    if (!connector || !client) return account;
+    if (!connector || !client || !account.fields.refresh) return account;
     let tokens: DeviceTokens;
     try {
       tokens = await refreshDevice(connector, client, account.fields.refresh, fetchImpl, now());
@@ -295,7 +304,7 @@ export function createTokenApps(deps: TokenAppsDeps) {
     const access = async (): Promise<ApiAccess> => vendor.api!((await fresh(latest()).catch(() => latest())).fields);
     const refused = async (): Promise<ApiAccess | null> => {
       const before = latest();
-      const after = await fresh(before, true).catch(() => before);
+      const after = await fresh(before, true);
       if (after.fields.token !== before.fields.token && !after.needsReconnect) return vendor.api!(after.fields);
       markReconnect(before);
       return null;

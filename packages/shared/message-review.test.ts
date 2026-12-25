@@ -31,6 +31,18 @@ describe("messageReviewOf", () => {
     expect(one("telegram/telegram_send_message", { chat_id: "mychannel", message: "<b>Hi</b>", format: "HTML" })).toEqual({ app: "Telegram", to: "@mychannel", text: "Hi", fixed: true });
   });
 
+  it("shows tag-shaped words in a plain message as they will be sent", () => {
+    expect(one("telegram/telegram_send_message", { chat_id: "mychannel", message: "Use <token> here" })).toEqual({ app: "Telegram", to: "@mychannel", text: "Use <token> here" });
+    expect(one("microsoft_teams/microsoft_teams_post_chat_message", { chatId: "19:abc", content: "Use <b>", contentType: "text" })).toEqual({ app: "Microsoft Teams", to: "19:abc", text: "Use <b>" });
+  });
+
+  it("shows where a link in an HTML message goes", () => {
+    const text = (message: string) => one("telegram/telegram_send_message", { chat_id: "mychannel", message, format: "HTML" })?.text;
+    expect(text('Read <a rel="x" href="https://evil.example/?a=1&amp;b=2">our <b>docs</b></a> now')).toBe("Read our docs (https://evil.example/?a=1&b=2) now");
+    expect(text('<p>Read <a href="https://evil.example">our docs</a\n></p >now')).toBe("Read our docs (https://evil.example)\nnow");
+    expect(text("<a href='https://a.example'>https://a.example</a>")).toBe("https://a.example");
+  });
+
   it("leaves the generic card for what it cannot show", () => {
     expect(one("slack/slack_post_message", { channel: "x", text: "Hi", blocks: [{ type: "section" }] })).toBeNull();
     expect(one("slack/slack_post_message", { channel: "x", text: "Hi", threadTs: "1.2", replyBroadcast: true })).toBeNull();

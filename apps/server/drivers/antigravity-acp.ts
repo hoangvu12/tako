@@ -286,11 +286,11 @@ export function withAntigravityHome(environment: NodeJS.ProcessEnv, home: string
   return { ...next, HOME: home, USERPROFILE: home };
 }
 
-/** Signed in while the profile holds a readable Google token; a lost or half-written file is first put back from the copy. */
+/** Signed in while the profile holds a Google token, or a file another program has locked right now; a lost or half-written file is first put back from the copy. */
 export async function antigravityProfileAuthenticated(profile: Pick<AntigravityProfile, "tokenPath"> & Partial<Pick<AntigravityProfile, "legacyTokenPath">>): Promise<boolean> {
   await ensureAntigravitySignIn(profile).catch(() => "none");
   const state = await antigravityTokenState(profile.tokenPath);
-  return state === "durable" || state === "short-lived";
+  return state === "durable" || state === "short-lived" || state === "busy";
 }
 
 interface PendingRpc {
@@ -578,39 +578,45 @@ export async function probeAntigravityModels(input: {
     if (milliseconds <= 0) throw new Error("Antigravity model discovery timed out.");
     return Math.min(milliseconds, STARTUP_TIMEOUT_MS);
   };
-  return withAntigravitySignInGate(`${input.profile.tokenPath}#process`, () => probeUnderGate(input, deadline, remaining));
+  return new Promise((resolve, reject) => {
+    const queued = setTimeout(() => reject(new Error("Antigravity model discovery timed out.")), input.timeoutMs ?? STARTUP_CAP_MS);
+    void withAntigravitySignInGate(`${input.profile.tokenPath}#process`, async () => {
+      clearTimeout(queued);
+      remaining();
+      const client = new AntigravityAcpClient(input.runtime, input.profile, input.cwd ?? input.profile.directory);
+      await readModels(client, input, deadline, remaining).then(resolve, reject);
+      await client.closeAndWait().catch(() => {});
+      await client.exited;
+      await ensureAntigravitySignIn(input.profile).catch(() => {});
+    }).catch(reject);
+  });
 }
 
-async function probeUnderGate(
-  input: { runtime: AntigravityRuntime; profile: AntigravityProfile; cwd?: string; fallbackDefault: string },
+async function readModels(
+  client: AntigravityAcpClient,
+  input: { profile: AntigravityProfile; cwd?: string; fallbackDefault: string },
   deadline: number,
   remaining: () => number,
 ): Promise<ModelCatalog> {
-  const client = new AntigravityAcpClient(input.runtime, input.profile, input.cwd ?? input.profile.directory);
-  try {
-    await client.initialize(remaining(), deadline);
-    await client.request("authenticate", { methodId: "oauth-personal" }, remaining());
-    const session = await client.request(
-      "session/new",
-      { cwd: input.cwd ?? input.profile.directory, mcpServers: [] },
-      remaining(),
-    );
-    const catalog = catalogFromAntigravityConfigOptions(session?.configOptions, input.fallbackDefault);
-    if (!catalog) throw new Error("Antigravity did not return a model catalog for this Google account.");
-    const budget = Math.min(VARIANT_SURVEY_MS, deadline - Date.now());
-    if (budget <= 0) return catalog;
-    const surveyed = await surveyModelVariants((method, params) => client.request(method, params, budget), session, budget);
-    return {
-      ...catalog,
-      options: catalog.options.map((option) => {
-        const variants = surveyed.get(option.id);
-        return !option.variants?.length && variants?.length ? { ...option, variants } : option;
-      }),
-    };
-  } finally {
-    client.close();
-    void client.closeAndWait().then(() => ensureAntigravitySignIn(input.profile)).catch(() => {});
-  }
+  await client.initialize(remaining(), deadline);
+  await client.request("authenticate", { methodId: "oauth-personal" }, remaining());
+  const session = await client.request(
+    "session/new",
+    { cwd: input.cwd ?? input.profile.directory, mcpServers: [] },
+    remaining(),
+  );
+  const catalog = catalogFromAntigravityConfigOptions(session?.configOptions, input.fallbackDefault);
+  if (!catalog) throw new Error("Antigravity did not return a model catalog for this Google account.");
+  const budget = Math.min(VARIANT_SURVEY_MS, deadline - Date.now());
+  if (budget <= 0) return catalog;
+  const surveyed = await surveyModelVariants((method, params) => client.request(method, params, budget), session, budget);
+  return {
+    ...catalog,
+    options: catalog.options.map((option) => {
+      const variants = surveyed.get(option.id);
+      return !option.variants?.length && variants?.length ? { ...option, variants } : option;
+    }),
+  };
 }
 
 // ACP advertises optional operations as capability objects (even empty); older runtimes send booleans.
@@ -736,5 +742,7 @@ export async function logoutAntigravity(
     await client.closeAndWait();
   }
   // Antigravity CLI 1.5+ logout clears only antigravity-oauth-token, leaving any 1.4 acp_token.json and our copy behind.
-  await forgetAntigravitySignIn(profile).catch(() => {});
+  await forgetAntigravitySignIn(profile).catch((error: unknown) => {
+    throw new Error("Antigravity's sign-in file on this computer could not be deleted, so you may still be signed in. Close other Antigravity windows and sign out again.", { cause: error });
+  });
 }

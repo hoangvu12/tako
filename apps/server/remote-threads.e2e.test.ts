@@ -202,7 +202,7 @@ describe("threads on another device", () => {
       id: "legacy-holder", threadId: "legacy-holder-main", name: "Threads from other devices", title: "", description: "", soul: "", notifications: true, color: "green", unread: false,
       modelSelection: CHOSEN, resumeCursors: {}, createdAt: Date.now(), cloudBackend: "vps", hidden: true, hostsThreads: true, tasks: saved.hosted.map((row) => row.task),
     };
-    writeFileSync(threadsFile, JSON.stringify({ ...saved, hosted: saved.hosted.map(({ task: _task, botName: _name, computerAllowed: _computer, ...row }) => ({ ...row, botId: holder.id })) }));
+    writeFileSync(threadsFile, JSON.stringify({ ...saved, hosted: saved.hosted.map(({ task: _task, botName: _name, ...row }) => ({ ...row, botId: holder.id })) }));
     writeFileSync(botsFile, JSON.stringify([...JSON.parse(readFileSync(botsFile, "utf8")) as unknown[], holder]));
     await serverA.start();
     await bothOnline();

@@ -13,6 +13,7 @@ import { DeviceLinkError } from "./device-link/route.ts";
 import type { InstantEventsHost } from "./instant-events/instant-events.ts";
 import type { SentRequest } from "./instant-events/receiver.ts";
 import { appsProbe } from "./routine-app-script.ts";
+import { dealtWith } from "./routine-outcomes.ts";
 import type { Routine, RoutineCheckResult, RoutineChecks, RoutineRun } from "./routines.ts";
 
 const KEY_PREFIX = "evt-";
@@ -311,7 +312,7 @@ export function createRoutineEvents(deps: RoutineEventsDeps) {
   const checks: RoutineChecks = {
     check,
     release: (key) => done(key, false),
-    settled: (run) => { if (hasEnded(run)) done(run.checkKey!, run.status === "completed"); },
+    settled: (run) => { if (hasEnded(run)) done(run.checkKey!, dealtWith(run)); },
   };
 
   return {
@@ -348,7 +349,7 @@ export function withEvents(inner: RoutineChecks, { checks, checkPushed, lookAgai
     },
     settled(run) {
       if (run.checkKey?.startsWith(KEY_PREFIX)) return checks.settled(run);
-      if (run.checkKey && hasEnded(run) && run.status !== "completed") lookAgain(run.checkKey);
+      if (run.checkKey && hasEnded(run) && !dealtWith(run)) lookAgain(run.checkKey);
       inner.settled(run);
     },
   };

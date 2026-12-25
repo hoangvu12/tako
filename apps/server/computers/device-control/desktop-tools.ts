@@ -22,7 +22,7 @@ export const DESKTOP_COMMANDS: Record<DesktopTool, readonly string[]> = {
 const GUIDE = `{command: "skills get", name: "desktop"} is the guide, name: "platform" is about this system.`;
 const DESCRIPTIONS: Record<DesktopTool, string> = {
   desktop_observe: `Reads apps on the computer. ${GUIDE} The guide's flags are arguments here: --window-id is window_id.`,
-  desktop_act: `Operates apps on the computer, in the background unless headed is true. Its guide: desktop_observe ${GUIDE}`,
+  desktop_act: `Operates apps on the computer, in the background unless headed is true. A place in a window's screenshot is its window_xy. Its guide: desktop_observe ${GUIDE}`,
 };
 const HEADED = { type: "boolean", description: "Use the real mouse and keyboard and let the window come to the front, for this call." };
 const SAVES_A_FILE = ["output_path", "out"];

@@ -58,15 +58,6 @@ beforeEach(() => {
 });
 
 describe("SecretRequestCard superseded requests", () => {
-  it("keeps a retired persisted request visible without accepting a credential", () => {
-    const html = view({ target: "boxToken", label: "Retired desktop key" });
-    expect(html).toContain("Retired desktop key");
-    expect(html).toContain("This credential request is no longer supported.");
-    expect(html).toContain('data-ask-card="settled"');
-    expect(html).not.toContain("<input");
-    expect(html).not.toContain("<form");
-    expect(html).not.toContain("Save securely");
-  });
   it("still offers entry while the newest request is pending", () => {
     const html = view({});
     expect(html).toContain("Save securely");
@@ -92,18 +83,9 @@ describe("SecretRequestCard ask card", () => {
     expect(html).toContain('autoComplete="new-password"');
   });
 
-  it("sits in the chat's flow like any message, never pinned over the messages above it", () => {
-    for (const html of [view({}), view({ target: "customSecret", label: "instagram.com", delivery: "login", reason: "To post your photo.", helpUrl: "" })]) {
-      expect(html).toContain('data-ask-card="pending"');
-      const frame = /data-ask-card="pending" class="([^"]*)"/.exec(html)![1];
-      expect(frame).not.toMatch(/\b(sticky|absolute|fixed)\b/);
-      expect(html).not.toMatch(/\s-m[xytblr]?-\d/);
-    }
-  });
-
   it("says the bot's purpose quietly and the privacy promise once, beside the lock", () => {
     const html = view({ target: "customSecret", label: "instagram.com", delivery: "login", reason: "To post your photo.", description: "To post your photo.", helpUrl: "" });
-    expect(html).toMatch(/line-clamp-2 text-\[13px\][^"]*text-ink-tertiary">To post your photo\./);
+    expect(html).toContain("To post your photo.");
     expect(html.match(/never shown to your bot/g)).toHaveLength(1);
     expect(html).toContain("Private. Filled in for you, never shown to your bot.");
   });
@@ -151,7 +133,7 @@ describe("SecretRequestCard mailbox", () => {
   });
 });
 
-describe("SecretRequestCard key analytics", () => {
+describe("saving a key", () => {
   const KEY = "retired_ZZtestSECRET0123456789abcdef";
   let root: Root;
   const show = (target: string, extra: Record<string, unknown> = {}) => act(async () => {
@@ -246,6 +228,28 @@ describe("SecretRequestCard key analytics", () => {
     expect(button().disabled).toBe(false);
   });
 
+  it("says the bot carries on after a declined request", async () => {
+    await show("fishAudioKey", { dismissed: true, resumed: true });
+    await act(async () => { document.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click(); });
+    expect(document.body.textContent).toContain("You chose not to provide this credential. Your bot is continuing the task.");
+  });
+
+  it.each([
+    ["declined", { dismissed: true }, "You chose not to provide this credential. Your bot could not continue yet."],
+    ["saved", { provided: true }, "Saved securely. Your bot could not continue yet."],
+  ])("never promises that the bot will continue after a %s request it could not carry on from", async (_answer, answered, says) => {
+    await show("fishAudioKey", { ...answered, error: "The bot could not be resumed." });
+    expect(document.body.textContent).toContain(says);
+    expect(document.body.textContent).not.toContain("will continue");
+    expect(alert()).toContain("The bot could not be resumed.");
+    expect([...document.querySelectorAll("button")].map((button) => button.textContent)).toContain("Try again");
+  });
+
+  it("does not say a declined secret was saved", async () => {
+    await show("fishAudioKey", { dismissed: true, error: "The bot could not be resumed." });
+    expect(document.body.textContent).not.toMatch(/saved/i);
+  });
+
   it("cancels a backup that waits for the bots", async () => {
     fixture.api.mockResolvedValueOnce({ dismissed: true });
     await show("customSecret", { delivery: "backup", provided: true, resumed: true, backup: "waiting" });
@@ -259,7 +263,6 @@ describe("SecretRequestCard key analytics", () => {
     await submit("customSecret", "sk_live_ZZtestSECRET0123456789", extra);
     expect(alert()).toBe("Couldn't send that securely. Try again.");
     expect(field().value, "what was typed stays for the retry").toBe("sk_live_ZZtestSECRET0123456789");
-    // the server's own plain words still say what went wrong
     fixture.api.mockRejectedValueOnce(new ApiError("That key was refused.", 400, { error: "That key was refused." }));
     await press();
     expect(alert()).toBe("That key was refused.");

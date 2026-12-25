@@ -17,7 +17,7 @@ export function SidebarFooter({ rail, archived }: { rail: boolean; archived?: Ar
   const placeError = (className: string) => place.error ? <p role="alert" className={cn("text-danger", className)}>{place.error}</p> : null;
   const account = (
     <div key="account" className={rail ? undefined : apps.connected ? "me-auto min-w-0" : "shrink-0"}>
-      <SidebarProfileMenu iconOnly={rail} rail={rail} simple={simpleAccount} named={!rail && apps.connected} nameHidden={appsEngaged} />
+      <SidebarProfileMenu simple={simpleAccount} named={!rail && apps.connected} nameHidden={appsEngaged} />
     </div>
   );
   const connect = <ConnectAppsButton key="apps" circle={rail || apps.connected} apps={apps} {...(!rail && apps.connected ? { engaged: appsEngaged, onEngage: setAppsEngaged } : {})} />;

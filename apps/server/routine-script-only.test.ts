@@ -23,6 +23,22 @@ function probesPrinting(result: () => ScriptResult) {
   return createRoutineProbes({ dataDir: tempDir(), now: () => START, script: async () => result() });
 }
 
+describe("a script check that starts a run on new output", () => {
+  it("shows only what the check before it printed, also when that was nothing", async () => {
+    let output = "3 open orders";
+    const probes = probesPrinting(() => ({ ok: true, output }));
+    const watching = { ...posting, probe: { kind: "script", url: "", command: "orders" } } as Routine;
+    expect(await probes.check(watching, { manual: false })).toEqual({});
+    output = "";
+    const emptied = await probes.check(watching, { manual: false });
+    probes.settled({ id: "run-1", status: "completed", checkKey: emptied.run!.key } as never);
+    output = "1 open order";
+    const again = await probes.check(watching, { manual: false });
+    expect(again.run?.prompt).toContain("1 open order");
+    expect(again.run?.prompt).not.toContain("3 open orders");
+  });
+});
+
 describe("a posting script check", () => {
   it("starts a run that carries the output as printed, even when it is the same as last time", async () => {
     const probes = probesPrinting(() => ({ ok: true, output: "  BTC 97,000\nETH 3,400\n{\"wakeAgent\": true}\n" }));

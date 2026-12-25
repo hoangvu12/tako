@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 // Counted through the leaf each row draws, which is not memoized here, so it renders exactly when its row does.
-import { createElement } from "react";
-import { flushSync } from "react-dom";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const renders = vi.hoisted(() => ({ botText: 0, userText: 0, toolChip: 0, speak: 0 }));
 vi.mock("./ChatMarkdown", async (importOriginal) => ({
@@ -28,7 +29,6 @@ vi.mock("./ToolActivity", async (importOriginal) => ({
     return createElement("span", null, tool.name);
   },
 }));
-// The real button, run inside a counting component, so every render of it is counted.
 vi.mock("./SpeakButton", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./SpeakButton")>();
   return {
@@ -83,25 +83,21 @@ let state: AppState = {
 };
 const dispatch = vi.fn();
 let root: Root;
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function draw() {
   const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   const children = createElement(ChatView, { bot: state.bots.find((bot) => bot.id === "pepper")! });
-  flushSync(() => root.render(createElement(BotEditorStore, { value, children })));
-  await settle();
+  await act(async () => root.render(createElement(BotEditorStore, { value, children })));
 }
 async function menuOf(mid: string) {
   const more = document.querySelector<HTMLButtonElement>(`[data-mid="${mid}"] button[aria-haspopup="menu"]`);
   if (!more) return [];
-  flushSync(() => more.click());
-  await settle();
+  await act(async () => more.click());
   const items = [...document.querySelectorAll<HTMLButtonElement>(`[data-mid="${mid}"] [role=menuitem]`)].map((item) => {
     const describedBy = item.getAttribute("aria-describedby");
     const note = (describedBy && document.getElementById(describedBy)?.textContent) || "";
     return { label: (item.textContent ?? "").replace(note, ""), title: item.title, disabled: item.disabled, note };
   });
-  flushSync(() => more.click());
-  await settle();
+  await act(async () => more.click());
   return items;
 }
 async function menusWith(label: string) {
@@ -127,10 +123,9 @@ beforeAll(async () => {
   document.body.append(container);
   root = createRoot(container);
   await draw();
-  await settle();
 });
-afterAll(() => {
-  root.unmount();
+afterAll(async () => {
+  await act(async () => root.unmount());
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -168,7 +163,7 @@ describe("chat transcript rows", () => {
     const scout = state.bots.find((bot) => bot.id === "scout")!;
     await rowRendersAfter((current) => reducer(current, { type: "botPatched", bot: { ...scout, unread: true } }));
     expect(document.body.textContent).toContain("Yesterday");
-    expect(document.body.textContent).not.toContain("today");
+    expect(document.body.textContent).not.toContain("Today");
   });
 
   it("offers Regenerate on the last answer only, and not during a turn", async () => {

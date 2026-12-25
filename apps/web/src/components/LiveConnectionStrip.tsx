@@ -8,7 +8,7 @@ export const RECONNECTING_AFTER_MS = 4_000;
 
 export function LiveConnectionStrip({ connected, hydrated }: { connected: boolean; hydrated: boolean }) {
   const [late, setLate] = useState(false);
-  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
+  const [online, setOnline] = useState(() => navigator.onLine !== false);
   useEffect(() => {
     const on = () => setOnline(true), off = () => setOnline(false);
     window.addEventListener("online", on);

@@ -228,7 +228,7 @@ Apply prints its plan, then makes the changes:
 
 ```text
 team "Launch Room": create
-bot "Room Lead": create (Chief of Launch Room · claude/claude-sonnet-5-5 · Full access · computer local)
+bot "Room Lead": create (Chief of Launch Room · claude/claude-sonnet-5-5 · Full access · computer off)
 bot "Priya": update title "Buyer" → "Skeptical procurement manager"; soul 3 lines changed
 bot "Old visitor": not in file (kept; --prune deletes it)
 Plan: 6 to create, 1 to change, 0 unchanged, 0 to delete.
@@ -249,8 +249,7 @@ waiting up to `--wait-idle` (2 minutes) and then reporting it.
 
 Every change goes through the same requests the app makes, with the same
 checks. Apply adds no confirmations of its own: where the server needs one
-(Auto on this computer, a Chief's access to other teams), the file saying so
-is the confirmation.
+(a Chief's access to other teams), the file saying so is the confirmation.
 
 ### Fields
 
@@ -277,7 +276,7 @@ bots:                                       # at least one
     model: claude/claude-sonnet-5-5         # INSTANCE/MODEL; tako models lists them
     effort: none | low | medium | high | xhigh | max
     approval: ask | edits | auto | full     # a new bot starts at full; Custom is set in the desktop app
-    computer: auto | off | browser | local | vm | cloud
+    computer: auto | off | ID               # auto: all computers; ID: only that device or connected computer
     cwd: /work/room                         # a full path that exists on the server
     browser: true | false | { enabled: true, profile: guest }
     tools: { allow: [SELECTOR], deny: [SELECTOR] }   # docs/tool-selection.md; {} means every tool
@@ -293,8 +292,8 @@ is refused too: it would not mean the same there), a missing file or
 environment variable, a key written into the file, and anything longer than
 the app takes (a name or title on more than one line or over 100 or 200
 characters, a soul over 24,000 bytes, a skill over 256 KiB). It warns about a bot with no `computer`: on
-`auto` it may ask which computer to use, and nobody is there to answer a
-headless run. An engine's key, and a base URL kept as a secret, are read only
+`auto` Tako may ask before it uses one of your devices, and nobody is there
+to answer a headless run. An engine's key, and a base URL kept as a secret, are read only
 when they have to be written: when the engine has no key yet, or with
 `--rotate-secrets` (on an engine that has a key, the plan says its base URL
 could not be compared). Souls and skills are read with LF line ends,
@@ -336,7 +335,7 @@ defaults:
   team: Launch Room
   model: claude/claude-haiku-5-5
   approval: full                             # nobody is there to answer a permission card
-  computer: browser                          # works only in its own built-in browser
+  computer: auto                             # its built-in browser needs a bot that may use a computer
   browser: { enabled: true, profile: guest } # a fresh temporary profile per bot
   cwd: /work/visitors                        # where screenshots go (create it first)
 
@@ -351,7 +350,7 @@ bots:
     description: Hands the site to every visitor, then writes the launch report.
     model: claude/claude-sonnet-5-5
     effort: medium
-    computer: local
+    computer: off
     cwd: /work/room
     browser: false
     soul: { file: souls/room-lead.md }

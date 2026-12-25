@@ -32,8 +32,6 @@ export interface IntroFacts {
   apps: readonly string[] | null;
   /** Where its work runs, in words: "this Mac", "tako cloud", "a server". */
   place: string;
-  /** Its own desktop or browser, if it has one, in words. */
-  computer?: string;
   person?: string;
   /** The person's other bots, so it can point at one rather than claim their work. */
   teammates: ReadonlyArray<{ name: string; title?: string }>;
@@ -92,12 +90,13 @@ const OFFERS: Record<TalkingStyle, string> = {
 function sinceWords(minutes: number): string {
   if (minutes < 2) return "just now";
   if (minutes < 60) return `${minutes} minutes ago`;
+  if (minutes < 90) return "an hour ago";
   if (minutes < 48 * 60) return `${Math.round(minutes / 60)} hours ago`;
   return `${Math.round(minutes / 1440)} days ago`;
 }
 
 function originLine(origin: IntroFacts["origin"], template: IntroFacts["template"]): string {
-  if (origin.kind === "bot") return `${origin.by} made you just now because the person asked it to; their latest line below is probably that ask.`;
+  if (origin.kind === "bot") return `${origin.by} made you just now because the person asked it to.`;
   if (origin.kind === "import") return "The person just brought you in with a set of bots they imported.";
   if (template) return `The person just picked you from the ready-made bots: "${template.title}" (${template.category}).`;
   return "The person just made you from scratch, so your name, role and standing instructions are all there is to go on.";
@@ -124,7 +123,7 @@ export function introPrompt(facts: IntroFacts): string {
     originLine(facts.origin, facts.template),
     facts.lastSeen ? `Before this they were talking to ${facts.lastSeen.bot}, ${sinceWords(facts.lastSeen.minutesAgo)}.` : "",
     writingHabits(facts.samples) ? `They write ${writingHabits(facts.samples)}: write your hello the same way.` : "",
-    `You run on ${facts.place}${facts.computer ? `, with ${facts.computer}` : ""}.`,
+    `You run on ${facts.place}.`,
     facts.template?.tryAsking.length ? `Things people ask a bot like you: ${list(facts.template.tryAsking, 6)}.` : "",
     facts.template?.routines.length ? `Routines that suit you (not set up yet; you can offer one): ${list(facts.template.routines, 3)}.` : "",
     facts.apps === null ? "" : facts.apps.length

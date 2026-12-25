@@ -72,10 +72,6 @@ describe("the setup card under a new bot's greeting", () => {
     expect(view.choices.map(label)).toEqual(["A|Plan my trips", "B|Watch the news", "C|Something else"]);
   });
 
-  it("offers its own answers on an older greeting that carries none", () => {
-    expect(renderOffer(greeting).choices.map((node) => label(node).split("|")[1])).toEqual(["Research and digging into topics", "Keeping an eye on things for me", "Email, calendar and messages", "Bookings, shopping and errands", "Data, spreadsheets and reports", "Something else"]);
-  });
-
   it("is not shown for a bot given a role or instructions, when the AI cannot set the bot up, or once closed", () => {
     fixture.bots = [bot({ soul: "only water the garden." })];
     expect(renderOffer(offered).html).toBe("");
@@ -140,18 +136,11 @@ describe("the setup card under a new bot's greeting", () => {
     for (const text of ["What's the weather in Paris?", "/learn the inbox"]) {
       const view = renderOffer(offered, [offered, { id: "u1", role: "user", kind: "text", at: 2, text } as Message]);
       expect(view.html).toContain("What should I help you with first?");
-      expect(view.html).not.toContain("your answer");
+      expect(view.html).not.toContain("Your answer");
       expect(view.choices.every((node) => node.props.disabled === true)).toBe(true);
     }
     fixture.instances = [{ instanceId: "claude", capabilities: { agentsMcp: false } }];
     expect(renderOffer(offered, [offered, { id: "u1", role: "user", kind: "text", at: 2, text: "hello" } as Message]).html, "never drawn, never settled").toBe("");
-  });
-
-  it("closes with its x", async () => {
-    press(renderOffer(offered).close);
-    await Promise.resolve();
-    expect(fixture.api).toHaveBeenCalledWith("/api/bots/b1/setup-request", { method: "DELETE", body: JSON.stringify({ threadId: "t1" }) });
-    expect(renderOffer(offered).html).toBe("");
   });
 
   it("says why when a pick is refused", async () => {

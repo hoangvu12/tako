@@ -36,8 +36,8 @@ describe("t", () => {
   });
 
   it("fills {app} with the product's name or the name a caller passes", () => {
-    expect(t("routines.runsOn.localHint")).toBe("Starts while Tako is open here.");
-    expect(t("routines.runsOn.localHint", { app: "Acme" })).toBe("Starts while Acme is open here.");
+    expect(t("appUpdate.devTitle")).toBe("Tako dev build");
+    expect(t("appUpdate.devTitle", { app: "Acme" })).toBe("Acme dev build");
   });
 
   it("names this computer the way its platform does, never a Mac on Linux or Windows", () => {

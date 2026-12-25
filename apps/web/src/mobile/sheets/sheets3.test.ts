@@ -27,6 +27,7 @@ describe("vault loading", () => {
     expect(vaultView({ loaded: false, loading: true, error: false, count: 0 })).toBe("skeleton");
     expect(vaultView({ loaded: true, loading: true, error: false, count: 3 })).toBe("list");
     expect(vaultView({ loaded: true, loading: false, error: false, count: 0 })).toBe("empty");
+    expect(vaultView({ loaded: true, loading: true, error: false, count: 0 })).toBe("empty");
     expect(vaultView({ loaded: false, loading: false, error: true, count: 0 })).toBe("error");
   });
 });

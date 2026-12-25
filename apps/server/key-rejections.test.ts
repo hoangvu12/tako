@@ -43,6 +43,26 @@ it("marks a key per endpoint until it is accepted or forgotten, without keeping 
   stop();
 });
 
+it("tells its listeners when the hold ends, counted from the last refusal", () => {
+  vi.useFakeTimers();
+  const listener = vi.fn();
+  const stop = onKeyRejectionChange(listener);
+  try {
+    noteKeyRejected("https://held.example/v1", "sk-held");
+    vi.advanceTimersByTime(60_000);
+    noteKeyRejected("https://held.example/v1", "sk-held");
+    listener.mockClear();
+    vi.advanceTimersByTime(KEY_REJECTION_HOLD_MS - 1);
+    expect(listener).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(keyRejected("https://held.example/v1", "sk-held")).toBe(false);
+  } finally {
+    stop();
+    vi.useRealTimers();
+  }
+});
+
 it("lets a refused key be tried again after a while, so one bad answer never signs an AI out for good", () => {
   const at = 1_000_000;
   noteKeyRejected("https://gateway.example/v1", "sk-hold", at);

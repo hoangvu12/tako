@@ -12,22 +12,23 @@ const MARK = 28;
 const ROOM_ABOVE = 12;
 const BODY_TILE = 52;
 const BODY_MARK = 36;
-const TILE_CLASS = "relative cursor-pointer appearance-none rounded-[9px] border-0 bg-transparent p-0 outline-none transition-colors duration-[120ms] hover:bg-raised-hover focus-visible:shadow-[0_0_0_2px_var(--color-focus)] focus-visible:outline-none! disabled:cursor-default disabled:opacity-50";
+const TILE_CLASS = "relative cursor-pointer appearance-none rounded-[9px] border-0 bg-transparent p-0 outline-none transition-colors duration-[120ms] hover:bg-raised-hover focus-visible:shadow-[0_0_0_2px_var(--color-focus)] focus-visible:outline-none!";
 const PICKED_CLASS = "bg-raised shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-ink)_24%,transparent)]";
 
 export const lookName = (id: TakoLookId) => upperFirst(id.replace(/-/g, " "));
 
-export function LookGrid({ color, faceColor, selected, disabled, onPick, onPointerEnter, onFocus, onPointerLeave, onBlur }: {
+interface GridProps<Id> {
   color: TakoColor;
   faceColor?: MascotFaceColor | null;
-  selected: TakoLookId | null;
-  disabled?: boolean;
-  onPick: (id: TakoLookId) => void;
+  selected: Id | null;
+  onPick: (id: Id) => void;
   onPointerEnter?: (event: ReactPointerEvent<HTMLElement>) => void;
   onFocus?: (event: ReactFocusEvent<HTMLElement>) => void;
   onPointerLeave?: () => void;
   onBlur?: () => void;
-}) {
+}
+
+export function LookGrid({ color, faceColor, selected, onPick, onPointerEnter, onFocus, onPointerLeave, onBlur }: GridProps<TakoLookId>) {
   const headingId = useId();
   return (
     <div
@@ -48,7 +49,6 @@ export function LookGrid({ color, faceColor, selected, disabled, onPick, onPoint
                 type="button"
                 aria-label={t("botPanel.avatar.lookNamed", { name: lookName(id) })}
                 aria-pressed={id === selected}
-                disabled={disabled}
                 onClick={() => onPick(id)}
                 onPointerEnter={onPointerEnter}
                 onFocus={onFocus}
@@ -67,17 +67,7 @@ export function LookGrid({ color, faceColor, selected, disabled, onPick, onPoint
   );
 }
 
-export function BodyGrid({ color, faceColor, selected, disabled, onPick, onPointerEnter, onFocus, onPointerLeave, onBlur }: {
-  color: TakoColor;
-  faceColor?: MascotFaceColor | null;
-  selected: TakoBodyId | null;
-  disabled?: boolean;
-  onPick: (id: TakoBodyId) => void;
-  onPointerEnter?: (event: ReactPointerEvent<HTMLElement>) => void;
-  onFocus?: (event: ReactFocusEvent<HTMLElement>) => void;
-  onPointerLeave?: () => void;
-  onBlur?: () => void;
-}) {
+export function BodyGrid({ color, faceColor, selected, onPick, onPointerEnter, onFocus, onPointerLeave, onBlur }: GridProps<TakoBodyId>) {
   return (
     <div
       role="group"
@@ -93,7 +83,6 @@ export function BodyGrid({ color, faceColor, selected, disabled, onPick, onPoint
           type="button"
           aria-label={t("botPanel.avatar.bodyNamed", { name: upperFirst(id) })}
           aria-pressed={id === selected}
-          disabled={disabled}
           onClick={() => onPick(id)}
           onPointerEnter={onPointerEnter}
           onFocus={onFocus}

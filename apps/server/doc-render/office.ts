@@ -8,7 +8,11 @@ const xml = (text: string) => text
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-const NUMBER = /^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/;
+const NUMBER = /^-?(?:0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/;
+/** Excel keeps 15 significant digits of a number and makes the rest zeros. */
+const EXCEL_DIGITS = 15;
+const significantDigits = (number: string) => number.replace(/(\.\d*?)0+$/, "$1").replace(/\D/g, "").replace(/^0+/, "").length;
+const isNumber = (text: string) => NUMBER.test(text) && significantDigits(text) <= EXCEL_DIGITS;
 
 function column(index: number): string {
   let name = "";
@@ -16,13 +20,13 @@ function column(index: number): string {
   return name;
 }
 
-/** A cell that is a plain number (commas between thousands allowed) is stored as one; everything else as text. A
- * leading = is text too, so nothing in a document becomes a formula. */
+/** A cell that is a plain number (commas between thousands allowed) is stored as one; everything else as text, also a
+ * code such as 00420. A leading = is text too, so nothing in a document becomes a formula. */
 export function xlsx(rows: readonly (readonly string[])[], sheetName = "Sheet1"): Buffer {
   const data = rows.map((row, r) => `<row r="${r + 1}">${row.map((value, c) => {
     const ref = `${column(c)}${r + 1}`;
     const trimmed = value.trim();
-    if (r > 0 && NUMBER.test(trimmed)) return `<c r="${ref}"><v>${trimmed.replace(/,/g, "")}</v></c>`;
+    if (r > 0 && isNumber(trimmed)) return `<c r="${ref}"><v>${trimmed.replace(/,/g, "")}</v></c>`;
     return `<c r="${ref}" t="inlineStr"${r === 0 ? ' s="1"' : ""}><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
   }).join("")}</row>`).join("");
   const name = xml(sheetName.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Sheet1");

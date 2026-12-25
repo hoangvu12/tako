@@ -97,6 +97,19 @@ describe("a routine's checks", () => {
     expect((await s.handed()).ids).toEqual(["a"]);
   });
 
+  it("a run the person stopped keeps its mail and meeting handled, and new mail still comes", async () => {
+    const s = setup();
+    s.mail("a", 5);
+    s.meeting("planning", 120);
+    const first = await s.checks.check(s.routine(), { manual: false });
+    s.checks.settled({ ...run(first.run!.key, "cancelled"), stoppedByPerson: true });
+    s.advance(15 * MINUTE);
+    expect((await s.checks.check(s.routine(), { manual: false })).run).toBeUndefined();
+    s.advance(15 * MINUTE);
+    s.mail("b", 1);
+    expect((await s.handed()).ids).toEqual(["b"]);
+  });
+
   it("a read that fails is trouble, never nothing new; it keeps the cursor and is not retried every tick", async () => {
     const s = setup();
     await s.checks.check(s.routine({ checks: ["mail"] }), { manual: false });

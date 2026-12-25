@@ -37,6 +37,13 @@ describe("the Tako cloud page's \"Use in your browser\" link", () => {
     vi.unstubAllGlobals();
   });
 
+  it("reads a damaged pairing link as the wrong code it is", () => {
+    vi.stubGlobal("history", { replaceState: vi.fn() });
+    vi.stubGlobal("location", { pathname: "/pair", search: "", hash: "#code=ABCD%E0%A4%A" });
+    expect(takePairingCodeFromLocation()).toBe("ABCD%E0%A4%A");
+    vi.unstubAllGlobals();
+  });
+
   it("shows whose Cloud it is first, asking only to look, and treats anything else as spent", async () => {
     const requests: Array<{ path: string; body: unknown }> = [];
     const server = (status: number, body: unknown) => (async (path: string, init?: RequestInit) => {
@@ -79,7 +86,22 @@ describe("who the served UI is on its own machine", () => {
     expect(isOwnerOrAdmin(service)).toBe(false);
     expect(isOwnerOrAdmin({ kind: "session", id: "s", label: "l", scopes: ["client"], expiresAt: 1 })).toBe(false);
     expect(isOwnerOrAdmin({ kind: "session", id: "s", label: "l", scopes: ["admin", "client"], expiresAt: 1 })).toBe(true);
+    expect(isOwnerOrAdmin({ kind: "unauthenticated", error: "pair" })).toBe(false);
     expect(isOwnerOrAdmin(null)).toBe(false);
+  });
+
+  it("is nobody behind a network's own login page", async () => {
+    const loginPage = (async () => new Response("<html>Sign in to the Wi-Fi</html>", { status: 200 })) as unknown as typeof fetch;
+    const state = await readSessionState(loginPage);
+    expect(state.kind).toBe("unreachable");
+    expect(isConnected(state)).toBe(false);
+  });
+
+  it.each([{}, false, null, [], "ok", { status: "login required" }, { kind: "session" }, { trust: "service" }])("is nobody when the answer %j names no session", async (body) => {
+    const state = await readSessionState(answer(body));
+    expect(state.kind).toBe("unreachable");
+    expect(isConnected(state)).toBe(false);
+    expect(isOwnerOrAdmin(state)).toBe(false);
   });
 });
 

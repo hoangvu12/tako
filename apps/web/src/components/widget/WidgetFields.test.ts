@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { BotEditorStore, type Message, type useStore } from "@/state/store";
-import { t } from "@/lib/i18n";
+import { setLocale, t } from "@/lib/i18n";
 import { WIDGET_SAMPLES } from "../../../../../packages/shared/widget-samples";
 import { dayList, parseWidgetInput, type WidgetNode, type WidgetRoot } from "../../../../../packages/shared/widget";
 import { WidgetMessage } from "./WidgetMessage";
@@ -187,6 +187,17 @@ describe("DayPicker", () => {
     for (const value of ["mon,thu", "tue,sun"]) expect(widgetDaysCaption(value)).toBe(dayList(value).toLowerCase());
     await act(async () => { button("Save")!.click(); });
     expect(sent()).toEqual({ days: "mon,thu" });
+  });
+
+  it("names the days in the app's language, also after it changes", () => {
+    expect(widgetDaysCaption("mon,thu")).toBe("mon, thu");
+    setLocale("de");
+    try {
+      expect(widgetDaysCaption("mon,thu")).toBe("mo, do");
+      expect(widgetDayNames().long[0]).toBe("Montag");
+    } finally {
+      setLocale("en");
+    }
   });
 
   it("is one stop for Tab, and the arrow keys move along the week", () => {

@@ -479,6 +479,24 @@ describe("editing a failed send", () => {
   });
 });
 
+describe("a failed send after a restart", () => {
+  it("still has the files, chats and documents picked with @", async () => {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: memoryStorage() });
+    const draftId = "bot:refs:restart";
+    const refs = [
+      { kind: "file" as const, path: "/w/a.txt", label: "a.txt" },
+      { kind: "thread" as const, threadId: "t2", label: "Supplier call" },
+      { kind: "document" as const, id: "d1", botId: "b1", label: "Launch plan" },
+    ];
+    const revision = draftRevision(draftId);
+    markDraftEdited(draftId);
+    recoverFailedComposerSend({ draftId, revision, sendId: "refs-send", threadId: "task", text: "read @a.txt", requestText: "read @a.txt", attachments: [], refs });
+    vi.resetModules();
+    const restarted = await import("./drafts");
+    expect(restarted.failedComposerSends(draftId)[0]?.refs).toEqual(refs);
+  });
+});
+
 describe("saving typed drafts", () => {
   function countedStorage() {
     const store = memoryStorage();

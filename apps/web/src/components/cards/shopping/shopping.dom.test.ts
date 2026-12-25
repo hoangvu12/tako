@@ -68,6 +68,17 @@ it("shows no crossed-out old price when the saving rounds to nothing", () => {
   expect(document.body.textContent).toContain("$12.00");
 });
 
+it("stops asking for a photo that failed, and asks again at its new address", () => {
+  const pictured = (photo: string) => shopping.parse({ source: { name: "shop.example", url: "https://shop.example" }, products: [{ ...product(0), photo }] }, 1);
+  const asked = () => [...new Set([...document.getElementsByTagName("img")].map((image) => image.src))].filter((address) => address.startsWith("https://shop.example/"));
+  act(() => root.render(createElement(Detail, { card: pictured("https://shop.example/gone.jpg"), itemId: "0" })));
+  expect(asked()).toEqual(["https://shop.example/gone.jpg"]);
+  act(() => { for (const image of document.getElementsByTagName("img")) image.dispatchEvent(new Event("error")); });
+  expect(asked()).toEqual([]);
+  act(() => root.render(createElement(Detail, { card: pictured("https://shop.example/new.jpg"), itemId: "0" })));
+  expect(asked()).toEqual(["https://shop.example/new.jpg"]);
+});
+
 it("shows the first five of twelve, and opens all of them beside the chat", () => {
   show(12, true);
   expect(document.body.textContent).toContain("Pack 4");

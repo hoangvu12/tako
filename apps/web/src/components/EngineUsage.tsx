@@ -14,8 +14,6 @@ import { api, useStore } from "@/state/store";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { friendlyError } from "@/lib/plain-error";
 
-/** The stopped turn's "Continue at 3:40 PM when your limit resets": one click sets up a one-time automation in this
- * conversation that picks up where it stopped. Undefined when there is nothing to offer. */
 export function useLimitResetContinue(botId: string | undefined, threadId: string | undefined, resetsAt: number | undefined) {
   const { dispatch } = useStore();
   const [state, setState] = useState<"idle" | "working">("idle");
@@ -49,13 +47,11 @@ function useEngineUsage(engine: string | undefined): EngineLimit | undefined {
 const BAR_STEP = 4;
 const BAR_WIDTH = 2;
 const GLYPH_HEIGHT = 14;
-/** The bars end this far above the box's bottom, which puts their flat base on the text baseline. */
 const BASELINE_INSET = 2;
 const TALLEST = GLYPH_HEIGHT - BASELINE_INSET;
 const GLYPH_WIDTH = BAR_STEP * USAGE_BARS - (BAR_STEP - BAR_WIDTH);
 const TONE_INK: Record<UsageTone, string> = { fine: "text-ink-tertiary", near: "text-warning", out: "text-warning" };
 
-/** Four rising bars on whole pixels, filled for the usage left; at the limit every bar is empty and struck through. */
 export function UsageGlyph({ limit, className }: { limit: EngineLimit; className?: string }) {
   const filled = usageBars(limit);
   const tone = usageTone(limit);
@@ -72,7 +68,6 @@ export function UsageGlyph({ limit, className }: { limit: EngineLimit; className
   );
 }
 
-/** Each window's share used or left, its reset and a thin bar; at the limit, how it clears and a fresh check. */
 export function UsageRows({ limit }: { limit: EngineLimit }) {
   const [checking, setChecking] = useState(false);
   const deviceId = useOtherDevice()?.id;
@@ -133,10 +128,7 @@ function UsageCard({ limit, anchor, onEnter, onLeave }: { limit: EngineLimit; an
   );
 }
 
-/** The usage left as bars inside the model button, with every window in a card on hover. `compact` hides the bars in
- * the narrow chat header while there is plenty left. The words are in the button's name for screen readers, and the
- * same rows open at the top of the model menu for keyboard and touch. */
-export function UsageBars({ engine, compact = false, hover = true, className }: { engine: string | undefined; compact?: boolean; hover?: boolean; className?: string }) {
+export function UsageBars({ engine, hover = true, className }: { engine: string | undefined; hover?: boolean; className?: string }) {
   const limit = useEngineUsage(engine);
   const display = useUsageDisplay();
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
@@ -158,14 +150,13 @@ export function UsageBars({ engine, compact = false, hover = true, className }: 
     // An empty title keeps the button's own tooltip from opening over the card.
     <span ref={spot} title="" data-usage-bars={tone} data-usage-warn={tone === "fine" ? undefined : ""} className={cn("flex shrink-0 items-center", className)}
       onPointerEnter={enter} onPointerLeave={leave} onPointerDown={() => later(() => setAnchor(null), 0)}>
-      <UsageGlyph limit={limit} className={compact && tone === "fine" ? "@max-4xl/chathead:hidden" : undefined} />
+      <UsageGlyph limit={limit} />
       <span className="sr-only">{limitLine(limit, Date.now(), ", ", display)}</span>
       {anchor && createPortal(<UsageCard limit={limit} anchor={anchor} onEnter={() => enter()} onLeave={leave} />, document.body)}
     </span>
   );
 }
 
-/** A phone's header has no model button: near or at the limit, the bars stand alone and open the bot's model. */
 export function UsageAlert({ engine }: { engine: string | undefined }) {
   const { dispatch } = useStore();
   const limit = useEngineUsage(engine);

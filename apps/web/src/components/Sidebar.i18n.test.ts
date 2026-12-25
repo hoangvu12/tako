@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -40,11 +41,10 @@ describe("sidebar rows", () => {
 
   it("translates the row's own copy and its actions", () => {
     setLocale("pt-br");
-    const markup = renderRow(bot({ chiefOfStaff: true, busy: true }));
+    const markup = renderRow(bot({ busy: true }));
 
     expect(markup).toContain(`<span class="sr-only">${t("chat.activity.working")}</span>`);
     expect(t("chat.activity.working")).not.toBe("Working");
-    expect(markup).not.toContain("Chief of staff");
 
     setLocale("ja");
     expect(renderRow(bot())).toContain(`aria-label="${t("sidebar.bot.actions", { name: "Atlas" })}"`);
@@ -68,11 +68,11 @@ describe("archive / delete confirmation copy", () => {
 
 describe("a confirmation with a second way out", () => {
   it("offers a gentler way beside the destructive one when there is one, after Cancel", () => {
-    const markup = renderToStaticMarkup(createElement(ConfirmDialogCard, {
+    const dialog = document.createElement("div");
+    dialog.innerHTML = renderToStaticMarkup(createElement(ConfirmDialogCard, {
       open: true, title: "delete Chief?", body: "Its chats hold your setup.", confirmLabel: "Delete", tone: "danger",
       onCancel: vi.fn(), onConfirm: vi.fn(), alternative: { label: "archive instead", onClick: vi.fn() },
     }));
-    expect(markup.indexOf(">cancel</button>")).toBeLessThan(markup.indexOf(">archive instead</button>"));
-    expect(markup.indexOf(">archive instead</button>")).toBeLessThan(markup.indexOf(">Delete</button>"));
+    expect([...dialog.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Cancel", "archive instead", "Delete"]);
   });
 });

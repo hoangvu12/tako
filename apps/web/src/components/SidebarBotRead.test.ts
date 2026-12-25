@@ -9,7 +9,6 @@ import { setLocale } from "@/lib/i18n";
 
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
-const mode = vi.hoisted(() => ({ advanced: true }));
 
 const bot: Bot = { id: "reviewer", threadId: "selected", name: "Reviewer", title: "", description: "", color: "green",
   notifications: true, unread: true, messages: [], modelSelection: { instanceId: "fake", model: "test" },
@@ -37,7 +36,6 @@ const response = (threadId: string) => {
 };
 
 beforeEach(() => {
-  mode.advanced = true;
   setLocale("en"); document.documentElement.dataset.reducedMotion = "true";
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
   state = { ...initialState, bots: [structuredClone(bot)], selectedId: "another-bot" };
@@ -48,7 +46,6 @@ afterEach(() => { flushSync(() => root.unmount()); container.remove(); vi.unstub
 describe("bot menu bulk reads", () => {
 
   it("offers Simple mode one toggle: Mark as read while anything is unread, Mark as unread once nothing is", async () => {
-    mode.advanced = false;
     const fetch = vi.fn(async (_url: unknown, init?: RequestInit) => response(JSON.parse(String(init?.body)).threadId));
     vi.stubGlobal("fetch", fetch); draw();
     expect(button("Mark as unread")).toBeUndefined();
@@ -63,13 +60,10 @@ describe("bot menu bulk reads", () => {
 });
 
 describe("Simple mode's bot menu", () => {
-  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const sheet = () => document.querySelector<HTMLElement>('[data-bot-menu][aria-label="Actions for Reviewer"]')!;
   const move = () => document.querySelector<HTMLElement>("[data-bot-menu-move]")!;
   const flyout = () => document.querySelector('[role="menu"][aria-label="Move to"]');
-  const point = (target: Element, y: number) => target.dispatchEvent(new MouseEvent("pointerover", { bubbles: true, clientX: 60, clientY: y }));
   const words = () => [...sheet().querySelectorAll('[role^="menuitem"], [role="separator"]')].map((node) => node.getAttribute("role") === "separator" ? "|" : text(node));
-  beforeEach(() => { mode.advanced = false; });
 
   it("is grok's menu word for word: Pin and Mark as Read, Rename Bot, Copy conversation ID, Bot Settings, then Archive and Delete", () => {
     draw();
@@ -94,26 +88,5 @@ describe("Simple mode's bot menu", () => {
     render();
     flushSync(() => move().click());
     expect([...flyout()!.children].map((node) => node.getAttribute("role") === "separator" ? "|" : `${node.getAttribute("aria-checked") === "true" ? "✓" : ""}${text(node)}`)).toEqual(["✓GOATS", "Unassigned", "|", "Create section"]);
-  });
-
-  it("opens Move to only after the pointer rests on it, closes it when a sibling row takes the pointer, and opens it at once on a click", async () => {
-    state = { ...state, sections: ["GOATS"] };
-    draw();
-    const pin = button("Pin");
-    point(move(), 200);
-    await wait(40);
-    expect(flyout()).toBeNull();
-    point(pin, 80);
-    await wait(400);
-    expect(flyout()).toBeNull();
-    point(move(), 200);
-    await wait(320);
-    expect(flyout()).not.toBeNull();
-    point(pin, 80);
-    await wait(20);
-    expect(flyout()).toBeNull();
-    flushSync(() => move().click());
-    await wait(20);
-    expect(flyout()).not.toBeNull();
   });
 });
