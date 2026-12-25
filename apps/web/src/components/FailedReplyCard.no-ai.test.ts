@@ -65,6 +65,15 @@ describe("a first reply with no AI connected", () => {
     expect(document.querySelector("[data-connect-ai-dialog]")).not.toBeNull();
   });
 
+  it("stays when the list of AIs arrives after the chat, as it does right after a restart", async () => {
+    const failed = { ...timedOut, id: "before-restart" };
+    const card = () => createElement(FailedReplyCard, { rows: trailingRows([ask, failed]), botId: "echo", threadId: "main", onRetry: retry });
+    await show([], failed);
+    fixture.instances = [free, claude];
+    await act(async () => { root!.render(card()); });
+    expect(document.querySelector("[data-chat-error]")?.textContent).toContain("Try again");
+  });
+
   it("says so when the free backup timed out, never that the bot failed or timed out", async () => {
     for (const instances of [[free], []]) {
       const card = await show(instances, timedOut);
