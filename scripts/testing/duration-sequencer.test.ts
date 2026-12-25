@@ -27,7 +27,7 @@ const VITEST_SHARDS = { "macos-latest": 4, "ubuntu-latest": 8, "windows-latest":
 
 const CI_PLATFORMS = Object.entries(VITEST_SHARDS).map(([os, count]) => {
   const platform = RUNNER_PLATFORMS[os as keyof typeof RUNNER_PLATFORMS] as NodeJS.Platform;
-  return { os, platform, count, files: os === "ubuntu-latest" ? FILES : FILES.filter((file) => !isPortableE2e(file)) };
+  return { os, platform, count, files: FILES };
 });
 
 async function split(Sequencer: TestSequencerConstructor, files: readonly string[], count: number) {
