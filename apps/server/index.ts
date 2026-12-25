@@ -9396,7 +9396,6 @@ function configStatus() {
     live: liveSettingsFor(cfg),
     profile: { name: cfg.profile?.name ?? "", email: cfg.profile?.email ?? "", aboutMe: cfg.profile?.aboutMe ?? "", ...(cfg.profile?.avatarUrl ? { avatarUrl: cfg.profile.avatarUrl } : {}),
       ...(cfg.profile?.accountName ? { accountName: cfg.profile.accountName } : {}), ...(cfg.profile?.accountFace ? { accountFace: cfg.profile.accountFace } : {}) },
-    offersThisComputer: thisComputerHere(),
     language: appLanguage() ?? "", talkingStyle: talkingStyleOf(cfg.talkingStyle), spokenProgress: spokenProgressOf(cfg.spokenProgress), voiceInput: cfg.voiceInput ?? null,
     mcp: { callTimeoutMinutes: mcpCallTimeoutMinutes(cfg) },
     automaticRecovery: cfg.automaticRecovery ?? { enabled: false },

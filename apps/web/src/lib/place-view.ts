@@ -1,16 +1,12 @@
 import { activeLocale, t } from "@/lib/i18n";
 import { engineSignedOut } from "@/lib/failed-turn";
 import { browserAvailable, builtInBrowserEnabled, type FeatureFlagConfig } from "@/lib/feature-flags";
-import { effectivePlace } from "@/lib/place";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { openBotSettings } from "@/components/bot-panel/panel-link";
 import type { Action, Bot, ConfigStatus, InstanceInfo } from "@/state/store";
 import type { LocaleKey } from "@/locales";
-import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
-import { lowerFirst } from "@/lib/lower-first";
-import { useOtherDevice } from "@/lib/other-device";
 import {
-  placeRowView, placeView, type Place, type PlaceActionId, type PlaceFacts, type PlaceRow, type PlaceTranslate, type PlaceView, type ServerKind,
+  placeRowView, placeView, type PlaceActionId, type PlaceFacts, type PlaceRow, type PlaceTranslate, type PlaceView, type ServerKind,
 } from "../../../../packages/shared/place-view";
 import { canUseMcpServer } from "../../../../packages/shared/tool-scope";
 
@@ -70,8 +66,8 @@ export function placeViewFor(facts: PlaceFacts): PlaceView {
   return placeView(facts, { translate: placeTranslate, locale: activeLocale() });
 }
 
-export function placeRowViewFor(row: PlaceRow, seat: PlaceSeat, worksOnLabel?: string): PlaceView {
-  return placeRowView(row, { server: seat.server, role: seat.role, mode: seat.mode, worksOnLabel, translate: placeTranslate, locale: activeLocale() });
+export function placeRowViewFor(row: PlaceRow, seat: PlaceSeat): PlaceView {
+  return placeRowView(row, { server: seat.server, role: seat.role, mode: seat.mode, translate: placeTranslate, locale: activeLocale() });
 }
 
 export function placeBlocked(view: PlaceView): boolean {
@@ -79,21 +75,14 @@ export function placeBlocked(view: PlaceView): boolean {
     || view.state === "vm-cannot" || view.state === "local-unavailable";
 }
 
-export function placeHasIssue(view: PlaceView): boolean {
-  return placeBlocked(view) || view.state === "cc-tools-off" || view.state === "cc-sign-in" || view.state === "cc-needs-key"
-    || view.state === "cc-unavailable";
-}
-
 export function usePlaceSeat(platform: DesktopCapabilities["host"]["platform"]): PlaceSeat {
   const ownerOrAdmin = useOwnerOrAdmin();
   return { server: serverKind(platform), role: ownerOrAdmin === false ? "user" : "admin", mode: "simple" };
 }
 
-export const ACTIONS_IN_COMPUTER_SETTINGS: ReadonlySet<PlaceActionId> = new Set(["sign-in", "manage-computers", "add-vps", "open-vm-settings"]);
-
 export function openPlaceAction(
   id: PlaceActionId,
-  target: { botId: string; threadId?: string; place?: Place },
+  target: { botId: string; threadId?: string },
   dispatch: (action: Action) => void,
 ): boolean {
   const appSettings = (section: "engines" | "computer") =>
@@ -120,24 +109,4 @@ export function openPlaceAction(
     default:
       return false;
   }
-}
-
-export const SIMPLE_PLACE_LABEL = {
-  auto: "vm.dest.auto",
-  cloud: "place.cloud",
-  vm: "vm.dest.vm",
-  browser: "vm.dest.browser",
-  off: "vm.dest.off",
-} as const satisfies Record<string, LocaleKey>;
-
-export function worksOnSimpleLabel(computer: Bot["computer"], platform: DesktopCapabilities["host"]["platform"], device?: { name: string } | null): string {
-  const place = effectivePlace({ computer });
-  if (place === "local") return device?.name ?? t(platform === "darwin" ? "computer.simple.dest.thisMac" : platform === "win32" ? "computer.simple.dest.thisPc" : "computer.simple.dest.thisComputer");
-  return t(SIMPLE_PLACE_LABEL[place]);
-}
-
-export function useWorksOnInline(computer: Bot["computer"]): string {
-  const platform = useDesktopCapabilities().capabilities.host?.platform;
-  const device = useOtherDevice();
-  return device && computer === "local" ? device.name : lowerFirst(worksOnSimpleLabel(computer, platform));
 }

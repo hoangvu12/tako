@@ -106,7 +106,6 @@ export interface ConfigStatus {
   browserEngine?: BrowserEngineSummary;
   /** Named browser sessions any bot can be pointed at. */
   browserProfiles?: BrowserProfile[];
-  offersThisComputer?: boolean;
 }
 
 export interface BrowserEngineSummary {

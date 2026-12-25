@@ -1352,9 +1352,7 @@ export class Store {
         const place = pin ?? bot.computer;
         const wasCloud = place === "cloud" || (place === undefined && options.keepCloud(bot));
         if (!wasCloud || options.canWorkOnCloud) return { cloud: wasCloud, noComputer: false };
-        const personPin = pin !== undefined && pinSource !== "auto";
-        const still = personPin ? pin : bot.computer;
-        return { cloud: false, noComputer: still !== "cloud" ? "auto" : personPin ? "pin" : "works-on" };
+        return { cloud: false, noComputer: pin !== undefined && pinSource !== "auto" ? "pinned-to-cloud" : "goes-on-without" };
       };
       (bot.tasks ?? []).forEach((task, index) => {
         const taskPatch = tasks[index]!;

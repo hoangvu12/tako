@@ -145,9 +145,11 @@ it("waits for the person before it allows itself more computers, with Full acces
   const { devices: [device] } = await api<{ devices: Array<{ id: string; name: string }> }>("GET", "/api/devices");
   await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "full", applyToAllThreads: true });
 
-  for (const [from, to] of [["off", device!.id], ["off", null], [device!.id, null]] as const) {
-    const change = (await mayUse(from))(to);
-    await answer(await asked(), "deny");
+  for (const [from, to, inWords] of [["off", device!.id, `Off → ${device!.name}`], ["off", null, "Off → All computers"], [device!.id, null, `${device!.name} → All computers`]] as const) {
+    const change = (await mayUse(from))(to), card = await asked();
+    expect(card.title).toBe("Change computer use");
+    expect(card.subtitle).toContain(`Use computer: ${inWords}`);
+    await answer(card, "deny");
     expect(await change).toContain("did not allow this");
     expect((await ofBot()).computer).toBe(from);
   }

@@ -1,18 +1,11 @@
 import { hasOwnBrowser as mayBrowse, onlyComputer } from "../../../../packages/shared/computers";
-import { buildOffersPlace } from "../../../../packages/shared/removed-places";
 import { builtInBrowserEnabled, type FeatureFlagConfig } from "./feature-flags";
 import { toolSurfaceKind } from "../../../../packages/shared/tool-surface";
 import type { Bot, Task } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 
 export type Place = "cloud" | "vm" | "local" | "browser";
-export const PLACES: readonly Place[] = ["cloud", "vm", "local", "browser"];
 export type EffectivePlace = Place | "auto" | "off";
-
-export function placeOffered(place: Place, config: { offersThisComputer?: boolean } & FeatureFlagConfig | null | undefined): boolean {
-  return buildOffersPlace(place, builtInBrowserEnabled(config))
-    && (place !== "local" || config?.offersThisComputer !== false);
-}
 
 const placeOfSetting = (computer: Bot["computer"]) => (onlyComputer(computer)?.place ?? computer) as Place | "off" | undefined;
 
