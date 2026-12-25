@@ -99,12 +99,6 @@ export function countLines(text: string): number {
   return text.split("\n").length;
 }
 
-function newId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `a${Math.random().toString(36).slice(2)}`;
-}
-
-const newUploadId = randomUuid;
-
 export class AttachmentTooLargeError extends Error {
   readonly status = 413;
   readonly fileName: string;
@@ -137,7 +131,7 @@ export function refusedBeforeUpload(error: unknown): error is AttachmentTooLarge
 }
 
 export function fileAttachment(name: string, path: string, size: number): FileAttachment {
-  return { kind: "file", id: newId(), path, name, size };
+  return { kind: "file", id: randomUuid(), path, name, size };
 }
 
 /** Must match the server's IMAGE_MAX_BYTES. */
@@ -256,11 +250,8 @@ export function documentMime(file: Pick<File, "name" | "type">): string | null {
   return DOCUMENT_MIMES[extension] ?? null;
 }
 
-export function isImageFile(file: { type: string; size?: number }): boolean {
-  return (
-    file.type.startsWith("image/") &&
-    ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(file.type.split(";")[0]!.trim().toLowerCase())
-  );
+export function isImageFile(file: { type: string }): boolean {
+  return ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(file.type.split(";")[0]!.trim().toLowerCase());
 }
 
 /** Items first: Chromium on macOS exposes screenshots via items while clipboardData.files may stay empty. */
@@ -376,7 +367,7 @@ export function optimisticImageAttachment(file: File): ImageAttachment | null {
   const previewUrl = typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : undefined;
   return {
     kind: "image",
-    id: newId(),
+    id: randomUuid(),
     path: "",
     name: file.name || "image",
     size: file.size,
@@ -409,7 +400,7 @@ export async function imageAttachmentFromFile(
   if (file.size > IMAGE_MAX_BYTES) throw new AttachmentTooLargeError(file.name, IMAGE_MAX_BYTES);
   await refuseUndrawableImage(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const uploadId = newUploadId();
+  const uploadId = randomUuid();
   const saved = await uploadWithRetry<{ path: string; mime: string; bytes: number; media?: MediaSize }>(
     `/api/attachments?uploadId=${encodeURIComponent(uploadId)}${forThread(transfer)}`,
     {
@@ -422,7 +413,7 @@ export async function imageAttachmentFromFile(
   if (saved.media) noteMediaSizes({ [attachmentBasename(saved.path)]: saved.media });
   return {
     kind: "image",
-    id: optimistic?.id ?? newId(),
+    id: optimistic?.id ?? randomUuid(),
     path: saved.path,
     name: canonicalImageName(file.name, saved.path, saved.mime),
     size: saved.bytes,
@@ -447,7 +438,7 @@ function uploadableFileMime(file: Pick<File, "name" | "type" | "size">): string 
 
 export function pendingFileAttachment(file: Pick<File, "name" | "type" | "size">): FileAttachment | null {
   if (!uploadableFileMime(file)) return null;
-  return { kind: "file", id: newId(), path: "", name: file.name, size: file.size, uploading: true };
+  return { kind: "file", id: randomUuid(), path: "", name: file.name, size: file.size, uploading: true };
 }
 
 /** Copied into the private store so the companion route never sees an arbitrary Finder path. */
@@ -455,7 +446,7 @@ export async function fileAttachmentFromFile(file: File, transfer?: UploadTransf
   const mime = uploadableFileMime(file);
   if (!mime) return null;
   if (isImageFile({ type: mime })) await refuseUndrawableImage(file);
-  const uploadId = newUploadId();
+  const uploadId = randomUuid();
   const saved = await uploadWithRetry<{ path: string; name: string; bytes: number; mime?: string }>(
     `/api/files?name=${encodeURIComponent(file.name)}&uploadId=${encodeURIComponent(uploadId)}${forThread(transfer)}`,
     {
@@ -466,14 +457,14 @@ export async function fileAttachmentFromFile(file: File, transfer?: UploadTransf
     transfer,
   );
   if (saved.mime && isImageFile({ type: saved.mime }) && !isImageFile({ type: mime })) {
-    return { kind: "image", id: transfer?.id ?? newId(), path: saved.path, name: saved.name || file.name, size: saved.bytes, mime: saved.mime };
+    return { kind: "image", id: transfer?.id ?? randomUuid(), path: saved.path, name: saved.name || file.name, size: saved.bytes, mime: saved.mime };
   }
   const attachment = fileAttachment(saved.name || file.name, saved.path, saved.bytes);
   return transfer?.id ? { ...attachment, id: transfer.id } : attachment;
 }
 
 export function pasteAttachment(text: string): PasteAttachment {
-  const id = newId();
+  const id = randomUuid();
   return { kind: "paste", id, text, size: byteLength(text), lines: countLines(text) };
 }
 
@@ -836,7 +827,6 @@ export function handoffAttachmentImagePreview(path: string, previewUrl: string |
     previewHandoffs.delete(path);
     revokeBlobUrl(previewUrl);
   }, PREVIEW_HANDOFF_MS);
-  (timer as ReturnType<typeof setTimeout> & { unref?: () => void }).unref?.();
   previewHandoffs.set(path, { url: previewUrl, timer });
 }
 
