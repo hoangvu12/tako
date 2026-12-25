@@ -115,6 +115,11 @@ describe("a login the person pasted in their own message", () => {
     expect(asked([ask("player.one\nS3cret!pass\ni dont mind")])).toMatchObject({ username: "player.one", password: "S3cret!pass" });
   });
 
+  it("is not an app's name with a request under it, which hides no login sent just before", () => {
+    expect(asked([ask("Netflix\nlog me in please")])).toBeNull();
+    expect(asked([ask("player.one\nS3cret!pass"), ask("Netflix\nlog me in please")])).toMatchObject({ username: "player.one", inAsk: false });
+  });
+
   it("is labelled lines or one user / pass line", () => {
     expect(asked([ask("username: player.one\npassword: S3cret!pass")])).toMatchObject({ username: "player.one", password: "S3cret!pass" });
     expect(asked([ask("- email: one@example.test\n- pw = \"S3cret!pass\"")])).toMatchObject({ username: "one@example.test", password: "S3cret!pass" });

@@ -102,6 +102,7 @@ const PASSWORD_LABEL = /^(?:pass(?:word)?|pw|pwd)$/iu;
 const LOGIN_LINE = /^[\s>*\-•]*([\p{L} -]{1,20}?)\s*[:=]\s*(.+?)\s*$/u;
 const BARE_TOKEN = /^\s*(\S{3,})\s*$/u;
 const SEPARATED_PAIR = /^\s*(\S{3,})\s+[/|]\s+(\S{3,})\s*$/u;
+const LIKE_A_USERNAME = /[@\d._-]/u;
 const QUOTED = /^(["'`])(.+)\1$/u;
 const MIN_PASSWORD = 3;
 const PERSON_RUN_MAX = 10;
@@ -122,7 +123,7 @@ export function loginIn(text: string): PastedLogin | null {
   if (username && password) return { username, password };
   const [first, second] = lines;
   const user = first === undefined ? undefined : BARE_TOKEN.exec(first)?.[1];
-  if (lines.length === 2 && user && second!.trim().length >= MIN_PASSWORD) return { username: user, password: second!.trim() };
+  if (lines.length === 2 && user && LIKE_A_USERNAME.test(user) && second!.trim().length >= MIN_PASSWORD) return { username: user, password: second!.trim() };
   const bare = lines.map((line) => BARE_TOKEN.exec(line)?.[1]).filter((word): word is string => word !== undefined);
   if (bare.length === 2) return { username: bare[0]!, password: bare[1]! };
   const separated = lines.length === 1 ? SEPARATED_PAIR.exec(lines[0]!) : null;
