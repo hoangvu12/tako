@@ -163,6 +163,12 @@ describe("bringing the chosen in", () => {
     expect(bringRunNow(), "a failed find stays one to import again").toMatchObject({ brought: [] });
   });
 
+  it("says some of it couldn't come in when a moved bot's memory is not whole", async () => {
+    f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0, memoryLost: true }], moved: [], unreadable: [], failed: [] } }]);
+    await bringChosen(localFinds(plan(app("OpenClaw", ["Atlas"])), {}, { now: NOW }), { dispatch: vi.fn(), firstBotId: null });
+    expect(bringRunNow()).toMatchObject({ failed: true, line: expect.stringContaining("Some of it couldn't come in.") });
+  });
+
   it("brings one app in on its own Import, and remembers it alongside the next", async () => {
     const apply = vi.fn(async () => ({ memory: { added: 12, sources: ["claudeCode" as const], failed: false } }));
     f.api.mockResolvedValue({ ok: true });

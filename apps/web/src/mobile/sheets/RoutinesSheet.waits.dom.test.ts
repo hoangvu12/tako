@@ -32,9 +32,8 @@ async function open(botId?: string) {
     dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   await act(async () => root!.render(createElement(BotEditorStore, { value, children: createElement(RoutinesSheet, {
     sheet: { kind: "routines", ...(botId ? { botId } : {}) }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} } as unknown as Parameters<typeof RoutinesSheet>[0]) })));
-  await settle();
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Send the summary"));
 }
-const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
 
 it("lists what a bot set for later beside its routines on the phone, and cancels it", async () => {
   await open("scout");
@@ -42,8 +41,21 @@ it("lists what a bot set for later beside its routines on the phone, and cancels
   expect(document.body.textContent).toContain("11:59");
   expect(document.body.textContent).not.toContain("Check the build");
   await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Cancel Send the summary"]')!.click());
-  await settle();
-  expect(document.body.textContent).not.toContain("Send the summary");
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain("Send the summary"));
+});
+
+it("stops loading when the app's own read of the routines lands first", async () => {
+  setLocale("en");
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (path) => String(path).startsWith("/api/routines")
+    ? new Promise<Response>(() => {}) : new Response(JSON.stringify({ waits: [] }))));
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  const show = (routinesLoadState: "loading" | "ready") => act(async () => root!.render(createElement(BotEditorStore, {
+    value: { state: { ...initialState, connected: true, bots: [bot("scout", "Scout")], routinesLoadState }, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} },
+    children: createElement(RoutinesSheet, { sheet: { kind: "routines" }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} } as unknown as Parameters<typeof RoutinesSheet>[0]) })));
+  await show("loading");
+  expect(document.querySelector("[role='status']")).not.toBeNull();
+  await show("ready");
+  await vi.waitFor(() => expect(document.querySelector("[role='status']")).toBeNull());
 });
 
 it("lists every bot's from the page for all bots", async () => {
@@ -55,7 +67,6 @@ it("lists every bot's from the page for all bots", async () => {
 it("opens one to what it waits for and what happens then", async () => {
   await open();
   await act(async () => [...document.querySelectorAll("button")].find((one) => one.textContent?.includes("Check the build"))!.click());
-  await settle();
-  expect(document.body.textContent).toContain("https://ci.example/42 to say “Passed”");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("https://ci.example/42 to say “Passed”"));
   expect(document.body.textContent).toContain("Tell me it is green.");
 });

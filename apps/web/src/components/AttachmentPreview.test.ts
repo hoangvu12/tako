@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { setLocale } from "@/lib/i18n";
 
 import {
   AttachedFileChips,
@@ -112,6 +113,17 @@ describe("attachment preview surfaces", () => {
     expect(html).toContain("Load image");
     expect(html).not.toContain("src=\"https://assets.example/preview.png?signature=abc\"");
     expect(html).toContain("https://assets.example/preview.png?signature=abc");
+  });
+
+  it("offers the original in the app's language", () => {
+    setLocale("de");
+    try {
+      expect(renderToStaticMarkup(createElement(MarkdownImagePreview, {
+        src: "https://assets.example/a.png", name: "Result image", openUrl: "https://assets.example/a.png",
+      }))).toContain("Original öffnen");
+    } finally {
+      setLocale("en");
+    }
   });
 
   it("does not need an outer link to hide a remote Markdown image", () => {

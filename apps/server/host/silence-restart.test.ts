@@ -6,19 +6,22 @@ import { createSilenceRestart } from "./silence-restart.ts";
 
 const SILENT_MS = 5 * 60_000;
 
-function harness(options: { oneOnOne?: boolean; held?: boolean } = {}) {
+function harness(options: { oneOnOne?: boolean; held?: boolean; stopFails?: boolean; later?: (run: () => void) => void } = {}) {
   const stops: Array<{ threadId: string; line: string }> = [];
   const carried: Array<{ botId: string; threadId: string; note: string }> = [];
   const logs: string[] = [];
   const restart = createSilenceRestart({
     oneOnOneBot: () => (options.oneOnOne === false ? null : "bot-1"),
     enginePid: () => process.pid,
-    stop: async (threadId, line) => { stops.push({ threadId, line }); },
+    stop: async (threadId, line) => {
+      stops.push({ threadId, line });
+      if (options.stopFails) throw new Error("the engine did not take the stop");
+    },
     carryOnHeld: () => options.held === true,
     carryOn: async (botId, threadId, note) => { carried.push({ botId, threadId, note }); },
     log: (line) => logs.push(line),
     now: () => Date.parse("2026-01-01T00:05:00.000Z"),
-    later: (run) => run(),
+    later: options.later ?? ((run) => run()),
   });
   const turn: WatchedTurn = { threadId: "thread-1", botId: "bot-1", startedAt: 0, lastEventAt: 0, waitingOnHuman: false,
     waitingOnComputer: false, runningToolTitles: new Map([["tool-1", "Agent"]]), sentToolHeartbeat: true };
@@ -45,6 +48,24 @@ describe("silence restart", () => {
     expect(h.restart.restartIfOneOnOne(h.turn, SILENT_MS)).toBe(false);
     h.ended();
     expect(h.stops).toEqual([]);
+    expect(h.carried).toEqual([]);
+  });
+
+  it("carries nothing on when the turn could not be stopped and later ends by itself", async () => {
+    const h = harness({ stopFails: true });
+    h.restart.restartIfOneOnOne(h.turn, SILENT_MS);
+    await new Promise((resolve) => setImmediate(resolve));
+    h.ended();
+    expect(h.carried).toEqual([]);
+  });
+
+  it("carries nothing on when the turn ends by itself just before its stop is refused", async () => {
+    const soon: Array<() => void> = [];
+    const h = harness({ stopFails: true, later: (run) => { soon.push(run); } });
+    h.restart.restartIfOneOnOne(h.turn, SILENT_MS);
+    h.ended();
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const run of soon) run();
     expect(h.carried).toEqual([]);
   });
 

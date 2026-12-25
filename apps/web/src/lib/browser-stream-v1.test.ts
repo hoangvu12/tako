@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { loadLocale, setLocale } from "@/lib/i18n";
 import type { PreviewStreamEvents } from "./browser-stream-client";
 import { browserFrameSize, createLiveInputQueue, createLiveStreamClient, jpegSize, liveAction, liveControl } from "./browser-stream-v1";
 
@@ -158,6 +159,14 @@ describe("the live client", () => {
     expect(post).toHaveBeenLastCalledWith({ type: "input_keyboard", eventType: "char", text: "hi" }, "v1");
     expect(handlers.onMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "notice" }));
     expect(handlers.onGone).not.toHaveBeenCalled();
+  });
+
+  it("says in the app's language that the view is not connected when the person takes control", async () => {
+    await loadLocale("de");
+    try {
+      const { client } = open();
+      await expect(client.transport.take()).rejects.toThrow("Browser getrennt");
+    } finally { setLocale("en"); }
   });
 
   it("takes control with a POST, then sends input in order while it controls", async () => {

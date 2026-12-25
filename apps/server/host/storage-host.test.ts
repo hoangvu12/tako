@@ -35,6 +35,7 @@ describe("the storage routes", () => {
     expect(report.body.cleanableBytes).toBeGreaterThanOrEqual(256 * 1024);
     expect(typeof report.body.almostFull).toBe("boolean");
 
+    host.onPressure();
     const cleaned = await call(host.routes, "POST", "/api/storage/clean") as { status: number; body: StorageCleanResult };
     expect(cleaned.status).toBe(200);
     expect(cleanComputers).toHaveBeenCalledTimes(1);
@@ -42,6 +43,22 @@ describe("the storage routes", () => {
     expect(existsSync(join(dataDir, "messages.db"))).toBe(true);
     expect(cleaned.body.storage.cleanableBytes).toBe(0);
     expect((await call(host.routes, "DELETE", "/api/storage") as { status: number }).status).toBe(405);
+    log.mockRestore();
+  });
+});
+
+describe("two cleans the person asks for at once", () => {
+  it("empty the bot computers once, and both wait for it", async () => {
+    const home = mkdtempSync(join(tmpdir(), "tako-storage-host-"));
+    roots.push(home);
+    const dataDir = join(home, ".tako");
+    mkdirSync(dataDir, { recursive: true });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    let emptied = 0;
+    const cleanComputers = async () => { await new Promise((resolve) => setImmediate(resolve)); emptied++; };
+    const host = createStorageHost({ plan: { dataDir, home, systemTemp: join(home, "tmp") }, cleanComputers });
+    const post = async () => ({ status: (await call(host.routes, "POST", "/api/storage/clean") as { status: number }).status, emptied });
+    expect(await Promise.all([post(), post()])).toEqual([{ status: 200, emptied: 1 }, { status: 200, emptied: 1 }]);
     log.mockRestore();
   });
 });
