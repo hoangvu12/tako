@@ -23,6 +23,7 @@ type Cleaned = Awaited<ReturnType<typeof cleanRegenerable>>;
 export function createStorageHost(deps: StorageHostDeps) {
   const now = deps.now ?? Date.now;
   let running: Promise<Cleaned> | null = null;
+  let emptyingComputers: Promise<void> | null = null;
   let cleanedAt = 0;
   let cached: { at: number; report: Promise<StorageReport> } | null = null;
 
@@ -65,7 +66,8 @@ export function createStorageHost(deps: StorageHostDeps) {
     if (path === "/api/storage" && method === "GET") { json(res, 200, await report()); return; }
     if (path === "/api/storage/clean" && method === "POST") {
       const cleaned = await clean("person");
-      await deps.cleanComputers();
+      emptyingComputers ??= deps.cleanComputers().finally(() => { emptyingComputers = null; });
+      await emptyingComputers;
       json(res, 200, { freedBytes: cleaned.freedBytes, storage: await report() });
       return;
     }
