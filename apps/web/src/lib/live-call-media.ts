@@ -165,7 +165,7 @@ function inWebBrowser(capabilities: DesktopCapabilities): boolean {
 }
 
 function micBlocked(capabilities: DesktopCapabilities, pageMic: "allowed" | "refused" | undefined): { notice: string; action: LiveCallAction; micSettings?: true } {
-  if (pageMic === "refused" || (pageMic === undefined && capabilities.dictation.reasonCode === "remote-server")) {
+  if (pageMic === "refused") {
     return { notice: t("call.live.micAppRefused"), action: "open-in-browser" };
   }
   return inWebBrowser(capabilities) ? { notice: t("call.live.micBlockedBrowser"), action: "retry" }

@@ -391,14 +391,6 @@ describe("live call media", () => {
     expect(liveMedia().startedAt).toEqual(expect.any(Number));
   });
 
-  it("counts any status but connecting and ended as the computer's attach", async () => {
-    await startLiveCall({ botId: "b1", threadId: "t1" });
-    onServerCall({ ...call, status: "connecting" });
-    expect(liveMedia().phase).toBe("starting");
-    onServerCall({ ...call, status: "on-hold" } as unknown as typeof call);
-    expect(liveMedia()).toMatchObject({ phase: "live", startedAt: expect.any(Number) });
-  });
-
   it("opens no session after a hang-up during setup", async () => {
     const gathering = new GatheringPeer();
     peer = gathering;
@@ -751,12 +743,6 @@ describe("a blocked microphone", () => {
     expect(liveMedia()).toMatchObject({ phase: "failed", notice: APP_REFUSED, action: "open-in-browser" });
   });
 
-  it("on a server's page in an older desktop app that does not say, sends the call to the web browser", async () => {
-    blockedIn({ reasonCode: "remote-server" });
-    await startLiveCall({ botId: "b1", threadId: "t1" });
-    expect(liveMedia()).toMatchObject({ phase: "failed", notice: APP_REFUSED, action: "open-in-browser" });
-  });
-
   it("on a plain-http server's page, which has no microphone at all, offers no web browser", async () => {
     const pageMicrophone = vi.fn(async () => "refused" as const);
     configureLiveMedia({
@@ -786,7 +772,6 @@ describe("a blocked microphone", () => {
   it.each([
     ["the Mac app", { available: true, engine: "apple-speech", onDevice: true }, "allowed"],
     ["the Windows app", { reasonCode: "unsupported-platform" }, "allowed"],
-    ["an older Mac app", { available: true, engine: "apple-speech", onDevice: true }, undefined],
   ] as const)("in %s's own window, points at the computer's settings, then Try again", async (_where, dictation, pageMic) => {
     blockedIn(dictation, { pageMic });
     await startLiveCall({ botId: "b1", threadId: "t1" });

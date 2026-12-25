@@ -1,6 +1,6 @@
 // EventSource hides SSE comment keepalives, so liveness comes from the server's visible `ping` frame.
 import type { BotThreadsFrame, ServerFrame } from "../../../../packages/shared/wire";
-import { asleepAnswer, BACKGROUND_HEADERS, cloudAsleep, markCloudAsleep, noteCloudAwake, onCloudPower, sleepingFrame } from "./cloud-power";
+import { BACKGROUND_HEADERS } from "./cloud-power";
 import { recordBotTextMessage, recordRuntimeEvent } from "./voice-latency-probe";
 import { noteTurnEvent } from "@/state/turn-status"; import { noteContextEvent } from "@/state/live-context";
 import { noteReplyEvent, noteReplyLanded } from "@/state/live-reply";
@@ -56,9 +56,6 @@ export interface LiveEventsPlatform {
   random?: () => number;
   cloudAnswers?: () => Promise<boolean>;
 }
-
-/** How often a page that saw its Cloud go to sleep checks, while shown, whether something else woke it. */
-export const CLOUD_AWAKE_CHECK_MS = 30_000;
 
 export interface LiveEventsHandlers {
   onFrame: (frame: LiveFrame) => void;
@@ -122,8 +119,7 @@ export function listenLiveFrames(listener: LiveFrameListener): () => void {
 
 export function withoutScreenPixels(frame: PageFrame): PageFrame {
   if (frame.kind !== "screen") return frame;
-  const { png: _png, ...rest } = frame;
-  return { ...rest, png: "" };
+  return { ...frame, png: "" };
 }
 
 export function publishLiveFrame(frame: PageFrame): void {
@@ -132,10 +128,6 @@ export function publishLiveFrame(frame: PageFrame): void {
 
 export function publishMissedFrames(): void {
   for (const listener of liveFrameListeners) listener.onMissedFrames?.();
-}
-
-export function isLivePing(frame: Pick<LiveFrame, "kind">): boolean {
-  return frame.kind === "ping";
 }
 
 export function shouldReconnectLiveEvents(
@@ -225,7 +217,7 @@ function browserPlatform(overrides: Partial<LiveEventsPlatform>): LiveEventsPlat
     now: overrides.now ?? Date.now,
     random: overrides.random,
     cloudAnswers: overrides.cloudAnswers ?? (() => fetch("/api/health", { cache: "no-store", headers: BACKGROUND_HEADERS, signal: AbortSignal.timeout(LIVE_EVENTS_ANSWER_WAIT_MS) })
-      .then((response) => { void response.body?.cancel().catch(() => {}); return response.ok && !asleepAnswer(response); }, () => false)),
+      .then((response) => { void response.body?.cancel().catch(() => {}); return response.ok; }, () => false)),
   };
 }
 
@@ -308,11 +300,10 @@ export function openLiveEvents(
     current.close();
   };
 
-  const mayReconnectUnprompted = () => platform.isOnline() && platform.isVisible() && !cloudAsleep();
+  const mayReconnectUnprompted = () => platform.isOnline() && platform.isVisible();
 
   let connect: () => void;
   const scheduleReconnect = () => {
-    // A Cloud home that went to sleep: reconnecting would wake it. The person's next action does (apps/web/src/lib/cloud-power.ts).
     if (stopped || retryTimer !== null || !mayReconnectUnprompted()) return;
     const exponent = Math.min(retryAttempt, 20);
     const delay = Math.round(Math.min(retryMaxMs, retryMinMs * 2 ** exponent) * (0.5 + (platform.random ?? Math.random)() / 2));
@@ -332,7 +323,7 @@ export function openLiveEvents(
   };
 
   connect = () => {
-    if (stopped || source || !platform.isOnline() || cloudAsleep()) return;
+    if (stopped || source || !platform.isOnline()) return;
     let current: LiveEventSourceLike;
     try {
       sourceScreens = screensWanted();
@@ -373,7 +364,7 @@ export function openLiveEvents(
       const frame = parseLiveFrame(event.data);
       if (!frame) return;
 
-      if (isLivePing(frame)) {
+      if (frame.kind === "ping") {
         // An open event only proves a handshake; a ping proves the stream stayed usable.
         retryAttempt = 0;
         return;
@@ -423,15 +414,6 @@ export function openLiveEvents(
         }
       }
 
-      if (sleepingFrame(frame as LiveFrame & { state?: unknown })) {
-        // The home agreed to sleep: close quietly (not a lost connection) and stay closed until the person is back. The
-        // cursor is past this frame by now, so waking never resumes before it: a Cloud that replays it would close us again.
-        clearRetry();
-        closeSource();
-        markCloudAsleep();
-        return;
-      }
-
       if (frame.kind !== "hello") {
         tapLiveFrame(frame as ServerFrame);
         handlers.onFrame(frame);
@@ -477,7 +459,7 @@ export function openLiveEvents(
     const silentSince = hiddenAt;
     hiddenAt = null;
     if (source && silentSince !== null && lastHeardAt <= silentSince && platform.now() - silentSince >= LIVE_EVENTS_RESUME_SILENT_MS
-      && platform.isOnline() && !cloudAsleep()) reconnectNow(true);
+      && platform.isOnline()) reconnectNow(true);
     else recover();
   };
 
@@ -490,7 +472,7 @@ export function openLiveEvents(
   });
   screenWishListeners.add(onScreenWish);
   const onRetryNow = (redial: boolean) => {
-    if (stopped || !platform.isOnline() || cloudAsleep()) return;
+    if (stopped || !platform.isOnline()) return;
     retryAttempt = 0;
     if (redial) reconnectNow(false);
     else if (!source || shouldReconnectLiveEvents(lastHeardAt, platform.now(), staleMs)
@@ -499,14 +481,6 @@ export function openLiveEvents(
   retryListeners.add(onRetryNow);
   connect();
   const staleTimer = setInterval(recover, staleCheckMs);
-  // The person is back after the Cloud slept: reconnect at once, which wakes it.
-  const stopPower = onCloudPower((asleep) => { if (!asleep) reconnectNow(false); });
-  let checking = false;
-  const awakeCheck = setInterval(() => {
-    if (stopped || checking || !cloudAsleep() || !platform.isVisible() || !platform.isOnline() || !platform.cloudAnswers) return;
-    checking = true;
-    void platform.cloudAnswers().then((up) => { if (up && !stopped) noteCloudAwake(); }, () => {}).finally(() => { checking = false; });
-  }, CLOUD_AWAKE_CHECK_MS);
   platform.windowTarget?.addEventListener("online", onOnline);
   platform.windowTarget?.addEventListener("focus", onFocus);
   platform.windowTarget?.addEventListener("pagehide", onPageHide);
@@ -518,9 +492,7 @@ export function openLiveEvents(
     stopped = true;
     screenWishListeners.delete(onScreenWish);
     retryListeners.delete(onRetryNow);
-    stopPower();
     clearInterval(staleTimer);
-    clearInterval(awakeCheck);
     clearRetry();
     closeSource();
     platform.windowTarget?.removeEventListener("online", onOnline);
