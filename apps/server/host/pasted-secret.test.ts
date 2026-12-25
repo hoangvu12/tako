@@ -108,7 +108,7 @@ describe("a secret the person pasted in their own message", () => {
 
 describe("a login the person pasted in their own message", () => {
   const ask = (text: string, extra: Partial<Message> = {}) => ({ ...said("user", text), ...extra }) as Message;
-  const asked = (path: Message[]) => pastedLogin(path, path.at(-1)!.id);
+  const asked = (path: Message[], host = "game.test") => pastedLogin(path, path.at(-1)!.id, host);
 
   it("is two lines, username first, or one-word lines beside prose", () => {
     expect(asked([ask("player.one\nS3cret!pass")])).toEqual({ username: "player.one", password: "S3cret!pass", inAsk: true });
@@ -116,8 +116,12 @@ describe("a login the person pasted in their own message", () => {
   });
 
   it("is not an app's name with a request under it, which hides no login sent just before", () => {
-    expect(asked([ask("Netflix\nlog me in please")])).toBeNull();
-    expect(asked([ask("player.one\nS3cret!pass"), ask("Netflix\nlog me in please")])).toMatchObject({ username: "player.one", inAsk: false });
+    expect(asked([ask("Netflix\nlog me in please")], "www.netflix.com")).toBeNull();
+    expect(asked([ask("player.one\nS3cret!pass"), ask("Netflix\nlog me in please")], "www.netflix.com")).toMatchObject({ username: "player.one", inAsk: false });
+  });
+
+  it("is a username of letters alone over a password with spaces, never another login from before it", () => {
+    expect(asked([ask("other.site\nOtherPass1"), ask("playerone\ncorrect horse battery staple")])).toEqual({ username: "playerone", password: "correct horse battery staple", inAsk: true });
   });
 
   it("is labelled lines or one user / pass line", () => {
@@ -140,8 +144,8 @@ describe("a login the person pasted in their own message", () => {
 
   it("is never in a message after this turn's ask, nor without an ask of the person's own", () => {
     const path = [ask("sign me in please"), ask("player.one\nS3cret!pass")];
-    expect(pastedLogin(path, "sign me in please")).toBeNull();
-    expect(pastedLogin(path, undefined)).toBeNull();
+    expect(pastedLogin(path, "sign me in please", "game.test")).toBeNull();
+    expect(pastedLogin(path, undefined, "game.test")).toBeNull();
   });
 
   it("is never a routine's, a peer's, a channel sender's or a bot's message, nor one past theirs", () => {
