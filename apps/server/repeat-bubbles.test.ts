@@ -42,6 +42,11 @@ describe("nearSameLine", () => {
     expect(nearSameLine("Asking Pepper to draft the post now.", "Asking Pepper to draft the post.")).toBe(true);
   });
 
+  it("keeps lines with the same words in another order, or one said twice", () => {
+    expect(nearSameLine("Anna paid Peter today.", "Peter paid Anna today.")).toBe(false);
+    expect(nearSameLine("Anna told Peter the price.", "Anna told Peter Anna the price.")).toBe(false);
+  });
+
   it("keeps lines that differ in one name, one extra fact, or done against doing", () => {
     expect(nearSameLine("Sent the signed contract to Anna for review today.", "Sent the signed contract to Peter for review today.")).toBe(false);
     expect(nearSameLine("Booked a dinner table for Anna.", "Booked a dinner table for Anna and Peter.")).toBe(false);

@@ -1,22 +1,17 @@
 import type { Message } from "./store.ts";
 
 export const REPEAT_WINDOW_MS = 10 * 60_000;
-const NEAR_SAME = 0.75;
+const NEAR_MIN_WORDS = 3;
 const NEAR_MAX_WORDS = 40;
 
 const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const FILLER = new Set(["i", "ll", "will", "m", "am", "now", "just", "the", "a", "an"]);
+const FILLER = new Set(["i", "ll", "will", "m", "am", "now", "the", "a", "an"]);
 const stem = (word: string) => word.length > 4 ? word.replace(/(?:ing|es|s)$/, "") : word;
-const wordsOf = (text: string) => new Set(plain(text).split(" ").filter(Boolean).map(stem));
-const onlyFillerBeyond = (words: Set<string>, other: Set<string>) => [...words].every((word) => other.has(word) || FILLER.has(word));
+const factsOf = (text: string) => plain(text).split(" ").filter((word) => word && !FILLER.has(word)).map(stem);
 
 export function nearSameLine(a: string, b: string): boolean {
-  const x = wordsOf(a), y = wordsOf(b);
-  if (x.size < 3 || y.size < 3 || x.size > NEAR_MAX_WORDS || y.size > NEAR_MAX_WORDS) return false;
-  if (!onlyFillerBeyond(x, y) || !onlyFillerBeyond(y, x)) return false;
-  let shared = 0;
-  for (const word of x) if (y.has(word)) shared++;
-  return shared / (x.size + y.size - shared) >= NEAR_SAME;
+  const facts = factsOf(a);
+  return facts.length >= NEAR_MIN_WORDS && facts.length <= NEAR_MAX_WORDS && facts.join(" ") === factsOf(b).join(" ");
 }
 
 /** The bot already said this in the chat in the last ten minutes and the person has not written since: the same words
