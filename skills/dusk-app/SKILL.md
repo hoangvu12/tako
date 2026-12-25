@@ -18,7 +18,7 @@ This page holds what search doesn't. Quoted words are the app's English labels. 
 ## Hints for places search finds
 - [Settings › Computer](duskbot://settings/add-computer): "Add a computer" is for SSH; each bot's desktop there has "Restart" and "Remove".
 - [Settings › Computer](duskbot://settings/devices): one of your computers > "Bots that may use it" ("Always", "Ask in each chat", "Never").
-- [Settings › Computer › Advanced › Connect from elsewhere](duskbot://settings/remote): "This computer's code", "Signed-in devices".
+- [Settings › Computer › Advanced › Use in a browser](duskbot://settings/remote): "This computer's code", "Signed-in devices".
 - [Settings › Models](duskbot://settings/your-ai): press an account for "Disconnect".
 - [Settings › Storage](duskbot://settings/storage): a bot's files > "Clean up".
 - [Settings › Updates](duskbot://settings/updates): "Check for updates", on the web "Reload".

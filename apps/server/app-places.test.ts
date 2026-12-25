@@ -28,8 +28,8 @@ describe("finding a place in the app", () => {
   });
 
   it("names the fold a page's row is in", () => {
-    expect(findPlaces("connect from elsewhere", english)).toEqual([
-      "Place: [Settings › Computer › Advanced › Connect from elsewhere](duskbot://settings/remote). Not in the phone app.",
+    expect(findPlaces("use in a browser", english)).toEqual([
+      "Place: [Settings › Computer › Advanced › Use in a browser](duskbot://settings/remote). Not in the phone app.",
     ]);
   });
 

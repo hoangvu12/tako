@@ -23,7 +23,7 @@ It checks:
 - In the real app shell, connecting a server opens the guided setup, never
   Settings. Sharing this computer with a server (the deep link with
   `share-computer`, or a native request naming a computer) opens Settings at
-  **Connect from elsewhere**, even before local provider onboarding.
+  **Use in a browser**, even before local provider onboarding.
 - A page outside the declared local origin receives no saved-list/mutation
   bridge or Node access. Its workspace bridge keeps `state` (current name, not
   the list) and `menu` (the user selects in Electron's native menu); its other
