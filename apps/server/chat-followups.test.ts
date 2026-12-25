@@ -113,15 +113,19 @@ describe("durable accepted follow-ups", () => {
     expect(store.messages).toHaveLength(1);
   });
 
-  it("runs the person's message ahead of a teammate's also after a restart", () => {
+  it("runs the person's message, then the teammate's, also after a restart", async () => {
     const store = storeFor("bot", "thread");
     queueSteeredMessage("bot", "thread", "Nightly note", { peerAsk: { botId: "chief", name: "Chief" } });
     queueSteeredMessage("bot", "thread", "is the PR up?", { sendId: "mine", first: true });
     journal.closeMessageDb();
     restoreSteeredMessages();
-    const run = vi.fn();
+    const ran: string[] = [];
+    const run: Parameters<typeof drainSteeredMessages>[1] = (_bot, _thread, prompt) => { ran.push(prompt); };
     drainSteeredMessages(store, run);
-    expect(run.mock.calls[0]?.[2]).toBe("is the PR up?");
+    await Promise.resolve();
+    drainSteeredMessages(store, run);
+    expect(ran).toEqual(["is the PR up?", "Nightly note"]);
+    expect(store.messages.map((message) => message.text)).toEqual(["is the PR up?", "Nightly note"]);
   });
 
   it("does not publish or cancel in memory when its durable write fails", () => {
