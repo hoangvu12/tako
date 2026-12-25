@@ -1,6 +1,7 @@
 // Unsent messages kept until the server has them: each goes again with its own sendId once the live stream is back,
 // and the server never delivers one sendId twice.
-import { t } from "@/lib/i18n";
+import { splitTranscriptAttachments } from "@/lib/composer-attachments";
+import { rememberFailedComposerSend } from "@/lib/drafts";
 import type { SavedName } from "@/lib/saved-names";
 import type { Action } from "./store";
 import type { OutboxSend, SendOutbox } from "./send-outbox";
@@ -16,6 +17,8 @@ export interface OutboxPrefs {
 export const OUTBOX_MAX_AGE_MS = 24 * 60 * 60_000;
 /** how many times a send may come back without an answer before it is handed back to the person */
 export const OUTBOX_MAX_TRIES = 6;
+/** how many sends wait here at most; past it the oldest goes back to its chat */
+export const OUTBOX_MAX_WAITING = 50;
 
 type Entry = OutboxSend & { tries: number };
 
@@ -30,6 +33,18 @@ export function replayAction(send: OutboxSend): Action {
   return { type: "send", botId: send.ownerId, threadId: send.threadId, text: send.text, sendId: send.sendId, ...extra };
 }
 
+/** Shows a send the outbox no longer keeps as "Not sent" in its own chat, with Retry and Edit. */
+function returnToChat({ ownerId, threadId, sendId, text, replyToId, mode, mentions }: OutboxSend): void {
+  const { display, images, files } = splitTranscriptAttachments(text);
+  rememberFailedComposerSend(`bot:${ownerId}:${threadId}`, {
+    sendId, threadId, text: display, requestText: text, replyToId, channelMode: mode, mentions,
+    attachments: [
+      ...images.map(({ path, name }) => ({ kind: "image" as const, id: path, path, name, size: 0, mime: "image/*" })),
+      ...files.map(({ path, name }) => ({ kind: "file" as const, id: path, path, name, size: 0 })),
+    ],
+  });
+}
+
 /** A client's copy of its unsent messages, one list per workspace, kept in `prefs`. */
 export function createOutbox(prefs: OutboxPrefs, key: SavedName, now: () => number = Date.now) {
   let entries: Entry[] = [];
@@ -39,11 +54,25 @@ export function createOutbox(prefs: OutboxPrefs, key: SavedName, now: () => numb
   let send: ((action: Action) => void) | null = null;
 
   const fresh = (entry: Entry) => now() - entry.at < OUTBOX_MAX_AGE_MS;
+  const waiting = () => entries.filter((entry) => !inFlight.has(entry.sendId));
+  function giveBack(given: Entry[]) {
+    entries = entries.filter((entry) => !given.includes(entry));
+    for (const entry of given) {
+      send?.({ type: "optimisticMessageRemoved", threadId: entry.threadId, sendId: entry.sendId });
+      returnToChat(entry);
+    }
+  }
   function persist() {
     writing = writing.then(async () => {
       await loaded;
-      if (entries.length) await prefs.set(key, JSON.stringify(entries));
-      else await prefs.remove(key);
+      giveBack(waiting().slice(0, Math.max(0, entries.length - OUTBOX_MAX_WAITING)));
+      if (!entries.length) { await prefs.remove(key); return; }
+      try {
+        await prefs.set(key, JSON.stringify(entries));
+      } catch {
+        giveBack(waiting());
+        await prefs.remove(key);
+      }
     }).catch(() => {});
   }
   const loaded = (async () => {
@@ -56,19 +85,11 @@ export function createOutbox(prefs: OutboxPrefs, key: SavedName, now: () => numb
     } catch {}
   })();
 
-  function giveUpOnExpired(dispatch: (action: Action) => void) {
-    const expired = entries.filter((entry) => !fresh(entry) && !inFlight.has(entry.sendId));
-    if (!expired.length) return;
-    entries = entries.filter((entry) => !expired.includes(entry));
-    persist();
-    for (const { threadId, sendId } of expired) dispatch({ type: "optimisticMessageRemoved", threadId, sendId });
-    dispatch({ type: "error", message: expired.map(({ text }) => t("composer.failed.notSent", { text })).join(" ") });
-  }
-
   /** one at a time, oldest first, so a conversation gets its messages in the order they were written */
   function next() {
     if (!send) { flushing = false; return; }
-    giveUpOnExpired(send);
+    const expired = waiting().filter((entry) => !fresh(entry));
+    if (expired.length) { giveBack(expired); persist(); }
     const entry = entries.find((one) => !inFlight.has(one.sendId));
     if (!entry || inFlight.size) { flushing = Boolean(entry && inFlight.size); return; }
     flushing = true;
@@ -96,7 +117,7 @@ export function createOutbox(prefs: OutboxPrefs, key: SavedName, now: () => numb
       if (!entry) return false;
       entry.tries += 1;
       if (entry.tries >= OUTBOX_MAX_TRIES || !fresh(entry)) {
-        entries = entries.filter((one) => one !== entry);
+        giveBack([entry]);
         persist();
         if (flushing) next();
         return false;
@@ -112,6 +133,7 @@ export function createOutbox(prefs: OutboxPrefs, key: SavedName, now: () => numb
       const { threadId } = entries[index]!;
       if (!entries.slice(0, index).some((entry) => entry.threadId === threadId && !inFlight.has(entry.sendId) && fresh(entry))) return false;
       inFlight.delete(sendId);
+      persist();
       if (send && !flushing) next();
       return true;
     },

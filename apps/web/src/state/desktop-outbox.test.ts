@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { failedComposerSends } from "@/lib/drafts";
 import type { Action } from "./store";
 import { createOutbox } from "./outbox-queue";
 import { desktopOutboxKey, storagePrefs } from "./desktop-outbox";
@@ -31,14 +32,16 @@ describe("the desktop's unsent messages", () => {
     expect(desktopOutboxKey("http://127.0.0.1:5199")).not.toBe(desktopOutboxKey("https://preview.tako.example"));
   });
 
-  it("stay in memory when storage refuses", async () => {
+  it("show as not sent in their chat when storage refuses", async () => {
     const refusing = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("full"); }, removeItem: () => { throw new Error("denied"); } };
-    const prefs = storagePrefs(refusing);
-    await expect(prefs.set("tako.mobile.outbox.k", "v")).resolves.toBeUndefined();
-    await expect(prefs.get("tako.mobile.outbox.k")).resolves.toBeNull();
+    const outbox = createOutbox(storagePrefs(refusing), desktopOutboxKey("http://127.0.0.1:5199"), () => 2_000);
+    await outbox.ready;
+    outbox.hold({ ...send, threadId: "refused" });
+    outbox.keep("s1");
+    await vi.waitFor(() => expect(failedComposerSends("bot:echo:refused")).toMatchObject([{ text: "plan my week" }]));
   });
 
-  it("stay in memory when the browser refuses to hand out storage at all", async () => {
+  it("start empty when the browser refuses to hand out storage at all", async () => {
     const real = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
     Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new DOMException("denied", "SecurityError"); } });
     try {
