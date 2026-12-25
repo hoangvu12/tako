@@ -220,7 +220,10 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
     // like a sign-out, a provider's hiccup never reaches the installation backup while Automatic recovery is off
     const startup = scope === "signed-out" || scope === "provider";
     for (const selection of startup ? deps.signedOutChosen?.(botId, threadId) ?? deps.chosen(botId, threadId) : deps.chosen(botId, threadId)) add(selection);
-    if (!out.length) for (const selection of deps.automatic?.(botId, from, engines, threadId) ?? []) add(selection);
+    if (!out.length) for (const selection of deps.automatic?.(botId, from, engines, threadId) ?? []) {
+      const free = engines.some((engine) => engine.instanceId === selection.instanceId && freeFallback(engine));
+      if (startup || !free) add(selection);
+    }
     // A provider's hiccup moves a turn only to a backup the person chose, or one of their own AIs when they chose none.
     if (scope === "signed-out" || scope === "provider") return out;
     if ((deps.limitMode?.(botId) ?? "wait") === "free") { const pick = freeSelection(from, scope, approval); if (pick) add(pick); }

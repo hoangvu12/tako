@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -169,6 +169,14 @@ describe("Claude server-owned sign-in", () => {
   afterEach(async () => {
     await Promise.all(controllers.map((controller) => controller.dispose()));
     await removeTempDir(home);
+  });
+
+  it.skipIf(process.platform === "win32")("never asks the CLI about a stored login that is due for renewal, which could lose it", async () => {
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    writeFileSync(join(home, ".claude", ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "a", refreshToken: "r", expiresAt: Date.now() - 1_000 } }));
+    const login = create();
+    expect(await login.start()).toMatchObject({ phase: "succeeded" });
+    expect(existsSync(join(home, "calls.jsonl"))).toBe(false);
   });
 
   it("shows the link, takes the pasted code once, and confirms the login with the status command", async () => {

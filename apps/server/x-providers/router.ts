@@ -27,6 +27,7 @@ const UNWELL: ReadonlySet<XResearchErrorCode> = new Set(["unavailable", "rate_li
 const ACTIONABLE: ReadonlySet<XResearchErrorCode> = new Set(["bad_key", "no_credit"]);
 
 type Answer = XPostList | XPostWithReplies | XProfile;
+type Walked = { answer: Answer } | { error: XResearchError };
 
 interface Breaker { results: Array<{ at: number; ok: boolean }>; streak: number; openUntil: number; trying: boolean }
 
@@ -62,7 +63,7 @@ export class XRouter {
   readonly #timeouts: Record<XProviderId, number>;
   readonly #breakers = new Map<string, Breaker>();
   readonly #cache = new Map<string, { until: number; answer: Answer }>();
-  readonly #flying = new Map<string, Promise<Answer>>();
+  readonly #flying = new Map<string, Promise<Walked>>();
 
   constructor(options: XRouterOptions) {
     for (const provider of options.providers) this.#providers.set(provider.id, provider);
@@ -91,40 +92,41 @@ export class XRouter {
   }
 
   async #ask(action: XAction, input: SearchInput | UserPostsInput | PostInput | { handle: string }, call: XCall, link: string, run: (provider: XProvider, call: XCall) => Promise<Answer> | undefined): Promise<Answer> {
-    const live = (await this.#session?.usable(call)) ?? null;
-    const paidBy = call.credential?.api ?? "";
-    const key = `${action}\n${JSON.stringify(input)}\n${live?.key ?? ""}\n${paidBy}`;
-    const kept = this.#cache.get(key);
-    if (kept && kept.until > this.#now()) return kept.answer;
-    const flying = this.#flying.get(key);
-    if (flying) return flying;
-    const work = this.#walk(action, input, call, link, run).then((answer) => {
-      this.#cache.delete(key);
-      if (!(isList(answer) && answer.note === X_MESSAGES.paced)) this.#cache.set(key, { until: this.#now() + cacheMs(action, input as { sort?: string; replies?: boolean }, answer), answer });
-      for (const [oldest] of this.#cache) {
-        if (this.#cache.size <= CACHE_ENTRIES) break;
-        this.#cache.delete(oldest);
-      }
-      return answer;
-    }).finally(() => this.#flying.delete(key));
-    this.#flying.set(key, work);
-    return work;
-  }
-
-  async #walk(action: XAction, input: object, call: XCall, link: string, run: (provider: XProvider, call: XCall) => Promise<Answer> | undefined): Promise<Answer> {
-    const first = await this.#chain(action, input, call, link, run);
+    const first = await this.#readWithOneSignIn(action, input, call, link, run);
     if ("answer" in first && !(isList(first.answer) && first.answer.freshness)) return first.answer;
-    // No live answer for a search or an account's posts: ask the person once whether their own X sign-in may be used.
-    const ad = (action === "search" || action === "userPosts") && (input as { sinceId?: string }).sinceId === undefined;
-    if (ad && this.#session && (await this.#session.askable(call)) && (await this.#session.ask(call))) {
-      const again = await this.#chain(action, input, call, link, run);
+    const mayOfferOwnSignIn = (action === "search" || action === "userPosts") && (input as { sinceId?: string }).sinceId === undefined;
+    if (mayOfferOwnSignIn && this.#session && (await this.#session.askable(call)) && (await this.#session.ask(call))) {
+      const again = await this.#readWithOneSignIn(action, input, call, link, run);
       if ("answer" in again) return again.answer;
     }
     if ("answer" in first) return first.answer;
     throw first.error;
   }
 
-  async #chain(action: XAction, input: object, call: XCall, link: string, run: (provider: XProvider, call: XCall) => Promise<Answer> | undefined): Promise<{ answer: Answer } | { error: XResearchError }> {
+  async #readWithOneSignIn(action: XAction, input: object, call: XCall, link: string, run: (provider: XProvider, call: XCall) => Promise<Answer> | undefined): Promise<Walked> {
+    const live = (await this.#session?.usable(call)) ?? null;
+    const paidBy = call.credential?.api ?? "";
+    const key = `${action}\n${JSON.stringify(input)}\n${live?.key ?? ""}\n${paidBy}`;
+    const kept = this.#cache.get(key);
+    if (kept && kept.until > this.#now()) return { answer: kept.answer };
+    const flying = this.#flying.get(key);
+    if (flying) return flying;
+    const work = this.#chain(action, input, call, link, run, live !== null).then((walked) => {
+      this.#cache.delete(key);
+      if ("error" in walked) return walked;
+      const { answer } = walked;
+      if (!(isList(answer) && answer.note === X_MESSAGES.paced)) this.#cache.set(key, { until: this.#now() + cacheMs(action, input as { sort?: string; replies?: boolean }, answer), answer });
+      for (const [oldest] of this.#cache) {
+        if (this.#cache.size <= CACHE_ENTRIES) break;
+        this.#cache.delete(oldest);
+      }
+      return walked;
+    }).finally(() => this.#flying.delete(key));
+    this.#flying.set(key, work);
+    return work;
+  }
+
+  async #chain(action: XAction, input: object, call: XCall, link: string, run: (provider: XProvider, call: XCall) => Promise<Answer> | undefined, personal: boolean): Promise<Walked> {
     const chain = X_CHAINS[action === "post" && (input as { replies?: boolean }).replies ? "postReplies" : action]!;
     let emptyAnswer: Answer | null = null;
     let notFound: XResearchError | null = null;
@@ -134,7 +136,7 @@ export class XRouter {
     let tell: string | undefined;
     for (const id of chain) {
       const provider = this.#providers.get(id);
-      if (!provider) continue;
+      if (!provider || (provider.personal && !personal)) continue;
       const breakerKey = `${id}:${action}`;
       const breaker = this.#breaker(breakerKey);
       if (!this.#admit(breaker)) continue;

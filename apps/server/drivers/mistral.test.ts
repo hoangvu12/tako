@@ -25,6 +25,17 @@ describe("Mistral provider", () => {
     await instance.dispose();
   });
 
+  it("never sends the server's own key to another address", async () => {
+    vi.stubEnv("MISTRAL_API_KEY", "server-key");
+    const fetcher = vi.fn(async () => Response.json({ data: [] })); vi.stubGlobal("fetch", fetcher);
+    const instance = await MistralDriver.create({ instanceId: "custom", displayName: "Custom", enabled: true,
+      config: MistralDriver.decodeConfig({ url: "https://elsewhere.example.test/v1" }), environment: {} });
+    await instance.refreshModels?.();
+    expect(await instance.snapshot()).toMatchObject({ state: "unavailable" });
+    expect(fetcher).not.toHaveBeenCalled();
+    await instance.dispose();
+  });
+
   it("does not contact the provider without a key", async () => {
     vi.stubEnv("MISTRAL_API_KEY", "");
     const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);

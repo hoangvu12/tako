@@ -21,6 +21,17 @@ describe("Cerebras provider", () => {
     expect(CerebrasDriver.decodeConfig({ url: "http://127.0.0.1:1234/v1/" }).url).toBe("http://127.0.0.1:1234/v1");
   });
 
+  it("never sends the server's own key to another address", async () => {
+    vi.stubEnv("CEREBRAS_API_KEY", "server-key");
+    const fetcher = vi.fn(async () => Response.json({ data: [] })); vi.stubGlobal("fetch", fetcher);
+    const instance = await CerebrasDriver.create({ instanceId: "custom", displayName: "Custom", enabled: true,
+      config: CerebrasDriver.decodeConfig({ url: "https://elsewhere.example.test/v1" }), environment: {} });
+    await instance.refreshModels?.();
+    expect(await instance.snapshot()).toMatchObject({ state: "unavailable" });
+    expect(fetcher).not.toHaveBeenCalled();
+    await instance.dispose();
+  });
+
   it("does not contact the provider without a key", async () => {
     vi.stubEnv("CEREBRAS_API_KEY", "");
     const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);

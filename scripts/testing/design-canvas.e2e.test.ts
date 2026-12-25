@@ -9,6 +9,7 @@ const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping the Canvas: set TAKO_UI_E2E=1 to run it in an isolated browser");
 
 const BAR = 60;
+const PAST_THE_DIVIDER = 14;
 const PILL = "[data-chathead-pill]";
 const BOT_SETTINGS = '[data-palette-row="cmd:bot-settings"]';
 const DRAWING_FILES = /\.wasm$/;
@@ -58,7 +59,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     const dragged = await view();
     expect(dragged.x - first.x).toBeCloseTo(-120, 0);
     expect(dragged.y - first.y).toBeCloseTo(60, 0);
-    await app.drag({ x: surface.x + 8, y: middle.y }, { x: surface.x - 200, y: middle.y });
+    await app.drag({ x: surface.x + PAST_THE_DIVIDER, y: middle.y }, { x: surface.x - 200, y: middle.y });
     for (const x of [40, 160]) await app.move(surface.x + x, middle.y);
     expect(await view()).toEqual(dragged);
 
