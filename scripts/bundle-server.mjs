@@ -1,9 +1,6 @@
-// Bundles each harness-server entry point into a self-contained ESM file: the
-// packaged app ships no node_modules. Entry points keep their exact relative
-// paths under dist-server, where the server locates each proxy by path.
-import { build } from "esbuild";
+import { build, transform } from "esbuild";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import { builtName, DRAWING_FILES } from "../apps/server/designs/drawing-files.ts";
 import { serverLocalePlugin } from "./server-locale-plugin.mjs";
@@ -28,6 +25,20 @@ const unicodeTablePlugin = {
   name: "unicode-table",
   setup(build) {
     build.onResolve({ filter: /^#binary-trie$/ }, ({ resolveDir }) => ({ path: join(resolveDir, "binaryTrie.browser.js") }));
+  },
+};
+
+// esbuild's keepNames wraps every function in a helper of the bundle, which a page that is sent only the guard's text lacks.
+const pageGuardPlugin = {
+  name: "page-guard",
+  setup(build) {
+    build.onLoad({ filter: /[\\/]app-frame[\\/]rtc-guard\.ts$/ }, async ({ path }) => {
+      const { rtcGuardMain } = await import(pathToFileURL(path).href);
+      const guard = await transform(rtcGuardMain.toString(), { minify: true });
+      const sent = "rtcGuardMain.toString()", source = readFileSync(path, "utf8");
+      if (!source.includes(sent)) throw new Error(`${path} no longer sends ${sent} to the page`);
+      return { contents: source.replace(sent, () => JSON.stringify(guard.code)), loader: "ts" };
+    });
   },
 };
 
@@ -72,7 +83,6 @@ const ENTRY_POINTS = [
   // background jobs (apps/server/jobs): the notify helper and the Telegram watcher run as programs of their own
   "jobs/tako-notify.ts",
   "jobs/telegram-watch.ts",
-  "app-actions/runner.ts",
   // started by the person's browser, for the bots' own tabs in it
   "browser/open-browser/relay.ts",
 ];
@@ -84,40 +94,38 @@ function nativeClients() {
   return Object.fromEntries(names.flatMap((name) => process.env[name] ? [[name, process.env[name]]] : []));
 }
 
-await build({
-  entryPoints: ENTRY_POINTS.map((entry) => join(server, entry)),
+const bundling = {
   bundle: true,
   platform: "node",
   target: "node20",
   format: "esm",
-  outbase: server,
-  outdir: join(root, "dist-server"),
   // Function names stay in stack traces. Node prints a whole source line with an uncaught error, so no line may be long.
   minifyWhitespace: true,
   minifySyntax: true,
+  minifyIdentifiers: true,
+  keepNames: true,
   lineLimit: 500,
   allowOverwrite: true,
   logLevel: "info",
-  plugins: [yamlEsmPlugin, unicodeTablePlugin, serverLocalePlugin],
+  plugins: [yamlEsmPlugin, unicodeTablePlugin, pageGuardPlugin, serverLocalePlugin],
   external: ["./seal/deps.bundle.mjs"],
   banner: NODE_REQUIRE,
   // Tako's own OAuth clients (packages/shared/native-connectors.json), from the release environment
   define: { TAKO_BUILD_DEVICE_CLIENTS: JSON.stringify(JSON.stringify(nativeClients())) },
+};
+
+await build({
+  ...bundling,
+  entryPoints: [
+    ...ENTRY_POINTS.map((entry) => ({ in: join(server, entry), out: entry.replace(/\.ts$/, "") })),
+    { in: join(root, "scripts", "mcp-server.ts"), out: "mcp-server" },
+  ],
+  outdir: join(root, "dist-server"),
+  splitting: true,
 });
 
-// External MCP clients launch this as an independent stdio process, so release
-// users need no repository, TypeScript, pnpm or node_modules.
-await build({
-  entryPoints: [join(root, "scripts", "mcp-server.ts")],
-  bundle: true,
-  platform: "node",
-  target: "node20",
-  format: "esm",
-  outfile: join(root, "dist-server", "mcp-server.js"),
-  allowOverwrite: true,
-  logLevel: "info",
-  plugins: [serverLocalePlugin],
-});
+const buildAsTheOneFileItsPermissionsLetItRead = (entry) => build({ ...bundling, entryPoints: [join(server, `${entry}.ts`)], outfile: join(root, "dist-server", `${entry}.js`) });
+await buildAsTheOneFileItsPermissionsLetItRead("app-actions/runner");
 
 // The packaged desktop and the container launcher run this bootstrap to turn on Node's compile cache.
 // Copied, not bundled: esbuild would inline index.js into it.
