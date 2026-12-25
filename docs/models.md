@@ -101,7 +101,6 @@ run.
 | Cursor | Cursor's CLI, Cursor's own installer (`cursor.com/install`) | `~/.local/bin` | A one-time link to Cursor's page; approve there. Cursor keeps the token |
 | OpenRouter | Nothing | The key, in Tako's settings where the bots run | Paste an API key |
 | Local model | Nothing | The address, in Tako's settings | Ollama, LM Studio and others are found on this computer |
-| Free backup (OpenCode) | OpenCode's pinned build, downloaded in the background right after setup | Tako's `tools/standalone` folder | No sign-in |
 
 Grok's and Cursor's helpers come from their vendors' shell installers, which
 the app does not run for you yet; where one is missing, the card says how to
@@ -155,68 +154,15 @@ names and order on top, so a new model shows up without an app release.
   about every 5 minutes, so a model new upstream
   shows within about 10 minutes. A list that starts the engine's CLI (Codex's
   `model/list`, Antigravity, OpenCode) is read again every 30 minutes in the
-  background, never while a Mac or Linux machine runs on battery, and right
-  after Codex is switched. Opening the model picker, bringing the app back to
+  background, never while a Mac or Linux machine runs on battery. Opening the model picker, bringing the app back to
   the front and coming back online read HTTP lists over a minute old and CLI
   lists over two minutes old again (at most once per 30 seconds); the picker
   shows the list it has at once and updates in place. A read that fails keeps
   the list there was. Claude Code has no list to read.
-- **Codex itself is kept current.** ChatGPT offers a new model to Codex only
-  from a Codex version on (GPT-6.3 Astra needs codex-cli 0.177.1). Where Codex
-  is set up in Tako (an engine on the default `codex` command) and signed
-  in, and nowhere else, Tako asks the npm registry for `@openai/codex`'s
-  latest release about every 5 minutes (backing off to an hour after
-  failures; not while a Mac or Linux machine runs on battery; one server at a
-  time on a shared data folder). A newer release is handled like this:
-  - It is only downloaded once it has been out 20 minutes (a release pulled
-    within minutes never lands). Both the `@openai/codex` launcher and this
-    platform's build (`@openai/codex@<version>-<platform>`) must carry SLSA
-    provenance for their exact tarballs that claims `github.com/openai/codex`
-    and whose signing certificate (its SAN) names a workflow of that
-    repository, or nothing is downloaded. That the certificate chains to
-    Sigstore, signed the statement and is in the Rekor log is checked by
-    `npm audit signatures` below.
-  - npm installs it with scripts off, from `registry.npmjs.org` only (no user
-    or project `.npmrc`), with its own cache inside the install folder
-    (deleted after, so `~/.npm` does not grow), into
-    `<data dir>/tools/codex/<version>`, beside the copy in use. The lockfile
-    must record the registry's integrity for both packages and
-    `npm audit signatures` must verify both packages' signatures and
-    attestations before anything of it runs.
-  - It is then asked its version and its model list (`model/list`, the
-    driver's own handshake), with no key or token of Tako's in its
-    environment. It uses the person's own `CODEX_HOME`, not a copy: ChatGPT
-    rotates the refresh token when Codex renews a sign-in, so a renewal in a
-    copy would sign the real one out. Known risk: a newer Codex that changes
-    a file there in a way older ones cannot read would keep that change after
-    a switch back.
-  - It is switched to at once only when it is the same major version and
-    lists a model the copy in use does not. The copy in use is asked first,
-    before anything is installed; if it cannot answer, nothing is installed
-    and the next try backs off. Otherwise the release waits until it has been
-    out 48 hours. A copy below 0.166.0 (or dusk.bot's `min`), or one that is
-    blocked or set aside, does not wait.
-  - Tako never moves Codex down: not to npm's latest moving back, not to a
-    `max` below the copy in use, never below 0.166.0, `min`, or the version the
-    person had when Tako first switched. The one way down is `blocked`
-    (below).
-  - The switch waits until no turn is running, and is one rename of
-    `tools/codex/bin/codex`, which runs ahead of any Codex the person
-    installed (that one is never changed). The copy before is kept to switch
-    back to (on a Tako cloud only the copy in use is kept: each copy is about
-    420 MB of the cloud's disk).
-  - Until the new copy has served 3 good turns, an app-server that does not
-    start or crashes switches back at once, and 3 turns in a row that fail in
-    a way the build may cause do too (a usage limit, a sign-in, the network or
-    the provider's side never count, and nothing counts when the copy before
-    was failing as well).
-  - A release refused for its provenance, integrity or signatures is never
-    installed. One that crashed, reported another version or was switched
-    back from is set aside for a day and tried again, and refused on its
-    third strike. A timeout or a signed-out account is only tried again later.
-  - Nothing is installed with under 2 GB free on the data disk.
-- **Turning Codex updates off.** `TAKO_CODEX_AUTO_UPDATE=0` turns them off on
-  one server.
+- **Codex is the person's own.** ChatGPT offers a new model to Codex only from
+  a Codex version on (GPT-6.3 Astra needs codex-cli 0.177.1). Tako never
+  updates Codex by itself: when a newer stable release is out, Codex's card in
+  Settings says so and gives the command that updates it.
 - **Names from models.dev.** Claude, Codex, Grok, Gemini and Antigravity name
   their models from the models.dev catalog (the provider named by the engine's
   `modelCatalogKey`), and take its context window where the engine gives none.

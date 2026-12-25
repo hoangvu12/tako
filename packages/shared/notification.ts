@@ -26,9 +26,6 @@ export type NotifyKind =
   /** The workspace crossed its monthly spend warning or reached its cap.
    * Sent to admins only, at most once per month for each. */
   | "spend"
-  /** The main agent's brief has something new that needs the person, or a
-   * meeting prep or reminder it posted with no AI turn. Personal installs only. */
-  | "brief"
   /** A wait a bot set up (wait_until) fired: what it was waiting for happened. */
   | "wait"
   /** Something Tako changed on its own that the person hears about

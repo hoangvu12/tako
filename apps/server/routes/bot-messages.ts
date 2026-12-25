@@ -2,7 +2,6 @@ import { parseVoiceCall, VOICE_CALL_NOTE } from "../local-voice/call-note.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { isPersistentQuestionCard } from "../../../packages/shared/ask-question.ts";
-import type { WidgetAction } from "../../../packages/shared/widget.ts";
 import { saysYesInAnyLanguage, yesSettles } from "../../../packages/shared/typed-yes.ts";
 import { parseFollowUp } from "../../../packages/shared/follow-up.ts";
 import { isSkillName } from "../../../packages/shared/skill-md.ts";
@@ -117,10 +116,6 @@ export interface BotMessageRouteDeps {
   revokeInternalCapabilitiesForThread(threadId: string): void;
   /** The outcome of a card the harness raised itself (a peer approval, a quota-switch offer); undefined for any other card. */
   harnessCardOutcome(threadId: string, requestId: string, behavior: Behavior, message: unknown, always?: boolean): Promise<string | undefined>;
-  /** What a press on one of the bot's own server-built cards is about, from the server's records; null leaves the press the person's plain answer. */
-  pressRecords(bot: BotRecord, action: WidgetAction): string | null;
-  /** A press the server answers itself, with no turn: handled, refused (not the owner or an admin), or null for an ordinary press. */
-  serverPress(bot: BotRecord, threadId: string, messageId: string, action: WidgetAction, auth: RequestAuth): "handled" | "refused" | null;
   /** The conversation an answer to this card belongs to: a run's own, for the copy its automation posted in a chat. */
   answeredIn(threadId: string, requestId: string): string;
   goals: Pick<OneOnOneGoals, "start">;
@@ -148,7 +143,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     turnSelection, clearUnattended, drainQueuedSends, answeringCardAs, resolveAndSendTrust, resolveAndSendTeamSetup, resolveAndSendMcp,
     resolveAndSendRoutine, resolveAndSendProfile, resolveAndSendModel, resolveSkillRequest, sendSkillResolution, answerRequest,
     deliverLateQuestionAnswer, stopThreadForPerson, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread,
-    harnessCardOutcome, pressRecords, serverPress, answeredIn, goals,
+    harnessCardOutcome, answeredIn, goals,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
   /** Security: a bot's own shell must never approve its own card, so a local request counts only from the desktop app, or
@@ -240,9 +235,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const tap = tapped ? prepareUiCardTap(store, threadId, body.uiAction) : null;
       if (tap && !tap.ok) return json(res, tap.status, { error: tap.error, ...(tap.latest ? { message: tap.latest } : {}) });
       const onCard = press ?? tap;
-      const answered = press ? serverPress(bot, threadId, press.messageId, press.action, auth) : null;
-      if (answered === "handled") return json(res, 202, { ok: true, threadId, handled: true });
-      if (answered === "refused") return json(res, 403, { error: "Only the owner or an admin can do that." });
       // acceptDirectSend checks these again; nothing awaits between.
       const refused = directSendRefusal(bot.id, threadId);
       if (refused) return json(res, refused.status, refused.body);
@@ -260,8 +252,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const personPresent = madeByPerson(auth, DESKTOP_MANAGED);
       if (!onCard && !appSent) deps.personWrote?.(threadId, personPresent);
       // Only a real press or reaction, or an app's own words, marks the reply; a typed reply to the same row never does, whatever its words.
-      const records = press && target ? pressRecords(bot, press.action) : null;
-      const replyTo: ReplyTarget | undefined = press && target ? { ...target, widgetPress: { label: press.label, action: press.action, ...(records ? { records } : {}) } }
+      const replyTo: ReplyTarget | undefined = press && target ? { ...target, widgetPress: { label: press.label, action: press.action } }
         : tap && target ? { ...target, cardAction: tap.action }
         : appSent && target ? { ...target, appMessage: { title: appSent.title, origin: appSent.origin } } : target;
       const answering = press?.settles ? press : tap;
