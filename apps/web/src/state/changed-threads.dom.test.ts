@@ -140,6 +140,19 @@ it("does not read the chats again for an answer no frame overtook, or one that c
   expect(snapshotReads).toBe(before);
 });
 
+it("does not read the chats again when a frame comes right behind the answer it belongs to", async () => {
+  const before = snapshotReads;
+  await askSlowly();
+  bots = bots.map((bot) => (bot.id === "ada" ? { ...bot, name: "Ada L" } : bot));
+  await act(async () => {
+    await answerWith(ada());
+    await change("ada", (now) => now);
+  });
+  await settle();
+  expect(store.state.bots.find((bot) => bot.id === "ada")!.name).toBe("Ada L");
+  expect(snapshotReads).toBe(before);
+});
+
 it.each([["the same bot", "ada", "count"], ["another bot", "bo", "bo-job"]])("catches up on a change it missed once a turn of %s ends", async (_which, endsBot, endsThread) => {
   bots = bots.map((bot) => (bot.id === "ada" ? { ...bot, tasks: bot.tasks.map((task) => (task.threadId === "report" ? { ...task, unread: true } : task)) } : bot));
   const missed = { kind: "bot", bot: ada() };

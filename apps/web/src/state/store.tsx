@@ -89,7 +89,7 @@ import { t } from "@/lib/i18n";
 import { createBotPatchQueue, flushWhenLeaving, keepaliveFits, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once";
 import { liveCallFromFrame, nextLiveCallLookup } from "./live-call";
 import { isNoAiRefusal, refusalConnects, refusalFoundAi, useChatErrorClear } from "./chat-error";
-import { openLiveEvents, publishLiveFrame, publishMissedFrames, withoutScreenPixels, type PageFrame } from "@/lib/live-events"; import { mergeChangedThreads } from "./changed-threads"; import { noteBotFrameApplied, rereadsAfterLateAnswers } from "./late-answers";
+import { openLiveEvents, publishLiveFrame, publishMissedFrames, withoutScreenPixels, type PageFrame } from "@/lib/live-events"; import { mergeChangedThreads } from "./changed-threads"; import { countBotFrame, rereadsAfterLateAnswers } from "./late-answers";
 import { readOnCurrentRoute } from "@/lib/route-change";
 import { unlessRefused } from "@/lib/admin-scope";
 import { olderRunsSince, ROUTINE_RUNS_WINDOW_MS, trimRoutineRuns, withOlderRoutineRuns } from "./routine-runs";
@@ -449,6 +449,7 @@ export interface AppState {
   liveCallVersion: number;
   liveCallLookupSeq: number;
   snapshotRereads?: number;
+  lastBotFrames?: Record<string, number>;
   selectedId: string;
   activeView: "chat" | "files";
   routines: Routine[];
@@ -631,12 +632,12 @@ export type Action =
   | { type: "deleteProject"; botId: string; projectId: string; onDeleted?: () => void; onError?: (message: string) => void }
   | { type: "reorderProjects"; botId: string; projectIds: string[]; onSaved?: () => void; onError?: (message: string) => void }
   | { type: "botAdded"; bot: Bot; preserveSelection?: boolean }
-  | { type: "deleteBot"; botId: string; lost?: LostRow; onSettled?: (answer: SaveAnswer) => void }
+  | { type: "deleteBot"; frame?: number; botId: string; lost?: LostRow; onSettled?: (answer: SaveAnswer) => void }
   | { type: "botDeletionPending"; botId: string; on: boolean }
   | { type: "duplicateBot"; botId: string }
   | { type: "markUnread"; botId: string }
   | { type: "botPatched"; bot: BotAnnouncement }
-  | { type: "botFrame"; bot: BotAnnouncement; threadIds?: string[] }
+  | { type: "botFrame"; frame: number; bot: BotAnnouncement; threadIds?: string[] }
   | { type: "messageAdded"; threadId: string; message: Message }
   | { type: "messagePatched"; threadId: string; message: Message }
   | { type: "optimisticMessageRemoved"; threadId: string; sendId: string; restoreLeafId?: string | null }
@@ -2789,7 +2790,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "bot":
         case "bot.threads": {
-          const bot = clearDeviceOfOwnBot(frame.bot as BotAnnouncement); dropContextsTheRecordReplaces(bot.tasks); noteBotFrameApplied(bot.id);
+          const bot = clearDeviceOfOwnBot(frame.bot as BotAnnouncement); dropContextsTheRecordReplaces(bot.tasks);
           const selected = stateRef.current.bots.find((candidate) => candidate.id === bot.id);
           const shown = selected?.switchingTo ?? selected?.threadId;
           const selectedTask = bot.tasks?.find((task) => task.threadId === shown);
@@ -2800,7 +2801,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             fetch(`/api/bots/${bot.id}/read`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threadId: shown }) }).catch(() => {});
           }
           const patched = withTaskWrites({ ...bot, ...botPatchQueue.overlayFor(bot.id) });
-          rawDispatch({ type: "botFrame", bot: patched, ...(frame.kind === "bot" ? {} : { threadIds: frame.threadIds }) });
+          rawDispatch({ type: "botFrame", frame: countBotFrame(), bot: patched, ...(frame.kind === "bot" ? {} : { threadIds: frame.threadIds }) });
           break;
         }
         case "notify":
@@ -2872,10 +2873,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "dataSheet", sheet: frame.sheet });
           break;
         case "bot.deleted": {
-          botPatchQueue.cancel(frame.botId); noteBotFrameApplied(frame.botId);
+          botPatchQueue.cancel(frame.botId);
           const lost = stateRef.current.deletingBots[frame.botId] ? undefined : lostRow(stateRef.current.bots.find((bot) => bot.id === frame.botId));
           sayOpenChatIsGone(frame.botId, lost);
-          rawDispatch({ type: "deleteBot", botId: frame.botId, lost });
+          rawDispatch({ type: "deleteBot", frame: countBotFrame(), botId: frame.botId, lost });
           break;
         }
         case "live.call": {

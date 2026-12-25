@@ -1,17 +1,13 @@
 import type { Action, AppState, Bot } from "./store";
 
-const ASKED_AT = Symbol("frames applied when this was asked for");
+const ASKED_AT = Symbol("bot frames received when this was asked for");
 type Answered = { id: string; [ASKED_AT]?: number };
 
-let framesApplied = 0;
-const lastFrameOf = new Map<string, number>();
+let framesReceived = 0;
+export const botFramesReceived = () => framesReceived;
+export const countBotFrame = () => ++framesReceived;
 
-export const botFramesApplied = () => framesApplied;
-export function noteBotFrameApplied(botId: string): void {
-  lastFrameOf.set(botId, ++framesApplied);
-}
-
-/** Marks every bot an HTTP answer carries with how many bot frames the page had applied when it asked. */
+/** Marks every bot an HTTP answer carries with how many bot frames the page had received when it asked. */
 export function markAsked<T>(answer: T, askedAt: number): T {
   const { bot, bots } = (answer ?? {}) as { bot?: unknown; bots?: unknown };
   for (const one of Array.isArray(bots) ? [bot, ...bots] : [bot]) {
@@ -20,7 +16,7 @@ export function markAsked<T>(answer: T, askedAt: number): T {
   return answer;
 }
 
-const overtaken = (bot: Answered) => (bot[ASKED_AT] ?? -1) < (lastFrameOf.get(bot.id) ?? -1);
+const overtaken = (state: AppState, bot: Answered) => (bot[ASKED_AT] ?? -1) < (state.lastBotFrames?.[bot.id] ?? -1);
 
 function answeredBots(action: Action): Answered[] {
   switch (action.type) {
@@ -47,7 +43,9 @@ function sameRecord(before: Bot | undefined, after: Bot | undefined): boolean {
  * holds, the snapshot is read again, so neither has to be guessed right. */
 export const rereadsAfterLateAnswers = (reducer: (state: AppState, action: Action) => AppState) => (state: AppState, action: Action): AppState => {
   const next = reducer(state, action);
-  const late = answeredBots(action).filter(overtaken);
+  if (action.type === "botFrame") return { ...next, lastBotFrames: { ...next.lastBotFrames, [action.bot.id]: action.frame } };
+  if (action.type === "deleteBot") return action.frame === undefined ? next : { ...next, lastBotFrames: { ...next.lastBotFrames, [action.botId]: action.frame } };
+  const late = answeredBots(action).filter((bot) => overtaken(state, bot));
   const held = (from: AppState, id: string) => from.bots.find((bot) => bot.id === id);
   return late.every(({ id }) => sameRecord(held(state, id), held(next, id))) ? next : { ...next, snapshotRereads: (next.snapshotRereads ?? 0) + 1 };
 };
