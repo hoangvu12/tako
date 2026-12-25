@@ -376,3 +376,16 @@ it("takes clicks only where it is drawn: the edge zone and the grace around the 
   expect(solid()).toBe(true);
   await act(async () => root.unmount());
 });
+
+it("closes the chat card on Escape typed in its reply field", async () => {
+  const { host, hover, unmount } = await mount([bot("Ada", { chat: [{ id: "m1", from: "bot", text: "Hi", at: 1 }] })]);
+  await hover("Ada");
+  await wait(DWELL_MS + 60);
+  const card = host.querySelector(".amb-card")!;
+  expect(card.getAttribute("data-card")).toBe("Ada");
+  const field = card.querySelector<HTMLInputElement>(".amb-reply-input")!;
+  await act(async () => { field.focus(); field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  await wait(CARD_LEAVE_MS + 60);
+  expect(card.getAttribute("data-card")).toBeNull();
+  await unmount();
+});
