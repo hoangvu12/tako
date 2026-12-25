@@ -653,7 +653,6 @@ function messageSender(auth: RequestAuth): ResolvedSender | undefined {
   return name ? { name, id: actorKey(auth), ...(auth.scopes.includes("admin") ? {} : { member: true as const }) } : undefined;
 }
 
-/** Whose device opened this conversation, unless nobody or something outside did. */
 function threadStarter(threadId: string): string | undefined {
   const starter = threadStarters.get(threadId);
   return starter && !NOBODY_KEYS.has(starter) ? starter : undefined;
@@ -3493,7 +3492,6 @@ function broadcast(sent: Record<string, unknown>, options: { adminOnly?: boolean
   const seq = ++lastSeq;
   const kind = String(payload.kind ?? "");
   const frame = `id: ${STREAM_ID}:${seq}\ndata: ${JSON.stringify({ ...payload, seq })}\n\n`;
-  // A chat-only session gets config as configured-or-not and every bot without its server alias.
   const clientPayload = options.adminOnly ? null : kind === "config" ? configForAccess(payload as ReturnType<typeof configStatus>, false) : chatOnlyFrame(payload);
   const clientFrame = clientPayload === null ? null : clientPayload === payload ? frame : `id: ${STREAM_ID}:${seq}\ndata: ${JSON.stringify({ ...clientPayload, seq })}\n\n`;
   const entry: ReplayFrame = { seq, kind, frame, clientFrame, payload, changedThreadsFrame: noteSentAndShorten(payload, frame) };

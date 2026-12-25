@@ -1,4 +1,4 @@
-// Who each thread is for (server-private, 0600, never on the wire): which device's language its lines are written in.
+// Who each thread is for (server-private, 0600, never on the wire).
 import { readFileSync } from "node:fs";
 
 import { writeFileAtomic } from "./atomic.ts";

@@ -245,8 +245,6 @@ export function parseTriggerRequest(body: unknown, kindOf: (id: string) => "sche
   return { ok: true, kind: "webhook", forBotId: request.forBotId, operation: { action: request.action, webhookId: request.triggerId, ...(changes ? { changes } : {}) }, ...(payload !== undefined ? { payload: payload as JsonValue } : {}) };
 }
 
-/** `owner`: a turn the owner drove reaches any of their bots; `managed`: what the bot itself reaches;
- * `none`: a turn from outside, where nothing confines what it starts, reaches no other bot's automations. */
 export type TriggerReach = "owner" | "managed" | "none";
 
 export function setsUpAutomations(from: RosterMember, target: RosterMember, reach: TriggerReach): boolean {

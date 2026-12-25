@@ -1,5 +1,3 @@
-// A real server with one full-access and one chat-only device paired from another address: both see every bot and what it
-// did, only full access changes what the server keeps, and a device without a live session gets nothing.
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";

@@ -28,7 +28,6 @@ import { withCurrentFormat } from "../../desktop/legacy-names.mjs";
 
 export interface TeamRouteDeps {
   store: Store;
-  /** The person's name, as a package's author. */
   authorName(): string | undefined;
   routines(): RoutineManager | null;
   broadcast(payload: Record<string, unknown>): void;

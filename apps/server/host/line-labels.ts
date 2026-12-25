@@ -19,7 +19,6 @@ export function createLineLabels(deps: LineLabelDeps) {
   };
   return {
     lineLabels,
-    /** A line about to wait or join a running turn: its note goes with it, so a batch keeps each line's sender. */
     personPrompt: (line: Pick<WireMessage, "sender" | "via" | "relayed">, text: string): string => labelledLine({ role: "user", ...line }, text, lineLabels()),
     routineRunNote: (threadId: string, source: RoutineRunTrigger | undefined): string => ROUTINE_RUNS.has(source)
       ? `${fromNoteWith(routineWho(deps.routineName(threadId)), "run", AUTHORITY.behalf, "no one is present")}\n` : "",

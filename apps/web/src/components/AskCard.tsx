@@ -8,7 +8,6 @@ import type { MausColor } from "@/lib/mascot";
 import type { Bot } from "@/state/store";
 import { HiddenCharactersNote, RevealedText } from "./RevealedText";
 
-/** The bot a card asks for. */
 export type Asker = Pick<Bot, "name" | "color"> & Partial<Pick<Bot, "avatarUrl" | "avatarCrop" | "avatarZoom" | "avatarFocusX" | "avatarFocusY" | "look" | "mascotFaceColor">>;
 
 export function AskCard({

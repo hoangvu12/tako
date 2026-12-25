@@ -45,8 +45,6 @@ export function peerStatus(activity: BotActivity | undefined, busy: boolean | un
 export const peerAllowed = (from: { peers?: string[] }, targetId: string): boolean =>
   !Array.isArray(from.peers) || from.peers.includes(targetId);
 
-/** Any bot reaches any other bot that is not hidden, and may change its setup, automations and threads. Only the sender's
- * own peers list narrows it; sidebar sections are folders and grant nothing. */
 export function canReach(from: RosterMember, target: RosterMember): boolean {
   return from.id !== target.id && !target.hidden && peerAllowed(from, target.id);
 }

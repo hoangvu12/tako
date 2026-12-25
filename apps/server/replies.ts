@@ -41,7 +41,6 @@ export function replyExcerpt(text: string, limit = MAX_REPLY_EXCERPT): string {
   if (clean.length <= limit) return clean;
   return `${clean.slice(0, Math.max(0, limit - 1)).trimEnd()}…`;
 }
-/** The line's recorded sender before the person's name. */
 export function speakerOf(name: string, line: Pick<Message, "sender">): string {
   return line.sender?.name ?? name;
 }

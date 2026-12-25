@@ -14,7 +14,6 @@ function withoutAdminOnly<T extends object>(bot: T): T {
   return "vpsAlias" in bot ? rest as T : bot;
 }
 
-/** The same object when nothing changes, so the caller reuses the shared frame. */
 export function chatOnlyFrame(payload: Record<string, unknown>): Record<string, unknown> {
   const bot = payload.kind === "bot" ? payload.bot : undefined;
   if (!bot || typeof bot !== "object") return payload;

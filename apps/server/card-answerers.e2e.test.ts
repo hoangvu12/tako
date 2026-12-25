@@ -1,5 +1,3 @@
-// The fake ACP CLI in "permission" mode (every turn asks to run `echo hi`), and one full-access and two chat-only sessions issued
-// before boot.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

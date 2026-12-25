@@ -10,7 +10,6 @@ export function myDefaultBot<T extends DefaultBotFields>(bots: readonly T[]): T 
 
 type ChiefCandidate = DefaultBotFields & { id: string; chiefOfStaff?: boolean; hidden?: boolean };
 
-/** The Chief of Staff, if one is there to see. */
 export function chiefFor<T extends ChiefCandidate>(bots: readonly T[]): T | undefined {
   return bots.find((bot) => bot.chiefOfStaff && !bot.hidden);
 }

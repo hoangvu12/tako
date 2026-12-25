@@ -215,7 +215,7 @@ export function todayReport(sources: TodaySources, admin: boolean, requestedSinc
   };
 }
 
-/** What only the person can fix right now, across every conversation. `admin`: a chat-only session sees only the questions, never engines, plans and connected apps. */
+/** What only the person can fix right now, across every conversation. */
 export function needsYouNow(sources: TodaySources, admin: boolean, now = Date.now()): NeedsYouItem[] {
   const owners = threadOwners(sources);
   return needsYou(sources, admin, owners, (threadId): threadId is string => Boolean(threadId && owners.has(threadId)), now);

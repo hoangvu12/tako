@@ -20,7 +20,6 @@ export function createAutomationDestinations(deps: AutomationDestinationDeps) {
       const bot = store.bot(routine.botId);
       const main = bot && !bot.hidden ? deps.mainThread(bot.id) : undefined;
       const chosen = !forceNew && routine.resultsThreadId && bot && !bot.hidden ? store.taskByThread(bot.id, routine.resultsThreadId) : undefined;
-      // where a chat-only device is signed in, a routine keeps the chat it was given
       if (chosen && !chosen.routineRunId && deps.onlyFullAccess && !deps.onlyFullAccess()) return { threadId: chosen.threadId };
       if (main) return { threadId: main, main: true };
       const own = !forceNew && bot && !bot.hidden ? sourceChat(bot.id, routine.sourceThreadId) : undefined;
