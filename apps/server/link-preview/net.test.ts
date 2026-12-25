@@ -17,7 +17,7 @@ function fake(dns: Record<string, LookupAddress[]>, answers: Record<string, Part
   const asked: string[] = [];
   const request: PinnedRequest = async (url, address) => {
     asked.push(`${url.href} @${address.address}`);
-    return { status: 200, location: null, type: "text/html", body: Buffer.from("ok"), truncated: false, ...answers[url.href] };
+    return { status: 200, location: null, type: "text/html", body: Buffer.from("ok"), ...answers[url.href] };
   };
   return { asked, deps: { resolve: async (host: string) => dns[host] ?? [], request } };
 }
@@ -120,7 +120,6 @@ describe("pinnedRequest", () => {
     const answer = await pinnedRequest(new URL(`${base}/page`), loopback, options());
     expect(answer.status).toBe(200);
     expect(answer.body.length).toBe(1024);
-    expect(answer.truncated).toBe(true);
   });
 
   it("decompresses and caps after decompression", async () => {
