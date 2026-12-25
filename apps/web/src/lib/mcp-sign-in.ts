@@ -81,9 +81,9 @@ export async function runMcpSignIn(name: string, deps: Deps): Promise<McpSignInS
           deps.api(`${base}/${started.flowId}`).then((response) => response.auth as McpSignInStatus),
         ]);
         if (deps.signal?.aborted) return cancelledStatus;
-      } catch {
+      } catch (error) {
         if (deps.signal?.aborted) return cancelledStatus;
-        return { ...status, phase: "expired", authorizationUrl: null };
+        if ((error as { status?: number }).status === 404) return { ...status, phase: "expired", authorizationUrl: null };
       }
     }
     return status;

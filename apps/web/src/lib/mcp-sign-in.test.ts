@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { ApiError } from "@/state/api";
 import { completeMcpSignIn, mcpSignInLink, runMcpSignIn } from "./mcp-sign-in";
 
 const waiting = { phase: "waiting", flowId: "11111111-2222-3333-4444-555555555555", authorizationUrl: "https://clerk.higgsfield.ai/oauth/authorize?client_id=x", expiresAt: "2026-09-30T12:00:00Z" };
@@ -92,8 +93,14 @@ describe("runMcpSignIn", () => {
     expect(calls).toContainEqual(["DELETE", `/api/mcp/servers/hf/sign-in/${waiting.flowId}`]);
   });
 
+  it("keeps waiting through a dropped connection and a server error", async () => {
+    const { api } = stubApi([new TypeError("fetch failed"), new ApiError("down", 502), { ...waiting, phase: "succeeded", authorizationUrl: null }]);
+    const result = await runMcpSignIn("hf", { api, open: async () => {}, sleep: async () => {} });
+    expect(result.phase).toBe("succeeded");
+  });
+
   it("treats a vanished flow as expired", async () => {
-    const { api } = stubApi([new Error("This sign-in is no longer available. Start again.")]);
+    const { api } = stubApi([new ApiError("This sign-in is no longer available. Start again.", 404)]);
     const result = await runMcpSignIn("hf", { api, open: async () => {}, sleep: async () => {} });
     expect(result).toMatchObject({ phase: "expired" });
   });
