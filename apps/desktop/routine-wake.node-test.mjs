@@ -280,7 +280,9 @@ test("a wake the server did not hear says why, so a sleep during the request is 
   assert.deepEqual(lines, ['routine wake: the server did not hear "suspend" after 3 tries (fetch failed: ECONNREFUSED)']);
 });
 
-test("a sleep the server did not hear is dropped once the computer woke, so it never lands after the wake", async () => {
+test("a sleep the server did not hear is dropped once the computer woke, so it never lands after the wake", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
   const { watchWake } = await import("./routine-wake.mjs");
   const listeners = {};
   const told = [];
@@ -295,9 +297,13 @@ test("a sleep the server did not hear is dropped once the computer woke, so it n
   });
   wake.watch();
   listeners.suspend();
-  await new Promise((resolve) => setImmediate(resolve));
+  await settled();
   isDown = false;
   listeners.resume();
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  await settled();
+  t.mock.timers.tick(1);
+  await settled();
+  t.mock.timers.tick(30);
+  await settled();
   assert.deepEqual(told, ["resume", "online"]);
 });
