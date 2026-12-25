@@ -4,8 +4,9 @@
 // watches. Runs when agent-browser resolves (tools directory, DUSK_AGENT_BROWSER_PATH or PATH) or DUSK_UI_E2E=1 asks for
 // the download; otherwise skipped.
 import { randomBytes } from "node:crypto";
+import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -17,7 +18,6 @@ import { relay, RelayPorts, relayTarget } from "../../apps/server/browser-relay.
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../apps/server/browser-runtime.ts";
 import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate.ts";
 import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
-import { SseRecorder } from "../../apps/server/browser/viewers/testing/v1-session.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-dusk-ui.ts";
 
@@ -54,6 +54,29 @@ function jpegSize(bytes: Buffer): PageSize | null {
     at += 2 + bytes.readUInt16BE(at + 2);
   }
   return null;
+}
+
+/** Collects the server-sent events a live view writes. */
+class SseRecorder extends EventEmitter {
+  destroyed = false;
+  writableEnded = false;
+  headersSent = false;
+  writableLength = 0;
+  readonly events: Array<{ type: string; data: Record<string, unknown> }> = [];
+  writeHead() { this.headersSent = true; }
+  flushHeaders() {}
+  write(chunk: string) {
+    const match = /^event: (\w+)\ndata: (.*)\n\n$/su.exec(chunk);
+    if (match) {
+      const event = { type: match[1]!, data: JSON.parse(match[2]!) as Record<string, unknown> };
+      this.events.push(event);
+      this.emit("event", event);
+    }
+    return true;
+  }
+  end() { this.writableEnded = true; this.emit("close"); }
+  destroy() { this.destroyed = true; this.emit("close"); }
+  get response(): ServerResponse { return this as unknown as ServerResponse; }
 }
 
 describe("an agent-browser page a person watches in a narrow panel", () => {

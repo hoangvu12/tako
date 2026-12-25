@@ -157,7 +157,6 @@ const SURFACES: Surface[] = [
   // confirm, closed (the Start browser pill alone), and no browser at all
   { id: "panel:local-browser-working", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-working", scope: "[data-local-browser]" },
   { id: "panel:local-browser-open", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-open", scope: "[data-local-browser]" },
-  { id: "panel:local-browser-held", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-held", scope: "[data-local-browser]" },
   { id: "panel:local-browser-confirm", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-open", run: CLICK("[data-local-browser-action=close]"), scope: "[data-local-browser]" },
   { id: "panel:local-browser-closed", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-closed", scope: "[data-local-browser]" },
   { id: "panel:local-browser-offer", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-offer", scope: "[data-cloud-cta]" },

@@ -48,16 +48,16 @@ describe("the known-flaky list", () => {
   });
 
   it("matches a test by its file and its full name, nothing looser", () => {
-    const file = { filepath: join(ROOT, "apps", "server", "browser", "viewers", "viewers.e2e.test.ts") };
-    const suite = { name: "a phone's v1 live view on real Chrome", suite: file, filepath: undefined as unknown as string };
+    const file = { filepath: join(ROOT, "apps", "server", "drivers", "antigravity.test.ts") };
+    const suite = { name: "starting Google sign-in again", suite: file, filepath: undefined as unknown as string };
     delete (suite as { filepath?: string }).filepath;
     const task = (name: string, parent: object = suite) => ({ name, file, suite: parent as never });
-    const listed = testIdentity(ROOT, task("sends the events and fields the agent-browser engine sent, step for step"));
-    expect(listed).toEqual({ file: "apps/server/browser/viewers/viewers.e2e.test.ts", test: "a phone's v1 live view on real Chrome > sends the events and fields the agent-browser engine sent, step for step" });
+    const listed = testIdentity(ROOT, task("hands back the same link while it is live, so a code from the first page still completes"));
+    expect(listed).toEqual({ file: "apps/server/drivers/antigravity.test.ts", test: "starting Google sign-in again > hands back the same link while it is live, so a code from the first page still completes" });
     expect(findRetryEntry(list, listed)?.owner).toBeTruthy();
-    expect(findRetryEntry(list, testIdentity(ROOT, task("sends the events and fields the agent-browser engine sent")))).toBeUndefined();
+    expect(findRetryEntry(list, testIdentity(ROOT, task("hands back the same link while it is live")))).toBeUndefined();
     // the same title outside its describe block is another test
-    expect(findRetryEntry(list, testIdentity(ROOT, task("sends the events and fields the agent-browser engine sent, step for step", file)))).toBeUndefined();
+    expect(findRetryEntry(list, testIdentity(ROOT, task("hands back the same link while it is live, so a code from the first page still completes", file)))).toBeUndefined();
   });
 });
 
