@@ -1,11 +1,9 @@
-// Messages that did not send, above the composer (Composer.tsx): Retry, Edit to take one back into the field, or dismiss.
 // Edit on a failed send is an idea from Threebot (MIT).
 import type { FailedComposerSend } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
 import { changeMarkedPicture, useMarksNotSent } from "@/lib/unsent-marks";
 import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
 
-/** Each send that failed is grok's card above the composer, like a reply that never came; never a tinted strip. */
 export function ComposerFailedSends({ sends, onRetry, onEdit, onDismiss }: {
   sends: FailedComposerSend[];
   onRetry: (failed: FailedComposerSend) => void;

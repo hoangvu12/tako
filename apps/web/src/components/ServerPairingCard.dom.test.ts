@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale, t } from "@/lib/i18n";
 import { lastSeen, minutesLeft } from "../lib/pairing-time";
-import { canPairDevices, ServerPairingCard } from "./ServerPairingCard";
+import { ServerPairingCard } from "./ServerPairingCard";
 
 const laptop = { id: "sess-laptop", label: "Studio laptop", scopes: ["admin", "client"], lastSeenAt: Date.now() - 8 * 60_000, expiresAt: Date.now() + 86_400_000 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -44,15 +44,6 @@ async function show(server: { session?: object; offer?: object; publicUrl?: stri
 }
 const button = (name: string) => [...container.querySelectorAll("button")].find((entry) => entry.textContent === name);
 const press = (name: string) => act(async () => { button(name)!.click(); });
-
-it("lets the owner on the box and admin sessions pair, never a chat-only one", () => {
-  expect(canPairDevices({ kind: "loopback" })).toBe(true);
-  expect(canPairDevices({ kind: "loopback", trust: "service" })).toBe(false);
-  expect(canPairDevices({ kind: "session", id: "s", label: "Her iPad", scopes: ["admin", "client"], expiresAt: 1 })).toBe(true);
-  expect(canPairDevices({ kind: "session", id: "s", label: "Staff phone", scopes: ["client"], expiresAt: 1 })).toBe(false);
-  expect(canPairDevices({ kind: "unauthenticated", error: "pair" })).toBe(false);
-  expect(canPairDevices(null)).toBe(false);
-});
 
 it("counts down whole minutes and describes when a device was last seen", () => {
   expect(minutesLeft(60_000 * 5 + 1, 0)).toBe(6);

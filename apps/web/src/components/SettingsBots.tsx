@@ -20,7 +20,6 @@ import { DialogPane } from "./ui/GrokDialog";
 import { NewBotEffortRow } from "./AppSettingsRows";
 import { LoadFailedRow } from "./usage/LoadFailedRow";
 
-/** The page a target's row opens, as Settings' page stack holds it. */
 export function targetPage(target: SettingsBotTarget, bot: Bot): { id: string; title: string } {
   return { id: `bot:${target.row}`, title: sheetLabel(target.row, bot) };
 }
@@ -34,8 +33,6 @@ export function BotsPane({ bot, onDone }: { bot: Bot; onDone: () => void }) {
   return <OnBotDevice of={bot}><OfflineLine name={bot.name} /><OffWhileOffline><BotPage key={top} bot={bot} page={top.slice("bot:".length) as SheetPage} onDone={onDone} /></OffWhileOffline></OnBotDevice>;
 }
 
-/** Defaults for new bots: on the Models pane, the only part of Bots that is not one bot's own. Just the model and how
- * hard it thinks; a bot's name, look and the rest are chosen while making it, and the saved template keeps its values. */
 export function BotDefaultsRows() {
   return (
     <SettingsGroup label={t("settings.advanced.bots.defaults")} block="bot-defaults">
@@ -56,7 +53,6 @@ const MODEL_AS_SELECT = cn(
 
 const DEFAULTS_ID = "new-bot-defaults";
 
-/** The model every new bot starts on: the bot model picker over a stand-in bot, its choice saved as the workspace default. */
 function NewBotModelRow() {
   const api = useDeviceApi();
   const parent = useStore();
@@ -98,7 +94,7 @@ function NewBotModelRow() {
     <>
       <BotEditorStore value={scoped}>
         <div className={cn(rowCls, MODEL_AS_SELECT)}>
-          <ModelPicker bot={bot} threadId={bot.threadId} contained size="sm" label={<RowText title={t("settings.newBotModel.title")} />} />
+          <ModelPicker bot={bot} threadId={bot.threadId} contained label={<RowText title={t("settings.newBotModel.title")} />} />
         </div>
       </BotEditorStore>
       {error && <p role="alert" className="px-2 pb-1.5 text-[13px] leading-[18px] text-danger">{error}</p>}

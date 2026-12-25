@@ -11,35 +11,25 @@ import type { LocaleKey } from "@/locales";
 const TICK_MS = 200;
 const HAPPY_MS = 160;
 const EXIT_MS = 240;
-/** what comes next starts arriving once the mascot is mostly gone, so the two never sit on top of each other */
 const HANDOFF_MS = 110;
-/** Ready content never waits longer than this behind the mascot's goodbye. */
-export const MAX_HOLD_MS = HAPPY_MS + HANDOFF_MS;
-/** A mascot seen for less than its own arrival just fades: no cheer and no hop for a wait that was over almost at once. */
+const MAX_HOLD_MS = HAPPY_MS + HANDOFF_MS;
 const SHORT_STAY_MS = ARRIVE_MS;
-/** How long after a loader is gone the next one still counts as the same wait. */
 const SAME_WAIT_MS = 1000;
 const EASE_OUT = "cubic-bezier(.22, 1, .36, 1)";
 let mounted = 0;
 let lastGoneAt = Number.NEGATIVE_INFINITY;
-/** A loader is on screen, or left a moment ago: the loader that follows continues the wait instead of arriving again. */
-export function loaderRecentlyShown(now = performance.now()): boolean {
-  return mounted > 0 || now - lastGoneAt < SAME_WAIT_MS;
+export function loaderRecentlyShown(): boolean {
+  return mounted > 0 || performance.now() - lastGoneAt < SAME_WAIT_MS;
 }
 
-export function MascotLoader({ leaving = false, onExit, onGone, waking = false, naps = true, resumed = false, size = 80, first, say, className, lineClassName }: {
+export function MascotLoader({ leaving = false, onExit, onGone, waking = false, naps = true, resumed = false, size = 80, say, className, lineClassName }: {
   leaving?: boolean;
-  /** the hop away starts: what comes next can arrive under it */
   onExit?: () => void;
   onGone?: () => void;
   waking?: boolean;
   naps?: boolean;
-  /** another loader was just on screen (see `loaderRecentlyShown`): this one is there at once, without arriving */
   resumed?: boolean;
   size?: number;
-  /** a line said before any of the playful ones, while it is still true */
-  first?: string;
-  /** a line said instead of the playful ones for as long as it is given; it may wrap to a second line */
   say?: string;
   className?: string;
   lineClassName?: string;
@@ -110,7 +100,7 @@ export function MascotLoader({ leaving = false, onExit, onGone, waking = false, 
     return () => { clearTimeout(hop); clearTimeout(next); clearTimeout(done); };
   }, [leaving]);
 
-  const line = say ?? (first && now.line === "loading.line.loading" ? first : t(now.line));
+  const line = say ?? t(now.line);
   const exiting = phase === "exit" || phase === "fade";
   const state: MarkState = phase === "waiting" ? now.face : "happy";
 

@@ -2,7 +2,6 @@ import { AlertTriangle } from "../icons";
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 
-/** config.json could not be read: say which file, and whether the last good settings or the defaults are in use. */
 export function ConfigFileStrip() {
   const { state } = useStore();
   const problem = state.config?.configFile;

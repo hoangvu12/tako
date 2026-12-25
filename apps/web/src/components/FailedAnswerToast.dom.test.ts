@@ -93,7 +93,7 @@ function Chat({ of, ask }: { of: string; ask: Ask }) {
   const card = ask.secret ? createElement(SecretRequestCard, at)
     : ask.signIn ? createElement(SignInRequestCard, at)
       : ask.connector ? createElement(ConnectorCard, at)
-        : pending ? createElement(PendingApprovalActions, { key: message.id, pending, threadId, bot: shown, onCancelTurn: () => {} })
+        : pending ? createElement(PendingApprovalActions, { key: message.id, pending, threadId, bot: shown, part: "primary" })
           : ask.card?.requestId ? createElement(QuestionCard, { key: message.id, threadId, asker: shown, message })
             : ask.ui ? createElement(UiCardMessage, at) : createElement(OptionCard, at);
   return createElement(OnBotDevice, { of: shown, children: card });

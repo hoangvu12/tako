@@ -78,11 +78,10 @@ it("cancels the same flow and never opens an untrusted authorization URL", async
   expect(fixture.refreshModels).not.toHaveBeenCalled();
 });
 
-it.each([undefined, "google-original"])("adds a named account, then hands its id back so its sign-in can start (%s)", async (antigravityInstanceId) => {
+it("adds a named account, then hands its id back so its sign-in can start", async () => {
   const accounts = [{ instanceId: "chatgpt-second", displayName: "Work" }];
   const onAdded = vi.fn();
-  const props = { label: "Add", endpoint: `/api/instances/${antigravityInstanceId ? "antigravity" : "chatgpt"}-accounts`, onAdded,
-    ...(antigravityInstanceId ? { extra: { sourceInstanceId: antigravityInstanceId } } : {}) };
+  const props = { label: "Add", endpoint: "/api/instances/antigravity-accounts", onAdded, extra: { sourceInstanceId: "google-original" } };
   fixture.api.mockResolvedValueOnce({ instanceId: "chatgpt-second", instances: accounts });
   fixture.index = 0;
   // the row opens a small form; its Save submits it
@@ -94,7 +93,7 @@ it.each([undefined, "google-original"])("adds a named account, then hands its id
   const form = nodes(AddAccount(props)).find((node) => (node.props as { "data-panel-modal"?: string })["data-panel-modal"] === "add-account") as ReactElement<{ onSave: () => void }>;
   form.props.onSave();
   await flush();
-  expect(fixture.api).toHaveBeenCalledWith(`/api/instances/${antigravityInstanceId ? "antigravity" : "chatgpt"}-accounts`, { method: "POST", body: JSON.stringify({ displayName: "Work", ...(antigravityInstanceId ? { sourceInstanceId: antigravityInstanceId } : {}) }) });
+  expect(fixture.api).toHaveBeenCalledWith("/api/instances/antigravity-accounts", { method: "POST", body: JSON.stringify({ displayName: "Work", sourceInstanceId: "google-original" }) });
   expect(fixture.api).toHaveBeenCalledOnce();
   expect(fixture.dispatch).toHaveBeenCalledWith({ type: "instances", instances: accounts });
   expect(onAdded).toHaveBeenCalledWith("chatgpt-second", "Work");

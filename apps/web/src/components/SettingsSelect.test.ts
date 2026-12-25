@@ -21,7 +21,6 @@ function Harness({ folds = false }: { folds?: boolean }) {
 }
 
 const trigger = () => host.querySelector<HTMLButtonElement>('[role="combobox"]')!;
-// a closed listbox may still be fading out, inert, for its 100ms exit
 const listbox = () => document.querySelector<HTMLElement>('[role="listbox"]:not([inert])');
 const key = (target: Element, name: string) => act(async () => { target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })); });
 

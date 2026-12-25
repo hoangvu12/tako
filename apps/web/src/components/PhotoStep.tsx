@@ -43,7 +43,7 @@ export function PhotoStep({ picture, framing, onFrame, problem }: ProfilePhoto &
       </div>
       <div className="flex items-center gap-1.5">
         <button type="button" aria-label={t("mermaid.zoomOut")} disabled={framing.zoom <= AVATAR_ZOOM_MIN} onClick={() => zoomBy(-ZOOM_BUTTON_STEP)} className={zoomButtonCls}><Minus size={16} aria-hidden="true" /></button>
-        <PhotoZoomSlider autoFocus zoom={framing.zoom} label={t("settings.profile.avatar.zoom")} onZoom={(zoom) => frame({ ...framing, zoom })} />
+        <PhotoZoomSlider zoom={framing.zoom} label={t("settings.profile.avatar.zoom")} onZoom={(zoom) => frame({ ...framing, zoom })} />
         <button type="button" aria-label={t("mermaid.zoomIn")} disabled={framing.zoom >= AVATAR_ZOOM_MAX} onClick={() => zoomBy(ZOOM_BUTTON_STEP)} className={zoomButtonCls}><Plus size={16} aria-hidden="true" /></button>
       </div>
       <p role={problem ? "alert" : undefined} className={cn("m-0 text-center text-[12px] leading-4", problem ? "text-danger" : "text-ink-secondary")}>{t(problem ?? "settings.profile.avatar.dragHint")}</p>

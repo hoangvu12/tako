@@ -71,8 +71,7 @@ export function LoginForm({
           <span className={caption}>{t("logins.site")}</span>
           <input name="site" type="text" inputMode="url" autoComplete="off" spellCheck={false} required maxLength={2048}
             placeholder={t("logins.sitePlaceholder")} value={site.value} onChange={(event) => site.onChange(event.target.value)}
-            disabled={pending} className={field} autoFocus={autoFocus} aria-describedby={compact ? undefined : `${id}-site`} />
-          {!compact && <span id={`${id}-site`} className="text-[12px] font-normal leading-snug text-ink-tertiary">{t("logins.siteHint")}</span>}
+            disabled={pending} className={field} autoFocus={autoFocus} />
         </label>
       )}
       {username && (
