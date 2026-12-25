@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { chromeLaunchEnv } from "../../apps/server/testing/chrome-pipe.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 
 export const CHROME_PATH = process.env.TAKO_CDP_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -29,7 +30,7 @@ export const CHROME_START_MS = 45_000;
 
 export async function openHeadlessChrome(profile: string, flags: readonly string[] = []): Promise<HeadlessPage> {
   const chrome = spawn(CHROME_PATH, ["--headless=new", "--disable-gpu", "--disable-lcd-text", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic",
-    `--user-data-dir=${profile}`, "--remote-debugging-port=0", ...flags, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+    `--user-data-dir=${profile}`, "--remote-debugging-port=0", ...flags, "about:blank"], { stdio: ["ignore", "ignore", "pipe"], env: chromeLaunchEnv() });
   let said = "";
   chrome.stderr!.on("data", (chunk) => { said = (said + String(chunk)).slice(-2_000); });
   const started = Date.now();
