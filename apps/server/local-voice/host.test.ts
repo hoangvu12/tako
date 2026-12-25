@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { dispatchRoutes } from "../routes/table.ts";
@@ -23,7 +23,7 @@ afterEach(async () => {
 const weights = Buffer.from("multilingual weights ".repeat(30));
 const fakeFile = (name: string): ModelFile => ({ path: `parakeet/${name}`, url: `https://models.example/${name}`, bytes: weights.length, sha256: createHash("sha256").update(weights).digest("hex") });
 
-async function fixture() {
+async function fixture(voiceFiles: readonly ModelFile[] = [], held?: Promise<void>) {
   const dir = mkdtempSync(path.join(tmpdir(), "tako-voice-host-"));
   dirs.push(dir);
   const calls: string[] = [];
@@ -34,11 +34,19 @@ async function fixture() {
     transcribe: async (_samples, model) => { calls.push(`transcribe:${model}`); return "olá"; },
     warmHear: async (model) => { calls.push(`warmHear:${model}`); },
     unload: async (model) => { calls.push(`unload:${model}`); },
-    stop: () => {},
+    stop: async () => { calls.push("stop"); },
   };
   const fetched: string[] = [];
-  const fetchImpl = async (url: string) => { fetched.push(url); return new Response(weights, { status: 200 }); };
-  const models = new ModelStore({ dir, files: [], fetchImpl });
+  const fetchImpl = async (url: string, init?: RequestInit) => {
+    fetched.push(url);
+    if (!held || !url.endsWith("late.onnx")) return new Response(weights, { status: 200 });
+    return new Response(new ReadableStream({ start(stream) {
+      stream.enqueue(weights.subarray(0, 100));
+      init?.signal?.addEventListener("abort", () => stream.error(init.signal!.reason));
+      void held.then(() => { stream.enqueue(weights.subarray(100)); stream.close(); });
+    } }), { status: 200 });
+  };
+  const models = new ModelStore({ dir, files: voiceFiles, fetchImpl });
   const parakeet = new ModelStore({ dir, files: [fakeFile("encoder.onnx"), fakeFile("vocab.txt")], fetchImpl });
   const routes = [localVoiceRoutes({ models, parakeet, engine, runtimeAvailable: true })];
   const server = createServer(async (req, res) => {
@@ -48,7 +56,7 @@ async function fixture() {
   });
   servers.push(server);
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
-  return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, calls, fetched, parakeet };
+  return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, calls, dir, fetched, parakeet };
 }
 
 describe("the built-in voice's hearing models", () => {
@@ -95,5 +103,51 @@ describe("the built-in voice's hearing models", () => {
     expect(hearStateOf({ phase: "downloading", received: 90, total: 200, hear: true, speak: false }, true, 60)).toEqual({ phase: "ready" });
     expect(hearStateOf({ phase: "failed", error: "offline", offline: true, received: 0, total: 200, hear: false, speak: false }, false, 60)).toEqual({ phase: "failed", error: "offline" });
     expect(hearStateOf({ phase: "missing", hear: false, speak: false }, false, 60)).toEqual({ phase: "missing" });
+  });
+});
+
+describe("the voice's download", () => {
+  const file = (name: string): ModelFile => ({ ...fakeFile(path.basename(name)), path: name });
+  const VOICE = [file("runtime/library.bin"), file("moonshine/ears.onnx"), file("kokoro/late.onnx")];
+  const filesIn = (dir: string) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map(({ name }) => name).sort();
+  const voiceOf = async (base: string) => (await (await fetch(`${base}/api/voice/local`)).json() as { model: { phase: string; received?: number; total?: number } }).model;
+  const ask = async (base: string, method: string, address: string) => {
+    const answer = await fetch(`${base}${address}`, { method, ...(method === "POST" ? { headers: { "content-type": "application/json" }, body: "{}" } : {}) });
+    return { status: answer.status, body: await answer.json() };
+  };
+
+  it("starts only when asked, counts bytes, and leaves nothing behind when cancelled", async () => {
+    const { base, dir, fetched, calls } = await fixture(VOICE, new Promise(() => {}));
+    expect(await voiceOf(base)).toMatchObject({ phase: "missing" });
+    expect(fetched).toEqual([]);
+    expect((await ask(base, "POST", "/api/voice/local/prepare")).body).toMatchObject({ model: { phase: "downloading" } });
+    await vi.waitFor(async () => expect(await voiceOf(base)).toMatchObject({ phase: "downloading", received: weights.length * 2 + 100, total: weights.length * 3 }));
+    expect((await ask(base, "DELETE", "/api/voice/local")).status).toBe(409);
+    expect(await ask(base, "POST", "/api/voice/local/cancel")).toMatchObject({ status: 200, body: { model: { phase: "missing" } } });
+    expect(filesIn(dir)).toEqual([]);
+    expect(calls).not.toContain("warm");
+  });
+
+  it("can be cancelled and asked for again", async () => {
+    let arrive: () => void = () => {};
+    const { base } = await fixture(VOICE, new Promise<void>((done) => { arrive = done; }));
+    await ask(base, "POST", "/api/voice/local/prepare");
+    await ask(base, "POST", "/api/voice/local/cancel");
+    arrive();
+    await ask(base, "POST", "/api/voice/local/prepare");
+    await vi.waitFor(async () => expect(await voiceOf(base)).toMatchObject({ phase: "ready" }));
+  });
+
+  it("is removed from the disk after its process let go of it, except what the other hearing model needs", async () => {
+    const { base, dir, calls } = await fixture(VOICE);
+    await ask(base, "POST", "/api/voice/local/prepare");
+    await vi.waitFor(async () => expect(await voiceOf(base)).toMatchObject({ phase: "ready" }));
+    await fetch(`${base}/api/voice/local/hear/prepare`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: "parakeet-v3", wait: true }) });
+    expect(await ask(base, "DELETE", "/api/voice/local")).toMatchObject({ status: 200, body: { model: { phase: "missing" } } });
+    expect(calls).toContain("stop");
+    expect(filesIn(dir)).toEqual(["encoder.onnx", "library.bin", "vocab.txt"]);
+    await fetch(`${base}/api/voice/local/hear/parakeet-v3`, { method: "DELETE" });
+    await ask(base, "DELETE", "/api/voice/local");
+    expect(filesIn(dir)).toEqual([]);
   });
 });

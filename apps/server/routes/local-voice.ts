@@ -1,6 +1,6 @@
 // The built-in voice: speech in and out on this computer, with no account or key. Models download on first use.
 import type { IncomingMessage } from "node:http";
-import { BUILT_IN_VOICES, DEFAULT_VOICE, isBuiltInVoice, KOKORO_RATE, MOONSHINE_RATE } from "../local-voice/engine.ts";
+import { BUILT_IN_SPEEDS, BUILT_IN_VOICES, DEFAULT_VOICE, isBuiltInVoice, KOKORO_RATE, MOONSHINE_RATE } from "../local-voice/engine.ts";
 import { DEFAULT_HEAR_MODEL, isHearModel, type DownloadState, type HearModel } from "../local-voice/models.ts";
 import { decodeWav, encodeWav } from "../local-voice/wav.ts";
 import { redactSecretsInText } from "../redact.ts";
@@ -27,9 +27,15 @@ export interface HearModelInfo {
 
 export interface LocalVoiceDeps {
   available(): Promise<boolean>;
+  /** The whole download, in bytes. */
+  size: number;
   status(): DownloadState;
   /** Starts the download if needed, then loads the models. */
   prepare(): Promise<void>;
+  /** Stops the download and deletes what it brought. */
+  cancel(): Promise<void>;
+  /** Deletes the downloaded voice. */
+  remove(): Promise<void>;
   speak(text: string, voice: string, speed: number): Promise<Float32Array>;
   transcribe(samples: Float32Array, model: HearModel): Promise<string>;
   hearModels(): HearModelInfo[];
@@ -111,8 +117,10 @@ export function createLocalVoiceRoutes(deps: LocalVoiceDeps): RouteHandler {
       const available = await deps.available();
       return json(res, 200, {
         available,
+        size: deps.size,
         model: available ? deps.status() : { phase: "missing", hear: false, speak: false },
         voices: BUILT_IN_VOICES,
+        speeds: BUILT_IN_SPEEDS,
         defaultVoice: DEFAULT_VOICE,
       });
     }
@@ -130,13 +138,22 @@ export function createLocalVoiceRoutes(deps: LocalVoiceDeps): RouteHandler {
       }
       return json(res, 202, { model: deps.status() });
     }
+    if (method === "POST" && path === "/api/voice/local/cancel") {
+      await deps.cancel();
+      return json(res, 200, { model: deps.status() });
+    }
+    if (method === "DELETE" && path === "/api/voice/local") {
+      if (deps.status().phase === "downloading") return json(res, 409, { error: "The voice is still downloading.", model: deps.status() });
+      await deps.remove();
+      return json(res, 200, { model: deps.status() });
+    }
     if (method === "POST" && path === "/api/voice/local/speak") {
       const body = await readBody(req);
       const text = redactSecretsInText(String(body.text ?? "")).trim();
       if (!text) return json(res, 400, { error: "text required" });
       if (text.length > LOCAL_SPEAK_MAX_CHARS) return json(res, 413, { error: `spoken lines are limited to ${LOCAL_SPEAK_MAX_CHARS} characters` });
       const voice = isBuiltInVoice(body.voice) ? body.voice : DEFAULT_VOICE;
-      const speed = typeof body.speed === "number" && Number.isFinite(body.speed) ? Math.min(1.4, Math.max(0.7, body.speed)) : 1;
+      const speed = typeof body.speed === "number" && Number.isFinite(body.speed) ? Math.min(BUILT_IN_SPEEDS.max, Math.max(BUILT_IN_SPEEDS.min, body.speed)) : 1;
       if (!deps.status().speak) return json(res, 409, { error: "The built-in voice is still getting ready.", model: deps.status() });
       try {
         const wav = encodeWav(await deps.speak(text, voice, speed), KOKORO_RATE);

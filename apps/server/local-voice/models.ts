@@ -9,6 +9,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -18,25 +19,38 @@ export interface ModelFile {
   url: string;
   bytes: number;
   sha256: string;
-  tarGz?: { keep: string; keptBytes: number };
+  /** An archive: only these of its files are kept, and the archive itself is not. */
+  unpack?: readonly { from: string; path: string; bytes: number }[];
 }
 
 const RUNTIME = "https://github.com/microsoft/onnxruntime/releases/download/v1.31.1";
 const ADDON = "https://unpkg.com/onnxruntime-node@1.31.1/bin/napi-v6";
 export const RUNTIME_ADDON = "runtime/onnxruntime_binding.node";
 
+/** Microsoft's C++ runtime, which onnxruntime.dll needs and Windows does not come with. Beside the addon it is found first. */
+const CPP_RUNTIME = "https://download.visualstudio.microsoft.com/download/pr/45d3b8dd-bced-4b37-9974-142f748d710c/4aaf54db0bfc9435f7c3660e1a00237a4b556042bfeea64bde44c2e0194e6ee5/Microsoft.VC.14.44.17.14.CRT.Redist.X64.base.vsix";
+const cppLibrary = (name: string, bytes: number) => ({ from: `Contents/VC/Redist/MSVC/14.44.35112/x64/Microsoft.VC143.CRT/${name}`, path: `runtime/${name}`, bytes });
+
 const RUNTIMES: Readonly<Record<string, readonly ModelFile[]>> = {
   "linux-x64": [
-    { path: "runtime/libonnxruntime.so.1", url: `${RUNTIME}/onnxruntime-linux-x64-1.31.1.tgz`, bytes: 11413655, sha256: "c849e36a1ef3e22d4ff217b9d1ce4a3cf5b9467b975610913ae959ad5b16bdc9", tarGz: { keep: "onnxruntime-linux-x64-1.31.1/lib/libonnxruntime.so.1.31.1", keptBytes: 29345384 } },
+    { path: "runtime/onnxruntime-linux-x64-1.31.1.tgz", url: `${RUNTIME}/onnxruntime-linux-x64-1.31.1.tgz`, bytes: 11413655, sha256: "c849e36a1ef3e22d4ff217b9d1ce4a3cf5b9467b975610913ae959ad5b16bdc9", unpack: [{ from: "onnxruntime-linux-x64-1.31.1/lib/libonnxruntime.so.1.31.1", path: "runtime/libonnxruntime.so.1", bytes: 29345384 }] },
     { path: RUNTIME_ADDON, url: `${ADDON}/linux/x64/onnxruntime_binding.node`, bytes: 519712, sha256: "e3a108803b8bd33c8e9691b52921c37bede7a6886251aa41219f053d268ee231" },
   ],
   "linux-arm64": [
-    { path: "runtime/libonnxruntime.so.1", url: `${RUNTIME}/onnxruntime-linux-aarch64-1.31.1.tgz`, bytes: 10332381, sha256: "5317505e2da99be65f8e2775ba3c2afd6d2961fd78aba1bd8f56159f48820c78", tarGz: { keep: "onnxruntime-linux-aarch64-1.31.1/lib/libonnxruntime.so.1.31.1", keptBytes: 25266408 } },
+    { path: "runtime/onnxruntime-linux-aarch64-1.31.1.tgz", url: `${RUNTIME}/onnxruntime-linux-aarch64-1.31.1.tgz`, bytes: 10332381, sha256: "5317505e2da99be65f8e2775ba3c2afd6d2961fd78aba1bd8f56159f48820c78", unpack: [{ from: "onnxruntime-linux-aarch64-1.31.1/lib/libonnxruntime.so.1.31.1", path: "runtime/libonnxruntime.so.1", bytes: 25266408 }] },
     { path: RUNTIME_ADDON, url: `${ADDON}/linux/arm64/onnxruntime_binding.node`, bytes: 551752, sha256: "5d943f6bf8f65c40213bac636f19bcb227ee1d188417c4b6a6f70062579cfb84" },
   ],
   "darwin-arm64": [
-    { path: "runtime/libonnxruntime.1.dylib", url: `${RUNTIME}/onnxruntime-osx-arm64-1.31.1.tgz`, bytes: 36936435, sha256: "2e1344a1926ee50eb25b38153cb6992c3567515aef0e677a1a520a1798896d6f", tarGz: { keep: "onnxruntime-osx-arm64-1.31.1/lib/libonnxruntime.1.31.1.dylib", keptBytes: 44797256 } },
+    { path: "runtime/onnxruntime-osx-arm64-1.31.1.tgz", url: `${RUNTIME}/onnxruntime-osx-arm64-1.31.1.tgz`, bytes: 36936435, sha256: "2e1344a1926ee50eb25b38153cb6992c3567515aef0e677a1a520a1798896d6f", unpack: [{ from: "onnxruntime-osx-arm64-1.31.1/lib/libonnxruntime.1.31.1.dylib", path: "runtime/libonnxruntime.1.dylib", bytes: 44797256 }] },
     { path: RUNTIME_ADDON, url: `${ADDON}/darwin/arm64/onnxruntime_binding.node`, bytes: 323512, sha256: "95ab5698fbcb34d035ea98266156ad5a06b76d0ee739ea42d660df6901df390a" },
+  ],
+  "win32-x64": [
+    {
+      path: "runtime/cpp-runtime.vsix", url: CPP_RUNTIME, bytes: 3224191, sha256: "4aaf54db0bfc9435f7c3660e1a00237a4b556042bfeea64bde44c2e0194e6ee5",
+      unpack: [cppLibrary("msvcp140.dll", 557728), cppLibrary("msvcp140_1.dll", 35952), cppLibrary("msvcp140_atomic_wait.dll", 50304), cppLibrary("vcruntime140.dll", 124544), cppLibrary("vcruntime140_1.dll", 49792)],
+    },
+    { path: "runtime/onnxruntime.dll", url: `${ADDON}/win32/x64/onnxruntime.dll`, bytes: 31736672, sha256: "beb6e1edba0e74c132453fe4df113da2ea2b99ef8ea7dfc25696a872efd11c45" },
+    { path: RUNTIME_ADDON, url: `${ADDON}/win32/x64/onnxruntime_binding.node`, bytes: 358200, sha256: "8d9f996ff7dcc60c4899aa87aa7abe07d806f9c314882f44a001d0fd8a23d16f" },
   ],
 };
 
@@ -134,14 +148,20 @@ function sizeOf(file: string): number {
 }
 
 class Unreachable extends Error {}
+export class DownloadCancelled extends Error {}
 
-const installedBytes = (file: ModelFile) => file.tarGz?.keptBytes ?? file.bytes;
+const installed = (file: ModelFile) => file.unpack ?? [file];
+
+/** Windows' own tar reads zip archives too; a tar from elsewhere on PATH may not. */
+const TAR = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
 
 export class ModelStore {
   private static readonly downloadsSharedByStores = new Map<string, Promise<void>>();
   readonly dir: string;
   private state: DownloadState;
   private running: Promise<void> | null = null;
+  private stopping = new AbortController();
+  private hereBeforeDownload: readonly ModelFile[] = [];
   private readonly fetchImpl: Fetch;
   private readonly files: readonly ModelFile[];
   private readonly abortAfterSilentMs: number;
@@ -169,7 +189,7 @@ export class ModelStore {
   }
 
   private present(file: ModelFile): boolean {
-    return sizeOf(this.file(file.path)) === installedBytes(file);
+    return installed(file).every(({ path: kept, bytes }) => sizeOf(this.file(kept)) === bytes);
   }
 
   private rest(): DownloadState {
@@ -199,29 +219,41 @@ export class ModelStore {
   private async download(): Promise<void> {
     const total = this.files.reduce((sum, file) => sum + file.bytes, 0);
     const halves = () => ({ hear: this.ready("hear"), speak: this.ready("speak") });
+    const { signal } = (this.stopping = new AbortController());
+    this.hereBeforeDownload = this.files.filter((file) => this.present(file));
     this.state = { phase: "downloading", received: this.received(), total, ...halves() };
     try {
       for (const file of this.files) {
-        await this.arrive(file);
+        signal.throwIfAborted();
+        await this.arrive(file, signal);
         if (this.state.phase === "downloading") this.state = { ...this.state, ...halves() };
       }
+      signal.throwIfAborted();
       this.state = { phase: "ready", hear: true, speak: true };
     } catch (error) {
+      if (signal.aborted) throw new DownloadCancelled("the download was cancelled");
       this.state = { phase: "failed", error: error instanceof Error ? error.message : String(error), offline: error instanceof Unreachable, received: this.received(), total, ...halves() };
       throw error;
     }
   }
 
-  private arrive(file: ModelFile): Promise<void> {
+  private async arrive(file: ModelFile, signal: AbortSignal): Promise<void> {
     const target = this.file(file.path);
-    const running = ModelStore.downloadsSharedByStores.get(target);
-    if (running) return running;
-    const started = this.fetchFile(file).finally(() => ModelStore.downloadsSharedByStores.delete(target));
+    for (let other; (other = ModelStore.downloadsSharedByStores.get(target)); ) {
+      const cancelledByOther = await other.then(() => false, (error: unknown) => {
+        if (error instanceof DownloadCancelled) return true;
+        throw error;
+      });
+      if (!cancelledByOther) return;
+    }
+    const started = this.fetchFile(file, signal)
+      .catch((error: unknown) => { throw signal.aborted ? new DownloadCancelled("the download was cancelled") : error; })
+      .finally(() => ModelStore.downloadsSharedByStores.delete(target));
     ModelStore.downloadsSharedByStores.set(target, started);
     return started;
   }
 
-  private async fetchFile(file: ModelFile): Promise<void> {
+  private async fetchFile(file: ModelFile, signal: AbortSignal): Promise<void> {
     const target = this.file(file.path);
     if (this.present(file)) return;
     mkdirSync(path.dirname(target), { recursive: true });
@@ -233,7 +265,7 @@ export class ModelStore {
           rmSync(part, { force: true });
           have = 0;
         }
-        if (have < file.bytes) await this.fetchPart(file, part, have);
+        if (have < file.bytes) await this.fetchPart(file, part, have, signal);
         if (sizeOf(part) !== file.bytes || (await sha256Of(part)) !== file.sha256) {
           rmSync(part, { force: true });
           throw new Error(`${path.basename(file.path)} did not match its expected contents`);
@@ -242,21 +274,22 @@ export class ModelStore {
         return;
       } catch (error) {
         if (attempt >= 3) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+        await sleep(500 * 2 ** attempt, undefined, { signal });
       }
     }
   }
 
-  private async fetchPart(file: ModelFile, part: string, have: number): Promise<void> {
+  private async fetchPart(file: ModelFile, part: string, have: number, cancelled: AbortSignal): Promise<void> {
     const quiet = new AbortController();
+    const signal = AbortSignal.any([quiet.signal, cancelled]);
     const timer = setTimeout(() => quiet.abort(), this.abortAfterSilentMs);
     try {
-      const res = await this.fetchImpl(file.url, { headers: have ? { range: `bytes=${have}-` } : {}, redirect: "follow", signal: quiet.signal });
+      const res = await this.fetchImpl(file.url, { headers: have ? { range: `bytes=${have}-` } : {}, redirect: "follow", signal });
       if (!res.ok || !res.body) throw new Error(`downloading ${path.basename(file.path)} failed (${res.status})`);
       // A server that ignores Range answers 200 with the whole file.
       const append = have > 0 && res.status === 206;
       const body = Readable.fromWeb(res.body as never).on("data", () => timer.refresh());
-      await pipeline(body, createWriteStream(part, { flags: append ? "a" : "w" }), { signal: quiet.signal });
+      await pipeline(body, createWriteStream(part, { flags: append ? "a" : "w" }), { signal });
     } catch (error) {
       // fetch reports every network failure, before or during the body, as a TypeError.
       if (quiet.signal.aborted || error instanceof TypeError) throw new Unreachable(`downloading ${path.basename(file.path)} failed: no connection`, { cause: error });
@@ -267,25 +300,41 @@ export class ModelStore {
   }
 
   private async keep(file: ModelFile, part: string, target: string): Promise<void> {
-    if (!file.tarGz) return renameSync(part, target);
-    const { stdout } = await run("tar", ["-xzOf", part, file.tarGz.keep], { encoding: "buffer", maxBuffer: file.tarGz.keptBytes + 1 });
-    const unpacked = `${target}.unpacked`;
-    await writeFile(unpacked, stdout);
-    renameSync(unpacked, target);
+    if (!file.unpack) return renameSync(part, target);
+    for (const { from, path: kept, bytes } of file.unpack) {
+      const { stdout } = await run(TAR, ["-xOf", part, from], { encoding: "buffer", maxBuffer: bytes + 1 });
+      const unpacked = `${this.file(kept)}.unpacked`;
+      await writeFile(unpacked, stdout);
+      renameSync(unpacked, this.file(kept));
+    }
     rmSync(part, { force: true });
   }
 
-  removeModelsKeepingRuntime(): void {
+  /** Stops the download and deletes what it brought. */
+  async cancel({ keepRuntime }: { keepRuntime: boolean }): Promise<void> {
+    if (!this.running) return;
+    this.stopping.abort();
+    await this.running.catch(() => undefined);
+    this.delete(this.files.filter((file) => !this.hereBeforeDownload.includes(file)), keepRuntime);
+  }
+
+  remove({ keepRuntime }: { keepRuntime: boolean }): void {
     if (this.running) throw new Error("the download is still running");
-    for (const file of this.files.filter((entry) => groupOf(entry) !== "runtime")) {
-      rmSync(this.file(file.path), { force: true });
+    this.delete(this.files, keepRuntime);
+  }
+
+  /** Whether this store still needs the runtime it shares with other stores. */
+  usesRuntime(): boolean {
+    return this.running !== null || this.files.some((file) => groupOf(file) !== "runtime" && this.present(file));
+  }
+
+  private delete(files: readonly ModelFile[], keepRuntime: boolean): void {
+    for (const file of files) {
+      if (keepRuntime && groupOf(file) === "runtime") continue;
+      for (const { path: kept } of installed(file)) rmSync(this.file(kept), { force: true });
       rmSync(`${this.file(file.path)}.part`, { force: true });
     }
     this.state = this.rest();
-  }
-
-  downloading(): boolean {
-    return this.running !== null;
   }
 
   has(relative: string): boolean {

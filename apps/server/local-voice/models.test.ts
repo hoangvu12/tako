@@ -38,12 +38,12 @@ function server(opts: { honourRange?: boolean; corrupt?: boolean } = {}) {
 describe("ModelStore", () => {
   it("pins every file to a revision and a hash", () => {
     for (const entry of MODEL_FILES) {
-      if (groupOf(entry) === "runtime") expect(entry.url).toContain("1.31.1");
+      if (groupOf(entry) === "runtime") expect(entry.url).toMatch(/1\.31\.1|\/[0-9a-f]{64}\//);
       else expect(entry.url).toMatch(/\/[0-9a-f]{40}\//);
       expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(entry.bytes).toBeGreaterThan(0);
     }
-    expect(TOTAL_BYTES).toBeLessThan(200 * 1024 * 1024);
+    expect(TOTAL_BYTES).toBeLessThan(220 * 1024 * 1024);
   });
 
   it("downloads, verifies and reports ready", async () => {
@@ -111,7 +111,7 @@ describe("ModelStore", () => {
     writeFileSync(path.join(dir, "release", "readme"), "not kept");
     execFileSync("tar", ["-czf", path.join(dir, "release.tgz"), "-C", dir, "release"]);
     const archive = readFileSync(path.join(dir, "release.tgz"));
-    const packed: ModelFile = { path: "runtime/lib.so.1", url: "https://models.example/release.tgz", bytes: archive.length, sha256: createHash("sha256").update(archive).digest("hex"), tarGz: { keep: "release/lib/lib.so.1.31.1", keptBytes: library.length } };
+    const packed: ModelFile = { path: "runtime/release.tgz", url: "https://models.example/release.tgz", bytes: archive.length, sha256: createHash("sha256").update(archive).digest("hex"), unpack: [{ from: "release/lib/lib.so.1.31.1", path: "runtime/lib.so.1", bytes: library.length }] };
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => { release = resolve; });
     const store = new ModelStore({ dir, files: [packed, file], fetchImpl: async (url) => {
@@ -144,7 +144,7 @@ describe("ModelStore", () => {
     const other = new ModelStore({ dir, fetchImpl, files: [shared, { ...file, path: "parakeet/b.bin" }] });
     await Promise.all([one.ensure(), other.ensure()]);
     expect(calls).toHaveLength(3);
-    other.removeModelsKeepingRuntime();
+    other.remove({ keepRuntime: true });
     expect(other.ready("hear")).toBe(false);
     expect(one.ready("hear")).toBe(true);
     rmSync(path.join(dir, shared.path));
@@ -159,7 +159,7 @@ describe("ModelStore", () => {
     await store.ensure();
     expect(store.ready("hear")).toBe(true);
     writeFileSync(path.join(dir, `${hearing.path}.part`), "x");
-    store.removeModelsKeepingRuntime();
+    store.remove({ keepRuntime: true });
     expect(store.ready("hear")).toBe(false);
     expect(store.has(`${hearing.path}.part`)).toBe(false);
     expect(store.status()).toEqual({ phase: "missing", hear: false, speak: true });

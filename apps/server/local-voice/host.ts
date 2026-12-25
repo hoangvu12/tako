@@ -1,7 +1,7 @@
 import { createLocalVoiceRoutes, type HearModelInfo, type HearState } from "../routes/local-voice.ts";
 import type { RouteHandler } from "../routes/table.ts";
 import { isBuiltInVoice, DEFAULT_VOICE } from "./engine.ts";
-import { groupOf, MODEL_FILES, ModelStore, PARAKEET_FILES, PARAKEET_LANGUAGES, RUNTIME_FILES, type DownloadState, type ModelFile } from "./models.ts";
+import { groupOf, MODEL_FILES, ModelStore, PARAKEET_FILES, PARAKEET_LANGUAGES, RUNTIME_FILES, TOTAL_BYTES, type DownloadState, type ModelFile } from "./models.ts";
 import { createVoiceProcess, type VoiceProcess } from "./voice-process.ts";
 
 const bytesOf = (files: readonly ModelFile[]) => files.reduce((sum, file) => sum + file.bytes, 0);
@@ -24,18 +24,22 @@ export function localVoiceRoutes({ models = new ModelStore(), parakeet = new Mod
   engine?: VoiceProcess;
   runtimeAvailable?: boolean;
 } = {}): RouteHandler {
-  const halves = () => ({ hear: models.ready("hear"), speak: models.ready("speak") });
   const hearModels = (): HearModelInfo[] => [
     { id: "moonshine-base", bytes: MOONSHINE_BYTES, languages: "en", state: hearStateOf(models.status(), models.ready("hear"), MOONSHINE_BYTES) },
     { id: "parakeet-v3", bytes: PARAKEET_BYTES, languages: PARAKEET_LANGUAGES, state: hearStateOf(parakeet.status(), parakeet.ready("hear"), PARAKEET_BYTES) },
   ];
   return createLocalVoiceRoutes({
     available: async () => runtimeAvailable && engine.usable(),
+    size: TOTAL_BYTES,
     status: () => models.status(),
     prepare: async () => {
-      await engine.warm(halves());
       await models.ensure();
       await engine.warm({ hear: true, speak: true });
+    },
+    cancel: () => models.cancel({ keepRuntime: parakeet.usesRuntime() }),
+    remove: async () => {
+      await engine.stop();
+      models.remove({ keepRuntime: parakeet.usesRuntime() });
     },
     speak: (text, voice, speed) => engine.speak(text, isBuiltInVoice(voice) ? voice : DEFAULT_VOICE, speed),
     transcribe: (samples, model) => engine.transcribe(samples, model),
@@ -47,7 +51,7 @@ export function localVoiceRoutes({ models = new ModelStore(), parakeet = new Mod
     removeHear: async (model) => {
       if (model !== "parakeet-v3") return;
       await engine.unload(model);
-      parakeet.removeModelsKeepingRuntime();
+      parakeet.remove({ keepRuntime: true });
     },
   });
 }

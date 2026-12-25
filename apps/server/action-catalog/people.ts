@@ -31,6 +31,8 @@ export const PEOPLE: readonly Action[] = [
   action("voice.local-speak", "POST /api/voice/local/speak", "Read a line aloud with the built-in voice", { text: z.string() }, { risk: "everyday" }),
   action("voice.local", "GET /api/voice/local", "See the built-in voice", {}, { risk: "everyday" }),
   action("voice.local-prepare", "POST /api/voice/local/prepare", "Set up the built-in voice", {}, { risk: "everyday" }),
+  action("voice.local-cancel", "POST /api/voice/local/cancel", "Stop downloading the built-in voice", {}, { risk: "everyday" }),
+  action("voice.local-remove", "DELETE /api/voice/local", "Remove the built-in voice", {}, { risk: "approval" }),
   action("voice.hear", "GET /api/voice/local/hear", "See hearing models", {}, { risk: "everyday" }),
   action("voice.hear-prepare", "POST /api/voice/local/hear/prepare", "Download a hearing model", { model: z.enum(HEAR_MODELS) }, { risk: "everyday" }),
   action("voice.hear-remove", "DELETE /api/voice/local/hear/:model", "Remove a hearing model", {}, { risk: "approval" }),
