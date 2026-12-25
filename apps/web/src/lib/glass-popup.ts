@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { initialDesktopCapabilities } from "@/lib/desktop";
 
 // macOS traffic lights and Windows caption buttons sit in the top corners; pop-ups must not cover them.

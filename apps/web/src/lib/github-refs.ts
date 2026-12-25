@@ -91,7 +91,7 @@ function textOf(node: MdNode): string {
   return (node.children ?? []).map(textOf).join("");
 }
 
-function refProperties(ref: GithubRef, label: string): Record<string, string> {
+function refProperties(ref: GithubRef): Record<string, string> {
   return {
     "data-github-ref": ref.kind,
     "data-github-owner": ref.owner,
@@ -134,7 +134,7 @@ export function remarkGithubRefs() {
     for (const { node, ref } of found) {
       const label = githubRefLabel(ref, qualify);
       node.children = [{ type: "text", value: label }];
-      node.data = { ...node.data, hProperties: { ...(node.data?.hProperties as object | undefined), ...refProperties(ref, label) } };
+      node.data = { ...node.data, hProperties: { ...(node.data?.hProperties as object | undefined), ...refProperties(ref) } };
     }
   };
 }
