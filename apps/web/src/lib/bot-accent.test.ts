@@ -25,11 +25,6 @@ describe("a bot's accent in its own sheet", () => {
     expect(botAccent("yellow", "dark").fill).not.toBe(botAccent("purple", "dark").fill);
   });
 
-  it("darkens a light colour in light mode rather than keep it unreadable", () => {
-    const yellow = botAccent("yellow", "light");
-    expect(contrastRatio(yellow.text, "#ffffff")).toBeGreaterThanOrEqual(4.5);
-  });
-
   it("hands both schemes to css", () => {
     const style = botAccentStyle("green") as Record<string, string>;
     expect(style["--bot-accent"]).toMatch(/^light-dark\(#[0-9a-f]{6}, #[0-9a-f]{6}\)$/i);

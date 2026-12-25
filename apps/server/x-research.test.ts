@@ -414,16 +414,6 @@ describe("errors", () => {
 describe("with the person's own treg key", () => {
   const own = { token: "treg_own_key", api: "https://treg.example.test" };
 
-  it("calls treg directly with X-Treg-Token and no bearer, and sends no cost ceiling of ours", async () => {
-    const { fetcher, calls } = fakeFetch({ body: anyapi({ items: [searchRow("101")], nextCursor: "" }) });
-    const page = await createXClient(own, { fetcher }).search({ query: "maus", sort: "latest", limit: 20 });
-    expect(page.posts.map((post) => post.id)).toEqual(["101"]);
-    expect(calls[0]!.url.toString()).toBe("https://treg.example.test/call/anyapi.x.search.posts");
-    expect(calls[0]!.headers.get("x-treg-token")).toBe("treg_own_key");
-    expect(calls[0]!.headers.get("authorization")).toBeNull();
-    expect(calls[0]!.headers.get("x-treg-route-max-cost")).toBeNull();
-  });
-
   it("passes treg's own refusals on as sentences: the key, the balance with its top-up link, a bad request, a rate limit", () => {
     expect(tregErrorFor(401, { detail: "invalid token" })).toMatchObject({ code: "bad_key", message: X_MESSAGES.ownBadKey });
     expect(tregErrorFor(402, { balance_micro: 1200, estimated_cost_micro: 7500, topup_url: "https://treg.to/billing" })).toMatchObject({

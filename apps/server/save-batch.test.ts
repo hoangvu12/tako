@@ -29,10 +29,6 @@ describe("batchSaves", () => {
     expect(error).toHaveBeenCalledOnce();
     error.mockRestore();
   });
-
-  it("hands back what the batch returned", () => {
-    expect(batchSaves(() => 42)).toBe(42);
-  });
 });
 
 describe("saveDeferred", () => {

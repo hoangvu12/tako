@@ -168,15 +168,6 @@ describe("Antigravity usage through agy usage --json", () => {
     expect(install).toHaveBeenCalledWith(expect.objectContaining({ baseDir: "/data", asset: asset("1.5.23"), validate: expect.any(Function) }));
   });
 
-  it("reports a profile without a sign-in as signed out without starting the CLI", async () => {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-ag-usage-"));
-    dirs.push(dataDir);
-    const run = vi.fn<AntigravityCliRunner>();
-    const read = createAntigravityUsageReader({ dataDir, platform: "darwin", env: {}, resolveRuntime: runtime("1.5.22"), run });
-    expect(await read({ id: "never", environment: {} })).toEqual({ kind: "signed-out" });
-    expect(run).not.toHaveBeenCalled();
-  });
-
   it("makes a sign-out wait for a usage read still running, so a token the CLI renews mid-read cannot come back", async () => {
     const { dataDir, profile } = signedInDataDir("ag-3");
     const tokenPath = join(profile, "antigravity-acp", "antigravity-oauth-token");

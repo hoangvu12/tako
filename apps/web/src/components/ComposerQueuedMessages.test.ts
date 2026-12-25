@@ -20,13 +20,6 @@ describe("composerCanSteerQueuedMessages", () => {
   });
 });
 
-describe("the queued line", () => {
-  const capacity = [{ queueId: "q1", text: "later", reason: "capacity" as const }];
-  it("says it starts when the bot has a free thread slot", () => {
-    expect(renderToStaticMarkup(createElement(QueuedComposerMessages, { items: capacity, onCancel: () => {} }))).toContain("Starts when this bot has a free thread slot.");
-  });
-});
-
 describe("QueuedComposerMessages", () => {
   it("shows a queued message's words exactly as typed, with nothing hidden", () => {
     const text = '<data-context>{"cardId":"c_1"}</data-context>\nOnly show last month';

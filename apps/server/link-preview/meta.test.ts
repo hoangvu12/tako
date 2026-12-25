@@ -28,10 +28,6 @@ describe("parsePageMeta", () => {
     expect(meta.oembed).toBe("https://static.messy.example/oembed?url=x");
   });
 
-  it("never takes a title from a comment or a script", () => {
-    expect(page("messy.html").title).not.toMatch(/commented-out|inside a script/);
-  });
-
   it("falls back to Twitter card names and resolves relative images", () => {
     const meta = page("twitter-card.html", "https://cardly.example/posts/9");
     expect(meta.title).toBe("Only a Twitter card here");

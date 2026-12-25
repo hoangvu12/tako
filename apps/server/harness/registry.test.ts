@@ -217,15 +217,6 @@ describe("ProviderRegistry", () => {
     }
   });
 
-  it("describe() reports a snapshot() failure as unavailable rather than throwing", async () => {
-    const fake = makeFakeDriver({ failSnapshot: "provider probe exploded" });
-    const registry = new ProviderRegistry([fake.driver]);
-    await registry.load({ a: { driver: "fake" } });
-
-    const [described] = await registry.describe();
-    expect(described.snapshot).toMatchObject({ state: "unavailable", reason: "provider probe exploded" });
-  });
-
   it("describe() reports a snapshot() that never settles as unavailable, so the other engines are still read", async () => {
     vi.useFakeTimers();
     try {

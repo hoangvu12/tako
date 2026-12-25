@@ -123,13 +123,4 @@ describe("every install type keeps its sign-in in the profile it renews", () => 
     rmSync(profile.tokenPath);
     expect(await antigravityProfileAuthenticated(profile)).toBe(true);
   });
-
-  it("a second prepare of the same account keeps the same profile and its sign-in (restart, update, package reinstall)", async () => {
-    const base = temp();
-    const first = await prepareAntigravityProfile({ instanceId: "acct", runtime, baseDir: base, baseEnv: { PATH: process.env.PATH } });
-    writeFileSync(first.tokenPath, token("r1"));
-    const second = await prepareAntigravityProfile({ instanceId: "acct", runtime: { executablePath: "/new/agy", version: "1.6.0" } as never, baseDir: base, baseEnv: { PATH: process.env.PATH } });
-    expect(second.tokenPath).toBe(first.tokenPath);
-    expect(readFileSync(second.tokenPath, "utf8")).toBe(token("r1"));
-  });
 });

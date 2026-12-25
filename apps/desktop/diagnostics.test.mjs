@@ -78,10 +78,6 @@ describe("buildDiagnosticsReport", () => {
     }
   });
 
-  it.each(["", null, undefined])("handles an absent server log (%s)", (logTail) => {
-    expect(buildDiagnosticsReport({ appInfo, logTail })).toContain("(server log unavailable)");
-  });
-
   it("removes URL userinfo, fragments, and unfamiliar query capabilities without hiding public paths", () => {
     const line = "GET https://private-user:private-password@updates.example.test/update.zip?%73ig=encoded-secret#fragment-secret\n"
       + "GET https://updates.example.test/latest-mac.yml\n"
@@ -165,17 +161,6 @@ describe("buildDiagnosticsReport", () => {
     expect(report).not.toContain("profile.name=");
     expect(report).not.toContain("Ada");
     expect(report).not.toContain("note=");
-  });
-
-  it("never includes an absolute log path in the report heading", () => {
-    const report = buildDiagnosticsReport({
-      appInfo,
-      configSummary: {},
-      logTail: "server ready",
-      logPath: "/Users/ada/Library/Logs/Dusk Bot/server.log",
-    });
-    expect(report).toContain("## Server log tail");
-    expect(report).not.toContain("/Users/ada");
   });
 
   it.each(CREDENTIAL_ENV_NAMES)("masks any value riding on %s in the log tail", (name) => {

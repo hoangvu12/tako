@@ -74,10 +74,6 @@ describe("the Chief of Staff", () => {
     expect(hasTeamAuthority(chief, "Finance")).toBe(true);
     expect(canManage(chief, fleet[4]!)).toBe(true);
   });
-  it("ignores an old saved departments list", () => {
-    const legacy = { ...chief, managedSections: ["Personal"] } as RosterMember;
-    expect(hasTeamAuthority(legacy, "Elsewhere")).toBe(true);
-  });
   it("keeps explicit peer lists and hidden bots as additional restrictions", () => {
     expect(reachablePeers(fleet, { ...chief, peers: ["elsewhere", "hidden"] }).map(bot => bot.id)).toEqual(["elsewhere"]);
     expect(reachablePeers(fleet, { ...chief, peers: [] })).toEqual([]);

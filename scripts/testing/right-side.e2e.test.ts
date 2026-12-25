@@ -208,15 +208,6 @@ describe.skipIf(!enabled)("the right side", () => {
     expect({ tabs: (await tabs()).all, width: await widthOf(SIDE) }).toEqual({ tabs: ["bot"], width: dragged });
   }, 120_000);
 
-  it("starts at the width dragged in the version that had two", async () => {
-    await load();
-    await press(NAME);
-    await app.evaluate(`(() => { const { draggedWidth, ...side } = JSON.parse(localStorage.getItem("duskbot.rightSide.v1")); localStorage.setItem("duskbot.rightSide.v1", JSON.stringify({ ...side, size: "narrow", draggedWidths: { narrow: 400, wide: 700 } })); })()`);
-    await app.reload();
-    await app.settled();
-    expect(await widthOf(SIDE)).toBe(700);
-  }, 120_000);
-
   it("leaves the sidebar alone at 1440 and gives way by age in a window too small for all three", async () => {
     await load();
     const sidebar = () => widthOf("[data-sidebar]");

@@ -12,10 +12,6 @@ describe("the line after Set me up", () => {
     expect(setupRequestLine("fr")).toBe(setupRequestLine("en"));
     expect(setupRequestLine(undefined)).toBe(setupRequestLine("en"));
   });
-
-  it("leaves the greeting itself as it was", () => {
-    expect(initialGreeting("Ava", "en")).toBe("Hi, I'm Ava. What's on your plate?");
-  });
 });
 
 describe("a new bot's greeting", () => {

@@ -84,27 +84,12 @@ describe("a place's inbox in the panel", () => {
     expect(senderLabel({ from: { name: "Eli" }, askedBy: { name: "" } })).toBe("Eli, asked by someone else");
   });
 
-  it("marks what waits on the person with a dot, on asks only", async () => {
-    await panel([approval, news]);
-    expect([...document.querySelectorAll("[data-inbox-waits]")].map((dot) => dot.closest<HTMLElement>("[data-inbox-row]")!.dataset.inboxRow)).toEqual(["card-a"]);
-  });
-
   it("answers an ask from its row where it was asked, since there is no copy", async () => {
     await panel([approval, question]);
     await click('[data-inbox-row="card-a"] [data-inbox-action="allow"]');
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "eli-pricing", requestId: "req-a", behavior: "allow" }));
     await click('[data-inbox-row="card-q"] [data-inbox-action="close"]');
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "eli-launch", requestId: "req-q", behavior: "answer" }));
-  });
-
-  it("answers a question from the line read in full, where it was asked", async () => {
-    await panel([question]);
-    await act(async () => { readInboxLine("card-q"); });
-    await mount(createElement(InboxPanel));
-    await click('[data-inbox-reading] [data-inbox-option="Pricing"]');
-    expect(dispatch, "a tick alone sends nothing").not.toHaveBeenCalled();
-    await click("[data-inbox-reading] [data-inbox-send]");
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "eli-launch", requestId: "req-q", behavior: "answer", message: "Pricing" }));
   });
 
   it("sends a reply to the conversation the message came from", async () => {

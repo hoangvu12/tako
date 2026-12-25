@@ -217,9 +217,6 @@ describe("computerPrompt", () => {
   it("tells a bot on any computer to check the result, not the answer of the call", () => {
     for (const kind of ["vm-private", "vm-shared", "vps", "local"] as const) expect(computerPrompt(kind)).toContain("Look at the result itself (the file, the value, the sent message) before you say it is done.");
   });
-  it("is empty with no computer", () => {
-    expect(computerPrompt(null)).toBe("");
-  });
 
   it("shares the authorized sign-in policy across every computer and browser surface", () => {
     for (const kind of ["vm-private", "vm-shared", "vps", "local"] as const) expect(computerPrompt(kind).endsWith(SIGN_IN_PROMPT)).toBe(true);

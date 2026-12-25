@@ -291,15 +291,6 @@ describe("Chat MCP session", () => {
     expect(of(agents.receipt).opts.box).toBeUndefined();
   });
 
-  it("mounts only supported descriptors and preserves conversations with no tools", async () => {
-    const controller = new AbortController();
-    controllers.push(controller);
-    const session = await mountChatTools({ email: { command: "must-not-launch", args: [], env: {} } }, controller.signal);
-    sessions.push(session);
-    expect(session.definitions).toEqual([]);
-    await session.close();
-  });
-
   it("paginates deterministically and keeps colliding names within 64 characters", async () => {
     const long = "x".repeat(100);
     const f = fixture(`

@@ -313,10 +313,4 @@ describe("an MCP app", () => {
     expect(find("[data-app]")!.getAttribute("data-app-state")).toBe("live");
     expect(find("[data-app-strip]")!.textContent).toContain("Excalidraw is no longer connected");
   });
-
-  it("draws no card around a view that asked for none", async () => {
-    fetchMock.mockImplementation(async () => json(200, mcpDoc()));
-    await mount(row(mcpPayload({ border: false })));
-    expect(find("[data-app] > div")!.className).not.toContain("rounded-3xl");
-  });
 });

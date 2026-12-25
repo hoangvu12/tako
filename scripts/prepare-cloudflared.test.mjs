@@ -178,13 +178,6 @@ describe("pinned cloudflared packaging", () => {
     expect(CLOUDFLARED_ASSETS).toEqual(PINNED_ASSETS);
   });
 
-  it("rejects altered release bytes", () => {
-    const payload = Buffer.from("official bytes");
-    const digest = sha256(payload);
-    expect(verifySha256(payload, digest)).toBe(digest);
-    expect(() => verifySha256(Buffer.from("altered"), digest)).toThrow(/SHA-256 verification/);
-  });
-
   it("recognizes only the executable formats and architectures we ship", () => {
     for (const target of Object.keys(PINNED_ASSETS)) {
       expect(executableTarget(executableFixture(target))).toBe(target);

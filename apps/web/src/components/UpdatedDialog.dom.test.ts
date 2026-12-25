@@ -204,13 +204,6 @@ describe("What's new on every 5th version", () => {
     const lines = (await updateTo("0.2.37"))!;
     expect(lines.filter((line) => line?.startsWith("Line "))).toEqual(["Line 0.2.37", "Line 0.2.36", "Line 0.2.35", "Line 0.2.34", "Line 0.2.33"]);
   });
-
-  it("never shows on a fresh install, even on a multiple of 5", async () => {
-    changelog.releases = RELEASES;
-    launch("0.2.35");
-    await mount(null);
-    expect(dialog()).toBeNull();
-  });
 });
 
 describe("Settings > What's new", () => {

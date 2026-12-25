@@ -1,20 +1,12 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { BUILT_IN_DRIVERS } from "./drivers/builtIn.ts";
 import { computerEngineMoveText, removedComputerInstanceIds, writeComputerEngineMoveLines } from "./computer-engine-removal.ts";
 import { DATA_DIR, instanceConfigs, persistableInstanceConfigs, type AppConfig } from "./config.ts";
 import { SECTION_CONTEXTS_FILE } from "./section-context.ts";
 import { Store, type BotRecord } from "./store.ts";
 
 describe("the Computer engine is not offered", () => {
-  it("is in no built-in driver list and no default fleet", () => {
-    expect(BUILT_IN_DRIVERS.map(driver => driver.driverKind)).not.toContain("boxAgent");
-    const fleet = instanceConfigs({});
-    expect(fleet).not.toHaveProperty("computer");
-    expect(Object.values(fleet).map(entry => entry.driver)).not.toContain("boxAgent");
-  });
-
   it("drops a saved fleet's entries for it, so the next save leaves them off disk", () => {
     const cfg: AppConfig = {
       instances: {

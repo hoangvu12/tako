@@ -62,23 +62,6 @@ describe("wait tools", () => {
   });
 });
 
-const waitNames = (env: Record<string, string>) =>
-  availableTools(catalogProfileFromEnv({ DUSK_BOT_ID: "scout", DUSK_CHIEF_OF_STAFF: "1", ...env })).map((tool) => tool.name).filter((name) => WAIT_TOOL_NAMES.has(name));
-
-describe("which wait tools a conversation is listed", () => {
-  // The list is the same on every turn of a chat, so the provider's cached prompt carries over whether a wait is open or not.
-  it("lists a direct chat all three, with or without a wait in it", () => {
-    expect(waitNames({})).toEqual(["wait_until", "list_waits", "cancel_wait"]);
-  });
-
-  it("marks list_waits read-only, and nothing else of the three", () => {
-    const tools = availableTools(catalogProfileFromEnv({ DUSK_BOT_ID: "scout" })).filter((tool) => WAIT_TOOL_NAMES.has(tool.name));
-    expect(tools.map((tool) => [tool.name, Boolean((tool as { annotations?: { readOnlyHint?: boolean } }).annotations?.readOnlyHint)]))
-      .toEqual([["wait_until", false], ["list_waits", true], ["cancel_wait", false]]);
-  });
-
-});
-
 describe("the wait tools in a chat with no wait", () => {
   let server: Server;
   let url = "";

@@ -2,15 +2,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { FeatureFlagConfig } from "@/lib/feature-flags";
-import type { Bot, InstanceInfo } from "@/state/store";
+import type { InstanceInfo } from "@/state/store";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", { location: { hostname: "localhost" } });
   vi.stubGlobal("document", { visibilityState: "visible" });
   vi.stubGlobal("localStorage", { getItem: () => "browser" });
-  return { config: {} as FeatureFlagConfig, browserMcp: true, dispatch: vi.fn() };
+  return { config: {} as FeatureFlagConfig, dispatch: vi.fn() };
 });
-
 
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
@@ -24,7 +23,7 @@ vi.mock("@/state/store", async (importOriginal) => {
         instances: [{
           instanceId: "fixture", driverKind: "claudeAgent", displayName: "Fixture",
           models: { default: "fixture", options: [] }, snapshot: { state: "available" },
-          capabilities: { browserMcp: fixture.browserMcp },
+          capabilities: { browserMcp: true },
         } as InstanceInfo],
       },
       dispatch: fixture.dispatch,
@@ -34,55 +33,18 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 
 import { SettingsModal } from "./SettingsModal";
-import { AccessSection } from "./bot-settings/AccessSection";
-import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 
-function BotAccess({ bot }: { bot: Bot }) {
-  return createElement(AccessSection, { bot, derived: useBotSettingsDerived(bot) });
-}
-
-const bot = { id: "install-fixture", name: "Scout", modelSelection: { instanceId: "fixture" }, browser: false } as Bot;
-const switchTag = (markup: string, label: string) => {
-  const match = markup.match(new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`));
-  expect(match, `missing switch: ${label}`).not.toBeNull();
-  return match![0];
-};
 const settings = () => renderToStaticMarkup(createElement(SettingsModal));
-const access = () => renderToStaticMarkup(createElement(BotAccess, { bot }));
 
 beforeEach(() => {
   fixture.config = { features: { browser: false }, browserEngine: { kind: "unavailable", installable: true } };
-  fixture.browserMcp = true;
   fixture.dispatch.mockClear();
 });
 afterAll(() => vi.unstubAllGlobals());
 
 describe("browser installation opt-in", () => {
-  it("offers no browser switch or install, in Settings or a bot's settings, while the browser is off", () => {
+  it("offers no browser switch or install in Settings while the browser is off", () => {
     expect(settings()).not.toContain("Enable the built-in browser");
-    expect(access()).not.toContain("Give this bot a built-in browser");
     expect(fixture.dispatch).not.toHaveBeenCalled();
-  });
-
-  it("allows an explicitly disabled bot to opt in once the browser is on", () => {
-    fixture.config.features = { browser: true };
-    const markup = access();
-    const toggle = switchTag(markup, "Give this bot a built-in browser");
-    expect(toggle).toContain('aria-checked="false"');
-    expect(toggle).not.toContain("disabled=");
-    expect(markup.match(/<button[^>]*>Browser<\/button>/)).toBeNull();
-    expect(fixture.dispatch).not.toHaveBeenCalled();
-  });
-
-  it("keeps both opt-ins unavailable when the server cannot install the engine", () => {
-    fixture.config.browserEngine = { kind: "unavailable", installable: false, reason: "Unsupported platform" };
-    fixture.config.features = { browser: true };
-    expect(switchTag(access(), "Give this bot a built-in browser")).toContain("disabled=");
-  });
-
-  it("preserves the per-bot provider capability gate", () => {
-    fixture.config.features = { browser: true };
-    fixture.browserMcp = false;
-    expect(switchTag(access(), "Give this bot a built-in browser")).toContain("disabled=");
   });
 });

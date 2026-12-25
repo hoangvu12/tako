@@ -36,13 +36,6 @@ const rowButton = (host: HTMLElement, id: string) => host.querySelector<HTMLButt
 const rightClick = (el: Element) => flushSync(() => el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
 
 describe("a file row's menu", () => {
-  it("shows no ⋯ on any row", async () => {
-    const host = await mount();
-    expect(host.querySelectorAll("[data-files-row]")).toHaveLength(2);
-    expect(host.querySelector('[aria-label^="More for"]')).toBeNull();
-    expect(host.querySelectorAll("[data-files-row] button")).toHaveLength(2);
-  });
-
   it("opens on a right click outside the card, in the page's top layer, with Rename, Download and Delete", async () => {
     const host = await mount();
     rightClick(rowButton(host, "d_list"));

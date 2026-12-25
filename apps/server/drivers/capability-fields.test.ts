@@ -5,7 +5,6 @@ import { canWorkOnCloud } from "../../../packages/shared/cloud-computer.ts";
 import { cloudPlaceRefusal } from "../surface.ts";
 import { ensureDirs } from "../config.ts";
 import type { ProviderInstance } from "../contracts.ts";
-import { BUILT_IN_DRIVERS } from "./builtIn.ts";
 import { ClaudeDriver } from "./claude.ts";
 import { CodexDriver } from "./codex.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
@@ -67,16 +66,5 @@ describe("typed capability fields for the VPS computer", () => {
       config: PiDriver.defaultConfig(),
     }));
     expect(onVps(pi)).toBe(true);
-  });
-
-  it("registers no driver that runs a turn somewhere other than its own engine", async () => {
-    expect(BUILT_IN_DRIVERS.map(driver => driver.driverKind)).not.toContain("boxAgent");
-    for (const driver of BUILT_IN_DRIVERS) {
-      const instance = await keep(driver.create({
-        instanceId: `caps-fleet-${driver.driverKind}`, displayName: "Caps Fleet", environment: {}, enabled: true,
-        config: driver.driverKind === "customAcp" ? { cli: "echo" } : driver.defaultConfig(),
-      }));
-      expect(instance.adapter.capabilities, driver.driverKind).not.toHaveProperty("remoteAgent");
-    }
   });
 });

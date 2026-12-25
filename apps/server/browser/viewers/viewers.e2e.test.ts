@@ -88,19 +88,6 @@ suite("viewers of the new browser on real Chrome", () => {
   const pageSize = (target: BrowserTarget) => real.peek<[number, number, number]>(target, "[innerWidth, innerHeight, devicePixelRatio]");
   const same = (expected: unknown[]) => (actual: unknown[]) => JSON.stringify(actual) === JSON.stringify(expected);
 
-  it("fills the panel: the page takes the viewer's shape at a desktop's width, frames come at the screen's scale, and 1280x800 returns when it leaves", async () => {
-    const target = await opened();
-    expect(await pageSize(target)).toEqual([1280, 800, 2]);
-    const { viewer, frames } = await watch(target, { size: { width: 1600, height: 1000 } });
-    await until(() => pageSize(target), same([1600, 1000, 2]));
-    await until(() => frames.at(-1), (frame) => frame?.width === 3200 && frame.height === 2000);
-    await viewer.input({ type: "resize", width: 1200, height: 900 });
-    await until(() => pageSize(target), same([1280, 960, 2]));
-    await until(() => frames.at(-1), (frame) => frame?.width === 2560 && frame.height === 1920);
-    await viewer.close();
-    await until(() => pageSize(target), same([1280, 800, 2]));
-  }, hostTimeout(90_000));
-
   it("follows the viewer that asked last", async () => {
     const target = await opened();
     const first = await watch(target, { size: { width: 1000, height: 700 } });

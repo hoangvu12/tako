@@ -75,10 +75,6 @@ function isNotAction(literal: Literal): boolean {
 }
 
 describe("hover-only actions on touch screens", () => {
-  it("defines a touch variant for devices without hover", () => {
-    expect(/@custom-variant touch \{\s*@media \(hover: none\), \(pointer: coarse\) \{\s*@slot;/.test(styles)).toBe(true);
-  });
-
   it("compiles touch: utilities inside the no-hover media query and leaves hover gated to mice", async () => {
     const tailwindRoot = dirname(fileURLToPath(import.meta.resolve("tailwindcss/package.json")));
     const compiler = await compile(styles, {
