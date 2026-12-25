@@ -12,6 +12,19 @@ import { ROUTINE_NOTES_MAX } from "./routine-execution.ts";
 import { loadSchedule } from "./routine-schedules.ts";
 import { loadAsk } from "./routine-waits.ts";
 import type { Routine, RoutineGoalStatus, RoutinePackageStamp, RoutineRequestReceipt, RoutineRun, RoutineTarget } from "./routines.ts";
+import type { EventRunReceipt } from "./routine-event-receipts.ts";
+import type { RoutineOwnerNotice } from "./routine-recovery.ts";
+
+export interface RoutineFile {
+  version: 1;
+  frozenResultsCleared?: true;
+  routines: Routine[];
+  runs: RoutineRun[];
+  routineRequestReceipts?: RoutineRequestReceipt[];
+  webhookRunReceipts?: EventRunReceipt[];
+  startupLaunchId?: string;
+  ownerNotices?: RoutineOwnerNotice[];
+}
 
 const persistedSourceThreadId = z.string().trim().min(1).optional().catch(undefined);
 
