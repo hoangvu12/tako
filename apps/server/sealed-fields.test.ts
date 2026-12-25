@@ -26,6 +26,14 @@ describe("a value sealed for its purpose and target", () => {
     expect(await unsealFields({ site: "example.com", sealed }, options)).toMatchObject({ ok: false, status: 409 });
   });
 
+  it("opens once when two copies arrive together", async () => {
+    const sealer = createCardSealer();
+    const sealed = await sealValues({ password: PASSWORD }, sealer.publicKey(), "login.create", ["example.com", "alice"]);
+    const open = () => sealer.openValues(sealed, "login.create", ["example.com", "alice"], ["password"]);
+    const answers = await Promise.allSettled([open(), open()]);
+    expect(answers.map(({ status }) => status).toSorted()).toEqual(["fulfilled", "rejected"]);
+  });
+
   it("cannot be moved to another site, account, login, card or purpose", async () => {
     const sealer = createCardSealer();
     const key = sealer.publicKey();
