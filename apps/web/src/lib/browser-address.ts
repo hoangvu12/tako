@@ -24,6 +24,19 @@ function webUrl(text: string): string | null {
   }
 }
 
+// What Chrome's address bar keeps in code: ShouldUnescapeCodePoint in chromium's base/strings/escape.cc.
+const INVISIBLE_OR_MISLEADING = /[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u{2800}\u{1F50F}\u{1F510}\u{1F512}\u{1F513}]/gu;
+
+export function readableAddress(url: string): string {
+  return url.replace(/(?:%[89a-f][\da-f])+/gi, (coded) => {
+    try {
+      return decodeURIComponent(coded).replace(INVISIBLE_OR_MISLEADING, (character) => encodeURIComponent(character));
+    } catch {
+      return coded;
+    }
+  });
+}
+
 export function resolveAddressBarInput(input: string): string | null {
   const text = input.trim();
   if (!text) return null;
