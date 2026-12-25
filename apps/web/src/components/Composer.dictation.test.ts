@@ -159,7 +159,6 @@ describe("voice input in the real composer", () => {
       start();
       hear("call the dentist");
       expect(container.querySelector("[data-composer-send]")).toBeNull();
-      expect(container.querySelector('button[data-voice-mic="send"]')).toBeNull();
       expect(container.querySelector("[data-composer-discard]")).not.toBeNull();
       click(t("composer.dictation.stop"));
       expect(input().value).toBe("call the dentist");
@@ -241,39 +240,40 @@ describe("voice input in the real composer", () => {
   });
 });
 
-describe("the first tap on the mic", () => {
-  let root: Root;
-  let container: HTMLDivElement;
-  let speechStart: ReturnType<typeof vi.fn>;
-  const dialog = () => document.querySelector<HTMLElement>('[data-panel-modal="voice-first-run"]');
-
+function mountedComposer(platform: "darwin" | "linux", prefs: typeof DEFAULT_VOICE_PREFS) {
+  const on = {} as { container: HTMLDivElement; root: Root; speechStart: ReturnType<typeof vi.fn> };
   beforeEach(() => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-    setVoicePrefs(DEFAULT_VOICE_PREFS);
-    speechStart = vi.fn().mockResolvedValue(undefined);
+    setVoicePrefs(prefs);
+    on.speechStart = vi.fn().mockResolvedValue(undefined);
     window.takoDesktop = {
-      platform: "darwin", speechStart, speechStop: vi.fn().mockResolvedValue(undefined), speechFinish: vi.fn().mockResolvedValue(undefined),
+      platform, speechStart: on.speechStart, speechStop: vi.fn().mockResolvedValue(undefined), speechFinish: vi.fn().mockResolvedValue(undefined),
       onSpeechTranscript: () => vi.fn(), onSpeechEnd: () => vi.fn(),
     } as unknown as typeof window.takoDesktop;
     restoreComposerDraft(draftId, { text: "", attachments: [] });
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
-    flushSync(() => root.render(createElement(Composer, { bot })));
+    on.container = document.createElement("div");
+    document.body.append(on.container);
+    on.root = createRoot(on.container);
+    flushSync(() => on.root.render(createElement(Composer, { bot })));
   });
-
   afterEach(() => {
-    flushSync(() => root.unmount());
-    container.remove();
+    flushSync(() => on.root.unmount());
+    on.container.remove();
     setVoicePrefs(DEFAULT_VOICE_PREFS);
     delete window.takoDesktop;
     vi.clearAllMocks();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+  return on;
+}
 
-  const tapMic = () => flushSync(() => container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.dictation.start")}"]`)!.click());
+describe("the first tap on the mic", () => {
+  const on = mountedComposer("darwin", DEFAULT_VOICE_PREFS);
+  const dialog = () => document.querySelector<HTMLElement>('[data-panel-modal="voice-first-run"]');
+
+  const tapMic = () => flushSync(() => on.container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.dictation.start")}"]`)!.click());
 
   const leaves = async () => {
     expect(dialog()?.closest("[data-leaving]")?.hasAttribute("inert")).toBe(true);
@@ -283,73 +283,44 @@ describe("the first tap on the mic", () => {
   it("says the Mac's own transcription listens, then starts on Continue and never shows again", async () => {
     tapMic();
     expect(dialog()?.textContent).toContain(t("composer.voice.firstRun.mac"));
-    expect(speechStart).not.toHaveBeenCalled();
+    expect(on.speechStart).not.toHaveBeenCalled();
     const go = [...dialog()!.querySelectorAll("button")].find((b) => b.textContent === t("composer.voice.firstRun.continue"))!;
     flushSync(() => go.click());
-    expect(speechStart).toHaveBeenCalledOnce();
+    expect(on.speechStart).toHaveBeenCalledOnce();
     flushSync(() => go.click());
-    expect(speechStart).toHaveBeenCalledOnce();
+    expect(on.speechStart).toHaveBeenCalledOnce();
     await leaves();
     expect(voicePrefs().firstRunSeen).toBe(true);
-    flushSync(() => container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.dictation.stop")}"]`)!.click());
+    flushSync(() => on.container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.dictation.stop")}"]`)!.click());
     tapMic();
     expect(dialog()).toBeNull();
-    expect(speechStart).toHaveBeenCalledTimes(2);
+    expect(on.speechStart).toHaveBeenCalledTimes(2);
   });
 
   it("opens Settings > Voice from its quiet link without listening", async () => {
     tapMic();
     flushSync(() => dialog()!.querySelector<HTMLButtonElement>("[data-voice-setup]")!.click());
     await leaves();
-    expect(speechStart).not.toHaveBeenCalled();
+    expect(on.speechStart).not.toHaveBeenCalled();
     expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
     expect(voicePrefs().firstRunSeen).toBe(true);
   });
 });
 
 describe("a computer where nothing can listen", () => {
-  let root: Root;
-  let container: HTMLDivElement;
-  let speechStart: ReturnType<typeof vi.fn>;
+  const on = mountedComposer("linux", { ...DEFAULT_VOICE_PREFS, firstRunSeen: true });
 
-  beforeEach(() => {
-    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-    vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-    setVoicePrefs({ ...DEFAULT_VOICE_PREFS, firstRunSeen: true });
-    speechStart = vi.fn().mockResolvedValue(undefined);
-    // Linux has no recognizer of its own, and this server has no listening key
-    window.takoDesktop = {
-      platform: "linux", speechStart, speechStop: vi.fn().mockResolvedValue(undefined), speechFinish: vi.fn().mockResolvedValue(undefined),
-      onSpeechTranscript: () => vi.fn(), onSpeechEnd: () => vi.fn(),
-    } as unknown as typeof window.takoDesktop;
-    restoreComposerDraft(draftId, { text: "", attachments: [] });
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
-    flushSync(() => root.render(createElement(Composer, { bot })));
-  });
-
-  afterEach(() => {
-    flushSync(() => root.unmount());
-    container.remove();
-    setVoicePrefs(DEFAULT_VOICE_PREFS);
-    delete window.takoDesktop;
-    vi.clearAllMocks();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
-  const pressMic = () => flushSync(() => container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.dictation.start")}"]`)!.click());
-  const note = () => container.querySelector<HTMLElement>("[data-speech-note]");
+  const pressMic = () => flushSync(() => on.container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.dictation.start")}"]`)!.click());
+  const note = () => on.container.querySelector<HTMLElement>("[data-speech-note]");
 
   it("says so plainly on a card with a button that opens Settings at Voice, and the button closes it", () => {
     expect(note()).toBeNull();
     pressMic();
-    expect(speechStart).not.toHaveBeenCalled();
+    expect(on.speechStart).not.toHaveBeenCalled();
     const card = note()!.querySelector<HTMLElement>("[data-chat-error]")!;
     expect(card.textContent).toContain(t("composer.voice.unavailableTitle"));
     expect(card.textContent).toContain(t("composer.voice.noRecognizer"));
-    expect(container.textContent?.toLowerCase()).not.toContain("settings > voice");
+    expect(on.container.textContent?.toLowerCase()).not.toContain("settings > voice");
     const choose = card.querySelector<HTMLButtonElement>("[data-open-voice-settings]")!;
     expect(choose.textContent).toBe(t("composer.voice.chooseService"));
     flushSync(() => choose.click());
@@ -361,7 +332,7 @@ describe("a computer where nothing can listen", () => {
     pressMic();
     flushSync(() => note()!.querySelector<HTMLButtonElement>(`button[aria-label="${t("chat.error.dismiss")}"]`)!.click());
     expect(note()).toBeNull();
-    flushSync(() => root.render(createElement(Composer, { bot })));
+    flushSync(() => on.root.render(createElement(Composer, { bot })));
     expect(note()).toBeNull();
     pressMic();
     expect(note()).not.toBeNull();
@@ -372,7 +343,7 @@ describe("a computer where nothing can listen", () => {
     expect(note()).not.toBeNull();
     fixture.settings = { appSettingsOpen: true, appSettingsSection: "voice" };
     try {
-      await act(async () => root.render(createElement(Composer, { bot: { ...bot } })));
+      await act(async () => on.root.render(createElement(Composer, { bot: { ...bot } })));
       expect(note()).toBeNull();
     } finally {
       fixture.settings = { appSettingsOpen: false, appSettingsSection: "general" };

@@ -36,13 +36,11 @@ export function SelectionAskPill({ onAsk, enabled = true }: { onAsk: (text: stri
   const anchor = useRef<HTMLSpanElement>(null);
   const isShown = useRef(false);
   isShown.current = place !== null;
-  const ask = useRef(onAsk);
-  ask.current = onAsk;
   const mac = isMacPlatform();
   const quote = () => {
     const picked = quotableSelection(window.getSelection(), chatPane(anchor.current));
     if (!picked) return false;
-    ask.current(picked.text);
+    onAsk(picked.text);
     window.getSelection()?.removeAllRanges();
     setPlace(null);
     return true;

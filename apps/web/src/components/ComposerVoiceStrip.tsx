@@ -1,3 +1,4 @@
+import { motionReduced } from "@/lib/ghost-exit";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -8,11 +9,6 @@ const BAR = 2;
 const GAP = 2;
 const STEP = BAR + GAP;
 const SAMPLE_MS = 60;
-
-function motionReduced(): boolean {
-  if (typeof window === "undefined") return false;
-  return document.documentElement.dataset.reducedMotion === "true" || (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
-}
 
 export function VoiceWaveform({ levels, hasLevels, className }: { levels: LevelSource; hasLevels: boolean; className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);

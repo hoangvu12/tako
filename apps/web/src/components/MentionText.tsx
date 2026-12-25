@@ -1,19 +1,19 @@
 import { Fragment, useContext, type CSSProperties, type ReactNode } from "react";
-import { mentionClassName, mentionRanges, type MentionBot, type MentionPeer, type MentionPerson } from "@/lib/mentions";
+import { mentionClassName, mentionRanges, type MentionBot, type MentionPeer } from "@/lib/mentions";
 import { linkRanges } from "@/lib/link-ranges";
 import { WebLink } from "./ChatLinks";
 import { openBot } from "@/state/thread-navigation";
 import { StoreRefContext } from "@/state/store-ref-context";
 import { BotAvatar } from "./Avatar";
 
-export function MentionChip({ bot, opens = true }: { bot: MentionBot; opens?: boolean }) {
+export function MentionChip({ bot }: { bot: MentionBot }) {
   const store = useContext(StoreRefContext);
   const className = "mention-highlight bot-identity mention-chip";
   const body = <>
     <BotAvatar bot={bot} size={16} animated={false} label="" />
     <span className="mention-chip-at">@</span>{bot.name}
   </>;
-  if (!opens || !store || !bot.id) return <span className={className} data-bot-color={bot.color}>{body}</span>;
+  if (!store || !bot.id) return <span className={className} data-bot-color={bot.color}>{body}</span>;
   const open = () => {
     const found = store.state().bots.find((one) => one.id === bot.id);
     if (found) openBot(store.dispatch, found);
@@ -32,14 +32,14 @@ function MentionAt({ bot }: { bot: MentionBot }) {
   );
 }
 
-export function MentionText({ text, peers, person, links, hoverStart, command, chips = true }: {
-  text: string; peers: readonly MentionPeer[]; person?: MentionPerson; links?: "highlight" | "open";
+export function MentionText({ text, peers, links, hoverStart, command, chips = true }: {
+  text: string; peers: readonly MentionPeer[]; links?: "highlight" | "open";
   hoverStart?: number | null;
   command?: { end: number; color: string };
   chips?: boolean;
 }) {
   const addresses = links ? linkRanges(text) : [];
-  const mentions = mentionRanges(text, peers, person)
+  const mentions = mentionRanges(text, peers)
     .filter((range) => !addresses.some((link) => range.start < link.end && link.start < range.end));
   const ranges = [
     ...(command ? [{ start: 0, end: command.end, command: command.color }] : []),

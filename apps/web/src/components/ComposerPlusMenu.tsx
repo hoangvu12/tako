@@ -278,16 +278,14 @@ function ComposerMenu({ items, renderTrigger, triggerClass }: { items: SidebarMe
               type="button"
               role="menuitem"
               data-menu-key={item.key}
-              disabled={item.disabled}
               onClick={() => {
                 close(false);
                 item.onSelect();
               }}
-              className="flex h-8 w-full items-center gap-1.5 rounded-[10px] px-2 text-start text-[14px] leading-5 tracking-[0.01em] text-ink transition-colors hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:outline-none disabled:opacity-50"
+              className="flex h-8 w-full items-center gap-1.5 rounded-[10px] px-2 text-start text-[14px] leading-5 tracking-[0.01em] text-ink transition-colors hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:outline-none"
             >
-              <span className={cn("flex size-[18px] shrink-0 items-center justify-center [&_svg]:size-3.5 [&_svg]:stroke-[1.75]", item.active ? "text-accent" : "text-ink/[0.66]")} aria-hidden="true">{item.icon}</span>
+              <span className="flex size-[18px] shrink-0 items-center justify-center text-ink/[0.66] [&_svg]:size-3.5 [&_svg]:stroke-[1.75]" aria-hidden="true">{item.icon}</span>
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              {item.trailing}
             </button>
           ))}
         </div>

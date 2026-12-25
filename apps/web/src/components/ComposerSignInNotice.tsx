@@ -24,7 +24,7 @@ export function ComposerSignInNotice({ bot }: { bot: Bot }) {
   const device = useOtherDevice();
   const [connecting, setConnecting] = useState(false);
   const engine = signedOutWithoutBackup(bot, state.instances, state.config?.automaticRecovery);
-  const backup = !engine && bot.messages?.some((message) => message.role === "user") ? freeBackupAnswering(bot, state.instances) : undefined;
+  const backup = !engine && bot.messages.some((message) => message.role === "user") ? freeBackupAnswering(bot, state.instances) : undefined;
   if (backup) {
     return (
       <div className="w-full px-5" data-free-backup-notice="">

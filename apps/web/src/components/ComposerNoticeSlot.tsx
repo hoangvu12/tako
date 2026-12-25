@@ -13,7 +13,7 @@ export const NOTICE_MOTION = {
 
 const canAnimate = (node: Element) => typeof (node as HTMLElement).animate === "function";
 
-export function ComposerNoticeSlot({ children, className }: { children: ReactNode; className?: string }) {
+export function ComposerNoticeSlot({ children }: { children: ReactNode }) {
   const outer = useRef<HTMLDivElement | null>(null);
   const inner = useRef<HTMLDivElement | null>(null);
   const ghosts = useRef<HTMLDivElement | null>(null);
@@ -48,7 +48,6 @@ export function ComposerNoticeSlot({ children, className }: { children: ReactNod
         for (const node of record.removedNodes) {
           if (!(node instanceof HTMLElement) || !canAnimate(node)) continue;
           const top = record.target.offsetTop;
-          node.dataset.noticeLeaving = "";
           Object.assign(node.style, { position: "absolute", left: "0", right: "0", top: `${top}px`, pointerEvents: "none" });
           node.setAttribute("aria-hidden", "true");
           layer.appendChild(node);
@@ -59,13 +58,13 @@ export function ComposerNoticeSlot({ children, className }: { children: ReactNod
       follow();
     });
     observer.observe(rows, { childList: true, subtree: true });
-    const resized = typeof ResizeObserver === "function" ? new ResizeObserver(follow) : null;
-    resized?.observe(rows);
-    return () => { observer.disconnect(); resized?.disconnect(); };
+    const resized = new ResizeObserver(follow);
+    resized.observe(rows);
+    return () => { observer.disconnect(); resized.disconnect(); };
   }, []);
 
   return (
-    <div ref={outer} data-composer-notices="" className={`relative ${className ?? ""}`}>
+    <div ref={outer} data-composer-notices="" className="relative">
       <div ref={inner}>{children}</div>
       <div ref={ghosts} aria-hidden="true" className="pointer-events-none absolute inset-0" />
     </div>
