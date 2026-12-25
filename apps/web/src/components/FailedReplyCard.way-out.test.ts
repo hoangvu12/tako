@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { fixture, showFailedReply, unmount } from "@/testing/failed-reply-card";
+import { fixture, rerender, showFailedReply, unmount } from "@/testing/failed-reply-card";
+import { FailedReplyCard } from "@/components/FailedReplyCard";
+import { trailingRows } from "@/lib/failed-reply";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
@@ -135,13 +137,13 @@ describe("a notice that asks for an AI", () => {
 });
 
 it("offers to continue again when the same open chat hits a later limit", async () => {
-  fixture.fetched.mockImplementation((url) => String(url).endsWith("/api/limit-resets/continue") ? Promise.resolve(new Response("{}")) : new Promise(() => {}));
+  fetched.mockImplementation((url) => String(url).endsWith("/api/limit-resets/continue") ? Promise.resolve(new Response("{}")) : new Promise(() => {}));
   const limited = (resetsAt: number) => failed("You've hit your usage limit", { limitResetsAt: resetsAt });
   const buttons = await show(limited(Date.now() + 3_600_000));
   expect(labels(buttons)[0]).toMatch(/^Continue at /);
   await act(async () => { buttons[0]!.click(); });
   const now = () => labels([...document.querySelectorAll<HTMLButtonElement>("[data-chat-error] button:not([aria-label])")]);
   await vi.waitFor(async () => { await act(async () => {}); expect(now().join()).not.toContain("Continue at"); });
-  await act(async () => { root!.render(createElement(FailedReplyCard, { rows: trailingRows([ask, limited(Date.now() + 7_200_000)]), botId: "echo", threadId: "main" })); });
+  await rerender(createElement(FailedReplyCard, { rows: trailingRows([ask, limited(Date.now() + 7_200_000)]), botId: "echo", threadId: "main" }));
   expect(now().join()).toContain("Continue at");
 });
