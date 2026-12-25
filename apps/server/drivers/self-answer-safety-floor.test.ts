@@ -188,9 +188,9 @@ describe("Codex at Full access", () => {
 });
 
 describe("an ACP agent", () => {
-  const create = async (config: { fullAuto: boolean }, command: string, kind = "execute") => {
+  const create = async (config: { fullAuto: boolean }, command: string, kind = "execute", field = "command") => {
     process.env.FAKE_ACP_MODE = "permission";
-    process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify({ kind, rawInput: { command }, title: command });
+    process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify({ kind, rawInput: { [field]: command }, title: command });
     process.env.FAKE_ACP_PERMISSION_ANSWER = join(scratch, "answer.txt");
     instance = await GrokAgentDriver.create({
       instanceId: "acp-floor", displayName: "ACP floor fixture", environment: {}, enabled: true,
@@ -253,9 +253,9 @@ describe("an ACP agent", () => {
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
   });
 
-  it("asks again for a never-list command, however it was kept", async () => {
+  it.each(["command", "CommandLine"])("asks again for a never-list command named in %s, however it was kept", async (field) => {
     floorOn();
-    await create({ fullAuto: false }, WIPE);
+    await create({ fullAuto: false }, WIPE, "execute", field);
     const turnId = await askTwice("t-acp-floored");
     // the kept allow does not answer: the person gets the card again
     const again = await recorder!.until((event) => event.type === "request.opened" && event.turnId === turnId);
@@ -279,9 +279,9 @@ describe("an ACP agent", () => {
     expect(answer()).toBe("reject");
   });
 
-  it("does not let a legacy full-auto instance answer a never-list command by itself", async () => {
+  it.each(["command", "CommandLine"])("does not let a legacy full-auto instance answer a never-list command named in %s by itself", async (field) => {
     floorOn();
-    await create({ fullAuto: true }, WIPE);
+    await create({ fullAuto: true }, WIPE, "execute", field);
     // a direct adapter caller that names no approval level
     await instance!.adapter.sendTurn({ threadId: "t-acp-legacy", text: "go" });
     const request = await recorder!.until((event) => event.type === "request.opened");
