@@ -55,6 +55,38 @@ describe("the built-in voice's own process", () => {
     expect(voice({ modelDir: dir, entry, version: "0.2.25" }).neverCrashedOnThisVersion()).toBe(true);
   }, 30_000);
 
+  it("starts again after its process was closed from outside", async () => {
+    const entry = worker(`if (request.op === "warm") process.exit(1); process.send({ id: request.id, ok: true, value: "heard" });`);
+    const closed = voice({ modelDir: dir, entry, version: "0.2.24" });
+    await expect(closed.warm({ hear: true, speak: true })).rejects.toThrow("stopped before it answered");
+    await expect(closed.transcribe(new Float32Array(1))).resolves.toBe("heard");
+    expect(voice({ modelDir: dir, entry, version: "0.2.24" }).neverCrashedOnThisVersion()).toBe(true);
+  }, 30_000);
+
+  it("stops trying once its process ended twice in a row without an answer", async () => {
+    const entry = worker(`process.exit(1);`);
+    const ending = voice({ modelDir: dir, entry, version: "0.2.24" });
+    await expect(ending.warm({ hear: true, speak: true })).rejects.toThrow("stopped before it answered");
+    await expect(ending.warm({ hear: true, speak: true })).rejects.toThrow("cannot run on this computer");
+    expect(ending.neverCrashedOnThisVersion()).toBe(false);
+    expect(voice({ modelDir: dir, entry, version: "0.2.24" }).neverCrashedOnThisVersion()).toBe(false);
+  }, 30_000);
+
+  it("keeps starting again when it answered between two closings", async () => {
+    const entry = worker(`if (request.op === "warm") process.exit(1); process.send({ id: request.id, ok: true, value: "heard" });`);
+    const closed = voice({ modelDir: dir, entry });
+    for (let round = 0; round < 2; round += 1) {
+      await expect(closed.warm({ hear: true, speak: true })).rejects.toThrow("stopped before it answered");
+      await expect(closed.transcribe(new Float32Array(1))).resolves.toBe("heard");
+    }
+    expect(closed.neverCrashedOnThisVersion()).toBe(true);
+  }, 30_000);
+
+  it.skipIf(process.platform === "win32")("takes a trap in the runtime for a crash", async () => {
+    const trapped = voice({ modelDir: dir, entry: worker(`process.kill(process.pid, "SIGTRAP");`) });
+    await expect(trapped.warm({ hear: true, speak: true })).rejects.toThrow("cannot run on this computer");
+  }, 30_000);
+
   it("a stopped worker is not a crash", async () => {
     const entry = worker(`setTimeout(() => process.send({ id: request.id, ok: true }), 5_000);`);
     const slow = voice({ modelDir: dir, entry });

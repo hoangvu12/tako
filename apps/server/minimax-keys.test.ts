@@ -188,8 +188,8 @@ describe("a MiniMax key pasted in chat", () => {
   const said = (role: "user" | "bot", text: string) => ({ id: text, at: 0, role, kind: "text", text }) as Message;
   const bot = (id: string, name: string) => ({ id, name, threadId: `t-${id}`, modelSelection: { instanceId: "opencodeGo", model: "opencode/big-pickle" } }) as unknown as BotRecord;
 
-  async function chat(messages: Message[], body: Record<string, unknown>, providerRoutes: Awaited<ReturnType<typeof serve>>["providerRoutes"], switched: Array<[string, string]>, refuse: Set<string> = new Set()) {
-    const mia = bot("mia", "Mia"), leo = bot("leo", "Leo");
+  async function chat(messages: Message[], body: Record<string, unknown>, providerRoutes: Awaited<ReturnType<typeof serve>>["providerRoutes"], switched: Array<[string, string]>, refuse: Set<string> = new Set(), leoUses?: BotRecord["modelSelection"]) {
+    const mia = bot("mia", "Mia"), leo = { ...bot("leo", "Leo"), ...(leoUses ? { modelSelection: leoUses } : {}) };
     const route = createInternalAiKeyRoutes({
       caller: () => ({ bot: mia, threadId: "t-mia" }), requireActive: () => {}, path: () => messages, bots: () => [mia, leo],
       connect: providerRoutes.connect,
@@ -225,6 +225,9 @@ describe("a MiniMax key pasted in chat", () => {
     const again = await chat(messages, { provider: "minimax" }, providerRoutes, []);
     expect(again.body).toMatchObject({ instanceId: id });
     expect(Object.keys(saved)).toHaveLength(1);
+
+    const ownModel = await chat(messages, { provider: "minimax", useFor: ["Leo"] }, providerRoutes, [], new Set(), { instanceId: id, model: "MiniMax-M3" });
+    expect(ownModel.body).toMatchObject({ switched: [], text: expect.stringContaining("Leo already used it and stays on MiniMax-M3.") });
 
     vi.stubGlobal("fetch", minimax);
     seen.length = 0;
