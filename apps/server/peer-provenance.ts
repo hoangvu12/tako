@@ -26,7 +26,7 @@ type RequestLine = Pick<Message, "role" | "kind" | "text" | "peerAsk" | "relayed
 
 /** Only a person's own line, typed or spoken in a client, is the user's request. */
 export function workOrigin(line: RequestLine | undefined): WorkOrigin {
-  if (line?.role !== "user" || line.kind !== "text" || line.peerAsk || line.relayed || line.aside || line.via === "api") return OUTSIDE;
+  if (line?.role !== "user" || line.kind !== "text" || line.peerAsk || line.relayed || line.aside) return OUTSIDE;
   const request = quoteInNote(line.text ?? "", REQUEST_QUOTE_MAX);
   return request ? { kind: "user", request } : OUTSIDE;
 }
@@ -160,7 +160,7 @@ export function peerLineText(rawName: string, text: string, kind: "report" | "de
 }
 
 /** A person-role line as a bot reads it: the person's own typed line in a one-on-one chat as it is; every other one
- * (relayed, through the API, or one person of several in a shared chat) under its note, an information-only body
+ * (relayed, or one person of several in a shared chat) under its note, an information-only body
  * JSON-encoded so it cannot start a line of its own that reads as the person. */
 export function labelledLine(line: ProvenanceLine, text: string, labels: LineLabels): string {
   const note = lineNote(line, labels);

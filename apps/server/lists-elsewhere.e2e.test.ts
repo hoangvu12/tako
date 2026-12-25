@@ -40,7 +40,6 @@ afterAll(async () => { await linked?.close(); }, 60_000);
 
 it.each([
   { list: "usage", change: () => api(laptop, "PUT", "usage/caps", { kind: "bot", id: bot.id, usd: 5 }) },
-  { list: "bot-api", change: () => api(laptop, "POST", `bots/${bot.id}/bot-api`, { enabled: true }) },
   { list: "contacts", change: () => api(laptop, "POST", "vault/contacts", { name: "Ada", relation: "", emails: ["ada@example.com"], phones: [], addresses: [] }) },
   { list: "computer-permissions", change: async () => api(laptop, "PUT", `computer-use/${laptop.id}/bots/${bot.id}`, { may: "always" }, await signInAsPerson(laptop.url)) },
 ])("tells the pages of both devices when $list changed on one", async ({ list, change }) => {

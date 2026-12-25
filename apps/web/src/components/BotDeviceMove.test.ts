@@ -65,11 +65,11 @@ it("does not move when the person cancels, and passes on any other refusal", asy
 });
 
 it("puts what stops working before what is set up again on the new device, and counts commands instead of listing them", async () => {
-  server([409, { error: "x", confirm: "one", staysBehind: [{ kind: "webhook", names: ["Sales form"] }, { kind: "botApi", names: [] }, { kind: "command", names: ["make deploy", "make test"] }] }]);
+  server([409, { error: "x", confirm: "one", staysBehind: [{ kind: "webhook", names: ["Sales form"] }, { kind: "folder", names: ["/srv/kites"] }, { kind: "command", names: ["make deploy", "make test"] }] }]);
   const moving = moveBotToDevice(KESTREL, DESK, askConfirm);
   await settle();
   const shown = dialog()!.textContent!;
-  const order = ["Stops working", "Sales form", "Set up again on desktop-f", "API, with a new key", "Allowed commands2"].map((text) => shown.indexOf(text));
+  const order = ["Stops working", "Sales form", "Set up again on desktop-f", "/srv/kites", "Allowed commands2"].map((text) => shown.indexOf(text));
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(order).not.toContain(-1);
   expect(shown).not.toContain("make deploy");

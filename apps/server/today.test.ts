@@ -71,9 +71,9 @@ function seededDay() {
   w.tool(sweep.threadId, at(11, 3), "run_app_action", true, { turnId: "t3", input: JSON.stringify({ app: "hubspot", action: "create-contact", input: {} }) });
   w.digest(sweep.threadId, w.pepper.id, at(11, 5), "t3", "Posted the lead list to #sales.", true, peer.id);
 
-  const api = w.say(w.pepper.threadId, { role: "user", kind: "text", text: "Refresh the orders sheet", at: at(12), via: "api" });
+  const relayed = w.say(w.pepper.threadId, { role: "user", kind: "text", text: "Refresh the orders sheet", at: at(12), relayed: true });
   w.fail(w.pepper.threadId, at(12, 20), "no activity for 20 minutes: the turn was stopped", {}, "t4");
-  w.digest(w.pepper.threadId, w.pepper.id, at(12, 20, 5), "t4", "", false, api.id);
+  w.digest(w.pepper.threadId, w.pepper.id, at(12, 20, 5), "t4", "", false, relayed.id);
   w.fail(w.pepper.threadId, at(13), "turn interrupted: Tako restarted");
 
   const digestTask = w.store.createTask(w.pepper.id, "Inbox digest", false)!;
@@ -114,7 +114,7 @@ describe("today's report", () => {
     expect(lines.map(({ id: _id, ...line }) => line)).toEqual([
       { at: at(14, 0, 30), botId: w.pepper.id, threadId: w.digestTask.threadId, routineId: "r-digest", title: "Inbox digest", ok: true, startedBy: "manual", outcomes: { report: 1 } },
       { at: at(13), botId: w.pepper.id, threadId: w.pepper.threadId, title: "", ok: false, error: "turn interrupted: Tako restarted", outcomes: {} },
-      { at: at(12, 20, 5), botId: w.pepper.id, threadId: w.pepper.threadId, title: "", ok: false, error: "no activity for 20 minutes: the turn was stopped", outcomes: {}, startedBy: "api" },
+      { at: at(12, 20, 5), botId: w.pepper.id, threadId: w.pepper.threadId, title: "", ok: false, error: "no activity for 20 minutes: the turn was stopped", outcomes: {}, startedBy: "relay" },
       { at: at(11, 5), botId: w.pepper.id, threadId: w.sweep.threadId, title: "Posted the lead list to #sales.", ok: true, outcomes: { message: 1, lead: 1 }, startedBy: "bot" },
       { at: at(10, 2), botId: w.atlas.id, threadId: w.atlas.threadId, title: "Sent the refund reply to Sam. It went out at 10:01.", ok: true, outcomes: { emailSent: 1 }, startedBy: "person" },
       { at: at(9, 2, 30), botId: w.atlas.id, threadId: w.briefing.threadId, routineId: "r-brief", title: "Morning briefing", ok: true, startedBy: "schedule", outcomes: { emailRead: 2, draft: 1, report: 1 } },

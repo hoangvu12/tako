@@ -89,11 +89,10 @@ describe("whether a turn read outside content", () => {
 describe("what the person said themselves", () => {
   const said = (text: string, extra: object = {}) => ({ role: "user", kind: "text", text, ...extra });
 
-  it("keeps only the asking person's own typed lines, never a webhook, an API caller, a relay or another bot", () => {
+  it("keeps only the asking person's own typed lines, never a webhook, a relay or another bot", () => {
     const path = [
       said("Also make sure every new development on GitHub goes by my name"),
       said("posted by a webhook", { webhookPost: true }),
-      said("from the API", { via: "api" }),
       said("relayed from Slack", { relayed: true }),
       said("Scout asks this", { peerAsk: { botId: "b", name: "Scout" } }),
       { role: "bot", kind: "text", text: "On it" },

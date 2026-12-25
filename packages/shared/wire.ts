@@ -150,8 +150,7 @@ export interface WireTask extends InboxTask, TaskCompactionFields {
   botJobs?: WireOpenBotJob[];
   /** Detached routine execution, reachable through its visible results card. */ routineRunId?: string; /** The bot works here apart from the person's chats and no list shows it: what it ends with, and a card it waits on, lands in its starred chat (apps/server/background-threads.ts). Only the person makes a visible chat. */ background?: true;
   /** Work from outside (a webhook, an app's event) reached this conversation: what it starts or runs stays confined, for good. */ outside?: true;
-  /** An outside caller opened this thread through the bot's API, so only it may continue it; such a thread is outside too. */ botApi?: true;
-  /** This is a chat-app group's conversation with the bot: locked like the Bot API's, and outside too. */ chatGroup?: { app: import("./messengers.ts").MessengerPlatform; chatId: string };
+  /** This is a chat-app group's conversation with the bot: locked, and outside too. */ chatGroup?: { app: import("./messengers.ts").MessengerPlatform; chatId: string };
   openedBy?: TaskOpenedBy; parent?: RemoteOrEngineParent;
   /** The view of a subagent the bot's engine ran in `parent` (Claude's Task/Agent, Codex's spawn_agent): read-only, nobody
    * writes here, and its own words never reach the engine. `status`: running until the subagent reports back. */
@@ -589,9 +588,8 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * shown under the message. It is no row of the conversation: the model
    * never reads it as a bot turn. */
   quickReply?: string;
-  /** A user-role message that arrived through the server's HTTP API ("api"), a person's line from outside the app
-   * (LineVia), or a bot's line that went out to a chat app. */
-  via?: "api" | LineVia;
+  /** A person's line from outside the app (LineVia), or a bot's line that went out to a chat app. */
+  via?: LineVia;
   /** A bot's line that chat app didn't take: it stays here only. */
   notSent?: import("./messengers.ts").MessengerPlatform;
   /** The Live call a "call" line was spoken on (LiveCallState.callId). Set

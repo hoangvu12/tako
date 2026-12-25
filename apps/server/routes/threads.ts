@@ -601,7 +601,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       for (const msg of messages) {
         const sentBy = speakerOf(userName, msg);
         const who = msg.role === "user"
-          ? msg.via === "api" ? `${sentBy} (via the local API)` : sentBy
+          ? sentBy
           : (msg.from?.name ?? bot.name);
         if (saysText(msg) && msg.text) lines.push(`**${who}:**`, "", msg.text, "");
         else if (msg.kind === "activity" && msg.tool) lines.push(`> ${msg.tool.name}`, "");

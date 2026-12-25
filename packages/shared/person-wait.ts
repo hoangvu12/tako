@@ -25,7 +25,7 @@ type WaitRow = Pick<WireMessage, "id" | "at" | "kind" | "card" | "secret" | "sig
 /** A line the person wrote themselves in this conversation, not one answering the card `replyToId` names: what they write
  * moves the conversation on past the cards above it. */
 export const movesPastCards = (row: WaitRow, cardIds: ReadonlySet<string>): boolean => row.role === "user" && !row.peerAsk && !row.aside
-  && !row.webhookPost && !row.relayed && row.via !== "api" && !(row.replyToId && cardIds.has(row.replyToId));
+  && !row.webhookPost && !row.relayed && !(row.replyToId && cardIds.has(row.replyToId));
 
 /** A sign-in, password, connection or review the person wrote past stays answerable on its card but waits on nobody: the
  * conversation went on without it. A question or approval its turn still runs on keeps waiting. */

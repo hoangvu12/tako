@@ -80,9 +80,6 @@ describe("what a request needs", () => {
     expect(levelNeeded("POST", "/api/bots/b1/read")).toBe("view");
     for (const [method, path] of [["POST", "exports"], ["DELETE", "exports/e1"]]) expect(levelNeeded(method!, `/api/bots/b1/designs/dsg_1/${path}`)).toBe("view");
     expect(levelNeeded("DELETE", "/api/bots/b1/designs/dsg_1")).toBe("chat");
-    expect(levelNeeded("POST", "/api/bots/b1/bot-api")).toBe("edit");
-    expect(levelNeeded("POST", "/api/bots/b1/bot-api/new-key")).toBe("edit");
-    expect(levelNeeded("GET", "/api/bots/b1/bot-api")).toBe("view");
     expect(levelNeeded("POST", "/api/bots/b1/tasks/t1")).toBe("view");
     expect(levelNeeded("POST", "/api/bots/b1/tasks/delete")).toBe("chat");
     expect(levelNeeded("POST", "/api/bots/b1/tasks")).toBe("chat");

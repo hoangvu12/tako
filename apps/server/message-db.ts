@@ -593,7 +593,7 @@ export function successfulCallsMentioning(since: number, word: string): Array<{ 
   ).all(since, `%${word.replace(/[\\%_]/g, "\\$&")}%`) as Array<{ at: number; name: string; input: string | null }>;
 }
 
-/** Who sent each request: the fields that tell a person's line from another bot's, the API's or a relay's. */
+/** Who sent each request: the fields that tell a person's line from another bot's or a relay's. */
 export function requestSenders(keys: ReadonlyArray<{ threadId: string; id: string }>): Map<string, { role: string; peer: number; via: string | null; relayed: number }> {
   const out = new Map<string, { role: string; peer: number; via: string | null; relayed: number }>();
   for (let i = 0; i < keys.length; i += 400) {

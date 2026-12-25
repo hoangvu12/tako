@@ -74,7 +74,6 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
     const { rows, revision } = await read(`/api/bots/${bot}/history`);
     return { id: rows.find((row: { field: string }) => row.field === "soul").id, expectedRevision: revision };
   },
-  "bot.bot-api-new-key": async ({ bot }) => { await send("POST", `/api/bots/${bot}/bot-api`, JSON.stringify({ enabled: true })); return {}; },
   "memory.search": { query: "tea" },
   "memory.add": { type: "world", fact: "The Tea room opens at four.", meta: { kind: "place", name: "Tea room" } },
   "memory.notes": { path: "MEMORY.md", text: "Tea is at four." },

@@ -14,7 +14,7 @@ const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
   "the rail of Clouds and its ＋": ["rail."],
   "a place's color, in Settings": ["placeLook."],
   "the bot panel": [
-    "botPanel.", "botApi.", "botSettings.simple.", "botAccess.tools.", "botAccess.browser.",
+    "botPanel.", "botSettings.simple.", "botAccess.tools.", "botAccess.browser.",
   ],
   "the Screen panel and where a bot works": [
     "place.", "computer.simple.", "computer.phase.", "computer.problem.",
