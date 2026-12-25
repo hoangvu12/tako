@@ -92,7 +92,7 @@ const KEY_SUFFIX_ASSIGNMENT = /([_-]key)s?(=)(?<=\b[A-Za-z][A-Za-z0-9_-]*[_-]key
 const SECRET_FLAG = /(--(?:token|password|passwd|api-key|apikey|secret|access-key|auth-token)(?:=|\s+))(["']?)(?!-)([A-Za-z0-9._~+/=-]+)\2/gi;
 /** `scheme://user:secret@host`, the password in a URL's userinfo. */
 const URL_USERINFO = /(:\/\/(?<=\b[a-z][a-z0-9+.-]*:\/\/)[^\s/:@'"]+:)([^\s/@'"«»]+)(@)/gi;
-const PAIRING_OR_SIGN_IN_LINK = /\b(?:tako:\/\/pair\?|https?:\/\/[^\s'"<>#]+\/pair#)[^\s'"<>]*/gi;
+const PAIRING_OR_SIGN_IN_LINK = /\b(?:tako:\/\/pair\?|https?:\/\/(?<!\bhttps?:\/\/[^\s'"<>#]*?https?:\/\/)[^\s'"<>#]+\/pair#)[^\s'"<>]*/gi;
 const LINK_GRANT_OR_CODE = /([?&#](?:m|c|code)=)([^&#«]{4,})/gi;
 
 // A saved website password has no shape: it is known by value. The server

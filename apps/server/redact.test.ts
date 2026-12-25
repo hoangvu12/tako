@@ -404,6 +404,15 @@ describe("tako's own credentials in text", () => {
     expect(redactSecretsInText("https://mini.example/pair#code=%41BCD%2DEFGH+JKLM&name=Mini")).toBe("https://mini.example/pair#code=«redacted 18 chars»&name=Mini");
     expect(redactSecretsInText("https://docs.example/repair?code=ABCD-EFGH-JKLM")).toBe("https://docs.example/repair?code=ABCD-EFGH-JKLM");
   });
+
+  it("masks a sign-in link after a very long run of links without holding up the app", () => {
+    const links = "https://a/".repeat(25_000);
+    const started = performance.now();
+    const out = redactSecretsInText(`${links} ${links}mini.example/pair#code=ABCD-EFGH-JKLM`);
+    const took = performance.now() - started;
+    expect(out === `${links} ${links}mini.example/pair#code=«redacted 14 chars»`).toBe(true);
+    expect(took).toBeLessThan(1_000);
+  });
 });
 
 describe("holdsCredential", () => {
