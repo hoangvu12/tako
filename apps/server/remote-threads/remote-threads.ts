@@ -389,6 +389,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   });
 
   const handingBack = new Map<string, Promise<void>>();
+  const bringingFiles = new Set<Saved["started"][number]>();
   link.handle(reportRemoteThread, async (input, caller) => {
     const record = saved.started.find((started) => started.threadId === input.threadId && started.deviceId === caller.id && started.parent.threadId === input.parentThreadId);
     if (!record) throw new DeviceLinkError(404, "No thread was started from here with that id.");
@@ -404,7 +405,8 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     else deps.returned(record.threadId);
     if (!parent || (!store.taskByThread(parent.id, record.parent.threadId) && parent.threadId !== record.parent.threadId)) return { delivered: true };
     deps.workers.lines.ended(record.parent.threadId, record.threadId, { ok: input.ok, stopped: input.stopped === true });
-    await deps.files.bring(caller.id, input.files);
+    bringingFiles.add(record);
+    try { await deps.files.bring(caller.id, input.files); } finally { bringingFiles.delete(record); }
     const where = `#${record.title} on ${deviceName(record.deviceId)}`;
     const text = `${input.ok ? `${where} finished` : `${where} failed`} [thread id: ${record.threadId}]:\n\n${clippedReport(input.result)}`;
     const report = `${record.threadId}:${input.messageId ?? newId()}`;
@@ -419,12 +421,12 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       accepted: () => {
         record.handedBack = input.messageId;
         save();
-        handingBack.delete(report);
         resolve();
       },
     }));
     handingBack.set(report, handing);
     await handing;
+    handingBack.delete(report);
     return { delivered: true };
   });
 
@@ -614,7 +616,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     store.patchBot(from.id, { tasks: (from.tasks ?? []).filter((task) => !threadIds.includes(task.threadId)) });
   }
 
-  const waitsElsewhere = (threadId: string) => saved.started.some((record) => record.parent.threadId === threadId && ["running", "queued", "waiting-on-you"].includes(record.state));
+  const waitsElsewhere = (threadId: string) => saved.started.some((record) => record.parent.threadId === threadId && (bringingFiles.has(record) || ["running", "queued", "waiting-on-you"].includes(record.state)));
   const hosts = (botId: string) => asBots.has(botId);
   const hostedBots = () => [...asBots.values()];
   const hostedDepth = (threadId: string) => saved.hosted.find((record) => record.threadId === threadId)?.depth;
