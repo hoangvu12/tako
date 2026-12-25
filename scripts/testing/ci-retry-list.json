@@ -224,6 +224,14 @@
       "reason": "Its late-refused turn did not run within 60 s in release run 51658864774 (Dec 24); green on the rerun and 36 of 36 alone (runs 51661181738, 51661185286, 51661188823); cause not known.",
       "since": "2026-12-24",
       "expires": "2027-01-07"
+    },
+    {
+      "file": "scripts/testing/first-start.test.ts",
+      "test": "a second start > finds the folder the first one made",
+      "owner": "hoangvu12",
+      "reason": "'expected false to be true' in run 51757184467 (Dec 25), green when that run repeated it on the same commit; the test expects a folder in the temp directory that only an earlier run of itself makes.",
+      "since": "2026-12-25",
+      "expires": "2027-01-08"
     }
   ]
 }
