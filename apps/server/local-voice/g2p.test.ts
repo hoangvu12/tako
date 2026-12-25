@@ -34,6 +34,11 @@ describe("createG2p", () => {
     expect(g2p("read")).toBe("ɹˈid");
   });
 
+  it("says the app's own name as TAH-koh, also when something is Tako's", () => {
+    expect(g2p("Tako")).toBe("tˈɑkO");
+    expect(g2p("Tako's calendar")).toBe("tˈɑkOz kˈæləndəɹ");
+  });
+
   it("builds plurals, past tenses and -ing forms from a known stem", () => {
     expect(g2p("checks")).toBe("ʧˈɛks");
     expect(g2p("boxes")).toBe("bˈɑksᵻz");
@@ -92,5 +97,35 @@ describe("wordsForNumbers", () => {
     expect(wordsForNumbers("the 3rd")).toBe("the third");
     expect(wordsForNumbers("3.14")).toBe("three point one four");
     expect(wordsForNumbers("1,200 people")).toBe("one thousand two hundred people");
+  });
+
+  it("reads a long id digit by digit, whole", () => {
+    expect(wordsForNumbers("1234567890123456")).toBe("one two three four five six seven eight nine zero one two three four five six");
+  });
+
+  it("reads every digit of a long number with cents, decimals, a percent sign or an ending", () => {
+    const long = "one two three four five six seven eight nine zero one two three four five";
+    expect(wordsForNumbers("$1234567890123456.50")).toBe(`${long} six dollars and fifty cents`);
+    expect(wordsForNumbers("1234567890123456.5")).toBe(`${long} six point five`);
+    expect(wordsForNumbers("1234567890123456.5%")).toBe(`${long} six point five percent`);
+    expect(wordsForNumbers("the 1234567890123456th")).toBe(`the ${long} sixth`);
+  });
+
+  it("says a money amount's scale before its currency", () => {
+    expect(wordsForNumbers("$2.5 million")).toBe("two point five million dollars");
+    expect(wordsForNumbers("€40bn")).toBe("forty billion euros");
+    expect(wordsForNumbers("$5 more")).toBe("five dollars more");
+  });
+
+  it("keeps the comma after a number and between listed numbers", () => {
+    expect(wordsForNumbers("the 1,000th order")).toBe("the one thousandth order");
+    expect(wordsForNumbers("pick 1,2,3")).toBe("pick one,two,three");
+    expect(wordsForNumbers("For $12, or 30, we can")).toBe("For twelve dollars, or thirty, we can");
+  });
+
+  it("says minus for a negative number, never for a range or a date", () => {
+    expect(wordsForNumbers("it is -5 outside")).toBe("it is minus five outside");
+    expect(wordsForNumbers("a -$20 balance")).toBe("a minus twenty dollars balance");
+    expect(wordsForNumbers("5-10 days")).toBe("five-ten days");
   });
 });

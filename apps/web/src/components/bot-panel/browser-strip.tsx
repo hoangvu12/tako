@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ArrowLeft, ArrowRight, Globe, Keyboard, Loader2, Lock, Maximize, Plus, RotateCw, X } from "../../icons";
 
+import { readableAddress } from "@/lib/browser-address";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { blankPage, pageTitle, siteOf, tabLetter } from "@/lib/local-browser";
@@ -157,7 +158,7 @@ export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, 
 /** An address as it reads at rest: no scheme, no lone trailing slash. */
 export function addressText(url: string): string {
   if (blankPage(url)) return "";
-  return url.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
+  return readableAddress(url).replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 }
 
 /** Back, forward, reload and the address of the shown tab; Enter goes to what was typed. */
@@ -167,6 +168,7 @@ export const BrowserToolbar = forwardRef<HTMLInputElement, {
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState(false);
   const secure = nav.url.startsWith("https://");
+  const text = editing ? draft : addressText(nav.url);
   return (
     <form data-local-browser-toolbar="" className="flex h-10 shrink-0 items-center gap-0.5 p-1" onSubmit={(event) => {
       event.preventDefault();
@@ -181,10 +183,11 @@ export const BrowserToolbar = forwardRef<HTMLInputElement, {
       <label className="ms-0.5 flex h-8 min-w-0 flex-1 cursor-text items-center gap-1.5 rounded-[10px] bg-composer px-2.5">
         {secure && !editing && <Lock size={12} aria-hidden="true" className="shrink-0 text-ink/40" />}
         <input ref={ref} data-local-browser-address="" aria-label={t("browser.panel.address")} readOnly={!ready} spellCheck={false} autoComplete="off"
-          value={editing ? draft : addressText(nav.url)}
+          dir={text ? "ltr" : undefined}
+          value={text}
           placeholder={t("browser.panel.searchAddress")}
           onChange={(event) => setDraft(event.target.value)}
-          onFocus={(event) => { setDraft(blankPage(nav.url) ? "" : nav.url); setEditing(true); const field = event.target; queueMicrotask(() => field.select()); }}
+          onFocus={(event) => { setDraft(blankPage(nav.url) ? "" : readableAddress(nav.url)); setEditing(true); const field = event.target; queueMicrotask(() => field.select()); }}
           onBlur={() => setEditing(false)}
           onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); } }}
           className="h-full min-w-0 flex-1 text-ellipsis bg-transparent text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink/40" />
@@ -200,8 +203,8 @@ export const BotLine = ({ bot, children }: { bot: Bot; children: ReactNode }) =>
   </span>
 );
 
-export function BrowserHeader({ bot, words, closing, failed, ready = true, onExpand, onClose, onKeyboard }: {
-  bot: Bot; words: string; closing: boolean; failed: boolean; ready?: boolean;
+export function BrowserHeader({ bot, words, closing, ready = true, onExpand, onClose, onKeyboard }: {
+  bot: Bot; words: string; closing: boolean; ready?: boolean;
   onExpand: () => void; onClose?: () => void; onKeyboard?: () => void;
 }) {
   return (
@@ -217,7 +220,6 @@ export function BrowserHeader({ bot, words, closing, failed, ready = true, onExp
         <Maximize size={16} aria-hidden="true" />
       </button>
       {onClose && <CloseBrowser bot={bot} closing={closing} onClose={onClose} />}
-      {failed && <p role="alert" className="sr-only">{t("localBrowser.closeFailed")}</p>}
     </div>
   );
 }

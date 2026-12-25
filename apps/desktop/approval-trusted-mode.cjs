@@ -8,7 +8,7 @@ function plainObject(value) {
   return value && typeof value === "object" && !Array.isArray(value);
 }
 
-function trustedApprovalModeRequest(requestId, botId, mode, acknowledgeLocalAuto = false, threadId, modelSelection, updateBotDefault, threadOnly = false, allThreads = false, refreshPermissions = false) {
+function trustedApprovalModeRequest(requestId, botId, mode, threadId, modelSelection, updateBotDefault, threadOnly = false, allThreads = false, refreshPermissions = false) {
   if (typeof requestId !== "string" || !REQUEST_ID.test(requestId)) {
     throw new Error("invalid trusted approval-mode request id");
   }
@@ -22,9 +22,6 @@ function trustedApprovalModeRequest(requestId, botId, mode, acknowledgeLocalAuto
   }
   if (typeof threadOnly !== "boolean" || (threadOnly && (threadId === undefined || modelSelection !== undefined || updateBotDefault !== undefined))) {
     throw new Error("invalid thread-only approval selection");
-  }
-  if (typeof acknowledgeLocalAuto !== "boolean") {
-    throw new Error("invalid local Auto acknowledgement");
   }
   if (modelSelection !== undefined && (mode !== "ask" || !plainObject(modelSelection) ||
     typeof modelSelection.instanceId !== "string" || typeof modelSelection.model !== "string" ||
@@ -44,7 +41,6 @@ function trustedApprovalModeRequest(requestId, botId, mode, acknowledgeLocalAuto
     requestId,
     botId,
     mode,
-    ...(acknowledgeLocalAuto ? { acknowledgeLocalAuto: true } : {}),
     ...(threadId !== undefined ? { threadId } : {}),
     ...(threadOnly ? { threadOnly: true } : {}),
     ...(allThreads ? { allThreads: true } : {}),
@@ -122,11 +118,11 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
     throw new Error("invalid trusted approval-mode request timeout");
   }
   const pending = new Map();
+  const possibleGrants = new Set();
   const usedRequestIds = new Set();
-  const latestRequestByBot = new Map();
 
-  function nextMessage(botId, mode, acknowledgeLocalAuto = false, threadId, modelSelection, updateBotDefault, threadOnly = false, allThreads = false, refreshPermissions = false) {
-    const message = trustedApprovalModeRequest(randomId(), botId, mode, acknowledgeLocalAuto, threadId, modelSelection, updateBotDefault, threadOnly, allThreads, refreshPermissions);
+  function nextMessage(botId, mode, threadId, modelSelection, updateBotDefault, threadOnly = false, allThreads = false, refreshPermissions = false) {
+    const message = trustedApprovalModeRequest(randomId(), botId, mode, threadId, modelSelection, updateBotDefault, threadOnly, allThreads, refreshPermissions);
     if (usedRequestIds.has(message.requestId)) {
       throw new Error("Trusted approval-mode request id was reused");
     }
@@ -134,13 +130,32 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
     return message;
   }
 
+  const changedThread = (request) => request.threadOnly ? request.threadId : request.modelThreadId;
+
+  const overlaps = (older, newer) => older.allThreads || newer.allThreads || changedThread(older) === changedThread(newer);
+
+  function recordNewer(newer) {
+    for (const older of [...pending.values(), ...possibleGrants]) {
+      if (older === newer || older.proc !== newer.proc || older.botId !== newer.botId) continue;
+      if (overlaps(older, newer)) older.newer.push(newer);
+    }
+  }
+
   function settle(requestId, action) {
     const request = pending.get(requestId);
-    if (!request) return false;
+    if (!request) return;
     pending.delete(requestId);
     clearTimeout(request.timer);
+    request.settled = true;
     action(request);
-    return true;
+    for (const older of possibleGrants) revokePossibleGrantThenReject(older);
+  }
+
+  function succeed(requestId, bot) {
+    settle(requestId, (request) => {
+      request.appliedBot = bot;
+      request.resolve(bot);
+    });
   }
 
   function request(proc, botId, mode, options = {}) {
@@ -149,7 +164,7 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
     }
     let message;
     try {
-      message = nextMessage(botId, mode, options.acknowledgeLocalAuto ?? false, options.threadId, options.modelSelection, options.updateBotDefault, options.threadOnly ?? false, options.allThreads ?? false, options.refreshPermissions ?? false);
+      message = nextMessage(botId, mode, options.threadId, options.modelSelection, options.updateBotDefault, options.threadOnly ?? false, options.allThreads ?? false, options.refreshPermissions ?? false);
     } catch (error) {
       return Promise.reject(error);
     }
@@ -165,7 +180,7 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
         );
       }, timeoutMs);
       timer.unref?.();
-      pending.set(message.requestId, {
+      const waiting = {
         proc,
         botId: message.botId,
         mode: message.mode,
@@ -177,14 +192,17 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
         reject,
         timer,
         posted: false,
+        settled: false,
+        appliedBot: null,
+        newer: [],
         phase: "setting",
         resultBot: null,
-      });
+      };
+      pending.set(message.requestId, waiting);
       try {
         proc.postMessage(message);
-        const waiting = pending.get(message.requestId);
-        if (waiting) waiting.posted = true;
-        latestRequestByBot.set(message.botId, message.requestId);
+        waiting.posted = true;
+        recordNewer(waiting);
       } catch (error) {
         settle(message.requestId, ({ reject: rejectPending }) => {
           rejectPending(error instanceof Error ? error : new Error(String(error)));
@@ -193,23 +211,41 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
     });
   }
 
-  /** A Full/Custom request may be durable though its reply was lost: revoke it in order on the same port before failing. */
+  function scopesToRevoke({ mode, threadId, threadOnly, allThreads, newer }) {
+    const applied = newer.filter((choice) => choice.appliedBot);
+    if (!allThreads) return applied.length ? [] : [threadOnly ? { threadId, threadOnly } : {}];
+    if (!applied.length) return [{ allThreads }];
+    if (applied.some((choice) => choice.allThreads)) return [];
+    const chosenSince = new Set(applied.map(changedThread));
+    const threads = (applied.at(-1).appliedBot.tasks ?? []).filter((task) => task.approvalMode === mode && !chosenSince.has(task.threadId));
+    return [...(chosenSince.has(undefined) ? [] : [{}]), ...threads.map((task) => ({ threadId: task.threadId, threadOnly: true }))];
+  }
+
+  const awaitsNewerChoice = (failed) => failed.newer.some((choice) => !choice.settled);
+
+  function revokePossibleGrantThenReject(failed) {
+    if (awaitsNewerChoice(failed)) return;
+    possibleGrants.delete(failed);
+    const { error } = failed;
+    Promise.all(scopesToRevoke(failed).map((scope) => request(failed.proc, failed.botId, "ask", scope))).then(
+      () => failed.reject(error),
+      (recoveryError) => failed.reject(new Error(
+        `${error instanceof Error ? error.message : String(error)}; the pending ${failed.mode} selection could not be cleared: ${
+          recoveryError instanceof Error ? recoveryError.message : String(recoveryError)
+        }`,
+      )),
+    );
+  }
+
   function failAmbiguously(requestId, error) {
     settle(requestId, (waiting) => {
       const elevated = waiting.mode === "full" || waiting.mode === "custom";
-      const isLatest = latestRequestByBot.get(waiting.botId) === requestId;
-      if (!waiting.posted || !elevated || !isLatest) {
+      if (!waiting.posted || !elevated) {
         waiting.reject(error);
         return;
       }
-      request(waiting.proc, waiting.botId, "ask", waiting.allThreads ? { allThreads: true } : waiting.threadOnly ? { threadId: waiting.threadId, threadOnly: true } : {}).then(
-        () => waiting.reject(error),
-        (recoveryError) => waiting.reject(new Error(
-          `${error instanceof Error ? error.message : String(error)}; the pending ${waiting.mode} selection could not be cleared: ${
-            recoveryError instanceof Error ? recoveryError.message : String(recoveryError)
-          }`,
-        )),
-      );
+      waiting.error = error;
+      possibleGrants.add(waiting);
     });
   }
 
@@ -233,7 +269,7 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
         : taskMode === waiting.mode;
       if (message.ok !== true || message.bot?.id !== waiting.botId || !matches) {
         failAmbiguously(message.requestId, new Error("The thread approval change was not committed"));
-      } else settle(message.requestId, ({ resolve }) => resolve(message.bot));
+      } else succeed(message.requestId, message.bot);
       return true;
     }
 
@@ -285,7 +321,7 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
           failAmbiguously(requestId, error instanceof Error ? error : new Error(String(error)));
           return true;
         }
-        if (!waiting.threadOnly && !waiting.allThreads) settle(requestId, ({ resolve, resultBot }) => resolve(resultBot));
+        if (!waiting.threadOnly && !waiting.allThreads) succeed(requestId, waiting.resultBot);
         return true;
       }
       try {
@@ -348,12 +384,17 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
       }
       return true;
     }
-    settle(result.requestId, ({ resolve }) => resolve(result.bot));
+    succeed(result.requestId, result.bot);
     return true;
   }
 
   function rejectProcess(proc, reason = "The embedded bot server stopped") {
     const error = reason instanceof Error ? reason : new Error(String(reason));
+    for (const failed of possibleGrants) {
+      if (failed.proc !== proc) continue;
+      possibleGrants.delete(failed);
+      failed.reject(error);
+    }
     for (const [requestId, request] of pending) {
       if (request.proc !== proc) continue;
       settle(requestId, ({ reject }) => reject(error));

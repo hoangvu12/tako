@@ -241,8 +241,8 @@ name exactly as typed, so lowercase is fine.
 | Subtitle (30) | Text your team of AI bots (25) |
 | Primary / secondary category | Productivity / Utilities |
 | Keywords (100) | `ai,agents,assistant,automation,remote,tasks,routines,approvals,chat,team,productivity,companion` (95) |
-| Support URL | https://dusk.bot/support |
-| Marketing URL | https://dusk.bot |
+| Support URL | https://github.com/hoangvu12/tako/issues |
+| Marketing URL | https://github.com/hoangvu12/tako |
 | Privacy Policy URL | https://dusk.bot/privacy (live; covers the phone app, push, AI providers) |
 | Copyright | 2026 [your legal name, as on the developer account] |
 | Promotional text (170) | Your AI bots keep working on your computer while you are out. Text them, approve what matters, and get a ping when the work is done. (132) |

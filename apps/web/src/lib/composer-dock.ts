@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { rideFrom, type SpringTiming } from "@/lib/motion-speed";
 import { savedHere } from "@/lib/saved";
 
 /** Must equal Tailwind `gap-3` on the transcript stack. */
@@ -29,6 +30,34 @@ export const DOCK_VAR = "--composer-dock";
 export const DOCK_PAD_ATTR = "data-dock-pad";
 
 const docks = new WeakMap<HTMLElement, () => void>();
+const riders = new Map<HTMLElement, { height: number; timing: SpringTiming }>();
+
+export function registerDockRider(part: HTMLElement, heightBefore: number, timing: SpringTiming): () => void {
+  riders.set(part, { height: heightBefore, timing });
+  return () => { riders.delete(part); };
+}
+
+function rideTranscript(view: HTMLElement, movedPx: number, timing: SpringTiming): void {
+  const rows = view.querySelector<HTMLElement>(`[${DOCK_PAD_ATTR}]`), clip = rows?.parentElement;
+  const ride = rows && rideFrom(rows, "y", movedPx, timing);
+  if (!ride || !clip) return;
+  clip.style.overflowY = "clip";
+  ride.addEventListener("finish", () => {
+    if (rows.getAnimations().length === 0) clip.style.overflowY = "";
+  });
+}
+
+function rideWith(dock: HTMLElement, view: HTMLElement, movedPx: number): void {
+  for (const [part, rider] of riders) {
+    const grew = part.offsetHeight - rider.height;
+    if (!grew || !dock.contains(part)) continue;
+    rider.height += grew;
+    for (let at: HTMLElement | null = part; at && at !== dock; at = at.parentElement) {
+      for (let above = at.previousElementSibling; above; above = above.previousElementSibling) rideFrom(above, "y", grew, rider.timing);
+    }
+    rideTranscript(view, movedPx, rider.timing);
+  }
+}
 
 /** Brings the transcript's end inset to the composer's height now rather than at the observer's call later in the frame:
  * rows measured meanwhile (a send arriving as the field empties) see the end where it will be drawn. */
@@ -56,8 +85,9 @@ export function useComposerDockPad(ref: RefObject<HTMLElement | null>, scroller?
       const live = dockClearance(el);
       const view = scrollerRef.current?.();
       if (view) {
+        const rested = view.scrollTop;
         // near the end counts: a banner that lands while the chat is still settling onto its last row must not cover it
-        const atEnd = view.scrollTop >= view.scrollHeight - view.clientHeight - 24;
+        const atEnd = rested >= view.scrollHeight - view.clientHeight - 24;
         const value = `${Math.max(0, Math.ceil(live))}px`;
         // DOCK_VAR does not inherit (styles.css registers it): it is set on the scroller and on each element padded by
         // it, so a frame of the composer's spring restyles those few, not every row under them
@@ -65,6 +95,7 @@ export function useComposerDockPad(ref: RefObject<HTMLElement | null>, scroller?
           if (target.style.getPropertyValue(DOCK_VAR) !== value) target.style.setProperty(DOCK_VAR, value);
         }
         if (atEnd) view.scrollTop = view.scrollHeight;
+        rideWith(el, view, view.scrollTop - rested);
       }
       // the pad reads DOCK_VAR already: a re-render here, in the mount's own commit, would build the whole chat twice
       // before its first frame; the observer's first call a moment later hands react the height

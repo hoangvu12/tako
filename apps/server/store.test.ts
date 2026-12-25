@@ -306,7 +306,7 @@ describe("Store", () => {
     expect(saved[0].tasks[0]).toMatchObject({ surface: "local", surfaceSource: "user" });
   });
 
-  it("clears only auto surface pins that conflict with a Works on change", () => {
+  it("clears only auto surface pins that conflict with a Use computer change", () => {
     const store = new Store(selection);
     const bot = store.createBot({}, { seedMessages: false });
     const autoMismatch = store.createTask(bot.id, "Auto mismatch", false)!;
@@ -316,27 +316,27 @@ describe("Store", () => {
     store.patchTask(bot.id, autoMismatch.threadId, { surface: "local", surfaceSource: "auto" });
     store.patchTask(bot.id, personMismatch.threadId, { surface: "local", surfaceSource: "user" });
     store.patchTask(bot.id, legacyMismatch.threadId, { surface: "local" });
-    store.patchTask(bot.id, autoMatch.threadId, { surface: "vm", surfaceSource: "auto" });
+    store.patchTask(bot.id, autoMatch.threadId, { surface: "cloud", surfaceSource: "auto" });
     const changes = vi.fn();
     store.onChange(changes);
-    expect(store.clearAutoSurfacePins(bot.id, "vm")).toBe(1);
+    expect(store.clearAutoSurfacePins(bot.id, "cloud")).toBe(1);
     const cleared = store.taskByThread(bot.id, autoMismatch.threadId)!;
     expect(cleared.surface).toBeUndefined();
     expect(cleared.surfaceSource).toBeUndefined();
     expect(store.taskByThread(bot.id, personMismatch.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
     expect(store.taskByThread(bot.id, legacyMismatch.threadId)).toMatchObject({ surface: "local" });
-    expect(store.taskByThread(bot.id, autoMatch.threadId)).toMatchObject({ surface: "vm" });
+    expect(store.taskByThread(bot.id, autoMatch.threadId)).toMatchObject({ surface: "cloud" });
     expect(changes).toHaveBeenCalledTimes(1);
     const saved = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8")) as any[];
     const savedCleared = saved[0].tasks.find((task: any) => task.threadId === autoMismatch.threadId);
     expect(savedCleared).not.toHaveProperty("surface");
     expect(savedCleared).not.toHaveProperty("surfaceSource");
-    expect(store.clearAutoSurfacePins(bot.id, "vm")).toBe(0);
+    expect(store.clearAutoSurfacePins(bot.id, "cloud")).toBe(0);
     const reloaded = new Store(selection);
     expect(reloaded.taskByThread(bot.id, personMismatch.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
     expect(reloaded.taskByThread(bot.id, legacyMismatch.threadId)).toMatchObject({ surface: "local" });
     expect(reloaded.taskByThread(bot.id, legacyMismatch.threadId)?.surfaceSource).toBeUndefined();
-    expect(reloaded.taskByThread(bot.id, autoMatch.threadId)).toMatchObject({ surface: "vm" });
+    expect(reloaded.taskByThread(bot.id, autoMatch.threadId)).toMatchObject({ surface: "cloud" });
     expect(reloaded.taskByThread(bot.id, autoMismatch.threadId)!.surface).toBeUndefined();
   });
 
@@ -443,7 +443,7 @@ describe("Store", () => {
     delete sibling.autoApprove;
     delete sibling.alwaysAllow;
     save.mockImplementationOnce(() => { throw new Error("disk full"); });
-    expect(() => store.switchTaskModel(bot.id, first.threadId, next, true, true)).toThrow("disk full");
+    expect(() => store.switchTaskModel(bot.id, first.threadId, next, true, true)).toThrow("Couldn't save the thread's AI");
     expect(bot).toMatchObject({ modelSelection: selection(), approvalMode: "full" });
     expect(sibling.modelSelection).toBeUndefined();
     store.switchTaskModel(bot.id, first.threadId, next, true, true);
@@ -988,12 +988,12 @@ describe("Store", () => {
     const raw: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
     const saved = raw.find((entry) => entry.id === bot.id)!;
     saved.cloudBackend = "box";
-    saved.computer = "cloud";
+    saved.computer = "off";
     const absent = store.createBot();
     const all = [...raw, { ...absent, cloudBackend: undefined }];
     writeFileSync(join(DATA_DIR, "bots.json"), JSON.stringify(all));
     const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)).toMatchObject({ cloudBackend: "vps", computer: "cloud", section: "Private team" });
+    expect(reloaded.bot(bot.id)).toMatchObject({ cloudBackend: "vps", computer: "off", section: "Private team" });
     expect(reloaded.bot(absent.id)?.cloudBackend).toBe("vps");
     const persisted: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
     expect(persisted.every(entry => entry.cloudBackend === "vps")).toBe(true);
@@ -1035,24 +1035,23 @@ describe("Store", () => {
     expect(reloadedAgain.bot(caseVariant.id)?.browserProfile).toBe("work");
   });
 
-  it("moves the bots that browsed in the person's own Chrome to this computer, and keeps their profile as a plain one", () => {
+  it("lets the bots that browsed in the person's own Chrome use all computers, and keeps their profile as a plain one", () => {
     vi.stubEnv("TAKO_DESKTOP_PARENT", "1");
     try {
       const store = new Store(selection);
-      const [inTheirChrome, onVps, elsewhere] = [store.createBot(), store.createBot(), store.createBot()];
+      const [inTheirChrome, switchedOff, elsewhere] = [store.createBot(), store.createBot(), store.createBot()];
       const configFile = join(DATA_DIR, "config.json"), botsFile = join(DATA_DIR, "bots.json");
       writeFileSync(configFile, JSON.stringify({ browserProfiles: [{ id: "mine", name: "Mine", browser: "chrome" }, { id: "work", name: "Work" }] }));
       const bots: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
       Object.assign(bots.find((bot) => bot.id === inTheirChrome.id)!, { browserProfile: "mine", computer: "browser" });
-      Object.assign(bots.find((bot) => bot.id === onVps.id)!, { browserProfile: "mine", computer: "cloud" });
-      Object.assign(bots.find((bot) => bot.id === elsewhere.id)!, { browserProfile: "work", computer: "browser" });
+      Object.assign(bots.find((bot) => bot.id === switchedOff.id)!, { browserProfile: "mine", computer: "off" });
+      Object.assign(bots.find((bot) => bot.id === elsewhere.id)!, { browserProfile: "work" });
       writeFileSync(botsFile, JSON.stringify(bots));
 
       for (const reloaded of [new Store(selection), new Store(selection)]) {
-        expect(reloaded.bot(inTheirChrome.id)).toMatchObject({ computer: "local" });
-        expect(reloaded.bot(inTheirChrome.id)).not.toHaveProperty("browserProfile");
-        expect(reloaded.bot(onVps.id)).toMatchObject({ computer: "cloud" });
-        expect(reloaded.bot(elsewhere.id)).toMatchObject({ computer: "browser", browserProfile: "work" });
+        for (const gone of ["browserProfile", "computer"]) expect(reloaded.bot(inTheirChrome.id)).not.toHaveProperty(gone);
+        expect(reloaded.bot(switchedOff.id)).toMatchObject({ computer: "off" });
+        expect(reloaded.bot(elsewhere.id)).toMatchObject({ browserProfile: "work" });
         expect(JSON.parse(readFileSync(configFile, "utf8")).browserProfiles).toEqual([{ id: "mine", name: "Mine" }, { id: "work", name: "Work" }]);
       }
     } finally {
@@ -1482,6 +1481,19 @@ describe("Store", () => {
     expect(user.parentId).toBe(messages[0].id);
     expect(store.activeLeaf(bot.threadId)).toBe(user.id);
     expect(store.activePath(bot.threadId).map((m) => m.id)).toEqual(messages.map((m) => m.id));
+  });
+
+  it("branchMessage leaves the conversation as it was when the edit can't be saved", () => {
+    const store = new Store(selection);
+    const bot = store.createBot({ name: "Editor" }, { seedMessages: false });
+    const original = store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "v1" });
+    mdb.conversationsDb().exec("CREATE TEMP TRIGGER disk_full BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    try {
+      expect(() => store.branchMessage(bot.threadId, original.id, "v2")).toThrow("disk full");
+    } finally {
+      mdb.conversationsDb().exec("DROP TRIGGER disk_full");
+    }
+    expect(store.activePath(bot.threadId).map((message) => message.text)).toEqual(["v1"]);
   });
 
   it("branchMessage forks at the edited message and hides the old tail", () => {

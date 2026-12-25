@@ -1,4 +1,4 @@
-import type { DocumentKind } from "../../../packages/shared/documents.ts";
+import { sheetExportCsv, type DocumentKind } from "../../../packages/shared/documents.ts";
 import { browserForOwnPages } from "../browser-engine.ts";
 import { noBrowser } from "../browser/chrome/print.ts";
 import type { ChromeHost } from "../browser/chrome/resolve.ts";
@@ -20,9 +20,9 @@ export async function renderDocument(doc: { title: string; kind: DocumentKind; c
     return { bytes: await printedPdf(documentBlocks(doc.kind, doc.title, doc.content), doc.title, browser, printer.folder), extension: "pdf" };
   }
   if (format === "docx") return { bytes: docx(documentBlocks(doc.kind, doc.title, doc.content)), extension: "docx" };
-  if (format === "md") return { bytes: Buffer.from(doc.content, "utf8"), extension: doc.kind === "sheet" ? "csv" : doc.kind === "html" ? "html" : "md" };
+  if (format === "md" && doc.kind !== "sheet") return { bytes: Buffer.from(doc.content, "utf8"), extension: doc.kind === "html" ? "html" : "md" };
   const table = documentTable(doc.kind, doc.content);
-  if (!table) return { error: `"${doc.title}" has no table to put in a ${format === "csv" ? "CSV file" : "spreadsheet"}: export it as pdf or docx, or make it a sheet.` };
-  if (format === "csv") return { bytes: Buffer.from(table.map((row) => row.map((cell) => /[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell).join(",")).join("\r\n"), "utf8"), extension: "csv" };
-  return { bytes: xlsx(table, doc.title), extension: "xlsx" };
+  if (!table) return { error: `"${doc.title}" has no table to put in a ${format === "xlsx" ? "spreadsheet" : "CSV file"}: export it as pdf or docx, or make it a sheet.` };
+  if (format === "xlsx") return { bytes: xlsx(table, doc.title), extension: "xlsx" };
+  return { bytes: Buffer.from(sheetExportCsv(table), "utf8"), extension: "csv" };
 }

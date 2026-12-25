@@ -46,9 +46,9 @@ async function turn(bot: { id: string; threadId: string }, text: string, calls: 
   return sent;
 }
 
-async function botOn(name: string, computer: string) {
-  const { bot } = await api("POST", "/api/bots", { name, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
-  await api("PATCH", `/api/bots/${bot.id}`, { computer, browser: false, acknowledgeLocalAuto: true });
+async function botOn(name: string, surface?: string) {
+  const { bot } = await api("POST", "/api/bots", { name, settings: { browser: false }, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
+  if (surface) await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface });
   return bot;
 }
 
@@ -96,8 +96,7 @@ afterAll(async () => {
 });
 
 describe("a turn on a server the desktop app did not start", () => {
-  it("does not offer This PC, and a bot already set to it answers as on Auto", async () => {
-    expect((await api("GET", "/api/config")).offersThisComputer).toBe(false);
+  it("answers without a computer for a bot set to the one it runs on", async () => {
     const bot = await botOn("Pepper fixture", "local");
     await turn(bot, "what is 2 + 2");
     const lines = await messages(bot.threadId);
@@ -131,7 +130,8 @@ describe("a turn on a server the desktop app did not start", () => {
   }, 60_000);
 
   it("gives a bot set to Off no computer tools", async () => {
-    const bot = await botOn("Ash fixture", "off");
+    const bot = await botOn("Ash fixture");
+    await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" });
     vpsState({ containers: { [bot.id]: "stopped" } });
     const sent: any = await turn(bot, "take a screenshot");
     expect(sent.mcpConfig.mcpServers.computer).toBeUndefined();

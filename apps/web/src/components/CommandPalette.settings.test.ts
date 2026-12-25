@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { typeInto } from "@/testing/type-into";
 import en from "@/locales/en.json";
 import { loadLocale } from "@/lib/i18n";
 import { SETTINGS_PANES } from "@/lib/open-settings";
@@ -37,11 +38,7 @@ function search(value: string): string[] {
   flushSync(() => root.render(createElement(CommandPalette)));
   flushSync(() => openCommandPalette());
   const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-  flushSync(() => {
-    setter.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  typeInto(input, value);
   return [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent ?? "");
 }
 
@@ -59,18 +56,22 @@ describe("Command palette and Settings", () => {
     expect(search(query).some((row) => row.startsWith(name))).toBe(true);
   });
 
+  it("lists nothing for a word no command has, and still finds a command by its other words", () => {
+    expect(search("apple")).toEqual([]);
+    expect(search("dark mode").some((row) => row.startsWith("Theme: Dark"))).toBe(true);
+  });
+
   it("finds pointing only where the app can point at the screen", () => {
     expect(search("screen").some((row) => row.startsWith("Point and ask"))).toBe(false);
     window.takoDesktop = { point: {} } as typeof window.takoDesktop;
     expect(search("screen").some((row) => row.startsWith("Point and ask"))).toBe(true);
   });
 
-  it("names every pane as the Settings rail does, with no Texting", () => {
+  it("names every pane as the Settings rail does", () => {
     const rows = search("settings");
     for (const pane of SETTINGS_PANES.filter((entry) => entry.rail !== false)) {
       expect(rows.some((row) => row.startsWith(`Settings: ${en[pane.labelKey]}`)), pane.id).toBe(true);
     }
-    expect(rows.some((row) => row.includes("Texting"))).toBe(false);
   });
 
   it("opens the setting it finds", () => {

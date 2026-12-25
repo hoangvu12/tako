@@ -138,23 +138,29 @@ export function needsStamp(prev: Message | undefined, first: Message): boolean {
   return !prev || localDay(prev.at) !== localDay(first.at) || first.at - prev.at >= STAMP_GAP_MS;
 }
 
-/** How Simple mode lays out a transcript's rows: which bubbles join, and which cards tuck under their bot's bubble. */
-export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showToolCalls, unreadIds, computerCardUnderId }: {
-  botId: string; showToolCalls: boolean; unreadIds: ReadonlySet<string> | null;
+export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showToolCalls, drawsNothing, unreadIds, computerCardUnderId }: {
+  botId: string; showToolCalls: boolean; drawsNothing: ReadonlySet<string>; unreadIds: ReadonlySet<string> | null;
   computerCardUnderId?: string;
-}): { joins: BubbleJoin[]; tucks: boolean[] } {
+}): { joins: BubbleJoin[]; tucks: boolean[]; stampsCompareWith: (Message | undefined)[] } {
   const rowsOf = (item: TranscriptItem) => item.kind === "message" ? [item.message] : item.messages;
   const dividerAt = unreadIds ? items.findIndex((item) => rowsOf(item).some((row) => unreadIds.has(row.id))) : -1;
-  const slots = items.map((item, i): TranscriptSlot => {
-    const previous = items[i - 1];
-    const stamped = needsStamp(previous && rowsOf(previous).at(-1), rowsOf(item)[0]!) && i > 0 || i === dividerAt;
+  const stampsCompareWith: (Message | undefined)[] = [];
+  let timedFrom: Message | undefined;
+  const slotOf = (item: TranscriptItem, i: number): TranscriptSlot => {
+    const stamped = timedFrom !== undefined && needsStamp(timedFrom, rowsOf(item)[0]!) || i === dividerAt;
     if (computerCardUnderId && rowsOf(item).some(({ id }) => id === computerCardUnderId)) return { group: null, hidden: false, breakBefore: stamped || i === 0, breakAfter: false, stamped };
     if (item.kind !== "message") return { group: null, hidden: !showToolCalls, breakBefore: stamped || i === 0, breakAfter: false, stamped };
     const m = item.message;
     const group = isCancelledTranscriptRow(m) ? null : bubbleGroup(m, botId);
-    const hidden = !group && (quietRow(m, showToolCalls) || (m.role === "bot" && m.kind === "text" && !peerRequest(m, botId) && isPureLeakedSystemHarnessMessage(m.text) && !m.attachments?.length));
+    const hidden = drawsNothing.has(m.id) || !group && (quietRow(m, showToolCalls) || (m.role === "bot" && m.kind === "text" && !peerRequest(m, botId) && isPureLeakedSystemHarnessMessage(m.text) && !m.attachments?.length));
     const sender = m.role === "bot" && !peerLine(m) && !peerRequest(m, botId) ? botId : null;
     return { group, hidden, breakBefore: stamped || i === 0 || Boolean(m.automation), breakAfter: Boolean(m.setupOffer), stamped, sender };
+  };
+  const slots = items.map((item, i) => {
+    stampsCompareWith.push(timedFrom);
+    const slot = slotOf(item, i);
+    if (!slot.hidden) timedFrom = rowsOf(item).at(-1);
+    return slot;
   });
-  return { joins: bubbleJoins(slots), tucks: cardTucks(slots) };
+  return { joins: bubbleJoins(slots), tucks: cardTucks(slots), stampsCompareWith };
 }

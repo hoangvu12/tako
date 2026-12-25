@@ -17,7 +17,7 @@ import { repairMarkdownTables } from "../lib/markdown-tables";
 import { TRANSCRIPT_WINDOW_SIZE } from "../lib/transcript-window";
 import { closeUnclosedFileLinks, originalOffset } from "../../../../packages/shared/markdown-unclosed-destinations";
 import { windowsPathDestinations } from "../../../../packages/shared/markdown-windows-paths";
-import { isUseMyComputerUrl, LinkWithFavicon, UseMyComputerLink } from "./ChatLinks";
+import { LinkWithFavicon } from "./ChatLinks";
 import { githubRefFromProps, parsePullRequestUrl, remarkGithubRefs } from "@/lib/github-refs";
 import { LinkHoverCard } from "@/components/LinkHoverCard";
 import { GithubLink } from "@/components/PullRequestCard";
@@ -33,8 +33,6 @@ import { MentionChip } from "./MentionText";
 import { AppPlaceChip } from "./AppPlaceChip";
 import { isPlaceUrl, parsePlaceUrl } from "../../../../packages/shared/app-places";
 import { CodeBlock, CodePlate, codeHash } from "./CodeBlock";
-export { CodeBlock, HIGHLIGHT_CACHE_MAX, HIGHLIGHT_CACHE_MAX_CHARS, HIGHLIGHT_MAX_CHARS, type CodeBlockProps } from "./CodeBlock";
-import { FilePreviewButton } from "./FilePreviewButton";
 import { MermaidViewer } from "./MermaidViewer";
 import { SaveIconButton, useFilePreview } from "./HtmlFilePreview";
 import "./chat.css";
@@ -76,7 +74,7 @@ export const localFilePath = (href?: string): string | null => {
 };
 
 export function chatUrlTransform(value: string, key = "href"): string {
-  if (looksLikeThreadRefUrl(value) || isUseMyComputerUrl(value) || isPlaceUrl(value)) return value;
+  if (looksLikeThreadRefUrl(value) || isPlaceUrl(value)) return value;
   // Markdown-to-HTML percent-encodes a destination's backslashes (C:%5CUsers…); restore them and leave other escapes
   // for the server's single decode.
   const url = /^[a-zA-Z]:%5C/i.test(value) ? value.replace(/%5C/gi, "\\") : value;
@@ -105,7 +103,6 @@ const normalizationParseOptions: MarkdownParseOptions = {
   mdastExtensions: [...(gfmParseData.fromMarkdownExtensions ?? []), windowsPathDestinations],
 };
 
-/** A single line break in a reply is a line break, as chat apps show it, not a space. */
 function remarkSoftBreaks() {
   return (tree: { children?: any[] }) => {
     const visit = (node: { children?: any[] }) => {
@@ -212,14 +209,7 @@ interface BlockProps {
 }
 
 function mermaidScheme(element: HTMLElement | null): "dark" | "light" {
-  if (!element || typeof window === "undefined" || typeof window.getComputedStyle !== "function") return "dark";
-  try {
-    return window.getComputedStyle(element).getPropertyValue("--code-color-scheme").trim() === "light"
-      ? "light"
-      : "dark";
-  } catch {
-    return "dark";
-  }
+  return element && getComputedStyle(element).getPropertyValue("--code-color-scheme").trim() === "light" ? "light" : "dark";
 }
 
 export interface MermaidDiagramProps {
@@ -231,7 +221,6 @@ const skinListeners = new Set<() => void>();
 let skinObserver: MutationObserver | null = null;
 
 function subscribeSkinChange(listener: () => void): () => void {
-  if (typeof MutationObserver === "undefined" || typeof document === "undefined") return () => {};
   skinListeners.add(listener);
   if (!skinObserver) {
     skinObserver = new MutationObserver(() => {
@@ -290,10 +279,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
       })
       .then((out) => {
         if (!alive) return;
-        if (mermaidCache.size >= MERMAID_CACHE_MAX) {
-          const first = mermaidCache.keys().next().value;
-          if (first) mermaidCache.delete(first);
-        }
+        if (mermaidCache.size >= MERMAID_CACHE_MAX) mermaidCache.delete(mermaidCache.keys().next().value!);
         mermaidCache.set(key, out.svg);
         setSvg(out.svg);
         setError(null);
@@ -348,7 +334,7 @@ function LocalFileLink({ filePath, name, children, message }: { filePath: string
   const save = useLocalFileSave(filePath, name, message);
   const preview = useFilePreview(filePath, name ?? fileName(filePath), message);
   if (!message) {
-    return <span title={t("chat.markdown.legacyFile")} className="break-words text-ink-secondary">{children}</span>;
+    return <span className="break-words text-ink-secondary">{children}</span>;
   }
   const label = save.state === "saving"
     ? t("settings.profile.saving")
@@ -361,8 +347,7 @@ function LocalFileLink({ filePath, name, children, message }: { filePath: string
   return (
     <span dir="ltr" className="inline-flex flex-wrap items-center gap-x-1.5 [unicode-bidi:isolate]">
       {preview.opens
-        ? <SaveIconButton name={name ?? fileName(filePath)} save={save} retryable={save.state === "failed" && !save.outsideWorkspace} />
-        : <FilePreviewButton path={filePath} name={name ?? fileName(filePath)} message={message} />}
+        && <SaveIconButton name={name ?? fileName(filePath)} save={save} retryable={save.state === "failed" && !save.outsideWorkspace} />}
       <button
         type="button"
         onClick={preview.opens ? preview.show : () => void save.save()}
@@ -543,10 +528,7 @@ function normalizeMessageMarkdown(text: string) {
   if (imageOffsets && closed.inserted.length) {
     for (const [at, offset] of imageOffsets) imageOffsets.set(at, originalOffset(offset, closed.inserted));
   }
-  if (normalizedCache.size >= NORMALIZED_CACHE_MAX) {
-    const first = normalizedCache.keys().next().value;
-    if (first !== undefined) normalizedCache.delete(first);
-  }
+  if (normalizedCache.size >= NORMALIZED_CACHE_MAX) normalizedCache.delete(normalizedCache.keys().next().value!);
   const normalized = { source, imageOffsets };
   normalizedCache.set(text, normalized);
   return normalized;
@@ -586,10 +568,6 @@ function normalizedSourceHasMath(source: string): boolean {
     return source.indexOf("$", i + 1) !== -1;
   }
   return false;
-}
-
-export function messageNeedsKatex(text: string): boolean {
-  return normalizedSourceHasMath(normalizeMessageMarkdown(text).source);
 }
 
 /**
@@ -673,7 +651,6 @@ function MarkdownImageRun({ node }: ExtraProps) {
   );
 }
 
-/** A bare address reads as grok shows it: host and path, without the scheme, query or a trailing slash. */
 export function bareUrlLabel(href: string, children: ReactNode): ReactNode {
   const text = typeof children === "string" ? children : Array.isArray(children) && children.length === 1 && typeof children[0] === "string" ? children[0] : null;
   if (text === null || text.replace(/\/$/, "") !== href.replace(/\/$/, "")) return children;
@@ -692,7 +669,6 @@ function MarkdownLink({ href, children, ...rest }: { href?: string; children?: R
   const { threads, currentBotId, message, delivered } = useContext(MessageScopeContext);
   const linkMenu = useThreadLinkMenu(href);
   if (!href) return <span className="break-words">{children}</span>;
-  if (isUseMyComputerUrl(href)) return <UseMyComputerLink>{children}</UseMyComputerLink>;
   if (isPlaceUrl(href)) {
     const link = parsePlaceUrl(href);
     return link ? <AppPlaceChip {...link} threadId={message?.threadId} /> : <span className="break-words">{children}</span>;
@@ -810,12 +786,9 @@ const MARKDOWN_COMPONENTS: Components = {
   },
 };
 
-// A thread link is "#" directly before a title, or an app link. A heading's "## " never reaches the plugin as text.
 const MAY_LINK_THREAD = /#[^\s#]|tako/i;
 const NO_THREAD_REFS: ThreadRefsValue = { threads: [] };
 
-// One plugin list for everything every message shares; a message adds mentions only when it has an "@" and thread
-// links only when it may name one, so most messages render the same way whatever the bot list holds.
 const BASE_REMARK_PLUGINS: NonNullable<MarkdownOptions["remarkPlugins"]> = [[remarkGfm, GFM_OPTIONS], remarkMath, remarkWindowsPathDestinations, unwrapLinkedImages, remarkSoftBreaks, remarkImageRuns, remarkGithubRefs];
 const NO_REHYPE_PLUGINS: NonNullable<MarkdownOptions["rehypePlugins"]> = [];
 let katexPlugins: { plugin: KatexPlugin; list: NonNullable<MarkdownOptions["rehypePlugins"]> } | null = null;
@@ -835,7 +808,6 @@ const peerSignature = (peers: readonly MentionPeer[]) => {
   }
   return signature;
 };
-// The thread list keeps its identity while its contents hold (ThreadRefsProvider), so a number per list stands for it.
 const threadListIds = new WeakMap<object, number>();
 let threadListCount = 0;
 const threadListId = (threads: object) => {
@@ -844,10 +816,8 @@ const threadListId = (threads: object) => {
   return id;
 };
 
-/** Test seam: drops every cached message. */
 const COPY_REMARK_PLUGINS: NonNullable<MarkdownOptions["remarkPlugins"]> = [[remarkGfm, GFM_OPTIONS], remarkMath, remarkSoftBreaks];
 
-/** A message as plain HTML elements for the clipboard: no app components or styles, math left as its TeX. */
 export function plainMarkdownElements(text: string): ReactNode {
   return Markdown({ children: normalizeMessageMarkdown(text).source, remarkPlugins: COPY_REMARK_PLUGINS, urlTransform: defaultUrlTransform });
 }
@@ -903,13 +873,12 @@ function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = 
   );
 }
 
+const PEER_FIELDS = ["id", "name", "hidden", "color", "avatarUrl", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY", "look", "takoBody", "mascotFaceColor"] as const satisfies readonly (keyof MentionPeer)[];
+
 export function samePeers(previous: readonly MentionPeer[], next: readonly MentionPeer[]): boolean {
   if (previous === next) return true;
   if (previous.length !== next.length) return false;
-  return previous.every((peer, index) => {
-    const other = next[index]!;
-    return peer.name === other.name && peer.hidden === other.hidden && peer.color === other.color;
-  });
+  return previous.every((peer, index) => PEER_FIELDS.every((field) => peer[field] === next[index]![field]));
 }
 
 export const ChatMarkdown = memo(ChatMarkdownComponent, (previous, next) => (

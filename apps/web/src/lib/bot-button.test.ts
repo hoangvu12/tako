@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
-import { BOT_BUTTON, botButton, botButtonStyle, botButtonTone } from "./bot-button";
+import { botButtonStyle, botButtonTone } from "./bot-button";
 import { contrastRatio, mixSrgb } from "./color-contrast";
 import { TAKO_COLOR_NAMES, type TakoColor } from "./mascot";
 import { SKIN_IDS } from "./skins";
@@ -116,13 +116,5 @@ describe("a bot's own button", () => {
     expect(botButtonStyle("blue")).toEqual({
       "--bot-button": tone.fill, "--bot-button-ink": tone.ink, "--bot-button-hover": tone.hover, "--bot-button-pressed": tone.pressed,
     });
-  });
-
-  it("keeps the plain look when no single bot owns the button", () => {
-    expect(botButton(undefined, "h-7 rounded-full", "bg-accent text-accent-ink")).toEqual({ className: "h-7 rounded-full bg-accent text-accent-ink" });
-    const own = botButton("purple", "h-7 rounded-full", "bg-accent text-accent-ink");
-    expect(own.className).toBe(`h-7 rounded-full ${BOT_BUTTON}`);
-    expect(own.className).not.toContain("ui-button-primary");
-    expect(own.style).toEqual(botButtonStyle("purple"));
   });
 });

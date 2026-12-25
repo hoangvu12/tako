@@ -37,6 +37,16 @@ const card = (listings: Listing[], verdict?: string): ShoppingCard => ({
   products: listings.map((listing, index) => ({ id: String(index), ...sold(listing) })),
 });
 
+const drawn = (width: number, height: number, inside: string): string =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${inside}</svg>`)}`;
+const bottle = (x: number, y: number, fill: string): string =>
+  `<rect x="${x + 30}" y="${y}" width="40" height="36" rx="8" fill="${fill}"/><rect x="${x}" y="${y + 30}" width="100" height="230" rx="30" fill="${fill}"/>`;
+const ODD_PHOTOS: Listing[] = [
+  { title: "Cut-out photo", store: "Eagle Creek", amount: 29, url: "https://www.eaglecreek.com/products/cut-out", photo: drawn(600, 600, bottle(250, 170, "#2f9e6e")) },
+  { title: "Dark-ground photo", store: "Aer", amount: 34, url: "https://www.aersf.com/products/dark-ground", photo: drawn(600, 600, `<rect width="600" height="600" fill="#15171c"/>${bottle(250, 170, "#3f7fa3")}`) },
+  { title: "Wide 2:1 photo", store: "Cotopaxi", amount: 39, url: "https://www.cotopaxi.com/products/wide", photo: drawn(800, 400, `<rect width="800" height="400" fill="#e6ddd0"/><rect y="290" width="800" height="110" fill="#8a5a3a"/>${bottle(350, 40, "#c46a2b")}`) },
+];
+
 const unpriced: ShoppingCard = { kind: "shopping", v: 1, sentAt: readAt, products: [{ id: "0", title: ROVER.title, store: ROVER.store, url: ROVER.url }] };
 
 export const shopping: ShoppingCard[] = [
@@ -53,4 +63,5 @@ export const shopping: ShoppingCard[] = [
     { ...REFRACTION, title: "ReFraction 18L Packable Backpack in recycled ripstop nylon, black", photo: "https://www.matadorequipment.com/cdn/shop/files/no-such-photo.jpg" },
   ]),
   card([...PACKS.slice(0, 2), { ...ROVER, badge: "Best for rain" }, { ...REFRACTION, photo: undefined }, { ...CLASSIC, was: 59.99, badge: "25% off" }, CITY, ...MORE_PACKS], "Twelve under $160, sorted by how small they pack"),
+  card(ODD_PHOTOS),
 ];

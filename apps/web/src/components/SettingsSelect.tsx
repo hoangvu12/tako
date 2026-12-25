@@ -20,7 +20,6 @@ type Props = {
   className?: string;
   "aria-label"?: string;
   "data-settings-select"?: string;
-  /** two to four short choices read better side by side than behind a menu */
   variant?: "menu" | "segmented";
 };
 
@@ -39,8 +38,6 @@ const MORE = "more-options";
 const GAP = 4;
 const MENU_MIN = 200;
 
-/** A filled chip sized to its value (a small preview, the label and a chevron) and a 200px menu under its right edge, 30px
- * rows with an inset highlight, their previews and a check on the chosen one; or, for a few short choices, a segmented pill. */
 export function SettingsSelect({ variant = "menu", ...props }: Props) {
   if (variant === "segmented") {
     const options = props.options ?? optionsFrom(props.children);
@@ -97,7 +94,6 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
     },
   );
 
-  // the menu stays where it opened while it fades out, as Grok's does
   const motion = useMenuMotion(open);
   const close = (refocus = true) => {
     setOpen(false);

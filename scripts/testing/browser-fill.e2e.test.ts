@@ -18,7 +18,10 @@ import { relay, relayDevTools, RelayPorts, relayTarget } from "../../apps/server
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../apps/server/browser-runtime.ts";
 import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate.ts";
 import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
+import { loginInput } from "../../apps/server/host/browser.ts";
+import { fillLogin } from "../../apps/server/login-fill.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
+import { loginPlace } from "../../packages/shared/logins.ts";
 import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-tako-ui.ts";
 
 const forced = process.env.TAKO_UI_E2E === "1";
@@ -27,6 +30,7 @@ if (!enabled) {
   console.log(`skipping browser fill e2e: no agent-browser binary resolves (looked in ${UI_TOOLS_DIR}, TAKO_AGENT_BROWSER_PATH and PATH); set TAKO_UI_E2E=1 to install the pinned release`);
 }
 const LINKED = (name: string) => `<!doctype html><title>${name}</title><body style="margin:0"><h1>${name}</h1><a id="next" href="/b" style="position:absolute;left:0;top:100px;width:300px;height:100px;background:#ddd">Next</a>`;
+const LOGIN = `<!doctype html><title>Log in</title><form><input name="username" autocomplete="username"><input id="password" type="password" autocomplete="current-password"><button>Log in</button></form>`;
 const run = enabled ? it : it.skip;
 const posix = process.platform !== "win32";
 
@@ -96,7 +100,7 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     const browser = await ensureUiBrowser(process.env, () => {}, UI_TOOLS_DIR);
     server = createServer((req, res) => {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      res.end(req.url === "/a" ? LINKED("Page A") : req.url === "/b" ? LINKED("Page B") : PAGE);
+      res.end(req.url === "/a" ? LINKED("Page A") : req.url === "/b" ? LINKED("Page B") : req.url === "/login" ? LOGIN : PAGE);
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -196,7 +200,7 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     const act = (body: Record<string, unknown>) => live.action({ viewerId, botId: "bot-e2e", owner: "local-owner", body });
     const offered = () => view.events.filter((event) => event.type === "history").at(-1)?.data;
     const shows = async (title: string, canGoBack: boolean, canGoForward: boolean) => {
-      await until(async () => ({ title: await page<string>("document.title"), ...offered() }), same({ title, canGoBack, canGoForward }));
+      await until(async () => ({ title: await page<string>("document.title"), ...offered() }), same({ title, canGoBack, canGoForward, loading: false }));
       console.log(`${title}: Back ${canGoBack ? "offered" : "greyed out"}, Forward ${canGoForward ? "offered" : "greyed out"}`);
     };
     await act({ type: "tab-new", url: `${base}/a` });
@@ -215,5 +219,26 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     await page("history.pushState({}, '', '/a#more')");
     await shows("Page A", true, false);
     view.destroy();
+  }, 300_000);
+
+  run("empties a login it left on a page after the bot went on in another tab", async () => {
+    const password = "fake-Tabs7!pass";
+    expect((await call("open", { url: `${base}/login` })).isError).not.toBe(true);
+    const input = loginInput(session, spec, relayTarget(spec, session).env);
+    const outcome = await fillLogin({
+      submit: false, available: async () => [],
+      candidates: async () => [{ ...loginPlace("127.0.0.1", [], true), id: "l1", username: "ada", source: "settings", secrets: async () => ({ password, totp: null }) }],
+    }, { ...input, remember: () => {} });
+    expect(outcome, outcome.text).toMatchObject({ ok: true, filled: ["username", "password"] });
+    const left = () => page<string>("document.querySelector('#password').value");
+    expect(await left()).toBe(password);
+    const { tabs } = (await input.engine(["tab"])) as { tabs: Array<{ tabId: string; active: boolean }> };
+    const filled = tabs.find((tab) => tab.active)!.tabId;
+    expect((await call("tab_new", { url: `${base}/a` })).isError).not.toBe(true);
+    expect(await page<string>("document.title")).toBe("Page A");
+    await outcome.held!.clear!();
+    await input.engine(["tab", filled]);
+    expect(await page<string>("document.title")).toBe("Log in");
+    expect(await left()).toBe("");
   }, 300_000);
 });

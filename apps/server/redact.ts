@@ -16,9 +16,12 @@ import { mask, redactSecretsInText } from "../../packages/shared/redact.ts";
 
 export { addHeldSecretScrubber, HELD_SECRET_MASK, mask, redactSecretsInText, scrubHeldSecrets } from "../../packages/shared/redact.ts";
 
+const MAX_DEPTH = 12;
+
 export function redactSecrets(input: unknown, depth = 0): unknown {
   if (typeof input === "string") return redactSecretsInText(input);
-  if (depth > 12 || input === null || typeof input !== "object") return input;
+  if (input === null || typeof input !== "object") return input;
+  if (depth > MAX_DEPTH) return "«redacted: nested too deeply»";
 
   if (Array.isArray(input)) {
     return input.map((item) => {

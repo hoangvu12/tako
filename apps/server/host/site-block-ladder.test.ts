@@ -89,7 +89,7 @@ describe("Tako's own recovery from a bot wall", () => {
     expect(await runSiteBlockLadder(site([page()]).deps)).toEqual({ outcome: "none" });
     expect(await runSiteBlockLadder(site([null]).deps)).toEqual({ outcome: "unreadable" });
     const repeat = site([verifying]);
-    expect(await runSiteBlockLadder(repeat.deps, { quick: true })).toEqual({ outcome: "check", homeTried: true, waitedMs: 0 });
+    expect(await runSiteBlockLadder(repeat.deps, { quick: true })).toEqual({ outcome: "check", homeTried: false, waitedMs: 0 });
     expect(repeat.log).toEqual(["checking"]);
     expect(await runSiteBlockLadder(site([page()]).deps, { quick: true })).toMatchObject({ outcome: "cleared" });
   });

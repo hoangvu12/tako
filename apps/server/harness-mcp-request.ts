@@ -12,9 +12,11 @@ export type HarnessMcpKind = "browser" | "computer" | "email" | "connectors";
 const NAMES: Record<HarnessMcpKind, string> = { browser: "Browser", computer: "Cloud computer", email: "Email", connectors: "Apps" };
 const timeoutOf = (kind: HarnessMcpKind): number => kind === "connectors" ? APPS_PROXY_TIMEOUT_MS : HARNESS_PROXY_TIMEOUT_MS;
 const INSTRUCTIONS: Partial<Record<HarnessMcpKind, string>> = { email: EMAIL_INSTRUCTIONS };
-const RECOVERY: Record<HarnessMcpKind, string> = {
+const ADVICE: Partial<Record<HarnessMcpKind, string>> = {
   browser: " Your built-in browser is still yours: when this says it is getting ready or could not start, make the same call again in a moment, and read pages with web search meanwhile; never tell the person you have no browser. Keep the requested computer and account; do not bypass a permission refusal or human takeover, and do not repeat an uncertain action without checking its result.",
   computer: " Keep working on the assigned cloud computer only; do not bypass a person's control of it, and take a fresh screenshot before repeating an action whose result is uncertain.",
+};
+const MAY_HAVE_HAPPENED: Partial<Record<HarnessMcpKind, string>> = {
   email: " A send may or may not have gone; look in the Sent folder (EMAIL_SEARCH_MESSAGES) before repeating one.",
   connectors: " Something the call sends or changes may have happened; check in the app before repeating it.",
 };
@@ -24,9 +26,11 @@ export function parseHarnessMcpKind(value: unknown): HarnessMcpKind | null {
 }
 
 /** Node's fetch (undici) rejects with the socket error as its `cause`: refused before anything was sent, reset or closed after. */
+const socketErrorOf = (error: unknown) => (error as { cause?: { code?: unknown } } | null)?.cause?.code;
+
 function unansweredText(error: unknown, kind: HarnessMcpKind): string {
   const name = NAMES[kind];
-  const code = (error as { cause?: { code?: unknown } } | null)?.cause?.code;
+  const code = socketErrorOf(error);
   const call = `this ${name.toLowerCase()} call`;
   if (code === "ECONNREFUSED") return `Tako is restarting, so ${call} did not reach it and did not run. Wait a few seconds, then make it again.`;
   if (code === "ECONNRESET" || code === "UND_ERR_SOCKET") return `Tako restarted while ${call} was running, so it may or may not have taken effect. Check its result before repeating it.`;
@@ -79,6 +83,7 @@ export async function harnessMcpRequest(
   };
   if (message.method === "ping") return { jsonrpc: "2.0", id, result: {} };
   if (message.method !== "tools/list" && message.method !== "tools/call") return failure(id, message.method, "Method not found.", -32601);
+  let sent = false;
   try {
     const url = new URL(connection.url);
     if (!connection.token || url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
@@ -86,6 +91,7 @@ export async function harnessMcpRequest(
     }
     const body = JSON.stringify({ method: message.method, params: message.params ?? {} });
     if (Buffer.byteLength(body) > MAX_INPUT_BYTES) throw new Error(`${name} request exceeded the size limit.`);
+    sent = true;
     const response = await fetch(new URL(`/api/internal/${connection.kind}/mcp`, url), {
       method: "POST", redirect: "error",
       headers: { "content-type": "application/json", authorization: `Bearer ${connection.token}` },
@@ -100,7 +106,8 @@ export async function harnessMcpRequest(
       ? capToolListResult(fitToolListResult(payload.result, connection.schemaProfile, log), connection.toolLimit, log) : payload.result;
     return { jsonrpc: "2.0", id, result };
   } catch (error) {
-    return failure(id, message.method, unansweredText(error, connection.kind) + RECOVERY[connection.kind]);
+    const mayHaveRun = sent && message.method === "tools/call" && socketErrorOf(error) !== "ECONNREFUSED";
+    return failure(id, message.method, unansweredText(error, connection.kind) + (ADVICE[connection.kind] ?? "") + (mayHaveRun ? MAY_HAVE_HAPPENED[connection.kind] ?? "" : ""));
   }
 }
 

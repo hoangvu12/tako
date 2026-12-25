@@ -1,3 +1,4 @@
+import { Window } from "happy-dom";
 import { describe, expect, it } from "vite-plus/test";
 
 import { pointName, pointNameScript, PURCHASE_REFUSAL, PurchaseGate, purchaseGate, purchaseRefusal, withPointNames } from "./purchase-gate.ts";
@@ -76,6 +77,36 @@ describe("the browser's purchase gate", () => {
     purchaseGate.forget("s-now");
   });
 
+  it("decides by the address a tab is at as it does by the one the browser names", () => {
+    const shop = "https://shop.example/product/1", payment = 'Page t1: "Checkout" at https://shop.example/step-3';
+    for (const [seen, now, atCheckout] of [
+      [shop, "https://shop.example/checkout", true],
+      [payment, shop, false],
+      [payment, "https://shop.example/step-3", true],
+      [payment, "about:blank", true],
+      [payment, "chrome-error://chromewebdata/", true],
+      [shop, "about:blank", false],
+    ] as const) {
+      const [asked, looked] = [new PurchaseGate(), new PurchaseGate()];
+      for (const gate of [asked, looked]) gate.observe("s1", { content: [{ type: "text", text: seen }] });
+      asked.observe("s1", { content: [{ type: "text", text: now }] });
+      looked.seeTabs("s1", [now]);
+      expect([asked.atCheckout("s1"), looked.atCheckout("s1")], `${seen}, then ${now}`).toEqual([atCheckout, atCheckout]);
+    }
+  });
+
+  it("counts a checkout among several addresses, and stays with the page last seen when there is none", () => {
+    const { gate } = at(agentBrowserSnapshot);
+    gate.seeTabs("s1", []);
+    expect(gate.atCheckout("s1")).toBe(false);
+    gate.seeTabs("s1", ["https://news.example/", "https://shop.example/checkout"]);
+    expect(gate.atCheckout("s1")).toBe(true);
+    gate.seeTabs("s1", []);
+    expect(gate.atCheckout("s1")).toBe(true);
+    gate.seeTabs("s1", ["https://news.example/"]);
+    expect(gate.atCheckout("s1")).toBe(false);
+  });
+
   it("names a click by point from the page and gates it like a ref; one it cannot name counts on a checkout page", async () => {
     const answer = (name: string | null) => async () => name;
     const { gate } = at(agentBrowserSnapshot);
@@ -89,6 +120,18 @@ describe("the browser's purchase gate", () => {
     const batch = await withPointNames("agent_browser_batch", { steps: [{ do: "click", x: 10, y: 20 }] }, answer("Place your order"));
     expect(onCheckout.check("s1", "agent_browser_batch", batch)).toBe(PURCHASE_REFUSAL);
     expect(await withPointNames("agent_browser_click", { ref: "e2" }, answer("Buy now"))).toEqual({ ref: "e2" });
+  });
+
+  it("holds a click by point on a control without words on a checkout page, and lets one into an empty field through", async () => {
+    const window = new Window({ url: "https://shop.example/checkout", settings: { disableJavaScriptEvaluation: false } });
+    window.document.body.innerHTML = '<button><svg></svg></button><input name="card">';
+    const [button, field] = [window.document.querySelector("svg"), window.document.querySelector("input")];
+    window.document.elementFromPoint = ((x: number) => (x === 1 ? button : field)) as never;
+    const nameAt = async (x: number, y: number) => pointName({ content: [{ type: "text", text: String(window.eval(pointNameScript(x, y))) }] });
+    const click = async (x: number) => at(checkout).gate.check("s1", "agent_browser_click", await withPointNames("agent_browser_click", { x, y: 5 }, nameAt));
+    expect(await click(1)).toBe(PURCHASE_REFUSAL);
+    expect(await click(2)).toBeNull();
+    await window.happyDOM.close();
   });
 
   it("reads the name the page script returned through an eval result", () => {

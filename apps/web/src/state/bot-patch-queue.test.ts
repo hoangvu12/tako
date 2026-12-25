@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createBotPatchQueue, type BotUpdatePatch } from "./bot-patch-queue";
+import { createBotPatchQueue, flushWhenLeaving, type BotUpdatePatch } from "./bot-patch-queue";
 import type { Bot, BotAnnouncement } from "./store";
 
 const bot = (overrides: Partial<Bot> = {}): Bot => ({
@@ -129,6 +129,74 @@ describe("bot patch queue", () => {
     ]);
   });
 
+  it("still saves a name changed in the same moment as an approval level that was replaced", async () => {
+    let saved = bot();
+    const queue = createBotPatchQueue({
+      send: async (_botId, patch, signal) => {
+        if (patch.approvalMode === "full") await new Promise<never>((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(new DOMException("superseded", "AbortError")), { once: true });
+        });
+        return saved = { ...saved, ...patch as Partial<Bot> };
+      },
+      reconcile: async () => saved,
+      onAuthoritative: vi.fn(),
+      onError: vi.fn(),
+    });
+    queue.enqueue("bot-1", { name: "Nova" }, bot());
+    queue.enqueue("bot-1", { approvalMode: "full" }, bot());
+    queue.enqueue("bot-1", { approvalMode: "ask" }, bot());
+    await queue.flush("bot-1");
+    expect(saved).toMatchObject({ name: "Nova", approvalMode: "ask" });
+  });
+
+  describe("an edit made during a save, when the page is left", () => {
+    function slowServer() {
+      let saved = bot();
+      const waiting: Array<{ patch: BotUpdatePatch; answer: () => void }> = [];
+      const page = new EventTarget();
+      const queue = createBotPatchQueue({
+        send: (_botId, patch) => new Promise((resolve) => {
+          waiting.push({ patch, answer: () => { saved = { ...saved, ...patch as Partial<Bot> }; resolve(saved); } });
+        }),
+        reconcile: async () => saved,
+        onAuthoritative: vi.fn(),
+        onError: vi.fn(),
+      });
+      flushWhenLeaving(queue, page);
+      const answer = async (at: number) => { waiting.splice(at, 1)[0]!.answer(); await vi.advanceTimersByTimeAsync(0); };
+      return { queue, waiting, answer, saved: () => saved, leave: () => { page.dispatchEvent(new Event("beforeunload")); page.dispatchEvent(new Event("pagehide")); } };
+    }
+    async function editTwiceThenLeave() {
+      const server = slowServer();
+      server.queue.enqueue("bot-1", { title: "First" }, bot());
+      await vi.runOnlyPendingTimersAsync();
+      server.queue.enqueue("bot-1", { title: "Second" }, bot());
+      server.leave();
+      return server;
+    }
+
+    it("reaches the server before the first save is answered, once", async () => {
+      const { waiting, answer, saved } = await editTwiceThenLeave();
+      expect(waiting.map(({ patch }) => patch.title)).toEqual(["First", "Second"]);
+      await answer(0);
+      await answer(0);
+      expect(saved().title).toBe("Second");
+      expect(waiting, "nothing is sent again").toEqual([]);
+    });
+
+    it("stays the saved one when the older save finishes last", async () => {
+      const { queue, waiting, answer, saved } = await editTwiceThenLeave();
+      const idle = queue.flush("bot-1");
+      await answer(1);
+      await answer(0);
+      expect(saved().title).toBe("First");
+      expect(queue.overlayFor("bot-1")).toEqual({ title: "Second" });
+      while (waiting.length) await answer(0);
+      expect(saved().title).toBe("Second");
+      expect(await idle).toMatchObject({ title: "Second" });
+    });
+  });
+
   it("flush waits for the PATCH and returns the server-authoritative computer selection", async () => {
     const request = deferredBot();
     const send = vi.fn(async () => request.promise);
@@ -139,7 +207,7 @@ describe("bot patch queue", () => {
       onError: vi.fn(),
     });
 
-    queue.enqueue("bot-1", { computer: "cloud", cloudBackend: "vps" }, bot());
+    queue.enqueue("bot-1", { computer: "off", cloudBackend: "vps" }, bot());
     const flushed = queue.flush("bot-1");
     let settled = false;
     void flushed.then(() => { settled = true; });
@@ -148,8 +216,8 @@ describe("bot patch queue", () => {
     expect(send).toHaveBeenCalledOnce();
     expect(settled).toBe(false);
 
-    request.resolve(bot({ computer: "cloud", cloudBackend: "vps" }));
-    await expect(flushed).resolves.toMatchObject({ computer: "cloud", cloudBackend: "vps" });
+    request.resolve(bot({ computer: "off", cloudBackend: "vps" }));
+    await expect(flushed).resolves.toMatchObject({ computer: "off", cloudBackend: "vps" });
   });
 
   it("coalesces upload then remove so an older avatar can never resurrect", async () => {
@@ -359,29 +427,6 @@ describe("bot patch queue", () => {
     expect(sent).toEqual([{ mainThreadChoice: "thread-2" }]);
   });
 
-  it("carries acknowledgeLocalAuto to the wire but never into a state overlay", async () => {
-    const sent: BotUpdatePatch[] = [];
-    const overlays: BotUpdatePatch[] = [];
-    const queue = createBotPatchQueue({
-      send: async (_botId, patch) => {
-        sent.push(patch);
-        return bot();
-      },
-      reconcile: async () => bot(),
-      onAuthoritative: (_bot, overlay) => overlays.push(overlay),
-      onError: vi.fn(),
-    });
-
-    queue.enqueue("bot-1", { computer: "local", acknowledgeLocalAuto: true }, bot());
-    queue.enqueue("bot-1", { title: "Ops" }, bot());
-    expect(queue.overlayFor("bot-1")).toEqual({ computer: "local", title: "Ops" });
-    await vi.advanceTimersByTimeAsync(400);
-    await queue.flush("bot-1");
-
-    expect(sent).toEqual([{ computer: "local", acknowledgeLocalAuto: true, title: "Ops" }]);
-    for (const overlay of overlays) expect(overlay).not.toHaveProperty("acknowledgeLocalAuto");
-  });
-
   it("keeps the all-threads scope out of optimistic bot state", async () => {
     const sent: BotUpdatePatch[] = [];
     const overlays: BotUpdatePatch[] = [];
@@ -434,7 +479,7 @@ describe("bot patch queue", () => {
     expect(sent).toEqual([{ title: "Ops" }, { approvalMode: "ask" }]);
   });
 
-  it("sends null to select Auto but normalizes it to an absent state field", async () => {
+  it("sends null to allow all computers but normalizes it to an absent state field", async () => {
     const sent: BotUpdatePatch[] = [];
     const overlays: BotUpdatePatch[] = [];
     const queue = createBotPatchQueue({
@@ -447,7 +492,7 @@ describe("bot patch queue", () => {
       onError: vi.fn(),
     });
 
-    queue.enqueue("bot-1", { computer: null }, bot({ computer: "cloud" }));
+    queue.enqueue("bot-1", { computer: null }, bot({ computer: "off" }));
     expect(queue.overlayFor("bot-1")).toEqual({ computer: undefined });
     await vi.advanceTimersByTimeAsync(400);
     await queue.flush("bot-1");

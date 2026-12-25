@@ -8,8 +8,6 @@ import { openCreateBot } from "./CreateBotDialog";
 import { WindowDragStrip } from "./DesktopCapabilities";
 import { rowButtonCls } from "./ui/GrokDialog";
 
-/** The main area while there is no chat to show: the mascot waits while the app connects, and once the bots have
- * loaded and there are none it offers to make the first one. When the server never answered it says so, with Try again. */
 export function AppEmptyMain({ loading, notice, say }: { loading: ReturnType<typeof loadingLine>; notice: AppState["notice"]; say?: string }) {
   const empty = !loading.busy && !loading.failed;
   return (

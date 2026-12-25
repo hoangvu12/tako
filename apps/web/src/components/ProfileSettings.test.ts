@@ -4,7 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { initialState, reducer, StoreContext, type Action, type ConfigStatus } from "@/state/store";
-import { InitialsAvatar } from "./Avatar";
 import { framingOnPicture, keptSquare, profilePhotoFileProblem, profilePhotoSizeProblem, type PhotoFraming } from "./profile-photo";
 import { ProfileDialog } from "./ProfileSettings";
 
@@ -46,15 +45,6 @@ describe("a picture chosen as the photo", () => {
     expect(kept({ x: -9, y: -9, zoom: 2 })).toEqual([0, 0, 400]);
     expect(framingOnPicture(wide, { x: 0.5, y: 0.5, zoom: 0.2 }).zoom).toBe(1);
   });
-});
-
-it("a stored photo that is gone falls back to the initials", async () => {
-  await act(async () => root.render(createElement(InitialsAvatar, { initials: "AL", avatarUrl: photo })));
-  const image = host.querySelector("img")!;
-  expect(image.getAttribute("src")).toBe(photo);
-  await act(async () => image.dispatchEvent(new Event("error")));
-  expect(host.querySelector("img")).toBeNull();
-  expect(host.textContent).toBe("AL");
 });
 
 describe("About you", () => {

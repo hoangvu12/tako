@@ -1,15 +1,19 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { COMPUTER_USE_STOPPED, createDesktopCommands } from "../../../desktop/desktop-commands.mjs";
-import { newSecret, openBrowsers, saveAddress } from "../../browser/open-browser/address.ts";
+import { newSecret, savedAddress, saveAddress } from "../../browser/open-browser/address.ts";
 import { createDeviceBrowser } from "../../browser/open-browser/device-browser.ts";
+import { TAB_ADDRESSES_TOOL } from "../../browser/open-browser/tab-addresses.ts";
 import { createDesktopApp, type ParentPort } from "../../desktop-app.ts";
 import { computerApp } from "./computer-app.ts";
 import { startDeviceControl, type DeviceBrowser } from "./device-control.ts";
 
+const pngSize = (png: Buffer) => ({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) });
+const FAKE_DESKTOP = fileURLToPath(new URL("../../testing/fake-agent-desktop.ts", import.meta.url));
 const BOT = { id: "ada", name: "Ada", color: "#c4a1ff" };
 const OPEN = { bot: BOT, chat: "letters", turn: "turn-1", tool: "agent_browser_open", arguments: { url: "https://example.com" } };
 const done = { content: [{ type: "text" as const, text: "done" }], isError: false };
@@ -55,7 +59,7 @@ function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["set
   const control = startDeviceControl({
     link: { id: "pc", devices: () => [], call: () => Promise.reject(new Error("only this device")), handle() {}, rawRequest: () => Promise.reject(new Error("only this device")), handleRawRequest() {} },
     app: appThatShowsBots(told, stoppedOnBar),
-    agentDesktop: { command: "agent-desktop", args: [], env: {} },
+    agentDesktop: { command: process.execPath, args: [FAKE_DESKTOP], env: { ...process.env, HOME: dataDir, USERPROFILE: dataDir } },
     browser: call && { setupFor, call, showsSecret, picture: async (chat) => `page of ${chat}`, done: async (chat, how) => { told.push({ browserLeft: chat, ...how }); }, onStopped: (listener) => { cancelDebugging = listener; } },
     dataDir,
   });
@@ -73,6 +77,31 @@ describe("the picture on the chat's card", () => {
     expect(await control.picture("pc", OPEN)).toBe("small page of letters");
     cancelDebugging([OPEN.chat]);
     expect(await control.picture("pc", OPEN)).toBeNull();
+  });
+
+  it("shows the whole screen after a step that names no window, from the person's yes until their Stop", async () => {
+    const { control, cancelDebugging } = device(async () => done);
+    const listWindows = { ...OPEN, tool: "desktop_observe", arguments: { command: "list-windows" } };
+    expect(await control.call("pc", listWindows, signal)).toEqual({ refused: "ask" });
+    expect(await control.picture("pc", OPEN)).toBeNull();
+    await control.allow("pc", BOT.id, OPEN.chat, "chat");
+    await control.call("pc", listWindows, signal);
+    expect(await control.picture("pc", OPEN)).toMatch(/^small ./);
+    const asked = readFileSync(join(dataDir, ".agent-desktop", "asked.jsonl"), "utf8").trim().split("\n");
+    expect(JSON.parse(asked.at(-1)!)).toEqual({ tool: "desktop_screenshot", arguments: { screen: 0 } });
+    await control.call("pc", { ...OPEN, tool: TAB_ADDRESSES_TOOL, arguments: {} }, signal);
+    expect(await control.picture("pc", OPEN)).not.toBe("small page of letters");
+    cancelDebugging([OPEN.chat]);
+    expect(await control.picture("pc", OPEN)).toBeNull();
+  });
+
+  it("shows a window without the invisible edge that the bot's own screenshot of it has", async () => {
+    const { control } = device(null);
+    await control.allow("pc", BOT.id, OPEN.chat, "chat");
+    const ofTheWindow = { ...OPEN, tool: "desktop_observe", arguments: { command: "screenshot", window_id: "w-1" } };
+    expect(await control.call("pc", ofTheWindow, signal)).toMatchObject({ content: [{ text: expect.stringContaining('"width":15,"height":8') }, { type: "image" }] });
+    const taken = await control.picture("pc", OPEN), takenLater = await control.picture("pc", OPEN);
+    expect([taken, takenLater].map((small) => pngSize(Buffer.from(small!.replace("small ", ""), "base64")))).toEqual([{ width: 1, height: 1 }, { width: 1, height: 1 }]);
   });
 });
 
@@ -128,10 +157,10 @@ describe("a call in the browser the person has open", () => {
 
 describe("the extension's setup before a call", () => {
   const addresses = () => join(dataDir, "addresses");
+  const connected = async () => savedAddress(addresses(), { browser: "chrome", instance: "p1" });
   const said = (answer: object) => (answer as { content: Array<{ text: string }> }).content[0]!.text;
 
   function deviceThatSetsUp(add: (signal: AbortSignal) => Promise<unknown>) {
-    const connected = async () => openBrowsers(addresses())[0] ?? null;
     const setUp = async (signal: AbortSignal) => { await add(signal); return (await connected())!; };
     const browser = createDeviceBrowser({ dataDir, takosAddresses, remember: () => {}, personsBrowser: { connected, setUp } });
     const call: DeviceBrowser["call"] = async (turn, ...more) => await connected() ? { content: [{ type: "text", text: `worked for ${turn.chat}` }], isError: false } : browser.call(turn, ...more);
@@ -163,7 +192,6 @@ describe("the extension's setup before a call", () => {
 
   it("isn't needed to go on in a later turn with a tab that is still open", async () => {
     browserConnects();
-    const connected = async () => openBrowsers(addresses())[0] ?? null;
     const { setupFor, call } = createDeviceBrowser({ dataDir, takosAddresses, remember: () => {}, personsBrowser: { connected, setUp: () => Promise.reject(new Error("not asked for")) } });
     const { control } = device(call, setupFor);
     await control.allow("pc", BOT.id, OPEN.chat, "chat");

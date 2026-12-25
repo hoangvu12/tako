@@ -187,9 +187,8 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
   let size = initialSize;
   /** The size on its way to the open view; a newer one waits for its answer. */
   let sizing: { width: number; height: number } | null = null;
-  let dropReason = "";
 
-  const dropped = (live: EventSource, retryable: boolean) => {
+  const dropped = (live: EventSource, retryable: boolean, refusal?: string) => {
     live.close();
     source = null;
     const wasConnected = viewerId !== "";
@@ -203,7 +202,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
     if (delay === undefined) {
       stopped = true;
       revivable = retryable;
-      events.onGone?.(dropReason || undefined);
+      events.onGone?.(refusal);
       return;
     }
     retry = setTimeout(connect, delay);
@@ -221,7 +220,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
     const message = (reply as { notice?: unknown } | null)?.notice;
     if (typeof message === "string" && message) notice(message);
   };
-  const queue = createLiveInputQueue((body) => (viewerId ? postTo(body, viewerId).then(noticed) : Promise.reject(new Error("Open the browser connection first."))), (cause) => {
+  const queue = createLiveInputQueue((body) => (viewerId ? postTo(body, viewerId).then(noticed) : Promise.reject(new Error(t("browser.panel.disconnected")))), (cause) => {
     notice(cause instanceof Error ? cause.message : String(cause));
   }, () => inputBatch);
 
@@ -259,7 +258,6 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
     listen("ready", (data) => {
       if (typeof data.viewerId !== "string" || !data.viewerId) return;
       viewerId = data.viewerId;
-      dropReason = "";
       inputBatch = Number.isSafeInteger(data.inputBatch) ? Math.max(1, Math.min(Number(data.inputBatch), 64)) : 1;
       resume.viewer = "";
       events.onConnectedChange(true);
@@ -285,7 +283,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
     });
     listen("tabs", (data) => { if (Array.isArray(data.tabs)) events.onMessage?.({ type: "tabs", tabs: data.tabs }); });
     listen("url", (data) => { if (typeof data.url === "string") events.onMessage?.({ type: "url", url: data.url }); });
-    listen("history", (data) => events.onMessage?.({ type: "history", canGoBack: data.canGoBack === true, canGoForward: data.canGoForward === true }));
+    listen("history", (data) => events.onMessage?.({ type: "history", canGoBack: data.canGoBack === true, canGoForward: data.canGoForward === true, loading: data.loading === true }));
     listen("clipboard", (data) => { if (typeof data.text === "string") events.onClipboard?.(data.text); });
     listen("status", (data) => {
       if (viewport || !(Number(data.viewportWidth) > 0 && Number(data.viewportHeight) > 0)) return;
@@ -300,19 +298,19 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
     });
     live.addEventListener("error", (event) => {
       if (source !== live) return;
-      let retryable = !(event instanceof MessageEvent);
+      let retryable = !(event instanceof MessageEvent), refusal: string | undefined;
       if (event instanceof MessageEvent) {
         try {
           const data = JSON.parse(event.data) as { retryable?: unknown; message?: unknown; asleep?: unknown };
           retryable = data.retryable === true;
           if (data.asleep === true) events.onMessage?.({ type: "asleep" });
           else if (typeof data.message === "string") {
-            dropReason = data.message;
+            if (!retryable) refusal = data.message;
             events.onMessage?.({ type: "notice", message: data.message });
           }
         } catch {}
       }
-      dropped(live, retryable);
+      dropped(live, retryable, refusal);
     });
   };
   connect();
@@ -381,7 +379,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
       size: () => queue.size(),
       stopped: () => queue.stopped(),
       take: async () => {
-        if (!viewerId) throw new Error("The browser view is not connected. Reconnect it, then try again.");
+        if (!viewerId) throw new Error(t("browser.panel.disconnected"));
         const reply = await postTo({ type: "take" }, viewerId) as { waited?: unknown } | null;
         return { waited: reply?.waited === true };
       },

@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { RoutineRequestOperation } from "../../packages/shared/routine-request.ts";
 import { ROUTINE_CHECKS, type RoutineCheck } from "../../packages/shared/routines.ts";
-import { loadProbe, loadTicks, mayMove } from "./routine-quiet.ts";
+import { loadProbe, loadTicks } from "./routine-quiet.ts";
 import { ROUTINE_PARTS, type PartPair, type RoutinePart } from "./package-parts.ts";
 import { loadAttachments, loadCatchUpMinutes, loadTimeoutMinutes } from "./routine-attachments.ts";
 import { MAX_DATE_MS } from "./routine-intervals.ts";
@@ -69,16 +69,15 @@ export function loadChecks(value: unknown): RoutineCheck[] | undefined {
   return checks.length ? checks : undefined;
 }
 
-export function withCheckFields<T extends Pick<Routine, "target" | "checks" | "access" | "probe" | "timing" | "ticks" | "schedule">>(routine: T): T {
+export function withCheckFields<T extends Pick<Routine, "target" | "checks" | "access" | "probe" | "ticks">>(routine: T): T {
   const probe = routine.target === "bot" ? loadProbe(routine.probe) : undefined;
   const loaded = routine.target === "bot" ? loadChecks(routine.checks)?.filter((check) => check !== "probe" || probe) : undefined;
   const checks = loaded?.length ? loaded : undefined;
   const clean = { ...routine, checks,
     access: routine.access === "read-and-draft" ? "read-and-draft" as const : undefined,
     probe: checks?.includes("probe") ? probe : undefined,
-    timing: routine.timing === "around" && mayMove(routine.schedule) && !checks ? "around" as const : undefined,
     ticks: checks ? loadTicks(routine.ticks) : undefined };
-  return withoutUndefined(clean, ["checks", "access", "probe", "timing", "ticks"]);
+  return withoutUndefined(clean, ["checks", "access", "probe", "ticks"]);
 }
 
 const instant = (value: unknown): number | undefined =>

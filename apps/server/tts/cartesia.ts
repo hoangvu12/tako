@@ -69,10 +69,11 @@ export async function synthesize(text: string, voiceId: string, key: string): Pr
   return readAudio(response, "Cartesia");
 }
 
-export async function transcribe(audio: Uint8Array, mime: string, key: string): Promise<string> {
+export async function transcribe(audio: Uint8Array, mime: string, key: string, language?: string): Promise<string> {
   const form = new FormData();
   form.append("file", new Blob([audio as Uint8Array<ArrayBuffer>], { type: mime }), "speech.wav");
   form.append("model", CARTESIA_STT_MODEL);
+  if (language) form.append("language", new Intl.Locale(language).language);
   let response: Response;
   try {
     response = await fetch(`${api()}/stt`, { method: "POST", headers: headers(key), body: form, redirect: "error", signal: AbortSignal.timeout(60_000) });

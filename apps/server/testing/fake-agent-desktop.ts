@@ -14,10 +14,11 @@ const computer = process.argv.slice(2, process.argv.indexOf("mcp"));
 const lasting = new Map<number, string>();
 mkdirSync(folder, { recursive: true });
 
-const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=";
+const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
 const DATA: Record<string, (args: Args) => unknown> = {
   desktop_session_start: ({ name }) => ({ session_id: openSession(name) }),
-  desktop_list_windows: () => [{ id: "w-1", app: "fixture", title: computer.join(" "), is_focused: true }],
+  desktop_list_windows: () => [{ id: "w-1", app: "fixture", title: computer.join(" "), is_focused: true, bounds: { x: 0, y: 0, width: 15, height: 8 } }],
+  desktop_screenshot: () => ({ format: "png", width: 1, height: 1, scale_factor: 1 }),
   desktop_find: ({ name }) => ({ match: { ref_id: "@s1:e1", role: "button", name } }),
   desktop_get: ({ property }) => ({ property, value: property === "bounds" ? { x: 100, y: 200, width: 40, height: 20 } : null }),
 };

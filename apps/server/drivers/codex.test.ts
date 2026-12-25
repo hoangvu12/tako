@@ -2446,9 +2446,32 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(recorder.events.some((e) => e.type === "turn.completed" && e.stopReason === "shutdown_timeout")).toBe(false);
   }, 20_000);
 
+  const tooBigToLaunch = { custom: { big: { command: process.execPath, args: ["x".repeat(3_000_000)], env: {} } } };
+
+  it("ends the turn with the reason when Codex cannot be launched", async () => {
+    await create();
+    await instance.adapter.sendTurn({ threadId: "no-launch", text: "go", integrations: tooBigToLaunch });
+    expect(await recorder.until((event) => event.type === "turn.completed")).toMatchObject({ ok: false, stopReason: "spawn_error" });
+    expect(recorder.events.map((event) => event.type)).toEqual(["turn.started", "runtime.error", "turn.completed"]);
+    expect(recorder.events[1]).toMatchObject({ message: expect.stringMatching(/^spawn failed: /) });
+  });
+
+  it("takes the next message after a launch that waited for its slot failed", async () => {
+    vi.stubEnv("TAKO_CODEX_LAUNCH_SLOTS", "1");
+    await create();
+    const busy = codexProcess.tryCodexLaunchSlot();
+    await instance.adapter.sendTurn({ threadId: "waited", text: "go", integrations: tooBigToLaunch });
+    await recorder.until((event) => event.type === "turn.started");
+    busy!();
+    expect(await recorder.until((event) => event.type === "turn.completed")).toMatchObject({ ok: false, stopReason: "spawn_error" });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "waited", text: "again" });
+    expect(await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId)).toMatchObject({ ok: true });
+  });
+
   it("starts at most the host's launch slots at once and runs the rest as slots free", async () => {
     await create();
     const log = join(scratch, "startups.ndjson");
+    vi.stubEnv("TAKO_CODEX_WARM", "0");
     vi.stubEnv("TAKO_CODEX_LAUNCH_SLOTS", "2");
     vi.stubEnv("FAKE_CODEX_STARTUP_DELAY_MS", "150");
     vi.stubEnv("FAKE_CODEX_STARTUP_LOG", log);

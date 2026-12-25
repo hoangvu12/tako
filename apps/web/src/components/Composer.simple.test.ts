@@ -7,13 +7,13 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
+import { currentCall, endCall } from "@/lib/call";
 import { restoreComposerDraft } from "@/lib/drafts";
 import { BOT_BUTTON, botButtonTone } from "@/lib/bot-button";
 
 const fixture = vi.hoisted(() => ({
   agentsMcp: true,
   dispatch: vi.fn(),
-  call: null as Record<string, unknown> | null,
   liveCall: null as unknown,
 }));
 const ENGINE = "claude-3f0c2b1e-9d1a-4c55-8a51-0a3a6f1e2b7c";
@@ -27,10 +27,6 @@ vi.mock("@/state/store", async (importOriginal) => {
   }) };
 });
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-vi.mock("./CallView", () => ({ CallButton: (props: Record<string, unknown>) => {
-  fixture.call = props;
-  return null;
-} }));
 
 import { Composer, SEND_HOLD_MAX_MS } from "./Composer";
 
@@ -64,11 +60,11 @@ function expectBotButton(button: HTMLElement | null, color: Bot["color"]) {
   expect(button?.style.getPropertyValue("--bot-button-pressed")).toBe(tone.pressed);
 }
 const sendButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]');
+const callButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Call Atlas"]');
 
 beforeEach(() => {
   fixture.agentsMcp = true;
   fixture.liveCall = null;
-  fixture.call = null;
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
   restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "", attachments: [] });
@@ -86,27 +82,27 @@ afterEach(() => {
 });
 
 describe("the Simple composer in a bot chat", () => {
-  it("with Live calls off, still offers a call with the built-in voice, and no Live choice", () => {
+  it("starts a call with the bot from its round button, which is then off until the call ends", () => {
     vi.stubEnv("VITE_TAKO_LIVE_CALL", "");
     try {
       render({ bot });
-      expect(fixture.call).toMatchObject({ live: false });
+      click(callButton());
+      expect(currentCall()).toBe("atlas");
+      expect(container.querySelector<HTMLButtonElement>('button[aria-label="On a call"]')?.disabled).toBe(true);
+      expect(container.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]')?.disabled).toBe(true);
     } finally {
+      flushSync(() => endCall("atlas"));
       vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
     }
   });
 
-  it("with calls off, makes the mic its one round button in the bot's tone, and offers no call", () => {
+  it("with calls off, offers no call and keeps the microphone", () => {
     vi.stubEnv("VITE_TAKO_LIVE_CALL", "");
     vi.stubEnv("VITE_TAKO_VOICE_CALL", "0");
     try {
       render({ bot });
-      expect(fixture.call).toBeNull();
-      const mic = container.querySelector<HTMLButtonElement>('[data-composer-actions] button[data-voice-mic="start"]')!;
-      expect(mic.getAttribute("aria-label")).toBe("Start dictation");
-      expect(mic.style.backgroundColor).not.toBe("");
-      expect(mic.className.split(" ")).toEqual(expect.arrayContaining(["size-7", "rounded-full", "composer-press"]));
-      expect(container.querySelector("[data-composer-actions]")!.lastElementChild).toBe(mic);
+      expect(callButton()).toBeNull();
+      expect(container.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]')?.disabled).toBe(false);
     } finally {
       vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
       vi.stubEnv("VITE_TAKO_VOICE_CALL", "");
@@ -127,8 +123,7 @@ describe("the Simple composer in a bot chat", () => {
     expect(container.querySelector('button[aria-label="Attach a file"]')).toBeNull();
     expect(container.querySelector("[data-goal-chip]")).toBeNull();
     expect(container.querySelector("[data-approval-chip]")).toBeNull();
-    const tone = botButtonTone("purple");
-    expect(fixture.call).toMatchObject({ bot: { id: "atlas" }, fill: `var(--grok-cta, ${tone.fill})`, ink: tone.ink });
+    expect(callButton()).not.toBeNull();
   });
 
   it("keeps the plain placeholder while the bot works and says what Send does in the bot's terms", () => {
@@ -170,7 +165,7 @@ describe("the Simple composer in a bot chat", () => {
     expect(send.className.split(" ")).toContain("size-7");
     expectBotButton(send, "purple");
     expect(send.className).not.toMatch(/\bbg-accent\b|brightness/);
-    expect(fixture.call).toBeNull();
+    expect(callButton()).toBeNull();
     render({ bot: { ...bot, color: "yellow" } });
     expectBotButton(sendButton(), "yellow");
   });
@@ -200,7 +195,22 @@ describe("the Simple composer in a bot chat", () => {
     expect(ghost.querySelector(".composer-glyph-out")).not.toBeNull();
   });
 
-  it("lets go of a held Send when the send fails, and on its own after a send the server never answers", () => {
+  it("gives the words and a working Send back when the send fails", () => {
+    restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "hello", attachments: [] });
+    render({ bot });
+    click(sendButton());
+    expect(sendButton()!.disabled).toBe(true);
+    const sent = fixture.dispatch.mock.calls.map(([action]) => action).find((action) => action.type === "send")!;
+    flushSync(() => { sent.onError(); sent.onSettled(); });
+    const field = container.querySelector("textarea")!;
+    expect(field.value).toBe("hello");
+    expect(sendButton()!.disabled).toBe(false);
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "");
+    flushSync(() => field.dispatchEvent(new Event("input", { bubbles: true })));
+    expect(sendButton(), "nothing left to send").toBeNull();
+  });
+
+  it("lets go of a held Send on its own after a send the server never answers", () => {
     vi.useFakeTimers();
     try {
       restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "hello", attachments: [] });

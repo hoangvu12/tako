@@ -106,6 +106,14 @@ describe("run", () => {
     }
   });
 
+  it("refuses --export with --wait none before sending anything (exit 2)", async () => {
+    const h = harness([]);
+    const { code, result } = await h.run(["run", "Room Lead", "Go", "--wait", "none", "--export", join(tmpdir(), "tako-run-export-none"), "--json"]);
+    expect(code).toBe(2);
+    expect(result).toMatchObject({ ok: false, exitCode: 2, error: expect.stringContaining("--export") });
+    expect(h.calls).toEqual([]);
+  });
+
   it("stops waiting on Ctrl-C (130), and says how to wait on the same job from the same moment", async () => {
     const controller = new AbortController();
     const h = harness([waited("settled", "completed", job("completed", "v1"))], { delayMs: 10_000 });

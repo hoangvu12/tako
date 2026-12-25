@@ -46,9 +46,7 @@ async function createNewBot(section: string | undefined, bots: readonly Bot[], r
   template.profile.name = freeName(template.profile.name!.trim(), bots);
   if (section !== undefined) template.profile.section = section;
   const draft = new BotCreationDraft(template, () => {});
-  const startsOnAsk = draft.bot.approvalMode === "auto" && draft.bot.computer === "local";
-  if (startsOnAsk) draft.patch({ approvalMode: "ask" });
-  return { ...await createConfiguredBot(draft, request, undefined, undefined, choices?.look, choices?.body), startsOnAsk };
+  return createConfiguredBot(draft, request, undefined, undefined, choices?.look, choices?.body);
 }
 
 /** New bot: a bot made at once from the New bot defaults, with its chat open and ready for the first message. */
@@ -65,6 +63,5 @@ export async function makeNewBot(action: Extract<Action, { type: "newBot" }>, bo
     return;
   }
   announceNewBot(dispatch, made.bot, made.warnings, { preserveSelection: action.preserveSelection, request });
-  if (made.startsOnAsk) dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("newBot.startsOnAsk", { name: made.bot.name }) } });
   action.onCreated?.(made.bot);
 }

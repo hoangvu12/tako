@@ -24,6 +24,8 @@ const UNREAD_CHECKOUT: Page = { address: "/checkout", refs: new Map() };
 const ENTER = /(?:^|\+)(?:numpad)?(?:enter|return)$/iu;
 const SUBMITTING_TOOLS: ReadonlySet<string> = new Set(["click", "press", "fill", "type"].map((name) => `agent_browser_${name}`));
 
+const pageAfter = (seen: string, address: string | undefined, title = "") => !address || seen.startsWith(`${address} `) && !title ? seen : `${address} ${title}`;
+
 const record = (value: unknown): Args => (value && typeof value === "object" && !Array.isArray(value) ? value as Args : {});
 
 function resultText(result: unknown): string {
@@ -33,12 +35,12 @@ function resultText(result: unknown): string {
 
 /** Where a point click's control name is carried to the check: a string, or null when the page could not name it. */
 const HIT = "takoPointName";
+const EMPTY_FIELD_BUYS_NOTHING = "empty field";
 const HIT_MARK = /TAKO_HIT:([^\s"\\]*):END/u;
 
-/** The control under a point, as an agent_browser_eval script: the clickable element around it and its words. A frame
- * there (a card form) has no words this page can read. */
+/** A frame under the point (a card form) has no words this page can read: browsers block reads across origins. */
 export function pointNameScript(x: number, y: number): string {
-  return `(() => { const el = document.elementFromPoint(${Number(x)}, ${Number(y)}); if (!el || el.tagName === "IFRAME") return "TAKO_HIT::END"; const c = el.closest("button,a,[role=button],[role=link],input[type=submit],input[type=button],summary") || el; const t = (c.getAttribute("aria-label") || c.value || c.innerText || c.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 200); return "TAKO_HIT:" + encodeURIComponent(t || "-") + ":END"; })()`;
+  return `(() => { const el = document.elementFromPoint(${Number(x)}, ${Number(y)}); if (!el || el.tagName === "IFRAME") return "TAKO_HIT::END"; const c = el.closest("button,a,[role=button],[role=link],input[type=submit],input[type=button],summary") || el; const t = (c.getAttribute("aria-label") || c.value || c.innerText || c.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 200); const field = c.matches("select,textarea,input:not([type=submit]):not([type=button]):not([type=image])"); return "TAKO_HIT:" + encodeURIComponent(t || (field ? "${EMPTY_FIELD_BUYS_NOTHING}" : "")) + ":END"; })()`;
 }
 
 export function isPointNameScript(script: string): boolean {
@@ -50,7 +52,7 @@ export function isPointNameScript(script: string): boolean {
 export function pointName(result: unknown): string | null {
   const found = HIT_MARK.exec(resultText(result))?.[1];
   if (!found) return null;
-  try { return found === "-" ? "" : decodeURIComponent(found); } catch { return null; }
+  try { return decodeURIComponent(found); } catch { return null; }
 }
 
 const isPoint = (args: Args) => typeof args.x === "number" && typeof args.y === "number" && args.ref === undefined && args.selector === undefined && args.text === undefined;
@@ -145,8 +147,14 @@ export class PurchaseGate {
     const refs = new Map<string, string>();
     for (const match of text.matchAll(REF_LINE)) refs.set(match[2]!, match[1]!.replace(/\\"/gu, "\""));
     const page = this.#page(session);
-    const samePage = !address || page.address.startsWith(`${address} `) && !title;
-    this.#pages.set(session, { address: samePage ? page.address : `${address} ${title}`, refs: refs.size ? refs : page.refs });
+    this.#pages.set(session, { address: pageAfter(page.address, address, title), refs: refs.size ? refs : page.refs });
+  }
+
+  seeTabs(session: string, shownOrPending: string[]): void {
+    const { address: seen, refs } = this.#page(session);
+    const pages = shownOrPending.map((address) => pageAfter(seen, PAGE_LINE.exec(address)?.[0]));
+    const checkout = pages.find((page) => CHECKOUT_PAGE.test(page));
+    this.#pages.set(session, { address: checkout ?? pages[0] ?? seen, refs });
   }
 
   hasObserved(session: string): boolean {

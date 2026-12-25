@@ -31,7 +31,7 @@ const view = (fact: LibraryFact): LibraryFactView => ({
 
 function report(scope: Scope): { imported: ImportReport | null; rolledBack: boolean } {
   const saved = scopeReport(scope) as (ImportReport & { rolledBack?: boolean }) | null;
-  return { imported: saved && !saved.rolledBack ? saved : null, rolledBack: saved?.rolledBack === true };
+  return { imported: saved?.inputs ? saved : null, rolledBack: saved?.rolledBack === true };
 }
 
 export function createMemoryLibraryRoutes(deps: MemoryLibraryRouteDeps): RouteHandler {

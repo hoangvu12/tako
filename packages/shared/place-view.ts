@@ -172,12 +172,11 @@ export const PLACE_EN = {
   "place.action.turnOnBrowser": "Turn on the browser",
   "place.action.openTeamMap": "Open team map",
   "place.action.openVmSettings": "Private desktop settings",
-  "place.action.clearPin": "Clear this conversation's place",
-  "place.action.usePlace": "Use {place}",
+  "place.action.clearPin": "Use another computer",
   "place.action.changeRoutine": "Change where it runs",
   "place.action.openComputerPanel": "Open its screen",
   "place.askAdmin": "Ask an admin to change it.",
-  "place.backOnAuto": "This conversation is back on auto.",
+  "place.nextTry": "The next try can use another computer.",
 } as const;
 export type PlaceKey = keyof typeof PLACE_EN;
 
@@ -354,8 +353,6 @@ export interface PlaceContext {
   role: "admin" | "user";
   mode?: "simple" | "advanced";
   source?: PlaceSource;
-  /** Simple mode words a pin's way back as "Use {place}", the grid's own label. */
-  worksOnLabel?: string;
   translate?: PlaceTranslate;
   locale?: string;
 }
@@ -369,7 +366,7 @@ export function placeViewOf(state: PlaceState, params: PlaceParams, context: Pla
   let action: PlaceActionId | null = context.source && PASSING.has(state) ? sourceAction(context.source, state) : STATE[state].action;
   // A failed row never offers what only the panel can do on the spot.
   if (context.source && (action === "start" || action === "wake" || action === "watch")) action = null;
-  if (context.source === "auto-pin") line = `${line} ${translate("place.backOnAuto")}`;
+  if (context.source === "auto-pin") line = `${line} ${translate("place.nextTry")}`;
   // Simple mode leaves Local VM setup to Advanced.
   if (action === "open-vm-settings" && context.mode === "simple") action = null;
   if (action && context.role === "user" && ADMIN_SHORTCUT.has(action)) action = null;
@@ -377,16 +374,12 @@ export function placeViewOf(state: PlaceState, params: PlaceParams, context: Pla
     action = null;
     line = `${line} ${translate("place.askAdmin")}`;
   }
-  const label = !action ? null
-    : action === "clear-pin" && context.mode === "simple" && context.worksOnLabel
-      ? translate("place.action.usePlace", { place: context.worksOnLabel })
-      : translate(ACTION_KEY[action], values);
   return {
     state,
     params,
     short: translate(`place.view.${segment}.short` as PlaceKey, values),
     line,
-    action: action && label ? { id: action, label } : null,
+    action: action ? { id: action, label: translate(ACTION_KEY[action], values) } : null,
   };
 }
 

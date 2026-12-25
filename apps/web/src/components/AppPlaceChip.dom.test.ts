@@ -19,7 +19,7 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 const devices = [{ id: "d1", name: "Desk", online: true, alwaysOn: true, platform: "win32" }, { id: "d2", name: "Shelf", online: true, alwaysOn: false, platform: "linux" }];
 const answers: Record<string, unknown> = {
   "/api/session": { kind: "loopback", scopes: ["admin", "client"] },
-  "/api/auth/session": { authenticated: true, scopes: ["admin", "client"] },
+  "/api/auth/session": { kind: "loopback", scopes: ["admin", "client"] },
   "/api/devices": { thisDevice: "d1", devices },
   "/api/home": { home: "d1", devices },
   "/api/home/plan": {},
@@ -100,7 +100,7 @@ it.each(Object.keys(SETTINGS_SPOTS) as Array<keyof typeof SETTINGS_SPOTS>)("the 
 
 it("names every row of a bot's settings as the bot's panel does", async () => {
   await act(async () => root.render(createElement(BotEditorStore, { value: { state: start, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} }, children: createElement(SettingsPage, { bot: start.bots[0]!, derived: {} as never }) })));
-  const rows = [...document.querySelectorAll("[data-panel-page] [data-row-title]")].map((row) => row.textContent);
+  const rows = [...document.querySelectorAll("[data-panel-page] [data-row-title], [data-panel-row='use-computer'] [data-row-title]")].map((row) => row.textContent);
   expect(rows.sort()).toEqual(Object.values(BOT_SETTINGS_LABELS).map((label) => en[label].replace("{name}", "Nova")).sort());
 });
 
