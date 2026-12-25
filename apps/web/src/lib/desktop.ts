@@ -60,8 +60,7 @@ export function cacheDesktopCapabilities(capabilities: DesktopCapabilities): Des
   return capabilities;
 }
 
-/** The desktop bridge that saves a switch with its approval reset to Ask. A paired desktop has none: its own app runs no
- * server behind that bridge, so the host takes the switch over HTTP. */
+/** The desktop bridge that saves a switch with its approval reset to Ask. */
 export function askResetBridge() {
-  return typeof window === "undefined" || window.duskDesktop?.remoteClient?.active ? undefined : window.duskDesktop?.approvals;
+  return typeof window === "undefined" ? undefined : window.duskDesktop?.approvals;
 }

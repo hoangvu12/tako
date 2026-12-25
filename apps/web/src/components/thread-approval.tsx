@@ -11,16 +11,15 @@ import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 export type ApprovalChoice = ComponentProps<typeof ApprovalModeSelector>;
 
 /** One conversation's approval level as every control offers it (the composer and the bot panel), with the dialogs a
- * choice can open: the warning before Auto on this computer, and the command allowlist. A remote client gets none. */
+ * choice can open: the warning before Auto on this computer, and the command allowlist. */
 export function useThreadApproval(bot: Bot | undefined): { choice: ApprovalChoice | undefined; dialogs: ReactNode } {
   const { state, dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
   const ownerOrAdmin = useOwnerOrAdmin();
-  const remoteClient = window.duskDesktop?.remoteClient?.active === true;
   const [warning, setWarning] = useState<{ botId: string; threadId: string } | null>(null);
   const [allowlist, setAllowlist] = useState<{ botId: string; botName: string; threadId: string } | null>(null);
   const engine = bot ? state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId) : undefined;
-  const trusted = Boolean(!remoteClient && window.duskDesktop?.approvals && capabilities.host.packaged);
+  const trusted = Boolean(window.duskDesktop?.approvals && capabilities.host.packaged);
   const onSelect = (mode: ApprovalMode) => {
     if (!bot || mode === approvalModeFor(bot)) return;
     if (mode === "custom" && !trusted) return;
@@ -30,7 +29,7 @@ export function useThreadApproval(bot: Bot | undefined): { choice: ApprovalChoic
     }
     dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { approvalMode: mode } });
   };
-  const choice: ApprovalChoice | undefined = bot && engine && !remoteClient ? {
+  const choice: ApprovalChoice | undefined = bot && engine ? {
     approvalMode: bot.approvalMode,
     autoApprove: bot.autoApprove,
     providerName: engine.displayName,

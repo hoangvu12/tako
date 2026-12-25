@@ -49,7 +49,7 @@ const mount = async (props: Parameters<typeof MobilePairingCard>[0]) => {
 const qrs = () => host.querySelectorAll("[aria-label*=\"QR code\"]").length;
 
 it("opens straight on the Android link: the app's download, then one qr to scan, and no iPhone choice", async () => {
-  await mount({ remote: false });
+  await mount({});
   expect(host.textContent).toContain("Link your Android phone");
   expect(host.textContent).not.toMatch(/iphone|app store/i);
   expect(minted).toBe(1);
@@ -67,7 +67,7 @@ it("opens straight on the Android link: the app's download, then one qr to scan,
 it("copies the link the qr holds, to paste in the app on a phone that can't scan", async () => {
   const writeText = vi.fn(async (_text: string) => {});
   vi.stubGlobal("navigator", { clipboard: { writeText } });
-  await mount({ remote: false });
+  await mount({});
   await click("[data-phone-copy]");
   await flush();
   expect(writeText).toHaveBeenCalledWith("duskbot://pair?m=offer1");
@@ -78,7 +78,7 @@ it("says when the phone links, then folds into the linked phones with a way to l
   let phones: { id: string; name: string; platform: string; lastSeenAt: number }[] = [];
   const base = api.getMockImplementation()!;
   api.mockImplementation(async (path: string, init?: unknown) => path === "/api/mobile/devices" ? { devices: phones, current: null } : base(path, init));
-  await mount({ remote: false });
+  await mount({});
   await flush();
   phones = [{ id: "p1", name: "Ada's iPhone", platform: "ios", lastSeenAt: Date.now() }];
   await act(async () => { await vi.advanceTimersByTimeAsync(2_100); });
@@ -96,7 +96,7 @@ it("says when the phone links, then folds into the linked phones with a way to l
 });
 
 it("swaps the code for a new one a minute before it ends, so the screen never shows a dead code", async () => {
-  await mount({ remote: false });
+  await mount({});
   await flush();
   expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
   expect(host.textContent).toContain("A new code appears in 9 min");
@@ -109,7 +109,7 @@ it("swaps the code for a new one a minute before it ends, so the screen never sh
 });
 
 it("stops renewing after an hour or so and then says the code ended, with a new code one press away", async () => {
-  await mount({ remote: false });
+  await mount({});
   await flush();
   for (let i = 0; i < AUTO_RENEWALS + 1; i++) await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
   expect(minted).toBe(1 + AUTO_RENEWALS);
@@ -130,7 +130,7 @@ it("when no code can be made, says why with one way to try again, and shows no e
     if (path === "/api/mobile/pairing" && refuse) throw new Error("A phone cannot reach this workspace yet");
     return base(path, init);
   });
-  await mount({ remote: false });
+  await mount({});
   await flush();
   expect(host.querySelector("[data-pairing-failed]"), "it asks again before it says anything").toBeNull();
   await retries();
@@ -157,7 +157,7 @@ describe("no way for a phone to reach this workspace", () => {
   it("says this computer's phone access did not start, with Try again", async () => {
     vi.stubGlobal("duskDesktop", {});
     await refuseUnreachable();
-    await mount({ remote: false });
+    await mount({});
     await flush();
     const notice = host.querySelector("[data-pairing-failed]")!;
     expect(notice.textContent).toContain("Phone access could not start on this computer.");
@@ -168,7 +168,7 @@ describe("no way for a phone to reach this workspace", () => {
   it("gives a server of the person's own the setup command, from the desktop app too", async () => {
     vi.stubGlobal("duskDesktop", {});
     await refuseUnreachable();
-    await mount({ remote: true });
+    await mount({});
     await flush();
     expect(host.querySelector("[data-pairing-unreachable]")?.textContent).toContain("tako setup");
     expect(host.querySelector("[data-pairing-unreachable]")?.textContent).not.toContain("npx");
@@ -181,7 +181,7 @@ describe("the presence check before a plain QR", () => {
   // placeholder that waits for a phone forever
   it("a check that did not pass leaves a way to try again, and the next pass shows the QR", async () => {
     vi.mocked(requireUserPresence).mockResolvedValueOnce(false);
-    await mount({ remote: false });
+    await mount({});
     await flush();
     expect(minted).toBe(0);
     const notice = host.querySelector("[data-pairing-failed]");
@@ -197,7 +197,7 @@ describe("the presence check before a plain QR", () => {
 describe("the Connect your phone dialog", () => {
   it("one QR at once, and Done closes it", async () => {
     const onDone = vi.fn();
-    await mount({ remote: false, direct: { onDone } });
+    await mount({ direct: { onDone } });
     await flush();
     expect(host.querySelector("[data-phone-flow]"), "no linked phones list").toBeNull();
     expect(minted).toBe(1);

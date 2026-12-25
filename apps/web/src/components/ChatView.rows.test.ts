@@ -52,7 +52,6 @@ vi.mock("./ModelPicker", () => ({ ModelPicker: () => null }));
 
 const { ChatView } = await import("./ChatView");
 const { BotEditorStore, initialState, reducer } = await import("@/state/store");
-const { setRemoteVoiceProvider } = await import("@/lib/local-voice");
 const { t } = await import("@/lib/i18n");
 
 const message = (id: string, parentId: string | undefined, fields: Partial<Message>): Message =>
@@ -187,27 +186,13 @@ describe("chat transcript rows", () => {
     expect(await regenerate()).toEqual(["m5"]);
   });
 
-  it("follows this device's voice choice at the next store event, and an off Read this aloud says why under its name", async () => {
-    const bridge = window.duskDesktop;
-    window.duskDesktop = { ...bridge, platform: "darwin", remoteClient: { active: true } } as typeof window.duskDesktop;
-    const kept = new Map<string, string>();
-    vi.stubGlobal("localStorage", { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value) });
-    vi.stubGlobal("speechSynthesis", { getVoices: () => [] });
-    vi.stubGlobal("SpeechSynthesisUtterance", class {});
+  it("says why an off Read this aloud is off under its name, until the server has a voice", async () => {
     const speak = async () => (await menusWith(t("chat.speak.read"))).map((item) => `${item.title}${item.disabled ? ` (off: ${item.note})` : item.note}`);
-    const switchTo = async (provider: "host" | "system") => {
-      await rowRendersAfter((current) => reducer(current, { type: "toggleSettings", open: true }));
-      setRemoteVoiceProvider(provider);
-      await rowRendersAfter((current) => reducer(current, { type: "toggleSettings", open: false }));
-    };
-    try {
-      await switchTo("system");
-      expect(await speak()).toEqual([t("chat.speak.read"), t("chat.speak.read")]);
-      await switchTo("host");
-      const off = `${t("chat.speak.needsKey")} (off: ${t("chat.speak.needsKey")})`;
-      expect(await speak()).toEqual([off, off]);
-    } finally {
-      window.duskDesktop = bridge;
-    }
+    const withTts = (tts: NonNullable<AppState["config"]>["tts"]) => rowRendersAfter((current) => reducer(current, { type: "configStatus", config: { ...current.config!, tts } }));
+    await withTts({ configured: false, ready: false, provider: "elevenlabs", models: [], voice: "" });
+    const off = `${t("chat.speak.needsKey")} (off: ${t("chat.speak.needsKey")})`;
+    expect(await speak()).toEqual([off, off]);
+    await withTts({ configured: true, ready: true, provider: "elevenlabs", models: [], voice: "voice-1" });
+    expect(await speak()).toEqual([t("chat.speak.read"), t("chat.speak.read")]);
   });
 });

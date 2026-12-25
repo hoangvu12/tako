@@ -31,7 +31,7 @@ const client = (detection: SetupDetection) => ({
   apply: vi.fn(async () => ({ memory: { added: 2, sources: ["claudeCode" as const], failed: false } })),
 });
 async function show(options: { local?: boolean; detection?: SetupDetection } = {}) {
-  if (options.local !== false) vi.stubGlobal("duskDesktop", { remoteClient: { active: false } });
+  if (options.local !== false) vi.stubGlobal("duskDesktop", { app: { ownPage: true } });
   const setup = client(options.detection ?? SETUP);
   await act(async () => root.render(createElement(ImportSettings, { client: setup })));
   await settle();
@@ -126,7 +126,7 @@ describe("Settings → bring in from other apps", () => {
   });
 
   it("says when it couldn't look, keeps what it did find, and looks again when asked", async () => {
-    vi.stubGlobal("duskDesktop", { remoteClient: { active: false } });
+    vi.stubGlobal("duskDesktop", { app: { ownPage: true } });
     const setup = client(SETUP);
     setup.detect.mockRejectedValueOnce(new Error("offline"));
     await act(async () => root.render(createElement(ImportSettings, { client: setup })));

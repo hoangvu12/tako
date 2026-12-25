@@ -14,10 +14,9 @@ describe("mobile workspace pairing", () => {
     const page = globalThis as { window?: unknown };
     try {
       page.window = { duskDesktop: { app: { ownPage: false } } };
-      expect(noRouteFix(false)).toBe("server");
+      expect(noRouteFix()).toBe("server");
       page.window = { duskDesktop: { app: { ownPage: true } } };
-      expect(noRouteFix(false)).toBe("computer");
-      expect(noRouteFix(true)).toBe("server");
+      expect(noRouteFix()).toBe("computer");
     } finally { delete page.window; }
   });
 

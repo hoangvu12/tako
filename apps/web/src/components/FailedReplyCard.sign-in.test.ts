@@ -46,7 +46,7 @@ const mount = async (element: ReturnType<typeof createElement>) => {
 beforeEach(() => {
   fixture.dispatch.mockClear();
   // the Mac's own desktop bridge is there and local; it is never asked about the workspace's AIs
-  vi.stubGlobal("window", Object.assign(window, { duskDesktop: { platform: "darwin", remoteClient: { active: false } } }));
+  vi.stubGlobal("window", Object.assign(window, { duskDesktop: { platform: "darwin" } }));
   fixture.bots = [{ id: "dusk", name: "dusk bot", modelSelection: { instanceId: "githubCopilot", model: "auto" } } as Bot];
 });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; });

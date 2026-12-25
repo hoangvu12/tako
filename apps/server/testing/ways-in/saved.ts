@@ -8,7 +8,6 @@ const SEVERAL_CHOICES = [
   { name: "duskbot.rightSide.v1", file: "apps/web/src/state/right-side.ts", type: "RightSide" },
   { name: "duskbot.voiceCall.v1", file: "apps/web/src/lib/voice-call/prefs.ts", type: "CallPrefs" },
   { name: "duskbot.voice-input.v1", file: "apps/web/src/lib/voice-input/prefs.ts", type: "VoicePrefs" },
-  { name: "duskbot.remote-voice.v1", file: "apps/web/src/lib/local-voice.ts", type: "Preferences" },
 ] as const satisfies readonly { name: SavedChoice; file: string; type: string }[];
 
 export const savedNames = (): string[] => Object.keys(SAVED_NAMES);
@@ -20,7 +19,7 @@ const VOICE = "voice settings are the person's to choose";
 const LAYOUT = "the person's own layout";
 
 const PERSONS: Readonly<Record<string, Answer>> = {
-  ...fromPerson({ place: "voice-engine" }, VOICE, [...["compatBaseUrl", "engine", "models", "realtime", "whisperCpp"].map((field) => `duskbot.voice-input.v1: ${field}`), "duskbot.remote-voice.v1: provider", "duskbot.remote-voice.v1: voices"]),
+  ...fromPerson({ place: "voice-engine" }, VOICE, [...["compatBaseUrl", "engine", "models", "realtime", "whisperCpp"].map((field) => `duskbot.voice-input.v1: ${field}`)]),
   ...fromPerson({ place: "voice-language" }, VOICE, ["duskbot.voice-input.v1: language"]),
   ...fromPerson({ place: "voice-cleanup" }, VOICE, ["duskbot.voice-input.v1: cleanup"]),
   ...fromPerson({ spot: "call-bar" }, VOICE, ["duskbot.voiceCall.v1: speed", "duskbot.voiceCall.v1: transcript", "duskbot.voiceCall.v1: voices"]),

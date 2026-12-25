@@ -13,7 +13,6 @@ import { opensReddit, REDDIT_REFUSAL, refusesReddit } from "./reddit.ts";
 const DEFAULT_PORTS = Object.values({
   server: [8799, 18799, 28799],
   webhooks: [8800],
-  clientRelay: [8798, 18798, 28798],
   companion: [8810],
   companionControlPage: [8811],
   companionPrivateOrigin: [8812],

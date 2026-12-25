@@ -182,23 +182,6 @@ describe("setting up a voice from the call button", () => {
     expect(render().html).not.toContain("data-voice-setup-stub");
   });
 
-  it("opens the remote agent settings instead on a desktop paired to another computer", () => {
-    vi.stubGlobal("window", { duskDesktop: { speechStart: () => {}, remoteClient: { active: true } } });
-    fixture.config = { tts: { configured: true, ready: false } };
-    click(find(render(), "data-call-button"));
-    const help = render();
-    expect(help.html).toContain("Set up voice");
-    const setUp = find(help, "data-voice-setup-open");
-    expect(setUp.props["aria-haspopup"]).toBeUndefined();
-    click(setUp);
-    expect(fixture.dispatch.mock.calls).toEqual([[{ type: "toggleSettings", open: true, section: "voice" }]]);
-    const after = render();
-    expect(after.html).not.toContain("data-voice-setup-stub");
-    expect(after.html).not.toContain("Call unavailable");
-    expect(fixture.dialog).toBeNull();
-    expect(fixture.startCall).not.toHaveBeenCalled();
-  });
-
   it("starts the Live call, not voice set-up, where the device can't take turns", () => {
     fixture.dictation = { available: false, reasonCode: "remote-server" };
     const getUserMedia = vi.fn(() => new Promise<MediaStream>(() => {}));

@@ -5,7 +5,7 @@ import { busyOnRow } from "@/lib/bot-row";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useLiveMedia } from "@/lib/live-call-media";
-import { api, useStore, type Bot } from "@/state/store";
+import { useStore, type Bot } from "@/state/store";
 import { openListedBot } from "./open-listed-bot";
 import { useChiefStepOpen } from "@/lib/default-bot";
 
@@ -21,7 +21,6 @@ import { sidebarBotStatus } from "./SidebarBotActivity";
 import { FadedWhenOffline } from "./SidebarRowMarkers";
 import { SIMPLE_ROW_FOCUS } from "./SidebarSimpleTop";
 import { useBotUnread } from "./unread-notice";
-import { friendlyError } from "@/lib/plain-error";
 
 const RING = "ring-2 ring-[var(--tile)]";
 
@@ -30,7 +29,6 @@ type TileProps = BotRowProps & PinnedCircleDragProps & { primary?: boolean };
 export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, drag, dragging, drop, prevId, nextId, ...row }: TileProps) {
   const { bot, selected, deleting, mascotMotion, pendingQueued, liveCall, dispatch, onMenu, renameRequest } = row;
   const liveMedia = useLiveMedia();
-  const remoteClient = typeof window !== "undefined" && window.duskDesktop?.remoteClient?.active === true;
   const [renaming, setRenaming] = useState(false);
   const { waiting, working, teammateWait, teammateWaitLabel, queued } = sidebarBotStatus(bot, pendingQueued);
   const { unread, noticing } = useBotUnread(bot);
@@ -40,12 +38,7 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
   const label = [bot.name, bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : "", onLiveCall ? t("call.live.badge") : "", status, unread ? t("task.unread") : ""].filter(Boolean).join(" · ");
   const reorder = pinnedCircleDragHandlers(bot.id, { drag, dragging, prevId, nextId });
   const open = () => openListedBot(dispatch, bot, selected);
-  const rename = (name: string) => {
-    if (!remoteClient) return dispatch({ type: "updateBot", botId: bot.id, patch: { name } });
-    void api(`/api/bots/${bot.id}/profile`, { method: "PATCH", body: JSON.stringify({ name }) })
-      .then(({ bot: updated }) => dispatch({ type: "botPatched", bot: updated }))
-      .catch((cause) => dispatch({ type: "error", message: friendlyError(cause) }));
-  };
+  const rename = (name: string) => dispatch({ type: "updateBot", botId: bot.id, patch: { name } });
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (renaming) return;
     if (event.key === "Enter" || event.key === " ") {

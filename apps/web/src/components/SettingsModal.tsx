@@ -17,7 +17,6 @@ import { companionBridge } from "@/lib/companion-bridge";
 import { CompanionSection } from "./CompanionSection";
 import { ServerPairingCard } from "./ServerPairingCard";
 import { MobilePairingCard } from "./MobilePairingCard";
-import { RemoteComputerSection } from "./RemoteComputerSection";
 import { Icon } from "./Icon";
 import { SIMPLE_BUTTONS } from "./SettingsPrimitives";
 import { PaneHeader, PanelSections, SubPageContext, WipeStack, type SubPage } from "./ListRows";
@@ -27,7 +26,7 @@ import {
 } from "./SettingsPanes";
 import { PAGE_OPENED_BY_SECTION } from "../../../../packages/shared/app-places";
 import { MarkedLabelContext } from "./settings-spot";
-import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, sectionHere, settingsLocation, useBotTarget, type SettingsPane } from "@/lib/open-settings";
+import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, useBotTarget, type SettingsPane } from "@/lib/open-settings";
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
@@ -111,7 +110,6 @@ const ofOneDevice = (pane: SettingsPane, page: AdvancedPage | undefined) => pane
 export function SettingsModal() {
   const { state, dispatch } = useStore();
   const present = useIsPresent();
-  const remoteActive = window.duskDesktop?.remoteClient?.active === true;
   const ownerOrAdmin = useOwnerOrAdmin();
 
   const offered: Record<AppSettingsSection, boolean> = {
@@ -120,9 +118,9 @@ export function SettingsModal() {
     skills: true, usage: true, storage: true, backups: true, import: true, experimental: true, voice: true,
     desktopWorkspaces: Boolean(window.duskDesktop?.environments),
   };
-  const has = (id: AppSettingsSection) => offered[id] && sectionHere(id);
+  const has = (id: AppSettingsSection) => offered[id];
 
-  const paneShown = (pane: SettingsPane) => (pane !== "texting" || phoneAppEnabled()) && (!remoteActive || pane === "general" || pane === "voice" || pane === "texting" || pane === "computer" || pane === "updates");
+  const paneShown = (pane: SettingsPane) => (pane !== "texting" || phoneAppEnabled());
   const panes = SETTINGS_PANES.filter((pane) => paneShown(pane.id) && pane.sections.some(has));
   const advancedPages = ADVANCED_PAGES.filter((page) => page.sections.some(has)).map((page) => page.id);
 
@@ -136,7 +134,7 @@ export function SettingsModal() {
   const [botId, setBotId] = useState(botTarget?.id);
   const bot = state.bots.find((entry) => entry.id === (botTarget?.id ?? botId));
   const shows = (id: AppSettingsSection) => has(id) && (id !== "bots" || bot !== undefined);
-  const at = settingsLocation(shows(requested) ? requested : remoteActive && requested === "remote" ? "companion" : "general");
+  const at = settingsLocation(shows(requested) ? requested : "general");
   const pane = panes.some((entry) => entry.id === at.pane) ? at.pane : "general";
   // the Bots pane has no rail row of its own, but a bot's page opened from its panel shows it, selected, so the rail
   // still says where the sheet is
@@ -242,15 +240,14 @@ export function SettingsModal() {
   }, [dispatch]);
 
   const remoteAccess: RemoteAccessCards = {
-    client: remoteActive ? <RemoteComputerSection /> : null,
     // Security: the server decides who may pair (an owner or admin session), not this gate.
-    phones: companionBridge() && !remoteActive ? <CompanionSection /> : <MobilePairingCard remote={remoteActive} />,
-    elsewhere: <ServerPairingCard connect={<RemoteComputerSection hideWhenUnavailable simple />} />,
+    phones: companionBridge() ? <CompanionSection /> : <MobilePairingCard />,
+    elsewhere: <ServerPairingCard />,
   };
 
   const renderBody = (at: AdvancedPage | undefined) => {
     switch (pane) {
-      case "general": return <GeneralPane has={has} remoteActive={remoteActive} />;
+      case "general": return <GeneralPane has={has} />;
       case "voice": return <VoiceInputSettings />;
       case "texting": return <TextingPane has={has} remoteAccess={remoteAccess} />;
       case "computer": return <ComputerPane has={has} remoteAccess={remoteAccess} />;
@@ -263,7 +260,7 @@ export function SettingsModal() {
       case "updates": return <UpdatesPane />;
       case "advanced": return at
         ? <AdvancedPageView page={at} />
-        : <AdvancedIndex pages={advancedPages} remoteActive={remoteActive} onOpen={(next) => go(ADVANCED_PAGES.find((entry) => entry.id === next)!.sections.find(has)!)} />;
+        : <AdvancedIndex pages={advancedPages} onOpen={(next) => go(ADVANCED_PAGES.find((entry) => entry.id === next)!.sections.find(has)!)} />;
     }
   };
 

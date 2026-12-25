@@ -22,7 +22,6 @@ interface Shot { name: string; phone?: boolean; query: string; steps?: string[];
 const SHOTS: Shot[] = [
   { name: "01-desktop-settings-current", query: "app=current&server=desktop", ready: "[data-settings-open='app-update']" },
   { name: "02-desktop-settings-downloading", query: "app=downloading&server=desktop", ready: "[data-settings-open='app-update']" },
-  { name: "18-desktop-remote-client-ready", query: "app=remote-ready&server=newer", wait: 2500 },
   { name: "19-desktop-place-ready", query: "app=place-ready&server=newer", wait: 2500 },
   { name: "20-desktop-place-current", query: "app=place&server=newer", wait: 2500 },
   { name: "04-desktop-settings-no-changelog", query: "app=current&server=desktop&changelog=0", ready: "[data-settings-open='app-update']" },

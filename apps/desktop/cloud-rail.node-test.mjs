@@ -27,7 +27,7 @@ function rail(over = {}) {
   const w = { trusted: true };
   const installed = installCloudRail({ ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) }, guard: handler => handler, trusted: () => w.trusted,
     places: () => railPlaces({ saved: saved() }), open: id => opened.push(id), forget: async () => {},
-    add: { choices: () => ({ link: true, address: false }), run: (...args) => ran.push(args) },
+    add: (...args) => ran.push(args),
     targets: () => [{ isDestroyed: () => false, send: (channel) => sent.push(`page:${channel}`) }, null,
       { isDestroyed: () => false, send: (channel) => sent.push(`rail:${channel}`) }], ...over });
   return { opened, ran, sent, w, installed, call: (channel, ...args) => handlers.get(channel)({ sender: {} }, ...args) };
@@ -47,7 +47,6 @@ test("the list's channels: only for this app's pages, a place only by an id main
   r.call("workspaces:add", "link", "  https://bots.example.test/#pair=abc  ");
   r.call("workspaces:add", "link", { href: "https://evil.example.test" });
   r.call("workspaces:add", "link", "x".repeat(5000));
-  assert.throws(() => r.call("workspaces:add", "address"), /isn't something/, "not offered here");
   assert.throws(() => r.call("workspaces:add", "javascript:alert(1)"), /isn't something/);
   assert.deepEqual([r.opened, r.ran], [["vps"], [["link"], ["link", "https://bots.example.test/#pair=abc"], ["link"], ["link", "x".repeat(4096)]]],
     "a pasted link reaches main's own Connect dialog trimmed and bounded; anything but text is the clipboard's");

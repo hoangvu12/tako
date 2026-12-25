@@ -1,6 +1,6 @@
 import { readSessionState, type SessionState } from "./session";
 
-type OwnerBridge = { ownerResync?: () => Promise<boolean | null> } | undefined;
+type OwnerBridge = { ownerResync?: () => Promise<boolean> } | undefined;
 
 const RETRY_DELAYS_MS = [0, 600, 1500, 3000];
 const STARTING_POLL_MS = 1_000;

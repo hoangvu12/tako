@@ -27,11 +27,9 @@ afterEach(() => {
 
 describe("where Connect your phone pairs", () => {
   it("pairs with this computer only in the desktop app's own window", () => {
-    vi.stubGlobal("window", { duskDesktop: { companion: {} } });
+    vi.stubGlobal("duskDesktop", { companion: {} });
     expect(currentPhonePairingTarget()).toBe("computer");
-    vi.stubGlobal("window", { duskDesktop: { companion: {}, remoteClient: { active: true } } });
-    expect(currentPhonePairingTarget()).toBe("server");
-    vi.stubGlobal("window", {});
+    vi.stubGlobal("duskDesktop", undefined);
     expect(currentPhonePairingTarget()).toBe("server");
   });
 });

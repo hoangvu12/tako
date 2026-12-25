@@ -164,8 +164,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
     else if (card.place === "cloud" || card.place === "vm") void control.open();
     else dispatch({ type: "openSignIn", botId, messageId: message.id, url: card.url, site: card.site, place: card.place });
   };
-  const pairedToAnotherHost = window.duskDesktop?.remoteClient?.active === true;
-  const canSave = (card.place === "browser" || card.place === "local") && !pairedToAnotherHost;
+  const canSave = card.place === "browser" || card.place === "local";
   let pageHost = card.site;
   try { pageHost = new URL(card.url).hostname; } catch {}
   const takeOver = cardPrimary();

@@ -31,7 +31,6 @@ import { VoiceSetupDialog } from "./lazy-screens";
 import { useLocalVoiceCall } from "@/lib/voice-call/availability";
 import { progressWords } from "@/lib/voice-call/session";
 import { CALL_TONE, VoiceCall } from "./VoiceCallBar";
-import { openBotSettings } from "./bot-panel/panel-link";
 import { MENU_SHEET } from "./menu-recipe";
 import { callLanguageFor } from "./bot-panel/voice-prefs";
 import { listenLocale } from "@/lib/voice-call/language";
@@ -49,7 +48,7 @@ export type CallButtonPlacement = "composer" | "panel";
 /** `inverse` (phone composer): one of the pill's own 32 px controls, a plain glyph in the quiet ink, like its mic. */
 /** `live`: offer a Live call beside the built-in voice. */
 export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff", inverse, live = true }: { bot: Bot; placement?: CallButtonPlacement; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
   const media = useLiveMedia();
   // Check Live first: startCall also marks the target as on a call.
@@ -58,7 +57,6 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
   const liveElsewhere = liveRunning && media.botId !== bot.id;
   const onCall = useOnCall() === bot.id;
   const active = onCall || onLiveCall;
-  const remoteClient = globalThis.window?.duskDesktop?.remoteClient?.active === true;
   const capabilityHelp = phoneListener() || browserListener() ? null : capabilitiesReady
     ? callCapabilityHelp(capabilities, Boolean(speechBridge()?.speechStart), serverListeningReady(state.config))
     : null;
@@ -305,14 +303,10 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
           {voiceSetupRequired && (
             <button
               type="button"
-              aria-haspopup={remoteClient ? undefined : "dialog"}
+              aria-haspopup="dialog"
               data-voice-setup-open
               onClick={() => {
                 setHelpOpen(false);
-                if (remoteClient) {
-                  openBotSettings(dispatch, "voice");
-                  return;
-                }
                 setVoiceSetupOpen(true);
               }}
               className="mt-2.5 rounded-lg bg-accent px-3 py-1.5 text-[12px] font-medium text-accent-ink hover:brightness-110"

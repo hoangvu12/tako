@@ -58,7 +58,7 @@ export function CompanionSection() {
   const sub = useSubPage();
   const advancedPage = sub.at === PHONE_ADVANCED_PAGE;
   const phones = (
-    <div hidden={advancedPage} className={advancedPage ? undefined : "contents"}><MobilePairingCard remote={false} thisComputer={c} /></div>
+    <div hidden={advancedPage} className={advancedPage ? undefined : "contents"}><MobilePairingCard thisComputer={c} /></div>
   );
   const advancedRow = (
     <SettingsRows>

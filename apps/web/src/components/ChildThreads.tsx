@@ -1,5 +1,5 @@
-import { ChevronDown, CircleAlert, CornerUpLeft, Eye, Loader2 } from "../icons";
-import { threadName, threadParent } from "@/lib/child-threads";
+import { ChevronDown, CircleAlert, Eye, Loader2 } from "../icons";
+import { threadParent } from "@/lib/child-threads";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { stillRunning, workTree, type WorkNode } from "@/lib/started-work";
@@ -79,28 +79,12 @@ export function SubagentReadOnly({ subagent }: { subagent: NonNullable<Task["sub
   );
 }
 
-function ParentThreadLink({ bot }: { bot: Bot }) {
-  const { state, dispatch } = useStore();
-  const task = bot.tasks?.find((candidate) => candidate.threadId === bot.threadId);
-  const parent = task && threadParent(task);
-  if (!parent) return null;
-  const title = threadName(state.bots, parent.threadId);
-  const label = title ? t("threads.parent", { title: localizedTaskTitle(title) }) : t("threads.parentUnknown");
-  return (
-    <button type="button" data-parent-thread={parent.threadId} onClick={() => openThread(dispatch, parent, state)} title={label}
-      className="flex min-w-0 shrink items-center gap-1 rounded-full px-2 py-1 text-[12px] text-ink-secondary hover:bg-ink/[0.05] hover:text-ink">
-      <CornerUpLeft size={12} aria-hidden="true" className="shrink-0" />
-      <span dir="auto" className="min-w-0 truncate">{label}</span>
-    </button>
-  );
-}
-
 function fieldHoldsText(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement) || !isEditable(target)) return false;
   return Boolean((target as HTMLInputElement).value ?? target.textContent);
 }
 
-function useParentThreadShortcut(bot: Bot) {
+export function ParentThreadShortcut({ bot }: { bot: Bot }) {
   const store = useStoreRef();
   const task = bot.tasks?.find((candidate) => candidate.threadId === bot.threadId);
   const parent = task && threadParent(task);
@@ -116,9 +100,5 @@ function useParentThreadShortcut(bot: Bot) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [botId, threadId, store]);
-}
-
-export function ParentThread({ bot, drawLink }: { bot: Bot; drawLink: boolean }) {
-  useParentThreadShortcut(bot);
-  return drawLink ? <ParentThreadLink bot={bot} /> : null;
+  return null;
 }

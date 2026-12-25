@@ -23,10 +23,9 @@ export function htmlPreviewDocument(source: string): string {
 }
 
 /** The desktop app opens a copy of the page in this computer's default browser. Security: never on the web or in the
- * Cloud app, where a page would have to run on the app's own origin, nor while the window shows another computer. */
+ * Cloud app, where a page would have to run on the app's own origin. */
 export function htmlBrowserBridge(): ((source: string, name: string) => Promise<unknown>) | undefined {
-  const duskDesktop = typeof window === "undefined" ? undefined : window.duskDesktop;
-  return duskDesktop?.remoteClient?.active ? undefined : duskDesktop?.openHtmlInBrowser;
+  return typeof window === "undefined" ? undefined : window.duskDesktop?.openHtmlInBrowser;
 }
 
 export function useFilePreview(path: string, name: string, message?: MessageAttachmentContext) {

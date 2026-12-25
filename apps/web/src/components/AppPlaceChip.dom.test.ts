@@ -111,13 +111,6 @@ it.each(APP_PLACES.filter(({ target, steps }) => target.kind === "settings" && !
   expect(marked()).toBeNull();
 });
 
-it("is only words for a page this app's connection to another computer doesn't show", async () => {
-  Object.assign(window.duskDesktop!, { remoteClient: { active: true } });
-  await say("Open [x](duskbot://settings/add-login) or [y](duskbot://settings/theme).");
-  expect(document.body.textContent).toContain("Open Settings › Vault or Settings › General.");
-  expect([...document.querySelectorAll("button[data-place]")].map((one) => one.textContent)).toEqual(["Settings › General"]);
-});
-
 it("shows a place by the app's words for it in the person's language, not the bot's", async () => {
   await say("Open [somewhere](duskbot://settings/add-login).");
   expect(chip()!.textContent).toBe("Settings › Vault");

@@ -4,20 +4,17 @@ import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, u
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { phoneApp } from "@/lib/store-app";
 import { ThreadLinkContext } from "@/components/ThreadLinkMenu";
-import { ChevronRight, Monitor, Square } from "../icons";
 import { ChatBusyContext } from "@/components/MessageActions";
 import { localSystemVoiceActive } from "@/lib/local-voice";
 import { computerStartLine, useScreensWhile } from "@/lib/computer-start";
 import { useCaptionChrome } from "@/components/DesktopCapabilities";
-import { api, currentTaskBot, shownTranscript, useStore, openThread, visibleMessages, type Bot, type ConfigStatus, type InstanceInfo, type Message, awayFromMainThread, openBot } from "@/state/store";
+import { api, currentTaskBot, shownTranscript, useStore, openThread, visibleMessages, type Bot, type ConfigStatus, type InstanceInfo, type Message } from "@/state/store";
 import { ChatRowsContext, hiddenChatRow, MessagesList, type ChatRows, type ChatShows } from "./ChatRows";
 import { codexUsageLimitReached } from "../../../../packages/shared/codex-usage-limit";
 import { ComposerNoticeSlot } from "./ComposerNoticeSlot";
 import { useSurfaceOpener } from "./right-side/use-surface-opener"; import { ComputerStartPill } from "./ComputerStartPill";
-import { lowerFirst } from "@/lib/lower-first";
 import { isConversational, useThreadOpenedAt } from "./ConversationalReply";
 import { isStoppedTurnName } from "../../../../packages/shared/client-cancel";
-import { BotAvatar } from "./Avatar";
 import { poolWords } from "@/lib/friendly-activity";
 import { STATUS_EXIT_MS, TurnPresence, TYPING_PHASE } from "./TurnPresence";
 import { TranscriptCardSlot } from "./TranscriptCardSlot";
@@ -46,7 +43,7 @@ import { shownReplyText } from "@/state/live-reply";
 import { TranscriptStaging } from "./transcript-staging";
 import { LiveToolsContext, useLiveToolIds } from "@/hooks/use-live-tool-ids";
 import { useTeammates } from "@/state/team-people";
-import { DeviceOfflineInstead, ViewOnlyInstead } from "./ComposerInstead"; import { OffWhileOffline } from "./OfflineDevice";
+import { DeviceOfflineInstead, ViewOnlyInstead } from "./ComposerInstead";
 import { useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { userBubbleStyle } from "@/lib/user-bubble-tone";
 import { MessageBoundary } from "./MessageBoundary"; import { ConversationImageViewer } from "./MessageImages"; import { PictureMarking } from "./PictureMarking";
@@ -56,12 +53,9 @@ import { useGreetingPending } from "@/lib/greeting-pending"; import { personStop
 import { UsageAlert } from "./EngineUsage";
 import { ChatFindBar } from "./ChatFindBar";
 import { WeeklyLimitLine } from "./usage/WeeklyLimitLine";
-import { ChatHeadRole, chiefOfStaffBadge } from "./BotRole";
-import { RIGHT_SIDE_ID } from "./bot-panel/side-panel"; import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { ParentThread, SubagentReadOnly } from "./ChildThreads";
-import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated";
+import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { ParentThreadShortcut, SubagentReadOnly } from "./ChildThreads";
 import { LiveConnectionStrip } from "./LiveConnectionStrip";
-import { ModelPicker } from "./ModelPicker";
-import { ChatHeaderMenu, ChatMoreMenu } from "./ChatMoreMenu"; import { TeamOwnHelperHeader, TeamPrivateFirstLine, TeamPrivateHeader, TeamSharedHeader } from "./TeamPrivateChatsLine";
+import { ChatMoreMenu } from "./ChatMoreMenu"; import { TeamPrivateFirstLine } from "./TeamPrivateChatsLine";
 import { useChatFindRequests } from "@/lib/chat-find";
 import { CallOverlay } from "./CallView";
 import { LiveCallBar } from "./LiveCallBar";
@@ -69,7 +63,6 @@ import { LiveCallChip } from "./LiveCallPill";
 import { effectivePlace } from "@/lib/place";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
-import { COMPACT_BUBBLE } from "@/lib/compact-chip";
 import { statusActivity } from "@/lib/activity-runs";
 import { stepsSinceAsk } from "@/lib/advanced-turns";  import { modelName } from "@/lib/model-label";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
@@ -206,13 +199,10 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   const bot = useMemo(() => shownTranscript(currentTaskBot(profile)), [profile]);
   const transcriptPending = profile.transcriptLoaded === false;
   const { state, dispatch } = useStore();
-  const remoteClient = window.duskDesktop?.remoteClient?.active === true;
   const { dragProps: headerDragProps, noDragStyle: headerNoDragStyle } = useCaptionChrome();
   const composerDockRef = useRef<HTMLDivElement>(null);
   const composerDock = useComposerDockPad(composerDockRef, () => scrollRef.current);
   const phone = usePhoneLayout();
-  const phoneMenu = phone && !remoteClient;
-  const simpleHead = !remoteClient;
   const botPanel = useBotPanel();
   const currentTask = bot.tasks?.find((task) => task.threadId === bot.threadId), subagent = currentTask?.subagent;
   const busy = Boolean(bot.busy) || subagent?.status === "running";
@@ -471,91 +461,35 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
       {!besideTheChat && (liveCallEnabled() || voiceCallsEnabled()) && <CallOverlay bot={bot} />}
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
       {/* z-[25]: below the CallOverlay (z-30). */}
-      <GlassBar edge="top" fade={!remoteClient} className="z-[25]">
+      <GlassBar edge="top" fade className="z-[25]">
       {!besideTheChat && <div
         {...headerDragProps}
         className={cn(
           // A container query never matches the container itself, so the row that wraps is the child below.
           "@container/chathead",
-          simpleHead ? "px-5 pt-2.5 pb-2.5 max-md:pl-[var(--narrow-lead,3.5rem)] max-md:pr-3" : "px-5 py-3 pl-11 md:pl-5 max-md:pl-[var(--narrow-lead,3.5rem)] max-md:pr-3",
+          "px-5 pt-2.5 pb-2.5 max-md:pl-[var(--narrow-lead,3.5rem)] max-md:pr-3",
         )}
       >
-        <div data-chathead-row className={cn("relative items-center justify-between", phone ? "flex gap-2" : cn(HEAD_COLUMNS, !simpleHead && "@max-[30rem]/chathead:flex @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:gap-y-1"))}>
-        {simpleHead && <FrameReadout />}
-        <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1" : "col-start-2 justify-self-center", !phone && !simpleHead && "@max-[30rem]/chathead:basis-full", simpleHead && phone && "justify-center")} style={headerNoDragStyle}>
-          {simpleHead ? (
-            <ChatHeadPill
-              bot={bot}
-              // grok's header mark is a still image
-              avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
-              privacy={privateChat ? { kind: "private" } : ownHelper ? { kind: "ownHelper" } : sharedChat && team ? { kind: "shared", team: team.name, onlyPeopleAdded: bot.onlyPeopleAdded } : null}
-              onToggle={botPanel.toggle}
-            />
-          ) : (
-            <button
-              type="button"
-              data-chathead-pill data-tour="bot-pill"
-              aria-expanded={botPanel.shown} aria-controls={botPanel.shown ? RIGHT_SIDE_ID : undefined}
-              onClick={botPanel.toggle}
-              title={t("chat.openProfile")}
-              aria-label={t("chat.openProfileAria", { name: bot.name })}
-              className={cn("group flex h-9 min-w-0 items-center gap-2.5 rounded-full py-0.5 pl-2 pr-3.5 text-ink", ELEVATED_FLOAT, ELEVATED_HOVER)}
-            >
-              <BotAvatar bot={bot} state="idle" size={24}
-                motion={mascotMotion?.kind ?? "none"} motionKey={mascotMotion?.nonce ?? 0} animated={false} />
-              <span className="min-w-0 truncate text-[14px] font-medium text-ink">{bot.name}</span>
-              {chiefOfStaffBadge(bot)}
-              <ChevronRight size={14} aria-hidden="true" className="-ml-2.5 w-0 shrink-0 text-ink-secondary opacity-0 transition-[width,margin,opacity] duration-150 group-hover:ml-0 group-hover:w-3.5 group-hover:opacity-100 group-focus-visible:ml-0 group-focus-visible:w-3.5 group-focus-visible:opacity-100" />
-            </button>
-          )}
-          {!phone && !simpleHead && <ChatHeadRole bot={bot} />}<ParentThread bot={bot} drawLink={!simpleHead} /><span role="status" className="sr-only" data-chathead-status>{bot.busy ? t("sidebar.preview.working") : ""}</span>{!simpleHead && privateChat && <TeamPrivateHeader />}{!simpleHead && ownHelper && <TeamOwnHelperHeader />}{!simpleHead && sharedChat && team && <TeamSharedHeader team={team} onlyPeopleAdded={bot.onlyPeopleAdded} />}
-          {!simpleHead && !bot.busy && bot.waitingForTeammates && <span className="truncate text-[12px] text-ink-secondary" role="status">{teammatesWorkingLabel(state.bots, bot)}</span>}
-          {remoteClient && awayFromMainThread(profile) && (
-            <button
-              type="button"
-              data-chathead-back
-              onClick={() => openBot(dispatch, profile)}
-              className="shrink-0 whitespace-nowrap rounded-full bg-raised px-2.5 py-0.5 text-[12px] font-medium text-ink-secondary hover:bg-raised-hover hover:text-ink"
-            >
-              {t("chat.backToMainThread")}
-            </button>
-          )}
+        <div data-chathead-row className={cn("relative items-center justify-between", phone ? "flex gap-2" : HEAD_COLUMNS)}>
+        <FrameReadout />
+        <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1 justify-center" : "col-start-2 justify-self-center")} style={headerNoDragStyle}>
+          <ChatHeadPill
+            bot={bot}
+            // grok's header mark is a still image
+            avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
+            privacy={privateChat ? { kind: "private" } : ownHelper ? { kind: "ownHelper" } : sharedChat && team ? { kind: "shared", team: team.name, onlyPeopleAdded: bot.onlyPeopleAdded } : null}
+            onToggle={botPanel.toggle}
+          />
+          <ParentThreadShortcut bot={bot} />
+          <span role="status" className="sr-only" data-chathead-status>{bot.busy ? t("sidebar.preview.working") : ""}</span>
         </div>
         <div
           data-chathead-controls
-          className={cn("mr-[calc(max(var(--caption-room,0px),0.75rem)-0.75rem)] flex shrink-0 items-center gap-2", !phone && "col-start-3 justify-self-end", !phone && !simpleHead && "@max-[30rem]/chathead:ml-auto @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:justify-end")}
+          className={cn("mr-[calc(max(var(--caption-room,0px),0.75rem)-0.75rem)] flex shrink-0 items-center gap-2", !phone && "col-start-3 justify-self-end")}
         >
-          {!simpleHead && !bot.deviceOffline && (bot.busy || (bot.waitingForTeammates && !bot.waitingOnStarted)) && !stopCut && (
-            <button
-              onClick={() => dispatch({ type: "interrupt", botId: bot.id, threadId: bot.threadId })}
-              className={cn(
-                "flex items-center gap-1.5 rounded-full border border-transparent bg-raised/60 px-2.5 py-1 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink",
-                COMPACT_BUBBLE,
-              )}
-              title={t("chat.stopTurn")}
-            >
-              <Square size={12} className="fill-current" />
-              <span className="@max-4xl/chathead:hidden">{t("chat.stop")}</span>
-            </button>
-          )}
           {phone && <UsageAlert engine={bot.modelSelection?.instanceId} />}
-          {/* Simple mode chooses the model in the bot panel's Details, as its header is the bot's pill alone. */}
-          {!phone && !simpleHead && <OffWhileOffline><ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} /></OffWhileOffline>}
           {liveCallEnabled() && <LiveCallChip currentBotId={bot.id} onOpen={(botId, threadId) => openThread(dispatch, { botId, threadId }, state)} />}
-          {/* Grok's header is the bot's pill alone: the pill opens the panel, whose Computer tab shows the bot's screen. */}
-          {!phoneMenu && !simpleHead && <button
-            data-tour="computer"
-            onClick={() => dispatch({ type: "toggleComputer", open: true })}
-            className={cn(
-              "relative",
-              "flex size-8 items-center justify-center rounded-full transition-colors hover:bg-ink/[0.06]",
-              "text-ink-secondary hover:text-ink",
-            )}
-            title={t("chat.computer")} aria-label={busy && place === "browser" ? `${t("chat.computer")}, ${lowerFirst(t("place.live"))}` : t("chat.computer")}
-          >
-            <Monitor size={18} />{busy && place === "browser" && <span aria-hidden="true" className="absolute right-1 top-1 size-1.5 animate-pulse rounded-full bg-success" data-testid="computer-button-live" />}
-          </button>}
-          {phoneMenu ? <ChatMoreMenu bot={bot} phoneHeader /> : remoteClient && <ChatHeaderMenu key={`menu:${bot.threadId}`} bot={bot} />}
+          {phone && <ChatMoreMenu bot={bot} phoneHeader />}
         </div>
         </div>
       </div>}
@@ -570,7 +504,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         onJump={(messageId) =>
           dispatch({ type: "focusMessage", threadId: bot.threadId, messageId })
         }
-        onUnpin={remoteClient || bot.deviceOffline ? undefined : () =>
+        onUnpin={bot.deviceOffline ? undefined : () =>
           dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { pinnedMessageId: "" } })
         }
       />

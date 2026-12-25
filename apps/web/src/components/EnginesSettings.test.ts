@@ -266,10 +266,6 @@ describe("Settings → Models → setup cards", () => {
     expect(saved).toContain("data-key-replace");
     expect(saved).not.toContain("OpenAI needs an API key");
 
-    vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: true } } });
-    const remote = renderFirstAiPage();
-    expect(remote).toContain("open settings → models on the computer running Tako");
-    expect(remote).not.toContain("data-key-row");
     fixture.config = undefined;
   });
 });

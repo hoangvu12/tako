@@ -6,7 +6,7 @@ export function cornerPopupWaits(state: AppState,
   { quiet = false, idle = false, viewer, duringFirstChat = false }: { quiet?: boolean; idle?: boolean; viewer?: WelcomeViewer | null; duringFirstChat?: boolean } = {}): boolean {
   const busy = idle && (state.bots.some(bot => bot.busy || bot.tasks?.some(task => task.busy)));
   const setup = state.welcomeOpen
-    || welcomeDue(state.config, { remoteClient: false, legacyDone: emailGateDone(), ...(viewer ? { canSave: viewer.canSave } : {}) });
+    || welcomeDue(state.config, { legacyDone: emailGateDone(), ...(viewer ? { canSave: viewer.canSave } : {}) });
   return !state.connected || !state.config || setup || busy || quiet || (!duringFirstChat && firstChatQuiet(state))
     || state.appSettingsOpen || state.settingsOpen || state.pluginsOpen || state.shortcutsOpen;
 }

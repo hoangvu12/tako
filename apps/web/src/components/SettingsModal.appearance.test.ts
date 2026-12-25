@@ -102,14 +102,6 @@ describe("Settings → General → Appearance", () => {
     expect(trigger(render(), "Your message color")).toBe("Bot color");
   });
 
-  it("keeps the app language reachable from a paired remote client", () => {
-    fixture.section = "general";
-    vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: true } } });
-    const html = render();
-    expect(html).toContain('aria-label="Language"');
-    expect(html).not.toContain('aria-label="advanced mode"');
-  });
-
   it("folds the old Looks page into Appearance: the skins sit in the Theme select, with nothing about pins, fonts, widths or tool calls", () => {
     expect(themeOptions().map((option) => option.label)).toEqual(expect.arrayContaining(["Follow system", "Light", "Dark", "Midnight", "Halloween"]));
     expect(themeOptions().map((option) => option.label)).not.toContain("grok dark");
@@ -165,15 +157,6 @@ describe("Settings → General → Appearance", () => {
     fixture.section = "general";
     const general = render();
     for (const text of ["Automatic recovery", "Experimental features"]) expect(general, text).not.toContain(text);
-  });
-
-  it("keeps the local look and this app's own Updates reachable remotely without exposing server settings", () => {
-    fixture.section = "looks";
-    vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: true } } });
-    const html = render();
-    expect(html).toContain('aria-label="Theme"');
-    // the app updates itself while it is a client of another server
-    expect(html).toContain('data-settings-page="updates"');
   });
 
   it("offers full backups in Privacy and Data", () => {
