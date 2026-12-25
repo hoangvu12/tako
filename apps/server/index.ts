@@ -569,7 +569,6 @@ if (existsSync(join(DATA_DIR, ".backups"))) {
 }
 const { removedServerUrls } = removeComposioData(DATA_DIR);
 const workspaceMaintenance = new WorkspaceBackupMaintenance();
-// Only after ensureDirs(), whose one-time legacy data-dir rename must not find ~/.duskbot already there.
 const ENVIRONMENT_ID = loadEnvironmentId(DATA_DIR);
 const sessions = new SessionRegistry({ file: join(DATA_DIR, "sessions.json") });
 startServerTrail({ dataDir: DATA_DIR, src: "server" });

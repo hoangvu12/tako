@@ -7,7 +7,7 @@ import { moveFrom } from "../../packages/shared/bot-move.ts";
 import { grokMovePlan } from "../../packages/shared/grok-import.ts";
 import { lookForBots } from "./bot-move-local.ts";
 import { thisMachine } from "./setup-import.ts";
-import { plantAgentTools, plantHermes, plantOpenClawList, plantOpenMausBot, SENTINEL } from "./testing/agent-app-fixtures.ts";
+import { plantAgentTools, plantHermes, plantOpenClawList, SENTINEL } from "./testing/agent-app-fixtures.ts";
 
 let home: string;
 
@@ -43,7 +43,7 @@ async function installation() {
   };
   /** Every bot found, moved unless a bot here already carries its package id: the check the app makes before moving. */
   const moveAll = (fixtureHome: string) => {
-    const look = lookForBots({ ...thisMachine(), home: fixtureHome, platform: "darwin", env: {} }, { dataDir: join(home, ".duskbot") });
+    const look = lookForBots({ ...thisMachine(), home: fixtureHome, platform: "darwin", env: {} });
     const added: string[] = [];
     const facts: string[] = [];
     for (const app of look.apps) {
@@ -76,12 +76,11 @@ describe("bots from other apps, through the real package path", () => {
     try {
       plantOpenClawList(source);
       plantHermes(source);
-      plantOpenMausBot(source);
       plantAgentTools(source);
 
       const first = app.moveAll(source);
       const moved = first.added.map((id) => app.store.bot(id)!);
-      expect(moved.map((bot) => bot.name)).toEqual(["Molty 2", "Scout", "Hermes", "Coder", "Code Reviewer", "Researcher", "Ledger"]);
+      expect(moved.map((bot) => bot.name)).toEqual(["Molty 2", "Scout", "Hermes", "Coder", "Code Reviewer", "Researcher"]);
       expect(app.store.bot(mine.id)).toMatchObject({ name: "Molty", soul: "my own Molty" });
 
       const molty = moved[0]!;
@@ -111,7 +110,7 @@ describe("bots from other apps, through the real package path", () => {
       const routines = app.routines.listRoutines();
       expect(routines.every((routine) => !routine.enabled)).toBe(true);
       expect(routines.map((routine) => [routine.name, routine.schedule.type]).sort()).toEqual([
-        ["Hermes: Ping", "interval"], ["Hermes: Standup", "cron"], ["Ledger: Month end", "daily"],
+        ["Hermes: Ping", "interval"], ["Hermes: Standup", "cron"],
         ["Molty: Heartbeat", "interval"], ["Molty: Morning brief", "cron"], ["Molty: Wake", "cron"], ["Scout: News sweep", "interval"],
       ]);
       expect(routines.find((routine) => routine.name === "Hermes: Standup")!.schedule).toMatchObject({ expression: "30 13 * * 1-5", timeZone: "Asia/Kolkata" });

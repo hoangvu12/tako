@@ -1903,6 +1903,7 @@
   "settings.elsewhere.codeLive": "इसे दूसरे डिवाइस पर टाइप करें। {minutes} मिनट में समाप्त।",
   "settings.elsewhere.codeHintHere": "एक कोड बनाएं, फिर उसका लिंक इस कंप्यूटर के ब्राउज़र में खोलें।",
   "settings.elsewhere.codeLiveHere": "लिंक को इस कंप्यूटर के ब्राउज़र में खोलें। {minutes} मिनट में समाप्त।",
+  "settings.elsewhere.accessHint": "नया कोड क्या करने देता है।",
   "settings.hint.appsPage": "जुड़े हुए ऐप और MCP सर्वर",
   "settings.vault.nothing": "अभी कुछ सेव नहीं है। एक लॉगिन जोड़ें, या जब कोई बॉट सीक्रेट मांगे तो उसे सेव करें।",
   "settings.vault.noneHere": "यहाँ अभी कुछ नहीं है।",

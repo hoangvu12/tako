@@ -272,24 +272,6 @@ Search first, then answer with a link for every claim.
   ];
 }
 
-/** dusk bot's older folder, kept beside the new one: bots.json, workspaces and routines.json, with chats in messages.db. */
-export function plantOpenMausBot(home: string): string[] {
-  const put = putter(home);
-  put(".openmausbot/bots.json", JSON.stringify([
-    { id: "maus-1", name: "Maus", defaultBot: { person: "me" }, soul: "default", color: "chrome" },
-    { id: "b-ledger", name: "Ledger", title: "Bookkeeper", description: "Keeps the books", soul: "You track every expense and flag anything odd.", color: "teal" },
-    { id: "b-hidden", name: "Gone", hidden: true, soul: "x" },
-  ]));
-  put(".openmausbot/workspaces/b-ledger/MEMORY.md", "# Memory\n\n- Rent is due on the 1st.\n");
-  put(".openmausbot/workspaces/b-ledger/memory/vendors.md", "# Vendors\n\n- Electricity: EDP\n");
-  put(".openmausbot/workspaces/b-ledger/skills/receipts/SKILL.md", skill("receipts", "Files receipts.", "Rename each receipt by date and vendor."));
-  put(".openmausbot/routines.json", JSON.stringify({ routines: [
-    { id: "r1", name: "Month end", prompt: "Close the month.", botId: "b-ledger", enabled: true, target: "bot", runOn: "maus",
-      schedule: { type: "daily", time: "09:00", weekdays: [1] }, durationMinutes: 30 },
-  ] }));
-  return [put(".openmausbot/messages.db", SENTINEL), put(".openmausbot/config.json", JSON.stringify({ key: SENTINEL }))];
-}
-
 /** A link from an old name to the folder, as OpenClaw leaves after a move. */
 export function linkOldName(home: string, from: string, to: string): void {
   symlinkSync(join(home, to), join(home, from), "dir");

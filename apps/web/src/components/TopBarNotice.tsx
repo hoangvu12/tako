@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence } from "motion/react";
 import { desktopMotion } from "@/lib/desktop-motion";
-import { EASE_OUT } from "@/lib/motion-presets";
-import { pacedOut, pacedSeconds } from "@/lib/motion-speed";
+import { MOTION, pacedSeconds } from "@/lib/motion-speed";
 import { useCaptionChrome } from "./DesktopCapabilities";
 import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
 
@@ -12,7 +11,7 @@ export const TOP_BAR_PILL_CLOSE = "flex size-6 shrink-0 cursor-pointer items-cen
 
 function noticeMotion(reduced: boolean) {
   const { menu } = desktopMotion();
-  const ease = pacedOut(EASE_OUT);
+  const ease = MOTION.easeOut;
   if (reduced) return { initial: { opacity: 0 }, animate: { opacity: 1, transition: { duration: pacedSeconds(menu.enter.ms / 1000), ease } }, exit: { opacity: 0, transition: { duration: pacedSeconds(menu.leave.ms / 1000), ease } } };
   return {
     initial: { opacity: 0, transform: `scale(${menu.enter.scale})` },

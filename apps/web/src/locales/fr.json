@@ -1904,6 +1904,7 @@
   "settings.elsewhere.codeLive": "Saisissez-le sur l’autre appareil. Expire dans {minutes} min.",
   "settings.elsewhere.codeHintHere": "Créez un code, puis ouvrez son lien dans un navigateur sur cet ordinateur.",
   "settings.elsewhere.codeLiveHere": "Ouvrez le lien dans un navigateur sur cet ordinateur. Expire dans {minutes} min.",
+  "settings.elsewhere.accessHint": "Ce qu’un nouveau code permet.",
   "settings.hint.appsPage": "Applications connectées et serveurs MCP",
   "settings.vault.nothing": "Rien d’enregistré pour l’instant. Ajoutez un identifiant, ou enregistrez un secret lorsqu’un bot vous le demande.",
   "settings.vault.noneHere": "Rien ici pour l'instant.",

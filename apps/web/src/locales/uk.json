@@ -2142,6 +2142,7 @@
   "settings.elsewhere.codeLive": "Введіть його на іншому пристрої. Спливає через {minutes} хв.",
   "settings.elsewhere.codeHintHere": "Створіть код, а потім відкрийте його посилання в браузері на цьому комп’ютері.",
   "settings.elsewhere.codeLiveHere": "Відкрийте посилання в браузері на цьому комп’ютері. Спливає через {minutes} хв.",
+  "settings.elsewhere.accessHint": "Що дозволяє новий код.",
   "settings.hint.appsPage": "Підключені застосунки та сервери MCP",
   "settings.vault.nothing": "Ще нічого не збережено. Додайте обліковий запис або збережіть секрет, коли бот його попросить.",
   "settings.vault.noneHere": "Тут поки нічого немає.",

@@ -3708,6 +3708,7 @@
   "settings.elsewhere.codeLive": "ほかのデバイスで入力してください。あと {minutes} 分で期限切れになります。",
   "settings.elsewhere.codeHintHere": "コードを作成し、そのリンクをこのコンピューターのブラウザで開いてください。",
   "settings.elsewhere.codeLiveHere": "リンクをこのコンピューターのブラウザで開いてください。あと {minutes} 分で期限切れになります。",
+  "settings.elsewhere.accessHint": "新しいコードでできること。",
   "settings.hint.appsPage": "接続済みのアプリと MCP サーバー",
   "settings.vault.nothing": "保存されたものはまだありません。ログインを追加するか、ボットに求められたときにシークレットを保存してください。",
   "settings.vault.noneHere": "まだ何もありません。",

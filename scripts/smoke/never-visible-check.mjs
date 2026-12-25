@@ -1,6 +1,3 @@
-// The smoke shim's dry run, without the app: `electron -r scripts/smoke/electron-smoke-shim.cjs scripts/smoke/never-visible-check.mjs`
-// (real-setup.mjs runs it first and stops if it fails). The shim must be in place before any window exists; then a
-// window asked to show, focus and come forward stays invisible, its view and page still paint, and the watchdog saw nothing.
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { app, BrowserWindow, WebContentsView } from "electron";

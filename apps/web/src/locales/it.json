@@ -3573,6 +3573,7 @@
   "settings.elsewhere.codeLive": "Digitalo sull'altro dispositivo. Scade tra {minutes} min.",
   "settings.elsewhere.codeHintHere": "Crea un codice, poi apri il suo link in un browser su questo computer.",
   "settings.elsewhere.codeLiveHere": "Apri il link in un browser su questo computer. Scade tra {minutes} min.",
+  "settings.elsewhere.accessHint": "Cosa consente un nuovo codice.",
   "settings.hint.appsPage": "App collegate e server MCP",
   "settings.vault.nothing": "Ancora nessun elemento salvato. Aggiungi un login o salva un segreto quando un bot lo richiede.",
   "settings.vault.noneHere": "Ancora nulla qui.",

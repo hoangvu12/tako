@@ -3119,6 +3119,7 @@
   "settings.elsewhere.codeLive": "Kodu diğer cihazda yazın. {minutes} dk içinde sona eriyor.",
   "settings.elsewhere.codeHintHere": "Bir kod oluşturun, ardından bağlantısını bu bilgisayardaki bir tarayıcıda açın.",
   "settings.elsewhere.codeLiveHere": "Bağlantıyı bu bilgisayardaki bir tarayıcıda açın. {minutes} dk içinde sona eriyor.",
+  "settings.elsewhere.accessHint": "Yeni bir kodun izin verdikleri.",
   "settings.hint.appsPage": "Bağlı uygulamalar ve MCP sunucuları",
   "settings.vault.nothing": "Henüz kayıtlı bir şey yok. Bir giriş bilgisi ekleyin veya bir bot istediğinde bir gizli bilgiyi kaydedin.",
   "settings.vault.noneHere": "Burada henüz bir şey yok.",

@@ -3694,6 +3694,7 @@
   "settings.elsewhere.codeLive": "Введите его на другом устройстве. Истекает через {minutes} мин.",
   "settings.elsewhere.codeHintHere": "Создайте код, затем откройте его ссылку в браузере на этом компьютере.",
   "settings.elsewhere.codeLiveHere": "Откройте ссылку в браузере на этом компьютере. Истекает через {minutes} мин.",
+  "settings.elsewhere.accessHint": "Что разрешает новый код.",
   "settings.hint.appsPage": "Подключённые приложения и серверы MCP",
   "settings.vault.nothing": "Пока ничего не сохранено. Добавьте учётные данные или сохраните секрет, когда бот его запросит.",
   "settings.vault.noneHere": "Здесь пока ничего нет.",

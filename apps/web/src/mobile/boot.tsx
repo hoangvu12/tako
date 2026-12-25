@@ -5,7 +5,7 @@ import { productName } from "@/lib/brand";
 import { loadPageLanguage } from "@/lib/language-preference";
 import { applySkinChoice, readSkinChoice, THEME_SKINS, type SkinChoice } from "@/lib/skins";
 import { applyFont, readFont } from "@/lib/fonts";
-import { applyMotionSpeed } from "@/lib/motion-speed";
+import { setMotionVars } from "@/lib/motion-speed";
 import { applyPhoneChatMotion } from "@/lib/phone-chat-motion";
 import { PageBoundary } from "@/components/PageBoundary";
 import { watchStaleChunks } from "@/lib/stale-chunks";
@@ -69,7 +69,7 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
   if (platform.kind === "ios" || params.has("frame")) document.documentElement.dataset.mobileGlass = "";
   applySkinChoice(phoneSkin(params));
   applyFont(readFont());
-  applyMotionSpeed(document.documentElement);
+  setMotionVars(document.documentElement);
   applyPhoneChatMotion(document.documentElement);
   const dark = document.documentElement.dataset.skin === THEME_SKINS.dark;
   platform.setStatusBar?.(dark ? "light" : "dark");

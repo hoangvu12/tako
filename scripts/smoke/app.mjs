@@ -1,6 +1,3 @@
-// The real-setup smoke's own copy of the desktop app: real Electron from a checkout, its own Vite (own port, own
-// cacheDir), its own harness port, HOME, user data and data folder, mock keychain, every window hidden
-// (electron-smoke-shim.cjs). Driven over the Chrome DevTools Protocol of its main window.
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -9,7 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** the owner's running dev app and demo: never bound, never touched */
-export const OWNER_PORTS = new Set([5199, 8799, 8800, 5299, 8899, 8900, 9335, 8810, 8811]);
+const OWNER_PORTS = new Set([5199, 8799, 8800, 5299, 8899, 8900, 9335, 8810, 8811]);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const launched = new Set();
@@ -144,14 +141,13 @@ export async function launchSmokeApp({ root, profile, env: extra = {}, log: prin
   } catch (error) { await fail(error); }
   const cdpPort = readFileSync(portFile, "utf8").split("\n")[0].trim();
   // the main window: not the rail, the ambient dock and island, or a floating panel
-  const pageTarget = async (origin) => {
+  const pageTarget = async () => {
     const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
-    return targets.find((target) => target.type === "page" && /^https?:/.test(target.url) && !/^\/(?:rail|ambient|float|overlay|talk)/.test(new URL(target.url).pathname)
-      && (!origin || new URL(target.url).origin === origin));
+    return targets.find((target) => target.type === "page" && /^https?:/.test(target.url) && !/^\/(?:rail|ambient|float|overlay|talk)/.test(new URL(target.url).pathname));
   };
   let target;
   try { target = await until(pageTarget, { timeout: 120_000, what: "the main window" }); } catch (error) { await fail(error); }
-  let cdp = connectCdp(target.webSocketDebuggerUrl);
+  const cdp = connectCdp(target.webSocketDebuggerUrl);
   await cdp.ready;
   print(`app up: ui ${uiPort}, harness ${port}, devtools ${cdpPort}`);
 
@@ -164,17 +160,9 @@ export async function launchSmokeApp({ root, profile, env: extra = {}, log: prin
     /** windows the shim caught visible: any is a failure of the run */
     onScreen: () => app.events().filter((event) => event.kind === "visible"),
     targets: async () => (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json(),
-    get cdp() { return cdp; },
+    cdp,
     send: (...args) => cdp.send(...args),
     evaluate: (expression) => cdp.evaluate(expression),
-    /** the main window navigated to another origin (a server's own page): reattach to whatever page it shows now */
-    async reattach(origin) {
-      target = await until(() => pageTarget(origin), { timeout: 60_000, what: `the main window${origin ? ` on ${origin}` : ""}` });
-      cdp.close();
-      cdp = connectCdp(target.webSocketDebuggerUrl);
-      await cdp.ready;
-      return target.url;
-    },
     async screenshot(file) {
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
       const { writeFileSync } = await import("node:fs");

@@ -1,7 +1,7 @@
 // shared motion values for the `motion` package, read from Grok Bot's own bundle.
 // pass a preset as `transition`; under reduced motion use `REDUCED` and drop the movement, keep the fade.
 import { desktopMotion, DESKTOP_MOTION, type DesktopMotion } from "./desktop-motion";
-import { pacedOut, pacedSeconds, pacedSpring } from "./motion-speed";
+import { MOTION, pacedSeconds, pacedSpring } from "./motion-speed";
 
 /** entering or leaving; the same curve as the --animate-* tokens in styles.css */
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -49,7 +49,7 @@ export const GROK_DURATION = {
 } as const;
 
 /** a centred dialog leaving: a 120ms fade on the out curve, the exit half of overlays.css's one dialog motion */
-export const SHEET_EXIT = { duration: pacedSeconds(0.12), ease: pacedOut([0.22, 1, 0.36, 1]) } as const;
+export const SHEET_EXIT = { duration: pacedSeconds(0.12), ease: MOTION.easeOut } as const;
 
 /** pane push and pop: incoming slides 100% (pop: -30%), outgoing leaves -30% (pop: 100%), 200ms */
 export const WIPE = { duration: 0.2, ease: EASE.out, pushFrom: "100%", popFrom: "-30%" } as const;
@@ -106,7 +106,7 @@ export const MSG_FADE = { duration: BENCHO.dur.fast, ease: EASE_OUT } as const;
  * scale from their centre. A dialog animated this way sets data-raw-dialog on its sheet and scrim so overlays.css's
  * keyframe stays off it (one motion, not two). */
 export function dialogMotion(reduced: boolean, picked: DesktopMotion = desktopMotion()) {
-  const ease = pacedOut(EASE_OUT);
+  const ease = MOTION.easeOut;
   const leave = { duration: pacedSeconds(DURATION.fast), ease };
   if (picked.pick !== "a" && !reduced) return pickedDialogMotion(picked);
   return {
@@ -151,7 +151,7 @@ export function phoneDialogMotion(reduced: boolean) {
 }
 
 function pickedDialogMotion({ dialog: { enter, leave: away, scrimMs } }: DesktopMotion) {
-  const ease = pacedOut(EASE_OUT);
+  const ease = MOTION.easeOut;
   const curve = enter.curve;
   const arrive = curve && "stiffness" in curve ? { type: "spring" as const, ...pacedSpring({ ...curve, mass: 1 }) } : { duration: pacedSeconds(enter.ms / 1000), ease: curve ?? ease };
   const leave = { duration: pacedSeconds(away.ms / 1000), ease };
@@ -173,7 +173,7 @@ function pickedDialogMotion({ dialog: { enter, leave: away, scrimMs } }: Desktop
 export function sheetLeave(picked: DesktopMotion = desktopMotion()) {
   if (picked.pick === "a") return { opacity: 0, transition: SHEET_EXIT };
   const away = picked.dialog.leave;
-  return { opacity: 0, transform: `translateY(${away.y}px) scale(${away.scale})`, transition: { duration: pacedSeconds(away.ms / 1000), ease: pacedOut(EASE_OUT) } };
+  return { opacity: 0, transform: `translateY(${away.y}px) scale(${away.scale})`, transition: { duration: pacedSeconds(away.ms / 1000), ease: MOTION.easeOut } };
 }
 
 /** content swapped in place (a settings pane, a panel tab): bencho's step-swap entrance, 6px up over 220ms; the old
@@ -188,7 +188,7 @@ export function swapMotion(picked: DesktopMotion) {
   const { ms, y, blur, from } = picked.swap;
   return {
     initial: { opacity: from, y, filter: `blur(${blur}px)` },
-    animate: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: pacedSeconds(ms / 1000), ease: pacedOut(BENCHO.ease.out) } },
+    animate: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: pacedSeconds(ms / 1000), ease: MOTION.easeOut } },
   } as const;
 }
 

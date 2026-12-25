@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { probeMotion } from "@/lib/motion-probe";
-import { cssBezier, pacedMs, pacedOut, springCurve, springTiming, type SpringTiming } from "@/lib/motion-speed";
+import { cssBezier, MOTION, pacedMs, springCurve, springTiming, type SpringTiming } from "@/lib/motion-speed";
 import { settleDockPad } from "@/lib/composer-dock";
 import { phoneApp } from "@/lib/store-app";
 import { contentTop, holdsLongReplies, readingInset, landingReply, replyHoldTop } from "@/lib/reply-hold";
@@ -31,10 +31,10 @@ export function visualSpring(visualDuration: number, bounce = 0): SpringTiming {
 
 /** How a transcript resting at its end follows a new row: one short ease that stops cleanly. A spring's long tail read
  * as the row landing and then creeping up a few more px. */
-export const FOLLOW: SpringTiming = { duration: pacedMs(240), easing: cssBezier(pacedOut([0.25, 0.46, 0.45, 0.94])) };
+export const FOLLOW: SpringTiming = { duration: pacedMs(240), easing: cssBezier(MOTION.easeOut) };
 /** The person's own send: the column follows on one short ease-out, the same one the bubble fades in on, and a send
  * that lands with room to spare rises SEND_RISE_PX instead. */
-const DESK_SEND_FLOW: SpringTiming = { duration: pacedMs(200), easing: cssBezier(pacedOut([0.22, 1, 0.36, 1])) };
+const DESK_SEND_FLOW: SpringTiming = { duration: pacedMs(200), easing: cssBezier(MOTION.easeOut) };
 /** On the phone a send moves as Messages' does, measured frame by frame in the iOS 26 simulator: the list rides `rows`
  * from the press, already moving; the words' ground starts as wide as the field and its start edge sweeps to the
  * bubble's on `across`; the bubble rises on `rise`, a beat later, a couple of points past its place and back. Springs

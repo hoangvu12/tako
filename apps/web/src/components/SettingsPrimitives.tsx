@@ -163,6 +163,11 @@ export function SettingsGroup({ label, hint, block, actions, footnote, children 
   );
 }
 
+/** The line that opens a Settings page, in line with the labels of the groups under it. */
+export function PageIntro({ children }: { children: ReactNode }) {
+  return <p className="m-0 px-3.5 max-sm:px-4 text-pretty text-[13px] leading-[18px] text-ink-secondary">{children}</p>;
+}
+
 export function SettingsRows({ children }: { children: ReactNode }) {
   return <div data-settings-rows="" className={cn(SIMPLE_CARD, "flex flex-col empty:hidden")}>{children}</div>;
 }
