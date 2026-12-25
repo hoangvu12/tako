@@ -71,13 +71,22 @@ export function checkpointPrompt(history: readonly ReplayEntry[], { today, focus
   ].join("\n\n");
 }
 
+function inPieces(entry: ReplayEntry, room: number): ReplayEntry[] {
+  if (entrySize(entry) <= room) return [entry];
+  let middle = Math.floor(entry.text.length / 2);
+  if (/[\ud800-\udbff]/.test(entry.text[middle - 1]!)) middle--;
+  return [entry.text.slice(0, middle), entry.text.slice(middle)].flatMap((text) => inPieces({ ...entry, text }, room));
+}
+
+const entrySize = ({ role, text }: ReplayEntry) => Buffer.byteLength(JSON.stringify({ role, text })) + 1;
+
 export function checkpointChunks(history: readonly ReplayEntry[], inputBytes = CALL_INPUT_BYTES): ReplayEntry[][] {
-  const room = inputBytes - 2_000;
+  const room = inputBytes - 2_000 - MODEL_BYTES;
   const chunks: ReplayEntry[][] = [];
   let current: ReplayEntry[] = [];
   let bytes = 0;
-  for (const entry of history) {
-    const size = Buffer.byteLength(JSON.stringify({ role: entry.role, text: entry.text })) + 1;
+  for (const entry of history.flatMap((whole) => inPieces(whole, room))) {
+    const size = entrySize(entry);
     if (current.length && bytes + size > room) {
       chunks.push(current);
       current = [];
@@ -283,7 +292,7 @@ export async function draftSummary(history: readonly ReplayEntry[], options: {
   options.signal.throwIfAborted();
   let model = "";
   for (const chunk of checkpointChunks(history)) {
-    const part: ReplayEntry[] = model ? [{ id: "", role: "assistant", text: `${CHECKPOINT_SO_FAR}\n${model}` }, ...chunk] : chunk;
+    const part: ReplayEntry[] = model ? [{ id: "", role: "assistant", text: `${CHECKPOINT_SO_FAR}\n${boundedContextText(model, MODEL_BYTES)}` }, ...chunk] : chunk;
     const written = await helperCall(options.generateText, checkpointPrompt(part, { today: options.today, focus: options.focus }), options.signal, options.timeoutMs ?? CALL_TIMEOUT_MS);
     options.signal.throwIfAborted();
     if (!written) return null;
