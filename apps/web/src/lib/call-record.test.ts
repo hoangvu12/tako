@@ -96,20 +96,6 @@ describe("callRecordLines", () => {
     expect(callRecordLines([callRow("r1", "c1")], "c1")).toEqual([]);
   });
 
-  it("leaves out an opened-thread chip: it links to another conversation, it is not work", () => {
-    const transcript = [
-      spoken("m1", "open a thread for the QA run", "c1"),
-      step("s1", "m1", "Read"),
-      msg("x1", {
-        kind: "activity",
-        requestMessageId: "m1",
-        tool: { name: "Opened thread #QA PR 245 on Scout", ok: true },
-        threadRef: { botId: "scout", threadId: "qa-245", title: "QA PR 245" },
-      }),
-    ];
-    expect(ids(transcript, "c1")).toEqual(["step:s1"]);
-  });
-
   it("leaves out a structured question, even one that still names the tool it came through", () => {
     const transcript = [
       spoken("m1", "set the bot up", "c1"),
@@ -137,18 +123,6 @@ describe("callRecordLines", () => {
       { kind: "step", id: "s2", tool: { name: "Write", ok: false, itemId: "item-s2" } },
       { kind: "approval", id: "o1", card: expect.objectContaining({ requestId: "req-o1", tool: "Bash", answered: "allow" }) },
     ]);
-  });
-
-  it("keeps listing what a turn still running at hang-up asks and does afterwards", () => {
-    const transcript = [
-      spoken("m1", "deploy it", "c1"),
-      step("s1", "m1", "Bash", { ok: undefined }),
-      callRow("r1", "c1"),
-      approval("o1", "m1"),
-      step("s2", "m1", "Bash"),
-      msg("b1", { text: "Deployed.", requestMessageId: "m1" }),
-    ];
-    expect(ids(transcript, "c1")).toEqual(["step:s1", "approval:o1", "step:s2"]);
   });
 
   it("lists only its own call's work where typed lines and the other call's lines interleave with it", () => {

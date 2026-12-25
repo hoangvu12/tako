@@ -31,7 +31,7 @@ export function parseCallMode(value: string | null): CallMode {
 
 function readStored(): CallMode {
   try {
-    return parseCallMode(savedHere()?.getItem(CALL_MODE_KEY) ?? null);
+    return parseCallMode(savedHere().getItem(CALL_MODE_KEY) ?? null);
   } catch {
     return "turns";
   }
@@ -48,7 +48,7 @@ export function setCallMode(next: CallMode): void {
   if (next === current) return;
   current = next;
   try {
-    savedHere()?.setItem(CALL_MODE_KEY, next);
+    savedHere().setItem(CALL_MODE_KEY, next);
   } catch {
   }
   for (const fn of Array.from(watchers)) fn();

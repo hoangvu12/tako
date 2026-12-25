@@ -16,8 +16,8 @@ export class SealTrustError extends Error {
   }
 }
 
-const b64url = (bytes: ArrayBuffer | Uint8Array) => {
-  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+const b64url = (bytes: ArrayBuffer) => {
+  const view = new Uint8Array(bytes);
   let text = "";
   for (const byte of view) text += String.fromCharCode(byte);
   return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/u, "");

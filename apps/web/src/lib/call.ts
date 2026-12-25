@@ -40,12 +40,14 @@ export function deferCallCleanup(targetId: string, isMounted: () => boolean): vo
   });
 }
 
+function watch(fn: () => void): () => void {
+  watchers.add(fn);
+  return () => { watchers.delete(fn); };
+}
+
 export function useOnCall(): string | null {
   return useSyncExternalStore(
-    (fn) => {
-      watchers.add(fn);
-      return () => watchers.delete(fn);
-    },
+    watch,
     () => current,
     () => current,
   );
@@ -69,10 +71,7 @@ export function takeCallAsk(targetId: string, now = Date.now()): boolean {
 
 export function useCallAsk(): string | null {
   return useSyncExternalStore(
-    (fn) => {
-      watchers.add(fn);
-      return () => watchers.delete(fn);
-    },
+    watch,
     () => asked,
     () => asked,
   );

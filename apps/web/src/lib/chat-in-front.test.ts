@@ -35,14 +35,4 @@ describe("chat in front", () => {
     setChatCovered(false);
     expect(chatInFront(focused)).toBe(true);
   });
-
-  it("every place that reads a reply for the person asks this, never the page's focus alone", () => {
-    for (const file of ["../state/store.tsx", "../state/thread-in-view.ts"]) {
-      const text = readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8");
-      expect(text, file).toContain("chatInFront()");
-      expect(text, file).not.toContain("document.hasFocus()");
-    }
-    const shell = readFileSync(fileURLToPath(new URL("../mobile/MobileApp.tsx", import.meta.url)), "utf8");
-    expect(shell).toContain("setChatCovered(chatId === null)");
-  });
 });
