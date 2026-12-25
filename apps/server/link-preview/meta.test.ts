@@ -17,7 +17,30 @@ describe("parsePageMeta", () => {
       image: { url: "https://cdn.fieldnotes.example/tide/cover.jpg", width: 1200, height: 630 },
       video: false,
       oembed: null,
+      product: null,
     });
+  });
+
+  it("reads the product a shop's page publishes: name, first photo, the offer that has a price, rating out of 5", () => {
+    expect(page("product.html", "https://trailhead.example/p/pack").product).toEqual({
+      name: "Packable Backpack 20L",
+      photo: "https://trailhead.example/img/pack.jpg",
+      price: { amount: 59, currency: "USD" },
+      rating: { value: 4.6, count: 128 },
+    });
+  });
+
+  it("reads a product sold in variants from its first priced variant, and a rating out of 10 as out of 5", () => {
+    expect(page("product-group.html").product).toEqual({
+      name: "Harbour Lamp",
+      photo: "https://lamps.example/lamp.png",
+      price: { amount: 120, currency: "EUR" },
+      rating: { value: 4.2, count: 31 },
+    });
+  });
+
+  it("reads a price from a page's price tags when it publishes no product data", () => {
+    expect(page("product-tags.html").product).toEqual({ name: "Tide Clock Kit", photo: null, price: { amount: 42.5, currency: "GBP" }, rating: null });
   });
 
   it("copes with reversed, single-quoted, unquoted and upper-case attributes, entities and a <base>", () => {
@@ -26,6 +49,13 @@ describe("parsePageMeta", () => {
     expect(meta.description).toBe("Unquoted-description");
     expect(meta.image?.url).toBe("https://images.messy.example/hero.png?w=1200&h=630");
     expect(meta.oembed).toBe("https://static.messy.example/oembed?url=x");
+  });
+
+  it("keeps an address's own &copy= and &reg=, in a page and in oEmbed", () => {
+    const base = new URL("https://shop.example/");
+    expect(parsePageMeta('<meta property="og:image" content="https://cdn.example/i?a=1&copy=2&amp;reg=3">', base).image?.url).toBe("https://cdn.example/i?a=1&copy=2&reg=3");
+    expect(parsePageMeta('<meta property="og:image" content="https://cdn.example/i?a=1&copy=2;b">', base).image?.url).toBe("https://cdn.example/i?a=1&copy=2;b");
+    expect(parseOembed({ type: "photo", url: "https://cdn.example/i?a=1&copy=2" }, base).image?.url).toBe("https://cdn.example/i?a=1&copy=2");
   });
 
   it("falls back to Twitter card names and resolves relative images", () => {
@@ -73,7 +103,7 @@ describe("parsePageMeta", () => {
 describe("oEmbed and merging", () => {
   it("reads a video oEmbed's thumbnail but never its html", () => {
     const meta = parseOembed({ type: "video", title: "Clip", provider_name: "Vids", thumbnail_url: "/t.jpg", thumbnail_width: 480, thumbnail_height: 360, html: "<iframe src=x>" }, new URL("https://vids.example/oembed"));
-    expect(meta).toEqual({ title: "Clip", description: null, siteName: "Vids", image: { url: "https://vids.example/t.jpg", width: 480, height: 360 }, video: true, oembed: null });
+    expect(meta).toEqual({ title: "Clip", description: null, siteName: "Vids", image: { url: "https://vids.example/t.jpg", width: 480, height: 360 }, video: true, oembed: null, product: null });
   });
 
   it("keeps the first source's fields and fills gaps from the second", () => {
@@ -86,6 +116,16 @@ describe("oEmbed and merging", () => {
     expect(tidyTitle("Fix the parser by sam · Pull Request #12 · acme-labs/tool · GitHub", "github.com")).toBe("Fix the parser by sam · Pull Request #12 · acme-labs/tool");
     expect(tidyTitle("Song - YouTube", "youtube.com")).toBe("Song");
     expect(tidyTitle("Song - YouTube", "example.com")).toBe("Song - YouTube");
+  });
+
+  it("takes the site's name and the page's language off a title, unless one word would be left", () => {
+    expect(tidyTitle("Lisboa Card - The Official Lisbon Card 2026", "lisboacard.org")).toBe("The Official Lisbon Card 2026");
+    expect(tidyTitle("Lisbon holidays | The Guardian", "theguardian.com")).toBe("Lisbon holidays");
+    expect(tidyTitle("Tickets and passes - Metropolitano de Lisboa, EPE - English", "metrolisboa.pt", "Metropolitano de Lisboa, EPE")).toBe("Tickets and passes");
+    expect(tidyTitle("Night trains – a short history – BBC", "bbc.co.uk")).toBe("Night trains – a short history");
+    expect(tidyTitle("Buy - Metropolitano de Lisboa, EPE - English", "metrolisboa.pt", "Metropolitano de Lisboa, EPE")).toBe("Buy - Metropolitano de Lisboa, EPE - English");
+    expect(tidyTitle("Lisbon – Travel guide at Wikivoyage", "en.wikivoyage.org")).toBe("Lisbon – Travel guide at Wikivoyage");
+    expect(tidyTitle("Rome - Paris by night train", "slowrail.example")).toBe("Rome - Paris by night train");
   });
 });
 

@@ -11,7 +11,7 @@ import { translatedLine } from "./app-line.ts";
 type Backup = Pick<ModelSelection, "instanceId" | "model">;
 
 export interface GoneModelDeps {
-  store: Pick<Store, "bot" | "taskByThread" | "projectBotForTask" | "applyModelDefault" | "tasks" | "followBotModel" | "appendMessage">;
+  store: Pick<Store, "bot" | "ownBot" | "switchTaskModel" | "taskByThread" | "projectBotForTask" | "applyModelDefault" | "tasks" | "followBotModel" | "appendMessage">;
   registry: Pick<ProviderRegistry, "get" | "instances" | "access" | "knownSnapshot">;
   /** The engines a person can pick, as the server lists them (found ones marked). */
   selectable<T extends SelectableInstance>(instances: readonly T[]): T[];
@@ -50,9 +50,14 @@ export function createGoneModel(deps: GoneModelDeps) {
       ? { ...from, ...sibling, ...(sibling.model === from.model ? {} : { variant: undefined }) }
       : deps.withEffort(pick);
     if (next.variant === undefined) delete next.variant;
-    store.applyModelDefault(botId, next);
-    const onIt = store.tasks(botId).filter((task) => task.modelSelection?.instanceId === from.instanceId).map((task) => task.threadId);
-    if (onIt.length) store.followBotModel(botId, onIt);
+    if (store.ownBot(botId)) {
+      store.applyModelDefault(botId, next);
+      const onIt = store.tasks(botId).filter((task) => task.modelSelection?.instanceId === from.instanceId).map((task) => task.threadId);
+      if (onIt.length) store.followBotModel(botId, onIt);
+    } else {
+      const driverKind = registry.get(next.instanceId)!.driverKind;
+      store.switchTaskModel(botId, threadId, next, false, modelSwitchNeedsAsk(approvalModeFor(thread ?? bot), undefined, driverKind));
+    }
     console.log(`[model] bot ${botId}: provider instance "${from.instanceId}" is gone, moved to ${sibling ? "another account of its provider" : "its backup"} ${next.instanceId} / ${next.model}`);
     const language = conversationLanguage(threadId), name = deps.modelName(next), switched = { kind: "ai", state: "switched", name, pickModel: true } as const;
     const { english, event } = sibling && account

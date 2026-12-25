@@ -37,6 +37,7 @@ export function TitleTooltips() {
     let ending = 0;
     let poll = 0;
     let cooled = 0;
+    let putAwayByPress: HTMLElement | null = null;
     const strip = (el: HTMLElement): string | null => {
       const clipped = el.dataset.tipClipped;
       if (clipped != null) {
@@ -102,6 +103,7 @@ export function TitleTooltips() {
       poll = window.setInterval(() => { if (!el.isConnected) hide(); }, 250);
     };
     const arm = (el: HTMLElement, keyboard = false) => {
+      if (el === putAwayByPress && !keyboard) return;
       if (shown === el) {
         // back on the trigger before it finished closing: keep it
         if (closing) { window.clearTimeout(closing); closing = 0; }
@@ -128,9 +130,10 @@ export function TitleTooltips() {
       if (el && el !== document.body && el !== document.documentElement) arm(el);
     };
     const onOut = (event: PointerEvent) => {
+      const next = event.relatedTarget;
+      if (putAwayByPress && !(next instanceof Node && putAwayByPress.contains(next))) putAwayByPress = null;
       const el = shown ?? pending?.el;
       if (!el) return;
-      const next = event.relatedTarget;
       if (next instanceof Node && el.contains(next)) return;
       leave();
     };
@@ -139,7 +142,7 @@ export function TitleTooltips() {
       if (el && el === event.target && el.matches(":focus-visible")) arm(el, true);
     };
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && (shown || pending)) { cancel(); fade(); } };
-    const onPress = () => { cancel(); fade(); };
+    const onPress = (event: PointerEvent) => { putAwayByPress = trigger(event.target); cancel(); fade(); };
     const onFocusOut = () => { cancel(); if (shown && !closing && !ending) fade(); };
 
     document.addEventListener("pointerover", onOver, true);

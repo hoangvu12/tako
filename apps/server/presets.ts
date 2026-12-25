@@ -1,10 +1,10 @@
 // A preset is an allowlist (persona, looks, playbooks, skills, notes): nothing it says can widen what a bot may do.
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 
-import { writeFileAtomic } from "./atomic.ts";
+import { readFileIfPresent, writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import type { OrgImportContext } from "./package-import.ts";
 import { pair } from "./package-parts.ts";
@@ -54,7 +54,7 @@ const storedPresetSchema = z.object({
 export type StoredPreset = z.output<typeof storedPresetSchema>;
 
 interface InstallContent { skills: PackageSkill[]; playbooks: PackagePlaybook[] }
-interface PresetFile { version: 1; presets: StoredPreset[]; content: Record<string, InstallContent> }
+interface PresetFile { version: 1; presets: StoredPreset[]; content: Record<string, InstallContent>; someUnreadable?: boolean }
 
 const fileSchema = z.object({
   version: z.literal(1),
@@ -138,11 +138,13 @@ export interface PresetStore extends PresetRegistry {
 }
 
 export function createPresetStore(file: string = PRESETS_FILE): PresetStore {
+  const unreadableCopy = () => `${file}.unreadable-${Date.now()}`;
   const load = (): PresetFile => {
     const empty: PresetFile = { version: 1, presets: [], content: Object.create(null) };
-    if (!existsSync(file)) return empty;
+    const text = readFileIfPresent(file)?.toString("utf8");
+    if (text === undefined) return empty;
     try {
-      const parsed = fileSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+      const parsed = fileSchema.parse(JSON.parse(text));
       const presets = parsed.presets.flatMap((value) => {
         const row = storedPresetSchema.safeParse(value);
         return row.success ? [row.data] : [];
@@ -152,13 +154,17 @@ export function createPresetStore(file: string = PRESETS_FILE): PresetStore {
       for (const [installId, value] of Object.entries(parsed.content ?? {})) {
         content[installId] = { skills: value.skills as PackageSkill[], playbooks: value.playbooks as PackagePlaybook[] };
       }
-      return { version: 1, presets, content };
+      return { version: 1, presets, content, someUnreadable: presets.length < parsed.presets.length };
     } catch {
+      const aside = unreadableCopy();
+      renameSync(file, aside);
+      console.error(`[presets] ${file} could not be read; kept it as ${aside}`);
       return empty;
     }
   };
   const save = (state: PresetFile) => {
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    if (state.someUnreadable) copyFileSync(file, unreadableCopy());
     const used = new Set(state.presets.map((row) => row.installId));
     const content: Record<string, InstallContent> = Object.create(null);
     for (const [installId, value] of Object.entries(state.content)) if (used.has(installId)) content[installId] = value;

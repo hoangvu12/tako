@@ -143,7 +143,7 @@ export class XRouter {
       const started = this.#now();
       let answer: Answer | undefined;
       try {
-        answer = await this.#within(id, Promise.resolve().then(() => run(provider, call)));
+        answer = await this.#within(id, async (signal) => run(provider, { ...call, signal }));
       } catch (error) {
         breaker.trying = false;
         if (error instanceof XSkip) {
@@ -181,13 +181,17 @@ export class XRouter {
     return { error: new XResearchError("unavailable", X_MESSAGES.allDown(link)) };
   }
 
-  #within<T>(id: XProviderId, work: Promise<T>): Promise<T> {
+  #within<T>(id: XProviderId, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const givenUp = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new XResearchError("unavailable", X_MESSAGES.unavailable)), this.#timeouts[id]);
+      timer = setTimeout(() => {
+        reject(new XResearchError("unavailable", X_MESSAGES.unavailable));
+        givenUp.abort();
+      }, this.#timeouts[id]);
       timer.unref?.();
     });
-    return Promise.race([work, late]).finally(() => clearTimeout(timer));
+    return Promise.race([work(givenUp.signal), late]).finally(() => clearTimeout(timer));
   }
 
   #breaker(key: string): Breaker {

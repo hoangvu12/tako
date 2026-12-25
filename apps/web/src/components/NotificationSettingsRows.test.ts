@@ -146,15 +146,3 @@ it("silences notifications with None, and a sound picked after it turns them bac
   expect(chosenSound()).toBe("tick");
   expect(played).toHaveLength(1);
 });
-
-it("reads None on a device that was muted with the old switch", async () => {
-  localStorage.setItem("tako-notification-sounds", "0");
-  await mount();
-  expect(soundMenu().textContent).toBe("None");
-});
-
-it("shows this device's switch in the desktop app on a Mac", async () => {
-  vi.stubGlobal("takoDesktop", { platform: "darwin" });
-  await mount();
-  expect(container.querySelector('[role="switch"][aria-label="Tell me when a bot finishes"]')).not.toBeNull();
-});

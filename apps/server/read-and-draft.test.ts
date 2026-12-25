@@ -15,16 +15,14 @@ const run = (access?: "read-and-draft"): RoutineRun => ({
 
 function fence(access: "read-and-draft" | null = "read-and-draft") {
   const decided: unknown[] = [];
-  const drafted: string[] = [];
   const respond = vi.fn(async () => "rejected" as const);
   const gate = createReadAndDraft({
     runFor: (threadId) => (threadId === "run-thread" ? run(access ?? undefined) : null),
     adapter: () => ({ respondToRequest: respond, interruptTurn: vi.fn(async () => {}) }) as never,
     stale: () => false, decide: (row) => decided.push(row), release: () => {},
-    mayDraft: (_key, threadId, to) => threadId === "t-ada" && to === "ada@x.test" && !drafted.includes(threadId),
-    drafted: (_key, threadId) => drafted.push(threadId),
+    mayDraft: () => false, drafted: () => {},
   });
-  return { gate, decided, drafted, respond };
+  return { gate, decided, respond };
 }
 const bot = { id: "chief", name: "Chief", modelSelection: { instanceId: "claude" } };
 
@@ -82,15 +80,5 @@ describe("the fence around a read-and-draft run", () => {
       expect(gate.refusesRoute(bot, "run-thread", route[0]!, route[1]!)).toBe(true);
     }
     expect(gate.refusesRoute(bot, "main-chat", "POST", "/api/internal/memory")).toBe(false);
-  });
-
-  it("counts an allowed reply draft, so the same thread is never drafted twice", () => {
-    const { gate, drafted } = fence();
-    const draft = (thread: string) => call("gmail/gmail_create_draft", { thread_id: thread, receiver: ["ada@x.test"] }, "write");
-    expect(gate.refusesAppCall(bot, "run-thread", draft("t-ada"))).toBe(false);
-    expect(drafted).toEqual(["t-ada"]);
-    expect(gate.refusesAppCall(bot, "run-thread", draft("t-ada"))).toBe(true);
-    expect(gate.refusesAppCall(bot, "run-thread", draft("t-other"))).toBe(true);
-    expect(gate.refusesAppCall(bot, "main-chat", call("gmail/gmail_send_email", {}, "write"))).toBe(false);
   });
 });

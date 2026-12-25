@@ -14,7 +14,6 @@ import { sidebarSectionAttention } from "@/lib/sidebar-attention";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { BotListItem, type BotRowProps } from "./Sidebar";
 
-/** Columns of `repeat(auto-fill, minmax(84px, 1fr))` with `gap-1` (4px). */
 function pinnedCircleColumns(width: number): number {
   return Math.max(1, Math.floor((width + 4) / (84 + 4)));
 }

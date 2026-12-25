@@ -4,27 +4,14 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 
 import {
-  AttachedFileChips,
-  AttachedImageGallery,
   MarkdownImagePreview,
   OutsideWorkspaceFile,
-  canonicalDownloadFilename,
-  contentDispositionFilename,
-  imageGalleryLayout,
   isExternalImageSource,
   messageImagePreviewUrl,
   previewImage,
-  safeDownloadFilename,
   saveFailureText,
 } from "./AttachmentPreview";
-
-describe("attachment image navigation", () => {
-  it("uses compact responsive grids for one, two, and many images", () => {
-    expect(imageGalleryLayout(1)).toContain("grid-cols-1");
-    expect(imageGalleryLayout(2)).toContain("grid-cols-2");
-    expect(imageGalleryLayout(3)).toContain("sm:grid-cols-3");
-  });
-});
+import { canonicalDownloadFilename, contentDispositionFilename, safeDownloadFilename } from "@/lib/download-filename";
 
 describe("attachment download filenames", () => {
   it("prefers the UTF-8 server filename and makes it portable", () => {
@@ -73,35 +60,6 @@ describe("external image privacy", () => {
 });
 
 describe("attachment preview surfaces", () => {
-  it("keeps a stable loading tile and the original image name", () => {
-    const html = renderToStaticMarkup(createElement(AttachedImageGallery, {
-      paths: [{
-        path: "/store/123e4567-e89b-12d3-a456-426614174000.png",
-        name: "Launch artwork.png",
-        private: true,
-      }],
-    }));
-
-    expect(html).toContain("aspect-ratio:1.3333333333333333");
-    expect(html).toContain("data-reserved=\"default\"");
-    expect(html).toContain("object-contain");
-    expect(html).toContain("Loading Launch artwork.png");
-    expect(html).toContain("Preview attached image Launch artwork.png");
-    expect(html).toContain("/api/attachments/123e4567-e89b-12d3-a456-426614174000.png");
-    expect(html).toContain("loading=\"lazy\"");
-    expect(html).not.toContain("fetchPriority=\"high\"");
-  });
-
-  it("can prioritize a newly sent image without making old galleries eager", () => {
-    const html = renderToStaticMarkup(createElement(AttachedImageGallery, {
-      paths: ["/store/123e4567-e89b-12d3-a456-426614174000.png"],
-      eager: true,
-    }));
-
-    expect(html).toContain("loading=\"eager\"");
-    expect(html).toContain("fetchPriority=\"high\"");
-  });
-
   it("keeps remote Markdown images private until explicitly loaded", () => {
     const html = renderToStaticMarkup(createElement(MarkdownImagePreview, {
       src: "https://assets.example/preview.png?signature=abc",
@@ -141,25 +99,6 @@ describe("attachment preview surfaces", () => {
       "/store/123e4567-e89b-12d3-a456-426614174000.png",
       "quarterly-report.pdf",
     )?.downloadName).toBe("quarterly-report.png");
-  });
-
-  it("keeps legacy transcript file chips visible but inert", () => {
-    const html = renderToStaticMarkup(createElement(AttachedFileChips, {
-      files: [{ path: "/store/123e4567-e89b-42d3-a456-426614174000.pdf", name: "Final report.pdf", private: true }],
-    }));
-
-    expect(html).toContain("Final report.pdf");
-    expect(html).toContain("unavailable");
-    expect(html).not.toContain("type=\"button\"");
-  });
-
-  it("makes message-authorized transcript files explicit save actions", () => {
-    const html = renderToStaticMarkup(createElement(AttachedFileChips, {
-      files: [{ path: "/store/123e4567-e89b-42d3-a456-426614174000.pdf", name: "Final report.pdf", private: true }],
-      message: { threadId: "thread-1", messageId: "message-1" },
-    }));
-    expect(html).toContain("Save a copy of Final report.pdf");
-    expect(html).toContain("type=\"button\"");
   });
 });
 

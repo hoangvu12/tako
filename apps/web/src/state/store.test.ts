@@ -36,7 +36,6 @@ import { configStatusFromFrame } from "./config-status";
 import { LAST_CONVERSATION_KEY } from "@/lib/last-conversation";
 import { cacheDesktopCapabilities, desktopCapabilitiesNow } from "@/lib/desktop";
 import { LAST_BOT_SECTION_KEY } from "@/lib/last-bot-section";
-import { transcriptLookups } from "@/lib/transcript-derivations";
 import { openLiveEvents, type LiveEventSourceLike, type LiveEventsPlatform } from "../lib/live-events";
 import type { ModelVariantState, RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import type { ConnectorToolGrant } from "../../../../packages/shared/wire";
@@ -85,7 +84,7 @@ describe("composer thread approval persistence", () => {
     const bridge = { setMode: vi.fn().mockResolvedValue(bot) };
     const request = vi.fn();
     expect(await persistTaskApproval("bot", "thread", { approvalMode: mode }, bridge, request)).toBe(bot);
-    expect(bridge.setMode).toHaveBeenCalledExactlyOnceWith("bot", mode, { threadId: "thread", threadOnly: true, acknowledgeLocalAuto: false });
+    expect(bridge.setMode).toHaveBeenCalledExactlyOnceWith("bot", mode, { threadId: "thread", threadOnly: true });
     expect(request).not.toHaveBeenCalled();
   });
   it("sends Full over the thread settings route with no bridge and no consent field", async () => {
@@ -502,7 +501,7 @@ describe("trusted approval-mode persistence", () => {
 
     expect(order).toEqual(["http", "private"]);
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({ title: "Ops" });
-    expect(setMode).toHaveBeenCalledWith("bot-1", "full", { acknowledgeLocalAuto: false });
+    expect(setMode).toHaveBeenCalledWith("bot-1", "full", {});
   });
 
   it("passes all-threads scope through the private grant when there is one", async () => {
@@ -511,7 +510,7 @@ describe("trusted approval-mode persistence", () => {
     await persistBotUpdate("bot-1", { approvalMode: "full", applyToAllThreads: true, title: "Chief" },
       new AbortController().signal, request, { setMode });
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({ title: "Chief" });
-    expect(setMode).toHaveBeenCalledWith("bot-1", "full", { acknowledgeLocalAuto: false, allThreads: true });
+    expect(setMode).toHaveBeenCalledWith("bot-1", "full", { allThreads: true });
   });
 
   it("sends Full over the bot API with no bridge, all-threads scope included, and no consent field", async () => {
@@ -543,7 +542,7 @@ describe("trusted approval-mode persistence", () => {
       { threadId: "codex-rules", title: "Rules", createdAt: 2, approvalMode: "custom" as const },
     ] };
     await persistBotUpdate("bot-1", { approvalMode: "auto", applyToAllThreads: true }, new AbortController().signal, request, { setMode }, current);
-    expect(setMode).toHaveBeenCalledWith("bot-1", "auto", { acknowledgeLocalAuto: false, allThreads: true });
+    expect(setMode).toHaveBeenCalledWith("bot-1", "auto", { allThreads: true });
     expect(request).not.toHaveBeenCalled();
     await persistBotUpdate("bot-1", { approvalMode: "auto" }, new AbortController().signal, request, { setMode }, current);
     expect(setMode).toHaveBeenCalledTimes(1);
@@ -576,7 +575,7 @@ describe("trusted approval-mode persistence", () => {
     )).resolves.toMatchObject({ approvalMode: "ask" });
 
     expect(request).not.toHaveBeenCalled();
-    expect(setMode).toHaveBeenCalledWith("bot-1", "ask", { acknowledgeLocalAuto: false });
+    expect(setMode).toHaveBeenCalledWith("bot-1", "ask", {});
   });
 
   it("revokes a trusted mode that completes after its save was cancelled", async () => {
@@ -670,33 +669,7 @@ describe("trusted approval-mode persistence", () => {
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
       modelSelection: { instanceId: "gemini", model: "gemini-3.1-pro" },
     });
-    expect(setMode).toHaveBeenCalledWith("bot-1", "ask", { acknowledgeLocalAuto: false });
-  });
-
-  it("keeps local-computer consent on an ordinary PATCH coalesced with a private mode", async () => {
-    const request = vi.fn(async (_path: string, _init?: RequestInit) => ({
-      bot: { ...announcement("auto"), computer: "local" as const },
-    }));
-    const setMode = vi.fn(async () => announcement("full"));
-
-    await persistBotUpdate(
-      "bot-1",
-      {
-        computer: "local",
-        acknowledgeLocalAuto: true,
-        approvalMode: "full",
-      },
-      new AbortController().signal,
-      request,
-      { setMode },
-      announcement("auto"),
-    );
-
-    expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
-      computer: "local",
-      acknowledgeLocalAuto: true,
-    });
-    expect(setMode).toHaveBeenCalledWith("bot-1", "full", { acknowledgeLocalAuto: true });
+    expect(setMode).toHaveBeenCalledWith("bot-1", "ask", {});
   });
 });
 
@@ -1281,7 +1254,6 @@ describe("optimistic sent messages", () => {
       const visible = visibleMessages(edited.bots[0]!);
       expect(visible.map((message) => message.text)).toEqual(["Ready", "second try"]);
       expect(edited.bots[0]?.activeLeafId).toBe("optimistic-edit-1");
-      expect(transcriptLookups(edited.bots[0]!.messages, visible).editVersions(question)?.map((message) => message.id)).toEqual([question.id, "optimistic-edit-1"]);
     });
 
     it("hands the swap to the server fork and keeps its reply visible", () => {
@@ -1501,7 +1473,7 @@ describe("computer destination announcements", () => {
     const bot: Bot = {
       id: "computer-bot", threadId: "computer-thread", name: "Ziggy", title: "", description: "",
       notifications: true, color: "green", unread: false,
-      modelSelection: { instanceId: "codex", model: "default" }, computer: "browser",
+      modelSelection: { instanceId: "codex", model: "default" }, computer: "off",
       messages: [{ id: "message", role: "user", kind: "text", at: 1, text: "Keep this conversation" }],
     };
     const { computer: _oldComputer, ...announcement } = bot;
@@ -1662,7 +1634,7 @@ describe("section Chiefs", () => {
   });
 
   it("optimistically clears an explicit computer when Auto is selected", () => {
-    const current = { ...bot("cloud-bot", "Work"), computer: "cloud" as const, messages: [] };
+    const current = { ...bot("cloud-bot", "Work"), computer: "off", messages: [] };
     const next = reducer({ ...initialState, bots: [current] }, {
       type: "updateBot",
       botId: current.id,
@@ -2346,7 +2318,6 @@ describe("live config frames", () => {
     expect(state.config?.voice).toEqual(voice);
   });
 });
-
 
 describe("conversation model variant discoveries", () => {
   const selection = { instanceId: "opencode", model: "provider/model", variant: "minimal" };

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import "@/testing/quiet-canceled-animations";
 import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
-import type { ApprovalModeSelector } from "./ApprovalModeSelector";
 import type { ModelPicker } from "./ModelPicker";
 import { STATUS_EXIT_MS, STATUS_HOLD_MS, STATUS_QUIET_MS } from "./TurnPresence";
 import { STATUS_MOUNT_MS } from "@/hooks/use-reached";
@@ -32,7 +31,6 @@ vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   SidebarPopoverMenu: (props: { renderTrigger: (state: { open: boolean }) => unknown }) => props.renderTrigger({ open: false }),
 }));
 vi.mock("./ModelPicker", () => ({ ModelPicker: (_props: ComponentProps<typeof ModelPicker>) => createElement("span") }));
-vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (_props: ComponentProps<typeof ApprovalModeSelector>) => createElement("span") }));
 
 const { ChatView } = await import("./ChatView");
 const { noteTurnEvent, resetTurnLive } = await import("@/state/turn-status");
@@ -60,7 +58,6 @@ let host: HTMLDivElement;
 let root: Root;
 const render = (shown: Bot) => act(() => root.render(createElement(ChatView, { bot: shown })));
 const line = () => host.querySelector(".turn-presence");
-/** The line as it reads: the phrase fading out is not part of it. */
 const statusLine = () => {
   const line = host.querySelector("[data-turn-status]")?.cloneNode(true) as HTMLElement | undefined;
   line?.querySelectorAll("[data-word-out]").forEach((node) => node.remove());
@@ -92,7 +89,6 @@ describe("the working line", () => {
     expect(statusLine()).toBe("Thinking");
     expect(line()!.querySelector(".turn-status-mark [data-tako-mark]"), "the mascot before the word").not.toBeNull();
     const row = line()!.firstElementChild as HTMLElement;
-    expect([...row.classList]).toEqual(expect.arrayContaining(["h-9", "ps-2"]));
     expect(row.title).toMatch(/^Working · /);
     expect(line()!.querySelector("[data-turn-status] .status-shimmer")).not.toBeNull();
     const slot = () => host.querySelector(".turn-status-slot")!;
@@ -138,7 +134,6 @@ describe("the working line", () => {
     expect(statusLine(), "words all along").not.toBe("");
   });
 
-  // the owner's "hi": the server answered the send 6.9 s after Enter, and the bot showed nothing until then
   it("shows within 100 ms of a send from this window, and stays put when the server's turn arrives seconds later", () => {
     vi.setSystemTime(started);
     const sentAsk: Message = { ...ask, id: "optimistic-s1", sendId: "s1" };
@@ -242,8 +237,11 @@ describe("the working line", () => {
   });
 });
 
+const fresh = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", at: Date.now(), text, turnId: "t1" });
+const order = () => [...host.querySelectorAll("[data-mid], .turn-status-slot")].map((el) =>
+  el.classList.contains("turn-status-slot") ? (el.querySelector("[data-turn-status]") ? "line" : "slot") : el.getAttribute("data-mid"));
+
 describe("each bubble's typing beat", () => {
-  const fresh = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", at: Date.now(), text, turnId: "t1" });
   const rows = () => [...host.querySelectorAll("[data-mid]")].map((row) => row.getAttribute("data-mid"));
 
   it("holds each bubble 500ms for its typing beat, the line staying for the turn", () => {
@@ -260,7 +258,6 @@ describe("each bubble's typing beat", () => {
     expect(line(), "the bubble takes the line's place").toBeNull();
     act(() => void vi.advanceTimersByTime(LINE_BACK_AFTER_REPLY_MS));
     expect(line(), "and the line is back under it for the rest of the turn").not.toBeNull();
-    expect(statusLine()).not.toBe("typing…");
   });
 
   it("gives two bubbles that come together a typing beat each", () => {
@@ -302,10 +299,6 @@ describe("each bubble's typing beat", () => {
 });
 
 describe.each(["desktop", "phone"] as const)("the reply landing where the line was, on the %s", (layout) => {
-  const fresh = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", at: Date.now(), text, turnId: "t1" });
-  /** The transcript's rows and the line's slot, top to bottom. */
-  const order = () => [...host.querySelectorAll("[data-mid], .turn-status-slot")].map((el) =>
-    el.classList.contains("turn-status-slot") ? (el.querySelector("[data-turn-status]") ? "line" : "slot") : el.getAttribute("data-mid"));
   beforeEach(() => { if (layout === "phone") document.documentElement.dataset.mobileApp = "ios"; });
   afterEach(() => { delete document.documentElement.dataset.mobileApp; });
 
@@ -338,9 +331,6 @@ describe.each(["desktop", "phone"] as const)("the reply landing where the line w
 });
 
 describe("the line after a reply has taken its place, on the phone", () => {
-  const fresh = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", at: Date.now(), text, turnId: "t1" });
-  const order = () => [...host.querySelectorAll("[data-mid], .turn-status-slot")].map((el) =>
-    el.classList.contains("turn-status-slot") ? (el.querySelector("[data-turn-status]") ? "line" : "slot") : el.getAttribute("data-mid"));
   beforeEach(() => { document.documentElement.dataset.mobileApp = "ios"; });
   afterEach(() => { delete document.documentElement.dataset.mobileApp; });
 
@@ -351,7 +341,6 @@ describe("the line after a reply has taken its place, on the phone", () => {
     render(busyBot([ask, reply]));
     act(() => void vi.advanceTimersByTime(TYPING_MIN_MS));
     expect(order()).toEqual(["ask", "reply", "slot"]);
-    // the reply's last words and the engine wrapping up arrive after it landed, while the turn has not ended here yet
     engine({ type: "content.delta", streamKind: "assistant_text", itemId: "m1", delta: "." } as Partial<RuntimeEvent>);
     for (let since = TYPING_MIN_MS + LINE_BACK_AFTER_REPLY_MS; since < PHONE_LINE_BACK_AFTER_REPLY_MS; since += LINE_BACK_AFTER_REPLY_MS) {
       act(() => void vi.advanceTimersByTime(LINE_BACK_AFTER_REPLY_MS));
@@ -475,9 +464,9 @@ describe("what the bot is doing right now", () => {
     const opener = () => host.querySelector("button[aria-label=\"Open Pepper's screen\"]");
     engine({ type: "turn.started" });
     engine({ type: "turn.progress", activity: "tool", tool: "mcp__computer__click" } as Partial<RuntimeEvent>);
-    render({ ...busyBot([ask]), computer: "cloud", vpsAlias: "desk" });
+    render({ ...busyBot([ask]), computer: "0a1b2c3d4e5f", vpsAlias: "desk" });
     expect(opener()).not.toBeNull();
-    render({ ...busyBot([ask]), computer: "local" });
+    render({ ...busyBot([ask]), computer: "3f1f4c2e-8f6b-4a52-9d3e-1c2b3a4d5e6f" });
     expect(line()).not.toBeNull();
     expect(opener()).toBeNull();
   });

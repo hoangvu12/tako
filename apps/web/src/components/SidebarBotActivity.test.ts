@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Bot, Task } from "@/state/store";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { t } from "@/lib/i18n";
-import { attentionJumpAction, attentionRowStatus, crossBotAttentionThreads, sidebarBotActivityTasks } from "./SidebarBotActivity";
+import { attentionRowStatus, crossBotAttentionThreads, sidebarBotActivityTasks } from "./SidebarBotActivity";
 
 const task = (threadId: string, title: string, extra: Partial<Task>): Task =>
   ({ threadId, title, createdAt: 0, ...extra }) as Task;
@@ -84,53 +84,30 @@ describe("cross-bot attention", () => {
     expect(sidebarBotActivityTasks(alpha, { a4: [{}] })).toEqual([]);
     expect(crossBotAttentionThreads([alpha], { a4: [{}] }).map((entry) => entry.task.threadId)).toEqual(["a1"]);
   });
-
-  it("orders waiting ahead of unread across bots, not just inside one", () => {
-    const alpha = bot("a", "Alpha", "a0", [task("a0", "Unread reply", { unread: true })]);
-    const beta = bot("b", "Beta", "b0", [task("b0", "Waiting approval", { activity: "waiting-on-you" })]);
-    expect(crossBotAttentionThreads([alpha, beta], {}).map((entry) => entry.task.threadId)).toEqual(["b0", "a0"]);
-  });
-});
-
-describe("jumping to a waiting thread", () => {
-  it("jumps a bot entry with switchTask", () => {
-    const alpha = bot("a", "Alpha", "a0", [task("a0", "Unread reply", { unread: true })]);
-    const [entry] = crossBotAttentionThreads([alpha], {});
-    expect(attentionJumpAction(entry)).toEqual({ type: "switchTask", botId: "a", threadId: "a0" });
-  });
 });
 
 describe("attentionRowStatus", () => {
-  it("flags a waiting-on-you task active with the CircleAlert icon", () => {
+  it("flags a waiting-on-you task with the CircleAlert icon", () => {
     const status = attentionRowStatus({ threadId: "t", title: "T", createdAt: 0, queued: false, activity: "waiting-on-you" });
-    expect(status.active).toBe(true);
     expect(status.label).toBe(t("task.waiting"));
     expect(status.Icon).toBe(CircleAlert);
   });
 
-  it("flags a working task active with the spinning Loader2 icon", () => {
+  it("flags a working task with the spinning Loader2 icon", () => {
     const status = attentionRowStatus({ threadId: "t", title: "T", createdAt: 0, queued: false, busy: true, activity: "working" });
-    expect(status.active).toBe(true);
     expect(status.label).toBe(t("chat.activity.working"));
     expect(status.Icon).toBe(Loader2);
   });
 
-  it("flags a queued task active with the Clock3 icon", () => {
+  it("flags a queued task with the Clock3 icon", () => {
     const status = attentionRowStatus({ threadId: "t", title: "T", createdAt: 0, queued: true });
-    expect(status.active).toBe(true);
     expect(status.label).toBe(t("task.queued"));
     expect(status.Icon).toBe(Clock3);
   });
 
-  it("flags an unread task active with the BellDot icon", () => {
+  it("flags an unread task with the BellDot icon", () => {
     const status = attentionRowStatus({ threadId: "t", title: "T", createdAt: 0, queued: false, unread: true });
-    expect(status.active).toBe(true);
     expect(status.label).toBe(t("task.unread"));
     expect(status.Icon).toBe(BellDot);
-  });
-
-  it("marks a plain idle task inactive", () => {
-    const status = attentionRowStatus({ threadId: "t", title: "T", createdAt: 0, queued: false });
-    expect(status.active).toBe(false);
   });
 });

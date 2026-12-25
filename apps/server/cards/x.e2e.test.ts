@@ -8,9 +8,9 @@ import { TIMELINE_URL } from "../x-providers/shown.ts";
 interface Line { text?: string; cards?: unknown; tool?: { name: string; ok?: boolean; output?: string } }
 
 it("posts an X post, an account and a post the bot read itself as cards, and refuses what X gives nothing for", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "x-answers-"));
-  const answers = join(dir, "answers.json");
-  writeFileSync(answers, JSON.stringify({ [`${TIMELINE_URL}/harrowbayferry`]: readFileSync(join(import.meta.dirname, "..", "x-providers", "fixtures", "shown-timeline-ferry.html"), "utf8") }));
+  const dir = mkdtempSync(join(tmpdir(), "x-pages-"));
+  const pages = join(dir, "pages.json");
+  writeFileSync(pages, JSON.stringify({ [`${TIMELINE_URL}/harrowbayferry`]: { body: readFileSync(join(import.meta.dirname, "..", "x-providers", "fixtures", "shown-timeline-ferry.html"), "utf8") } }));
   const post = "https://x.com/harrowbayferry/status/2136000000000000001";
   const unread = "https://x.com/saltpaper/status/2136000000000000003";
   const calls = [
@@ -19,7 +19,7 @@ it("posts an X post, an account and a post the bot read itself as cards, and ref
     { kind: "x", fields: { post: unread } },
     { kind: "x", fields: { post: unread, read: { name: "Salt Paper", text: "Tide clocks back in stock.", likes: 12 } } },
   ];
-  const fixture = await launchVerificationServer({ TAKO_TEST_X_ANSWERS: answers, FAKE_CLAUDE_MCP_TOOLS: JSON.stringify(calls.map((args) => ({ tool: "show_cards", arguments: args }))) });
+  const fixture = await launchVerificationServer({ TAKO_TEST_RECORDED_PAGES: pages, FAKE_CLAUDE_MCP_TOOLS: JSON.stringify(calls.map((args) => ({ tool: "show_cards", arguments: args }))) });
   const api = async (method: string, path: string, body?: unknown) =>
     (await fetch(fixture.info.url + path, { method, headers: { origin: fixture.info.url, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) })).json() as Promise<any>;
   try {

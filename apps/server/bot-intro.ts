@@ -32,8 +32,6 @@ export interface IntroFacts {
   apps: readonly string[] | null;
   /** Where its work runs, in words: "this Mac", "tako cloud", "a server". */
   place: string;
-  /** Its own desktop or browser, if it has one, in words. */
-  computer?: string;
   person?: string;
   /** The person's other bots, so it can point at one rather than claim their work. */
   teammates: ReadonlyArray<{ name: string; title?: string }>;
@@ -125,7 +123,7 @@ export function introPrompt(facts: IntroFacts): string {
     originLine(facts.origin, facts.template),
     facts.lastSeen ? `Before this they were talking to ${facts.lastSeen.bot}, ${sinceWords(facts.lastSeen.minutesAgo)}.` : "",
     writingHabits(facts.samples) ? `They write ${writingHabits(facts.samples)}: write your hello the same way.` : "",
-    `You run on ${facts.place}${facts.computer ? `, with ${facts.computer}` : ""}.`,
+    `You run on ${facts.place}.`,
     facts.template?.tryAsking.length ? `Things people ask a bot like you: ${list(facts.template.tryAsking, 6)}.` : "",
     facts.template?.routines.length ? `Routines that suit you (not set up yet; you can offer one): ${list(facts.template.routines, 3)}.` : "",
     facts.apps === null ? "" : facts.apps.length

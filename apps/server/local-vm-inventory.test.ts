@@ -10,22 +10,22 @@ import {
 } from "./container-computer.ts";
 
 describe("Local VM inventory", () => {
-  it("finds existing VMs even after their bots move away from Local VM", async () => {
+  it("finds existing VMs whatever computers their bots may use now", async () => {
     const bots = [
-      { id: "vm", name: "VM bot", computer: "vm" as const },
-      { id: "cloud", name: "Cloud bot", computer: "cloud" as const },
-      { id: "off", name: "Off bot", computer: "off" as const },
-      { id: "auto", name: "Auto bot" },
+      { id: "none", name: "Bot without one" },
+      { id: "box", name: "Box bot", computer: "0123456789ab" },
+      { id: "off", name: "Off bot", computer: "off" },
+      { id: "all", name: "Free bot" },
     ];
     const existingNames = new Set([
-      perBotLocalVmTarget("cloud").containerName,
+      perBotLocalVmTarget("box").containerName,
       perBotLocalVmTarget("off").containerName,
     ]);
     const exists = vi.fn(async (_runtime, target) => existingNames.has(target.containerName));
 
     const found = await discoverExistingPerBotLocalVms(bots, "docker", exists);
 
-    expect(found.map(({ bot }) => bot.id)).toEqual(["cloud", "off"]);
+    expect(found.map(({ bot }) => bot.id)).toEqual(["box", "off"]);
     expect(exists).toHaveBeenCalledTimes(4);
   });
 
@@ -41,7 +41,7 @@ describe("Local VM inventory", () => {
     } as unknown as ContainerComputerStatus;
 
     const entry = localVmInventoryEntry(
-      { id: "bot-1", name: "Research", computer: "cloud" },
+      { id: "bot-1", name: "Research", computer: "0123456789ab" },
       status,
       true,
     );

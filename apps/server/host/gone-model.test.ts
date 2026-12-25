@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
+import { Store, type BotRecord } from "../store.ts";
 import { createGoneModel } from "./gone-model.ts";
 
-function fixture(options: { fallback?: { instanceId: string; model: string }[]; settling?: boolean } = {}) {
+function fixture(options: { fallback?: { instanceId: string; model: string }[]; settling?: boolean; store?: Store } = {}) {
   const bot = { id: "b1", name: "Pepper", modelSelection: { instanceId: "gw", model: "gpt-x" }, approvalMode: "ask", ...(options.fallback ? { fallback: options.fallback } : {}) };
   const rows: any[] = [], moved: any[] = [], followed: string[][] = [];
   const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", enabled: true, models: { default: "sonnet", options: [] }, adapter: { capabilities: {} } };
   const gone = createGoneModel({
-    store: {
-      bot: () => bot, taskByThread: () => ({ threadId: "t1" }), projectBotForTask: () => bot, tasks: () => [{ threadId: "t2", modelSelection: { instanceId: "gw", model: "gpt-x" } }],
+    store: options.store ?? {
+      bot: () => bot, ownBot: () => bot,
+      taskByThread: () => ({ threadId: "t1" }), projectBotForTask: () => bot, tasks: () => [{ threadId: "t2", modelSelection: { instanceId: "gw", model: "gpt-x" } }],
       applyModelDefault: (_id: string, selection: unknown) => { moved.push(selection); bot.modelSelection = selection as never; return null; },
       followBotModel: (_id: string, threads: readonly string[]) => { followed.push([...threads]); return [...threads]; },
       appendMessage: (_thread: string, row: unknown) => { rows.push(row); return row; },
@@ -29,6 +31,19 @@ describe("a bot whose model is gone from here", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].tool).toMatchObject({ name: "notice: gpt-x isn't available anymore, so Pepper now uses Claude · sonnet.", pickModel: true });
   });
+  it("moves only this chat when the bot lives on another device", () => {
+    const missing = { instanceId: "gw", model: "gpt-x" };
+    const store = new Store(() => missing);
+    const own = store.createBot({}, { seedMessages: false });
+    const away: BotRecord = { ...structuredClone(own), id: "away", threadId: "away-1", tasks: ["away-1", "away-2"].map((threadId) => ({ ...structuredClone(own.tasks![0]!), threadId, modelSelection: missing })) };
+    store.hostThreads({ bot: (id) => id === "away" ? away : undefined, botByThread: (threadId) => threadId.startsWith("away-") ? away : undefined, limitsOf: () => ({}), save: () => undefined });
+    const { gone } = fixture({ store });
+    gone.move("away", "away-1");
+    gone.move("away", "away-1");
+    expect(store.projectBotForTask("away", "away-1")!.modelSelection).toEqual({ instanceId: "claude", model: "sonnet" });
+    expect(store.projectBotForTask("away", "away-2")!.modelSelection).toEqual(missing);
+    expect(store.messagesFor("away-1").filter((message) => message.tool?.pickModel)).toHaveLength(1);
+  });
   it("leaves the bot alone, so the card shows, with No backup or while something is settling", () => {
     for (const setup of [{ fallback: [] }, { settling: true }]) {
       const { gone, rows, moved } = fixture(setup);
@@ -48,7 +63,7 @@ describe("a bot whose added account was removed", () => {
     const list = [engine("codex", "codex", ["gpt-x"]), engine("claude", "claudeAgent", ["sonnet", "opus"]), engine("claude-77aa", "claudeAgent", ["sonnet", "opus"])];
     const gone = createGoneModel({
       store: {
-        bot: () => bot, taskByThread: () => ({ threadId: "t1" }), projectBotForTask: () => bot, tasks: () => [],
+        bot: () => bot, ownBot: () => bot, taskByThread: () => ({ threadId: "t1" }), projectBotForTask: () => bot, tasks: () => [],
         applyModelDefault: (_id: string, selection: unknown) => { moved.push(selection); bot.modelSelection = selection as never; return null; },
         followBotModel: () => [], appendMessage: (_thread: string, row: unknown) => { rows.push(row); return row; },
       } as never,

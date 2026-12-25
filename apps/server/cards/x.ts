@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { CardRefusal } from "../../../packages/shared/cards/card.ts";
 import { postFromRead, profileFromRead, x, type XAsked, type XCard } from "../../../packages/shared/cards/x.ts";
 import { UNFURL_USER_AGENT } from "../link-preview/sites.ts";
@@ -41,11 +40,4 @@ export async function fillX(asked: XAsked, get: XGet): Promise<XCard> {
   return { ...base, profile: found };
 }
 
-function recorded(file: string): XGet {
-  const answers = JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;
-  return async (url) => answers[url] ?? null;
-}
-
-const recordedOrLive = (help: FillHelp): XGet => process.env.TAKO_TEST_X_ANSWERS ? recorded(process.env.TAKO_TEST_X_ANSWERS) : getWith(help);
-
-export const xMaker = cardFilledByApp(x, (asked, help) => fillX(asked, recordedOrLive(help)));
+export const xMaker = cardFilledByApp(x, (asked, help) => fillX(asked, getWith(help)));

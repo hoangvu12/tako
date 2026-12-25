@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useStore, type Bot } from "@/state/store";
 import { allowAllCovers, isAppRequest } from "@/lib/allow-all";
 import { cn } from "@/lib/cn";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { ChevronLeft, ChevronRight } from "../icons";
 import { ELEVATED_CARD } from "./elevated";
@@ -88,7 +88,6 @@ export function ApprovalDock({ approval: { shown, running, arrowSpace, allowAll,
         botName={bot?.name}
         asker={bot}
         pager={pager}
-        locale={activeLocale()}
         actions={
           <fieldset disabled={running} className="flex min-w-0 grow flex-wrap items-center justify-end gap-2">
             <PendingApprovalActions part="primary" {...actions} allowAll={allowAll} arrowSpace={arrowSpace} />

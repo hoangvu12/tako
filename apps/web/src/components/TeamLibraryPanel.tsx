@@ -111,7 +111,6 @@ export function TeamLibraryPanel({
   const [directory, setDirectory] = useState<DirectoryCandidate[] | null>(null);
   const [pickedDirectory, setPickedDirectory] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
-  const [nestedDialog, setNestedDialog] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -137,7 +136,6 @@ export function TeamLibraryPanel({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (nestedDialog) return;
       if (event.key === "Escape" && !importing) {
         event.preventDefault();
         event.stopPropagation();
@@ -165,7 +163,7 @@ export function TeamLibraryPanel({
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [importing, leave, pending, nestedDialog]);
+  }, [importing, leave, pending]);
 
   const previewManifest = (preview: PendingTeamImport) => {
     setPending(preview);
@@ -495,7 +493,7 @@ export function TeamLibraryPanel({
             <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-7 pt-3">
               {tab === "explore" && (
                 <div>
-                  <ReadyBotGallery search={search} onDialog={setNestedDialog} onAdded={onClose} />
+                  <ReadyBotGallery search={search} onAdded={onClose} />
                 </div>
               )}
 

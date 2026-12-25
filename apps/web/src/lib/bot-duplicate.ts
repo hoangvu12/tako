@@ -5,16 +5,17 @@ import type { api } from "@/state/api";
 import type { Bot } from "@/state/store";
 import { onDevice } from "./on-device";
 
-export type RestrictedSource = Pick<Bot, "toolScope" | "helperModel">;
+export type RestrictedSource = Pick<Bot, "toolScope" | "helperModel" | "computer">;
 
 export interface RestrictedCopyRequest {
-  settings?: { toolScope?: Bot["toolScope"]; helperModel?: false };
+  settings?: { toolScope?: Bot["toolScope"]; helperModel?: false; computer?: string };
 }
 
 export function restrictedCopyRequest(source: RestrictedSource): RestrictedCopyRequest {
   const settings: NonNullable<RestrictedCopyRequest["settings"]> = {
     ...(Object.hasOwn(source, "toolScope") ? { toolScope: source.toolScope } : {}),
     ...(helperModelAllowed(source) ? {} : { helperModel: false as const }),
+    ...(source.computer === undefined ? {} : { computer: source.computer }),
   };
   return Object.keys(settings).length ? { settings } : {};
 }
@@ -45,7 +46,6 @@ export function duplicateBotProfile(source: Bot) {
     soul: source.soul,
     notifications: source.notifications,
     modelSelection: source.modelSelection,
-    computer: source.computer,
     cloudBackend: source.cloudBackend,
     autoStartVps: source.autoStartVps,
     vpsAlias: source.vpsAlias,

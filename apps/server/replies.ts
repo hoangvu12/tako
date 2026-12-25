@@ -131,7 +131,7 @@ function promptWithCardAction(text: string, action: UiCardAction): string {
     `action: ${inFence(JSON.stringify(action.name), CARD_ACTION_FENCE)}`,
     `card: ${action.cardId}`,
     `version: ${action.version}`,
-    `button: ${JSON.stringify(action.sourceComponentId)}`,
+    `button: ${inFence(JSON.stringify(action.sourceComponentId), CARD_ACTION_FENCE)}`,
     `context: ${inFence(JSON.stringify(action.context), CARD_ACTION_FENCE)}`,
     ...(action.dataModel !== undefined ? [`card data: ${inFence(JSON.stringify(action.dataModel), CARD_ACTION_FENCE)}`] : []),
     CARD_ACTION_CLOSE,

@@ -31,6 +31,19 @@ async function failure(promise: Promise<unknown>): Promise<XResearchError> {
 }
 
 describe("research with the person's own treg key", () => {
+  it("asks again under the same key when the connection drops while an answer is read", async () => {
+    const { fetcher, calls } = fakeFetch({ body: { endpoint: PEOPLE } }, { body: { people: ["Ada"] } });
+    let dropped: Headers | undefined;
+    const dropping = (async (input: string, init?: RequestInit) => {
+      if (!String(input).includes("/call/") || dropped) return fetcher(input, init);
+      dropped = new Headers(init?.headers);
+      return new Response(new ReadableStream({ pull(controller) { controller.error(new Error("socket closed")); } }));
+    }) as unknown as typeof fetch;
+    const answer = await createResearchClient(OWN, { fetcher: dropping, retryDelayMs: 0 }).call({ id: PEOPLE.id, params: { q: "ada" } });
+    expect(answer.result).toEqual({ people: ["Ada"] });
+    expect(calls[1]!.headers.get("idempotency-key")).toBe(dropped!.get("idempotency-key"));
+  });
+
   it("searches treg's catalog with the key and shows each endpoint's params, example and cost", async () => {
     const { fetcher, calls } = fakeFetch({ body: { verdict: "strong", results: [PEOPLE, { id: "broken" }] } });
     const answer = await createResearchClient(OWN, { fetcher }).search({ job: "work email of a person", limit: 5 });

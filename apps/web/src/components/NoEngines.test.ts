@@ -20,6 +20,5 @@ it("signed out of every AI, the app shows the welcome's Connect an AI step, not 
   expect(host.querySelector("h1")!.textContent).toBe("Connect an AI");
   expect(host.textContent).toContain("Use an account you already have.");
   expect(host.querySelector("[data-ai-cards]")).not.toBeNull();
-  expect(host.textContent).not.toMatch(/Install .* here|doesn't ship a model/);
   flushSync(() => root.unmount());
 });

@@ -31,7 +31,6 @@ function withOwn(message: Message, entry: Entry | null | undefined): Message {
   return { ...message, reactions: reactions.length ? reactions : undefined };
 }
 
-/** The newest tap on each message, from any of its controls: the server's answer to an older tap is out of date. */
 const newestTap = new Map<string, number>();
 let taps = 0;
 
@@ -162,7 +161,6 @@ export function ReactAction({ threadId, message }: { threadId: string; message: 
   );
 }
 
-/** `float`: grok's tapbacks, white pills riding the bubble's top corner instead of a row under it. */
 type ChipProps = { threadId: string; message: Message; bots?: readonly Bot[]; align?: "start" | "end"; canReact?: boolean; float?: boolean };
 
 export function ReactionChips(props: ChipProps) {
@@ -192,9 +190,9 @@ function Chips({ threadId, message, bots = [], align = "start", canReact = true,
         const chip = float
           ? cn("chat-reaction-pill flex h-[30px] items-center rounded-full bg-composer px-[7px] text-[12px] leading-4 text-ink/[0.68]", fresh && "chat-reaction-pop")
           : cn(
-            "flex items-center gap-1 rounded-full border px-2 py-0.5 text-[13px] leading-5",
+            "flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 text-[13px] leading-5",
             fresh && "animate-pop-in",
-            mine === emoji ? "border-transparent bg-ink/[0.08]" : "border-transparent bg-panel",
+            mine === emoji ? "bg-ink/[0.08]" : "bg-panel",
           );
         const face = (
           <>

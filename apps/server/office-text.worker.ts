@@ -31,8 +31,9 @@ const tidy = (text: string): string => text.replace(/[ \t]+\n/g, "\n").replace(/
 /** Word and PowerPoint: text runs, with paragraph, line break, tab and table-cell edges kept. */
 function runsText(xml: string, prefix: "w" | "a"): string {
   const pattern = new RegExp(`<${prefix}:t(?:\\s[^>]*)?>([^<]*)</${prefix}:t>|<${prefix}:tab\\b[^>]*/>|<${prefix}:(?:br|cr)\\b[^>]*/>|</${prefix}:p>|</w:tc>`, "g");
+  const tabStops = prefix === "w" ? /<w:tabs(?:\s(?:[^>]*[^/>])?)?>[\s\S]*?<\/w:tabs\s*>/g : /<a:tabLst(?:\s(?:[^>]*[^/>])?)?>[\s\S]*?<\/a:tabLst\s*>/g;
   let out = "";
-  for (const match of xml.matchAll(pattern)) {
+  for (const match of xml.replace(tabStops, "").matchAll(pattern)) {
     takeRoom(match[1]?.length ?? 1);
     if (match[1] !== undefined) out += decodeXml(match[1]);
     else if (match[0].startsWith(`<${prefix}:tab`) || match[0] === "</w:tc>") out += "\t";
@@ -48,7 +49,7 @@ function openDocumentText(xml: string): string {
   return decodeXml(body);
 }
 
-const inlineText = (xml: string): string => decodeXml([...xml.matchAll(/<t(?:\s[^>]*)?>([^<]*)<\/t>/g)].map((t) => t[1]).join(""));
+const inlineText = (xml: string): string => decodeXml([...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, "").matchAll(/<t(?:\s[^>]*)?>([^<]*)<\/t>/g)].map((t) => t[1]).join(""));
 
 function columnIndex(ref: string): number {
   let index = 0;
@@ -61,7 +62,7 @@ const withoutPrefixes = (xml: string): string => xml.replace(/<(\/?)\w+:/g, "<$1
 
 function sharedTexts(xml: string): string[] {
   const texts: string[] = [];
-  for (const item of withoutPrefixes(xml).matchAll(/<si>([\s\S]*?)<\/si>/g)) texts.push(inlineText(item[1]!));
+  for (const item of withoutPrefixes(xml).matchAll(/<si\s*\/>|<si>([\s\S]*?)<\/si>/g)) texts.push(inlineText(item[1] ?? ""));
   return texts;
 }
 

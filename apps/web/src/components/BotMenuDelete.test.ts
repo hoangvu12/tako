@@ -23,7 +23,7 @@ describe("delete all threads", () => {
 
   it("says a new empty chat starts only when nothing is running, in one line", () => {
     const idle = deleteAllThreadsCopy(allThreadRows(bot));
-    expect(idle.title).toBe("Delete all threads (2)?");
+    expect(idle.title).toBe("Delete all conversations (2)?");
     expect(idle.confirmLabel).toBe("Delete 2");
     expect(idle.body).toBe("Their messages go too. A new empty chat starts.");
     const running = deleteAllThreadsCopy(allThreadRows({ ...bot, busy: true, activity: "working" }));

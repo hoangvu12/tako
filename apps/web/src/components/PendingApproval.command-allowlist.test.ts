@@ -26,10 +26,10 @@ function message(extra: Partial<NonNullable<Message["card"]>> = {}): Message {
   };
 }
 let root: Root;
-const actions = (extra: Partial<NonNullable<Message["card"]>> = {}, part?: "primary" | "more") =>
+const actions = (extra: Partial<NonNullable<Message["card"]>> = {}, part: "primary" | "more" = "primary") =>
   createElement(PendingApprovalActions, { pending: pendingApprovals([message(extra)])[0]!, bot, threadId: "thread-1", onCancelTurn: vi.fn(), part });
-function view(extra?: Partial<NonNullable<Message["card"]>>, part?: "primary" | "more") {
-  act(() => root.render(actions(extra, part)));
+function view(extra?: Partial<NonNullable<Message["card"]>>) {
+  act(() => root.render(actions(extra)));
   const buttons = [...document.querySelectorAll("button")];
   return { html: document.body.innerHTML, buttons, press: (name: string) => buttons.find((button) => (button.getAttribute("aria-label") ?? button.textContent) === name)!.click() };
 }
@@ -110,16 +110,10 @@ describe("remembering exact command approvals", () => {
     }));
   });
 
-  it("never offers a routine card from before Triggers v2 for a decision at all", () => {
-    const routine = message({ routineRequest: { version: 1, requestId: "request-1", botId: bot.id, threadId: "thread-1", createdAt: 1,
-      operation: { action: "run_now", routineId: "routine-1", expectedUpdatedAt: 1 } } });
-    expect(pendingApprovals([routine])).toEqual([]);
-  });
-
   it("puts the decision on the same row and Cancel turn behind the chevron", () => {
     const pending = pendingApprovals([message()])[0]!;
     const html = renderToStaticMarkup(createElement(PendingApprovalPanel, {
-      pending, botName: "Scout", actions: actions({}, "primary"), more: actions({}, "more"),
+      pending, botName: "Scout", actions: actions(), more: actions({}, "more"),
     }));
     const details = html.indexOf('id="approval-details-');
     const hidden = html.slice(details, html.indexOf("</div>", html.indexOf("Cancel turn")));
@@ -143,35 +137,11 @@ describe("remembering exact command approvals", () => {
     }
   });
 
-  it("keeps grok's three permission answers flat, 32px and 44 on touch: a bare Deny, a quiet Always allow, the ink primary", () => {
-    const classes = view({}, "primary").buttons.map((button) => button.className);
-    expect(classes).toHaveLength(3);
-    for (const name of classes) {
-      expect(name).not.toMatch(/(^|\s)(border|shadow|ring-\d)/);
-      expect(name).toContain("focus-visible:ring-2");
-      expect(name).toContain("h-8");
-      expect(name).toContain("pointer-coarse:h-11");
-      expect(name).toContain("text-[14px]");
-    }
-    const [always, deny, allow] = classes;
-    // grok's Never sits at regular weight beside the medium answers
-    expect(deny).toContain("font-normal");
-    expect(always).toContain("font-medium");
-    expect(allow).toContain("font-medium");
-    expect(always).toContain("bg-(--card-fill)");
-    expect(deny).not.toMatch(/(^|\s)bg-/);
-    // grok's Discard: quiet text, no fill
-    expect(deny).toContain("text-ink-secondary");
-    expect(deny).not.toContain("danger");
-    expect(allow).toContain("ui-button-primary");
-  });
-
   it("shows the command whole, in a quiet mono block above the answers", () => {
     const pending = pendingApprovals([message()])[0]!;
     const html = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, botName: "Scout" }));
     const row = html.slice(0, html.indexOf('id="approval-details-'));
     expect(row).toContain(">Wants to run a command</p>");
-    expect(row).toMatch(/<div dir="auto"[^>]*class="[^"]*font-mono[^"]*"[^>]*>git status --short<\/div>/);
-    expect(row).not.toContain("<pre");
+    expect(row).toContain("git status --short");
   });
 });

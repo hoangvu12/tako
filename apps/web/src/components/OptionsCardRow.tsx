@@ -1,19 +1,15 @@
 import type { ReactNode } from "react";
 import type { Bot, Message } from "@/state/store";
 import { ApprovalCard, showsSettledChange } from "./ApprovalCard";
-import { HelperIntro } from "./HelperIntro";
+import { SimpleHelperIntro } from "./SimpleHelperIntro";
 import { MessageBoundary } from "./MessageBoundary";
-import { OptionCard, shouldHideOnboardingCard } from "./OptionCard";
+import { OptionCard, shouldHideOnboardingCard, typedPast } from "./OptionCard";
 import { QuestionCard } from "./QuestionCard";
 import { OpenApproval } from "./OpenApproval";
 import { openApproval } from "./PendingApproval";
 import { openSuggestion, SuggestedRoutineCard } from "./SuggestedRoutineCard";
 import { isQuestionCard } from "@/lib/question-card";
 
-/**
- * A settled card that grok keeps in the chat: an answered or dismissed question (its title greys, the answer stays) and
- * a decided or expired permission (one centred grey line). A stopped one, a quiz and an applied change leave no row of their own.
- */
 export function settledCardStays(card: NonNullable<Message["card"]>): boolean {
   const applied: boolean = showsSettledChange(card);
   if (card.stopped || applied) return false;
@@ -21,19 +17,8 @@ export function settledCardStays(card: NonNullable<Message["card"]>): boolean {
   return Boolean(card.requestId && card.tool) && (!card.dismissed || card.expired === true);
 }
 
-/** A settled card the chat drops. Tako's intro is a card only for its asks: a typed message dismisses it
- * (dismissOnboardingCard), and its bubbles and follow-up stay while only the chips go. */
 export function settledCardGoes(m: Message): boolean {
   return Boolean(m.card && !m.helperIntro && !openSuggestion(m) && (m.card.answered || m.card.dismissed) && !settledCardStays(m.card));
-}
-
-/**
- * Called, not mounted: a quiz that dropped out must come back as null so the transcript draws no row and no day
- * separator.
- */
-function typedPast(card: Message, transcript: Message[]): boolean {
-  const index = transcript.findIndex((entry) => entry.id === card.id);
-  return index >= 0 && transcript.slice(index + 1).some((later) => later.role === "user" && later.kind === "text");
 }
 
 export function optionsCardRow({ message: m, transcript, botId, botName, botColor, threadId, asker }: {
@@ -46,10 +31,9 @@ export function optionsCardRow({ message: m, transcript, botId, botName, botColo
   /** The bot that asks: this conversation's. */
   asker?: Bot;
 }): ReactNode {
-  // Tako's follow-up is drawn under its intro (HelperIntro), never as a row of its own.
   if (m.helperFollowup) return null;
   const card = m.helperIntro ? (
-    <HelperIntro botId={botId} threadId={threadId} message={m} answered={shouldHideOnboardingCard(m, transcript)}
+    <SimpleHelperIntro botId={botId} threadId={threadId} message={m} answered={shouldHideOnboardingCard(m, transcript)}
       followup={transcript.find((entry) => entry.helperFollowup)} />
   ) : isQuestionCard(m.card) ? (
     <QuestionCard threadId={threadId} asker={asker ?? (botColor ? { name: botName, color: botColor } : undefined)} message={m} typedPast={typedPast(m, transcript)} />

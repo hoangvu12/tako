@@ -19,7 +19,7 @@ it.skipIf(process.platform === "win32")("never takes a typed yes for the X accou
   try {
     await api("PATCH", "/api/config", { features: { browser: true } });
     const { bot } = (await api("POST", "/api/bots", { name: "X question fixture" })).body;
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", xResearch: true });
+    await api("PATCH", `/api/bots/${bot.id}`, { xResearch: true });
     writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({ [bot.id]: { steps: [{ tool: "x_search", arguments: { query: "low tide" } }], reply: "Done." } }));
     const send = (text: string) => api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text });
     const question = async () => ((await api("GET", `/api/threads/${bot.threadId}/messages?limit=50`)).body.messages as any[]).find((message) => message.card?.tool === "x_search")?.card;
