@@ -120,7 +120,7 @@ describe("a bot's own computer", () => {
   });
 
   it("answers in time while a slow computer still starts, and the next call waits for that same start", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     try {
       const { act, wakes } = cloudComputer({ budgetMs: 1_000 });
       const first = act(CLICK);
