@@ -50,7 +50,7 @@ const SAMPLE_ROUTE: PreviewRoute = {
 
 describe.skipIf(!enabled).each([
   { drawing: "with WebGL", ratio: 1.5, isAccelerated: true, flags: ["--enable-unsafe-swiftshader"] },
-  { drawing: "without WebGL", ratio: 1, isAccelerated: false, flags: ["--disable-3d-apis"] },
+  { drawing: "without WebGL", ratio: 1, isAccelerated: false, flags: ["--disable-software-rasterizer"] },
 ])("designs drawn in a browser $drawing at $ratio pixels per CSS pixel", ({ ratio, isAccelerated, flags }) => {
   const profile = mkdtempSync(join(tmpdir(), "tako-design-renderer-chrome-"));
   const folder = join(profile, "sample-files");
