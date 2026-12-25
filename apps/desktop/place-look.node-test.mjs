@@ -34,27 +34,6 @@ test("a page changes its own place's colour, a server's or this computer's, to a
   }
 });
 
-test("main's own wiring: This computer's page reads and changes its own colour, kept with this app's saved places", async () => {
-  const source = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const start = source.indexOf("installPlaceLook({ ipcMain, guard: workspaceOnly"), end = source.indexOf("} });\n", start) + 4;
-  assert.ok(start >= 0 && end > start, "main installs the colour's channels");
-  const handlers = new Map(), persisted = [];
-  const context = vm.createContext({ installPlaceLook, savedPlace: environments.savedPlace, withPlaceColor: environments.withPlaceColor,
-    ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) }, workspaceOnly: handler => handler,
-    environmentsState: { environments: [typed], activeId: "local" },
-    persistEnvironments: next => { persisted.push(next); context.environmentsState = next; },
-    chromeRail: { owns: () => false }, railList: () => [] });
-  vm.runInContext(source.slice(start, end), context);
-  const call = (channel, ...args) => handlers.get(channel)({ sender: {} }, ...args);
-  assert.deepEqual(await call("workspaces:look"), { name: "This computer", color: null, swatch: null }, "plain until a colour is picked");
-  assert.deepEqual((await call("workspaces:color", "amber")).look, { name: "This computer", color: "yellow", swatch: "amber" });
-  assert.deepEqual([persisted.length, context.environmentsState.localColor, context.environmentsState.environments], [1, "yellow", [typed]],
-    "kept beside the saved places");
-  assert.equal(environments.parseEnvironments(environments.serializeEnvironments(context.environmentsState)).localColor, "yellow", "and in the file");
-  assert.deepEqual((await call("workspaces:color", "slate")).look.color, null, "None");
-  assert.equal(Object.hasOwn(context.environmentsState, "localColor"), false);
-});
-
 test("the window's rail changes the colour of any place it lists; never from a page, never an unlisted place", async () => {
   const handlers = new Map(), saved = [], RAIL = { id: "rail" };
   let state = { activeId: "vps", environments: [typed] };

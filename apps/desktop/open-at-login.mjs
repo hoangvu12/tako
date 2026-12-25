@@ -2,62 +2,35 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const HIDDEN_ARG = "--tako-hidden";
-const MARK = "X-Tako-Lending=true";
-/** Windows keeps one Run entry per name, so the person's own entry has a name apart from lending's (the app's). */
 const CHOSEN_NAME = "Tako at login";
 
 /** Desktop Entry Exec quoting: the path in double quotes, with ", `, $ and \ escaped. */
 const quoted = (value) => `"${value.replace(/["`$\\]/g, (match) => `\\${match}`)}"`;
 
-export function autostartEntry(exec, { lending = true } = {}) {
+export function autostartEntry(exec) {
   return ["[Desktop Entry]", "Type=Application", "Name=Tako", `Exec=${quoted(exec)} ${HIDDEN_ARG}`, "NoDisplay=true",
-    "X-GNOME-Autostart-enabled=true", ...(lending ? [MARK] : []), ""].join("\n");
+    "X-GNOME-Autostart-enabled=true", ""].join("\n");
 }
 
 export function createOpenAtLogin({ app, file, platform = process.platform, env = process.env, home, argv = process.argv, execPath = process.execPath }) {
   const autostart = path.join(env.XDG_CONFIG_HOME || path.join(home, ".config"), "autostart", "tako.desktop");
   const saved = () => { try { return JSON.parse(fs.readFileSync(file, "utf8")) ?? {}; } catch { return {}; } };
   const store = (fields) => { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ ...saved(), ...fields })); } catch {} };
-  const added = () => saved().added === true;
-  const remember = (value) => store({ added: value });
   /** Electron 43.7 on Windows: `openAtLogin` compares the Run entry's arguments with the `args` asked about (none by
-   * default), so lending's `--tako-hidden` entry reads as off; `launchItems` lists the entries that start this executable,
+   * default), so a `--tako-hidden` entry reads as off; `launchItems` lists the entries that start this executable,
    * each with its name, arguments and whether Task Manager has it enabled. */
   const windowsStartsApp = () => (app.getLoginItemSettings().launchItems ?? []).filter(item => item.enabled !== false);
   const declined = () => saved().declined === true
     || (platform === "win32" && (app.getLoginItemSettings().launchItems ?? []).some(item => item.enabled === false));
   const windowsEntryLeftOnOldExe = () => platform === "win32" && app.isPackaged && saved().declined !== true
     && saved().exe !== execPath && windowsStartsApp().length === 0;
-  const ours = () => { try { return fs.readFileSync(autostart, "utf8").includes(MARK); } catch { return false; } };
   const login = {
-    follow(on) {
-      if (!app.isPackaged) return;
-      try {
-        if (platform === "linux") {
-          if (on && !fs.existsSync(autostart)) {
-            fs.mkdirSync(path.dirname(autostart), { recursive: true });
-            fs.writeFileSync(autostart, autostartEntry(env.APPIMAGE || execPath));
-          } else if (!on && ours()) fs.rmSync(autostart, { force: true });
-          return;
-        }
-        if (platform === "win32") {
-          const settings = { args: [HIDDEN_ARG] };
-          if (on && declined()) return;
-          if (app.getLoginItemSettings(settings).openAtLogin !== on) app.setLoginItemSettings({ openAtLogin: on, ...settings });
-          return;
-        }
-        const set = app.getLoginItemSettings().openAtLogin === true;
-        if (on && !set) { app.setLoginItemSettings({ openAtLogin: true }); remember(true); }
-        else if (!on && set && added()) { app.setLoginItemSettings({ openAtLogin: false }); remember(false); }
-        else if (!set && added()) remember(false);
-      } catch {}
-    },
     available: () => app.isPackaged,
     chosen() {
       try {
-        if (platform === "linux") return fs.existsSync(autostart) && !ours();
+        if (platform === "linux") return fs.existsSync(autostart);
         if (platform === "win32") return windowsStartsApp().length > 0;
-        return app.getLoginItemSettings().openAtLogin === true && !added();
+        return app.getLoginItemSettings().openAtLogin === true;
       } catch { return false; }
     },
     choose(on) {
@@ -65,15 +38,12 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
       if (platform === "linux") {
         if (on) {
           fs.mkdirSync(path.dirname(autostart), { recursive: true });
-          fs.writeFileSync(autostart, autostartEntry(env.APPIMAGE || execPath, { lending: false }));
-        } else if (!ours()) fs.rmSync(autostart, { force: true });
+          fs.writeFileSync(autostart, autostartEntry(env.APPIMAGE || execPath));
+        } else fs.rmSync(autostart, { force: true });
       } else if (platform === "win32") {
         if (on) app.setLoginItemSettings({ openAtLogin: true, args: [HIDDEN_ARG], name: CHOSEN_NAME });
         else for (const item of windowsStartsApp()) app.setLoginItemSettings({ openAtLogin: false, args: item.args ?? [], name: item.name });
-      } else {
-        app.setLoginItemSettings({ openAtLogin: on });
-        remember(false);
-      }
+      } else app.setLoginItemSettings({ openAtLogin: on });
       store({ declined: !on, ...(platform === "win32" && on ? { exe: execPath } : {}) });
     },
     settle() {
@@ -86,7 +56,6 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
       } else if (windowsEntryLeftOnOldExe()) {
         try { login.choose(true); } catch {}
       }
-      login.follow(false);
       return turnedOn;
     },
     startedHidden() {

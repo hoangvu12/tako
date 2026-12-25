@@ -51,6 +51,6 @@ export function installGpuCrashFallback({ app, file, ending = () => false, log =
     app.disableHardwareAcceleration();
     log("gpu: hardware acceleration is off, the GPU process kept crashing");
   }
-  const watch = createGpuCrashWatch({ file, log: (line) => { try { log(line); } catch { /* the log is not up yet */ } } });
+  const watch = createGpuCrashWatch({ file, log });
   app.on("child-process-gone", (_event, details) => { if (!ending()) watch.gone(details); });
 }

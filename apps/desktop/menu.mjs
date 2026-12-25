@@ -12,16 +12,14 @@ export function aboutPanelOptions(version) {
   };
 }
 
-export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, openAtLogin = null, onQuit = null, onStop = null, onSaveLogs = null }) {
+export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, openAtLogin = null, onQuit, onStop, onSaveLogs }) {
   const isMac = process.platform === "darwin";
-  const quit = onQuit
-    ? { id: "quit", label: isMac ? `Quit ${app.name}` : process.platform === "win32" ? "Exit" : "Quit", ...(process.platform === "win32" ? {} : { accelerator: "CmdOrCtrl+Q" }), click: (_item, _window, event) => onQuit(event?.triggeredByAccelerator === true) }
-    : { role: "quit" };
-  const stops = onStop ? [
+  const quit = { id: "quit", label: isMac ? `Quit ${app.name}` : process.platform === "win32" ? "Exit" : "Quit", ...(process.platform === "win32" ? {} : { accelerator: "CmdOrCtrl+Q" }), click: (_item, _window, event) => onQuit(event?.triggeredByAccelerator === true) };
+  const stops = [
     { id: "stop-bot", label: "Stop bot", accelerator: "CmdOrCtrl+.", click: () => onStop(false) },
     { id: "stop-all-bots", label: "Stop all bots", accelerator: "Alt+CmdOrCtrl+.", click: () => onStop(true) },
     { type: "separator" },
-  ] : [];
+  ];
   const active = environments.find((e) => e.id === activeId) ?? null;
   const server = {
     label: "Server",
@@ -46,8 +44,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
   const atLogin = openAtLogin ? [{ id: "open-at-login", label: "Open at login", type: "checkbox", checked: openAtLogin.checked, click: () => openAtLogin.onToggle(!openAtLogin.checked) }] : [];
   const template = [
     ...(isMac ? [{ label: app.name, submenu: [{ role: "about" }, { label: "Settings…", accelerator: "CmdOrCtrl+,", click: () => onOpenSettings() }, ...atLogin, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, quit] }] : []),
-    isMac ? (stops.length ? { label: "File", submenu: [...stops, { role: "close" }] } : { role: "fileMenu" })
-      : openAtLogin || onQuit || stops.length ? { label: "File", submenu: [...stops, ...atLogin, ...(atLogin.length ? [{ type: "separator" }] : []), quit] } : { role: "fileMenu" },
+    { label: "File", submenu: isMac ? [...stops, { role: "close" }] : [...stops, ...atLogin, ...(atLogin.length ? [{ type: "separator" }] : []), quit] },
     { role: "editMenu" },
     server,
     { label: "View", submenu: [
@@ -60,7 +57,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
     { role: "windowMenu" },
     { role: "help", submenu: [
       { label: "What's new", click: () => void shell.openExternal("https://github.com/hoangvu12/tako/releases") },
-      ...(onSaveLogs ? [{ type: "separator" }, { label: "Save logs…", click: () => onSaveLogs() }] : []),
+      { type: "separator" }, { label: "Save logs…", click: () => onSaveLogs() },
     ] },
   ];
   return Menu.buildFromTemplate(template);

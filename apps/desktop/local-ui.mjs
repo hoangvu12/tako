@@ -65,31 +65,26 @@ export function uiRoute(paused, origins) {
 const contentType = (file) => MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream";
 
 /** The packaged bundle (resources/ui): the same files and headers the local server would answer with. */
-export function bundleSource(dir, { read = readFile, info = stat } = {}) {
+export function bundleSource(dir) {
   const root = path.resolve(dir);
   async function load(name, page) {
     const file = path.resolve(root, `.${name}`);
     if (file !== root && !file.startsWith(`${root}${path.sep}`)) return null;
     try {
-      if (!(await info(file)).isFile()) return null;
-      const body = await read(file);
+      if (!(await stat(file)).isFile()) return null;
+      const body = await readFile(file);
       const type = contentType(file);
       const cache = type === "text/html" ? "no-cache" : name.startsWith("/assets/") ? "public, max-age=31536000, immutable" : null;
       return { status: 200, headers: { "content-type": type, ...(page ? PAGE_HEADERS : {}), ...(cache ? { "cache-control": cache } : {}) }, body };
     } catch { return null; }
   }
   return {
-    kind: "bundle",
     file: async (url) => {
       let name;
       try { name = decodeURIComponent(new URL(url).pathname); } catch { return null; }
       return PAGES[name] ? null : load(name, false);
     },
-    page: (url) => {
-      let name = "/";
-      try { name = new URL(url).pathname; } catch {}
-      return load(PAGES[name] ?? "/index.html", true);
-    },
+    page: (url) => load(PAGES[new URL(url).pathname] ?? "/index.html", true),
   };
 }
 
@@ -110,7 +105,7 @@ function conditionalHeaders(accept, requestHeaders) {
 }
 
 /** `pnpm dev:app`: the files come from the Vite dev server, which also answers a page path with its own index. */
-export function devSource(devOrigin, { fetch: fetchImpl = fetch, connections = DEV_CONNECTIONS, tries = DEV_TRIES, pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
+export function devSource(devOrigin, { fetch: fetchImpl = fetch, connections = DEV_CONNECTIONS, pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
   const origin = originOf(devOrigin);
   let busy = 0;
   const waiting = [];
@@ -128,26 +123,24 @@ export function devSource(devOrigin, { fetch: fetchImpl = fetch, connections = D
         const body = response.status === 304 ? Buffer.alloc(0) : Buffer.from(await response.arrayBuffer());
         return { status: response.status, headers: responseHeaders, body };
       } catch (error) {
-        if (attempt >= tries) throw error;
+        if (attempt >= DEV_TRIES) throw error;
       } finally { give(); }
       await pause(100 * 2 ** (attempt - 1));
     }
   }
 
-  async function load(url, accept, requestHeaders) {
-    let at;
-    try { at = new URL(url); } catch { return null; }
+  function load(url, accept, requestHeaders) {
+    const at = new URL(url);
     return ask(`${origin}${at.pathname}${at.search}`, conditionalHeaders(accept, requestHeaders));
   }
   const html = (answer) => /^text\/html\b/i.test(answer.headers["content-type"] ?? "");
   return {
-    kind: "dev",
     // Vite answers a name it does not have with its index page (200, text/html) or 404: that file is the server's. Any
     // other answer is Vite's own, errors included (a transform error, an outdated optimized dependency), exactly as the
     // page would get it from Vite directly; the place's server has no copy of a dev module to fall back on.
     file: async (url, requestHeaders) => {
       const answer = await load(url, "*/*", requestHeaders);
-      return !answer || answer.status === 404 || html(answer) ? null : answer;
+      return answer.status === 404 || html(answer) ? null : answer;
     },
     page: async (url) => {
       const answer = await load(url, "text/html").catch(() => null);
@@ -237,6 +230,5 @@ export function createLocalUi({ source, origins, log = () => {} }) {
       return refresh();
     },
     refresh,
-    origins: () => served,
   };
 }

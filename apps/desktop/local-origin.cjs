@@ -4,10 +4,6 @@ function setLocalOrigin(origin) {
   localOrigin = typeof origin === "string" && origin ? origin : null;
 }
 
-function getLocalOrigin() {
-  return localOrigin;
-}
-
 function senderOrigin(event) {
   const frameUrl = event?.senderFrame?.url;
   // Electron can briefly report an empty main-frame URL mid-navigation: fall back to WebContents for that exact main frame
@@ -36,4 +32,4 @@ function localOnly(channel, handler) {
   };
 }
 
-module.exports = { getLocalOrigin, isLocalSender, localOnly, senderOrigin, setLocalOrigin };
+module.exports = { isLocalSender, localOnly, senderOrigin, setLocalOrigin };

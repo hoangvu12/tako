@@ -406,7 +406,6 @@ static class StopGuard {
     HookAgain();
     Start(WaitForStop);
     Start(ReadLines);
-    Say("ready");
     Application.Run();
   }
 }

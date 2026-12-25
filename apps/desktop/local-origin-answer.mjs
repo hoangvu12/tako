@@ -29,6 +29,5 @@ export function createLocalOriginAnswer({ confirmed, expected, waitMs = OWN_ORIG
       if (!now) return;
       for (const entry of waiting) reply(entry, now);
     },
-    waiting: () => waiting.size,
   };
 }

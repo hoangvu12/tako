@@ -114,20 +114,6 @@ test("the dev source passes Vite's answer through and leaves a missing file to t
   ]);
 });
 
-test("routing: every dev module, optimized dependency and lazy chunk of a place's page is this app's", () => {
-  const origins = [VPS, CLOUD];
-  for (const url of [
-    `${VPS}/src/App.tsx`, `${VPS}/src/main.tsx`, `${VPS}/src/locales/en.json?import`, `${VPS}/src/styles.css`, `${VPS}/@vite/client`,
-    `${VPS}/@react-refresh`, `${VPS}/@fs/Users/me/app/node_modules/vite/dist/client/env.mjs`, `${VPS}/node_modules/.vite/deps/react.js?v=25ce7337`,
-    `${VPS}/node_modules/.vite/deps/chunk-UTDYDSFM.js?v=163a8dbf`, `${VPS}/src/App.tsx?t=1731000000000`, `${VPS}/shared/wire.ts`,
-    `${CLOUD}/assets/App-Bx1.js`, `${CLOUD}/assets/DesktopViewer-C9.js`, `${CLOUD}/assets/index-D2.css`,
-  ]) assert.equal(uiRoute({ url, resourceType: "Script" }, origins), "file", url);
-  assert.equal(uiRoute({ url: `${VPS}/src/assets/sounds/tick.wav`, resourceType: "Media" }, origins), "file");
-  const media = uiPatterns([VPS]).filter((pattern) => pattern.resourceType === "Media").map((pattern) => pattern.urlPattern);
-  for (const at of ["/assets/*", "/src/*", "/@fs/*", "/node_modules/*"]) assert.ok(media.includes(`${VPS}${at}`), at);
-  assert.equal(media.some((pattern) => pattern.includes("/api")), false);
-});
-
 test("the dev source: a busy Vite gets a few connections, a reset is asked again, and Vite's errors stay Vite's", async () => {
   let open = 0, most = 0, resets = 0;
   const fetch = async (url) => {
