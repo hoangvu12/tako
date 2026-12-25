@@ -81,7 +81,7 @@ export function useTokenApps(): TokenApps {
     try {
       start = await request(`/api/app-tokens/${app}/device`, { method: "POST", ...(replaces ? { body: JSON.stringify({ replaces }) } : {}) }) as DeviceStart;
     } catch (cause) {
-      return message(cause);
+      return mine === signIn.current ? message(cause) : null;
     }
     if (mine !== signIn.current) return null;
     setDevice({ app, start, state: "waiting" });

@@ -204,6 +204,21 @@ describe("a sign-in with a code, while Tako waits for it", () => {
     expect(asked.first).toBe(1);
   });
 
+  it("shows only the newer sign-in when an older one is refused late", async () => {
+    const begun: Array<{ resolve: (started: unknown) => void; reject: (cause: Error) => void }> = [];
+    fixture.api.mockImplementation(async (path: string) => {
+      if (path === "/api/app-tokens/googledrive/device") return new Promise((resolve, reject) => { begun.push({ resolve, reject }); });
+      return path.startsWith("/api/app-tokens/device/") ? { status: "waiting" } : status({ googledrive: true });
+    });
+    await mount("googledrive");
+    await signInPressed();
+    await signInPressed();
+    await act(async () => { begun[0]!.reject(new Error("Google is busy.")); });
+    await act(async () => { begun[1]!.resolve(start); });
+    await see(() => expect(code()).toBe("ABCD-EFGH"));
+    expect(card().textContent).not.toContain("Google is busy.");
+  });
+
   it("asks for the list again when it can't be read right after the sign-in", async () => {
     let signedIn = false;
     let failedOnce = false;
