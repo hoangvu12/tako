@@ -16,7 +16,7 @@ describe("filterTasks", () => {
   });
 
   it("matches titles case-insensitively", () => {
-    expect(filterTasks(tasks, "dusk b").map((task) => task.title)).toEqual(["dusk bot Update"]);
+    expect(filterTasks(tasks, "DUSK BOT U").map((task) => task.title)).toEqual(["dusk bot Update"]);
   });
 
   it("ranks prefix hits ahead of substring hits, keeping input order in each tier", () => {

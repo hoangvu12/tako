@@ -5,7 +5,6 @@ import { dirname, join } from "node:path";
 import { writeFileAtomicIfChanged } from "./atomic.ts";
 
 export const SECRET_RUN_COMMAND = "tako-secret";
-export const RETIRED_SECRET_RUN_COMMAND = "dusk-secret";
 export const TAKO_COMMAND = "tako";
 
 export function installShellCommand(dir: string, name: string, script: string): void {

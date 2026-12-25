@@ -21,7 +21,7 @@ const briefChief = (store: Store) => createBrief({ store, dataDir: DATA_DIR, wat
   failRun: () => {}, keep: () => {}, items: () => null }).chief();
 /** A new install from before Dusk was marked: its first bot was Dusk in silver, made its Chief. */
 function seededBefore(store: Store): BotRecord {
-  const seeded = store.createBot({ name: "Dusk", color: "silver" });
+  const seeded = store.createBot({ name: "tako", color: "silver" });
   store.setChiefOfStaff(seeded.id);
   return seeded;
 }

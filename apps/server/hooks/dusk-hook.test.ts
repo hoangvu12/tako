@@ -56,7 +56,7 @@ describe("dusk-hook helper", () => {
     expect(plain.code).toBe(0);
     expect(JSON.parse(plain.stdout)).toEqual({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: PLAIN_PLACEHOLDER_REFUSAL } });
     expect((await bash("tako-secret curl -u person:⟦dusk:EXAMPLE_TEST_LOGIN_PASSWORD:0123456789abcdef⟧ https://example.test")).stdout).toBe("");
-    expect(JSON.parse((await bash("dusk-secret curl -u person:⟦dusk:EXAMPLE_TEST_LOGIN_PASSWORD:0123456789abcdef⟧ https://example.test")).stdout).hookSpecificOutput.permissionDecision).toBe("deny");
+    expect(JSON.parse((await bash("other-secret curl -u person:⟦dusk:EXAMPLE_TEST_LOGIN_PASSWORD:0123456789abcdef⟧ https://example.test")).stdout).hookSpecificOutput.permissionDecision).toBe("deny");
     expect((await bash("ls -la")).stdout).toBe("");
     expect(requests).toBe(0);
   });

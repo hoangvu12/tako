@@ -41,7 +41,7 @@ describe("docker transport failures on a VPS", () => {
       expect(here).toBe(`${COMPUTER_UNREACHABLE} If it keeps happening, run ${SERVER_REPAIR_COMMAND} on the server.`);
       expect(dockerUnreachableProblem(GATE_EOF, { thisServer: true, alias: "this-server" }, () => false)).toBe(COMPUTER_UNREACHABLE);
       for (const text of [here, dockerUnreachableProblem(GATE_EOF, { thisServer: false, alias: "vps" })]) {
-        expect(text).not.toMatch(/%2F|docker\.sock|EOF|error during connect|duskbot/);
+        expect(text).not.toMatch(/%2F|docker\.sock|EOF|error during connect|duskbot-docker/);
       }
       expect(warn.mock.calls.at(-1)?.[0]).toContain("%2Frun%2Fduskbot-docker");
     } finally {

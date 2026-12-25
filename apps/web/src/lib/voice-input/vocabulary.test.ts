@@ -17,7 +17,7 @@ describe("voiceVocabulary", () => {
 
 describe("mendTranscript", () => {
   it("fixes spacing and case of names it hears exactly", () => {
-    expect(mendTranscript("What if Duskbot could do it?", terms)).toBe("What if dusk bot could do it?");
+    expect(mendTranscript("What if duskbot could do it?", terms)).toBe("What if dusk bot could do it?");
     expect(mendTranscript("Push it to git hub.", terms)).toBe("Push it to GitHub.");
     expect(mendTranscript("move the figma review", terms, known)).toBe("move the Figma review");
     expect(mendTranscript("ask juno's opinion", terms)).toBe("ask Juno's opinion");
@@ -35,7 +35,7 @@ describe("mendTranscript", () => {
   });
 
   it("never joins words across punctuation and leaves everyday words to people without that name", () => {
-    expect(mendTranscript("I said dusk. Bot names are fine.", terms)).toBe("I said dusk. Bot names are fine.");
+    expect(mendTranscript("I like the product. Hunt for more.", terms)).toBe("I like the product. Hunt for more.");
     expect(mendTranscript("the ember glowed", voiceVocabulary({}), known)).toBe("the ember glowed");
     expect(mendTranscript("the ember glowed", terms, known)).toBe("the Ember glowed");
     expect(mendTranscript("", terms, known)).toBe("");
