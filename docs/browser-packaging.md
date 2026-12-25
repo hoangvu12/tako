@@ -1,7 +1,8 @@
 # Browsers and the desktop packages
 
 No desktop package carries a browser. Tako uses one that is installed on the
-computer, and the pinned `agent-browser` engine drives it.
+computer, and the pinned `agent-browser` engine drives it. The Linux packages
+carry that engine.
 
 | What needs it | What it uses |
 |---|---|
@@ -9,13 +10,15 @@ computer, and the pinned `agent-browser` engine drives it.
 | A bot on a virtual or cloud computer | that computer's own browser, driven by `agent-browser` from here |
 | The built-in browser, offered only where `TAKO_AGENT_BROWSER_PATH` names an engine | the browser chosen below |
 
-`agent-browser` (about 25 MB) is fetched into the data directory the first time
-a bot needs it, checked against its pinned size and SHA-256. A Mac without any
+`agent-browser` (about 25 MB, 9 MB of a download) lies in the Linux packages'
+`resources` folder, put there by `scripts/prepare-agent-browser.mjs`. On Windows
+it is fetched into the data directory the first time a bot needs it. Both check
+its pinned size and SHA-256. A Mac without any
 usable browser also fetches the part its `parts.json` pins, on its first start.
 
 The server receives `TAKO_RESOURCES_PATH` from Electron. It resolves an explicit
 `TAKO_AGENT_BROWSER_PATH` override first, then the Mac's downloaded part, then
-the engine in the data directory or on PATH. An explicit
+the engine in the Linux package, then the engine in the data directory or on PATH. An explicit
 `AGENT_BROWSER_EXECUTABLE_PATH` still overrides the browser executable.
 Profiles, cookies and downloads are user data, never packaged resources.
 

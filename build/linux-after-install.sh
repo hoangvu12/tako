@@ -58,3 +58,10 @@ repair_chromium_sandbox() {
 repair_directory "$APP_ROOT"
 repair_directory "$APP_ROOT/resources"
 repair_chromium_sandbox "$APP_ROOT/chrome-sandbox"
+
+# Tako 1.0.0 allowed the browser it carried through AppArmor, and its own cleanup runs only on removal.
+OLD_PROFILE=/etc/apparmor.d/tako-browser
+if [ "$TEST_MODE" -eq 0 ] && [ -f "$OLD_PROFILE" ]; then
+  /sbin/apparmor_parser -R "$OLD_PROFILE" || true
+  rm -f -- "$OLD_PROFILE"
+fi

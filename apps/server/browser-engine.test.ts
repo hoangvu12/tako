@@ -634,6 +634,14 @@ describe("finding the browser engine", () => {
     expect(resolveAgentBrowserBinary({ ...options, env: { ...env, TAKO_AGENT_BROWSER_PATH: external } })).toBe(external);
   });
 
+  it("uses the agent-browser a Linux package carries before a downloaded one or one on PATH", () => {
+    const resources = join(tmpdir(), "Tako resources"), dataDir = join(tmpdir(), "Tako data");
+    const helper = join(resources, "agent-browser"), onPath = join(tmpdir(), "bin");
+    const files = new Set([helper, pinnedBinaryPath(dataDir, "linux"), join(onPath, "agent-browser")]);
+    const options = { dataDir, env: { TAKO_RESOURCES_PATH: resources, PATH: onPath }, platform: "linux" as const, arch: "x64", exists: (path: string) => files.has(path) };
+    expect(browserEngineStatus(options)).toEqual({ kind: "ready", binaryPath: helper, version: AGENT_BROWSER_VERSION, managed: true });
+  });
+
   it("mounts the bundled browser with no download and keeps explicit Chrome overrides", async () => {
     const resources = mkdtempSync(join(tmpdir(), "tako-browser-resources-"));
     scratch.push(resources);

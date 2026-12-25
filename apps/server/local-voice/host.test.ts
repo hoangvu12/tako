@@ -40,7 +40,7 @@ async function fixture() {
   const fetchImpl = async (url: string) => { fetched.push(url); return new Response(weights, { status: 200 }); };
   const models = new ModelStore({ dir, files: [], fetchImpl });
   const parakeet = new ModelStore({ dir, files: [fakeFile("encoder.onnx"), fakeFile("vocab.txt")], fetchImpl });
-  const routes = [localVoiceRoutes({ busy: () => false, prefetch: false, models, parakeet, engine, installed: true })];
+  const routes = [localVoiceRoutes({ models, parakeet, engine, installed: true })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const handled = await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth: { kind: "loopback", scopes: ["admin"] } as RequestAuth, json, readBody });
@@ -91,8 +91,8 @@ describe("the built-in voice's hearing models", () => {
   });
 
   it("gives one hearing model its own share of a shared download", () => {
-    expect(hearStateOf({ phase: "downloading", received: 90, total: 200, hear: false, speak: false, background: false }, false, 60)).toEqual({ phase: "downloading", received: 60, total: 60 });
-    expect(hearStateOf({ phase: "downloading", received: 90, total: 200, hear: true, speak: false, background: false }, true, 60)).toEqual({ phase: "ready" });
+    expect(hearStateOf({ phase: "downloading", received: 90, total: 200, hear: false, speak: false }, false, 60)).toEqual({ phase: "downloading", received: 60, total: 60 });
+    expect(hearStateOf({ phase: "downloading", received: 90, total: 200, hear: true, speak: false }, true, 60)).toEqual({ phase: "ready" });
     expect(hearStateOf({ phase: "failed", error: "offline", received: 0, total: 200, hear: false, speak: false }, false, 60)).toEqual({ phase: "failed", error: "offline" });
     expect(hearStateOf({ phase: "missing", hear: false, speak: false }, false, 60)).toEqual({ phase: "missing" });
   });

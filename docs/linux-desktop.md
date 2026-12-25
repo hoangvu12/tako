@@ -91,7 +91,7 @@ Linux image (fuse3 3.18, gtk3 3.24, mesa 26.2): the app opens to the welcome scr
 
 ### A browser for PDFs
 
-The packages carry no browser. Exporting a design as a PDF uses the one on your computer: Google Chrome, Microsoft
+The packages carry no browser, only `agent-browser`, the helper that drives one. Exporting a design as a PDF uses the one on your computer: Google Chrome, Microsoft
 Edge, Chromium or Brave. With none of them, the export asks you to install Google Chrome. Chromium from the Snap store
 is not used, because a Snap cannot open files in Tako's data folder.
 

@@ -386,6 +386,14 @@ function packagedBrowser(options: BrowserLookupOptions) {
   }
 }
 
+/** The Linux packages carry agent-browser on its own; the browser it drives is an installed one. */
+function packagedHelper(options: BrowserLookupOptions): string | null {
+  const resources = (options.env ?? process.env).TAKO_RESOURCES_PATH;
+  if (!resources) return null;
+  const helper = join(resolve(resources), executableName(options.platform ?? process.platform));
+  return (options.exists ?? existsSync)(helper) ? helper : null;
+}
+
 const hosts = new WeakMap<NodeJS.ProcessEnv, ChromeHost>();
 
 function browserAlreadyHere(env: NodeJS.ProcessEnv): boolean {
@@ -421,6 +429,8 @@ export function resolveAgentBrowserBinary(options: BrowserLookupOptions = {}): s
   const bundle = packagedBrowser(options);
   if (bundle && exists(bundle.directory)) return completePackage(bundle, exists) ? bundle.engine : null;
   if (browserPartPending(env)) return null;
+  const helper = packagedHelper(options);
+  if (helper) return helper;
   const pinned = pinnedBinaryPath(options.dataDir, platform);
   if (exists(pinned)) return pinned;
   if (options.managedOnly) return null;
@@ -605,7 +615,7 @@ export function browserEngineStatus(options: BrowserLookupOptions = {}): Browser
   const bundle = packagedBrowser(options);
   if (binaryPath) {
     const platform = options.platform ?? process.platform;
-    const managed = binaryPath === bundle?.engine || binaryPath === pinnedBinaryPath(options.dataDir, platform);
+    const managed = binaryPath === bundle?.engine || binaryPath === packagedHelper(options) || binaryPath === pinnedBinaryPath(options.dataDir, platform);
     if (managed) return { kind: "ready", binaryPath, version: AGENT_BROWSER_VERSION, managed };
     const actual = options.versionOf ? options.versionOf(binaryPath) : cachedAgentBrowserVersion(binaryPath);
     if (actual === undefined) return { kind: "ready", binaryPath, version: "unknown", managed };

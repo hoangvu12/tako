@@ -85,6 +85,7 @@ const PARTIAL_EVERY_MS = 700;
 const BARGE_CONFIRM_MS = 160;
 const STEP_GAP_MS = 6_000;
 const REPLY_WAIT_MS = 15_000;
+const FAILED_DOWNLOAD_RETRY_MS = 60_000;
 
 const defaultIo = (): CallIo => ({
   fetch: (...args) => globalThis.fetch(...args),
@@ -165,6 +166,8 @@ export class VoiceCallSession {
       language?: string;
       /** A key on the server can turn speech into text. */
       serverHears?: boolean;
+      /** This computer's own recognizer can turn speech into text. */
+      systemHears?: boolean;
       /** A voice is set up in Settings. */
       accountVoice?: boolean;
       /** That voice is a voice service (ElevenLabs, Fish Audio…), not the computer's own. */
@@ -195,7 +198,7 @@ export class VoiceCallSession {
       },
       system ? { use: () => !this.speaksWithAccount() && !this.halves.speak, speak: (text, signal) => system.speak(text, signal) } : null,
     );
-    this.listener = this.io.systemListener((text) => this.heardBySystem(text), opts.language, vocabularyHints(this.vocabulary));
+    this.listener = opts.systemHears ? this.io.systemListener((text) => this.heardBySystem(text), opts.language, vocabularyHints(this.vocabulary)) : null;
   }
 
   subscribe(fn: () => void): () => void {
@@ -315,7 +318,7 @@ export class VoiceCallSession {
 
   /** The call starts as soon as the microphone is open, whether or not the built-in voice has arrived yet. */
   async start(): Promise<void> {
-    void this.watchVoice().catch(() => undefined);
+    void this.downloadVoiceModels().catch(() => undefined);
     try {
       const opened = await this.io.openMic((frame) => this.onFrame(frame));
       if (this.closed) {
@@ -337,9 +340,7 @@ export class VoiceCallSession {
     this.refresh();
   }
 
-  /** Asks for the models (a call's request outranks the background download) and follows them in; a failed download
-   * is asked for again later while the computer's own voice carries on. */
-  private async watchVoice(): Promise<void> {
+  private async downloadVoiceModels(): Promise<void> {
     const status = async (): Promise<{ available: boolean; model: ModelPhase }> => {
       const res = await this.io.fetch("/api/voice/local");
       if (!res.ok) throw new Error(`the voice service answered ${res.status}`);
@@ -364,7 +365,7 @@ export class VoiceCallSession {
       const now = await status().catch(() => null);
       if (!now) continue;
       this.take(now.model);
-      if (now.model.phase === "failed" && this.io.now() - askedAt > 60_000) {
+      if (now.model.phase === "failed" && this.io.now() - askedAt > FAILED_DOWNLOAD_RETRY_MS) {
         askedAt = this.io.now();
         void prepare();
       }

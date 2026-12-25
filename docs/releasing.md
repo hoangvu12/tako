@@ -62,9 +62,9 @@ falls back to the whole download, which resumes from what the delta already wrot
 person. That covers no old file, no map or a map the sums do not vouch for, a source that ignores `Range`, a bad
 block, a full disk or a network that keeps failing.
 
-The Windows installer keeps its app archive diff friendly: `nsis.differentialPackage` (electron-builder) packs it
-non-solid with a 1 MB dictionary, so files that did not change keep their bytes. With a solid archive, two releases
-share almost nothing.
+The Windows installer packs its app archive solid (`nsis.differentialPackage: false`), which makes the download smaller.
+Two releases of a solid archive share almost nothing, so a Windows update fetches the whole installer. The release
+workflow (`.github/workflows/release.yml`) publishes no `.blocks` files, so today every update fetches the whole file.
 
 ## Release notes and the changelog
 
@@ -117,7 +117,7 @@ and uses it only after the size, SHA-256 and every Mach-O's signature check out.
 The `mac-desktop` job reuses the published zip when `browser-parts` already has one with that id
 (`pack-browser-part.mjs --reuse`), and packs a new one otherwise. `publish` uploads a new part before it creates the
 release (`.github/release/browser-parts.sh`), and stops when the release already holds different bytes under
-that name, since shipped apps pin its SHA-256. Windows and Linux carry no browser.
+that name, since shipped apps pin its SHA-256. Windows and Linux carry no browser; Linux carries `agent-browser` alone.
 
 ### How the Mac app updates itself
 
