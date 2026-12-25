@@ -33,8 +33,6 @@ const VIEWPORT_IDS = (process.env.TAKO_GALLERY_VIEWPORTS ?? "desktop,phone").spl
 const VIEWPORTS = ALL_VIEWPORTS.filter((one) => VIEWPORT_IDS.includes(one.id));
 const SKINS = (process.env.TAKO_GALLERY_SKINS ?? "grok,grok-dark,midnight,atelier,pop").split(",");
 const ONLY = process.env.TAKO_GALLERY_ONLY?.split(",");
-// "still": the transcript as a reopened chat shows it; "arrive": its rows landing one by one while the chat follows;
-// "churn": the same rows handed over again under new ids, so every row mounts afresh at once
 const MODES = (process.env.TAKO_GALLERY_MODES ?? "still,arrive,churn").split(",");
 
 const photo = encodePng(240, 160, (x, y) => [80 + (x % 120), 120 + (y % 80), 200]);

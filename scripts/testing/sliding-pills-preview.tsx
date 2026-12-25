@@ -1,5 +1,3 @@
-// The model menu's "Use this model for" pair and its Thinking pills, alone on a menu surface, for
-// scripts/testing/sliding-pills.e2e.test.ts. ?reduced sets the app's own reduced-motion switch.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { setLocale, t } from "../../apps/web/src/lib/i18n";

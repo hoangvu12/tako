@@ -1,4 +1,3 @@
-// The bot panel's Computer tab and real key presses: a key's activation is only provable in a browser.
 import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,7 +33,6 @@ if (!enabled) console.info("skipping computer panel focus UI e2e: set TAKO_UI_E2
     const screen = '[data-panel-action="open-computer"]';
     const visible = () => evaluate(`Boolean(document.querySelector(${JSON.stringify(screen)}))`);
 
-    // A bot on this computer leads its Computer tab with its browser; a bot on its own computer leads with its screen.
     const placed = await fetch(`${info!.url}/api/bots/${info!.botId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ computer: "vm" }) });
     expect(placed.ok).toBe(true);
     const openComputerTab = async () => {
@@ -44,7 +42,6 @@ if (!enabled) console.info("skipping computer panel focus UI e2e: set TAKO_UI_E2
       await expect.poll(() => evaluate("document.querySelector('[data-inline-computer]')?.dataset.stage ?? null"), { timeout: 15_000 }).not.toBe(null);
     };
     const after = async () => {
-      // settled means the screen's button is back and not busy; a button that is gone while the tab redraws is not settled
       await expect.poll(() => evaluate(`((button) => !button ? 'missing' : button.getAttribute('aria-busy') === 'true' ? 'busy' : 'settled')(document.querySelector(${JSON.stringify(screen)}))`), { timeout: 15_000 }).toBe("settled");
       return evaluate(`(() => {
         const button = document.querySelector(${JSON.stringify(screen)});

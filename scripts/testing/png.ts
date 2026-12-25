@@ -1,6 +1,3 @@
-// Reads the 8-bit, non-interlaced PNGs our fixtures keep: truecolour with or
-// without alpha. Enough to paint a captured desktop into a synthetic
-// framebuffer without pulling in an image library.
 import { deflateSync, inflateSync } from "node:zlib";
 
 export interface DecodedPng {

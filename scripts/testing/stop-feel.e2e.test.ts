@@ -1,9 +1,3 @@
-// Stop, headless, frame by frame, against the real server and the fake Claude streaming a reply: how long from the
-// press to the button giving way, the working line leaving and the chat holding still, and whether any word of the
-// stopped turn lands after the press. ?lag holds the Stop on its way out as the owner's app answered (about 400 ms).
-// Evidence (frames, track.json, report.json) goes to TAKO_UI_EVIDENCE_DIR/stop-feel.
-//
-//   TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/stop-feel.e2e.test.ts
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -96,8 +90,6 @@ type Run = { rows: Row[]; serverIdle: number | null; interruptMs: number | null 
       await request("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
       await request("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
     };
-    // every frame from the press: the Stop button, Send, the working line and the bot's rows
-    // and, beside it, when the server says the bot is idle and how long the Stop call itself took
     const probe = `window.__stopRun = new Promise((done) => {
       const rows = [];
       let serverIdle = null;
@@ -137,7 +129,6 @@ type Run = { rows: Row[]; serverIdle: number | null; interruptMs: number | null 
       await wait(500);
       const before = await evaluate(`document.querySelectorAll("[data-message-row].items-start").length`) as number;
       await send(`Tell me how cheese is made (${name})`);
-      // this turn's second bubble is streaming: one landed, the next one is on its way
       await expect.poll(() => evaluate(`document.querySelectorAll("[data-message-row].items-start").length`), { timeout: 30_000, interval: 50 }).toBeGreaterThanOrEqual(before + 2);
       await expect.poll(() => evaluate(`Boolean(document.querySelector(${JSON.stringify(STOP)}))`), { timeout: 10_000, interval: 50 }).toBe(true);
       await wait(700);
@@ -165,7 +156,6 @@ type Run = { rows: Row[]; serverIdle: number | null; interruptMs: number | null 
         rowsAfter: Math.max(...track.map((row) => row.botRows)),
         textAtPress: atPress.botText,
         textAfter,
-        // the words streamed by the press settle once, at the press; nothing may grow after that
         settled: track.find((row) => row.botText !== atPress.botText)?.t ?? null,
         lateText: (() => {
           const settle = track.find((row) => row.botText !== atPress.botText);
@@ -176,7 +166,6 @@ type Run = { rows: Row[]; serverIdle: number | null; interruptMs: number | null 
         serverIdle,
         interruptMs,
       };
-      // what the server kept is what the chat shows: the words before the press and the half answer that settled
       const { bots: after } = await api("GET", "/api/bots?messages=200");
       const kept = after.find((bot: { hidden?: boolean }) => !bot.hidden).messages.filter((message: { role: string; kind: string; text?: string }) => message.role === "bot" && message.kind === "text" && message.text?.trim()).length;
       const texts = after.find((bot: { hidden?: boolean }) => !bot.hidden).messages.filter((message: { role: string; kind: string; text?: string }) => message.role === "bot" && message.kind === "text" && message.text?.trim());

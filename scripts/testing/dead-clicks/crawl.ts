@@ -1,13 +1,8 @@
-// The dead-click crawl: from a starting screen, press every control (probe.ts) and follow every layer a press opens (a
-// menu, a dialog, a sheet, a panel, a settings section) up to three presses deep, reopening the screen between presses
-// so each control is pressed from the same state. Page-agnostic: the caller supplies how to evaluate in the page and
-// how to reopen the starting screen (CDP for the gallery and the app in CI, Playwright for the desktop app locally).
 import type { LanePool } from "../ui-lanes.ts";
 import { installDeadClickProbe, type ClickResult, type ClickTarget } from "./probe.ts";
 
 export interface CrawlPage {
   evaluate<T = unknown>(expression: string): Promise<T>;
-  /** Reload the starting screen from scratch (navigate, wait for it to draw). */
   open(): Promise<void>;
 }
 
@@ -20,8 +15,6 @@ export interface CrawlReport {
   dead: DeadClick[];
 }
 
-/** Presses that would reach outside the test: the OS (pickers, microphone, Finder), a real browser, money, or the end of
- * the session. The live desktop app needs these skipped; the CI page has no such reach and passes a narrower list. */
 export const UNSAFE_IN_APP = /microphone|dictat|voice|\bcalls?\b|camera|screen record|attach|upload|choose file|import|finder|folder|reveal|in browser|open link|website|docs|help center|learn more|privacy|terms|download|export|update now|install|add files|photo|image|share screen|feedback|report a problem|github|quit|sign ?out|log ?out|uninstall|restart|relaunch|buy|checkout|upgrade|subscribe|\bpay\b|delete|remove|erase|reset|switch server|forget|disconnect|unpair|archive|move to|scan|qr/i;
 
 const LAYERS = "[role=dialog],[role=menu],[role=listbox],[aria-modal=true],[data-panel-slot=open]";
@@ -29,16 +22,13 @@ const PROBE = `(${installDeadClickProbe.toString()})()`;
 
 const json = (value: unknown) => JSON.stringify(value);
 
-/** Each screen found is swept on whichever lane is free (each lane its own fixture and page), several at once. */
 export async function crawlDeadClicks<Lane>(lanes: LanePool<Lane>, pageOf: (lane: Lane) => CrawlPage, options: {
   name: string;
   scope?: string;
   unsafe?: RegExp;
-  /** How many screens (the start and every layer or state found) to sweep at most. */
   budget?: number;
   depth?: number;
   waitMs?: number;
-  /** Also sweep the same place again when a press swaps its controls (a settings section, a tab, a step). */
   states?: boolean;
   log?: (line: string) => void;
 }): Promise<CrawlReport> {
@@ -93,7 +83,6 @@ export async function crawlDeadClicks<Lane>(lanes: LanePool<Lane>, pageOf: (lane
           queue.push({ name: `${surface.name} > ${target.name}`.slice(0, 140), path: next, scope: layer });
           wake();
         }
-        // the same place showing other controls (a settings section, a tab, a step) is a screen of its own
         const fresh = now.filter((key) => !baseKeys.includes(key));
         const state = `${surface.scope}::${fresh.slice(0, 6).join("|")}`;
         if (states && fresh.length >= 3 && !seen.has(state)) {
@@ -114,7 +103,6 @@ export async function crawlDeadClicks<Lane>(lanes: LanePool<Lane>, pageOf: (lane
       continue;
     }
     const lane = await lanes.take();
-    // breadth first even while deeper screens are being found: the shallowest waiting screen goes next
     const shallowest = queue.reduce((best, one, index) => one.path.length < queue[best]!.path.length ? index : best, 0);
     const surface = queue.splice(shallowest, 1)[0]!;
     claimed += 1;

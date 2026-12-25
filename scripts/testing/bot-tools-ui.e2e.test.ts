@@ -1,5 +1,3 @@
-// Full-app regression through the existing disposable browser harness. No
-// real provider, OAuth account, MCP package, or user data is used.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -88,7 +86,6 @@ describe("bot setup and tools in the real renderer", () => {
     await ui("type", "--name", "Bot name", "--text", "Fixture helper");
     await press("Enter");
     await expect.poll(() => evaluate("window.botCreateRequests"), { timeout: 10_000 }).toBe(1);
-    // the dialog stays open, saying it is creating, until the bot exists (4a70e281f); Enter again makes no second bot
     expect(await dialogCount()).toBe(1);
     expect(await creatingDisabled()).toBe(true);
     await press("Enter");
@@ -196,9 +193,6 @@ describe("bot setup and tools in the real renderer", () => {
     await closeBotPanel(ui);
     await expect.poll(dialogCount, { timeout: 10_000 }).toBe(0);
 
-    // A failed profile step must roll back the incomplete ready-made bot and
-    // leave Templates open for a single successful retry. Add makes the bot at
-    // once, with no review step, since the one create flow (89d92585f).
     const beforeFailure = await bots();
     await evaluate(`(() => {
       const fetch = window.fetch.bind(window);

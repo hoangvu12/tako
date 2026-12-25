@@ -12,7 +12,6 @@ import "../../apps/web/src/styles/motion.css";
 // This entry point is served only by the disposable verification launcher.
 // ?onboarding=1 plays a brand-new install, and a new install opens in Simple mode.
 if (!new URLSearchParams(location.search).has("onboarding")) setEmailGateDone("skipped");
-// Every launch is a new browser, so the once-per-browser Simple mode popup shows only with ?simpleModePrompt=1.
 // The same for the once-per-person Move from Grok Bot popup, with ?grokMovePopup=1.
 if (!new URLSearchParams(location.search).has("grokMovePopup")) localStorage.setItem(GROK_MOVE_NOTICE, "1");
 applySkinChoice(readSkinChoice());

@@ -35,7 +35,6 @@ describe("dictation in the isolated real browser", () => {
     const click = (label: string) => ui("click", "--name", label);
     await expect.poll(() => button("Start dictation"), { timeout: 20_000 }).toBe(true);
     await click("Start dictation");
-    // since 92025211a the words show on one live line while talking and nothing touches the draft until they land
     const heard = () => evaluate('document.querySelector("[data-voice-preview]")?.textContent ?? null');
     await evaluate('window.dictationFixture.hear({text:"架空の一文目。",partial:true,utteranceFinal:true,speechStart:0}); true');
     await expect.poll(heard).toBe("架空の一文目。");
@@ -45,7 +44,6 @@ describe("dictation in the isolated real browser", () => {
     expect(await heard()).toBe("架空の一文目。 架空の二文目。");
     expect(await input()).toBe("");
     expect(await button("Stop dictation")).toBe(true);
-    // while talking the bar shows Discard and Stop, no send arrow: Enter sends what was heard (92025211a)
     await evaluate('document.querySelector("textarea")?.focus(); true');
     await ui("press", "--keys", "Enter");
     await expect.poll(input).toBe("");

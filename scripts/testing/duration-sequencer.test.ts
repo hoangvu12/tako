@@ -1,7 +1,3 @@
-// CI runs the suite in shards per platform, one file at a time, so the
-// slowest shard sets how long every PR waits. These pin that the configured
-// sequencer splits by recorded seconds, still runs every file exactly once,
-// and that its weights stay keyed to files that exist.
 import { globSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

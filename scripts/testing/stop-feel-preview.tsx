@@ -1,6 +1,3 @@
-// The chat as the app draws it, live against the fixture server, for scripts/testing/stop-feel.e2e.test.ts: the real
-// ChatView of the first bot, its transcript and turns coming from the server's own frames, so a reply streams and a Stop
-// travels the real path. window.__track records boxes and styles every animation frame; window.__marks timestamps.
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";
@@ -18,7 +15,6 @@ setLocale("en");
 setEmailGateDone("skipped");
 const params = new URLSearchParams(location.search);
 applySkin(SKINS.find((one) => one.id === params.get("skin"))?.id ?? "grok");
-// ?lag=400 holds each Stop that long on its way out, as the owner's app answered its calls (about 400 ms in its trail)
 const lag = Number(params.get("lag")) || 0;
 if (lag) {
   const send = window.fetch.bind(window);

@@ -1,8 +1,3 @@
-// The one Vite preview every verify-* fixture mounts: an isolated page for a
-// single entry module whose /api calls reach only the disposable fake-engine
-// server. vite.config.ts is inherited on purpose (react, tailwind, the @ alias)
-// so the page renders exactly what the app renders; only the host, the port
-// and the /api target are pinned here.
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -15,29 +10,21 @@ export const NO_HOT_RELOAD_IN_A_PREVIEW = "WebSocket closed without opened.";
 export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 export interface PreviewRoute {
-  /** Pathname to answer (the query string is ignored); a RegExp hands its match to the handler. */
   path: string | RegExp;
-  /** Restrict to one HTTP method; any method when omitted. */
   method?: string;
   handler: (req: IncomingMessage, res: ServerResponse, match: RegExpExecArray | null) => void | Promise<void>;
 }
 
 export interface PreviewOptions {
-  /** Root-relative URL of the module the page loads, e.g. "/scripts/testing/x.tsx". */
   entry: string;
-  /** Pathname the isolated page is served at, e.g. "/__x.html". */
   route: string;
   title: string;
-  /** Fixture-only endpoints beside the page: test pages, drift triggers, captured requests. */
   extraRoutes?: PreviewRoute[];
-  /** Content of the viewport meta tag. */
   viewport?: string;
   /** Vite's log level. Its default prints port and dependency notes on stdout,
    * ahead of anything the fixture prints there. */
   logLevel?: "info" | "warn" | "error" | "silent";
-  /** Set on every request the page sends the fixture, e.g. a Cloud home's edge headers and a paired device's token. */
   proxyHeaders?: Record<string, string>;
-  /** Freeze the mounted document while other worktree files are edited. */
   hmr?: boolean;
 }
 
@@ -66,7 +53,6 @@ const matchRoute = (route: PreviewRoute, pathname: string, method: string | unde
   return match ? { match } : undefined;
 };
 
-/** Serve `entry` in an isolated page whose /api requests are proxied to `fixture`. */
 export async function mountPreview(
   fixture: { info: { url: string } },
   options: PreviewOptions,
@@ -80,7 +66,6 @@ export async function mountPreview(
     cacheDir: join(REPO_ROOT, ".tako-scratch", "vite-previews", createHash("sha256").update(`${entry}\n${route}`).digest("hex").slice(0, 16)),
     optimizeDeps: { entries: [join(REPO_ROOT, entry.replace(/^\/+/, ""))] },
     ...(logLevel ? { logLevel } : {}),
-    // the app as it ships: no developer-only controls floating over the page (devToolsShown)
     define: { "import.meta.env.VITE_TAKO_DEV_TOOLS": JSON.stringify("0") },
     // A worktree's node_modules may be a link to another checkout's: its files (the fonts) are served from there.
     server: { host: "127.0.0.1", port, strictPort: true, ...(options.hmr === false ? { hmr: false } : {}), fs: { allow: [REPO_ROOT, realpathSync(join(REPO_ROOT, "node_modules"))] }, proxy: {
@@ -132,7 +117,6 @@ export async function mountPreview(
   };
 }
 
-/** Resolve on the first SIGINT or SIGTERM: the "print the URL and wait" ending. */
 export function parkUntilSignal(): Promise<void> {
   return new Promise<void>((resolve) => {
     const settle = () => {
@@ -146,13 +130,10 @@ export function parkUntilSignal(): Promise<void> {
 }
 
 export interface FixtureApiOptions {
-  /** Sent with every call; `origin: fixture.info.url` marks a request as the app's own. */
   headers?: Record<string, string>;
-  /** Sees every call that succeeded, e.g. to record mutation evidence. */
   observe?: (call: { method: string; path: string; status: number }) => void;
 }
 
-/** JSON fetch against the fixture server; a non-2xx status throws with the body. */
 export function fixtureApi(baseUrl: string, options: FixtureApiOptions = {}) {
   return async (method: string, path: string, body?: unknown): Promise<any> => {
     const response = await fetch(`${baseUrl}${path}`, {

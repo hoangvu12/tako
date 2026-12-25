@@ -51,7 +51,6 @@ it.skipIf(!enabled)("paints the saved panel mascot with the first chat while eng
     expect(probe.panelAtFirstChat).toBe(true);
     expect(probe.mascotAtFirstChat).toBe(true);
     expect(engineReads).toBeGreaterThan(0);
-    // the boot cover closes its ring and fades once the first chat paints; a click waits for it like a person does
     await until("!document.querySelector('[data-boot-cover]:not([data-boot-cover=fading])')");
     await browser(["click", "[data-side-plus]"]);
     await until("Boolean(document.querySelector('[data-side-offer=computer]'))");

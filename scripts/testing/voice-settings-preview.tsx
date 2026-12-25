@@ -1,5 +1,4 @@
 // Settings for voice: the keys page opened at Voice and calls, and Voice input under it, against a fixture server.
-// Served only by scripts/testing/voice-settings.e2e.test.ts.
 import { createRoot } from "react-dom/client";
 import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
 import { KeysPage } from "../../apps/web/src/components/keys/KeysPage";

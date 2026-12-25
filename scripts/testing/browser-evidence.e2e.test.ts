@@ -1,8 +1,3 @@
-// Page health and recorded browser steps against the pinned agent-browser and
-// its Chrome, through the real BrowserRuntime, relay, observer and store. Runs
-// when agent-browser resolves (tools directory, TAKO_AGENT_BROWSER_PATH or PATH)
-// or TAKO_UI_E2E=1 asks for the download; otherwise skipped. Chrome for Testing
-// starts the page at 1280x577, so the size checks are real.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -138,7 +133,6 @@ describe("page health and browser steps on the real engine", () => {
     expect(jpegSize(picture(last()))).toEqual({ width: 1280, height: 720 });
     expect(last().page).toMatchObject({ url: `${base}/`, viewport: { w: 1280, h: 720, dpr: 1 } });
 
-    // The click's POST answers 500 after 300 ms, then the page throws: one call reports both.
     const clicked = (await call("click", { selector: "#signup" })).join("\n");
     expect(clicked).toContain('1 failed request: POST "/api/signup" → 500');
     expect(clicked).toContain('1 uncaught error: "TypeError: Cannot read properties of null (reading \'f\')"');
@@ -236,10 +230,6 @@ describe("page health and browser steps on the real engine", () => {
   });
 });
 
-// The same through the real server: a scripted turn calls the bot's browser
-// tools as a model does (the harness browser proxy and its internal route),
-// the bot's own Record browser steps setting decides, the routes serve the
-// steps, and deleting the conversation deletes them.
 describe("recorded browser steps through the real server", () => {
   let server: Server;
   let base = "";

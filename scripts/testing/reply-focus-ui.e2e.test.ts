@@ -31,8 +31,6 @@ if (!enabled) console.info("skipping reply focus UI e2e: set TAKO_UI_E2E=1 to in
     const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
     const focused = () => evaluate("document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName");
 
-    // Keyboard path: focus sits on the Reply control itself, the case the
-    // rule must take focus from, and Enter activates it as a person would.
     await expect.poll(() => evaluate("Boolean(document.querySelector('button[aria-label=\"Reply to message\"]'))"), { timeout: 15_000 }).toBe(true);
     await evaluate("(() => { document.querySelector('button[aria-label=\"Reply to message\"]').focus(); return true; })()");
     expect(await focused()).toBe("Reply to message");

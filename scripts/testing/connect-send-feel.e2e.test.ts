@@ -1,8 +1,3 @@
-// Headless frames of two feels: Send held grayed until the server has the message, then crossfading to the mic; and
-// Connect an AI opening with nothing running, its panel growing in, each stage crossfading, Cancel folding it away.
-// Frames go to TAKO_MOTION_SHOTS (default ~/Desktop/tako-motion-shots)/send and /connect.
-//
-//   TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/connect-send-feel.e2e.test.ts
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -69,7 +64,6 @@ type SendRow = { t: number; send: boolean; disabled: boolean; mic: boolean; fill
     await request("Page.addScriptToEvaluateOnNewDocument", { source: `try { for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); } catch {}` });
     const wait = (ms: number) => evaluate(`new Promise((done) => setTimeout(done, ${ms}))`);
     await request("Emulation.setDeviceMetricsOverride", { width: 900, height: 640, deviceScaleFactor: 1, mobile: false });
-    /** Screencast frames while `act` runs and `ms` after, saved as <ms since start>.png under `dir`. */
     const film = async (dir: string, ms: number, act: () => Promise<unknown>) => {
       mkdirSync(dir, { recursive: true });
       frames = [];
@@ -83,7 +77,6 @@ type SendRow = { t: number; send: boolean; disabled: boolean; mic: boolean; fill
       return result;
     };
 
-    // Send: press Enter with the POST held, every frame until the message is in and the mic is back
     await request("Page.navigate", { url: `${preview.previewUrl}?view=send&skin=grok&sendlag=${SEND_LAG}` });
     await expect.poll(() => evaluate(`Boolean(${COMPOSER})`), { timeout: 60_000, interval: 300 }).toBe(true);
     await evaluate(`document.fonts.ready`);
@@ -125,7 +118,6 @@ type SendRow = { t: number; send: boolean; disabled: boolean; mic: boolean; fill
     expect(fading, "the arrow fades out over the voice button").not.toBeNull();
     expect(fading!).toBeGreaterThanOrEqual(released! - 20);
 
-    // Connect an AI
     const connectDir = join(SHOTS, "connect");
     await request("Page.navigate", { url: `${preview.previewUrl}?view=connect&skin=grok` });
     await expect.poll(() => evaluate(`typeof window.__open === "function"`), { timeout: 60_000, interval: 300 }).toBe(true);
@@ -151,21 +143,18 @@ type SendRow = { t: number; send: boolean; disabled: boolean; mic: boolean; fill
     const heights: Record<string, number[]> = {};
     const shown: Record<string, string[]> = {};
     for (const [name, stage] of steps) {
-      // sampled from the stage change on, every frame: the panel's height and how far the inner box is from its content
       await film(join(connectDir, name), 450, () => evaluate(`window.__heights = []; window.__stage(${JSON.stringify(stage)}); (function tick() { window.__heights.push(document.querySelector('[data-panel-demo]').getBoundingClientRect().height); window.__shown = window.__shown || []; window.__shown.push([...document.querySelectorAll('[data-panel-demo] .connect-stage-out, [data-panel-demo] .connect-stage-in')].map((node) => (node.classList.contains('connect-stage-out') ? 'out' : 'in') + (+getComputedStyle(node).opacity).toFixed(2)).join(' ')); if (window.__heights.length < 30) requestAnimationFrame(tick); })(); true`));
       heights[name] = await evaluate(`window.__heights.map((h) => Math.round(h))`) as number[];
       shown[name] = await evaluate(`(window.__shown || []).splice(0)`) as string[];
     }
     writeFileSync(join(connectDir, "heights.json"), JSON.stringify(heights, null, 1));
     writeFileSync(join(connectDir, "stages.json"), JSON.stringify(shown, null, 1));
-    // the box eases between heights: no frame-to-frame jump of more than half the change
     for (const [name, values] of Object.entries(heights)) {
       const change = Math.abs(values.at(-1)! - values[0]!);
       if (change < 8) continue;
       const biggest = Math.max(...values.slice(1).map((value, index) => Math.abs(value - values[index]!)));
       expect(biggest, `${name} eases its height`).toBeLessThan(change * 0.6);
     }
-    // each swap is a crossfade: the old stage is fully there on its first frame and fades as the new one comes in
     for (const [name, frames] of Object.entries(shown)) {
       const first = frames.find((frame) => frame.includes("out"));
       if (first) {

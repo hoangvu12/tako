@@ -30,7 +30,6 @@ function busyTurn(bot: Bot, turnStartedAt: number): Partial<Bot> {
 function Gallery() {
   const { state } = useStore();
   const base = state.bots.find((one) => one.name === "Pepper") ?? state.bots[0];
-  // built once per bot, so a store update never hands the chat new ids (which would remount every row as an arrival)
   // ?churn=1: the same transcript handed over again with new ids a few times, as a reload that re-keys every row would
   const [round, setRound] = useState(0);
   const churn = params.has("churn");

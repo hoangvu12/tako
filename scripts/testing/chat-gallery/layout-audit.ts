@@ -259,8 +259,6 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
       target.focus({ preventScroll: true });
       if (document.activeElement !== target) continue;
       const after = look(target);
-      // a field wrapped by a styled box shows focus on the wrapper (focus-within)
-      // focus-within on a wrapper, or a peer-focus look on what draws a screen-reader-only input
       const wrappers: Element[] = [];
       for (let node = target.parentElement, depth = 0; node && depth < 3; node = node.parentElement, depth++) wrappers.push(node);
       for (let node = target.nextElementSibling, depth = 0; node && depth < 2; node = node.nextElementSibling, depth++) wrappers.push(node, ...Array.from(node.children));

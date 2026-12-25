@@ -9,7 +9,6 @@ import { createSpeechTranscript } from "../../apps/desktop/speech-transcript.mjs
 import "../../apps/web/src/styles.css";
 
 setLocale("en");
-// the first press would show which recognizer listens (92025211a); this fixture has seen it
 setVoicePrefs({ ...DEFAULT_VOICE_PREFS, firstRunSeen: true });
 
 type Line = { text?: string; partial?: boolean; utteranceFinal?: boolean; speechStart?: number };

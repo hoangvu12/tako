@@ -1,4 +1,3 @@
-// Real store and setup card; the launcher supplies only synthetic provider statuses.
 import { createRoot } from "react-dom/client";
 import { StoreProvider, useStore } from "../../apps/web/src/state/store";
 import { EngineCard, engineReady } from "../../apps/web/src/components/EngineLibrary";

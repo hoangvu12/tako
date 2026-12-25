@@ -1,4 +1,3 @@
-// A headless Chrome for Testing driven over CDP, for the dead-click crawl: one tab, evaluate, navigate and wait.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,7 +8,6 @@ export interface ChromeTab {
   navigate(url: string, ready: string, timeoutMs?: number): Promise<void>;
   viewport(width: number, height: number): Promise<void>;
   errors: string[];
-  /** Native dialogs the page opened, each cancelled. */
   dialogs: string[];
   close(): Promise<void>;
 }

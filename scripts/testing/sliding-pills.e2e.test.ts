@@ -1,8 +1,3 @@
-// The model menu's pill pair, headless, frame by frame: a pick slides the fill across in about 200ms (in between
-// positions, never a jump), the words' ink crossfades, a quick second pick retargets mid-slide, and the app's
-// reduced-motion switch makes the fill jump. Frames go to TAKO_UI_EVIDENCE_DIR/sliding-pills.
-//
-//   TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/sliding-pills.e2e.test.ts
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,7 +20,6 @@ type Row = { t: number; x: number; ink: string };
   try {
     const tools = await ensureUiBrowser();
     if (!tools.chrome) throw new Error("needs the pinned Chrome for Testing");
-    // no server behind this page: nothing on it calls /api
     preview = await mountPreview({ info: { url: "http://127.0.0.1:9" } }, { entry: "/scripts/testing/sliding-pills-preview.tsx", route: "/__sliding-pills.html", title: "Pills", logLevel: "warn", hmr: false });
     const profile = mkdtempSync(join(tmpdir(), "tako-pills-chrome-"));
     chrome = spawn(tools.chrome, ["--headless=new", "--no-sandbox", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--password-store=basic", "--use-mock-keychain", "--hide-scrollbars", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], {
@@ -57,7 +51,6 @@ type Row = { t: number; x: number; ink: string };
       await request("Input.dispatchMouseEvent", { type: "mousePressed", x: p.x, y: p.y, button: "left", clickCount: 1 });
       await request("Input.dispatchMouseEvent", { type: "mouseReleased", x: p.x, y: p.y, button: "left", clickCount: 1 });
     };
-    // the thumb's x and the "All bots" ink every frame for `ms`
     const track = (ms: number) => evaluate(`new Promise((done) => {
       const rows = []; const start = performance.now();
       const thumb = document.querySelector("[data-picker-scope] [data-segmented-pill]"), all = document.querySelector('[data-scope-pill="all"]');
@@ -93,15 +86,11 @@ type Row = { t: number; x: number; ink: string };
     const xs = (rows: Row[]) => [...new Set(rows.map((row) => row.x))];
     const from = slide[0]!.x, to = slide.at(-1)!.x;
     expect(to).toBeGreaterThan(from);
-    // it passes through in-between places, and is home by about 200ms
     expect(xs(slide).filter((x) => x > from && x < to).length).toBeGreaterThanOrEqual(3);
     expect(slide.find((row) => Math.abs(row.x - to) < 0.5)!.t).toBeLessThanOrEqual(260);
-    // the ink crossfades through in-between colours too
     expect(new Set(slide.map((row) => row.ink)).size).toBeGreaterThan(2);
-    // a second pick mid-slide turns it around from where it is, never past the far pill
     expect(Math.max(...back.map((row) => row.x))).toBeLessThan(to);
     expect(back.at(-1)!.x).toBe(from);
-    // the app's reduced-motion switch: the fill jumps straight there
     expect(xs(reduced).filter((x) => x > from && x < to)).toEqual([]);
   } finally {
     cdp?.close();

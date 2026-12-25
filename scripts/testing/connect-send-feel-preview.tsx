@@ -1,6 +1,3 @@
-// For scripts/testing/connect-send-feel.e2e.test.ts. ?view=send: the real ChatView against the fixture server, each
-// message POST held ?sendlag ms, so Send's hold and its crossfade to the mic show. ?view=connect: Connect an AI
-// (window.__open) and, beside it, the connect panel under a grid stepped through its stages by window.__stage.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";

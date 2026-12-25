@@ -5,14 +5,8 @@ import { BaseSequencer, type TestSpecification } from "vite-plus/test/node";
 
 const E2E = /\.e2e\.test\.[cm]?[jt]s$/;
 
-// Vitest's --shard cuts equal-count slices; this balances them by recorded
-// seconds instead (slowest first, each to the shard with the least time so
-// far), and `--shard=n/8` on the same OS picks
-// the same files as that CI shard.
 export const SHARD_WEIGHTS_FILE = "scripts/testing/vitest-shard-weights.json";
 
-// A file absent from the weights is light (the file lists every file over
-// five seconds and every e2e file); a second covers its setup and import.
 const UNLISTED_SECONDS = 1;
 
 export type ShardWeights = Readonly<Record<string, number>>;
@@ -39,8 +33,6 @@ export function weightKey(root: string, moduleId: string, paths: typeof path = p
   return relative.split(paths.sep).join("/");
 }
 
-// A new e2e file has no recorded time yet; it is charged the median e2e file
-// rather than a second, so one heavy newcomer cannot quietly skew a shard.
 function unlistedE2eSeconds(weights: ShardWeights): number {
   const e2e = Object.entries(weights).filter(([key]) => E2E.test(key)).map(([, seconds]) => seconds).sort((a, b) => a - b);
   if (e2e.length === 0) return UNLISTED_SECONDS;
@@ -48,9 +40,6 @@ function unlistedE2eSeconds(weights: ShardWeights): number {
   return e2e.length % 2 ? e2e[middle] : (e2e[middle - 1] + e2e[middle]) / 2;
 }
 
-// Longest-processing-time first: sort by seconds (ties by key, so the result
-// never depends on the order vitest found the files), then give each file to
-// the shard with the least time so far, the lowest index winning a tie.
 export function planShards(keys: readonly string[], weights: ShardWeights, count: number) {
   const e2eSeconds = unlistedE2eSeconds(weights);
   const seconds = keys.map((key) => Object.hasOwn(weights, key) ? weights[key] : E2E.test(key) ? e2eSeconds : UNLISTED_SECONDS);
@@ -87,9 +76,6 @@ export class DurationSequencer extends BaseSequencer {
     const keys = files.map((spec) => weightKey(root, spec.moduleId) ?? spec.moduleId);
     const { shardOf, loads } = planShards(keys, weights, shard.count);
     const mine = files.filter((_, i) => shardOf[i] === shard.index - 1);
-    // One line per run, so a CI log shows the weights were applied. If most
-    // weighted files go unmatched (a path-key mismatch on some platform), the
-    // shards fall back toward equal file counts: annotate, but run the tests.
     const listed = Object.keys(weights).length;
     const found = keys.filter((key) => Object.hasOwn(weights, key)).length;
     this.ctx.logger.log(

@@ -6,7 +6,6 @@ import { describe, expect, it } from "vite-plus/test";
 const INDEX = readFileSync(new URL("../../apps/server/index.ts", import.meta.url), "utf8");
 
 const EXACT: Record<string, number> = {
-  // Internal harness routes have no apps/server/routes module yet; moving them out is the follow-up that lowers this.
   'path === "/': 62,
   "path.match(": 19,
   "path.startsWith(": 5,

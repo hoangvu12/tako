@@ -1,10 +1,3 @@
-// The surfaces gallery's layout guard: every settings page, every bot panel tab, the dialogs and sheets the store opens,
-// and the first-run steps a browser gets, in the real app on desktop and phone widths, checked by the chat gallery's
-// layout audit (scoped to the open surface). Screenshots go to TAKO_GALLERY_DIR (default
-// .tako-scratch/verify-evidence/chat-gallery), beside the chat cards'.
-//
-//   TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/surface-gallery.e2e.test.ts
-//   TAKO_SURFACES_ONLY=settings:appearance,panel:soul  narrows the run.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -29,7 +22,6 @@ const PANEL: BotSettingsSection[] = [
   "overview", "identity", "soul", "skills", "memory", "library", "routines", "access", "model", "permissions", "voice",
   "history", "usage", "computer",
 ];
-/** Store actions that open a dialog or sheet of their own. */
 const DIALOGS: Record<string, string> = {
   shortcuts: `{ type: "toggleShortcuts", open: true }`,
   "connect-apps": `{ type: "togglePlugins", open: true, surface: "apps" }`,
@@ -37,30 +29,24 @@ const DIALOGS: Record<string, string> = {
   computer: `{ type: "toggleComputer", open: true }`,
   "welcome-replay": `{ type: "toggleWelcome", open: true }`,
 };
-/** What a browser's first run shows (place, bring, phone and making need the desktop app's bridge). */
 const ONBOARDING = ["welcome", "account", "ai"];
 /** Typing into the composer the way a person does, so React sees the change. */
 const TYPE = (text: string) => `(() => { const field = document.querySelector("textarea[aria-label]"); if (!field) return false; field.focus();
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, ${JSON.stringify(text)});
   field.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`;
 const MODEL_TRIGGER = "[data-panel-row=model] [data-tour=model]";
-/** Opens the model picker from the bot panel's Model row, the way a click does. */
 const OPEN_PICKER = `(() => { const trigger = document.querySelector(${JSON.stringify(MODEL_TRIGGER)}); if (!trigger) return false; trigger.click();
   return new Promise((done) => setTimeout(() => done(Boolean(document.querySelector("[data-model-picker-content]"))), 400)); })()`;
-/** The picker with two models starred (pressing their stars, as a person does): a Starred section on top, the stars on in their groups. */
 const PICKER_STARRED = `(async () => { if (!(await ${OPEN_PICKER})) return false; const stars = [...document.querySelectorAll("[data-simple-provider] [data-star-toggle]")];
   if (stars.length < 3) return false; stars[1].click(); await new Promise((done) => setTimeout(done, 100)); stars[2].click();
   return new Promise((done) => setTimeout(() => done(Boolean(document.querySelector("[data-picker-starred]"))), 300)); })()`;
-/** From the picker, a Not connected row's Connect: the picker closes and Connect an AI opens on that provider. */
 const PICKER_CONNECT = `(async () => { if (!(await ${OPEN_PICKER})) return false; const row = document.querySelector('[data-picker-connect="openrouter"]');
   if (!row) return false; row.click(); return new Promise((done) => setTimeout(() => done(Boolean(document.querySelector("[data-connect-ai]"))), 600)); })()`;
-/** ...and that provider connecting: the store hears it ready, the dialog closes and the bot moves to its model. */
 const PICKER_CONNECTED = `(async () => { if (!(await ${PICKER_CONNECT})) return false;
   const { instances } = await (await fetch("/api/instances")).json();
   const next = instances.map((one) => one.instanceId === "openrouter" ? { ...one, snapshot: { ...one.snapshot, state: "available", authenticated: true, reason: undefined } } : one);
   window.__surfaceGallery.dispatch({ type: "instances", instances: next });
   return new Promise((done) => setTimeout(() => done(true), 800)); })()`;
-/** The chat window itself: empty, mid-typing, and with the app's error and note banners up. */
 const CHAT: Record<string, { open: string | null; run?: string }> = {
   empty: { open: `{ type: "select", id: window.__surfaceGallery.botId }` },
   typing: { open: `{ type: "select", id: window.__surfaceGallery.botId }`, run: TYPE("Can you sort out the payouts report and book the call for Monday?") },
@@ -68,7 +54,6 @@ const CHAT: Record<string, { open: string | null; run?: string }> = {
   notice: { open: `{ type: "notice", notice: { kind: "note", botName: null, text: "Pepper is set up. Say hi to get started." } }` },
 };
 
-// "min" is the desktop window's smallest size (apps/desktop/window-state.cjs MIN_BOUNDS)
 const ALL_VIEWPORTS = [
   { id: "desktop", width: 1280, height: 860, touch: false },
   { id: "min", width: 768, height: 520, touch: false },
@@ -81,7 +66,6 @@ const SKINS = (process.env.TAKO_SURFACES_SKINS ?? "grok").split(",");
 const ONLY = process.env.TAKO_SURFACES_ONLY?.split(",");
 const DIALOG_SCOPE = `[role=dialog], [role=alertdialog], [aria-modal=true]`;
 
-/** Points across the window outside an open modal must hit its scrim or the modal itself (elementFromPoint). */
 const COVER_CHECK = `(() => {
   const modal = [...document.querySelectorAll('[aria-modal="true"], [role="alertdialog"], dialog[open]')].filter((one) => one.getClientRects().length).at(-1);
   if (!modal) return [];
@@ -101,20 +85,17 @@ const COVER_CHECK = `(() => {
   return issues;
 })()`;
 
-/** Clicks the first visible match, the way a pointer does (pointerdown, mousedown, click), and reports whether it found one. */
 const CLICK = (selector: string, nth = 0) => `(() => { const all = [...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => one.getClientRects().length);
   const el = all[${nth}]; if (!el) return false; el.scrollIntoView({ block: "nearest" });
   for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) el.dispatchEvent(new (type.startsWith("pointer") ? PointerEvent : MouseEvent)(type, { bubbles: true, button: 0 }));
   el.click(); return true; })()`;
 const CONTEXT = (selector: string, nth = 0) => `(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => one.getClientRects().length)[${nth}];
   if (!el) return false; const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + 12, button: 2 })); return true; })()`;
-/** A run with the element it acts on, which the open state must show before it runs. */
 const click = (selector: string, nth = 0) => ({ run: CLICK(selector, nth), ready: selector });
 const context = (selector: string, nth = 0) => ({ run: CONTEXT(selector, nth), ready: selector });
 const typing = (text: string) => ({ run: TYPE(text), ready: "textarea[aria-label]" });
 const SELECT = `{ type: "select", id: window.__surfaceGallery.botId }`;
 const POPOVER = `[role=menu], [role=listbox], [role=dialog]:not([aria-modal=true]), .popover-surface, .menu-surface, [data-mention-menu], [data-slash-menu]`;
-/** The small surfaces: every popover, menu, picker, tooltip, toast, panel tab and inline state a person meets. */
 const SMALL: Record<string, { open: string | null; run?: string; ready?: string; hover?: string; query?: string; scope?: string }> = {
   "bot-actions": { open: SELECT, ...click("[data-bot-actions]", 1), scope: POPOVER },
   "bot-context": { open: SELECT, ...context("[data-sidebar-bot-row]", 1), scope: POPOVER },
@@ -147,14 +128,10 @@ const SURFACES: Surface[] = [
   ...Object.entries(SMALL).map(([id, small]) => ({ id: `small:${id}`, open: small.open, run: small.run, ready: small.ready ?? small.hover, hover: small.hover, query: small.query, scope: small.scope ?? "#root" })),
   ...["available", "downloading", "ready"].map((state) => ({ id: `card:app-update-${state}`, open: null, query: `card=app-update-${state}`, scope: "[data-sidebar-footer]" })),
   { id: "dialog:connect-ai-from-chat", open: `{ type: "select", id: window.__surfaceGallery.botId }`, query: "card=connect-ai", scope: "[data-connect-ai]" },
-  // the model picker, opened from the bot panel's Model row
   { id: "picker:model", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, run: OPEN_PICKER, ready: MODEL_TRIGGER, scope: "[data-model-picker-content]" },
   { id: "picker:model-starred", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, run: PICKER_STARRED, ready: MODEL_TRIGGER, hover: "[data-simple-provider] [data-model-row]", scope: "[data-model-picker-content]" },
-  // Connect from the picker: the handoff to Connect an AI, and the bot on the new provider's model once it connects
   { id: "picker:connect", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, run: PICKER_CONNECT, ready: MODEL_TRIGGER, scope: "[data-connect-ai]" },
   { id: "picker:connected", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, run: PICKER_CONNECTED, scope: "#root" },
-  // a bot's browser on this computer, in its Computer tab: browsing, open and idle, a tab the person holds, its close
-  // confirm, closed (the Start browser pill alone), and no browser at all
   { id: "panel:local-browser-working", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-working", scope: "[data-local-browser]" },
   { id: "panel:local-browser-open", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-open", scope: "[data-local-browser]" },
   { id: "panel:local-browser-confirm", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-open", run: CLICK("[data-local-browser-action=close]"), scope: "[data-local-browser]" },
@@ -165,7 +142,6 @@ const SURFACES: Surface[] = [
 (enabled ? it : it.skip)("draws every settings page, panel tab, dialog and first-run step without overlap or clipping", async () => {
   let fixture: VerificationServer | undefined;
   let preview: MountedPreview | undefined;
-  // a brand-new install for the first-run steps: nothing welcomed, no bot made
   let fresh: VerificationServer | undefined;
   let freshPreview: MountedPreview | undefined;
   const evidence = process.env.TAKO_GALLERY_DIR || join(process.env.TAKO_UI_EVIDENCE_DIR || join(REPO_ROOT, ".tako-scratch", "verify-evidence"), "chat-gallery");
@@ -184,7 +160,6 @@ const SURFACES: Surface[] = [
     const { bots } = await api("GET", "/api/bots");
     for (const bot of bots.filter((bot: { defaultBot?: unknown }) => bot.defaultBot)) await api("PATCH", `/api/bots/${bot.id}`, { welcomed: true });
     await runControlTako(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
-    // one colour every run, so screenshots compare (scripts/testing/visual-baseline.ts); a new bot's colour is picked at random
     for (const one of (await api("GET", "/api/bots")).bots) await api("PATCH", `/api/bots/${one.id}`, { color: one.name === "Pepper" ? "orange" : "silver" });
     preview = await mountPreview(fixture, { entry: "/scripts/testing/surface-gallery-preview.tsx", route: "/__surface-gallery.html", title: "Surfaces gallery", logLevel: "warn", hmr: false });
     if (SURFACES.some((surface) => surface.onboarding)) {
@@ -213,11 +188,9 @@ const SURFACES: Surface[] = [
 
     await runLanes(shots, lanes, async (lane, { shot, viewport, skin, surface }, index) => {
       const { request, evaluate } = lane;
-      // touch emulation sticks once on, and phones come last
       if (viewport.touch && !lane.touch) { await request("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }); lane.touch = true; }
       lane.current = shot;
       await request("Emulation.setDeviceMetricsOverride", { width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: viewport.touch });
-      // each surface from a clean start: an open panel or a settings page must not carry over to the next
       await evaluate(`try { localStorage.clear(); sessionStorage.clear(); } catch {} true`).catch(() => undefined);
       await request("Page.navigate", { url: surface.onboarding ? `${freshUrl}?onboarding=${surface.onboarding}&skin=${skin}` : `${previewUrl}?skin=${skin}${surface.query ? `&${surface.query}` : ""}` });
       await expect.poll(() => evaluate(`Boolean(window.__surfaceGallery?.ready)`).catch(() => false), { timeout: 120_000, message: `${shot} never loaded its bots` }).toBe(true);
@@ -225,7 +198,6 @@ const SURFACES: Surface[] = [
       if (surface.onboarding) opened = await expect.poll(() => evaluate(`document.querySelector("[data-welcome]")?.getAttribute("data-welcome")`), { timeout: 15_000 }).toBe(surface.onboarding).then(() => true, () => false);
       if (surface.open) {
         await evaluate(`window.__surfaceGallery.dispatch(${surface.open}); true`);
-        // a run or hover opens the scope itself: until then, wait only for what it acts on
         opened = await expect.poll(() => evaluate(`document.querySelectorAll(${JSON.stringify(surface.ready ?? surface.scope)}).length > 0`), { timeout: 15_000 }).toBe(true).then(() => true, () => false);
       }
       if (surface.run) {
@@ -244,17 +216,12 @@ const SURFACES: Surface[] = [
         }
       }
       await evaluate(`document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 700)))`);
-      // the starter question card lands after the transcript does; wait for it, so every capture shows the same chat
       if (surface.id.startsWith("chat:")) await expect.poll(() => evaluate(`Boolean(document.querySelector("[data-ask-card]"))`), { timeout: 10_000 }).toBe(true).catch(() => undefined);
-      // the chat states from its end, as a person sees them: a banner that lands late may leave the transcript where it was
       if (surface.id.startsWith("chat:")) await evaluate(`(() => { const s = document.querySelector(".glass-scroller"); if (s) s.scrollTop = s.scrollHeight; return new Promise((done) => setTimeout(done, 300)); })()`);
       const issues: LayoutIssue[] = opened ? await evaluate(`window.__galleryAudit({ touch: ${viewport.touch}, focus: ${viewport.id === "desktop"}, scopeSelector: ${JSON.stringify(surface.scope)} })`) : [];
-      // a modal's scrim covers the whole window: across the window outside the dialog (corners, the toolbar and the
-      // chat's header, the sidebar footer, the composer), the topmost thing is the scrim or the dialog, never the app
       if (opened) issues.push(...await evaluate(COVER_CHECK) as LayoutIssue[]);
       const { data } = await request("Page.captureScreenshot", { format: "png" });
       writeFileSync(join(evidence, `${shot}.png`), Buffer.from(data, "base64"));
-      // TAKO_SURFACES_ENDS=1: a long pane's end as well, scrolled in its own scroller, for a person reading the run
       if (process.env.TAKO_SURFACES_ENDS === "1" && opened) {
         const scrolled = await evaluate(`(() => { const scope = document.querySelector(${JSON.stringify(surface.scope)}); if (!scope) return false;
           const all = [scope, ...scope.querySelectorAll("*")].filter((one) => one.scrollHeight - one.clientHeight > 40 && /auto|scroll/.test(getComputedStyle(one).overflowY));

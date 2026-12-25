@@ -1,8 +1,3 @@
-// A person watching a bot's agent-browser page in a narrow panel, against the pinned agent-browser and its Chrome:
-// the page fills the panel at a desktop's width, a resize waits for the bot's running call, the bot's click lands on
-// the page as it is laid out, its screenshot of the tall page comes as JPEG, and the standard page returns once nobody
-// watches. Runs when agent-browser resolves (tools directory, TAKO_AGENT_BROWSER_PATH or PATH) or TAKO_UI_E2E=1 asks for
-// the download; otherwise skipped.
 import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync } from "node:fs";

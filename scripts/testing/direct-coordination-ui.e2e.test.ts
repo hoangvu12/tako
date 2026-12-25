@@ -64,7 +64,6 @@ const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBi
     writeFileSync(gateFile, "complete fixture work");
     await ui("wait-settle", "--timeout", "60");
     await expect.poll(snapshot, { timeout: 15_000 }).toContain("Engineer checked the fixture CSV export");
-    // One chat per bot: the asker's own question draws no line; the answer shows inline under "Engineer replied".
     const final = await snapshot();
     expect(final).not.toContain("Pepper Pepper Engineer Check the fixture CSV export");
     expect(final).toContain("replied");
@@ -75,7 +74,6 @@ const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBi
     expect(receipt.threadRef).toMatchObject({ botId: lead.id, threadId: lead.threadId });
     const screenshot = info.logPath + ".direct-coordination.png";
     await ui("screenshot", "--out", screenshot);
-    // In the teammate's one chat the question draws no line, and its answer reads "Responded to Pepper".
     await click("Engineer");
     await expect.poll(snapshot, { timeout: 15_000 }).toContain("Responded to");
     expect(await snapshot()).not.toContain("Check the fixture CSV export");

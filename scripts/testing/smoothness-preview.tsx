@@ -1,6 +1,3 @@
-// The chat as the app draws it, for scripts/testing/smoothness.e2e.test.ts: the real ChatView with a few lines and two
-// links over its composer, a simulated recognizer (no microphone is ever opened) and a
-// layout-shift log on window.__shifts. ?firstRun shows the voice first-run sheet on the first mic press.
 import { useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";
@@ -51,7 +48,6 @@ window.takoDesktop = {
   onSpeechLevel: (cb: (level: number) => void) => { levels.add(cb); return () => levels.delete(cb); },
 } as unknown as typeof window.takoDesktop;
 
-/** Every animation frame for `ms`: each selector's box and the styles that animate. */
 function track(spec: Record<string, string>, ms: number) {
   return new Promise((resolve) => {
     const rows: unknown[] = [];

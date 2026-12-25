@@ -141,7 +141,5 @@ describe("trust controls in the real renderer", () => {
     expect((await saved()).modelSelection).toEqual(bot.modelSelection);
     await ui("press", "--keys", "Escape");
 
-    // Department memory was edited from the team map, which 4c3c20c48 removed on purpose with departments; nothing in
-    // the app edits it now, so this run ends with the bot's own controls.
   }, 420_000);
 });

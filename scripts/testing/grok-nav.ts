@@ -1,6 +1,3 @@
-// How a person reaches the places the one grok layout keeps off the sidebar:
-// Automations, the Team map and the Inbox from Settings > Advanced features,
-// bot Templates from Connect apps. Every step goes by accessible name.
 import { expect } from "vite-plus/test";
 
 type Ui = (verb: string, ...args: string[]) => Promise<Record<string, any>>;
@@ -54,7 +51,6 @@ export async function refWithin(ui: Ui, container: string, name: string, role = 
   return `@${refs[0]}`;
 }
 
-/** A notice card (a GitHub star ask, a Cloud offer) sits over the sidebar's footer; a person closes it first. */
 export async function dismissNotices(ui: Ui): Promise<void> {
   for (let round = 0; round < 3; round++) {
     const label = (await ui("eval", "--js", "document.querySelector('aside[data-notice] button[aria-label]')?.getAttribute('aria-label') ?? null")).result as string | null;
@@ -143,15 +139,12 @@ export async function openPanelMenu(ui: Ui, botName: string): Promise<void> {
 
 /** Another of the bot's settings pages: back out of the one open, then that row. */
 export async function sheetPage(ui: Ui, page: string): Promise<void> {
-  // the page shown is the wipe's live layer; an outgoing copy may still sit under it for 200ms
   const live = "document.querySelector('[data-settings-sheet] .settings-wipe-layer:not([data-wipe-out])')";
   for (let step = 0; step < 4; step++) {
     if ((await ui("eval", "--js", `Boolean(${live}?.querySelector('[data-bot-page]'))`)).result !== true) break;
     await ui("eval", "--js", `${live}.querySelector('[data-settings-back]').click(); true`);
     await settled(ui);
   }
-  // a bot's pages open from the rows of its panel's Advanced tab; backing out of the first page closes the sheet, so the
-  // row is the sheet's own while it is open and the panel's once it has closed
   const row = `(${live}?.querySelector('[data-panel-page=${JSON.stringify(page)}]') ?? document.querySelector('[data-panel-page=${JSON.stringify(page)}]'))`;
   await expect.poll(async () => (await ui("eval", "--js", `Boolean(${row})`)).result, { timeout: 10_000 }).toBe(true);
   await ui("eval", "--js", `${row}.click(); true`);

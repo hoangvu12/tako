@@ -1,7 +1,3 @@
-// `control-tako ui`: drives the real renderer headlessly against the fake-engine
-// fixture through the agent-browser binary the harness pins. It touches
-// control-tako.ts's bindings only inside functions, so the import cycle is
-// harmless whichever loads first.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
@@ -159,9 +155,6 @@ export function installedChrome(toolsDir = UI_TOOLS_DIR, platform: NodeJS.Platfo
   return null;
 }
 
-/** TAKO_AGENT_BROWSER_PATH, then the tools directory, then PATH; otherwise the
- * pinned download, verified by size and SHA-256. Chrome follows the same rule
- * with AGENT_BROWSER_EXECUTABLE_PATH. Both land once under UI_TOOLS_DIR. */
 export async function ensureUiBrowser(
   parentEnv: NodeJS.ProcessEnv = process.env,
   log: (line: string) => void = () => {},
@@ -224,7 +217,6 @@ async function snapshot(handle: UiHandle, interactive: boolean): Promise<Record<
 
 const TARGET_WAIT_MS = 5_000;
 
-/** `--ref @eN` verbatim, or the one element whose accessible name is `--name`. */
 async function resolveTarget(handle: UiHandle, values: Record<string, unknown>, verb: string): Promise<{ target: string; name?: string }> {
   const ref = typeof values.ref === "string" ? values.ref.trim() : "";
   const name = typeof values.name === "string" ? values.name : "";
@@ -272,9 +264,6 @@ const summarizeBots = (bots: Array<Record<string, unknown>>) =>
   bots.map((bot) => ({ id: bot.id, name: bot.name, busy: bot.busy === true,
     waitingForTeammates: bot.waitingForTeammates === true, activity: bot.activity ?? null }));
 
-/** Settled means three things at once: the seeded bot's turn ended (the shared
- * wait tool decides how), no bot in the fixture is still busy, and the page
- * shows the newest message the server has and reports network idle. */
 async function waitSettle(handle: UiHandle, timeoutSeconds: number): Promise<Record<string, unknown>> {
   const deadline = Date.now() + timeoutSeconds * 1_000;
   const remaining = () => Math.max(1, Math.ceil((deadline - Date.now()) / 1_000));
@@ -292,8 +281,6 @@ async function waitSettle(handle: UiHandle, timeoutSeconds: number): Promise<Rec
     if (Date.now() >= deadline) return { ok: false, ...state() };
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  // The transcript rows carry data-mid; the newest text row proves the
-  // renderer caught up with the server before a snapshot reads it.
   const messages = Array.isArray(wait.messages) ? wait.messages as Array<{ id?: unknown; kind?: unknown }> : [];
   const newest = [...messages].reverse().find((message) => message.kind === "text" && typeof message.id === "string");
   const env = sessionEnv(handle);
@@ -312,7 +299,6 @@ async function waitSettle(handle: UiHandle, timeoutSeconds: number): Promise<Rec
   return { ok: true, status: "settled", bots, renderer, browser, wait };
 }
 
-/** The `ui` verbs other than launch. Every one takes the explicit handle. */
 export async function runControlTakoUi(args: string[]): Promise<unknown> {
   const [verb = "help", ...rest] = args;
   if (verb === "help" || verb === "--help" || verb === "-h") return HELP_UI;
@@ -415,9 +401,6 @@ function parkUntilSignalOrExit(child: ChildProcess, stopRequested: () => boolean
   });
 }
 
-/** `ui launch`: fixture, preview, seeded bot, browser session, handle file;
- * park until interrupted, then close the browser, the preview and the
- * fixture in that order. Only ever runs from the executable CLI. */
 export async function launchUi(
   args: string[],
   parentEnv: NodeJS.ProcessEnv = process.env,
@@ -462,8 +445,6 @@ export async function launchUi(
   }
   const note = (line: string) => io.stderr.write(`ui launch: ${line}\n`);
 
-  // A Ctrl-C at any point after this stops the launch at its next step and
-  // still runs the cleanup below for whatever already started.
   let stopRequested = false;
   const startup = new AbortController();
   const requestStop = () => { stopRequested = true; startup.abort(); };

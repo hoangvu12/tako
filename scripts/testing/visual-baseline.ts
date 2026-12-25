@@ -18,7 +18,6 @@ import { decodePng, encodePng } from "./png.ts";
 const REPO_ROOT = join(import.meta.dirname, "..", "..");
 const BASELINE = join(import.meta.dirname, "visual-baseline");
 
-/** The surfaces that carry the look: chat with its cards, the composer, settings, the bot panel, dialogs, first run (the cloud sheets run whole). */
 export const KEY_SURFACES = [
   "settings:general", "settings:appearance", "settings:engines", "settings:import", "settings:apps", "settings:usage",
   "panel:overview", "panel:routines", "panel:voice", "panel:model", "picker:model",

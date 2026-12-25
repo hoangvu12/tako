@@ -39,7 +39,6 @@ export const RECORDER = `(() => {
   return true;
 })()`;
 
-/** What in a trace a person would see as flicker; `settle` frames at the end may still be easing and are not checked for pins. */
 export function analyzeTrace(frames: readonly TraceFrame[]): TraceIssue[] {
   const issues: TraceIssue[] = [];
   const nodes = new Map<string, number>();
