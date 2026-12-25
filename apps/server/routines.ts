@@ -340,6 +340,11 @@ export class RoutineManager {
     return this.routines.map(routine => this.routineWithHealth(routine));
   }
 
+  routineById(id: string): Routine | undefined {
+    const routine = this.routines.find((candidate) => candidate.id === id);
+    return routine && cloneRoutine(routine);
+  }
+
   clearFrozenResultsThreads(): void {
     if (!this.frozenPending) return;
     for (const routine of this.routines) {

@@ -9857,7 +9857,7 @@ ROUTES.push(createUsageRoutes({
     const bot = store.botByThread(threadId);
     return bot ? { botId: bot.id, botName: bot.name, model: bot.modelSelection.model, driverKind: registry.get(bot.modelSelection.instanceId)?.driverKind ?? "" } : null;
   },
-}), createSpendRoutes({ spend, allowance: routineHost.allowance, bookedAs: (id) => { const linked = webhooks.forRoutine(id); return linked ? [linked.id] : []; }, botName: (id) => store.bot(id)?.name, mayChangeCaps: ownerOrAdmin, routine: (id) => routines?.listRoutines().find((one) => one.id === id) }));
+}), createSpendRoutes({ spend, allowance: routineHost.allowance, bookedAs: (id) => { const linked = webhooks.forRoutine(id); return linked ? [linked.id] : []; }, botName: (id) => store.bot(id)?.name, mayChangeCaps: ownerOrAdmin, routine: (id) => routines?.routineById(id) }));
 ROUTES.push(createThreadModelRoutes({
   bot: (id) => store.bot(id),
   busy: (botId, threadId) => threadBusy(botId, threadId),
