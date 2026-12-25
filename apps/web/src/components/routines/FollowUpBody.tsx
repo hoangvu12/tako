@@ -44,7 +44,7 @@ export function FollowUpBody({ bot, item, onOpenChat }: { bot: Bot; item: WaitFo
     <>
       <Surface data-routine-card="follow-up">
         <Row name="when" label={t("routines.inline.when")} error={error} stacks>
-          <span className="min-w-0 text-end">{followUpWhen(item)}</span>
+          <span className="min-w-0">{followUpWhen(item)}</span>
           <OffWhileOffline>
             <button type="button" data-follow-up-action="cancel" aria-label={t("botPanel.followUp.cancel", { name: item.name })} disabled={cancelling} onClick={cancel} className={pillCls}>{t("common.cancel")}</button>
           </OffWhileOffline>
