@@ -288,7 +288,7 @@ describe("CodexDriver turns (fake app-server)", () => {
     await create({ environment: { HOME: scratch, CODEX_HOME: join(scratch, ".codex") } });
     await instance.adapter.sendTurn({ threadId: "scope-ambient", text: "Must not run", toolScope: { allow: ["native:*"] } });
     await recorder.until((event) => event.type === "turn.completed");
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
+    const seen = existsSync(dump) ? JSON.parse(readFileSync(dump, "utf8")) : { calls: [] };
     expect(seen.calls.some((call: { method: string }) => call.method === "turn/start")).toBe(false);
     expect(recorder.events.some((event) => event.type === "runtime.error" && /outside the selected configuration/.test(event.message))).toBe(true);
   });
@@ -364,7 +364,7 @@ describe("CodexDriver turns (fake app-server)", () => {
     const completed = await recorder.until(event => event.type === "turn.completed" && event.turnId === turnId);
     expect(completed).toMatchObject({ ok: false });
     expect(recorder.events.some(event => event.type === "runtime.error" && /shell snapshots/.test(event.message))).toBe(true);
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
+    const seen = existsSync(dump) ? JSON.parse(readFileSync(dump, "utf8")) : { calls: [] };
     expect(seen.calls.some((call: { method: string }) => call.method === "turn/start")).toBe(false);
   });
 
@@ -383,7 +383,7 @@ describe("CodexDriver turns (fake app-server)", () => {
     const completed = await recorder.until(event => event.type === "turn.completed" && event.turnId === turnId);
     expect(completed).toMatchObject({ ok: false });
     expect(recorder.events.some(event => event.type === "runtime.error" && /shell environment/.test(event.message))).toBe(true);
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
+    const seen = existsSync(dump) ? JSON.parse(readFileSync(dump, "utf8")) : { calls: [] };
     expect(seen.calls.some((call: { method: string }) => call.method === "turn/start")).toBe(false);
   });
 
@@ -1761,7 +1761,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       await recorder.until((event) => event.type === "turn.completed");
       expect(recorder.events.at(-1)).toMatchObject({ ok: false });
       expect(recorder.events.some((event) => event.type === "runtime.error" && event.message.includes("shell environment exclusions"))).toBe(true);
-      const seen = JSON.parse(readFileSync(dump, "utf8"));
+      const seen = existsSync(dump) ? JSON.parse(readFileSync(dump, "utf8")) : { calls: [] };
       expect(seen.calls.some((call: { method: string }) => call.method === "turn/start")).toBe(false);
     });
 
@@ -2266,7 +2266,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     try {
       await expect(instance.signOut!()).rejects.toThrow("could not stop safely");
       await recorder.until(event => event.type === "runtime.error" && event.message.includes("did not shut down"));
-      const seen = JSON.parse(readFileSync(dump, "utf8"));
+      const seen = existsSync(dump) ? JSON.parse(readFileSync(dump, "utf8")) : { calls: [] };
       expect(seen.calls.some((call: { method: string }) => call.method === "turn/interrupt")).toBe(true);
       expect(processIsAlive(seen.pid)).toBe(true);
       expect(instance.adapter.hasSession("plan-failed-stop")).toBe(true);

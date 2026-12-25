@@ -1,10 +1,14 @@
-import { MOVE_BOT_PARTS, list, record, sentence } from "./cloud-send-parts.mjs";
+import { AUTOMATION_KINDS, MOVE_BOT_PARTS } from "./cloud-send-parts.mjs";
 
+const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const list = (value) => (Array.isArray(value) ? value : []);
+const sentence = (value) => (typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ").slice(0, 300) : null);
 const SHA = /^[a-f0-9]{64}$/u;
 const SPACE_MARGIN = 256 * 1024 ** 2;
 const FILE_PATH = /^(?:workspaces\/[\w-]{1,128}|task-workspaces\/[\w-]{1,128}\/[\w-]{1,200})\/[^\0]{1,3800}$/u;
 const FILE_PART_BYTES = 8 * 1024 * 1024;
 const SETTINGS_BATCH = 500;
+const AUTOMATIONS = new Set(AUTOMATION_KINDS);
 const ATTACHMENT_NAMES = 2000;
 
 export function mergeRoutines(rows) {
@@ -49,6 +53,16 @@ export function planFiles(here, there, sent) {
 const parseFiles = (value) => list(value?.files).filter((file) => record(file) && typeof file.path === "string" && FILE_PATH.test(file.path)
   && Number.isSafeInteger(file.size) && file.size >= 0 && typeof file.sha256 === "string" && SHA.test(file.sha256));
 
+/**
+ * @param {{
+ *   localJson(route: string): Promise<any>,
+ *   localBytes(route: string): Promise<Uint8Array | null>,
+ *   entry(origin: string): { files: Record<string, string>, on: Record<string, boolean> },
+ *   persist(): void,
+ *   refusal(answer: { status: number, body: any }, fallback: string): string,
+ *   scoped(route: string): string,
+ * }} deps `scoped`: a route as a move of one bot asks it of either side.
+ */
 export function createMoveKinds({ localJson, localBytes, entry, persist, refusal, scoped }) {
   const failed = (ctx, key, kind, label, error, final = false) => ctx.result.failed.push({ key, kind, label, error: sentence(error) ?? "It did not move.", ...(final ? { final: true } : {}) });
 
@@ -64,34 +78,45 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, refusal
 
   async function sendKind(ctx, row) {
     const held = await localJson(`/api/cloud-send/kind?key=${encodeURIComponent(row.key)}`);
-    if (!record(held) || !("record" in held)) throw new Error("It could not be read on this computer.");
+    if (!record(held) || !("record" in held)) throw Object.assign(new Error("It could not be read on this computer."), { code: "local" });
     const sent = row.kind === "routine" ? await routineDefinition(ctx, row, held) : held.record;
     const answer = await ctx.session.call("PUT", "/api/cloud-send/kind", { v: 1, key: row.key, dataDir: held.dataDir, record: sent, ...(Array.isArray(held.runs) ? { runs: held.runs } : {}) });
     if (!answer.ok) throw Object.assign(new Error(refusal(answer, "The other computer could not take it.")), answer.status === 400 || answer.status === 403 || answer.body?.final === true ? { final: true } : {});
+    if (AUTOMATIONS.has(row.kind) && record(held.record)) {
+      entry(ctx.origin).on[row.key] = row.kind === "call" ? held.record.nextRunAt !== null && held.record.nextRunAt !== undefined : held.record.enabled === true;
+      persist();
+    }
   }
 
+  /** A bot's fields only a move carries, for these parts: one absent here is cleared there. */
   async function sendBotFields(ctx, botId, parts) {
-    const names = parts.flatMap((part) => MOVE_BOT_PARTS[part]);
+    const names = parts.flatMap((part) => MOVE_BOT_PARTS[part] ?? []);
+    if (!names.length) return {};
     const held = await localJson(`/api/cloud-send/kind?key=${encodeURIComponent(`bot:${botId}`)}`);
     const fields = Object.fromEntries(names.map((name) => [name, record(held?.record) && held.record[name] !== undefined ? held.record[name] : null]));
-    await ctx.session.call("PUT", "/api/cloud-send/kind", { v: 1, key: `bot:${botId}`, dataDir: held?.dataDir ?? "-", record: fields });
+    const answer = await ctx.session.call("PUT", "/api/cloud-send/kind", { v: 1, key: `bot:${botId}`, dataDir: held?.dataDir ?? "-", record: fields });
+    return answer.ok ? {} : Object.fromEntries(parts.filter((part) => MOVE_BOT_PARTS[part]).map((part) => [part, refusal(answer, "The other computer refused this setting.")]));
   }
 
   async function moveMemory(ctx, bots) {
+    let merged = 0;
     for (const bot of bots) {
       try {
         const held = await localJson(`/api/cloud-send/memory?bot=${bot.id}`);
         const answer = await ctx.session.call("POST", "/api/cloud-send/memory", { v: 1, bot: bot.id, files: list(held?.files), journal: list(held?.journal), library: list(held?.library) });
         if (!answer.ok) throw new Error(refusal(answer, "The other computer could not keep this bot's memory."));
+        merged += (answer.body?.files ?? 0) + (answer.body?.journal ?? 0) + (answer.body?.library ?? 0);
         if (list(answer.body?.failed).length) failed(ctx, `memory:${bot.id}`, "memory", bot.name, "The other computer could not keep some of this bot's memory notes: they are too long.", true);
       } catch (error) { failed(ctx, `memory:${bot.id}`, "memory", bot.name, error?.message); }
     }
     try {
       const shared = await localJson("/api/cloud-send/memory");
-      const answer = await ctx.session.call("POST", "/api/cloud-send/memory", { v: 1, about: shared?.about ?? { learned: [], removed: [] }, profile: list(shared?.profile) });
-      if (!answer.ok) throw new Error(refusal(answer, "The other computer could not keep what your bots learned."));
-      if (list(answer.body?.failed).length) failed(ctx, "memory:shared", "memory", "About me", "The other computer has no room for some of what your bots learned about you.", true);
-    } catch (error) { failed(ctx, "memory:shared", "memory", "About me", error?.message); }
+      const answer = await ctx.session.call("POST", "/api/cloud-send/memory", { v: 1, about: shared?.about ?? { learned: [], removed: [] }, profile: list(shared?.profile), teams: list(shared?.teams) });
+      if (!answer.ok) throw new Error(refusal(answer, "The other computer could not keep what your bots learned and your teams' notes."));
+      merged += (answer.body?.about ?? 0) + (answer.body?.teams ?? 0);
+      if (list(answer.body?.failed).length) failed(ctx, "memory:shared", "memory", "About me and teams", "The other computer has no room for some of what your bots learned about you.", true);
+    } catch (error) { failed(ctx, "memory:shared", "memory", "About me and teams", error?.message); }
+    ctx.result.memory = merged;
   }
 
   async function moveSettings(ctx) {
@@ -101,10 +126,13 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, refusal
     const there = new Map(list(answer.body?.conversations).filter(record).map((head) => [head.threadId, record(head.settings) ? head.settings : {}]));
     const lacking = here.filter((head) => record(head) && record(head.settings) && there.has(head.threadId)
       && Object.keys(head.settings).some((key) => there.get(head.threadId)[key] === undefined)).map((head) => ({ threadId: head.threadId, settings: head.settings }));
+    let changed = 0;
     for (let i = 0; i < lacking.length; i += SETTINGS_BATCH) {
       const sent = await ctx.session.call("POST", "/api/cloud-send/chats/settings", { v: 1, conversations: lacking.slice(i, i + SETTINGS_BATCH) });
       if (!sent.ok) throw new Error(refusal(sent, "The other computer could not set its conversations as they were."));
+      changed += Number.isSafeInteger(sent.body?.changed) ? sent.body.changed : 0;
     }
+    return changed;
   }
 
   async function missingAttachmentBytes(session) {
@@ -127,7 +155,7 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, refusal
       if (!bytes || bytes.length !== length) throw new Error("This file could not be read on this computer.");
       const query = new URLSearchParams({ path: to, size: String(file.size), sha256: file.sha256, offset: String(offset), mode, ...(expect ? { expect } : {}) });
       const answer = await ctx.session.upload(`/api/cloud-send/files?${query}`, bytes, "application/octet-stream");
-      if (answer.status === 201) return to;
+      if (answer.status === 201) return { to, kept };
       if (answer.ok && Number.isSafeInteger(answer.body?.received)) { offset = answer.body.received; continue; }
       if (answer.status === 409 && answer.body?.conflict === true && !kept) { to = keptBoth(file.path); mode = "new"; expect = undefined; kept = true; continue; }
       if (answer.status === 409 && Number.isSafeInteger(answer.body?.received)) { offset = Math.min(answer.body.received, file.size); continue; }
@@ -145,6 +173,7 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, refusal
     const there = new Map(parseFiles(listed.body).map((file) => [file.path, file]));
     const kept = entry(ctx.origin);
     const plan = planFiles(here, there, kept.files);
+    ctx.result.files = { sent: 0, kept: 0 };
     const bytes = plan.reduce((sum, file) => sum + file.size, 0) + await missingAttachmentBytes(ctx.session);
     const freeBytes = listed.body?.space?.freeBytes;
     if (bytes && freeBytes < bytes + SPACE_MARGIN) {
@@ -152,7 +181,10 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, refusal
     }
     for (const file of plan) {
       try {
-        kept.files[await sendFile(ctx, file)] = file.sha256;
+        const stored = await sendFile(ctx, file);
+        kept.files[stored.to] = file.sha256;
+        ctx.result.files.sent++;
+        if (stored.kept) ctx.result.files.kept++;
         persist();
       } catch (error) { failed(ctx, `file:${file.path}`, "files", file.path.split("/").pop(), error?.message); }
     }

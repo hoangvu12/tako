@@ -1,3 +1,4 @@
+/** A bot, compared and sent part by part: each part is the fields PATCH /api/bots/:id takes for it. */
 export const BOT_PARTS = Object.freeze({
   name: ["name"],
   title: ["title"],
@@ -22,10 +23,13 @@ export const MOVE_BOT_PARTS = Object.freeze({
   playbooks: ["playbooks"],
   package: ["installedPackage"],
 });
+/** Each server stores a picture under its own name, so the picture is compared by its bytes. */
 export const PICTURE_PART = "picture";
+/** What only a move carries, each by its own id: automations go last, after the chats, and arrive switched off. */
 export const AUTOMATION_KINDS = Object.freeze(["routine", "call", "webhook", "app-event"]);
 export const MOVE_KINDS = Object.freeze([...AUTOMATION_KINDS, "tracked-tasks"]);
 export const KINDS = Object.freeze(["bot", ...MOVE_KINDS]);
+/** A part a server has no value for. */
 export const EMPTY = "-";
 
 export const itemKey = Object.freeze({
@@ -34,12 +38,11 @@ export const itemKey = Object.freeze({
 });
 
 export const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-export const list = (value) => (Array.isArray(value) ? value : []);
-export const sentence = (value) => (typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ").slice(0, 300) : null);
 const KEY = /^(?:bot|routine|call|webhook|app-event|tracked-tasks):[\w-]{1,128}$/u;
 const PART = /^[a-z]{1,20}$/u;
 const HASH = /^[\w:.-]{1,80}$/u;
 
+/** A server's answer, kept only in the shape main and the page rely on; anything else is dropped, never guessed. */
 export function parseSendSummary(value) {
   if (!record(value) || value.v !== 1 || !Array.isArray(value.items)) return null;
   const items = [];
@@ -48,12 +51,13 @@ export function parseSendSummary(value) {
     const parts = Object.fromEntries(Object.entries(item.parts).filter(([part, hash]) => PART.test(part) && typeof hash === "string" && HASH.test(hash)));
     items.push({
       key: item.key, kind: item.kind, label: typeof item.label === "string" ? item.label.slice(0, 200) : "",
+      ...(typeof item.detail === "string" && item.detail ? { detail: item.detail.slice(0, 200) } : {}),
       ...(typeof item.id === "string" && item.id.length <= 300 ? { id: item.id } : {}),
       ...(typeof item.bot === "string" && /^[\w-]{1,128}$/u.test(item.bot) ? { bot: item.bot } : {}),
       parts,
     });
   }
-  return { items };
+  return { v: 1, appVersion: typeof value.appVersion === "string" ? value.appVersion.slice(0, 40) : null, items, ...(value.chats === 1 ? { chats: true } : {}) };
 }
 
 export function planSend({ local, cloud, sent = {}, off = {}, force = [] }) {
@@ -65,12 +69,12 @@ export function planSend({ local, cloud, sent = {}, off = {}, force = [] }) {
   const ordered = [...(local?.items ?? [])].sort((a, b) => (a.kind === "bot" ? 0 : 1) - (b.kind === "bot" ? 0 : 1));
   for (const item of ordered) {
     here.add(item.key);
-    const base = { key: item.key, kind: item.kind, label: item.label, ...(item.id ? { id: item.id } : {}),
+    const base = { key: item.key, kind: item.kind, label: item.label, ...(item.detail ? { detail: item.detail } : {}), ...(item.id ? { id: item.id } : {}),
       ...(item.bot ? { bot: item.bot } : {}) };
     const parent = item.bot ? botRow.get(itemKey.bot(item.bot)) : null;
     const settled = (row) => { rows.push(row); if (item.kind === "bot") botRow.set(item.key, row); };
-    if (off[item.key] || parent?.state === "removed") {
-      settled({ ...base, state: "removed" });
+    if (off[item.key] || (parent && (parent.state === "off" || parent.state === "removed"))) {
+      settled({ ...base, state: off[item.key] === "removed" || parent?.state === "removed" ? "removed" : "off" });
       continue;
     }
     const theirs = there.get(item.key), last = record(sent[item.key]) ? sent[item.key] : null;

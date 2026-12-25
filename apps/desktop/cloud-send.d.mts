@@ -19,6 +19,15 @@ export interface CloudSendSession {
   close(): Promise<void>;
 }
 
+export class CloudSendError extends Error {
+  code: string;
+  constructor(code: string, message: string, options?: { cause?: unknown });
+}
+export function unanswered(error: unknown): boolean;
+
+export function botPatch(bot: Record<string, unknown>, parts: string[], cloudBots: ReadonlySet<string>): Record<string, unknown>;
+export function parseSendState(value: unknown): { v: 1; clouds: Record<string, any> };
+
 export interface CloudMoveCheck {
   ok: boolean;
   gaps: {
@@ -44,6 +53,7 @@ export function createCloudSend(deps: {
     open(): Promise<CloudSendSession>;
   };
   store: { read(): unknown; write(value: unknown): void };
+  now?(): number;
   bot: string;
 }): {
   send(): Promise<CloudSendOutcome>;
