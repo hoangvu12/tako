@@ -4,11 +4,11 @@ import { cn } from "@/lib/cn";
 
 const PHOTO = { alt: "", decoding: "async", referrerPolicy: "no-referrer", draggable: false } as const;
 
-const GROUND = { whole: "bg-[#f2f2f2]", padded: "bg-white p-2", cover: "bg-ink/[0.08]" };
+const FITS = { whole: "object-contain", padded: "object-contain", cover: "object-cover" };
 
 export function Photo({ src, fit, missing: Missing = ImageIcon, style, className, photoClassName }: {
   src?: string;
-  fit: keyof typeof GROUND;
+  fit: keyof typeof FITS;
   missing?: GlyphIcon;
   style?: CSSProperties;
   className?: string;
@@ -17,10 +17,10 @@ export function Photo({ src, fit, missing: Missing = ImageIcon, style, className
   const [failed, setFailed] = useState<string>();
   const shown = src !== undefined && failed !== src;
   return (
-    <span style={style} className={cn("relative flex shrink-0 items-center justify-center overflow-hidden", shown ? GROUND[fit] : GROUND.cover, className)}>
+    <span style={style} className={cn("relative flex shrink-0 items-center justify-center overflow-hidden", shown && fit === "padded" ? "bg-white p-2" : "bg-ink/[0.08]", className)}>
       {shown && fit === "whole" && <img {...PHOTO} src={src} aria-hidden="true" className="absolute inset-0 size-full scale-[1.15] object-cover blur-[16px]" />}
       {shown
-        ? <img {...PHOTO} src={src} onError={() => setFailed(src)} className={cn("relative size-full", fit === "cover" ? "object-cover" : "object-contain", photoClassName)} />
+        ? <img {...PHOTO} src={src} onError={() => setFailed(src)} className={cn("relative size-full", FITS[fit], photoClassName)} />
         : <Missing size={18} aria-hidden="true" className="text-ink-tertiary" />}
     </span>
   );
