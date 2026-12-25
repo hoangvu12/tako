@@ -7,6 +7,7 @@ import type { MenuGroup, MenuModelRow, NotConnectedRow, SimpleMenu } from "@/lib
 import { modelBlurb } from "@/lib/model-friendly";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { reducedMotion } from "@/lib/onboarding";
 import { BotAvatar } from "./Avatar";
 import { InstanceProviderMark } from "./ProviderIcons";
 import { MENU_GUTTER, MENU_ICON, MENU_LABEL, MENU_LINE, MENU_NOTE, MENU_ROW, MENU_SEPARATOR, MENU_STROKE, MENU_TRAILING, SIMPLE_MENU_META, SIMPLE_MENU_ROW } from "./menu-recipe";
@@ -66,7 +67,6 @@ function RowLines({ label, children }: { label: ReactNode; children?: ReactNode 
 function MenuModel({ instance, row, provider, waiting, onPick, onToggleStar, reorderable }: { waiting: boolean; instance: InstanceInfo; row: MenuModelRow; provider?: string; onPick: SimpleMenuActions["onPick"]; onToggleStar?: SimpleMenuActions["onToggleStar"]; reorderable?: boolean }) {
   const { option } = row;
   const reason = row.blocked ? t("model.orgBlocked") : undefined;
-  const name = row.label;
   return (
     <div data-model-row className="group/star relative">
       <button
@@ -97,7 +97,7 @@ function MenuModel({ instance, row, provider, waiting, onPick, onToggleStar, reo
           data-star-toggle
           tabIndex={-1}
           aria-pressed={row.starred}
-          aria-label={t(row.starred ? "model.picker.unstar" : "model.picker.star", { name })}
+          aria-label={t(row.starred ? "model.picker.unstar" : "model.picker.star", { name: row.label })}
           onClick={() => onToggleStar(row.star)}
           className={cn("absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-ink-tertiary transition-colors hover:bg-ink/[0.08] hover:text-ink focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none touch:size-8",
             row.starred ? "text-accent hover:text-accent" : "opacity-0 group-hover/star:opacity-100 group-focus-within/star:opacity-100 touch:opacity-100")}
@@ -261,7 +261,7 @@ function Scope({ scope, labelId }: { scope: NonNullable<SimpleModelMenuProps["sc
 
 export function SimpleModelMenu(props: SimpleModelMenuProps) {
   const { menu, query, idPrefix } = props;
-  const still = Boolean(query) || reducedMotionNow();
+  const still = Boolean(query) || reducedMotion();
   const current = menu.current;
   const top = Boolean(current || menu.follow);
   const onRow = current && props.thinking && !("variants" in props.thinking) ? props.thinking : null;
@@ -454,13 +454,6 @@ function Unfold({ still, children }: { still: boolean; children: ReactNode }) {
       {children}
     </MotionDiv>
   );
-}
-
-/** the app's reduced-motion switch or the system's, read without a hook (the menu body is also drawn as a plain call) */
-function reducedMotionNow(): boolean {
-  if (typeof document === "undefined" || typeof window === "undefined") return false;
-  if (document.documentElement.dataset.reducedMotion === "true") return true;
-  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 const REORDER_KEYS = "Alt+ArrowUp Alt+ArrowDown";

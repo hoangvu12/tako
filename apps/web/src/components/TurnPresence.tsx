@@ -1,9 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronDown, ChevronRight } from "../icons";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronRight } from "../icons";
 import { cn } from "@/lib/cn";
-import { LINE_SPECS, WORKING_LINE, type WorkingLinePick } from "@/lib/working-line";
+import { LINE_SPECS, WORKING_LINE } from "@/lib/working-line";
 import { usePrefersReducedMotion } from "@/components/mascot-clock";
-import { phraseAt, phraseHoldMs, rotationHoldMs } from "@/lib/live-activity";
+import { phraseAt, rotationHoldMs } from "@/lib/live-activity";
 import { keepPress } from "@/lib/keep-press";
 import { quietText } from "@/lib/now-steps";
 import { t } from "@/lib/i18n";
@@ -11,51 +11,7 @@ import { plainWord, startsAnywhere, TYPING_PHASE, workingWord } from "@/lib/frie
 import { wordGroup } from "@/lib/working-mood";
 import type { StepQuiet } from "../../../../packages/shared/turn-progress";
 
-const FADE_MS = 320;
 export const STATUS_EXIT_MS = LINE_SPECS[WORKING_LINE].exitMs;
-
-export function useRotatingPhrase(
-  phrases: readonly string[],
-  phase: string,
-  seed: string,
-  active: boolean,
-): { current: string; previous: string | null } {
-  const phaseSeed = `${seed}|${phase}`;
-  const [clock, setClock] = useState({ phaseSeed, step: 0 });
-  if (clock.phaseSeed !== phaseSeed) setClock({ phaseSeed, step: 0 });
-  const step = clock.phaseSeed === phaseSeed ? clock.step : 0;
-  const [previous, setPrevious] = useState<string | null>(null);
-  const current = phraseAt(phrases, phaseSeed, step);
-  const shown = useRef(current);
-
-  useEffect(() => {
-    if (!active || phrases.length < 2) return;
-    const timer = setTimeout(() => setClock({ phaseSeed, step: step + 1 }), phraseHoldMs(phaseSeed, step));
-    return () => clearTimeout(timer);
-  }, [active, phrases.length, phaseSeed, step]);
-
-  useEffect(() => {
-    if (shown.current === current) return;
-    setPrevious(shown.current);
-    shown.current = current;
-    const timer = setTimeout(() => setPrevious(null), FADE_MS);
-    return () => clearTimeout(timer);
-  }, [current]);
-
-  return { current, previous };
-}
-
-const SHEEN_PERIOD_MS = 2000;
-
-function ShimmerPhrase({ text, className }: { text: string; className?: string }) {
-  const [delay] = useState(() => `-${Date.now() % SHEEN_PERIOD_MS}ms`);
-  return (
-    <span className={cn("thinking-shimmer [grid-area:1/1]", className)} style={{ "--sheen-period": `${SHEEN_PERIOD_MS}ms`, "--sheen-delay": delay } as CSSProperties}>
-      {text}
-      <span aria-hidden="true" className="thinking-sheen"><span data-text={text} /></span>
-    </span>
-  );
-}
 
 export const WORD_SWAP = { duration: 880, easing: "cubic-bezier(0.22, 1, 0.36, 1)", blurPx: 4 } as const;
 export const WORD_DWELL_MS = 5000;
@@ -201,21 +157,16 @@ export function TurnPresence({
   fun,
   phase,
   seed = "",
-  answering = false,
   since = null,
   size,
-  simple = false,
   detail,
   hover,
   quiet,
-  card,
-  cardLabel,
   wordsAtOnce,
-  line = WORKING_LINE,
   className,
   opens,
 }: {
-  avatar?: ReactNode | ((shownPhase: string | null) => ReactNode);
+  avatar?: ReactNode;
   wordsAtOnce?: boolean;
   visible: boolean;
   label?: string;
@@ -223,143 +174,63 @@ export function TurnPresence({
   fun?: readonly string[];
   phase?: string;
   seed?: string;
-  answering?: boolean;
   since?: number | null;
   size?: string;
-  simple?: boolean;
+  simple?: true;
   detail?: string;
   hover?: string;
   quiet?: StepQuiet;
-  card?: ReactNode;
-  cardLabel?: string;
-  line?: WorkingLinePick;
+  card?: undefined;
   className?: string;
   opens?: { label: string; open: () => void };
 }) {
   const [mounted, setMounted] = useState(visible);
-  const [presencePhase, setPhase] = useState<"think" | "answer" | "out">(answering ? "answer" : "think");
-  const [open, setOpen] = useState(false);
-  const wasAnswering = useRef(answering);
-  const root = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const cardId = useId();
+  const [leaving, setLeaving] = useState(false);
   const statusId = useId();
 
   useEffect(() => {
     if (visible) {
       setMounted(true);
-      setPhase(answering ? "answer" : "think");
-      wasAnswering.current = answering;
+      setLeaving(false);
       return;
     }
     if (!mounted) return;
-    const handoff = wasAnswering.current;
-    wasAnswering.current = false;
-    if (handoff) {
-      setMounted(false);
-      return;
-    }
-    setPhase("out");
-    const timer = setTimeout(() => setMounted(false), simple ? LINE_SPECS[line].exitMs : 280);
+    setLeaving(true);
+    const timer = setTimeout(() => setMounted(false), STATUS_EXIT_MS);
     return () => clearTimeout(timer);
-  }, [visible, answering, mounted, simple, line]);
+  }, [visible, mounted]);
 
-  const showWorking = presencePhase === "think";
-  const simpleStatus = simple && (showWorking || presencePhase === "out");
-  const expandable = Boolean(card) && showWorking;
-  useEffect(() => {
-    if (!expandable) setOpen(false);
-  }, [expandable]);
-  useEffect(() => {
-    if (!open) return;
-    const fold = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      const inside = Boolean(root.current?.contains(document.activeElement));
-      if (!inside && document.activeElement && document.activeElement !== document.body) return;
-      event.preventDefault();
-      setOpen(false);
-      if (inside) toggle.current?.focus();
-    };
-    document.addEventListener("keydown", fold);
-    return () => document.removeEventListener("keydown", fold);
-  }, [open]);
   const lead = label ?? t("chat.activity.working");
   const now = phrases && phrases.length > 0 ? phrases : null;
-  const { current, previous } = useRotatingPhrase(now ?? NOTHING, phase ?? now?.[0] ?? "", seed, !simple && mounted && showWorking && now !== null);
   const marked = avatar !== undefined;
   const wordless = !label && !now;
   const atOnce = wordsAtOnce ?? !marked;
-  const step = useStatusLabel(label ? [label] : now ?? (atOnce ? [plainWord("thinking")] : null), label ? `label:${label}` : wordless && atOnce ? "label:thinking" : phase ?? now?.[0] ?? "", seed, since, mounted && simpleStatus, label ? NOTHING : fun, atOnce);
+  const step = useStatusLabel(label ? [label] : now ?? (atOnce ? [plainWord("thinking")] : null), label ? `label:${label}` : wordless && atOnce ? "label:thinking" : phase ?? now?.[0] ?? "", seed, since, mounted, label ? NOTHING : fun, atOnce);
   if (!mounted) return null;
-  const mark = typeof avatar === "function" ? avatar(step?.phase ?? null) : avatar;
-  const status = simpleStatus ? (
+  const status = (
     <span id={statusId} className="turn-label-slot flex h-[22px] min-w-0 items-center gap-x-1.5 text-[13.5px] leading-[21px]" data-turn-status>
       {step && <StepPhrase step={step} hover={hover} />}
-      {step && LINE_SPECS[line].ellipsis && <span aria-hidden="true" className="working-ellipsis"><span>.</span><span>.</span><span>.</span></span>}
       {step && quiet && <QuietPart quiet={quiet} />}
     </span>
-  ) : showWorking ? (
-    <span id={statusId} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1 leading-none" data-turn-status>
-      {now ? <span className="text-[13px] text-ink-secondary">{lead}</span> : <ShimmerPhrase text={lead} className="text-[13px]" />}
-      {now && (
-        <>
-          <Dot />
-          <span className="turn-phrase relative grid min-w-0 max-w-full text-[13px]" title={hover} data-turn-now>
-            <ShimmerPhrase
-              key={`in:${current}`}
-              text={current}
-              className={cn("truncate", previous !== null && "turn-phrase-in")}
-            />
-          </span>
-          {size && (
-            <>
-              <Dot />
-              <span className="text-[12px] tabular-nums text-ink-tertiary" data-turn-size>{size}</span>
-            </>
-          )}
-          {quiet && <QuietPart quiet={quiet} />}
-        </>
-      )}
-    </span>
-  ) : null;
+  );
   return (
-    <div ref={root} className={cn("turn-presence flex min-w-0 max-w-full flex-col items-start", className)}>
+    <div className={cn("turn-presence flex min-w-0 max-w-full flex-col items-start", className)}>
       <div
-        data-working-line={line === "shipped" ? undefined : line}
-        title={simple && showWorking ? [lead, detail ?? (now ? current : null), size].filter(Boolean).join(" · ") : undefined}
+        data-working-line={WORKING_LINE}
+        title={!leaving ? [lead, detail ?? now?.[0], size].filter(Boolean).join(" · ") : undefined}
         className={cn(
-          simple ? cn("flex h-9 min-w-0 max-w-full items-center gap-[8.5px]", marked ? "ps-2" : "ps-3") : "flex min-w-0 max-w-full items-center gap-2",
-          presencePhase === "think" && (simple ? "turn-status-in" : "turn-mascot-in"),
-          presencePhase === "out" && (simple ? "turn-status-out" : "turn-mascot-out"),
+          "flex h-9 min-w-0 max-w-full items-center gap-[8.5px]", marked ? "ps-2" : "ps-3",
+          leaving ? "turn-status-out" : "turn-status-in",
         )}
       >
-        {marked && (simple ? <span className="turn-status-mark inline-flex shrink-0">{mark}</span> : mark)}
-        {expandable && (!simple || step) ? (
-          <button
-            ref={toggle}
-            type="button"
-            aria-expanded={open}
-            aria-controls={cardId}
-            aria-label={cardLabel}
-            aria-describedby={statusId}
-            onClick={() => setOpen((shown) => !shown)}
-            className="turn-now-toggle"
-          >
-            {status}
-            <ChevronDown aria-hidden="true" size={12} strokeWidth={2} className={cn("turn-now-chevron", open && "rotate-180")} />
-          </button>
-        ) : opens && simpleStatus && step ? (
+        {marked && <span className="turn-status-mark inline-flex shrink-0">{avatar}</span>}
+        {opens && step ? (
           <button type="button" data-turn-opens="" aria-label={opens.label} aria-describedby={statusId} title={opens.label} onPointerDown={keepPress} onClick={opens.open} className="turn-now-toggle">
             {status}
             <ChevronRight aria-hidden="true" size={12} strokeWidth={2} className="turn-now-chevron" />
           </button>
         ) : status}
       </div>
-      {expandable && (!simple || step) && open && (
-        <div id={cardId} role="region" aria-label={cardLabel} className="turn-now-card">
-          {card}
-        </div>
-      )}
     </div>
   );
 }

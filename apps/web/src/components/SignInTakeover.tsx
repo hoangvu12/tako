@@ -57,7 +57,7 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
     dispatch({ type: "computerControl", botId, held: snap?.held === true, helpReason: snap?.helpReason ?? null, help: parseComputerHelp(snap?.help) });
     return { held: snap?.held === true, owned: snap?.owned === true };
   }, [botId, dispatch]);
-  const takeover = useComputerTakeover({ botId, session: `${target ?? ""}:${threadId}`, held, request, viewerClose: null });
+  const takeover = useComputerTakeover({ botId, session: `${target ?? ""}:${threadId}`, held, request });
 
   const take = useCallback(async () => {
     wanted.current = false;
@@ -128,7 +128,7 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
     setError(friendlyError(new Error(t("computer.err.openDesktop"))));
   };
   const viewerFailed = viewerCode.kind === "failed" && shown && Boolean(target);
-  useEffect(() => { if (viewerFailed) unreachable(); }, [viewerFailed]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (viewerFailed) unreachable(); }, [viewerFailed]);
   const bot = state.bots?.find((one) => one.id === botId);
   const media: ReactNode = shown && target ? (
     <div data-sign-in-live="" data-in-control={takeover.here ? "true" : undefined} className="relative aspect-[16/10] w-full overflow-hidden bg-[#000]">

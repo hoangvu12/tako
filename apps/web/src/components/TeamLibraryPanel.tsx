@@ -20,8 +20,6 @@ import { glassPopupTopInset } from "@/lib/glass-popup";
 import { markConnectAppsReturn, takeTemplatesHandoff } from "./SidebarTemplates";
 import { openConnectApps } from "./connect-apps/open";
 
-export { TeamImportDetails };
-
 export interface TeamImportResult {
   name: string;
   members: number;
@@ -42,7 +40,8 @@ function linkError(cause: unknown): string {
   const code = cause instanceof ApiError ? cause.body?.code : undefined;
   return typeof code === "string" && Object.hasOwn(GROK_ERRORS, code) ? t(GROK_ERRORS[code as GrokMarketplaceErrorCode]) : friendlyError(cause);
 }
-type TeamTab = "explore" | "import" | "scout";
+const TABS = [["explore", "templates.explore"], ["import", "templates.import"], ["scout", "templates.fromFolder"]] as const;
+type TeamTab = (typeof TABS)[number][0];
 
 interface ScoutResult {
   profile: { name: string; summary: string; stacks: string[] };
@@ -176,9 +175,8 @@ export function TeamLibraryPanel({
     if (!file.name.toLowerCase().endsWith(".md")) {
       try {
         manifest = JSON.parse(raw);
-      } catch (cause) {
-        if (cause instanceof SyntaxError) throw new Error("That team file is not valid JSON.");
-        throw cause;
+      } catch {
+        throw new Error("That team file is not valid JSON.");
       }
     }
     previewManifest(teamImportPreview(manifest));
@@ -430,48 +428,23 @@ export function TeamLibraryPanel({
           <>
             <div className="flex flex-col gap-3 px-6 pb-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex w-fit gap-0.5" role="tablist" aria-label={t("templates.source") }>
-                <button
-                  role="tab"
-                  aria-selected={tab === "explore"}
-                  onClick={() => {
-                    setTab("explore");
-                    setError("");
-                  }}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-[13px] leading-[18px] tracking-[0.015em] transition-[background-color,color] duration-[120ms] ease-[ease]",
-                      tab === "explore" ? "bg-ink/6 text-ink" : "text-ink/68 hover:bg-ink/6 hover:text-ink",
-                  )}
-                >
-                  {t("templates.explore")}
-                </button>
-                <button
-                  role="tab"
-                  aria-selected={tab === "import"}
-                  onClick={() => {
-                    setTab("import");
-                    setError("");
-                  }}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-[13px] leading-[18px] tracking-[0.015em] transition-[background-color,color] duration-[120ms] ease-[ease]",
-                      tab === "import" ? "bg-ink/6 text-ink" : "text-ink/68 hover:bg-ink/6 hover:text-ink",
-                  )}
-                >
-                  {t("templates.import")}
-                </button>
-                <button
-                  role="tab"
-                  aria-selected={tab === "scout"}
-                  onClick={() => {
-                    setTab("scout");
-                    setError("");
-                  }}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-[13px] leading-[18px] tracking-[0.015em] transition-[background-color,color] duration-[120ms] ease-[ease]",
-                      tab === "scout" ? "bg-ink/6 text-ink" : "text-ink/68 hover:bg-ink/6 hover:text-ink",
-                  )}
-                >
-                  {t("templates.fromFolder")}
-                </button>
+                {TABS.map(([id, label]) => (
+                  <button
+                    key={id}
+                    role="tab"
+                    aria-selected={tab === id}
+                    onClick={() => {
+                      setTab(id);
+                      setError("");
+                    }}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-[13px] leading-[18px] tracking-[0.015em] transition-[background-color,color] duration-[120ms] ease-[ease]",
+                      tab === id ? "bg-ink/6 text-ink" : "text-ink/68 hover:bg-ink/6 hover:text-ink",
+                    )}
+                  >
+                    {t(label)}
+                  </button>
+                ))}
               </div>
               {tab === "explore" && (
                 <label className="flex h-8 w-full items-center gap-1.5 rounded-full border border-transparent bg-transparent px-[11px]  sm:w-[280px]">

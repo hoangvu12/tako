@@ -52,7 +52,7 @@ function useSettleMotion(settled: boolean) {
   const was = useRef(settled);
   useLayoutEffect(() => {
     const node = box.current;
-    if (!node || typeof ResizeObserver !== "function") return;
+    if (!node) return;
     height.current = node.getBoundingClientRect().height;
     const watch = new ResizeObserver(([entry]) => { if (entry) height.current = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height; });
     watch.observe(node);
@@ -64,7 +64,7 @@ function useSettleMotion(settled: boolean) {
     was.current = settled;
     const from = height.current;
     const to = node.getBoundingClientRect().height;
-    if (typeof node.animate !== "function" || !from || Math.abs(from - to) < 1) return;
+    if (!from || Math.abs(from - to) < 1) return;
     const timing = { duration: SCREEN_GROW_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
     const motion = reducedMotion()
       ? node.animate([{ opacity: 0 }, { opacity: 1 }], timing)

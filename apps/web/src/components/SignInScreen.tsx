@@ -3,9 +3,10 @@ import { Loader2 } from "../icons";
 
 import { api } from "@/state/api";
 import { t } from "@/lib/i18n";
+import { usePageVisible } from "@/lib/page-visible";
 import { Icon } from "./Icon";
 
-export const SIGN_IN_SCREEN_MS = 4000;
+const SIGN_IN_SCREEN_MS = 4000;
 const RETRY_MS = 10_000;
 
 export function signInScreenPath(place: string, botId: string, threadId: string): string | null {
@@ -32,7 +33,7 @@ export function SignInScreen({ path, name, onOpen, onFrame, disabled, busy, waki
   const [frame, setFrame] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
-  const [shown, setShown] = useState(() => typeof document === "undefined" || document.visibilityState !== "hidden");
+  const shown = usePageVisible();
 
   useEffect(() => {
     const node = box.current;
@@ -40,12 +41,6 @@ export function SignInScreen({ path, name, onOpen, onFrame, disabled, busy, waki
     const watch = new IntersectionObserver(([entry]) => setOnScreen(Boolean(entry?.isIntersecting)));
     watch.observe(node);
     return () => watch.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const change = () => setShown(document.visibilityState !== "hidden");
-    document.addEventListener("visibilitychange", change);
-    return () => document.removeEventListener("visibilitychange", change);
   }, []);
 
   useEffect(() => {

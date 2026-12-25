@@ -5,9 +5,6 @@ import { WHATS_NEW_NOTICE, launchNotice, markLaunchNotice } from "@/lib/notices"
 import { DESKTOP_AREAS, loadReleases, notesForUpdate, updateTold, updateToTell, updatedThisLaunch, type Release } from "@/lib/release-notes";
 import { WhatsNewDialog } from "./WhatsNewDialog";
 
-let shownThisLaunch = false;
-export function resetUpdatedDialogForTests() { shownThisLaunch = false; }
-
 export function UpdatedDialog({ updated, seen }: { updated: string | null; seen: () => void }) {
   const before = updatedThisLaunch("desktop", window.takoDesktop?.app?.version ?? appVersion());
   const [notes, setNotes] = useState<{ version: string; releases: Release[] } | null>(null);
@@ -15,22 +12,20 @@ export function UpdatedDialog({ updated, seen }: { updated: string | null; seen:
   useEffect(() => {
     if (updated) seen();
     const due = updateToTell("desktop", updated, before);
-    if (!due || shownThisLaunch) return;
+    if (!due) return;
     let active = true;
     void loadReleases().then((all) => {
-      if (!active || shownThisLaunch || !all.length) return;
+      if (!active || !all.length) return;
       const releases = notesForUpdate(all, DESKTOP_AREAS, due.from, due.to);
       if (!releases.length) return;
       const claimed = launchNotice();
       if (claimed && claimed !== WHATS_NEW_NOTICE) return;
       markLaunchNotice(WHATS_NEW_NOTICE);
       updateTold("desktop", due.to);
-      shownThisLaunch = true;
       setNotes({ version: due.to, releases });
       setOpen(true);
     });
     return () => { active = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [updated]);
   if (!notes) return null;
   return <WhatsNewDialog open={open} releases={notes.releases} version={notes.version} updated onClose={() => setOpen(false)} />;

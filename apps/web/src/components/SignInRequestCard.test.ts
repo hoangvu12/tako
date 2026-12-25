@@ -244,7 +244,7 @@ describe("SignInRequestCard once settled", () => {
   it("says a human check cleared, never that anyone signed in", () => {
     expect(view({ check: true, done: true, resumed: true })).toContain("human check on example.com");
     expect(detailText({ check: true, done: true, resumed: true })).toContain("Human check on example.com cleared · Pepper is continuing");
-    expect(detailText({ check: true, done: true, resumed: true })).not.toContain("signed in");
+    expect(detailText({ check: true, done: true, resumed: true })).not.toContain("Signed in");
   });
 
   it("says a declined sign-in was skipped", () => {

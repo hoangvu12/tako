@@ -6,9 +6,6 @@ import { EASE_OUT, REDUCED, SPRING, TOOLTIP } from "@/lib/motion-presets";
 import { useStretch } from "@/lib/use-stretch";
 import { useMotionReduced } from "./ui/SheetMotion";
 
-export const TOOLTIP_DELAY_MS = TOOLTIP.openDelay;
-const TOOLTIP_CLOSE_DELAY_MS = TOOLTIP.closeDelay;
-const TOOLTIP_EXIT_MS = TOOLTIP.exit;
 const GAP = 8;
 const EDGE = 8;
 const TOOLTIP_ID = "app-title-tooltip";
@@ -73,12 +70,12 @@ export function TitleTooltips() {
       window.clearTimeout(closing); closing = 0;
       if (ending) return;
       setTip((current) => (current ? { ...current, ending: true } : current));
-      ending = window.setTimeout(hide, TOOLTIP_EXIT_MS);
+      ending = window.setTimeout(hide, TOOLTIP.exit);
     };
     const leave = () => {
       cancel();
       if (!shown || closing || ending) return;
-      closing = window.setTimeout(fade, TOOLTIP_CLOSE_DELAY_MS);
+      closing = window.setTimeout(fade, TOOLTIP.closeDelay);
     };
     const show = (el: HTMLElement, instant: boolean) => {
       const text = el.dataset.tipTitle;
@@ -101,7 +98,7 @@ export function TitleTooltips() {
       hide();
       if (strip(el) == null) return;
       if (warm || keyboard) { show(el, true); return; }
-      pending = { el, timer: window.setTimeout(() => { pending = null; show(el, false); }, TOOLTIP_DELAY_MS) };
+      pending = { el, timer: window.setTimeout(() => { pending = null; show(el, false); }, TOOLTIP.openDelay) };
     };
     const trigger = (target: EventTarget | null): HTMLElement | null => {
       let el = target instanceof Element ? target.closest<HTMLElement>(TRIGGERS) : null;
@@ -112,7 +109,7 @@ export function TitleTooltips() {
     const onOver = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
       const el = trigger(event.target);
-      if (el && el !== document.body && el !== document.documentElement) arm(el);
+      if (el) arm(el);
     };
     const onOut = (event: PointerEvent) => {
       const el = shown ?? pending?.el;
@@ -167,7 +164,6 @@ export function TitleTooltips() {
     last.current = { el: tip.el, left, top, side, single };
     setPlace((was) => ({ left, top, width: unstretchedBox.width, side, single, text: tip.text, originX: anchor.left + anchor.width / 2 - left,
       travel, dir: prev && left < prev.left ? -1 : 1, key: (was?.key ?? 0) + 1 }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anchorEl, anchorText]);
   const edges = useStretch(place ? { start: place.left, end: place.left + place.width } : null, !place?.travel);
 

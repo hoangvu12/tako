@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { activityStepLabel, formatProgressSize, liveActivityLabel, liveActivityPhrases, phraseAt, phraseCycle, phraseHoldMs, rotationHoldMs, turnNowPhrases, NOTICE_LABEL_MAX } from "./live-activity";
+import { activityStepLabel, formatProgressSize, liveActivityLabel, liveActivityPhrases, phraseAt, phraseCycle, rotationHoldMs, turnNowPhrases, NOTICE_LABEL_MAX } from "./live-activity";
 import { friendlyNowPhrases } from "./friendly-activity";
 import type { Message } from "@/state/store";
 
@@ -106,13 +106,8 @@ describe("phraseAt", () => {
     expect(orders.size).toBeGreaterThan(1);
   });
 
-  it("holds a single phrase and holds each step 4 to 6 seconds", () => {
+  it("holds a single phrase", () => {
     expect(phraseAt(["Working"], "turn-1", 5)).toBe("Working");
-    for (let step = 0; step < 50; step++) {
-      const hold = phraseHoldMs("turn-1", step);
-      expect(hold).toBeGreaterThanOrEqual(4000);
-      expect(hold).toBeLessThanOrEqual(6000);
-    }
   });
 });
 

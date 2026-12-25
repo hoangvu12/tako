@@ -296,7 +296,7 @@ describe("screen reader announcements", () => {
     const { TurnPresence } = await import("./TurnPresence");
     const markup = renderToStaticMarkup(createElement(TurnPresence, { avatar: null, visible: true, label: "Running a command", since: 1 }));
     expect(markup).toContain("Running a command");
-    expect(markup).not.toMatch(/thinking-shimmer[^"]*" aria-live/);
+    expect(markup).not.toContain("aria-live");
   });
 
   it("renders one visually hidden status line for finished replies", () => {

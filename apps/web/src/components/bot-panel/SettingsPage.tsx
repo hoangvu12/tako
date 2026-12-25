@@ -90,7 +90,8 @@ export function InstructionsPage({ bot, derived }: { bot: Bot; derived: Derived 
         <SoulField
           bot={bot}
           onPatch={derived.patch}
-          simple={{ label: t("botPanel.ui.botSettingsSimpleInstructions"), placeholder: t("botPanel.ui.botSettingsSimpleInstructionsPlaceholder", { name: bot.name }) }}
+          label={t("botPanel.ui.botSettingsSimpleInstructions")}
+          placeholder={t("botPanel.ui.botSettingsSimpleInstructionsPlaceholder", { name: bot.name })}
         />
       </div>
     </Card>

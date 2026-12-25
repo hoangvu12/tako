@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { BOT_PROFILE_LIMITS } from "../../../../packages/shared/bot-profile";
 import { cn } from "@/lib/cn";
-import { firstSentence, soulPatchFor, utf8Bytes } from "@/lib/soul";
+import { soulPatchFor, utf8Bytes } from "@/lib/soul";
 import { useStore, type Bot } from "@/state/store";
 import { useBotEditor } from "./bot-settings/BotEditorContext";
 import { inputCls } from "./bot-settings/field";
@@ -14,11 +14,13 @@ type SoulRead = { soul: string; revision: string; bytes: number; limit: number; 
 export function SoulField({
   bot,
   onPatch,
-  simple,
+  label,
+  placeholder,
 }: {
   bot: Bot;
   onPatch: (patch: { soul?: string; description?: string }) => void;
-  simple?: { label: string; placeholder: string };
+  label: string;
+  placeholder: string;
 }) {
   const { dispatch, flushBotPatches } = useStore();
   const { request: api } = useBotEditor();
@@ -62,25 +64,10 @@ export function SoulField({
       setResolving(false);
     }
   };
-  const canMigrate = bot.description.length > 400 && !(bot.soul ?? "").trim();
 
   return (
     <div className="block">
-      <div className="mb-1.5 flex items-center justify-between gap-3">
-        <label htmlFor={`bot-soul-${bot.id}`} className={simple ? "text-[12px] text-ink-secondary" : "text-[13px] text-ink-secondary"}>
-          {simple ? simple.label : t("botIdentity.soul.label")}
-        </label>
-        {!simple && canMigrate && (
-          <button
-            type="button"
-            disabled={resolving}
-            onClick={() => onPatch({ soul: bot.description, description: firstSentence(bot.description) })}
-            className="rounded-md px-1.5 py-1 text-[12px] font-medium text-accent-text hover:bg-accent/10"
-          >
-            {t("botIdentity.soul.moveToFile")}
-          </button>
-        )}
-      </div>
+      <label htmlFor={`bot-soul-${bot.id}`} className="mb-1.5 flex text-[12px] text-ink-secondary">{label}</label>
       {info?.drift && (
         <div className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[12px] text-ink">
           <div className="font-medium">{t("botIdentity.soul.externalEdit")}</div>
@@ -102,22 +89,17 @@ export function SoulField({
         id={`bot-soul-${bot.id}`}
         className={cn(
           inputCls,
-          simple ? "min-h-[140px] resize-y rounded-xl text-[14px] leading-relaxed" : "min-h-[220px] resize-y font-mono leading-relaxed",
+          "min-h-[140px] resize-y rounded-xl text-[14px] leading-relaxed",
           over && "ring-2 ring-red-500/60",
         )}
-        placeholder={simple ? simple.placeholder : t("bot.soul.placeholder")}
+        placeholder={placeholder}
         aria-invalid={over || undefined}
         disabled={resolving}
         value={draft}
         onChange={(e) => change(e.target.value)}
       />
-      {(!simple || over) && <div className="mt-1.5 flex items-start justify-between gap-3 text-[11px] text-ink-secondary">
-        <span>
-          {!simple && <>{t("botIdentity.soul.contextHelp")}{info?.file ? <> {t("botIdentity.soul.mirroredTo")} <span className="break-all">{info.file}</span>.</> : null}</>}
-        </span>
-        <span className={cn("shrink-0 tabular-nums", over && "font-medium text-red-500")}>
-          {bytes.toLocaleString()} / {limit.toLocaleString()} bytes{over ? " (not saved)" : ""}
-        </span>
+      {over && <div className="mt-1.5 flex justify-end text-[11px] font-medium tabular-nums text-red-500">
+        {bytes.toLocaleString()} / {limit.toLocaleString()} bytes (not saved)
       </div>}
     </div>
   );

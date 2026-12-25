@@ -26,7 +26,6 @@ export function cardSlotPlan(change: CardSlotChange, from: number, to: number, r
   };
 }
 
-const canAnimate = (node: Element) => typeof (node as HTMLElement).animate === "function";
 
 const CARD_ROW = "pt-4 [&>[data-failed-reply]]:mb-0 [&>[data-failed-reply]]:px-0";
 
@@ -53,7 +52,6 @@ export function TranscriptCardSlot({ children }: { children: ReactNode }) {
     running.current = [];
     sizing.current = null;
     layer.replaceChildren();
-    if (!canAnimate(box)) return;
     const reduced = reducedMotion();
     const settle = (anim: Animation) => {
       running.current.push(anim);
@@ -64,11 +62,11 @@ export function TranscriptCardSlot({ children }: { children: ReactNode }) {
     };
     let target: HTMLElement;
     let plan: CardSlotPlan;
-    if (card instanceof HTMLElement && canAnimate(card)) {
+    if (card instanceof HTMLElement) {
       shownHeight.current = rows.offsetHeight;
       plan = cardSlotPlan("appear", drawn, shownHeight.current, reduced);
       target = card;
-    } else if (!card && was instanceof HTMLElement && canAnimate(was)) {
+    } else if (!card && was instanceof HTMLElement) {
       plan = cardSlotPlan("leave", drawn, 0, reduced);
       was.setAttribute("aria-hidden", "true");
       was.style.pointerEvents = "none";
@@ -99,10 +97,10 @@ export function TranscriptCardSlot({ children }: { children: ReactNode }) {
     shownHeight.current = rows.offsetHeight;
     const observer = new MutationObserver(() => sync.current());
     observer.observe(rows, { childList: true });
-    const resized = typeof ResizeObserver === "function" ? new ResizeObserver(() => { shownHeight.current = rows.offsetHeight; }) : null;
-    resized?.observe(rows);
+    const resized = new ResizeObserver(() => { shownHeight.current = rows.offsetHeight; });
+    resized.observe(rows);
     const all = running;
-    return () => { observer.disconnect(); resized?.disconnect(); for (const anim of all.current) anim.cancel(); };
+    return () => { observer.disconnect(); resized.disconnect(); for (const anim of all.current) anim.cancel(); };
   }, []);
 
   return (

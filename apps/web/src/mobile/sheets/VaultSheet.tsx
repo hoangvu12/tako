@@ -34,7 +34,7 @@ function VaultTile() {
 
 function VaultContactsSection({ active }: { active: boolean }) {
   const { contacts, state, load, edit, dialog } = useVaultContacts(active);
-  if (state === "absent" || state === "loading") return null;
+  if (state === "loading") return null;
   return (
     <div data-vault-contacts="" className="pt-6">
       <SettingsSection card title={t("settings.vault.contacts.title")} hint={t("settings.vault.contacts.footnote")}>

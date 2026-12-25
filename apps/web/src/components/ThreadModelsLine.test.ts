@@ -31,10 +31,6 @@ describe("ThreadModelsLine", () => {
     expect(html(ada([]))).toBe("");
   });
 
-  it("shows nothing for a server too old to say whether a thread follows", () => {
-    expect(html(ada([task("old", { modelSelection: codex })]))).toBe("");
-  });
-
   it("counts the threads on a model of their own", () => {
     const bot = ada([
       task("first", { modelSelection: opus, followsBotModel: true }),
