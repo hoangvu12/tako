@@ -84,10 +84,11 @@ describe("GET /api/threads/:id/export", () => {
 
   it("names the download after the conversation, in its own letters", async () => {
     const store = new Store(() => sonnet);
-    const bot = store.createBot({ name: "Trợ lý đặt hàng" }, { seedMessages: false });
+    const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
+    const { threadId } = store.createTask(bot.id, "Trợ lý đặt hàng")!;
     const base = await serve(store);
     for (const [format, extension] of [["markdown", "md"], ["json", "json"]]) {
-      const answer = await fetch(`${base}/api/threads/${bot.threadId}/export?format=${format}`);
+      const answer = await fetch(`${base}/api/threads/${threadId}/export?format=${format}`);
       expect(contentDispositionFilename(answer.headers.get("content-disposition"))).toBe(`Trợ lý đặt hàng.${extension}`);
     }
   });

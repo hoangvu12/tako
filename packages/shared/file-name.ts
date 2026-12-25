@@ -4,7 +4,6 @@ const MAX_BYTES = 180;
 
 const bytes = (text: string) => new TextEncoder().encode(text).length;
 
-/** The title as a file name Windows, macOS and Linux all accept. Letters of every script stay; `ending` is never cut. */
 export function titledFileName(title: string, ending: string, untitled: string): string {
   const words = title.normalize("NFC").replace(FORBIDDEN, " ").replace(/\s+/g, " ").replace(/^[. ]+/, "");
   let room = MAX_BYTES - bytes(ending);
