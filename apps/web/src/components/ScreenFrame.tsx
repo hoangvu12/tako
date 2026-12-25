@@ -19,7 +19,7 @@ export function screenFramePreview(message: MessageAttachmentContext, mime = "im
 
 export function ScreenFrame({ threadId, message }: { threadId: string; message: Message }) {
   const [open, setOpen] = useState(false);
-  if (!message.hasImage && !message.png) return null;
+  if (!message.hasImage) return null;
   const size = message.media?.screen;
   const image: PreviewImage = { ...screenFramePreview({ threadId, messageId: message.id }, message.mime), ...(size ? { size } : {}) };
   const box = reservedAspect(size);

@@ -96,7 +96,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
       reportReady?.(false);
       setConnection("disconnected");
       if (live.current !== identity || attempt > 0) unreachable.current();
-      else if (attempt === 0) retry = setTimeout(() => setRetry({ identity, attempt: 1 }), 1_000);
+      else retry = setTimeout(() => setRetry({ identity, attempt: 1 }), 1_000);
     };
     setConnection("connecting");
     void connectDesktop(screen.current!, target, {
@@ -129,7 +129,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
             clearTimeout(copyFallback.current);
             copyFallback.current = null;
             if (copied) void writeClipboard.current(copied, true);
-            else showToastRef.current(t("desktopViewer.nothingSelected"));
+            else showToast(t("desktopViewer.nothingSelected"));
             return;
           }
           if (!watching.current && copied) void writeClipboard.current(copied, false);
@@ -228,8 +228,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
   }, [platform, showToast, viewOnly]);
 
   const copyFallback = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const showToastRef = useRef(showToast);
-  showToastRef.current = showToast;
   const writeClipboard = useRef(async (_value: string, _announce: boolean) => {});
   writeClipboard.current = async (value: string, announce: boolean) => {
     const ok = platform?.writeClipboard
@@ -288,7 +286,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     <div data-live-desktop="" data-state={connection} data-view-only={viewOnly ? "true" : undefined}
       data-expanded={expanded ? "true" : undefined} className="relative h-full w-full">
       <ComputerFullscreen
-        embedded
         expanded={expanded}
         label={label}
         bot={bot}
@@ -304,7 +301,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
         onPasteFromPhone={phoneTrackpad ? (text) => void handlePasteFromPhone(text) : undefined}
         onCopyToPhone={phoneTrackpad ? handleCopyToPhone : undefined}
         frame={desktopFrame}
-        note={null}
         control={viewOnly
           ? { held: false, onTake: onTakeControl, busy: connection !== "connected" || handingBack || taking, pending: taking }
           : { held: true, onDone: onHandBack, asked, busy: handingBack }}

@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -216,11 +215,6 @@ describe("the live desktop", () => {
     expect(screen().hasAttribute("data-watching")).toBe(true);
     draw({ viewOnly: false });
     expect(screen().hasAttribute("data-watching")).toBe(false);
-    const rule = readFileSync("apps/web/src/components/computer-fullscreen.css", "utf8");
-    expect(rule).toContain("[data-live-desktop-screen][data-watching] canvas");
-    expect(rule).toContain("[data-live-desktop-screen]:not([data-watching]) canvas");
-    // both are custom ring cursors centred on their hotspot, with a plain fallback
-    expect(rule.match(/url\("data:image\/svg\+xml,[^"]*"\) 10 10, (default|crosshair) !important/g)).toHaveLength(2);
   });
 
   it("pastes the person's clipboard into the desktop in control, and never while watching", () => {

@@ -3,18 +3,12 @@ import { Component, createElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import type { AppState, Bot, InstanceInfo } from "@/state/store";
+import { DESKTOP, engine, makeBot } from "@/testing/computer-panel";
+import type { AppState } from "@/state/store";
 
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
-  useDesktopCapabilities: () => ({
-    ready: true,
-    capabilities: {
-      host: { platform: "darwin", label: "Host", session: "unknown", packaged: true, homeDir: "/Users/me" },
-      windowChrome: "native",
-      dictation: { available: false, engine: "none", onDevice: false },
-    },
-  }),
+  useDesktopCapabilities: () => DESKTOP,
 }));
 vi.mock("./LiveDesktop", () => { throw new TypeError("Failed to fetch dynamically imported module: /src/components/LiveDesktop.tsx"); });
 vi.mock("@/state/store", async (importOriginal) => ({
@@ -30,18 +24,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 const { ComputerPanel } = await import("./ComputerPanel");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
-const bot = {
-  id: "bot", threadId: "thread", name: "Fixture", title: "", description: "", color: "green",
-  notifications: true, unread: false, busy: false, computer: "cloud", messages: [],
-  modelSelection: { instanceId: "claude", model: "m" },
-  tasks: [{ threadId: "thread", title: "Thread", createdAt: 1, approvalMode: "ask" }],
-} as unknown as Bot;
-const engine = {
-  instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", access: "subscription",
-  snapshot: { state: "available", version: "1", authenticated: true },
-  models: { default: "m", options: [{ id: "m", label: "M" }] },
-  capabilities: { computerMcp: true, browserMcp: true },
-} as InstanceInfo;
+const bot = makeBot({ id: "bot", busy: false, computer: "cloud" });
 
 class Catch extends Component<{ children: ReactNode }, { error: unknown }> {
   state = { error: null as unknown };

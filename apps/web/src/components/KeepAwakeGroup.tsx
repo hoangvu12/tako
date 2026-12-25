@@ -33,14 +33,14 @@ export function KeepAwakeGroup({ phones }: { phones: boolean }) {
           disabled={busy}
           onChange={() => save(() => routines.keepAwake(!wake.keepAwake).then(setWake))}
         />
-        {routines.keepAwakePluggedIn && <SwitchRow
+        <SwitchRow
           data-panel-row="routine-wake-plugged-in"
           title={t("routines.sleep.awake", { device: sleepDeviceWord() })}
           hint={wake.pluggedIn && wake.onBattery ? t("automations.wakeBattery") : t("automations.wakePluggedInHint")}
           checked={wake.pluggedIn === true}
           disabled={busy}
-          onChange={() => save(() => routines.keepAwakePluggedIn!(!wake.pluggedIn).then(setWake))}
-        />}
+          onChange={() => save(() => routines.keepAwakePluggedIn(!wake.pluggedIn).then(setWake))}
+        />
       </>}
       {showsPhone && <SwitchRow
         data-panel-row="phone-wake"
