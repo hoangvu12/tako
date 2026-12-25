@@ -8,7 +8,6 @@ export interface SystemAlertOptions {
   alternativeLabel?: string;
   tone?: "danger" | "neutral";
   singleAction?: boolean;
-  style?: "alert" | "actionSheet";
 }
 
 export type SystemAlertOutcome = "confirm" | "alternative" | "cancel";
@@ -18,7 +17,7 @@ export interface SystemFormField {
   label: string;
   value: string;
   placeholder?: string;
-  kind?: "text" | "multiline" | "number" | "password" | "url";
+  kind?: "text" | "multiline" | "number" | "url";
   required?: boolean;
   maxLength?: number;
   min?: number;

@@ -93,24 +93,18 @@ describe("rects", () => {
 });
 
 describe("composer buttons", () => {
-  const button = (attrs: Record<string, string>, wrap?: string) => {
+  const button = (attrs: Record<string, string>) => {
     const el = document.createElement("button");
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-    if (!wrap) return el;
-    const parent = document.createElement("div");
-    parent.setAttribute(wrap, "");
-    parent.appendChild(el);
     return el;
   };
 
   it("names each control's native twin", () => {
     expect(buttonKind(button({ "data-voice-mic": "start" }))).toBe("mic");
-    expect(buttonKind(button({ "data-voice-mic": "send" }))).toBe("micSend");
     expect(buttonKind(button({ "data-composer-send": "" }))).toBe("send");
     expect(buttonKind(button({ "data-composer-send": "waits" }))).toBe("waits");
     expect(buttonKind(button({ "data-composer-stop": "beside" }))).toBe("stop");
     expect(buttonKind(button({ "data-composer-discard": "" }))).toBe("discard");
-    expect(buttonKind(button({ "aria-haspopup": "menu" }, "data-composer-follow-up"))).toBe("followUp");
     expect(buttonKind(button({ "data-call-button": "composer" })), "the call keeps the composer native while the field is empty").toBe("call");
     expect(buttonKind(button({ "data-call-button": "composer", "data-call-active": "" }))).toBe("hangUp");
     expect(buttonKind(button({ "aria-label": "Help" }))).toBeNull();
@@ -443,22 +437,16 @@ describe("useNativeGlass", () => {
     $("mic").after(sendButton);
   }
 
-  it("clears the native field outright once the page takes a long send, and never types its old text back", () => {
+  it("clears the native field outright once the page takes a long send", () => {
     const { glass, send, $ } = mount();
     pageSends($);
     runFrame();
     send({ type: "text", text: LONG });
     runFrame();
     send({ type: "button", index: 0, kind: "send" });
-    // the field's own text from before the clear, late (a dictation or autocorrection settling)
-    send({ type: "text", text: LONG.replace(/again 🚀 “quoted”$/, "again! 🚀 “quoted”") });
     expect(($("field") as HTMLTextAreaElement).value).toBe("");
     runFrame();
-    const id = glass.clearText.mock.calls[0]![0];
-    expect(glass.setText).toHaveBeenLastCalledWith("", id, 0);
-    send({ type: "text", text: LONG });
-    expect(($("field") as HTMLTextAreaElement).value).toBe("");
-    expect(glass.clearText.mock.calls.length).toBeGreaterThan(1);
+    expect(glass.clearText).toHaveBeenCalledOnce();
     send({ type: "text", text: "next one" });
     expect(($("field") as HTMLTextAreaElement).value).toBe("next one");
   });
@@ -478,7 +466,7 @@ describe("useNativeGlass", () => {
     expect(glass.setText).toHaveBeenLastCalledWith("hello", expect.any(Number), 3);
   });
 
-  it("bases both delayed clear commands on the edit that was sent", () => {
+  it("bases the delayed clear on the edit that was sent", () => {
     const { glass, send, $ } = mount();
     pageSends($);
     runFrame();
@@ -488,8 +476,6 @@ describe("useNativeGlass", () => {
     runFrame();
 
     expect(glass.clearText).toHaveBeenCalledWith(expect.any(Number), 7);
-    const [id] = glass.clearText.mock.calls[0]!;
-    expect(glass.setText).toHaveBeenLastCalledWith("", id, 7);
   });
 
   it("accepts an immediate same-prefix follow-up while the clear acknowledgement is in flight", () => {
@@ -499,24 +485,10 @@ describe("useNativeGlass", () => {
     send({ type: "text", text: "OK", edit: 1 });
     send({ type: "button", index: 0, kind: "send" });
     runFrame();
-    const [id] = glass.clearText.mock.calls[0]!;
     send({ type: "text", text: "OK thanks", edit: 2 });
-    send({ type: "cleared", id });
     send({ type: "text", text: "OK", edit: 1 });
     expect(($("field") as HTMLTextAreaElement).value).toBe("OK thanks");
     expect(glass.clearText).toHaveBeenCalledTimes(1);
-  });
-
-  it("accepts a same-prefix follow-up from an unversioned keyboard after its clear acknowledgement", () => {
-    const { glass, send, $ } = mount();
-    pageSends($);
-    runFrame();
-    send({ type: "text", text: "OK" });
-    send({ type: "button", index: 0, kind: "send" });
-    runFrame();
-    send({ type: "cleared", id: glass.clearText.mock.calls[0]![0] });
-    send({ type: "text", text: "OK thanks" });
-    expect(($("field") as HTMLTextAreaElement).value).toBe("OK thanks");
   });
 
   it("leaves the native field alone when the page does not take the send", () => {
@@ -756,17 +728,6 @@ describe("useNativeGlass", () => {
     expect(document.documentElement.dataset.nativeGlassJump).toBeUndefined();
   });
 
-  it("leaves the page's jump button visible when the native binary does not support native jump", () => {
-    const { glass, $ } = mount();
-    const jump = document.createElement("button");
-    jump.className = "chat-jump";
-    $("dock").prepend(jump);
-    place(jump, 173, 708, 44, 44);
-    runFrame();
-    expect(glass.update.mock.lastCall![0].jump).toBeUndefined();
-    expect(document.documentElement.dataset.nativeGlassJump).toBeUndefined();
-  });
-
   it("keeps the native composer active for a reply strip when supported and forwards its clear tap", () => {
     const { glass, send, $ } = mount({ reply: true });
     runFrame();
@@ -795,18 +756,6 @@ describe("useNativeGlass", () => {
     for (let i = 0; i < 15; i += 1) runFrame();
     expect(glass.update.mock.lastCall![0].composer).toBeNull();
     attachment.remove();
-    strip.remove();
-  });
-
-  it("still hands off to the page composer for a reply strip when native reply support is absent", () => {
-    const { glass, $ } = mount();
-    runFrame();
-    const strip = document.createElement("div");
-    strip.setAttribute("data-composer-reply", "");
-    place(strip, 18, 728, 354, 32);
-    $("field").closest("[data-composer-row]")!.parentElement!.prepend(strip);
-    for (let i = 0; i < 15; i += 1) runFrame();
-    expect(glass.update.mock.lastCall![0].composer).toBeNull();
     strip.remove();
   });
 

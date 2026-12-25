@@ -3,7 +3,7 @@ import { motion, useMotionValue, useMotionValueEvent, useTransform, type MotionV
 import { haptic } from "./haptics";
 import { ownsDrag, useDrag } from "./gesture";
 import { rubberband, settleTo } from "./motion";
-import { isGlassDark } from "./native-glass";
+import { isGlassDark } from "./native-glass-overlays";
 import { PlatformContext } from "./platform";
 
 const THRESHOLD = 72;

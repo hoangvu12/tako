@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from "react";
-import { covered, cssHex, darkGround, restingFrame, type GlassFrame } from "./native-glass";
+import { covered, cssHex, darkGround, FRESH_FRAMES, IDLE_EVERY, restingFrame, type GlassFrame } from "./native-glass";
 import { launchScreenGone, whenLaunchScreenGone } from "./first-content";
 import type { MobilePlatform } from "./platform";
 
@@ -10,8 +10,6 @@ export interface HomeGlassButton { kind: HomeGlassKind; frame: GlassFrame; label
 export interface HomeGlassState { dark: boolean; buttons: HomeGlassButton[] }
 
 const KINDS: readonly HomeGlassKind[] = ["search", "newBot"];
-const IDLE_EVERY = 15;
-const FRESH_FRAMES = 30;
 
 function listOffset(bar: Element): number {
   return bar.closest(".mobile-nav")?.firstElementChild?.getBoundingClientRect().left ?? 0;

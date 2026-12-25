@@ -7,7 +7,7 @@ import { cloudAsleep, cloudWaking, markCloudAwake, onCloudPower, onCloudWaking }
 import { retryLiveEventsNow } from "@/lib/live-events";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { isGlassDark, useGlassPill } from "../native-glass";
+import { isGlassDark, useGlassPill } from "../native-glass-overlays";
 import { PlatformContext, usePlatform } from "../platform";
 import { useOffline } from "../network";
 import { refreshSnapshot } from "../refresh";

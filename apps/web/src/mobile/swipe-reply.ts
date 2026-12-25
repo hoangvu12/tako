@@ -2,7 +2,8 @@ import { t } from "@/lib/i18n";
 import { canScroll } from "./gesture";
 import { haptic } from "./haptics";
 import { prefersReducedMotion, rubberband, springKeyframes } from "./motion";
-import { isGlassDark, type GlassBridge } from "./native-glass";
+import type { GlassBridge } from "./native-glass";
+import { isGlassDark } from "./native-glass-overlays";
 
 /** Telegram iOS's numbers: the pull that arms a reply, by who sent the message. */
 export const REPLY_THRESHOLD = { incoming: 45, outgoing: 60 } as const;

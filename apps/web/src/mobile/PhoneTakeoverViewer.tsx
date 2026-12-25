@@ -11,21 +11,23 @@ import { t } from "@/lib/i18n";
 import { keyboardInset } from "@/lib/phone-viewport";
 import { readSkinChoice, THEME_SKINS } from "@/lib/skins";
 import { haptic } from "./haptics";
-import { frameOf, safeInsetPx, useGlassPill, type TakeoverGlassButton, type TakeoverGlassButtonId, type TakeoverGlassMenuItem, type TakeoverGlassState } from "./native-glass";
-import type { MobilePlatform, SystemMenuAction } from "./platform";
+import { frameOf } from "./native-glass";
+import { safeBottomPx, useGlassPill, type TakeoverGlassButton, type TakeoverGlassButtonId, type TakeoverGlassMenuItem, type TakeoverGlassState } from "./native-glass-overlays";
+import type { SystemMenuItem } from "@/lib/system-menu";
+import type { MobilePlatform } from "./platform";
 import { closesOnBack, Sheet } from "./Sheet";
 import { SettingsRow, SettingsSection } from "./sheets/SettingsRow";
 
-export interface TakeoverMenuItem extends SystemMenuAction {
+export interface TakeoverMenuItem extends SystemMenuItem {
   onSelect: (text?: string) => void;
   icon?: ReactNode;
 }
 
 const SPOKES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 
-export function IosActivitySpinner({ size = 24 }: { size?: number }) {
+function IosActivitySpinner() {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="takeover-spinner text-white">
+    <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden="true" className="takeover-spinner text-white">
       {SPOKES.map((angle, index) => (
         <rect
           key={angle}
@@ -241,7 +243,7 @@ function buildHelpSections(): readonly HelpSection[] {
   ];
 }
 
-export function UsingComputerHelpSheet({ open = true, onClose }: { open?: boolean; onClose: () => void }) {
+function UsingComputerHelpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const sections = buildHelpSections();
   return (
     <Sheet open={open} onClose={onClose} title={t("desktopViewer.help")} full layerClassName="z-[80]">
@@ -300,7 +302,6 @@ export function PhoneTakeoverShell({
   onCopyToPhone,
   extraMenuItems,
   aspect = 16 / 10,
-  edgeToEdge = false,
 }: {
   boxRef?: RefObject<HTMLDivElement | null>;
   label: string;
@@ -326,7 +327,6 @@ export function PhoneTakeoverShell({
   onCopyToPhone?: () => void;
   extraMenuItems?: readonly TakeoverMenuItem[];
   aspect?: number;
-  edgeToEdge?: boolean;
 }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [fallbackMenu, setFallbackMenu] = useState<"more" | "clipboard" | null>(null);
@@ -474,13 +474,12 @@ export function PhoneTakeoverShell({
         if (rect.w <= 0 || rect.h <= 0) return;
         buttons.push({ id, frame: rect, ...spec });
       };
-      add("back", { label: current.backLabel, symbol: "chevron.left", symbolSize: 17, symbolWeight: "semibold" });
-      add("help", { label: current.helpLabel, symbol: "questionmark", symbolSize: 17, symbolWeight: "semibold" });
+      add("back", { label: current.backLabel, symbol: "chevron.left", symbolWeight: "semibold" });
+      add("help", { label: current.helpLabel, symbol: "questionmark", symbolWeight: "semibold" });
       if (current.moreItems.length > 0) {
         add("more", {
           label: current.moreLabel,
           symbol: "ellipsis",
-          symbolSize: 17,
           symbolWeight: "semibold",
           menu: toNativeMenu(current.moreItems),
         });
@@ -489,7 +488,6 @@ export function PhoneTakeoverShell({
         add("clipboard", {
           label: current.clipboardLabel,
           symbol: "list.clipboard",
-          symbolSize: 17,
           symbolWeight: "medium",
           menu: toNativeMenu(current.clipboardItems),
         });
@@ -508,7 +506,7 @@ export function PhoneTakeoverShell({
         });
       }
       if (current.onKeyboard) {
-        add("keyboard", { label: current.keyboardLabel, symbol: "keyboard", symbolSize: 17, symbolWeight: "medium" });
+        add("keyboard", { label: current.keyboardLabel, symbol: "keyboard", symbolWeight: "medium" });
       }
       return buttons.length ? { buttons } : null;
     };
@@ -586,7 +584,7 @@ export function PhoneTakeoverShell({
       const top = bar.getBoundingClientRect().top;
       if (top > 0 && top < window.innerHeight) return Math.max(18, Math.round(window.innerHeight - top + 12));
     }
-    return Math.round(safeInsetPx("bottom") + kbHeight + 74);
+    return Math.round(safeBottomPx() + kbHeight + 74);
   })();
   const pillText = !helpOpen ? (alert || toast || null) : null;
   const nativeTakeoverPill = useGlassPill(
@@ -687,8 +685,8 @@ export function PhoneTakeoverShell({
         {frame ? (
           <div
             data-computer-frame=""
-            className={cn("relative overflow-hidden bg-black", edgeToEdge ? "size-full" : "")}
-            style={edgeToEdge ? undefined : { width: `min(100cqw, calc(100cqh * ${aspect}))`, aspectRatio: String(aspect) }}
+            className="relative overflow-hidden bg-black"
+            style={{ width: `min(100cqw, calc(100cqh * ${aspect}))`, aspectRatio: String(aspect) }}
             onPointerDown={onFramePointerDown}
           >
             {frame}
@@ -699,7 +697,7 @@ export function PhoneTakeoverShell({
 
         {connecting && (
           <div data-takeover-connecting="" role="status" className="pointer-events-none absolute inset-0 z-[5] flex flex-col items-center justify-center gap-3 bg-black">
-            <IosActivitySpinner size={24} />
+            <IosActivitySpinner />
             <span className="text-[15px] leading-5 text-white/85">{connectingText ?? t("desktopViewer.connectingShort")}</span>
           </div>
         )}

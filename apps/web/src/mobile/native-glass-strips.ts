@@ -8,7 +8,7 @@ export function canNativeAttachments(strip: Element): boolean {
   return items.length > 0 && items.every((item) => item.getAttribute("data-attachment-kind") === "image");
 }
 
-export function hasStrips(shell: Element, allowReply = false, allowAttachments = false): boolean {
+export function hasStrips(shell: Element, allowReply: boolean, allowAttachments: boolean): boolean {
   const row = shell.querySelector("[data-composer-row]");
   const content = row?.parentElement;
   return Boolean(content && [...content.children].some((child) =>
@@ -39,8 +39,6 @@ function rasterSquareThumbnail(img: HTMLImageElement, size: number, cache: Thumb
     cache.data = data;
     return { data, pending: false };
   } catch {
-    cache.src = src;
-    cache.data = null;
     return { data: null, pending: false };
   }
 }
@@ -48,7 +46,7 @@ function rasterSquareThumbnail(img: HTMLImageElement, size: number, cache: Thumb
 export function readReply(shell: Element, thumbCache: ThumbCache): { reply: GlassReply; pending: boolean } | null {
   const strip = shell.querySelector<HTMLElement>("[data-composer-reply]");
   if (!strip || strip.getBoundingClientRect().height === 0) return null;
-  const excerpt = strip.querySelector<HTMLElement>("[data-reply-excerpt], [dir='auto']")?.textContent?.trim() ?? "";
+  const excerpt = strip.querySelector<HTMLElement>("[data-reply-excerpt]")?.textContent?.trim() ?? "";
   const clear = strip.querySelector("button");
   const img = strip.querySelector<HTMLImageElement>("[data-reply-thumbnail]");
   const thumb = img ? rasterSquareThumbnail(img, 72, thumbCache) : { data: null, pending: false };

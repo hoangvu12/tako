@@ -28,7 +28,6 @@ function makeGlass() {
   const listeners = new Set<(event: GlassEvent) => void>();
   const viewer = vi.fn();
   const pill = vi.fn();
-  const pullRefresh = vi.fn();
   const bridge: GlassBridge = {
     update: vi.fn(),
     setText: vi.fn(),
@@ -39,7 +38,6 @@ function makeGlass() {
     slide: vi.fn(),
     viewer,
     pill,
-    pullRefresh,
     onEvent: (listener) => {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
@@ -49,7 +47,7 @@ function makeGlass() {
     for (const listener of listeners) listener(event);
   };
   const platform: MobilePlatform = { ...webPlatform(), kind: "ios", native: true, glass: bridge };
-  return { platform, viewer, pill, pullRefresh, emit };
+  return { platform, viewer, pill, emit };
 }
 
 function mount(node: ReactNode, platform: MobilePlatform) {

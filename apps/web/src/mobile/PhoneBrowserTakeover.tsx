@@ -14,6 +14,7 @@ import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { systemDialogs } from "@/lib/system-dialog";
 import { ownsCloudDesktop } from "@/lib/place";
 import { api, useStore, type Bot } from "@/state/store";
+import { isLandscape, subscribeLandscape } from "@/components/ComputerFullscreen";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "@/components/browser/StreamSurface";
 import { START_PAGE } from "@/components/bot-panel/LocalBrowser";
 import { tabName, type BrowserNav, type StripTab } from "@/components/bot-panel/browser-strip";
@@ -21,7 +22,7 @@ import { BROWSER_HELD_ELSEWHERE } from "../../../../packages/shared/browser-held
 import { haptic } from "./haptics";
 import { usePlatform } from "./platform";
 import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";
-import { WHEEL_MASK } from "./screen-trackpad";
+import { SPECIAL_KEYS, WHEEL_MASK } from "./screen-trackpad";
 import { PhoneTakeoverShell, type TakeoverMenuItem } from "./PhoneTakeoverViewer";
 
 const NO_NAV: BrowserNav = { url: "", loading: false, canGoBack: false, canGoForward: false };
@@ -31,34 +32,12 @@ const WHEEL_PX = 80;
 const DOUBLE_CLICK_MS = 400;
 const DOUBLE_CLICK_SLOP = 16;
 
-const KEY_CODES: Record<string, { key: string; code: string; keyCode: number; text?: string }> = {
-  Backspace: { key: "Backspace", code: "Backspace", keyCode: 8 },
-  Enter: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" },
-  Tab: { key: "Tab", code: "Tab", keyCode: 9 },
-  Escape: { key: "Escape", code: "Escape", keyCode: 27 },
-  Delete: { key: "Delete", code: "Delete", keyCode: 46 },
-  ArrowLeft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
-  ArrowUp: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
-  ArrowRight: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
-  ArrowDown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
-  Home: { key: "Home", code: "Home", keyCode: 36 },
-  End: { key: "End", code: "End", keyCode: 35 },
-};
-
 function tabsOf(value: unknown): StripTab[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((tab) => tab && typeof tab === "object" && typeof tab.tabId === "string"
     ? [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title : "", url: typeof tab.url === "string" ? tab.url : "", active: tab.active === true }]
     : []);
 }
-
-const landscapeQuery = () => typeof matchMedia === "function" ? matchMedia("(orientation: landscape)") : null;
-const subscribeLandscape = (listener: () => void) => {
-  const query = landscapeQuery();
-  query?.addEventListener("change", listener);
-  return () => query?.removeEventListener("change", listener);
-};
-const isLandscape = () => landscapeQuery()?.matches ?? false;
 
 export function opensBrowserTakeoverDirectly(
   bot: Pick<Bot, "id" | "browser" | "computer" | "vpsAlias">,
@@ -251,7 +230,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       send({ type: "mouse", action: "move", x, y, button: heldButton, buttons: nextButtons, clickCount: 0, modifiers: 0 });
     },
     key: (_keysym, code) => {
-      const info = KEY_CODES[code];
+      const info = SPECIAL_KEYS[code];
       if (!info) return;
       send({ type: "key", action: "down", key: info.key, code: info.code, keyCode: info.keyCode, ...(info.text ? { text: info.text } : {}), modifiers: 0 });
       send({ type: "key", action: "up", key: info.key, code: info.code, keyCode: info.keyCode, modifiers: 0 });
@@ -289,10 +268,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
 
   const handleKeyboard = useCallback(() => {
     const input = keyboardRef.current;
-    if (!input) {
-      surfaceRef.current?.focusPage();
-      return;
-    }
+    if (!input) return;
     if (document.activeElement === input) {
       input.blur();
       platform.hideKeyboard?.();
@@ -504,5 +480,5 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
     />
   );
 
-  return typeof document !== "undefined" ? createPortal(shell, document.body) : shell;
+  return createPortal(shell, document.body);
 }

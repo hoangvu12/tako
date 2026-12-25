@@ -19,7 +19,6 @@ export interface TakeoverGlassButton {
   frame: GlassFrame;
   label: string;
   symbol?: string;
-  symbolSize?: number;
   symbolWeight?: "medium" | "semibold";
   title?: string;
   compact?: boolean;
@@ -89,36 +88,32 @@ export function cssPx(root: HTMLElement, expression: string): number {
 }
 
 export function isGlassDark(): boolean {
-  const html = typeof document === "undefined" ? null : document.documentElement;
-  if (html?.dataset?.skin === "grok-dark") return true;
-  if (html?.dataset?.skin === "grok-light") return false;
-  const shell = html?.querySelector?.<HTMLElement>(".tako-mobile");
-  if (shell?.dataset?.scheme === "dark") return true;
-  if (shell?.dataset?.scheme === "light") return false;
+  const html = document.documentElement;
+  if (html.dataset.skin === "grok-dark") return true;
+  if (html.dataset.skin === "grok-light") return false;
+  const shell = html.querySelector<HTMLElement>(".tako-mobile");
+  if (shell?.dataset.scheme === "dark") return true;
+  if (shell?.dataset.scheme === "light") return false;
   return globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches === true;
 }
 
-let safeInsetCache: { w: number; h: number; host: HTMLElement; values: Partial<Record<"top" | "bottom", number>> } | null = null;
+let safeInsetCache: { w: number; h: number; host: HTMLElement; bottom: number } | null = null;
 let safeInsetListening = false;
 
-export function safeInsetPx(edge: "top" | "bottom"): number {
-  if (typeof document === "undefined" || !document.body) return 0;
+export function safeBottomPx(): number {
   const host = document.querySelector<HTMLElement>(".tako-mobile") ?? document.body;
-  const w = typeof window === "undefined" ? 0 : window.innerWidth;
-  const h = typeof window === "undefined" ? 0 : window.innerHeight;
-  if (!safeInsetListening && typeof window !== "undefined") {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (!safeInsetListening) {
     safeInsetListening = true;
     const clear = () => { safeInsetCache = null; };
     window.addEventListener("resize", clear);
     window.addEventListener("orientationchange", clear);
   }
   if (!safeInsetCache || safeInsetCache.w !== w || safeInsetCache.h !== h || safeInsetCache.host !== host) {
-    safeInsetCache = { w, h, host, values: {} };
+    safeInsetCache = { w, h, host, bottom: cssPx(host, "var(--m-safe-bottom, 0px)") };
   }
-  if (safeInsetCache.values[edge] === undefined) {
-    safeInsetCache.values[edge] = cssPx(host, `var(--m-safe-${edge}, 0px)`);
-  }
-  return safeInsetCache.values[edge]!;
+  return safeInsetCache.bottom;
 }
 
 export function useGlassPill(

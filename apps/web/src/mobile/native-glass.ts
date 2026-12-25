@@ -9,33 +9,14 @@ import { composerHandoff } from "./native-composer-ack";
 import type { HomeGlassState } from "./native-home-glass";
 import {
   cssPx,
-  isGlassDark,
-  safeInsetPx,
-  useGlassPill,
   type FloatingPillGlassState,
   type PullRefreshGlassState,
   type SwipeReplyGlassState,
-  type TakeoverGlassButton,
   type TakeoverGlassButtonId,
-  type TakeoverGlassMenuItem,
   type TakeoverGlassState,
   type ViewerGlassState,
 } from "./native-glass-overlays";
 import { kbTrace } from "./keyboard";
-
-export {
-  isGlassDark,
-  safeInsetPx,
-  useGlassPill,
-  type FloatingPillGlassState,
-  type PullRefreshGlassState,
-  type SwipeReplyGlassState,
-  type TakeoverGlassButton,
-  type TakeoverGlassButtonId,
-  type TakeoverGlassMenuItem,
-  type TakeoverGlassState,
-  type ViewerGlassState,
-};
 
 /** A rect in css px from the top left of the screen, which on the phone is the native view's own point space. */
 export interface GlassFrame { x: number; y: number; w: number; h: number }
@@ -52,7 +33,7 @@ export interface GlassHeader {
   rightLabel: string;
 }
 
-export type GlassButtonKind = "stop" | "mic" | "micSend" | "send" | "waits" | "followUp" | "discard" | "keep" | "call" | "hangUp";
+export type GlassButtonKind = "stop" | "mic" | "send" | "waits" | "discard" | "keep" | "call" | "hangUp";
 /** `fill` and `ink` are the page's own colours for the button (#rrggbb or #rrggbbaa), so Send wears the bot's button as on the desktop. */
 export interface GlassButton { kind: GlassButtonKind; disabled: boolean; label: string; fill?: string; ink?: string }
 
@@ -96,8 +77,6 @@ export interface GlassComposer {
   fontScale: number;
   /** the empty space under the transcript's last row: a keyboard opening over a short chat lifts the page that much less */
   room: number;
-  /** the page answers every press that sent the field's words with `answerSend`, so their flight waits for the answer */
-  answersSends?: boolean;
 }
 
 export interface GlassJump {
@@ -150,10 +129,8 @@ export type GlassEvent =
   | { type: "submit"; flight?: number }
   | { type: "focus"; focused: boolean }
   | { type: "height"; height: number }
-  /** the native field was emptied for the send `clearText` named */
-  | { type: "cleared"; id: number }
   /** answers every update that asked for a composer: whether it is on screen now, or why not */
-  | { type: "composer"; shown: boolean; reason?: string; frame?: GlassFrame; text?: ComposerWords }
+  | { type: "composer"; shown: boolean; reason?: string; text?: ComposerWords }
   /** the keyboard starts to move: how far it will cover, its duration in seconds and when it started, in epoch ms. With
    * `lift` the native composer's field has it, and the native side lifts the whole web view by `lift` in the keyboard's
    * own animation; `settled` comes once that move has stopped, for the page to take the space itself. */
@@ -259,19 +236,13 @@ const JUMP_COVER = '[role="menu"], [role="listbox"], [data-sidebar-popover-menu]
 
 /** Covered by something outside the chat (a sheet, a dialog) or a floating menu/popover inside it. */
 export function jumpCovered(el: Element, chat: Element): boolean {
-  const doc = el.ownerDocument;
+  if (covered(el, chat)) return true;
   const box = el.getBoundingClientRect();
-  if (box.width === 0 || box.height === 0) return true;
-  const x = box.left + box.width / 2;
-  const y = box.top + box.height / 2;
-  if (x < 0 || y < 0 || x > doc.documentElement.clientWidth || y > doc.documentElement.clientHeight) return false;
-  const hit = doc.elementFromPoint(x, y);
-  if (!hit) return false;
-  if (!chat.contains(hit)) return true;
-  return hit !== el && !el.contains(hit) && Boolean(hit.closest(JUMP_COVER));
+  const hit = el.ownerDocument.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  return Boolean(hit && !el.contains(hit) && hit.closest(JUMP_COVER));
 }
 
-const SEND_KINDS: ReadonlySet<string> = new Set(["send", "micSend", "waits"]);
+const SEND_KINDS: ReadonlySet<string> = new Set(["send", "waits"]);
 
 function pressableAt(el: HTMLElement | undefined, kind: GlassButtonKind | undefined): HTMLElement | null {
   if (!el) return null;
@@ -282,10 +253,8 @@ function pressableAt(el: HTMLElement | undefined, kind: GlassButtonKind | undefi
 export function buttonKind(el: HTMLElement): GlassButtonKind | null {
   if (el.matches("[data-composer-stop]")) return "stop";
   if (el.matches('[data-voice-mic="start"]')) return "mic";
-  if (el.matches('[data-voice-mic="send"]')) return "micSend";
   if (el.matches('[data-voice-mic="done"]')) return "keep";
   if (el.matches("[data-composer-send]")) return el.dataset.composerSend === "waits" ? "waits" : "send";
-  if (el.closest("[data-composer-follow-up]") && el.getAttribute("aria-haspopup")) return "followUp";
   if (el.matches("[data-composer-discard]")) return "discard";
   if (el.matches('[data-call-button="composer"]')) return el.hasAttribute("data-call-active") ? "hangUp" : "call";
   return null;
@@ -370,10 +339,6 @@ export function restingColors(el: HTMLElement): { fill?: string; ink?: string } 
   return { fill: cssColor(fill) ?? undefined, ink: cssColor(ink) ?? undefined };
 }
 
-export function sameState(a: GlassState | null, b: GlassState | null): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
 function drawSvgPart(ctx: CanvasRenderingContext2D, svg: SVGSVGElement, box: DOMRect, scale: number): boolean {
   const r = svg.getBoundingClientRect();
   if (!r.width || !r.height) return false;
@@ -406,7 +371,7 @@ function drawSvgPart(ctx: CanvasRenderingContext2D, svg: SVGSVGElement, box: DOM
       continue;
     }
     const d = shape.getAttribute("d");
-    if (!d || typeof Path2D !== "function") continue;
+    if (!d) continue;
     ctx.fill(new Path2D(d));
     drew = true;
   }
@@ -427,10 +392,8 @@ export function rasterAvatar(host: Element | null): string | null {
   ctx.imageSmoothingEnabled = false;
   let drawn = 0;
   for (const part of host.querySelectorAll<HTMLCanvasElement | HTMLImageElement | SVGSVGElement>("canvas, img, svg")) {
-    if (part instanceof SVGSVGElement || part.tagName.toLowerCase() === "svg") {
-      try {
-        if (drawSvgPart(ctx, part as SVGSVGElement, box, scale)) drawn += 1;
-      } catch { /* an SVG not ready yet */ }
+    if (part instanceof SVGSVGElement) {
+      if (drawSvgPart(ctx, part, box, scale)) drawn += 1;
       continue;
     }
     if (part instanceof HTMLImageElement && (!part.complete || !part.naturalWidth || !part.naturalHeight)) continue;
@@ -445,13 +408,9 @@ export function rasterAvatar(host: Element | null): string | null {
   try { return canvas.toDataURL("image/png"); } catch { return null; }
 }
 
-const setValue = typeof HTMLTextAreaElement !== "undefined"
-  ? Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set
-  : undefined;
-
 export function typeInto(field: HTMLTextAreaElement, text: string): void {
   if (field.value === text) return;
-  setValue?.call(field, text);
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
   field.setSelectionRange(text.length, text.length);
   field.dispatchEvent(new Event("input", { bubbles: true }));
 }
@@ -577,13 +536,10 @@ export function nextTextSeq(): number {
   return textSeq;
 }
 
-/** How long to recognize late dictation or autocorrection events from older native builds that omit edit revisions. */
-export const SENT_ECHO_MS = 1500;
 const SEND_TAKE_MS = 1000;
 
 export function sendClearing(answer: (flight: number, took: boolean) => void = () => {}) {
   let tapped: { text: string; at: number; edit: number; flight?: number } | null = null;
-  let sent: { id: number; text: string; until: number; edit: number } | null = null;
   const refuse = () => { if (tapped?.flight !== undefined) answer(tapped.flight, false); tapped = null; };
   return {
     tapped(text: string, now: number, edit: number, flight?: number) {
@@ -598,29 +554,15 @@ export function sendClearing(answer: (flight: number, took: boolean) => void = (
         return null;
       }
       if (tapped.flight !== undefined) answer(tapped.flight, true);
-      sent = { id: nextTextSeq(), text: tapped.text, edit: tapped.edit, until: now + SENT_ECHO_MS };
+      const sent = { id: nextTextSeq(), text: tapped.text, edit: tapped.edit };
       tapped = null;
       return sent;
-    },
-    cleared(id: number) { if (sent && id >= sent.id) sent = null; },
-    /** the native field's text from before a send's clear, arriving after the tap: `taken` once the native field has
-     * been told to empty, else the page is still taking it and empties it then */
-    echo(text: string, now: number): { taken: boolean } | null {
-      const old = (from: string) => {
-        const before = from.trimEnd();
-        let same = 0;
-        while (same < before.length && same < text.length && text[same] === before[same]) same += 1;
-        // an autocorrection or a dictation guess settling rewrites the end of what was sent; new typing shares little of it
-        return text.trim() !== "" && same >= Math.ceil(before.length * 0.6) && same >= before.length - 32;
-      };
-      if (tapped && now - tapped.at <= SEND_TAKE_MS && old(tapped.text)) return { taken: false };
-      return sent && now <= sent.until && old(sent.text) ? { taken: true } : null;
     },
   };
 }
 
-const FRESH_FRAMES = 30;
-const IDLE_EVERY = 15;
+export const FRESH_FRAMES = 30;
+export const IDLE_EVERY = 15;
 const AVATAR_MS = 1000;
 export const REASSERT_MS = 1000;
 
@@ -712,7 +654,6 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
       kbTrace("send taken", { id: took.id, length: took.text.length });
       fromNative = null;
       toNative = "";
-      glass.setText("", took.id, took.edit);
       glass.clearText?.(took.id, took.edit);
     };
     const syncPageText = () => {
@@ -764,7 +705,7 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
         accent: styles.getPropertyValue("--color-accent").trim(),
         ground: cssHex(styles.getPropertyValue("--color-app")) ?? "",
         header,
-        composer: nativeComposer && glass.answerSend ? { ...nativeComposer, answersSends: true } : nativeComposer,
+        composer: nativeComposer,
         handoff: Boolean(chatEl) && (!header || !nativeComposer),
         ...(glass.jump ? { jump: nativeJump, ...(jumpHidden ? { jumpHandoff: true } : {}) } : {}),
         ...(calling ? { call: true } : {}),
@@ -793,7 +734,7 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
         kbTrace(composerShown ? "native composer" : "page composer", { why: composerShown ? "shown" : handoff.refusal() ?? (chatEl ? handoffReason(shellEl, chatEl, allowReply, allowAttachments) : "chat closed") });
         if (composerShown && field && document.activeElement === field) glass.focus();
       }
-      if (!sameState(last, next) || (!slide && !dragged && now - sentAt > REASSERT_MS)) {
+      if (JSON.stringify(last) !== JSON.stringify(next) || (!slide && !dragged && now - sentAt > REASSERT_MS)) {
         last = next;
         sentAt = now;
         glass.update(next);
@@ -817,7 +758,7 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
           break;
         }
         case "button": {
-          if (event.kind === "send" || event.kind === "micSend") {
+          if (event.kind === "send") {
             kbTrace("send tap", { kind: event.kind, keyboard: root.dataset.keyboard ?? "down" });
             sends.tapped(liveField()?.value ?? "", performance.now(), nativeEdit, event.flight);
             forgetFlightPlan();
@@ -842,30 +783,17 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
             if (event.edit <= nativeEdit) break;
             nativeEdit = event.edit;
           }
-          const echo = event.edit === undefined && sends.echo(event.text, performance.now());
-          if (echo) {
-            kbTrace("stale text dropped", { taken: echo.taken ? 1 : 0, length: event.text.length });
-            if (echo.taken) {
-              glass.setText("", nextTextSeq(), nativeEdit);
-              glass.clearText?.(nextTextSeq(), nativeEdit);
-            }
-            break;
-          }
           fromNative = event.text;
           toNative = null;
           const target = liveField();
           if (target) typeInto(target, event.text);
           break;
         }
-        case "cleared":
-          sends.cleared(event.id);
-          kbTrace("native cleared", { id: event.id });
-          break;
         case "submit": {
           const target = liveField();
           sends.tapped(target?.value ?? "", performance.now(), nativeEdit, event.flight);
           forgetFlightPlan();
-          const sendButton = elements.find((el) => buttonKind(el) === "send" || buttonKind(el) === "micSend");
+          const sendButton = elements.find((el) => buttonKind(el) === "send");
           if (sendButton) click(sendButton);
           else target?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
           queueMicrotask(emptyNativeAfterSend);

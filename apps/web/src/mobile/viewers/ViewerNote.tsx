@@ -1,7 +1,7 @@
 import { useContext } from "react";
 import { Check, X } from "../../icons";
 import { cn } from "@/lib/cn";
-import { isGlassDark, safeInsetPx, useGlassPill } from "../native-glass";
+import { isGlassDark, safeBottomPx, useGlassPill } from "../native-glass-overlays";
 import { PlatformContext } from "../platform";
 
 export function ViewerNote({ show, text, failed = false, dark = false }: { show: boolean; text: string; failed?: boolean; dark?: boolean }) {
@@ -15,7 +15,7 @@ export function ViewerNote({ show, text, failed = false, dark = false }: { show:
           text,
           tone: failed ? "error" : "success",
           symbol: failed ? "xmark" : "checkmark",
-          offset: Math.round(safeInsetPx("bottom") + 24),
+          offset: Math.round(safeBottomPx() + 24),
           dark: dark || isGlassDark(),
         }
       : null,

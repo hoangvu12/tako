@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
-import { act, createElement, createRef } from "react";
+import { act, createElement, createRef, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ScreenControl } from "@/components/ComputerFullscreen";
-import type { GlassBridge, GlassEvent, TakeoverGlassState } from "./native-glass";
-import { PlatformContext, type MobilePlatform, type SystemMenuAction } from "./platform";
+import type { SystemMenuItem } from "@/lib/system-menu";
+import type { GlassBridge, GlassEvent } from "./native-glass";
+import type { TakeoverGlassState } from "./native-glass-overlays";
+import { PlatformContext, type MobilePlatform } from "./platform";
 import { PhoneTakeoverShell } from "./PhoneTakeoverViewer";
 import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";
 
@@ -37,6 +39,24 @@ function makePlatform(overrides: Partial<MobilePlatform> = {}): MobilePlatform {
   };
 }
 
+async function render(node: ReactNode) {
+  root ??= createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => { root!.render(node); });
+}
+
+const box = (left: number, top: number, width: number, height: number): DOMRect =>
+  ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} });
+
+const trackpad = ({ screen, ...props }: Omit<ComponentProps<typeof ScreenTrackpad>, "label" | "screen"> & { screen: RefObject<HTMLDivElement | null> }) =>
+  createElement(PlatformContext.Provider, { value: makePlatform() },
+    createElement("div", { "data-computer-fullscreen": "" },
+      createElement("div", { className: "relative" },
+        createElement("div", { ref: screen }, createElement("canvas")),
+        createElement(ScreenTrackpad, { screen, label: "screen", ...props }),
+      ),
+    ),
+  );
+
 describe("PhoneTakeoverShell", () => {
   it("renders Grok-style pure-black top bar, connecting spinner, bottom bar, and dark status/appearance", async () => {
     const platform = makePlatform();
@@ -45,28 +65,24 @@ describe("PhoneTakeoverShell", () => {
     const onKeyboard = vi.fn();
     const control: ScreenControl = { held: true, asked: true, onDone };
 
-    const host = document.body.appendChild(document.createElement("div"));
-    root = createRoot(host);
-    await act(async () => {
-      root!.render(createElement(PhoneTakeoverShell, {
-        label: "Micro's browser",
-        bot: { id: "b1", name: "Micro", color: "orange" },
-        name: "Micro",
-        platform,
-        landscape: false,
-        onExit,
-        frame: createElement("div", { "data-test-frame": "" }),
-        connecting: true,
-        control,
-        watchHint: { count: 0, shown: false },
-        onKeyboard,
-        trackpadMode: false,
-        onToggleTrackpad: vi.fn(),
-        onRecenterPointer: vi.fn(),
-        onPasteFromPhone: vi.fn(),
-        onCopyToPhone: vi.fn(),
-      }));
-    });
+    await render(createElement(PhoneTakeoverShell, {
+      label: "Micro's browser",
+      bot: { id: "b1", name: "Micro", color: "orange" },
+      name: "Micro",
+      platform,
+      landscape: false,
+      onExit,
+      frame: createElement("div", { "data-test-frame": "" }),
+      connecting: true,
+      control,
+      watchHint: { count: 0, shown: false },
+      onKeyboard,
+      trackpadMode: false,
+      onToggleTrackpad: vi.fn(),
+      onRecenterPointer: vi.fn(),
+      onPasteFromPhone: vi.fn(),
+      onCopyToPhone: vi.fn(),
+    }));
 
     expect(platform.setStatusBar).toHaveBeenCalledWith("light");
     expect(platform.setAppearance).toHaveBeenCalledWith("dark");
@@ -91,8 +107,8 @@ describe("PhoneTakeoverShell", () => {
   });
 
   it("opens the native UIMenu for more options and clipboard when platform.showMenu is provided", async () => {
-    const shown: Array<{ items: SystemMenuAction[] }> = [];
-    const showMenu = vi.fn(async (_anchor, items: SystemMenuAction[]) => {
+    const shown: Array<{ items: SystemMenuItem[] }> = [];
+    const showMenu = vi.fn(async (_anchor, items: SystemMenuItem[]) => {
       shown.push({ items });
       return items[0]?.key ?? null;
     });
@@ -100,25 +116,21 @@ describe("PhoneTakeoverShell", () => {
     const onToggleTrackpad = vi.fn();
     const onPasteFromPhone = vi.fn();
 
-    const host = document.body.appendChild(document.createElement("div"));
-    root = createRoot(host);
-    await act(async () => {
-      root!.render(createElement(PhoneTakeoverShell, {
-        label: "Micro's computer",
-        name: "Micro",
-        platform,
-        landscape: false,
-        onExit: vi.fn(),
-        frame: createElement("div"),
-        control: { held: true, asked: true, onDone: vi.fn() },
-        watchHint: { count: 0, shown: false },
-        trackpadMode: true,
-        onToggleTrackpad,
-        onRecenterPointer: vi.fn(),
-        onPasteFromPhone,
-        onCopyToPhone: vi.fn(),
-      }));
-    });
+    await render(createElement(PhoneTakeoverShell, {
+      label: "Micro's computer",
+      name: "Micro",
+      platform,
+      landscape: false,
+      onExit: vi.fn(),
+      frame: createElement("div"),
+      control: { held: true, asked: true, onDone: vi.fn() },
+      watchHint: { count: 0, shown: false },
+      trackpadMode: true,
+      onToggleTrackpad,
+      onRecenterPointer: vi.fn(),
+      onPasteFromPhone,
+      onCopyToPhone: vi.fn(),
+    }));
 
     await act(async () => {
       document.querySelector<HTMLButtonElement>("[data-takeover-more]")!.click();
@@ -136,20 +148,16 @@ describe("PhoneTakeoverShell", () => {
 
   it("opens and closes the Settings-styled Using the computer help sheet with all four sections", async () => {
     const platform = makePlatform();
-    const host = document.body.appendChild(document.createElement("div"));
-    root = createRoot(host);
-    await act(async () => {
-      root!.render(createElement(PhoneTakeoverShell, {
-        label: "Micro's computer",
-        name: "Micro",
-        platform,
-        landscape: false,
-        onExit: vi.fn(),
-        frame: createElement("div"),
-        control: { held: true, asked: true, onDone: vi.fn() },
-        watchHint: { count: 0, shown: false },
-      }));
-    });
+    await render(createElement(PhoneTakeoverShell, {
+      label: "Micro's computer",
+      name: "Micro",
+      platform,
+      landscape: false,
+      onExit: vi.fn(),
+      frame: createElement("div"),
+      control: { held: true, asked: true, onDone: vi.fn() },
+      watchHint: { count: 0, shown: false },
+    }));
 
     expect(document.querySelector("[data-takeover-help-sheet]")).toBeNull();
     await act(async () => {
@@ -178,20 +186,16 @@ describe("PhoneTakeoverShell", () => {
         return () => { kbListener = null; };
       },
     });
-    const host = document.body.appendChild(document.createElement("div"));
-    root = createRoot(host);
-    await act(async () => {
-      root!.render(createElement(PhoneTakeoverShell, {
-        label: "Micro's computer",
-        name: "Micro",
-        platform,
-        landscape: false,
-        onExit: vi.fn(),
-        frame: createElement("div"),
-        control: { held: true, asked: true, onDone: vi.fn() },
-        watchHint: { count: 0, shown: false },
-      }));
-    });
+    await render(createElement(PhoneTakeoverShell, {
+      label: "Micro's computer",
+      name: "Micro",
+      platform,
+      landscape: false,
+      onExit: vi.fn(),
+      frame: createElement("div"),
+      control: { held: true, asked: true, onDone: vi.fn() },
+      watchHint: { count: 0, shown: false },
+    }));
 
     await act(async () => {
       kbListener?.({ height: 336, phase: "did" });
@@ -210,23 +214,12 @@ describe("PhoneTakeoverShell", () => {
     };
     const screen = createRef<HTMLDivElement>();
     const keyboard = createRef<HTMLInputElement>();
-    const host = document.body.appendChild(document.createElement("div"));
-    root = createRoot(host);
-    await act(async () => {
-      root!.render(createElement(PlatformContext.Provider, { value: makePlatform() },
-        createElement("div", { "data-computer-fullscreen": "" },
-          createElement("div", { className: "relative" },
-            createElement("div", { ref: screen }, createElement("canvas")),
-            createElement(ScreenTrackpad, { screen, input, keyboard, label: "screen", mode: "direct" }),
-          ),
-        ),
-      ));
-    });
+    await render(trackpad({ screen, input, keyboard, mode: "direct" }));
 
     const pad = document.querySelector<HTMLElement>("[data-screen-trackpad]")!;
     const canvas = document.querySelector("canvas")!;
-    pad.getBoundingClientRect = () => ({ left: 0, top: 0, right: 500, bottom: 250, width: 500, height: 250, x: 0, y: 0, toJSON() {} });
-    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 500, bottom: 250, width: 500, height: 250, x: 0, y: 0, toJSON() {} });
+    pad.getBoundingClientRect = () => box(0, 0, 500, 250);
+    canvas.getBoundingClientRect = () => box(0, 0, 500, 250);
 
     await act(async () => {
       pad.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, pointerType: "touch", clientX: 250, clientY: 125, timeStamp: 10 } as PointerEventInit));
@@ -252,23 +245,14 @@ describe("PhoneTakeoverShell", () => {
     };
     const screen = createRef<HTMLDivElement>();
     const keyboard = createRef<HTMLInputElement>();
-    const host = document.body.appendChild(document.createElement("div"));
-    root = createRoot(host);
     const renderTrackpad = (mode: "trackpad" | "direct", recenterNonce = 0) =>
-      createElement(PlatformContext.Provider, { value: makePlatform() },
-        createElement("div", { "data-computer-fullscreen": "" },
-          createElement("div", { className: "relative" },
-            createElement("div", { ref: screen }, createElement("canvas")),
-            createElement(ScreenTrackpad, { screen, input, keyboard, label: "screen", mode, recenterNonce }),
-          ),
-        ),
-      );
-    await act(async () => { root!.render(renderTrackpad("trackpad", 0)); });
+      trackpad({ screen, input, keyboard, mode, recenterNonce });
+    await render(renderTrackpad("trackpad", 0));
 
     const pad = document.querySelector<HTMLElement>("[data-screen-trackpad]")!;
     const canvas = document.querySelector("canvas")!;
-    pad.getBoundingClientRect = () => ({ left: 0, top: 200, right: 400, bottom: 450, width: 400, height: 250, x: 0, y: 200, toJSON() {} });
-    canvas.getBoundingClientRect = () => ({ left: 0, top: 200, right: 400, bottom: 450, width: 400, height: 250, x: 0, y: 200, toJSON() {} });
+    pad.getBoundingClientRect = () => box(0, 200, 400, 250);
+    canvas.getBoundingClientRect = () => box(0, 200, 400, 250);
 
     await act(async () => {
       pad.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, pointerType: "touch", clientX: 100, clientY: 600, timeStamp: 10 } as PointerEventInit));
@@ -283,7 +267,7 @@ describe("PhoneTakeoverShell", () => {
     expect(clickDown![1]).toBeGreaterThan(400);
 
     sent.length = 0;
-    await act(async () => { root!.render(renderTrackpad("trackpad", 1)); });
+    await render(renderTrackpad("trackpad", 1));
     await act(async () => {
       pad.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 3, pointerType: "touch", clientX: 20, clientY: 700, timeStamp: 400 } as PointerEventInit));
       pad.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 3, pointerType: "touch", clientX: 20, clientY: 700, timeStamp: 430 } as PointerEventInit));
@@ -301,29 +285,17 @@ describe("PhoneTakeoverShell", () => {
     };
     const screen = createRef<HTMLDivElement>();
     const keyboard = createRef<HTMLInputElement>();
-    const host = document.body.appendChild(document.createElement("div"));
-    root = createRoot(host);
-    await act(async () => {
-      root!.render(createElement(PlatformContext.Provider, { value: makePlatform() },
-        createElement("div", { "data-computer-fullscreen": "" },
-          createElement("div", { className: "relative" },
-            createElement("div", { ref: screen }, createElement("canvas")),
-            createElement(ScreenTrackpad, { screen, input, keyboard, label: "screen", mode: "trackpad" }),
-          ),
-        ),
-      ));
-    });
+    await render(trackpad({ screen, input, keyboard, mode: "trackpad" }));
 
     const surface = document.querySelector<HTMLElement>("[data-computer-fullscreen]")!;
     const pad = document.querySelector<HTMLElement>("[data-screen-trackpad]")!;
     const canvas = document.querySelector("canvas")!;
-    pad.getBoundingClientRect = () => ({ left: 0, top: 200, right: 400, bottom: 450, width: 400, height: 250, x: 0, y: 200, toJSON() {} });
-    canvas.getBoundingClientRect = () => ({ left: 0, top: 200, right: 400, bottom: 450, width: 400, height: 250, x: 0, y: 200, toJSON() {} });
+    pad.getBoundingClientRect = () => box(0, 200, 400, 250);
+    canvas.getBoundingClientRect = () => box(0, 200, 400, 250);
 
     expect(surface.style.getPropertyValue("touch-action")).toBe("none");
     expect(surface.style.getPropertyValue("user-select")).toBe("none");
     expect(surface.style.getPropertyValue("overscroll-behavior")).toBe("none");
-    expect(pad.className).toContain("[-webkit-tap-highlight-color:transparent]");
 
     for (const type of ["mousedown", "mouseup", "click", "dblclick", "contextmenu", "selectstart"]) {
       const ev = new Event(type, { bubbles: true, cancelable: true });
@@ -364,8 +336,6 @@ describe("PhoneTakeoverShell", () => {
     };
     const screen = createRef<HTMLDivElement>();
     const keyboard = createRef<HTMLInputElement>();
-    const host = document.body.appendChild(document.createElement("div"));
-    root = createRoot(host);
     const vvTarget = new EventTarget();
     const origVv = window.visualViewport;
     Object.defineProperty(window, "visualViewport", {
@@ -373,22 +343,13 @@ describe("PhoneTakeoverShell", () => {
       value: Object.assign(vvTarget, { width: 400, height: 700, offsetLeft: 0, offsetTop: 0, scale: 1 }),
     });
     try {
-      await act(async () => {
-        root!.render(createElement(PlatformContext.Provider, { value: makePlatform() },
-          createElement("div", { "data-computer-fullscreen": "" },
-            createElement("div", { className: "relative" },
-              createElement("div", { ref: screen }, createElement("canvas")),
-              createElement(ScreenTrackpad, { screen, input, keyboard, label: "screen", mode: "trackpad" }),
-            ),
-          ),
-        ));
-      });
+      await render(trackpad({ screen, input, keyboard, mode: "trackpad" }));
 
       const pad = document.querySelector<HTMLElement>("[data-screen-trackpad]")!;
       const canvas = document.querySelector("canvas")!;
       let canvasTop = 300;
-      pad.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 800, width: 400, height: 800, x: 0, y: 0, toJSON() {} });
-      canvas.getBoundingClientRect = () => ({ left: 0, top: canvasTop, right: 400, bottom: canvasTop + 250, width: 400, height: 250, x: 0, y: canvasTop, toJSON() {} });
+      pad.getBoundingClientRect = () => box(0, 0, 400, 800);
+      canvas.getBoundingClientRect = () => box(0, canvasTop, 400, 250);
 
       await act(async () => {
         pad.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, pointerType: "touch", clientX: 200, clientY: 400, timeStamp: 10 } as PointerEventInit));
@@ -402,7 +363,6 @@ describe("PhoneTakeoverShell", () => {
       await act(async () => {
         vvTarget.dispatchEvent(new Event("resize"));
       });
-      await new Promise((r) => setTimeout(r, 30));
       expect(cursorEl.style.transform).not.toBe(beforeTransform);
 
       const afterViewport = cursorEl.style.transform;
@@ -436,23 +396,12 @@ describe("PhoneTakeoverShell", () => {
     };
     const screen = createRef<HTMLDivElement>();
     const keyboard = createRef<HTMLInputElement>();
-    const host = document.body.appendChild(document.createElement("div"));
-    root = createRoot(host);
-    await act(async () => {
-      root!.render(createElement(PlatformContext.Provider, { value: makePlatform() },
-        createElement("div", { "data-computer-fullscreen": "" },
-          createElement("div", { className: "relative" },
-            createElement("div", { ref: screen }, createElement("canvas")),
-            createElement(ScreenTrackpad, { screen, input, keyboard, label: "screen", mode: "trackpad" }),
-          ),
-        ),
-      ));
-    });
+    await render(trackpad({ screen, input, keyboard, mode: "trackpad" }));
 
     const pad = document.querySelector<HTMLElement>("[data-screen-trackpad]")!;
     const canvas = document.querySelector("canvas")!;
-    pad.getBoundingClientRect = () => ({ left: 0, top: 0, right: 390, bottom: 844, width: 390, height: 844, x: 0, y: 0, toJSON() {} });
-    canvas.getBoundingClientRect = () => ({ left: 0, top: 300, right: 390, bottom: 543.75, width: 390, height: 243.75, x: 0, y: 300, toJSON() {} });
+    pad.getBoundingClientRect = () => box(0, 0, 390, 844);
+    canvas.getBoundingClientRect = () => box(0, 300, 390, 243.75);
 
     vi.useFakeTimers();
     try {
@@ -477,8 +426,8 @@ describe("PhoneTakeoverShell", () => {
           boxTop = 0;
           boxWidth = 624;
           boxHeight = 390;
-          pad.getBoundingClientRect = () => ({ left: 0, top: 0, right: 844, bottom: 390, width: 844, height: 390, x: 0, y: 0, toJSON() {} });
-          canvas.getBoundingClientRect = () => ({ left: boxLeft, top: boxTop, right: boxLeft + boxWidth, bottom: boxTop + boxHeight, width: boxWidth, height: boxHeight, x: boxLeft, y: boxTop, toJSON() {} });
+          pad.getBoundingClientRect = () => box(0, 0, 844, 390);
+          canvas.getBoundingClientRect = () => box(boxLeft, boxTop, boxWidth, boxHeight);
           window.dispatchEvent(new Event("orientationchange"));
         }
         sent.length = 0;
@@ -526,7 +475,7 @@ describe("PhoneTakeoverShell", () => {
     const origRect = HTMLElement.prototype.getBoundingClientRect;
     HTMLElement.prototype.getBoundingClientRect = function () {
       if (this.hasAttribute("data-takeover-glass")) {
-        return { left: 16, top: 60, right: 60, bottom: 104, width: 44, height: 44, x: 16, y: 60, toJSON() {} } as DOMRect;
+        return box(16, 60, 44, 44);
       }
       return origRect.call(this);
     };
@@ -538,26 +487,22 @@ describe("PhoneTakeoverShell", () => {
     const onPasteFromPhone = vi.fn();
 
     try {
-      const host = document.body.appendChild(document.createElement("div"));
-      root = createRoot(host);
-      await act(async () => {
-        root!.render(createElement(PhoneTakeoverShell, {
-          label: "Micro's browser",
-          name: "Micro",
-          platform: makePlatform({ glass }),
-          landscape: false,
-          onExit,
-          frame: createElement("div"),
-          control: { held: true, asked: true, onDone },
-          watchHint: { count: 0, shown: false },
-          onKeyboard,
-          trackpadMode: false,
-          onToggleTrackpad,
-          onRecenterPointer: vi.fn(),
-          onPasteFromPhone,
-          onCopyToPhone: vi.fn(),
-        }));
-      });
+      await render(createElement(PhoneTakeoverShell, {
+        label: "Micro's browser",
+        name: "Micro",
+        platform: makePlatform({ glass }),
+        landscape: false,
+        onExit,
+        frame: createElement("div"),
+        control: { held: true, asked: true, onDone },
+        watchHint: { count: 0, shown: false },
+        onKeyboard,
+        trackpadMode: false,
+        onToggleTrackpad,
+        onRecenterPointer: vi.fn(),
+        onPasteFromPhone,
+        onCopyToPhone: vi.fn(),
+      }));
 
       expect(document.documentElement.dataset.nativeGlassTakeover).toBe("");
       const latest = states.at(-1);

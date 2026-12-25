@@ -10,6 +10,7 @@ import type { GlassBridge } from "./native-glass";
 import type { MenuBridge } from "./native-menu";
 import type { SystemControls } from "@/lib/system-control";
 import type { SystemDialogs } from "@/lib/system-dialog";
+import type { SystemMenuItem } from "@/lib/system-menu";
 
 export type HapticKind = "light" | "soft" | "medium" | "selection" | "error" | "success";
 
@@ -72,9 +73,6 @@ export interface CameraScanner {
   }): Promise<CameraSession>;
 }
 
-/** One entry of a system menu. `symbol` is an SF Symbol name; `separated` starts a new group. */
-export interface SystemMenuAction { key: string; label: string; detail?: string; symbol?: string; danger?: boolean; disabled?: boolean; checked?: boolean; separated?: boolean }
-
 /** One button in the system's bar. `symbol` is an SF Symbol name; `picture` is a part of the page the device keeps a
  * snapshot of under `key` (a bot's face), shown beside `title`. */
 export interface BarItem {
@@ -82,8 +80,7 @@ export interface BarItem {
   label: string;
   symbol?: string;
   title?: string;
-  role?: "close" | "cancel" | "done" | "confirm";
-  badge?: number;
+  role?: "close" | "done" | "confirm";
   disabled?: boolean;
   picture?: { key: string; data?: string; url?: string; x?: number; y?: number; width?: number; height?: number };
 }
@@ -91,7 +88,6 @@ export interface BarItem {
 export interface BarSearchConfig {
   key: string;
   placeholder: string;
-  value?: string;
   autoFocus?: boolean;
 }
 
@@ -133,8 +129,6 @@ export interface MobileChrome {
   onPagePopped?(listener: (tokens: string[]) => void): () => void;
 }
 
-/** Everything the phone layer asks of the device. The native app supplies Capacitor plugins; the web preview and a
- * plain browser get the fallbacks in `webPlatform`. Capability flags, never user-agent guesses. */
 export interface OrientationBridge {
   allowLandscape(on: boolean): void;
   rotate(to: "portrait" | "landscape"): void;
@@ -164,15 +158,17 @@ export class SecretsLocked extends Error {
   }
 }
 
-export function waitForFront(platform: Pick<MobilePlatform, "onResume">, again: () => void, fallbackMs = 3_000): () => void {
+export function waitForFront(platform: Pick<MobilePlatform, "onResume">, again: () => void): () => void {
   let done = false;
   const fire = () => { if (done) return; done = true; stop(); again(); };
   const stopResume = platform.onResume?.(fire);
-  const timer = setTimeout(fire, fallbackMs);
+  const timer = setTimeout(fire, 3_000);
   const stop = () => { clearTimeout(timer); stopResume?.(); };
   return () => { done = true; stop(); };
 }
 
+/** Everything the phone layer asks of the device. The native app supplies Capacitor plugins; the web preview and a
+ * plain browser get the fallbacks in `webPlatform`. Capability flags, never user-agent guesses. */
 export interface MobilePlatform {
   kind: "ios" | "android" | "web";
   native: boolean;
@@ -210,7 +206,6 @@ export interface MobilePlatform {
     get: (key: SavedName) => Promise<string | null>;
     set: (key: SavedName, value: string) => Promise<void>;
     remove: (key: SavedName) => Promise<void>;
-    /** every key kept, where the storage can list them */
   };
   /** Keychain/Keystore. The web fallback keeps secrets in session memory only. */
   secrets: {
@@ -220,7 +215,7 @@ export interface MobilePlatform {
   };
   /** The system's pull-down menu (iOS) opened from a control at `anchor` (its frame in the viewport, css px). Resolves the
    * key picked, or null when the menu was closed without a pick. */
-  showMenu?(anchor: { x: number; y: number; width: number; height: number }, items: SystemMenuAction[]): Promise<string | null>;
+  showMenu?(anchor: { x: number; y: number; width: number; height: number }, items: SystemMenuItem[]): Promise<string | null>;
   chrome?: MobileChrome;
   /** The system's own segmented control and switch (iOS 26), in the page. */
   controls?: SystemControls;
@@ -366,7 +361,6 @@ export function webPlatform(): MobilePlatform {
       // android chrome honours vibrate; ios safari ignores it, which is the honest answer for a browser
       const pattern = kind === "error" ? [12, 40, 12] : kind === "medium" ? 14 : kind === "selection" ? 4 : 8;
       try { navigator.vibrate?.(pattern); } catch {}
-      if (import.meta.env.DEV) document.documentElement.dataset.lastHaptic = `${kind}:${Date.now()}`;
     },
     prefs: {
       get: async (key) => local?.getItem(key) ?? null,

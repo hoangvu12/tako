@@ -8,7 +8,7 @@ import { CELL_PADDING_PX, columnMinimums, fitsColumns } from "@/lib/table-fit";
 import { t } from "@/lib/i18n";
 import { phoneBridge } from "@/lib/phone-bridge";
 import { useChrome } from "../chrome";
-import { isGlassDark, safeInsetPx, useGlassPill } from "../native-glass";
+import { isGlassDark, safeBottomPx, useGlassPill } from "../native-glass-overlays";
 import { PlatformContext } from "../platform";
 import { RoundButton } from "../RoundButton";
 import { Sheet } from "../Sheet";
@@ -76,7 +76,7 @@ export function TableViewer({ columns, rows, name, direction = "ltr", open, onCl
           id: "table-hint",
           text: hintText,
           trailingSymbol: direction === "rtl" ? "chevron.left" : "chevron.right",
-          offset: Math.round(safeInsetPx("bottom") + 20),
+          offset: Math.round(safeBottomPx() + 20),
           dark: isGlassDark(),
         }
       : null,

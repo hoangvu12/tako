@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
+import { createElement, useRef } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { noteLaunchScreenGone, resetLaunchScreen } from "./first-content";
 import type { MobilePlatform } from "./platform";
-import { readHomeGlass } from "./native-home-glass";
+import { readHomeGlass, useNativeHomeGlass } from "./native-home-glass";
 
 const box = (left: number, top: number, w: number, h: number) => () => ({ left, top, width: w, height: h, right: left + w, bottom: top + h, x: left, y: top, toJSON() {} }) as DOMRect;
 
@@ -46,12 +50,7 @@ it("keeps drawing them while a chat page slides over the list, which clips them 
   expect(readHomeGlass(root)?.map((b) => b.kind)).toEqual(["search", "newBot"]);
 });
 
-it("draws nothing natively until the launch screen has gone, while the page's own buttons already stay unseen", async () => {
-  const { createElement, useRef } = await import("react");
-  const { flushSync } = await import("react-dom");
-  const { createRoot } = await import("react-dom/client");
-  const { useNativeHomeGlass } = await import("./native-home-glass");
-  const { noteLaunchScreenGone, resetLaunchScreen } = await import("./first-content");
+it("draws nothing natively until the launch screen has gone, while the page's own buttons already stay unseen", () => {
   resetLaunchScreen();
   const { root, search, plus } = home();
   document.elementFromPoint = (x: number) => (x < 330 ? search : plus);

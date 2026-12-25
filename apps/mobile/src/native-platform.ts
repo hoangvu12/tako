@@ -21,14 +21,16 @@ import { keychainSecrets } from "@/mobile/keychain";
 import { guardCleartext } from "@/mobile/cleartext";
 import { friendlyError } from "@/lib/plain-error";
 import type { FlightGlide, FlightTarget } from "@/lib/composer-words";
-import { handleBack, pageCamera, type BackGestureEvent, type BarConfig, type CameraPermission, type CameraScanner, type DeliveredNotification, type MobileChrome, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type SystemMenuAction, type TurnActivityBridge } from "@/mobile/platform";
+import { handleBack, pageCamera, type BackGestureEvent, type BarConfig, type CameraPermission, type CameraScanner, type DeliveredNotification, type MobileChrome, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type TurnActivityBridge } from "@/mobile/platform";
 import type { ControlPlace, SystemControl } from "@/lib/system-control";
+import type { SystemMenuItem } from "@/lib/system-menu";
 import type { SystemAlertOptions, SystemAlertOutcome, SystemDialogs, SystemFormOptions, SystemFormResult } from "@/lib/system-dialog";
 import type { NativeAction } from "@/mobile/phone-actions";
 import { shortcutAction, type ShortcutBot, type ShortcutsBridge } from "@/mobile/shortcuts";
 import { createNotificationTaps, pushedChat } from "@/mobile/notification-taps";
 import type { TurnActivityAttributes, TurnActivityState } from "../../../packages/shared/phone-activity";
-import type { FloatingPillGlassState, GlassBridge, GlassEvent, GlassGlyphs, GlassState, PullRefreshGlassState, SwipeReplyGlassState, TakeoverGlassState, ViewerGlassState } from "@/mobile/native-glass";
+import type { GlassBridge, GlassEvent, GlassGlyphs, GlassState } from "@/mobile/native-glass";
+import type { FloatingPillGlassState, PullRefreshGlassState, SwipeReplyGlassState, TakeoverGlassState, ViewerGlassState } from "@/mobile/native-glass-overlays";
 import type { HomeGlassState } from "@/mobile/native-home-glass";
 import type { SlidePath } from "@/mobile/NavStack";
 import type { MenuBridge, NativeMenuArm, NativeMenuContent, NativeMenuEvent } from "@/mobile/native-menu";
@@ -79,7 +81,7 @@ async function shareFileNatively(file: File): Promise<void> {
 }
 
 /** The app's own pull-down menu (ios/App/App/PulldownMenuPlugin.swift): a UIMenu opened over a control in the page. */
-const TakoPulldown = registerPlugin<{ show(options: { x: number; y: number; width: number; height: number; items: SystemMenuAction[]; cancel: string }): Promise<{ key?: string } | undefined> }>("TakoPulldown");
+const TakoPulldown = registerPlugin<{ show(options: { x: number; y: number; width: number; height: number; items: SystemMenuItem[]; cancel: string }): Promise<{ key?: string } | undefined> }>("TakoPulldown");
 /** The app's own bar and sheet (ios/App/App/Chrome.swift): the web view's controller in the system's navigation bar and
  * sheet presentation. */
 interface ChromePlugin {

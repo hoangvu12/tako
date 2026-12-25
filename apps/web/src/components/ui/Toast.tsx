@@ -7,7 +7,7 @@ import { cssCurve, desktopMotion } from "@/lib/desktop-motion";
 import { motionReduced, playGhostExit } from "@/lib/ghost-exit";
 import { pacedMs } from "@/lib/motion-speed";
 import { feel } from "@/mobile/motion";
-import { isGlassDark, safeInsetPx, useGlassPill } from "@/mobile/native-glass";
+import { isGlassDark, safeBottomPx, useGlassPill } from "@/mobile/native-glass-overlays";
 import { PlatformContext } from "@/mobile/platform";
 import { Icon } from "../Icon";
 import { rowButtonCls } from "./GrokDialog";
@@ -64,7 +64,7 @@ export function Toast({ text, tone = "done", action, onDone, timeoutMs, classNam
     if (rect && rect.height > 0 && rect.top < window.innerHeight) {
       setOffset(Math.max(28, Math.round(window.innerHeight - rect.top + 12)));
     } else {
-      setOffset(Math.round(safeInsetPx("bottom") + 28));
+      setOffset(Math.round(safeBottomPx() + 28));
     }
   }, [glass, text]);
   // on a desktop the toast sits over the chat column, so a sidebar beside it in a narrow window never runs under it

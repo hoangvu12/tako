@@ -356,16 +356,16 @@ export class PointerDispatchQueue {
 }
 
 /** X keysyms for the keys a phone keyboard (or one paired to it) sends that are not text. */
-export const SPECIAL_KEYS: Record<string, { keysym: number; code: string }> = {
-  Backspace: { keysym: 0xff08, code: "Backspace" },
-  Enter: { keysym: 0xff0d, code: "Enter" },
-  Tab: { keysym: 0xff09, code: "Tab" },
-  Escape: { keysym: 0xff1b, code: "Escape" },
-  Delete: { keysym: 0xffff, code: "Delete" },
-  ArrowLeft: { keysym: 0xff51, code: "ArrowLeft" },
-  ArrowUp: { keysym: 0xff52, code: "ArrowUp" },
-  ArrowRight: { keysym: 0xff53, code: "ArrowRight" },
-  ArrowDown: { keysym: 0xff54, code: "ArrowDown" },
-  Home: { keysym: 0xff50, code: "Home" },
-  End: { keysym: 0xff57, code: "End" },
+export const SPECIAL_KEYS: Record<string, { keysym: number; code: string; keyCode: number }> = {
+  Backspace: { keysym: 0xff08, code: "Backspace", keyCode: 8 },
+  Enter: { keysym: 0xff0d, code: "Enter", keyCode: 13 },
+  Tab: { keysym: 0xff09, code: "Tab", keyCode: 9 },
+  Escape: { keysym: 0xff1b, code: "Escape", keyCode: 27 },
+  Delete: { keysym: 0xffff, code: "Delete", keyCode: 46 },
+  ArrowLeft: { keysym: 0xff51, code: "ArrowLeft", keyCode: 37 },
+  ArrowUp: { keysym: 0xff52, code: "ArrowUp", keyCode: 38 },
+  ArrowRight: { keysym: 0xff53, code: "ArrowRight", keyCode: 39 },
+  ArrowDown: { keysym: 0xff54, code: "ArrowDown", keyCode: 40 },
+  Home: { keysym: 0xff50, code: "Home", keyCode: 36 },
+  End: { keysym: 0xff57, code: "End", keyCode: 35 },
 };

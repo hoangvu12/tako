@@ -1965,7 +1965,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         }
         textSeq = max(textSeq, id)
         emptyField()
-        emit(["type": "cleared", "id": id])
     }
 
     func setText(_ value: String, seq: Int, basedOnEdit: Int) {
