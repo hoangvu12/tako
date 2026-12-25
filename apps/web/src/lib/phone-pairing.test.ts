@@ -16,7 +16,7 @@ import {
 const owner: SessionState = { kind: "loopback" };
 const admin: SessionState = { kind: "session", id: "s", label: "Mac", scopes: ["admin", "client"], expiresAt: 1 };
 const chatOnly: SessionState = { kind: "session", id: "s", label: "Staff phone", scopes: ["client"], expiresAt: 1 };
-const access = (session: SessionState | null, pairingCodes = true): PhonePairingAccess => ({ session, pairingCodes });
+const access = (session: SessionState | null): PhonePairingAccess => ({ session });
 const subtitle = (entry: ReturnType<typeof connectPhoneEntry>) => (entry ? t(entry.subtitleKey) : null);
 
 beforeEach(() => setLocale("en"));
@@ -65,18 +65,12 @@ describe("asking the server", () => {
 
   it("offers pairing codes to an admin session", async () => {
     const fetchImpl = respond({ "/api/auth/session": { kind: "session", id: "s", label: "Mac", scopes: ["admin"], expiresAt: 1 } });
-    expect(await loadPhonePairingAccess(fetchImpl)).toMatchObject({ session: { kind: "session" }, pairingCodes: true });
-  });
-
-  it("does not ask for the config of a session that cannot pair anyway", async () => {
-    const fetchImpl = respond({ "/api/auth/session": { kind: "session", id: "s", label: "phone", scopes: ["client"], expiresAt: 1 } });
-    expect(await loadPhonePairingAccess(fetchImpl)).toMatchObject({ pairingCodes: false });
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(await loadPhonePairingAccess(fetchImpl)).toMatchObject({ session: { kind: "session" } });
   });
 
   it("reads the session once per page", async () => {
     const fetchImpl = respond({ "/api/auth/session": {} });
-    expect(await loadPhonePairingAccess(fetchImpl)).toEqual({ session: { kind: "loopback" }, pairingCodes: true });
+    expect(await loadPhonePairingAccess(fetchImpl)).toEqual({ session: { kind: "loopback" } });
     await loadPhonePairingAccess(fetchImpl);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });

@@ -18,7 +18,6 @@ export function currentPhonePairingTarget(): PhonePairingTarget {
 
 export interface PhonePairingAccess {
   session: SessionState | null;
-  pairingCodes: boolean;
 }
 
 export interface ConnectPhoneEntry {
@@ -32,17 +31,14 @@ const SUBTITLE: Record<PhonePairingTarget, LocaleKey> = {
 };
 
 export function connectPhoneEntry(target: PhonePairingTarget, access: PhonePairingAccess | null): ConnectPhoneEntry | null {
-  if (target !== "computer" && !(access && access.pairingCodes && isOwnerOrAdmin(access.session))) return null;
+  if (target !== "computer" && !(access && isOwnerOrAdmin(access.session))) return null;
   return { target, subtitleKey: SUBTITLE[target] };
 }
 
 let pending: Promise<PhonePairingAccess> | null = null;
 
 export function loadPhonePairingAccess(fetchImpl: typeof fetch = fetch): Promise<PhonePairingAccess> {
-  pending ??= readSessionState(fetchImpl).then(async (session): Promise<PhonePairingAccess> => {
-    if (!isOwnerOrAdmin(session)) return { session, pairingCodes: false };
-    return { session, pairingCodes: true };
-  });
+  pending ??= readSessionState(fetchImpl).then((session) => ({ session }));
   return pending;
 }
 

@@ -21,12 +21,8 @@ export function settingsLocation(section: AppSettingsSection): SettingsLocation 
   return { pane: SETTINGS_PANES.find((pane) => pane.sections.includes(section))?.id ?? "general" };
 }
 
-/** Pages that grew into their own pane: links to the old Advanced page still land. */
-const MOVED_PAGES = { ai: "models", billing: "usage" } as const satisfies Record<string, SettingsPane>;
-
-export function openSettings(target: SettingsPane | AdvancedPage | keyof typeof MOVED_PAGES | AppSettingsSection = "general"): Action {
-  const moved = (MOVED_PAGES as Record<string, SettingsPane>)[target];
-  const pane = SETTINGS_PANES.find((entry) => entry.id === (moved ?? target));
+export function openSettings(target: SettingsPane | AdvancedPage | AppSettingsSection = "general"): Action {
+  const pane = SETTINGS_PANES.find((entry) => entry.id === target);
   const page = ADVANCED_PAGES.find((entry) => entry.id === target);
   const section = pane ? pane.sections[0]! : page ? page.sections[0]! : (target as AppSettingsSection);
   return { type: "toggleAppSettings", open: true, section };

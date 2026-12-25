@@ -13,7 +13,6 @@ export interface PhoneSetupFlowState {
 
 export type PhoneSetupEvent =
   | { type: "start"; deviceIds: string[] }
-  | { type: "resume"; deviceIds: string[] }
   | { type: "use-local" }
   | { type: "use-tailscale" }
   | { type: "pairing-opened"; deviceIds: string[] }
@@ -35,7 +34,6 @@ export function phoneSetupReducer(
 ): PhoneSetupFlowState {
   switch (event.type) {
     case "start":
-    case "resume":
       return {
         active: true,
         localFallback: false,
@@ -276,24 +274,15 @@ export async function keepPhonePairingIfCurrent<T, TClosed>(
   return null;
 }
 
-export interface PhoneSetupPollTimer {
-  set: (callback: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
-  clear: (timer: ReturnType<typeof setTimeout>) => void;
-}
-
 export function startNonOverlappingPhoneSetupPoll<T>(
   poll: () => Promise<T>,
   intervalMs: number,
-  timer: PhoneSetupPollTimer = {
-    set: (callback, delayMs) => setTimeout(callback, delayMs),
-    clear: (handle) => clearTimeout(handle),
-  },
 ): () => void {
   let stopped = false;
   let handle: ReturnType<typeof setTimeout> | null = null;
   const schedule = () => {
     if (stopped) return;
-    handle = timer.set(() => {
+    handle = setTimeout(() => {
       void Promise.resolve()
         .then(poll)
         .catch(() => {})
@@ -303,7 +292,7 @@ export function startNonOverlappingPhoneSetupPoll<T>(
   schedule();
   return () => {
     stopped = true;
-    if (handle !== null) timer.clear(handle);
+    if (handle !== null) clearTimeout(handle);
   };
 }
 

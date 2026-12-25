@@ -219,8 +219,6 @@ describe("where every section lives now", () => {
   });
 
   it("opens Settings at a pane, an Advanced page or a section", () => {
-    expect(openSettings("ai")).toEqual({ type: "toggleAppSettings", open: true, section: "engines" });
-    expect(openSettings("billing")).toEqual({ type: "toggleAppSettings", open: true, section: "usage" });
     expect(openSettings("models")).toEqual({ type: "toggleAppSettings", open: true, section: "engines" });
     expect(openSettings("advanced")).toEqual({ type: "toggleAppSettings", open: true, section: "advanced" });
     expect(openSettings("logins")).toEqual({ type: "toggleAppSettings", open: true, section: "logins" });

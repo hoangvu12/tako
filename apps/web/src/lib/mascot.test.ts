@@ -57,6 +57,6 @@ describe("chrome", () => {
     expect(swatch.startsWith("radial-gradient(")).toBe(true);
     expect(swatch).not.toContain("repeating");
     for (const tone of CHROME_GRADIENT) expect(swatch).toContain(tone);
-    expect(colorSwatch("blue")).toBe(MASCOT_INK.blue);
+    expect(colorSwatch("blue")).toBe(TAKO_COLORS.blue);
   });
 });

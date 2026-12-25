@@ -103,8 +103,6 @@ describe("phone setup flow", () => {
       derivePhoneSetupPhase(stopped, { provisioning: false, pairingOpen: false }),
     ).toBe("intro");
 
-    const resumed = phoneSetupReducer(stopped, { type: "resume", deviceIds: ["existing"] });
-    expect(resumed.active).toBe(true);
   });
 
   it("waits on an explicit Wi-Fi setup and goes back to the route choice when it times out", () => {
