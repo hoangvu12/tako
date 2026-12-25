@@ -4,10 +4,6 @@ import { cloudColor } from "@/lib/cloud-look";
 import { t } from "@/lib/i18n";
 import { CloudTile } from "./cloud-buy/parts";
 
-export function openServerMenu(bridge: { menu: () => Promise<void> }): Promise<void> {
-  return bridge.menu();
-}
-
 export type WorkspacePlace = ReturnType<typeof useWorkspacePlace>;
 
 /**
@@ -29,7 +25,7 @@ export function useWorkspacePlace() {
   const openMenu = () => {
     if (!bridge || open) return;
     setError(""); setOpen(true);
-    void openServerMenu(bridge).catch(() => setError(t("sidebar.switchServerError")))
+    void bridge.menu().catch(() => setError(t("sidebar.switchServerError")))
       .finally(() => setOpen(false));
   };
   return { bridge, current, open, error, openMenu, switchable: Boolean(bridge) };
