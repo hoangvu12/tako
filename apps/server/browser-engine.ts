@@ -158,7 +158,7 @@ async function closeOnce(binaryPath: string, env: NodeJS.ProcessEnv, session: st
     // Native close answers before the daemon exits, and Chrome's helper processes can outlive the answer.
     while (Date.now() < deadline) {
       const sessions = await runningBrowserSessions(binaryPath, closeEnv, deadline);
-      if (!sessions) return false;
+      if (!sessions) break;
       const listed = sessions.includes(session) && daemonPid() === closing;
       if (!listed && !(tree && await browserProcessesRunning(tree))) return true;
       await new Promise((resolve) => setTimeout(resolve, Math.min(25, Math.max(1, deadline - Date.now()))));

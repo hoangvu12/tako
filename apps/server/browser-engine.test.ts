@@ -425,6 +425,17 @@ describe("a browser daemon that will not close (#2603)", () => {
     for (const pid of Object.values(pids)) expect(gone(actual, pid), String(pid)).toBe(true);
   });
 
+  it.skipIf(!posix)("stops a browser still running when the list of sessions no longer answers", async () => {
+    let closed = false;
+    const { actual, binaryPath, env, pids } = await engine({ close: () => { closed = true; return 0; } });
+    const faked = vi.mocked(spawn).getMockImplementation()! as unknown as (...args: unknown[]) => unknown;
+    vi.mocked(spawn).mockImplementation(((binary: string, args: readonly string[], spawnOptions: object) => closed && args[0] === "session"
+      ? Object.assign(new EventEmitter(), { stdout: new EventEmitter(), kill: () => true })
+      : faked(binary, args, spawnOptions)) as unknown as typeof spawn);
+    expect(await closeBrowserSession(binaryPath, env, 500)).toBe(true);
+    for (const pid of Object.values(pids)) expect(gone(actual, pid), String(pid)).toBe(true);
+  });
+
   it.skipIf(!posix)("stops what the browser started after the close began, by its process group", async () => {
     let late = "";
     const { actual, binaryPath, env, pids } = await engine({ close: async ({ browser }) => {
