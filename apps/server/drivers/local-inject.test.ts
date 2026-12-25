@@ -921,16 +921,22 @@ describe("ensureQwenInjectModel", () => {
     }
   });
 
-  it("injects into a default object when settings.json is malformed", () => {
+  it("refuses the model and leaves the person's file as it is when settings.json is malformed", () => {
     const home = mkdtempSync(join(tmpdir(), "tako-qwen-bad-json-"));
     scratchDirs.push(home);
     mkdirSync(join(home, ".qwen"), { recursive: true });
-    writeFileSync(join(home, ".qwen", "settings.json"), "{not-json");
-    expect(ensureQwenInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toBe("GLM-5.2-fp8");
-    const settings = JSON.parse(readFileSync(join(home, ".qwen", "settings.json"), "utf8")) as {
-      modelProviders: { openai: Array<{ id: string }> };
-    };
-    expect(settings.modelProviders.openai.map((row) => row.id)).toEqual(["GLM-5.2-fp8"]);
+    const file = join(home, ".qwen", "settings.json");
+    const theirs = '{ "env": { "MY_KEY": "keep" }, }';
+    writeFileSync(file, theirs);
+    expect(() => ensureQwenInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toThrow(file);
+    expect(readFileSync(file, "utf8")).toBe(theirs);
+  });
+
+  it("does not blame the JSON when settings.json cannot be read at all", () => {
+    const home = mkdtempSync(join(tmpdir(), "tako-qwen-unreadable-"));
+    scratchDirs.push(home);
+    mkdirSync(join(home, ".qwen", "settings.json"), { recursive: true });
+    expect(() => ensureQwenInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toThrow(/EISDIR/);
   });
 });
 

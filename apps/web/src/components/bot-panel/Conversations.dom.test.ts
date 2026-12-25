@@ -240,6 +240,17 @@ describe("a bot's conversations in its panel", () => {
     fixture.dispatch.mockReset();
     click(menuFor("Translate the launch post").find((button) => button.textContent === "Archive")!);
     expect(fixture.dispatch.mock.calls).toEqual([[{ type: "updateTask", botId: "research", threadId: "launch", patch: { archivedAt: expect.any(Number) } }]]);
+    fixture.dispatch.mockReset();
+    click(menuFor("Translate the launch post").find((button) => button.textContent === "Rename thread")!);
+    const title = host.querySelector<HTMLInputElement>('input[aria-label="Rename thread"]')!;
+    type(title, "Launch post in French");
+    flushSync(() => title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+    expect(fixture.dispatch.mock.calls).toEqual([[{ type: "renameTask", botId: "research", threadId: "launch", title: "Launch post in French" }]]);
+    fixture.dispatch.mockReset();
+    click(menuFor("Translate the launch post").find((button) => button.textContent === "Delete thread")!);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+    click([...document.querySelectorAll('[role="alertdialog"] button, [role="dialog"] button')].find((button) => button.textContent === "Delete thread")!);
+    expect(fixture.dispatch.mock.calls).toEqual([[{ type: "deleteTask", botId: "research", threadId: "launch" }]]);
   });
 
   it("never lists a routine's run, open, current or archived", () => {

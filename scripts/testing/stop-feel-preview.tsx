@@ -1,6 +1,6 @@
 // The chat as the app draws it, live against the fixture server, for scripts/testing/stop-feel.e2e.test.ts: the real
 // ChatView of the first bot, its transcript and turns coming from the server's own frames, so a reply streams and a Stop
-// travels the real path. window.__track records boxes and styles every animation frame; window.__marks timestamps.
+// travels the real path, held on its way out until window.__letStopGo().
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";
@@ -18,40 +18,15 @@ setLocale("en");
 setEmailGateDone("skipped");
 const params = new URLSearchParams(location.search);
 applySkin(SKINS.find((one) => one.id === params.get("skin"))?.id ?? "grok");
-// ?lag=400 holds each Stop that long on its way out, as the owner's app answered its calls (about 400 ms in its trail)
-const lag = Number(params.get("lag")) || 0;
-if (lag) {
-  const send = window.fetch.bind(window);
-  window.fetch = (input, init) => String(input instanceof Request ? input.url : input).endsWith("/interrupt")
-    ? new Promise((done) => setTimeout(done, lag)).then(() => send(input, init)) : send(input, init);
-}
+const send = window.fetch.bind(window);
+window.fetch = async (input, init) => {
+  if (String(input instanceof Request ? input.url : input).endsWith("/interrupt")) await new Promise<void>((go) => { Object.assign(window, { __stopIsHeld: true, __letStopGo: go }); });
+  return send(input, init);
+};
 window.takoDesktop = {
   platform: "darwin",
   getCapabilities: async () => initialDesktopCapabilities(),
 } as unknown as typeof window.takoDesktop;
-
-/** Every animation frame for `ms`: each selector's presence, box, opacity and the text of `text` selectors. */
-function track(spec: Record<string, string>, ms: number) {
-  return new Promise((resolve) => {
-    const rows: unknown[] = [];
-    const start = performance.now();
-    const tick = (now: number) => {
-      const row: Record<string, unknown> = { t: Math.round(now - start) };
-      for (const [key, selector] of Object.entries(spec)) {
-        const nodes = document.querySelectorAll(selector);
-        const node = nodes[nodes.length - 1];
-        if (!node) { row[key] = null; continue; }
-        const box = node.getBoundingClientRect();
-        const style = getComputedStyle(node);
-        row[key] = { n: nodes.length, y: +box.y.toFixed(1), h: +box.height.toFixed(1), opacity: style.opacity, transform: style.transform, text: (node.textContent ?? "").length };
-      }
-      rows.push(row);
-      if (now - start < ms) requestAnimationFrame(tick); else resolve(rows);
-    };
-    requestAnimationFrame(tick);
-  });
-}
-Object.assign(window, { __track: track });
 
 function Fixture() {
   const { state, dispatch } = useStore();

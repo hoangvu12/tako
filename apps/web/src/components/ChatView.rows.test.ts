@@ -168,7 +168,7 @@ describe("chat transcript rows", () => {
     const scout = state.bots.find((bot) => bot.id === "scout")!;
     await rowRendersAfter((current) => reducer(current, { type: "botPatched", bot: { ...scout, unread: true } }));
     expect(document.body.textContent).toContain("Yesterday");
-    expect(document.body.textContent).not.toContain("today");
+    expect(document.body.textContent).not.toContain("Today");
   });
 
   it("offers Regenerate on the last answer only, and not during a turn", async () => {

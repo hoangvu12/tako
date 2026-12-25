@@ -53,14 +53,14 @@ describe("ThreadRefText", () => {
     expect(markup).toContain(">#QA PR 245</button>");
   });
 
-  it("prefers the open bot's thread over a teammate's with the same title, and names the bot when it had to guess", () => {
+  it("prefers the open bot's thread over a teammate's with the same title, and opens the newest one from anywhere else", () => {
     expect(inProvider(createElement(ThreadRefText, { text: "#QA PR 245" }))).toContain('data-thread-link="qa-245"');
     fixture.selectedId = "ada";
     expect(inProvider(createElement(ThreadRefText, { text: "#QA PR 245" }))).toContain('data-thread-link="ada-qa"');
     fixture.selectedId = "standup";
-    const guessed = inProvider(createElement(ThreadRefText, { text: "#QA PR 245" }));
-    expect(guessed).toContain('data-thread-link="ada-qa"');
-    expect(guessed).toContain('title="Open #QA PR 245"');
+    const elsewhere = inProvider(createElement(ThreadRefText, { text: "#QA PR 245" }));
+    expect(elsewhere).toContain('data-thread-link="ada-qa"');
+    expect(elsewhere).toContain('title="Open #QA PR 245"');
   });
 
   it("renders plain text untouched when nothing matches", () => {

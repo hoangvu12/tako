@@ -72,7 +72,6 @@ describe("a confirmation with a second way out", () => {
       open: true, title: "delete Chief?", body: "Its chats hold your setup.", confirmLabel: "Delete", tone: "danger",
       onCancel: vi.fn(), onConfirm: vi.fn(), alternative: { label: "archive instead", onClick: vi.fn() },
     }));
-    expect(markup.indexOf(">cancel</button>")).toBeLessThan(markup.indexOf(">archive instead</button>"));
-    expect(markup.indexOf(">archive instead</button>")).toBeLessThan(markup.indexOf(">Delete</button>"));
+    expect(markup.match(/(?<=>)(?:Cancel|archive instead|Delete)(?=<\/button>)/g)).toEqual(["Cancel", "archive instead", "Delete"]);
   });
 });
