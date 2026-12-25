@@ -69,8 +69,6 @@ export function createMobileAdmission({ harnessPort, now = Date.now }: { harness
   const asking = new Map<string, Promise<Admission>>();
 
   return {
-    /** asks the harness whether `token` is one of its live paired phones; `from` is the client's own address, and
-     * requests carrying the same token at once share one lookup */
     admit(token: string, remote: Record<string, string>, from: string): Promise<Admission> {
       const hash = hashOf(token);
       const t = now();
@@ -105,7 +103,6 @@ export function createMobileAdmission({ harnessPort, now = Date.now }: { harness
       }
       return device.status === 404 && session.status === 200 ? { kind: "not-phone" } : { kind: "down" };
     },
-    /** the running workspace's id, or null when the harness did not say */
     async environment(): Promise<string | null> {
       try {
         const answer = await ask(harnessPort, "/.well-known/tako/environment", {});

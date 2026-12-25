@@ -223,8 +223,6 @@ describe("DeviceRegistry", () => {
   });
 
   it("refuses an expired window without a timer", () => {
-    // Move the clock, not the object: expiry is evaluated on read against the
-    // wall clock.
     vi.useFakeTimers();
     try {
       const registry = new DeviceRegistry();
@@ -290,8 +288,6 @@ describe("authenticate under a failing disk", () => {
     const { token, device } = pair(registry);
 
     let attempted = 0;
-    // `persist` is private; shadowed on this instance so the failing disk is
-    // simulated where the disk is used, not by mocking node:fs.
     (registry as unknown as { persist: () => void }).persist = () => {
       attempted++;
       throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });

@@ -11,7 +11,6 @@ interface MobileSession {
   hash: string;
   deviceId: string;
   createdAt: number;
-  /** the workspace that paired it, when known */
   environmentId?: string;
 }
 

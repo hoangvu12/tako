@@ -27,7 +27,6 @@ export interface ControlOptions {
   setHostedUrl?: (url: string | null) => void;
   discovery: () => { advertising: boolean; name: string };
   connectedDeviceIds?: () => string[];
-  /** Terminate every event stream and viewer relay session a device owns. */
   disconnectDevice?: (deviceId: string) => void;
   /** Revoked, not merely changed: the harness ends the Live call that phone holds. */
   revoked?: (deviceId: string) => void;
@@ -144,7 +143,6 @@ export function hostCandidates(
   return out;
 }
 
-/** Recomputed per request: addresses change when you join another network. */
 export function companionState(options: Omit<ControlOptions, "controlToken">) {
   const interfaces = lanInterfaces();
   const addresses = interfaces.map((entry) => entry.address);
@@ -158,7 +156,6 @@ export function companionState(options: Omit<ControlOptions, "controlToken">) {
     : null;
   const secretPublicKey = options.secretPublicKey?.() ?? null;
   return {
-    // Lets a parent tell this sidecar from an unrelated process on the control port.
     pid: process.pid,
     port: options.companionPort,
     addresses,
@@ -177,7 +174,6 @@ export function companionState(options: Omit<ControlOptions, "controlToken">) {
     ...(secretPublicKey ? { secretPublicKey } : {}),
     pairing: pairing ? { code: pairing.code, token: pairing.token, expiresAt: pairing.expiresAt } : null,
     devices: options.devices.list(),
-    // An empty list from an unreadable file must not read as "nothing paired".
     ...(options.devices.devicesUnreadable() ? { devicesUnreadable: true } : {}),
     connectedDeviceIds: options.connectedDeviceIds?.() ?? [],
     discovery: options.discovery(),
@@ -333,12 +329,10 @@ function page(): string {
   <section id="devices"></section>
 </main>
 <script type="module">
-/** Shorthand for the handful of nodes this page updates. */
 const el = (id) => document.getElementById(id);
 /** Escape before interpolating. Device names are user-supplied and end up in
  * innerHTML, which is the one place here that has to be airtight. */
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-/** A timestamp as "3 minutes ago", for the paired-device list. */
 const ago = (at) => {
   const s = Math.round((Date.now() - at) / 1000);
   if (s < 90) return "just now";
@@ -352,7 +346,6 @@ const ago = (at) => {
 const token = new URLSearchParams(location.hash.slice(1)).get("token") ?? "";
 history.replaceState(null, "", location.pathname);
 
-/** Call the control API and return the state it answers with. */
 async function api(path, method) {
   const res = await fetch(path, { method: method ?? "GET", headers: { "x-tako-control-token": token } });
   if (res.status === 403) {
@@ -362,7 +355,6 @@ async function api(path, method) {
   return res.json();
 }
 
-/** Redraw the whole page from one state object, listeners included. */
 function render(s) {
   // The tailnet name beats the address: iOS refuses plain HTTP to 100.64/10,
   // which is CGNAT space rather than one of the ranges its local-networking
@@ -432,16 +424,6 @@ function render(s) {
 }
 
 render(await api("/state"));
-// Two cadences, keyed to what the page is actually waiting for.
-//
-// While a code is on screen it has to count down, and the same tick is what
-// notices the phone on the other end finishing the handshake, one second.
-// With no pairing open there is nothing moving faster than the user, and a
-// fixed one-second poll is a request every second for as long as the tab
-// stays open, which on a page people leave sitting there is most of them.
-//
-// Self-scheduling rather than setInterval: a slow reply cannot stack up
-// another poll behind it.
 const poll = async () => {
   const s = await api("/state");
   render(s);

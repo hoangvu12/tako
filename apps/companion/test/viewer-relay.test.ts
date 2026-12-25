@@ -102,7 +102,6 @@ describe("VPS companion viewer relay", () => {
 
   it("binds a Local VM viewer to its control lease and closes it once that lease lets go", async () => {
     const vmJoin = { joinUrl: "http://127.0.0.1:45679/vnc.html#password=vm-secret" };
-    // No lease, or nothing to check it with: never handed out.
     expect(() => new CompanionViewerRelay().rewriteJoinResponse(
       "/api/bots/bot-1/local-computer/join", vmJoin, "device-1", "phone-lease-0123456789",
     )).toThrow(/control lease/);
@@ -295,8 +294,6 @@ describe("VPS companion viewer relay", () => {
     viewer.on("upgrade", (_req, socket) => {
       sockets.push(socket);
       handshakeStarted?.();
-      // Deliberately leave the handshake unanswered until the device is
-      // removed. A late 101 must never resurrect this session.
     });
     servers.push(viewer);
     const viewerPort = await listen(viewer);

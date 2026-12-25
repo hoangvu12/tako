@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-// WSL's virtual switch listed first, the real Wi-Fi second.
 vi.mock("node:os", async (original) => ({
   ...await original<typeof import("node:os")>(),
   networkInterfaces: () => ({
@@ -55,7 +54,6 @@ describe("createPublicNetworkCheck", () => {
     expect([...check()]).toEqual(["Wi-Fi"]);
     expect(run).toHaveBeenCalledTimes(1);
 
-    // Someone sets the network to Private; the next stale read finds out.
     output = "Wi-Fi\tPrivate";
     clock = 15_000;
     expect([...check()]).toEqual(["Wi-Fi"]);

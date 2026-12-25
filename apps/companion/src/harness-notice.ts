@@ -16,7 +16,6 @@ export interface DeviceRevokedNotice {
   timeoutMs?: number;
 }
 
-/** Tell the harness a phone was unpaired. True when it took the notice. */
 export function notifyDeviceRevoked(notice: DeviceRevokedNotice): Promise<boolean> {
   return new Promise((resolve) => {
     if (!DEVICE_ID.test(notice.deviceId)) {

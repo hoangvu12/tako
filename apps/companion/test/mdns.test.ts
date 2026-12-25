@@ -1,6 +1,4 @@
 import { MDNS_HOST_PREFIX } from "../../desktop/app-names.mjs";
-// Packets are built and read by hand, so the wire format is tested against the
-// format rather than against our own encoder.
 import { createSocket } from "node:dgram";
 import { EventEmitter } from "node:events";
 import type { NetworkInterfaceInfoIPv4 } from "node:os";
@@ -373,8 +371,6 @@ class FakeSocket extends EventEmitter {
 
 const homes = ["192.168.1.42", "10.0.0.7"];
 
-// The fake's callbacks fire synchronously, so one later macrotask drains the
-// first announcement.
 const drained = () => new Promise((resolve) => setTimeout(resolve, 25));
 
 // Pinning never reaches the wire in CI, so a recording socket is where it is asserted.
@@ -451,7 +447,6 @@ describe("multicast interface pinning", () => {
   });
 });
 
-// Only a packet off the socket shows the caller passed mayFlush's policy down.
 describe("cache-flush policy on the wire", () => {
   it("flushes what this machine owns on multicast, and never the shared PTR", async () => {
     const socket = new FakeSocket();
@@ -508,7 +503,6 @@ describe("lanAddresses", () => {
   });
 
   it("ranks en0 first however the interfaces enumerate", () => {
-    // deliberately listed worst-first: insertion order must not win
     const addresses = lanAddresses({
       utun4: [ipv4("100.102.178.88")],
       bridge100: [ipv4("192.168.64.1")],

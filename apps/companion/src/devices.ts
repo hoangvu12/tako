@@ -48,7 +48,6 @@ const DEVICES_FILE = join(DATA_DIR, "devices.json");
 export const PAIRING_TTL_MS = 120_000;
 export const MAX_PAIRING_ATTEMPTS = 5;
 export const MAX_DEVICES = 20;
-/** lastSeen is a UI nicety, not an audit log. */
 const LAST_SEEN_WRITE_MS = 60_000;
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -80,12 +79,9 @@ export function cleanDeviceName(raw: unknown): string {
   return name || "Companion";
 }
 
-/** `0` and negatives would date a device to 1970. */
 const timestamp = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
 
-/** `lastSeenAt` falls back to `createdAt`: a device not heard from since
- * pairing was last seen when it paired. */
 function normalizeDevice(record: Partial<DeviceRecord> & { id: string; tokenHash: string }): DeviceRecord {
   const createdAt = timestamp(record.createdAt, Date.now());
   return {
@@ -108,8 +104,6 @@ export class DeviceRegistry {
   /** devices.json exists but could not be read: "no devices" is a guess. */
   private unreadable = false;
 
-  /** Only `id` and `tokenHash` make a record a device; the rest is display and
-   * gets defaults. */
   constructor() {
     try {
       const parsed = JSON.parse(readFileSync(DEVICES_FILE, "utf8"));
@@ -140,8 +134,6 @@ export class DeviceRegistry {
     return this.devices.map(({ tokenHash: _tokenHash, ...rest }) => rest);
   }
 
-  /** Until the next successful save. The list is then empty only because
-   * nothing could be read, so it must not read as "nothing is paired". */
   devicesUnreadable(): boolean {
     return this.unreadable;
   }
@@ -150,7 +142,6 @@ export class DeviceRegistry {
     return this.devices.length;
   }
 
-  /** Expiry is evaluated on read. */
   pairing(): PairingWindow | null {
     if (this.window && this.window.expiresAt <= Date.now()) this.window = null;
     return this.window;
@@ -220,7 +211,6 @@ export class DeviceRegistry {
     // After the code check: a full fleet must not answer wrong guesses, which
     // would leak state and cost no attempts.
     if (this.devices.length >= MAX_DEVICES) return { error: "too many paired devices: remove one first" };
-    // Consume the window without clearing a replay; `closePairing` clears both.
     this.window = null;
 
     const token = `tako_${randomBytes(32).toString("base64url")}`;
@@ -234,8 +224,6 @@ export class DeviceRegistry {
       browserControlAccess: false,
     };
     this.devices.push(device);
-    // Unlike lastSeenAt, a failed write rolls the registration back: a device
-    // only in memory is paired until the next restart, then silently is not.
     try {
       this.persist();
     } catch (e) {
@@ -278,7 +266,6 @@ export class DeviceRegistry {
     return device;
   }
 
-  /** False when nothing matched, so the page cannot report a no-op as success. */
   revoke(id: string): boolean {
     const previous = this.devices;
     this.devices = previous.filter((d) => d.id !== id);
@@ -293,7 +280,6 @@ export class DeviceRegistry {
     return true;
   }
 
-  /** Per device, so one phone does not inherit another's permission. */
   setCloudDesktopAccess(id: string, allowed: boolean): boolean {
     const device = this.devices.find((candidate) => candidate.id === id);
     if (!device) return false;

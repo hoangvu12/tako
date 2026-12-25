@@ -59,7 +59,6 @@ describe("an upstream that fails mid-stream", () => {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
         res.write('id: a:1\ndata: {"kind":"hello"}\n\n');
         opened = res;
-        // What a harness that exits while a phone is connected looks like.
         setTimeout(() => res.socket?.destroy(), 50);
       }),
     );

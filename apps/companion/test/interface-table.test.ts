@@ -25,7 +25,6 @@ afterEach(() => {
   os.refuse = false;
 });
 
-/** A PTR question for the companion's service, as a phone sends it. */
 function query(name: string): Buffer {
   const labels = name.split(".").flatMap((label) => [Buffer.from([label.length]), Buffer.from(label)]);
   const header = Buffer.alloc(12);

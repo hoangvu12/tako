@@ -53,7 +53,6 @@ parentPort?.on("message", ({ data }) => {
   }
 });
 
-/** A typo'd port must not become port 0. */
 const num = (value: string | undefined, fallback: number): number => {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 && parsed < 65536 ? parsed : fallback;
@@ -87,7 +86,6 @@ let cachedName = nameFromEnv;
 
 const machineName = (): string => cachedName || "Tako";
 
-/** True when the name changed. */
 async function refreshMachineName(): Promise<boolean> {
   if (nameFromEnv) return false;
   try {
@@ -111,8 +109,6 @@ const devices = new DeviceRegistry();
 const mobile = createMobileSessions({ file: join(DATA_DIR, "mobile-sessions.json") });
 const mdns = new MdnsResponder();
 
-/** Advertise when a network appears, re-advertise when DHCP moves us, withdraw
- * when it goes. */
 const watcher = createAddressWatcher({
   addresses: advertisableAddresses,
   name: machineName,
@@ -136,7 +132,6 @@ const proxy = createProxyHandler({
     webhookPort: num(process.env.TAKO_WEBHOOK_PORT, HARNESS_PORT + 1),
     mobile,
     mutationToken: parentPort ? () => mutationToken : undefined,
-    // Also stamps lastSeenAt.
     authenticate: (token) => devices.authenticate(token),
     redeem: (code, deviceName, pairRequestId) => devices.redeem(code, deviceName, pairRequestId),
     serverName: machineName,
@@ -223,17 +218,13 @@ async function main(): Promise<void> {
     await listenCompanionOrigin(managedOrigin, PRIVATE_ORIGIN);
   }
 
-  // Before advertising, so the first record already carries the name; a later rename withdraws the old one.
   await refreshMachineName();
 
   const tailscaleTried: string[] = [];
   await refreshTailnetName((cli, outcome) => tailscaleTried.push(`  ${cli}: ${outcome}`)).catch(() => {});
 
-  // Through the watcher: a laptop may have no addresses yet, and they change
-  // under a running sidecar. Discovery failing is never fatal.
   await watcher.check();
   watcher.start();
-  // A rename in Settings reaches the phone within one tick: the watcher re-advertises when the name moves.
   nameTimer = setInterval(() => void refreshMachineName().then((changed) => (changed && !stopping ? watcher.check() : undefined)), 30_000);
   nameTimer.unref?.();
 

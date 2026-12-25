@@ -62,7 +62,6 @@ export const SERVICE_ENUMERATION = "_services._dns-sd._udp.local";
 export interface Question {
   name: string;
   type: number;
-  /** the QU bit, the asker wants a unicast reply */
   unicast: boolean;
 }
 
@@ -239,7 +238,6 @@ export function encodeResponse(
 
 
 export interface ServiceInfo {
-  /** what a picker on the phone shows */
   name: string;
   /** e.g. "_tako._tcp" */
   type: string;

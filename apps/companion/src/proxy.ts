@@ -44,7 +44,6 @@ export interface ProxyOptions {
   /** Every host the phone could dial later, best first, sent with the pairing
    * response as an advisory fallback list. */
   hosts?: () => string[];
-  /** Complete connection URLs for mobile clients. */
   endpoints?: () => CompanionEndpoint[];
   /** Register one authenticated, live event stream. The tracker can terminate
    * it synchronously on revoke; the returned disposer is called exactly once. */
@@ -507,7 +506,6 @@ function harnessControlCheck(options: ProxyOptions) {
   });
 }
 
-/** an unremembered session: the harness says whether it is one of its phones, paired through the relay */
 async function admitMobile(options: ProxyOptions, admission: Admission, req: IncomingMessage, token: string): Promise<{ status: number; body: unknown } | "forward" | "not-phone"> {
   const verdict = await admission.admit(token, remoteHeaders(req), req.socket.remoteAddress ?? "");
   if (verdict.kind === "phone") {
@@ -651,8 +649,6 @@ export function createProxyHandler(options: ProxyOptions) {
       return;
     }
 
-    // Sidecar-owned state: answered here after the bearer and default-deny
-    // checks, never sent to the harness.
     if (method === "GET" && path === "/api/companion/endpoints") {
       return sendJson(res, 200, endpointSnapshot(options));
     }
@@ -707,8 +703,6 @@ export function createProxyHandler(options: ProxyOptions) {
               fail();
               return;
             }
-            // SAFETY: identity is untrusted JSON; the assertion only permits
-            // reading one optional property compared to a fixed literal.
             if (
               (harness.statusCode ?? 500) < 200 ||
               (harness.statusCode ?? 500) >= 300 ||
@@ -851,8 +845,6 @@ export function createProxyHandler(options: ProxyOptions) {
           if (refusal) return sendJson(res, refusal.status, { error: refusal.error });
           const body = Buffer.concat(chunks).toString("utf8");
 
-          // A body that does not parse was never JSON (or an empty 204):
-          // forward it verbatim.
           let parsed: unknown;
           try {
             parsed = JSON.parse(body);

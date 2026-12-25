@@ -1,5 +1,3 @@
-// Boots the real harness behind the real proxy: the bugs this design can have
-// live in the seam between them.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, request, type IncomingMessage, type Server } from "node:http";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -98,8 +96,6 @@ const withHost = (port: number, host: string, path = "/api/health", headers: Rec
   });
 
 beforeAll(async () => {
-  // One call for all three (harness, its webhook receiver one above, the
-  // sidecar): a second call could hand back the first call's released ports.
   const base = await freePorts(3);
   HARNESS_PORT = base;
   SIDECAR_PORT = base + 2;
@@ -166,8 +162,6 @@ afterAll(async () => {
 
 describe("the sidecar in front of an unmodified harness", () => {
   it("reaches the harness with a Host the harness itself would refuse", async () => {
-    // Asserts only that the sidecar answers, whatever the harness's own Host
-    // policy.
     expect(await withHost(SIDECAR_PORT, "macbook.tail1234.ts.net:8800", "/api/bots", {
       authorization: `Bearer ${TOKEN}`,
     })).toBe(200);
@@ -262,7 +256,6 @@ describe("the sidecar in front of an unmodified harness", () => {
   });
 
   it("lets a device answer an approval, and manage its own chats", async () => {
-    // The harness's own "no such pending request" proves the route arrived.
     const { body } = await device("GET", "/api/bots");
     const bot = body.bots[0];
 
@@ -489,13 +482,10 @@ describe("the sidecar in front of an unmodified harness", () => {
     };
 
     try {
-      // A transform that normalises whitespace loses the blank-line
-      // terminator and parses to nothing.
       const hello = await nextEvent((e) => e.includes('"kind":"hello"'));
       expect(hello).not.toBeNull();
       expect(JSON.parse(hello!.replace(/^data:\s*/, ""))).toMatchObject({ kind: "hello" });
 
-      // Broadcast frames carry `id:`, the resume cursor.
       const { body } = await device("GET", "/api/bots");
       const botId = body.bots[0].id;
       await device("POST", `/api/bots/${botId}/read`);
@@ -669,7 +659,6 @@ describe("live companion endpoint refresh", () => {
     ];
     const endpointServer = createServer(
       createProxyHandler({
-        // No harness on port 1: a 200 proves the sidecar answered locally.
         harnessPort: 1,
         authenticate: (token) => token === TOKEN ? { cloudDesktopAccess: false, browserControlAccess: false } : null,
         redeem: () => ({ error: "not used" }),
@@ -813,8 +802,6 @@ describe("pairing, end to end", () => {
         { url: "http://192.168.1.42:8810", kind: "lan", priority: 200 },
       ]);
 
-      // A lost first response: the same request via a fallback address gets
-      // the token already committed.
       const replay = await fetch(`${base}/api/pair`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -845,7 +832,6 @@ describe("pairing, end to end", () => {
         connectedDeviceIds: string[];
       };
       expect(state.devices.map((d) => d.name)).toContain("Ada's iPhone");
-      // By name: `devices[0]` is load order.
       const ada = state.devices.find((d) => d.name === "Ada's iPhone")!;
       expect(state.connectedDeviceIds).toContain(ada.id);
       const revoked = await fetch(`${ctl}/devices/${ada.id}`, { method: "DELETE", headers: controlHeaders });

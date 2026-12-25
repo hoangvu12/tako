@@ -1,4 +1,3 @@
-// The managed HTTPS origin gzips large JSON; the LAN listener, sharing the same handler, never does.
 import { readFileSync } from "node:fs";
 import { createServer, request, type IncomingHttpHeaders, type Server } from "node:http";
 import { gunzipSync } from "node:zlib";
@@ -10,7 +9,6 @@ import { gzipTunnelReplies } from "../src/tunnel-gzip.ts";
 const TOKEN = "tako_test_token";
 const BOTS = { bots: Array.from({ length: 100 }, (_, i) => ({ id: `b${i}`, name: `Bot ${i}` })), resumeCursors: { agent: "secret" } };
 const SCRUBBED = JSON.stringify({ bots: BOTS.bots });
-/** Long enough that the sidecar's own endpoints reply passes 1 KB. */
 const ENDPOINTS = Array.from({ length: 8 }, (_, i) => ({
   url: `https://c-${i}-${"x".repeat(50)}.${"y".repeat(50)}.example.com`, kind: "hosted" as const, priority: i,
 }));
@@ -53,7 +51,6 @@ afterAll(async () => {
   }
 });
 
-/** Raw bytes as the sidecar sent them; a stream resolves on its first whole event, still open. */
 function phone(port: number, path: string): Promise<{ headers: IncomingHttpHeaders; raw: Buffer; open: boolean }> {
   return new Promise((resolve, reject) => {
     const req = request({ host: "127.0.0.1", port, path, headers: { authorization: `Bearer ${TOKEN}`, "accept-encoding": "gzip, br" } }, (res) => {

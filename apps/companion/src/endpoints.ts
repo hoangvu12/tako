@@ -5,7 +5,6 @@ export const COMPANION_ENDPOINT_KINDS = ["hosted", "tailnet", "lan", "bonjour"] 
 
 export type CompanionEndpointKind = (typeof COMPANION_ENDPOINT_KINDS)[number];
 
-/** A complete base URL the mobile app can dial. */
 export interface CompanionEndpoint {
   url: string;
   kind: CompanionEndpointKind;

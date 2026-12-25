@@ -1,4 +1,3 @@
-// A stub harness, so a test can get exactly the pathological body it needs.
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
@@ -8,8 +7,6 @@ import { scrub } from "../src/wire.ts";
 
 const TOKEN = "tako_test_token";
 
-/** Nested past any plausible stack, so `scrub`'s recursion gives out while
- * JSON.parse does not. The payload is what the scrubber is meant to remove. */
 const deeplyNested = (() => {
   let body = JSON.stringify({ resumeCursors: { agent: "cursor-value" } });
   for (let i = 0; i < 6_000; i++) body = `{"a":${body}}`;

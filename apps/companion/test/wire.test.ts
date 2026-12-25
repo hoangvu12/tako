@@ -1,5 +1,3 @@
-// Payloads built to contain what the scrubber removes: whether a real harness
-// leaks depends on which version is checked out.
 import { describe, expect, it } from "vite-plus/test";
 
 import { createSseScrubber, isJson, MAX_SSE_EVENT_BYTES, scrub } from "../src/wire.ts";
@@ -76,7 +74,6 @@ describe("scrub", () => {
   });
 
   it("leaves the alias's text alone wherever it is not a withheld key", () => {
-    // "vps" is a natural SSH alias; the bot's backend, a container name and a message say "vps" too.
     const payload = {
       bot: { id: "b1", cloudBackend: "vps", vpsAlias: "vps", computers: [{ name: "tako-vps-one" }] },
       messages: [{ text: "Is the vps up?" }],
