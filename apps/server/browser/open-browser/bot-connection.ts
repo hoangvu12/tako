@@ -193,7 +193,7 @@ export class BotConnection {
   async #showToView(params: Fields, sessionId: string): Promise<Fields> {
     const photosScreencastRuns = this.#photosUnderWay.has(sessionId) && !this.#pictured.has(sessionId);
     this.#pictured.add(sessionId);
-    // Chrome refuses a second screencast on a page. The photo gets its frame from the view's.
+    // Chrome refuses a second screencast on a page.
     const [, started] = await Promise.all([photosScreencastRuns && this.#ask("Page.stopScreencast", {}, sessionId), this.#ask("Page.startScreencast", params, sessionId)]);
     return started;
   }

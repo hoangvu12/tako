@@ -53,17 +53,16 @@ const Under = ({ children }: { children: ReactNode }) => <div className="flex mi
 
 function OwnTab({ bot, wide, using }: { bot: Bot; wide: boolean; using: ComputerInUse }) {
   const [ended, setEnded] = useState(false);
-  const [unanswered, setUnanswered] = useState(0);
+  const [hadPicture, setHadPicture] = useState(true);
   useEffect(() => {
     if (!ended) return;
     const timer = setTimeout(() => setEnded(false), RECONNECT_MS);
     return () => clearTimeout(timer);
   }, [ended]);
-  if (ended) return <Resting bot={bot} wide={wide} using={using}>{t("browser.panel.connecting")}</Resting>;
+  if (ended) return <Resting bot={bot} wide={wide} using={using}>{hadPicture ? t("browser.panel.connecting") : t("deviceScreen.noAnswer", { name: using.name })}</Resting>;
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", wide && "overflow-y-auto px-3 pb-3")}>
-      <LocalBrowserLive key={unanswered} bot={bot} wide={wide} computerInUse={using} unanswered={unanswered > 0}
-        onEnded={() => setEnded(true)} onUnanswered={() => setUnanswered((times) => times + 1)} />
+      <LocalBrowserLive bot={bot} wide={wide} computerInUse={using} lastViewHadNoPicture={!hadPicture} onEnded={(had) => { setEnded(true); setHadPicture(had); }} />
       {wide && <Under>{botUsing(bot, using)}</Under>}
     </div>
   );

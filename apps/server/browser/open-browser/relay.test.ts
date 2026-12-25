@@ -170,7 +170,6 @@ it("attaches a bot's tabs, open ones and new ones, to a connection that asks for
   await expect.poll(attached).toEqual(["tab of bot-1", "new tab"]);
 });
 
-/** A tab whose photo is answered when the test says so, in a browser that takes one screencast of it at a time. */
 async function photographedTab() {
   let screencast: Command["params"] | undefined;
   let answerPhoto = () => {};

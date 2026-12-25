@@ -82,39 +82,70 @@ describe("the Computer tab of a bot that works on one of the person's computers"
     expect(view?.searchParams.get("threadId")).toBe("t1");
   });
 
-  it("says that the computer doesn't answer once the view has tried for half a minute, and keeps trying until a picture comes", async () => {
-    let answers = false;
-    vi.stubGlobal("EventSource", class {
-      heard = new Map<string, (event: { data: string }) => void>();
-      constructor(address: string) {
-        if (!address.includes("/browser/live")) return;
-        setTimeout(() => {
-          if (!answers) { this.heard.get("error")?.({ data: "" }); return; }
-          this.heard.get("ready")!({ data: JSON.stringify({ viewerId: "v1" }) });
-          this.heard.get("frame")!({ data: JSON.stringify({ seq: 1, data: "/9j/", metadata: {} }) });
-        }, 10);
-      }
-      close() {}
-      addEventListener(name: string, handler: (event: { data: string }) => void) { this.heard.set(name, handler); }
-      removeEventListener() {}
+  describe("whose view", () => {
+    let server: "is away" | "refuses" | "shows the page", views: Array<{ hears(name: string, data?: object): void }>;
+    beforeEach(() => {
+      views = [];
+      vi.stubGlobal("EventSource", class {
+        readonly heard = new Map<string, (event: Event) => void>();
+        constructor(address: string) {
+          if (!address.includes("/browser/live")) return;
+          views.push(this);
+          setTimeout(() => {
+            if (server === "is away") { this.hears("error"); return; }
+            if (server === "refuses") { this.hears("error", { retryable: false, message: "The browser is busy." }); return; }
+            this.hears("ready", { viewerId: "v1" });
+            this.hears("frame", { seq: 1, data: "/9j/", metadata: {} });
+          }, 10);
+        }
+        hears(name: string, data?: object) { this.heard.get(name)!(data ? new MessageEvent(name, { data: JSON.stringify(data) }) : new Event(name)); }
+        close() {}
+        addEventListener(name: string, handler: (event: Event) => void) { this.heard.set(name, handler); }
+        removeEventListener() {}
+      });
+      vi.stubGlobal("ResizeObserver", class { constructor(readonly resized: () => void) {} observe() { this.resized(); } disconnect() {} });
+      vi.stubGlobal("createImageBitmap", async () => ({ width: 1280, height: 720, close() {} }));
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 800, height: 500 } as DOMRect);
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as never);
     });
-    vi.stubGlobal("ResizeObserver", class { constructor(readonly resized: () => void) {} observe() { this.resized(); } disconnect() {} });
-    vi.stubGlobal("createImageBitmap", async () => ({ width: 1280, height: 720, close() {} }));
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 800, height: 500 } as DOMRect);
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as never);
-    const says = () => document.querySelector("[data-local-browser-page]")!.textContent;
-    await showTab();
-    await pass(5_000);
-    expect(says()).toContain("Connecting…");
-    await pass(30_000);
-    expect(says()).toContain("Workshop didn't answer. Trying again…");
-    await pass(90_000);
-    expect(says()).toContain("Workshop didn't answer. Trying again…");
-    expect(says()).not.toContain("Connecting…");
-    answers = true;
-    await pass(20_000);
-    expect(document.querySelector("[data-local-browser-surface]")!.getAttribute("data-local-browser-surface")).toBe("painted");
-    expect(says()).not.toContain("Trying again…");
+    const goOn = async (seconds: number) => { for (let at = 0; at < seconds * 4; at++) await pass(250); };
+    const says = () => document.body.textContent;
+    const showsThePage = () => document.querySelector('[data-local-browser-surface="painted"]') !== null;
+
+    it("gets no answer for half a minute says so, and keeps trying until a picture comes", async () => {
+      server = "is away";
+      await showTab();
+      await goOn(5);
+      expect(says()).toContain("Connecting…");
+      for (const wait of [28, 5, 30, 60]) {
+        await goOn(wait);
+        expect(says()).toContain("Workshop didn't answer. Trying again…");
+        expect(says()).not.toContain("Connecting…");
+      }
+      server = "shows the page";
+      await goOn(20);
+      expect(showsThePage()).toBe(true);
+      expect(says()).not.toContain("Trying again…");
+    });
+
+    it("is refused says so, and asks again only every few seconds", async () => {
+      server = "refuses";
+      await showTab();
+      await goOn(12);
+      expect(says()).toContain("Workshop didn't answer. Trying again…");
+      expect(views.length).toBeLessThanOrEqual(5);
+    });
+
+    it("ends because the unused browser closed only connects again", async () => {
+      server = "shows the page";
+      await showTab();
+      await goOn(1);
+      expect(showsThePage()).toBe(true);
+      act(() => views[0]!.hears("error", { retryable: false, asleep: true, message: "This browser closed." }));
+      expect(says()).toContain("Connecting…");
+      await goOn(4);
+      expect(showsThePage()).toBe(true);
+    });
   });
 
   it("waits with the change while the person types in the view", async () => {
