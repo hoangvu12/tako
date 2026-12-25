@@ -17,7 +17,7 @@ import { prepareUiCardTap, writeUiCardInput } from "../ui-cards.ts";
 import type { ModelSelection, RequestOutcome, SteerOutcome } from "../contracts.ts";
 import { preparePointed } from "../pointed.ts";
 import type { DesignPicks } from "../designs/picks.ts";
-import { checkRefs, type ReferenceSources } from "../references.ts";
+import { checkRefs, referenceContext, refsOfTurn, type ReferenceSources } from "../references.ts";
 import type { Handoffs } from "../delta-context.ts";
 import type { OneOnOneGoals } from "../host/one-on-one-goals.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
@@ -331,7 +331,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         restoreHeldSteeredQueue(held);
         return json(res, 200, { ok: true, queued: true, threadId: bot.threadId, blockedBy: steerAdmission.blockedBy });
       }
-      const prompt = deps.designPicks.note(bot.id, held.items) + (steerInput?.texts ?? prompts).join("\n\n");
+      const pointedAt = deps.referenceSources ? await referenceContext(refsOfTurn(held.items), deps.referenceSources(auth, bot.threadId, [bot.id])) : "";
+      const prompt = pointedAt + deps.designPicks.note(bot.id, held.items) + (steerInput?.texts ?? prompts).join("\n\n");
       const images = steerInput?.images ?? [];
       const steerTarget = handoffs.current(bot.threadId);
       let steered: SteerOutcome = "refused";
@@ -365,6 +366,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           ...(item.relayed ? { relayed: true } : {}),
           ...(item.fromApp ? { fromApp: item.fromApp } : {}),
           ...(item.pointed ? { pointed: item.pointed } : {}),
+          ...(item.refs?.length ? { refs: item.refs } : {}),
+          ...(item.reaction ? { reaction: item.reaction } : {}),
         }));
         const asked = messages.filter((_, index) => !held.items[index]?.unattended && !held.items[index]?.peerAsk).at(-1);
         if (asked) store.setTaskAskedAt(bot.id, bot.threadId, asked.at);
