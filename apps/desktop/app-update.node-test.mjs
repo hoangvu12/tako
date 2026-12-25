@@ -659,22 +659,21 @@ test("a release with a block map is fetched as a delta from the update this app 
   done(plain);
 });
 
-test("a wake during a running check leaves one next check waiting, not two", async () => {
+test("waking during an update check leaves one look every half hour, not two", async () => {
+  let now = 0, ids = 0, answer;
   const waiting = new Map();
-  let ids = 0, answer;
+  const timers = { setTimeout: (fn, ms) => { waiting.set(++ids, { fn, at: now + ms }); return ids; }, clearTimeout: (id) => waiting.delete(id) };
   const w = world({ extra: { [DESKTOP_MANIFEST_URL]: () => new Promise((resolve) => { answer = () => resolve(new Response("gone", { status: 404 })); }) },
-    options: { timers: { setTimeout: (fn) => { waiting.set(++ids, fn); return ids; }, clearTimeout: (id) => waiting.delete(id) } } });
+    options: { timers, firstDelayMs: 0, intervalMs: 30, jitterMs: 0 } });
+  const next = () => { const [id, { fn, at }] = [...waiting].sort(([, a], [, b]) => a.at - b.at)[0]; waiting.delete(id); now = at; fn(); };
+  const answered = async () => { const looked = w.updater.check(); answer(); await looked; await new Promise((resolve) => setImmediate(resolve)); };
   w.updater.start();
-  const [[first, look]] = waiting;
-  waiting.delete(first);
-  look();
-  w.updater.soon();
-  answer();
-  await w.updater.check();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(waiting.size, 1);
-  w.updater.stop();
-  assert.equal(waiting.size, 0);
+  next();
+  w.updater.soon(10);
+  await answered();
+  const looks = [];
+  for (let i = 0; i < 4; i += 1) { next(); looks.push(now); await answered(); }
+  assert.deepEqual(looks.slice(1).map((at, i) => at - looks[i]), [30, 30, 30]);
   done(w);
 });
 

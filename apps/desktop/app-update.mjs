@@ -553,6 +553,5 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
       kick?.();
       if (timer) later(delayMs);
     },
-    stop() { if (timer) timers.clearTimeout(timer); if (quietTimer) timers.clearTimeout(quietTimer); timer = quietTimer = null; },
   };
 }
