@@ -270,6 +270,15 @@ describe("chat apps that move along", () => {
     for (const ref of [`openclaw:${join(home, ".openclaw")}`, `hermes:${join(home, ".hermes")}`]) expect(channelLinks(machineAt(home), ref).map((link) => link.platform), ref).toEqual(["telegram"]);
   });
 
+  it("reads OpenClaw's settings from the place OPENCLAW_CONFIG_PATH names, as the look does", () => {
+    const home = newHome();
+    const put = putter(home);
+    put("elsewhere/claw.json", JSON.stringify({ channels: { telegram: { botToken: TG } } }));
+    put(".openclaw/workspace/SOUL.md", "You are Claw.\n");
+    const machine = { ...machineAt(home), env: { OPENCLAW_CONFIG_PATH: join(home, "elsewhere/claw.json") } };
+    expect(channelLinks(machine, `openclaw:${join(home, ".openclaw")}`)).toEqual([{ platform: "telegram", token: TG, allowed: [] }]);
+  });
+
   it("marks the bot without reading a token, and only the carry reads its Telegram and Discord bots", () => {
     const home = newHome();
     const put = putter(home);

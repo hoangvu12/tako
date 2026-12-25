@@ -297,11 +297,14 @@ function openClawAgents(config: Record<string, unknown>): { agents: OpenClawAgen
   return { defaultId, agents: all.map((one) => (one.id === defaultId && !isRecord(one.entry.identity) && isRecord(config.identity) ? { ...one, entry: { ...one.entry, identity: config.identity } } : one)) };
 }
 
+const absolute = (value: unknown) => (typeof value === "string" && isAbsolute(value.trim()) ? value.trim() : "");
+const openClawConfigFile = (machine: SetupMachine, root: string) =>
+  [absolute(machine.env.OPENCLAW_CONFIG_PATH), ...OPENCLAW_CONFIGS.map((name) => join(root, name))].find((path) => path && machine.fs.lstat(path)?.isFile());
+
 function readOpenClaw(machine: SetupMachine, now: number): FoundApp[] {
   const found: FoundApp[] = [];
   const seen = new Set<string>();
   const env = machine.env;
-  const absolute = (value: unknown) => (typeof value === "string" && isAbsolute(value.trim()) ? value.trim() : "");
   const home = absolute(env.OPENCLAW_HOME) || machine.home;
   const profile = text(env.OPENCLAW_PROFILE);
   const homes = [
@@ -314,8 +317,7 @@ function readOpenClaw(machine: SetupMachine, now: number): FoundApp[] {
     if (!machine.fs.lstat(place.root)?.isDirectory() || seen.has(place.root)) continue;
     seen.add(place.root);
     const reader = new Reader(machine, place.root);
-    const configFile = [absolute(env.OPENCLAW_CONFIG_PATH), ...OPENCLAW_CONFIGS.map((name) => join(place.root, name))]
-      .find((path) => path && machine.fs.lstat(path)?.isFile());
+    const configFile = openClawConfigFile(machine, place.root);
     const config = configFile ? reader.readObject(configFile, "json") ?? {} : {};
     const { agents, defaultId } = openClawAgents(config);
     const defaults = isRecord(config.agents) && isRecord(config.agents.defaults) ? config.agents.defaults : {};
@@ -720,7 +722,7 @@ export function channelLinks(machine: SetupMachine, ref: string): ChannelLink[] 
     add("discord", entry("discord"), keys.get("DISCORD_BOT_TOKEN") || tokenOf(entry("discord").token), ids(keys.get("DISCORD_ALLOWED_USERS") ?? entry("discord").allowed_users));
     return links;
   }
-  const configFile = OPENCLAW_CONFIGS.map((name) => join(dir, name)).find((path) => machine.fs.lstat(path)?.isFile());
+  const configFile = openClawConfigFile(machine, dir);
   const info = configFile ? machine.fs.lstat(configFile) : null;
   const raw = configFile && info && info.size <= CONFIG_MAX ? utf8(machine.fs.read(configFile, CONFIG_MAX, false)) : null;
   const config = raw ? looseJson(raw) : null;
