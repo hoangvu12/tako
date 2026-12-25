@@ -555,7 +555,7 @@ export const MessagesList = memo(function MessagesList({
   return (
     <>
       {items.map((item, i) => {
-        const prev = layout.lastDrawnAbove[i];
+        const prev = layout.stampsCompareWith[i];
         const first = item.kind === "message" ? item.message : item.messages[0];
         const stamp = needsStamp(prev, first) && <DaySeparator at={first.at} today={today} prev={prev} next={first} />;
         const dividerRow = dividerAbove(item.kind === "message" ? [item.message] : item.messages);

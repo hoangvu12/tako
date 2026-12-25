@@ -141,13 +141,14 @@ export function needsStamp(prev: Message | undefined, first: Message): boolean {
 export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showToolCalls, drawsNothing, unreadIds, computerCardUnderId }: {
   botId: string; showToolCalls: boolean; drawsNothing: ReadonlySet<string>; unreadIds: ReadonlySet<string> | null;
   computerCardUnderId?: string;
-}): { joins: BubbleJoin[]; tucks: boolean[]; lastDrawnAbove: (Message | undefined)[] } {
+}): { joins: BubbleJoin[]; tucks: boolean[]; stampsCompareWith: (Message | undefined)[] } {
   const rowsOf = (item: TranscriptItem) => item.kind === "message" ? [item.message] : item.messages;
   const dividerAt = unreadIds ? items.findIndex((item) => rowsOf(item).some((row) => unreadIds.has(row.id))) : -1;
-  const lastDrawnAbove: (Message | undefined)[] = [];
-  let drawn: Message | undefined;
+  const stampsCompareWith: (Message | undefined)[] = [];
+  let timedFrom: Message | undefined;
+  let anyDrawn = false;
   const slotOf = (item: TranscriptItem, i: number): TranscriptSlot => {
-    const stamped = drawn !== undefined && needsStamp(drawn, rowsOf(item)[0]!) || i === dividerAt;
+    const stamped = timedFrom !== undefined && needsStamp(timedFrom, rowsOf(item)[0]!) || i === dividerAt;
     if (computerCardUnderId && rowsOf(item).some(({ id }) => id === computerCardUnderId)) return { group: null, hidden: false, breakBefore: stamped || i === 0, breakAfter: false, stamped };
     if (item.kind !== "message") return { group: null, hidden: !showToolCalls, breakBefore: stamped || i === 0, breakAfter: false, stamped };
     const m = item.message;
@@ -157,10 +158,11 @@ export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showT
     return { group, hidden, breakBefore: stamped || i === 0 || Boolean(m.automation), breakAfter: Boolean(m.setupOffer), stamped, sender };
   };
   const slots = items.map((item, i) => {
-    lastDrawnAbove.push(drawn);
+    stampsCompareWith.push(timedFrom);
     const slot = slotOf(item, i);
-    if (!slot.hidden) drawn = rowsOf(item).at(-1);
+    anyDrawn ||= !slot.hidden;
+    if (!slot.hidden || !anyDrawn) timedFrom = rowsOf(item).at(-1);
     return slot;
   });
-  return { joins: bubbleJoins(slots), tucks: cardTucks(slots), lastDrawnAbove };
+  return { joins: bubbleJoins(slots), tucks: cardTucks(slots), stampsCompareWith };
 }
