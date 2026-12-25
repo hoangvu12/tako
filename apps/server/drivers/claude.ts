@@ -522,7 +522,7 @@ function decodeConfig(raw: unknown): ClaudeConfig {
   if (o.configDir !== undefined && typeof o.configDir !== "string") throw new Error("claude: configDir must be a string");
   const configDir = typeof o.configDir === "string" ? o.configDir.trim() : undefined;
   if (configDir) resolveClaudeConfigDir(configDir);
-  if (o.managedModels !== undefined && (o.managed !== true || !Array.isArray(o.managedModels) || !o.managedModels.length || o.managedModels.some(model => typeof model !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/.test(model)))) throw new Error("Invalid hosted Claude models.");
+  if (o.managedModels !== undefined && (!Array.isArray(o.managedModels) || !o.managedModels.length || o.managedModels.some(model => typeof model !== "string" || !/^[A-Za-z0-9][\w.:/@[\]-]{0,159}$/.test(model)))) throw new Error("Invalid Claude models.");
   return {
     cli: typeof o.cli === "string" ? o.cli : "claude",
     ...(configDir ? { configDir } : {}),
@@ -618,8 +618,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
 
   async create(input: DriverCreateInput<ClaudeConfig>): Promise<ProviderInstance> {
     const { instanceId, config } = input;
+    const fixedModels = config.managed || config.managedModels !== undefined;
     const environment = (model?: string | null) =>
-      claudeEnvironment(config.managed ? undefined : model, { ...process.env, ...input.environment }, config.configDir, input.environment);
+      claudeEnvironment(fixedModels ? undefined : model, { ...process.env, ...input.environment }, config.configDir, input.environment);
     const catalogEnv = environment();
     if (inheritsUserConfig(catalogEnv)) {
       console.error(`claude (${instanceId}): TAKO_CLAUDE_INHERIT_USER_CONFIG=1, bots inherit this machine's Claude Code MCP servers, skills, hooks and CLAUDE.md on every turn; remove it unless a bot needs a user-scope server`);
@@ -632,15 +633,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       models = catalog;
       return orgBlocks.refresh(true).then(() => true, () => false);
     };
-    const readModels = async () => !config.managed && useModels(await modelList.read());
+    const readModels = async () => !fixedModels && useModels(await modelList.read());
     const refreshModels = async () => {
-      if (config.managed) return;
+      if (fixedModels) return;
       const { catalog, listed } = await modelList.probe();
       if (!(await useModels(catalog)) || !listed) unconfirmedModelCatalog(models);
       try { writeStartupModelCache(instanceId, models); } catch {}
       if (!listed) throw new Error("Claude Code listed no models; its last list is kept.");
     };
-    const startupModelRefresh = config.managed ? null : (await openStartupModelCatalog({
+    const startupModelRefresh = fixedModels ? null : (await openStartupModelCatalog({
       instanceId,
       use: (catalog) => { models = catalog; modelList.remember(catalog); },
       current: () => models,
@@ -899,8 +900,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (cliVersionChecked && claudeCliSupports(cliVersion, "--system-prompt-snapshot")) {
         args.push("--system-prompt-snapshot", "off");
       }
-      const turnModel = config.managed ? turn.model : await resolveClaudeTurnModel(turn.model, turnEnvironment);
-      const injected = config.managed ? { model: turnModel ?? null, injected: false } : applyClaudeInject({ ...turnEnvironment }, turnModel);
+      const turnModel = fixedModels ? turn.model : await resolveClaudeTurnModel(turn.model, turnEnvironment);
+      const injected = fixedModels ? { model: turnModel ?? null, injected: false } : applyClaudeInject({ ...turnEnvironment }, turnModel);
       if (injected.model) args.push("--model", injected.model);
       const effortControl = effortByControl();
       if (turn.effort && !effortControl) args.push("--effort", turn.effort);
@@ -2002,7 +2003,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       get models() {
         return models;
       },
-      ...(config.managed || config.managedModels ? {} : { modelCatalogKey: "anthropic", modelCatalogAdditions: true }),
+      ...(fixedModels ? {} : { modelCatalogKey: "anthropic", modelCatalogAdditions: true }),
       refreshModels,
       ...(startupModelRefresh ? { startupModelRefresh } : {}),
       snapshot,
