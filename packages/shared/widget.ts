@@ -263,7 +263,9 @@ const flexShare: Reader = (raw, path) => {
 const DATE_YEARS = { min: 1900, max: 2200 } as const;
 
 const isoDate: Reader = (raw) => {
-  if (typeof raw !== "string" || !ISO_DATE.test(raw) || Number.isNaN(Date.parse(`${raw}T00:00:00Z`))) return undefined;
+  if (typeof raw !== "string" || !ISO_DATE.test(raw)) return undefined;
+  const day = new Date(`${raw}T00:00:00Z`);
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== raw) return undefined;
   const year = Number(raw.slice(0, 4));
   return year >= DATE_YEARS.min && year <= DATE_YEARS.max ? raw : undefined;
 };
