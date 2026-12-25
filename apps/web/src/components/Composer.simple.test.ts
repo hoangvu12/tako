@@ -209,8 +209,12 @@ describe("the Simple composer in a bot chat", () => {
     expect(sendButton()!.disabled).toBe(true);
     const sent = fixture.dispatch.mock.calls.map(([action]) => action).find((action) => action.type === "send")!;
     flushSync(() => { sent.onError(); sent.onSettled(); });
-    expect(container.querySelector("textarea")!.value).toBe("hello");
+    const field = container.querySelector("textarea")!;
+    expect(field.value).toBe("hello");
     expect(sendButton()!.disabled).toBe(false);
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "");
+    flushSync(() => field.dispatchEvent(new Event("input", { bubbles: true })));
+    expect(sendButton(), "nothing left to send").toBeNull();
   });
 
   it("lets go of a held Send on its own after a send the server never answers", () => {
