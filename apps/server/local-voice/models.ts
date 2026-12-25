@@ -46,7 +46,7 @@ export const MODEL_FILES: readonly ModelFile[] = [
 
 export const TOTAL_BYTES = MODEL_FILES.reduce((sum, file) => sum + file.bytes, 0);
 
-/** The multilingual hearing model: only fetched when the person picks it, never by the background prefetch. */
+/** The multilingual hearing model: only fetched when the person picks it. */
 export const PARAKEET_FILES: readonly ModelFile[] = [
   { path: "parakeet/nemo128.onnx", url: `${PARAKEET}/nemo128.onnx`, bytes: 139764, sha256: "a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f" },
   { path: "parakeet/vocab.txt", url: `${PARAKEET}/vocab.txt`, bytes: 93939, sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
@@ -82,7 +82,7 @@ export function defaultModelDir(env: NodeJS.ProcessEnv = process.env, platform: 
 
 export type DownloadState =
   | { phase: "missing"; hear: boolean; speak: boolean }
-  | { phase: "downloading"; received: number; total: number; hear: boolean; speak: boolean; background: boolean }
+  | { phase: "downloading"; received: number; total: number; hear: boolean; speak: boolean }
   | { phase: "ready"; hear: true; speak: true }
   | { phase: "failed"; error: string; received: number; total: number; hear: boolean; speak: boolean };
 
@@ -102,18 +102,10 @@ function sizeOf(file: string): number {
   }
 }
 
-export class Paused extends Error {
-  constructor() {
-    super("the download was paused");
-  }
-}
-
 export class ModelStore {
   readonly dir: string;
   private state: DownloadState;
   private running: Promise<void> | null = null;
-  /** Set while the download runs in the background, so it can make way; a call's own request clears it. */
-  private backgroundStop: AbortController | null = null;
   private readonly fetchImpl: Fetch;
   private readonly files: readonly ModelFile[];
 
@@ -155,56 +147,37 @@ export class ModelStore {
     }, 0);
   }
 
-  /** Starts or joins the download; resolves when every file is present and verified. `background` downloads can be
-   * paused with pauseBackground() and reject with Paused; a later ensure() resumes where they stopped. */
-  ensure({ background = false }: { background?: boolean } = {}): Promise<void> {
+  /** Starts or joins the download; resolves when every file is present and verified. */
+  ensure(): Promise<void> {
     if (this.status().phase === "ready") return Promise.resolve();
-    if (!background) this.backgroundStop = null;
-    if (!this.running) {
-      const stop = background ? new AbortController() : null;
-      this.backgroundStop = stop;
-      this.running = this.download(stop?.signal).finally(() => {
-        this.running = null;
-        if (this.backgroundStop === stop) this.backgroundStop = null;
-      });
-    }
+    this.running ??= this.download().finally(() => {
+      this.running = null;
+    });
     return this.running;
   }
 
-  /** Makes way for a turn, a call or a battery: the part files stay for the next ensure(). */
-  pauseBackground(): void {
-    this.backgroundStop?.abort();
-  }
-
-  private async download(signal?: AbortSignal): Promise<void> {
+  private async download(): Promise<void> {
     const total = this.files.reduce((sum, file) => sum + file.bytes, 0);
     const halves = () => ({ hear: this.ready("hear"), speak: this.ready("speak") });
-    this.state = { phase: "downloading", received: this.received(), total, ...halves(), background: Boolean(signal) };
+    this.state = { phase: "downloading", received: this.received(), total, ...halves() };
     try {
       for (const file of this.files) {
-        await this.fetchFile(file, signal);
+        await this.fetchFile(file);
         if (this.state.phase === "downloading") this.state = { ...this.state, ...halves() };
       }
       this.state = { phase: "ready", hear: true, speak: true };
     } catch (error) {
-      if (error instanceof Paused) {
-        this.state = this.rest();
-        throw error;
-      }
       this.state = { phase: "failed", error: error instanceof Error ? error.message : String(error), received: this.received(), total, ...halves() };
       throw error;
     }
   }
 
-  private async fetchFile(file: ModelFile, signal?: AbortSignal): Promise<void> {
+  private async fetchFile(file: ModelFile): Promise<void> {
     const target = this.file(file.path);
     if (this.present(file)) return;
     mkdirSync(path.dirname(target), { recursive: true });
     const part = `${target}.part`;
-    // A background download that was asked to stop, unless a call has since taken it over.
-    const stopped = () => Boolean(signal?.aborted) && this.backgroundStop?.signal === signal;
     for (let attempt = 0; ; attempt += 1) {
-      if (stopped()) throw new Paused();
       try {
         let have = sizeOf(part);
         if (have > file.bytes) {
@@ -212,7 +185,7 @@ export class ModelStore {
           have = 0;
         }
         if (have < file.bytes) {
-          const res = await this.fetchImpl(file.url, { headers: have ? { range: `bytes=${have}-` } : {}, redirect: "follow", ...(signal ? { signal } : {}) });
+          const res = await this.fetchImpl(file.url, { headers: have ? { range: `bytes=${have}-` } : {}, redirect: "follow" });
           if (!res.ok || !res.body) throw new Error(`downloading ${path.basename(file.path)} failed (${res.status})`);
           // A server that ignores Range answers 200 with the whole file.
           const append = have > 0 && res.status === 206;
@@ -222,7 +195,7 @@ export class ModelStore {
             written += chunk.length;
             if (this.state.phase === "downloading") this.state = { ...this.state, received: this.received() - sizeOf(part) + base + written };
           });
-          await pipeline(counted, createWriteStream(part, { flags: append ? "a" : "w" }), ...(signal ? [{ signal }] : []));
+          await pipeline(counted, createWriteStream(part, { flags: append ? "a" : "w" }));
         }
         if (sizeOf(part) !== file.bytes || (await sha256Of(part)) !== file.sha256) {
           rmSync(part, { force: true });
@@ -231,7 +204,6 @@ export class ModelStore {
         renameSync(part, target);
         return;
       } catch (error) {
-        if (stopped()) throw new Paused();
         if (attempt >= 3) throw error;
         await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
       }

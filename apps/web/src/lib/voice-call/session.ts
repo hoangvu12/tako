@@ -337,8 +337,8 @@ export class VoiceCallSession {
     this.refresh();
   }
 
-  /** Asks for the models (a call's request outranks the background download) and follows them in; a failed download
-   * is asked for again later while the computer's own voice carries on. */
+  /** Asks for the models and follows them in; a failed download is asked for again later while the computer's own voice
+   * carries on. */
   private async watchVoice(): Promise<void> {
     const status = async (): Promise<{ available: boolean; model: ModelPhase }> => {
       const res = await this.io.fetch("/api/voice/local");
