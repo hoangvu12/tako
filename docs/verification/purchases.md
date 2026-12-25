@@ -1,4 +1,4 @@
-# Purchases, email review and product cards
+# Purchases and email review
 
 A purchase (an order, a booking, a subscription, a payment, money sent) waits on a
 **Confirm purchase** card with its order summary at every access level, Full access
@@ -7,8 +7,7 @@ an app call that buys is refused until the person confirmed a `confirm_purchase`
 summary in that conversation, which lets one such call through. An email a bot
 sends through Gmail, Outlook or a mailbox connected by address and password shows
 as a **Send this email?** card with its recipients, subject and whole text, which
-the person can edit before **Send email**. Product results show as cards in the
-chat; a photo the shop will not serve falls back to the shop mark.
+the person can edit before **Send email**.
 
 ## Run
 
@@ -75,9 +74,7 @@ each `send`:
    `confirm_purchase` with a summary, then the same order again. The first order
    is refused with no card; the card shows the order; after **Confirm purchase**
    exactly one order reaches the fake service.
-2. `show_products` with five products: a row of cards; **Show photos** loads
-   them, and an address that fails shows the shop mark.
-3. `gmail_send_email`: **Edit**, change the text, **Send email**: the fake
+2. `gmail_send_email`: **Edit**, change the text, **Send email**: the fake
    service gets the edited body. Again with **Don't send**: nothing reaches it.
 
 Last exercised 2026-12-03 at 1440 and 390 wide; screenshots in the owner's review

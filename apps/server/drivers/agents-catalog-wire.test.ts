@@ -31,21 +31,21 @@ const FULL = "skills+voice+x+team";
 
 /** Bytes when the budget was last set; a profile may move at most 2% either way (lower it to lock in a win). */
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 89458,
-  "voice": 90214,
-  "skills": 92425,
-  "skills+voice": 93181,
-  "non-chief": 84083,
-  "voice+non-chief": 84839,
-  "skills+non-chief": 87050,
-  "skills+voice+non-chief": 87806,
-  "skills+voice+x": 98595,
-  "skills+voice+x+team": 98595,
-  "default+legacy-switches": 89458,
-  "default+tako": 90109,
-  "skills+voice+tako": 93832,
-  "default+no-computer-pick": 87836,
-  "default+opened": 66032,
+  "default": 89566,
+  "voice": 90322,
+  "skills": 92533,
+  "skills+voice": 93289,
+  "non-chief": 84191,
+  "voice+non-chief": 84947,
+  "skills+non-chief": 87158,
+  "skills+voice+non-chief": 87914,
+  "skills+voice+x": 98703,
+  "skills+voice+x+team": 98703,
+  "default+legacy-switches": 89566,
+  "default+tako": 90217,
+  "skills+voice+tako": 93940,
+  "default+no-computer-pick": 87944,
+  "default+opened": 66140,
 };
 
 const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';

@@ -31,5 +31,7 @@ export interface CardView<Kind extends CardKind> {
   Detail(props: DetailProps<Kind>): ReactNode;
 }
 
-/** The height a card takes once drawn, kept free while its code loads. Exported from the kind's own height.ts. */
-export type CardHeight<Kind extends CardKind> = (card: CardOf<Kind>) => number;
+/** The room a card takes once drawn, worked out from its data and kept free while its code loads. The drawn card has
+ * exactly this height; `width` is the widest it gets, "100%" for the whole chat column. Exported from the kind's own
+ * size.ts. */
+export type CardSize<Kind extends CardKind> = (card: CardOf<Kind>) => { width: number | "100%"; height: number };
