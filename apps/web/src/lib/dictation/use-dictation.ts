@@ -8,9 +8,9 @@ import { draftWith, placeAt, wordsAfter, type DraftAroundWords } from "./take-te
 
 export type DictationPhase = "idle" | "starting" | "listening" | "finishing";
 
-export const LONGEST_TAKE_MS = 5 * 60_000;
-export const LAST_WORDS_MS = 8_000;
-export const ACCIDENTAL_TAKE_MS = 500;
+const LONGEST_TAKE_MS = 5 * 60_000;
+const LAST_WORDS_MS = 8_000;
+const ACCIDENTAL_TAKE_MS = 500;
 
 export interface DictationProblem {
   why: DictationTrouble;

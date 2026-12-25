@@ -18,6 +18,7 @@ describe("where a take's words go in the draft", () => {
   it("adds nothing to an empty draft and nothing while no word has come", () => {
     expect(draftWith(placeAt("", 0, 0), "hello", "")).toEqual({ text: "hello", loose: null, caret: 5 });
     expect(draftWith(placeAt("typed", 5, 5), "", "")).toEqual({ text: "typed", loose: null, caret: 5 });
+    expect(draftWith(placeAt("typed", 2, 2), "", "")).toEqual({ text: "typed", loose: null, caret: 2 });
   });
 
   it("leaves out the words that were already in the draft when the person edited it", () => {

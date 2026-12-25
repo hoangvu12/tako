@@ -17,8 +17,9 @@ const params = new URLSearchParams(location.search);
 applySkin(SKINS.find((one) => one.id === params.get("skin"))?.id ?? "grok");
 
 const shifts: Array<{ value: number; input: boolean; at: number; sources: string[] }> = [];
-new PerformanceObserver((list) => {
-  for (const entry of list.getEntries() as Array<PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: Array<{ node?: Node | null }> }>) {
+type ShiftEntry = PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: Array<{ node?: Node | null }> };
+function note(entries: PerformanceEntryList) {
+  for (const entry of entries as ShiftEntry[]) {
     shifts.push({
       value: entry.value,
       input: entry.hadRecentInput,
@@ -31,7 +32,9 @@ new PerformanceObserver((list) => {
       }),
     });
   }
-}).observe({ type: "layout-shift", buffered: true });
+}
+const shiftWatcher = new PerformanceObserver((list) => note(list.getEntries()));
+shiftWatcher.observe({ type: "layout-shift", buffered: true });
 
 let watching: { spec: Record<string, string>; places: Record<string, Set<string>> } | null = null;
 function look() {
@@ -45,13 +48,16 @@ function look() {
 Object.assign(window, {
   dictation: standInDictation(),
   __watch: (spec: Record<string, string>) => {
+    shiftWatcher.takeRecords();
     shifts.length = 0;
     watching = { spec, places: Object.fromEntries(Object.keys(spec).map((what) => [what, new Set<string>()])) };
     look();
   },
-  __watched: () => {
+  __watched: async () => {
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
     const places = Object.fromEntries(Object.entries(watching!.places).map(([what, seen]) => [what, [...seen]]));
     watching = null;
+    note(shiftWatcher.takeRecords());
     return { places, shifts: [...shifts] };
   },
 });

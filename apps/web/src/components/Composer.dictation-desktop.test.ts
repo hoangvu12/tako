@@ -5,7 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
 import { standInDictation, type StandInDictation } from "@/lib/dictation/stand-in";
-import { LAST_WORDS_MS } from "@/lib/dictation/use-dictation";
 import { restoreComposerDraft } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
 
@@ -134,7 +133,7 @@ describe("dictation in a computer's message box", () => {
     hear("these came", "these too");
     vi.advanceTimersByTime(1_000);
     click(t("dictation.stop"));
-    flushSync(() => vi.advanceTimersByTime(LAST_WORDS_MS));
+    flushSync(() => vi.advanceTimersByTime(8_000));
     expect(take().lastAsked()).toBe("cancel");
     expect(input().value).toBe("these came these too");
     expect(button(t("dictation.hint"))).not.toBeNull();
