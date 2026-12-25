@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 
 import { bmp24, FONT_FILES } from "../build/art/pixel-scene.mjs";
-import { INK, logoTako, logoTile, markPath, PLUM, svg } from "../build/logo.mjs";
+import { GOLD, INK, logoTako, logoTile, markPath, PLUM, svg } from "../build/logo.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -18,11 +18,10 @@ function write(path, bytes) {
 }
 
 // apple's macOS icon grid: the artwork is an 824 px rounded square centred in 1024
-const mac = (small) => svg(1024, 1024, `<title>Tako</title>${logoTile({ size: 824, x: 100, y: 100, radius: 185, small })}`);
-const MAC = mac(false);
-const macPng = (size) => png(mac(size <= 32), size);
+const MAC = svg(1024, 1024, `<title>Tako</title>${logoTile({ size: 824, x: 100, y: 100, radius: 185 })}`);
+const macPng = (size) => png(MAC, size);
 const FULL = svg(1024, 1024, logoTile());
-const FAVICON = svg(32, 32, `<title>Tako</title>${logoTile({ size: 32, radius: 4, small: true })}`);
+const FAVICON = svg(32, 32, `<title>Tako</title>${logoTile({ size: 32, radius: 4 })}`);
 
 write("build/icon.svg", `${MAC}\n`);
 write("build/icon-1024.png", png(MAC, 1024));
@@ -50,7 +49,7 @@ write("build/icon.icns", icns([["icp4", 16], ["icp5", 32], ["ic07", 128], ["ic08
 
 // an Icon Composer document (macOS 26+): the system masks the full-bleed layers into its own squircle and draws the dark,
 // tinted and clear appearances from them; build/icon.icns stays as the icon on older macOS and on the dmg volume
-write("build/icon.icon/Assets/tako.svg", `${svg(1024, 1024, `<path fill="${INK}" d="${logoTako({ unit: 8 })}"/>`)}\n`);
+write("build/icon.icon/Assets/tako.svg", `${svg(1024, 1024, logoTako())}\n`);
 const group = (name, images, shadow) => ({
   layers: [{ glass: false, "image-name-specializations": images, name }],
   name,
@@ -60,7 +59,7 @@ const group = (name, images, shadow) => ({
 });
 const srgb = (hex) => `srgb:${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(5)).join(",")},1.00000`;
 write("build/icon.icon/icon.json", `${JSON.stringify({
-  fill: { solid: srgb(PLUM) },
+  fill: { solid: srgb(GOLD) },
   groups: [group("Tako", [{ value: "tako.svg" }], "neutral")],
   "supported-platforms": { squares: ["macOS"] },
 }, null, 2)}\n`);
