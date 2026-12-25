@@ -32,7 +32,6 @@ export const WORKSPACE_CREDENTIAL_ENV = [
   "TAKO_BROWSER_CONNECTION", "TAKO_USER_DATA",
 ] as const;
 
-/** Operator secrets only this process reads, plus every `TAKO_CLOUD_` var (the underscore leaves out TAKO_CLOUDFLARED_PATH). */
 export const CONTROL_PLANE_ENV = ["TAKO_LICENSE_KEY", "TAKO_INSTALLATION_CREDENTIAL"] as const;
 export const CONTROL_PLANE_ENV_PREFIX = "TAKO_CLOUD_";
 
