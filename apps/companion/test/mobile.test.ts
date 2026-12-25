@@ -69,21 +69,19 @@ const noCompanionHeaders = (req: IncomingMessage): void => {
   expect(Object.keys(req.headers).filter((name) => name.startsWith("x-tako-companion"))).toEqual([]);
 };
 
-const upgradeRequest = (port: number, headers: Record<string, string> = {}) => request({
-  hostname: "127.0.0.1",
-  port,
-  path: "/api/full-harness/socket?session=1",
-  headers: {
-    ...auth,
-    connection: "Upgrade",
-    upgrade: "websocket",
-    "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
-    "sec-websocket-version": "13",
-    "sec-websocket-protocol": "fixture",
-    "sec-websocket-extensions": "permessage-deflate",
-    ...headers,
-  },
+const upgradeHeaders = (headers: Record<string, string>) => ({
+  ...auth,
+  connection: "Upgrade",
+  upgrade: "websocket",
+  "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
+  "sec-websocket-version": "13",
+  "sec-websocket-protocol": "fixture",
+  "sec-websocket-extensions": "permessage-deflate",
+  ...headers,
 });
+
+const upgradeRequest = (port: number, headers: Record<string, string> = {}) =>
+  request({ hostname: "127.0.0.1", port, path: "/api/full-harness/socket?session=1", headers: upgradeHeaders(headers) });
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -447,6 +445,29 @@ describe("mobile WebSocket forwarding", () => {
     expect(seen!.headers["x-forwarded-proto"]).toBe("http");
     noCompanionHeaders(seen!);
     socket.destroy();
+  });
+
+  it.each(["https://localhost", "capacitor://localhost"])("lets a page of the app at %s open the voice sockets, its session moved out of the address", async (origin) => {
+    const app = await fixture((_req, res) => res.end());
+    app.mobile.remember(TOKEN, "phone");
+    const seen: IncomingMessage[] = [];
+    app.harness.on("upgrade", (req, socket) => {
+      seen.push(req);
+      socket.end("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n");
+    });
+    const opens = (path: string) => new Promise<boolean>((resolve) => {
+      const { authorization: _, ...headers } = upgradeHeaders({ origin });
+      request({ hostname: "127.0.0.1", port: app.port, path, headers })
+        .on("upgrade", (_res, socket) => { socket.destroy(); resolve(true); }).on("response", () => resolve(false)).on("error", () => resolve(false)).end();
+    });
+    const session = `access_token=${TOKEN}`;
+    expect(await opens(`/api/voice/call/call-1/sound?${session}`)).toBe(true);
+    expect(await opens(`/api/voice/dictation?${session}&language=vi`)).toBe(true);
+    expect(seen).toMatchObject([{ url: "/api/voice/call/call-1/sound", headers: auth }, { url: "/api/voice/dictation?language=vi", headers: auth }]);
+    expect(await opens("/api/voice/call/call-1/sound")).toBe(false);
+    expect(await opens("/api/voice/dictation")).toBe(false);
+    expect(await opens(`/api/full-harness/socket?${session}`)).toBe(false);
+    expect(seen).toHaveLength(2);
   });
 
   it("relays a non-upgraded 401 body and forgets the mobile session", async () => {

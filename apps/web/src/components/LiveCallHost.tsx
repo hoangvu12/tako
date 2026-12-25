@@ -1,18 +1,20 @@
 import { useEffect } from "react";
+import { currentLink } from "@/lib/call/link";
 import { useReportCallPresence } from "@/lib/call-presence";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
-import { handleLiveCallKey, onLiveStreamConnected, onServerCall } from "@/lib/live-call-media";
-import { useStore } from "@/state/store";
+import { liveCallShortcut } from "@/lib/live-call-media";
 
 export function LiveCallHost() {
-  const { state } = useStore();
   useReportCallPresence();
-  useEffect(() => onServerCall(state.liveCall), [state.liveCall]);
-  useEffect(() => onLiveStreamConnected(state.connected), [state.connected]);
   useEffect(() => {
     const isMac = isMacPlatform();
     const onKey = (event: KeyboardEvent) => {
-      if (handleLiveCallKey(event, isMac)) event.preventDefault();
+      const link = currentLink();
+      const shortcut = link && link.view().phase !== "trouble" ? liveCallShortcut(event, isMac) : null;
+      if (!shortcut) return;
+      event.preventDefault();
+      if (shortcut === "mute") link!.mute(!link!.view().muted);
+      else link!.hangUp();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

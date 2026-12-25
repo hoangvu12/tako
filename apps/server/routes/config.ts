@@ -1,4 +1,3 @@
-import { liveSavePatch } from "../live-config.ts";
 import { browserSessionId } from "../browser-engine.ts";
 import type { BrowserCleanupCoordinator, BrowserCleanupRequest } from "../browser-lifecycle-cleanup.ts";
 import { finalizeBrowserCleanupMutation, requireBrowserCleanupAcknowledged } from "../browser-lifecycle-cleanup.ts";
@@ -240,7 +239,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         .flatMap(([provider, value]) => value?.trim() ? [tts.verifyKey(provider, value.trim())] : []));
       const refusedSpeechKey = speechChecks.find((check) => !check.ok);
       if (refusedSpeechKey && !refusedSpeechKey.ok) return json(res, 400, { error: refusedSpeechKey.message });
-      if (patch.live) patch.live = liveSavePatch(cfg.live, patch.live);
       if (patch.opencodeGo?.providerKeys) {
         const merged = mergeOpenCodeProviderKeys(cfg, patch.opencodeGo.providerKeys);
         if (!merged.ok) return json(res, 400, { error: merged.error });

@@ -1,6 +1,11 @@
 export const VOICE_SPEEDS = ["0.5", "0.75", "1", "1.25", "1.5", "2"] as const;
 export const CALL_BAR_SPEEDS = { slower: "0.9", faster: "1.15" } as const;
-export const KNOWN_VOICE_SPEEDS = [...VOICE_SPEEDS, CALL_BAR_SPEEDS.slower, CALL_BAR_SPEEDS.faster] as const;
+
+export const isVoiceSpeed = (value: unknown): value is string => {
+  if (typeof value !== "string" || !/^\d(\.\d{1,2})?$/.test(value)) return false;
+  const hundredths = Math.round(Number(value) * 100);
+  return hundredths >= 50 && hundredths <= 200 && hundredths % 5 === 0;
+};
 
 export const VOICE_LANGUAGES = [
   ["auto", "Auto-detect"], ["en", "English"], ["ar-EG", "Arabic (Egypt)"], ["ar-SA", "Arabic (Saudi Arabia)"], ["ar-AE", "Arabic (United Arab Emirates)"],

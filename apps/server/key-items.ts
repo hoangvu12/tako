@@ -24,7 +24,9 @@ const KEY_KINDS: Readonly<Record<string, KeyKind>> = {
   deepgram: { name: "Deepgram", secret: "tts.deepgramKey" },
   cartesia: { name: "Cartesia", secret: "tts.cartesiaKey" },
   assemblyAi: { name: "AssemblyAI", secret: "tts.assemblyAiKey" },
-  liveKey: { name: "Live calls", secret: "live.key", address: "live.azureEndpoint", with: ["live.keyFor", "live.provider", "live.azureDeployment"] },
+  sarvam: { name: "Sarvam AI", secret: "voice.sarvamKey" },
+  soniox: { name: "Soniox", secret: "voice.sonioxKey" },
+  ownSpeechServer: { name: "Your own speech server", secret: "voice.ownServerKey", address: "voice.ownServerUrl", with: ["voice.ownServerModel"] },
 };
 const PROVIDER_KEYS = "opencodeGo.providerKeys";
 const CONNECTION_ID_PREFIX = "instances.";
