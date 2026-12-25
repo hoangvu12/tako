@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CircleAlert } from "../../icons";
 import { providerOfInstance } from "../../../../../packages/shared/model-providers";
 import { ApiError, useStore, type InstanceInfo } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
 import { cn } from "@/lib/cn";
 import { needsSignIn } from "@/lib/engine-needs";
 import { t } from "@/lib/i18n";
@@ -13,6 +14,7 @@ import { keyCheckView, type KeyCheckAnswer, type KeyCheckView } from "./key-chec
 import { changeConnectionKey, cleanKey, looksLikeKey } from "./key-save";
 
 export function ConnectionKey({ instance, className }: { instance: InstanceInfo; className?: string }) {
+  const api = useDeviceApi();
   const { dispatch } = useStore();
   const [replacing, setReplacing] = useState(false);
   const [replaced, setReplaced] = useState(false);
@@ -48,7 +50,7 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
     setProblem(null);
     if (!saveKeyAnyway) setCheck(null);
     try {
-      const { instances, keyCheck } = await changeConnectionKey(instance.instanceId, key, { saveKeyAnyway });
+      const { instances, keyCheck } = await changeConnectionKey(instance.instanceId, key, { saveKeyAnyway }, api);
       dispatch({ type: "instances", instances });
       close();
       if (keyCheck) setCheck(viewOf(keyCheck));

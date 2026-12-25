@@ -136,7 +136,7 @@ describe("what a bot set to happen later on its own", () => {
   const followUp = (id: string) => container.querySelector<HTMLElement>(`[data-panel-follow-up="${id}"]`);
   const again = { id: "run-again", routineId: "routine-gone", routineName: "Next likes wave", target: "bot", botId: "bot-a", runOn: "maus", scheduledFor: now + 7_200_000,
     status: "queued", manual: false, againOf: "run-1", createdAt: now };
-  const wait = { id: "wait-1", botId: "bot-a", label: "Likes on the launch post", at: now + 3_600_000, until: now + 86_400_000 };
+  const wait = { id: "wait-1", botId: "bot-a", threadId: "thread-a", label: "Likes on the launch post", waitsFor: { kind: "time", at: now + 3_600_000 }, until: now + 86_400_000 };
 
   it("lists its waits and its next runs by name with when they fire, with no routines at all, and cancels each", async () => {
     fixture.state.routines = [];
@@ -155,6 +155,19 @@ describe("what a bot set to happen later on its own", () => {
     flushSync(() => followUp("run-again")!.querySelector<HTMLButtonElement>("[role=switch]")!.click());
     await settle();
     expect(writes()).toEqual([["/api/waits/wait-1/cancel", "POST", undefined], ["/api/routine-runs/run-again/cancel", "POST", undefined]]);
+  });
+
+  it("opens a wait on its own page, and a next run on its routine's", async () => {
+    fixture.state.routines = [];
+    fixture.state.routineRuns = [again];
+    fixture.api.mockImplementation(async (path: unknown) => (path === "/api/waits" ? { waits: [wait] } : {}));
+    mount();
+    await vi.waitFor(() => expect(followUp("wait-1")).not.toBeNull());
+    for (const id of ["wait-1", "run-again"]) flushSync(() => followUp(id)!.querySelector<HTMLButtonElement>("button:not([role=switch])")!.click());
+    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([
+      { type: "openTab", tab: { kind: "followUp", botId: "bot-a", waitId: "wait-1", name: "Likes on the launch post" } },
+      { type: "openRoutine", routineId: "routine-gone", botId: "bot-a" },
+    ]);
   });
 
   it("keeps the empty line when nothing at all is scheduled", async () => {

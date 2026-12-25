@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, TriangleAlert } from "../../icons";
-import { api, useStore, type ConfigStatus } from "@/state/store";
+import { useStore, type ConfigStatus } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { putConfig } from "@/lib/sealed-send";
@@ -13,6 +14,7 @@ import { friendlyError } from "@/lib/plain-error";
 
 /** Security: write-only; the server returns names, never keys, and hands the keys to OpenCode alone. */
 export function OpenCodeProviderKeys() {
+  const api = useDeviceApi();
   const { state, dispatch } = useStore();
   const names = state.config?.opencodeGo?.providerKeys ?? [];
   const [name, setName] = useState("");
@@ -23,7 +25,7 @@ export function OpenCodeProviderKeys() {
   const busy = adding || removing !== null;
 
   const put = (target: string, value: string) =>
-    putConfig({ opencodeGo: { providerKeys: { [target]: value } } })
+    putConfig({ opencodeGo: { providerKeys: { [target]: value } } }, api)
       .then((status: ConfigStatus) => dispatch({ type: "configStatus", config: status }));
 
   const add = () => {
@@ -105,6 +107,7 @@ export function OpenCodeProviderKeys() {
 }
 
 export function AnthropicEveryClaudeBot() {
+  const api = useDeviceApi();
   const { state, dispatch } = useStore();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -140,6 +143,7 @@ export function AnthropicEveryClaudeBot() {
 }
 
 export function OpenAiCompatUrl() {
+  const api = useDeviceApi();
   const { state, dispatch } = useStore();
   const saved = state.config?.openaiCompat?.url ?? "";
   const [value, setValue] = useState(saved);

@@ -8,7 +8,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
 import type { SettingsBotTarget } from "@/lib/open-settings";
-import { api, BotEditorStore, useStore, type Bot, type ModelSelection } from "@/state/store";
+import { BotEditorStore, useStore, type Bot, type ModelSelection } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 import { PanelModal } from "./bot-panel/modals/PanelModals";
 import { sheetLabel, type SheetPage } from "./bot-panel/modals/panel-modal";
@@ -57,6 +58,7 @@ const DEFAULTS_ID = "new-bot-defaults";
 
 /** The model every new bot starts on: the bot model picker over a stand-in bot, its choice saved as the workspace default. */
 function NewBotModelRow() {
+  const api = useDeviceApi();
   const parent = useStore();
   const [selection, setSelection] = useState<ModelSelection | null>(null);
   const [error, setError] = useState("");
@@ -70,7 +72,7 @@ function NewBotModelRow() {
       if (live && saved) setSelection(saved);
     }, () => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [attempt]);
+  }, [api, attempt]);
   if (!selection) return failed ? <LoadFailedRow text={t("settings.newBotModel.loadFailed")} onRetry={() => setAttempt((n) => n + 1)} /> : null;
   const save = (next: ModelSelection) => {
     const previous = selection;

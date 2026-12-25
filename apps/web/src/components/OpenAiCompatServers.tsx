@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { LM_STUDIO_PLACEHOLDER_KEY } from "../../../../packages/shared/model-providers";
 import { Loader2, Plus } from "../icons";
-import { api, useStore, type InstanceInfo } from "@/state/store";
+import { useStore, type InstanceInfo } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { addedServers } from "@/lib/openai-compat-endpoints";
 import { cn } from "@/lib/cn";
@@ -26,8 +27,8 @@ export const REPLY_WAIT_CHOICES = [5, 10, 20, 30, 60] as const;
 /** Google's Gemini API speaks the OpenAI protocol here; the key comes from Google AI Studio. */
 export const GEMINI_PRESET = { name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" } as const;
 
-const saveReplyWait = (instanceId: string, minutes: number | null): Promise<{ instances?: unknown }> =>
-  api(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ replyWaitMinutes: minutes }) });
+const saveReplyWait = (request: ReturnType<typeof useDeviceApi>, instanceId: string, minutes: number | null): Promise<{ instances?: unknown }> =>
+  request(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ replyWaitMinutes: minutes }) });
 
 function ReplyWaitSelect({ server, disabled, onPick }: { server: InstanceInfo; disabled: boolean; onPick: (minutes: number | null) => void }) {
   return (
@@ -50,6 +51,7 @@ function ReplyWaitSelect({ server, disabled, onPick }: { server: InstanceInfo; d
 
 /** The built-in server whose base URL is set above, often a local Ollama: the same wait as an added server. */
 export function BuiltInReplyWait() {
+  const api = useDeviceApi();
   const { state, dispatch, refreshInstances } = useStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export function BuiltInReplyWait() {
     if (busy) return;
     setBusy(true);
     setError(null);
-    void saveReplyWait(server.instanceId, minutes)
+    void saveReplyWait(api, server.instanceId, minutes)
       .then(async ({ instances }) => {
         if (Array.isArray(instances)) dispatch({ type: "instances", instances: instances as InstanceInfo[] });
         else await refreshInstances({ reportErrors: true });
@@ -82,6 +84,7 @@ export function OtherOpenAiCompatServers() {
 }
 
 function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: string }> }) {
+  const api = useDeviceApi();
   const { dispatch, refreshInstances } = useStore();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
@@ -117,7 +120,7 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
     setBusy("add");
     setError(null);
     try {
-      const answer = await checkKey("openaiCompat", { key: key.trim(), url: url.trim(), ...(modelIds(models)[0] ? { model: modelIds(models)[0] } : {}) });
+      const answer = await checkKey("openaiCompat", { key: key.trim(), url: url.trim(), ...(modelIds(models)[0] ? { model: modelIds(models)[0] } : {}) }, api);
       return keyCheckView(answer.answer, name.trim() || url.trim());
     } catch (cause) {
       setError(friendlyError(cause, t("apiInstances.failed")));
@@ -158,7 +161,7 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
           <ReplyWaitSelect
             server={server}
             disabled={busy !== null}
-            onPick={(minutes) => run("other", () => saveReplyWait(server.instanceId, minutes))}
+            onPick={(minutes) => run("other", () => saveReplyWait(api, server.instanceId, minutes))}
           />
           <RowIconButton icon="refresh" label={t("apiInstances.refreshModels", { name: server.displayName })} disabled={busy !== null}
             onClick={() => run("other", () => api(`/api/instances/${encodeURIComponent(server.instanceId)}/refresh-models`, { method: "POST" }))} />
@@ -212,6 +215,7 @@ export function lmStudioBaseUrl(port: string): string | null {
 }
 
 export function LmStudioServer({ heading = true }: { heading?: boolean } = {}) {
+  const api = useDeviceApi();
   const { state, dispatch, refreshInstances } = useStore();
   const added = addedServers(state.instances);
   const [port, setPort] = useState("1234");

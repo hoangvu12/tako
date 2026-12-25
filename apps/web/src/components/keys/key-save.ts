@@ -8,10 +8,10 @@ import type { KeyCheckAnswer } from "./key-check-view";
 /** Saves one credential where this app keeps it ("" removes it): the desktop's encrypted store when the key has a slot
  * there, so Remove also clears the stored copy its boot migration made, else the server's own config, which on a Cloud
  * home stays outside every bot's box. */
-export function saveKey(target: KeyTarget, value: string, firstKey: boolean): Promise<ConfigStatus> {
-  return window.duskDesktop?.setCredential && target.slot
+export function saveKey(target: KeyTarget, value: string, firstKey: boolean, request = api): Promise<ConfigStatus> {
+  return request === api && window.duskDesktop?.setCredential && target.slot
     ? window.duskDesktop.setCredential(target.slot, value)
-    : putConfig(target.patch(value, firstKey));
+    : putConfig(target.patch(value, firstKey), request);
 }
 
 export function saveCredential(id: KeyId, value: string, firstKey: boolean): Promise<ConfigStatus> {
@@ -40,12 +40,12 @@ export function tregVerdict(result: { ok?: unknown; balanceUsd?: unknown; messag
 export interface KeyCheck { ok: boolean; text: string; answer: KeyCheckAnswer }
 
 /** Tests the saved key, or `draft`'s key before it is saved (sealed for this server, never kept). */
-export async function checkKey(provider: TestableProvider, draft?: { key: string; url?: string; model?: string }): Promise<KeyCheck> {
+export async function checkKey(provider: TestableProvider, draft?: { key: string; url?: string; model?: string }, request = api): Promise<KeyCheck> {
   const extra = { ...(draft?.url ? { url: draft.url } : {}), ...(draft?.model ? { model: draft.model } : {}) };
   const answer = draft?.key
     ? await sendSealed("key.test", [provider], { key: draft.key }, (sealed) =>
-      api("/api/keys/test", { method: "POST", body: JSON.stringify({ provider, ...extra, ...(sealed ? { sealed } : {}) }) }))
-    : await api("/api/keys/test", { method: "POST", body: JSON.stringify({ provider, ...extra }) });
+      request("/api/keys/test", { method: "POST", body: JSON.stringify({ provider, ...extra, ...(sealed ? { sealed } : {}) }) }), request)
+    : await request("/api/keys/test", { method: "POST", body: JSON.stringify({ provider, ...extra }) });
   if (answer.check === "treg") return { ok: answer.ok === true, text: tregVerdict(answer), answer };
   if (!answer.ok) {
     const text = answer.reason === "rejected" ? t("keys.testRejected")
@@ -60,7 +60,7 @@ export async function checkKey(provider: TestableProvider, draft?: { key: string
   return { ok: true, text: `${t("keys.testSaved")} ${outcome}`, answer };
 }
 
-export function changeConnectionKey(instanceId: string, key: string, { saveKeyAnyway }: { saveKeyAnyway: boolean }): Promise<{ instances: InstanceInfo[]; keyCheck?: KeyCheckAnswer }> {
+export function changeConnectionKey(instanceId: string, key: string, { saveKeyAnyway }: { saveKeyAnyway: boolean }, request = api): Promise<{ instances: InstanceInfo[]; keyCheck?: KeyCheckAnswer }> {
   return sendSealed("instance.key", [instanceId], { key }, (sealed) =>
-    api(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ sealed, ...(saveKeyAnyway ? { saveKeyAnyway } : {}) }) }));
+    request(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ sealed, ...(saveKeyAnyway ? { saveKeyAnyway } : {}) }) }), request);
 }
