@@ -71,7 +71,6 @@ const completion = (model: string, message: Record<string, unknown>, finish: str
 
 export interface Proxy {
   url: string;
-  mode: ProxyMode;
   setMode(mode: ProxyMode): void;
   records: Recorded[];
   /** Rules for script mode, tried in order; a rule is used once per turn's user text. */
@@ -129,7 +128,6 @@ export async function startProxy(opts: { mode: ProxyMode; gateway?: Gateway; por
       callArgs = { name: String(step.tool.source).replace(/[\\^$]/g, ""), arguments: args };
     }
     if (!name) return { message: { content: `(no tool matching ${step.tool} was offered)` }, finish: "stop" };
-    rec.toolCall = { name, args: callArgs };
     return {
       message: { content: null, tool_calls: [{ id: `call_${records.length}_${done}`, type: "function", function: { name, arguments: JSON.stringify(callArgs) } }] },
       finish: "tool_calls",
@@ -194,7 +192,6 @@ export async function startProxy(opts: { mode: ProxyMode; gateway?: Gateway; por
   await new Promise<void>((resolve, reject) => server.once("error", reject).listen(opts.port, "127.0.0.1", () => resolve()));
   return {
     url: `http://127.0.0.1:${opts.port}/v1`,
-    get mode() { return mode; },
     setMode(next) { mode = next; },
     records,
     script,
