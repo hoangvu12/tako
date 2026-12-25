@@ -31,8 +31,9 @@ const tidy = (text: string): string => text.replace(/[ \t]+\n/g, "\n").replace(/
 /** Word and PowerPoint: text runs, with paragraph, line break, tab and table-cell edges kept. */
 function runsText(xml: string, prefix: "w" | "a"): string {
   const pattern = new RegExp(`<${prefix}:t(?:\\s[^>]*)?>([^<]*)</${prefix}:t>|<${prefix}:tab\\b[^>]*/>|<${prefix}:(?:br|cr)\\b[^>]*/>|</${prefix}:p>|</w:tc>`, "g");
+  const tabStops = prefix === "w" ? /<w:tabs>[\s\S]*?<\/w:tabs>/g : /<a:tabLst>[\s\S]*?<\/a:tabLst>/g;
   let out = "";
-  for (const match of xml.matchAll(pattern)) {
+  for (const match of xml.replace(tabStops, "").matchAll(pattern)) {
     takeRoom(match[1]?.length ?? 1);
     if (match[1] !== undefined) out += decodeXml(match[1]);
     else if (match[0].startsWith(`<${prefix}:tab`) || match[0] === "</w:tc>") out += "\t";

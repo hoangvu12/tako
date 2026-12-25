@@ -43,6 +43,11 @@ describe("attached documents in the turn", () => {
     expect(result.text).toContain("Sheet: Leads\nName\tDeal\nKaveri Foods\t\t4200");
   });
 
+  it("leaves a Word paragraph's tab stops out of its text", async () => {
+    const path = upload(".docx", buildZip([{ name: "word/document.xml", data: '<w:p><w:r><w:t>Agenda</w:t></w:r></w:p><w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/><w:tab w:val="right" w:pos="9000"/></w:tabs></w:pPr><w:r><w:t>Budget</w:t></w:r></w:p>' }]));
+    expect((await read(tag(path, "agenda.docx"))).text).toContain("\nAgenda\nBudget\n");
+  });
+
   it("reads a workbook whose cells carry a prefix and no position, as some business software writes them", async () => {
     const path = upload(".xlsx", buildZip([
       { name: "xl/workbook.xml", data: '<x:workbook><x:sheets><x:sheet name="Orders" sheetId="1" r:id="rId1"/></x:sheets></x:workbook>' },
