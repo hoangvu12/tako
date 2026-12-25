@@ -82,6 +82,41 @@ describe("the Computer tab of a bot that works on one of the person's computers"
     expect(view?.searchParams.get("threadId")).toBe("t1");
   });
 
+  it("says that the computer doesn't answer once the view has tried for half a minute, and keeps trying until a picture comes", async () => {
+    let answers = false;
+    vi.stubGlobal("EventSource", class {
+      heard = new Map<string, (event: { data: string }) => void>();
+      constructor(address: string) {
+        if (!address.includes("/browser/live")) return;
+        setTimeout(() => {
+          if (!answers) { this.heard.get("error")?.({ data: "" }); return; }
+          this.heard.get("ready")!({ data: JSON.stringify({ viewerId: "v1" }) });
+          this.heard.get("frame")!({ data: JSON.stringify({ seq: 1, data: "/9j/", metadata: {} }) });
+        }, 10);
+      }
+      close() {}
+      addEventListener(name: string, handler: (event: { data: string }) => void) { this.heard.set(name, handler); }
+      removeEventListener() {}
+    });
+    vi.stubGlobal("ResizeObserver", class { constructor(readonly resized: () => void) {} observe() { this.resized(); } disconnect() {} });
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 1280, height: 720, close() {} }));
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 800, height: 500 } as DOMRect);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as never);
+    const says = () => document.querySelector("[data-local-browser-page]")!.textContent;
+    await showTab();
+    await pass(5_000);
+    expect(says()).toContain("Connecting…");
+    await pass(30_000);
+    expect(says()).toContain("Workshop didn't answer. Trying again…");
+    await pass(90_000);
+    expect(says()).toContain("Workshop didn't answer. Trying again…");
+    expect(says()).not.toContain("Connecting…");
+    answers = true;
+    await pass(20_000);
+    expect(document.querySelector("[data-local-browser-surface]")!.getAttribute("data-local-browser-surface")).toBe("painted");
+    expect(says()).not.toContain("Trying again…");
+  });
+
   it("waits with the change while the person types in the view", async () => {
     await showTab();
     act(() => { browser()!.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true })); });

@@ -53,6 +53,7 @@ const Under = ({ children }: { children: ReactNode }) => <div className="flex mi
 
 function OwnTab({ bot, wide, using }: { bot: Bot; wide: boolean; using: ComputerInUse }) {
   const [ended, setEnded] = useState(false);
+  const [unanswered, setUnanswered] = useState(0);
   useEffect(() => {
     if (!ended) return;
     const timer = setTimeout(() => setEnded(false), RECONNECT_MS);
@@ -61,7 +62,8 @@ function OwnTab({ bot, wide, using }: { bot: Bot; wide: boolean; using: Computer
   if (ended) return <Resting bot={bot} wide={wide} using={using}>{t("browser.panel.connecting")}</Resting>;
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", wide && "overflow-y-auto px-3 pb-3")}>
-      <LocalBrowserLive bot={bot} wide={wide} computerInUse={using} onEnded={() => setEnded(true)} />
+      <LocalBrowserLive key={unanswered} bot={bot} wide={wide} computerInUse={using} unanswered={unanswered > 0}
+        onEnded={() => setEnded(true)} onUnanswered={() => setUnanswered((times) => times + 1)} />
       {wide && <Under>{botUsing(bot, using)}</Under>}
     </div>
   );

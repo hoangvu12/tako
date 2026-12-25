@@ -76,9 +76,11 @@ export interface MorphFrom { top: number; left: number; width: number; height: n
  * click on it opens the browser as a tab of its own. What it last showed is kept, so coming back paints at once and goes
  * live after.
  */
-export function LocalBrowserLive({ bot, from, wide, started = false, signIn = null, computerInUse, onClosed, onEnded }: {
+export function LocalBrowserLive({ bot, from, wide, started = false, signIn = null, computerInUse, unanswered = false, onClosed, onEnded, onUnanswered = onEnded }: {
   bot: Bot; from?: MorphFrom | null; wide: boolean;
   computerInUse?: ComputerInUse;
+  /** The view before this one ran out of tries to connect. */
+  unanswered?: boolean;
   /** The person started this browser with Start browser, so a browser with nothing open yet shows the start page. */
   started?: boolean;
   /** A sign-in card asked the person to take over this browser. */
@@ -87,6 +89,8 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   onClosed?: () => void;
   /** The browser closed while shown (idle, or elsewhere). */
   onEnded: () => void;
+  /** The view ran out of tries to connect. */
+  onUnanswered?: () => void;
 }) {
   const { state, dispatch } = useStore();
   const scopedThread = computerInUse && bot.threadId;
@@ -127,8 +131,8 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const connectedAt = useRef(0);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
-  const latest = useRef({ onClosed, onEnded });
-  latest.current = { onClosed, onEnded };
+  const latest = useRef({ onClosed, onEnded, onUnanswered });
+  latest.current = { onClosed, onEnded, onUnanswered };
 
   useEffect(() => () => { browserControl.current?.close(); }, []);
 
@@ -261,7 +265,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const headline = browserHeadline({ busy: bot.busy === true, turnStartedAt: bot.turnStartedAt ?? undefined, actedAt, working: fixture?.working });
   const words = computerInUse ? t("computer.botUsing", { name: bot.name, computer: computerInUse.name })
     : headline === "browsing" ? t("localBrowser.browsing", { name: bot.name }) : t("localBrowser.open");
-  const lastFrame = keptView(key).frame ?? frame;
+  const lastFrame = unanswered ? null : keptView(key).frame ?? frame;
 
   const select = (tab: StripTab) => { setPicked(tab.tabId); if (!send({ type: "tabSelect", tabId: tab.tabId })) setPicked(null); };
   const closeTab = (tab: StripTab) => {
@@ -308,7 +312,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
                   onFirstFrame={() => setPainted(true)}
                   onViewport={({ width, height }) => setOwnShape(width / height)}
                   onConnectedChange={(next) => { setConnected(next); if (!next) { setHeard(false); setPainted(false); } if (next) { connectedAt.current = Date.now(); setError(""); } }}
-                  onGone={() => { setConnected(false); latest.current.onEnded(); }}
+                  onGone={() => { setConnected(false); latest.current.onUnanswered(); }}
                 />
               </div>
             ) : null}
@@ -321,7 +325,8 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
             )}
             {!fixture && !painted && !lastFrame && (
               <div className="absolute inset-0 flex items-center justify-center gap-1.5 text-[12px] leading-4 text-ink/[0.56]">
-                <Loader2 size={14} aria-hidden="true" className="motion-safe:animate-spin" />{t("browser.panel.connecting")}
+                {computerInUse && unanswered ? t("deviceScreen.noAnswer", { name: computerInUse.name })
+                  : <><Loader2 size={14} aria-hidden="true" className="motion-safe:animate-spin" />{t("browser.panel.connecting")}</>}
               </div>
             )}
           </div>
