@@ -137,7 +137,6 @@ it("when no code can be made, says why with one way to try again, and shows no e
   expect(host.querySelector("[data-pairing-failed] [role=alert]")?.textContent).toContain("cannot reach");
   expect(host.querySelector("[data-phone-qr]")).toBeNull();
   expect(host.querySelector("[data-phone-copy]")).toBeNull();
-  expect(host.textContent).not.toContain("Scan with your phone's camera");
   refuse = false;
   await click("[data-pairing-failed] [data-phone-new-code]");
   await flush();

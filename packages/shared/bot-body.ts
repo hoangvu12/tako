@@ -37,12 +37,6 @@ export function botBodyId(value: unknown): BotBodyId {
 /** The one of our bodies a stored id draws as; Halloween costumes are drawn on their own. */
 export const bodyShapeFor = mascotBodyOf;
 
-/** Whether a bot wearing `current` draws as `id`, so a picker marks an older id as the body it now looks like. */
-export function wearsBody(current: unknown, id: BotBodyId): boolean {
-  if (isHalloweenBody(id)) return current === id;
-  return mascotBodyOf(current) === mascotBodyOf(id);
-}
-
 export const COSTUME_FOR_COLOR: Partial<Record<TakoColor, HalloweenBodyId>> = {
   orange: "pumpkin",
   purple: "ghost",

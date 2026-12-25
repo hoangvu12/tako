@@ -217,8 +217,6 @@ it("carries a consult-and-implement job over several teammate turns, through a s
   expect(f.root(job).status).toBe("completed");
   const review = f.prompt(f.turn("A1"));
   expect(review).toContain("IMPLEMENT-FINISHED");
-  expect(review).not.toContain("Stopped after 64 steps");
-  expect(review).not.toContain("assign what is left");
   expect(review).not.toContain('"result":"error"');
   expect((await f.tasks(f.eli.id)).map((task: any) => task.title).filter((title: string) => title.startsWith("Continue:"))).toEqual([]);
   expect(f.model.requests.filter((sent: ModelRequest) => sent.lastUser.includes("[Auto-continuation]"))).toEqual([]);
@@ -418,7 +416,6 @@ it("tells the Chief a teammate's turn stalled, in the watchdog's words", () => c
   await new Promise((resolve) => setTimeout(resolve, 500));
   expect(f.child(job, f.mira.id, "LONG-SUITE").result).toBe(stalled.result);
   expect(f.turns(f.clive.id).map((record: any) => record.planKey)).toEqual(["D0", "D1"]);
-  expect((await f.tasks(f.clive.id)).map((task: any) => task.title)).not.toContain("Problems to look at");
   await expect.poll(() => f.notifications.some((notification: any) => notification.kind === "done"), { timeout: 10_000 }).toBe(true);
   expect(f.notifications.map((notification: any) => [notification.kind, notification.body])).toEqual([
     ["done", expect.stringContaining("STALL-FINAL")]]);

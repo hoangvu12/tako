@@ -1,15 +1,25 @@
+import { mkdirSync, readFileSync, renameSync, rmdirSync } from "node:fs";
+import { join } from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { callTool, type ToolCallContext } from "./drivers/agents-call.ts";
-import { createEventWorld } from "./testing/event-world.ts";
+import { createEventWorld, MINUTE } from "./testing/event-world.ts";
 import { startStandInApp, type StandInApp } from "./testing/stand-in-app.ts";
 import { wakeHoldOf } from "./routine-due.ts";
+import { batchSaves } from "./save-batch.ts";
 import "./server-line-packs.ts";
 
 let app: StandInApp;
 let world: ReturnType<typeof createEventWorld>;
 beforeEach(async () => { app = await startStandInApp(); world = createEventWorld(app); });
 afterEach(async () => { world.remove(); await app.close(); });
+
+function makeUnsavable(file: string): () => void {
+  renameSync(file, `${file}.aside`);
+  mkdirSync(file);
+  return () => { rmdirSync(file); renameSync(`${file}.aside`, file); };
+}
 
 const NEW_NOTE = { app: "stand-in", name: "new_note" };
 
@@ -64,6 +74,81 @@ describe("a routine that starts on an app's event", () => {
     expect(world.manager.listRoutines()[0]!.checkTrouble).toContain("Couldn't check Stand-in");
     app.acceptOnlyToken(app.key.token);
     expect(await world.afterMinutes(20)).toContain("While signed out");
+  });
+
+  it("leaves the saved automations alone while nothing is new, and still starts once for what comes after a restart", async () => {
+    await world.save(NEW_NOTE);
+    const saved = () => readFileSync(join(world.dataDir, "routines.json"), "utf8"), before = saved();
+    expect(await world.afterMinutes(12)).toBeNull();
+    expect(saved()).toBe(before);
+    world.restart();
+    expect(await world.afterMinutes(2)).toBeNull();
+    world.addNote("Rosa ordered 24 mugs");
+    expect(await world.afterMinutes(1)).toContain("Rosa ordered 24 mugs");
+    expect(await world.afterMinutes(6)).toBeNull();
+  });
+
+  it("still says after a restart that the app can't be read, and that it can again", async () => {
+    await world.save(NEW_NOTE);
+    app.acceptOnlyToken("another");
+    await world.afterMinutes(2);
+    world.restart();
+    const { checkTrouble, strip } = world.manager.listRoutines()[0]!;
+    expect(checkTrouble).toContain("Couldn't check Stand-in");
+    expect(strip!.map(({ outcome }) => outcome)).toEqual(["failed", "failed"]);
+    app.acceptOnlyToken(app.key.token);
+    await world.afterMinutes(1);
+    world.restart();
+    expect(world.manager.listRoutines()[0]!.checkTrouble).toBeUndefined();
+  });
+
+  it("starts for an event soon after its own file can be saved again, once", async () => {
+    const id = await world.save(NEW_NOTE);
+    const restoreFile = makeUnsavable(join(world.dataDir, "routine-events", `${id}.json`));
+    world.addNote("Rosa ordered 24 mugs");
+    expect(await world.afterMinutes(1)).toBeNull();
+    restoreFile();
+    expect(await world.afterMinutes(6)).toContain("Rosa ordered 24 mugs");
+    expect(await world.afterMinutes(6)).toBeNull();
+  });
+
+  it("saves what an earlier failed save left out, so another automation's finished run doesn't start again after a restart", async () => {
+    await world.save(NEW_NOTE);
+    const report = world.manager.create({ name: "Report", prompt: "Write the report.", botId: "b", schedule: { type: "daily", time: "18:00", weekdays: [] } });
+    world.manager.runNow(report.id);
+    await world.manager.tick();
+    const { threadId } = world.manager.listRuns()[0]!;
+    const restoreFile = makeUnsavable(join(world.dataDir, "routines.json"));
+    batchSaves(() => world.manager.handleRuntimeEvent({ eventId: "done", provider: "fake", threadId: threadId!, createdAt: new Date().toISOString(), type: "turn.completed", ok: true } as never));
+    restoreFile();
+    await world.afterMinutes(1);
+    world.restart();
+    expect(world.manager.listRuns().map(({ status }) => status)).toEqual(["completed"]);
+  });
+
+  it("keeps another automation's missed run after a restart when both were due together", async () => {
+    await world.save(NEW_NOTE);
+    world.manager.create({ name: "Report", prompt: "Write the report.", botId: "b", schedule: { type: "daily", time: "09:04", weekdays: [] }, catchUpMinutes: 1 });
+    world.restart();
+    world.restart();
+    await world.look();
+    world.restart();
+    expect(world.manager.listRuns().map(({ routineName, status }) => [routineName, status])).toEqual([["Report", "missed"]]);
+  });
+
+  it("answers Run now with nothing new, without asking the AI", async () => {
+    const id = await world.save(NEW_NOTE);
+    world.manager.runNow(id);
+    expect(await world.look()).toBeNull();
+    expect(world.manager.listRuns()).toMatchObject([{ status: "completed", output: "Nothing new since the last check" }]);
+  });
+
+  it("stays off after a restart once its last day has passed", async () => {
+    const id = await world.save(NEW_NOTE), { nextRunAt } = world.manager.listRoutines()[0]!;
+    world.manager.update(id, { schedule: { type: "interval", everyMinutes: 5, endsAt: nextRunAt! + 10 * MINUTE } });
+    await world.afterMinutes(20);
+    world.restart();
+    expect(world.manager.listRoutines()[0]!.enabled).toBe(false);
   });
 
   it("doesn't keep the computer awake", async () => {

@@ -958,15 +958,6 @@ export async function replaceOutdatedDesktop(
   await io.run(["rm", "-f", previous], 60_000).catch(() => {});
 }
 
-export async function reuseVps(
-  cfg: AppConfig,
-  botId: string,
-  runner: VpsCommandRunner = defaultRunner,
-): Promise<VpsComputerStatus | null> {
-  const status = await inspectVpsForAuto(cfg, botId, runner);
-  return status.ready ? status : null;
-}
-
 /** Auto inspections in flight: a turn joins one unless a start or stop has queued behind it. */
 const pendingAutoInspections = new Map<string, { inspection: Promise<VpsComputerStatus>; lock?: Promise<void>; runner: VpsCommandRunner }>();
 

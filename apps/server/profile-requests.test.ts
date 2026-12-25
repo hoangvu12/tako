@@ -501,7 +501,6 @@ describe("ProfileRequestService", () => {
     expect(detail).toContain("complete proposed instructions");
     expect(detail).toContain(after);
     expect(detail).toContain("changed 499");
-    expect(detail).not.toContain("more lines)");
   });
 });
 

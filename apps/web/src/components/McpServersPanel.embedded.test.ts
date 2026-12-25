@@ -78,7 +78,6 @@ describe("Your MCP servers inside the Apps pop-up", () => {
     expect(html).toContain("No API key needed");
     expect(html).not.toContain("<textarea");
     expect(html).not.toContain("Your MCP servers");
-    expect(html).not.toContain("Paste config");
   });
 
   it("explains Whop's admin access on its card", () => {

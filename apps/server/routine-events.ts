@@ -136,7 +136,12 @@ export function createRoutineEvents(deps: RoutineEventsDeps) {
   function runQueue(routine: Routine, event: RoutineAppEvent, kept: Kept, dryRun = false): RoutineCheckResult {
     const { prompt, count } = promptFor(routine, event, kept, dryRun);
     const key = `${KEY_PREFIX}${routine.id}:${randomUUID()}`;
-    if (!dryRun) keep(routine.id, { ...kept, pending: { key, at: now(), count } });
+    if (!dryRun) {
+      try { keep(routine.id, { ...kept, pending: { key, at: now(), count } }); } catch (error) {
+        known.set(routine.id, kept);
+        throw error;
+      }
+    }
     return { run: { key, prompt }, wakeAt: now() + EVERY_MS };
   }
 

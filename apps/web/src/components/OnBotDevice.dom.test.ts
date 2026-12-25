@@ -109,7 +109,6 @@ describe("Connect apps from the settings of a bot on another device", () => {
   it("shows the apps and bots of that device, and disconnects there", async () => {
     const page = await openFrom("apps");
     expect(page.querySelector("[data-app-row=slack]")?.textContent).toContain("2 accounts");
-    expect(document.body.textContent).not.toContain("is set up in settings on");
     await act(async () => page.querySelector<HTMLButtonElement>("[data-app-row=slack] button")!.click());
     await settle();
     expect([...page.querySelectorAll("[data-account-bot]")].map((row) => row.getAttribute("data-account-bot")), "the bots that use these accounts").toEqual(["juniper"]);

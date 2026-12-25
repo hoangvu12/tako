@@ -2,7 +2,7 @@
 
 Run the harness server on an always-on Linux box (a VPS, a home server, a
 Mac mini in a closet) and pair browsers, the desktop app, or phones with it.
-The npm CLI supports a managed public tunnel, Tailscale, or your own proxy.
+The npm CLI supports Tailscale, your own domain, or your own proxy.
 
 > **Security first:** by default a self-hosted server trusts loopback as its
 > owner — any process that can reach `127.0.0.1:8799` has full control,
@@ -10,7 +10,7 @@ The npm CLI supports a managed public tunnel, Tailscale, or your own proxy.
 > this machine it signs in once (see [A browser signs in](#a-browser-signs-in)).
 > **Never expose that port directly and never bind it to a public interface.** Reach it through an SSH tunnel, a
 > private network you trust, or an authenticated remote path below. Requests
-> through the managed tunnel or a correctly configured proxy require a paired
+> through a correctly configured proxy require a paired
 > session. One server is one person's: whoever is signed in to it sees and uses
 > every bot. How far a local request is trusted is in
 > [Loopback trust](#loopback-trust-owner-or-service) below.
@@ -114,8 +114,6 @@ is present. Ways to make the server reachable from elsewhere:
   own certificate and the link uses this machine's MagicDNS name, so only
   devices on your tailnet can reach it. Needs Tailscale signed in and HTTPS
   certificates enabled for the tailnet (admin console → DNS).
-- `tako login` and `tako serve --tunnel` sign in to a secure access
-  service that dusk.bot does not run today, so they fail and say so.
 - **Your own domain, still one command:**
 
   ```sh
@@ -600,7 +598,7 @@ tako pair --phone ios --public-url https://your-domain   # an address the server
 
 It prints a QR (scan it with the camera, or in the app under **Add a computer or
 server**). The phone reaches the server at its HTTPS address (`TAKO_PUBLIC_URL`,
-`--domain`, `--tailscale`, `--tunnel`, or the `--public-url` you pass, which the
+`--domain`, `--tailscale`, or the `--public-url` you pass, which the
 server first checks answers as itself). With none of those it makes no code and
 says so, with what to run. `--phone` also names the push
 service the line under the QR checks: `ios` is APNs, `android` is FCM. Pass it

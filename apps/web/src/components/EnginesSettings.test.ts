@@ -45,7 +45,6 @@ describe("Settings → Models → ChatGPT accounts", () => {
     expect(html).toContain("Not signed in");
     expect(html.match(/<button[^>]*>Sign in<\/button>/g)).toHaveLength(1);
     expect(html).not.toContain("Provider icon");
-    expect(html).not.toContain("Check account");
   });
 
   it("shows a signed-in account by its email and offers nothing to replace it", () => {

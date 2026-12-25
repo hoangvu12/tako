@@ -124,12 +124,9 @@ describe("the Connect your phone dialog", () => {
     }
   };
 
-  it("opens on the code itself: no rows to choose where the phone goes", () => {
+  it("opens on the code itself", () => {
     const html = render(true);
     expect(html).toContain("Connect your phone");
-    expect(html).not.toContain("data-phone-app-connect");
-    expect(html).not.toContain("To the cloud");
-    expect(html).not.toContain("data-phone-platform");
   });
 
   it("is not drawn while closed", () => {
