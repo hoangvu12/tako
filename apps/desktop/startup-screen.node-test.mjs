@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TAKO_BODY, paintTako } from "./tako-still.mjs";
-import { ARRIVE_AT, CREW, PACE, STEPS, crewArrivals, expectedLoadMs, progressAt, rememberLoad, startupDark, startupScreenHtml } from "./startup-screen.mjs";
+import { ARRIVE_AT, CREW, PACE, crewArrivals, expectedLoadMs, progressAt, rememberLoad, startupDark, startupScreenHtml } from "./startup-screen.mjs";
 
 test("the card is dark for a dark system, unless the last skin went against the system on purpose", () => {
   assert.equal(startupDark({ systemDark: true, saved: null }), true);

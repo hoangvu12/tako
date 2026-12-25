@@ -62,8 +62,6 @@ test("a failed clear is retried on the next launch, not recorded as done", async
       userData: dir,
       currentVersion: "0.2.0",
       clearCache: async () => { if (fail) throw new Error("disk hiccup"); },
-      readVersion: readLastRunVersion,
-      rememberVersion: rememberLastRunVersion,
       log: (line) => logs.push(line),
     });
     assert.equal(first.cleared, false);
@@ -73,8 +71,6 @@ test("a failed clear is retried on the next launch, not recorded as done", async
       userData: dir,
       currentVersion: "0.2.0",
       clearCache: async () => {},
-      readVersion: readLastRunVersion,
-      rememberVersion: rememberLastRunVersion,
       log: (line) => logs.push(line),
     });
     assert.deepEqual(second, { evict: true, reason: "no-persisted-version", cleared: true, remembered: true });
