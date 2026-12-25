@@ -9,14 +9,16 @@ const STYLE_WITHIN_MS = 8_000;
 const FADE_MS = 160;
 const GLIDE_MS = { first: 250, perLevel: 70, most: 600 };
 
-export const GROUND = { dark: "#2a2a2a", light: "#f2f3f0" };
+const LAND = "#2a2a2a";
 
 const DARK_NAMES = { text: "#8a8a8a", halo: "#2a2a2acc" };
 const DARK_COLOURS: Record<string, string> = {
-  background: GROUND.dark, landuse_residential: GROUND.dark, landcover_wood: "#26332c", landuse_park: "#26332c", water: "#19222e", waterway: "#19222e",
-  building: "#313131", road_area_pier: GROUND.dark, road_pier: GROUND.dark, highway_path: "#363636", highway_minor: "#3b3b3b",
-  highway_major_casing: GROUND.dark, highway_major_inner: "#474747", highway_major_subtle: "#474747", highway_motorway_casing: GROUND.dark, highway_motorway_inner: "#4d4d4d", highway_motorway_subtle: "#4d4d4d",
-  railway_transit: "#3b3b3b", railway_transit_dashline: GROUND.dark, railway_minor: "#3b3b3b", railway_minor_dashline: GROUND.dark, railway: "#3b3b3b", railway_dashline: GROUND.dark,
+  background: LAND, landuse_residential: LAND, landcover_wood: "#26332c", landuse_park: "#26332c", water: "#19222e", waterway: "#19222e",
+  building: "#313131", road_area_pier: LAND, road_pier: LAND, highway_path: "#363636", highway_minor: "#3b3b3b",
+  highway_major_casing: LAND, highway_major_inner: "#474747", highway_major_subtle: "#474747", highway_motorway_casing: LAND, highway_motorway_inner: "#4d4d4d", highway_motorway_subtle: "#4d4d4d",
+  "aeroway-area": "#313131", "aeroway-taxiway": "#363636", "aeroway-runway": "#3b3b3b", landcover_ice_shelf: "#333333", landcover_glacier: "#333333",
+  boundary_state: "#4d4d4d", "boundary_country_z0-4": "#4d4d4d", "boundary_country_z5-": "#4d4d4d",
+  railway_transit: "#3b3b3b", railway_transit_dashline: LAND, railway_minor: "#3b3b3b", railway_minor_dashline: LAND, railway: "#3b3b3b", railway_dashline: LAND,
 };
 
 /** OpenFreeMap's dark style draws land near black; land has to stand clearly lighter than the chat behind the card. */

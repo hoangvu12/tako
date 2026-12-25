@@ -107,6 +107,17 @@ it("leaves out an address that every place repeats", () => {
   expect(text()).toContain("Largo do Chafariz de Dentro 1");
 });
 
+it("opens a place's own page from a strip tile, and its spot on the open map from a map tile when it has no page", () => {
+  show(cardOf([1, 2, 3, 4].map((index) => ({ ...cafe(index), url: `https://cafe${index}.example/` }))));
+  act(() => button("Café 2").click());
+  show(cardOf([CASTLE, VIEWPOINT]));
+  act(() => button("Miradouro das Portas do Sol").click());
+  expect(opened).toEqual([
+    { id: "1", name: "Café 2", url: "https://cafe2.example/" },
+    { id: "1", name: "Miradouro das Portas do Sol", url: "https://www.openstreetmap.org/?mlat=38.7123&mlon=-9.1304#map=17/38.7123/-9.1304" },
+  ]);
+});
+
 it("counts the places on the map and names each pin", () => {
   show(cardOf([CASTLE, MUSEUM, VIEWPOINT]));
   expect(text()).toContain("3 places");

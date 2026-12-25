@@ -53,7 +53,7 @@ function MapTile({ place, timeZone, now, address, onOpen, width, picked, onActiv
       <button type="button" data-place={place.id} onClick={onOpen}
         onPointerEnter={() => onActive(true)} onPointerLeave={() => onActive(false)} onFocus={() => onActive(true)} onBlur={() => onActive(false)}
         className={cn("flex h-24 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-[20px] bg-card pe-3 text-start shadow-[0_6px_6px_rgb(0_0_0/0.04),0_1px_2px_rgb(0_0_0/0.07)] outline-none transition-colors duration-[120ms]", HOVER_FILL,
-          "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent", picked && "outline-2 -outline-offset-2 outline-accent")}>
+          "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent", picked && "shadow-[inset_0_0_0_2px_var(--color-accent)]")}>
         <span className="relative size-24 shrink-0">
           <Photo src={place.photo?.url} fit="cover" missing={kindIcon(place)} className="size-full" />
           <RatingPill place={place} />
@@ -146,7 +146,7 @@ export function Card({ card, openItem, layout }: CardProps<"places", PlacesLayou
         </ul>
       )}
       {layout.form === "strip" && (
-        <Strip label={t("cards.places.label")} scrollStep="mostOfStrip" arrows="compact" arrowCentreY={layout.height / 2} fade={{ clear: 0, solid: 40 }}>
+        <Strip label={t("cards.places.label")} scrollStep={Math.round(layout.width * 0.8)} arrows="compact" arrowCentreY={layout.height / 2} fade={{ clear: 0, solid: 40 }}>
           {card.places.map((place) => <StripTile key={place.id} {...shown(place)} width={layout.tile} height={layout.height} />)}
         </Strip>
       )}

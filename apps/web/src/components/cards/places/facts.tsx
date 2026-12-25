@@ -52,12 +52,12 @@ export function PriceMarks({ level }: { level: number }) {
   );
 }
 
-export function RatingPill({ place: { rating, photo }, className }: { place: Place; className?: string }) {
+export function RatingPill({ place: { rating }, className }: { place: Place; className?: string }) {
   if (!rating || rating.value <= 0) return null;
   return (
     <span role="img" aria-label={t("cards.rating", { score: scoreText(rating.value) })}
       className={cn("absolute bottom-2 start-2 flex h-[22px] items-center gap-[3px] rounded-full px-1.5 text-[13px] leading-[18px]",
-        photo ? "border-[0.5px] border-white/[0.12] bg-[#91919133] text-[#fcfcfc] backdrop-blur-[10px]" : "bg-[#ffffff8a] text-[#1c1c1c] backdrop-blur-[12px]", className)}>
+        "border-[0.5px] border-white/[0.12] bg-[#1c1c1c99] text-[#fcfcfc] backdrop-blur-[10px]", className)}>
       <Star size={10} fill="currentColor" aria-hidden="true" />{scoreText(rating.value)}
     </span>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Expand, Info, Minus, Plus, Shrink, X, type GlyphIcon } from "@/icons";
+import { Info, Maximize2, Minus, Plus, Shrink, X, type GlyphIcon } from "@/icons";
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -27,7 +27,7 @@ const CREDITS = [
 
 const PIN = 26;
 const OPEN_PIN = { width: 58, height: 67, outline: "M29 67C27 61 22 57 16.5 55.2A29 29 0 1 1 41.5 55.2C36 57 31 61 29 67Z" };
-const LABEL = { width: 122, line: 16, belowCentre: 18, belowTip: 5, font: "600 13px" };
+const LABEL = { width: 122, line: 16, belowCentre: 18, belowTip: 5, fromEdge: 4, font: "600 13px" };
 const HOVER_MS = { open: 80, close: 160 };
 const EDGE = 12;
 const CONTROL = 32;
@@ -66,20 +66,22 @@ function useHovered(): [string | undefined, (id: string | undefined) => void] {
   }];
 }
 
-interface Spot { pins: MapPin[]; at: Point; label?: { top: number; lines: number } }
+interface Spot { pins: MapPin[]; at: Point; label?: { left: number; top: number; lines: number } }
 
-function labelled(spots: Spot[], openId: string | undefined, taken: Rect[]): Spot[] {
+function labelled(spots: Spot[], openId: string | undefined, taken: Rect[], mapWidth: number): Spot[] {
   const blocked = [...taken, ...spots.map(({ at }) => ({ left: at.x - PIN / 2, top: at.y - PIN / 2, width: PIN, height: PIN }))];
-  return spots.map((spot) => {
+  return spots.map((spot, index) => {
     const [pin] = spot.pins;
-    if (spot.pins.length > 1 || !pin) return spot;
+    if (spot.pins.length > 1 || !pin || spot.at.x < 0 || spot.at.x > mapWidth) return spot;
     const width = Math.min(LABEL.width, widthOf(pin.name));
     const lines = widthOf(pin.name) > LABEL.width ? 2 : 1;
     const tops = pin.id === openId ? [spot.at.y + LABEL.belowTip] : [spot.at.y + LABEL.belowCentre, spot.at.y - LABEL.belowCentre - lines * LABEL.line];
-    const top = tops.find((one) => !blocked.some((rect) => overlaps(rect, { left: spot.at.x - width / 2, top: one, width, height: lines * LABEL.line })));
+    const ownPin = blocked[taken.length + index];
+    const left = Math.max(LABEL.fromEdge, Math.min(spot.at.x - width / 2, mapWidth - LABEL.fromEdge - width));
+    const top = tops.find((one) => !blocked.some((rect) => rect !== ownPin && overlaps(rect, { left, top: one, width, height: lines * LABEL.line })));
     if (top === undefined) return spot;
-    blocked.push({ left: spot.at.x - width / 2, top, width, height: lines * LABEL.line });
-    return { ...spot, label: { top: top - spot.at.y, lines } };
+    blocked.push({ left, top, width, height: lines * LABEL.line });
+    return { ...spot, label: { left: left - spot.at.x, top: top - spot.at.y, lines } };
   });
 }
 
@@ -177,7 +179,7 @@ export function CardMap({ size: inChat, pins, label, tint, clear, activeId, onPi
     { left: size.width - EDGE - CONTROL - 4, top: ZOOM_TOP - 4, width: CONTROL + EDGE + 4, height: 2 * CONTROL + 8 },
     { left: 0, top: lower + 2 * EDGE, width: size.width, height: size.height },
   ];
-  const spots = labelled(grouped(pins, ({ position }) => onScreen(position, camera, size)), openId, controls)
+  const spots = labelled(grouped(pins, ({ position }) => onScreen(position, camera, size)), openId, controls, size.width)
     .filter(({ at }) => at.x > -OPEN_PIN.width && at.x < size.width + OPEN_PIN.width && at.y > -PIN && at.y < size.height + OPEN_PIN.height);
   const atLeast = camera.zoom <= leastZoom(size.width) + 0.01;
   const atMost = camera.zoom >= MOST_ZOOM - 0.01;
@@ -190,7 +192,7 @@ export function CardMap({ size: inChat, pins, label, tint, clear, activeId, onPi
 
   const map = (
     <div ref={root} role="group" aria-label={label} style={full ? undefined : size}
-      className={cn("isolate overflow-hidden", dark ? "bg-[#2a2a2a]" : "bg-[#f2f3f0]", full ? "fixed inset-0 z-[70] tracking-normal text-ink" : cn("relative rounded-[22px]", TILE_SURFACE))}>
+      className={cn("isolate overflow-hidden", full ? "fixed inset-0 z-[70] tracking-normal text-ink" : cn("relative rounded-[22px]", TILE_SURFACE), dark ? "bg-[#2a2a2a]" : "bg-[#f2f3f0]")}>
       <div ref={host} className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-0">
         {spots.map(({ pins: here, at, label: name }) => {
@@ -201,8 +203,8 @@ export function CardMap({ size: inChat, pins, label, tint, clear, activeId, onPi
               {here.length > 1 ? (
                 <button type="button" aria-label={t("cards.map.group", { count: here.length })} onClick={() => atMost ? onPick(pin!.id) : goTo({ centre: pin!.position, zoom: camera.zoom + 1 })}
                   style={{ backgroundColor: tint, boxShadow: `0 0 0 4px color-mix(in srgb, ${tint} 30%, transparent)` }}
-                  className="pointer-events-auto absolute -left-[15px] -top-[15px] flex h-[30px] min-w-[30px] cursor-pointer items-center justify-center rounded-full border-2 border-[#fcfcfc] px-1 text-[11px] font-semibold leading-4 text-[#fcfcfc] outline-none hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
-                  {here.length}
+                  className="pointer-events-auto absolute -left-[15px] -top-[15px] flex h-[30px] min-w-[30px] cursor-pointer overflow-hidden rounded-full border-2 border-[#fcfcfc] text-[11px] font-semibold leading-4 text-[#fcfcfc] outline-none hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+                  <span className="flex flex-1 items-center justify-center bg-[#00000052] px-1">{here.length}</span>
                 </button>
               ) : (
                 <button type="button" aria-label={pin!.name} onClick={() => onPick(pin!.id)} onPointerEnter={() => hover(pin!.id)} onPointerLeave={() => hover(undefined)}
@@ -217,8 +219,8 @@ export function CardMap({ size: inChat, pins, label, tint, clear, activeId, onPi
               )}
               {open && pin!.badge === undefined && <OpenPin pin={pin!} tint={tint} />}
               {name && (
-                <span aria-hidden="true" style={{ top: name.top, width: LABEL.width, left: -LABEL.width / 2, WebkitLineClamp: name.lines }}
-                  className={cn("absolute line-clamp-2 text-center text-[13px] font-semibold leading-4 [paint-order:stroke_fill]", dark ? "text-[#fcfcfc] [-webkit-text-stroke:4px_#1c1c1c]" : "text-[#1c1c1c] [-webkit-text-stroke:4px_#fcfcfc]")}>
+                <span aria-hidden="true" style={{ top: name.top, left: name.left, maxWidth: LABEL.width, WebkitLineClamp: name.lines }}
+                  className={cn("absolute line-clamp-2 w-max text-center text-[13px] font-semibold leading-4 [paint-order:stroke_fill]", dark ? "text-[#fcfcfc] [-webkit-text-stroke:4px_#1c1c1c]" : "text-[#1c1c1c] [-webkit-text-stroke:4px_#fcfcfc]")}>
                   {pin!.name}
                 </span>
               )}
@@ -226,13 +228,13 @@ export function CardMap({ size: inChat, pins, label, tint, clear, activeId, onPi
           );
         })}
       </div>
-      <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-3">
+      <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
         {hasMoved
-          ? <button type="button" onClick={() => goTo(fit)} className={cn(PILL, PRESSABLE, "px-3")}>{label}</button>
-          : <span className={cn(PILL, "px-3")}>{label}</span>}
-        <div className="flex min-w-0 items-start gap-3">
+          ? <button type="button" onClick={() => goTo(fit)} className={cn(PILL, PRESSABLE, "shrink-0 whitespace-nowrap px-3")}>{label}</button>
+          : <span className={cn(PILL, "shrink-0 whitespace-nowrap px-3")}>{label}</span>}
+        <div className="flex min-w-0 items-start gap-2">
           <div className="relative flex min-w-0 flex-col items-end gap-1">
-            <span className={cn(PILL, "min-w-0 gap-1.5 pe-1 ps-3 text-[12px] font-normal leading-4 text-ink-secondary")}>
+            <span className={cn(PILL, "min-w-0 gap-1 pe-1 ps-2.5 text-[12px] font-normal leading-4 text-ink-secondary")}>
               <span className="truncate">© OpenStreetMap</span>
               <button type="button" aria-expanded={creditsOpen} aria-label={t("cards.map.credits")} onClick={() => setCreditsOpen(!creditsOpen)} className={cn("flex size-6 shrink-0 items-center justify-center rounded-full", PRESSABLE)}>
                 {creditsOpen ? <X size={14} aria-hidden="true" /> : <Info size={14} aria-hidden="true" />}
@@ -245,7 +247,7 @@ export function CardMap({ size: inChat, pins, label, tint, clear, activeId, onPi
             )}
           </div>
           <button type="button" aria-label={t(full ? "cards.map.leaveFullScreen" : "cards.map.fullScreen")} onClick={() => { setMoved(undefined); setFull(!full); }} className={cn(PILL, PRESSABLE, "w-8 shrink-0 justify-center")}>
-            {full ? <Shrink size={16} aria-hidden="true" /> : <Expand size={16} aria-hidden="true" />}
+            {full ? <Shrink size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
           </button>
         </div>
       </div>
