@@ -1,4 +1,3 @@
-//   node --experimental-strip-types scripts/behaviour-eval/prompt-size.ts --repo <checkout> [--dump <file>]
 import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { client } from "../memory-eval/client.ts";

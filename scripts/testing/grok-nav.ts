@@ -1,4 +1,3 @@
-// Automations, the Team map and the Inbox from Settings > Advanced,
 import { expect } from "vite-plus/test";
 
 type Ui = (verb: string, ...args: string[]) => Promise<Record<string, any>>;

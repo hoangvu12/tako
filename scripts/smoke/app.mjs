@@ -116,6 +116,7 @@ export async function launchSmokeApp({ root, profile, env: extra = {}, log: prin
     TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort), TAKO_DATA_DIR: dataDir,
     TAKO_DEV_OWN_SERVER: "1", TAKO_DEV_SERVER_WATCH: "0", TAKO_NO_TEST_BOTS: "1",
     ELECTRON_START_URL: `http://127.0.0.1:${uiPort}`,
+    TAKO_SMOKE_EVENTS: eventsFile, TAKO_SMOKE_PROFILE: profile, TAKO_LOG_DIR: join(profile, "app-paths", "logs"),
     ...extra,
   };
   mkdirSync(env.TMPDIR, { recursive: true });

@@ -1,5 +1,3 @@
-// electron-builder then needs wine on PATH for the nsis uninstaller (a portable wow64 build such as Kron4ek/Wine-Builds works
-// without root); the exe and zip need nothing more. the result is unsigned, so SmartScreen warns.
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stageNativeModules } from "./prepare-native-modules.mjs";

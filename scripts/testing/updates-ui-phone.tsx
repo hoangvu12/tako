@@ -1,5 +1,3 @@
-// The phone app as an Android (or iPhone) build shows it, against a fixture server, with the update answers faked
-// (scripts/testing/updates-ui-fakes.ts). ?os=android|ios, ?v=<app version>, ?last=<version the phone ran before>.
 import { mountMobile } from "../../apps/web/src/mobile/boot";
 import { webPlatform } from "../../apps/web/src/mobile/platform";
 import { installUpdateFakes } from "./updates-ui-fakes";

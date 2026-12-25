@@ -1,4 +1,3 @@
-//   node --experimental-strip-types scripts/behaviour-eval/port.ts [--repo <checkout>] [--model gpt-6.2-sol] [--judge gpt-6.2-sol] [--only id,id] [--label run]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

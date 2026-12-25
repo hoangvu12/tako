@@ -1,4 +1,3 @@
-//
 // `installDeadClickProbe` is serialised with Function.prototype.toString and evaluated in the page, so it must stay
 // self-contained: no imports, no closures over module scope.
 

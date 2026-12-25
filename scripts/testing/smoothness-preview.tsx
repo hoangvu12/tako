@@ -1,4 +1,3 @@
-// log, from window.__watch(selectors) to window.__watched(), of every place each was drawn and every layout shift. ?firstRun shows the voice first-run sheet on the first mic press.
 import { useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";

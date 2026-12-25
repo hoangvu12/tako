@@ -60,7 +60,7 @@ function phoneClient(origin: string, token: () => string | null) {
     events(onFrame: (frame: any) => void) {
       let ended = false;
       const req = httpRequest(`${origin}/api/events?screens=off`, { headers: headers({ accept: "text/event-stream" }) }, (res) => {
-                let text = "";
+        let text = "";
         res.setEncoding("utf8");
         res.on("data", (chunk: string) => {
           text += chunk;
@@ -101,7 +101,6 @@ async function waitFor<T>(what: () => T | null | undefined, ms: number): Promise
   }
 }
 
-/** the same steps on either route: list, stream, send and hear the reply, upload and fetch, websocket, revoke */
 async function exercise(label: string, harness: string, phone: ReturnType<typeof phoneClient>, botId: string, deviceId: string) {
   const bots = await phone.json("GET", "/api/bots?messages=0");
   check(label, "list bots", bots.status === 200 && Array.isArray(bots.body?.bots) && bots.body.bots.some((bot: { id: string }) => bot.id === botId), `${bots.status}, ${bots.body?.bots?.length ?? 0} bots`);

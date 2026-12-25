@@ -1,4 +1,3 @@
-// travels the real path, held on its way out until window.__letStopGo().
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";

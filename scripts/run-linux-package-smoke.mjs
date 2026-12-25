@@ -29,7 +29,7 @@ const unpacked = path.join(root, "release", "linux-unpacked", "tako");
 const appImage = path.join(root, "release", appImages[0]);
 
 const lanes = [
-  ...[unpacked, appImage, ].map((executable) => ({ name: path.basename(executable), executable, env: {} })),
+  ...[unpacked, appImage].map((executable) => ({ name: path.basename(executable), executable, env: {} })),
   { name: "shuts down on SIGTERM", executable: appImage, env: { TAKO_SMOKE_SIGNAL_SHUTDOWN: "1" } },
   { name: "starts again after SIGKILL", executable: unpacked, env: { TAKO_SMOKE_HARD_DEATH: "1" } },
   { name: "wayland", executable: unpacked, env: { TAKO_SMOKE_WAYLAND: "1" } },

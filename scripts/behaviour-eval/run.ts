@@ -1,4 +1,3 @@
-//   node --experimental-strip-types scripts/behaviour-eval/run.ts [--repo <checkout>] --label before --models gpt-6.1-terra,gpt-oss-120b-medium [--only id,id] [--judge gpt-6.1-terra] [--repeat 3] [--parallel 6]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

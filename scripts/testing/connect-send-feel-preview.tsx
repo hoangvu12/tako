@@ -1,4 +1,3 @@
-// message POST held until window.__letSendGo(). ?view=connect: Connect an AI, opened by window.__open.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";

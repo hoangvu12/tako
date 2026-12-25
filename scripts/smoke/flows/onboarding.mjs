@@ -1,7 +1,3 @@
-//
-// --tour (the walkthrough) also opens an AI's card and the full list of AIs, as a curious person would.
-//
-//   node scripts/smoke/flows/onboarding.mjs [--path mac|server] [--out DIR] [--profile DIR] [--tour]
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createFlow, flowArgs, runFlow, sleep } from "./lib.mjs";

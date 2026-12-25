@@ -37,7 +37,6 @@ function connect(url) {
   return { ready, send, close: () => socket.close() };
 }
 
-/** Returns { profile, wsUrl, send, evaluate, goto, close }. */
 export async function launchBrowser({ width = BROWSER_SIZE.width, height = BROWSER_SIZE.height } = {}) {
   const profile = mkdtempSync(join(process.env.TMPDIR || "/tmp", "tako-flow-chrome-"));
   const child = spawn(chromeBinary(), [
