@@ -220,7 +220,7 @@ function cleanInput(input: WebhookTriggerInput): CleanWebhookInput {
   const botId = input.botId.trim();
   const runOn = input.runOn ?? "here";
   if (!name) fail(400, "Give the webhook a name");
-  if (!botId) fail(400, "Choose a TAKO");
+  if (!botId) fail(400, "Choose a bot");
   if (runOn !== "here" && runOn !== "cloud") fail(400, "Choose where this webhook runs");
   const eventTypes = Array.from(new Set(
     (input.eventTypes ?? [])
@@ -464,7 +464,7 @@ export class WebhookManager {
   create(input: JsonValue): CreatedWebhook {
     this.assertWritable();
     const clean = cleanInput(parseTriggerInput(input));
-    if (this.options.botState(clean.botId) === "missing") fail(400, "That TAKO no longer exists");
+    if (this.options.botState(clean.botId) === "missing") fail(400, "That bot no longer exists");
     if (clean.routineId) {
       if (!this.options.routinePrompt?.(clean.routineId)) fail(404, "No routine with that id");
       if (this.forRoutine(clean.routineId)) fail(409, "That routine already has an address");
@@ -530,7 +530,7 @@ export class WebhookManager {
       maxPendingRuns: patch.maxPendingRuns === undefined ? trigger.maxPendingRuns : patch.maxPendingRuns,
       routineId: trigger.routineId,
     });
-    if (this.options.botState(clean.botId) === "missing") fail(400, "That TAKO no longer exists");
+    if (this.options.botState(clean.botId) === "missing") fail(400, "That bot no longer exists");
     Object.assign(trigger, clean, { updatedAt: this.now() });
     if (!clean.eventTypes?.length) delete trigger.eventTypes;
     if (clean.maxPendingRuns === undefined) delete trigger.maxPendingRuns;
@@ -610,7 +610,7 @@ export class WebhookManager {
     this.deliveries = this.deliveries.filter((delivery) => !endpoints.some((prefix) => delivery.key.startsWith(prefix)));
     for (const trigger of gone) {
       this.rate.delete(trigger.endpointId);
-      this.options.cancelQueued?.(trigger.id, "The assigned TAKO was deleted");
+      this.options.cancelQueued?.(trigger.id, "The assigned bot was deleted");
     }
     this.save();
     for (const trigger of gone) this.options.emit?.({ kind: "webhook.deleted", webhookId: trigger.id });
@@ -683,7 +683,7 @@ export class WebhookManager {
    *  An ignored or duplicate event comes back as its finished receipt. */
   private admit(trigger: StoredWebhookTrigger, event: WebhookEvent, byPerson: boolean, now: number): { deliveryId: string } | { receipt: WebhookReceiveResult } {
     if (!trigger.enabled && !byPerson) fail(409, "This webhook is paused");
-    if (this.options.botState(trigger.botId) === "missing") fail(410, "The assigned TAKO no longer exists");
+    if (this.options.botState(trigger.botId) === "missing") fail(410, "The assigned bot no longer exists");
 
     const allowed = trigger.eventTypes ?? [];
     if (allowed.length > 0 && !eventAllowed(allowed, event.eventName)) {
@@ -825,7 +825,7 @@ export class WebhookManager {
       outcome: "captured",
       statusCode: 202,
       deliveryId,
-      reason: "Test event captured; enable the webhook to start TAKO tasks",
+      reason: "Test event captured; enable the webhook to start bot tasks",
     });
     this.save();
     this.emit(trigger);

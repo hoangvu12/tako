@@ -404,7 +404,7 @@ describe("WebhookManager", () => {
     h.queued.length = 0;
 
     h.setBot("missing");
-    expect(() => h.manager.receive(webhook.endpointId, secret, { payload: {}, eventName: "push" })).toThrow("no longer exists");
+    expect(() => h.manager.receive(webhook.endpointId, secret, { payload: {}, eventName: "push" })).toThrow("The assigned bot no longer exists");
 
     h.setBot("ready");
     h.setPending(3);
@@ -437,7 +437,7 @@ describe("turning a webhook back on, Run now, and a deleted bot's webhooks", () 
 
     expect(h.manager.list().map((trigger) => trigger.id)).toEqual([other.webhook.id]);
     expect(h.manager.listAttempts()).toEqual([]);
-    expect(h.cancelled).toContainEqual({ id: webhook.id, message: "The assigned TAKO was deleted" });
+    expect(h.cancelled).toContainEqual({ id: webhook.id, message: "The assigned bot was deleted" });
     expect(h.emitted).toContainEqual({ kind: "webhook.deleted", webhookId: webhook.id });
     expect(() => h.manager.receive(webhook.endpointId, secret, { payload: {} })).toThrow("Invalid webhook URL or secret");
     const saved = JSON.parse(readFileSync(h.file, "utf8"));
