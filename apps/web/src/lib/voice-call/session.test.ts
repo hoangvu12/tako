@@ -8,7 +8,7 @@ import { voiceVocabulary, type VocabTerm } from "../voice-input/vocabulary";
 const QUIET = 0.0005;
 const VOICE = 0.05;
 
-function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: MicError; model?: "ready" | "downloading"; listener?: boolean; language?: string; serverHears?: boolean; accountVoice?: boolean; accountService?: boolean } = {}) {
+function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: MicError; model?: "ready" | "downloading"; listener?: boolean; language?: string; serverHears?: boolean; systemHears?: boolean; accountVoice?: boolean; accountService?: boolean } = {}) {
   let clock = 0;
   let feed: ((frame: Float32Array) => void) | null = null;
   const heard = [...(opts.heard ?? ["what's on my calendar"])];
@@ -80,7 +80,7 @@ function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: 
     decide(requestId, allow) { this.decided.push([requestId, allow]); },
     answer(messageId, text) { this.answered.push([messageId, text]); },
   };
-  const session = new VoiceCallSession({ id: "bot-1", threadId: "thread-1" }, actions, { voice: "af_heart", speed: 1, io, language: opts.language, serverHears: opts.serverHears, accountVoice: opts.accountVoice, accountService: opts.accountService, vocabulary: opts.vocabulary });
+  const session = new VoiceCallSession({ id: "bot-1", threadId: "thread-1" }, actions, { voice: "af_heart", speed: 1, io, language: opts.language, serverHears: opts.serverHears, systemHears: opts.systemHears ?? opts.listener, accountVoice: opts.accountVoice, accountService: opts.accountService, vocabulary: opts.vocabulary });
   const frames = async (amplitude: number, count: number) => {
     for (let i = 0; i < count; i += 1) {
       clock += 32;
@@ -380,6 +380,18 @@ describe("VoiceCallSession", () => {
     expect(systemVoice()?.use()).toBe(false);
     expect(listener.stop).toHaveBeenCalled();
     expect(listener.active).toBe(false);
+  });
+
+  it("keeps what was said until the built-in voice has arrived where the computer cannot hear on its own", async () => {
+    const { session, actions, frames, settle, advance } = harness({ model: "downloading", listener: true, systemHears: false });
+    await session.start();
+    await frames(QUIET, 15);
+    await frames(VOICE, 25);
+    await frames(QUIET, 40);
+    await settle();
+    await advance(2_000);
+    await settle();
+    expect(actions.sent.map(([text]) => text)).toEqual(["what's on my calendar"]);
   });
 
   it("hands the call back to Take turns where the built-in voice cannot run", async () => {
