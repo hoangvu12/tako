@@ -13,7 +13,7 @@ import { ensureThreadResultLog } from "./thread-result-log.ts";
 import { ensureFactStore, ensureLibraryStore, ensureMemoryIndex } from "./message-db-memory-index.ts";
 import { currentMessageDb, messageSearchWorker, preparedStatement } from "./message-db-connection.ts";
 import { readableJson, rowToMessage, threadPreviewRows, threadRowsBefore, type ThreadRows, type ThreadTailRows } from "./message-db-rows.ts";
-import { afterLatestReset, CLEARED_ROW, searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
+import { afterLatestReset, CLEARED_OR_DAMAGED_ROW, searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
 import { ensureMessageSearchIndex, ensureRecallIndex } from "./message-text-index.ts";
 import { rollbackKeeping } from "./sqlite-rollback.ts"; import { closedOnThrow, openAtStart, ownerOnly } from "./message-db-recover.ts"; import { ensureRoom } from "./disk-room.ts";
 import type { Notification, NotificationLogEntry } from "../../packages/shared/notification.ts";
@@ -57,7 +57,7 @@ function schemaOn(db: DatabaseSync): DatabaseSync {
     CREATE INDEX IF NOT EXISTS messages_cards_at ON messages(kind, at) WHERE ${CARD_KINDS};
     CREATE INDEX IF NOT EXISTS messages_design ON messages(kind) WHERE kind = 'design';
     CREATE INDEX IF NOT EXISTS messages_failed_at ON messages(at) WHERE ${FAILED_CALL};
-    CREATE INDEX IF NOT EXISTS messages_cleared_at ON messages(thread_id, at) WHERE ${CLEARED_ROW};
+    CREATE INDEX IF NOT EXISTS messages_cleared_at ON messages(thread_id, at) WHERE ${CLEARED_OR_DAMAGED_ROW};
     CREATE TABLE IF NOT EXISTS thread_state (
       thread_id TEXT PRIMARY KEY,
       active_leaf_id TEXT

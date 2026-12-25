@@ -200,19 +200,26 @@ describe("message-db", () => {
     expect(found()).toEqual(["budget-7", "budget-5", "budget-3"]);
   });
 
-  it("opens, writes to and searches a database made before the reset index that holds a summary row with damaged JSON", () => {
-    insertMessage("kept", msg("said", "the budget is 5000 dollars", { at: 1 }));
+  it.each([
+    ["a reset", '{"compaction":{"cleared":true}}', ["late"]],
+    ["a reset written with spaces", '{ "compaction": { "cleared": true } }', ["late"]],
+    ["a reset that was cut off", '{"compaction":{"cleared":tru', ["late"]],
+    ["a summary that was cut off", '{"compaction":{"summary":"so f', ["late"]],
+    ["a summary that is no reset", '{"compaction":{"cleared":false}}', ["late", "early"]],
+    ["a summary with the word elsewhere in its row", '{"compaction":{},"metadata":{"cleared":true}}', ["late", "early"]],
+  ])("an old database that holds %s opens, takes writes, and searches show only what may be seen", (_name, json, seen) => {
+    insertMessage("chat", msg("early", "the budget was 4000", { at: 1 }));
+    insertMessage("chat", msg("late", "the budget is 5000", { at: 3 }));
     closeMessageDb();
-    const file = join(DATA_DIR, "messages.db");
-    const old = new DatabaseSync(file);
-    old.exec("DROP INDEX messages_cleared_at");
-    old.prepare("INSERT INTO messages VALUES ('kept', ?, 0, 'bot', 'compaction', NULL, '{\"compaction\":{\"summary\":\"cut')").run("before");
-    old.close();
-    expect(searchMessages("budget").map((hit) => hit.messageId)).toEqual(["said"]);
-    const other = new DatabaseSync(file);
-    other.prepare("INSERT INTO messages VALUES ('kept', 'after', 0, 'bot', 'compaction', NULL, '{\"compaction\":')").run();
-    other.close();
-    expect(recentMessages(["kept"], {}).map((hit) => hit.messageId)).toEqual(["said"]);
+    const file = new DatabaseSync(join(DATA_DIR, "messages.db"));
+    const stored = file.prepare("INSERT INTO messages VALUES ('chat', ?, 2, 'bot', 'compaction', NULL, ?)");
+    for (const { name } of file.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'messages' AND sql IS NOT NULL").all()) file.exec(`DROP INDEX ${name}`);
+    stored.run("before-opening", json);
+    expect(searchMessages("budget").map((hit) => hit.messageId)).toEqual(seen);
+    stored.run("while-open", json);
+    file.close();
+    expect(recentMessages(["chat"], {}).map((hit) => hit.messageId)).toEqual(seen);
+    expect(recallMessages("budget", ["chat"]).map((hit) => hit.messageId)).toEqual(seen);
     expect(readdirSync(DATA_DIR).filter((name) => name.includes("damaged"))).toEqual([]);
   });
 
