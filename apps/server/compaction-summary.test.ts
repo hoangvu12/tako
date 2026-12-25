@@ -3,6 +3,7 @@ import { checkpointAnchors, checkpointChunks, checkpointPrompt, draftSummary, ex
 import type { ReplayEntry } from "./context-rebuild.ts";
 import type { Message } from "./store.ts";
 import { createSideJobs, type SideJobInstance, type SideJobsDeps } from "./side-jobs.ts";
+import { EXCERPT_SUMMARY_HEADER } from "../../packages/shared/wire.ts";
 
 const history: ReplayEntry[] = [
   { id: "1", role: "user", text: "Deploy release" },
