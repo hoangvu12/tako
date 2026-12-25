@@ -112,14 +112,12 @@ export function githubManifestUrls(input: string): string[] {
 
 export async function fetchGithubTeam(input: string, fetcher: Fetcher = fetch): Promise<ParsedShareableTeam> {
   const urls = githubManifestUrls(input);
-  let lastError: unknown;
   for (const url of urls) {
     try {
       return await fetchShareable(url, fetcher);
     } catch (error) {
-      lastError = error;
-      if ((error as { status?: number }).status !== 404) throw error;
+      if (urls.length === 1 || (error as { status?: number }).status !== 404) throw error;
     }
   }
-  throw lastError ?? new Error("No botmrr.md, team.md, or legacy team file was found in that repository");
+  throw Object.assign(new Error("No botmrr.md, team.md, or legacy team file was found in that repository"), { status: 404 });
 }

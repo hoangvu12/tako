@@ -11,6 +11,7 @@ import {
   emailSince, fingerprint, keepNewest, LOOKAHEAD_MS, mergeMeetings, nextPrepDueAt, planMail, meetingsToPrepare, pruneMeetings, TRIAGE_BATCH, type MeetingRecord,
 } from "./check-plan.ts";
 import { afterRuns, nextHop } from "../routine-chain.ts";
+import { dealtWith } from "../routine-outcomes.ts";
 import { checkedPrompt, type CheckItems } from "./check-prompts.ts";
 
 const MINUTE = 60_000;
@@ -277,7 +278,7 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
   function settled(run: RoutineRun): void {
     const key = run.checkKey;
     if (!key) return;
-    if (unsavedTestRuns.has(key) || run.status !== "completed") release(key);
+    if (unsavedTestRuns.has(key) || !dealtWith(run)) release(key);
     else commit(key);
   }
 

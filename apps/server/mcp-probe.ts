@@ -248,7 +248,8 @@ function probeStdioMcpServer(
         write({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
         return;
       }
-      if (value.id !== 2) return;
+      const refused = !initialized && (value.id === 1 || value.id === 3) && value.error;
+      if (value.id !== 2 && !refused) return;
       const result = value.result as { tools?: unknown } | undefined;
       if (!Array.isArray(result?.tools)) {
         finish({ ok: false, error: publicProbeError("protocol") });

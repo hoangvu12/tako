@@ -39,7 +39,7 @@ export function fixtureDataDir(dataDir: string, bots: Array<{ id: string; name: 
     messages,
     runtime,
     activity(row) {
-      const tool = { name: row.name, ...(row.ok !== undefined ? { ok: row.ok } : {}), ...(row.output !== undefined ? { output: row.output } : {}) };
+      const tool = { name: row.name, itemId: row.id, ...(row.ok !== undefined ? { ok: row.ok } : {}), ...(row.output !== undefined ? { output: row.output } : {}) };
       const json = { id: row.id, role: "bot", kind: "activity", at: row.at, tool, ...(row.turnId ? { turnId: row.turnId } : {}), ...(row.from ? { from: { ...row.from, color: "#000" } } : {}) };
       insertMessage.run(row.threadId, row.id, row.at, JSON.stringify(json));
     },
