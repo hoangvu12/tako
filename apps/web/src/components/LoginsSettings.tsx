@@ -5,10 +5,10 @@ import { Loader2 } from "../icons";
 
 import type { LoginBots, LoginSummary, OnePasswordStatus, OnePasswordVault } from "../../../../packages/shared/logins";
 import { useRereadOn } from "@/lib/list-changes";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { changeLogin, connectOnePassword, deleteLogin, disconnectOnePassword, grantVault, listLogins, refreshOnePassword } from "@/lib/logins";
 import { onePasswordSummary } from "@/lib/one-password-summary";
-import { relativeTime } from "@/lib/relative-time";
+import { localizedRelativeTime } from "@/lib/relative-time";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore } from "@/state/store";
 import { AddLoginDialog, ExactHostChoice } from "./AddLoginDialog";
@@ -214,7 +214,7 @@ export function LoginsSettings() {
   const ready = (logins !== null || error !== null) && saved_secrets.secrets !== null;
   const nothing = ready && logins !== null && logins.length === 0 && secrets.length === 0;
   const secretHint = (secret: SavedSecretSummary) => [botNames(secret.bots),
-    secret.lastUsedAt ? t("settings.logins.used", { when: relativeTime(secret.lastUsedAt) }) : t("settings.logins.neverUsed")].join(" · ");
+    secret.lastUsedAt ? t("settings.logins.used", { when: localizedRelativeTime(secret.lastUsedAt, activeLocale()) }) : t("settings.logins.neverUsed")].join(" · ");
   // nothing until the list is in: a frame that fills a moment later reads as "empty" first
   if (!ready) return null;
 
@@ -247,7 +247,7 @@ export function LoginsSettings() {
               <ul className="flex flex-col" data-logins-list>
                 {shown.map((login) => {
                   const details = [t(SOURCE_KEYS[login.source]), botNames(login.bots),
-                    login.lastUsedAt ? t("settings.logins.used", { when: relativeTime(login.lastUsedAt) }) : t("settings.logins.neverUsed")].join(" · ");
+                    login.lastUsedAt ? t("settings.logins.used", { when: localizedRelativeTime(login.lastUsedAt, activeLocale()) }) : t("settings.logins.neverUsed")].join(" · ");
                   const hosts = signInHostsLine(login);
                   const title = <span dir="ltr">{login.site}{login.hasTotp && <span className="font-normal text-ink-secondary"> · {t("settings.logins.twoFactor")}</span>}</span>;
                   const hint = <span dir="auto">{login.username || t("settings.logins.noUsername")}{hosts && <span data-login-hosts> · {hosts}</span>}{checkTag(login.needsCheck)}</span>;
