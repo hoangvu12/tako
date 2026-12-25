@@ -272,7 +272,6 @@ export class Page {
 }
 
 export interface Chrome {
-  pid: number;
   newPage(options: ProbeOptions, width?: number, height?: number): Promise<Page>;
   /** CPU seconds per Chrome process type (browser, renderer, GPU, utility), from Chrome itself. */
   cpu(): Promise<Record<string, number>>;
@@ -306,7 +305,7 @@ export async function launchChrome(executable: string): Promise<Chrome> {
   const cdp = new Cdp(socket);
   const processes = async () => ((await cdp.send("SystemInfo.getProcessInfo")) as { processInfo: Array<{ type: string; id: number; cpuTime: number }> }).processInfo;
   return {
-    pid: child.pid!,
+    
     async newPage(options, width = 1440, height = 900) {
       const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank", width, height, newWindow: true }) as { targetId: string };
       const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true }) as { sessionId: string };

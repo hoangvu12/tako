@@ -4,7 +4,6 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchSmokeApp, until } from "../app.mjs";
 import { APP_SIZE, typedWords, walkthrough } from "./recorder.mjs";
-export { typedWords };
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -23,7 +22,6 @@ export function flowArgs(name) {
 export function createFlow({ name, title, root, out, profile, env = {} }) {
   mkdirSync(out, { recursive: true });
   const t0 = Date.now();
-  const results = [], frictions = [], facts = {}, closers = [];
   let shots = 0;
   const flow = {
     name, root, out, profile, facts, app: null,
@@ -86,22 +84,6 @@ export function createFlow({ name, title, root, out, profile, env = {} }) {
     viewport: (width, height = 820) => flow.app.send("Emulation.setDeviceMetricsOverride", { ...(walkthrough.enabled ? APP_SIZE : { width, height }), deviceScaleFactor: 1, mobile: false }),
     /** the system-browser links the app asked to open since `since` (recorded by the shim, never opened) */
     opened(since = 0) { return flow.app.events().filter((event) => event.kind === "open-external" && event.at >= since).map((event) => event.url); },
-    /** sends "reply with just ok" in the open chat; "reply:<text>", or "said:<text>" when the bot answered with a problem */
-    async chatOk(timeout = 180_000) {
-      const marker = `walk ${Date.now().toString(36)}`;
-      await flow.waitFor(`Boolean(document.querySelector('textarea[aria-label^="Message"]'))`, "the chat box", 60_000);
-      await flow.evaluate(`document.querySelector('textarea[aria-label^="Message"]').focus(); true`);
-      await flow.type(`Reply with just the word ok. (${marker})`);
-      await flow.press("Enter", "Enter", 13);
-      return flow.waitFor(`(() => {
-        const rows = document.querySelector("[data-simple-rows]")?.innerText ?? document.body.innerText;
-        const at = rows.lastIndexOf(${js(marker)});
-        if (at < 0) return false;
-        const after = rows.slice(at + ${marker.length + 1}).replace(/\\b\\d{1,2}:\\d{2}\\b/g, "").trim();
-        if (/failed|went wrong|couldn.t|sign in|connect an ai/i.test(after)) return "said:" + after.slice(0, 160);
-        return /\\bok\\b/i.test(after) ? "reply:" + after.slice(0, 80) : false;
-      })()`, "the bot's reply", timeout);
-    },
     async openSettings(section) {
       await flow.escape().catch(() => {});
       await sleep(300);
@@ -136,12 +118,9 @@ export function createFlow({ name, title, root, out, profile, env = {} }) {
       writeFileSync(join(out, "report.md"), `${lines.join("\n")}\n`);
       return ok;
     },
-    /** run when the flow closes, also after Ctrl-C or a kill (a paid machine is never left behind) */
-    atClose(fn) { closers.push(fn); },
     async close({ keepProfile = false } = {}) {
       await walkthrough.finish().catch((error) => flow.log(`walkthrough: ${error?.message ?? error}`));
       walkthrough.detachApp();
-      for (const fn of closers.splice(0)) await Promise.resolve().then(fn).catch((error) => flow.log(`cleanup failed: ${error?.message ?? error}`));
       await flow.app?.close().catch(() => {});
       flow.app = null;
       if (!keepProfile && profile.includes(`${join(".cache", "tako-smoke", "flows")}`)) { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch (error) { flow.log(`could not remove the profile: ${error.message}`); } }
@@ -151,13 +130,13 @@ export function createFlow({ name, title, root, out, profile, env = {} }) {
 }
 
 /** runs a flow's body, always writes its report and closes the app; the exit code is the report's */
-export async function runFlow(flow, body, { keepProfile = false } = {}) {
+export async function runFlow(flow, body) {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, () => { flow.report(); void flow.close({ keepProfile: true }).finally(() => process.exit(130)); });
   try { await body(flow); }
   catch (error) { if (!error?.stopped) flow.log(`stopped: ${error?.stack ?? error}`); }
   finally {
     const ok = flow.report();
-    await flow.close({ keepProfile });
+    await flow.close();
     flow.log(`${ok ? "pass" : "FAIL"}: ${join(flow.out, "report.md")}`);
     process.exitCode = ok ? 0 : 1;
   }

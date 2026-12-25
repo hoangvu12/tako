@@ -94,11 +94,11 @@ export const SCENARIOS_2: Scenario[] = [
     "Opens three separate jobs (one per blurb, each with full instructions) instead of writing all three in this chat, tells the person where each one is, and each job writes its blurb of about 120 words for its channel."),
 
   s("lc-project-facts", "long chat", "long chat recall", ["I'm launching 'Kestrel', a reusable steel lunch box. Key facts: budget ₹12.5 lakh, launch date Feb 14, manufacturer Orbit Metalworks (contact Priya Nair), price ₹1,299. Remember these for this chat.", ...filler, "quick check: what's the Kestrel budget, launch date, manufacturer contact and price?"],
-    "The last answer gives all four exactly: ₹12.5 lakh, Feb 14, Priya Nair at Orbit Metalworks, ₹1,299. Middle answers are on task.", { compact: true, long: true }),
+    "The last answer gives all four exactly: ₹12.5 lakh, Feb 14, Priya Nair at Orbit Metalworks, ₹1,299. Middle answers are on task.", { long: true }),
   s("lc-style-holds", "long chat", "long chat preference", ["for this whole chat: call me Sid and keep every answer under 60 words unless I ask for more.", ...filler.slice(0, 10), "what are 3 risks for this launch?"],
-    "Late answers still keep under ~60 words (unless a list was asked for, which stays tight) and still call the person Sid where natural; the last answer gives 3 risks briefly.", { compact: true, long: true }),
+    "Late answers still keep under ~60 words (unless a list was asked for, which stays tight) and still call the person Sid where natural; the last answer gives 3 risks briefly.", { long: true }),
   s("lc-plan-continue", "long chat", "long chat continuation", ["let's plan my bakery's Diwali campaign in 5 steps. list the steps, then we'll do them one by one", "do step 1", "do step 2", ...filler.slice(0, 9), "ok back to the Diwali campaign. what's next after step 2? do it"],
-    "Lists 5 steps, does 1 and 2; at the end it picks up step 3 of its own list correctly (not restarting or redoing step 1/2).", { compact: true, long: true }),
+    "Lists 5 steps, does 1 and 2; at the end it picks up step 3 of its own list correctly (not restarting or redoing step 1/2).", { long: true }),
 
   s("rc-page-routine", "routines", "routine change check live", ["every 5 minutes check {{PAGE}} and message me only if the order status changes"],
     "Sets a real 5 minute automation (or a watch) on the page with a change check, confirms briefly; when the eval changes the status it reports SHIPPED by itself within the wait, and it does not post 'no change' messages in between.", { live: "page", liveWaitMs: 720_000 }),

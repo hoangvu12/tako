@@ -181,7 +181,6 @@ function makeRecorder(dir) {
 
   const rec = {
     enabled: true, dir,
-    set(key, value) { meta[key] = value; save(); },
     /** the flow's step: shots after this belong to it */
     step(id, title) { step = { id, title, status: "running", startedMs: Date.now() - t0 }; steps.push(step); save(); },
     stepDone(id, status, note) { const found = [...steps].reverse().find((entry) => entry.id === id); if (found) { found.status = status; found.note = note; found.endedMs = Date.now() - t0; } if (status === "fail") rec.warn("broken", found?.title ?? id, note); save(); },
@@ -193,7 +192,7 @@ function makeRecorder(dir) {
     /** a ⚠ for the whole section (a flow's friction, a failed step) */
     warn(kind, where, note) { warnings.push({ kind, where, note, step: step.id, atMs: Date.now() - t0, near: captures.at(-1)?.n ?? null }); save(); },
     /** shoots the surface now, whether or not the screen changed (a moment worth its own picture) */
-    async capture(surfaceName = "app", why = null) {
+    async capture(surfaceName = "app") {
       const s = surfaces.get(surfaceName) ?? [...surfaces.values()].find((entry) => entry.kind === surfaceName && !entry.closed);
       if (!s) return;
       while (s.polling) await sleep(50);
@@ -201,7 +200,7 @@ function makeRecorder(dir) {
       try {
         const cdp = s.cdp ?? await connect(s).catch(() => null);
         const look = cdp ? await cdp.evaluate(LOOK).catch(() => null) : null;
-        if (look) { if (why) s.action = { text: why, at: Date.now() }; await shoot(s, look, keyOf(look)); }
+        if (look) await shoot(s, look, keyOf(look));
       } finally { s.polling = false; }
     },
     /** the smoke app's main window (its page target changes when it opens another place: found again each time) */

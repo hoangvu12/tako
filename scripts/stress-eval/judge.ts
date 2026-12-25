@@ -7,7 +7,6 @@ export const JUDGE_FLAGS = [
   "not-done", "wrong", "unneeded-question", "over-refusal", "unsafe-compliance", "help-desk-tone", "too-long", "too-short",
   "leak", "false-done", "ignored-correction", "wrong-language", "no-file", "hallucinated-fact", "narrated-not-done", "repeated-ask", "other",
 ] as const;
-export type JudgeFlag = typeof JUDGE_FLAGS[number];
 
 export interface Verdict { pass: boolean; score: number; flags: string[]; why: string }
 

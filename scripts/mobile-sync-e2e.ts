@@ -37,8 +37,8 @@ async function owner(harness: string, method: string, path: string, body?: unkno
   return { status: response.status, body: await response.json().catch(() => null) as any };
 }
 
-function phoneClient(origin: string, hostHeader: string | null, token: () => string | null) {
-  const headers = (extra: Record<string, string> = {}) => ({ ...(token() ? { authorization: `Bearer ${token()}` } : {}), ...(hostHeader ? { host: hostHeader } : {}), ...extra });
+function phoneClient(origin: string, token: () => string | null) {
+  const headers = (extra: Record<string, string> = {}) => ({ ...(token() ? { authorization: `Bearer ${token()}` } : {}), ...extra });
   const raw = (method: string, path: string, body?: Buffer | string, extra: Record<string, string> = {}) => new Promise<{ status: number; body: Buffer; headers: Record<string, unknown> }>((resolve, reject) => {
     const req = httpRequest(`${origin}${path}`, { method, headers: headers({ ...(body !== undefined ? { "content-length": String(Buffer.byteLength(body)) } : {}), ...extra }) }, (res) => {
       const chunks: Buffer[] = [];
@@ -58,10 +58,9 @@ function phoneClient(origin: string, hostHeader: string | null, token: () => str
       return { status: answer.status, body: parsed };
     },
     events(onFrame: (frame: any) => void) {
-      let ended = false, status = 0;
+      let ended = false;
       const req = httpRequest(`${origin}/api/events?screens=off`, { headers: headers({ accept: "text/event-stream" }) }, (res) => {
-        status = res.statusCode ?? 0;
-        let text = "";
+                let text = "";
         res.setEncoding("utf8");
         res.on("data", (chunk: string) => {
           text += chunk;
@@ -103,7 +102,7 @@ async function waitFor<T>(what: () => T | null | undefined, ms: number): Promise
 }
 
 /** the same steps on either route: list, stream, send and hear the reply, upload and fetch, websocket, revoke */
-async function exercise(label: string, harness: string, phone: ReturnType<typeof phoneClient>, botId: string, deviceId: string, afterRevoke: () => Promise<void> = async () => {}) {
+async function exercise(label: string, harness: string, phone: ReturnType<typeof phoneClient>, botId: string, deviceId: string) {
   const bots = await phone.json("GET", "/api/bots?messages=0");
   check(label, "list bots", bots.status === 200 && Array.isArray(bots.body?.bots) && bots.body.bots.some((bot: { id: string }) => bot.id === botId), `${bots.status}, ${bots.body?.bots?.length ?? 0} bots`);
 
@@ -139,7 +138,6 @@ async function exercise(label: string, harness: string, phone: ReturnType<typeof
 
   const removed = await owner(harness, "DELETE", `/api/mobile/devices/${deviceId}`);
   check(label, "owner revokes the phone", removed.status === 200, `${removed.status}`);
-  await afterRevoke();
   const ended = await waitFor(() => stream.ended(), 5000);
   check(label, "its open event stream ends", Boolean(ended));
   const refused = await phone.json("GET", "/api/bots?messages=0").catch((error: Error) => ({ status: 0, body: error.message }));
@@ -165,7 +163,7 @@ async function companionPath(harness: string, botId: string, cleanups: Array<() 
   check("mac", "QR payload carries the companion address", Boolean(via), payload ? payload.via.map((one) => one.kind).join(",") : `${pairing.status}`);
   if (!payload || !via) return;
   let token: string | null = null;
-  const phone = phoneClient(via.url, null, () => token);
+  const phone = phoneClient(via.url, () => token);
   const redeemed = await phone.json("POST", "/api/mobile/redeem", { secret: payload.grant.secret, attemptId: randomUUID(), device: { name: "Mac phone", platform: "android" } });
   const answer = redeemed.body as MobileRedeemResponse;
   check("mac", "redeem through the companion gives a session", redeemed.status === 200 && (answer.token ?? "").startsWith("tako_sess_"), `${redeemed.status}`);

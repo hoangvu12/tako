@@ -96,7 +96,6 @@ export async function launchSandbox(repo: string, gateway: Gateway, options: San
     TAKO_WEBHOOK_PORT: String(port + 1),
     // HOME is the data folder here, and a Vault key inside the data folder is refused
     TAKO_SAVED_SECRETS_KEY_FILE: join(root, "saved-secrets.key"),
-    ...(process.env.TAKO_NO_TEST_BOTS ? { TAKO_NO_TEST_BOTS: process.env.TAKO_NO_TEST_BOTS } : {}),
     ...options.env,
   };
   const url = `http://127.0.0.1:${port}`;

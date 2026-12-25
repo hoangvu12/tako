@@ -69,9 +69,6 @@ export function connectCdp(url) {
   return { ready, send, evaluate, on: (listen) => listeners.add(listen), close: () => socket.close() };
 }
 
-/**
- * root: the checkout to run. profile: the smoke's own persistent folder (HOME, user data, data). env: extra environment.
- */
 /** the shim's dry run (never-visible-check.mjs): a window told to show stays invisible and still paints. No app starts unless it passes. */
 export async function neverVisibleCheck(root, profile) {
   const binary = createRequire(join(root, "package.json"))("electron");
@@ -100,7 +97,6 @@ export async function launchSmokeApp({ root, profile, env: extra = {}, log: prin
   for (const dir of [home, userData, dataDir]) mkdirSync(dir, { recursive: true });
   const eventsFile = join(profile, "events.jsonl");
   rmSync(eventsFile, { force: true });
-  rmSync(join(profile, "links.txt"), { force: true });
   rmSync(join(userData, "DevToolsActivePort"), { force: true });
   const port = await freePort(), uiPort = await freePort(), webhookPort = await freePort();
   const requireFromRoot = createRequire(join(root, "package.json"));
@@ -120,7 +116,6 @@ export async function launchSmokeApp({ root, profile, env: extra = {}, log: prin
     TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort), TAKO_DATA_DIR: dataDir,
     TAKO_DEV_OWN_SERVER: "1", TAKO_DEV_SERVER_WATCH: "0", TAKO_NO_TEST_BOTS: "1",
     ELECTRON_START_URL: `http://127.0.0.1:${uiPort}`,
-    TAKO_SMOKE_EVENTS: eventsFile, TAKO_SMOKE_LINKS: join(profile, "links.txt"), TAKO_SMOKE_PROFILE: profile, TAKO_LOG_DIR: join(profile, "app-paths", "logs"),
     ...extra,
   };
   mkdirSync(env.TMPDIR, { recursive: true });
@@ -154,12 +149,9 @@ export async function launchSmokeApp({ root, profile, env: extra = {}, log: prin
   const app = {
     root, profile, port, uiPort, cdpPort, eventsFile,
     output: () => output,
-    /** hands a tako:// link to the app, as the OS does when a page opens one */
-    openLink: (url) => appendFileSync(join(profile, "links.txt"), `${url}\n`),
     events: () => { try { return readFileSync(eventsFile, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)); } catch { return []; } },
     /** windows the shim caught visible: any is a failure of the run */
     onScreen: () => app.events().filter((event) => event.kind === "visible"),
-    targets: async () => (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json(),
     cdp,
     send: (...args) => cdp.send(...args),
     evaluate: (expression) => cdp.evaluate(expression),

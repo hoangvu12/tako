@@ -25,8 +25,8 @@ export function browserPartId(target) {
 
 export const partFileName = (target) => `${browserPartId(target)}.zip`;
 
-export function partUrl(target, base = process.env.TAKO_PARTS_BASE_URL || DOWNLOADS_BASE) {
-  return `${base.replace(/\/$/, "")}/${partFileName(target)}`;
+export function partUrl(target) {
+  return `${DOWNLOADS_BASE}/${partFileName(target)}`;
 }
 
 export function signingIdentity(env = process.env) {

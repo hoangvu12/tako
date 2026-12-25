@@ -51,9 +51,7 @@ function runSection(section) {
 }
 
 async function runAll() {
-  // the long ones first, so the short ones fill in beside them
-  const order = ["3", "1", "6"];
-  const queue = [...chosen].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const queue = [...chosen];
   const results = [];
   await Promise.all(Array.from({ length: Math.min(parallel, queue.length) }, async () => {
     while (queue.length) results.push(await runSection(queue.shift()));
@@ -78,14 +76,11 @@ const clock = (ms) => `${String(Math.floor(ms / 60_000)).padStart(2, "0")}:${Str
 
 function applyNotes(sectionId, captures) {
   const notes = readJson(join(here, "walkthrough-notes.json")) ?? [];
-  const used = [];
   for (const note of notes.filter((entry) => entry.section === sectionId)) {
     const pattern = new RegExp(note.match, "i");
     const hits = captures.filter((capture) => (!note.surface || capture.surface === note.surface) && pattern.test(`${capture.headline}\n${capture.url}\n${capture.text}`));
     for (const capture of note.every ? hits : hits.slice(0, 1)) capture.notes.push(note.note);
-    if (hits.length) used.push(note);
   }
-  return used;
 }
 
 function buildPage(cleanupItems, ownerProblems) {

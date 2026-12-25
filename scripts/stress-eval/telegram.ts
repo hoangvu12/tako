@@ -58,10 +58,9 @@ export async function startTelegram() {
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     origin, calls,
-    username: (token: string) => bot(token).username,
-    message(token: string, input: { fromId: number; from: string; text: string; chatTitle?: string; chatId?: number }) {
+    message(token: string, input: { fromId: number; from: string; text: string; chatTitle?: string }) {
       const state = bot(token);
-      const chat = input.chatTitle ? { id: input.chatId ?? -1000 - input.chatTitle.length, type: "supergroup", title: input.chatTitle } : { id: input.fromId, type: "private", first_name: input.from };
+      const chat = input.chatTitle ? { id: -1000 - input.chatTitle.length, type: "supergroup", title: input.chatTitle } : { id: input.fromId, type: "private", first_name: input.from };
       state.queue.push({ update_id: state.nextUpdate++, message: { message_id: state.nextMessage++, date: Math.floor(Date.now() / 1000), from: { id: input.fromId, is_bot: false, first_name: input.from }, chat, text: input.text } });
       for (const wake of Array.from(state.waiters)) wake();
     },
@@ -69,4 +68,3 @@ export async function startTelegram() {
     close: () => new Promise<void>((resolve) => { for (const state of bots.values()) for (const wake of Array.from(state.waiters)) wake(); server.closeAllConnections(); server.close(() => resolve()); }),
   };
 }
-export type FakeTelegram = Awaited<ReturnType<typeof startTelegram>>;

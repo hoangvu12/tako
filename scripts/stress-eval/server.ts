@@ -68,7 +68,6 @@ export async function launchServer(repo: string, tmp: string, gateway: Gateway, 
     TAKO_DATA_DIR: dataDir,
     TAKO_PORT: String(port),
     TAKO_WEBHOOK_PORT: String(port + 1),
-    TAKO_NO_TEST_BOTS: "1",
     // HOME is the data folder here, so the Vault key would land inside it and saving secrets would be refused
     TAKO_SAVED_SECRETS_KEY_FILE: join(root, "saved-secrets.key"),
     ...(process.env.TAKO_MODEL_DIR ? { TAKO_MODEL_DIR: process.env.TAKO_MODEL_DIR } : {}),

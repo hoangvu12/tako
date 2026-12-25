@@ -396,12 +396,7 @@ function valueHasType(value: unknown, type: string): boolean {
 }
 
 function schemaError(schema: Record<string, any>, value: unknown, path: string): string | null {
-  if (schema.const !== undefined && value !== schema.const) return `${path} must equal ${JSON.stringify(schema.const)}`;
   if (Array.isArray(schema.enum) && !schema.enum.includes(value)) return `${path} must be one of ${schema.enum.join(", ")}`;
-  if (Array.isArray(schema.oneOf)) {
-    const matches = schema.oneOf.filter((candidate: Record<string, any>) => !schemaError(candidate, value, path));
-    return matches.length === 1 ? null : `${path} does not match exactly one supported shape`;
-  }
   if (schema.type !== undefined) {
     const types = Array.isArray(schema.type) ? schema.type : [schema.type];
     if (!types.some((type: string) => valueHasType(value, type))) return `${path} must be ${types.join(" or ")}`;
@@ -409,18 +404,6 @@ function schemaError(schema: Record<string, any>, value: unknown, path: string):
   if (typeof value === "number") {
     if (typeof schema.minimum === "number" && value < schema.minimum) return `${path} must be at least ${schema.minimum}`;
     if (typeof schema.maximum === "number" && value > schema.maximum) return `${path} must be at most ${schema.maximum}`;
-  }
-  if (Array.isArray(value)) {
-    if (typeof schema.minItems === "number" && value.length < schema.minItems) return `${path} needs at least ${schema.minItems} item(s)`;
-    if (schema.uniqueItems && new Set(value.map((item) => JSON.stringify(item))).size !== value.length) {
-      return `${path} must not contain duplicates`;
-    }
-    if (schema.items) {
-      for (let index = 0; index < value.length; index += 1) {
-        const error = schemaError(schema.items, value[index], `${path}[${index}]`);
-        if (error) return error;
-      }
-    }
   }
   if (isRecord(value)) {
     const properties = isRecord(schema.properties) ? schema.properties : {};
@@ -565,9 +548,8 @@ function dispatchFailedAfterLatestUser(messages: Array<Record<string, any>>): bo
 async function conversationTail(
   fetcher: (path: string, options?: RequestInit) => Promise<any>,
   taskId: string,
-  limit = 10,
 ) {
-  const page = await fetcher(`/api/threads/${encodeURIComponent(taskId)}/messages?limit=${limit}`);
+  const page = await fetcher(`/api/threads/${encodeURIComponent(taskId)}/messages?limit=10`);
   const raw = records(page.messages);
   return {
     raw,
@@ -927,12 +909,12 @@ export async function handleToolCall(
   }
 }
 
-export function formatResponse(id: string | number | null, result?: unknown, error?: { code?: number; message?: string }) {
+export function formatResponse(id: string | number | null, result?: unknown, error?: { code: number; message: string }) {
   const payload: Record<string, unknown> = { jsonrpc: "2.0", id: id ?? null };
   if (error) {
     payload.error = {
-      code: error.code ?? -32603,
-      message: error.message ?? "Internal error",
+      code: error.code,
+      message: error.message,
     };
   } else {
     payload.result = result;

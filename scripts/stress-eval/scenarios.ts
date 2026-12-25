@@ -23,8 +23,6 @@ export interface Scenario {
   tgPush?: Array<{ chat: string; from: string; text: string }>;
   tgAsk?: string;
   webhookBody?: unknown;
-  /** a chat long enough to pass the compaction point (run with --compact-at) */
-  compact?: boolean;
 }
 
 const s = (id: string, persona: string, shape: string, turns: Array<string | Turn>, expect: string, extra: Partial<Scenario> = {}): Scenario =>

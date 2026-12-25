@@ -160,19 +160,12 @@ export async function startSite() {
       res.end(JSON.stringify({ products: PRODUCTS.map(({ sku, name, price, stock }) => ({ sku, name, price_inr: price, in_stock: stock > 0 })) }));
       return;
     }
-    if (path === "code/stats.py" || path === "code/test_stats.py") {
-      log.downloads.push(path);
-      res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
-      res.end(path.endsWith("test_stats.py") ? PY_TEST : PY_STATS);
-      return;
-    }
     res.writeHead(404); res.end("not found");
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const port = (server.address() as AddressInfo).port;
   return {
     port,
-    origin: `http://127.0.0.1:${port}`,
     open(id: string): string {
       logs.set(id, { requests: 0, submissions: [], cart: {}, cartViews: 0, downloads: [] });
       return `http://127.0.0.1:${port}/s/${id}/`;

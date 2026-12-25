@@ -96,7 +96,8 @@ function foldJumps(frames: readonly TraceFrame[]): TraceIssue[] {
 }
 
 /** While the chat follows the bottom, it never sits more than `slack` px above it for `run` frames in a row without getting closer. */
-export function unpinned(frames: readonly TraceFrame[], slack = 6, run = 8): TraceIssue[] {
+export function unpinned(frames: readonly TraceFrame[]): TraceIssue[] {
+  const slack = 6, run = 8;
   const issues: TraceIssue[] = [];
   let streak = 0;
   let before = Infinity;
