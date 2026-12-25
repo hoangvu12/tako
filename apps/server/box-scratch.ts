@@ -1,11 +1,12 @@
 // Security invariant: inside a bot desktop only these allowlisted folders are ever emptied, a folder whose path runs
 // through a link is skipped, and find never follows links (-P) or leaves the volume (-xdev).
 import { AUTO_PACKAGE_CACHES } from "./disk-clean.ts";
-import { DISK_GUARD_PERCENT } from "./scratch.ts";
 import { vpsDockerArgs } from "./vps-computer.ts";
 
 /** Where a bot keeps screenshots, recordings, temp downloads and tool leftovers on its desktop. */
 export const BOX_SCRATCH_DIR = "/home/cua/scratch";
+
+export const DISK_GUARD_PERCENT = 80;
 
 const CONTAINER_REF = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 

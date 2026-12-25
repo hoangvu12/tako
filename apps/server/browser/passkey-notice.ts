@@ -26,7 +26,6 @@ export function withPasskeyNotice(result: unknown, place: BrowserPlace): unknown
   return wall ? { ...result, content: [...content, { type: "text", text: passkeyNotice(wall, place) }] } : result;
 }
 
-/** For the runtime router: every engine's answers, except in a computer's own browser. */
 export function passkeyAnnotation(place: BrowserPlace) {
   return (spec: { env: NodeJS.ProcessEnv }, result: unknown): unknown => (attachesToChrome(spec.env) ? result : withPasskeyNotice(result, place));
 }

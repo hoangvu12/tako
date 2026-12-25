@@ -41,7 +41,7 @@ it.skipIf(process.platform !== "darwin" || !binaryPath || !executablePath)("uses
     const config = JSON.parse(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8"));
     expect(config.vps?.sshAlias).toBeFalsy();
     expect(await api("GET", "/api/computers/vps")).toMatchObject({ configured: false, instances: [] });
-    await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { engine: "agent-browser", egress: { allow: ["127.0.0.1"] } } });
+    await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { egress: { allow: ["127.0.0.1"] } } });
     const bot = (await api("POST", "/api/bots", { name: "Native browser" })).bot;
     await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true, browserProfile: "guest", approvalMode: "full" });
     const steps = [
@@ -116,7 +116,6 @@ it.skipIf(process.platform !== "darwin" || !binaryPath || !executablePath)("runs
   const planPath = join(fixture.info.dataDir, "room-plan.json");
   try {
     await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { egress: { allow: ["127.0.0.1"] } } });
-    expect(JSON.parse(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8")).browserEngine?.engine).toBeUndefined();
     const bot = (await api("POST", "/api/bots", { name: "Batch browser" })).bot;
     await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true, browserProfile: "guest", approvalMode: "full" });
     const steps = [

@@ -85,7 +85,7 @@ it.skipIf(!binaryPath || !executablePath)("answers the browser calls that failed
   };
   const planPath = join(fixture.info.dataDir, "room-plan.json");
   try {
-    await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { engine: "agent-browser", egress: { allow: ["127.0.0.1"] } } });
+    await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { egress: { allow: ["127.0.0.1"] } } });
     const bot = (await api("POST", "/api/bots", { name: "Probe" })).bot;
     await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true, browserProfile: process.env.DUSK_PROBE_PROFILE ?? "guest", approvalMode: "full" });
     const listed: Array<[string, Record<string, unknown>]> = stepsFile ? JSON.parse(readFileSync(stepsFile, "utf8")) : EXPECTED;

@@ -7,8 +7,9 @@ import { connect, createServer, type AddressInfo, type Server as NetServer, type
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { PROBE_EXPRESSION, settlePage, type PageProbe } from "../browser/cdp/settle.ts";
-import type { CdpPage } from "../browser/cdp/page.ts";
-import { CHROME, startChrome, type RunningChrome } from "../browser/cdp/testing/real-chrome.ts";
+import { CHROME } from "../browser/cdp/testing/real-chrome.ts";
+import { gateChromeFlags } from "../browser/egress/gate.ts";
+import { launchPipeChrome, type ChromePage, type PipeChrome } from "../testing/chrome-pipe.ts";
 import { hostTimeout } from "../testing/host-timeout.ts";
 import type { BotRecord, Message } from "../store.ts";
 import { HUMAN_CHECK_PAGE, parseHumanCheckPage, RELOAD_PAGE } from "./human-check-watch.ts";
@@ -45,9 +46,8 @@ suite("bot walls on real Chrome", () => {
   const sockets = new Set<Socket>();
   const ports = { datacenter: 0, home: 0 };
   const routedHome = new Set<string>();
-  let gatePort = 0;
-  let run: RunningChrome;
-  let page: CdpPage;
+  let chrome: PipeChrome;
+  let page: ChromePage;
 
   async function listen(server: Server | NetServer): Promise<number> {
     servers.push(server);
@@ -60,7 +60,7 @@ suite("bot walls on real Chrome", () => {
     ports.datacenter = await listen(createHttpServer((req, res) => answer("datacenter", req, res)));
     ports.home = await listen(createHttpServer((req, res) => answer("home", req, res)));
     // a minimal SOCKS5 CONNECT: .test hosts go to the datacenter listener, or home once routed; anything else is refused
-    gatePort = await listen(createServer((client) => {
+    const gatePort = await listen(createServer((client) => {
       client.on("error", () => client.destroy());
       client.once("data", (hello: Buffer) => {
         if (hello[0] !== 5) return client.destroy();
@@ -78,18 +78,21 @@ suite("bot walls on real Chrome", () => {
         });
       });
     }));
-    run = await startChrome("bot-walls", { launch: { egressPort: gatePort } });
-    page = await run.browser.waitForPage();
+    chrome = await launchPipeChrome(CHROME!, gateChromeFlags(gatePort));
+    page = await chrome.page();
   }, hostTimeout(180_000));
 
   afterAll(async () => {
-    await run?.close();
+    await chrome?.close();
     for (const socket of sockets) socket.destroy();
     await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
   });
 
   const read = async () => parseHumanCheckPage(await page.evaluate(HUMAN_CHECK_PAGE).catch(() => null));
-  const open = async (host: string) => { await page.navigate(`http://${host}/`).catch(() => undefined); };
+  const open = async (host: string) => {
+    await page.navigate(`http://${host}/`);
+    await page.loaded(`http://${host}/`);
+  };
 
   it("one detector names every kind of wall, and an ordinary page as clear", async () => {
     const seen: Record<string, string> = {};

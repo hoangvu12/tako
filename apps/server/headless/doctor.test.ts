@@ -72,7 +72,7 @@ describe("doctor", () => {
 
   it("says the bots have no browser when the engine is installed but there is no Chrome for it to start (Linux ARM64)", async () => {
     const engines = [{ instanceId: "claude", snapshot: { state: "available", authenticated: true } }];
-    const config = { browserEngine: { kind: "engine", version: "0.37.0", noBrowser: true, engine: "agent-browser" } };
+    const config = { browserEngine: { kind: "engine", version: "0.37.0", noBrowser: true } };
     const { result } = await workspace(engines, [], config)();
     expect(result.warnings).toEqual(["bots have no built-in browser here: the engine is installed, but there is no Chrome or Chromium for it to start (install one with `tako browser install` as the user running serve)"]);
     const { out } = await workspace(engines, [], config, [])();

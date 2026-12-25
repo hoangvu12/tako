@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ArrowLeft, ArrowRight, Globe, Hand, Keyboard, Loader2, Lock, Maximize, Plus, RotateCw, X } from "../../icons";
+import { ArrowLeft, ArrowRight, Globe, Keyboard, Loader2, Lock, Maximize, Plus, RotateCw, X } from "../../icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -23,8 +23,6 @@ export interface StripTab {
   title: string;
   url: string;
   active: boolean;
-  /** The person holds this tab: the bot waits on it and keeps working in the others. */
-  held?: boolean;
 }
 
 /** The frame around the browser: the tabs and the toolbar sit in it, the page is cut from the composer's surface. */
@@ -130,19 +128,13 @@ export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, 
         const name = tabName(tab);
         return (
           <div key={tab.tabId} role="presentation" data-local-browser-tab-item={tab.tabId} className="group/tab relative shrink-0" style={{ width }}>
-            <button type="button" role="tab" aria-selected={chosen} data-local-browser-tab={tab.tabId} title={tab.held ? `${name}, ${t("localBrowser.heldHere")}` : name}
+            <button type="button" role="tab" aria-selected={chosen} data-local-browser-tab={tab.tabId} title={name}
               disabled={!ready} onClick={() => { if (!chosen) onSelect(tab); }}
               className={cn("flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-[10px] px-2 text-left text-[13px] leading-[18px] disabled:cursor-default",
                 "transition-[background-color,color] duration-[120ms] ease-[ease] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
                 chosen ? "text-ink" : "text-ink-secondary [@media(hover:hover)]:hover:bg-ink/[0.05] [@media(hover:hover)]:hover:text-ink")}>
               <span className="relative flex shrink-0">
                 <SiteMark title={tab.title} url={tab.url} />
-                {tab.held && (
-                  <span role="img" data-local-browser-held="" aria-label={t("localBrowser.heldHere")}
-                    className="absolute -bottom-1 -right-1 flex size-3 items-center justify-center rounded-full bg-accent text-accent-ink ring-2 ring-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]">
-                    <Hand size={8} aria-hidden="true" />
-                  </span>
-                )}
               </span>
               <span dir="auto" className="min-w-0 flex-1 truncate group-hover/tab:pe-4 group-focus-within/tab:pe-4 touch:pe-4">{name}</span>
             </button>

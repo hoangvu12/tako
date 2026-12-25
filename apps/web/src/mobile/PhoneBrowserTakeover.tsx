@@ -3,10 +3,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Globe, Plus, RotateCw } from "../icons";
 import { resolveAddressBarInput } from "@/lib/browser-address";
 import { createBrowserControl, type BrowserControl } from "@/lib/browser-control";
-import {
-  browserStreamAccess, createPreviewStreamClient, type PreviewStreamClient, type PreviewStreamControl,
-  type PreviewStreamInput, type PreviewStreamMouseButton,
-} from "@/lib/browser-stream-client";
+import type { PreviewStreamControl, PreviewStreamInput, PreviewStreamMouseButton } from "@/lib/browser-stream-client";
 import { createLiveStreamClient, type LiveResume, type LiveStreamClient } from "@/lib/browser-stream-v1";
 import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
@@ -52,7 +49,7 @@ const KEY_CODES: Record<string, { key: string; code: string; keyCode: number; te
 function tabsOf(value: unknown): StripTab[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((tab) => tab && typeof tab === "object" && typeof tab.tabId === "string"
-    ? [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title : "", url: typeof tab.url === "string" ? tab.url : "", active: tab.active === true, ...(tab.held === true ? { held: true } : {}) }]
+    ? [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title : "", url: typeof tab.url === "string" ? tab.url : "", active: tab.active === true }]
     : []);
 }
 
@@ -88,8 +85,6 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
   const { state } = useStore();
   const platform = usePlatform();
   const landscape = useSyncExternalStore(subscribeLandscape, isLandscape, () => false);
-  const [fallback, setFallback] = useState(false);
-  const stream = state.config?.browserEngine?.engine === "chrome" && !fallback;
   const scopedThread = browserScope(state.config?.team, bot.threadId).threadId;
   const [attempt, setAttempt] = useState(0);
   const [connected, setConnected] = useState(false);
@@ -107,7 +102,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
   const screenRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<StreamSurfaceHandle | null>(null);
   const keyboardRef = useRef<HTMLInputElement>(null);
-  const clientRef = useRef<PreviewStreamClient | null>(null);
+  const clientRef = useRef<LiveStreamClient | null>(null);
   const browserControl = useRef<BrowserControl | null>(null);
   const controlRef = useRef<PreviewStreamControl | null>(null);
   const resume = useRef<LiveResume & { key: string }>({ key: "", viewer: "" });
@@ -139,47 +134,37 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
     browserControl.current?.close();
   }, []);
 
-  const connect = useCallback<SurfaceConnect>((target, events) => {
+  const connect = useCallback<SurfaceConnect>((size, events) => {
     const scope: Record<string, string> = scopedThread ? { threadId: scopedThread } : {};
     const together = { ...scope, together: "1" };
-    if (stream) return createPreviewStreamClient({ access: browserStreamAccess(bot.id, window.location, together), ...target }, events);
     const resumeKey = `${bot.id}\n${bot.browserProfile ?? ""}${scopedThread ? `\n${scopedThread}` : ""}`;
     if (resume.current.key !== resumeKey) resume.current = { key: resumeKey, viewer: "" };
     return createLiveStreamClient(bot.id, events, (body, viewerId) => api(withBrowserScope(`/api/bots/${encodeURIComponent(bot.id)}/browser/action`, scope), {
       method: "POST", body: JSON.stringify({ ...body, viewerId }), timeoutMs: 120_000,
-    }), resume.current, together, { width: target.width, height: target.height });
-  }, [bot.id, bot.browserProfile, scopedThread, stream]);
+    }), resume.current, together, size);
+  }, [bot.id, bot.browserProfile, scopedThread]);
 
   const send = useCallback((input: PreviewStreamInput) => {
-    if (browserControl.current) {
-      if (controlRef.current?.controller === "another-viewer") { setError(BROWSER_HELD_ELSEWHERE); return false; }
-      setError("");
-      if (input.type === "releaseControl") { browserControl.current.handBack(); return true; }
-      if (input.type === "takeControl") { browserControl.current.takeControl(); return true; }
-      if (input.type === "dialog") return clientRef.current?.send(input) ?? false;
-      browserControl.current.interact(input);
-      return true;
-    }
-    if (clientRef.current?.send(input)) { setError(""); return true; }
-    if (controlRef.current?.controller === "another-viewer") setError(BROWSER_HELD_ELSEWHERE);
-    return false;
+    if (!browserControl.current) return false;
+    if (controlRef.current?.controller === "another-viewer") { setError(BROWSER_HELD_ELSEWHERE); return false; }
+    setError("");
+    if (input.type === "dialog") return clientRef.current?.send(input) ?? false;
+    browserControl.current.interact(input);
+    return true;
   }, []);
 
   const onControl = useCallback((next: PreviewStreamControl | null) => {
     controlRef.current = next;
     browserControl.current?.observe();
-    if (!browserControl.current && next?.canOperate && next.controller === "unclaimed") {
-      clientRef.current?.send({ type: "takeControl" });
-    }
   }, []);
 
-  const onClient = useCallback((client: PreviewStreamClient | null) => {
+  const onClient = useCallback((client: LiveStreamClient | null) => {
     clientRef.current = client;
     browserControl.current?.close();
     browserControl.current = null;
-    if (client && "transport" in client) {
+    if (client) {
       const created = createBrowserControl({
-        transport: (client as LiveStreamClient).transport,
+        transport: client.transport,
         owned: () => controlRef.current?.controller === "you",
         mine: () => controlRef.current?.owned === true,
         onTakeStatus: () => {},
@@ -195,9 +180,6 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
     if (!connected) return;
     browserControl.current?.keep(true);
     browserControl.current?.takeControl();
-    if (!browserControl.current && controlRef.current?.canOperate && controlRef.current.controller === "unclaimed") {
-      clientRef.current?.send({ type: "takeControl" });
-    }
     if (!signIn || signInHandled.current === signIn.nonce) return;
     signInHandled.current = signIn.nonce;
     signInUrl.current = signIn.url;
@@ -226,8 +208,6 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       }
       const active = next.find((tab) => tab.active);
       if (active) setNav((current) => ({ ...current, url: active.url }));
-    } else if (message.type === "nav" && typeof message.url === "string") {
-      setNav({ url: message.url, loading: message.loading === true, canGoBack: message.canGoBack === true, canGoForward: message.canGoForward === true });
     } else if (message.type === "url" && typeof message.url === "string") {
       setNav((current) => ({ ...current, url: message.url as string }));
     } else if (message.type === "asleep") {
@@ -288,9 +268,9 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
   }), [send]);
 
   const handleExit = useCallback(() => {
-    if (!signInHelp) send({ type: "releaseControl" });
+    if (!signInHelp) browserControl.current?.handBack();
     onClose();
-  }, [signInHelp, send, onClose]);
+  }, [signInHelp, onClose]);
 
   const answerFailed = useAnswerFailed();
   const handleDone = useCallback(async () => {
@@ -301,7 +281,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       if (signInHelp) {
         await answerSignIn(signInHelp, "done");
       } else {
-        send({ type: "releaseControl" });
+        browserControl.current?.handBack();
       }
       onClose();
     } catch (cause) {
@@ -311,7 +291,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
     } finally {
       setFinishing(false);
     }
-  }, [finishing, signInHelp, send, onClose, answerFailed]);
+  }, [finishing, signInHelp, onClose, answerFailed]);
 
   const handleKeyboard = useCallback(() => {
     const input = keyboardRef.current;
@@ -456,11 +436,10 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
     <div className="relative size-full overflow-hidden bg-black">
       <div ref={screenRef} className="absolute inset-0 flex flex-col">
         <StreamSurface
-          key={`${attempt}:${stream ? "stream" : "live"}:${bot.browserProfile ?? ""}`}
+          key={`${attempt}:${bot.browserProfile ?? ""}`}
           ref={surfaceRef}
           connect={connect}
           input={send}
-          together
           fixedViewport={DESKTOP_VIEWPORT}
           onClipboard={handleRemoteClipboard}
           suppressConnectingSpinner
@@ -474,7 +453,6 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
             if (!next) { setHeard(false); setPainted(false); }
             else { setError(""); setGone(false); }
           }}
-          onUnauthorized={() => { if (stream) setFallback(true); else setAttempt((n) => n + 1); }}
           onGone={() => {
             setConnected(false);
             setPainted(false);

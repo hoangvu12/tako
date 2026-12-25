@@ -52,13 +52,11 @@ describe("which browsers skip Reddit", () => {
     for (const name of LOOKALIKES) expect(refusesReddit("cloud", name), name).toBe(false);
   });
 
-  it("finds the address in every tool call that opens one, on either engine", () => {
+  it("finds the address in every tool call that opens one", () => {
     const calls = [
       { name: "agent_browser_open", arguments: { url: "https://www.reddit.com/r/test/" } },
       { name: "agent_browser_open", arguments: { url: "old.reddit.com", tab: "new" } },
-      { name: "agent_browser_navigate", arguments: { url: "https://i.redd.it/a.png" } },
       { name: "agent_browser_read", arguments: { url: "https://www.reddit.com/" } },
-      { name: "agent_browser_tabs", arguments: { action: "new", url: "https://reddit.com/" } },
       { name: "agent_browser_tab_new", arguments: { url: "https://reddit.app.link/x" } },
       { name: "agent_browser_batch", arguments: { steps: [{ do: "open", url: "example.com" }, { do: "open", url: "www.reddit.com/r/test" }] } },
     ];

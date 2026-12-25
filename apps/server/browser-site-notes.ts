@@ -3,7 +3,6 @@ import { getDomain } from "tldts";
 
 import { baseBotId } from "./audience.ts";
 
-const LANDING_TOOLS: ReadonlySet<string> = new Set(["agent_browser_open", "agent_browser_navigate"]);
 const MAX_LINES = 3;
 
 export interface SiteNotesSource {
@@ -15,7 +14,7 @@ export interface SiteNotesSource {
 
 /** The site a landing call goes to, as its registrable domain ("docs.github.com" is github.com); null for anything else. */
 export function landingSite(toolName: unknown, args: unknown): string | null {
-  if (typeof toolName !== "string" || !LANDING_TOOLS.has(toolName) || !args || typeof args !== "object") return null;
+  if (toolName !== "agent_browser_open" || !args || typeof args !== "object") return null;
   const raw = (args as { url?: unknown }).url;
   if (typeof raw !== "string") return null;
   try {

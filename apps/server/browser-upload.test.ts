@@ -92,9 +92,9 @@ describe("the name a page sees", () => {
   });
 });
 
-describe("the files a boxed browser is given", () => {
-  it("copies every file into the one folder the box shows Chrome, under the person's name or its own", async () => {
-    const root = realpathSync.native(mkdtempSync(join(tmpdir(), "dusk-boxed-upload-")));
+describe("the files a browser elsewhere is given", () => {
+  it("copies every file into one folder, under the person's name or its own", async () => {
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), "dusk-staged-upload-")));
     const source = join(root, "work", "report.txt"), stored = join(root, "attachments", "a1b2.pdf");
     mkdirSync(dirname(source), { recursive: true });
     mkdirSync(dirname(stored), { recursive: true });
@@ -105,7 +105,6 @@ describe("the files a boxed browser is given", () => {
     expect(linked.every((path) => path.startsWith(folder + sep))).toBe(true);
     expect(linked.map((path) => basename(path))).toEqual(["report.txt", "Invoice.pdf"]);
     expect(readFileSync(linked[0]!, "utf8")).toBe("report");
-    // Unboxed, a file already under its own name is given as it is.
     expect(await namedUploadPaths([{ file: source, name: null }], folder)).toEqual([source]);
     rmSync(root, { recursive: true, force: true });
   });

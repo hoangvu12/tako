@@ -31,8 +31,6 @@ export async function openDirectScreen(url: string, options: {
   connectMs?: number;
   /** STUN for both sides (tests pass none). */
   iceServers?: readonly string[];
-  /** the data channel's label: the desktop's "screen", or "socket" for a WebSocket carried on the peer */
-  label?: string;
 }): Promise<DirectScreen> {
   const now = options.now ?? Date.now;
   const Peer = options.RTCPeerConnection ?? (typeof RTCPeerConnection === "function" ? RTCPeerConnection : undefined);
@@ -51,7 +49,7 @@ export async function openDirectScreen(url: string, options: {
   const abort = () => pc.close();
   options.signal.addEventListener("abort", abort, { once: true });
   try {
-    const channel = pc.createDataChannel(options.label ?? SCREEN_CHANNEL, { ordered: true });
+    const channel = pc.createDataChannel(SCREEN_CHANNEL, { ordered: true });
     channel.binaryType = "arraybuffer";
     await pc.setLocalDescription(await pc.createOffer());
     await gathered(pc, SCREEN_DIRECT_GATHER_MS);

@@ -17,7 +17,6 @@ const MAX_LINES = {
   "apps/server/drivers/acp/core.ts": 1914,
   "apps/web/src/components/Composer.tsx": 1151,
   "apps/server/browser-live.ts": 1100,
-  "apps/server/browser/viewers/core.ts": 1030,
   "apps/server/store.ts": 1935,
   "apps/web/src/components/Sidebar.tsx": 1089,
 };

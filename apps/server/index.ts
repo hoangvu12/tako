@@ -505,7 +505,6 @@ import { createUndoRoutes } from "./routes/undo.ts";
 import { createDesktopViewer, desktopViewerUrl } from "./routes/desktop-viewer.ts";
 import { createUpgrades } from "./routes/upgrades.ts";
 import { createScreenDirect, directPortRange } from "./screen-direct.ts";
-import { createDirectSockets } from "./routes/direct-sockets.ts";
 import { createBrowserViewerRoutes } from "./routes/browser-viewers.ts";
 import { localDesktopTarget, localVmViewerStatus } from "./desktop-viewer-targets.ts";
 import { viewerTargetId } from "../../packages/shared/desktop-viewer.ts";
@@ -523,7 +522,7 @@ import { createMcpConfig } from "./host/mcp-config.ts";
 import { createMcpServerRoutes } from "./routes/mcp-servers.ts";
 import { createSetupImportRoutes } from "./routes/setup-import.ts";
 import { createComputerRoutes } from "./routes/computers.ts";
-import { browserNeedsAutoInstall, createStatusRoutes, startBrowserEngineInstall } from "./routes/status.ts"; import { createBrowserChat } from "./host/browser-chat.ts"; import { createBrowserPartHost } from "./host/browser-part.ts"; import { sealedFixture, throwawayWorkspace } from "./env-path.ts"; import { browserEngineKind } from "./browser/config.ts"; import { createCompanionEndpointsBridge, type CompanionEndpointsRequest } from "./companion-endpoints.ts"; import { createAppSignIns } from "./app-sign-ins.ts";
+import { browserNeedsAutoInstall, createStatusRoutes, startBrowserEngineInstall } from "./routes/status.ts"; import { createBrowserChat } from "./host/browser-chat.ts"; import { createBrowserPartHost } from "./host/browser-part.ts"; import { sealedFixture, throwawayWorkspace } from "./env-path.ts"; import { createCompanionEndpointsBridge, type CompanionEndpointsRequest } from "./companion-endpoints.ts"; import { createAppSignIns } from "./app-sign-ins.ts";
 import { findAntigravityLeftovers, removeAntigravityLeftovers } from "./drivers/antigravity-temp.ts";
 import { createLiveRoutes } from "./routes/live.ts";
 import { createNotificationRoutes } from "./routes/notifications.ts";
@@ -1843,9 +1842,9 @@ async function computerOfBrowser(turn: TurnOwner & { botId: string }): Promise<R
 }
 
 const {
-  browserRuntime, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions,
+  browserRuntime, browserToolCall, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions,
   currentBrowserSession, forgetTemporaryBrowser, browserIntegration,
-  browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, browserSystemPrompt, closeBrowser, browserEngineSwitched, eraseDeletedBrowser, engineSummary, signedInSitesTarget, uploadPaths, flushBrowsers,
+  browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, browserSystemPrompt, closeBrowser, eraseDeletedBrowser, engineSummary, signedInSitesTarget, uploadPaths, flushBrowsers,
 } = createBrowserHost({ cfg, rememberSecret: (value, kind) => heldSecrets.remember(value, kind), store: () => store, webAddresses: () => deviceLink.webAddresses(), boxChrome: botBoxChrome, onVirtualComputer, turnResources, activeInternalGenerationByThread, mintInternalCapability: capability => mintInternalCapability({ ...capability,
   ...(teamComputerTurns.get(capability.threadId) ? { teamComputerId: teamComputerTurns.get(capability.threadId)!.computerId } : {}),
   ...(turnVpsTargets.get(capability.threadId)?.screenLease ? { screenGeneration: turnVpsTargets.get(capability.threadId)!.screenLease!.target.generation } : {}),
@@ -1910,13 +1909,13 @@ async function browserEngineInstalled(botId: string): Promise<void> {
 }
 
 function autoInstallBrowserEngine(): void {
-  if (!browserNeedsAutoInstall({ enabled: builtInBrowserEnabled(cfg), engine: browserEngineKind(cfg), status: browserEngineStatus(),
+  if (!browserNeedsAutoInstall({ enabled: builtInBrowserEnabled(cfg), status: browserEngineStatus(),
     installing: Boolean(browserEngineInstall), failed: Date.now() - browserInstallFailedAt < BROWSER_INSTALL_RETRY_MS, sealedTest: sealedFixture() || throwawayWorkspace(DATA_DIR),
     optedOut: process.env.DUSK_BROWSER_AUTO_INSTALL === "0" })) return;
   console.log("browser engine: not installed here; installing it for the bots' built-in browser");
   startBrowserEngineInstall(browserInstallDeps);
 }
-export function browserEngineSummary(): { kind: "engine" | "unavailable"; reason?: string; installable?: boolean; version?: string; chrome?: string; noBrowser?: boolean; installing?: boolean; installError?: string; serverSites?: boolean; engine: "agent-browser" | "chrome" } {
+export function browserEngineSummary(): { kind: "engine" | "unavailable"; reason?: string; installable?: boolean; version?: string; chrome?: string; noBrowser?: boolean; installing?: boolean; installError?: string; serverSites?: boolean } {
   const status = browserEngineStatus();
   const progress = { ...(browserEngineInstall || browserPart.downloading() ? { installing: true } : {}), ...(browserEngineInstallError ? { installError: browserEngineInstallError } : {}) };
   return engineSummary(status.kind === "ready"
@@ -3466,7 +3465,6 @@ const sseClients = new Set<SseClient>();
 let audienceChangedAt = 0;
 function audienceChanged(): void {
   audienceChangedAt = lastSeq;
-  browserLive.recheck();
   for (const client of sseClients) {
     if (client.viewer.kind === "member") client.close();
   }
@@ -6610,7 +6608,7 @@ function startScreenPoller(
 const browserPreviewCapture = (threadId: string, { spec, session }: NonNullable<Awaited<ReturnType<typeof browserIntegration>>>): ScreenCapture => async () => {
   const owner = turnResourceOwners.get(threadId);
   if (!owner || !claimTurnResource(owner, `browser:${session}`)) throw new Error("another thread is using this browser");
-  return browserRuntime.previewFrame(session, () => relayFrame(spec, session), spec);
+  return browserRuntime.previewFrame(session, () => relayFrame(spec, session));
 };
 
 const browserChat = createBrowserChat({
@@ -6628,7 +6626,7 @@ const browserChat = createBrowserChat({
 });
 
 const browserCall = createBrowserCall<InternalCapability>({
-  cfg, store, browserRuntime, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
+  cfg, store, browserToolCall, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
   withSecrets: (turn, frame) => vaultPlaceholders.swappedOrRefused(turn, frame, TOOL_ARGUMENTS),
   requireActive: requireActiveCapability,
   onVirtualComputer, wakeOrSayWhyNot: (turn, signal) => virtualComputers.wakeOrSayWhyNot(turn, signal),
@@ -9357,7 +9355,7 @@ async function botBrowserTarget(bot: BotRecord): Promise<{ session: string; spec
 
 const desktopLogin = createDesktopLogin<InternalCapability>({ mounted: (threadId) => turnVpsTargets.get(threadId), gate: (capability) => computerCallGate(capability, undefined, true), boxChrome: botBoxChrome,
   personHolds: (botId, computerId) => botComputerControlSnapshot(botId, computerId).held, active: internalCapabilityIsActive, touched: noteVpsTurnActivity,
-  holdInBrowserTools: async (turn, held) => browserRuntime.leftOnBoxPage(currentBrowserSession(turn.botId, store.bot(turn.botId)?.browserProfile), held) });
+  holdInBrowserTools: async (turn, held) => browserRuntime.leftOnPage(currentBrowserSession(turn.botId, store.bot(turn.botId)?.browserProfile), held) });
 const { fillLoginForTurn } = createFillLoginTurn({
   place: signInPlace, current: (bot, threadId) => botForThread(bot.id, threadId) ?? bot, builtInBrowserOn: () => builtInBrowserEnabled(cfg),
   browserSelectable, moveToBrowser: (turn) => selectTurnPlace(turn, "browser"),
@@ -9970,7 +9968,6 @@ const tokenApps = createTokenApps({ dataDir: DATA_DIR, origin: () => `http://127
 } }); addHeldSecretScrubber((text) => tokenApps.scrub(text)); tokenApps.repointServers(); tokenApps.startAutoRefresh(); ROUTES.push(tokenApps.routes); ROUTES.push(appAccounts.routes, appActions.routes);
 const configRoutes = createConfigRoutes({
   sealer, computerName: () => deviceLink.name, store, cfg, registry, browserCleanup, browserLive, browserRuntime,
-  browserEngineSwitched,
   providerConfigs: () => instanceConfigs(cfg), localVmIdleMs, localVmIdles, localVmActiveThreads, localVmLifecycleBusy,
   localVmImageBusy: { get: () => localVmImageBusy },
   localVmModeChangeBusy: { set: (busy) => { localVmModeChangeBusy = busy; } },
@@ -10106,10 +10103,7 @@ ROUTES.push(createStatusRoutes({
 }));
 
 ROUTES.push(desktopViewer.route);
-// the bot browser's stream on the same direct peer as the desktop (apps/server/routes/direct-sockets.ts)
-ROUTES.push(createDirectSockets({ direct: screenDirect, self: () => ({ port: PORT }) }));
-ROUTES.push(createBrowserViewerRoutes({ authorize: async () => null, relayed: (reason) => screenDirect.relayCounted(reason),
-  upgrades, viewers: browserLive, dataDir: DATA_DIR, person: (auth) => (auth.kind === "session" ? actorKey(auth) : "local-owner"),
+ROUTES.push(createBrowserViewerRoutes({ authorize: async () => null, viewers: browserLive, person: (auth) => (auth.kind === "session" ? actorKey(auth) : "local-owner"),
   browser: async (botId) => {
     const bot = store.bot(botId);
     if (!bot) return { status: 404, error: "no such bot" };
@@ -12174,7 +12168,7 @@ const gracefulShutdown = createGracefulShutdown({
     async () => {
       const temporaries = [...temporaryBrowserSessions.keys()].map((botId) => forgetTemporaryBrowser(botId));
       // Chrome's own quit, which writes its cookies, starts at once: the shutdown deadline cuts whatever runs after it.
-      await Promise.all([...temporaries, browserSweep.closeAll(), flushBrowsers(false, true)]);
+      await Promise.all([...temporaries, browserSweep.closeAll(), flushBrowsers(false)]);
       await browserRuntime.closeAll();
     },
     () => liveCalls.shutdown(),
