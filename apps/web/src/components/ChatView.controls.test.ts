@@ -210,7 +210,7 @@ describe("thread control placement", () => {
     const render = () => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
     expect(render()).toContain("Try again</button>");
     messages.push({ id: "next", role: "user", kind: "text", at: T0 + 4, text: "A different request" });
-    expect(render()).not.toContain("try again</button>");
+    expect(render()).not.toContain("Try again</button>");
   });
   it("keeps Retry on a failed turn after hanging up, when the call's record is the last row", () => {
     const T0 = Date.now();
