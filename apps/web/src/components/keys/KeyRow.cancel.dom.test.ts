@@ -16,33 +16,40 @@ const sealKey = createCardSealer().publicKey();
 const NEW_KEY = "sk-ant-api03-ZZtestSECRET0123456789";
 const config = { anthropic: { configured: true, last4: "9z9z" } };
 
-let host: HTMLElement, root: Root, saves: number;
+let host: HTMLElement, root: Root, checks: number, saves: number;
 let verdict: Promise<Response>;
 
-const settle = () => act(async () => { for (let i = 0; i < 20; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
-const click = async (find: () => Element | null | undefined) => { await act(async () => { (find() as HTMLElement).click(); }); await settle(); };
+const until = (expectation: () => void) => vi.waitFor(async () => { await act(async () => {}); expectation(); });
+const click = (find: () => Element | null | undefined) => act(async () => { (find() as HTMLElement).click(); });
+const field = () => document.querySelector<HTMLInputElement>("input")!;
+const type = (value: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), value);
+  field().dispatchEvent(new Event("input", { bubbles: true }));
+});
+const refusal = () => Promise.resolve(Response.json({ ok: false, reason: "rejected", result: "wrong_key" }));
+const showsRefusal = () => expect(document.querySelector("[role=alert]")).not.toBeNull();
 const cancel = () => [...document.querySelectorAll("button")].find((one) => one.textContent?.trim() === "Cancel");
 
-async function pasteReplacement(compact: boolean) {
+async function renderRow(compact: boolean) {
   const value = { state: { ...initialState, config, instances: [] }, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} } as unknown as ReturnType<typeof useStore>;
   await act(async () => root.render(createElement(BotEditorStore, { value: value as never, children: createElement(KeyRow, { id: "anthropic", compact }) })));
+}
+
+async function submitReplacement() {
   await click(() => document.querySelector("[data-key-replace]"));
-  const input = document.querySelector<HTMLInputElement>("input")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, NEW_KEY);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
-  await settle();
+  await until(() => expect(field()).not.toBeNull());
+  await type(NEW_KEY);
+  await act(async () => { field().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
 }
 
 beforeEach(() => {
   setLocale("en");
+  checks = 0;
   saves = 0;
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input) => {
     const path = String(input);
     if (path.endsWith("/api/seal-key")) return Response.json({ sealKey });
-    if (path.endsWith("/api/keys/test")) return verdict;
+    if (path.endsWith("/api/keys/test")) { checks += 1; return verdict; }
     if (path.endsWith("/api/config")) saves += 1;
     return Response.json(config);
   }));
@@ -57,21 +64,28 @@ afterEach(async () => {
 
 describe.each([["dialog", true], ["inline row", false]])("cancelling a replacement key in the %s", (_name, compact) => {
   it("leaves the saved key without the refused key's verdict", async () => {
-    verdict = Promise.resolve(Response.json({ ok: false, reason: "rejected", result: "wrong_key" }));
-    await pasteReplacement(compact);
-    expect(document.querySelector("[role=alert]")).not.toBeNull();
+    verdict = refusal();
+    await renderRow(compact);
+    await submitReplacement();
+    await until(showsRefusal);
     await click(cancel);
+    await until(() => expect(field()).toBeNull());
     expect(host.textContent).not.toContain("Didn't work");
   });
 
-  it("does not save a key that was still being checked", async () => {
+  it.each([["", false], [" and the field was cleared", true]])("does not save a key that was still being checked%s", async (_when, clearFirst) => {
     let pass!: (answer: Response) => void;
     verdict = new Promise((resolve) => { pass = resolve; });
-    await pasteReplacement(compact);
+    await renderRow(compact);
+    await submitReplacement();
+    await until(() => expect(checks).toBe(1));
+    if (clearFirst) await type("");
     await click(cancel);
     pass(Response.json({ ok: true, check: "models", result: "works" }));
-    await settle();
+    await until(() => expect(field()).toBeNull());
+    verdict = refusal();
+    await submitReplacement();
+    await until(showsRefusal);
     expect(saves).toBe(0);
-    expect(document.querySelector<HTMLButtonElement>("[data-key-replace]")!.disabled).toBe(false);
   });
 });

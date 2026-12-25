@@ -387,14 +387,18 @@ export function KeyRow({
     focusAfter.current = "input";
   };
 
+  const changeDraft = (value: string) => {
+    if (draft) finish(++generation.current);
+    setDraft(value);
+    setNotice(null);
+    setProblem(null);
+    setCheck(null);
+    setUnsure(null);
+  };
+
   const dropDraft = () => {
-    if (draft) {
-      finish(++generation.current);
-      setCheck(null);
-      setUnsure(null);
-    }
+    if (draft) changeDraft("");
     setReplacing(false);
-    setDraft("");
     setNotice(null);
     setProblem(null);
   };
@@ -410,16 +414,12 @@ export function KeyRow({
       <KeyInput
         ref={inputRef}
         value={draft}
-        onChange={(event) => { setDraft(event.target.value); setNotice(null); setProblem(null); setCheck(null); setUnsure(null); }}
+        onChange={(event) => changeDraft(event.target.value)}
         onPaste={(event) => {
           const pasted = cleanKey(event.clipboardData.getData("text"));
           if (!pasted) return;
           event.preventDefault();
-          setDraft(pasted);
-          setNotice(null);
-          setProblem(null);
-          setCheck(null);
-          setUnsure(null);
+          changeDraft(pasted);
           if (looksLikeKey(pasted) && !looksLikeOtherKey(row, pasted)) void save(pasted);
         }}
         onKeyDown={(event) => {
