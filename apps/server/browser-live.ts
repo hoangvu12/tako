@@ -139,7 +139,7 @@ export function normalizeBrowserLiveMessage(value: unknown): ObjectValue | null 
   if (message.type === "error") return { type: "error", retryable: true, message: "The browser stream was interrupted." };
   if (message.type === "url") return { type: "url", url: displayUrl(message.url) };
   if (message.type === "tabs" && Array.isArray(message.tabs)) {
-    return { type: "tabs", tabs: message.tabs.filter((tab, at) => at < 100 || object(tab)?.active === true).flatMap((value) => {
+    return { type: "tabs", tabs: [...message.tabs.slice(0, 100), ...message.tabs.slice(100).filter((tab) => object(tab)?.active === true).slice(0, 1)].flatMap((value) => {
       const tab = object(value);
       if (!tab || typeof tab.tabId !== "string" || !/^t[1-9]\d{0,8}$/.test(tab.tabId)) return [];
       const threadId = threadOfTabLabel(tab.label);

@@ -118,6 +118,7 @@ describe("browser viewer protocol boundary", () => {
     expect(shown[0]!.title).toBe("Long ".repeat(200).slice(0, 512));
     const lastOpen = tabs.map((tab, at) => ({ ...tab, active: at === 119 }));
     expect((normalizeBrowserLiveMessage({ type: "tabs", tabs: lastOpen })!.tabs as object[]).at(-1)).toMatchObject({ tabId: "t120", active: true });
+    expect(normalizeBrowserLiveMessage({ type: "tabs", tabs: tabs.map((tab) => ({ ...tab, active: true })) })!.tabs).toHaveLength(101);
   });
   it("projects frames and tab/status fields, never engine extras or raw error messages", () => {
     expect(normalizeBrowserLiveMessage({ ...frame, password: "secret" })).toEqual({ type: "frame", seq: 1, data: "/9j/AAAA", format: "jpeg", metadata: { ...frame.metadata, scrollOffsetX: 0, scrollOffsetY: 0 } });
