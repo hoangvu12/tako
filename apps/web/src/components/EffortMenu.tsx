@@ -54,24 +54,22 @@ export function EffortMenu({ levels, current, onPick, onReset }: EffortMenuProps
     if (level) onPick(level);
     else onReset();
   };
-  const show = () => {
-    if (system && trigger.current) {
-      void triggerSystemControl(trigger.current).then((triggered) => {
-        if (!triggered) {
-          setActive(Math.max(0, choices.indexOf(current)));
-          setOpen(true);
-        }
-      });
-      return;
-    }
+  const openList = () => {
     setActive(Math.max(0, choices.indexOf(current)));
     setOpen(true);
+  };
+  const show = () => {
+    if (system && trigger.current) {
+      void triggerSystemControl(trigger.current).then((triggered) => { if (!triggered) openList(); });
+      return;
+    }
+    openList();
   };
 
   useEffect(() => {
     if (!open) return;
     list.current?.focus({ preventScroll: true });
-    list.current?.scrollIntoView?.({ block: "nearest" });
+    list.current?.scrollIntoView({ block: "nearest" });
     const away = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) close(false);
     };

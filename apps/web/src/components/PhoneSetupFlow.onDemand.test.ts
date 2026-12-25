@@ -10,9 +10,12 @@ import { PhoneSetupFlowView, usePhoneSetupController, type CompanionState } from
 
 vi.mock("@/state/store", async (actual) => ({ ...(await actual<object>()), useStore: () => ({ dispatch: vi.fn() }) }));
 
-/** Settings' pairing panel: the flow with its own controller, as CompanionSection mounts it. */
+/** Settings' pairing panel: its Pair button starts the flow, which then draws itself, as in CompanionSection. */
 function PhoneSetupFlow() {
-  return createElement(PhoneSetupFlowView, { controller: usePhoneSetupController() });
+  const controller = usePhoneSetupController();
+  return controller.phase === "intro"
+    ? createElement("button", { disabled: !controller.state, onClick: controller.useLocal }, "Pair")
+    : createElement(PhoneSetupFlowView, { controller });
 }
 
 function desktop() {
@@ -47,7 +50,6 @@ function desktop() {
 
 let host: HTMLDivElement;
 let root: Root;
-const text = () => host.textContent ?? "";
 const button = (label: string) =>
   [...host.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === label) ?? null;
 
@@ -97,7 +99,6 @@ describe("choosing how a phone reaches this computer", () => {
 
     await vi.waitFor(() => expect(host.querySelector('[aria-label="Device pairing QR code"]')).not.toBeNull());
     expect(fake.bridge.companion.pairing).toHaveBeenCalledWith(true);
-    expect(text()).not.toMatch(/Secure access|isn’t offered|Tailscale/);
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 });

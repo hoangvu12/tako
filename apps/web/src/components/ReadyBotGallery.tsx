@@ -27,7 +27,6 @@ export function ReadyBotGallery({ search, onAdded }: {
   const [failure, setFailure] = useState<{ id: string; reason: string } | null>(null);
   useEffect(() => prefetchBotDefaults(), []);
   const fail = (id: string, reason: string) => { setFailure({ id, reason }); dispatch({ type: "error", message: reason }); };
-  // one click makes the bot, as Grok's create does; it is tuned afterwards in its settings
   const add = async (id: string) => {
     const ready = readyBot(id);
     if (!ready || making || state.botCreationPending) return;

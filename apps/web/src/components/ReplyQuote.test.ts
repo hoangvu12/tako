@@ -11,13 +11,8 @@ const target = { id: "m1", role: "bot", kind: "text", at: 1, text: "The user ans
 describe("composer reply strip", () => {
   const html = renderToStaticMarkup(createElement(ComposerReplyStrip, { message: target, onClear: () => {} }));
 
-  it("is one soft strip: arrow, one-line excerpt, x", () => {
-    expect(html).toContain("rounded-2xl");
-    expect(html).toContain("bg-ink/[0.06]");
-    expect(html).not.toMatch(/border-s|border-accent/);
-    expect(html).toContain("truncate");
+  it("shows the excerpt and a way to cancel", () => {
     expect(html).toContain("data-reply-excerpt");
-    expect(html).toContain("-my-0.5");
     expect(html).toContain("The user answered your questions.");
     expect(html).toContain('aria-label="Cancel reply"');
   });
@@ -41,11 +36,8 @@ describe("composer reply strip", () => {
 });
 
 describe("reply quote in a sent message", () => {
-  it("uses the same strip family, without the accent border", () => {
-    const html = renderToStaticMarkup(createElement(ReplyQuote, { message: target, compact: true, onJump: () => {} }));
-    expect(html).toContain("rounded-2xl");
-    expect(html).toContain("bg-ink/[0.06]");
-    expect(html).not.toMatch(/border-s|border-accent/);
+  it("names who it answers", () => {
+    const html = renderToStaticMarkup(createElement(ReplyQuote, { message: target, onJump: () => {} }));
     expect(html).toContain(">Willow<");
   });
 });

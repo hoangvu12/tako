@@ -64,11 +64,8 @@ describe("CallSheet", () => {
     expect(asked).toBeGreaterThanOrEqual(0);
     expect(did).toBeGreaterThan(asked);
     expect(answered).toBeGreaterThan(did);
-    // the answer is drawn as markdown, as in the chat
     expect(sheet()!.querySelector("strong")?.textContent).toBe("MOCA-295");
-    // a step's name, never its arguments
     expect(text).not.toContain("kiwi-fetch");
-    // what was typed is not the call's
     expect(text).not.toContain("typed before the call");
     expect(text).not.toContain("typed answer.");
     expect(text).toContain("Nothing else said on the call is kept.");

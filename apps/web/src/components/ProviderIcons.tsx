@@ -3,12 +3,11 @@ import { cn } from "@/lib/cn";
 import { Server } from "../icons";
 import { HermesMark } from "./HermesMark";
 import { CursorMark } from "./CursorMark";
-import { GrokBotMark } from "./GrokBotMark";
 import type { InstanceInfo } from "@/state/store";
 import type { ProviderIconPreset } from "../../../../packages/shared/provider-icon";
 import { FADED_PROVIDER_MARK, providerMarkTone } from "./provider-mark-fade";
 
-export { HermesMark, CursorMark, GrokBotMark };
+export { HermesMark, CursorMark };
 
 export interface IconProps {
   size?: number;
@@ -248,10 +247,6 @@ export function ProviderMark({ driverKind, size, className }: IconProps & { driv
   }
 }
 
-/** Built-in provider identities for an instance override. Existing driver
- * marks remain the source of truth whenever no override is configured.
- * Paths for Azure, AWS, DeepSeek, Meta and Mistral are from Simple Icons
- * (CC0 1.0). Gemini, OpenRouter and Cohere are from Lobe Icons (MIT). */
 export function PresetProviderMark({ preset, size = 16, className }: IconProps & { preset: ProviderIconPreset }) {
   switch (preset) {
     case "openai": return <CodexMark size={size} className={className} />;

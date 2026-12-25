@@ -4,7 +4,6 @@ import { openSettings } from "@/lib/open-settings";
 import type { LocaleKey } from "@/locales";
 import { useStore } from "@/state/store";
 
-/** A button on a voice line that opens Settings at Voice, where a speech service is picked or its key fixed. */
 export function OpenVoiceSettings({ labelKey, className }: { labelKey: LocaleKey; className?: string }) {
   const { dispatch } = useStore();
   return (
@@ -15,7 +14,6 @@ export function OpenVoiceSettings({ labelKey, className }: { labelKey: LocaleKey
   );
 }
 
-/** A voice line followed by the button that opens Settings at Voice. */
 export function withVoiceSettings(text: string, labelKey: LocaleKey): ReactNode {
   return createElement(Fragment, null, text, " ", createElement(OpenVoiceSettings, { labelKey }));
 }

@@ -5,7 +5,6 @@ import { PHONE_CHAT_MOTION } from "@/lib/phone-chat-motion";
 import { phoneApp } from "@/lib/store-app";
 import { Icon } from "./Icon";
 
-/** True while `shown` has just gone false and the button is still on its way out: on the phone it leaves as it came. */
 function useLeaving(shown: boolean): boolean {
   const [leaving, setLeaving] = useState(false);
   const [was, setWas] = useState(shown);

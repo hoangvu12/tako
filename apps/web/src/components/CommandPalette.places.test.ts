@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { typeInto } from "@/testing/type-into";
 import type { Bot } from "@/state/store";
 import { loadLocale } from "@/lib/i18n";
 import "@/testing/quiet-canceled-animations";
@@ -46,11 +47,7 @@ function search(value: string): HTMLButtonElement[] {
   flushSync(() => root.render(createElement(CommandPalette)));
   flushSync(() => openCommandPalette());
   const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-  flushSync(() => {
-    setter.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  typeInto(input, value);
   return [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')];
 }
 
@@ -70,15 +67,15 @@ describe("Command palette and the words people bring from Grok Bot", () => {
     expect(fixture.openPage).toHaveBeenCalledWith(fixture.dispatch, "ada", page);
   });
 
-  it("switch place, also found as workspace, opens the desktop app's own list of places", () => {
+  it("switch place, also found as server, opens the desktop app's own list of places", () => {
     const menu = vi.fn(async () => {});
     vi.stubGlobal("takoDesktop", { workspaces: { menu } });
-    flushSync(() => named(search("workspace"), "Switch place")!.click());
+    flushSync(() => named(search("server"), "Switch place")!.click());
     expect(menu).toHaveBeenCalledTimes(1);
   });
 
   it("a browser has no places to switch", () => {
-    expect(named(search("workspace"), "Switch place")).toBeUndefined();
+    expect(named(search("switch place"), "Switch place")).toBeUndefined();
   });
 
   it("offers no bot page when no bot is open", () => {

@@ -36,23 +36,6 @@ const bot: Bot = {
   tasks: [{ threadId: "tako-thread", title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" }],
 };
 
-function mount(showToolCalls: boolean) {
-  const state: AppState = {
-    ...initialState,
-    connected: true,
-    selectedId: "milo",
-    bots: [bot],
-    instances: [{ instanceId: "test", driverKind: "claude", displayName: "Claude", snapshot: { state: "available" } } as InstanceInfo],
-    config: { features: { showToolCalls, advancedMode: showToolCalls } } as unknown as AppState["config"],
-  };
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  const value = { state, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot }) })));
-  return { container, unmount: () => { root.unmount(); container.remove(); } };
-}
-
 const transcript = (container: HTMLElement) => container.querySelector<HTMLElement>("[role=log]")!;
 const rows = (container: HTMLElement) => [...transcript(container).querySelectorAll<HTMLElement>("[data-mid]")].map((row) => row.dataset.mid);
 
@@ -60,8 +43,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("a finished turn in a conversation", () => {
   it("keeps the bot's progress lines above its answer, with no chip when steps are hidden", () => {
-    vi.stubGlobal("fetch", () => new Promise(() => {}));
-    const { container, unmount } = mount(false);
+    const { container, unmount } = mountView(bot, { showToolCalls: false, advancedMode: false });
     try {
       expect(rows(container)).toEqual(["ask", "ack", "helper", "answer"]);
       const text = transcript(container).textContent ?? "";
@@ -74,8 +56,7 @@ describe("a finished turn in a conversation", () => {
   });
 
   it("folds its steps and the lines between them into one Worked-for line in advanced mode, in order", () => {
-    vi.stubGlobal("fetch", () => new Promise(() => {}));
-    const { container, unmount } = mount(true);
+    const { container, unmount } = mountView(bot, { showToolCalls: true, advancedMode: true });
     try {
       expect(rows(container)).toEqual(["ask", "ack", "answer"]);
       const heads = [...transcript(container).querySelectorAll<HTMLButtonElement>("[data-advanced-turn] .adv-turn-head")];

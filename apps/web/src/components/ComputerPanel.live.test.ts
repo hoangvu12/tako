@@ -3,19 +3,13 @@ import { createElement, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import type { AppState, Bot, InstanceInfo } from "@/state/store";
+import { DESKTOP, engine, makeBot } from "@/testing/computer-panel";
+import type { AppState, Bot } from "@/state/store";
 
 const captured = vi.hoisted(() => ({ posts: 0 }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
-  useDesktopCapabilities: () => ({
-    ready: true,
-    capabilities: {
-      host: { platform: "darwin", label: "Host", session: "unknown", packaged: true, homeDir: "/Users/me" },
-      windowChrome: "native",
-      dictation: { available: false, engine: "none", onDevice: false },
-    },
-  }),
+  useDesktopCapabilities: () => DESKTOP,
 }));
 vi.mock("./LiveDesktop", () => ({ LiveDesktop: ({ onUnreachable }: { onUnreachable: () => void }) => { useEffect(onUnreachable, []); return null; } }));
 vi.mock("@/state/store", async (importOriginal) => ({
@@ -35,18 +29,7 @@ const { ComputerPanel } = await import("./ComputerPanel");
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { publishLiveFrame } = await import("@/lib/live-events");
 
-const bot = {
-  id: "bot", threadId: "thread", name: "Fixture", title: "", description: "", color: "green",
-  notifications: true, unread: false, busy: true, computer: "0a1b2c3d4e5f", messages: [],
-  modelSelection: { instanceId: "claude", model: "m" },
-  tasks: [{ threadId: "thread", title: "Thread", createdAt: 1, approvalMode: "ask" }],
-} as unknown as Bot;
-const engine = {
-  instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", access: "subscription",
-  snapshot: { state: "available", version: "1", authenticated: true },
-  models: { default: "m", options: [{ id: "m", label: "M" }] },
-  capabilities: { computerMcp: true, browserMcp: true },
-} as InstanceInfo;
+const bot = makeBot({ id: "bot", busy: true, computer: "0a1b2c3d4e5f" });
 
 let root: Root;
 let value: Parameters<typeof BotEditorStore>[0]["value"];

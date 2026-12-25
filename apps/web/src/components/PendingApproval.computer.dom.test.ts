@@ -30,7 +30,7 @@ const show = (element: ReturnType<typeof createElement>) => act(async () => root
 })));
 const pending = () => pendingApprovals([question()])[0]!;
 const showQuestion = () => show(createElement(PendingApprovalPanel, {
-  pending: pending(), botName: "Nova", actions: createElement(PendingApprovalActions, { part: "primary", pending: pending(), threadId: "t1", onCancelTurn: () => {} }),
+  pending: pending(), botName: "Nova", actions: createElement(PendingApprovalActions, { part: "primary", pending: pending(), threadId: "t1" }),
 }));
 const buttons = () => [...document.querySelectorAll("button")];
 

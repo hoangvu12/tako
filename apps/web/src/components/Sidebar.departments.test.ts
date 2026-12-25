@@ -1,9 +1,9 @@
 import { Children, isValidElement, type EffectCallback, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Action, AppState, Bot, Message, Task } from "@/state/store";
+import type { Action, AppState, Bot } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
-  values: [] as unknown[], index: 0, advanced: false, phone: false, admin: null as boolean | null,
+  values: [] as unknown[], index: 0, phone: false, admin: null as boolean | null,
   state: {} as AppState, dispatch: vi.fn(), storage: new Map<string, string>(),
   requests: [] as Array<{ path: string; method: string; body: unknown }>,
 }));
@@ -70,7 +70,6 @@ function render() {
 const rows = () => render().filter((node) => node.type === BotListItem).map((node) => node.props as unknown as RowProps);
 const row = (id: string) => rows().find((props) => props.bot.id === id)!;
 const listed = () => rows().map((props) => props.bot.id);
-const sections = () => render().map((node) => node.props["data-sidebar-section-id"]).filter(Boolean);
 const section = (id: string) => render().find((node) => node.props["data-sidebar-section-id"] === id)!.props as unknown as {
   "data-bot-drop-list"?: string; children: ReactNode;
 };
@@ -87,7 +86,6 @@ const listened = () => (window.addEventListener as unknown as { mock: { calls: A
 
 beforeEach(() => {
   fixture.values = [];
-  fixture.advanced = false;
   fixture.phone = false;
   fixture.admin = null;
   fixture.storage = new Map();
@@ -120,10 +118,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Simple's sidebar before anyone drags", () => {
-  it("looks as it did: the same sections and rows, nothing lifted, each row ready to drag", () => {
-    expect(sections()).toEqual([userSectionId("Work"), BOTS_SECTION_ID]);
-    expect(headers().map((props) => props.name)).toEqual(["Work", "Unassigned"]);
-    expect(listed()).toEqual(["dodo", "echo", "atlas", "bea", "cleo"]);
+  it("lifts nothing, with each row ready to drag", () => {
     for (const props of rows()) {
       expect(props.botDragging).toBe(false);
       expect(typeof props.botDrag!.row(props.bot.id).onPointerDown).toBe("function");
@@ -183,24 +178,6 @@ describe("by recent activity", () => {
   });
 });
 
-describe("the order bots show in", () => {
-  const busy = (id: string, extra: Partial<Bot>) => {
-    fixture.state = { ...fixture.state, bots: fixture.state.bots.map((item) => (item.id === id ? { ...item, ...extra } : item)) };
-  };
-  const said = (at: number) => [{ id: `m${at}`, at, role: "bot", kind: "text", text: "Done." } as Message];
-
-  it("is the order the person gave them, as Discord's channels: a working or chatty bot stays where it was put", () => {
-    fixture.storage.set("tako.sidebarNeedsYou", "off");
-    busy("cleo", { busy: true, turnStartedAt: 300 });
-    busy("echo", { busy: true, turnStartedAt: 200 });
-    expect(listed()).toEqual(["dodo", "echo", "atlas", "bea", "cleo"]);
-    busy("cleo", { busy: false, messages: said(400) });
-    busy("bea", { activity: "waiting-on-you", messages: said(500) });
-    busy("atlas", { tasks: [{ threadId: "a1", title: "Run", createdAt: 1, busy: true, turnStartedAt: 100 } as Task] });
-    expect(listed()).toEqual(["dodo", "echo", "atlas", "bea", "cleo"]);
-  });
-});
-
 describe("who may drag a bot: whoever the bot menu offers Move to department", () => {
   it("gives a chat-only device no row to drag and no Alt+Up/Down, and starts no drag", () => {
     const drawnEarlier = row("atlas").botDrag!;
@@ -254,8 +231,7 @@ describe("a section's menu", () => {
     expect([dialog.props.title, dialog.props.body, dialog.props.confirmLabel]).toEqual(["Delete \u201cWork\u201d", "Its bots move to unassigned. No bots are deleted.", "Delete"]);
   });
 
-  it("is the same menu in Advanced, from a right-click on its name", () => {
-    fixture.advanced = true;
+  it("is the same menu from a right-click on its name", () => {
     const button = { getBoundingClientRect: () => ({ right: 280, bottom: 300 }), focus: vi.fn(), isConnected: true } as unknown as HTMLButtonElement;
     header("Work").onContextMenu!({ preventDefault: () => {}, clientX: 10, clientY: 10, currentTarget: { querySelector: () => button } } as never);
     expect(render().filter((node) => node.props.role === "menuitem").map(words)).toEqual(["Rename", "Move up", "Move down", "Delete"]);

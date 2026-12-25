@@ -137,8 +137,6 @@ export function PermissionsSection({
             providerName={engine?.displayName ?? bot.name}
             driverKind={engine?.driverKind ?? ""}
             onSelect={setApprovalMode}
-            menuDirection="down"
-            wide
             busy={Boolean(bot.busy)}
             trustedModesAvailable={trustedModesAvailable}
             onManageCommandAllowlist={!draft && ownerOrAdmin === true ? () => setCommandAllowlistTarget({ botId: bot.id, botName: bot.name }) : undefined}
