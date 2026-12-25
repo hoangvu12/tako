@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { DATA_DIR } from "./config.ts";
 import { DREAM_MARKER, type DreamConversation } from "./memory-dream.ts";
-import { botScope } from "./memory-library.ts";
 import { createMemoryUpkeep, type MemoryUpkeep } from "./memory-upkeep.ts";
 
 const BOT = { id: "upkeep-lifecycle", name: "Scout" };
@@ -20,7 +19,6 @@ describe("scheduled memory upkeep", () => {
     mkdirSync(DATA_DIR, { recursive: true });
     loop = createMemoryUpkeep({
       bots: () => [BOT], bot: () => BOT, engine: () => null, busy: () => false,
-      updates: { scope: botScope, conversations: () => [], localMidnightMs: () => 0 },
       tidyHour: () => 3,
     });
   });
@@ -30,29 +28,6 @@ describe("scheduled memory upkeep", () => {
     await loop.idle();
     vi.restoreAllMocks();
     vi.useRealTimers();
-  });
-
-  it("waits a full startup delay again after restarting", async () => {
-    loop.start();
-    await vi.advanceTimersByTimeAsync(30_000);
-    loop.stop();
-    loop.start();
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(loop.status(BOT.id).lastUpdates).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(loop.status(BOT.id).lastUpdates).toBeDefined();
-  });
-
-  it.each(["startup", "interval"] as const)("ignores an already queued %s callback from a stopped generation", async (kind) => {
-    const timeout = vi.spyOn(globalThis, "setTimeout");
-    const interval = vi.spyOn(globalThis, "setInterval");
-    loop.start();
-    const callback = (kind === "startup" ? timeout.mock.calls[0]![0] : interval.mock.calls[0]![0]) as () => void;
-    loop.stop();
-    loop.start();
-    callback();
-    await loop.idle();
-    expect(loop.status(BOT.id).lastUpdates).toBeUndefined();
   });
 
   it("starts a fresh dream after restart while the old response is pending and keeps it single-flight", async () => {

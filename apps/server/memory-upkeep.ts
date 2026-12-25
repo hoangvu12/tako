@@ -3,14 +3,11 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
-import { buildUpdates, type DayConversation } from "./memory-digests.ts";
 import { DREAM_FIRST_LOOKBACK_MS, DREAM_MIN_CONVERSATIONS, dreamPrompt, parseDream, type DreamConversation } from "./memory-dream.ts";
-import { libraryCutover, type Scope } from "./memory-library.ts";
 import { memoryDate } from "./workspace.ts";
 
 export { dreamConversations } from "./memory-dream.ts";
 
-export const MODEL_TIMEOUT_MS = 60_000;
 export const DREAM_TIMEOUT_MS = 180_000;
 export const TIDY_CHECK_MS = 10 * 60_000;
 
@@ -38,20 +35,9 @@ export interface UpkeepDeps {
   conversations?: (botId: string, since: number) => DreamConversation[];
   /** The one bot that dreams tonight, if any: its ideas go into the person's brief. */
   dreamer?: () => string | undefined;
-  updates?: {
-    scope(botId: string): Scope;
-    conversations(botId: string, start: number, end: number): DayConversation[];
-    localMidnightMs(day: string): number;
-  };
   tidyHour: () => number;
   now?: () => Date;
   log?: (line: string) => void;
-}
-
-export interface UpdatesReport {
-  at: number;
-  written: number;
-  note?: string;
 }
 
 export interface DreamReport {
@@ -64,8 +50,6 @@ export interface DreamReport {
 interface BotState {
   lastDream?: DreamReport;
   dreamedTo?: number;
-  lastUpdates?: UpdatesReport;
-  updatesFrom?: string;
 }
 
 interface UpkeepState {
@@ -95,7 +79,7 @@ function saveState(state: UpkeepState): boolean {
   }
 }
 
-async function askModel(engine: UpkeepEngine, prompt: string, timeoutMs = MODEL_TIMEOUT_MS): Promise<string | null> {
+async function askModel(engine: UpkeepEngine, prompt: string): Promise<string | null> {
   if (!engine.generateText) return null;
   const expiry = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -104,7 +88,7 @@ async function askModel(engine: UpkeepEngine, prompt: string, timeoutMs = MODEL_
       const error = new DOMException("The background model call timed out.", "TimeoutError");
       expiry.abort(error);
       reject(error);
-    }, timeoutMs);
+    }, DREAM_TIMEOUT_MS);
     timer.unref?.();
   });
   try {
@@ -120,16 +104,14 @@ async function askModel(engine: UpkeepEngine, prompt: string, timeoutMs = MODEL_
 /** A dream's ideas are offered until the next day's dream; older ones are dropped. */
 export const IDEAS_FOR_MS = 24 * 60 * 60_000;
 export const NO_DREAM_ENGINE = "This bot's engine cannot make the background model call a dream uses.";
-export const NO_TEXT_ENGINE = "This bot's engine cannot make the background model call the overnight updates use.";
 
 export interface MemoryUpkeep {
   forgetBot(botId: string): void;
   dream(botId: string): Promise<DreamReport>;
-  updates(botId: string): Promise<UpdatesReport>;
   writing(botId: string): boolean;
   /** The last dream's ideas while they are fresh, with how many chats it read. */
   ideas(botId: string): { ideas: string[]; conversations: number };
-  status(botId: string): { lastDream?: DreamReport; lastUpdates?: UpdatesReport; modelSteps: boolean };
+  status(botId: string): { lastDream?: DreamReport; modelSteps: boolean };
   tick(): Promise<void>;
   start(): void;
   stop(): void;
@@ -142,7 +124,6 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
   const log = (line: string) => deps.log?.(line);
   const inflight = new Set<Promise<unknown>>();
   const dreaming = new Map<string, { generation: number; promise: Promise<DreamReport> }>();
-  const updating = new Map<string, Promise<UpdatesReport>>();
   let timer: ReturnType<typeof setInterval> | null = null;
   let first: ReturnType<typeof setTimeout> | null = null;
   let generation = 0;
@@ -224,7 +205,7 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
       record(botId, { lastDream: few });
       return few;
     }
-    const answer = await askModel(engine, dreamPrompt({ botName: bot.name, today: memoryDate(now()), conversations }), DREAM_TIMEOUT_MS);
+    const answer = await askModel(engine, dreamPrompt({ botName: bot.name, today: memoryDate(now()), conversations }));
     if (cancelled(started) || !upkeepEnabled(deps.bot(botId))) return report("Memory upkeep was stopped, switched off or paused during the dream.", conversations.length);
     if (answer === null) {
       const late = report("The dream did not answer in time.", conversations.length);
@@ -248,43 +229,6 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
     return promise;
   }
 
-  async function runUpdates(botId: string): Promise<UpdatesReport> {
-    const started = generation;
-    const bot = deps.bot(botId);
-    const at = now().getTime();
-    const report = (note: string, written = 0): UpdatesReport => ({ at, written, note });
-    if (cancelled(started) || !upkeepEnabled(bot)) return report("Memory upkeep is off or paused, so nothing was read.");
-    if (!deps.updates) return report("Overnight updates are not available here.");
-    const engine = deps.engine(botId);
-    if (!engine?.generateText) {
-      const off = report(NO_TEXT_ENGINE);
-      record(botId, { lastUpdates: off });
-      return off;
-    }
-    const scope = deps.updates.scope(botId);
-    const today = memoryDate(now());
-    const cutover = libraryCutover(scope);
-    const from = loaded().bots[botId]?.updatesFrom ?? (cutover === null ? today : memoryDate(new Date(cutover)));
-    const { written } = await buildUpdates(bot, scope, from, today, {
-      conversations: deps.updates.conversations,
-      localMidnightMs: deps.updates.localMidnightMs,
-      generateText: (prompt) => cancelled(started) ? Promise.resolve(null) : askModel(engine, prompt),
-      now: () => now().getTime(),
-    });
-    const done: UpdatesReport = { at, written };
-    record(botId, { lastUpdates: done, updatesFrom: from });
-    if (written) log(`memory upkeep: ${bot.name} (${botId}) wrote ${written} overnight update(s)`);
-    return done;
-  }
-
-  function updates(botId: string): Promise<UpdatesReport> {
-    const running = updating.get(botId);
-    if (running) return running;
-    const promise = track(batched(() => runUpdates(botId))).finally(() => updating.delete(botId));
-    updating.set(botId, promise);
-    return promise;
-  }
-
   const afterHour = () => now().getHours() >= deps.tidyHour();
   const doneToday = (at: number | undefined) => at !== undefined && memoryDate(new Date(at)) >= memoryDate(now());
 
@@ -294,7 +238,6 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
     return deps.conversations(botId, dreamSince(botId, now().getTime())).length >= DREAM_MIN_CONVERSATIONS;
   }
 
-  const updatesDue = (botId: string) => Boolean(deps.updates) && afterHour() && !doneToday(loaded().bots[botId]?.lastUpdates?.at);
 
   async function tick(): Promise<void> {
     const started = generation;
@@ -304,13 +247,7 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
         if (cancelled(started)) return;
         if (!upkeepEnabled(bot) || deps.busy(bot.id)) continue;
         try {
-          if (updatesDue(bot.id)) await updates(bot.id);
-        } catch (error) {
-          log(`memory upkeep: overnight updates failed for ${bot.id}: ${(error as Error).message}`);
-        }
-        if (cancelled(started)) return;
-        try {
-          if (deps.busy(bot.id) || !dreamDue(bot.id)) continue;
+          if (!dreamDue(bot.id)) continue;
           await dream(bot.id);
         } catch (error) {
           log(`memory upkeep: dream failed for ${bot.id}: ${(error as Error).message}`);
@@ -328,15 +265,14 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
       flush();
     },
     dream,
-    updates,
-    writing: (botId) => dreaming.has(botId) || updating.has(botId),
+    writing: (botId) => dreaming.has(botId),
     ideas(botId) {
       const last = loaded().bots[botId]?.lastDream;
       return last && now().getTime() - last.at < IDEAS_FOR_MS ? { ideas: last.ideas, conversations: last.conversations } : { ideas: [], conversations: 0 };
     },
     status(botId) {
-      const { lastDream, lastUpdates } = loaded().bots[botId] ?? {};
-      return { ...(lastDream ? { lastDream } : {}), ...(lastUpdates ? { lastUpdates } : {}), modelSteps: Boolean(deps.engine(botId)?.generateText) };
+      const { lastDream } = loaded().bots[botId] ?? {};
+      return { ...(lastDream ? { lastDream } : {}), modelSteps: Boolean(deps.engine(botId)?.generateText) };
     },
     tick,
     start() {

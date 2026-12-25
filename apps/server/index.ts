@@ -115,7 +115,7 @@ import { createMemoryUpkeep, dreamConversations } from "./memory-upkeep.ts";
 import { createCacheKeepWarm, KEEP_WARM_WINDOW_MS, type KeepWarmStatus, type KeepWarmTarget } from "./cache-keepwarm.ts";
 import { createIdleCompaction } from "./idle-compaction.ts"; import { createCompactionRows } from "./compaction-rows.ts";
 import { createSideJobs, helperSelection } from "./side-jobs.ts";
-import { factsMentioning, memoryProjection, notesText, memoryRecall, memoryUpdate, type MemoryTurn } from "./memory-library-tools.ts"; import { importLegacyMemory, importMemoryText } from "./memory-library-import.ts"; import { createMemoryLibraryRoutes } from "./routes/memory-library.ts"; import { dayConversations, digestsOf } from "./memory-digests.ts"; import { botScope, userScope } from "./memory-library.ts";
+import { factsMentioning, memoryProjection, notesText, memoryRecall, memoryUpdate, type MemoryTurn } from "./memory-library-tools.ts"; import { importLegacyMemory, importMemoryText } from "./memory-library-import.ts"; import { createMemoryLibraryRoutes } from "./routes/memory-library.ts"; import { botScope, userScope } from "./memory-library.ts";
 import { createVaultContacts } from "./host/vault-contacts.ts"; import { createVaultContactRoutes } from "./routes/vault-contacts.ts"; import { CONTACT_FIELDS } from "../../packages/shared/vault-contacts.ts"; import { proactiveUpdate } from "./host/proactive-tools.ts";
 import { canManage, canReach, hasTeamAuthority, peerAllowed, reachRefusal, peerName, peerRosterSystemPrompt, reachablePeers } from "./peer-roster.ts"; import { createBotDirectory } from "./bot-directory/bot-directory.ts"; import { changeHere, createAutomationsAcross } from "./bot-directory/automations.ts";
 import {
@@ -3981,11 +3981,6 @@ const memoryUpkeep = createMemoryUpkeep({
   engine: (botId) => sideJobs.text("memory", baseBotId(botId)),
   busy: (botId) => botHasActiveTurn(baseBotId(botId)) || movingBots.holds(baseBotId(botId)),
   conversations: (botId, since) => dreamConversations(store, botId, since, (threadId) => !routines?.runForThread(threadId)),
-  updates: {
-    scope: (botId) => botScope(baseBotId(botId)),
-    conversations: (botId, start, end) => dayConversations(store, botId, start, end, (threadId) => !routines?.runForThread(threadId), (sender) => !sender),
-    localMidnightMs: (day) => new Date(`${day}T00:00:00`).getTime(),
-  },
   tidyHour: () => tidyHour(cfg), dreamer: () => proactive.dreamer(),
   log: (line) => console.log(line),
 });
@@ -9881,7 +9876,7 @@ ROUTES.push(createEmailRoutes({ service: emailService, sealer }), messengerHost.
 ROUTES.push(createMemoryLibraryRoutes({
   dataDir: DATA_DIR, bot: (id) => store.bot(id), owner: () => aboutOwner(), today: () => memoryDate(),
   aboutMe: { read: () => cfg.profile?.aboutMe ?? "", write: (aboutMe) => { saveConfig({ profile: { ...cfg.profile, aboutMe } }); Object.assign(cfg, loadConfig()); } },
-  digests: (scope, period) => digestsOf(scope, period), changed: () => broadcast({ kind: "config", ...configStatus() }),
+  changed: () => broadcast({ kind: "config", ...configStatus() }),
 }));
 const serverUpdates = serverUpdatesFor({ desktopManaged: DESKTOP_MANAGED, dataDir: DATA_DIR },
   ownHome.owner, ownHome.takesMove, () => updateHolds(), workspaceMaintenance, () => { restartRequested = true; gracefulShutdown(); });

@@ -62,19 +62,12 @@ result, a fact the person did not say is **held for review** instead of
 saved: it waits in the Memory panel until you keep or remove it. Text that
 reads like an instruction ("always cc …", "send … to …") is refused.
 
-**Overnight updates.** Each morning (after 3 am, or the next time the computer
-is awake) a bot writes a short update of what was done or decided on each day
-you chatted with it one to one, and rolls finished weeks and months up from
-those days. Each line links to the chat it came from; deleting that chat
-deletes the updates built from it. Updates are for you to read; they never
-load into a chat and never add a fact.
-
 **Seeing and changing it.** **Bot Settings → Memory** shows the library in
 groups (Standing rules, About you, People, Places, Organizations,
 Workstreams, and the read-only Earlier notes and Earlier journal moved in from
 the older file format), with search, **Add to memory**, a trash button on each
-fact (with Undo), the lines **Waiting for review** with **Keep** and
-**Remove**, and the Day / Week / Month updates.
+fact (with Undo), and the lines **Waiting for review** with **Keep** and
+**Remove**.
 
 **Sizes at a glance.**
 
@@ -86,7 +79,6 @@ fact (with Undo), the lines **Waiting for review** with **Keep** and
 | Shared profile loaded each turn | newest lines up to about 2,000 characters |
 | Bot's notes loaded each turn | newest lines up to about 5,000 characters |
 | `recall_memory` by words | 20 facts, up to 50 when asked |
-| An overnight update | 8 lines of up to 280 characters |
 | Undo after a forget in the panel | 10 minutes |
 | A Vault contact | name 120 characters; up to 10 emails, phones and addresses, 500 characters each |
 
@@ -109,7 +101,6 @@ The library is in the data folder's `messages.db` (`apps/server/memory-library.t
 | `library_facts` | one row per fact: text, day learned, writer, source, source message, state |
 | `library_scopes` | per scope: whether it is in the library, a revision counter, the import report |
 | `library_ledger` | every live write and forget since the scope was imported, for rollback |
-| `library_digests` | the overnight Day / Week / Month updates |
 
 **Scopes.** A bot's own notes are in `bot:<layer>`, where the layer is the bot's
 id. The shared profile is `user:<owner>`: the server's owner. A turn reads its bot scope and its shared scope,
@@ -235,9 +226,9 @@ directly, for a task they asked for:
   gets their names and asks which.
 
 The same detector that sends a bot to the Vault (`contactDetail`) keeps
-contact details out of memory writes, imports and overnight updates.
+contact details out of memory writes and imports.
 
-## Overnight updates and ideas
+## Overnight ideas
 
 **Bot Settings → Memory → Memory upkeep** (`memoryUpkeep`) is on unless
 switched off. Upkeep checks every ten minutes and works once a day after
@@ -245,18 +236,6 @@ switched off. Upkeep checks every ten minutes and works once a day after
 (`apps/server/memory-upkeep.ts`). Its state is `memory-upkeep.json` in the data
 folder.
 
-- **Updates** (`apps/server/memory-digests.ts`). For each day since the bot's
-  library began, up to yesterday, with no update yet, upkeep reads that day's one-to-one chats
-  in which the person wrote (not routine runs or threads kept apart; on
-  a Cloud home only the owner's), up to 40,000 characters, and makes one
-  background model call. The answer is up to eight past-tense lines, each
-  citing the message it came from; lines with a contact detail or that read
-  like an instruction are dropped. A week (Monday to Sunday) and a month are
-  rolled up from their days once they are over. A written period is never
-  written again, and a failed call leaves its day for the next night. Deleting
-  a chat deletes the day updates that cite it and the week and month they
-  fall in; the next night writes them again without it. Updates show in the
-  panel's **Updates** card, each line opening its chat.
 - **Ideas.** The bot that writes the person's brief reads up to 20 chats the
   person wrote in since its last dream (the first one looks back a week),
   when there are at least two, and answers with at most three ideas, each
@@ -264,8 +243,8 @@ folder.
   stops asking by hand. They go into the brief for a day. The dream writes
   nothing to memory.
 
-Both need an engine with a background text
-call, or a helper model (below); without one they are skipped.
+The dream needs an engine with a background text
+call, or a helper model (below); without one it is skipped.
 
 ### The helper model
 
@@ -273,7 +252,7 @@ A helper model fills the gaps an engine leaves. It is one connected provider
 instance, and optionally one of its models, that writes a small background
 text a bot's own engine cannot write:
 
-- memory upkeep's updates and dream, for an engine that can make no
+- memory upkeep's dream, for an engine that can make no
   background call;
 - the summary written when a long conversation is compacted, for Pi, Muse
   Code, Codex and the ACP engines. Their own background call starts
@@ -301,7 +280,7 @@ calls. There is no Settings screen for this yet.
 
 **What leaves the bot's provider.** With a helper set, the text those jobs
 read is sent to the helper's provider, which may not be the one the bot runs
-on: the bot's chats for its updates and dream, and the history being
+on: the bot's chats for its dream, and the history being
 summarised. That is why it is opt-in. It
 applies to every bot whose engine cannot write the job, including one you run
 on a local model, unless you keep that bot off the helper (below). An engine
@@ -454,7 +433,6 @@ conversation (`--- quoted message ---`), and nothing inside can close the fence.
 | `DELETE` | `/api/bots/:id/library/facts/:factId` | Removes one fact in any state; `{ fact, undo }`. |
 | `POST` | `/api/bots/:id/library/undo/:undo` | Puts that fact back as it was (file, words, day, writer, source message) within 10 minutes, until the server restarts. |
 | `POST` | `/api/bots/:id/library/facts/:factId/keep` | Makes a line waiting for review live. |
-| `GET` | `/api/bots/:id/library/digests?period=day\|week\|month` | The overnight updates, newest first. |
 | `POST` | `/api/bots/:id/library/notes` | `{ path: "MEMORY.md" \| "memory/<name>.md", text }`: brings notes in the file format in; `{ added }`. |
 | `POST` | `/api/bots/:id/library/held` | `{ from, chunks }`: memory from another app, held for review; `{ added }`. |
 | `POST` | `/api/bots/:id/library/import` | Moves the bot's files into the library; `409` when it is there already. |

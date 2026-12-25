@@ -1,18 +1,16 @@
-# Memory: the library, recall, overnight updates and Vault contacts
+# Memory: the library, recall and Vault contacts
 
 A bot's memory is a library of facts in `messages.db`, written only during a
 turn with `memory_update` (or by the person in the panel) and found with
 `recall_memory`. Each turn loads the standing rules, the newest shared-profile
-lines and the bot's newest notes; nothing is recalled on its own. Overnight
-upkeep writes Day / Week / Month updates from one-to-one chats and never adds a
-fact. Contact details live in the Vault's sealed Contacts, one field at a time
+lines and the bot's newest notes; nothing is recalled on its own. Contact details live in the Vault's sealed Contacts, one field at a time
 through `vault_contact`. See [the memory guide](../memory.md).
 
 ## Tests
 
 ```sh
 pnpm exec vp test run apps/server/memory-library.test.ts apps/server/memory-library-tools.test.ts apps/server/memory-library-import.test.ts
-pnpm exec vp test run apps/server/memory-digests.test.ts apps/server/memory-upkeep.test.ts apps/server/memory-upkeep-lifecycle.test.ts apps/server/memory-upkeep-writes.test.ts apps/server/memory-dream.test.ts
+pnpm exec vp test run apps/server/memory-upkeep-lifecycle.test.ts apps/server/memory-dream.test.ts
 pnpm exec vp test run apps/server/host/vault-contacts.test.ts apps/server/host/proactive-tools.test.ts apps/server/drivers/agents-catalog-wire.test.ts
 pnpm exec vp test run apps/server/remote-thread-persona.e2e.test.ts apps/server/prompt-surface.e2e.test.ts
 pnpm exec vp test run apps/web/src/components/bot-panel/MemoryPage.library.dom.test.ts apps/web/src/components/VaultContacts.dom.test.ts apps/web/src/lib/memory-library.test.ts
@@ -23,11 +21,10 @@ What they cover:
 - **Store** (`apps/server/memory-library.test.ts`): files per person, place, organisation and workstream; one copy of the same fact; exact forget; recall by words, path or `within`, with the literal fallback and the limit; restoring a removed fact as it was.
 - **Tool policy and prompt** (`apps/server/memory-library-tools.test.ts`): a change written as the new fact then the exact old line forgotten; a `world` fact that does not name its subject and a contact detail refused; `profile` and `journal` read-only; a worker changes nothing; the shared profile written only from a direct conversation, and each bot forgets only its own lines there; a standing rule only from the person's own message; a turn that read outside content holds what the person did not say for review; a bot's notes shown only to that bot and the shared profile to every bot with who saved it; the section changes as soon as a fact is forgotten; a turn without memory tools is told so.
 - **Import** (`apps/server/memory-library-import.test.ts`): every older line accounted for, rules kept as rules, contact details held for review, the originals sealed; no second import; rollback with the changes made since; About me's learned lines moved with their writer and put back on rollback; notes from another assistant held for review, saved once.
-- **Updates** (`apps/server/memory-digests.test.ts`): one update per active day citing its source and a closed week rolled up; a failed day left for the next run and a finished day never written twice; updates citing a deleted chat dropped with their week and rebuilt without it; contact details and instructions kept out.
-- **Upkeep** (`memory-upkeep*.test.ts`, `apps/server/memory-dream.test.ts`): once a day after the hour, never while the bot is busy, single-flight across a restart, one state write per tick; the dream writes nothing to memory and offers only ideas seen in two chats.
+- **Upkeep** (`memory-upkeep*.test.ts`, `apps/server/memory-dream.test.ts`): once a day after the hour, never while the bot is busy, single-flight across a restart; the dream writes nothing to memory and offers only ideas seen in two chats.
 - **Vault contacts** (`apps/server/host/vault-contacts.test.ts`, `apps/web/src/components/VaultContacts.dom.test.ts`): one field of one contact, the file sealed on disk, owners kept apart, a name that fits two asked about, a bot's new detail merged, contact details recognised in a sentence; Settings lists contacts with counts, never the details.
 - **Wire and end to end**: `apps/server/drivers/agents-catalog-wire.test.ts` lists the memory tools' schemas; `remote-thread-persona.e2e` saves a thread's note on the bot's own device and nowhere else; `prompt-surface.e2e` keeps the prompt under its cap; `apps/server/host/proactive-tools.test.ts` applies the same person-only trust to standing preferences and promises.
-- **Panel** (`apps/web/src/components/bot-panel/MemoryPage.library.dom.test.ts`, `apps/web/src/lib/memory-library.test.ts`): rules, the shared profile with who saved it and people by name; forget by id and Undo; too late to undo; keep or remove a line waiting for review; no updates yet.
+- **Panel** (`apps/web/src/components/bot-panel/MemoryPage.library.dom.test.ts`, `apps/web/src/lib/memory-library.test.ts`): rules, the shared profile with who saved it and people by name; forget by id and Undo; too late to undo; keep or remove a line waiting for review.
 
 ## Exercise the real path
 
@@ -75,11 +72,10 @@ Expect:
 
 ## Not proven here
 
-The fake engine answers the updates and the dream with scripted JSON, so these
-tests prove the plumbing, not how well a real model judges what to save or
-writes a day's update. Check that by hand with a real Claude bot in a separate
-data folder: tell it a lasting fact and a one-off request, read the Memory
-panel, then the next morning read **Updates**.
+The fake engine answers with scripted JSON, so these tests prove the plumbing,
+not how well a real model judges what to save. Check that by hand with a real
+Claude bot in a separate data folder: tell it a lasting fact and a one-off
+request, then read the Memory panel.
 
 ## Past chats after /new
 

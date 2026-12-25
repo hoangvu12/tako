@@ -345,7 +345,6 @@ it("knows every place that holds something of a bot, and brings along what goes 
   designFiles.save(bot.id, image, PNG);
   designFiles.save(bot.id, font, Buffer.from("a font"));
   const db = new DatabaseSync(join(laptopC.dataDir, "messages.db"));
-  db.prepare("INSERT INTO library_digests (scope, period, start, end, version, spans, written_at) VALUES (?, 'day', '2026-11-02', '2026-11-02', 1, ?, ?)").run(`bot:${bot.id}`, JSON.stringify([{ text: "Planned the beds.", threadId: bot.threadId }]), AT);
   const notice = db.prepare("INSERT INTO notification_log (id, at, kind, bot_id, bot_name, thread_id, title, body, for_person, read) VALUES (?, ?, 'done', ?, 'Linnet', ?, 'Linnet', 'The beds are ready.', 'person-1', 1)");
   notice.run("notice-read", AT, bot.id, bot.threadId);
   notice.run("notice-of-another-bot", AT, "another-bot", "another-chat");
@@ -368,11 +367,10 @@ it("knows every place that holds something of a bot, and brings along what goes 
       chart: (await fetch(`${server.url}/api/bots/${bot.id}/data/cards/${chart.id}/image?format=svg`)).status,
       skillUse: JSON.parse(readFileSync(join(server.dataDir, "skill-curator.json"), "utf8")).bots[bot.id],
       history: (await ok(server, "GET", `bots/${bot.id}/history?full=1`)).rows,
-      digests: (await ok(server, "GET", `bots/${bot.id}/library/digests?period=day`)).digests,
     };
   };
   const before = await shows(laptopC);
-  expect(before).toMatchObject({ document: { content: "Water at dawn.", by: "person", versions: [{ version: 1, by: "bot" }] }, page: true, design, designFiles: [PNG, PNG, Buffer.from("a font")], data: { tables: [{ name: "sales", rowCount: 2 }], sheet: { cards: [{ title: "By region" }] } }, chart: 200, skillUse: { digging: { uses: 3, pinned: true } }, digests: [{ spans: [{ text: "Planned the beds." }] }] });
+  expect(before).toMatchObject({ document: { content: "Water at dawn.", by: "person", versions: [{ version: 1, by: "bot" }] }, page: true, design, designFiles: [PNG, PNG, Buffer.from("a font")], data: { tables: [{ name: "sales", rowCount: 2 }], sheet: { cards: [{ title: "By region" }] } }, chart: 200, skillUse: { digging: { uses: 3, pinned: true } } });
   expect(before.history).toEqual(expect.arrayContaining([expect.objectContaining({ field: "soul", before: "Water the beds.", canRestore: true })]));
   expect(before.rows).toHaveLength(2);
 

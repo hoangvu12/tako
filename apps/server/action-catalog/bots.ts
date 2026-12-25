@@ -89,7 +89,6 @@ export const BOTS: readonly Action[] = [
   action("memory.keep", "POST /api/bots/:id/library/facts/:factId/keep", "Keep a memory line waiting for review", {}, { risk: "everyday" }),
   action("memory.forget", "DELETE /api/bots/:id/library/facts/:factId", "Remove a fact from a bot's memory", {}, { risk: "approval" }),
   action("memory.undo", "POST /api/bots/:id/library/undo/:undoId", "Put back a fact just removed", {}, { risk: "everyday" }),
-  action("memory.updates", "GET /api/bots/:id/library/digests", "See a bot's daily, weekly or monthly updates", { period: z.string().optional() }, { risk: "everyday" }),
   action("memory.notes", "POST /api/bots/:id/library/notes", "Bring notes into a bot's memory", { path: z.string(), text: z.string() }, { risk: "everyday" }),
   action("memory.held", "POST /api/bots/:id/library/held", "Bring memory in from another app, held for review", { from: z.string(), chunks: z.array(z.string()) }, { risk: "everyday" }),
   action("memory.import", "POST /api/bots/:id/library/import", "Move a bot's old memory files into the library", {}, { risk: "everyday" }),

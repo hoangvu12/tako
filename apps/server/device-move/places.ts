@@ -43,7 +43,6 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "messages.db library_facts": "goes along in the parcel",
   "messages.db library_scopes": "goes along in the parcel",
   "messages.db library_ledger": "goes along in the parcel",
-  "messages.db library_digests": "goes along in the parcel",
   "messages.db notification_log": "goes along in the parcel",
   "messages.db tracked_tasks": "goes along in the parcel",
   "messages.db tracked_task_counters": "goes along in the parcel",
