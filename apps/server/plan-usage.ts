@@ -262,6 +262,17 @@ function rowHasAnyWindow(row: PlanProviderRow): boolean {
   return row.fiveHour.available || row.weekly.available || row.extra.length > 0 || row.models.length > 0;
 }
 
+function withFreshWindows(known: PlanProviderRow, fresh: PlanProviderRow): PlanProviderRow {
+  return {
+    ...known,
+    plan: fresh.plan ?? known.plan,
+    fiveHour: fresh.fiveHour.available ? fresh.fiveHour : known.fiveHour,
+    weekly: fresh.weekly.available ? fresh.weekly : known.weekly,
+    extra: [...known.extra.filter((entry) => !fresh.extra.some(({ label }) => label === entry.label)), ...fresh.extra],
+    models: fresh.models.length ? fresh.models : known.models,
+  };
+}
+
 function pruneExpiredWindow(window: PlanWindow, now: number): PlanWindow {
   if (!window.available || !window.resetsAt) return window;
   const resetMs = Date.parse(window.resetsAt);
@@ -436,13 +447,13 @@ async function fetchProviderForLogin(
     lastGoodRows.delete(loginKey);
     return outcome.row;
   }
-  if (outcome.kind === "rate_limit") {
-    recordRateLimit(loginKey, outcome.retryAfterMs ?? null, now);
-    const row = cachedRowOr(outcome.row);
+  if (outcome.kind === "rate_limit" || outcome.kind === "transient") {
+    if (outcome.kind === "rate_limit") recordRateLimit(loginKey, outcome.retryAfterMs ?? null, now);
+    const cached = cachedRowOr(outcome.row);
+    const row = outcome.row.ok ? withFreshWindows(cached, outcome.row) : cached;
     if (row.ok) lastGoodRows.set(loginKey, row);
     return row;
   }
-  if (outcome.kind === "transient") return cachedRowOr(outcome.row);
   return outcome.row;
 }
 
