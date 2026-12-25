@@ -209,7 +209,7 @@ function suggestGrokSlug(host: string, model: string, taken: Set<string>): strin
   return slug;
 }
 
-function quoteToml(value: string): string {
+export function quoteToml(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
@@ -576,9 +576,6 @@ const support: AcpSupport = {
   noteSignedOut: (env) => grokTurnRefusedLogin(env),
   noteSignedIn: (env) => grokSignInFinished(env),
   classifyError: classifyGrokError,
-
-  // `--append-system-prompt`/`--rules` do not reach the agent-stdio system prompt (1.0.0).
-  buildPromptText: (turn) => (turn.system ? `${turn.system}\n\n${turn.text}` : turn.text),
 };
 
 export const GrokAgentDriver = createAcpDriver(support);

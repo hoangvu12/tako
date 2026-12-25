@@ -8,6 +8,7 @@ import type { ModelCatalog } from "../../contracts.ts";
 import type { DeviceSignIn } from "../device-auth.ts";
 import { decodeInjectId, hostApiKey, LOCAL_HOSTS, localHost, mergeLocalInject } from "../local-inject.ts";
 import { createAcpDriver, type AcpSupport } from "./core.ts";
+import { quoteToml } from "./grok.ts";
 
 const STATIC_KIMI_MODELS: ModelCatalog = {
   default: "kimi-code/k3",
@@ -77,10 +78,6 @@ export const KIMI_DEVICE_SIGN_IN: DeviceSignIn = {
   failure: kimiLoginFailure,
   signedIn: kimiSignedIn,
 };
-
-function quoteToml(value: string): string {
-  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
-}
 
 function quoteTomlKey(key: string): string {
   if (/^[A-Za-z0-9_-]+$/.test(key)) return key;
@@ -384,7 +381,7 @@ function patchTomlTable(text: string, heading: string, rows: string[]): string {
 /** Write [providers.host] + [models."host/alias"] so `kimi -m` hits the local host. */
 export function ensureKimiInjectAlias(
   modelId: string,
-  env: Record<string, string | undefined> = process.env,
+  env: Record<string, string | undefined>,
 ): string {
   const inject = decodeInjectId(modelId);
   if (!inject) return modelId;
@@ -560,8 +557,6 @@ const support: AcpSupport = {
   pickAuthMethod: () => null,
   authFailure: "continue",
   isAuthenticated: kimiSignedIn,
-
-  buildPromptText: (turn) => (turn.system ? `${turn.system}\n\n${turn.text}` : turn.text),
 };
 
 export const KimiAgentDriver = createAcpDriver(support);
