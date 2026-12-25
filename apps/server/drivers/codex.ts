@@ -393,7 +393,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     });
     const listeners = new Set<RuntimeEventListener>();
     interface Turn {
-      stop: () => Promise<boolean>;
+      stop: (replySent?: boolean) => Promise<boolean>;
       steer?: (text: string) => Promise<SteerOutcome>;
       sideQuestion?: (question: string, history: readonly SideExchange[], signal: AbortSignal) => Promise<string>;
       turnId: string;
@@ -727,7 +727,11 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       // Interrupt over the protocol before any signal: killing first surfaced routine stops as
       // "codex exited null (signal SIGTERM) before turn/completed".
       let interruptRequested = false;
-      const stop = async () => {
+      let reusable = true;
+      let released = false;
+      const stop = async (replySent = false) => {
+        if (released) return true;
+        reusable &&= replySent;
         captureCliTree(child);
         stopRequested = true;
         stopSignal.abort();
@@ -744,6 +748,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           }
           // Sign-out must wait until the child holding its token has exited.
         }
+        if (released) return true;
+        reusable = false;
         const stopped = await terminate();
         if (stopped) completeStoppedTurn?.();
         return stopped;
@@ -764,13 +770,15 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         };
         completeStoppedTurn = complete;
         // A sign-in problem may be the process's own stale credentials: the next turn starts a new one.
-        if (keep && !abandoned && !stopRequested && !interruptRequested && !state.lastErrorSetup && !server.retiring && server.alive()) {
+        const leftRunning = interruptRequested && (shellCommands.running(server) || subagentThreads.size > 0);
+        if (keep && !abandoned && reusable && !leftRunning && !state.lastErrorSetup && !server.retiring && server.alive()) {
           server.detach(sink);
           const loaded = codexThreadId ? server.threads.get(codexThreadId) : undefined;
           if (loaded) {
             loaded.lastUsed = Date.now();
             if (state.usageTotal) loaded.usage = state.usageTotal;
           }
+          released = true;
           appServers.release(server);
           complete();
           return;
@@ -789,7 +797,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         server.detach(sink);
         for (const p of rpcPending.values()) p.reject(new Error("warm app-server replaced"));
         rpcPending.clear();
-        await appServers.close(server);
+        await appServers.closeForWaitingMessage(server);
         if (stopRequested) return settle(false, "interrupted");
         void launchAttempt(attempt, true).catch(() => {});
       };
@@ -1757,8 +1765,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         strictResume: true,
       },
       sendTurn,
-      interruptTurn: async (threadId) => {
-        await active.get(threadId)?.stop();
+      interruptTurn: async (threadId, _turnId, reason) => {
+        await active.get(threadId)?.stop(reason === "reply-sent");
       },
       steer: async (threadId, text) => {
         const turn = active.get(threadId);
