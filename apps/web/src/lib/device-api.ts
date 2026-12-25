@@ -1,4 +1,5 @@
 import { noteDeviceFacts, THIS_DEVICE } from "@/lib/device-facts";
+import { engineListPath, type EngineListRead } from "@/lib/engine-list-path";
 import { onDevice } from "@/lib/on-device";
 import { api, type InstanceInfo } from "@/state/store";
 
@@ -10,8 +11,8 @@ export function apiOf(deviceId: string): typeof api {
   return request;
 }
 
-export async function readDeviceInstances(deviceId: string, how: { fresh: boolean }): Promise<InstanceInfo[]> {
-  const { instances } = await apiOf(deviceId)<{ instances: InstanceInfo[] }>(how.fresh ? "/api/instances?fresh=1" : "/api/instances", { timeoutMs: 120_000 });
+export async function readDeviceInstances(deviceId: string, how: EngineListRead): Promise<InstanceInfo[]> {
+  const { instances } = await apiOf(deviceId)<{ instances: InstanceInfo[] }>(engineListPath(how), { timeoutMs: 120_000 });
   noteDeviceFacts(deviceId, { instances });
   return instances;
 }

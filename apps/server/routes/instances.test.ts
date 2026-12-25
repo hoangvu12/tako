@@ -20,8 +20,9 @@ afterEach(async () => {
 
 async function serve(extra: Partial<InstanceRouteDeps> = {}) {
   const fake = makeFakeDriver();
-  const registry = new ProviderRegistry([fake.driver]);
-  await registry.load({ a: { driver: "fake" } });
+  const other = makeFakeDriver({ kind: "other" });
+  const registry = new ProviderRegistry([fake.driver, other.driver]);
+  await registry.load({ a: { driver: "fake" }, b: { driver: "other" } });
   const sign = {
     start: { phase: "waiting", flowId: "flow-1", authorizationUrl: "https://example.test/sign-in", expiresAt: null } as ProviderAuthenticationStart,
     status: { phase: "waiting", flowId: "flow-1", authorizationUrl: null, expiresAt: null } as ProviderAuthenticationStatus,
@@ -71,12 +72,12 @@ async function serve(extra: Partial<InstanceRouteDeps> = {}) {
     await call("GET", "/api/instances");
     return fake.probes.length;
   };
-  return { sign, call, probesAfterList, base, fake, registry };
+  return { sign, call, probesAfterList, base, fake, other, registry };
 }
 
 describe("engine sign-in routes", () => {
   it("probe the engine again after a sign-in that finished at once, a device sign-in, a pasted code or a sign-out", async () => {
-    const { sign, call, probesAfterList } = await serve();
+    const { sign, call, probesAfterList, other } = await serve();
     expect(await probesAfterList()).toBe(1);
     expect(await probesAfterList()).toBe(1);
 
@@ -101,6 +102,7 @@ describe("engine sign-in routes", () => {
 
     await call("POST", "/api/instances/a/auth/sign-out", {});
     expect(await probesAfterList()).toBe(5);
+    expect(other.probes, "the other AIs keep their last status").toEqual(["b"]);
   });
 });
 
@@ -114,13 +116,16 @@ describe("starting a sign-in", () => {
 });
 
 describe("the engine list", () => {
-  it("answers again from the last status read, and reads every engine again when asked for fresh", async () => {
-    const { call, probesAfterList, fake } = await serve();
+  it("answers again from the last status read, and reads every engine, or only the one named, again when asked for fresh", async () => {
+    const { call, probesAfterList, fake, other } = await serve();
     expect(await probesAfterList()).toBe(1);
     expect(await probesAfterList()).toBe(1);
     await call("GET", "/api/instances?fresh=1");
-    expect(fake.probes).toHaveLength(2);
+    expect([fake.probes, other.probes]).toEqual([["a", "a"], ["b", "b"]]);
     expect(await probesAfterList()).toBe(2);
+    await call("GET", "/api/instances?fresh=a");
+    await call("POST", "/api/instances/a/refresh-models", {});
+    expect([fake.probes, other.probes]).toEqual([["a", "a", "a", "a"], ["b", "b"]]);
   });
 });
 

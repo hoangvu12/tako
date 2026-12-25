@@ -48,7 +48,7 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
     setAuth({ phase: "succeeded", flowId: null, authorizationUrl: null, expiresAt: null });
     setCode("");
     // The sign-in already succeeded: a failed catalog refresh must not read as a failed sign-in.
-    try { await refreshInstances(); } catch {}
+    try { await refreshInstances({ onlyEngine: instanceId }); } catch {}
     try { await refreshModels(instanceId); } catch {}
     onDone?.(true);
   };
