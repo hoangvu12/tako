@@ -64,7 +64,7 @@ async function openLane(chrome: string, n: number, lanes: Lane[]): Promise<Lane>
       res.end(name === GALLERY_IMAGE ? photo : wide);
     } }],
   });
-  if (!ONLY || ONLY === "app") lane.app = await mountPreview(lane.fixture, { entry: "/src/main.tsx", route: `/__app-${n}.html`, title: "Tako", logLevel: "warn", hmr: false });
+  if (!ONLY || ONLY === "app") lane.app = await mountPreview(lane.fixture, { entry: "/apps/web/src/main.tsx", route: `/__app-${n}.html`, title: "Tako", logLevel: "warn", hmr: false });
   return lane;
 }
 

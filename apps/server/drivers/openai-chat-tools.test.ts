@@ -5,7 +5,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ROUTE_SKIP_MS, RouteSkips, routeKey } from "./chat-fallback.ts";
 process.env.FAKE_CHAT_RETRY_SCALE = "0.001";
 
@@ -116,7 +116,7 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-async function fixture(script: Script, provider: Provider = "openai-compat", apiKey = API_KEY_CANARY) {
+async function fixture(script: Script, provider: Provider = "openai-compat", apiKey = API_KEY_CANARY, seenAs = "127.0.0.1") {
   const directory = mkdtempSync(join(tmpdir(), "tako-chat-tools-"));
   const requests: ChatRequest[] = [];
   const rpcStarted = deferred<{ name: string; args: Record<string, unknown> }>();
@@ -157,7 +157,7 @@ async function fixture(script: Script, provider: Provider = "openai-compat", api
     ? await CerebrasDriver.create({ ...common, config: CerebrasDriver.decodeConfig({ url: `${origin}/v1` }), environment: { CEREBRAS_API_KEY: apiKey } })
     : await (provider === "grok" ? GrokDriver : OpenAICompatDriver).create({
       ...common,
-      config: { url: `${origin}/v1`, apiKeyEnv: "FIXTURE_CHAT_KEY" },
+      config: { url: `${origin.replace("127.0.0.1", seenAs)}/v1`, apiKeyEnv: "FIXTURE_CHAT_KEY" },
       environment: { FIXTURE_CHAT_KEY: apiKey },
     });
   const recorder = recordEvents(instance.adapter);
@@ -798,6 +798,25 @@ describe("OpenAI-compatible computer images", () => {
       { type: "image_url", image_url: { url: `data:image/png;base64,${png}` } },
     ] });
     expect(f.instance.adapter.capabilities).toMatchObject({ computerMcp: true, localComputerMcp: true, browserMcp: true, nativeImageInput: true });
+  });
+
+  it("finishes a turn on a home-network server when a custom tool returns a picture, which stays here", async () => {
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) => real(String(url).replace("192.168.1.5", "127.0.0.1"), init));
+    try {
+      const f = await fixture((_body, response, round) => round === 1
+        ? sse(response, [chunk({ tool_calls: [toolCall()] }, "tool_calls")])
+        : answer(response, "Stored it."), "openai-compat", API_KEY_CANARY, "192.168.1.5");
+      writeFileSync(join(f.directory, "mcp.mjs"), MCP_SCRIPT.replace(
+        'text: "Stored " + args.name + "=" + args.value',
+        `text: "Screenshot captured" }, { type: "image", mimeType: "image/png", data: ${JSON.stringify(png)}`,
+      ));
+      await f.start({ approvalMode: "full", model: seeingModel });
+      expect(await f.completed()).toMatchObject({ ok: true });
+      expect(f.effects()).toHaveLength(1);
+      expect(JSON.stringify(f.requests)).toContain("Screenshot captured");
+      expect(JSON.stringify(f.requests)).not.toContain("image_url");
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it.each([

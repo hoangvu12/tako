@@ -147,6 +147,15 @@ describe("Settings → Logins", () => {
     expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins/l1", { method: "DELETE" });
   });
 
+  it("says in the login's own window why it could not be deleted", async () => {
+    fixture.api.mockResolvedValueOnce({ logins: [CARD_LOGIN], onePassword: OFF }).mockRejectedValueOnce(new Error("The vault is locked."));
+    await render();
+    await click("Change the login for example.com");
+    await click("Delete the login for example.com");
+    await click("Delete for good");
+    expect(document.body.querySelector("[data-panel-modal=login] [role=alert]")?.textContent).toBe("The vault is locked.");
+  });
+
   it("connects 1Password with a masked token it then forgets, lists its logins read-only, and disconnects", async () => {
     const on = { connected: true, vaults: [{ id: "v1", title: "Shared with Tako", items: 1, bots: "all" }], items: 1 };
     fixture.api
@@ -221,6 +230,11 @@ describe("Settings → Logins", () => {
     await click("Connect 1Password");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(document.body.querySelector('[data-panel-modal="onepassword"] [role=alert]')!.textContent).toBe("1Password did not accept the token.");
+    await click("Cancel");
+    await openOnePassword();
+    const reopened = [...document.body.querySelectorAll('[data-panel-modal="onepassword"]')].find((dialog) => !dialog.closest("[data-leaving]"))!;
+    expect(reopened.querySelector<HTMLInputElement>('input[name="onePasswordToken"]')!.value).toBe("");
+    expect(reopened.querySelector("[role=alert]")).toBeNull();
   });
 
   it("says the logins couldn't be loaded while the server doesn't answer, and shows them on Try again", async () => {
