@@ -556,7 +556,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (existingBot?.computer === "local" && computerSpecified && requestedComputer !== "local") {
         await interruptAllDirectThreads(existingBot.id);
         const routine = routines!.activeBotRunForBot(existingBot.id);
-        if (routine) await routines!.cancelRun(routine.id);
+        if (routine) await routines!.cancelRun(routine.id, "Stopped because its bot moved to another computer");
       }
       const chiefMovedSections =
         Boolean(existingBot?.chiefOfStaff) &&

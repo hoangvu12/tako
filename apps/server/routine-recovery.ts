@@ -32,6 +32,7 @@ export interface RoutineFailureFacts {
   partial?: boolean;
   /** A refused start's own code and status ("moved:http_409") or the engine's error code, for its usage reason only. */
   code?: string;
+  worked?: boolean;
 }
 
 export type RoutineFailureClass =
@@ -241,7 +242,7 @@ export function recoverRun(run: RoutineRun, failure: string, facts: RoutineFailu
     delete run.error; delete run.errorCode; delete run.stopReason;
     return { queued: true };
   }
-  if (verdict.kind === "retry" && verdict.cause === "failed" && !run.output) return { queued: false, error: `${failure} (not retried: it failed before doing anything)` };
+  if (verdict.kind === "retry" && verdict.cause === "failed" && !run.output && !facts.worked && run.retried === undefined) return { queued: false, error: `${failure} (not retried: it failed before doing anything)` };
   if (verdict.kind === "retry") return requeueOnce(run, verdict.cause, failure, now, facts.cause === "dispatch" ? now + NOT_READY_RETRY_MS : undefined) ? { queued: true } : { queued: false, error: again, ...notReady };
   if (verdict.kind === "final") return { queued: false, error: again, ...notReady };
   if (verdict.cause === "usage_limit" && facts.backupReady && requeueOnce(run, "usage_limit", failure, now, now + RETRY_MS)) {

@@ -298,6 +298,20 @@ describe("turn beats", () => {
     expect(posts.map((p) => p.kind)).toEqual(["ack", "plan"]);
   });
 
+  it("still sends the second message when the engine says something while it is being written", async () => {
+    const { beats, prompts, posts, send } = setup();
+    beats.start({ botId: "b", threadId: THREAD, text: "Research keyboard prices in India", attachments: 0, unattended: false });
+    send(event({ type: "turn.started" }));
+    send(toolStart("WebSearch", { query: "keyboard prices" }, "s1"));
+    await vi.advanceTimersByTimeAsync(PLAN_WRITE_MS + 500);
+    expect(prompts.map((p) => p.kind)).toEqual(["ack", "plan"]);
+    expect(posts.map((p) => p.kind)).toEqual(["ack"]);
+    send(said("Amazon blocked the page, so I'm trying Flipkart."));
+    await vi.advanceTimersByTimeAsync(PLAN_MIN_MS);
+    expect(prompts[2]!.prompt).toContain("Amazon blocked the page");
+    expect(posts.map((p) => p.kind)).toEqual(["ack", "plan"]);
+  });
+
   it("drops the second message once the engine is writing its result", async () => {
     const { beats, posts, send } = setup();
     beats.start({ botId: "b", threadId: THREAD, text: "Compare Notion and Coda for a team of five", attachments: 0, unattended: false });

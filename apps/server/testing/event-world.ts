@@ -59,7 +59,7 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, in
   const prepare = (event: Omit<RoutineAppEvent, "says">, code?: string) => prepareEvent({ actions, appName, choices: door.eventChoices, events, instant: () => instant().view() }, { botId: "b", outside: false,
     proposal: { action: "create", routine: { name: "Notes", instructions: "Tell me about it.", probe: { kind: "event", url: "", event: { says: "When a note is added", ...event }, ...(code ? { code } : {}) } } } });
 
-  async function pass(time: number, fails = false): Promise<string | null> {
+  async function pass(time: number, { fails = false, stopped = false } = {}): Promise<string | null> {
     const before = prompts.length;
     now += time;
     await manager.tick();
@@ -69,7 +69,8 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, in
       await manager.tick();
     }
     for (const run of manager.listRuns().filter((one) => one.status === "running")) {
-      if (fails) manager.failThread(run.threadId!, "the AI stopped");
+      if (stopped) await manager.cancelRun(run.id);
+      else if (fails) manager.failThread(run.threadId!, "the AI stopped");
       else manager.handleRuntimeEvent({ eventId: `done-${run.id}`, provider: "fake", threadId: run.threadId!, createdAt: new Date(now).toISOString(), type: "turn.completed", ok: true } as never);
     }
     return prompts.slice(before).join("\n") || null;
@@ -92,9 +93,9 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, in
       return routine.id;
     },
     restart() { ({ events, manager } = boot()); },
-    async afterMinutes(minutes: number, { fails = false } = {}): Promise<string | null> {
+    async afterMinutes(minutes: number, ends: { fails?: boolean; stopped?: boolean } = {}): Promise<string | null> {
       const asked: string[] = [];
-      for (let minute = 0; minute < minutes; minute++) asked.push(await pass(MINUTE, fails) ?? "");
+      for (let minute = 0; minute < minutes; minute++) asked.push(await pass(MINUTE, ends) ?? "");
       return asked.filter(Boolean).join("\n") || null;
     },
     remove: () => rmSync(dataDir, { recursive: true, force: true }),
