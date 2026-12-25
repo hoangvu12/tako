@@ -1,5 +1,6 @@
 // A document's text as plain blocks every file format can lay out: headings, paragraphs, list items and tables.
 import { parseSheet, type DocumentKind } from "../../../packages/shared/documents.ts";
+import { decodeEntities } from "../page-reader.ts";
 
 export type Block =
   | { type: "heading"; level: 1 | 2 | 3; text: string }
@@ -55,21 +56,53 @@ export function markdownBlocks(markdown: string): Block[] {
 }
 
 function htmlText(html: string): string {
-  return html
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+  const text = html
     .replace(/<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/gi, (_, level, text) => `\n\n${"#".repeat(Number(level))} ${text}\n\n`)
     .replace(/<li[^>]*>/gi, "\n- ")
     .replace(/<(br|\/p|\/div|\/tr|\/h\d)[^>]*>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'");
+    .replace(/<[^>]+>/g, "");
+  return decodeEntities(text);
 }
 
+const HTML_MAX_COLSPAN = 1_000;
+
+const cellText = (html: string) => htmlText(html.replace(/<(?!\/?(?:br|p|div)\b)[^>]+>/gi, "")).replace(/\s+/g, " ").trim();
+
+const spanOf = (attributes: string, name: "rowspan" | "colspan") => Number(new RegExp(`\\b${name}\\s*=\\s*["']?\\s*(\\d+)`, "i").exec(attributes)?.[1] ?? 1);
+
+function tableRows(html: string): string[][] {
+  const written = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)(?=<\/tr>|<tr\b|<\/table>)/gi)]
+    .map(([, row]) => [...row!.matchAll(/<t[hd]\b([^>]*)>([\s\S]*?)(?=<\/t[hd]>|<t[hd]\b|$)/gi)]);
+  const grid: string[][] = written.map(() => []);
+  written.forEach((cells, top) => {
+    let left = 0;
+    for (const [, attributes, cell] of cells) {
+      while (grid[top]![left] !== undefined) left++;
+      const width = Math.min(spanOf(attributes!, "colspan") || 1, HTML_MAX_COLSPAN);
+      const covered = grid.slice(top, top + (spanOf(attributes!, "rowspan") || grid.length));
+      for (const row of covered) for (let at = left; at < left + width; at++) row[at] ??= "";
+      grid[top]![left] = cellText(cell!);
+      left += width;
+    }
+  });
+  return grid.filter((row) => row.length).map((row) => Array.from(row, (cell) => cell ?? ""));
+}
+
+function htmlTable(html: string): Block[] {
+  const caption = /<caption\b[^>]*>([\s\S]*?)<\/caption>/i.exec(html);
+  const rows = tableRows(html);
+  return [...(caption ? [{ type: "paragraph" as const, text: cellText(caption[1]!) }] : []), ...(rows.length ? [{ type: "table" as const, rows }] : [])];
+}
+
+const htmlBlocks = (html: string): Block[] => html.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "").split(/(<table\b[\s\S]*?<\/table>)/i)
+  .flatMap((part) => (/^<table\b/i.test(part) ? htmlTable(part) : markdownBlocks(htmlText(part))));
+
 export function documentBlocks(kind: DocumentKind, title: string, content: string): Block[] {
-  const body = kind === "sheet" ? [{ type: "table", rows: parseSheet(content) } as Block] : markdownBlocks(kind === "html" ? htmlText(content) : content);
+  const body = kind === "sheet" ? [{ type: "table", rows: parseSheet(content) } as Block] : kind === "html" ? htmlBlocks(content) : markdownBlocks(content);
   return body[0]?.type === "heading" && body[0].text === title ? body : [{ type: "heading", level: 1, text: title }, ...body];
 }
 
-/** The first table in a document, for a spreadsheet: a sheet's own rows, or a Markdown table. */
+/** The first table in a document, for a spreadsheet: a sheet's own rows, or a table in the text. */
 export function documentTable(kind: DocumentKind, content: string): string[][] | null {
   if (kind === "sheet") return parseSheet(content);
   const table = documentBlocks(kind, "", content).find((block) => block.type === "table");

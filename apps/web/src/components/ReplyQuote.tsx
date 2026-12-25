@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 
 import { Reply, TextQuote, X } from "../icons";
 
-import { cn } from "@/lib/cn";
 import { peerLine } from "@/lib/peer-message";
 import { replyAuthor, replySnippet, replyThumbnail } from "@/lib/replies";
 import { splitSelectionQuote } from "@/lib/selection-quote";
@@ -13,42 +12,21 @@ export function ReplyQuote({
   message,
   fallbackName,
   onJump,
-  onClear,
-  compact = false,
 }: {
   message: Message;
   fallbackName?: string;
-  onJump?: () => void;
-  onClear?: () => void;
-  compact?: boolean;
+  onJump: () => void;
 }) {
   const name = replyAuthor(message, fallbackName);
-  const body = (
-    <>
-      <Reply size={compact ? 14 : 15} strokeWidth={1.5} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />
-      <ReplyThumbnail message={message} />
-      <span className="sr-only">{t("chat.reply.replyingTo", { name })}: </span>
-      <span aria-hidden="true" className="shrink-0 font-medium text-ink">{name}</span>
-      <span dir="auto" className="min-w-0 flex-1 truncate">{replySnippet(peerLine(message)?.body ?? message.text ?? "")}</span>
-    </>
-  );
   return (
-    <div data-reply-quote className={cn(
-      "flex min-w-0 items-center gap-2 rounded-2xl bg-ink/[0.06] text-ink-secondary",
-      compact ? "py-1 ps-2.5 pe-2 text-[13px] leading-5" : "py-1.5 ps-3 pe-1.5 text-[13px] leading-5",
-    )}>
-      {onJump ? (
-        <button type="button" onClick={onJump} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl text-start hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" title={t("chat.reply.jump")}>
-          {body}
-        </button>
-      ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-2">{body}</div>
-      )}
-      {onClear && (
-        <button type="button" onClick={onClear} aria-label={t("chat.reply.cancel")} className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-          <X size={14} strokeWidth={1.5} aria-hidden="true" />
-        </button>
-      )}
+    <div data-reply-quote className="flex min-w-0 items-center gap-2 rounded-2xl bg-ink/[0.06] py-1 ps-2.5 pe-2 text-[13px] leading-5 text-ink-secondary">
+      <button type="button" onClick={onJump} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl text-start hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" title={t("chat.reply.jump")}>
+        <Reply size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />
+        <ReplyThumbnail message={message} />
+        <span className="sr-only">{t("chat.reply.replyingTo", { name })}: </span>
+        <span aria-hidden="true" className="shrink-0 font-medium text-ink">{name}</span>
+        <span dir="auto" className="min-w-0 flex-1 truncate">{replySnippet(peerLine(message)?.body ?? message.text ?? "")}</span>
+      </button>
     </div>
   );
 }
@@ -114,7 +92,6 @@ export function ComposerSelectionQuote({ quote, onClear }: { quote: string; onCl
         onClick={onClear}
         aria-label={t("chat.selection.remove")}
         title={t("chat.selection.remove")}
-        // -my-0.5: the 24px button never makes the row taller than the 20px text line, so the block stays even top and bottom
         className="-my-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         <X size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -129,7 +106,6 @@ export function QuotedText({ text, render }: { text: string; render: (rest: stri
   return <><SentSelectionQuote quote={split.quote} />{split.rest && render(split.rest)}</>;
 }
 
-/** The quoted words at the top of a sent message, tinted from the bubble's own text colour so it reads on any bubble. */
 export function SentSelectionQuote({ quote }: { quote: string }) {
   return (
     <div data-sent-selection-quote="" className="mb-1.5 flex min-w-0 items-start gap-1.5 rounded-xl bg-[color-mix(in_srgb,currentColor_10%,transparent)] px-2.5 py-1 text-[13px] leading-5 opacity-80">

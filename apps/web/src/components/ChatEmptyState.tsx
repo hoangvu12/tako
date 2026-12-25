@@ -2,8 +2,6 @@ import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import type { Bot } from "@/state/store";
 
-/** A chat with no messages yet is empty, as Grok Bot's is: the header's pill and the message box say whose chat it is.
- * On a computer only a screen reader hears that nothing has been said; the phone's screen says it, or reads as broken. */
 export function EmptyChat({ bot }: { bot: Bot }) {
   if (phoneApp()) {
     return (

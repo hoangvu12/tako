@@ -1,7 +1,6 @@
 import { createElement, Fragment, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 
-/** "Open System Settings" on a line about a permission the computer refused, where the desktop app can open its pane. */
 export function OpenSystemSettings({ pane }: { pane: "mic" | "speech" }) {
   const open = typeof window === "undefined" ? undefined : window.takoDesktop?.permOpenSettings;
   if (typeof open !== "function") return null;
@@ -13,7 +12,6 @@ export function OpenSystemSettings({ pane }: { pane: "mic" | "speech" }) {
   );
 }
 
-/** A refused-permission line followed by its Open System Settings. */
 export function withOpenSettings(text: string, pane: "mic" | "speech"): ReactNode {
   return createElement(Fragment, null, text, " ", createElement(OpenSystemSettings, { pane }));
 }

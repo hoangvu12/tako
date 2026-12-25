@@ -45,7 +45,6 @@ describe("app rows", () => {
     expect(markup).toContain('data-app="a1"');
     expect(markup).toContain("Coffee counter");
     expect(markup).toContain("Page made by Pepper");
-    // the readable fallback is for older clients: not drawn as a bubble here
     expect(markup).not.toContain("Cups of coffee today");
   });
 

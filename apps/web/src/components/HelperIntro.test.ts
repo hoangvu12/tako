@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Tako's first messages: one message, a starter card of three first jobs and the person's own words, and chips for only
-// what is still missing.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -13,19 +11,10 @@ import { noteConnectedAccounts } from "@/lib/connected-apps";
 const f = vi.hoisted(() => ({
   state: {} as Record<string, unknown>, dispatch: vi.fn(), local: false, reduced: false,
   found: null as unknown, detect: vi.fn(),
-  followups: [] as unknown[], saves: true, bots: 0, routines: 0,
 }));
 vi.mock("@/state/store", () => ({
   useStore: () => ({ state: f.state, dispatch: f.dispatch }),
-  api: async (path: string, init?: { body?: string }) => {
-    if (path.endsWith("/helper-followup")) {
-      const body = JSON.parse(init?.body ?? "{}");
-      f.followups.push(body);
-      if (!f.saves) throw new Error("older server");
-      return { message: { id: "f", role: "bot", kind: "text", at: 2, text: "", helperFollowup: { ai: body.ai, apps: body.apps, bots: f.bots, routines: f.routines } } };
-    }
-    return {};
-  },
+  api: async () => ({}),
 }));
 vi.mock("@/state/api", () => ({ api: async () => ({}) }));
 vi.mock("./bot-settings/useBotApps", () => ({ loadAppCards: async () => new Map([["gmail", { label: "Gmail" }], ["github", { label: "GitHub" }]]) }));
@@ -41,8 +30,7 @@ vi.mock("@/lib/setup-import", () => ({
   setupImportApi: {},
   detectSetupWithin: () => { f.detect(); return { found: Promise.resolve(f.found), cancel: () => {} }; },
 }));
-const { HelperIntro } = await import("./HelperIntro");
-const { followupLine, INTRO_TIMING, introLine, introLines } = await import("./SimpleHelperIntro");
+const { followupLine, INTRO_TIMING, introLine, introLines, SimpleHelperIntro } = await import("./SimpleHelperIntro");
 const { chipAction } = await import("./HelperSetup");
 const { SIMPLE_BOT_BUBBLE } = await import("./chat-bubble");
 
@@ -61,7 +49,7 @@ const asks = () => [...host.querySelectorAll<HTMLElement>("[data-helper-ask]")].
 const chips = () => [...host.querySelectorAll<HTMLElement>("[data-helper-step]")].map((node) => node.dataset.helperStep);
 const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => {}); };
 const show = async (answered = false, followup?: Message) => {
-  await act(async () => { root.render(createElement(HelperIntro, { botId: "milo", threadId: "t", message: intro, answered, followup })); });
+  await act(async () => { root.render(createElement(SimpleHelperIntro, { botId: "milo", threadId: "t", message: intro, answered, followup })); });
   await settle();
 };
 const tick = async (ms: number) => {
@@ -70,7 +58,6 @@ const tick = async (ms: number) => {
 };
 
 beforeEach(() => {
-  // these runs offer the phone app; the hidden phone has its own case below
   vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
   setLocale("en");
   f.dispatch.mockReset();
@@ -78,10 +65,6 @@ beforeEach(() => {
   f.local = false;
   f.reduced = false;
   f.found = null;
-  f.followups = [];
-  f.saves = true;
-  f.bots = 0;
-  f.routines = 0;
   f.state = { connected: true, bots: [milo()], instances: [claude(true)], config: { profile: { name: "" } } };
   stageIntro(null);
   host = document.createElement("div");
@@ -124,7 +107,6 @@ describe("in the chat (Simple mode)", () => {
     expect(asks()).toEqual(["Help me plan my week", "Watch a price for me", "Research something for me"]);
     expect(host.querySelector("[data-helper-start] textarea")?.getAttribute("aria-label"), "and the person's own words").toBe("Something else");
     expect(chips()).toEqual(["apps", "phone"]);
-    expect(f.followups, "no follow-up is asked for any more").toEqual([]);
   });
 
   it("keeps the follow-up an older intro already wrote, under its message", async () => {

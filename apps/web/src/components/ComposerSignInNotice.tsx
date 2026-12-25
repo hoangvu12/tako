@@ -13,21 +13,18 @@ export function aiRunsOnServer(capabilities: ReturnType<typeof useDesktopCapabil
   return capabilities.remote === true;
 }
 
-/** The bot answers with OpenCode's free model: what a newcomer's bots get until an AI of their own is connected. */
 export function freeBackupAnswering(bot: Bot, instances: readonly InstanceInfo[]): InstanceInfo | undefined {
   const engine = botEngine(bot, [...instances]);
   return engine && freeFallback(engine) && engineReady(engine) ? engine : undefined;
 }
 
-/** grok's prompt notice before a send that could only fail: the bot's AI is signed out and no backup would answer. Once
- * the person has written, it also says when a free backup model is the one answering, with a way to connect their own. */
 export function ComposerSignInNotice({ bot }: { bot: Bot }) {
   const { state, dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
   const device = useOtherDevice();
   const [connecting, setConnecting] = useState(false);
   const engine = signedOutWithoutBackup(bot, state.instances, state.config?.automaticRecovery);
-  const backup = !engine && bot.messages?.some((message) => message.role === "user") ? freeBackupAnswering(bot, state.instances) : undefined;
+  const backup = !engine && bot.messages.some((message) => message.role === "user") ? freeBackupAnswering(bot, state.instances) : undefined;
   if (backup) {
     return (
       <div className="w-full px-5" data-free-backup-notice="">

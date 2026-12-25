@@ -45,6 +45,17 @@ describe("commandTarget", () => {
 });
 
 describe("maskAssignments", () => {
+  it.each([
+    ['PASS="two words cut ear', "PASS=…"],
+    ["PASS='two words cut ear", "PASS=…"],
+    ["PASS=my\\ secret make", "PASS=… make"],
+    ["PASS=$'it\\'s two words' make", "PASS=… make"],
+    ["PASS=$'it\\'s cut ear", "PASS=…"],
+    ["PASS=my\" se\"'cr et' make", "PASS=… make"],
+  ])("hides the whole value in %s", (command, shown) => {
+    expect(maskAssignments(command)).toBe(shown);
+  });
+
   it("keeps each name and drops its value", () => {
     expect(maskAssignments("FOO=bar BAZ=\"two words\" python x.py --flag=keep")).toBe("FOO=… BAZ=… python x.py --flag=keep");
     expect(maskAssignments("export TOKEN=abc && make PROFILE=release")).toBe("export TOKEN=… && make PROFILE=…");
@@ -67,6 +78,10 @@ describe("toolStep", () => {
       expect(shown).not.toContain(secret);
     }
     expect(step?.detail).toContain("OPENAI_API_KEY=… SECRET=… curl");
+  });
+
+  it("shows no part of a password with an escaped quote in it", () => {
+    expect(toolStep(claudeBash("DB_PASS=$'it\\'s hunter2; or not' make deploy"))).toEqual({ activity: "command", target: "make deploy", detail: "DB_PASS=… make deploy" });
   });
 
   it("redacts again whatever reaches it, a query and a page too", () => {

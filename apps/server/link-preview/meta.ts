@@ -64,7 +64,7 @@ export function cleanText(raw: unknown, max: number): string | null {
 
 /** An http(s) address resolved against the page, or null. */
 export function absoluteUrl(raw: string | null | undefined, base: URL): string | null {
-  const value = decodeEntities(String(raw ?? "").trim());
+  const value = String(raw ?? "").trim();
   if (!value || value.startsWith("data:")) return null;
   try {
     const url = new URL(value, base);
@@ -72,6 +72,12 @@ export function absoluteUrl(raw: string | null | undefined, base: URL): string |
   } catch {
     return null;
   }
+}
+
+const decodeTerminatedEntities = (raw: string) => raw.replace(/&#?\w+;/g, (entity) => decodeEntities(entity));
+
+function attributeUrl(raw: string | null | undefined, base: URL): string | null {
+  return absoluteUrl(raw && decodeTerminatedEntities(raw), base);
 }
 
 const withoutComments = (html: string): string => html.replace(/<!--[\s\S]*?(?:-->|$)/g, " ");
@@ -169,21 +175,21 @@ export function parsePageMeta(html: string, page: URL): PageMeta {
     const attrs = tagAttributes(tag);
     const kind = tag.slice(1, 5).toLowerCase();
     if (kind === "base") {
-      const href = absoluteUrl(attrs.get("href"), page);
+      const href = attributeUrl(attrs.get("href"), page);
       if (href) canonicalBase = new URL(href);
       continue;
     }
     if (kind === "link") {
       const rel = (attrs.get("rel") ?? "").toLowerCase();
       const type = (attrs.get("type") ?? "").toLowerCase();
-      if (!oembed && /\balternate\b/.test(rel) && type === "application/json+oembed") oembed = absoluteUrl(attrs.get("href"), canonicalBase);
+      if (!oembed && /\balternate\b/.test(rel) && type === "application/json+oembed") oembed = attributeUrl(attrs.get("href"), canonicalBase);
       continue;
     }
     const key = (attrs.get("property") ?? attrs.get("name") ?? attrs.get("itemprop") ?? "").trim().toLowerCase();
     const content = attrs.get("content");
     if (!key || content === undefined) continue;
     if (key === "og:image" || key === "og:image:url" || key === "og:image:secure_url" || key === "twitter:image" || key === "twitter:image:src" || key === "image") {
-      const url = absoluteUrl(content, canonicalBase);
+      const url = attributeUrl(content, canonicalBase);
       if (url && !images.some((image) => image.url === url)) images.push({ url, width: null, height: null });
       continue;
     }

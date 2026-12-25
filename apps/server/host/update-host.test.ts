@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { COMPUTER_UNREACHABLE } from "../../../packages/shared/computer-unreachable.ts";
+import { createConnectedReads } from "../connected-reads.ts";
 import { CALENDAR, GMAIL, googleReads } from "../testing/fake-google.ts";
 import { createUpdateHost } from "./update-host.ts";
 
@@ -49,6 +50,21 @@ describe("the self-test after an update", () => {
     expect([asked("/messages?"), asked("/events?")].map((paths) => paths.length)).toEqual([1, 1]);
     s.google.down.gmail = 500;
     expect(await s.selfTest()).toMatchObject({ ok: false });
+  });
+
+  it("fails when the list of connected apps itself can't be read any more", async () => {
+    const s = setup();
+    await s.selfTest();
+    const broken = createConnectedReads({ accounts: async () => { throw new Error("unreadable"); }, choices: () => s.state.choices, mayRead: () => true, read: async () => ({}) });
+    s.reads.open = broken.open;
+    expect(await s.selfTest()).toMatchObject({ ok: false });
+  });
+
+  it("passes when the person disconnected every app since", async () => {
+    const s = setup();
+    await s.selfTest();
+    s.setAccounts([]);
+    expect(await s.selfTest()).toMatchObject({ ok: true });
   });
 
   it("doesn't hold an update back for an ended sign-in or a Home that is offline", async () => {

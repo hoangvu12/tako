@@ -51,6 +51,13 @@ describe("parsePageMeta", () => {
     expect(meta.oembed).toBe("https://static.messy.example/oembed?url=x");
   });
 
+  it("keeps an address's own &copy= and &reg=, in a page and in oEmbed", () => {
+    const base = new URL("https://shop.example/");
+    expect(parsePageMeta('<meta property="og:image" content="https://cdn.example/i?a=1&copy=2&amp;reg=3">', base).image?.url).toBe("https://cdn.example/i?a=1&copy=2&reg=3");
+    expect(parsePageMeta('<meta property="og:image" content="https://cdn.example/i?a=1&copy=2;b">', base).image?.url).toBe("https://cdn.example/i?a=1&copy=2;b");
+    expect(parseOembed({ type: "photo", url: "https://cdn.example/i?a=1&copy=2" }, base).image?.url).toBe("https://cdn.example/i?a=1&copy=2");
+  });
+
   it("falls back to Twitter card names and resolves relative images", () => {
     const meta = page("twitter-card.html", "https://cardly.example/posts/9");
     expect(meta.title).toBe("Only a Twitter card here");

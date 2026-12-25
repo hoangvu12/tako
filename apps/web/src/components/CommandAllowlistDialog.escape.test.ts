@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// Static markup does not run the listener, so this mounts the dialog and presses the key.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";

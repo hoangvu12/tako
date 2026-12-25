@@ -44,7 +44,7 @@ export interface AppDoorDeps {
   fullAccess(botId: string, threadId: string): boolean;
   testRun(threadId: string): boolean;
   outsideDriven(threadId: string): boolean;
-  unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; confines(threadId: string): boolean };
+  unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; claimDraft(threadId: string, call: AppCall): boolean; confines(threadId: string): boolean };
   hold: Pick<OutboundHold, "hold" | "reserve" | "showSendResult">;
   askForChange: AskForChange;
   decide(row: Omit<DecisionRow, "at">): void;
@@ -247,6 +247,7 @@ export function createAppDoor(deps: AppDoorDeps) {
         if (!turn.active()) throw new Error("the turn that asked for this has ended.");
         const repeated = reserveGmailDraft(call, turn.drafts);
         if (repeated) throw new Error(repeated);
+        if (!deps.unattended.claimDraft(turn.threadId, call)) throw new Error(READ_AND_DRAFT_REFUSAL);
         if (held) {
           deps.hold.reserve({ bot: deps.bot(turn.botId, turn.threadId)!, threadId: turn.threadId, tool: slug, calls: [call], opaque: action.raw === true, approved: held.approved,
             fullAccess: held.full && deps.fullAccess(turn.botId, turn.threadId) });

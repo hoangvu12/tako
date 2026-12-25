@@ -82,7 +82,6 @@ it("puts the keyboard in the new bot's chat box once it is made, however long th
 
 it("never says the new bot's own name is taken while it is being made and the dialog closes", async () => {
   await startCreating();
-  // the new bot lands in the list before the dialog has gone
   fixture.bots = [{ id: "b1", name: "Waffle" }];
   await act(async () => { root.render(createElement(CreateBotDialog)); });
   expect(document.querySelector("[data-create-bot-same-name]")).toBeNull();

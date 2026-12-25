@@ -11,7 +11,6 @@ import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { phoneAppEnabled } from "@/lib/feature-flags";
 import { AdminOnly } from "./AdminOnly";
-import { KeysPage } from "./keys/KeysPage";
 import { useKeyFocus } from "./keys/key-focus";
 import { companionBridge } from "@/lib/companion-bridge";
 import { CompanionSection } from "./CompanionSection";
@@ -22,11 +21,11 @@ import { SIMPLE_BUTTONS } from "./SettingsPrimitives";
 import { PaneHeader, PanelSections, SubPageContext, WipeStack, type SubPage } from "./ListRows";
 import {
   AdvancedIndex, AdvancedPageView, ComputerPane, GeneralPane, ModelsPane, TextingPane, UpdatesPane, UsagePane, VaultPane,
-  advancedTitle, type AdvancedPage, type RemoteAccessCards,
+  advancedTitle, type RemoteAccessCards,
 } from "./SettingsPanes";
 import { PAGE_OPENED_BY_SECTION } from "../../../../packages/shared/app-places";
 import { MarkedLabelContext } from "./settings-spot";
-import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, useBotTarget, type SettingsPane } from "@/lib/open-settings";
+import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, useBotTarget, type AdvancedPage, type SettingsPane } from "@/lib/open-settings";
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
@@ -37,10 +36,6 @@ import { OnSettingsDevice, SettingsDevicePicker } from "./SettingsDevice";
 import { prefetchProviders } from "@/lib/model-providers";
 import "../styles/settings.css";
 
-
-export { openBotSettings, openSettings, settingsLocation, SETTINGS_PANES, type SettingsLocation, type SettingsPane } from "@/lib/open-settings";
-
-// a client of another server still updates this app itself (Updates)
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
   { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
   { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "vault", "models", "skills", "bots"] },
@@ -56,13 +51,11 @@ export function revealSettingsBlock(
 ): void {
   const block = lead ? null : scroller.querySelector(`[data-settings-block="${section}"]`);
   if (!block) { scroller.scrollTop = 0; return; }
-  // a block that already shows whole from the top stays where it is: scrolling it up would slice the rows above it
   const top = block.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
   if (top + (block.offsetHeight ?? 0) <= scroller.clientHeight) scroller.scrollTop = 0;
   else scrollWithin(scroller, block);
 }
 
-/** Grok's scroll thumb, drawn by its own small component so a scroll re-renders two divs, not the pane. */
 function ScrollThumb({ scroller, watch }: { scroller: RefObject<HTMLDivElement | null>; watch: string }) {
   const thumb = useScrollThumb(scroller, watch);
   if (!thumb) return null;
@@ -112,20 +105,8 @@ export function SettingsModal() {
   const present = useIsPresent();
   const ownerOrAdmin = useOwnerOrAdmin();
 
-  const offered: Record<AppSettingsSection, boolean> = {
-    general: true, appearance: true, texting: true, companion: true, remote: true, computer: true, logins: true, updates: true,
-    advanced: true, apps: true, looks: true, bots: true, builder: true, about: true, engines: true, companies: true, ownServer: true, connections: true,
-    skills: true, usage: true, storage: true, backups: true, import: true, experimental: true, voice: true,
-    desktopWorkspaces: Boolean(window.takoDesktop?.environments),
-  };
-  const has = (id: AppSettingsSection) => offered[id];
+  const panes = SETTINGS_PANES.filter((pane) => pane.id !== "texting" || phoneAppEnabled());
 
-  const paneShown = (pane: SettingsPane) => (pane !== "texting" || phoneAppEnabled());
-  const panes = SETTINGS_PANES.filter((pane) => paneShown(pane.id) && pane.sections.some(has));
-  const advancedPages = ADVANCED_PAGES.filter((page) => page.sections.some(has)).map((page) => page.id);
-
-  // moving between panes and pages stays inside Settings: a store update would re-render the whole app under the sheet
-  // on every click. The next request from outside (a link, a menu) wins again.
   const [localNav, setLocalNav] = useState<{ request: number; section: AppSettingsSection } | null>(null);
   const moved = localNav?.request === state.appSettingsRequest ? localNav : null;
   const requested = moved ? moved.section : state.appSettingsSection;
@@ -133,25 +114,20 @@ export function SettingsModal() {
   const botTarget = useBotTarget();
   const [botId, setBotId] = useState(botTarget?.id);
   const bot = state.bots.find((entry) => entry.id === (botTarget?.id ?? botId));
-  const shows = (id: AppSettingsSection) => has(id) && (id !== "bots" || bot !== undefined);
-  const at = settingsLocation(shows(requested) ? requested : "general");
+  const at = settingsLocation(requested !== "bots" || bot ? requested : "general");
   const pane = panes.some((entry) => entry.id === at.pane) ? at.pane : "general";
-  // the Bots pane has no rail row of its own, but a bot's page opened from its panel shows it, selected, so the rail
-  // still says where the sheet is
   const railPanes = panes.filter((entry) => entry.rail !== false || entry.id === pane);
-  const page = pane === "advanced" && at.page && advancedPages.includes(at.page) ? at.page : undefined;
+  const page = pane === "advanced" ? at.page : undefined;
   const paneEntry = SETTINGS_PANES.find((entry) => entry.id === pane)!;
   useEffect(() => { trailNavigation("settings", { pane, page, section: requested }); }, [pane, page, requested]);
-  const modelsOffered = has("engines") && ownerOrAdmin !== false;
+  const modelsOffered = ownerOrAdmin !== false;
   useEffect(() => { if (modelsOffered) prefetchProviders(); }, [modelsOffered]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  // the sheet opens raw on its first pane; every later pane eases in
   const openedOn = useRef(pane);
   const paneSwapped = pane !== openedOn.current;
 
-  // a pane's own pages (and Advanced features' pages) slide in over its list with Grok's wipe; another pane swaps at once
   const paneKey = `${pane}:${page ?? ""}`;
   const botPages = (): SubPage[] => botTarget && bot ? [targetPage(botTarget, bot)] : [];
   const linkedPage = (section: AppSettingsSection): SubPage[] => {
@@ -159,17 +135,14 @@ export function SettingsModal() {
     const target = sectionPage(section);
     const place = settingsLocation(section);
     const home = place.page ? ADVANCED_PAGES.find((entry) => entry.id === place.page)?.sections : SETTINGS_PANES.find((entry) => entry.id === place.pane)?.sections;
-    // the rail and Advanced's rows open a pane or page by its first section: that is its list, not one of its pages
-    if (!target || !has(section) || home?.find(has) === section) return [];
+    if (!target || home?.[0] === section) return [];
     return [{ id: target.id, title: t(target.title) }];
   };
   const [sub, setSub] = useState<{ key: string; stack: SubPage[] }>(() => ({ key: paneKey, stack: linkedPage(requested) }));
   const [device, setDevice] = useState({ request: state.appSettingsRequest, picked: state.appSettingsOtherDevice });
   if (device.request !== state.appSettingsRequest) setDevice({ request: state.appSettingsRequest, picked: state.appSettingsOtherDevice });
-  // on a phone Settings opens on its list of panes, unless it was asked for a particular place
   const phone = useMediaQuery(PHONE_SETTINGS);
   const [phoneList, setPhoneList] = useState(() => requested === "general");
-  // a link to a section that lives on a pane's page lands on that page
   const [linked, setLinked] = useState(requested);
   if (linked !== requested) {
     setLinked(requested);
@@ -193,9 +166,9 @@ export function SettingsModal() {
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
-    const lead = paneEntry.sections.find(has) === requested || (page !== undefined && ADVANCED_PAGES.find((entry) => entry.id === page)?.sections.find(has) === requested)
+    const lead = paneEntry.sections[0] === requested || (page !== undefined && ADVANCED_PAGES.find((entry) => entry.id === page)?.sections[0] === requested)
       || sectionPage(requested) !== undefined;
-    if (!spot) revealSettingsBlock(scroller, requested === "remote" ? "remote" : requested, lead && !keyFocus);
+    if (!spot) revealSettingsBlock(scroller, requested, lead && !keyFocus);
   }, [requested, pane, page, paneEntry, keyFocus, spot]);
 
   const close = () => dispatch({ type: "toggleAppSettings", open: false });
@@ -209,12 +182,10 @@ export function SettingsModal() {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = dialogRef.current;
     dialog?.focus();
-    // a form dialog a row opens is portaled to the body, so a modal over the sheet counts too
     const nested = () => Boolean(dialog && ([...dialog.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')]
       .some((child) => child !== dialog && child.getClientRects().length)
       || [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].some((other) => !other.contains(dialog) && !dialog.contains(other) && other.getClientRects().length)));
     const onKey = (event: KeyboardEvent) => {
-      // a child editor or menu owns Escape and its focus trap, including while saving
       if (event.defaultPrevented || nested()) return;
       if (event.key === "Escape") {
         event.preventDefault();
@@ -247,26 +218,25 @@ export function SettingsModal() {
 
   const renderBody = (at: AdvancedPage | undefined) => {
     switch (pane) {
-      case "general": return <GeneralPane has={has} />;
+      case "general": return <GeneralPane />;
       case "voice": return <VoiceInputSettings />;
-      case "texting": return <TextingPane has={has} remoteAccess={remoteAccess} />;
-      case "computer": return <ComputerPane has={has} remoteAccess={remoteAccess} />;
+      case "texting": return <TextingPane remoteAccess={remoteAccess} />;
+      case "computer": return <ComputerPane remoteAccess={remoteAccess} />;
       case "vault": return <VaultPane />;
-      case "models": return <ModelsPane has={has} connections={<AdminOnly><KeysPage /></AdminOnly>} />;
+      case "models": return <ModelsPane />;
       case "skills": return <AdminOnly><SkillsPane botId={skillsBotId} onPickBot={setSkillsBotId} /></AdminOnly>;
       case "bots": return bot && <BotsPane bot={bot} onDone={close} />;
-      case "usage": return <UsagePane has={has} />;
+      case "usage": return <UsagePane />;
       case "storage": return <StoragePane />;
       case "updates": return <UpdatesPane />;
       case "advanced": return at
         ? <AdvancedPageView page={at} />
-        : <AdvancedIndex pages={advancedPages} onOpen={(next) => go(ADVANCED_PAGES.find((entry) => entry.id === next)!.sections.find(has)!)} />;
+        : <AdvancedIndex onOpen={(next) => go(ADVANCED_PAGES.find((entry) => entry.id === next)!.sections[0]!)} />;
     }
   };
 
   const headingId = `settings-panel-${pane}-heading`;
-  // one pane's header and scrolling body; the outgoing copy of a wipe is drawn without ids, refs or focus
-  const layer = (key: string, live: boolean) => {
+  const layer = (key: string) => {
     const { at, pages } = JSON.parse(key) as { at: AdvancedPage | null; pages: SubPage[] };
     const top = pages.at(-1);
     const nav = {
@@ -280,7 +250,7 @@ export function SettingsModal() {
       <>
         <PaneHeader
           title={top?.title ?? (at ? advancedTitle(at) : t(paneEntry.labelKey))}
-          headingId={live ? headingId : undefined}
+          headingId={headingId}
           onBack={onBack}
           backLabel={!top && at ? t("settings.advanced.back") : !top && phone ? t("settings.title") : undefined}
         >
@@ -288,12 +258,12 @@ export function SettingsModal() {
           {ofOneDevice(pane, at ?? undefined, top?.id) && <SettingsDevicePicker picked={device.picked} onPick={(picked) => setDevice({ ...device, picked })} />}
         </PaneHeader>
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div ref={live ? scrollRef : undefined} data-wipe-scroll="" data-settings-scroll={live ? "" : undefined} className="settings-scroll">
+          <div ref={scrollRef} data-wipe-scroll="" data-settings-scroll="" className="settings-scroll">
             <div className={cn("settings-pane", SIMPLE_BUTTONS, "[&_.uppercase]:normal-case [&_.uppercase]:tracking-normal")}>
               <SubPageContext.Provider value={nav}><PanelSections className="contents">{ofOneDevice(pane, at ?? undefined, top?.id) ? <OnSettingsDevice picked={device.picked}>{renderBody(at ?? undefined)}</OnSettingsDevice> : renderBody(at ?? undefined)}</PanelSections></SubPageContext.Provider>
             </div>
           </div>
-          {live && <ScrollThumb scroller={scrollRef} watch={`${paneKey}:${pages.length}`} />}
+          <ScrollThumb scroller={scrollRef} watch={`${paneKey}:${pages.length}`} />
         </div>
       </>
     );
@@ -324,7 +294,7 @@ export function SettingsModal() {
                     data-settings-page={entry.id}
                     aria-current={current ? "page" : undefined}
                     aria-controls={current ? `settings-panel-${entry.id}` : undefined}
-                    onClick={() => go(entry.sections.find(has)!)}
+                    onClick={() => go(entry.sections[0]!)}
                     className="settings-nav-item"
                   >
                     <Icon name={entry.icon} size={phone ? 20 : 16} className="text-ink-secondary" />
@@ -344,7 +314,6 @@ export function SettingsModal() {
       <button type="button" onClick={close} aria-label={t("settings.grok.close")} className="settings-close">
         <Icon name="close" size={14} />
       </button>
-      {/* a pane switch is one short fade and rise of the new pane; the rail's highlight and the sheet stay raw */}
       <div key={pane} className={cn("flex min-h-0 flex-1 flex-col", paneSwapped && !phone && "settings-pane-swap")}>
         <MarkedLabelContext value={spot && t(spot)}>
           <WipeStack at={JSON.stringify({ at: page ?? null, pages: stack })} depth={(page ? 1 : 0) + stack.length} group={pane} layer={layer} />
@@ -352,7 +321,6 @@ export function SettingsModal() {
       </div>
     </section>
   );
-  // on a phone the list and a pane are one screen each: a pane pushes in from the end, the list comes back from the start
   const phoneView = (view: "list" | "pane") => (
     <MotionDiv
       key={view}
@@ -391,7 +359,6 @@ export function SettingsModal() {
         tabIndex={-1}
         data-phone-view={phone ? (listShown ? "list" : "pane") : undefined}
         className="settings-dialog"
-        // the sheet opens with the app's one dialog motion (overlays.css) and fades out on close; on a phone its drill-in slides
         initial={false}
         exit={sheetLeave()}
       >
