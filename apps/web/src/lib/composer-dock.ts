@@ -6,10 +6,7 @@ export const TRANSCRIPT_GAP = "0.75rem";
 const FALLBACK_COMPOSER_PX = 64;
 
 export function transcriptEndPad(composerHeightPx: number): string {
-  const height = Number.isFinite(composerHeightPx)
-    ? Math.max(0, Math.ceil(composerHeightPx))
-    : FALLBACK_COMPOSER_PX;
-  return `calc(${height}px + ${TRANSCRIPT_GAP})`;
+  return `calc(${Math.ceil(composerHeightPx)}px + ${TRANSCRIPT_GAP})`;
 }
 
 export const CALL_DOCK = ".voice-call-dock[data-call-surface]";

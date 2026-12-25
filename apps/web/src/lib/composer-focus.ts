@@ -49,9 +49,7 @@ export function keyTypesIntoComposer(event: KeyLike, active: FocusLike | null | 
 
 export function focusReturnsToComposer(active: FocusLike | null | undefined, isPage: boolean, overlayOpen: boolean): boolean {
   if (overlayOpen) return false;
-  if (!active || isPage) return true;
-  if (isEditable(active)) return false;
-  return !ownsTyping(active);
+  return escapeIsUnclaimed(active, isPage);
 }
 
 export function escapeIsUnclaimed(target: FocusLike | null | undefined, isPage: boolean): boolean {
