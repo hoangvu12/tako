@@ -78,6 +78,16 @@ function inPieces(entry: ReplayEntry, room: number): ReplayEntry[] {
   return [entry.text.slice(0, middle), entry.text.slice(middle)].flatMap((text) => inPieces({ ...entry, text }, room));
 }
 
+/** `text` cut so that it takes at most `bytes` once written as JSON, where quotes and line breaks grow. */
+function boundedAsJson(text: string, bytes: number): string {
+  let bounded = boundedContextText(text, bytes);
+  for (let limit = bytes, size = Buffer.byteLength(JSON.stringify(bounded)); size > bytes; size = Buffer.byteLength(JSON.stringify(bounded))) {
+    limit = Math.floor(limit * bytes / size);
+    bounded = boundedContextText(text, limit);
+  }
+  return bounded;
+}
+
 const entrySize = ({ role, text }: ReplayEntry) => Buffer.byteLength(JSON.stringify({ role, text })) + 1;
 
 export function checkpointChunks(history: readonly ReplayEntry[], inputBytes = CALL_INPUT_BYTES): ReplayEntry[][] {
@@ -286,7 +296,7 @@ export async function draftSummary(history: readonly ReplayEntry[], options: {
   options.signal.throwIfAborted();
   let model = "";
   for (const chunk of checkpointChunks(history)) {
-    const part: ReplayEntry[] = model ? [{ id: "", role: "assistant", text: `${CHECKPOINT_SO_FAR}\n${boundedContextText(model, MODEL_BYTES)}` }, ...chunk] : chunk;
+    const part: ReplayEntry[] = model ? [{ id: "", role: "assistant", text: `${CHECKPOINT_SO_FAR}\n${boundedAsJson(model, MODEL_BYTES)}` }, ...chunk] : chunk;
     const written = await helperCall(options.generateText, checkpointPrompt(part, { today: options.today, focus: options.focus }), options.signal, options.timeoutMs ?? CALL_TIMEOUT_MS);
     options.signal.throwIfAborted();
     if (!written) return null;

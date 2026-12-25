@@ -237,14 +237,15 @@ describe("a long folded part", () => {
     for (let i = 0; i < 200; i++) expect(prompts.some((prompt) => prompt.includes(`${i % 2 ? "reply" : "ask"} ${i}:`)), `message ${i}`).toBe(true);
   });
 
-  it("is read whole when parts are full beside a long checkpoint, and when one message is longer than a call takes", async () => {
+  it.each(["y", '"'])("is read whole when parts are full beside a long checkpoint of %s, and when one message is longer than a call takes", async (letter) => {
     const words = (from: number, count: number) => Array.from({ length: count }, (_, at) => `w${from + at}`).join(" ");
-    const history: ReplayEntry[] = [...Array.from({ length: 40 }, (_, at) => ({ id: `s${at}`, role: "user" as const, text: words(at * 1_000, 1_000) })), { id: "long", role: "assistant", text: words(100_000, 50_000) }];
+    const history: ReplayEntry[] = [...Array.from({ length: 400 }, (_, at) => ({ id: `s${at}`, role: "user" as const, text: words(at * 100, 100) })), { id: "long", role: "assistant", text: words(100_000, 50_000) }];
     const prompts: string[] = [];
-    const generateText = async (prompt: string) => { prompts.push(prompt); return `## Goal\n${"y".repeat(4_800)}`; };
+    const generateText = async (prompt: string) => { prompts.push(prompt); return `## Goal\n${letter.repeat(4_800)}`; };
     await draftSummary(history, { signal: new AbortController().signal, generateText });
     expect(prompts.length).toBeGreaterThan(3);
-    for (const prompt of prompts) expect(prompt).not.toContain("Text shortened for context");
+    const read = prompts.flatMap((prompt) => prompt.split("\n").filter((line) => line.startsWith('{"role"')).map((line) => (JSON.parse(line) as ReplayEntry).text));
+    expect(read.filter((text) => !text.startsWith("Checkpoint of the earlier part")).join("")).toBe(history.map((entry) => entry.text).join(""));
   });
 
   it("writes nothing when one part's call fails, so no message is marked covered without being read", async () => {
