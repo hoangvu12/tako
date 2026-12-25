@@ -16,11 +16,10 @@ import { Download } from "../icons";
 import { localDesktopPage } from "./onboarding/WelcomeGate";
 import { FirewallCard, useFirewallBlock } from "./FirewallNotice";
 
-export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { quiet?: boolean; viewer?: WelcomeViewer | null; now?: () => number }) {
+export function AppNotices({ quiet = false, viewer = null }: { quiet?: boolean; viewer?: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
   const local = localDesktopPage();
   const [closed, setClosed] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
   const digest = useUpdateDigest();
   const allowance = useAllowanceNotice();
   const behind = useServerBehindHint();
@@ -33,7 +32,7 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   const routinesBridge = sleepOpen && window.takoDesktop?.routines?.keepAwakePluggedIn ? window.takoDesktop.routines : undefined;
   const [wake] = useRoutineWake(routinesBridge);
   const runsHere = <T extends { botId: string }>(rows: readonly T[]) => rows.filter((row) => !state.bots.find((bot) => bot.id === row.botId)?.device);
-  const sleep = sleepOpen && routinesBridge ? routineSleep(wake, runsHere(state.routines ?? []), runsHere(state.routineRuns ?? []), now()) : null;
+  const sleep = sleepOpen && routinesBridge ? routineSleep(wake, runsHere(state.routines ?? []), runsHere(state.routineRuns ?? []), Date.now()) : null;
   const launch = launchNotice();
   const notice = waits || closed ? null
     : firstChatQuiet(state) ? null
@@ -42,7 +41,7 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
     [WHATS_NEW_NOTICE]: false,
     [BRING_NOTICE]: bring.fact,
     [ROUTINE_SLEEP_NOTICE]: sleep === undefined ? null : Boolean(sleep),
-  }, () => false, launch) : null;
+  }, launch) : null;
 
   useEffect(() => {
     if (notice) markLaunchNotice(notice);
@@ -55,7 +54,6 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   };
   const close = () => setClosed(true);
   if (firewall.blocked) return <FirewallCard onFix={firewall.fix} onDismiss={firewall.dismiss} />;
-  if (toast) return <NoticeToast text={toast} onDone={() => setToast(null)} />;
   if (!notice && digest && !waits) return <NoticeToast text={digest.line} onDone={digest.seen} />;
   if (!notice && allowance && !waits) {
     return <NoticeToast text={t(allowance.level === "over" ? "notices.allowance.over" : "notices.allowance.near")} tone={allowance.level === "over" ? "warning" : undefined}
