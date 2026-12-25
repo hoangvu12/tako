@@ -34,7 +34,6 @@ import { VoiceInputSettings } from "./VoiceInputSettings";
 import { SkillsPane } from "./skills/SkillsPane";
 import { StoragePane } from "./storage/StoragePane";
 import { BotsPane, targetPage } from "./SettingsBots";
-import { deviceSubPage } from "./DevicesSettings";
 import { OnSettingsDevice, SettingsDevicePicker } from "./SettingsDevice";
 import { prefetchProviders } from "@/lib/model-providers";
 import "../styles/settings.css";
@@ -159,7 +158,6 @@ export function SettingsModal() {
   const botPages = (): SubPage[] => botTarget && bot ? [targetPage(botTarget, bot)] : [];
   const linkedPage = (section: AppSettingsSection): SubPage[] => {
     if (section === "bots") return botPages();
-    if (section === "computer" && state.appSettingsOtherDevice) return [deviceSubPage(state.appSettingsOtherDevice)];
     const target = sectionPage(section);
     const place = settingsLocation(section);
     const home = place.page ? ADVANCED_PAGES.find((entry) => entry.id === place.page)?.sections : SETTINGS_PANES.find((entry) => entry.id === place.pane)?.sections;

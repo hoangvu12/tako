@@ -16,7 +16,6 @@ import { textFieldCls } from "./ui/GrokDialog";
 import { Laptop } from "../icons";
 
 const PAGE = "device:";
-export const deviceSubPage = ({ id, name }: { id: string; name: string }) => ({ id: `${PAGE}${id}`, title: name });
 export const deviceOnPage = (page: string | undefined) => (page?.startsWith(PAGE) ? page.slice(PAGE.length) : undefined);
 
 const unreachable = ({ unreachablePort }: WireDevice) => (unreachablePort === undefined ? undefined : t("settings.devices.unreachable", { port: unreachablePort }));
@@ -32,7 +31,7 @@ export function DevicesGroup() {
       <SettingsRows>
         {view.devices.map((device) => (
           <NavRow key={device.id} data-device-row={device.id} icon={Laptop} title={device.name} hint={statusOf(device)}
-            value={device.alwaysOn ? t("settings.devices.alwaysOn") : undefined} onClick={() => { const page = deviceSubPage(device); open(page.id, page.title); }} />
+            value={device.alwaysOn ? t("settings.devices.alwaysOn") : undefined} onClick={() => open(`${PAGE}${device.id}`, device.name)} />
         ))}
         {!view.tailnet && <NoteRow>{t("settings.devices.noTailscale")}</NoteRow>}
       </SettingsRows>

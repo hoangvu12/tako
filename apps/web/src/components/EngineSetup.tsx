@@ -692,6 +692,7 @@ export function EngineSetup({
         ? t("engineSetup.managedDesc")
         : t("engineSetup.cantInstallHere", { name: instance.displayName }));
 
+  const onlyThere = device && !apiKeySetup(instance) && (signInOnly || !install?.server);
   // The host does not open its sign-in and setup calls to a paired desktop, so point the person there instead.
   const plain = (heading: string, text: string, data?: Record<`data-${string}`, string>) => (
     <SetupFrame {...data} rows={rows} unframed={unframed} className={className}>
@@ -700,7 +701,7 @@ export function EngineSetup({
     </SetupFrame>
   );
 
-  if (onHost || (device && !apiKeySetup(instance))) {
+  if (onHost || onlyThere) {
     return plain(title, device ? t("otherDevice.setUpThere", { name: instance.displayName, device: device.name }) : t("remote.client.setUpOnHost", { name: instance.displayName }), { "data-engine-setup-on-host": "" });
   }
 
