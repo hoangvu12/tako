@@ -92,10 +92,13 @@ const MONEY_WORDS = new Set([
 const MONEY_READS = new Set(["GET", "LIST", "FETCH", "SEARCH", "READ", "FIND", "RETRIEVE", "LOOKUP", "VIEW", "CHECK", "COUNT", "CANCEL", "REFUND", "UPDATE", "DELETE", "DRAFT"]);
 const CREATES = new Set(["CREATE", "PLACE", "SUBMIT", "CONFIRM", "COMPLETE", "EXECUTE", "SEND", "MAKE", "NEW", "ADD", "START", "INITIATE", "PROCESS", "BUY", "PURCHASE", "PAY", "CHECKOUT", "BOOK", "RESERVE", "SUBSCRIBE", "CHARGE", "TRANSFER", "CAPTURE", "DONATE", "PAYOUT"]);
 
+/** An upper-case tool name with "CHECK_OUT" as the one word it is; "CHECK_OUT_OF_STOCK" is left alone. */
+export const withCheckoutAsOneWord = (name: string): string => name.replace(/(?<![A-Z0-9])CHECK[^A-Z0-9]+OUT(?![A-Z0-9]|[^A-Z0-9]+OF(?![A-Z0-9]))/gu, "CHECKOUT");
+
 /** Does this app tool buy, book, subscribe or send money? Reads, refunds and cancellations do not. */
 export function isPurchaseTool(slug: string): boolean {
   const action = /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/u.test(slug) ? slug.slice(slug.indexOf("_") + 1) : slug;
-  const tokens = action.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").toUpperCase().split(/[^A-Z0-9]+/u).filter(Boolean);
+  const tokens = withCheckoutAsOneWord(action.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").toUpperCase()).split(/[^A-Z0-9]+/u).filter(Boolean);
   if (!tokens.length || MONEY_READS.has(tokens[0]!)) return false;
   return tokens.some((token) => MONEY_WORDS.has(token)) && tokens.some((token) => CREATES.has(token));
 }

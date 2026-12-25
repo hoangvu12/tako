@@ -9,13 +9,13 @@ import { parseProductsCard } from "./products.ts";
 describe("app tools that buy", () => {
   it.each([
     "SHOPIFY_CREATE_ORDER", "STRIPE_CREATE_PAYMENT_INTENT", "PAYPAL_CREATE_PAYMENT", "AMAZON_PLACE_ORDER", "CALENDLY_BOOK_MEETING_SLOT",
-    "STRIPE_CREATE_SUBSCRIPTION", "WISE_CREATE_TRANSFER", "SQUARE_CREATE_PAYMENT",
+    "STRIPE_CREATE_SUBSCRIPTION", "WISE_CREATE_TRANSFER", "SQUARE_CREATE_PAYMENT", "SHOPIFY_CHECK_OUT", "mcp__shop__check_out", "mcp__shop__checkOutCart",
   ])("%s waits on Confirm purchase and counts as outbound", (slug) => {
     expect(isPurchaseTool(slug)).toBe(true);
     expect(isOutboundTool(slug)).toBe(true);
   });
 
-  it.each(["SHOPIFY_GET_ORDER", "SHOPIFY_LIST_ORDERS", "STRIPE_REFUND_PAYMENT", "SHOPIFY_UPDATE_ORDER", "STRIPE_CANCEL_SUBSCRIPTION", "GMAIL_SEND_EMAIL", "TODOIST_REORDER_TASKS"])("%s does not", (slug) => {
+  it.each(["SHOPIFY_GET_ORDER", "SHOPIFY_LIST_ORDERS", "STRIPE_REFUND_PAYMENT", "SHOPIFY_UPDATE_ORDER", "STRIPE_CANCEL_SUBSCRIPTION", "GMAIL_SEND_EMAIL", "TODOIST_REORDER_TASKS", "SHOPIFY_CHECK_OUT_OF_STOCK", "SHOPIFY_CHECK_ORDER"])("%s does not", (slug) => {
     expect(isPurchaseTool(slug)).toBe(false);
   });
 });
