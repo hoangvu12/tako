@@ -17,7 +17,7 @@ import { repairMarkdownTables } from "../lib/markdown-tables";
 import { TRANSCRIPT_WINDOW_SIZE } from "../lib/transcript-window";
 import { closeUnclosedFileLinks, originalOffset } from "../../../../packages/shared/markdown-unclosed-destinations";
 import { windowsPathDestinations } from "../../../../packages/shared/markdown-windows-paths";
-import { isUseMyComputerUrl, LinkWithFavicon, UseMyComputerLink } from "./ChatLinks";
+import { LinkWithFavicon } from "./ChatLinks";
 import { githubRefFromProps, parsePullRequestUrl, remarkGithubRefs } from "@/lib/github-refs";
 import { LinkHoverCard } from "@/components/LinkHoverCard";
 import { GithubLink } from "@/components/PullRequestCard";
@@ -33,8 +33,6 @@ import { MentionChip } from "./MentionText";
 import { AppPlaceChip } from "./AppPlaceChip";
 import { isPlaceUrl, parsePlaceUrl } from "../../../../packages/shared/app-places";
 import { CodeBlock, CodePlate, codeHash } from "./CodeBlock";
-export { CodeBlock, HIGHLIGHT_CACHE_MAX, HIGHLIGHT_CACHE_MAX_CHARS, HIGHLIGHT_MAX_CHARS, type CodeBlockProps } from "./CodeBlock";
-import { FilePreviewButton } from "./FilePreviewButton";
 import { MermaidViewer } from "./MermaidViewer";
 import { SaveIconButton, useFilePreview } from "./HtmlFilePreview";
 import "./chat.css";
@@ -76,7 +74,7 @@ export const localFilePath = (href?: string): string | null => {
 };
 
 export function chatUrlTransform(value: string, key = "href"): string {
-  if (looksLikeThreadRefUrl(value) || isUseMyComputerUrl(value) || isPlaceUrl(value)) return value;
+  if (looksLikeThreadRefUrl(value) || isPlaceUrl(value)) return value;
   // Markdown-to-HTML percent-encodes a destination's backslashes (C:%5CUsers…); restore them and leave other escapes
   // for the server's single decode.
   const url = /^[a-zA-Z]:%5C/i.test(value) ? value.replace(/%5C/gi, "\\") : value;
@@ -211,14 +209,7 @@ interface BlockProps {
 }
 
 function mermaidScheme(element: HTMLElement | null): "dark" | "light" {
-  if (!element || typeof window === "undefined" || typeof window.getComputedStyle !== "function") return "dark";
-  try {
-    return window.getComputedStyle(element).getPropertyValue("--code-color-scheme").trim() === "light"
-      ? "light"
-      : "dark";
-  } catch {
-    return "dark";
-  }
+  return element && getComputedStyle(element).getPropertyValue("--code-color-scheme").trim() === "light" ? "light" : "dark";
 }
 
 export interface MermaidDiagramProps {
@@ -230,7 +221,6 @@ const skinListeners = new Set<() => void>();
 let skinObserver: MutationObserver | null = null;
 
 function subscribeSkinChange(listener: () => void): () => void {
-  if (typeof MutationObserver === "undefined" || typeof document === "undefined") return () => {};
   skinListeners.add(listener);
   if (!skinObserver) {
     skinObserver = new MutationObserver(() => {
@@ -289,10 +279,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
       })
       .then((out) => {
         if (!alive) return;
-        if (mermaidCache.size >= MERMAID_CACHE_MAX) {
-          const first = mermaidCache.keys().next().value;
-          if (first) mermaidCache.delete(first);
-        }
+        if (mermaidCache.size >= MERMAID_CACHE_MAX) mermaidCache.delete(mermaidCache.keys().next().value!);
         mermaidCache.set(key, out.svg);
         setSvg(out.svg);
         setError(null);
@@ -360,8 +347,7 @@ function LocalFileLink({ filePath, name, children, message }: { filePath: string
   return (
     <span dir="ltr" className="inline-flex flex-wrap items-center gap-x-1.5 [unicode-bidi:isolate]">
       {preview.opens
-        ? <SaveIconButton name={name ?? fileName(filePath)} save={save} retryable={save.state === "failed" && !save.outsideWorkspace} />
-        : <FilePreviewButton path={filePath} name={name ?? fileName(filePath)} message={message} />}
+        && <SaveIconButton name={name ?? fileName(filePath)} save={save} retryable={save.state === "failed" && !save.outsideWorkspace} />}
       <button
         type="button"
         onClick={preview.opens ? preview.show : () => void save.save()}
@@ -542,10 +528,7 @@ function normalizeMessageMarkdown(text: string) {
   if (imageOffsets && closed.inserted.length) {
     for (const [at, offset] of imageOffsets) imageOffsets.set(at, originalOffset(offset, closed.inserted));
   }
-  if (normalizedCache.size >= NORMALIZED_CACHE_MAX) {
-    const first = normalizedCache.keys().next().value;
-    if (first !== undefined) normalizedCache.delete(first);
-  }
+  if (normalizedCache.size >= NORMALIZED_CACHE_MAX) normalizedCache.delete(normalizedCache.keys().next().value!);
   const normalized = { source, imageOffsets };
   normalizedCache.set(text, normalized);
   return normalized;
@@ -585,10 +568,6 @@ function normalizedSourceHasMath(source: string): boolean {
     return source.indexOf("$", i + 1) !== -1;
   }
   return false;
-}
-
-export function messageNeedsKatex(text: string): boolean {
-  return normalizedSourceHasMath(normalizeMessageMarkdown(text).source);
 }
 
 /**
@@ -690,7 +669,6 @@ function MarkdownLink({ href, children, ...rest }: { href?: string; children?: R
   const { threads, currentBotId, message, delivered } = useContext(MessageScopeContext);
   const linkMenu = useThreadLinkMenu(href);
   if (!href) return <span className="break-words">{children}</span>;
-  if (isUseMyComputerUrl(href)) return <UseMyComputerLink>{children}</UseMyComputerLink>;
   if (isPlaceUrl(href)) {
     const link = parsePlaceUrl(href);
     return link ? <AppPlaceChip {...link} threadId={message?.threadId} /> : <span className="break-words">{children}</span>;

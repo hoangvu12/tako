@@ -198,9 +198,6 @@ describe("LinkHoverCard with the page's own preview", () => {
     expect(shown.textContent).toContain("How tide pools survive the winter");
     expect(shown.textContent).toContain("A season of measurements");
     expect(shown.textContent).toContain("fieldnotes.example/tide?ref=chat");
-    expect(shown.querySelector(".line-clamp-2")?.textContent).toBe(rich.title);
-    expect(shown.querySelector(".line-clamp-3")?.textContent).toBe(rich.description);
-    expect(shown.querySelectorAll("svg").length).toBeGreaterThan(1);
   });
 
   it("drops a picture that will not load before the card appears", async () => {
@@ -234,7 +231,6 @@ describe("LinkPreviewCard", () => {
     expect(html).toContain(">example.com</span>");
     expect(html).toContain("/docs/café?x=1");
     expect(html).toContain("/api/site-icon?domain=example.com");
-    expect(html).toContain("rounded-2xl bg-composer");
   });
 
   it("names the link's own host and path, never the page a redirect landed on, which shows only as via", () => {

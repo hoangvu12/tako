@@ -5,15 +5,8 @@ import { appLogo } from "./connect-apps/logos";
 import { linkBrand, PLATED_LOGOS } from "@/lib/link-brand";
 import { siteIconUrl } from "@/lib/site-icon";
 
-export { isUseMyComputerUrl } from "../../../../packages/shared/use-my-computer";
-
 export const GITHUB_REF_CLASS =
   "inline-flex items-baseline gap-1 whitespace-nowrap rounded-full bg-inset px-1.5 align-baseline font-mono text-[0.88em] text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus [unicode-bidi:isolate]";
-
-/** A Use my Mac link in an older bot message, as plain text. */
-export function UseMyComputerLink({ children }: { children?: ReactNode }) {
-  return <span className="break-words">{children}</span>;
-}
 
 export function faviconHost(href: string): string | null {
   let host: string;

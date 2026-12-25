@@ -167,8 +167,8 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
 
 type TableLook = "quiet" | "card";
 
-function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, direction, headless = false, look = "quiet" }: RichTableProps & {
-  order: number[]; wrap: boolean; large: boolean; sort: TableSort; onSort: (column: number) => void; look?: TableLook;
+function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, direction, headless, look }: RichTableProps & {
+  order: number[]; wrap: boolean; large: boolean; sort: TableSort; onSort: (column: number) => void; look: TableLook;
 }) {
   const card = look === "card";
   const scroll = useRef<HTMLDivElement>(null);
@@ -212,7 +212,7 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, 
   const alignment = (column: TableColumn, index: number) => column.align ?? (numeric[index] || direction === "rtl" ? "right" : "left");
   const sortLabel = (column: TableColumn, index: number) => t("table.sort", { column: column.text || index + 1 });
   const header = (column: TableColumn, index: number) => column.content ?? (column.text || t("table.column", { number: index + 1 }));
-  const arrow = (index: number, className?: string) => sort?.column === index && sort.descending ? <ArrowDown size={12} className={className} /> : <ArrowUp size={12} className={cn(className, sort?.column !== index && !card && "opacity-35")} />;
+  const arrow = (index: number) => sort?.column === index && sort.descending ? <ArrowDown size={12} /> : <ArrowUp size={12} className={sort?.column !== index ? "opacity-35" : undefined} />;
   return <div ref={scroll} tabIndex={0} role="region" aria-label={name}
     className={cn("overflow-auto overscroll-x-contain focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent/60", card && !fit && "[mask-image:linear-gradient(90deg,#000_calc(100%-40px),transparent)]")}
     style={{ maxHeight: large ? "65dvh" : virtual || !wrap ? 400 : undefined }} data-fit={fit || undefined}>
@@ -222,12 +222,8 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, 
         {columns.map((column, index) => <th key={index} scope="col" aria-sort={sort?.column === index ? sort.descending ? "descending" : "ascending" : "none"}
           className="bg-(--table-head) px-3.5 py-2 align-bottom text-[13px] font-medium text-ink-secondary" style={{ textAlign: alignment(column, index) }}>
           <div className="break-words [overflow-wrap:anywhere]" style={fit ? { minWidth: minimums[index] } : undefined}>
-            {card ? (
-              <span dir="auto">{header(column, index)}</span>
-            ) : <>
-              <span dir="auto">{header(column, index)}</span>
-              <button type="button" className="table-action ms-1 inline-flex align-middle" aria-label={sortLabel(column, index)} title={sortLabel(column, index)} onClick={() => onSort(index)}>{arrow(index)}</button>
-            </>}
+            <span dir="auto">{header(column, index)}</span>
+            {!card && <button type="button" className="table-action ms-1 inline-flex align-middle" aria-label={sortLabel(column, index)} title={sortLabel(column, index)} onClick={() => onSort(index)}>{arrow(index)}</button>}
           </div>
         </th>)}
       </tr></thead>

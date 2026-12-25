@@ -85,7 +85,7 @@ function armShikiWorkerIdle(): void {
   if (!shikiWorker || shikiPending.size > 0) return;
   shikiWorkerIdle = setTimeout(() => {
     shikiWorkerIdle = null;
-    if (shikiPending.size === 0) stopShikiWorker();
+    stopShikiWorker();
   }, SHIKI_WORKER_IDLE_MS);
 }
 
@@ -99,7 +99,7 @@ function getShikiWorker(): Worker {
     shikiPending.delete(reply.id);
     if (reply.ok) waiter.resolve(reply.html);
     else waiter.reject(new Error(reply.error));
-    if (shikiPending.size === 0) armShikiWorkerIdle();
+    armShikiWorkerIdle();
   };
   worker.onerror = () => {
     stopShikiWorker();
@@ -175,7 +175,7 @@ export function useHighlightedCode(code: string, lang: string): { __html: string
     const cached = highlightCache.get(key);
     if (cached) return setHtml(cached);
     let alive = true;
-    highlightFence(code, lang || "text")
+    highlightFence(code, lang)
       .then((out) => {
         if (!alive) return;
         rememberHighlight(key, out);
@@ -209,21 +209,7 @@ const LANGUAGE_NAMES: Record<GrammarFile, string> = {
 export function CodeBlock({ code, lang, initialWrap = false }: CodeBlockProps) {
   const markup = useHighlightedCode(code, lang);
   const { state: copied, copy } = useCopyFeedback(code);
-  const wrapLines = initialWrap;
   const phone = phoneBridge();
-
-  const body = (pad: string, plainInk: string) => markup ? (
-    <div
-      className={cn(`text-[13px] [&_pre]:!bg-transparent [&_pre]:m-0 ${pad}`, wrapLines
-        ? "whitespace-pre-wrap break-words overflow-x-hidden [&_pre]:!whitespace-pre-wrap [&_pre]:!break-words [&_code]:!whitespace-pre-wrap [&_code]:!break-words"
-        : "overflow-x-auto")}
-      dangerouslySetInnerHTML={markup}
-    />
-  ) : (
-    <pre className={cn(`text-[13px] ${pad.replaceAll("[&_pre]:", "")}`, plainInk, wrapLines ? "whitespace-pre-wrap break-words overflow-x-hidden" : "overflow-x-auto")}>
-      {code}
-    </pre>
-  );
 
   const label = codeLanguageLabel(lang);
   const open = phone ? () => phone.view({ kind: "code", code, lang }) : undefined;
@@ -233,7 +219,18 @@ export function CodeBlock({ code, lang, initialWrap = false }: CodeBlockProps) {
       {phone && label && <span data-code-label className="pointer-events-none absolute start-3 top-2.5 text-[12px] leading-4 font-medium text-ink-tertiary">{label}</span>}
       <CodePlate copied={copied} onCopy={copy} copyLabel={t("code.copyTitle")} small={Boolean(lang.trim())} items={[]}
         expand={open && { label: t("code.open"), onClick: open }} />
-      {body("leading-5 [&_pre]:px-3 [&_pre]:py-2", "text-ink-secondary")}
+      {markup ? (
+        <div
+          className={cn("text-[13px] [&_pre]:!bg-transparent [&_pre]:m-0 leading-5 [&_pre]:px-3 [&_pre]:py-2", initialWrap
+            ? "whitespace-pre-wrap break-words overflow-x-hidden [&_pre]:!whitespace-pre-wrap [&_pre]:!break-words [&_code]:!whitespace-pre-wrap [&_code]:!break-words"
+            : "overflow-x-auto")}
+          dangerouslySetInnerHTML={markup}
+        />
+      ) : (
+        <pre className={cn("text-[13px] leading-5 px-3 py-2 text-ink-secondary", initialWrap ? "whitespace-pre-wrap break-words overflow-x-hidden" : "overflow-x-auto")}>
+          {code}
+        </pre>
+      )}
     </div>
   );
 }
