@@ -147,7 +147,6 @@ export const API_ANSWERS = answers(
     GET /api/health
     GET /api/page-files/${"${token}"}/
     GET /api/seal-key
-    GET /api/site-icon
     GET /api/threads/([\w-]+)/events
     GET /api/threads/([\w-]+)/messages/([\w-]+)/app
     GET /api/threads/([\w-]+)/messages/([\w-]+)/pull-request

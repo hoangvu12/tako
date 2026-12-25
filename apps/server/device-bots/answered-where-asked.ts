@@ -227,7 +227,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "fetched for this app",
     routes: [
       "GET /api/link-preview", "POST /api/link-preview", "PUT /api/link-preview", "PATCH /api/link-preview", "DELETE /api/link-preview",
-      "GET /api/link-preview(?:/image/[a-f0-9]{32})?", "GET /api/site-icon", "GET /api/web-panels/framing",
+      "GET /api/link-preview(?:/image/[a-f0-9]{32})?", "GET /api/web-panels/framing",
     ],
   },
   {
