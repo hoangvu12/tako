@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 export function nativeModulesDirectory(env: NodeJS.ProcessEnv = process.env): string | null {
   if (env.TAKO_RESOURCES_PATH) {
-    const staged = join(env.TAKO_RESOURCES_PATH, "duckdb");
+    const staged = join(env.TAKO_RESOURCES_PATH, "native-modules");
     if (existsSync(staged)) return staged;
   }
   return null;
