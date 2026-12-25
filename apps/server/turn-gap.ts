@@ -36,7 +36,7 @@ export function greetingFits(previousAt: number | null, now: number): boolean {
   return previousAt === null || !Number.isFinite(previousAt) || now - previousAt >= GREETING_GAP_MS;
 }
 
-const DAY_GREETING = /^\s*(?:good\s+(?:morning|afternoon|evening)|(?:morning|evening)(?=\s*[,.!]))(?:\s+to\s+you)?(?:\s*,?\s*[\p{L}'-]{1,30}(?=\s*[,.!]))?\s*[,.!]*\s*/iu;
+const DAY_GREETING = /^\s*(?:good\s+(?:morning|afternoon|evening)|(?:morning|evening)(?=\s*[,.!]))(?:\s+to\s+you)?(?:\s*,?\s*(?!(?:yes|yep|yeah|no|nope|not|never|none|right|correct|exactly|absolutely|definitely|sure|ok|okay|done)\b)[\p{L}'-]{1,30}(?=\s*[,.!]))?\s*[,.!]*\s*/iu;
 const GREETED_BY_DAY = /\bgood\s+(?:morning|afternoon|evening)\b|^\s*(?:morning|evening)\b/i;
 
 /** A reply without its opening "Good morning" / "Good evening" mid-conversation: kept on a new chat, after a long gap, when
