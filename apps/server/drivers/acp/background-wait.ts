@@ -7,7 +7,6 @@ import { trail } from "../../trail.ts";
  * (a dev server, a recurring timer, a timer past the longest wait), or neither. A timer knows when it fires. */
 export type BackgroundCall = { kind: "wakes"; firesInMs?: number } | { kind: "endless" } | { kind: "other" };
 
-/** The longest a turn waits on background work after its prompt answered; a longer timer is not waited on. */
 export const backgroundWaitCapMs = (): number => {
   const set = Number(process.env.TAKO_ACP_BACKGROUND_WAIT_MS);
   return Number.isFinite(set) && set > 0 ? set : 15 * 60_000;
@@ -47,7 +46,7 @@ interface WaitingTurn {
   asks: { size: number };
   backgroundCalls: Map<string, BackgroundCall>;
   backgroundProgress: Map<string, TurnProgressFields>;
-  backgroundWait: { observe: (kind: unknown) => void; stop: () => void } | null;
+  backgroundWait: { observe: (kind: unknown, callId: string | null) => void; stop: () => void } | null;
   stopQuietWatch: (() => void) | null;
   flushAssistantText: () => void;
 }
@@ -59,13 +58,15 @@ export function observeBackground(turn: WaitingTurn, update: any, progress: Turn
     turn.backgroundCalls.set(id, backgroundCall(update));
   }
   if (id && progress) turn.backgroundProgress.set(id, progress);
-  turn.backgroundWait?.observe(update.sessionUpdate);
+  turn.backgroundWait?.observe(update.sessionUpdate, id);
 }
 
 const wakingCalls = (turn: Pick<WaitingTurn, "runningTools" | "backgroundCalls">) =>
   [...turn.runningTools].filter((id) => turn.backgroundCalls.get(id)?.kind === "wakes");
 
 export const wakesLater = (turn: Pick<WaitingTurn, "runningTools" | "backgroundCalls">): boolean => wakingCalls(turn).length > 0;
+
+const WAKE_WORDS = new Set<unknown>(["agent_message_chunk", "agent_thought_chunk"]);
 
 /** Called when the prompt answered end_turn: opens the wait and returns true while work that wakes the agent still runs.
  * `say` puts the awaited call's progress back on the status line, the reply having just taken it; `end` settles the turn. */
@@ -86,11 +87,17 @@ export function waitForWake(turn: WaitingTurn, say: (progress: TurnProgressField
     trail("acp.background_wait.ended", { why, ms: Date.now() - startedAt });
     end();
   };
-  const deadline = setTimeout(() => finish("deadline"), backgroundWaitMs(waking.flatMap((id) => turn.backgroundCalls.get(id) ?? [])));
-  deadline.unref?.();
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const endWithin = (ms: number) => {
+    clearTimeout(deadline);
+    deadline = setTimeout(() => finish("deadline"), ms);
+    deadline.unref?.();
+  };
+  endWithin(backgroundWaitMs(waking.flatMap((id) => turn.backgroundCalls.get(id) ?? [])));
   let quiet: ReturnType<typeof setTimeout> | null = null;
   turn.backgroundWait = {
-    observe: (kind) => {
+    observe: (kind, callId) => {
+      if (callId ? !running.includes(callId) : WAKE_WORDS.has(kind)) endWithin(backgroundWaitCapMs());
       if (quiet) clearTimeout(quiet);
       quiet = null;
       if (busy()) return;
