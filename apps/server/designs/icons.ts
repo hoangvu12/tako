@@ -1,5 +1,6 @@
 import { closeNames } from "../close-names.ts";
-import { drawingBytes, ICON_FILES } from "./drawing-files.ts";
+import { dataFileText } from "../packed-file.ts";
+import { drawingFile, ICON_FILES, isTwoColourIcon } from "./drawing-files.ts";
 import { outlineOf } from "./svg-path.ts";
 
 interface IconFile {
@@ -14,7 +15,7 @@ const SHOWN = 5;
 
 const read = new Map<IconSet, IconFile>();
 function fileOf(set: IconSet): IconFile {
-  const file = read.get(set) ?? JSON.parse(new TextDecoder().decode(drawingBytes(ICON_FILES[set]))) as IconFile;
+  const file = read.get(set) ?? JSON.parse(dataFileText(drawingFile(ICON_FILES[set]))) as IconFile;
   read.set(set, file);
   return file;
 }
@@ -22,8 +23,8 @@ function fileOf(set: IconSet): IconFile {
 function bodyOf(set: IconSet, name: string): string | undefined {
   const { icons, aliases } = fileOf(set);
   const icon = Object.hasOwn(icons, name) ? icons[name] : Object.hasOwn(aliases, name) ? icons[aliases[name]!.parent] : undefined;
-  const onOwnScale = Boolean(icon?.width), inTwoColours = name.endsWith("-duotone");
-  return onOwnScale || inTwoColours ? undefined : icon?.body;
+  const onOwnScale = Boolean(icon?.width);
+  return onOwnScale || isTwoColourIcon(name) ? undefined : icon?.body;
 }
 
 function wantedIn(text: string): { sets: readonly IconSet[]; name: string } {
