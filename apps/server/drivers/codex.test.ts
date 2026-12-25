@@ -4210,6 +4210,35 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       await expect.poll(() => processIsAlive(first.seen.pid), { timeout: 5_000 }).toBe(false);
     });
 
+    it("hides a file that appeared in the data folder since the last message, under a name nobody listed", async () => {
+      await create({ mode: "resume" });
+      process.env.FAKE_CODEX_DUMP = join(scratch, "warm-new-file.json");
+      const appeared = join(DATA_DIR, `appeared-${process.pid}.json`);
+      const first = await turn("t-warm-new-file", { approvalMode: "ask" });
+      writeFileSync(appeared, "{}");
+      try {
+        const second = await turn("t-warm-new-file", { approvalMode: "ask", resumeCursor: "codex-thread-1" });
+        expect(second.completed).toMatchObject({ ok: true });
+        expect(second.seen.pid).not.toBe(first.seen.pid);
+        expect(second.seen.calls.find((call) => call.method === "thread/resume")?.params.config.permissions["tako-workspace"].filesystem[appeared]).toBe("none");
+      } finally {
+        unlinkSync(appeared);
+      }
+    });
+
+    it("closes the app-server after a sent reply that leaves a command running", async () => {
+      process.env.FAKE_CODEX_COMMAND_GATE = join(scratch, "never-opens");
+      await create({ mode: "resume" });
+      process.env.FAKE_CODEX_DUMP = join(scratch, "warm-left-running.json");
+      await instance.adapter.sendTurn({ threadId: "t-warm-left-running", text: "serve it" });
+      await recorder.until((event) => event.type === "item.started" && event.title === "ls -la");
+      const { pid } = JSON.parse(readFileSync(process.env.FAKE_CODEX_DUMP!, "utf8"));
+      await instance.adapter.interruptTurn("t-warm-left-running", undefined, "reply-sent");
+      await recorder.until((event) => event.type === "turn.completed");
+      await expect.poll(() => processIsAlive(pid), { timeout: 5_000 }).toBe(false);
+      delete process.env.FAKE_CODEX_COMMAND_GATE;
+    });
+
     it("never keeps an app-server after a stopped turn", async () => {
       process.env.FAKE_CODEX_COMMAND_GATE = join(scratch, "never-opens");
       await create({ mode: "resume" });

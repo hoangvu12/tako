@@ -7,6 +7,8 @@ import { armIdleClose, sessionIdlePolicy, stopIdleClose } from "./session-idle.t
 /** How long a native thread stays loaded in a warm app-server after its last turn, and an idle app-server stays up. */
 export const CODEX_IDLE_MS = 5 * 60_000;
 const UNSUBSCRIBE_TIMEOUT_MS = 5_000;
+/** A SIGTERM keeps codex-cli 0.180.0 up for 2 s when it has local MCP servers, and the next message waits for that. */
+const REPLACED_GRACE_MS = 250;
 
 /** TAKO_CODEX_SESSION_IDLE_MS (or TAKO_SESSION_IDLE_MS) when set, else five minutes or the box's shorter default. */
 export function codexIdleMs(env: Record<string, string | undefined> = process.env): number {
@@ -246,10 +248,14 @@ export class CodexAppServerPool {
   }
 
   /** Stops the process and drops it. */
-  close(server: CodexAppServer): Promise<boolean> {
+  close(server: CodexAppServer, graceMs?: number): Promise<boolean> {
     this.forget(server);
     if (!server.alive()) return Promise.resolve(true);
-    return killCliTree(server.child);
+    return killCliTree(server.child, graceMs);
+  }
+
+  closeForWaitingMessage(server: CodexAppServer): Promise<boolean> {
+    return this.close(server, REPLACED_GRACE_MS);
   }
 
   /** Every idle process; a leased one closes when its turn releases it. */
@@ -280,7 +286,7 @@ export class CodexAppServerPool {
     for (const server of this.servers) {
       if (server === keep || !server.threads.has(nativeThreadId)) continue;
       server.threads.delete(nativeThreadId);
-      if (!server.leased) { letting.push(this.close(server)); continue; }
+      if (!server.leased) { letting.push(this.closeForWaitingMessage(server)); continue; }
       server.retiring = true;
       letting.push(server.request("thread/unsubscribe", { threadId: nativeThreadId }, UNSUBSCRIBE_TIMEOUT_MS).catch(() => this.close(server)));
     }
