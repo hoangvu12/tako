@@ -19,12 +19,12 @@ export function ListRow({ onOpen, picture, title, line, children }: { onOpen: ()
     <li>
       <button type="button" onClick={onOpen} className={cn(PRESSABLE, "h-16 gap-2.5 after:absolute after:bottom-0 after:end-4 after:start-[66px] after:h-px after:bg-ink/[0.08]")}>
         <span className="relative shrink-0">{picture}</span>
-        <span className="relative flex min-w-0 flex-1 flex-col gap-px">
+        <span className="relative flex min-w-20 flex-1 flex-col gap-px">
           <span dir="auto" title={title} className="truncate text-[14px] font-medium leading-5">{title}</span>
           {line && <span dir="auto" className="truncate text-[13px] leading-[18px] text-ink-secondary">{line}</span>}
         </span>
-        <span className="relative flex shrink-0 items-center gap-1.5 text-[14px] font-medium leading-5">
-          {children}<ChevronRight size={16} aria-hidden="true" className="text-ink-tertiary" />
+        <span className="relative flex min-w-0 items-center gap-1.5 text-[14px] font-medium leading-5">
+          {children}<ChevronRight size={16} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
         </span>
       </button>
     </li>
