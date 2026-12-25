@@ -164,7 +164,7 @@ class DeepgramLine implements CallLine {
     if (binary) return this.receiveSound(data as Buffer);
     const message = jsonIn<ServerMessage>(data);
     if (!message) return;
-    this.trace(`in ${message.type}${message.role ? ` ${message.role}` : ""}${message.code ? ` ${message.code}` : ""}`);
+    if (message.type !== "LatencyReport") this.trace(`in ${message.type}${message.role ? ` ${message.role}` : ""}${message.code ? ` ${message.code}` : ""}`);
     switch (message.type) {
       case "UserStartedSpeaking": {
         const cut = this.turn;

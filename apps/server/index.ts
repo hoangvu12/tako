@@ -259,8 +259,8 @@ import {
 import * as tts from "./tts/index.ts";
 import { createStopLineRoutes } from "./routes/stop-line.ts";
 import { CallController, CallSignedOutError } from "./voice/controller.ts"; import { callHistory, callInstructions, requestNote } from "./voice/opening.ts";
-import { createCallServices } from "./voice/registry.ts"; import { callServiceOf, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor } from "./voice/settings.ts";
-import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
+import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, lacksAgent, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor } from "./voice/settings.ts";
+import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts";
 import { recordLiveCall, lineViaFields, titleLiveCall } from "./live-call-record.ts";
 import { narrateTool, toUtterances } from "./tts/speech-text.ts";
@@ -3343,7 +3343,7 @@ interface SseClient {
 const sseClients = new Set<SseClient>();
 
 const upgrades = createUpgrades();
-const callServices = createCallServices(), dictationServices = createDictationServices();
+const callServices = createCallServices({ elevenLabsAgent: () => agentInUse(cfg.voice ?? {}) }), dictationServices = createDictationServices();
 const callWords = createCallWords({ dataDir: DATA_DIR, scrub: redactSecretsInText });
 // the live screen peer to peer (WebRTC) where the network lets it, the relay otherwise; TAKO_SCREEN_DIRECT=off turns it off
 const screenDirect = createScreenDirect({ ports: directPortRange(process.env.TAKO_SCREEN_DIRECT_PORTS), log: (line) => console.log(line) });
@@ -10060,7 +10060,7 @@ const calls = new CallController({
     const id = callServiceOf(cfg, callServices.map((service) => service.id));
     if (id === "local") return { next: "turns" };
     const service = callServices.find((one) => one.id === id);
-    if (!service) return { trouble: "nothing-set-up" };
+    if (!service || lacksAgent(cfg, service.id)) return { trouble: "nothing-set-up" };
     const key = serviceKey(cfg, service.id);
     return key ? { service, key } : { trouble: serviceKeyIsAway(service.id) ? "network" : "nothing-set-up" };
   },
@@ -10099,7 +10099,15 @@ const calls = new CallController({
   log: (line) => console.log(line),
 });
 sessions.onSessionRevoked((sessionId) => calls.sessionRevoked(sessionId));
-ROUTES.push(createSoundSocket({ upgrades, call: (callId, auth) => calls.soundOf(callId, auth) }), createDictationRoute({
+const saveVoice = async (patch: VoiceConfig) => {
+  if (providerConfigBusy) throw Object.assign(new Error("Settings are already being updated. Try again in a moment."), { status: 409 });
+  saveConfig({ voice: patch });
+  Object.assign(cfg, loadConfig());
+  broadcast({ kind: "config", ...configStatus() });
+  return voiceSettingsFor(cfg, callServices.map(({ id }) => id));
+};
+const elevenLabsKey = () => serviceKey(cfg, "elevenlabs");
+ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElevenLabsAgents({ apiUrl: elevenLabsApi(process.env), key: elevenLabsKey, saved: () => cfg.voice ?? {}, save: saveVoice }) }), createSoundSocket({ upgrades, call: (callId, auth) => calls.soundOf(callId, auth) }), createDictationRoute({
   upgrades,
   now: () => {
     const service = dictationServices.find((one) => one.id === cfg.voice?.dictationService);
@@ -10127,13 +10135,7 @@ ROUTES.push(createSoundSocket({ upgrades, call: (callId, auth) => calls.soundOf(
     });
   },
   key: (id) => serviceKey(cfg, id),
-  saveSettings: async (patch) => {
-    if (providerConfigBusy) throw Object.assign(new Error("Settings are already being updated. Try again in a moment."), { status: 409 });
-    saveConfig({ voice: patch });
-    Object.assign(cfg, loadConfig());
-    broadcast({ kind: "config", ...configStatus() });
-    return voiceSettingsFor(cfg, callServices.map(({ id }) => id));
-  },
+  saveSettings: saveVoice,
   words: (place) => callWords.read(place),
   byPerson: (auth, req) => pressedByPerson(auth, req, DESKTOP_MANAGED),
 }));

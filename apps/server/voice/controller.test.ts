@@ -346,6 +346,29 @@ describe("what the page gets", () => {
     expect(t.kept).toEqual([{ who: "bot", text: "one two three four" }]);
   });
 
+  it("leaves alone a voice the page has played to its end, however soon after it the person speaks", async () => {
+    const t = await onCall();
+    t.speak("v1", "All of it.", 1);
+    t.line().tell({ type: "voice-stopped", turnId: "v1" });
+    await vi.advanceTimersByTimeAsync(1_000);
+    t.page.call.heard("v1", 1_000);
+    t.line().tell({ type: "person-started" });
+    expect(t.page.frames.some((frame) => frame.type === "stop")).toBe(false);
+    expect(t.line().heardMs).toEqual([]);
+    t.controller.shutdown();
+    expect(t.kept).toEqual([{ who: "bot", text: "All of it." }]);
+  });
+
+  it("keeps every word of a voice that ended while the stop was on its way, its length rounded to a millisecond", async () => {
+    const t = await onCall();
+    t.speak("v1", "All of it.", 1.0004);
+    t.line().tell({ type: "voice-stopped", turnId: "v1" });
+    await vi.advanceTimersByTimeAsync(990);
+    t.line().tell({ type: "person-started" });
+    t.page.call.heard("v1", 1_000);
+    expect(t.kept).toEqual([{ who: "bot", text: "All of it." }]);
+  });
+
   it("does not stop a voice that has long been heard to its end", async () => {
     const t = await onCall();
     t.speak("v1", "All of it.", 1);

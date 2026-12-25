@@ -10,11 +10,11 @@ export class VoicePlayer {
   private readonly context: AudioContext;
   private readonly analyser: AnalyserNode;
   private readonly scope: Float32Array<ArrayBuffer>;
-  private readonly finished: () => void;
+  private readonly finished: (heardMs: number) => void;
   private pieces: Piece[] = [];
   private over = false;
 
-  constructor(rate: number, finished: () => void) {
+  constructor(rate: number, finished: (heardMs: number) => void) {
     this.context = new AudioContext({ sampleRate: rate });
     this.analyser = this.context.createAnalyser();
     this.analyser.fftSize = 512;
@@ -74,9 +74,10 @@ export class VoicePlayer {
   }
 
   private finish(): void {
+    const heard = this.pieces.reduce((sum, { seconds }) => sum + seconds, 0);
     this.pieces = [];
     this.over = false;
-    this.finished();
+    this.finished(Math.round(heard * 1000));
   }
 }
 
