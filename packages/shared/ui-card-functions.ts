@@ -313,7 +313,10 @@ function formatDate(value: JsonValue | undefined, pattern: string): string {
   const [year, month, day, hours = 0, minutes = 0, seconds = 0] = written.slice(1, 7).map((part) => (part === undefined ? undefined : Number(part))) as number[];
   const date = new Date(Date.UTC(year!, month! - 1, day!, hours, minutes, seconds));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month! - 1 || date.getUTCDate() !== day || date.getUTCHours() !== hours || date.getUTCMinutes() !== minutes) return "";
-  if (pattern === "ISO") return new Date(written[7] ? uiText(value) : `${uiText(value)}Z`).toISOString();
+  if (pattern === "ISO") {
+    const moment = new Date(written[7] ? uiText(value) : `${uiText(value)}Z`);
+    return Number.isNaN(moment.getTime()) ? "" : moment.toISOString();
+  }
   const name = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LOCALE_SHARED_BY_CARD_AND_BOT, { ...options, timeZone: "UTC" }).format(date);
   const pad = (amount: number) => String(amount).padStart(2, "0");
   const tokens: Record<string, () => string> = {

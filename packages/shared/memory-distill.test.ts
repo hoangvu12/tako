@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { NOISY_MEMORIES } from "../../apps/server/testing/agent-app-fixtures.ts";
-import { DISTILL_CHUNK_CHARS, DISTILL_MAX_CHARS, distillChunks, distillLines, NOTE_MAX_CHARS, nearDuplicate, noiseReason } from "./memory-distill.ts";
+import { DISTILL_CHUNK_CHARS, distillChunks, distillLines, NOTE_MAX_CHARS, noiseReason } from "./memory-distill.ts";
 import { redactSecretsInText } from "./redact.ts";
 
 const NOW = Date.UTC(2026, 10, 13);
@@ -40,16 +40,35 @@ describe("the rules pass over another app's memory", () => {
     expect(first.keep).toHaveLength(40);
     expect(first.later).toHaveLength(10);
     expect(distillLines([many[0]!, "Something else entirely new here"], { cap: 40, seen }).keep).toEqual(["Something else entirely new here"]);
-    expect(nearDuplicate("Prefers replies under five lines, no emoji.", "prefers replies under five lines and no emoji")).toBe(true);
-    expect(nearDuplicate("Sister lives in Lisbon", "Brother lives in Porto")).toBe(false);
+  });
+
+  it("keeps a line that adds a fact or a number to one it already has, and drops one that adds nothing", () => {
+    const lines = [
+      "Books the family table for 4 people at Hartwell Coffee",
+      "Books the family table for 6 people at Hartwell Coffee",
+      "Books the family table for 4 people at Hartwell Coffee, Meera is allergic to nuts",
+    ];
+    expect(distillLines([...lines, "books the family table for 4 people"], { cap: 40 })).toEqual({ keep: lines, later: [], dropped: 1 });
+  });
+
+  it("keeps two lines that say different things with the same words", () => {
+    const lines = ["Alice pays Bob every Friday", "Bob pays Alice every Friday", "Parks the van in lot A", "Parks the van in lot B"];
+    expect(distillLines(lines, { cap: 40 }).keep).toEqual(lines);
   });
 
   it("chunks passages for the engine within its size, without the noise lines", () => {
     const daily = Array.from({ length: 400 }, (_, i) => (i % 3 ? `- Decided the studio ${i} keeps Fridays for deep work` : "- ok")).join("\n");
     const chunks = distillChunks([`# Daily notes\n${daily}`]);
     expect(chunks.every((chunk) => chunk.length <= DISTILL_CHUNK_CHARS)).toBe(true);
-    expect(chunks.join("\n").length).toBeLessThanOrEqual(DISTILL_MAX_CHARS + chunks.length);
     expect(chunks.join("\n")).not.toMatch(/^- ok$/m);
     expect(distillChunks(["# Only a heading\n- ok\n- done"])).toEqual([]);
+  });
+
+  it("cuts nothing off a long passage or a long history", () => {
+    const passage = Array.from({ length: 2_000 }, (_, i) => `passage${i}`).join(" ");
+    const history = Array.from({ length: 1_500 }, (_, i) => `- Decided the studio ${i} keeps Fridays for deep work`);
+    const chunks = distillChunks([passage, history.join("\n")]);
+    expect(chunks.every((chunk) => chunk.length <= DISTILL_CHUNK_CHARS)).toBe(true);
+    expect(chunks.join("\n").split(/\s+/)).toEqual([passage, ...history].join("\n").split(/\s+/));
   });
 });

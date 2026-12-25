@@ -187,6 +187,14 @@ describe("the pieces", () => {
     expect(shellCommands(`x 'single $NOT expanded' "$(echo a b)"`)).toEqual([["x", "single $NOT expanded", "$(echo a b)"]]);
   });
 
+  it("keeps a password with a $ and letters in it, and still asks for a shell variable", () => {
+    for (const value of ["pa$word1", "xK9$ABcd!", "$ecret123", "aa$BB$CC", "Tr0ub4$DOR"]) {
+      expect(one(JSON.stringify({ mcpServers: { db: { command: "npx", args: ["db-mcp"], env: { DB_PASSWORD: value } } } }))).toMatchObject({ env: [{ name: "DB_PASSWORD", value }] });
+    }
+    expect(gapIn("postgres://$USER:$PASS@db.example/app")).toEqual({ kind: "variable", names: ["USER", "PASS"], before: "", after: "" });
+    expect(gapIn("$env:API_KEY")).toEqual({ kind: "variable", names: ["API_KEY"], before: "", after: "" });
+  });
+
   it("finds a variable or placeholder only where nothing real could be", () => {
     expect(gapIn("abc123")).toBeUndefined();
     expect(gapIn("Bearer sk-live-123")).toBeUndefined();
