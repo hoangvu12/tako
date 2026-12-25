@@ -265,10 +265,6 @@ export class ClaudeLoginController {
 
   private logout(env: NodeJS.ProcessEnv): Promise<void> {
     return new Promise((resolveDone, rejectDone) => {
-      if (this.disposed) {
-        rejectDone(new Error("This provider was removed. Refresh Settings before signing out."));
-        return;
-      }
       let child: ReturnType<typeof spawnCli>;
       try {
         child = spawnCli(this.options.cli, ["auth", "logout"], { env: { ...env, NO_COLOR: "1" }, stdio: ["pipe", "pipe", "pipe"] });
@@ -343,7 +339,6 @@ export class ClaudeLoginController {
   }
 
   private login(flow: Flow): void {
-    if (flow.status.phase !== "waiting") return;
     let child: ReturnType<typeof spawnCli>;
     try {
       // Claude Code 2.1.314 prints the paste link, then opens the localhost-callback link with $BROWSER: record

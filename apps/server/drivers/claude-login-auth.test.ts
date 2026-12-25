@@ -110,7 +110,7 @@ describe("Claude sign-in through its own localhost callback", () => {
     startupTimeoutMs: 5000, lifetimeMs: 10_000, completeTimeoutMs: 5000, terminateTimeoutMs: 50,
   }));
 
-  it.skipIf(process.platform === "win32")("offers the browser link and finishes from a relayed callback, with no code pasted", async () => {
+  it.skipIf(process.platform === "win32")("hands the desktop's relayed callback to the CLI and sends the browser to Anthropic's page", async () => {
     const login = create();
     const start = await login.start();
     expect(start.authorizationUrl).toContain("code=true");
@@ -119,12 +119,6 @@ describe("Claude sign-in through its own localhost callback", () => {
     expect(new URL(start.loopback!.authorizationUrl).searchParams.get("redirect_uri")).toBe(`http://localhost:${port}/callback`);
     // a callback for another sign-in never reaches the CLI
     await expect(login.complete(start.flowId!, `http://localhost:${port}/callback?code=BROWSERCODE&state=other`)).rejects.toThrow(/does not belong/);
-  });
-
-  it.skipIf(process.platform === "win32")("hands the desktop's relayed callback to the CLI and sends the browser to Anthropic's page", async () => {
-    const login = create();
-    const start = await login.start();
-    const { port } = start.loopback!;
     const done = await login.complete(start.flowId!, `http://localhost:${port}/callback?code=BROWSERCODE&state=abc`);
     expect(done).toEqual({ location: "https://platform.claude.com/oauth/code/success?app=claude-code" });
     expect((await login.get(start.flowId!)).phase).toBe("succeeded");

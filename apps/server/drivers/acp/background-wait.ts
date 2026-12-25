@@ -2,6 +2,7 @@
 // When that work ends it wakes itself, and the wake's tool calls and reply arrive as session/update with no prompt open.
 import type { TurnProgressFields } from "../../../../packages/shared/turn-progress.ts";
 import { trail } from "../../trail.ts";
+import { record } from "./config-options.ts";
 
 export type BackgroundCall = { kind: "wakes"; firesInMs?: number } | { kind: "endless" } | { kind: "other" };
 
@@ -14,9 +15,6 @@ export const WAKE_SETTLE_MS = 1_500;
 /** Without that report, a wake still ends after this much silence with nothing running; so does a timer's wait once it
  * is this far past firing with nothing heard, as an agent that holds the wake back until the next prompt sends nothing. */
 export const WAKE_QUIET_MS = 120_000;
-
-const record = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
 export function backgroundCall(update: { name?: unknown; title?: unknown; kind?: unknown; rawInput?: unknown; args?: unknown }): BackgroundCall {
   const input = record(update.rawInput) ?? record(update.args) ?? {};

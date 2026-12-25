@@ -48,7 +48,6 @@ function pageText(page: PageRead, offset: number): string {
 export async function callReadPages(args: Json, read: Reader = (url) => readPage(url)): Promise<ToolCallResult> {
   const urls = [...new Set((Array.isArray(args.urls) ? args.urls : []).filter((url): url is string => typeof url === "string").map((url) => url.trim()).filter(Boolean))];
   if (!urls.length) return { text: `${READ_PAGES_TOOL} needs urls: 1 to ${MAX_URLS} web addresses.`, isError: true };
-  if (urls.length > MAX_URLS) return { text: `${READ_PAGES_TOOL} reads at most ${MAX_URLS} pages per call.`, isError: true };
   const offset = typeof args.offset === "number" && Number.isInteger(args.offset) && args.offset > 0 ? args.offset : 0;
   const pages = await Promise.all(urls.map((url) => read(url).catch((): PageRead => ({ ok: false, url, error: "The page could not be reached." }))));
   const text = pages.map((page) => pageText(page, offset)).join("\n\n");
