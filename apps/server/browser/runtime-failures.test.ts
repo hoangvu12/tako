@@ -45,7 +45,7 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 function engine(options: ConstructorParameters<typeof BrowserRuntime>[0] = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-browser-failures-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-browser-failures-"));
   dirs.push(dir);
   const log = join(dir, "calls");
   const spec: BrowserSpawnSpec = { command: process.execPath, args: ["-e", ENGINE], env: { PATH: process.env.PATH, CALL_LOG: log } };
@@ -59,7 +59,7 @@ function engine(options: ConstructorParameters<typeof BrowserRuntime>[0] = {}) {
 const said = (result: { content: Array<{ text?: string }> }) => result.content.map((part) => part.text ?? "").join("\n");
 
 describe("a plain wait", () => {
-  it("is waited out by dusk bot while the browser is still getting ready, without reaching the engine", async () => {
+  it("is waited out by Tako while the browser is still getting ready, without reaching the engine", async () => {
     const launch = { ready: async () => { throw new Error("Getting the browser ready. Try again in a moment."); }, started: async () => {}, stopped: () => {} };
     const { call, calls } = engine({ launch });
     const started = Date.now();

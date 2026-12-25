@@ -20,7 +20,7 @@ else {
   process.stdin.on("data", (c) => { buf += c; let i; while ((i = buf.indexOf("\\n")) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
     if (m.id === undefined || mode === "hang") continue;
     const out = (o) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, ...o }) + "\\n");
-    if (m.method === "initialize") out({ result: { userAgent: "duskbot/${version} (x)" } });
+    if (m.method === "initialize") out({ result: { userAgent: "tako/${version} (x)" } });
     else if (mode === "error") out({ error: { code: -32000, message: "not signed in" } });
     else if (mode === "empty") out({ result: { data: [], nextCursor: null } });
     else if (m.params.cursor === null) out({ result: { data: [{ id: "gpt-6.3-astra" }, { id: "gpt-hidden", hidden: true }], nextCursor: "p2" } });
@@ -60,12 +60,12 @@ describe.skipIf(process.platform === "win32")("probing a Codex build", () => {
 
 describe("what a probe is given", () => {
   it("keeps where Codex lives and how it reaches the network, and no key or token", () => {
-    const env = codexProbeEnv({ HOME: "/home/x", CODEX_HOME: "/home/x/.codex", HTTPS_PROXY: "http://p:1", OPENAI_API_KEY: "sk-1", DUSK_ACCOUNT_TOKEN: "t", GITHUB_TOKEN: "g", npm_config_registry: "r" });
+    const env = codexProbeEnv({ HOME: "/home/x", CODEX_HOME: "/home/x/.codex", HTTPS_PROXY: "http://p:1", OPENAI_API_KEY: "sk-1", TAKO_ACCOUNT_TOKEN: "t", GITHUB_TOKEN: "g", npm_config_registry: "r" });
     expect(Object.keys(env).sort()).toEqual(["CODEX_HOME", "HOME", "HTTPS_PROXY", "PATH"]);
   });
 
   it("reads the CLI's version from initialize", () => {
-    expect(versionFromUserAgent({ userAgent: "duskbot/0.177.3 (Mac OS 27.2.0; arm64) unknown (duskbot; 1)" })).toBe("0.177.3");
+    expect(versionFromUserAgent({ userAgent: "tako/0.177.3 (Mac OS 27.2.0; arm64) unknown (tako; 1)" })).toBe("0.177.3");
     expect(versionFromUserAgent({ userAgent: "weird" })).toBeNull();
     expect(versionFromUserAgent(undefined)).toBeNull();
   });

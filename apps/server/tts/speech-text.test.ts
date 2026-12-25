@@ -26,7 +26,7 @@ describe("speakable", () => {
   });
 
   it("turns a bare URL into a noun", () => {
-    expect(speakable("Deployed to https://duskbot.example.com/status now")).toBe(
+    expect(speakable("Deployed to https://tako.example.com/status now")).toBe(
       "Deployed to a link now",
     );
   });
@@ -150,7 +150,7 @@ describe("toUtterances", () => {
 
 describe("a place in the app", () => {
   it("is read out as its path", () => {
-    expect(speakable("Open [Settings › Vault](duskbot://settings/add-login) and press New item.")).toBe("Open Settings, Vault and press New item.");
+    expect(speakable("Open [Settings › Vault](tako://settings/add-login) and press New item.")).toBe("Open Settings, Vault and press New item.");
   });
 });
 

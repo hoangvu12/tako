@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
+import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import type { AskFirstOutcome, AskFirstRequest } from "../ask-first.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
@@ -16,7 +16,7 @@ const CALL_MS = 5 * 60_000;
 const FILE_MS = 60_000;
 
 const answerSchema = z.object({ status: z.number().int(), body: z.record(z.string(), z.unknown()), exported: carriedExport.optional() });
-const askSchema = z.object({ ask: z.object({ tool: z.literal(DUSK_ACTION_CARD), subject: z.string(), change: z.string() }) });
+const askSchema = z.object({ ask: z.object({ tool: z.literal(TAKO_ACTION_CARD), subject: z.string(), change: z.string() }) });
 
 const designCall = linkRoute("design-call",
   z.object({
@@ -151,7 +151,7 @@ export function createPassedOn({ link, helpers, store, movedOut, ownsChat, fromO
         try {
           return await during(parent.botId, () => during(botId, async () => withFilesCarried(await act({ botId, threadId, helper, body, readFile, active: () => true, authored: () => {}, ask }))));
         } catch (error) {
-          if (error instanceof AskThere) return { ask: { ...error.request, tool: DUSK_ACTION_CARD } };
+          if (error instanceof AskThere) return { ask: { ...error.request, tool: TAKO_ACTION_CARD } };
           throw error;
         }
       });

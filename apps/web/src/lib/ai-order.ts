@@ -4,8 +4,8 @@ import { savedHere } from "@/lib/saved";
 
 // The order a person put their AIs in, favourite first: a JSON list of instance ids, kept as one text preference
 // so it follows the person to their other places.
-export const AI_ORDER_KEY = "duskbot.aiOrder.v1";
-const CHANGED = "dusk-ai-order";
+export const AI_ORDER_KEY = "tako.aiOrder.v1";
+const CHANGED = "tako-ai-order";
 const NONE: readonly string[] = Object.freeze([]);
 
 export function parseAiOrder(raw: string | null | undefined): readonly string[] {

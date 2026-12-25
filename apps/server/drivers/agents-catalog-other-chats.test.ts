@@ -11,7 +11,7 @@ describe("session_search and other bots' chats", () => {
     const off = sessionSearch({});
     expect(Object.keys(off.inputSchema.properties ?? {})).not.toContain("bot");
     expect(off.description).not.toContain("read other bots' chats");
-    const on = sessionSearch({ DUSK_READS_OTHER_CHATS: "1" });
+    const on = sessionSearch({ TAKO_READS_OTHER_CHATS: "1" });
     expect(Object.keys(on.inputSchema.properties ?? {})).toContain("bot");
     expect(on.description).toContain("You may also read other bots' chats, read-only");
   });
@@ -24,7 +24,7 @@ describe("session_search and other bots' chats", () => {
     const env = (readsOtherChats: boolean | undefined) => agentsServerEnv({
       threadId: "th", bot: { id: "b", readsOtherChats } as never, teamComputer: false,
       host: { skillAuthoring: false, voiceNotes: false, x: false, research: false },
-    }, { generation: "g", depth: 0, skillAuthoring: false }, () => "token", "http://127.0.0.1:9").DUSK_READS_OTHER_CHATS;
+    }, { generation: "g", depth: 0, skillAuthoring: false }, () => "token", "http://127.0.0.1:9").TAKO_READS_OTHER_CHATS;
     expect(env(true)).toBe("1");
     expect(env(undefined)).toBe("1");
     expect(env(false)).toBe("0");

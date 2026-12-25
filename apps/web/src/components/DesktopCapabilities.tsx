@@ -8,13 +8,13 @@ type DesktopState = {
 
 export const DesktopContext = createContext<DesktopState>({
   capabilities: initialDesktopCapabilities(),
-  ready: typeof window === "undefined" || !window.duskDesktop,
+  ready: typeof window === "undefined" || !window.takoDesktop,
 });
 
 export function DesktopCapabilitiesProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<DesktopState>(() => ({
     capabilities: initialDesktopCapabilities(),
-    ready: typeof window === "undefined" || !window.duskDesktop,
+    ready: typeof window === "undefined" || !window.takoDesktop,
   }));
 
   useEffect(() => {

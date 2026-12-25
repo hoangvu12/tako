@@ -35,7 +35,7 @@ export interface NotificationBotIdentity {
 }
 
 function buildNotificationOptions(bot: NotificationBotIdentity): NotificationOptions {
-  return { tag: `duskbot:${bot.id}`, icon: bot.avatarUrl ?? undefined };
+  return { tag: `tako:${bot.id}`, icon: bot.avatarUrl ?? undefined };
 }
 
 /** When this computer shows a notification's banner, from where the person's phone app was as it went out: not at all
@@ -65,7 +65,7 @@ export function withdrawNotifications(ids: readonly string[]): void {
     pageBanners.delete(id);
     banner.close();
   }
-  if (typeof window !== "undefined") window.duskDesktop?.desktopNotifications?.withdraw?.([...ids]);
+  if (typeof window !== "undefined") window.takoDesktop?.desktopNotifications?.withdraw?.([...ids]);
 }
 
 function keepPageBanner(id: string | undefined, banner: globalThis.Notification) {
@@ -105,7 +105,7 @@ function presentNotification(
   const options: NotificationOptions = {
     body: frame.body,
     ...buildNotificationOptions({ id: frame.botId, avatarUrl }),
-    ...(spend ? { tag: "duskbot:spend", icon: undefined } : {}),
+    ...(spend ? { tag: "tako:spend", icon: undefined } : {}),
     silent: true,
   };
   const shownByPage = () => {
@@ -118,7 +118,7 @@ function presentNotification(
     keepPageBanner(frame.id, banner);
     onShown?.();
   };
-  const desktop = window.duskDesktop?.desktopNotifications;
+  const desktop = window.takoDesktop?.desktopNotifications;
   if (!desktop) return shownByPage();
   void desktop.show({
     title: frame.title, body: frame.body, tag: options.tag, silent: options.silent === true, picture: options.icon, botId: frame.botId, threadId: frame.threadId,

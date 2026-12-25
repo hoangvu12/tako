@@ -13,7 +13,7 @@ const validPackage: any = {
     tagline: "Turn a question into a sourced brief.",
     summary: "A small research team.",
     category: "Research",
-    author: { name: "dusk bot" },
+    author: { name: "Tako" },
     license: "MIT",
     outcomes: ["Produce a sourced brief."],
     setupMinutes: 3,
@@ -148,7 +148,7 @@ describe("bot packages", () => {
       name: "Morning brief",
       agent: "lead",
       prompt: "Summarize the overnight queue.",
-      runOn: "maus",
+      runOn: "here",
       schedule: { type: "daily", time: "09:00", weekdays: [1] },
       durationMinutes: 5,
       enabledAfterInstall: false,
@@ -174,7 +174,7 @@ describe("bot packages", () => {
       ...validPackage,
       package: { ...validPackage.package, routines: [{
         key: "monthly", name: "Monthly report", agent: "lead", prompt: "Prepare the report.",
-        runOn: "maus", schedule, durationMinutes: 30, enabledAfterInstall: false,
+        runOn: "here", schedule, durationMinutes: 30, enabledAfterInstall: false,
       }] },
     };
     const parsed = parseBotPackage(document);
@@ -198,7 +198,7 @@ describe("bot packages", () => {
           name: "Frequent check",
           agent: "lead",
           prompt: "Check the queue.",
-          runOn: "maus",
+          runOn: "here",
           schedule: {
             type: "interval",
             everyMinutes: 15,

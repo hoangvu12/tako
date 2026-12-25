@@ -6,7 +6,7 @@ import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const POLL = { timeout: 60_000, interval: 250 };
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 const GONE = { status: 503, error: "Gone." };
 
 let linked: LinkedServers;
@@ -47,16 +47,16 @@ async function botWithItsThings(name: string) {
 const startMove = (bot: { id: string }) => ok(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id });
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
-  linked = await launchLinkedServers(["laptop-c", "desktop-f"], { scripted: true, wires: true, env: { DUSK_TEST_MOVE_UNANSWERED_MS: "6000" } });
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
+  linked = await launchLinkedServers(["laptop-c", "desktop-f"], { scripted: true, wires: true, env: { TAKO_TEST_MOVE_UNANSWERED_MS: "6000" } });
   [laptopC, desktopF] = linked.servers as [LinkedServer, LinkedServer];
   await vi.waitFor(() => ok(laptopC, "PUT", "home", { home: laptopC.id }), POLL);
 }, 120_000);
 afterEach(() => { for (const letThrough of lettingThrough.splice(0)) letThrough(); });
 afterAll(async () => {
   await linked?.close();
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 it("a bot whose new device disappears as it arrives lives on where it was, and the copy that did arrive never wakes and is discarded later without its access", async () => {

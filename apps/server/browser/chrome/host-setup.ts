@@ -1,12 +1,12 @@
 // Ported from T3 Code's apps/server/src/preview/PreviewBrowserHost.ts,
 // Copyright 2026 T3 Tools Inc., used under the MIT License
 // (third_party/t3-code/LICENSE). Modified: plain TypeScript instead of Effect,
-// dusk bot's command and environment names, and an AppArmor profile pinned to one
+// Tako's command and environment names, and an AppArmor profile pinned to one
 // exact executable instead of a wildcard path.
 //
-// dusk bot never turns Chrome's sandbox off by itself on a host. A host that cannot
+// Tako never turns Chrome's sandbox off by itself on a host. A host that cannot
 // give it one gets the setup command instead, and only an operator's explicit
-// DUSK_BROWSER_SANDBOX=0 launches without it. The computer container image (also
+// TAKO_BROWSER_SANDBOX=0 launches without it. The computer container image (also
 // run on a VPS) is the exception: it drops capabilities, so its Chrome runs
 // without its own sandbox and the container is the isolation boundary.
 
@@ -27,12 +27,12 @@ export function sudoCommand(args: string, execPath = process.execPath, script: s
 export const NO_SANDBOX_SIGNATURE = "No usable sandbox";
 
 export function sandboxDisabled(env: Readonly<Record<string, string | undefined>>): boolean {
-  return env.DUSK_BROWSER_SANDBOX === "0";
+  return env.TAKO_BROWSER_SANDBOX === "0";
 }
 
 /** Set on Ubuntu 23.10+: unprivileged user namespaces need an AppArmor profile. */
 export const USERNS_RESTRICTION = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
-export const APPARMOR_PROFILE_NAME = "duskbot-chrome";
+export const APPARMOR_PROFILE_NAME = "tako-chrome";
 export const APPARMOR_PROFILE_PATH = `/etc/apparmor.d/${APPARMOR_PROFILE_NAME}`;
 
 /**

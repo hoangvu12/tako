@@ -19,7 +19,7 @@ vi.mock("@/state/store", async (importOriginal) => {
     }),
   };
 });
-vi.mock("../Avatar", () => ({ BotAvatar: () => null, MausAvatar: () => null }));
+vi.mock("../Avatar", () => ({ BotAvatar: () => null, TakoAvatar: () => null }));
 
 const { BackupAis, MAX_BACKUPS } = await import("./BackupAis");
 

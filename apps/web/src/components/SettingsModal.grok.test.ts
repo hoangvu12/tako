@@ -39,8 +39,8 @@ beforeEach(() => {
   fixture.ownerOrAdmin = null;
   fixture.advancedMode = false;
   // these drawings are of the phone app offered; one test hides it
-  vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
-  vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { environments: {} } });
+  vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
+  vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), takoDesktop: { environments: {} } });
   vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn(), documentElement: { dataset: {} } });
   setLocale("en");
 });
@@ -153,12 +153,12 @@ describe("Settings, drawn as Grok Bot's", () => {
   });
 
   it("hides Phone only in a build that hides the phone app, and a link to the phone then lands on General", () => {
-    vi.stubEnv("VITE_DUSK_PHONE_APP", "0");
+    vi.stubEnv("VITE_TAKO_PHONE_APP", "0");
     expect(panes(open("companion"))).not.toContain("texting");
     expect(current(open("companion"))).toBe("general");
     expect(current(open("texting"))).toBe("general");
     // a build that offers the phone app keeps Phone
-    vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
+    vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
     expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "vault", "models", "skills", "usage", "storage", "updates", "advanced"]);
     expect(current(open("companion"))).toBe("texting");
     const groups = [...open("general").matchAll(/data-settings-rail-group="([^"]+)" class="settings-nav-group"><p aria-hidden="true" class="settings-nav-label">([^<]+)</g)].map((match) => `${match[1]}:${match[2]}`);
@@ -174,7 +174,7 @@ describe("Settings, drawn as Grok Bot's", () => {
   });
 
   it("puts the phone on Phone, the bots' computer and servers on Computer, and logins in the Vault", () => {
-    vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
+    vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
     expect(current(open("companion"))).toBe("texting");
     expect(open("computer")).toContain('data-panel-page="elsewhere"');
     expect(markers(open("desktopWorkspaces"))).toEqual(["pairing"]);

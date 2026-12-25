@@ -135,10 +135,10 @@ export function MentionTextarea({ inputRef, peers, wrapperClassName, command, ..
     });
     if (inputRef.current) observer.observe(inputRef.current);
     const onTextScale = () => resize();
-    window.addEventListener("dusk:text-scale", onTextScale);
+    window.addEventListener("tako:text-scale", onTextScale);
     return () => {
       observer.disconnect();
-      window.removeEventListener("dusk:text-scale", onTextScale);
+      window.removeEventListener("tako:text-scale", onTextScale);
     };
   }, [inputRef, resize, sync]);
   return <div className={cn("mention-editor relative min-w-0 flex-1 self-center", wrapperClassName)}>

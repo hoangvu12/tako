@@ -136,7 +136,7 @@ describe("LimitResetClock", () => {
   const dirs: string[] = [];
   afterEach(() => {
     vi.useRealTimers();
-    delete process.env.DUSK_TEST_PLAN_USAGE_FILE;
+    delete process.env.TAKO_TEST_PLAN_USAGE_FILE;
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
   const accounts = [{ id: "claude", name: "Claude", driver: "claude" as const, environment: {} }];
@@ -252,10 +252,10 @@ describe("LimitResetClock", () => {
     await instance.ensureFresh();
     expect(load).toHaveBeenCalledTimes(2);
 
-    const dir = mkdtempSync(join(tmpdir(), "dusk-limit-fixture-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-limit-fixture-"));
     dirs.push(dir);
-    process.env.DUSK_TEST_PLAN_USAGE_FILE = join(dir, "usage.json");
-    writeFileSync(process.env.DUSK_TEST_PLAN_USAGE_FILE, JSON.stringify(report(claude([91, NOW + 5 * HOUR], [1, NOW + 90 * HOUR]))));
+    process.env.TAKO_TEST_PLAN_USAGE_FILE = join(dir, "usage.json");
+    writeFileSync(process.env.TAKO_TEST_PLAN_USAGE_FILE, JSON.stringify(report(claude([91, NOW + 5 * HOUR], [1, NOW + 90 * HOUR]))));
     const fixture = clock().instance;
     await fixture.refresh(true);
     expect(fixture.limit("claude")).toMatchObject({ usedPercent: 91, resetsAt: NOW + 5 * HOUR });
@@ -419,7 +419,7 @@ describe("LimitResetClock and the turns that follow a refusal", () => {
   });
 
   it("keeps a refusal's hold through a restart, so a new conversation does not go to the limited engine first", () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-limit-holds-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-limit-holds-"));
     try {
       const file = join(dir, "limit-holds.json");
       let now = NOW;
@@ -445,7 +445,7 @@ describe("LimitResetClock and the turns that follow a refusal", () => {
   });
 
   it("keeps the last usage it read through a restart and through reads the provider refuses, until its windows reset", () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-limit-usage-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-limit-usage-"));
     try {
       const usageFile = join(dir, "limit-usage.json");
       let now = NOW;
@@ -496,7 +496,7 @@ describe("LimitResetClock and the turns that follow a refusal", () => {
 
   it("ends a Codex hold once fresh usage shows room and no window resetting at the hold's time, as after a plan upgrade", () => {
     const codexAccounts = [{ id: "codex", name: "Codex", driver: "codex" as const, environment: {} }];
-    const dir = mkdtempSync(join(tmpdir(), "dusk-limit-holds-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-limit-holds-"));
     try {
       const file = join(dir, "limit-holds.json");
       const boot = () => new LimitResetClock({ accounts: () => codexAccounts, now: () => NOW, file });

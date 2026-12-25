@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 
 async function working(env: NodeJS.ProcessEnv, text: string) {
   const fixture = await launchVerificationServer(env);

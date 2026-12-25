@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { startFakeTelegram, type FakeTelegram } from "./testing/fake-telegram.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
@@ -14,7 +14,7 @@ type Bot = { id: string; threadId: string; name: string };
 type Turn = { planKey?: string; evidence: Array<{ step?: unknown; response?: { result?: { content: Array<{ text: string }>; isError?: boolean } } }> };
 type Entry = { key: string; match: string[]; repeat?: boolean; steps?: unknown[]; reply?: string };
 
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 const TELEGRAM_TOKEN = "123456:fake-token-for-the-moved-out-test-0001";
 let telegram: FakeTelegram;
 let linked: LinkedServers;
@@ -47,15 +47,15 @@ async function says(server: LinkedServer, bot: Bot, key: string, steps: unknown[
   const turns = (): Turn[] => existsSync(evidence) ? readFileSync(evidence, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as Turn) : [];
   expect((await api(server, "POST", `/api/bots/${bot.id}/messages`, { text: key })).status).toBeLessThan(300);
   await vi.waitFor(() => { if (!turns().some((one) => one.planKey === key)) throw new Error(`${bot.name} has not taken the ${key} turn`); }, POLL);
-  await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", server.url]);
+  await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", server.url]);
   return turns().find((one) => one.planKey === key)!.evidence.flatMap((entry) => entry.step && entry.response?.result
     ? [{ text: entry.response.result.content.map((part) => part.text).join("\n"), error: entry.response.result.isError === true }] : []);
 }
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   telegram = await startFakeTelegram({ token: TELEGRAM_TOKEN });
-  linked = await launchLinkedServers(["home-c", "device-a", "device-b"], { scripted: true, env: { DUSK_TELEGRAM_API_URL: telegram.origin, DUSK_TELEGRAM_POLL_SECONDS: "1" } });
+  linked = await launchLinkedServers(["home-c", "device-a", "device-b"], { scripted: true, env: { TAKO_TELEGRAM_API_URL: telegram.origin, TAKO_TELEGRAM_POLL_SECONDS: "1" } });
   [homeC, deviceA, deviceB] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   expect((await api(homeC, "PUT", "/api/home", { home: homeC.id })).status).toBe(200);
 }, 120_000);
@@ -63,8 +63,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await linked?.close();
   await telegram?.close();
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 async function talksOnTelegram(bot: Bot): Promise<{ write(text: string): void; heard(server: LinkedServer, text: string): Promise<boolean> }> {
@@ -91,7 +91,7 @@ describe("a bot that moved to another Device leaves no copy behind", () => {
 
     expect((await api(deviceA, "POST", `/api/bots/${kite.id}/messages`, { text: "Forwarded hello 6a1f" })).status).toBe(202);
     await vi.waitFor(async () => { if (!(await said(deviceB, kite.threadId)).includes("Forwarded hello 6a1f")) throw new Error("the message has not reached device-b"); }, POLL);
-    await runControlDusk(["wait", "--bot", kite.id, "--task", kite.threadId, "--timeout", "60", "--url", deviceB.url]);
+    await runControlTako(["wait", "--bot", kite.id, "--task", kite.threadId, "--timeout", "60", "--url", deviceB.url]);
 
     expect((await api(deviceB, "PATCH", `/api/bots/${kite.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
     const [started] = await says(deviceB, kite, "Open a thread on device-a 2d7e", [{ tool: "start_thread", arguments: { title: "Shelf count", message: "Count the shelves.", device: "device-a" } }]);
@@ -130,7 +130,7 @@ describe("a bot that moved to another Device leaves no copy behind", () => {
     expect(await ada.heard(deviceB, "Are you there? 5e2a")).toBe(false);
     await move(stork, deviceB, deviceA);
     await vi.waitFor(async () => { if (!await ada.heard(deviceA, "Are you there? 5e2a")) throw new Error("the message has not reached device-a"); }, POLL);
-    await runControlDusk(["wait", "--bot", stork.id, "--task", stork.threadId, "--timeout", "60", "--url", deviceA.url]);
+    await runControlTako(["wait", "--bot", stork.id, "--task", stork.threadId, "--timeout", "60", "--url", deviceA.url]);
 
     const { confirm } = (await api(deviceA, "GET", `/api/device-moves/${stork.id}/plan?deviceId=${deviceB.id}`)).body;
     const slow = says(deviceA, stork, "Take your time 3f8b", [{ tool: "list_waits", arguments: {}, delayMs: 15_000 }]);
@@ -152,7 +152,7 @@ describe("a bot that moved to another Device leaves no copy behind", () => {
     const { webhook, credential } = (await api(deviceA, "POST", "/api/webhooks", { name: "Parcel feed", prompt: "Note the parcel.", botId: heron.id })).body;
     const post = async () => (await fetch(credential.url, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status;
     expect(await post()).toBe(202);
-    await runControlDusk(["wait", "--bot", heron.id, "--timeout", "60", "--url", deviceA.url]);
+    await runControlTako(["wait", "--bot", heron.id, "--timeout", "60", "--url", deviceA.url]);
     await move(heron, deviceA, deviceB);
     expect(await post()).toBe(409);
 

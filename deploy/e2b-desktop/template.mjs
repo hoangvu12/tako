@@ -1,6 +1,6 @@
 import { defaultBuildLogger, Template, waitForPort } from "e2b";
 
-const name = process.env.DUSK_E2B_TEMPLATE || "dusk-desktop";
+const name = process.env.TAKO_E2B_TEMPLATE || "tako-desktop";
 const websocat = "https://github.com/vi/websocat/releases/download/v1.14.0/websocat.x86_64-unknown-linux-musl";
 
 const start = `#!/bin/sh
@@ -29,12 +29,12 @@ const template = Template()
   .runCmd([
     `curl -fsSL -o /usr/local/bin/websocat ${websocat}`,
     "chmod 0755 /usr/local/bin/websocat",
-    `printf '%s' '${sshd}' > /etc/ssh/sshd_config.d/dusk.conf`,
-    `printf '%s' '${start}' > /usr/local/bin/dusk-e2b-start`,
-    "chmod 0755 /usr/local/bin/dusk-e2b-start",
+    `printf '%s' '${sshd}' > /etc/ssh/sshd_config.d/tako.conf`,
+    `printf '%s' '${start}' > /usr/local/bin/tako-e2b-start`,
+    "chmod 0755 /usr/local/bin/tako-e2b-start",
     "usermod -aG docker user",
   ], { user: "root" })
-  .setStartCmd("sudo /usr/local/bin/dusk-e2b-start", waitForPort(8081));
+  .setStartCmd("sudo /usr/local/bin/tako-e2b-start", waitForPort(8081));
 
 const built = await Template.build(template, name, { cpuCount: 2, memoryMB: 2048, onBuildLogs: defaultBuildLogger() });
 console.log(`built E2B template ${built.name} (${built.templateId})`);

@@ -61,14 +61,14 @@ describe("strict initialize fixture", () => {
     await fake?.close(); fake = undefined;
   });
 
-  it("accepts dusk bot's own client, which sends the minimal handshake", async () => {
+  it("accepts Tako's own client, which sends the minimal handshake", async () => {
     fake = await startFakeHttpMcp({ strictInitialize: "http-400", tools: TOOLS });
     const client = new RemoteMcpClient({ type: "http", url: fake.url, headers: {} });
-    await client.initialize("dusk bot", AbortSignal.timeout(5_000));
+    await client.initialize("Tako", AbortSignal.timeout(5_000));
     const listed = await client.request("tools/list", {}, AbortSignal.timeout(5_000)) as { tools: Array<{ name: string }> };
     expect(listed.tools.map((tool) => tool.name)).toEqual(["report", "campaigns"]);
     await client.close();
-    expect(fake.initializes).toEqual([{ protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "dusk bot", version: "1" } }]);
+    expect(fake.initializes).toEqual([{ protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "Tako", version: "1" } }]);
   });
 
   it.each([
@@ -76,7 +76,7 @@ describe("strict initialize fixture", () => {
     ["Claude Code", CLAUDE],
     ["Grok", GROK],
     ["schemaValidation", SCHEMA_VALIDATION],
-  ])("serves %s's handshake through dusk bot's stdio proxy, forwarding none of its fields", async (_name, handshake) => {
+  ])("serves %s's handshake through Tako's stdio proxy, forwarding none of its fields", async (_name, handshake) => {
     fake = await startFakeHttpMcp({ strictInitialize: "http-400", tools: TOOLS });
     const descriptor = mcpStdioServer({ type: "http", url: fake.url, headers: {} })!;
     child = spawn(descriptor.command, ["--experimental-strip-types", "--no-warnings", ...descriptor.args!], { stdio: "pipe", env: { ...process.env, ...descriptor.env } });

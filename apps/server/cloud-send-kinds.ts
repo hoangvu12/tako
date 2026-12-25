@@ -20,7 +20,7 @@ import type { WebhookManager } from "./webhooks.ts";
 import { restorePaths } from "./workspace-backup-paths.ts";
 
 /** Where both servers name their own data folder when they compare a definition, so one moved keeps its hash. */
-const SHARED_ROOT = "/dusk-data";
+const SHARED_ROOT = "/tako-data";
 const FINISHED = new Set(["completed", "failed", "cancelled", "missed"]);
 const KIND_BODY_MAX = 8 * 1024 * 1024;
 const ROUTINE_FIELDS = ["name", "prompt", "target", "botId", "runOn", "schedule", "durationMinutes", "timeoutMinutes", "catchUpMinutes", "attachments", "continuity",
@@ -145,7 +145,7 @@ class Refused extends Error {
 const refuse = (status: number, message: string, final = false): never => { throw new Refused(status, message, final); };
 
 export const routineSchema = z.object({ id: z.string().regex(/^[\w-]{1,128}$/u), name: z.string().max(200), prompt: z.string().max(100_000), target: z.enum(["bot", "room-goal"]),
-  botId: z.string().min(1).max(128), runOn: z.enum(["maus", "cloud"]), schedule: z.record(z.string(), z.unknown()),
+  botId: z.string().min(1).max(128), runOn: z.enum(["here", "cloud"]), schedule: z.record(z.string(), z.unknown()),
   durationMinutes: z.number().finite(), createdAt: z.number().finite() }).passthrough();
 const runSchema = z.object({ id: z.string().min(1).max(200), routineId: z.string(), status: z.string(), botId: z.string(), scheduledFor: z.number().finite(),
   createdAt: z.number().finite() }).passthrough();

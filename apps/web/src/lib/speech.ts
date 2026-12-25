@@ -16,18 +16,18 @@ let webListener: VoiceBridge | null = null;
 /** A browser tab's own recognizer (Web Speech: Chrome, Edge, Safari; Firefox has none). Electron's needs Google keys it
  * does not ship, so the desktop app never uses it. */
 export function browserListener(): VoiceBridge | null {
-  if (typeof window === "undefined" || window.duskDesktop || phoneVoice() || !webRecognition()) return null;
+  if (typeof window === "undefined" || window.takoDesktop || phoneVoice() || !webRecognition()) return null;
   return (webListener ??= createWebSpeech());
 }
 
 /** The speech bridge this device listens through: the phone's recognizer, the page's own Fish Audio listener, or the
  * desktop app's helper. Whichever bot the chat is with, only its words go to that bot's server. */
-export function speechBridge(): SpeechBridge | VoiceBridge | Window["duskDesktop"] {
+export function speechBridge(): SpeechBridge | VoiceBridge | Window["takoDesktop"] {
   const phone = phoneListener();
   if (phone) return phone;
   const browser = browserListener();
   if (browser) return browser;
-  return desktopCapabilitiesNow().dictation.engine === "fish-audio" ? fishSpeech : globalThis.window?.duskDesktop;
+  return desktopCapabilitiesNow().dictation.engine === "fish-audio" ? fishSpeech : globalThis.window?.takoDesktop;
 }
 
 /** Whether the bot's server can turn a clip into text: a Fish Audio key, or any other listening key it reports. */

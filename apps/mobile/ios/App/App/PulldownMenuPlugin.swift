@@ -6,7 +6,7 @@ import UIKit
 @objc(PulldownMenuPlugin)
 public class PulldownMenuPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "PulldownMenuPlugin"
-    public let jsName = "DuskPulldown"
+    public let jsName = "TakoPulldown"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise)
     ]

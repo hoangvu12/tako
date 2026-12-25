@@ -15,7 +15,7 @@ let tailscaleRefreshes = 0;
 let completedTailscaleRefreshes = 0;
 const CONTROL_TOKEN = "c".repeat(43);
 let controlToken: string | null = CONTROL_TOKEN;
-const withToken = { "x-dusk-control-token": CONTROL_TOKEN };
+const withToken = { "x-tako-control-token": CONTROL_TOKEN };
 
 const ask = async (
   method: string,
@@ -74,24 +74,24 @@ describe("the per-launch control token", () => {
     for (const [method, path] of [["POST", "/pairing"], ["GET", "/state"], ["DELETE", "/pairing"], ["POST", "/tailscale/refresh"], ["POST", "/devices/x/browser-control"], ["DELETE", "/devices/x"]]) {
       const tokenless = await ask(method, path, { origin: `http://127.0.0.1:${port}` }, undefined, {});
       expect(tokenless.status, `${method} ${path}`).toBe(403);
-      expect(JSON.stringify(tokenless.body)).not.toMatch(/dusk_pair_|"code"/);
+      expect(JSON.stringify(tokenless.body)).not.toMatch(/tako_pair_|"code"/);
     }
-    expect((await ask("POST", "/pairing", {}, undefined, { "x-dusk-control-token": "d".repeat(43) })).status).toBe(403);
-    expect((await ask("POST", "/pairing", {}, undefined, { "x-dusk-control-token": CONTROL_TOKEN.slice(1) })).status).toBe(403);
+    expect((await ask("POST", "/pairing", {}, undefined, { "x-tako-control-token": "d".repeat(43) })).status).toBe(403);
+    expect((await ask("POST", "/pairing", {}, undefined, { "x-tako-control-token": CONTROL_TOKEN.slice(1) })).status).toBe(403);
     expect(devices.pairing()).toBeNull();
   });
 
   it("serves the page itself, which holds no state, without one", async () => {
     const page = await ask("GET", "/", {}, undefined, {});
     expect(page.status).toBe(200);
-    expect(page.body).toContain("x-dusk-control-token");
+    expect(page.body).toContain("x-tako-control-token");
     expect(page.body).not.toContain(CONTROL_TOKEN);
   });
 
   it("waits for the app's token when the app launched the sidecar, and otherwise takes a script's or makes one", () => {
-    expect(initialControlToken({ DUSK_CONTROL_TOKEN: CONTROL_TOKEN }, true)).toBeNull();
-    expect(initialControlToken({ DUSK_CONTROL_TOKEN: CONTROL_TOKEN }, false)).toBe(CONTROL_TOKEN);
-    for (const env of [{}, { DUSK_CONTROL_TOKEN: "short" }, { DUSK_CONTROL_TOKEN: `${"c".repeat(42)}!` }]) {
+    expect(initialControlToken({ TAKO_CONTROL_TOKEN: CONTROL_TOKEN }, true)).toBeNull();
+    expect(initialControlToken({ TAKO_CONTROL_TOKEN: CONTROL_TOKEN }, false)).toBe(CONTROL_TOKEN);
+    for (const env of [{}, { TAKO_CONTROL_TOKEN: "short" }, { TAKO_CONTROL_TOKEN: `${"c".repeat(42)}!` }]) {
       const token = initialControlToken(env, false);
       expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(token).not.toBe(CONTROL_TOKEN);
@@ -339,13 +339,13 @@ describe("hosted endpoint advertisement", () => {
       "PUT",
       "/hosted-endpoint",
       headers,
-      JSON.stringify({ url: "https://C-Opaque.Dusk.Bot/" }),
+      JSON.stringify({ url: "https://C-Opaque.tako.example/" }),
     );
     expect(published.status).toBe(200);
     expect(published.body.endpoints[0]).toEqual({
       kind: "hosted",
       priority: 0,
-      url: "https://c-opaque.dusk.bot",
+      url: "https://c-opaque.tako.example",
     });
 
     expect(
@@ -372,7 +372,7 @@ describe("hosted endpoint advertisement", () => {
       { url: false },
       [],
       null,
-      "https://c-opaque.dusk.bot",
+      "https://c-opaque.tako.example",
     ]) {
       const result = await ask("PUT", "/hosted-endpoint", headers, JSON.stringify(body));
       expect(result).toEqual({ status: 400, body: { error: "invalid JSON body" } });

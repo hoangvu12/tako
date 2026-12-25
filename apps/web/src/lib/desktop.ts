@@ -17,7 +17,7 @@ const browserCapabilities: DesktopCapabilities = {
 let cached: DesktopCapabilities | null = null;
 
 export function initialDesktopCapabilities(): DesktopCapabilities {
-  const platform = typeof window === "undefined" ? undefined : window.duskDesktop?.platform;
+  const platform = typeof window === "undefined" ? undefined : window.takoDesktop?.platform;
   if (!platform) return browserCapabilities;
   const isMac = platform === "darwin";
   const isWindows = platform === "win32";
@@ -42,9 +42,9 @@ export function initialDesktopCapabilities(): DesktopCapabilities {
 
 export async function loadDesktopCapabilities(): Promise<DesktopCapabilities> {
   if (cached) return cached;
-  if (!window.duskDesktop?.getCapabilities) return browserCapabilities;
+  if (!window.takoDesktop?.getCapabilities) return browserCapabilities;
   try {
-    cached = await window.duskDesktop.getCapabilities();
+    cached = await window.takoDesktop.getCapabilities();
   } catch {
     cached = browserCapabilities;
   }
@@ -61,5 +61,5 @@ export function cacheDesktopCapabilities(capabilities: DesktopCapabilities): Des
 }
 
 export function askResetBridge() {
-  return typeof window === "undefined" ? undefined : window.duskDesktop?.approvals;
+  return typeof window === "undefined" ? undefined : window.takoDesktop?.approvals;
 }

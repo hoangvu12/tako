@@ -34,10 +34,10 @@ export function useLoadGaveUp(failed: boolean): boolean {
   return failed && late;
 }
 
-/** After this long a waking dusk cloud's line says it is taking longer than usual (the fleet's wakes take about 16 s). */
+/** After this long a waking Tako cloud's line says it is taking longer than usual (the fleet's wakes take about 16 s). */
 export const WAKING_SLOW_MS = 60_000;
 
-/** While the first chat read waits on a waking dusk cloud (`AppState.loadWaking`), the line the loader says. */
+/** While the first chat read waits on a waking Tako cloud (`AppState.loadWaking`), the line the loader says. */
 export function useWakingLine(waking: boolean): LocaleKey | undefined {
   const [slow, setSlow] = useState(false);
   useEffect(() => {

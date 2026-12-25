@@ -1,5 +1,5 @@
 // whether the server this phone talks to needs a newer phone app (packages/shared/server-api.ts phoneTooOld), and where to get one.
-// a server older than the phone needs is never the person's job: a VPS or dusk cloud server updates itself.
+// a server older than the phone needs is never the person's job: a VPS or Tako cloud server updates itself.
 import { useEffect, useState } from "react";
 import { RELEASES_PAGE } from "../../../../../packages/shared/release-notes";
 import { MIN_SERVER_API_LEVEL, phoneTooOld, serverApiLevel } from "../../../../../packages/shared/server-api";
@@ -34,7 +34,7 @@ export function usePlaceCompat(connection: string | null, fetchImpl: typeof fetc
     setCompat("ok");
     if (!connection) return;
     let active = true;
-    void fetchImpl("/.well-known/duskbot/environment", { cache: "no-store" })
+    void fetchImpl("/.well-known/tako/environment", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((descriptor) => { if (active) setCompat(placeCompat(descriptor)); }, () => {});
     return () => { active = false; };

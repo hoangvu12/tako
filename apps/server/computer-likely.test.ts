@@ -37,7 +37,7 @@ describe("computer likely", () => {
   });
 
   it("tells the turn being set up, once, whether its bot will likely use the computer", () => {
-    computerLikely({ ...input, botId: "likely", personMessage: "take a screenshot of dusk.bot" });
+    computerLikely({ ...input, botId: "likely", personMessage: "take a screenshot of tako.example" });
     computerLikely({ ...input, botId: "unlikely", personMessage: "what is 2 + 2" });
     expect([takeComputerLikely("likely"), takeComputerLikely("likely"), takeComputerLikely("unlikely"), takeComputerLikely("never")]).toEqual([true, false, false, false]);
   });

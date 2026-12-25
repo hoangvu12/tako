@@ -32,7 +32,7 @@ test("a page main does not trust writes nothing", () => {
 });
 
 test("saving the logs writes one owner-only file with the server's log and the app's actions, and shows it", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-save-logs-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tako-save-logs-"));
   fs.writeFileSync(path.join(dir, "trail.jsonl"), JSON.stringify({ ts: new Date().toISOString(), ev: "ui.click", control: "send" }));
   const filePath = path.join(dir, "saved.txt");
   fs.writeFileSync(filePath, "", { mode: 0o644 });
@@ -53,7 +53,7 @@ test("closing the save window writes nothing", async () => {
 });
 
 test("the export is scrubbed a second time and starts with what it holds", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-trail-export-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tako-trail-export-"));
   const now = Date.parse("2026-11-14T10:00:00Z");
   fs.writeFileSync(path.join(dir, "trail.jsonl"), [
     { ts: "2026-11-14T09:00:00.000Z", ev: "link.path", from: "direct", to: "relay", host: "my-vps.example.net", msg: "ssh to 10.1.2.3 failed for sidd@example.com in /Users/sidd/x" },

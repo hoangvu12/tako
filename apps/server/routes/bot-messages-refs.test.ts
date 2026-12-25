@@ -18,7 +18,7 @@ import { createThreadRoutes, type ThreadRouteDeps } from "./threads.ts";
 
 const sonnet: ModelSelection = { instanceId: "claude", model: "claude-sonnet-5" };
 // the native realpath, as the server uses: the JS one keeps Windows 8.3 short names (C:\Users\RUNNER~1)
-const base = realpathSync.native(mkdtempSync(join(tmpdir(), "dusk-refs-route-")));
+const base = realpathSync.native(mkdtempSync(join(tmpdir(), "tako-refs-route-")));
 const servers: Server[] = [];
 let sends = 0;
 const sendId = () => `send-${String(++sends).padStart(16, "0")}`;

@@ -9,7 +9,7 @@ import { AGENTS_TOOL_ALIASES } from "../../../packages/shared/agents-tool-names.
 import type { Json } from "./agents-client.ts";
 
 /** The proxy's switch: "1" lists through the bridge, anything else lists the whole catalog. */
-export const TOOL_BRIDGE_ENV = "DUSK_AGENTS_TOOL_BRIDGE";
+export const TOOL_BRIDGE_ENV = "TAKO_AGENTS_TOOL_BRIDGE";
 export const FIND_TOOL = "find_tool";
 export const USE_TOOL = "use_tool";
 

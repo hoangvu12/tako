@@ -9,7 +9,7 @@ const roots: string[] = [];
 afterEach(() => { for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 function dataDir() {
-  const root = mkdtempSync(join(tmpdir(), "dusk-read-scope-"));
+  const root = mkdtempSync(join(tmpdir(), "tako-read-scope-"));
   roots.push(root);
   const data = join(root, "data"), home = join(root, "home"), project = join(root, "project");
   const chat = join(data, "task-workspaces", "b1", "t1"), otherChat = join(data, "task-workspaces", "b2", "t9");

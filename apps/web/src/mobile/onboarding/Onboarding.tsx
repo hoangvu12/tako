@@ -167,7 +167,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
   );
 
   return (
-    <main ref={mainRef} className="dusk-mobile relative size-full overflow-hidden bg-app text-ink" data-scan-clear aria-busy={busy}>
+    <main ref={mainRef} className="tako-mobile relative size-full overflow-hidden bg-app text-ink" data-scan-clear aria-busy={busy}>
       <AnimatePresence mode="wait" initial={false}>
         {step === "welcome" && (
           <StepPane id="welcome">
@@ -209,7 +209,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
                   <label htmlFor={fieldId} className="mb-1.5 block px-1 text-[15px] font-medium text-ink">{t("mobile.onboarding.pasteLabel")}</label>
                   <div className="flex w-full gap-2">
                     <input id={fieldId} autoFocus value={value} disabled={busy} onChange={(event) => { setValue(event.target.value); setFailure(null); }}
-                      inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="duskbot://pair?..." aria-invalid={Boolean(failure) || undefined}
+                      inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="tako://pair?..." aria-invalid={Boolean(failure) || undefined}
                       className={`${FIELD} flex-1`} />
                     {platform.readClipboard && <button type="button" onClick={() => void paste()} aria-label={t("mobile.onboarding.pasteFromClipboard")} className="mobile-press flex size-[52px] shrink-0 items-center justify-center rounded-[16px] bg-ink/[0.06] text-ink"><ClipboardPaste size={20} /></button>}
                   </div>

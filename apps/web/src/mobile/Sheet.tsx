@@ -300,7 +300,7 @@ function SystemSheet({ chrome, open, onClose, title, label, children, full = fal
         </div>
       </div>
     </div>,
-    document.querySelector(".dusk-mobile") ?? document.body,
+    document.querySelector(".tako-mobile") ?? document.body,
   );
 }
 
@@ -371,7 +371,7 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
   });
   useLayoutEffect(() => {
     if (!mounted || !recede) return;
-    page.current = sheetRef.current?.closest(".dusk-mobile")?.querySelector<HTMLElement>(":scope > .mobile-nav") ?? null;
+    page.current = sheetRef.current?.closest(".tako-mobile")?.querySelector<HTMLElement>(":scope > .mobile-nav") ?? null;
     return () => {
       const nav = page.current;
       if (nav) { nav.style.transform = ""; nav.style.borderRadius = ""; }

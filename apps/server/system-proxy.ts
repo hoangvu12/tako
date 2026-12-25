@@ -6,8 +6,8 @@ import { desktopPort } from "./desktop-port.ts";
 
 /** asked of the desktop main process: `rule` is Chromium's `session.resolveProxy` answer for `url` (PAC syntax,
  * "PROXY host:port; DIRECT"), so the computer's own proxy settings, PAC script and WPAD apply; null when it has none */
-export type ProxyResolveRequest = { type: "duskbot:resolve-proxy"; requestId: string; url: string };
-export type ProxyResolveResult = { type: "duskbot:resolve-proxy-result"; requestId: string; rule: string | null };
+export type ProxyResolveRequest = { type: "tako:resolve-proxy"; requestId: string; url: string };
+export type ProxyResolveResult = { type: "tako:resolve-proxy-result"; requestId: string; rule: string | null };
 
 export type ProxyRoute = { kind: "direct" } | { kind: "proxy"; uri: string };
 const DIRECT: ProxyRoute = { kind: "direct" };
@@ -37,11 +37,11 @@ export function createProxyResolver(send: (message: ProxyResolveRequest) => bool
         const timer = setTimeout(() => { pending.delete(requestId); quietUntil = now() + quietMs; resolve(null); }, timeoutMs);
         timer.unref?.();
         pending.set(requestId, (rule) => { clearTimeout(timer); pending.delete(requestId); resolve(rule); });
-        if (!send({ type: "duskbot:resolve-proxy", requestId, url })) pending.get(requestId)!(null);
+        if (!send({ type: "tako:resolve-proxy", requestId, url })) pending.get(requestId)!(null);
       });
     },
     receive(raw: unknown): boolean {
-      if (!raw || typeof raw !== "object" || (raw as { type?: unknown }).type !== "duskbot:resolve-proxy-result") return false;
+      if (!raw || typeof raw !== "object" || (raw as { type?: unknown }).type !== "tako:resolve-proxy-result") return false;
       const message = raw as Partial<ProxyResolveResult>;
       if (typeof message.requestId === "string") pending.get(message.requestId)?.(typeof message.rule === "string" ? message.rule : null);
       return true;

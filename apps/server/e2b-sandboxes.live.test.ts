@@ -12,25 +12,25 @@ import { E2B_API_URL } from "./e2b-api.ts";
 import { createE2bSandboxes, E2B_TEMPLATE } from "./e2b-sandboxes.ts";
 import { vpsDockerCommand } from "./vps-ssh.ts";
 
-const LIVE = process.env.DUSK_E2B_LIVE === "1";
+const LIVE = process.env.TAKO_E2B_LIVE === "1";
 const API_KEY = process.env.E2B_API_KEY ?? "";
-const RUN = `dusk-live-${randomBytes(6).toString("hex")}`;
+const RUN = `tako-live-${randomBytes(6).toString("hex")}`;
 const BOTS = ["live-bot-a", "live-bot-b"] as const;
-const DESKTOP = "dusk-live-desktop";
+const DESKTOP = "tako-live-desktop";
 const PAGE_PORT = 8765;
 const PAGE_SERVER = `import http.server
 class Page(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        known = "dusk_login=yes" in (self.headers.get("Cookie") or "")
+        known = "tako_login=yes" in (self.headers.get("Cookie") or "")
         self.send_response(200)
         if not known:
-            self.send_header("Set-Cookie", "dusk_login=yes; Max-Age=86400; Path=/")
+            self.send_header("Set-Cookie", "tako_login=yes; Max-Age=86400; Path=/")
         self.end_headers()
         self.wfile.write(b"<p>welcome back</p>" if known else b"<p>logged in</p>")
 http.server.HTTPServer(("127.0.0.1", ${PAGE_PORT}), Page).serve_forever()`;
 
 const execFileAsync = promisify(execFile);
-const host = (botId: string) => `dusk-e2b-live-${botId}`;
+const host = (botId: string) => `tako-e2b-live-${botId}`;
 
 function e2b(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(new URL(path, E2B_API_URL), { ...init, headers: { "X-API-Key": API_KEY, ...init.headers } });
@@ -56,14 +56,14 @@ describe.skipIf(!LIVE)("E2B sandboxes against the real E2B", () => {
     ], 90_000);
 
   beforeAll(() => {
-    dataDir = mkdtempSync(join(tmpdir(), "dusk-e2b-live-"));
+    dataDir = mkdtempSync(join(tmpdir(), "tako-e2b-live-"));
     sandboxes = createE2bSandboxes({
       dir: join(dataDir, "e2b"),
       apiKey: () => API_KEY,
       hostFor: host,
-      template: process.env.DUSK_E2B_TEMPLATE || E2B_TEMPLATE,
+      template: process.env.TAKO_E2B_TEMPLATE || E2B_TEMPLATE,
       now: () => clock,
-      tags: { duskRun: RUN },
+      tags: { takoRun: RUN },
     });
   });
 
@@ -71,7 +71,7 @@ describe.skipIf(!LIVE)("E2B sandboxes against the real E2B", () => {
     const left: string[] = [];
     try {
       await Promise.allSettled(BOTS.map((bot) => sandboxes.remove(bot)));
-      const listed = await e2b(`/v2/sandboxes?metadata=${encodeURIComponent(`duskRun=${RUN}`)}&state=running,paused`);
+      const listed = await e2b(`/v2/sandboxes?metadata=${encodeURIComponent(`takoRun=${RUN}`)}&state=running,paused`);
       expect(listed.status, "listing this run's sandboxes failed; check the E2B dashboard").toBe(200);
       for (const sandbox of await listed.json() as Array<{ sandboxID: string }>) {
         const killed = await e2b(`/sandboxes/${sandbox.sandboxID}`, { method: "DELETE" });
@@ -92,7 +92,7 @@ describe.skipIf(!LIVE)("E2B sandboxes against the real E2B", () => {
     expect((await docker(botA, ["info", "--format", "{{.ServerVersion}}"])).trim()).not.toBe("");
 
     await provisionBotDesktop((args, timeoutMs) => docker(botA, args, timeoutMs ?? 120_000).then((stdout) => ({ stdout })), {
-      containerName: DESKTOP, imageId: null, labels: [`dusk.live-test=${RUN}`], viewerSecret: randomBytes(12).toString("hex"),
+      containerName: DESKTOP, imageId: null, labels: [`tako.live-test=${RUN}`], viewerSecret: randomBytes(12).toString("hex"),
     });
     await asDesktopUser(botA, ["python3", "-c", PAGE_SERVER], undefined, true);
     await asDesktopUser(botA, ["sh", "-c", `until python3 -c 'import socket; socket.create_connection(("127.0.0.1", ${PAGE_PORT}))' 2>/dev/null; do sleep 0.2; done`], 30_000);

@@ -69,7 +69,7 @@ function drawIcon(row: HTMLElement, anchor: { restX: number; y: number }): HTMLE
   if (glyph) icon.append(glyph);
   icon.style.left = `${anchor.restX - ICON / 2}px`;
   icon.style.top = `${anchor.y - ICON / 2}px`;
-  (row.closest(".dusk-mobile") ?? document.body).append(icon);
+  (row.closest(".tako-mobile") ?? document.body).append(icon);
   return icon;
 }
 

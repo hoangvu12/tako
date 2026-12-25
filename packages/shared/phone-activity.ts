@@ -6,16 +6,16 @@ import type { TurnProgressActivity } from "./turn-progress.ts";
 /** UNNotificationCategory identifiers the app registers at launch. */
 export const PHONE_CATEGORY = {
   /** Approve and Deny, both behind Face ID. */
-  approval: "dusk.approval",
+  approval: "tako.approval",
   /** Answer: opens the question. */
-  question: "dusk.question",
+  question: "tako.question",
   /** Reply, a text field. */
-  message: "dusk.message",
+  message: "tako.message",
 } as const;
 export type PhoneCategory = (typeof PHONE_CATEGORY)[keyof typeof PHONE_CATEGORY];
 
 /** UNNotificationAction identifiers; the Live Activity's buttons use the same ones. */
-export const PHONE_ACTION = { approve: "dusk.approve", deny: "dusk.deny", reply: "dusk.reply", answer: "dusk.answer" } as const;
+export const PHONE_ACTION = { approve: "tako.approve", deny: "tako.deny", reply: "tako.reply", answer: "tako.answer" } as const;
 export type PhoneActionId = (typeof PHONE_ACTION)[keyof typeof PHONE_ACTION];
 
 const REPLY_KINDS: ReadonlySet<string> = new Set(["done", "mention", "brief", "wait", "delegation-settled"]);
@@ -30,7 +30,7 @@ export function pushCategory(push: { kind: string; requestId?: string }): PhoneC
 }
 
 /** ActivityKit's attributes-type: the Swift struct's name. */
-export const TURN_ACTIVITY_TYPE = "DuskTurnAttributes";
+export const TURN_ACTIVITY_TYPE = "TakoTurnAttributes";
 /** How long a finished activity stays on the lock screen. */
 export const TURN_ACTIVITY_DISMISS_S = 20;
 
@@ -39,9 +39,9 @@ export interface TurnActivityAttributes {
   botId: string;
   botName: string;
   threadId: string;
-  /** a MausColor name; the widget holds the palette */
+  /** a TakoColor name; the widget holds the palette */
   color: string;
-  /** one of DUSK_BODY_IDS; the widget holds each body's still frame */
+  /** one of MASCOT_BODY_IDS; the widget holds each body's still frame */
   body: string;
 }
 
@@ -121,9 +121,9 @@ export function replyFirstLine(text: string): string {
 
 /** HKDF salt and info of the done line's seal: X25519 between a one-time key and the activity key, then AES-256-GCM.
  * The sealed value is base64url of ephemeral public key (32) | iv (12) | ciphertext | tag (16). */
-export const TURN_LINE_SEAL = { salt: "dusk-turn-line-v1", info: "seal" } as const;
+export const TURN_LINE_SEAL = { salt: "tako-turn-line-v1", info: "seal" } as const;
 /** The same seal for a push's preview line, to the phone's push key: what the lock screen shows under the bot's name. */
-export const PUSH_PREVIEW_SEAL = { salt: "dusk-push-preview-v1", info: "seal" } as const;
+export const PUSH_PREVIEW_SEAL = { salt: "tako-push-preview-v1", info: "seal" } as const;
 
 /** PUT /api/mobile/activity: this phone's Live Activity for a thread. */
 export interface TurnActivityRegistration {

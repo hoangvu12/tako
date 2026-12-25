@@ -140,7 +140,7 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
   }
 
   async function assertTakesMove(session) {
-    const described = await session.call("GET", "/.well-known/duskbot/environment");
+    const described = await session.call("GET", "/.well-known/tako/environment");
     if (!(Number(described.body?.capabilities?.move) >= 1)) throw new CloudSendError("outdated", OUTDATED_FOR_MOVE);
   }
 

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { DevicesView } from "../../packages/shared/device-link.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
@@ -12,7 +12,7 @@ import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type Link
 const windows = process.platform === "win32";
 const ENV_KEYS = ["FAKE_CLAUDE_MCP_TOOLS_FILE", "FAKE_CLAUDE_REPLIES"] as const;
 const before = ENV_KEYS.map((key) => process.env[key]);
-const scratch = mkdtempSync(join(tmpdir(), "dusk-run-command-"));
+const scratch = mkdtempSync(join(tmpdir(), "tako-run-command-"));
 const toolsFile = join(scratch, "tools.json");
 
 let linked: LinkedServers;
@@ -43,7 +43,7 @@ async function runCommand(bot: { id: string; threadId: string }, args: Record<st
   await api(desktopD, "POST", `/api/bots/${bot.id}/messages`, { text: "Run it." });
   await whileWaiting?.();
   await expect.poll(async () => (await commandRows(bot.threadId)).length, { timeout: 90_000 }).toBe(count + 1);
-  await runControlDusk(["wait", "--bot", bot.id, "--timeout", "60", "--url", desktopD.url]);
+  await runControlTako(["wait", "--bot", bot.id, "--timeout", "60", "--url", desktopD.url]);
   const row = (await commandRows(bot.threadId))[count]!;
   return { ok: row.ok === true, text: (JSON.parse(row.output ?? "[]") as Array<{ text: string }>).map((part) => part.text).join("\n") };
 }

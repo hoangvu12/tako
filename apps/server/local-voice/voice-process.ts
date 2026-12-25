@@ -29,14 +29,14 @@ const DEFAULT_VOICE_IDLE_MS = 3 * 60_000;
 
 /** ONNX Runtime 1.31.1 has taken down the whole harness on Windows and Linux while loading the voice's models, so it
  * runs in a child of its own; a crash there ends only the voice. */
-export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice/voice-worker"), version = process.env.DUSK_APP_VERSION || "dev", idleMs, log = () => {} }: {
+export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice/voice-worker"), version = process.env.TAKO_APP_VERSION || "dev", idleMs, log = () => {} }: {
   modelDir: string;
   entry?: string;
   version?: string;
   idleMs?: number;
   log?: (line: string) => void;
 }): VoiceProcess {
-  const configuredIdle = Number(process.env.DUSK_VOICE_IDLE_MS);
+  const configuredIdle = Number(process.env.TAKO_VOICE_IDLE_MS);
   const idleTimeoutMs = idleMs ?? (Number.isFinite(configuredIdle) && configuredIdle >= 1_000 ? configuredIdle : DEFAULT_VOICE_IDLE_MS);
   const marker = path.join(modelDir, "runtime-crashed.json");
   let crashed = (() => {
@@ -85,7 +85,7 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
     const proc = fork(entry, [], {
       execPath: process.execPath,
       execArgv: [],
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DUSK_VOICE_MODELS_DIR: modelDir },
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", TAKO_VOICE_MODELS_DIR: modelDir },
       serialization: "advanced",
       stdio: ["ignore", "inherit", "inherit", "ipc"],
     });

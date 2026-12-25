@@ -1,9 +1,9 @@
 {
   "label": "quality-after2-forms",
   "at": "2026-12-12T11:47:21.821Z",
-  "repo": "/Users/siddharth/Desktop/code/dusk-wt-art-bot",
+  "repo": "/Users/siddharth/Desktop/code/tako-wt-art-bot",
   "judge": "gpt-6.2-sol",
-  "out": "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms",
+  "out": "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms",
   "calls": {
     "bot": 40,
     "judge": 5
@@ -40,9 +40,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/saas-landing.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/saas-landing-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/saas-landing-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/saas-landing.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/saas-landing-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/saas-landing-1440.png"
       ],
       "made": true,
       "error": false,
@@ -139,9 +139,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/sales-dashboard.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/sales-dashboard-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/sales-dashboard-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/sales-dashboard.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/sales-dashboard-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/sales-dashboard-1440.png"
       ],
       "made": true,
       "error": false,
@@ -237,9 +237,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/mortgage.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/mortgage-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/mortgage-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/mortgage.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/mortgage-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/mortgage-1440.png"
       ],
       "made": true,
       "error": false,
@@ -334,9 +334,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/habit-tracker.html",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/habit-tracker-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/habit-tracker-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/habit-tracker.html",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/habit-tracker-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/habit-tracker-1440.png"
       ],
       "made": true,
       "error": false,
@@ -433,9 +433,9 @@
       "creates": 1,
       "updates": 0,
       "files": [
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/kanban.jsx",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/kanban-390.png",
-        "/Users/siddharth/Desktop/dusk-review/2026-12-12-artifacts/evals/quality-after2-forms/kanban-1440.png"
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/kanban.jsx",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/kanban-390.png",
+        "/Users/siddharth/Desktop/tako-review/2026-12-12-artifacts/evals/quality-after2-forms/kanban-1440.png"
       ],
       "made": true,
       "error": false,

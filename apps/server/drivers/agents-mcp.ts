@@ -49,7 +49,7 @@ export function agentsMcp(env: NodeJS.ProcessEnv, stop?: AbortSignal): (msg: Jso
         return ok(id, {
           protocolVersion: (params.protocolVersion as string) ?? "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "duskbot-agents", version: "0.1.0" },
+          serverInfo: { name: "tako-agents", version: "0.1.0" },
           ...(catalogProfileFromEnv(env).devices ? { instructions: DEVICE_INSTRUCTIONS } : {}),
         });
       case "notifications/initialized":

@@ -4,7 +4,7 @@ import type { ComposeUpdateStatus } from "../../packages/shared/server-update.ts
 import type { UpdateCheck } from "./update-check.ts";
 
 type Action = "apply" | "auto" | "enable" | "disable";
-const SOCKET = "/run/dusk-compose-updater/control.sock";
+const SOCKET = "/run/tako-compose-updater/control.sock";
 const offline: ComposeUpdateStatus = { supported: false, automatic: false, phase: "idle",
   message: "Use Docker Compose on the host, or install the optional host updater." };
 

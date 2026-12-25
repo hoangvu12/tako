@@ -40,8 +40,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("phone origin validation", () => {
   it.each([
-    ["https://maus.example", "https://maus.example"],
-    ["  https://MAUS.example:443/  ", "https://maus.example"],
+    ["https://milo.example", "https://milo.example"],
+    ["  https://MILO.example:443/  ", "https://milo.example"],
     ["https://mini.tail1234.ts.net:8443", "https://mini.tail1234.ts.net:8443"],
     ["https://[2001:db8::1]:8443/", "https://[2001:db8::1]:8443"],
   ])("normalizes an HTTPS origin without claiming reachability: %s", (input, expected) => {
@@ -49,14 +49,14 @@ describe("phone origin validation", () => {
   });
 
   it.each([
-    "", "not a url", "http://maus.example", "https:maus.example", "https:///maus.example", "https://@maus.example",
+    "", "not a url", "http://milo.example", "https:milo.example", "https:///milo.example", "https://@milo.example",
     "https://localhost", "https://localhost.",
     "https://mini.localhost", "https://127.0.0.1:8799", "https://127.1", "https://2130706433",
     "https://0.0.0.0", "https://[::]", "https://[::1]", "https://[::ffff:127.0.0.1]",
-    "https://[::ffff:0.0.0.0]", "https://user:password@maus.example", "https://maus.example/pair",
-    "https://maus.example/?token=secret", "https://maus.example/#code=ABCD-EFGH-JKLM",
-    "https://maus.example/?", "https://maus.example/#", "https://maus.\nexample",
-    "https://maus.example\\private", "duskbot://pair?token=secret",
+    "https://[::ffff:0.0.0.0]", "https://user:password@milo.example", "https://milo.example/pair",
+    "https://milo.example/?token=secret", "https://milo.example/#code=ABCD-EFGH-JKLM",
+    "https://milo.example/?", "https://milo.example/#", "https://milo.\nexample",
+    "https://milo.example\\private", "tako://pair?token=secret",
   ])("rejects a local, credential-bearing or non-origin input: %s", (input) => {
     expect(normalizePhoneOrigin(input)).toBeNull();
   });
@@ -92,9 +92,9 @@ describe("optional phone setup", () => {
   });
 
   it("rejects a pasted secret without echoing it, then accepts an advanced HTTPS origin", async () => {
-    const ui = prompts({ choices: [2, 1, 1], answers: ["https://user:secret@example.com/#code=credential", "https://maus.example/"] });
+    const ui = prompts({ choices: [2, 1, 1], answers: ["https://user:secret@example.com/#code=credential", "https://milo.example/"] });
     expect(await runPhoneSetup(options, ui.io)).toEqual({
-      phone: "android", options: { ...options, publicUrl: "https://maus.example", client: true, pair: true },
+      phone: "android", options: { ...options, publicUrl: "https://milo.example", client: true, pair: true },
     });
     expect(ui.lines.join("\n")).not.toContain("user:secret");
     expect(ui.lines.join("\n")).not.toContain("code=credential");
@@ -108,7 +108,7 @@ describe("optional phone setup", () => {
   });
 
   it.each([
-    { publicUrl: "https://maus.example/" }, { tailscale: true },
+    { publicUrl: "https://milo.example/" }, { tailscale: true },
   ])("reuses explicit existing route options without a nested chooser: %j", async (route) => {
     const ui = prompts({ choices: [1] });
     const input = { ...options, ...route };

@@ -6,9 +6,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
-const turns = mkdtempSync(join(tmpdir(), "dusk-move-access-"));
+const turns = mkdtempSync(join(tmpdir(), "tako-move-access-"));
 const TURNS_END_ONCE_THIS_EXISTS = join(turns, "release");
-const ENVIRONMENT = { DUSK_VERIFY_HOME_OUTSIDE: "1", FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "echo working" }, hold: true }]), FAKE_CLAUDE_RELEASE: TURNS_END_ONCE_THIS_EXISTS };
+const ENVIRONMENT = { TAKO_VERIFY_HOME_OUTSIDE: "1", FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "echo working" }, hold: true }]), FAKE_CLAUDE_RELEASE: TURNS_END_ONCE_THIS_EXISTS };
 const OWN_ONLY = { [OWN_ONLY_HEADER]: "1" };
 const POLL = { timeout: 60_000, interval: 250 };
 

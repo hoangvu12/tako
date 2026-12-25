@@ -18,7 +18,7 @@ export type FailedReplyReason = "signed_out" | "credits" | "usage_limit" | "rate
   | "model_not_found" | "bad_request" | "context" | "session_lost" | "provider_down" | "cli_missing" | "cli_exit"
   | "key_rejected" | "plan_limit" | "folder_gone" | "refused" | "region_blocked" | "account_check";
 
-/** Why dusk bot stopped a browser run itself: `loop`, the same step did nothing three times; the others, a page said
+/** Why Tako stopped a browser run itself: `loop`, the same step did nothing three times; the others, a page said
  * so in words a retry cannot change. */
 export interface BrowserBlocker { kind: "loop" | "credentials" | "credit" | "blocked"; site?: string }
 
@@ -70,10 +70,10 @@ export function withoutEchoedPrompt(text: string): string {
   return opening ? `${out.slice(0, opening.index)}${ECHOED_PROMPT}` : out;
 }
 
-/** dusk bot's own words for a failed turn, an engine's internal error, or a bot's private folder. */
-const ERROR_DUMP = /\bBot failed to respond\b|\bInternal error: ['"]|[\\/]\.duskbot[\\/](?:workspaces|bots)[\\/]/i;
+/** Tako's own words for a failed turn, an engine's internal error, or a bot's private folder. */
+const ERROR_DUMP = /\bBot failed to respond\b|\bInternal error: ['"]|[\\/]\.tako[\\/](?:workspaces|bots)[\\/]/i;
 
-/** Security invariant: text bound for a conversation outside dusk bot (another app's chat, a mail, a caller) is never a
+/** Security invariant: text bound for a conversation outside Tako (another app's chat, a mail, a caller) is never a
  * failure report, an engine error or the bot's system prompt; a send carrying one is dropped. */
 export function isErrorDump(text: string): boolean {
   return ERROR_DUMP.test(text) || SYSTEM_PROMPT_OPENING.test(text);

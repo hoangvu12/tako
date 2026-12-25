@@ -60,7 +60,7 @@ describe("the header's right side", () => {
   });
 
   it("shows no Stop in the header or the composer while a turn runs: only send and voice", () => {
-    vi.stubEnv("VITE_DUSK_VOICE_CALL", "0");
+    vi.stubEnv("VITE_TAKO_VOICE_CALL", "0");
     {
       const busy = { ...bot, busy: true, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: true })) };
       const { markup, controls } = header(busy);
@@ -180,7 +180,7 @@ describe("thread control placement", () => {
   });
 
   it("with calls off, offers no call anywhere and keeps the mic in the composer", () => {
-    vi.stubEnv("VITE_DUSK_VOICE_CALL", "0");
+    vi.stubEnv("VITE_TAKO_VOICE_CALL", "0");
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     expect(markup).not.toContain("data-call-button");
     expect(markup.slice(markup.indexOf("data-composer-actions"))).toContain('data-voice-mic="start"');
@@ -188,7 +188,7 @@ describe("thread control placement", () => {
   });
 
   it("calls from the composer beside dictation, not the header", () => {
-    vi.stubEnv("VITE_DUSK_LIVE_CALL", "1");
+    vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     const header = markup.slice(markup.indexOf("data-chathead-controls"), markup.indexOf("data-composer-row"));
     expect(header).not.toContain("data-call-button");

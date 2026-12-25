@@ -16,8 +16,8 @@ import { htmlOf } from "./html.ts";
 import { sampleFile } from "./sample-files.ts";
 import { SAMPLES } from "./samples.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
-if (!enabled) console.info("skipping the design layout e2e: no Chrome at DUSK_CDP_CHROME");
+const enabled = process.env.TAKO_UI_E2E === "1" || existsSync(CHROME_PATH);
+if (!enabled) console.info("skipping the design layout e2e: no Chrome at TAKO_CDP_CHROME");
 
 const bytesOf = (file: string): Uint8Array => (isBundled(file) ? drawingBytes(file) : sampleFile(file)!);
 
@@ -33,7 +33,7 @@ const withoutTransforms = (design: Design): Design =>
   ({ ...design, nodes: Object.fromEntries(Object.entries(design.nodes).map(([id, node]) => [id, { ...node, transform: undefined }])) });
 
 describe.skipIf(!enabled)("the layout of a Design", () => {
-  const profile = mkdtempSync(join(tmpdir(), "dusk-design-layout-chrome-"));
+  const profile = mkdtempSync(join(tmpdir(), "tako-design-layout-chrome-"));
   let chrome: HeadlessPage;
   let texts: Texts;
 

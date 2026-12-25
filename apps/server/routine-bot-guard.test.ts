@@ -7,7 +7,7 @@ const NOW = Date.parse("2026-11-20T10:00:00Z");
 const DAY = 24 * 60 * 60_000;
 const ALL = [0, 1, 2, 3, 4, 5, 6];
 const def = (over: Partial<RoutineRequestDefinition>): RoutineRequestDefinition => ({
-  name: "Morning note", instructions: "Write me a short note.", schedule: { type: "daily", time: "09:00", weekdays: ALL }, runOn: "maus", durationMinutes: 30, ...over,
+  name: "Morning note", instructions: "Write me a short note.", schedule: { type: "daily", time: "09:00", weekdays: ALL }, runOn: "here", durationMinutes: 30, ...over,
 });
 
 describe("bot routine defaults", () => {

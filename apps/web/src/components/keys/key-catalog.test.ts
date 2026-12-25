@@ -7,13 +7,13 @@ import { KEY_CATALOG, KEY_SECTIONS, keyEntry, keyForInstance, keyMatches, looksL
 
 const NOT_A_PERSONS_KEY: Record<string, string> = {
   BOX_TOKEN: "retired credential kept in the engine secret denylist",
-  DUSK_ANTHROPIC_API_URL: "the address the Anthropic key goes to, set by a hosted install",
-  DUSK_COMPOSIO_BROKER_TOKEN: "retired credential kept in the engine secret denylist",
+  TAKO_ANTHROPIC_API_URL: "the address the Anthropic key goes to, set by a hosted install",
+  TAKO_COMPOSIO_BROKER_TOKEN: "retired credential kept in the engine secret denylist",
   COMPOSIO_API_KEY: "retired credential kept in the engine secret denylist",
-  DUSK_CLOUD_CONNECTED_APPS_GRANT: "dusk cloud's connected apps",
-  DUSK_BROWSER_CONNECTION: "the app's own browser, not a credential",
-  DUSK_WORKERS_AI_TOKEN: "one saved earlier keeps working, and none can be added",
-  DUSK_USER_DATA: "the app's own data folder, not a credential",
+  TAKO_CLOUD_CONNECTED_APPS_GRANT: "tako cloud's connected apps",
+  TAKO_BROWSER_CONNECTION: "the app's own browser, not a credential",
+  TAKO_WORKERS_AI_TOKEN: "one saved earlier keeps working, and none can be added",
+  TAKO_USER_DATA: "the app's own data folder, not a credential",
 };
 
 beforeEach(() => setLocale("en"));
@@ -73,9 +73,9 @@ describe("every credential has one home on the keys page", () => {
 
   it("promises live calls on the OpenAI key only in a build that has them", () => {
     try {
-      vi.stubEnv("VITE_DUSK_LIVE_CALL", "");
+      vi.stubEnv("VITE_TAKO_LIVE_CALL", "");
       expect(t(shownKeyEntry("openai", null).purposeKey)).toBe("OpenAI's models, voices and speech to text");
-      vi.stubEnv("VITE_DUSK_LIVE_CALL", "1");
+      vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
       expect(t(shownKeyEntry("openai", null).purposeKey)).toBe("OpenAI's models and live calls");
     } finally {
       vi.unstubAllEnvs();

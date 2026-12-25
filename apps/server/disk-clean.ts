@@ -18,9 +18,9 @@ const TEMP_MIN_AGE_MS = 6 * 60 * 60_000;
 const TEMP_KEPT = new Set(["move-files", "agy"]);
 /** One-shot work folders the app makes in the system's temporary folder and removes itself; what a crash left behind
  *  goes. Never the edge's home, the SSH sockets, script checks, sign-ins or a turn's MCP and prompt files. */
-export const THROWAWAY_SYSTEM_TEMP = ["dusk-document-", "dusk-heif-", "dusk-vps-file-", "dusk-browser-state-", "dusk-npm-plan-", "dusk-install-",
-  "duskbot-update-", "dusk-selftest-", "duskbot-cua-image-", "duskbot-say-", "dusk-background-text-", "dusk-codex-background-", "dusk-claude-background-",
-  "dusk-acp-models-", "dusk-muse-models-", "dusk-antigravity-verify-", "dusk-calibrate-", "duskbot-closing-", "duskbot-browser-"] as const;
+export const THROWAWAY_SYSTEM_TEMP = ["tako-document-", "tako-heif-", "tako-vps-file-", "tako-browser-state-", "tako-npm-plan-", "tako-install-",
+  "tako-update-", "tako-selftest-", "tako-cua-image-", "tako-say-", "tako-background-text-", "tako-codex-background-", "tako-claude-background-",
+  "tako-acp-models-", "tako-muse-models-", "tako-antigravity-verify-", "tako-calibrate-", "tako-closing-", "tako-browser-"] as const;
 const NEWEST_MAX_ENTRIES = 20_000;
 const WALK_MAX_ENTRIES = 400_000;
 const TOP_FOLDERS = 5;
@@ -37,9 +37,9 @@ export type { DiskNumbers, StorageItem, StorageReport } from "../../packages/sha
 type StorageKind = StorageItem["kind"];
 export interface CleanPlan {
   dataDir: string;
-  /** the home whose package caches and top folders count: a dusk cloud's machine home; null on a person's own computer */
+  /** the home whose package caches and top folders count: a Tako cloud's machine home; null on a person's own computer */
   home: string | null;
-  /** the system's temporary folder, swept for the app's own old leftovers on a dusk cloud only */
+  /** the system's temporary folder, swept for the app's own old leftovers on a Tako cloud only */
   systemTemp?: string;
   now?: () => number;
 }

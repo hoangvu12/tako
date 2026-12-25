@@ -206,7 +206,7 @@ const header = (rendered: Rendered) => ({
 });
 const goBack = (rendered: Rendered) => click(find(rendered, "data-panel-back"));
 const routine = (extra: Partial<Routine> = {}): Routine => ({
-  id: "r1", name: "Morning brief", prompt: "Brief me", target: "bot", botId: "scout", runOn: "maus", enabled: true,
+  id: "r1", name: "Morning brief", prompt: "Brief me", target: "bot", botId: "scout", runOn: "here", enabled: true,
   schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, durationMinutes: 15,
   nextRunAt: Date.UTC(2099, 0, 5, 9), createdAt: 1, updatedAt: 1, ...extra,
 });
@@ -238,7 +238,7 @@ beforeEach(() => {
   fixture.places = {
     cloud: [true, true, "cloud desktop"], vm: [true, true, "private desktop"], local: [true, true, "your screen"], browser: [true, true, "web pages only"],
   };
-  (window as unknown as { duskDesktop?: unknown }).duskDesktop = undefined;
+  (window as unknown as { takoDesktop?: unknown }).takoDesktop = undefined;
 });
 
 describe("the bot panel in Simple mode", () => {
@@ -705,17 +705,17 @@ describe("the phone's Computer tab", () => {
     expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(true);
   });
 
-  it("on a server leads with the screen, with no move to dusk cloud, screen picker, Advanced fold or move back", () => {
+  it("on a server leads with the screen, with no move to Tako cloud, screen picker, Advanced fold or move back", () => {
     const rendered = computer(cloudBot());
     expect(rendered.html.indexOf('data-panel-screen=""')).toBeGreaterThan(-1);
     expect(rendered.html).toContain(">Scout&#x27;s screen<");
     expect(rendered.html, "no server name under the screen").not.toContain("Studio VPS");
-    for (const gone of ['data-panel-card="cloud-desktop"', ">Move to dusk cloud<", ">Keep Scout working<", 'data-panel-card="runs-on"', 'data-panel-select="place"', 'data-panel-advanced="computer"', 'data-panel-action="move-home"', 'data-panel-action="move-vps"']) {
+    for (const gone of ['data-panel-card="cloud-desktop"', ">Move to Tako cloud<", ">Keep Scout working<", 'data-panel-card="runs-on"', 'data-panel-select="place"', 'data-panel-advanced="computer"', 'data-panel-action="move-home"', 'data-panel-action="move-vps"']) {
       expect(rendered.html, gone).not.toContain(gone);
     }
   });
 
-  it("on a server shows a browser bot its browser there, not a screen with nothing on it, and no move to dusk cloud", () => {
+  it("on a server shows a browser bot its browser there, not a screen with nothing on it, and no move to Tako cloud", () => {
     const rendered = computer(makeBot({ computer: "browser" }));
     const section = rendered.nodes.find((node) => node.type === LocalBrowserSection);
     expect(section?.props.bot).toMatchObject({ id: "scout" });
@@ -723,7 +723,7 @@ describe("the phone's Computer tab", () => {
     expect(rendered.html).not.toContain('data-panel-screen-of=""');
   });
 
-  it("on a server a bot with no computer shows its browser, never an add-a-computer screen or the move to dusk cloud", () => {
+  it("on a server a bot with no computer shows its browser, never an add-a-computer screen or the move to Tako cloud", () => {
     const first = computer(makeBot());
     const screen = first.nodes.find((node) => node.type === OwnComputer);
     (screen!.props.onHasComputer as (has: boolean) => void)(false);
@@ -745,7 +745,7 @@ describe("the phone's Computer tab", () => {
     expect(own.nodes.some((node) => node.type === OwnComputer)).toBe(true);
   });
 
-  it("on this computer drops the screen choice and preview, and offers no dusk cloud", () => {
+  it("on this computer drops the screen choice and preview, and offers no Tako cloud", () => {
     fixture.otherServer = null;
     const rendered = computer(cloudBot());
     expect(rendered.html).not.toContain('data-asleep-mascot=""');
@@ -754,7 +754,7 @@ describe("the phone's Computer tab", () => {
     expect(rendered.nodes.some((node) => node.type === LocalBrowserSection)).toBe(true);
   });
 
-  it("in the store phone app shows this computer's bot its browser, never a blank tab or the dusk cloud offer", () => {
+  it("in the store phone app shows this computer's bot its browser, never a blank tab or the Tako cloud offer", () => {
     fixture.otherServer = null;
     const before = globalThis.document;
     vi.stubGlobal("document", { documentElement: { dataset: { mobileApp: "android" } } });
@@ -767,7 +767,7 @@ describe("the phone's Computer tab", () => {
     }
   });
 
-  it("on this computer still shows a Private desktop bot's own screen, with no dusk cloud offer under it", () => {
+  it("on this computer still shows a Private desktop bot's own screen, with no Tako cloud offer under it", () => {
     fixture.otherServer = null;
     const rendered = computer(makeBot({ computer: "vm" }));
     expect(rendered.nodes.find((node) => node.type === OwnComputer)?.props.bot).toMatchObject({ id: "scout" });
@@ -905,7 +905,7 @@ describe("the drill-in pages", () => {
 
   it("keeps the bot's own private folder, or a folder chosen with the native picker, saved through the bot route", async () => {
     const pickFolder = vi.fn(() => Promise.resolve("/Users/omkar/Projects/site"));
-    (window as unknown as { duskDesktop: unknown }).duskDesktop = { pickFolder };
+    (window as unknown as { takoDesktop: unknown }).takoDesktop = { pickFolder };
     const rendered = body("folder");
     expect(find(rendered, "data-panel-choice", "private").props.checked).toBe(true);
     expect(find(rendered, "data-panel-choice", "pick").props.checked).toBe(false);

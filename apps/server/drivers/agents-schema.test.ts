@@ -10,8 +10,8 @@ const record = (value: unknown): value is Json => value !== null && typeof value
 
 /** Every switch on: each tool the catalog can list, in the form tools/list sends it. */
 const LISTED = availableTools(catalogProfileFromEnv({
-  DUSK_BOT_ID: WATCHER_OPTIONS_CARD_BOT_ID, DUSK_CHIEF_OF_STAFF: "1", DUSK_SKILL_AUTHORING_ENABLED: "1",
-  DUSK_VOICE_NOTES: "1", DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1", DUSK_TEAM_PEOPLE: "1", DUSK_DEFAULT_BOT: "1", DUSK_READS_OTHER_CHATS: "1",
+  TAKO_BOT_ID: WATCHER_OPTIONS_CARD_BOT_ID, TAKO_CHIEF_OF_STAFF: "1", TAKO_SKILL_AUTHORING_ENABLED: "1",
+  TAKO_VOICE_NOTES: "1", TAKO_X_RESEARCH: "1", TAKO_RESEARCH: "1", TAKO_TEAM_PEOPLE: "1", TAKO_DEFAULT_BOT: "1", TAKO_READS_OTHER_CHATS: "1",
 }));
 
 /** Each keyword the advertised node lacks, with where it sat in the full one. */

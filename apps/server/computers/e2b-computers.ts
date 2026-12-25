@@ -24,7 +24,7 @@ export function createE2bComputers(deps: E2bComputersDeps) {
         dir: dirOf(computerId),
         apiKey: () => deps.apiKey(computerId),
         hostFor: (botId) => e2bBotHost(`${E2B_COMPUTER_ALIAS_PREFIX}${computerId}`, botId),
-        tags: { duskComputer: computerId },
+        tags: { takoComputer: computerId },
       });
       found.start();
       sandboxes.set(computerId, found);

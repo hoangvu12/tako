@@ -4,8 +4,8 @@ import Security
 /// Each bot's avatar (a small PNG) in the keychain group the app and its notification extension share, readable after
 /// the first unlock so a push on a locked phone, with the app not running, can show it.
 enum BotAvatars {
-    private static let service = "bot.dusk.avatar"
-    private static var group: String? { Bundle.main.object(forInfoDictionaryKey: "DuskKeychainGroup") as? String }
+    private static let service = "io.github.hoangvu12.tako.avatar"
+    private static var group: String? { Bundle.main.object(forInfoDictionaryKey: "TakoKeychainGroup") as? String }
 
     private static func query(_ botId: String? = nil) -> [String: Any] {
         var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]

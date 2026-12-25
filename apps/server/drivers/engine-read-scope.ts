@@ -1,5 +1,5 @@
 // Security: what an engine's own file tools may not touch: the server's data folder minus this bot's own folders, the
-// server's SSH keys and app settings, and dusk bot's other install folders. The engines enforce these rules themselves.
+// server's SSH keys and app settings, and Tako's other install folders. The engines enforce these rules themselves.
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
@@ -10,7 +10,7 @@ const ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 /** Hidden even before they exist, so a warm engine process does not miss one made after it started. */
 const ALWAYS_HIDDEN_DATA = ["config.json", "config.json.last-good", "messages.db", "runtime.db", "bots.json", "engine-homes", "providers", "ssh", "people", "browser"];
-const INSTALL_FAMILIES = [["/var/lib", "duskbot"], ["/etc", "duskbot"], ["/run", "duskbot"]] as const;
+const INSTALL_FAMILIES = [["/var/lib", "tako"], ["/etc", "tako"], ["/run", "tako"]] as const;
 
 export interface ReadScopeInput {
   dataDir: string;
@@ -71,7 +71,7 @@ export function engineReadScope(input: ReadScopeInput): EngineReadScope {
     ...new Set([...children(dataDir), ...ALWAYS_HIDDEN_DATA.map((name) => join(dataDir, name))]),
     join(home, ".ssh"),
     join(home, ".config"),
-    ...[[home, ".duskbot"], ...INSTALL_FAMILIES].flatMap(([parent, prefix]) =>
+    ...[[home, ".tako"], ...INSTALL_FAMILIES].flatMap(([parent, prefix]) =>
       children(parent!).filter((path) => basename(path).startsWith(prefix!))),
   ];
   const missing = outputs && readable.includes(outputs) && !existsSync(outputs) ? [outputs] : [];
@@ -101,7 +101,7 @@ export function claudeDenyRules(scope: EngineReadScope, platform: NodeJS.Platfor
   return rules;
 }
 
-export const CODEX_WORKSPACE_PROFILE = "dusk-workspace";
+export const CODEX_WORKSPACE_PROFILE = "tako-workspace";
 
 /** A Codex 0.167 `[permissions.<id>.filesystem]` table: the whole disk readable, the workspace roots and temp folders
  * writable, the hidden paths not even listable. The narrower entry wins. */

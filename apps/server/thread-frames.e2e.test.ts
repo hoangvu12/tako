@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { WireBot } from "../../packages/shared/wire.ts";
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { mergeChangedThreads } from "../web/src/state/changed-threads.ts";
 import { launchScriptedBots } from "./testing/scripted-bots.ts";
 import { openSse, type SseRecorder } from "./testing/sse.ts";

@@ -601,7 +601,7 @@
       },
       "systemChars": 36528,
       "userChars": 11573,
-      "userPreview": "Context from dusk bot updated since this conversation started; it replaces any earlier copy:\n\nThis bot's \"Works on\" setting is Off, so no computer or built-in browser is mounted this turn. Everything else works (automations, waits, memory, connected apps, teammates, files you make here): do the job with those. Only a step that needs a screen or a shell is out: do the rest, give the person that step's exact command or clicks, and say in one line that turning on Works on in this bot's settings lets you do it yourself. Team availability: every teammate is available. Your recent work: the newest t",
+      "userPreview": "Context from Tako updated since this conversation started; it replaces any earlier copy:\n\nThis bot's \"Works on\" setting is Off, so no computer or built-in browser is mounted this turn. Everything else works (automations, waits, memory, connected apps, teammates, files you make here): do the job with those. Only a step that needs a screen or a shell is out: do the rest, give the person that step's exact command or clicks, and say in one line that turning on Works on in this bot's settings lets you do it yourself. Team availability: every teammate is available. Your recent work: the newest t",
       "latencyMs": 44
     },
     {
@@ -984,5 +984,5 @@
     }
   },
   "minutes": 4.4,
-  "serverLog": "/var/folders/h0/0l0xp6fj0vj312kk775yqvfh0000gn/T/dusk-memory-eval-k5SqFj/server.log"
+  "serverLog": "/var/folders/h0/0l0xp6fj0vj312kk775yqvfh0000gn/T/tako-memory-eval-k5SqFj/server.log"
 }

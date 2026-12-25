@@ -35,7 +35,7 @@ afterEach(() => {
 /** What `npm i -g opencode-ai` leaves in %APPDATA%\npm: a cmd-shim over a node script (its separators are the host's,
  * so the simulated Windows resolves it on this filesystem). */
 function npmOpenCode(version: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-opencode-npm-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-opencode-npm-"));
   dirs.push(dir);
   const bin = join(dir, "node_modules", "opencode-ai", "bin");
   mkdirSync(bin, { recursive: true });
@@ -58,7 +58,7 @@ describe("reading an OpenCode version on Windows", () => {
   });
 
   it("gives no version, never a thrown spawn error, for a .cmd it cannot see through", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-opencode-cmd-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-opencode-cmd-"));
     dirs.push(dir);
     const shim = join(dir, "opencode.cmd");
     writeFileSync(shim, "@echo off\r\nopencode-real.exe %*\r\n");

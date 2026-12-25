@@ -90,13 +90,13 @@ export function saveOutputIn(folder: () => string, text: string, options: SaveOp
   const redact = options.redact ?? redactSecretsInText;
   const [spill, preview] = [Math.min(SPILL_BYTES, options.maxInlineBytes ?? SPILL_BYTES), Math.min(PREVIEW_BYTES, options.maxInlineBytes ?? PREVIEW_BYTES)];
   if (!options.pathOnly && Buffer.byteLength(text) <= spill) {
-    return { text: options.sourceCut ? `${text}\n[Before dusk saw it, ${options.sourceCut}]` : text };
+    return { text: options.sourceCut ? `${text}\n[Before Tako saw it, ${options.sourceCut}]` : text };
   }
   const whole = readable(redact(text));
   const cut = Buffer.byteLength(whole) > FILE_MAX_BYTES;
   const body = cut ? `${utf8Prefix(whole, FILE_MAX_BYTES)}\n[Output cut here: it passed ${formatted(FILE_MAX_BYTES)} bytes.]\n` : whole;
   const notes = [
-    ...(options.sourceCut ? [`Before dusk saw it, ${options.sourceCut}`] : []),
+    ...(options.sourceCut ? [`Before Tako saw it, ${options.sourceCut}`] : []),
     ...(cut ? [`The output passed ${formatted(FILE_MAX_BYTES)} bytes, so the file stops there.`] : []),
   ].join(" ");
   const shown = Buffer.byteLength(body) <= spill ? body : utf8Prefix(body, preview);

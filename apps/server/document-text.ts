@@ -38,7 +38,7 @@ function poppler(tool: "pdftotext" | "pdftoppm"): string | null {
 
 /** pdf.js and the ZIP reader take files by path; the bytes go to a private temporary folder for them. */
 async function inTemporaryFile<T>(bytes: Buffer, extension: string, use: (path: string) => Promise<T>): Promise<T> {
-  const folder = await mkdtemp(join(tmpdir(), "dusk-document-"));
+  const folder = await mkdtemp(join(tmpdir(), "tako-document-"));
   try {
     const path = join(folder, `document${extension}`);
     await writeFile(path, bytes, { mode: 0o600 });

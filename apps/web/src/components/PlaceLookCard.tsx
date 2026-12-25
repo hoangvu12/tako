@@ -12,7 +12,7 @@ export function PlaceLookRows() {
   const look = usePlaceLook();
   const { state } = useStore();
   const admin = useOwnerOrAdmin() === true;
-  const computer = window.duskDesktop?.app?.ownPage === true;
+  const computer = window.takoDesktop?.app?.ownPage === true;
   const [pending, setPending] = useState<PlaceSwatch | null>(null);
   const [outcome, setOutcome] = useState<PlaceColorOutcome | null>(null);
   const choose = (swatch: PlaceSwatch) => {

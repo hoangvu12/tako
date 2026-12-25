@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 import { fixtureApi } from "../../scripts/testing/preview-fixture.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
@@ -33,7 +33,7 @@ it.skipIf(process.platform === "win32").each([false, true])("reinitializes bot s
     const looks = async () => { const { result } = await askMountedComputer(computer!, "tools/call", LOOK); return Boolean(result) && !result.isError; };
     expect(await looks()).toBe(true);
     const calls = () => readFileSync(vps.calls, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line) as string[]);
-    const resets = () => calls().filter(args => args.includes("/usr/local/bin/omb-screen") && args.includes("reset")).length;
+    const resets = () => calls().filter(args => args.includes("/usr/local/bin/tako-screen") && args.includes("reset")).length;
     const firstResetCount = resets();
     expect((await api("GET", `/api/bots/${bot.id}/computer`)).viewerKey).toBe(initial.viewerKey);
     expect((await api("POST", `/api/bots/${bot.id}/computer/provision`, {})).viewerKey).toBe(initial.viewerKey);

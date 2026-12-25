@@ -70,7 +70,7 @@ on copied there (answering the copy answers it):
 | A webhook or app event's run, read-and-draft, brief | a hidden run thread | the starred chat (off a Cloud) |
 | A webhook's `post` delivery | a hidden "Updates" thread | the starred chat (off a Cloud) |
 | Another bot's job | the conversation between the two bots | the chat that asked |
-| A new Dusk's intro | the open chat | there |
+| A new Tako's intro | the open chat | there |
 | A suggestion the person accepts | the starred chat | there |
 
 Its session reads such a line as `[From webhook "<name>" · reported at … ·

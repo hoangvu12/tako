@@ -39,7 +39,7 @@ function listed(rail: RailPlace[], here: ElsewherePlace[]): RailPlace[] {
 
 export function BotsElsewhere() {
   const { state } = useStore();
-  const bridge = typeof window === "undefined" ? undefined : window.duskDesktop?.elsewhere;
+  const bridge = typeof window === "undefined" ? undefined : window.takoDesktop?.elsewhere;
   const rail = usePlaces();
   const [view, setView] = useState<ElsewhereView | null>(null);
   // null while main is asked, so the screen never shows a place before it is known to hold bots
@@ -85,7 +85,7 @@ export function BotsElsewhere() {
   // an answer that reaches this page means the window stayed here, so the screen is itself again
   const open = (id: string) => {
     if (opening) return;
-    const workspaces = window.duskDesktop?.workspaces;
+    const workspaces = window.takoDesktop?.workspaces;
     const go = rail.places.some((place) => place.id === id) && workspaces?.open ? workspaces.open(id) : bridge?.open(id);
     if (!go) return;
     setOpening(id);

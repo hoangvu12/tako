@@ -13,9 +13,9 @@ dist-server
 apps/desktop/resources/speech-helper
 apps/desktop/resources/Tako Speech.app
 # stale helper from the removed Teach a skill recorder
-apps/desktop/resources/Dusk Bot Recorder.app
+apps/desktop/resources/Tako Recorder.app
 release
-.omb-scratch
+.tako-scratch
 .claude/worktrees/
 .vercel/
 .pi/
@@ -38,7 +38,7 @@ deploy/.env
 *.key
 id_rsa
 id_ed25519
-.dusk-scratch
+.tako-scratch
 /qa-assets/
 
 # junk output from a script run with an unset output dir
@@ -56,4 +56,4 @@ id_ed25519
 # apps/desktop/cloud-seal.mjs deps for the packaged app, made by scripts/bundle-cloud-seal.mjs in package:prepare
 apps/desktop/seal/deps.bundle.mjs
 
-/deploy/.dusk-updater/
+/deploy/.tako-updater/

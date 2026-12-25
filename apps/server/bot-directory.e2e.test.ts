@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const POLL = { timeout: 60_000, interval: 250 };
@@ -37,7 +37,7 @@ async function leadSays(key: string, steps: unknown[]): Promise<Array<{ text: st
   writeFileSync(deviceA.planPath, JSON.stringify(plan));
   expect((await api(deviceA, "POST", `/api/bots/${lead.id}/messages`, { text: key })).status).toBeLessThan(300);
   await vi.waitFor(() => { if (!turns().some((one) => one.planKey === key)) throw new Error(`Lead has not taken the ${key} turn`); }, POLL);
-  await runControlDusk(["wait", "--bot", lead.id, "--task", lead.threadId, "--timeout", "60", "--url", deviceA.url]);
+  await runControlTako(["wait", "--bot", lead.id, "--task", lead.threadId, "--timeout", "60", "--url", deviceA.url]);
   return turns().find((one) => one.planKey === key)!.evidence.flatMap((entry) => entry.step && entry.response?.result
     ? [{ text: entry.response.result.content.map((part) => part.text).join("\n"), error: entry.response.result.isError === true }] : []);
 }

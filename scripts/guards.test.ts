@@ -32,7 +32,7 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
   };
 
   beforeAll(() => {
-    dir = mkdtempSync(join(tmpdir(), "dusk-guards-"));
+    dir = mkdtempSync(join(tmpdir(), "tako-guards-"));
     repo = join(dir, "repo");
     execFileSync("git", ["init", "-q", "--bare", join(dir, "server.git")]);
     execFileSync("git", ["init", "-q", repo]);

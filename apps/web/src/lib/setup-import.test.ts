@@ -59,9 +59,9 @@ describe("looking for another AI tool's setup without holding up the welcome flo
   });
 
   it("looks only from the desktop app's own window on its own server", () => {
-    vi.stubGlobal("window", { duskDesktop: { app: { ownPage: true } } });
+    vi.stubGlobal("window", { takoDesktop: { app: { ownPage: true } } });
     expect(localSetupImport()).toBe(true);
-    vi.stubGlobal("window", { duskDesktop: { app: { ownPage: false } } });
+    vi.stubGlobal("window", { takoDesktop: { app: { ownPage: false } } });
     expect(localSetupImport()).toBe(false);
     vi.stubGlobal("window", {});
     expect(localSetupImport()).toBe(false);

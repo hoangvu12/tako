@@ -83,7 +83,7 @@ describe("whose listener a port is", () => {
     "4242": { "0": "/dev/null", "3": "socket:[6001]", "4": "socket:[6002]" },
     "5151": { "9": "socket:[5004]" },
   };
-  const sessions = { live: new Set([BOT_ENGINE]), ended: new Set([ENDED_ENGINE]), mark: "DUSK_BOT_WORK=this-server" };
+  const sessions = { live: new Set([BOT_ENGINE]), ended: new Set([ENDED_ENGINE]), mark: "TAKO_BOT_WORK=this-server" };
 
   it("is a bot's when every listener on it belongs to a bot engine's session", async () => {
     const proc = fakeProc(files(), fds);
@@ -98,9 +98,9 @@ describe("whose listener a port is", () => {
 
   it("is a bot's when its process carries this server's mark, not another's", async () => {
     const owned = async (environ: string) => new ListenerOwnership({ sessions: () => sessions, proc: fakeProc(files({ "/proc/77/environ": environ }), fds), platform: "linux" }).botOwned(8765);
-    expect(await owned("PATH=/bin\0DUSK_BOT_WORK=this-server\0HOME=/root\0")).toBe(true);
-    expect(await owned("PATH=/bin\0DUSK_BOT_WORK=another-server\0")).toBe(false);
-    expect(await owned("NOTE=DUSK_BOT_WORK=this-server\0")).toBe(false);
+    expect(await owned("PATH=/bin\0TAKO_BOT_WORK=this-server\0HOME=/root\0")).toBe(true);
+    expect(await owned("PATH=/bin\0TAKO_BOT_WORK=another-server\0")).toBe(false);
+    expect(await owned("NOTE=TAKO_BOT_WORK=this-server\0")).toBe(false);
   });
 
   it("keeps an ended engine's session only while its pid is not reused", async () => {
@@ -159,7 +159,7 @@ describe("whose listener a port is", () => {
   });
 
   it.skipIf(process.platform !== "linux")("finds the servers a bot's shell and background job left running in sessions of their own, also right after a restart", async () => {
-    const root = mkdtempSync(join(tmpdir(), "dusk-own-pages-"));
+    const root = mkdtempSync(join(tmpdir(), "tako-own-pages-"));
     const script = join(root, "serve.cjs");
     writeFileSync(script, "const [, , out, port] = process.argv; require('node:net').createServer().listen(Number(port ?? 0), '127.0.0.1', function () { require('node:fs').writeFileSync(out, JSON.stringify({ pid: process.pid, port: this.address().port })); });");
     const pids: number[] = [];
@@ -171,14 +171,14 @@ describe("whose listener a port is", () => {
       return server;
     };
     const command = (name: string, port = "") => `"${process.execPath}" "${script}" "${join(root, name)}" ${port}`;
-    const shell = (name: string, owner: "bot" | "duskbot", port?: string) =>
+    const shell = (name: string, owner: "bot" | "tako", port?: string) =>
       spawnCli("sh", ["-c", `setsid ${command(name, port)} >/dev/null 2>&1 &`], { stdio: ["pipe", "pipe", "pipe"] }, owner);
     const jobs = await jobsFixture({ root });
     let now = 0;
     const ownership = new ListenerOwnership({ sessions: botEngineSessions, now: () => now });
     try {
       shell("bot", "bot");
-      shell("other", "duskbot");
+      shell("other", "tako");
       const made = await jobs.call({ action: "start", label: "Preview", command: command("job") });
       expect(made.status, JSON.stringify(made.body)).toBe(201);
       const [bot, other, job] = await Promise.all([served("bot"), served("other"), served("job")]);

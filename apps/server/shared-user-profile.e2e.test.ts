@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import type { WireBot } from "../../packages/shared/wire.ts";
 
 it("persists shared user context and includes it in preview and direct turns", async () => {
   const fixture = await launchVerificationServer();
-  const control = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]);
+  const control = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]);
   const api = async <T = { profile: { name: string; email: string; aboutMe: string } }>(path: string, method = "GET", body?: unknown, status = 200): Promise<T> => {
     const response = await fetch(fixture.info.url + path, {
       method, headers: { "content-type": "application/json" },

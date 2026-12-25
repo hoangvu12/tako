@@ -209,6 +209,6 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
       </div>
     </div>
   );
-  const portalRoot = phone ? (document.querySelector?.(".dusk-mobile") ?? document.body) : document.body;
+  const portalRoot = phone ? (document.querySelector?.(".tako-mobile") ?? document.body) : document.body;
   return createPortal(overlay, portalRoot);
 }

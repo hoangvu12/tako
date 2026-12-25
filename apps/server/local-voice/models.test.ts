@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 function scratch(): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "dusk-voice-models-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "tako-voice-models-"));
   dirs.push(dir);
   return dir;
 }
@@ -122,8 +122,8 @@ describe("ModelStore", () => {
   });
 
   it("keeps models in the computer's cache, outside any workspace", () => {
-    expect(defaultModelDir({}, "darwin")).toMatch(/Library[\\/]Caches[\\/]bot\.dusk\.app[\\/]voice$/);
-    expect(defaultModelDir({ XDG_CACHE_HOME: "/c" }, "linux")).toBe(path.join("/c", "duskbot", "voice"));
-    expect(defaultModelDir({ DUSK_VOICE_MODELS_DIR: "/m" }, "linux")).toBe("/m");
+    expect(defaultModelDir({}, "darwin")).toMatch(/Library[\\/]Caches[\\/]io\.github\.hoangvu12\.tako[\\/]voice$/);
+    expect(defaultModelDir({ XDG_CACHE_HOME: "/c" }, "linux")).toBe(path.join("/c", "tako", "voice"));
+    expect(defaultModelDir({ TAKO_VOICE_MODELS_DIR: "/m" }, "linux")).toBe("/m");
   });
 });

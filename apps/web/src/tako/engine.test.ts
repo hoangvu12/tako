@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type { MarkState } from "../components/mascot-engine";
-import { DuskMark } from "../components/mascot-view";
+import { TakoMark } from "../components/mascot-view";
 import { createAnimator } from "./animator";
 import { createDirector } from "./director";
 import { takoMarkup } from "./draw";
@@ -62,7 +62,7 @@ describe("tako bodies", () => {
     document.body.append(host);
     const root = createRoot(host);
     const growth = (body: string, size: number) => {
-      act(() => root.render(createElement(DuskMark, { colour: "#604878", size, body, animated: false })));
+      act(() => root.render(createElement(TakoMark, { colour: "#604878", size, body, animated: false })));
       const scale = /^scale\(([\d.]+)\)$/.exec(host.querySelector("svg > g")?.getAttribute("transform") ?? "");
       return scale ? Number(scale[1]) : 1;
     };
@@ -284,7 +284,7 @@ describe("reduced motion", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
-    act(() => root.render(createElement(DuskMark, { colour: "#604878", size: 48, state: "working", animated: true })));
+    act(() => root.render(createElement(TakoMark, { colour: "#604878", size: 48, state: "working", animated: true })));
     expect(host.querySelector("use")).toBeNull();
     expect(host.querySelector("svg path")).not.toBeNull();
     expect(frames).not.toHaveBeenCalled();

@@ -41,7 +41,7 @@ function top(): Owner | null {
 }
 
 function measureHomeBarTop(): void {
-  const root = document.querySelector<HTMLElement>(".dusk-mobile") ?? document.documentElement;
+  const root = document.querySelector<HTMLElement>(".tako-mobile") ?? document.documentElement;
   const probe = document.createElement("div");
   probe.style.cssText = "position:absolute;visibility:hidden;height:var(--m-safe-top)";
   root.appendChild(probe);
@@ -68,7 +68,7 @@ function isCovered(): boolean {
     const hit = document.elementFromPoint(x, 30);
     return Boolean(hit?.closest("[data-bar-screen], .mobile-page[data-leaving]"));
   };
-  const shell = document.querySelector(".dusk-mobile")?.getBoundingClientRect();
+  const shell = document.querySelector(".tako-mobile")?.getBoundingClientRect();
   const left = shell?.width ? shell.left : 0;
   const right = shell?.width ? shell.right : window.innerWidth;
   return !owned(left + 4) && !owned(right - 4);

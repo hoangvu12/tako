@@ -81,7 +81,7 @@ describe("a human check or bot block, before anyone is asked", () => {
     expect(cards(run.messages)).toEqual([]);
   });
 
-  it("does not ask about a page where dusk bot sees no check, so a card can never settle itself in a loop", async () => {
+  it("does not ask about a page where Tako sees no check, so a card can never settle itself in a loop", async () => {
     const run = harness([{ outcome: "none" }]);
     expect(await run.requestSignIn(bot, "t1", "shop.example", "", true, "none")).toMatchObject({ outcome: "no-check" });
     expect(cards(run.messages)).toEqual([]);

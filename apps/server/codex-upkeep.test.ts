@@ -168,7 +168,7 @@ describe("codex upkeep: when to switch", () => {
     upkeep.stop();
   });
 
-  it("keeps only the build in use on a dusk cloud", async () => {
+  it("keeps only the build in use on a Tako cloud", async () => {
     const d = fake({ keepPrevious: false });
     d.saved = { ...d.saved, current: "0.177.0" };
     await codexUpkeepOnce(d);
@@ -346,8 +346,8 @@ describe("codex upkeep: timing", () => {
     upkeep.stop();
   });
 
-  it("is on everywhere unless DUSK_CODEX_AUTO_UPDATE=0", () => {
+  it("is on everywhere unless TAKO_CODEX_AUTO_UPDATE=0", () => {
     expect(codexAutoUpdateEnabled({})).toBe(true);
-    expect(codexAutoUpdateEnabled({ DUSK_CODEX_AUTO_UPDATE: "0" })).toBe(false);
+    expect(codexAutoUpdateEnabled({ TAKO_CODEX_AUTO_UPDATE: "0" })).toBe(false);
   });
 });

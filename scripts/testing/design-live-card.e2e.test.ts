@@ -5,8 +5,8 @@ import { changeJob, ferryJob, sharedPartsJob } from "./design-jobs.ts";
 import { CANVAS, CARD, openDesignsApp, SURFACE, type DesignsApp, type Frame } from "./designs-app.ts";
 import { designId } from "./kept-designs.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1";
-if (!enabled) console.log("skipping the live Design card: set DUSK_UI_E2E=1 to run it in an isolated browser");
+const enabled = process.env.TAKO_UI_E2E === "1";
+if (!enabled) console.log("skipping the live Design card: set TAKO_UI_E2E=1 to run it in an isolated browser");
 
 const DRAWING_FILES = /\.wasm$/;
 const ASKED = "message Can you design it? Somet";

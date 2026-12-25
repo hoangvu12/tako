@@ -1,6 +1,6 @@
 import { plainPreviewText } from "@/lib/plain-preview";
 import { useMemo, useState, type ComponentType } from "react";
-import { BotAvatar, MausAvatar } from "@/components/Avatar";
+import { BotAvatar, TakoAvatar } from "@/components/Avatar";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { api, openBotThread, useStore } from "@/state/store";
@@ -100,7 +100,7 @@ export const NotificationsSheet: ComponentType<SheetPageProps<"notifications">> 
                   return (
                     <li key={stack.key}>
                       <button type="button" disabled={Boolean(opening)} onClick={() => { void openEntry(stack); }} aria-label={stack.unread ? t("mobile.notifications.unread", { title: entry.title }) : undefined} className="mobile-row flex min-h-[76px] w-full items-start gap-3 rounded-2xl px-4 py-3 text-left disabled:opacity-60">
-                        <span className="shrink-0 pt-0.5">{bot ? <BotAvatar bot={bot} size={40} animated={false} label="" /> : <MausAvatar color="blue" size={40} animated={false} label="" />}</span>
+                        <span className="shrink-0 pt-0.5">{bot ? <BotAvatar bot={bot} size={40} animated={false} label="" /> : <TakoAvatar color="blue" size={40} animated={false} label="" />}</span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
                             <span className={cn("min-w-0 flex-1 truncate text-[16px] leading-5 text-ink", stack.unread ? "font-semibold" : "font-medium")}>{entry.title}</span>

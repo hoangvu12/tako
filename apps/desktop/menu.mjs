@@ -22,7 +22,7 @@ export function aboutPanelOptions(version) {
     applicationName: "Tako",
     applicationVersion: version,
     credits: "Your own team of AI bots, in a chat app",
-    copyright: `© ${new Date().getFullYear()} dusk bot`,
+    copyright: `© ${new Date().getFullYear()} Tako`,
     website: "https://github.com/hoangvu12/tako",
   };
 }

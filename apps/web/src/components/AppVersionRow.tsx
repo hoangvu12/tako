@@ -20,12 +20,12 @@ export function UpdateRow({ title, hint, action, disabled, onClick, ...rest }: {
 }
 
 function ownBridge() {
-  return window.duskDesktop?.appUpdate;
+  return window.takoDesktop?.appUpdate;
 }
 
 /** the page shows a server other than this app's own: the app's row is named as the app, and the server keeps its own row */
 export function showsOtherServer(): boolean {
-  return window.duskDesktop?.app?.ownPage === false;
+  return window.takoDesktop?.app?.ownPage === false;
 }
 
 /**
@@ -56,7 +56,7 @@ export function AppVersionRow({ fallback, bridge = ownBridge(), other = showsOth
 function OwnAppRow({ bridge, update, other }: { bridge: AppUpdateBridge; update: AppUpdateState; other: boolean }) {
   const [asked, setAsked] = useState<"checking" | "done" | null>(null);
   const [restarting, setRestarting] = useState(false);
-  const version = window.duskDesktop?.app?.version ?? appVersion();
+  const version = window.takoDesktop?.app?.version ?? appVersion();
   const title = other ? t("settings.updates.appVersion", { app: productName(), version }) : `${productName()} ${version}`;
   const ready = update.ready;
   if (ready) {

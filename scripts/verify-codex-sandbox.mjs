@@ -5,9 +5,9 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const root = mkdtempSync(join(tmpdir(), "dusk-native-sandbox-"));
-process.env.DUSK_DATA_DIR = join(root, "dusk");
-mkdirSync(join(root, "dusk", "native"), { recursive: true });
+const root = mkdtempSync(join(tmpdir(), "tako-native-sandbox-"));
+process.env.TAKO_DATA_DIR = join(root, "tako");
+mkdirSync(join(root, "tako", "native"), { recursive: true });
 console.log(`Evidence: ${root}`);
 const { CodexDriver } = await import("../apps/server/drivers/codex.ts");
 const { recordEvents } = await import("../apps/server/testing/events.ts");
@@ -72,7 +72,7 @@ requires_openai_auth=false
       assert.equal(done.ok, true, JSON.stringify(recorder.events.filter(event => event.turnId === turnId)));
       cursor = recorder.events.find(event => event.turnId === turnId && event.type === "session.started").sessionId;
       flushNativeLogs();
-      const log = readFileSync(join(root, "dusk", "native", `${threadId}.ndjson`), "utf8").trim().split("\n").map(JSON.parse);
+      const log = readFileSync(join(root, "tako", "native", `${threadId}.ndjson`), "utf8").trim().split("\n").map(JSON.parse);
       const start = log.find(row => row.dir === "out" && ["thread/start", "thread/resume"].includes(row.msg.method));
       const resolved = log.find(row => row.dir === "in" && row.msg.id === start.msg.id).msg.result.sandbox;
       const sent = log.find(row => row.dir === "out" && row.msg.method === "turn/start").msg.params.sandboxPolicy;

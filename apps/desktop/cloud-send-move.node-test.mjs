@@ -5,7 +5,7 @@ import { EMPTY, itemKey } from "./cloud-send-parts.mjs";
 import { createCloudSend } from "./cloud-send.mjs";
 import { manifestGaps, noGaps } from "./cloud-send-check.mjs";
 
-const CLOUD = "https://dusk-u-1.fly.dev";
+const CLOUD = "https://tako-u-1.fly.dev";
 const summary = (items, extra = {}) => ({ v: 1, appVersion: "0.1.120", items, chats: 1, ...extra });
 const bot = (id, parts) => ({ key: itemKey.bot(id), kind: "bot", label: id, id, parts });
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
@@ -23,7 +23,7 @@ function sides({ here = [], bots = {}, there = [], takesMove = true, conversatio
       calls.push(`${method} ${route}`);
       const intercepted = await onCall(method, route, body, cloud);
       if (intercepted) return intercepted;
-      if (route === "/.well-known/duskbot/environment") return reply(200, { capabilities: takesMove ? { cloudHome: true, move: 1 } : { cloudHome: true } });
+      if (route === "/.well-known/tako/environment") return reply(200, { capabilities: takesMove ? { cloudHome: true, move: 1 } : { cloudHome: true } });
       if (route.startsWith("/api/cloud-send?item=")) {
         const key = decodeURIComponent(route.slice("/api/cloud-send?item=".length).replace(/&move=1$/u, ""));
         return reply(200, summary([...cloud.values()].filter((item) => item.key === key)));
@@ -55,10 +55,10 @@ function sides({ here = [], bots = {}, there = [], takesMove = true, conversatio
       if (route.startsWith("/api/cloud-send/memory?bot=")) return json({ v: 1, files: [], journal: [] });
       if (route === "/api/cloud-send/memory") return json({ v: 1, about: { learned: [], removed: [] }, teams: [] });
       if (route === "/api/cloud-send/files") return json({ v: 1, files: [] });
-      if (route.startsWith("/api/cloud-send/kind?key=")) return json({ v: 1, dataDir: "/desk/.duskbot", record: route.includes("routine") ? { enabled: true } : {} });
-      if (route === "/api/cloud-send/chats?attachments=1") return json({ v: 1, dataDir: "/desk/.duskbot", conversations, attachments: [] });
+      if (route.startsWith("/api/cloud-send/kind?key=")) return json({ v: 1, dataDir: "/desk/.tako", record: route.includes("routine") ? { enabled: true } : {} });
+      if (route === "/api/cloud-send/chats?attachments=1") return json({ v: 1, dataDir: "/desk/.tako", conversations, attachments: [] });
       if (route === "/api/bots?messages=0") return json({ bots: Object.entries(bots).map(([id, fields]) => ({ id, threadId: `t-${id}`, name: id, ...fields })) });
-      if (route === "/api/cloud-send/chats") return json({ v: 1, dataDir: "/desk/.duskbot", conversations });
+      if (route === "/api/cloud-send/chats") return json({ v: 1, dataDir: "/desk/.tako", conversations });
       const listed = /^\/api\/cloud-send\/chats\/ids\?thread=([\w-]+)&from=(\d+)$/u.exec(route);
       if (listed) {
         const all = Array.from({ length: rowIds[listed[1]] ?? 1 }, (_, i) => `${listed[1]}-${i + 1}`), from = Number(listed[2]);

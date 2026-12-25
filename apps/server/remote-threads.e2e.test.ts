@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { DevicesView } from "../../packages/shared/device-link.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
@@ -27,11 +27,11 @@ type Task = { threadId: string; title: string; busy?: boolean; hostedOn?: string
 type Bot = { id: string; name: string; threadId: string; hidden?: boolean; tasks: Task[] };
 
 const bots = async (server: LinkedServer): Promise<Bot[]> => ((await (await fetch(`${server.url}/api/bots?messages=0`)).json()) as { bots: Bot[] }).bots;
-const serverARecords = async (): Promise<Bot[]> => ((await (await fetch(`${serverA.url}/api/bots?messages=0`, { headers: { "x-dusk-own-only": "1" } })).json()) as { bots: Bot[] }).bots;
+const serverARecords = async (): Promise<Bot[]> => ((await (await fetch(`${serverA.url}/api/bots?messages=0`, { headers: { "x-tako-own-only": "1" } })).json()) as { bots: Bot[] }).bots;
 const serverATasks = async (): Promise<Task[]> => (await bots(serverA)).flatMap((bot) => bot.tasks.filter((task) => task.hostedOn === serverA.id));
 const serverATitles = async () => (await serverATasks()).map((task) => task.title);
 const messages = async (server: LinkedServer, botId: string, threadId: string): Promise<Array<{ role: string; kind: string; text?: string }>> =>
-  ((await runControlDusk(["messages", "--bot", botId, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: never[] }).messages;
+  ((await runControlTako(["messages", "--bot", botId, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: never[] }).messages;
 
 async function engines(server: LinkedServer, instances: Record<string, unknown>): Promise<void> {
   await server.stop();
@@ -51,10 +51,10 @@ async function desktopDTurn(calls: Array<{ tool: string; arguments?: Record<stri
   writeFileSync(tools, JSON.stringify(calls.map((call) => ({ server: "agents", name: call.tool, input: call.arguments ?? {} }))));
   const before = existsSync(results) ? readFileSync(results, "utf8").split("\n").filter(Boolean).length : 0;
   const main = (await bots(desktopD)).find((bot) => bot.id === desktopDBot)!.threadId;
-  await runControlDusk(["send", "--bot", desktopDBot, "--text", "Take the next scripted step.", "--url", desktopD.url]);
+  await runControlTako(["send", "--bot", desktopDBot, "--text", "Take the next scripted step.", "--url", desktopD.url]);
   await expect.poll(() => existsSync(results) ? readFileSync(results, "utf8").split("\n").filter(Boolean).length : 0, { timeout: 60_000 }).toBeGreaterThanOrEqual(before + calls.length);
   writeFileSync(tools, "[]");
-  await runControlDusk(["wait", "--bot", desktopDBot, "--task", main, "--timeout", "60", "--url", desktopD.url]);
+  await runControlTako(["wait", "--bot", desktopDBot, "--task", main, "--timeout", "60", "--url", desktopD.url]);
   return readFileSync(results, "utf8").split("\n").filter(Boolean).slice(before)
     .map((line) => (JSON.parse(line) as { content: Array<{ text: string }> | string }).content)
     .map((content) => (typeof content === "string" ? content : content.map((part) => part.text).join("\n")));
@@ -64,7 +64,7 @@ const startOnServerA = (title: string, extra: Record<string, unknown> = {}) =>
   ({ tool: "start_thread", arguments: { title, message: `Do ${title}.`, device: "server-a", model_selection: CHOSEN, ...extra } });
 
 beforeAll(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-remote-threads-"));
+  scratch = mkdtempSync(join(tmpdir(), "tako-remote-threads-"));
   const { tools, results, desktopDDumps, release, serverADumps } = files();
   writeFileSync(tools, "[]");
   for (const dir of [desktopDDumps, serverADumps]) mkdirSync(dir);
@@ -114,7 +114,7 @@ describe("threads on another device", () => {
       expect((await patch("full")).status).toBe(200);
     }
     await expect.poll(async () => (await messages(desktopD, desktopDBot, main)).some((message) => message.role === "user" && message.text?.includes("#Asked first on server-a finished")), { timeout: 30_000 }).toBe(true);
-    await runControlDusk(["wait", "--bot", desktopDBot, "--task", main, "--timeout", "60", "--url", desktopD.url]);
+    await runControlTako(["wait", "--bot", desktopDBot, "--task", main, "--timeout", "60", "--url", desktopD.url]);
     rmSync(files().release, { force: true });
   }, 240_000);
 
@@ -138,7 +138,7 @@ describe("threads on another device", () => {
     await expect.poll(async () => (await messages(desktopD, desktopDBot, main)).some((message) => message.role === "user" && message.text?.includes(`#Count files on server-a finished [thread id: ${threadId}]:\n\nreleased`)), { timeout: 30_000 }).toBe(true);
     await expect.poll(() => readdirSync(files().desktopDDumps).map((name) => JSON.stringify((JSON.parse(readFileSync(join(files().desktopDDumps, name), "utf8")) as { prompt: unknown }).prompt))
       .some((prompt) => prompt.includes(`#Count files on server-a finished [thread id: ${threadId}]:\\n\\nreleased`)), { timeout: 30_000 }).toBe(true);
-    await runControlDusk(["wait", "--bot", desktopDBot, "--task", main, "--timeout", "60", "--url", desktopD.url]);
+    await runControlTako(["wait", "--bot", desktopDBot, "--task", main, "--timeout", "60", "--url", desktopD.url]);
     expect((await desktopDTurn([{ tool: "list_threads" }]))[0]).toMatch(new RegExp(`#Count files \\(on device server-a, done, last activity just now\\) \\[thread id: ${threadId}\\]`));
   }, 180_000);
 
@@ -167,7 +167,7 @@ describe("threads on another device", () => {
   }, 300_000);
 
   it("gives each of two bots 16 slots on the same device", async () => {
-    for (const name of ["First", "Second"]) await runControlDusk(["new-bot", "--name", name, "--url", desktopD.url]);
+    for (const name of ["First", "Second"]) await runControlTako(["new-bot", "--name", name, "--url", desktopD.url]);
     const pair = (await bots(desktopD)).filter((bot) => ["First", "Second"].includes(bot.name));
     expect(pair).toHaveLength(2);
     rmSync(files().release, { force: true });
@@ -193,7 +193,7 @@ describe("threads on another device", () => {
     const { threadId } = (await started.json()) as { threadId: string };
     const finished = async () => (await messages(desktopD, desktopDBot, main)).filter((message) => message.role === "user" && message.text?.includes(`#Do Older version. on server-a finished [thread id: ${threadId}]`)).length;
     await expect.poll(finished, { timeout: 30_000 }).toBe(1);
-    await runControlDusk(["wait", "--bot", desktopDBot, "--task", main, "--timeout", "60", "--url", desktopD.url]);
+    await runControlTako(["wait", "--bot", desktopDBot, "--task", main, "--timeout", "60", "--url", desktopD.url]);
 
     await serverA.stop();
     const threadsFile = join(serverA.dataDir, "remote-threads.json"), botsFile = join(serverA.dataDir, "bots.json");
@@ -216,7 +216,7 @@ describe("threads on another device", () => {
     const sent = await fetch(`${desktopD.url}/api/bots/${desktopDBot}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threadId, text: "Once more." }) });
     expect(sent.status).toBeLessThan(300);
     await expect.poll(finished, { timeout: 60_000 }).toBe(2);
-    await runControlDusk(["wait", "--bot", desktopDBot, "--task", main, "--timeout", "60", "--url", desktopD.url]);
+    await runControlTako(["wait", "--bot", desktopDBot, "--task", main, "--timeout", "60", "--url", desktopD.url]);
   }, 240_000);
 
   it("refuses to start a thread on an offline Device, naming it", async () => {

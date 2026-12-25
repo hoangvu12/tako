@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 import { vpsContainerName } from "./vps-computer.ts";
 
 async function harness() {
   const box = await createTeamVpsFixture({ missingInitially: true });
-  const directory = mkdtempSync(join(tmpdir(), "dusk-plain-ssh-"));
+  const directory = mkdtempSync(join(tmpdir(), "tako-plain-ssh-"));
   const here = join(directory, "here");
   const cooldown = join(directory, "cooldown");
   const createHold = join(directory, "create.hold");
@@ -42,7 +42,7 @@ if (args.includes('-N')) {
 `, { mode: 0o700 });
   let fixture: VerificationServer;
   try {
-    fixture = await launchVerificationServer({ DUSK_TEST_VPS_IDLE_CLOCK: "1", FAKE_CLAUDE_TOOL_CALLS_FILE: toolCalls }, undefined, { ...box.localVm, binDir: here });
+    fixture = await launchVerificationServer({ TAKO_TEST_VPS_IDLE_CLOCK: "1", FAKE_CLAUDE_TOOL_CALLS_FILE: toolCalls }, undefined, { ...box.localVm, binDir: here });
   } catch (error) {
     await box.close();
     rmSync(directory, { recursive: true, force: true });

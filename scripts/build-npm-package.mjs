@@ -1,6 +1,6 @@
-// Assemble the `duskbot` npm package: the self-contained server bundle,
+// Assemble the `tako` npm package: the self-contained server bundle,
 // the built UI, the bundled skills and the CLI, with a package.json of its
-// own. Installed from the release's duskbot.tgz, `tako serve` then needs Node 24+ and nothing else.
+// own. Installed from the release's tako.tgz, `tako serve` then needs Node 24+ and nothing else.
 //
 //   pnpm build:server && pnpm exec vp build --config vite.config.ts && node scripts/build-npm-package.mjs
 //   cd release/npm && npm pack        # or npm publish --access public
@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "release", "npm");
 const app = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
-for (const required of ["dist-server/index.js", "dist-server/duskbot.js", "dist/index.html"]) {
+for (const required of ["dist-server/index.js", "dist-server/tako.js", "dist/index.html"]) {
   if (!existsSync(join(root, required))) {
     console.error(`missing ${required}: run \`pnpm build:server && pnpm exec vp build --config vite.config.ts\` first`);
     process.exit(1);
@@ -29,16 +29,16 @@ cpSync(join(root, "docs", "LICENSING.md"), join(out, "LICENSING.md"));
 cpSync(join(root, "third_party", "openmausbot"), join(out, "licenses"), { recursive: true });
 
 // The bin lives next to the bundle so serverEntry() finds index.js by path.
-writeFileSync(join(out, "cli.js"), `#!/usr/bin/env node\nimport "./dist-server/duskbot.js";\n`);
+writeFileSync(join(out, "cli.js"), `#!/usr/bin/env node\nimport "./dist-server/tako.js";\n`);
 
 writeFileSync(
   join(out, "package.json"),
   JSON.stringify(
     {
-      name: "duskbot",
+      name: "tako",
       private: true,
       version: app.version,
-      description: "Run the dusk bot server anywhere and pair your devices to it",
+      description: "Run the Tako server anywhere and pair your devices to it",
       license: "SEE LICENSE IN LICENSE",
       type: "module",
       bin: { tako: "cli.js" },
@@ -61,7 +61,7 @@ writeFileSync(
       engines: { node: ">=24" },
       repository: app.repository,
       homepage: app.homepage,
-      keywords: ["duskbot", "agents", "self-hosted", "server"],
+      keywords: ["tako", "agents", "self-hosted", "server"],
     },
     null,
     2,
@@ -70,13 +70,13 @@ writeFileSync(
 
 writeFileSync(
   join(out, "README.md"),
-  `# dusk bot server and CLI
+  `# Tako server and CLI
 
-Every dusk bot release carries this package on GitHub as \`duskbot-<version>.tgz\`
-(and \`duskbot.tgz\`, always the newest). Requires Node 24+.
+Every Tako release carries this package on GitHub as \`tako-<version>.tgz\`
+(and \`tako.tgz\`, always the newest). Requires Node 24+.
 
 \`\`\`sh
-npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/tako.tgz
 "$HOME/.local/bin/tako" setup
 \`\`\`
 
@@ -95,7 +95,7 @@ conversations keep their settings.
 One optional step connects your phone, defaulting to Skip for now. Choose
 an explicitly approved managed public HTTPS endpoint protected by pairing,
 existing Tailscale, or an HTTPS reverse proxy you already configured.
-Managed access uses a separate dusk bot account and asks permission for
+Managed access uses a separate Tako account and asks permission for
 the public endpoint and possible connector download. Setup shows it only
 when that service answers; nobody runs it today. The pairing page and
 basic server identity are public; chat and settings require pairing.
@@ -103,7 +103,7 @@ Tailscale must already be installed and signed in on both devices.
 
 After the HTTPS connection is checked, scan the QR with your phone. When
 you pair an Android phone the QR is an app link, so scan it inside the
-dusk bot app; the web address is printed beside it if you would rather
+Tako app; the web address is printed beside it if you would rather
 use a browser. On iPhone or iPad, scan with Camera for Safari, or use the
 app's own scanner. Choose Connect on the phone; scanning alone is not a
 completed pairing. Codes
@@ -111,7 +111,7 @@ are private, single-use, and expire after five minutes. Guided phone
 access permits chat and approvals, not settings or pairing administration.
 Localhost and a bare LAN address cannot connect your phone to this server.
 
-Later launches reuse your saved choices and open dusk bot on this computer.
+Later launches reuse your saved choices and open Tako on this computer.
 Keep the terminal open: this is a foreground server, not a background
 service. Ctrl-C stops the server without deleting saved work. Automatic
 browser opening uses only the local address; it is skipped for SSH and
@@ -145,7 +145,7 @@ ChatGPT/Claude subscriptions. New API keys in config.json and managed
 account credentials in tunnel-account.json are plaintext, not encrypted,
 with owner-only permissions (0600 on Unix). Keep these files private.
 
-Ctrl-C before saving AI setup leaves its pending dusk bot changes unapplied.
+Ctrl-C before saving AI setup leaves its pending Tako changes unapplied.
 During the later phone step, it keeps the AI setup already saved and exits
 without starting a server. Completed installs and sign-ins remain; run
 \`tako setup\` to continue without deleting your data.
@@ -153,8 +153,8 @@ without starting a server. Completed installs and sign-ins remain; run
 For a service, use \`serve --tailscale\` for your tailnet,
 \`serve --domain HOST\` for your own domain, or your own reverse proxy.
 For a server with no address of its own, paste the one line from the
-dusk bot app's Add a cloud or your own server sheet instead: it links the
-server through the dusk bot relay. \`login\` and \`serve --tunnel\` need
+Tako app's Add a cloud or your own server sheet instead: it links the
+server through the Tako relay. \`login\` and \`serve --tunnel\` need
 a secure access service nobody runs today.
 
 Scripts, CI and other agents can drive a running workspace without a screen:
@@ -170,4 +170,4 @@ tako help run       # every verb: doctor, run, wait, send, export, events, team,
 [Your own server](https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md)
 `,
 );
-console.log(`npm package assembled at ${out} (duskbot@${app.version})`);
+console.log(`npm package assembled at ${out} (tako@${app.version})`);

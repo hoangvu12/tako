@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import type { HomeView } from "../../packages/shared/home.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
@@ -18,7 +18,7 @@ const PASTED_USERNAME = "pasted.player";
 const PASTED_PASSWORD = `fake pasted "FAKET60PASTEDMARKER" 0000`;
 const USERNAME = "person@example.test";
 const CAPABILITY_KEY = "vault-placeholders-fixture-capability-key";
-const PLACEHOLDER = /⟦dusk:[A-Z0-9_]+:[0-9a-f]{16}⟧/gu;
+const PLACEHOLDER = /⟦tako:[A-Z0-9_]+:[0-9a-f]{16}⟧/gu;
 const MASK = "••••••";
 
 let root = "";
@@ -45,10 +45,10 @@ const messages = async (bot: Bot): Promise<any[]> => (await api(laptopC, `/api/t
 
 async function turn(bot: Bot, text: string): Promise<any[]> {
   const before = (await messages(bot)).length;
-  await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", laptopC.url]);
+  await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", laptopC.url]);
   let rows: any[] = [];
   await until(`${bot.name}'s reply to "${text}"`, async () => {
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", laptopC.url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", laptopC.url]);
     rows = (await messages(bot)).slice(before);
     return rows.some((row) => row.role === "bot" && row.kind === "text") ? { done: true } : { waitingOn: rows };
   });
@@ -57,7 +57,7 @@ async function turn(bot: Bot, text: string): Promise<any[]> {
 
 async function useSecret(bot: Bot, name: string): Promise<string> {
   const minted = await fetch(`${laptopC.url}/api/testing/internal-capability`, {
-    method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": CAPABILITY_KEY },
+    method: "POST", headers: { "content-type": "application/json", "x-tako-test-capability": CAPABILITY_KEY },
     body: JSON.stringify({ botId: bot.id, threadId: bot.threadId }),
   });
   const { token } = await minted.json() as { token: string };
@@ -97,7 +97,7 @@ function filesUnder(dir: string): string[] {
 
 describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", () => {
   beforeAll(async () => {
-    root = mkdtempSync(join(tmpdir(), "dusk-placeholders-"));
+    root = mkdtempSync(join(tmpdir(), "tako-placeholders-"));
     engine = join(root, "engine");
     unsearchedDir = join(root, "received");
     const bin = join(root, "bin");
@@ -106,7 +106,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     writeFileSync(fakeTyper, `#!/bin/sh\nfor arg in "$@"; do printf '%s\\n' "$arg" >> '${join(unsearchedDir, "typed.log")}'; done\n`, { mode: 0o755 });
     linked = await launchLinkedServers(["server-a", "laptop-c"], {
       pathFirst: bin,
-      env: { DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY, DUSK_SAVED_SECRETS_KEY_FILE: join(root, "saved-secrets.key") },
+      env: { TAKO_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY, TAKO_SAVED_SECRETS_KEY_FILE: join(root, "saved-secrets.key") },
       instances: {
         claude: { driver: "claudeAgent", displayName: "Fixture Claude", config: { cli: join(TESTING, "fake-claude-cli.ts") }, environment: {
           FAKE_CLAUDE_TOOL_RESULTS: file("tool-results.jsonl"),
@@ -157,8 +157,8 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     ]));
     await turn(bots.atlas, "Sign in to example.test on my laptop");
     const [user, password] = [...new Set(readFileSync(file("tool-results.jsonl"), "utf8").match(PLACEHOLDER))] as [string, string];
-    expect(user).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_USERNAME:/u);
-    expect(password).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_PASSWORD:/u);
+    expect(user).toMatch(/^⟦tako:EXAMPLE_TEST_LOGIN_USERNAME:/u);
+    expect(password).toMatch(/^⟦tako:EXAMPLE_TEST_LOGIN_PASSWORD:/u);
     const command = `tako-secret typer type "${user}" && tako-secret typer press Tab && tako-secret typer type "${password}" && tako-secret typer press Enter`;
     callBash(command);
     const rows = await turn(bots.atlas, "Go on");
@@ -174,7 +174,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     ]));
     await turn(bots.rook, "Sign in to the example.test app on server-a");
     const [user, password] = [...new Set(readFileSync(file("tool-results.jsonl"), "utf8").trim().split("\n").slice(-2).join("\n").match(PLACEHOLDER))] as [string, string];
-    expect(user).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_USERNAME:/u);
+    expect(user).toMatch(/^⟦tako:EXAMPLE_TEST_LOGIN_USERNAME:/u);
     writeFileSync(join(unsearchedDir, "typed.log"), "");
     const shellEnv = join(unsearchedDir, "device-shell-env"), siblingEnv = join(unsearchedDir, "device-sibling-env"), wrappedEnv = join(unsearchedDir, "device-wrapped-env");
     const command = `/usr/bin/env > '${shellEnv}'; /bin/sh -c /usr/bin/env > '${siblingEnv}' & wait; tako-secret /usr/bin/env "TYPED=${password}" > '${wrappedEnv}' && tako-secret '${fakeTyper}' type-text 1 --into id:user "${user}" && tako-secret '${fakeTyper}' type-text 1 --into id:pw "${password}" && tako-secret /usr/bin/printf 'typed %s\\n' "${password}"`;
@@ -187,13 +187,13 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
       .toEqual(["type-text", "1", "--into", "id:user", USERNAME, "type-text", "1", "--into", "id:pw", PASSWORD]);
     expect(keyLines(rows)).toEqual([usedLine(bots.rook, "example.test login")]);
     for (const seen of [readFileSync(shellEnv, "utf8"), readFileSync(siblingEnv, "utf8")]) {
-      expect(seen).toContain("DUSK_PLACEHOLDER_TOKEN=");
+      expect(seen).toContain("TAKO_PLACEHOLDER_TOKEN=");
       expect(seen).not.toContain(USERNAME);
       expect(seen).not.toContain(PASSWORD_MARKER);
     }
     const wrapped = readFileSync(wrappedEnv, "utf8");
     expect(wrapped).toContain(`TYPED=${MASK}`);
-    expect(wrapped).not.toMatch(/^DUSK_PLACEHOLDER_(TOKEN|URL)=/mu);
+    expect(wrapped).not.toMatch(/^TAKO_PLACEHOLDER_(TOKEN|URL)=/mu);
   }, 90_000);
 
   it("refuses a run_command on another device whose placeholder does not go through tako-secret, and types nothing", async () => {
@@ -219,7 +219,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     expect(results).toContain("saved the login the person wrote in their message");
     expect(results).not.toContain(PASTED_PASSWORD);
     const password = results.match(PLACEHOLDER)!.at(-1)!;
-    expect(password).toMatch(/^⟦dusk:GAME_TEST_LOGIN_PASSWORD:/u);
+    expect(password).toMatch(/^⟦tako:GAME_TEST_LOGIN_PASSWORD:/u);
     writeFileSync(join(unsearchedDir, "typed.log"), "");
     callBash(`tako-secret typer type-text 1 "${password}"`);
     await turn(bots.rook, "Type it in");
@@ -230,7 +230,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     writeFileSync(file("tool-calls.json"), JSON.stringify([{ server: "agents", name: "use_secret", input: { name: "GITHUB_TOKEN" } }]));
     await turn(bots.atlas, "Get a token placeholder");
     const placeholder = readFileSync(file("tool-results.jsonl"), "utf8").match(PLACEHOLDER)!.at(-1)!;
-    expect(placeholder).toMatch(/^⟦dusk:GITHUB_TOKEN:/u);
+    expect(placeholder).toMatch(/^⟦tako:GITHUB_TOKEN:/u);
     const command = `GH_TOKEN="${placeholder}" tako-secret ${ABSOLUTE_SH} -c '${receiving("claude")}'`;
     callBash(command);
     const rows = await turn(bots.atlas, "Use it");
@@ -253,9 +253,9 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     expect(keyLines(rows)).toEqual([usedLine(bot, "GITHUB_TOKEN")]);
   }, 90_000);
 
-  it("refuses a placeholder copied into another bot's call and one dusk never issued, and runs nothing", async () => {
+  it("refuses a placeholder copied into another bot's call and one Tako never issued, and runs nothing", async () => {
     const copied = await useSecret(bots.atlas, "GITHUB_TOKEN");
-    for (const [name, placeholder] of [["copied", copied], ["made-up", "⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧"]] as const) {
+    for (const [name, placeholder] of [["copied", copied], ["made-up", "⟦tako:GITHUB_TOKEN:0123456789abcdef⟧"]] as const) {
       callBash(`GH_TOKEN="${placeholder}" tako-secret ${ABSOLUTE_SH} -c '${receiving(name)}'`);
       const rows = await turn(bots.hermes, "Use that token");
       expect(lastShell().output).toContain("unknown or expired secret");
@@ -264,8 +264,8 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     }
   }, 90_000);
 
-  it("leaves ordinary text with dusk: or square brackets untouched", async () => {
-    const text = "dusk: [notes] [dusk:GITHUB_TOKEN:0123456789abcdef] ⟦b⟧ dusk:x";
+  it("leaves ordinary text with Tako: or square brackets untouched", async () => {
+    const text = "tako: [notes] [tako:GITHUB_TOKEN:0123456789abcdef] ⟦b⟧ tako:x";
     const command = `tako-secret /usr/bin/printf '%s\\n' '${text}'`;
     callBash(command);
     const rows = await turn(bots.atlas, "Print it");

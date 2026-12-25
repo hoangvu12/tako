@@ -16,7 +16,7 @@ import { chooseFinishedPushes, ensurePairedPhone, registerPushForConnection, sen
 let n = 0;
 function phone(record: Partial<MobileConnectionRecord> = {}) {
   const id = `place-${++n}`;
-  const prefs = new Map<string, string>([[CONNECTIONS_KEY, JSON.stringify([{ id, environmentId: "env-1", label: "Ram's server", transport: "https", origin: "https://dusk.example", sessionRef: `token.${id}`, capabilities: {}, addedAt: 1, lastUsedAt: 1, ...record }])], ["dusk.mobile.active.v1", id]]);
+  const prefs = new Map<string, string>([[CONNECTIONS_KEY, JSON.stringify([{ id, environmentId: "env-1", label: "Ram's server", transport: "https", origin: "https://tako.example", sessionRef: `token.${id}`, capabilities: {}, addedAt: 1, lastUsedAt: 1, ...record }])], ["tako.mobile.active.v1", id]]);
   const secrets = new Map<string, string>([[`token.${id}`, "bearer"]]);
   const registerPush = vi.fn(async () => ({ token: "a".repeat(64), platform: "apns" as const }));
   const platform = {
@@ -90,7 +90,7 @@ describe("push on a phone that only signed in", () => {
 
   it("requests permission when tapped even if the workspace is unavailable", async () => {
     const { platform, registerPush, prefs } = phone();
-    prefs.delete("dusk.mobile.active.v1");
+    prefs.delete("tako.mobile.active.v1");
     await ensurePairedPhone(platform);
     platform.pushPermission = async () => "prompt";
     const request = vi.fn(async () => "denied" as const);
@@ -155,7 +155,7 @@ describe("Tell me when a bot finishes", () => {
     const [here] = JSON.parse(prefs.get(CONNECTIONS_KEY)!) as MobileConnectionRecord[];
     prefs.set(CONNECTIONS_KEY, JSON.stringify([here, { ...here, id: "other", environmentId: "env-2", origin: "https://other.example", sessionRef: "token.other" }]));
     await platform.secrets.set("token.other", "bearer");
-    prefs.set("dusk.mobile.push.other", "{}");
+    prefs.set("tako.mobile.push.other", "{}");
     const asked = pushPlace();
     expect(await chooseFinishedPushes(platform, false)).toBe(true);
     await vi.waitFor(() => expect(asked).toEqual([
@@ -177,7 +177,7 @@ describe("a saved push registration", () => {
   async function registeredBefore(previewKey: string | null, answer: Record<string, unknown>) {
     const { platform, prefs, id } = phone({ deviceId: "dev-1" });
     platform.pushPreviewKey = async () => previewKey;
-    prefs.set(`dusk.mobile.push.${id}`, JSON.stringify({ service: "apns", token: "a".repeat(64), environment: import.meta.env.DEV ? "sandbox" : "production", ...(previewKey ? { previewKey } : {}) }));
+    prefs.set(`tako.mobile.push.${id}`, JSON.stringify({ service: "apns", token: "a".repeat(64), environment: import.meta.env.DEV ? "sandbox" : "production", ...(previewKey ? { previewKey } : {}) }));
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? "GET";

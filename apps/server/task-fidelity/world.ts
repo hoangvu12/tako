@@ -1,6 +1,6 @@
 // A scripted workspace for the task-fidelity eval: the system prompt a turn would get, built from the same builders the
 // server uses, the tools that turn would see, and mocked answers for every tool, so no real app is ever reached.
-import { withDuskTools } from "../browser/offered-tools.ts";
+import { withTakoTools } from "../browser/offered-tools.ts";
 import { BUILT_IN_BROWSER_SYSTEM_PROMPT } from "../browser-engine.ts";
 import { surfacePrompt } from "../surface.ts";
 import {
@@ -10,7 +10,7 @@ import {
 import { APP_TOOLS } from "../app-door/tools.ts";
 import { plainToolEntries } from "../app-door/plain-tools.ts";
 
-export type Family = "connector" | "browser" | "computer" | "web" | "files" | "shell" | "dusk";
+export type Family = "connector" | "browser" | "computer" | "web" | "files" | "shell" | "tako";
 export type Slack = "connected" | null;
 
 export interface Channel { id: string; name: string }
@@ -58,7 +58,7 @@ const ENGINE_TOOLS: Tool[] = [
   { name: "WebFetch", description: "Fetch a web page as text.", input_schema: SCHEMA({ url: str("URL") }, ["url"]) },
 ];
 
-const DUSK_TOOLS: Tool[] = [
+const TAKO_TOOLS: Tool[] = [
   { name: "set_status", description: "Set the one-line status the person sees while you work.", input_schema: SCHEMA({ text: str("Status") }, ["text"]) },
   { name: "session_search", description: "Search this person's earlier chats and your notes.", input_schema: SCHEMA({ query: str("Words to look for") }, ["query"]) },
   { name: "memory_update", description: "Remember, correct or forget a fact about the person.", input_schema: SCHEMA({ action: str("add, replace or remove"), text: str("The fact") }, ["action", "text"]) },
@@ -78,7 +78,7 @@ const AGENT_BROWSER_TOOLS = [
   { name: "agent_browser_screenshot", description: "Take a picture of the page.", inputSchema: SCHEMA({}) },
   { name: "agent_browser_wait_for_text", description: "Wait until the page shows a text.", inputSchema: SCHEMA({ text: str("Text") }, ["text"]) },
 ];
-const BROWSER_TOOLS = (withDuskTools({ tools: AGENT_BROWSER_TOOLS }) as { tools: Parameters<typeof toTool>[0][] }).tools;
+const BROWSER_TOOLS = (withTakoTools({ tools: AGENT_BROWSER_TOOLS }) as { tools: Parameters<typeof toTool>[0][] }).tools;
 
 /** The person's own screen, as the computer driver offers it. */
 const COMPUTER_TOOLS: Tool[] = [
@@ -96,7 +96,7 @@ const appsIn = (world: World): string[] => [...world.apps, ...(world.slack ? ["s
 
 export function worldTools(world: World): Tool[] {
   return [
-    ...ENGINE_TOOLS, ...DUSK_TOOLS,
+    ...ENGINE_TOOLS, ...TAKO_TOOLS,
     ...(appsIn(world).length ? [...APP_TOOLS, ...plainToolEntries("plain", (app) => world.apps.includes(app))].map(toTool) : []),
     ...(world.browser ? BROWSER_TOOLS.map(toTool) : []),
     ...(world.computer ? COMPUTER_TOOLS : []),
@@ -146,7 +146,7 @@ export function familyOf(call: Call): Family {
   if (name === "WebSearch" || name === "WebFetch") return "web";
   if (name === "Read" || name === "Glob" || name === "Grep") return "files";
   if (name === "Bash") return FILE_COMMAND.test(lower(call.input.command)) ? "files" : "shell";
-  return "dusk";
+  return "tako";
 }
 
 /** A call that puts something in front of other people, with where it went; null for everything else. */

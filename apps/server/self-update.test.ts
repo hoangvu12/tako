@@ -16,13 +16,13 @@ const signingKey = `${kid}:${pair.privateKey.export({ format: "der", type: "pkcs
 const FEED = "http://feed.test/releases";
 const sha = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 const tgz = Buffer.from("the 0.2.47 package");
-const sums = `${sha(tgz)}  duskbot-0.2.47.tgz\n`;
+const sums = `${sha(tgz)}  tako-0.2.47.tgz\n`;
 const files: Record<string, string | Buffer> = {
   [`${FEED}/feed/latest.json`]: JSON.stringify({ v: 1, version: "0.2.47", sha256sums: sha(sums),
-    signature: signRelease({ kind: "desktop", name: "dusk bot", version: "0.2.47", sha256: sha(sums), signedAt: 1 }, signingKey),
-    cli: { version: "0.2.47", url: `${FEED}/v0.2.47/duskbot-0.2.47.tgz`, sha256: sha(tgz) } }),
+    signature: signRelease({ kind: "desktop", name: "Tako", version: "0.2.47", sha256: sha(sums), signedAt: 1 }, signingKey),
+    cli: { version: "0.2.47", url: `${FEED}/v0.2.47/tako-0.2.47.tgz`, sha256: sha(tgz) } }),
   [`${FEED}/v0.2.47/SHA256SUMS`]: sums,
-  [`${FEED}/v0.2.47/duskbot-0.2.47.tgz`]: tgz,
+  [`${FEED}/v0.2.47/tako-0.2.47.tgz`]: tgz,
 };
 
 const dirs: string[] = [];
@@ -30,12 +30,12 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 const temp = (name: string) => { const dir = mkdtempSync(join(tmpdir(), name)); dirs.push(dir); return dir; };
 
 function install() {
-  const prefix = temp("dusk-self-update-");
+  const prefix = temp("tako-self-update-");
   const modules = join(prefix, "lib", "node_modules");
-  const packageDir = join(modules, "duskbot");
+  const packageDir = join(modules, "tako");
   mkdirSync(join(packageDir, "dist-server"), { recursive: true });
-  writeFileSync(join(packageDir, "package.json"), JSON.stringify({ name: "duskbot", version: "0.2.46" }));
-  return { prefix, modules, packageDir, serverRoot: join(packageDir, "dist-server"), dataDir: temp("dusk-self-data-") };
+  writeFileSync(join(packageDir, "package.json"), JSON.stringify({ name: "tako", version: "0.2.46" }));
+  return { prefix, modules, packageDir, serverRoot: join(packageDir, "dist-server"), dataDir: temp("tako-self-data-") };
 }
 
 function setup(patch: Partial<SelfUpdaterDeps> = {}, probePatch: Partial<UpdateProbes> = {}) {
@@ -43,13 +43,13 @@ function setup(patch: Partial<SelfUpdaterDeps> = {}, probePatch: Partial<UpdateP
   const run = vi.fn(async (_file: string, args: string[]) => {
     const prefix = args.indexOf("--prefix");
     if (prefix >= 0) {
-      const dir = join(args[prefix + 1]!, "lib", "node_modules", "duskbot");
+      const dir = join(args[prefix + 1]!, "lib", "node_modules", "tako");
       mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "duskbot", version: "0.2.47" }));
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "tako", version: "0.2.47" }));
     }
     return { code: 0, stdout: args.at(-1) === "--version" ? "0.2.47\n" : "", stderr: "" };
   });
-  const env = { DUSK_RELEASE_FEED: FEED, DUSK_RELEASE_PUBLIC_KEYS: `${kid}:${x}`, DUSK_SERVE_PARENT: "1" };
+  const env = { TAKO_RELEASE_FEED: FEED, TAKO_RELEASE_PUBLIC_KEYS: `${kid}:${x}`, TAKO_SERVE_PARENT: "1" };
   const probes: UpdateProbes = {
     current: "0.2.46", serverRoot: at.serverRoot, dataDir: at.dataDir, env, platform: "linux", home: "/home/me", isTTY: false,
     fetch: vi.fn(async (url: string | URL | Request) => {
@@ -57,7 +57,7 @@ function setup(patch: Partial<SelfUpdaterDeps> = {}, probePatch: Partial<UpdateP
       return body === undefined ? new Response("missing", { status: 404 }) : new Response(body);
     }) as unknown as typeof fetch,
     exists: () => false, writable: () => true, run, confirm: vi.fn(async () => true),
-    tmpDir: () => temp("dusk-self-dl-"), log: () => {}, error: () => {}, progress: () => {},
+    tmpDir: () => temp("tako-self-dl-"), log: () => {}, error: () => {}, progress: () => {},
     ...probePatch,
   };
   const lines: string[] = [];
@@ -81,10 +81,10 @@ describe("the server updating itself", () => {
     const probes = deps.probes!;
     expect(selfUpdateBlocked(deps, probes)).toBeNull();
     expect(selfUpdateBlocked({ ...deps, install: "docker" }, probes)).toMatch(/updated another way/);
-    expect(selfUpdateBlocked({ ...deps, env: { ...deps.env, DUSK_AUTO_UPDATE: "off" } }, probes)).toMatch(/DUSK_AUTO_UPDATE/);
-    expect(selfUpdateBlocked({ ...deps, env: { ...deps.env, DUSK_SERVE_PARENT: undefined } }, probes)).toMatch(/not started by tako serve/);
+    expect(selfUpdateBlocked({ ...deps, env: { ...deps.env, TAKO_AUTO_UPDATE: "off" } }, probes)).toMatch(/TAKO_AUTO_UPDATE/);
+    expect(selfUpdateBlocked({ ...deps, env: { ...deps.env, TAKO_SERVE_PARENT: undefined } }, probes)).toMatch(/not started by tako serve/);
     expect(selfUpdateBlocked(deps, { ...probes, writable: () => false })).toMatch(/cannot write/);
-    expect(selfUpdateBlocked({ ...deps, serverRoot: "/srv/duskbot/dist-server" }, probes)).toMatch(/lasting npm install/);
+    expect(selfUpdateBlocked({ ...deps, serverRoot: "/srv/tako/dist-server" }, probes)).toMatch(/lasting npm install/);
     updateSelfUpdate(deps.dataDir, (state) => { state.automatic = false; });
     expect(selfUpdateBlocked(deps, probes)).toMatch(/tako update --auto/);
   });
@@ -94,7 +94,7 @@ describe("the server updating itself", () => {
     const updater = createSelfUpdater(t.deps);
     expect(await updater.tick()).toBe(LOOK_EVERY_MS);
     expect(installedVersion(t.at.packageDir)).toBe("0.2.47");
-    expect(installedVersion(join(t.at.modules, ".duskbot-previous"))).toBe("0.2.46");
+    expect(installedVersion(join(t.at.modules, ".tako-previous"))).toBe("0.2.46");
     expect(readSelfUpdate(t.at.dataDir).pending).toMatchObject({ from: "0.2.46", to: "0.2.47" });
     expect(t.deps.restart).toHaveBeenCalledOnce();
     expect(t.released).not.toHaveBeenCalled();
@@ -128,7 +128,7 @@ describe("the server updating itself", () => {
 
   it("does nothing when switched off, up to date, or the release failed here before", async () => {
     for (const patch of [
-      { env: { DUSK_RELEASE_FEED: FEED, DUSK_RELEASE_PUBLIC_KEYS: `${kid}:${x}`, DUSK_SERVE_PARENT: "1", DUSK_AUTO_UPDATE: "0" } },
+      { env: { TAKO_RELEASE_FEED: FEED, TAKO_RELEASE_PUBLIC_KEYS: `${kid}:${x}`, TAKO_SERVE_PARENT: "1", TAKO_AUTO_UPDATE: "0" } },
       { current: "0.2.47" },
     ] satisfies Partial<SelfUpdaterDeps>[]) {
       const t = setup(patch);
@@ -173,7 +173,7 @@ describe("the server updating itself", () => {
     expect(installedVersion(t.at.packageDir)).toBe("0.2.46");
     expect(readSelfUpdate(t.at.dataDir)).toMatchObject({ pending: null, refused: ["0.2.47"] });
     expect(restart).toHaveBeenCalledOnce();
-    expect(existsSync(join(t.at.modules, ".duskbot-failed"))).toBe(false);
+    expect(existsSync(join(t.at.modules, ".tako-failed"))).toBe(false);
   });
 
   it("the serve parent puts the previous version back when the new one dies before it settles", async () => {

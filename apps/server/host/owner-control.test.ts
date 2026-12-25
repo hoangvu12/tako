@@ -10,7 +10,7 @@ const ownersLine: ControlTurn = {
 };
 const turn = (over: Partial<ControlTurn>): ControlTurn => ({ ...ownersLine, ...over });
 
-describe("who may change dusk through a bot", () => {
+describe("who may change Tako through a bot", () => {
   it("lets the owner's own line in a one-to-one chat through, and the owner's scheduled, startup and by-hand runs", () => {
     expect(ownerControlRefusal(ownersLine)).toBeNull();
     for (const triggerSource of ["schedule", "startup", "manual"] as const) {

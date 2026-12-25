@@ -86,7 +86,7 @@ export function sessionQuestionsMcp(allowQuestion: boolean, ask: AskPerson): Mcp
   return async (msg) => {
     const params = asRecord(msg.params) ?? {};
     if (msg.method === "initialize") {
-      return ok(msg.id, { protocolVersion: params.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "duskbot-permissions", version: "1" } });
+      return ok(msg.id, { protocolVersion: params.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "tako-permissions", version: "1" } });
     }
     if (msg.method === "tools/list") return ok(msg.id, { tools: allowQuestion ? [ASK_USER] : [] });
     if (msg.method === "tools/call") {

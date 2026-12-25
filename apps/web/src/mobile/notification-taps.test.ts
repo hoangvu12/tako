@@ -19,7 +19,7 @@ function capacitorEvent() {
 }
 
 const androidTap: NativeAction = { actionId: "tap", data: { kind: "done", botId: "bot-1", threadId: "thread-1", id: "n1" } };
-const iosTap: NativeAction = { actionId: "tap", data: { aps: {}, dusk: { kind: "done", botId: "bot-2", threadId: "thread-2", id: "n2" } } };
+const iosTap: NativeAction = { actionId: "tap", data: { aps: {}, tako: { kind: "done", botId: "bot-2", threadId: "thread-2", id: "n2" } } };
 
 describe("notification taps", () => {
   it("opens the bot's chat from a tap that cold-started the app, on Android's flat data and the iPhone's block", () => {
@@ -53,7 +53,7 @@ describe("notification taps", () => {
   it("tells a bot host push from an older link's", () => {
     expect(fromBotHost(androidTap.data)).toBe(true);
     expect(fromBotHost(iosTap.data)).toBe(true);
-    expect(fromBotHost({ omb: { threadId: "t" } })).toBe(true);
+    expect(fromBotHost({ tako: { threadId: "t" } })).toBe(true);
     expect(fromBotHost({ bot: "b", thread: "t" })).toBe(false);
     expect(fromBotHost({ threadId: "t", botId: "b" })).toBe(false);
   });

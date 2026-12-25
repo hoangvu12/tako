@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { botButtonTone } from "./bot-button";
 import { contrastRatio, toneForSurface } from "./color-contrast";
-import { MAUS_COLORS, type MausColor } from "./mascot";
+import { TAKO_COLORS, type TakoColor } from "./mascot";
 import { bothSchemes, type Scheme } from "./user-bubble-tone";
 
 /** The phone's grouped sheet: its page and the rows on it, in each scheme. */
@@ -17,7 +17,7 @@ export type BotAccent = { fill: string; ink: string; text: string };
 
 const INKS = ["#fafafa", "#141414"] as const;
 
-export function botAccent(color: MausColor, scheme: Scheme): BotAccent {
+export function botAccent(color: TakoColor, scheme: Scheme): BotAccent {
   const { page, row } = SHEET_SURFACES[scheme];
   let fill = toneForSurface(toneForSurface(botButtonTone(color, scheme).fill, row, 3), page, 3);
   const ink = INKS.reduce((best, candidate) => (contrastRatio(candidate, fill) > contrastRatio(best, fill) ? candidate : best));
@@ -26,7 +26,7 @@ export function botAccent(color: MausColor, scheme: Scheme): BotAccent {
   return { fill, ink, text };
 }
 
-export function botAccentStyle(color: MausColor): CSSProperties {
+export function botAccentStyle(color: TakoColor): CSSProperties {
   const light = botAccent(color, "light");
   const dark = botAccent(color, "dark");
   return {
@@ -39,5 +39,5 @@ export function botAccentStyle(color: MausColor): CSSProperties {
 /** What a bot's own sheet wears to take its accent: the mark the phone's css keys on and the colours; nothing for a colour
  * the app does not know, which keeps ink. */
 export function botAccentScope(color: string | undefined): { "data-bot-accent"?: ""; style?: CSSProperties } {
-  return color && color in MAUS_COLORS ? { "data-bot-accent": "", style: botAccentStyle(color as MausColor) } : {};
+  return color && color in TAKO_COLORS ? { "data-bot-accent": "", style: botAccentStyle(color as TakoColor) } : {};
 }

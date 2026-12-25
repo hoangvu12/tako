@@ -7,7 +7,7 @@ import type { WireMessage } from "../../packages/shared/wire.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 let linked: LinkedServers;
 let here: LinkedServer;
 let there: LinkedServer;
@@ -21,8 +21,8 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
 const messages = async () => (await api(here, "GET", `/api/threads/${bot.threadId}/messages?limit=200`)).body.messages as WireMessage[];
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
-  dumps = mkdtempSync(join(tmpdir(), "dusk-backup-dumps-"));
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
+  dumps = mkdtempSync(join(tmpdir(), "tako-backup-dumps-"));
   linked = await launchLinkedServers(["here", "there"], { scripted: true, env: { FAKE_CLAUDE_DUMP: join(dumps, "dump.json") } });
   [here, there] = linked.servers as [LinkedServer, LinkedServer];
   bot = (await api(there, "POST", "/api/bots", { name: "Sample" })).body.bot;
@@ -31,8 +31,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await linked?.close();
   await removeTempDir(dumps);
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 it("backs up the computer the bot is on, and hands its file to the person on another linked computer", async () => {

@@ -8,7 +8,7 @@ import type { LimitResetRepeat } from "./limit-reset.ts";
 import type { RoutineCronSchedule } from "./routine-schedule.ts";
 import type { RoutineChain, RoutineProbe } from "./routines.ts";
 
-export type RoutineRequestRunOn = "maus" | "cloud";
+export type RoutineRequestRunOn = "here" | "cloud";
 
 export interface RoutineRequestIntervalWindow {
   start: string;
@@ -62,7 +62,7 @@ export interface RoutineRequestDefinition {
   continuity?: boolean;
   /** Skip by default, or keep at most one scheduled run waiting. */
   overlap?: "skip" | "queue";
-  /** Also run once each time dusk bot starts. Repeating routines only. */
+  /** Also run once each time Tako starts. Repeating routines only. */
   runOnStartup?: boolean;
   /** A plain check before each run: the bot runs only when it found something new. */
   probe?: RoutineProbe;

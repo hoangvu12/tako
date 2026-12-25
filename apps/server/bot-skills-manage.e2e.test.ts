@@ -2,14 +2,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFile
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 const SKILL = (name: string) => `---\nname: ${name}\ndescription: Writes a blog post in the house style.\n---\n\n# ${name}\n\nWrite it plainly.\n`;
 
 it("a SKILL.md put in a bot's skills folder shows in its Skills list, another bot of the owner's installs and switches skills on for it, and a bot manages its own", async () => {
-  const gates = mkdtempSync(join(tmpdir(), "dusk-bot-skills-gates-"));
+  const gates = mkdtempSync(join(tmpdir(), "tako-skills-gates-"));
   const gate = join(gates, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_DUMP_DIR: gates });
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
@@ -35,9 +35,9 @@ it("a SKILL.md put in a bot's skills folder shows in its Skills list, another bo
     expect(await skills()).toEqual([{ name: "blog-writer", enabled: false }]);
 
     if (existsSync(gate)) unlinkSync(gate);
-    await runControlDusk(["send", "--bot", chief.id, "--task", chief.threadId, "--text", "Give Content Writer the blog-writer and seo-check skills.", "--url", fixture.info.url]);
+    await runControlTako(["send", "--bot", chief.id, "--task", chief.threadId, "--text", "Give Content Writer the blog-writer and seo-check skills.", "--url", fixture.info.url]);
     await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 15_000 }).toBe(true);
-    const token = agentsEnv(JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN as string;
+    const token = agentsEnv(JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN as string;
 
     await api("POST", "/api/internal/bot-skills", { action: "enable", bots: [writer.id], skills: ["blog-writer"] }, 200, token);
     await api("POST", "/api/internal/bot-skills", { action: "add", bots: ["Content Writer"], skillMd: SKILL("seo-check") }, 200, token);

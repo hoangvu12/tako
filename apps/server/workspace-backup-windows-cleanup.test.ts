@@ -22,7 +22,7 @@ vi.mock("node:fs", async (importOriginal) => {
 const PASSWORD = "correct horse battery staple";
 const scratch: string[] = [];
 function directory(): string {
-  const path = mkdtempSync(join(tmpdir(), "dusk-backup-windows-"));
+  const path = mkdtempSync(join(tmpdir(), "tako-backup-windows-"));
   scratch.push(path);
   return path;
 }

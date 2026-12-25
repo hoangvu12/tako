@@ -7,7 +7,7 @@ export const TALK_TEXT = Object.freeze({
   busy: "Voice is in use in Tako",
   serverDown: "Open Tako to talk",
   starting: "The app is still starting. Try again in a moment.",
-  noDusk: "Set up your helper first, then try again.",
+  noTako: "Set up your helper first, then try again.",
   moved: "Your bots moved to your server: talk to them there",
   permission: "Talking needs Microphone + Speech Recognition access in System Settings → Privacy & Security.",
   micOff: "Turn on the microphone for Tako in System Settings → Privacy & Security.",
@@ -30,7 +30,7 @@ const SPEECH_PROBLEMS = new Map([
 const SERVER_NOTICES = new Map([
   ["server-down", TALK_TEXT.serverDown],
   ["starting", TALK_TEXT.starting],
-  ["no-dusk", TALK_TEXT.noDusk],
+  ["no-tako", TALK_TEXT.noTako],
   ["moved", TALK_TEXT.moved],
 ]);
 

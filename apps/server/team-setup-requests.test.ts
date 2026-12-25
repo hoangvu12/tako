@@ -199,7 +199,7 @@ describe("reviewed Chief team setup", () => {
   it("accepts a working folder on create only, with the profile path's exact validation copy", () => {
     const h = harness();
     const mira = specialist("Mira", "Work");
-    const folder = mkdtempSync(join(tmpdir(), "dusk-team-cwd-"));
+    const folder = mkdtempSync(join(tmpdir(), "tako-team-cwd-"));
     const withFolder = h.propose([{ ...mira, fields: { ...mira.fields, cwd: folder } }]);
     expect(withFolder.detail).toContain(`Working folder: "${folder}"`);
     expect(() => h.propose([{ ...mira, fields: { ...mira.fields, cwd: "relative/path" } }]))
@@ -627,31 +627,31 @@ describe("team setup below Full access", () => {
   });
 });
 
-describe("Dusk's Chief-level team setup", () => {
+describe("Tako's Chief-level team setup", () => {
   const plan = (operations: unknown[]) => ({ reason: "Requested specialist setup", operations, newTeams: [] });
 
-  it("lets the person's Dusk add a specialist like a Chief, without making it the Chief", () => {
+  it("lets the person's Tako add a specialist like a Chief, without making it the Chief", () => {
     const h = harness();
-    const maus = h.bot("Maus", { defaultBot: {} });
-    const request = h.service.propose({ botId: maus.id, threadId: maus.threadId, plan: plan([specialist("Scout", "Work")]) });
+    const milo = h.bot("Milo", { defaultBot: {} });
+    const request = h.service.propose({ botId: milo.id, threadId: milo.threadId, plan: plan([specialist("Scout", "Work")]) });
     expect(request.detail).toContain("Scout");
-    expect(maus.chiefOfStaff).toBeUndefined();
+    expect(milo.chiefOfStaff).toBeUndefined();
     expect(h.chief.chiefOfStaff).toBe(true);
   });
 
-  it("never lets Dusk change who the Chief is", () => {
+  it("never lets Tako change who the Chief is", () => {
     const h = harness();
-    const maus = h.bot("Maus", { defaultBot: {} });
-    for (const target of [maus.id, h.peer.id, h.chief.id]) {
-      expect(() => h.service.propose({ botId: maus.id, threadId: maus.threadId,
+    const milo = h.bot("Milo", { defaultBot: {} });
+    for (const target of [milo.id, h.peer.id, h.chief.id]) {
+      expect(() => h.service.propose({ botId: milo.id, threadId: milo.threadId,
         plan: plan([{ action: "update", botId: target, fields: { chiefOfStaff: target !== h.chief.id } }]) })).toThrow(/Only the Chief of Staff changes who the Chief is/);
     }
   });
 
-  it("never lets a Chief delete Dusk", () => {
+  it("never lets a Chief delete Tako", () => {
     const h = harness();
-    const maus = h.bot("Maus", { defaultBot: {} });
-    expect(() => h.service.proposeDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: maus.id, reason: "remove" }))
-      .toThrow(/Maus is the person's helper: only they can delete it/);
+    const milo = h.bot("Milo", { defaultBot: {} });
+    expect(() => h.service.proposeDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: milo.id, reason: "remove" }))
+      .toThrow(/Milo is the person's helper: only they can delete it/);
   });
 });

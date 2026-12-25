@@ -1,9 +1,9 @@
 // `pnpm test:main`: what CI's required jobs check on main (lint, typecheck, locales, every vitest project, the node --test
 // suites; not the production builds, packaging or e2e smokes), locally and in one command, for while GitHub Actions is off.
-// Each step's output goes to .dusk-scratch/test-main/<step>.log; the end prints one line a step and the tail of each
+// Each step's output goes to .tako-scratch/test-main/<step>.log; the end prints one line a step and the tail of each
 // failure. Every step runs even after one fails, so one run names everything that is red.
 //   --only=lint,vitest   run these steps     --skip=vitest   leave these out     --list   print the steps
-// DUSK_VITEST_WORKERS sets the root suite's parallel files (default: half the cores, at most 6).
+// TAKO_VITEST_WORKERS sets the root suite's parallel files (default: half the cores, at most 6).
 import { spawn } from "node:child_process";
 import { createWriteStream, mkdirSync, readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
@@ -11,16 +11,16 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const LOGS = join(ROOT, ".dusk-scratch", "test-main");
-const workers = process.env.DUSK_VITEST_WORKERS || String(Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2))));
+const LOGS = join(ROOT, ".tako-scratch", "test-main");
+const workers = process.env.TAKO_VITEST_WORKERS || String(Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2))));
 
 const STEPS = [
   { name: "i18n", cmd: "pnpm", args: ["i18n:check"] },
   { name: "lint", cmd: "pnpm", args: ["lint"] },
   { name: "typecheck", cmd: "pnpm", args: ["typecheck:tsc"] },
   { name: "check-electron", cmd: "pnpm", args: ["check:electron"] },
-  { name: "typecheck-mobile", cmd: "pnpm", args: ["--filter", "@duskbot/mobile", "typecheck"] },
-  { name: "vitest", cmd: "pnpm", args: ["exec", "vp", "test", "run"], env: { DUSK_VITEST_WORKERS: workers } },
+  { name: "typecheck-mobile", cmd: "pnpm", args: ["--filter", "@tako/mobile", "typecheck"] },
+  { name: "vitest", cmd: "pnpm", args: ["exec", "vp", "test", "run"], env: { TAKO_VITEST_WORKERS: workers } },
   { name: "node-test-electron", cmd: "pnpm", args: ["test:electron"] },
 ];
 

@@ -119,11 +119,11 @@ export function probeCodexModels(launcher: string, env: NodeJS.ProcessEnv, timeo
     });
     child.on("error", (error) => finish({ kind: "broken", why: `app-server did not start: ${error.message}` }));
     child.on("close", (code, signal) => finish({ kind: "broken", why: `app-server exited ${code}${signal ? ` (${signal})` : ""} before answering` }));
-    send("initialize", { clientInfo: { name: "duskbot", version: "1" } });
+    send("initialize", { clientInfo: { name: "tako", version: "1" } });
   });
 }
 
-/** codex-cli's version from the app-server's `initialize` answer (`userAgent` "duskbot/0.177.3 (…)"), null when absent. */
+/** codex-cli's version from the app-server's `initialize` answer (`userAgent` "tako/0.177.3 (…)"), null when absent. */
 export function versionFromUserAgent(initialized: unknown): string | null {
   const agent = (initialized as { userAgent?: unknown } | null | undefined)?.userAgent;
   return typeof agent === "string" ? /^[^/\s]+\/(\d+\.\d+\.\d+)\b/.exec(agent)?.[1] ?? null : null;

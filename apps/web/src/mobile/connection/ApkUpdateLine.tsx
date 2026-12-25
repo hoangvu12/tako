@@ -13,7 +13,7 @@ import { savedHere } from "@/lib/saved";
 /** the update cards sit at the top of the home list, toned like its connection card: they push the list down, never cover it */
 export const UPDATE_CARD = "mx-3 mb-3 flex min-h-12 items-center gap-2 rounded-[20px] bg-ink/[0.05] py-1.5 pe-1.5 ps-4";
 
-const closedKey = (version: string) => `dusk-apk-line:${version}` as const;
+const closedKey = (version: string) => `tako-apk-line:${version}` as const;
 
 export function useNewerApk(enabled: boolean): { version: string; url: string } | null {
   const platform = usePlatform();

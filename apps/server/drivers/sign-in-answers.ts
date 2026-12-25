@@ -1,7 +1,7 @@
 // What a bot is told after request_sign_in, when no new card went to the person.
 import type { Json } from "./agents-client.ts";
 
-/** What a bot does after request_sign_in with human_check: dusk bot's own recovery already ran on the server. */
+/** What a bot does after request_sign_in with human_check: Tako's own recovery already ran on the server. */
 export function humanCheckAnswer(r: Json, site: string, where: string): string {
   const tried = `Tako waited about 45 s and reloaded once${r.homeTried === true ? ", then tried the person's own internet connection" : ""}`;
   const hint = typeof r.hint === "string" ? ` ${r.hint}` : "";

@@ -3,14 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { botReactor } from "../../packages/shared/reactions.ts";
 import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { openSse } from "./testing/sse.ts";
 
 async function chat(env: Record<string, string>) {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-reply-delivery-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-reply-delivery-"));
   const fixture = await launchVerificationServer({
     FAKE_CLAUDE_REPLY_STATE: join(scratch, "reply-state"),
     FAKE_CLAUDE_TOOL_CALLS: "[]",

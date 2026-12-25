@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";
@@ -69,7 +69,7 @@ async function scenario(test: (f: any) => Promise<void>, options: { fake?: Recor
       try { parsed = JSON.parse(raw); } catch {}
       return { status: response.status, body: parsed };
     };
-    const cli = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
+    const cli = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
     const bot = async (name: string, section: string) => (await cli("new-bot", "--name", name, "--section", section)).bot;
     const clive = await bot("Clive", "Leadership");
     const planPath = join(dataDir, "room-plan.json");
@@ -123,7 +123,7 @@ async function scenario(test: (f: any) => Promise<void>, options: { fake?: Recor
 
 const nothingLive = (f: any) => f.db().assignments.filter((row: any) => !["completed", "failed", "cancelled"].includes(row.status));
 
-const goalDone = (detail: string) => `<dusk-goal>${JSON.stringify({ status: "completed", detail })}</dusk-goal>`;
+const goalDone = (detail: string) => `<tako-goal>${JSON.stringify({ status: "completed", detail })}</tako-goal>`;
 const sendGoal = (f: any, bot: { id: string; threadId: string }, text: string) =>
   f.api("POST", `/api/bots/${bot.id}/messages`, { text, mode: "goal", threadId: bot.threadId });
 

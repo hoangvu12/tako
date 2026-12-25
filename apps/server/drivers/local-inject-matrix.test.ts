@@ -127,14 +127,14 @@ describe("host credentials", () => {
   });
 
   it("reads the Unsloth studio key file from HOME", () => {
-    const home = scratchHome("dusk-unsloth-key-");
+    const home = scratchHome("tako-unsloth-key-");
     mkdirSync(join(home, ".unsloth", "studio", "auth"), { recursive: true });
     writeFileSync(join(home, ".unsloth", "studio", "auth", "agent_api_key.json"), JSON.stringify({ api_key: "from-file" }));
     expect(hostApiKey(localHost("unsloth")!, { HOME: home })).toBe("from-file");
   });
 
   it("reads a minted Unsloth Studio token from the servers map", () => {
-    const home = scratchHome("dusk-unsloth-minted-");
+    const home = scratchHome("tako-unsloth-minted-");
     mkdirSync(join(home, ".unsloth", "studio", "auth"), { recursive: true });
     writeFileSync(
       join(home, ".unsloth", "studio", "auth", "agent_api_key.json"),
@@ -149,7 +149,7 @@ describe("host credentials", () => {
   });
 
   it("prefers a localhost minted token over a stale top-level api_key", () => {
-    const home = scratchHome("dusk-unsloth-mixed-");
+    const home = scratchHome("tako-unsloth-mixed-");
     mkdirSync(join(home, ".unsloth", "studio", "auth"), { recursive: true });
     writeFileSync(
       join(home, ".unsloth", "studio", "auth", "agent_api_key.json"),
@@ -195,7 +195,7 @@ describe("Grok / Kimi / Droid / OpenCode writers × live ids", () => {
   it.each(["gemma-4-31b-it-bf16", "mlx-community/GLM-5.2-mxfp4", "Qwen3.6-35B-A3B-bf16:qwen3-5-6-n-r-reasoning"] as const)(
     "Grok writes a reusable slug for %s",
     (model) => {
-      const home = scratchHome("dusk-grok-mx-");
+      const home = scratchHome("tako-grok-mx-");
       mkdirSync(join(home, ".grok"), { recursive: true });
       const slug = ensureGrokInjectSlug(encodeInjectId("omlx", model), { HOME: home });
       expect(slug).not.toContain("::");
@@ -206,7 +206,7 @@ describe("Grok / Kimi / Droid / OpenCode writers × live ids", () => {
   );
 
   it("Kimi keeps the API id in model= and sanitizes slashes only in the alias", () => {
-    const home = scratchHome("dusk-kimi-mx-");
+    const home = scratchHome("tako-kimi-mx-");
     mkdirSync(join(home, ".kimi-code"), { recursive: true });
     const alias = ensureKimiInjectAlias("omlx::qwen/qwen3-coder-next", { HOME: home });
     expect(alias).toBe("omlx/qwen-qwen3-coder-next");
@@ -216,7 +216,7 @@ describe("Grok / Kimi / Droid / OpenCode writers × live ids", () => {
   });
 
   it.each(UNIQUE_HOSTS)("Droid BYOK row for $id uses generic-chat-completion-api", (host) => {
-    const home = scratchHome("dusk-droid-mx-");
+    const home = scratchHome("tako-droid-mx-");
     mkdirSync(join(home, ".factory"), { recursive: true });
     writeFileSync(join(home, ".factory", "settings.json"), "{}");
     const id = ensureDroidInjectModel(encodeInjectId(host.id, "gemma-4-31b-it-bf16"), {
@@ -224,7 +224,7 @@ describe("Grok / Kimi / Droid / OpenCode writers × live ids", () => {
       UNSLOTH_STUDIO_AUTH_TOKEN: "unsloth-secret",
     });
     expect(id).toBe(droidInjectId(host.id, "gemma-4-31b-it-bf16"));
-    expect(id.startsWith("custom:duskbot-")).toBe(true);
+    expect(id.startsWith("custom:tako-")).toBe(true);
     const settings = JSON.parse(readFileSync(join(home, ".factory", "settings.json"), "utf8")) as {
       customModels: Array<{ provider: string; baseUrl: string; apiKey: string; model: string }>;
     };
@@ -237,7 +237,7 @@ describe("Grok / Kimi / Droid / OpenCode writers × live ids", () => {
   });
 
   it.each(["omlx", "ollama", "lmstudio"] as const)("OpenCode provider/%s model key keeps slashes", (hostId) => {
-    const home = scratchHome("dusk-oc-mx-");
+    const home = scratchHome("tako-oc-mx-");
     const native = ensureOpenCodeInjectModel(encodeInjectId(hostId, "qwen/qwen3-coder-next"), { HOME: home });
     expect(native).toBe(`${hostId}/qwen/qwen3-coder-next`);
     const config = JSON.parse(readFileSync(join(home, ".config", "opencode", "opencode.json"), "utf8")) as {
@@ -250,7 +250,7 @@ describe("Grok / Kimi / Droid / OpenCode writers × live ids", () => {
 
 describe("Qwen writer × hosts", () => {
   it.each(UNIQUE_HOSTS)("stores $id credentials in settings.env, not in the model row", (host) => {
-    const home = scratchHome("dusk-qwen-mx-");
+    const home = scratchHome("tako-qwen-mx-");
     mkdirSync(join(home, ".qwen"), { recursive: true });
     const native = ensureQwenInjectModel(encodeInjectId(host.id, "gemma-4-31b-it-bf16"), {
       HOME: home,
@@ -269,7 +269,7 @@ describe("Qwen writer × hosts", () => {
   });
 
   it("leaves official Qwen slugs untouched", () => {
-    expect(ensureQwenInjectModel("qwen3-coder-plus", { HOME: scratchHome("dusk-qwen-cloud-") })).toBe("qwen3-coder-plus");
+    expect(ensureQwenInjectModel("qwen3-coder-plus", { HOME: scratchHome("tako-qwen-cloud-") })).toBe("qwen3-coder-plus");
   });
 });
 
@@ -279,7 +279,7 @@ describe("Hermes writer: OpenRouter 401 class", () => {
   });
 
   it.each(UNIQUE_HOSTS)("writes providers.$id without flipping model.provider away from auto", (host) => {
-    const home = scratchHome("dusk-hermes-mx-");
+    const home = scratchHome("tako-hermes-mx-");
     mkdirSync(join(home, ".hermes"), { recursive: true });
     writeFileSync(
       join(home, ".hermes", "config.yaml"),
@@ -300,7 +300,7 @@ describe("Hermes writer: OpenRouter 401 class", () => {
   });
 
   it("does not rewrite the user's OpenRouter default when the pick is a cloud slug", () => {
-    const home = scratchHome("dusk-hermes-cloud-");
+    const home = scratchHome("tako-hermes-cloud-");
     mkdirSync(join(home, ".hermes"), { recursive: true });
     const original = "model:\n  provider: auto\n";
     writeFileSync(join(home, ".hermes", "config.yaml"), original);
@@ -309,7 +309,7 @@ describe("Hermes writer: OpenRouter 401 class", () => {
   });
 
   it("upserts the same host once when two models share oMLX", () => {
-    const home = scratchHome("dusk-hermes-two-");
+    const home = scratchHome("tako-hermes-two-");
     mkdirSync(join(home, ".hermes"), { recursive: true });
     ensureHermesInjectProvider("omlx::gemma-4-31b-it-bf16", { HOME: home });
     ensureHermesInjectProvider("omlx::GLM-5.2-fp8", { HOME: home });
@@ -322,7 +322,7 @@ describe("probe payload dialects", () => {
   const probe = (payload: unknown) =>
     mergeLocalInject(
       { default: "keep", options: [{ id: "keep", label: "Keep" }] },
-      { VITEST: "true", DUSK_PROBE_LOCAL_INJECT: "1" },
+      { VITEST: "true", TAKO_PROBE_LOCAL_INJECT: "1" },
       async (url) => {
         if (String(url).includes(":8080")) return new Response(JSON.stringify(payload), { status: 200 });
         return new Response("nope", { status: 500 });
@@ -347,7 +347,7 @@ describe("loaded host probes", () => {
   it("pins every host's actually-loaded models in one Custom list", async () => {
     const catalog = await mergeLocalInject(
       { default: "keep", options: [{ id: "keep", label: "Keep" }] },
-      { VITEST: "true", DUSK_PROBE_LOCAL_INJECT: "1" },
+      { VITEST: "true", TAKO_PROBE_LOCAL_INJECT: "1" },
       async (url) => {
         const href = String(url);
         if (href.includes("/v1/models/status")) {
@@ -407,7 +407,7 @@ describe("loaded host probes", () => {
   it("keeps LM Studio v0 loaded flags when /api/v1/models is absent", async () => {
     const catalog = await mergeLocalInject(
       { default: "keep", options: [{ id: "keep", label: "Keep" }] },
-      { VITEST: "true", DUSK_PROBE_LOCAL_INJECT: "1" },
+      { VITEST: "true", TAKO_PROBE_LOCAL_INJECT: "1" },
       async (url) => {
         const href = String(url);
         if (href.endsWith("/api/v1/models")) return new Response("missing", { status: 404 });
@@ -430,7 +430,7 @@ describe("loaded host probes", () => {
 
 describe("Qwen / Hermes ACP turns", () => {
   it("Qwen selects the full local route over ACP before prompting", async () => {
-    const home = scratchHome("dusk-qwen-turn-");
+    const home = scratchHome("tako-qwen-turn-");
     const dump = join(home, "env.json");
     const instance = await QwenAgentDriver.create({
       instanceId: "qwen",
@@ -459,7 +459,7 @@ describe("Qwen / Hermes ACP turns", () => {
   });
 
   it("Hermes ACP does not inherit OPENAI_API_KEY and set_model uses custom:omlx:…", async () => {
-    const home = scratchHome("dusk-hermes-turn-");
+    const home = scratchHome("tako-hermes-turn-");
     mkdirSync(join(home, ".hermes"), { recursive: true });
     writeFileSync(
       join(home, ".hermes", "config.yaml"),
@@ -506,7 +506,7 @@ describe("Qwen / Hermes ACP turns", () => {
 
 describe("a turn without a model", () => {
   it("Qwen never injects", async () => {
-    const home = scratchHome("dusk-qwen-nomodel-");
+    const home = scratchHome("tako-qwen-nomodel-");
     const dump = join(home, "env.json");
     const instance = await QwenAgentDriver.create({
       instanceId: "qwen",
@@ -528,7 +528,7 @@ describe("a turn without a model", () => {
   });
 
   it("Hermes never session/set_model, that is the OpenRouter 401", async () => {
-    const home = scratchHome("dusk-hermes-nomodel-");
+    const home = scratchHome("tako-hermes-nomodel-");
     mkdirSync(join(home, ".hermes"), { recursive: true });
     const dump = join(home, "env.json");
     const instance = await HermesAgentDriver.create({
@@ -555,7 +555,7 @@ describe("a turn without a model", () => {
 
 describe("Pi writer × hosts", () => {
   it.each(UNIQUE_HOSTS)("stores $id in ~/.pi/agent/models.json as openai-completions", (host) => {
-    const home = scratchHome("dusk-pi-mx-");
+    const home = scratchHome("tako-pi-mx-");
     const split = ensurePiInjectModel(encodeInjectId(host.id, "gemma-4-31b-it-bf16"), {
       HOME: home,
       UNSLOTH_STUDIO_AUTH_TOKEN: "unsloth-secret",
@@ -575,7 +575,7 @@ describe("Pi writer × hosts", () => {
   });
 
   it("leaves official pi slugs untouched", () => {
-    expect(ensurePiInjectModel("ollama-cloud/glm-5.2", { HOME: scratchHome("dusk-pi-cloud-") })).toEqual({
+    expect(ensurePiInjectModel("ollama-cloud/glm-5.2", { HOME: scratchHome("tako-pi-cloud-") })).toEqual({
       provider: "ollama-cloud",
       modelId: "glm-5.2",
     });

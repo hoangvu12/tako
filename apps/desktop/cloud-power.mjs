@@ -1,1 +1,1 @@
-export const BACKGROUND_HEADERS = Object.freeze({ "x-dusk-background": "1" });
+export const BACKGROUND_HEADERS = Object.freeze({ "x-tako-background": "1" });

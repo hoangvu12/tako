@@ -5,11 +5,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchVerificationServer, runControlDusk } from "./control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "./control-tako.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 
 const shots = resolve(process.argv[2] ?? "backup-row-shots");
-const CHROME = process.env.DUSK_CDP_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.TAKO_CDP_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const [WIDTH, HEIGHT, CLIP] = [1280, 800, 720];
 const VIEWS: Array<{ name: string; view: string; act?: string; ready?: string }> = [
   { name: "details-tab", view: "details", ready: "[data-panel-tabpanel='details'] [data-panel-row='model']" },
@@ -74,7 +74,7 @@ async function openChrome(profile: string) {
 const fixture = await launchVerificationServer();
 let ui: MountedPreview | undefined;
 try {
-  await runControlDusk(["new-bot", "--name", "Research", "--url", fixture.info.url]);
+  await runControlTako(["new-bot", "--name", "Research", "--url", fixture.info.url]);
   // a bot panel paints its switches in the bot's colour; blue, as most bots are, so the shot is not read as a warning
   const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url } });
   const { bots } = await api("GET", "/api/bots?messages=0") as { bots: Array<{ id: string; color?: string }> };
@@ -82,7 +82,7 @@ try {
   await api("PATCH", `/api/bots/${bots[0]!.id}`, { color: "blue" });
   ui = await mountPreview(fixture, { entry: "/scripts/testing/backup-row-preview.tsx", route: "/__backup-row.html", title: "Details tab", logLevel: "warn" });
   mkdirSync(shots, { recursive: true });
-  const profile = mkdtempSync(join(tmpdir(), "dusk-backup-row-chrome-"));
+  const profile = mkdtempSync(join(tmpdir(), "tako-backup-row-chrome-"));
   const chrome = await openChrome(profile);
   try {
     for (const view of VIEWS) for (const skin of ["daylight", "midnight"]) {

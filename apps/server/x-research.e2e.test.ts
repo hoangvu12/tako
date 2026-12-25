@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { request } from "../../scripts/mcp-server.ts";
 import { recordsBody } from "./records-block.ts";
 
@@ -13,7 +13,7 @@ const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "resea
 // for it (4f5ccabd4, agents-turn.ts engineHasNativeWeb), so its research tools are the rest
 const MOUNTED_RESEARCH_TOOLS = RESEARCH_TOOLS.filter((tool) => tool !== "web_search_many");
 const POSTS = { output: { data: { items: [
-  { id: "2107987482155561188", authorUsername: "maus", authorName: "Maus", createdUtc: 1791418354, text: "Dusk searched X", likeCount: 4, viewCount: 120 },
+  { id: "2107987482155561188", authorUsername: "milo", authorName: "Milo", createdUtc: 1791418354, text: "Tako searched X", likeCount: 4, viewCount: 120 },
 ], nextCursor: "" } } };
 const PEOPLE_ROW = { id: "apollo.people.search", name: "Find people", method: "GET", platform: "people", cost: { usd: 0.002, type: "per_call" }, input: { type: "object" } };
 
@@ -46,7 +46,7 @@ async function serveStub(seen: Seen[]): Promise<{ server: Server; url: string }>
       if (own && path === "/orgs/org-e2e/balance?limit=1") return send(200, { balance_micro: 4_250_000 });
       if (own && path === "/call/anyapi.x.search.posts") return send(200, POSTS, { "x-treg-cost-micro": "750" });
       if (own && path === "/catalog/endpoints/apollo.people.search") return send(200, { endpoint: PEOPLE_ROW });
-      if (own && path === "/call/apollo.people.search?q_organization_domains=dusk.bot") return send(200, { people: [{ name: "Maus" }] }, { "x-treg-cost-micro": "2000", "x-treg-call-id": "call-e2e" });
+      if (own && path === "/call/apollo.people.search?q_organization_domains=tako.example") return send(200, { people: [{ name: "Milo" }] }, { "x-treg-cost-micro": "2000", "x-treg-call-id": "call-e2e" });
       send(404, { error: "not_found" });
     });
   });
@@ -59,8 +59,8 @@ async function serveStub(seen: Seen[]): Promise<{ server: Server; url: string }>
 async function withFixture(test: (f: any) => Promise<void>, options: { ownKey: boolean }) {
   const seen: Seen[] = [];
   const stub = await serveStub(seen);
-  const session = await launchVerificationServer({ ...process.env, DUSK_TREG_URL: stub.url }, undefined, undefined, undefined, { scripted: true });
-  const cli = (...args: string[]) => runControlDusk(args, { env: { DUSK_URL: session.info.url } }) as Promise<any>;
+  const session = await launchVerificationServer({ ...process.env, TAKO_TREG_URL: stub.url }, undefined, undefined, undefined, { scripted: true });
+  const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: session.info.url } }) as Promise<any>;
   const api = (path: string, body?: unknown, method = "POST") =>
     request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, session.info.url) as Promise<any>;
   const planPath = join(session.info.dataDir, "room-plan.json");
@@ -100,8 +100,8 @@ async function withFixture(test: (f: any) => Promise<void>, options: { ownKey: b
   }
 }
 
-const SEARCH = { tool: "x_search", arguments: { query: "dusk" } };
-const PEOPLE = { tool: "research_call", arguments: { id: "apollo.people.search", params: { q_organization_domains: "dusk.bot" } } };
+const SEARCH = { tool: "x_search", arguments: { query: "tako" } };
+const PEOPLE = { tool: "research_call", arguments: { id: "apollo.people.search", params: { q_organization_domains: "tako.example" } } };
 
 it("gives an engine with its own web search no paid search batch, and spends nothing", async () => withFixture(async (f) => {
   const bot = await f.newBot("Batch search");
@@ -129,13 +129,13 @@ it("with the person's own treg key, every bot has the tools by default, calls go
   expect(bot.xResearch).toBeUndefined();
   const { tools, results, evidence } = await f.turn(bot, [SEARCH, PEOPLE]);
   expect(tools).toEqual(expect.arrayContaining(MOUNTED_RESEARCH_TOOLS));
-  expect(results[0].records.posts).toEqual([expect.objectContaining({ id: "2107987482155561188", author: "@maus", text: "Dusk searched X" })]);
-  expect(results[1]).toEqual({ own: { cost: "$0.0020", callId: "call-e2e" }, records: { result: { people: [{ name: "Maus" }] } } });
+  expect(results[0].records.posts).toEqual([expect.objectContaining({ id: "2107987482155561188", author: "@milo", text: "Tako searched X" })]);
+  expect(results[1]).toEqual({ own: { cost: "$0.0020", callId: "call-e2e" }, records: { result: { people: [{ name: "Milo" }] } } });
   const calls = f.seen.filter((seen: Seen) => !seen.path.startsWith("/auth/") && !seen.path.startsWith("/orgs/"));
   expect(calls.map((seen: Seen) => [seen.method, seen.path, seen.tregToken, seen.authorization])).toEqual([
     ["POST", "/call/anyapi.x.search.posts", OWN_KEY, undefined],
     ["GET", "/catalog/endpoints/apollo.people.search", OWN_KEY, undefined],
-    ["GET", "/call/apollo.people.search?q_organization_domains=dusk.bot", OWN_KEY, undefined],
+    ["GET", "/call/apollo.people.search?q_organization_domains=tako.example", OWN_KEY, undefined],
   ]);
   expect(calls[2].idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
   expect(f.engineLaunch()).not.toContain(OWN_KEY);

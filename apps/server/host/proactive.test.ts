@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 function setup(options: { driver?: string; accounts?: ConnectedAccount[]; busy?: () => boolean; botState?: (botId: string) => "ready" | "busy" | "missing" } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-proactive-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-proactive-"));
   dirs.push(dir);
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
   const chief = store.createBot({ name: "Chief" });

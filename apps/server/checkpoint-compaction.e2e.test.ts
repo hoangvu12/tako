@@ -2,12 +2,12 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 const POLL = { timeout: 30_000 };
 
 it("a summary compaction holds its chat: a second is refused, Stop ends it, a retry right after is stopped by the next Stop, and a message sent during one is answered after its checkpoint", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-checkpoint-compaction-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-checkpoint-compaction-"));
   const release = join(scratch, "release"), textLog = join(scratch, "text.jsonl");
   const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_TEXT_HOLD: release, FAKE_CLAUDE_TEXT_LOG: textLog }, undefined, undefined, undefined, undefined, ["cline"]);
   try {
@@ -16,7 +16,7 @@ it("a summary compaction holds its chat: a second is refused, Stop ends it, a re
       const response = await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: response.status, body: await response.json() as any };
     };
-    const cli = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
+    const cli = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
     const { bot } = await cli("new-bot", "--name", "Checkpoint probe");
     const thread = bot.activeTaskId as string;
     const cline = (await cli("models")).instances.find((one: any) => one.instanceId === "cline");

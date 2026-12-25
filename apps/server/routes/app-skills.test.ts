@@ -19,7 +19,7 @@ const overTheNetwork = globalThis.fetch;
 let server: Server, home: string;
 beforeEach(async () => {
   for (const skill of appSkills()) removeAppSkill(skill.id);
-  home = mkdtempSync(join(tmpdir(), "dusk-app-skills-home-"));
+  home = mkdtempSync(join(tmpdir(), "tako-app-skills-home-"));
   const imports = createSkillImport({ link: aloneLink, machine: () => ({ ...thisMachine(), home, env: {} }) });
   const routes = [createBotSkillsRoutes({ store, skills, imports, shared: () => false, stagedSkillListing: (staged) => staged })];
   server = createServer(async (req, res) => {

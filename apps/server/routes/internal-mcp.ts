@@ -70,7 +70,7 @@ export interface InternalMcpDeps {
   openedThreadTitle?: string;
   /** Shows the person a card for a change below Full access; the bot ends its turn and their answer resumes it. */
   requestApproval(proposal: { action: McpCardAction; name: string; subtitle: string; targetHash: string; fields?: McpUpdateFields }): { text: string };
-  /** Shows the person a Sign in card for a server reached by URL; the bot ends its turn and dusk bot resumes it when
+  /** Shows the person a Sign in card for a server reached by URL; the bot ends its turn and Tako resumes it when
    * they finish or set the card aside. */
   requestSignIn(name: string, server: StoredRemoteMcpServer): { posted: true } | { status: number; error: string };
 }

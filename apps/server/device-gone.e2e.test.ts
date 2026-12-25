@@ -33,7 +33,7 @@ const goAway = async (server: LinkedServer) => {
 };
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["home-a", "laptop-c", "desk-d"], { env: { DUSK_TEST_LINK_CLOCK: "1" } });
+  linked = await launchLinkedServers(["home-a", "laptop-c", "desk-d"], { env: { TAKO_TEST_LINK_CLOCK: "1" } });
   [home, laptop, desk] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   await api(home, "PUT", "home", { home: home.id });
   writer = (await api(home, "POST", "bots", { name: "Writer" })).bot;

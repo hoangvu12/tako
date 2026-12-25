@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 const FAKE_MCP = fileURLToPath(new URL("./testing/fake-mcp-server.ts", import.meta.url));
 
 it("a server a bot adds is its own and kept in its own folder, one the person keeps to a bot starts only for that bot, and a server that doesn't start rides along on no bot's turns", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-own-mcp-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-own-mcp-"));
   const gate = join(scratch, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
@@ -41,7 +41,7 @@ it("a server a bot adds is its own and kept in its own folder, one the person ke
     const iris = (await api("POST", "/api/bots", { name: "Iris" }, 201)).bot;
     const paul = (await api("POST", "/api/bots", { name: "Paul" }, 201)).bot;
     const first = await turnOf(iris);
-    const token: string = agentsEnv(first.mounts.agents).DUSK_COMMS_TOKEN;
+    const token: string = agentsEnv(first.mounts.agents).TAKO_COMMS_TOKEN;
 
     // Iris writes a server into this conversation's folder and adds it, as it did on the Cloud.
     const chatFolder = join(fixture.info.dataDir, "task-workspaces", iris.id, iris.threadId, "sketch");

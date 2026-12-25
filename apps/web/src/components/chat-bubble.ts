@@ -5,7 +5,7 @@ import { isLineOfItsOwn, isStatusActivity } from "@/lib/activity-runs";
 import { peerLine, peerRequest } from "@/lib/peer-message";
 import { localDay } from "@/lib/transcript-derivations";
 import type { TranscriptItem } from "@/lib/activity-runs";
-import { type MausColor } from "@/lib/mascot";
+import { type TakoColor } from "@/lib/mascot";
 import type { Message } from "@/state/store";
 import { isCancelledTranscriptRow } from "../../../../packages/shared/client-cancel";
 import { isPureLeakedSystemHarnessMessage } from "../../../../packages/shared/system-message-guard.ts";
@@ -24,7 +24,7 @@ export const SIMPLE_USER_BUBBLE = `min-w-9 rounded-[18px] px-3 py-[7px] text-[15
 export { GROK_BOT_FILLS };
 
 /** Your bubble's fill in Simple mode on the grok skins: grok's own value for the bot's colour. */
-export function grokUserBubbleFill(color: MausColor | undefined): string | undefined {
+export function grokUserBubbleFill(color: TakoColor | undefined): string | undefined {
   return color ? GROK_BOT_FILLS[color]?.bubble : undefined;
 }
 

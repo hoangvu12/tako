@@ -35,7 +35,7 @@ const moveToHome = async (id: string) => {
 const hooksOnLaptop = async (id: string) => ((await own(laptopC, "GET", "/api/webhooks")).webhooks as any[]).filter((hook) => hook.botId === id).length;
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   linked = await launchLinkedServers(["home", "laptop-c", "desktop-f"]);
   [home, laptopC, desktopF] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   await vi.waitFor(() => own(laptopC, "PUT", "/api/home", { home: home.id }), POLL);
@@ -44,7 +44,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await linked?.close();
-  delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
+  delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
 }, 60_000);
 
 describe.skipIf(process.platform === "win32")("a bot restored under its id before every device heard it was deleted", () => {

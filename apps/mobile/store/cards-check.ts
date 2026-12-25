@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-process.env.DUSK_STAGE_TEAM ??= "./cards-team.ts";
-process.env.DUSK_STAGE_PLATFORM ??= "android";
+process.env.TAKO_STAGE_TEAM ??= "./cards-team.ts";
+process.env.TAKO_STAGE_PLATFORM ??= "android";
 const { overflow, startStage } = await import("./stage.ts");
 const { CARD_BOTS } = await import("./cards-team.ts");
 
-const out = process.argv[2] ?? join(tmpdir(), "dusk-phone-cards");
+const out = process.argv[2] ?? join(tmpdir(), "tako-phone-cards");
 const SCREENS = [{ width: 390, height: 844 }, { width: 360, height: 780 }];
 const THUMB = 44;
 const NAV_ROOM = 110;

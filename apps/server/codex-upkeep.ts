@@ -32,7 +32,7 @@ const MAX_BACKOFF_MS = 60 * 60_000;
 const STAGED_FRESH_MS = 60 * 60_000;
 
 export interface CodexUpkeepDeps {
-  /** Codex is set up in dusk bot here (an enabled engine on the default `codex` command) and signed in. */
+  /** Codex is set up in Tako here (an enabled engine on the default `codex` command) and signed in. */
   inUse(): boolean;
   /** The version of the copy the engines run, null when none answers. */
   installedVersion(): Promise<string | null>;
@@ -44,7 +44,7 @@ export interface CodexUpkeepDeps {
   onBattery(): boolean;
   /** Runs one check while no other server sharing this data folder runs one; null when another does. */
   exclusive<T>(work: () => Promise<T>): Promise<T | null>;
-  /** On a dusk cloud the data disk is the person's quota: only the build in use is kept. */
+  /** On a Tako cloud the data disk is the person's quota: only the build in use is kept. */
   keepPrevious: boolean;
   freeBytes(): number | null;
   state(): CodexVersionsState;
@@ -302,7 +302,7 @@ export function startCodexUpkeep(deps: CodexUpkeepDeps, timing: CodexUpkeepTimin
 }
 
 export function codexAutoUpdateEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.DUSK_CODEX_AUTO_UPDATE !== "0";
+  return env.TAKO_CODEX_AUTO_UPDATE !== "0";
 }
 
 /** The registry is read once per check (about every 5 minutes), never from a cached answer. */

@@ -9,8 +9,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { ToolScope } from "../packages/shared/tool-scope.ts";
 
 const cli = resolve(process.argv[2] ?? "grok");
-const home = mkdtempSync(join(tmpdir(), "dusk-grok-selection-"));
-process.env.HOME = home; process.env.USERPROFILE = home; process.env.DUSK_DATA_DIR = join(home, "data");
+const home = mkdtempSync(join(tmpdir(), "tako-grok-selection-"));
+process.env.HOME = home; process.env.USERPROFILE = home; process.env.TAKO_DATA_DIR = join(home, "data");
 const { GrokAgentDriver } = await import("../apps/server/drivers/acp/grok.ts");
 const { localHost } = await import("../apps/server/drivers/local-inject.ts");
 const { ensureDirs } = await import("../apps/server/config.ts"); ensureDirs();

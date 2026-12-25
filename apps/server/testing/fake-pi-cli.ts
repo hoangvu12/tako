@@ -12,7 +12,7 @@
 //   FAKE_PI_DUMP  path to append {argv, env} JSON to
 //   FAKE_PI_PLAIN_TEXT  "1": text stays plain text; unset, once a prompt says only send_message reaches the person, each
 //     run of text is sent through send_message when the next frame comes
-//   FAKE_PI_SCOPE_READY  confirm the tool selection the way the dusk bot extension does
+//   FAKE_PI_SCOPE_READY  confirm the tool selection the way the Tako extension does
 //   FAKE_PI_STEER_REFUSE  answer a steer with an explicit success:false
 //   FAKE_PI_STEER_OUT_OF_ORDER  hold the first steer until a second arrives, then refuse the first and accept the second
 //   FAKE_PI_SET_MODEL_REPORTS  provider/model set_model answers with, whatever was asked
@@ -40,11 +40,11 @@ if (argv.includes("--version") || argv.includes("-v")) {
 
 if (process.env.FAKE_PI_DUMP) {
   try {
-    // Read DUSK_MCP_CONFIG now: the driver deletes the temp file when the turn settles.
+    // Read TAKO_MCP_CONFIG now: the driver deletes the temp file when the turn settles.
     let mcpConfig: unknown = null;
-    if (process.env.DUSK_MCP_CONFIG) {
+    if (process.env.TAKO_MCP_CONFIG) {
       try {
-        mcpConfig = JSON.parse(readFileSync(process.env.DUSK_MCP_CONFIG, "utf8"));
+        mcpConfig = JSON.parse(readFileSync(process.env.TAKO_MCP_CONFIG, "utf8"));
       } catch {}
     }
     appendFileSync(
@@ -61,8 +61,8 @@ if (process.env.FAKE_PI_DUMP) {
   } catch {}
 }
 
-if (process.env.FAKE_PI_SCOPE_READY && process.env.DUSK_MCP_CONFIG) {
-  const config = JSON.parse(readFileSync(process.env.DUSK_MCP_CONFIG, "utf8"));
+if (process.env.FAKE_PI_SCOPE_READY && process.env.TAKO_MCP_CONFIG) {
+  const config = JSON.parse(readFileSync(process.env.TAKO_MCP_CONFIG, "utf8"));
   if (config.scopeReadyPath) writeFileSync(config.scopeReadyPath, JSON.stringify({ ok: true, toolScope: config.toolScope }));
 }
 

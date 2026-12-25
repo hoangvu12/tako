@@ -20,7 +20,7 @@ const HOUR = 60 * MINUTE;
 type EventBody = RuntimeEvent extends infer E ? E extends RuntimeEvent ? Omit<E, "eventId" | "provider" | "threadId" | "createdAt"> : never : never;
 
 function harness(extra: Partial<RoutineManagerOptions> = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-routine-causes-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-routine-causes-"));
   dirs.push(dir);
   let now = START, tasks = 0;
   let dispatchError: string | null = null;
@@ -54,7 +54,7 @@ function harness(extra: Partial<RoutineManagerOptions> = {}) {
     setNow: (at: number) => { now = at; },
     run: (id: string) => manager.listRuns().find((run) => run.id === id)!,
     routine: (patch: Partial<Parameters<RoutineManager["create"]>[0]> = {}) =>
-      manager.create({ name: "Inbox sweep", prompt: "Sweep the inbox", botId: "maus-1", schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, ...patch }),
+      manager.create({ name: "Inbox sweep", prompt: "Sweep the inbox", botId: "milo-1", schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, ...patch }),
     start: async (routineId: string) => {
       const run = manager.runNow(routineId)!;
       await manager.tick();
@@ -203,7 +203,7 @@ describe("a routine's script that met a network blip", () => {
   it("runs once more and posts what it printed then", async () => {
     const results: ScriptResult[] = [{ ok: false, error: "The script stopped with exit code 6: curl: (6) Could not resolve host: shop.example" }, { ok: true, output: "BTC 97,000" }];
     const pauses: number[] = [];
-    const dir = mkdtempSync(join(tmpdir(), "dusk-routine-causes-")); dirs.push(dir);
+    const dir = mkdtempSync(join(tmpdir(), "tako-routine-causes-")); dirs.push(dir);
     const probes = createRoutineProbes({ dataDir: dir, now: () => START, script: async () => results.shift()!, pause: async (ms) => { pauses.push(ms); } });
     expect((await probes.check(routine, { manual: false })).run?.post).toBe("BTC 97,000");
     expect(pauses).toEqual([15_000]);
@@ -211,7 +211,7 @@ describe("a routine's script that met a network blip", () => {
 
   it("never runs again a script that failed on its own", async () => {
     let runs = 0;
-    const dir = mkdtempSync(join(tmpdir(), "dusk-routine-causes-")); dirs.push(dir);
+    const dir = mkdtempSync(join(tmpdir(), "tako-routine-causes-")); dirs.push(dir);
     const probes = createRoutineProbes({ dataDir: dir, now: () => START, script: async () => { runs += 1; return { ok: false, error: "The script stopped with exit code 1: KeyError: 'price'" }; }, pause: async () => {} });
     expect((await probes.check(routine, { manual: false })).run?.post).toEqual({ error: "The script stopped with exit code 1: KeyError: 'price'" });
     expect(runs).toBe(1);

@@ -1,7 +1,7 @@
 // A person watching a bot's agent-browser page in a narrow panel, against the pinned agent-browser and its Chrome:
 // the page fills the panel at a desktop's width, a resize waits for the bot's running call, the bot's click lands on
 // the page as it is laid out, its screenshot of the tall page comes as JPEG, and the standard page returns once nobody
-// watches. Runs when agent-browser resolves (tools directory, DUSK_AGENT_BROWSER_PATH or PATH) or DUSK_UI_E2E=1 asks for
+// watches. Runs when agent-browser resolves (tools directory, TAKO_AGENT_BROWSER_PATH or PATH) or TAKO_UI_E2E=1 asks for
 // the download; otherwise skipped.
 import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
@@ -19,12 +19,12 @@ import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../
 import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate.ts";
 import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
-import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-dusk-ui.ts";
+import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-tako-ui.ts";
 
-const forced = process.env.DUSK_UI_E2E === "1";
+const forced = process.env.TAKO_UI_E2E === "1";
 const enabled = forced || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
 if (!enabled) {
-  console.log(`skipping browser fill e2e: no agent-browser binary resolves (looked in ${UI_TOOLS_DIR}, DUSK_AGENT_BROWSER_PATH and PATH); set DUSK_UI_E2E=1 to install the pinned release`);
+  console.log(`skipping browser fill e2e: no agent-browser binary resolves (looked in ${UI_TOOLS_DIR}, TAKO_AGENT_BROWSER_PATH and PATH); set TAKO_UI_E2E=1 to install the pinned release`);
 }
 const LINKED = (name: string) => `<!doctype html><title>${name}</title><body style="margin:0"><h1>${name}</h1><a id="next" href="/b" style="position:absolute;left:0;top:100px;width:300px;height:100px;background:#ddd">Next</a>`;
 const run = enabled ? it : it.skip;
@@ -89,7 +89,7 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
   let live: BrowserLive;
   let gate: EgressGate | undefined;
   const applied: Array<{ size: PageSize; at: number }> = [];
-  const session = `dusk-fill-${randomBytes(3).toString("hex")}`;
+  const session = `tako-fill-${randomBytes(3).toString("hex")}`;
 
   beforeAll(async () => {
     if (!enabled) return;
@@ -100,9 +100,9 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    home = mkdtempSync(join(tmpdir(), "dusk-fill-e2e-"));
+    home = mkdtempSync(join(tmpdir(), "tako-fill-e2e-"));
     // Unix socket paths must stay short (macOS temp paths are long).
-    sockets = mkdtempSync(join(posix ? "/tmp" : tmpdir(), "dusk-fill-"));
+    sockets = mkdtempSync(join(posix ? "/tmp" : tmpdir(), "tako-fill-"));
     mkdirSync(join(home, "tmp"), { recursive: true });
     gate = await openGate({ decide: (destination, addresses) => refusalFor(destination, addresses, {
       host: "desktop", ownPort: () => false, botPort: async () => false, localNetwork: true, allowed: () => false,

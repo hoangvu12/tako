@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 
 describe("creating a chat without selecting it", () => {
   let fixture: VerificationServer;

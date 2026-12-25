@@ -2,11 +2,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { request } from "../../scripts/mcp-server.ts";
 
 async function fixture(test: (f: Awaited<ReturnType<typeof setup>> & { contextState: string }) => Promise<void>, fakeEnv: NodeJS.ProcessEnv = {}) {
-  const contextState = mkdtempSync(join(tmpdir(), "dusk-context-"));
+  const contextState = mkdtempSync(join(tmpdir(), "tako-context-"));
   const f = await setup({ FAKE_CLAUDE_CONTEXT_STATE: contextState, ...fakeEnv });
   try { await test({ ...f, contextState }); } finally {
     await f.session.close();
@@ -19,7 +19,7 @@ async function setup(fakeEnv: NodeJS.ProcessEnv) {
   try {
     const api = async (path: string, body?: unknown, method = "POST") =>
       await request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, session.info.url) as any;
-    const cli = async (...args: string[]) => await runControlDusk(args, { env: { DUSK_URL: session.info.url } }) as any;
+    const cli = async (...args: string[]) => await runControlTako(args, { env: { TAKO_URL: session.info.url } }) as any;
     const bot = (await cli("new-bot", "--name", "Context probe")).bot;
     const thread = bot.activeTaskId as string;
     const messages = async () => (await api(`/api/threads/${thread}/messages?limit=200`)).messages as any[];

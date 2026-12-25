@@ -2,8 +2,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { CANVAS, CLOSE, openDesignsApp, type DesignsApp, type Look } from "./designs-app.ts";
 import { designId, keptDesigns, type KeptDesigns } from "./kept-designs.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1";
-if (!enabled) console.log("skipping the Designs tab: set DUSK_UI_E2E=1 to run it in an isolated browser");
+const enabled = process.env.TAKO_UI_E2E === "1";
+if (!enabled) console.log("skipping the Designs tab: set TAKO_UI_E2E=1 to run it in an isolated browser");
 
 const PILL = "[data-chathead-pill]";
 const TAB = "[data-panel-tab=designs]";

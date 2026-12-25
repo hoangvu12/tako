@@ -86,7 +86,7 @@ async function notifier(answer: () => number) {
 
 function watch(telegram: FakeTelegram, notifyUrl: string, dir: string): ChildProcess {
   const child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", WATCH], {
-    env: { PATH: process.env.PATH, TELEGRAM_BOT_TOKEN: TOKEN, DUSK_TELEGRAM_API_URL: telegram.origin, DUSK_JOB_DIR: dir, DUSK_JOB_NOTIFY_URL: notifyUrl, DUSK_JOB_TOKEN: "job-token" },
+    env: { PATH: process.env.PATH, TELEGRAM_BOT_TOKEN: TOKEN, TAKO_TELEGRAM_API_URL: telegram.origin, TAKO_JOB_DIR: dir, TAKO_JOB_NOTIFY_URL: notifyUrl, TAKO_JOB_TOKEN: "job-token" },
     stdio: "ignore",
   });
   open.push(() => { child.kill("SIGKILL"); });
@@ -129,7 +129,7 @@ describe.skipIf(process.platform === "win32")("telegram_watch process", () => {
     for (const note of notify.notes) expect(note.length).toBeLessThanOrEqual(3_800);
   });
 
-  it("reads again what dusk bot did not take, and saves no offset past it", async () => {
+  it("reads again what Tako did not take, and saves no offset past it", async () => {
     const fake = await telegram();
     let refuse = true;
     const notify = await notifier(() => (refuse ? 503 : 200));

@@ -15,8 +15,8 @@ import { LATE_FONT, LATE_PHOTO, PLACE_OF_LATE_PHOTO } from "./testing/late-files
 import type { RendererPage } from "./testing/renderer-page";
 import { SVG_LOGO, SVG_LOGO_MARKUP, svgLogoDesign } from "./testing/svg-logo";
 
-const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
-if (!enabled) console.info("skipping the design renderer e2e: no Chrome at DUSK_CDP_CHROME");
+const enabled = process.env.TAKO_UI_E2E === "1" || existsSync(CHROME_PATH);
+if (!enabled) console.info("skipping the design renderer e2e: no Chrome at TAKO_CDP_CHROME");
 const names = Object.keys(SAMPLES);
 const CURVES = new Set(["icons", "paths", "placedMedia", "dressedMedia"]);
 const NO_SERVER = "http://127.0.0.1:1";
@@ -52,7 +52,7 @@ describe.skipIf(!enabled).each([
   { drawing: "with WebGL", ratio: 1.5, isAccelerated: true, flags: ["--enable-unsafe-swiftshader"] },
   { drawing: "without WebGL", ratio: 1, isAccelerated: false, flags: [] },
 ])("designs drawn in a browser $drawing at $ratio pixels per CSS pixel", ({ ratio, isAccelerated, flags }) => {
-  const profile = mkdtempSync(join(tmpdir(), "dusk-design-renderer-chrome-"));
+  const profile = mkdtempSync(join(tmpdir(), "tako-design-renderer-chrome-"));
   const folder = join(profile, "sample-files");
   let preview: MountedPreview;
   let chrome: HeadlessPage;

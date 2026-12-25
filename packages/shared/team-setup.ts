@@ -1,5 +1,5 @@
 import type { StoredBodyId } from "./bot-body.ts";
-import type { MausColor, ModelSelection, Surface } from "./wire.ts";
+import type { TakoColor, ModelSelection, Surface } from "./wire.ts";
 
 export interface TeamSetupFields {
   name?: string;
@@ -9,7 +9,7 @@ export interface TeamSetupFields {
   /** Create only: the folder the new bot's tools work in. "" = private workspace. */
   cwd?: string;
   /** Create only: the new bot's colour, pixel body, tako look and tako body. */
-  color?: MausColor;
+  color?: TakoColor;
   mascotBody?: StoredBodyId | null;
   look?: string | null;
   takoBody?: string | null;

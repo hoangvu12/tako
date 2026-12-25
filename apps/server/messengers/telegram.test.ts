@@ -21,7 +21,7 @@ afterEach(async () => { while (cleanups.length) await cleanups.pop()!(); });
 async function connected(hostDeps?: Parameters<typeof chatAppRig>[0]["hostDeps"]) {
   const fake = await startFakeTelegram({ token: TOKEN });
   cleanups.push(() => fake.close());
-  const rig = chatAppRig({ env: { DUSK_TELEGRAM_API_URL: fake.origin, DUSK_TELEGRAM_POLL_SECONDS: "0.05" }, hostDeps });
+  const rig = chatAppRig({ env: { TAKO_TELEGRAM_API_URL: fake.origin, TAKO_TELEGRAM_POLL_SECONDS: "0.05" }, hostDeps });
   cleanups.push(() => rig.close());
   const status = await rig.host.connect(rig.bot.id, "telegram", TOKEN);
   const texts = () => fake.sent().map((call) => String(call.params.text));
@@ -264,7 +264,7 @@ describe("the owner's direct chat on Telegram", () => {
 
   it("hides a saved password in what a tool sends, also where a long text is cut, and in buttons and file names", async () => {
     const f = await asked();
-    const folder = mkdtempSync(join(tmpdir(), "dusk-logins-")), logins = new LoginStore({ dataDir: folder }), held = new HeldSecrets(logins);
+    const folder = mkdtempSync(join(tmpdir(), "tako-logins-")), logins = new LoginStore({ dataDir: folder }), held = new HeldSecrets(logins);
     cleanups.push(() => rmSync(folder, { recursive: true, force: true }), addHeldSecretScrubber((text) => held.scrub(text)));
     const password = "blue heron at dawn";
     logins.create({ site: "shop.example", hosts: ["shop.example"], exactHost: false, username: "sid", password, source: "settings", bots: "all" });
@@ -613,7 +613,7 @@ describe("reading Telegram for a bot that lives elsewhere", () => {
     const release = () => { for (const one of held.splice(0)) one(); };
     return { asked, release, reads: () => asked.filter((method) => method === "getUpdates").length,
       api: (origin: string): TelegramApi => {
-        const real = createTelegramApi({ env: { DUSK_TELEGRAM_API_URL: origin } });
+        const real = createTelegramApi({ env: { TAKO_TELEGRAM_API_URL: origin } });
         return { ...real, call: <T,>(token: string, method: string, params?: Record<string, unknown>, timeoutMs?: number) => {
           asked.push(method);
           return method === "getUpdates" ? new Promise<T>((resolve) => held.push(() => resolve([] as T))) : real.call<T>(token, method, params, timeoutMs);

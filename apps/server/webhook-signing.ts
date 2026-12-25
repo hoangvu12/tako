@@ -6,7 +6,7 @@ import type { IncomingHttpHeaders } from "node:http";
  * a hex HMAC-SHA256 of the body in X-Signature, X-Webhook-Signature or X-Hub-Signature-256, with or without "sha256=". */
 export const SIGNING_SCHEMES = ["github", "stripe", "slack", "standard", "shopify", "hmac"] as const;
 export type SigningScheme = (typeof SIGNING_SCHEMES)[number];
-/** These senders make the signing secret themselves; the person pastes theirs in. dusk bot makes one for the rest. */
+/** These senders make the signing secret themselves; the person pastes theirs in. Tako makes one for the rest. */
 export const SENDER_MADE_SECRET: ReadonlySet<SigningScheme> = new Set(["stripe", "slack", "shopify"]);
 /** Stripe, Slack and Standard Webhooks sign a timestamp too; an older or later one is a replay. */
 export const SIGNATURE_TOLERANCE_MS = 5 * 60_000;

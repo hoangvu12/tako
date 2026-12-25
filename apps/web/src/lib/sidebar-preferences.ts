@@ -6,15 +6,15 @@ import type { SavedName } from "./saved-names.ts";
 /** The sidebar as it is, or "icons": the column of avatars the person dragged its edge down to. */
 export type SidebarDensity = "comfortable" | "icons";
 
-export const SIDEBAR_DENSITY_KEY = "duskbot.sidebarDensity";
-export const SIDEBAR_WIDTH_KEY = "duskbot.sidebarWidth";
-export const SIMPLE_SIDEBAR_WIDTH_KEY = "duskbot.sidebarWidth.simple";
-export const SIDEBAR_COLLAPSED_SECTIONS_KEY = "duskbot.sidebarCollapsedSections.v1";
-export const SIDEBAR_SECTION_ORDER_KEY = "duskbot.sidebarSectionOrder.v1";
-export const SIMPLE_SIDEBAR_SECTION_ORDER_KEY = "duskbot.sidebarSectionOrder.simple.v1";
-export const PINNED_CIRCLES_KEY = "duskbot.pinnedCircles";
-export const UNIVERSAL_PINS_KEY = "duskbot.universalPins";
-export const PINNED_CIRCLE_ORDER_KEY = "duskbot.pinnedCircleOrder.v1";
+export const SIDEBAR_DENSITY_KEY = "tako.sidebarDensity";
+export const SIDEBAR_WIDTH_KEY = "tako.sidebarWidth";
+export const SIMPLE_SIDEBAR_WIDTH_KEY = "tako.sidebarWidth.simple";
+export const SIDEBAR_COLLAPSED_SECTIONS_KEY = "tako.sidebarCollapsedSections.v1";
+export const SIDEBAR_SECTION_ORDER_KEY = "tako.sidebarSectionOrder.v1";
+export const SIMPLE_SIDEBAR_SECTION_ORDER_KEY = "tako.sidebarSectionOrder.simple.v1";
+export const PINNED_CIRCLES_KEY = "tako.pinnedCircles";
+export const UNIVERSAL_PINS_KEY = "tako.universalPins";
+export const PINNED_CIRCLE_ORDER_KEY = "tako.pinnedCircleOrder.v1";
 
 /** What the sidebar's key keeps for the column of avatars. The values an older app kept there ("compact", "icons") open
  * the sidebar as it is. */
@@ -361,8 +361,8 @@ export function saveSimpleSectionOrder(
 }
 
 export type SidebarBotOrder = "recent" | "custom";
-export const SIDEBAR_BOT_ORDER_KEY = "duskbot.sidebarBotOrder";
-const BOT_ORDER_CHANGED = "dusk-sidebar-bot-order";
+export const SIDEBAR_BOT_ORDER_KEY = "tako.sidebarBotOrder";
+const BOT_ORDER_CHANGED = "tako-sidebar-bot-order";
 
 export function parseSidebarBotOrder(value: string | null): SidebarBotOrder {
   return value === "recent" ? "recent" : "custom";
@@ -398,8 +398,8 @@ export function useSidebarBotOrder(): SidebarBotOrder {
   return useSyncExternalStore(subscribeSidebarBotOrder, currentSidebarBotOrder, () => "custom");
 }
 
-const SIDEBAR_NEEDS_YOU_KEY = "duskbot.sidebarNeedsYou";
-const NEEDS_YOU_CHANGED = "dusk-sidebar-needs-you";
+const SIDEBAR_NEEDS_YOU_KEY = "tako.sidebarNeedsYou";
+const NEEDS_YOU_CHANGED = "tako-sidebar-needs-you";
 
 function currentSidebarNeedsYou(): boolean {
   try { return savedHere()?.getItem(SIDEBAR_NEEDS_YOU_KEY) !== "off"; } catch { return true; }

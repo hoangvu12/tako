@@ -6,7 +6,7 @@ import { recordsText } from "./records-block.ts";
 
 /** A model must never set these: `session` reaches another bot's browser, `extraArgs`/`caCert`/`headed`/`webgpu`/`webmcp`
  * change the launch (`headed` overrides AGENT_BROWSER_HEADED), `all` on close closes every bot's browser, a screenshot's
- * `path`/`screenshotDir` writes anywhere the server can, and `observe`, `delta` and `full` change the page reading dusk
+ * `path`/`screenshotDir` writes anywhere the server can, and `observe`, `delta` and `full` change the page reading tako
  * bot adds to an action itself and carries refs from. */
 export const HARNESS_OWNED_BROWSER_PARAMS: ReadonlySet<string> = new Set([
   "all", "allowedDomains", "caCert", "capture", "clearCaCert", "delta", "extraArgs", "full", "headed", "idleTimeout", "namespace", "observe", "path",

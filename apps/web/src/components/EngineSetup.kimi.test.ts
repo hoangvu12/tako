@@ -21,8 +21,8 @@ const desktop = { platform: "darwin", openInstallTerminal: vi.fn(async () => tru
 
 let host: HTMLDivElement;
 let root: Root;
-function render(engine: InstanceInfo, duskDesktop: object | undefined): string {
-  vi.stubGlobal("duskDesktop", duskDesktop);
+function render(engine: InstanceInfo, takoDesktop: object | undefined): string {
+  vi.stubGlobal("takoDesktop", takoDesktop);
   const store = { state: { config: {} }, dispatch: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as unknown as ReturnType<typeof useStore>;
   flushSync(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(EngineSetup, { instance: engine }) })));
   return host.innerHTML;

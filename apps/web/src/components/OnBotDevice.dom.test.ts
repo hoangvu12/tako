@@ -36,7 +36,7 @@ beforeEach(() => {
     return new Response(String(input) === "/api/devices" ? '{"devices":[]}' : "{}");
   }));
 });
-afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlobals(); delete window.duskDesktop; document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlobals(); delete window.takoDesktop; document.body.innerHTML = ""; });
 
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
 async function show(of: Bot, children: ReactNode, state: Partial<AppState> = {}, beside?: ReactNode) {

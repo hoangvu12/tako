@@ -12,7 +12,7 @@ const { privateKey } = generateKeyPairSync("ed25519");
 const keys = [{ kid: "test-desk", x: createPublicKey(privateKey).export({ format: "jwk" }).x }];
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 function manifest(version, sums) {
-  const head = `r1.test-desk.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "dusk bot", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
+  const head = `r1.test-desk.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "Tako", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
   return { v: 1, version, sha256sums: sha(sums), signature: `${head}.${sign(null, Buffer.from(head), privateKey).toString("base64url")}` };
 }
 
@@ -26,7 +26,7 @@ function world({ exe = Buffer.from("setup bytes"), routes: extra = {}, installer
     ...(exe ? [[zipUrl("1.1.0", SETUP), exe]] : []),
     ...Object.entries(extra),
   ]);
-  const w = { fetched: [], prepared: [], installed: 0, failures: [], told: 0, dir: mkdtempSync(join(tmpdir(), "dusk-win-update-")) };
+  const w = { fetched: [], prepared: [], installed: 0, failures: [], told: 0, dir: mkdtempSync(join(tmpdir(), "tako-win-update-")) };
   w.updater = createAppUpdater({
     current: "1.0.0", arch: "x64", dir: w.dir, keys, platform: "win32", signed: async () => true, blocked: async () => blocked,
     asset: setupIn, sources: setupSources, keep: [TRIED], download: { wait: async () => {} },
@@ -64,7 +64,7 @@ test("a changed installer installs nothing", async () => {
 });
 
 test("the installer runs silently on quit, starts the app again only for a restart, and never while Windows ends the session", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-nsis-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-nsis-"));
   const file = join(dir, SETUP);
   writeFileSync(file, "setup bytes");
   writeFileSync(`${file}:Zone.Identifier`, "[ZoneTransfer]\r\nZoneId=3\r\n");
@@ -129,17 +129,17 @@ test("a version whose installer ran but did not install is offered by hand, unti
   assert.equal(w.updater.state().manual, null);
   done(w);
 
-  const installed = mkdtempSync(join(tmpdir(), "dusk-nsis-"));
+  const installed = mkdtempSync(join(tmpdir(), "tako-nsis-"));
   writeFileSync(join(installed, TRIED), JSON.stringify({ version: "1.1.0" }));
   assert.equal(nsisInstaller({ dir: installed, current: "1.1.0", quit: () => {} }).failed("1.1.0"), false);
   rmSync(installed, { recursive: true, force: true });
 });
 
 test("only an NSIS install it can write updates itself; the portable zip is pointed at the installer", async () => {
-  const exe = join("C:", "Users", "a", "AppData", "Local", "Programs", "dusk-bot", "Dusk Bot.exe");
-  assert.equal(windowsPlace(exe, { list: () => ["Dusk Bot.exe", "Uninstall Dusk Bot.exe"], writable: () => true }), null);
-  assert.equal(windowsPlace(exe, { list: () => ["Dusk Bot.exe", "Uninstall Dusk Bot.exe"], writable: () => false }), "readonly");
-  assert.equal(windowsPlace(exe, { list: () => ["Dusk Bot.exe", "resources"], writable: () => true }), "portable");
+  const exe = join("C:", "Users", "a", "AppData", "Local", "Programs", "tako", "Tako.exe");
+  assert.equal(windowsPlace(exe, { list: () => ["Tako.exe", "Uninstall Tako.exe"], writable: () => true }), null);
+  assert.equal(windowsPlace(exe, { list: () => ["Tako.exe", "Uninstall Tako.exe"], writable: () => false }), "readonly");
+  assert.equal(windowsPlace(exe, { list: () => ["Tako.exe", "resources"], writable: () => true }), "portable");
   assert.equal(windowsPlace(exe, { list: () => { throw new Error("gone"); } }), "portable");
 
   const w = world({ blocked: "portable" });
@@ -151,7 +151,7 @@ test("only an NSIS install it can write updates itself; the portable zip is poin
 });
 
 test("nsisInstaller records the spawned installer pid and timestamp in installing.json", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-nsis-pid-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-nsis-pid-"));
   const file = join(dir, SETUP);
   writeFileSync(file, "setup bytes");
   const installer = nsisInstaller({
@@ -182,7 +182,7 @@ test("isPidAlive handles ESRCH, EPERM, invalid values, and current process pid",
 });
 
 test("waitForWindowsInstall continues immediately when resources exist and no installer is running", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-win-wait-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-win-wait-"));
   const res = join(dir, "resources");
   const present = new Set([
     join(res, "server", "desktop-entry.mjs"),
@@ -204,7 +204,7 @@ test("waitForWindowsInstall continues immediately when resources exist and no in
 });
 
 test("waitForWindowsInstall waits for tracked NSIS installer and unpacked server/ui resources", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-win-wait-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-win-wait-"));
   const res = join(dir, "resources");
   let clock = 10_000;
   writeFileSync(join(dir, TRIED), JSON.stringify({ version: "1.1.0", pid: 7777, startedAt: clock }));
@@ -243,7 +243,7 @@ test("waitForWindowsInstall waits for tracked NSIS installer and unpacked server
 });
 
 test("waitForWindowsInstall also waits when upgrading from a version without pid in installing.json", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-win-wait-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-win-wait-"));
   const res = join(dir, "resources");
   let clock = 5_000;
   writeFileSync(join(dir, TRIED), JSON.stringify({ version: "1.1.0" }));
@@ -275,7 +275,7 @@ test("waitForWindowsInstall also waits when upgrading from a version without pid
 });
 
 test("waitForWindowsInstall asks an older binary to quit when a newer version's installer is actively running", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-win-wait-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-win-wait-"));
   const res = join(dir, "resources");
   const clock = 20_000;
   writeFileSync(join(dir, TRIED), JSON.stringify({ version: "1.2.0", pid: 8888, startedAt: clock - 5_000 }));
@@ -292,7 +292,7 @@ test("waitForWindowsInstall asks an older binary to quit when a newer version's 
 });
 
 test("waitForWindowsInstall ignores stale pid records and stops after timeout or quit", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-win-wait-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-win-wait-"));
   const res = join(dir, "resources");
   let clock = 10_000_000;
   writeFileSync(join(dir, TRIED), JSON.stringify({ version: "1.2.0", pid: 8888, startedAt: 1_000 }));
@@ -343,7 +343,7 @@ test("waitForWindowsInstall ignores stale pid records and stops after timeout or
 });
 
 test("a recorded installer pid closes an older copy once and holds a start once, since Windows reuses pids", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-win-wait-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-win-wait-"));
   const res = join(dir, "resources");
   let clock = 20_000;
   const base = { resourcesPath: res, exists: () => true, alive: () => true, now: () => clock, dir };
@@ -362,7 +362,7 @@ test("a recorded installer pid closes an older copy once and holds a start once,
 });
 
 test("startup shows the wait on the splash, then hands the line back; an older copy quits with a notice", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-win-wait-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-win-wait-"));
   const res = join(dir, "resources");
   let clock = 1_000, ready = false;
   const calls = [];

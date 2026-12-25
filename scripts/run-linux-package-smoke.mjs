@@ -25,26 +25,26 @@ const appImages = readdirSync(path.join(root, "release")).filter((name) => name.
 if (appImages.length !== 1) {
   throw new Error(`[run-linux-package-smoke] expected exactly one AppImage, found ${appImages.length}`);
 }
-const unpacked = path.join(root, "release", "linux-unpacked", "duskbot");
+const unpacked = path.join(root, "release", "linux-unpacked", "tako");
 const appImage = path.join(root, "release", appImages[0]);
-const installedDeb = process.env.DUSK_SMOKE_INSTALLED_DEB === "1" ? ["/opt/dusk-bot/duskbot"] : [];
+const installedDeb = process.env.TAKO_SMOKE_INSTALLED_DEB === "1" ? ["/opt/tako/tako"] : [];
 
 const lanes = [
   ...[unpacked, appImage, ...installedDeb].map((executable) => ({ name: path.basename(executable), executable, env: {} })),
-  { name: "shuts down on SIGTERM", executable: appImage, env: { DUSK_SMOKE_SIGNAL_SHUTDOWN: "1" } },
-  { name: "starts again after SIGKILL", executable: unpacked, env: { DUSK_SMOKE_HARD_DEATH: "1" } },
-  { name: "wayland", executable: unpacked, env: { DUSK_SMOKE_WAYLAND: "1" } },
+  { name: "shuts down on SIGTERM", executable: appImage, env: { TAKO_SMOKE_SIGNAL_SHUTDOWN: "1" } },
+  { name: "starts again after SIGKILL", executable: unpacked, env: { TAKO_SMOKE_HARD_DEATH: "1" } },
+  { name: "wayland", executable: unpacked, env: { TAKO_SMOKE_WAYLAND: "1" } },
 ];
 
 for (const lane of lanes) {
-  const runtimeDirectory = mkdtempSync(path.join(tmpdir(), "dusk-linux-smoke-runtime-"));
+  const runtimeDirectory = mkdtempSync(path.join(tmpdir(), "tako-linux-smoke-runtime-"));
   chmodSync(runtimeDirectory, 0o700);
   const result = spawnSync(
     "dbus-run-session",
     ["--", "xvfb-run", "-a", process.execPath, path.join(root, "scripts", "smoke-linux-package.mjs")],
     {
       cwd: root,
-      env: { ...process.env, ...lane.env, XDG_RUNTIME_DIR: runtimeDirectory, DUSK_SMOKE_EXECUTABLE: lane.executable },
+      env: { ...process.env, ...lane.env, XDG_RUNTIME_DIR: runtimeDirectory, TAKO_SMOKE_EXECUTABLE: lane.executable },
       stdio: "inherit",
     },
   );

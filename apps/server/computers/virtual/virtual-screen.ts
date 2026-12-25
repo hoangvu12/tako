@@ -1,6 +1,6 @@
 import type { IndependentScreenTarget } from "../../shared-desktop-screens.ts";
 
-export const DESKTOP_PROGRAM = "/usr/local/libexec/duskbot/agent-desktop";
+export const DESKTOP_PROGRAM = "/usr/local/libexec/tako/agent-desktop";
 
 const FIRST_SCREEN = { display: 1, runtimeDir: "/run/user/1000", chromiumProfile: "/home/cua/.config/chromium", cdpPort: 9222 };
 
@@ -12,19 +12,19 @@ function placeOf(screen: IndependentScreenTarget | undefined): Record<string, st
     XDG_SESSION_TYPE: "x11",
     XDG_RUNTIME_DIR: runtimeDir,
     DBUS_SESSION_BUS_ADDRESS: `unix:path=${runtimeDir}/bus`,
-    DUSK_CHROMIUM_PROFILE: chromiumProfile,
-    DUSK_CDP_PORT: String(cdpPort),
+    TAKO_CHROMIUM_PROFILE: chromiumProfile,
+    TAKO_CDP_PORT: String(cdpPort),
   };
 }
 
 const endsWithScreen = (screen: IndependentScreenTarget): Record<string, string> => ({
-  DUSK_SCREEN_MANAGED: "1",
-  DUSK_SCREEN_DISPLAY: String(screen.display),
-  DUSK_SCREEN_BOT_HASH: screen.botHash,
-  DUSK_SCREEN_GENERATION: screen.generation,
+  TAKO_SCREEN_MANAGED: "1",
+  TAKO_SCREEN_DISPLAY: String(screen.display),
+  TAKO_SCREEN_BOT_HASH: screen.botHash,
+  TAKO_SCREEN_GENERATION: screen.generation,
 });
 
-const stateFolder = (screen: IndependentScreenTarget | undefined) => `/tmp/omb-agent-desktop/${screen?.display ?? FIRST_SCREEN.display}`;
+const stateFolder = (screen: IndependentScreenTarget | undefined) => `/tmp/tako-agent-desktop/${screen?.display ?? FIRST_SCREEN.display}`;
 
 /** agent-desktop 1.4.1 keeps one lock for actions per Linux user; as a sandbox guest it keeps it in XDG_RUNTIME_DIR, so
  * bots on two screens of one computer don't wait for each other. */

@@ -185,7 +185,7 @@ type Answer = { status: number; location?: string; headers: IncomingHttpHeaders;
 
 const fail = (error: string, refused = false): Failure => ({ ok: false, refused, error });
 
-function requestOnce(url: URL, address: { address: string; family: number }, signal: AbortSignal, maxBytes: number, { userAgent = "DuskBot-wait", accept = "text/html,text/plain;q=0.9,*/*;q=0.1" }: PageFetchOptions): Promise<Answer> {
+function requestOnce(url: URL, address: { address: string; family: number }, signal: AbortSignal, maxBytes: number, { userAgent = "Tako-wait", accept = "text/html,text/plain;q=0.9,*/*;q=0.1" }: PageFetchOptions): Promise<Answer> {
   return new Promise((resolve, reject) => {
     const pinned: LookupFunction = (_host, lookupOptions, callback) => {
       if (lookupOptions.all) callback(null, [address]);

@@ -64,8 +64,8 @@ describe("an Action's labels", () => {
       const [first] = searchActions(words, language);
       return describeAction(first!.action, undefined, first!.choices);
     };
-    expect(found("notification sound")).toMatch(/^ui\.set: .*"Notification sound": name = dusk-notification-sound$/);
-    expect(found("Mitteilungston", "de")).toMatch(/^ui\.set: .*"Mitteilungston": name = dusk-notification-sound$/);
+    expect(found("notification sound")).toMatch(/^ui\.set: .*"Notification sound": name = tako-notification-sound$/);
+    expect(found("Mitteilungston", "de")).toMatch(/^ui\.set: .*"Mitteilungston": name = tako-notification-sound$/);
     expect(found("Quick updates while working")).toMatch(/^config\.set-features: .*"Quick updates while working": features\.quickUpdates$/);
   });
 });

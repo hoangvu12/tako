@@ -1,9 +1,9 @@
 # Bring Your Own VPS
 
-dusk bot can turn a Linux server you already own into a bot's computer. The agent process stays on your
+Tako can turn a Linux server you already own into a bot's computer. The agent process stays on your
 machine; every Docker command runs on the VPS over plain SSH, and each bot gets one managed, hardened
 bot desktop container there — a Linux desktop it can see and control. SSH is the only credential involved and the
-only surface exposed: dusk bot never opens a public port on the VPS, never stores your SSH key or
+only surface exposed: Tako never opens a public port on the VPS, never stores your SSH key or
 passphrase, and never runs an agent remotely.
 
 ## What works
@@ -37,12 +37,12 @@ not one that also holds things you would not hand to the agent.
 
 ## The required SSH config alias
 
-dusk bot connects only through a named alias in your `~/.ssh/config`. You type the alias into a bot's
+Tako connects only through a named alias in your `~/.ssh/config`. You type the alias into a bot's
 own settings (the bot's panel → Advanced → Access → **Where {bot} works** → **Server (SSH alias)**), then pick
-**Cloud desktop** in the same list; that is the whole setup, and it needs no full dusk bot server on the VPS and no
+**Cloud desktop** in the same list; that is the whole setup, and it needs no full Tako server on the VPS and no
 moving of bots. Every bot action becomes a `docker exec` over SSH, so the app
 supplies connection sharing and fail-fast timeouts itself: it runs each VPS command through its own
-`ssh_config` (under `~/.duskbot/ssh/`) that includes your file first and fills in `ControlMaster`,
+`ssh_config` (under `~/.tako/ssh/`) that includes your file first and fills in `ControlMaster`,
 `ControlPersist`, keepalives and a connect timeout wherever your alias leaves them unset. Anything your
 alias sets wins. Startup, previews, bot tools and their connection probes use the same settings.
 For long data-directory paths, the app keeps its control socket in a private, user-owned directory
@@ -75,7 +75,7 @@ whatever place the bot works in now. **Cloud desktop** in that list can be
 chosen once the bot has a server. Bots that share a Docker host each get the same alias. The desktop app
 has no separate field for an app-wide default alias (Settings → API keys only lists the VPS row and opens
 Settings → Computer), and **Add your own server** at the top of that page is the other, full-server
-flow: it installs dusk bot on the VPS and moves bots there, so skip it for desktop-only use. If an app-wide
+flow: it installs Tako on the VPS and moves bots there, so skip it for desktop-only use. If an app-wide
 default alias is set (a managed install or the server's own config), an empty field means "use the default".
 The bot's own server then wins for everything
 that matters to that bot — provisioning, status checks, previews, screenshots, watched desktop sessions, its
@@ -91,7 +91,7 @@ is back. (Changing the default alias still waits until its server can be listed.
 `~/.ssh/config`, host key already verified by hand, is all it takes. The field is in a saved bot's settings; a new
 bot starts on the default server.
 
-**Host key first, by hand.** Connect once manually before pointing dusk bot at the alias:
+**Host key first, by hand.** Connect once manually before pointing Tako at the alias:
 
 ```sh
 ssh my-vps true
@@ -102,13 +102,13 @@ host is unknown simply fails until you have done this once.
 
 ## Security
 
-- **No public ports.** The managed container is created with no published ports, and dusk bot refuses to
+- **No public ports.** The managed container is created with no published ports, and Tako refuses to
   use a container that publishes any — the check runs before every attach, not just at creation. Live view
   reaches the container's private bridge address through SSH and is loopback-only on your computer.
-- **Firewall the VPS to SSH only**, ideally from your IP. Nothing dusk bot does needs any other inbound
+- **Firewall the VPS to SSH only**, ideally from your IP. Nothing Tako does needs any other inbound
   port open, so anything else open is pure attack surface.
-- **Nothing sensitive is stored.** The only thing dusk bot persists is the alias name itself
-  (`~/.duskbot/config.json`, plus a bot's own alias in `bots.json` when it has one); keys, passphrases,
+- **Nothing sensitive is stored.** The only thing Tako persists is the alias name itself
+  (`~/.tako/config.json`, plus a bot's own alias in `bots.json` when it has one); keys, passphrases,
   and agent state stay with SSH. Aliases are also kept out of the settings and bot records that chat-only
   devices receive — they get configured-or-not, never the name. An SSH or Docker
   error that a bot reports in its conversation can still quote a server's name.
@@ -134,7 +134,7 @@ A bot can never take its own VPS down:
 - **A host cap.** At most `floor((host memory - 2.5 GB) / 1.5 GB)` desktops are awake at once (six on
   12 GB, from `docker info`); a shared computer's independent screens follow the same rule. At the cap a
   desktop no bot owns any more sleeps first, then the least recently used idle one; when all are busy the
-  start waits up to 30 seconds, then the bot is told plainly to wait. `DUSK_VPS_MAX_DESKTOPS` overrides it.
+  start waits up to 30 seconds, then the bot is told plainly to wait. `TAKO_VPS_MAX_DESKTOPS` overrides it.
 - **Limits per container.** 1.5 GB of memory with no swap (a shared computer gets the whole budget), CPU
   weight below host services (`--cpu-shares 256`), `--oom-score-adj 500`, 2 CPUs, 4096 PIDs, 512 MiB shared
   memory and restart policy `no`, so a reboot leaves desktops asleep instead of starting them all at once.
@@ -146,7 +146,7 @@ A bot can never take its own VPS down:
 - **Start** only wakes an existing stopped container; it never creates one.
 - **Sleep** stops the container. The VPS stops spending CPU on it; the filesystem stays put.
 - **Remove** is yours, done by hand when a bot no longer needs the server:
-  `ssh my-vps docker rm -f <container>`. dusk bot never deletes a container on its own.
+  `ssh my-vps docker rm -f <container>`. Tako never deletes a container on its own.
 
 What survives what: sleep/start preserves the container's filesystem; removal, including the replacement by a
 newer image, wipes it. A bot desktop keeps the bot's home (`/home/cua`: saved files, browser profile) in the named volume

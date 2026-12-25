@@ -5,7 +5,7 @@ import { SettingsSelect } from "./SettingsSelect";
 import { SettingRow, Switch } from "./SettingsPrimitives";
 
 export function TalkShortcutRow() {
-  const bridge = window.duskDesktop?.talkShortcut;
+  const bridge = window.takoDesktop?.talkShortcut;
   const [state, setState] = useState<TalkShortcutState | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);

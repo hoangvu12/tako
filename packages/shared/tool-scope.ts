@@ -51,7 +51,7 @@ const APP_TOOLS_BY_SAVED_NAME: Record<string, readonly string[]> = {
 };
 
 function currentSelectors(list: "allow" | "deny", selector: string): string[] {
-  const own = selector.replace(/^mcp:(?:ogb|omb):/, "mcp:dusk:");
+  const own = selector.replace(/^mcp:(?:ogb|tako):/, "mcp:tako:");
   const [, server, name] = /^mcp:(composio|own_apps):(.*)$/s.exec(own) ?? [];
   if (!server || !name || (server === "own_apps" && list === "allow")) return [own];
   const names = list === "deny" && name === "COMPOSIO_MULTI_EXECUTE_TOOL" ? ["run_app_action", ...PLAIN_APP_TOOLS] : APP_TOOLS_BY_SAVED_NAME[name] ?? [name];

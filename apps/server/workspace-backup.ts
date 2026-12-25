@@ -26,7 +26,7 @@ export const MAX_WORKSPACE_BACKUP_BYTES = 10 * 1024 ** 3;
 export const MAX_WORKSPACE_BACKUP_FILES = 100_000;
 export const MAX_WORKSPACE_BACKUP_UPLOAD_BYTES = MAX_WORKSPACE_BACKUP_BYTES + 256 * 1024 ** 2;
 const MAX_METADATA_BYTES = 16 * 1024 ** 2;
-const MAGIC = Buffer.from("DUSK-WORKSPACE-1\n");
+const MAGIC = Buffer.from("TAKO-WORKSPACE-1\n");
 const HEADER_BYTES = MAGIC.length + 16 + 12;
 const TAG_BYTES = 16;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -400,7 +400,7 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
     if (copiedLinks) warnings.push(`${copiedLinks} symbolic link(s) inside a workspace were saved as copies of what they point to; restoring creates regular files and folders there.`);
     if (skippedWorkLinks) warnings.push(`${skippedWorkLinks} symbolic link(s) in conversation work folders were omitted; what they point to is outside this backup.`);
     const summary: WorkspaceBackupSummary = {
-      format: "dusk.workspace-backup", version: 1, id: job.id, createdAt: new Date().toISOString(),
+      format: "tako.workspace-backup", version: 1, id: job.id, createdAt: new Date().toISOString(),
       appVersion: options.appVersion ?? "unknown", files: entries.filter((entry) => entry.type === "file").length,
       directories: entries.filter((entry) => entry.type === "directory").length, bytes,
       bots: countJsonArray(join(snapshot, "data", "bots.json")),
@@ -434,7 +434,7 @@ const SUMMARY_KEYS = new Set(["format", "version", "id", "createdAt", "appVersio
 const SUMMARY_COUNTS = ["files", "directories", "bytes", "bots", "threads", "messages"] as const;
 const CLIENT_KEYS = new Set<string>(WORKSPACE_BACKUP_CLIENT_KEYS);
 function validSummaryHeader(value: unknown): value is Record<string, unknown> {
-  return record(value) && value.format === "dusk.workspace-backup" && value.version === 1
+  return record(value) && value.format === "tako.workspace-backup" && value.version === 1
     && typeof value.id === "string" && ID.test(value.id) && typeof value.createdAt === "string"
     && Number.isFinite(Date.parse(value.createdAt)) && typeof value.appVersion === "string"
     && Object.keys(value).every((key) => SUMMARY_KEYS.has(key));
@@ -861,13 +861,13 @@ export function readLastWorkspaceRestore(dataDir: string): LastWorkspaceRestore 
 function finishRestore(dataDir: string, id: string, consumePending = true): LastWorkspaceRestore {
   const root = backupRoot(dataDir);
   const { summary, clientState } = readStagedWorkspaceBackup(dataDir, id);
-  const draftAttachments = clientState["dusk-draft-attachments"];
+  const draftAttachments = clientState["tako-draft-attachments"];
   if (draftAttachments) {
     try {
       const value: unknown = JSON.parse(draftAttachments);
       const manifest = validateManifest(privateJson(join(jobPath(dataDir, id), "staged", "manifest.json")));
       restorePaths(manifest.sourceDataDir, resolve(dataDir)).fields(value);
-      clientState["dusk-draft-attachments"] = JSON.stringify(value);
+      clientState["tako-draft-attachments"] = JSON.stringify(value);
     } catch {}
   }
   const leftBehind = join(jobPath(dataDir, id), "left-behind.json");

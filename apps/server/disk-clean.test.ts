@@ -23,11 +23,11 @@ function oldFolder(folder: string, files: string[], ageMs: number): string[] {
   for (const file of made) for (let dir = dirname(file); dir.startsWith(folder); dir = dirname(dir)) age(dir, ageMs);
   return made;
 }
-/** A dusk cloud's /data: the machine home, the app's data folder in it, and everything a full disk held. */
+/** A Tako cloud's /data: the machine home, the app's data folder in it, and everything a full disk held. */
 function cloud() {
-  const home = mkdtempSync(join(tmpdir(), "dusk-disk-clean-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-disk-clean-"));
   roots.push(home);
-  const dataDir = join(home, ".duskbot"), systemTemp = join(home, "system-tmp"), browsers = join(dataDir, "agent-browser-profiles");
+  const dataDir = join(home, ".tako"), systemTemp = join(home, "system-tmp"), browsers = join(dataDir, "agent-browser-profiles");
   const files = {
     npm: bytes(join(home, ".npm", "_cacache", "content-v2", "blob")),
     pip: bytes(join(home, ".cache", "pip", "http", "wheel")),
@@ -36,8 +36,8 @@ function cloud() {
     npmrc: bytes(join(home, ".npmrc"), 10),
     appCache: bytes(join(dataDir, "cache", "models", "index.json")),
     reserve: bytes(join(dataDir, "cache", "disk-room.reserve")),
-    oldTemp: oldFolder(join(dataDir, "tmp", "dusk-old-download"), ["part.bin"], 8 * HOUR)[0]!,
-    oldFolderFreshFile: oldFolder(join(dataDir, "tmp", "dusk-long-turn"), ["a.bin"], 8 * HOUR)[0]!,
+    oldTemp: oldFolder(join(dataDir, "tmp", "tako-old-download"), ["part.bin"], 8 * HOUR)[0]!,
+    oldFolderFreshFile: oldFolder(join(dataDir, "tmp", "tako-long-turn"), ["a.bin"], 8 * HOUR)[0]!,
     freshInside: "",
     movePart: oldFolder(join(dataDir, "tmp", "move-files"), ["upload.part"], 20 * HOUR)[0]!,
     agy: oldFolder(join(dataDir, "tmp", "agy"), ["runtime", "bin"].map((n) => n), 20 * HOUR)[0]!,
@@ -50,15 +50,15 @@ function cloud() {
     chat: bytes(join(dataDir, "messages.db")),
     memory: bytes(join(dataDir, "memory", "facts.json")),
     projects: bytes(join(home, "projects", "site", "index.html"), 256 * 1024),
-    snapshot: bytes(join(home, "home", ".omb-snapshot.tar")),
-    crashLeftover: oldFolder(join(systemTemp, "dusk-document-abc"), ["page.txt"], 8 * HOUR)[0]!,
-    freshLeftover: bytes(join(systemTemp, "dusk-heif-new", "a.heic")),
-    edgeHome: oldFolder(join(systemTemp, "dusk-edge"), ["data/caddy/cert.pem"], 8 * HOUR)[0]!,
-    turnMcp: oldFolder(join(systemTemp, "dusk-mcp-xyz"), ["mcp.json"], 8 * HOUR)[0]!,
-    scriptChecks: oldFolder(join(systemTemp, "dusk-script-checks"), ["check.sh"], 8 * HOUR)[0]!,
+    snapshot: bytes(join(home, "home", ".tako-snapshot.tar")),
+    crashLeftover: oldFolder(join(systemTemp, "tako-document-abc"), ["page.txt"], 8 * HOUR)[0]!,
+    freshLeftover: bytes(join(systemTemp, "tako-heif-new", "a.heic")),
+    edgeHome: oldFolder(join(systemTemp, "tako-edge"), ["data/caddy/cert.pem"], 8 * HOUR)[0]!,
+    turnMcp: oldFolder(join(systemTemp, "tako-mcp-xyz"), ["mcp.json"], 8 * HOUR)[0]!,
+    scriptChecks: oldFolder(join(systemTemp, "tako-script-checks"), ["check.sh"], 8 * HOUR)[0]!,
     others: oldFolder(join(systemTemp, "someone-else"), ["file"], 8 * HOUR)[0]!,
   };
-  files.freshInside = bytes(join(dataDir, "tmp", "dusk-long-turn", "fresh.bin"));
+  files.freshInside = bytes(join(dataDir, "tmp", "tako-long-turn", "fresh.bin"));
   symlinkSync("/nonexistent", join(browsers, "busy", "SingletonLock"));
   return { home, dataDir, systemTemp, files };
 }
@@ -90,7 +90,7 @@ describe("storageReport", () => {
     const kinds = report.items.map((item) => item.kind === "folder" ? `folder:${item.name}` : item.kind);
     expect(kinds).toContain("folder:projects");
     expect(kinds).toContain("app");
-    for (const hidden of ["folder:.duskbot", "folder:.npm", "folder:system-tmp"]) expect(kinds).not.toContain(hidden);
+    for (const hidden of ["folder:.tako", "folder:.npm", "folder:system-tmp"]) expect(kinds).not.toContain(hidden);
     expect(report.items.find((item) => item.kind === "folder")?.cleanable).toBe(false);
     expect(report.items.filter((item) => item.cleanable).map((item) => item.kind).sort()).toEqual(["browserCache", "cache", "temp"]);
     expect(report.cleanableBytes).toBe(report.items.filter((item) => item.cleanable).reduce((sum, item) => sum + item.bytes, 0));

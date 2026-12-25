@@ -16,9 +16,9 @@ import { ARRIVAL_SHOWN_MS, noteArrival, notesWork, resetNotesArrivalForTests } f
 import { NotesWaitingLine, useNotesIntake } from "./NotesWaiting";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const maus = { id: "maus", name: "Dusk", threadId: "maus-thread", defaultBot: {}, messages: [] };
+const milo = { id: "milo", name: "Tako", threadId: "tako-thread", defaultBot: {}, messages: [] };
 const atlas = { id: "atlas", name: "Atlas", threadId: "atlas-thread", messages: [] };
-const NOTES = "---\nformat: dusk-bot-notes\nversion: 3\nfrom: ChatGPT\n---\n\n# Memories\n- Likes tea\n\nEND OF DUSK BOT NOTES\n";
+const NOTES = "---\nformat: tako-notes\nversion: 3\nfrom: ChatGPT\n---\n\n# Memories\n- Likes tea\n\nEND OF TAKO NOTES\n";
 
 let host: HTMLDivElement, root: Root;
 let take: ReturnType<typeof useNotesIntake> | null = null;
@@ -29,7 +29,7 @@ function Harness({ botId }: { botId: string }) {
   useEffect(() => { take = intake; }, [intake]);
   return createElement(NotesWaitingLine, { botId });
 }
-const show = async (botId = "maus") => { await act(async () => root.render(createElement(Harness, { botId }))); };
+const show = async (botId = "milo") => { await act(async () => root.render(createElement(Harness, { botId }))); };
 
 beforeEach(() => {
   setLocale("en");
@@ -37,7 +37,7 @@ beforeEach(() => {
   const store = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
   resetNotesArrivalForTests();
-  f.state = { bots: [maus, atlas], selectedId: "maus", config: { profile: {} } };
+  f.state = { bots: [milo, atlas], selectedId: "milo", config: { profile: {} } };
   f.copy.mockResolvedValue("copied");
   f.api.mockReset();
   host = document.createElement("div");
@@ -59,15 +59,15 @@ describe("the notes card above the message box", () => {
     await copyNotesPrompt();
     const saved = new Date(2026, 10, 17, 9).getTime();
     f.api.mockImplementation(async (path: string, init?: { body?: string }) => {
-      if (path.startsWith("/api/setup-import/notes?")) return { files: [{ name: "dusk-bot-notes.md", modifiedAt: saved, text: NOTES }] };
+      if (path.startsWith("/api/setup-import/notes?")) return { files: [{ name: "tako-notes.md", modifiedAt: saved, text: NOTES }] };
       if (path === "/api/config") return { profile: JSON.parse(init!.body!).profile };
       if (path.endsWith("/library/notes")) return { added: 1 };
       return { ok: true };
     });
-    await takeNotesFromDownloads({ bots: [maus as never], aboutMe: "", firstBotId: "maus", dispatch: vi.fn() });
+    await takeNotesFromDownloads({ bots: [milo as never], aboutMe: "", firstBotId: "milo", dispatch: vi.fn() });
     await show();
     const offer = host.querySelector<HTMLElement>("[data-notes-offer]");
-    expect(offer?.textContent).toBe("Found dusk-bot-notes.md from Tuesday. Bring it in?Bring it in");
+    expect(offer?.textContent).toBe("Found tako-notes.md from Tuesday. Bring it in?Bring it in");
     expect(offer?.querySelector("[data-notes-dismiss]")?.getAttribute("aria-label")).toBe("Not this file");
     await show("atlas");
     expect(host.querySelector("[data-notes-offer]"), "only in the first bot's chat").toBeNull();
@@ -75,7 +75,7 @@ describe("the notes card above the message box", () => {
     await act(async () => host.querySelector<HTMLElement>("[data-notes-bring]")!.click());
     await settle();
     expect(notesOffer()).toBeNull();
-    expect(f.api).toHaveBeenCalledWith("/api/bots/maus/library/notes", expect.objectContaining({ method: "POST" }));
+    expect(f.api).toHaveBeenCalledWith("/api/bots/milo/library/notes", expect.objectContaining({ method: "POST" }));
   });
 
 
@@ -93,7 +93,7 @@ describe("the notes card above the message box", () => {
     await copyNotesPrompt();
     await show();
     for (const [via, line] of [["downloads", "Got your notes from Downloads. Bringing everything in…"], ["drop", "Got your notes file. Bringing everything in…"], ["paste", "Got your pasted notes. Bringing everything in…"]] as const) {
-      await act(async () => noteArrival(via, "maus"));
+      await act(async () => noteArrival(via, "milo"));
       expect(card()?.dataset.notesArrived).toBe(via);
       expect(card()?.textContent).toBe(line);
     }
@@ -104,8 +104,8 @@ describe("the notes card above the message box", () => {
     await settle();
     expect(card()?.textContent).toBe("Got your pasted notes. Bringing everything in…");
     // the first bot says it got them, and its working row shows the step
-    expect(f.api).toHaveBeenCalledWith("/api/bots/maus/import-note", expect.objectContaining({ method: "POST", body: JSON.stringify({ from: ["ChatGPT"], start: true }) }));
-    expect(notesWork()).toEqual({ botId: "maus", label: "Saving what you shared to memory…" });
+    expect(f.api).toHaveBeenCalledWith("/api/bots/milo/import-note", expect.objectContaining({ method: "POST", body: JSON.stringify({ from: ["ChatGPT"], start: true }) }));
+    expect(notesWork()).toEqual({ botId: "milo", label: "Saving what you shared to memory…" });
     await act(async () => { vi.advanceTimersByTime(ARRIVAL_SHOWN_MS - 1); });
     expect(card()).not.toBeNull();
     await act(async () => { vi.advanceTimersByTime(1); });
@@ -113,7 +113,7 @@ describe("the notes card above the message box", () => {
     await act(async () => finish());
     await settle();
     expect(notesWork(), "the working row ends with the import").toBeNull();
-    expect(f.api).toHaveBeenLastCalledWith("/api/bots/maus/import-note", expect.objectContaining({ method: "POST" }));
+    expect(f.api).toHaveBeenLastCalledWith("/api/bots/milo/import-note", expect.objectContaining({ method: "POST" }));
     expect(card(), "and the waiting is over").toBeNull();
   });
 
@@ -131,7 +131,7 @@ describe("the notes card above the message box", () => {
     const notes = f.api.mock.calls.filter(([path]) => String(path).endsWith("/import-note")).map(([path]) => path);
     expect(notes).toEqual(["/api/bots/atlas/import-note", "/api/bots/atlas/import-note"]);
     expect(work, "the working row is Atlas's").toMatchObject({ botId: "atlas" });
-    expect(f.api).toHaveBeenCalledWith("/api/bots/maus/library/notes", expect.objectContaining({ method: "POST" }));
+    expect(f.api).toHaveBeenCalledWith("/api/bots/milo/library/notes", expect.objectContaining({ method: "POST" }));
     expect(card()?.dataset.notesArrived).toBe("paste");
   });
 
@@ -139,7 +139,7 @@ describe("the notes card above the message box", () => {
     f.state = { ...f.state, selectedId: "atlas" };
     f.api.mockResolvedValue({});
     await show("atlas");
-    await act(async () => take!("I'm moving to a new assistant\nfrom: <name of this app, e.g. ChatGPT>\nformat: dusk-bot-notes", undefined, "paste", "atlas"));
+    await act(async () => take!("I'm moving to a new assistant\nfrom: <name of this app, e.g. ChatGPT>\nformat: tako-notes", undefined, "paste", "atlas"));
     expect(card()?.dataset.notesArrived).toBe("failed");
     expect(card()?.textContent).toMatch(/^That's the prompt itself/);
     await act(async () => { vi.advanceTimersByTime(ARRIVAL_SHOWN_MS); });

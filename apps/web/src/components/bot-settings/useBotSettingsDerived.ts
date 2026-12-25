@@ -68,7 +68,7 @@ export function useBotSettingsDerived(bot: Bot) {
   const mascotMotion = state.mascotMotion?.botId === bot.id ? state.mascotMotion : null;
   const engine = state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId);
   const approvalMode = approvalModeFor(bot);
-  const trustedModesAvailable = Boolean(window.duskDesktop?.approvals && capabilities.host.packaged);
+  const trustedModesAvailable = Boolean(window.takoDesktop?.approvals && capabilities.host.packaged);
   const canCoordinate = engine?.capabilities?.agentsMcp === true;
   const canUseConnectedApps = engine?.capabilities?.appsMcp === true || engine?.capabilities?.emailMcp === true;
   const connectedAppsEnabled = bot.composio !== false;

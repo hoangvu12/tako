@@ -70,7 +70,7 @@ describe("custom MCP probe", () => {
     };
     const anyBot = await opts({ asBot: {} });
     expect(anyBot).not.toHaveProperty("cwd");
-    const folder = mkdtempSync(join(tmpdir(), "dusk-probe-bot-"));
+    const folder = mkdtempSync(join(tmpdir(), "tako-probe-bot-"));
     try {
       expect(await opts({ asBot: { cwd: folder } })).toMatchObject({ cwd: folder });
     } finally { await removeTempDir(folder); }
@@ -87,7 +87,7 @@ describe("custom MCP probe", () => {
   });
 
   it("lists a command's Whop-sized catalog and says how many tools it has", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-probe-big-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-probe-big-"));
     try {
       const file = join(dir, "tools.json");
       writeFileSync(file, JSON.stringify(whopSizedCatalog()));
@@ -128,7 +128,7 @@ describe("custom MCP probe", () => {
 
   it("does not expose native spawn details", async () => {
     const result = await probeMcpServer({
-      command: "/definitely/missing/dusk-mcp",
+      command: "/definitely/missing/tako-mcp",
       args: [],
       env: { SECRET_TOKEN: "never-render-this" },
       enabled: false,

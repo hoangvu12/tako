@@ -93,7 +93,7 @@ export function createUserPresence({ platform = process.platform, systemPreferen
   };
 }
 
-/** `presence:require` for window.duskDesktop.requireUserPresence. `guard` decides which senders may ask; `trusted(event)`
+/** `presence:require` for window.takoDesktop.requireUserPresence. `guard` decides which senders may ask; `trusted(event)`
  * whether the page may word the reason itself. */
 export function installUserPresence({ ipcMain, guard, dialog, systemPreferences, log, window, trusted, platform = process.platform }) {
   const parent = () => { const win = window(); return win && !win.isDestroyed() ? win : null; };

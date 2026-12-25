@@ -147,7 +147,7 @@ describe("McpOAuthManager sign-in", () => {
     await expect(manager.start("docs", mcp.url)).rejects.toMatchObject({ code: "no-registration" });
   });
 
-  it("signs in with dusk bot's client metadata document where a server registers nobody but takes one", async () => {
+  it("signs in with Tako's client metadata document where a server registers nobody but takes one", async () => {
     await setup({ noRegistration: true, metadataDocument: true });
     const status = await manager.start("docs", mcp.url);
     const authorize = new URL(status.authorizationUrl!);
@@ -156,7 +156,7 @@ describe("McpOAuthManager sign-in", () => {
     manager.cancel("docs");
   });
 
-  it("falls back to the metadata document when a server refuses to register dusk bot", async () => {
+  it("falls back to the metadata document when a server refuses to register Tako", async () => {
     await setup({ refuseRedirect: () => true, metadataDocument: true });
     const status = await manager.start("docs", mcp.url);
     expect(new URL(status.authorizationUrl!).searchParams.get("client_id")).toBe(MCP_CLIENT_ID);
@@ -808,7 +808,7 @@ describe("McpOAuthManager sign-in from a browser on another computer", () => {
     expect(oauth.counts.register).toBe(0);
   });
 
-  it("uses dusk bot's client metadata document on its loopback redirect when a server registers nobody", async () => {
+  it("uses Tako's client metadata document on its loopback redirect when a server registers nobody", async () => {
     await setup({ noRegistration: true, metadataDocument: true, preRegistered: { [MCP_CLIENT_ID]: null } });
     const started = await manager.start("docs", mcp.url, undefined, "alice", elsewhere);
     const authorize = new URL(started.authorizationUrl!);
@@ -841,7 +841,7 @@ describe("mcpCallbackOrigin", () => {
 
   it("returns null for plain http, a path or credentials", () => {
     expect(mcpCallbackOrigin("http://192.168.1.5:3000", [])).toBeNull();
-    expect(mcpCallbackOrigin(null, ["http://me.example", "https://me.example/omb", "https://user:pw@me.example", "not a url"])).toBeNull();
+    expect(mcpCallbackOrigin(null, ["http://me.example", "https://me.example/tako", "https://user:pw@me.example", "not a url"])).toBeNull();
     expect(mcpCallbackOrigin(null, [])).toBeNull();
   });
 });

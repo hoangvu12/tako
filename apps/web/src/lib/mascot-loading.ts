@@ -1,6 +1,6 @@
 import type { LocaleKey } from "@/locales";
 import { HANDED_KEY } from "./switch-hold-key";
-import { MASCOT_INK, PICKER_COLORS, type MausColor } from "./mascot";
+import { MASCOT_INK, PICKER_COLORS, type TakoColor } from "./mascot";
 import { savedHere } from "@/lib/saved";
 
 /** How the loading mascot carries itself through one launch: looking about, hopping in place, mulling, all ears. */
@@ -8,11 +8,11 @@ export const LOADING_MOODS = ["searching", "waiting", "thinking", "listening"] a
 export type LoadingMood = (typeof LOADING_MOODS)[number];
 export type LoadingFace = LoadingMood | "sleeping" | "waking" | "happy";
 
-const LAST_COLOUR = "dusk.loading.colour";
+const LAST_COLOUR = "tako.loading.colour";
 // white eyes on a yellow body read too faintly at loading size
-const PALE = new Set<MausColor>(["yellow"]);
+const PALE = new Set<TakoColor>(["yellow"]);
 
-export function pickLoadingLook(last: string | null, random: () => number = Math.random): { color: MausColor; mood: LoadingMood } {
+export function pickLoadingLook(last: string | null, random: () => number = Math.random): { color: TakoColor; mood: LoadingMood } {
   const colours = PICKER_COLORS.filter((color) => color !== last && !PALE.has(color));
   return {
     color: colours[Math.floor(random() * colours.length)] ?? "blue",
@@ -20,11 +20,11 @@ export function pickLoadingLook(last: string | null, random: () => number = Math
   };
 }
 
-let launch: { start: number; color: MausColor; mood: LoadingMood; seen: boolean } | null = null;
+let launch: { start: number; color: TakoColor; mood: LoadingMood; seen: boolean } | null = null;
 
 /** The mascot a page hands on to the page a switch of place opens: who it is, how long it has been on screen, and the
  * ink it is drawn in and the ground under it, for the next page to paint before its own code has loaded. */
-export type HandedLook = { color: MausColor; mood: LoadingMood; elapsed: number; ink?: string; ground?: string };
+export type HandedLook = { color: TakoColor; mood: LoadingMood; elapsed: number; ink?: string; ground?: string };
 
 /** Only after this long on screen has the mascot appeared (MascotLoader waits as long before it shows). */
 export const APPEAR_AFTER_MS = 220;
@@ -32,9 +32,9 @@ export const APPEAR_AFTER_MS = 220;
 const handedOf = (value: unknown): HandedLook | null => {
   if (!value || typeof value !== "object") return null;
   const { color, mood, elapsed } = value as Record<string, unknown>;
-  if (!PICKER_COLORS.includes(color as MausColor) || !LOADING_MOODS.includes(mood as LoadingMood)) return null;
+  if (!PICKER_COLORS.includes(color as TakoColor) || !LOADING_MOODS.includes(mood as LoadingMood)) return null;
   if (typeof elapsed !== "number" || !Number.isFinite(elapsed) || elapsed < 0) return null;
-  return { color: color as MausColor, mood: mood as LoadingMood, elapsed };
+  return { color: color as TakoColor, mood: mood as LoadingMood, elapsed };
 };
 
 /** One loading look and clock for the whole launch, so every screen that waits shows the same mascot, mid-story. A page
@@ -57,7 +57,7 @@ function handedByDesktop(): unknown {
   if (typeof window === "undefined") return null;
   const held = (window as unknown as Record<string, unknown>)[HANDED_KEY];
   if (held) return held;
-  try { return window.duskDesktop?.workspaces?.takeLook?.() ?? null; } catch { return null; }
+  try { return window.takoDesktop?.workspaces?.takeLook?.() ?? null; } catch { return null; }
 }
 
 /** A switch of place began: the same mascot waits again from the start, hopping in as on launch. */

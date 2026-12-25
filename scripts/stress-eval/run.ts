@@ -1,4 +1,4 @@
-// Stress eval: many realistic conversations (scenarios.ts) against real dusk bot servers started from --repo, each
+// Stress eval: many realistic conversations (scenarios.ts) against real Tako servers started from --repo, each
 // with its own data dir under --tmp and a port pair in 8900-8999, bots on one OpenAI-compatible engine pointed at the
 // gateway. Conversations run several at a time per server and on several servers at once, through the app's HTTP
 // routes and its live event stream. Each is scored by hard checks (files and links open, no tool or step text in chat,
@@ -370,9 +370,9 @@ async function worker(index: number): Promise<void> {
         ...(values["compact-at"] ? { context: { compactAt: Number(values["compact-at"]) } } : {}),
         browserEngine: { egress: { allow: [`127.0.0.1:${site.port}`] } },
       }, undefined, { engine, env: {
-        DUSK_TELEGRAM_API_URL: telegram.origin,
-        DUSK_PROBE_LOOPBACK_ORIGIN: pageBase,
-        ...(values["browser-bin"] ? { DUSK_AGENT_BROWSER_PATH: values["browser-bin"] } : {}),
+        TAKO_TELEGRAM_API_URL: telegram.origin,
+        TAKO_PROBE_LOOPBACK_ORIGIN: pageBase,
+        ...(values["browser-bin"] ? { TAKO_AGENT_BROWSER_PATH: values["browser-bin"] } : {}),
         ...(values["chrome-bin"] ? { AGENT_BROWSER_EXECUTABLE_PATH: values["chrome-bin"] } : {}),
       } });
     } catch (error) {

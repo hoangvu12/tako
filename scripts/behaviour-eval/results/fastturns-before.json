@@ -200,7 +200,7 @@
       "tools": [],
       "state": "idle",
       "ms": 6905,
-      "output": "One sec\n---\nI couldn’t rename it because I can’t access your Mac from this chat. Nothing changed.\n\nIn Finder → Documents, select `dusk-bto`, press Return, type `dusk-bot`, then press Return again."
+      "output": "One sec\n---\nI couldn’t rename it because I can’t access your Mac from this chat. Nothing changed.\n\nIn Finder → Documents, select `tako-bto`, press Return, type `tako`, then press Return again."
     },
     {
       "model": "gpt-6.2-sol",

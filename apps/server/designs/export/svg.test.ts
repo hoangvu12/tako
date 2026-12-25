@@ -12,7 +12,7 @@ import { createExporter, type ExportOrder } from "./exporter.ts";
 import { carried, carriedExport, exportForBot, saveForBot, unpacked, type BotExport } from "./for-bots.ts";
 import { saveIn, type SavedScreen } from "./saving.ts";
 
-const root = mkdtempSync(join(tmpdir(), "dusk-design-svg-"));
+const root = mkdtempSync(join(tmpdir(), "tako-design-svg-"));
 const dir = join(root, "designs"), kept = filesFolder(dir, "pepper");
 const exporter = createExporter(dir);
 

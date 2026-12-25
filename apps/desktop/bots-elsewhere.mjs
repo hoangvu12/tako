@@ -10,7 +10,7 @@ export function placesElsewhere(environments) {
     .map((entry) => ({ id: entry.id, name: entry.name.trim().slice(0, 80) }));
 }
 
-/** The person's own bots in a JSON answer of GET /api/bots: dusk, the helper every place gets, and bots off the sidebar
+/** The person's own bots in a JSON answer of GET /api/bots: tako, the helper every place gets, and bots off the sidebar
  * don't count. Null for anything else. */
 export function ownBotCount(body) {
   return Array.isArray(body?.bots) ? body.bots.filter((bot) => bot && typeof bot === "object" && !bot.defaultBot && !bot.hidden).length : null;

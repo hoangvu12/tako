@@ -39,8 +39,8 @@ const messages = async (threadId: string): Promise<Array<{ role: string; kind: s
   (await api("GET", `/api/threads/${threadId}/messages`)).body.messages;
 
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "dusk-bot-intro-"));
-  const data = join(home, ".duskbot");
+  home = mkdtempSync(join(tmpdir(), "tako-intro-"));
+  const data = join(home, ".tako");
   const staticDir = join(home, "static");
   mkdirSync(data, { recursive: true });
   mkdirSync(join(staticDir, "assets"), { recursive: true });
@@ -69,14 +69,14 @@ beforeAll(async () => {
   child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
     cwd: ROOT,
     env: {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      DUSK_PORT: String(port),
-      DUSK_WEBHOOK_PORT: String(port + 1),
-      DUSK_STATIC_DIR: staticDir,
+      TAKO_PORT: String(port),
+      TAKO_WEBHOOK_PORT: String(port + 1),
+      TAKO_STATIC_DIR: staticDir,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

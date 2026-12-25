@@ -62,7 +62,7 @@ export async function eventually(read, match, description, timeout = 15_000) {
 }
 
 export function connectDesktop(container, screen) {
-  const session = openDesktopSession({ command: "docker", args: desktopProgramOn(container, screen, ["-i"]), env: process.env, realMouse: "always", sessionName: "dusk-desktop-fixture", forget() {} });
+  const session = openDesktopSession({ command: "docker", args: desktopProgramOn(container, screen, ["-i"]), env: process.env, realMouse: "always", sessionName: "tako-desktop-fixture", forget() {} });
   return {
     async call(command, args = {}) {
       const { content } = await session.call({ name: `desktop_${command}`, arguments: args, headed: true }, AbortSignal.timeout(25_000));

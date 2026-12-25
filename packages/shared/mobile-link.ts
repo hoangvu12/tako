@@ -1,7 +1,7 @@
 // The phone link: how the mobile app pairs with one workspace (a VPS or a Mac) and reaches it from anywhere.
 //
 // A desktop owner or admin opens a short-lived grant (POST /api/mobile/pairing). It is shown as a QR of
-// `pairingQrLink(mobileLinkUrl(payload))` and the same `duskbot://pair?m=...` deep link. The phone redeems the grant once
+// `pairingQrLink(mobileLinkUrl(payload))` and the same `tako://pair?m=...` deep link. The phone redeems the grant once
 // (POST /api/mobile/redeem) and from then on holds one workspace session token, the same credential on every route: a
 // direct HTTPS origin or the Mac's companion sidecar.
 
@@ -69,7 +69,7 @@ export interface MobileDevice {
 }
 
 export interface MobileRedeemResponse {
-  /** The workspace session bearer token (`dusk_sess_...`), the phone's only workspace credential. */
+  /** The workspace session bearer token (`tako_sess_...`), the phone's only workspace credential. */
   token: string;
   device: MobileDevice;
   workspace: MobileLinkPayload["workspace"];
@@ -169,14 +169,14 @@ const fromBase64Url = (value: string): string => {
 };
 
 export function mobileLinkUrl(payload: MobileLinkPayload): string {
-  return `duskbot://pair?m=${toBase64Url(JSON.stringify(payload))}`;
+  return `tako://pair?m=${toBase64Url(JSON.stringify(payload))}`;
 }
 
 /** The payload a scanned QR or opened deep link carries, validated; null for anything else (an older link included). */
 export function parseMobileLink(link: string): MobileLinkPayload | null {
   try {
     const url = new URL(link);
-    if (url.protocol !== "duskbot:" || (url.host !== "pair" && url.pathname.replace(/^\/+/, "") !== "pair")) return null;
+    if (url.protocol !== "tako:" || (url.host !== "pair" && url.pathname.replace(/^\/+/, "") !== "pair")) return null;
     const encoded = url.searchParams.get("m");
     if (!encoded || encoded.length > 8192 || !B64URL.test(encoded)) return null;
     return parseMobilePayload(JSON.parse(fromBase64Url(encoded)));
@@ -191,7 +191,7 @@ export function parseMobileLink(link: string): MobileLinkPayload | null {
 export function mobileLinkVersionOf(link: string): number | null {
   try {
     const url = new URL(link);
-    if (url.protocol !== "duskbot:" || (url.host !== "pair" && url.pathname.replace(/^\/+/, "") !== "pair")) return null;
+    if (url.protocol !== "tako:" || (url.host !== "pair" && url.pathname.replace(/^\/+/, "") !== "pair")) return null;
     const encoded = url.searchParams.get("m");
     if (!encoded || encoded.length > 8192 || !B64URL.test(encoded)) return null;
     const parsed = JSON.parse(fromBase64Url(encoded)) as { v?: unknown };
@@ -276,7 +276,7 @@ export interface MobileConnectionRecord {
 }
 
 /** A place in a workspace, opened by link in either direction. The desktop's own chat links
- * (duskbot://thread/..., duskbot://bot/...) open chats; this adds views and notification targets. */
+ * (tako://thread/..., tako://bot/...) open chats; this adds views and notification targets. */
 export interface MobileOpenTarget {
   environmentId?: string;
   botId?: string;
@@ -285,7 +285,7 @@ export interface MobileOpenTarget {
   view?: "chat" | "computer" | "profile" | "routines" | "settings" | "notifications";
 }
 
-const LEGACY_CREDENTIAL = /^dusk_pair_[A-Za-z0-9_-]{43}$/;
+const LEGACY_CREDENTIAL = /^tako_pair_[A-Za-z0-9_-]{43}$/;
 const VIEWS = new Set<NonNullable<MobileOpenTarget["view"]>>(["chat", "computer", "profile", "routines", "settings", "notifications"]);
 
 export function pairingFromPayload(payload: MobileLinkPayload): MobilePairingPayload {
@@ -318,7 +318,7 @@ function legacyOrigin(value: string | null): string | undefined {
   }
 }
 
-/** A scanned QR or opened pairing link: a v2 link first, else an older `duskbot://pair?address=&token=` link from
+/** A scanned QR or opened pairing link: a v2 link first, else an older `tako://pair?address=&token=` link from
  * the server pairing card or the companion. Null when it is neither or anything required is malformed. */
 export function parseMobilePairingLink(link: string): MobilePairingPayload | null {
   const app = link.trim();
@@ -326,7 +326,7 @@ export function parseMobilePairingLink(link: string): MobilePairingPayload | nul
   if (payload) return pairingFromPayload(payload);
   let url: URL;
   try { url = new URL(app); } catch { return null; }
-  if (url.protocol !== "duskbot:" || (url.hostname || url.pathname.replace(/^\/+/, "")) !== "pair") return null;
+  if (url.protocol !== "tako:" || (url.hostname || url.pathname.replace(/^\/+/, "")) !== "pair") return null;
   const q = url.searchParams;
   const credential = q.get("token") ?? "";
   if (!LEGACY_CREDENTIAL.test(credential)) return null;
@@ -344,28 +344,28 @@ export function parseMobilePairingLink(link: string): MobilePairingPayload | nul
   };
 }
 
-/** `duskbot://open?...`: a view or notification target on the phone. */
+/** `tako://open?...`: a view or notification target on the phone. */
 export function mobileOpenLink(target: MobileOpenTarget): string {
   const fields: Array<[string, string | undefined]> = [
     ["env", target.environmentId], ["bot", target.botId],
     ["thread", target.threadId], ["message", target.messageId], ["view", target.view],
   ];
   const query = fields.filter(([, value]) => value).map(([key, value]) => `${key}=${encodeURIComponent(value!)}`).join("&");
-  return `duskbot://open${query ? `?${query}` : ""}`;
+  return `tako://open${query ? `?${query}` : ""}`;
 }
 
-/** The desktop's one QR: `duskbot://pair?m=...`. A camera opens whichever Tako app is installed with it, as no
+/** The desktop's one QR: `tako://pair?m=...`. A camera opens whichever Tako app is installed with it, as no
  * https link can for an app the link's site does not vouch for. */
 export function pairingQrLink(deepLink: string): string {
   let query = "";
   try { query = new URL(deepLink).search.slice(1); } catch {}
-  return `duskbot://pair?${query}`;
+  return `tako://pair?${query}`;
 }
 
 export function parseMobileOpenLink(link: string): MobileOpenTarget | null {
   let url: URL;
   try { url = new URL(link.trim()); } catch { return null; }
-  if (url.protocol !== "duskbot:" || (url.hostname || url.pathname.replace(/^\/+/, "")) !== "open") return null;
+  if (url.protocol !== "tako:" || (url.hostname || url.pathname.replace(/^\/+/, "")) !== "open") return null;
   const q = url.searchParams;
   const id = (key: string) => { const value = q.get(key); return value && /^[A-Za-z0-9_.:-]{1,200}$/.test(value) ? value : undefined; };
   const view = q.get("view") as MobileOpenTarget["view"] | null;

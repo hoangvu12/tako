@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { startFakePostiz, type FakePostiz } from "./testing/fake-postiz.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
@@ -23,8 +23,8 @@ async function api(path: string, method = "GET", body?: unknown): Promise<{ stat
 }
 
 async function writerTurn(): Promise<{ systemPrompt: string; mounted: string[] }> {
-  await runControlDusk(["send", "--bot", writer.id, "--task", writer.threadId, "--text", "Write the notes", "--url", laptop.url]);
-  await runControlDusk(["wait", "--bot", writer.id, "--task", writer.threadId, "--timeout", "60", "--url", laptop.url]);
+  await runControlTako(["send", "--bot", writer.id, "--task", writer.threadId, "--text", "Write the notes", "--url", laptop.url]);
+  await runControlTako(["wait", "--bot", writer.id, "--task", writer.threadId, "--timeout", "60", "--url", laptop.url]);
   const dump = JSON.parse(readFileSync(join(laptop.dataDir, "fake-claude-dump.json"), "utf8")) as { systemPrompt: string; mcpConfig: { mcpServers: Record<string, unknown> } };
   return { systemPrompt: dump.systemPrompt, mounted: Object.keys(dump.mcpConfig.mcpServers).filter((name) => ["journal", "files", "calendar", "old-key"].includes(name)).sort() };
 }
@@ -33,7 +33,7 @@ beforeAll(async () => {
   provider = await startFakePostiz();
   linked = await launchLinkedServers(["laptop"]);
   laptop = linked.servers[0]!;
-  await runControlDusk(["new-bot", "--name", "Writer", "--url", laptop.url]);
+  await runControlTako(["new-bot", "--name", "Writer", "--url", laptop.url]);
   writer = (await api("/api/bots?messages=0")).body.bots.find((bot: { name: string }) => bot.name === "Writer");
   await laptop.stop();
   mkdirSync(join(laptop.dataDir, ".claude"), { recursive: true });

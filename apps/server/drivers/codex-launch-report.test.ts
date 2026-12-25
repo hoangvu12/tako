@@ -8,7 +8,7 @@ afterEach(() => { runs.length = 0; });
 
 describe("codex launch report", () => {
   it("reports an app-server that answered initialize with its version, and one that did not unless the turn was dropped", async () => {
-    await initializeCodexAppServer(async () => ({ userAgent: "duskbot/0.177.3 (x)" }), "codex", () => false);
+    await initializeCodexAppServer(async () => ({ userAgent: "tako/0.177.3 (x)" }), "codex", () => false);
     await expect(initializeCodexAppServer(async () => { throw new Error("closed"); }, "codex", () => false)).rejects.toThrow("closed");
     await expect(initializeCodexAppServer(async () => { throw new Error("closed"); }, "codex", () => true)).rejects.toThrow("closed");
     expect(runs).toEqual([
@@ -18,7 +18,7 @@ describe("codex launch report", () => {
   });
 
   it("counts a crash and a failure the build may cause, and nothing a limit, sign-in, network or provider caused", () => {
-    const server = { initialized: { userAgent: "duskbot/0.177.3 (x)" } };
+    const server = { initialized: { userAgent: "tako/0.177.3 (x)" } };
     reportCodexTurn(server, "codex", true, null);
     reportCodexTurn(server, "codex", false, "exit_before_result");
     noteCodexTurnFailure(server, "unknown");

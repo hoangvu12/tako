@@ -10,7 +10,7 @@ function Fixture() {
   const bot = state.bots.find((b) => b.name === "Atlas");
   return <div className="flex h-dvh flex-col bg-app text-ink">
     <nav className="flex shrink-0 flex-wrap gap-4 border-b border-transparent px-6 py-3 text-sm">
-      <span className="font-semibold">dusk bot · Isolated mention verification</span>
+      <span className="font-semibold">Tako · Isolated mention verification</span>
       <button onClick={() => applySkin("midnight")}>Dark</button>
       <button onClick={() => applySkin("atelier")}>Light</button>
     </nav>

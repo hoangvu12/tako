@@ -52,7 +52,7 @@ const LEAD_NOUNS = new Set([
 const LEAD_VERBS = new Set(["CREATE", "ADD", "UPDATE", "UPSERT", "ENRICH", "SEARCH", "FIND", "LOOKUP", "MATCH", "DISCOVER"]);
 
 /** The app's own MCP servers: coordination, computers and the permission bridge, never a business outcome. */
-const OWN_SERVERS = new Set(["agents", "computer", "localComputer", "device", "browser", "dweb", "dusk"]);
+const OWN_SERVERS = new Set(["agents", "computer", "localComputer", "device", "browser", "dweb", "tako"]);
 const APP_TOOL = /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/;
 
 const words = (text: string): string[] => text.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);

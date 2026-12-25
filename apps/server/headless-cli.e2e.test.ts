@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
-const ENTRY = join(import.meta.dirname, "duskbot.ts");
+const ENTRY = join(import.meta.dirname, "tako.ts");
 
 interface Ran { code: number | null; stdout: string; stderr: string }
 
@@ -17,7 +17,7 @@ let dir: string;
 function cli(args: string[], env: NodeJS.ProcessEnv = {}): Promise<Ran> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ["--experimental-strip-types", ENTRY, ...args], {
-      env: { ...process.env, DUSK_TOKEN: "", DUSK_PORT: "", DUSK_URL: session.info.url, ...env },
+      env: { ...process.env, TAKO_TOKEN: "", TAKO_PORT: "", TAKO_URL: session.info.url, ...env },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
@@ -34,8 +34,8 @@ const botsNow = async () => json(await cli(["bots", "--json"])).bots as any[];
 
 beforeAll(async () => {
   // A port range of its own (19975-19999), and a scripted fake engine.
-  session = await launchVerificationServer({ ...process.env, DUSK_TEST_PORTS: "19975-19999" }, undefined, undefined, undefined, { scripted: true });
-  dir = mkdtempSync(join(tmpdir(), "dusk-headless-cli-"));
+  session = await launchVerificationServer({ ...process.env, TAKO_TEST_PORTS: "19975-19999" }, undefined, undefined, undefined, { scripted: true });
+  dir = mkdtempSync(join(tmpdir(), "tako-headless-cli-"));
 }, 60_000);
 
 afterAll(async () => {

@@ -13,7 +13,7 @@ const suggestion = (card: Partial<NonNullable<Message["card"]>> = {}): Message =
   card: {
     title: "Schedule", subtitle: "", options: [], dismissed: true, requestId: "r1", tool: "schedule_routine",
     routineRequest: { version: 1, requestId: "r1", botId: "b1", threadId: "t1", createdAt: 1, suggested: true, operation: { action: "create", routine: {
-      name: "Monday price check", instructions: INSTRUCTIONS, schedule: { type: "daily", time: "08:05", weekdays: [1] }, runOn: "maus", durationMinutes: 30,
+      name: "Monday price check", instructions: INSTRUCTIONS, schedule: { type: "daily", time: "08:05", weekdays: [1] }, runOn: "here", durationMinutes: 30,
     } } },
     ...card,
   },

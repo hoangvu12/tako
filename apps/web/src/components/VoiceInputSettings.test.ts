@@ -61,7 +61,7 @@ describe("Settings > Voice", () => {
   });
 
   it("asks for a key in a labelled password field, and once saved shows only that it is saved", () => {
-    vi.stubGlobal("window", { duskDesktop: undefined });
+    vi.stubGlobal("window", { takoDesktop: undefined });
     try {
       const empty = renderToStaticMarkup(createElement(VoiceKeyField, { provider: "openai", saved: false }));
       expect(empty).toContain('type="password"');

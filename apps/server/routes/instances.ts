@@ -55,7 +55,7 @@ export interface InstanceRouteDeps {
   botForThread(botId: string, threadId: string): Pick<{ modelSelection: ModelSelection }, "modelSelection"> | null;
   /** The server's tested-AI record (apps/server/tested-ai.ts): a check there also settles the new-bot default. */
   checkInstance?(instance: ProviderInstance): Promise<EngineCheck>;
-  /** This server is a dusk cloud: an address on the person's own computer or network is out of its reach. */
+  /** This server is a Tako cloud: an address on the person's own computer or network is out of its reach. */
   /** Moves every bot, backup, conversation and default off a provider being disconnected; without it one in use stays. */
   releaseProvider?(instanceId: string): Promise<void>;
   /** Called when an engine finishes signing in or out so cached plan limits refresh promptly. */
@@ -484,7 +484,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       if (providerInUse(instanceId)) {
         return json(res, 409, { error: "Choose another account for the bots and default model using this account before removing it." });
       }
-      // dusk bot keeps a ChatGPT or Antigravity account's sign-in in its own data folder: removing the account clears it.
+      // Tako keeps a ChatGPT or Antigravity account's sign-in in its own data folder: removing the account clears it.
       const live = addedChatgpt || addedAntigravity ? registry.get(instanceId) : undefined;
       if (live?.signOut) {
         try { await providerAuthSessions.signOut(live, auth.kind === "session" ? auth.session.id : "loopback"); }
@@ -501,7 +501,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       try {
         delete instances[instanceId];
         await persistProviderInstance(instanceId, instances);
-        // An added Antigravity account's Google sign-in lives in dusk bot's data folder too: removing the account deletes it.
+        // An added Antigravity account's Google sign-in lives in Tako's data folder too: removing the account deletes it.
         if (addedAntigravity) await removeAntigravityProfile(instanceId);
         return json(res, 200, { instances: await describeInstances() });
       } finally {

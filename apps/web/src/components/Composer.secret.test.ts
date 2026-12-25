@@ -176,7 +176,7 @@ describe("a key typed into the composer", () => {
       press("[data-vault-key-store]");
       await settle();
       expect(fixture.vault).toEqual([{ label: "OPENROUTER_API_KEY", bots: [base.id], sealed: { purpose: "vault.secret", target: ["openrouter_api_key"], values: { value: VAULT_KEY } } }]);
-      expect(sends()).toEqual([expect.objectContaining({ botId: base.id, text: "use [OPENROUTER_API_KEY](duskbot://vault/OPENROUTER_API_KEY)" })]);
+      expect(sends()).toEqual([expect.objectContaining({ botId: base.id, text: "use [OPENROUTER_API_KEY](tako://vault/OPENROUTER_API_KEY)" })]);
       expect(JSON.stringify(sends())).not.toContain(MARKER);
       await expect.poll(dialog).toBeNull();
     });
@@ -212,7 +212,7 @@ describe("a key typed into the composer", () => {
       press("[data-vault-key-store]");
       await settle();
       expect(fixture.vault.map((stored) => stored.label)).toEqual(["Notes key"]);
-      expect(sends()).toEqual([expect.objectContaining({ text: "[Notes key](duskbot://vault/Notes%20key)" })]);
+      expect(sends()).toEqual([expect.objectContaining({ text: "[Notes key](tako://vault/Notes%20key)" })]);
     });
 
     it("Paste as is lands the words unchanged, and sending them asks nothing more", async () => {
@@ -243,7 +243,7 @@ describe("a key typed into the composer", () => {
       fixture.refuse = null;
       press("[data-vault-key-store]");
       await settle();
-      expect(sends()).toEqual([expect.objectContaining({ text: "use [OPENROUTER_API_KEY](duskbot://vault/OPENROUTER_API_KEY)" })]);
+      expect(sends()).toEqual([expect.objectContaining({ text: "use [OPENROUTER_API_KEY](tako://vault/OPENROUTER_API_KEY)" })]);
     });
 
     it("a key typed and sent opens the same dialog, whose Send as is sends the words as typed", () => {

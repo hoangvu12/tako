@@ -20,10 +20,10 @@ export function daysMs(value: string | undefined, fallbackDays: number): number 
   const ok = Number.isInteger(days) && days >= 1 && days <= 3650;
   return (ok ? days : fallbackDays) * 24 * 60 * 60_000;
 }
-/** DUSK_SESSION_TTL_DAYS (default 30): a session used with half its term or less left renews for the full term. */
-export const SESSION_TTL_MS = daysMs(process.env.DUSK_SESSION_TTL_DAYS, 30);
-/** DUSK_SESSION_MAX_DAYS (default 180): renewal never passes this, so a stolen cookie has a bounded life. */
-export const SESSION_MAX_AGE_MS = daysMs(process.env.DUSK_SESSION_MAX_DAYS, 180);
+/** TAKO_SESSION_TTL_DAYS (default 30): a session used with half its term or less left renews for the full term. */
+export const SESSION_TTL_MS = daysMs(process.env.TAKO_SESSION_TTL_DAYS, 30);
+/** TAKO_SESSION_MAX_DAYS (default 180): renewal never passes this, so a stolen cookie has a bounded life. */
+export const SESSION_MAX_AGE_MS = daysMs(process.env.TAKO_SESSION_MAX_DAYS, 180);
 export const SESSION_RENEW_WHEN_LEFT_MS = SESSION_TTL_MS / 2;
 export const PAIRED_DEVICE_SESSION_MS = 10 * 365 * 24 * 60 * 60_000;
 
@@ -124,7 +124,7 @@ export function generatePairingCode(length = PAIRING_CODE_LENGTH): string {
 }
 
 /** A credential is matched byte for byte; only a typed code is normalized. */
-export const PAIRING_CREDENTIAL_PREFIX = "dusk_pair_";
+export const PAIRING_CREDENTIAL_PREFIX = "tako_pair_";
 
 export function generatePairingCredential(): string {
   return `${PAIRING_CREDENTIAL_PREFIX}${randomBytes(32).toString("base64url")}`;
@@ -339,7 +339,7 @@ export class SessionRegistry {
     }
     const [pairing] = this.pairings.splice(index, 1);
     this.failures.delete(input.source);
-    const token = `dusk_sess_${randomBytes(32).toString("base64url")}`;
+    const token = `tako_sess_${randomBytes(32).toString("base64url")}`;
     const record: SessionRecord = {
       id: randomUUID(),
       tokenHash: sha256(token),
@@ -361,7 +361,7 @@ export class SessionRegistry {
   issue(input: { label: string; scopes: Scope[] }): { token: string; session: PublicSession } {
     this.prune();
     const now = this.now();
-    const token = `dusk_sess_${randomBytes(32).toString("base64url")}`;
+    const token = `tako_sess_${randomBytes(32).toString("base64url")}`;
     const record: SessionRecord = {
       id: randomUUID(),
       tokenHash: sha256(token),
@@ -471,7 +471,7 @@ export class SessionRegistry {
     this.prune();
     const mine = [...this.tickets].filter(([, t]) => t.sessionId === sessionId).sort((a, b) => a[1].expiresAt - b[1].expiresAt);
     for (const [hash] of mine.slice(0, Math.max(0, mine.length - (MAX_STREAM_TICKETS_PER_SESSION - 1)))) this.tickets.delete(hash);
-    const ticket = `dusk_tick_${randomBytes(24).toString("base64url")}`;
+    const ticket = `tako_tick_${randomBytes(24).toString("base64url")}`;
     const expiresAt = this.now() + STREAM_TICKET_TTL_MS;
     this.tickets.set(sha256(ticket), { sessionId, expiresAt });
     return { ticket, expiresAt };

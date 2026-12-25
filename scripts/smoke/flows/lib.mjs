@@ -15,8 +15,8 @@ export function flowArgs(name) {
   const option = (key, fallback = null) => { const at = args.indexOf(key); return at === -1 ? fallback : args[at + 1] ?? fallback; };
   const root = resolve(option("--root", join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..")));
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  const out = resolve(option("--out", join(root, ".dusk-scratch", "flows", `${stamp}-${name}`)));
-  const profile = resolve(option("--profile", join(homedir(), ".cache", "dusk-smoke", "flows", `${name}-${stamp}`)));
+  const out = resolve(option("--out", join(root, ".tako-scratch", "flows", `${stamp}-${name}`)));
+  const profile = resolve(option("--profile", join(homedir(), ".cache", "tako-smoke", "flows", `${name}-${stamp}`)));
   return { args, option, flag: (key) => args.includes(key), root, stamp, out, profile };
 }
 
@@ -29,7 +29,7 @@ export function createFlow({ name, title, root, out, profile, env = {} }) {
     name, root, out, profile, facts, app: null,
     log: (line) => console.log(`[${name} ${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s] ${line}`),
     async launch(extra = {}) {
-      flow.app = await launchSmokeApp({ root, profile, log: flow.log, env: { ...(walkthrough.enabled ? { DUSK_SMOKE_THEME: "light" } : {}), ...env, ...extra } });
+      flow.app = await launchSmokeApp({ root, profile, log: flow.log, env: { ...(walkthrough.enabled ? { TAKO_SMOKE_THEME: "light" } : {}), ...env, ...extra } });
       await flow.viewport(1280, 820);
       walkthrough.attachApp(flow.app);
       return flow.app;
@@ -144,7 +144,7 @@ export function createFlow({ name, title, root, out, profile, env = {} }) {
       for (const fn of closers.splice(0)) await Promise.resolve().then(fn).catch((error) => flow.log(`cleanup failed: ${error?.message ?? error}`));
       await flow.app?.close().catch(() => {});
       flow.app = null;
-      if (!keepProfile && profile.includes(`${join(".cache", "dusk-smoke", "flows")}`)) { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch (error) { flow.log(`could not remove the profile: ${error.message}`); } }
+      if (!keepProfile && profile.includes(`${join(".cache", "tako-smoke", "flows")}`)) { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch (error) { flow.log(`could not remove the profile: ${error.message}`); } }
     },
   };
   return flow;

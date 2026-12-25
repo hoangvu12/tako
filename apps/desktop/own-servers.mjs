@@ -28,7 +28,7 @@ export function serverRequests(place, fetchImpl) {
 export function watchSessions(cookies, changed) {
   const values = new Map();
   cookies.on("changed", (_event, { name, domain, value }, cause, removed) => {
-    if (!name.startsWith("dusk_session_") || (removed && cause === "overwrite")) return;
+    if (!name.startsWith("tako_session_") || (removed && cause === "overwrite")) return;
     const key = `${domain} ${name}`, next = removed ? null : value;
     if (values.get(key) === next) return;
     values.set(key, next);
@@ -43,7 +43,7 @@ export function createOwnServers({ fetch: fetchImpl, environments, now = Date.no
   async function ask(place) {
     const { call } = serverRequests(place, fetchImpl);
     try {
-      const [session, described] = await Promise.all([call("GET", "/api/auth/session"), call("GET", "/.well-known/duskbot/environment")]);
+      const [session, described] = await Promise.all([call("GET", "/api/auth/session"), call("GET", "/.well-known/tako/environment")]);
       const own = session.ok && session.body?.kind === "session" && session.body.own === true && Number(described.body?.capabilities?.move) >= 1;
       return { own, askAgainAt: now() + OWNER_KNOWN_MS };
     } catch (error) {

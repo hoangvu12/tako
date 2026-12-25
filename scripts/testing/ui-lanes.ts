@@ -1,11 +1,11 @@
 // Lanes for the browser e2e galleries: several headless Chromes work through one ordered list at once. Each shot mostly
 // waits on the page (fonts, arrivals, a hover card), so one Chrome leaves a CI runner's cores idle.
 //
-//   DUSK_UI_LANES=1 runs one Chrome, in the list's order.
+//   TAKO_UI_LANES=1 runs one Chrome, in the list's order.
 import { availableParallelism } from "node:os";
 
 export function uiLanes(env: NodeJS.ProcessEnv = process.env): number {
-  const set = Number(env.DUSK_UI_LANES);
+  const set = Number(env.TAKO_UI_LANES);
   if (Number.isInteger(set) && set >= 1) return set;
   return Math.max(1, Math.min(4, availableParallelism() - 1));
 }

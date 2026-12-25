@@ -1,5 +1,5 @@
 // The stale clock for skills comes from Hermes Agent's curator (MIT, Copyright (c) 2025 Nous Research);
-// the code here is dusk bot's own.
+// the code here is Tako's own.
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 

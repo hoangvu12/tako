@@ -10,7 +10,7 @@ import { pdfFixture } from "../testing/pdf-fixture.ts";
 import { buildZip } from "../testing/zip-fixture.ts";
 import { documentTextRoute, type DocumentTextContext } from "./document-text.ts";
 
-const home = mkdtempSync(join(tmpdir(), "dusk-document-text-"));
+const home = mkdtempSync(join(tmpdir(), "tako-document-text-"));
 const work = join(home, "work");
 const elsewhere = join(home, "elsewhere");
 mkdirSync(work);

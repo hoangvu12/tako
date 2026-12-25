@@ -26,7 +26,7 @@ export default mergeConfig(
     test: {
       environment: "node",
       include,
-      exclude: [...configDefaults.exclude, ...(hostE2eOnly() ? portableE2eFiles(root, include) : []), ...(process.env.DUSK_VITEST_SUBSET === "changed" ? RULE_TESTS.map((path) => path.endsWith("/") ? `${path}**` : path) : [])],
+      exclude: [...configDefaults.exclude, ...(hostE2eOnly() ? portableE2eFiles(root, include) : []), ...(process.env.TAKO_VITEST_SUBSET === "changed" ? RULE_TESTS.map((path) => path.endsWith("/") ? `${path}**` : path) : [])],
       setupFiles: ["apps/server/testing/setup.ts", "apps/web/src/testing/all-locales.ts", "apps/web/src/testing/quiet-canceled-animations.ts", "apps/web/src/testing/clear-exit-ghosts.ts"],
       fileParallelism: FILES_AT_ONCE > 1,
       maxWorkers: FILES_AT_ONCE,

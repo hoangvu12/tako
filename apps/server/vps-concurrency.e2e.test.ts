@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { expect, it } from "vite-plus/test";
 import WebSocket from "ws";
 
-import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 import { openSse } from "./testing/sse.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
@@ -28,7 +28,7 @@ async function harness(options: Parameters<typeof createTeamVpsFixture>[0] = {})
   const vps = await createTeamVpsFixture(options);
   let fixture: VerificationServer;
   // the fixture host is not measured; these checks are about screen sharing, not the memory cap
-  try { fixture = await launchVerificationServer({ DUSK_VPS_MAX_DESKTOPS: "20" }, undefined, vps.localVm); }
+  try { fixture = await launchVerificationServer({ TAKO_VPS_MAX_DESKTOPS: "20" }, undefined, vps.localVm); }
   catch (error) { await vps.close(); throw error; }
   const evidence: Array<Record<string, unknown>> = [];
   const pids = new Set<number>();
@@ -53,7 +53,7 @@ async function harness(options: Parameters<typeof createTeamVpsFixture>[0] = {})
     'const at = process.argv.indexOf("--mcp-config");',
     'let thread = "background";',
     'if (at >= 0) { const servers = JSON.parse(readFileSync(process.argv[at + 1], "utf8")).mcpServers ?? {};',
-    '  thread = Object.values(servers).map(agentsEnv).find(env => env.DUSK_THREAD_ID)?.DUSK_THREAD_ID ?? thread; }',
+    '  thread = Object.values(servers).map(agentsEnv).find(env => env.TAKO_THREAD_ID)?.TAKO_THREAD_ID ?? thread; }',
     'process.env.FAKE_CLAUDE_MODE = "slow";',
     `process.env.FAKE_CLAUDE_DUMP = join(${JSON.stringify(fixture.info.dataDir)}, thread + ".dump.json");`,
     `process.env.FAKE_CLAUDE_SLOW_FINISH_GATE = join(${JSON.stringify(fixture.info.dataDir)}, process.pid + ".finish");`,
@@ -117,7 +117,7 @@ it.skipIf(process.platform === "win32")("keeps sends, cancellation and stale cap
     const old = await h.launched(first);
     expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "SECOND_THREAD_ONLY", threadId: second })).status).toBe(202);
     const other = await h.launched(second);
-    const token = agentsEnv(old.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    const token = agentsEnv(old.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     pendingBody = httpRequest(h.fixture.info.url + "/api/internal/memory", {
       method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     });
@@ -170,7 +170,7 @@ it.skipIf(process.platform === "win32")("leaves ordinary Auto chats off Docker, 
       expect(turn.mcpConfig.mcpServers.browser).toBeUndefined();
     }
     for (let i = 0; i < bots.length; i++) {
-      const selected = await h.api("POST", "/api/internal/computer/select", { surface: "cloud" }, agentsEnv(initial[i].mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN);
+      const selected = await h.api("POST", "/api/internal/computer/select", { surface: "cloud" }, agentsEnv(initial[i].mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN);
       expect(selected, JSON.stringify(selected.body)).toMatchObject({ status: 200, body: { status: "pending", surface: "cloud" } });
       h.release(initial[i].pid);
     }
@@ -237,7 +237,7 @@ it.skipIf(process.platform === "win32")("provisions a missing shared VPS only af
     expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Say hello before choosing a computer" })).status).toBe(202);
     const first = await h.launched(bot.threadId);
     expect(readFileSync(h.vps.calls, "utf8").slice(before)).toBe("");
-    const token = agentsEnv(first.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    const token = agentsEnv(first.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const inspect = await h.api("GET", "/api/internal/computer/select", undefined, token);
     expect(inspect.body.options.find((option: any) => option.surface === "cloud")).toMatchObject({ ready: false, canCreate: true });
     expect(readFileSync(h.vps.calls, "utf8").slice(before)).not.toMatch(/"run"/);
@@ -261,7 +261,7 @@ it.skipIf(process.platform === "win32")("never wakes a bot's own VPS computer fo
       const bot = (await h.api("POST", "/api/bots", { name })).body.bot;
       expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Just say hello" })).status).toBe(202);
       const first = await h.launched(bot.threadId);
-      const token = agentsEnv(first.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+      const token = agentsEnv(first.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
       expect((await h.api("POST", "/api/internal/computer/select", { surface: "cloud" }, token)).body).toMatchObject({ status: "ready" });
       expect(readFileSync(h.vps.calls, "utf8").slice(before)).not.toMatch(/"(?:run|start)"/);
       const used = await look(first.mcpConfig.mcpServers.computer);
@@ -305,7 +305,7 @@ it.skipIf(process.platform === "win32")("rejects malformed internal computer and
     expect((await h.api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
     expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Hold while malformed payloads are rejected" })).status).toBe(202);
     const turn = await h.launched(bot.threadId);
-    const token = agentsEnv(turn.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    const token = agentsEnv(turn.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const cases = [
       ...[null, [], true, 42, "cloud"].flatMap(body => ["/api/internal/computer/select", "/api/internal/memory", "/api/internal/memory/log"].map(path => [path, body] as const)),
       ["/api/internal/computer/select", { surface: { toString: "cloud" } }],
@@ -331,7 +331,7 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
     const args = calls().filter(call => call.includes("mcp")).at(-1)!;
     const told = Object.fromEntries(args.flatMap((arg, i) => args[i - 1] === "-e" ? [arg.split(/=(.*)/s).slice(0, 2)] : [])) as Record<string, string>;
     return { container: args[args.indexOf("mcp") - 2], display: Number(told.DISPLAY!.slice(1)), runtimeDir: told.XDG_RUNTIME_DIR,
-      chromiumProfile: told.DUSK_CHROMIUM_PROFILE, botHash: told.DUSK_SCREEN_BOT_HASH!, generation: told.DUSK_SCREEN_GENERATION };
+      chromiumProfile: told.TAKO_CHROMIUM_PROFILE, botHash: told.TAKO_SCREEN_BOT_HASH!, generation: told.TAKO_SCREEN_GENERATION };
   };
   try {
     expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: true, maxScreens: 4, idleTimeoutMinutes: 0 } })).status).toBe(200);
@@ -355,7 +355,7 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
     expect(screens.map(screen => screen.display).sort()).toEqual([2, 3, 4, 5]);
     for (const screen of screens) {
       expect(screen.chromiumProfile).toContain(screen.botHash);
-      expect(screen.runtimeDir).toBe(`/run/user/1000/omb-screens/${screen.display}`);
+      expect(screen.runtimeDir).toBe(`/run/user/1000/tako-screens/${screen.display}`);
     }
     const sameTask = (await h.api("POST", `/api/bots/${bots[0].id}/tasks`, { title: "Same bot next turn", select: false })).body.task.threadId;
     expect((await h.api("POST", `/api/bots/${bots[0].id}/messages`, { text: "Wait for this bot's own screen", threadId: sameTask })).status).toBe(202);

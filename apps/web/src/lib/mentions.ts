@@ -1,11 +1,11 @@
-import { MAUS_COLORS, type MausColor } from "./mascot";
+import { TAKO_COLORS, type TakoColor } from "./mascot";
 import type { BotAvatarProps } from "@/components/Avatar";
 import { isMentionBoundary, isMentionNameContinuation } from "../../../../packages/shared/mention-boundary";
 import { personTagAt, personTagNames } from "../../../../packages/shared/person-mention";
 
-export type MentionPeer = { name: string; hidden?: boolean; color?: MausColor }
+export type MentionPeer = { name: string; hidden?: boolean; color?: TakoColor }
   & Omit<Partial<BotAvatarProps["bot"]>, "name" | "color">;
-export type MentionBot = MentionPeer & { color: MausColor };
+export type MentionBot = MentionPeer & { color: TakoColor };
 export type MentionRange = { start: number; end: number; bot?: MentionBot; you?: true };
 export type MentionPerson = { profileName?: string | null };
 
@@ -58,7 +58,7 @@ export function mentionRanges(text: string, peers: readonly MentionPeer[], perso
 }
 
 function isMentionBot(peer: MentionPeer): peer is MentionBot {
-  return Boolean(peer.color && Object.hasOwn(MAUS_COLORS, peer.color));
+  return Boolean(peer.color && Object.hasOwn(TAKO_COLORS, peer.color));
 }
 
 export function mentionClassName(range: Pick<MentionRange, "you" | "bot">): string {

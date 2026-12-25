@@ -50,9 +50,9 @@ launcher_icon_asb = 100 0 0
 launcher_icon_theme_override = 0
 startup_notifications = 0
 launcher_tooltip = 1
-launcher_item_app = /usr/share/omb-desktop/apps/browser.desktop
-launcher_item_app = /usr/share/omb-desktop/apps/files.desktop
-launcher_item_app = /usr/share/omb-desktop/apps/terminal.desktop
+launcher_item_app = /usr/share/tako-desktop/apps/browser.desktop
+launcher_item_app = /usr/share/tako-desktop/apps/files.desktop
+launcher_item_app = /usr/share/tako-desktop/apps/terminal.desktop
 
 tooltip_show_timeout = 0.4
 tooltip_hide_timeout = 0.1

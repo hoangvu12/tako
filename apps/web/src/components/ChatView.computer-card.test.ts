@@ -167,7 +167,7 @@ it.each([
   ["another computer opens it on the right side", false, { type: "openTab", tab: { kind: "computer", botId: "scout" } }],
   ["the PC the person sits at goes back to the card", true, { type: "focusMessage", threadId: "t", messageId: "q1" }],
 ])("a click on the line's name: %s", async (_what, self, action) => {
-  window.duskDesktop = {} as typeof window.duskDesktop;
+  window.takoDesktop = {} as typeof window.takoDesktop;
   noteDevices({ tailnet: true, devices: [{ id: "d1", name: "Workshop", self, platform: "win32" }] } as Parameters<typeof noteDevices>[0]);
   try {
     using = { deviceId: "d1", name: "Workshop", watch: "screen" };
@@ -177,7 +177,7 @@ it.each([
     act(() => pill()!.querySelector("button")!.click());
     expect(sent).toContainEqual(action);
   } finally {
-    delete window.duskDesktop;
+    delete window.takoDesktop;
     noteDevices({ tailnet: true, devices: [] });
   }
 });

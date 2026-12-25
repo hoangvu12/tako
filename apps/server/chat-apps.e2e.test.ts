@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { BOT_HTML_CSP } from "../../packages/shared/app-frame/csp.ts";
 import { CSP_META_PREFIX } from "../../packages/shared/app-frame/document.ts";
 import { APP_SAMPLES } from "../../packages/shared/app-samples.ts";
@@ -11,7 +11,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 it("shows, replaces and serves a bot's page, and carries its context and its message to the engine", async () => {
-  const gates = mkdtempSync(join(tmpdir(), "dusk-chat-apps-"));
+  const gates = mkdtempSync(join(tmpdir(), "tako-chat-apps-"));
   const gate = join(gates, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_VERSION: "2.1.270" });
   const evidence: unknown[] = [];
@@ -40,7 +40,7 @@ it("shows, replaces and serves a bot's page, and carries its context and its mes
     await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Count my coffees", sendId: "apps-e2e-send-000000001" }, 202);
     let token = "";
     await expect.poll(() => {
-      try { token = agentsEnv(dump().mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN; } catch { return false; }
+      try { token = agentsEnv(dump().mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN; } catch { return false; }
       return Boolean(token);
     }, { timeout: 15_000 }).toBe(true);
     expect(await card({ tool: "show_html", html: "", title: "Empty" }, 400, token)).toMatchObject({ error: expect.stringMatching(/^html:/) });

@@ -39,9 +39,9 @@ it("the launch link reaches the first listener once it answers", async () => {
   platform.onAppUrl?.((url) => { heard.push(url); return true; });
   await vi.advanceTimersByTimeAsync(0);
   expect(heard).toEqual([]);
-  answer({ url: "duskbot://open/chat" });
+  answer({ url: "tako://open/chat" });
   await vi.advanceTimersByTimeAsync(0);
-  expect(heard).toEqual(["duskbot://open/chat"]);
+  expect(heard).toEqual(["tako://open/chat"]);
 });
 
 it("the version a render reads waits two seconds at most", async () => {

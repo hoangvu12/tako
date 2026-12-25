@@ -84,7 +84,7 @@ beforeEach(() => {
   fixture.startCall.mockClear();
   fixture.endCall.mockClear();
   fixture.dispatch.mockClear();
-  vi.stubGlobal("window", { duskDesktop: { speechStart: () => {} } });
+  vi.stubGlobal("window", { takoDesktop: { speechStart: () => {} } });
 });
 afterEach(() => {
   resetLiveMedia();

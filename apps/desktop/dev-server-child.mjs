@@ -1,7 +1,7 @@
 import net from "node:net";
 import { UTILITY_NAMES } from "./utility-names.mjs";
 
-export const DEV_OWN_SERVER = "DUSK_DEV_OWN_SERVER";
+export const DEV_OWN_SERVER = "TAKO_DEV_OWN_SERVER";
 const QUICK_EXIT_MS = 10_000;
 const MAX_QUICK_EXITS = 5;
 

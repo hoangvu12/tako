@@ -75,7 +75,7 @@ beforeEach(() => {
   setLocale("en");
   fixture.api.mockReset();
   fixture.dispatch.mockReset();
-  (window as unknown as { duskDesktop?: unknown }).duskDesktop = undefined;
+  (window as unknown as { takoDesktop?: unknown }).takoDesktop = undefined;
 });
 afterEach(() => {
   act(() => root.unmount());

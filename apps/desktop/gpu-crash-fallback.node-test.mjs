@@ -53,12 +53,12 @@ test("other processes, a clean exit or a kill never count", () => {
   assert.equal(gpuOffForCrashes({ file, now: 1, env: {} }), false);
 });
 
-test("the GPU is tried again after a month, and DUSK_GPU=on or a broken file keep it on", () => {
+test("the GPU is tried again after a month, and TAKO_GPU=on or a broken file keep it on", () => {
   const file = fileIn();
   writeFileSync(file, JSON.stringify({ crashes: [], offSince: 100 }));
   assert.equal(gpuOffForCrashes({ file, now: 100 + GPU_OFF_MS - 1, env: {} }), true);
   assert.equal(gpuOffForCrashes({ file, now: 100 + GPU_OFF_MS, env: {} }), false);
-  assert.equal(gpuOffForCrashes({ file, now: 200, env: { DUSK_GPU: "on" } }), false);
+  assert.equal(gpuOffForCrashes({ file, now: 200, env: { TAKO_GPU: "on" } }), false);
   writeFileSync(file, "{not json");
   assert.equal(gpuOffForCrashes({ file, now: 200, env: {} }), false);
   const watch = createGpuCrashWatch({ file, now: () => 300 });

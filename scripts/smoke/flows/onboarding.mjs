@@ -76,7 +76,7 @@ await runFlow(flow, async () => {
   }, { critical: true });
 
   await flow.step("hello", "the hello, with Get started", async () => {
-    await flow.waitText(/meet dusk bot/i, "the hello", { timeout: 60_000 });
+    await flow.waitText(/meet Tako/i, "the hello", { timeout: 60_000 });
     funnelStarted.at = Date.now();
     screens.push(await at());
     await shots("welcome");
@@ -146,8 +146,8 @@ await runFlow(flow, async () => {
     return `${found ? "" : "no skills found; "}${screens.length} screens (${screens.join(", ")}) in ${flow.facts.funnelSeconds}s`;
   }, { critical: true });
 
-  await flow.step("first-message", "Dusk speaks first: one message, What should we start with?, three first jobs and the chips", async () => {
-    await flow.waitText(/what should we start with/i, "Dusk's starter card", { timeout: 30_000 });
+  await flow.step("first-message", "Tako speaks first: one message, What should we start with?, three first jobs and the chips", async () => {
+    await flow.waitText(/what should we start with/i, "Tako's starter card", { timeout: 30_000 });
     await sleep(1200);
     await shots("chat");
     const starters = await flow.evaluate(`[...document.querySelectorAll("[data-helper-start] [data-helper-ask], [data-helper-start] button")].filter((b) => b.getClientRects().length).map((b) => b.innerText.replace(/\\s+/g, " ").trim()).filter(Boolean).slice(0, 8)`);

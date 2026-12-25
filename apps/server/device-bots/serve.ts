@@ -10,9 +10,9 @@ import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { pushedFrame } from "../mobile/pushed-to.ts";
 import { LINK_PERSON_HEADER } from "../request-auth.ts";
 
-export const OWN_ONLY_HEADER = "x-dusk-own-only";
-export const THREAD_ROUTED_HEADER = "x-dusk-thread-routed";
-export const LIVES_ON_HEADER = "x-dusk-lives-on";
+export const OWN_ONLY_HEADER = "x-tako-own-only";
+export const THREAD_ROUTED_HEADER = "x-tako-thread-routed";
+export const LIVES_ON_HEADER = "x-tako-lives-on";
 export const RELAYED_FIELD = "relayedFrom";
 
 export const appRequest = linkRoute("app-request",
@@ -42,9 +42,9 @@ export async function deviceSupports(link: Pick<DeviceLink, "call">, deviceId: s
 
 export const APP_STREAM = "app-stream";
 export const APP_DID_NOT_ANSWER = "This device's app did not answer.";
-const METHOD_HEADER = "x-dusk-method";
-const PATH_HEADER = "x-dusk-path";
-const PERSON_HEADER = "x-dusk-person";
+const METHOD_HEADER = "x-tako-method";
+const PATH_HEADER = "x-tako-path";
+const PERSON_HEADER = "x-tako-person";
 const PASSED_ON = ["content-length", "range", "if-none-match"] as const;
 const HOP_BY_HOP = new Set(["connection", "keep-alive", "transfer-encoding"]);
 
@@ -59,7 +59,7 @@ export interface Loopback {
 
 function headersFor(own: Loopback, type?: string, threadRouted = false, person = false): Record<string, string> {
   const token = own.ownerToken();
-  return { host: `127.0.0.1:${own.port}`, [OWN_ONLY_HEADER]: "1", ...(threadRouted ? { [THREAD_ROUTED_HEADER]: "1" } : {}), ...(person ? { [LINK_PERSON_HEADER]: own.personToken } : {}), ...(type ? { "content-type": type } : {}), ...(token ? { "x-dusk-desktop-owner": token } : {}) };
+  return { host: `127.0.0.1:${own.port}`, [OWN_ONLY_HEADER]: "1", ...(threadRouted ? { [THREAD_ROUTED_HEADER]: "1" } : {}), ...(person ? { [LINK_PERSON_HEADER]: own.personToken } : {}), ...(type ? { "content-type": type } : {}), ...(token ? { "x-tako-desktop-owner": token } : {}) };
 }
 
 function passedOn(headers: IncomingHttpHeaders): OutgoingHttpHeaders {

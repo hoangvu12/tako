@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 
 describe("usage ledger through real turns", () => {
   let session: VerificationServer;
@@ -16,7 +16,7 @@ describe("usage ledger through real turns", () => {
     await session.close();
   });
 
-  const control = (args: string[]) => runControlDusk([...args, "--url", session.info.url]) as Promise<any>;
+  const control = (args: string[]) => runControlTako([...args, "--url", session.info.url]) as Promise<any>;
   const api = (path: string, init: RequestInit = {}) => fetch(`${session.info.url}${path}`, init);
   const jsonRequest = (body: unknown, token?: string): RequestInit => ({
     method: "POST",

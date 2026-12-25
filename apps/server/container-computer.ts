@@ -566,7 +566,7 @@ export function containerRunArgs(
   }
   const common = ["run", "-d", "--name", target.containerName];
   if (runtime === "podman") {
-    // omb-init starts as namespace-root then drops to cua (1000); keep-id preserves the host workspace owner instead of :U chown.
+    // tako-init starts as namespace-root then drops to cua (1000); keep-id preserves the host workspace owner instead of :U chown.
     common.push("--userns", "keep-id:uid=1000,gid=1000", "--user", "0:0");
   }
   common.push(
@@ -635,9 +635,9 @@ export function containerRunArgs(
       ? `type=bind,source=${target.workspaceDir},target=${VM_WORKSPACE_GUEST},relabel=private`
       : `type=bind,source=${target.workspaceDir},target=${VM_WORKSPACE_GUEST}`,
     "-e",
-    "DUSK_MODE=free",
+    "TAKO_MODE=free",
     "-e",
-    "DUSK_DNS=",
+    "TAKO_DNS=",
     "-e",
     `VNC_PW=${password}`,
     "-p",

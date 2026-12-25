@@ -16,20 +16,20 @@ prints a made-up key, which must not reach the API.
 
 ```sh
 FAKE_CLAUDE_TOOL_CALLS='[{"name":"Bash","run":true,"input":{"description":"Count","command":"echo key sk-ant-api03-madeupmadeupmadeup; i=0; while :; do i=$((i+1)); echo tick $i; /bin/sleep 1; done"}}]' \
-  node --experimental-strip-types scripts/control-dusk.ts launch
+  node --experimental-strip-types scripts/control-tako.ts launch
 ```
 
 Second terminal:
 
 ```sh
 URL=http://127.0.0.1:PORT
-pnpm control:dusk new-bot --name Pepper --url $URL
-pnpm control:dusk send --bot BOT_ID --text "Count for me" --url $URL
+pnpm control:Tako new-bot --name Pepper --url $URL
+pnpm control:Tako send --bot BOT_ID --text "Count for me" --url $URL
 sleep 7; curl -s $URL/api/bots | grep -o '"commands":\[[^]]*\]'
 curl -s $URL/api/threads/THREAD_ID/commands/COMMAND_ID/output
 sleep 3; curl -s $URL/api/threads/THREAD_ID/commands/COMMAND_ID/output
 curl -s -X POST -H "origin: $URL" $URL/api/threads/THREAD_ID/commands/COMMAND_ID/stop
-pnpm control:dusk wait --bot BOT_ID --timeout 30 --url $URL
+pnpm control:Tako wait --bot BOT_ID --timeout 30 --url $URL
 curl -s $URL/api/bots | grep -o '"commands":\[[^]]*\]'
 ```
 

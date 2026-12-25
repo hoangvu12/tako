@@ -10,7 +10,7 @@ import { PlatformContext, SecretsLocked, webPlatform, type MobilePlatform } from
 import { ConnectionGate, pairedButUnreachable } from "./ConnectionGate";
 import { PairError } from "./pair";
 
-vi.mock("@/components/Avatar", () => ({ MausAvatar: () => createElement("span") }));
+vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => createElement("span") }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const record = (id: string, label: string): MobileConnectionRecord => ({
@@ -24,7 +24,7 @@ let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
 beforeEach(() => {
   setLocale("en");
   host = document.createElement("div"); document.body.append(host);
-  prefs = new Map([["dusk.mobile.connections.v1", JSON.stringify([record("mac", "Studio Mac"), record("vps", "Box")])], ["dusk.mobile.active.v1", "mac"]]);
+  prefs = new Map([["tako.mobile.connections.v1", JSON.stringify([record("mac", "Studio Mac"), record("vps", "Box")])], ["tako.mobile.active.v1", "mac"]]);
   const secrets = new Map([["token.mac", "mac-token"], ["token.vps", "vps-token"]]);
   platform = { ...webPlatform(),
     prefs: { get: async (key) => prefs.get(key) ?? null, set: async (key, value) => { prefs.set(key, value); }, remove: async (key) => { prefs.delete(key); } },
@@ -49,7 +49,7 @@ it("an offline server at launch keeps the link, retries, and offers the other sa
   expect(host.querySelector("h1")?.textContent).toBe("Can't reach Studio Mac");
   expect(host.textContent).not.toContain("Link to your");
   expect(host.textContent).toContain("Box");
-  expect(prefs.get("dusk.mobile.active.v1")).toBe("mac");
+  expect(prefs.get("tako.mobile.active.v1")).toBe("mac");
 
   fetcher.mockResolvedValue(new Response("{}"));
   await click("Try again"); await settle();
@@ -89,11 +89,11 @@ describe("a place reached before", () => {
   it("remembers the route that reached it", async () => {
     fetcher.mockResolvedValue(new Response("{}"));
     await mount(); await settle();
-    expect(prefs.get("dusk.mobile.route.mac")).toBe("https://mac.example.test");
+    expect(prefs.get("tako.mobile.route.mac")).toBe("https://mac.example.test");
   });
 
   it("opens the app on that route before its session check answers, and keeps it when the check says yes", async () => {
-    prefs.set("dusk.mobile.route.mac", "https://mac.example.test");
+    prefs.set("tako.mobile.route.mac", "https://mac.example.test");
     const answer = holdSessionCheck();
     await mount(); await settle();
     expect(host.textContent).toBe("home");
@@ -103,7 +103,7 @@ describe("a place reached before", () => {
   });
 
   it("still reaches the can't reach screen when the session check fails", async () => {
-    prefs.set("dusk.mobile.route.mac", "https://mac.example.test");
+    prefs.set("tako.mobile.route.mac", "https://mac.example.test");
     const answer = holdSessionCheck();
     await mount(); await settle();
     expect(host.textContent).toBe("home");
@@ -112,12 +112,12 @@ describe("a place reached before", () => {
   });
 
   it("still opens the other saved place when the session check is refused", async () => {
-    prefs.set("dusk.mobile.route.mac", "https://mac.example.test");
+    prefs.set("tako.mobile.route.mac", "https://mac.example.test");
     const answer = holdSessionCheck();
     await mount(); await settle();
     fetcher.mockImplementation(async (input) => url(input).startsWith("https://mac.") ? new Response("{}", { status: 401 }) : new Response("{}"));
     await answer(new Response("{}", { status: 401 })); await settle(); await settle();
-    expect(prefs.get("dusk.mobile.active.v1")).toBe("vps");
+    expect(prefs.get("tako.mobile.active.v1")).toBe("vps");
     expect(host.textContent).toBe("home");
   });
 });
@@ -126,7 +126,7 @@ it("switches to another saved installation from the unreachable screen", async (
   fetcher.mockImplementation(async (input) => String(input).startsWith("https://vps.") ? new Response("{}") : Promise.reject(new TypeError("offline")));
   await mount(); await settle();
   await click("Box"); await settle();
-  expect(prefs.get("dusk.mobile.active.v1")).toBe("vps");
+  expect(prefs.get("tako.mobile.active.v1")).toBe("vps");
   expect(host.textContent).toBe("home");
 });
 
@@ -134,8 +134,8 @@ it("a refused place at launch is kept, and the phone opens its other saved place
   fetcher.mockImplementation(async (input) => String(input instanceof Request ? input.url : input).startsWith("https://mac.") ? new Response("{}", { status: 401 }) : new Response("{}"));
   await mount(); await settle(); await settle();
   expect(host.textContent).toBe("home");
-  expect(prefs.get("dusk.mobile.active.v1")).toBe("vps");
-  expect(prefs.get("dusk.mobile.connections.v1")).toContain("Studio Mac");
+  expect(prefs.get("tako.mobile.active.v1")).toBe("vps");
+  expect(prefs.get("tako.mobile.connections.v1")).toContain("Studio Mac");
 });
 
 it("when every saved place refuses, the link stays and the phone keeps trying, with link again and remove as the person's choice", async () => {
@@ -143,12 +143,12 @@ it("when every saved place refuses, the link stays and the phone keeps trying, w
   await mount(); await settle(); await settle();
   expect(host.querySelector("h1")?.textContent).toContain("Can't reach");
   expect(host.textContent).toContain("didn't take this phone's link");
-  expect(prefs.get("dusk.mobile.connections.v1")).toContain("Studio Mac");
-  expect(prefs.get("dusk.mobile.connections.v1")).toContain("Box");
+  expect(prefs.get("tako.mobile.connections.v1")).toContain("Studio Mac");
+  expect(prefs.get("tako.mobile.connections.v1")).toContain("Box");
   expect(host.querySelector("[data-testid=mobile-refused-link]")).not.toBeNull();
   await act(async () => { host.querySelector<HTMLButtonElement>("[data-testid=mobile-refused-remove]")!.click(); });
   await settle();
-  expect(JSON.parse(prefs.get("dusk.mobile.connections.v1")!).map((entry: MobileConnectionRecord) => entry.id), "only the person's remove deletes").toHaveLength(1);
+  expect(JSON.parse(prefs.get("tako.mobile.connections.v1")!).map((entry: MobileConnectionRecord) => entry.id), "only the person's remove deletes").toHaveLength(1);
 });
 
 it("a phone removed on the computer while the app is open never loses the link by itself", async () => {
@@ -158,8 +158,8 @@ it("a phone removed on the computer while the app is open never loses the link b
   fetcher.mockImplementation(async (input) => String(input instanceof Request ? input.url : input).startsWith("https://mac.") ? new Response('{"error":"unauthorized"}', { status: 401 }) : new Response("{}"));
   await act(async () => { await api("/api/bots").catch(() => {}); await sessionCheck(); });
   await settle(); await settle();
-  expect(prefs.get("dusk.mobile.connections.v1")).toContain("Studio Mac");
-  expect(prefs.get("dusk.mobile.active.v1")).toBe("vps");
+  expect(prefs.get("tako.mobile.connections.v1")).toContain("Studio Mac");
+  expect(prefs.get("tako.mobile.active.v1")).toBe("vps");
   expect(sessionEnded()).toBe(false);
 });
 
@@ -173,7 +173,7 @@ it("a Keychain it cannot read at launch (a locked phone) never shows pairing: it
   await mount(); await settle();
   expect(host.textContent).not.toContain("Link");
   expect(host.textContent).not.toBe("home");
-  expect(prefs.get("dusk.mobile.active.v1")).toBe("mac");
+  expect(prefs.get("tako.mobile.active.v1")).toBe("mac");
   locked = false;
   await act(async () => { for (const listener of resumed) listener(); });
   await settle(); await settle();
@@ -187,14 +187,14 @@ it("a refused request on a session that still answers changes nothing", async ()
   await act(async () => { await api("/api/bots").catch(() => {}); await sessionCheck(); });
   await settle();
   expect(host.textContent).toBe("home");
-  expect(prefs.get("dusk.mobile.active.v1")).toBe("mac");
+  expect(prefs.get("tako.mobile.active.v1")).toBe("mac");
 });
 
-it("a dusk cloud asleep at launch opens on its chats and is woken, never the can't reach screen it could not leave", async () => {
+it("a Tako cloud asleep at launch opens on its chats and is woken, never the can't reach screen it could not leave", async () => {
   // the edge never wakes a cloud for a read, so the launch check only ever hears that it sleeps
   fetcher.mockImplementation(async (input, init) => {
     const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
-    return method === "GET" ? new Response("asleep", { status: 503, headers: { "x-dusk-cloud-power": "asleep", "retry-after": "5" } }) : new Response("{}");
+    return method === "GET" ? new Response("asleep", { status: 503, headers: { "x-tako-cloud-power": "asleep", "retry-after": "5" } }) : new Response("{}");
   });
   await mount(); await settle();
   expect(host.textContent).toBe("home");
@@ -209,7 +209,7 @@ it("keeps a pairing the computer accepted when the first connect fails, and drop
 });
 
 it("the unreachable screen with no other saved places still lets the person open another place or remove it", async () => {
-  prefs.set("dusk.mobile.connections.v1", JSON.stringify([record("mac", "Studio Mac")]));
+  prefs.set("tako.mobile.connections.v1", JSON.stringify([record("mac", "Studio Mac")]));
   fetcher.mockRejectedValue(new TypeError("offline"));
   await mount(); await settle();
   expect(host.querySelector("h1")?.textContent).toBe("Can't reach Studio Mac");
@@ -225,7 +225,7 @@ it("the unreachable screen with no other saved places still lets the person open
 
   await act(async () => { host.querySelector<HTMLButtonElement>("[data-testid=mobile-unreachable-remove]")!.click(); });
   await settle();
-  expect(JSON.parse(prefs.get("dusk.mobile.connections.v1")!)).toEqual([]);
+  expect(JSON.parse(prefs.get("tako.mobile.connections.v1")!)).toEqual([]);
   expect(host.querySelector("h1")?.textContent).toBe("Your bots, on your phone");
 });
 
@@ -250,6 +250,6 @@ it("switching or opening another place works while a retry is still in flight", 
   await act(async () => { boxButton.click(); });
   await settle();
   expect(aborted).toBe(true);
-  expect(prefs.get("dusk.mobile.active.v1")).toBe("vps");
+  expect(prefs.get("tako.mobile.active.v1")).toBe("vps");
   expect(host.textContent).toBe("home");
 });

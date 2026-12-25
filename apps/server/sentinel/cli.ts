@@ -24,8 +24,8 @@ tako sentinel --check-install [--json]
 Scans a Tako data dir, read-only, for failed tool calls, stopped or
 timed-out turns, long queue waits, expensive turns and retry loops, and keeps
 them as issues in issues.jsonl, outside the data dir: on macOS in
-~/Library/Application Support/duskbot-sentinel, on Linux in
-$XDG_STATE_HOME/duskbot-sentinel (~/.local/state/…), or in --out. Issues
+~/Library/Application Support/tako-sentinel, on Linux in
+$XDG_STATE_HOME/tako-sentinel (~/.local/state/…), or in --out. Issues
 point at the evidence by id and carry a normalized one-line title; they never
 copy tool output or message text.
 
@@ -39,7 +39,7 @@ copy tool output or message text.
 
 export function parseSentinelArgs(argv: string[], env: NodeJS.ProcessEnv = process.env): SentinelArgs | { error: string; json: boolean } {
   const json = argv.includes("--json");
-  let dataDir = dataDirFor(env.DUSK_DATA_DIR, homedir());
+  let dataDir = dataDirFor(env.TAKO_DATA_DIR, homedir());
   let out: string | undefined;
   const args: Omit<SentinelArgs, "dataDir" | "out"> = { json };
   for (let i = 0; i < argv.length; i += 1) {

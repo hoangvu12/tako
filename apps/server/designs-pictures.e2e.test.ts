@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { type FakeOpenAIProvider, sseText, startFakeOpenAIProvider } from "./testing/fake-openai-provider.ts";
 import { agentsEnv, connectMcp, type McpMount } from "./testing/mounted-mcp.ts";
@@ -60,7 +60,7 @@ async function api(method: string, path: string, body?: unknown, expected = 200)
 
 async function askToDraw(name: string, engine: string, model: string): Promise<Bot> {
   const { bot } = await api("POST", "/api/bots", { name }, 201);
-  await runControlDusk(["set-model", "--bot", bot.id, "--instance", engine, "--model", model, "--url", server.url]);
+  await runControlTako(["set-model", "--bot", bot.id, "--instance", engine, "--model", model, "--url", server.url]);
   await api("POST", `/api/bots/${bot.id}/messages`, { text: "Draw a poster.", threadId: bot.threadId }, 202);
   return bot;
 }
@@ -69,7 +69,7 @@ const readJson = (file: string): any => (existsSync(file) ? JSON.parse(readFileS
 
 function claudeMount(bot: Bot): McpMount | null {
   const mount = readJson(join(server.dataDir, "fake-claude-dump.json"))?.mcpConfig.mcpServers.agents;
-  return agentsEnv(mount).DUSK_BOT_ID === bot.id ? mount : null;
+  return agentsEnv(mount).TAKO_BOT_ID === bot.id ? mount : null;
 }
 
 function acpMount(bot: Bot): McpMount | null {

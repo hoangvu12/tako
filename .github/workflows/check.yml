@@ -62,15 +62,15 @@ jobs:
         working-directory: src
         env:
           COMMAND: ${{ inputs.command }}
-          DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+          TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
         run: |
           mkdir -p check-out
           bash -c "$COMMAND"
       - if: ${{ !cancelled() }}
         working-directory: src
         env:
-          DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
-        run: if [ -f "$DUSK_VITEST_RETRY_LOG" ]; then node scripts/testing/ci-retry-summary.mjs; fi
+          TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+        run: if [ -f "$TAKO_VITEST_RETRY_LOG" ]; then node scripts/testing/ci-retry-summary.mjs; fi
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

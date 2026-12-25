@@ -54,7 +54,7 @@ const loadApp = () => import("./App").catch((error: unknown) => ({ default: (): 
 const appPage = PAGES_WITHOUT_THE_APP.has(location.pathname) ? null : loadApp();
 
 async function chooseRoot(): Promise<React.ReactNode> {
-  const reconnect = window.duskDesktop?.reconnect;
+  const reconnect = window.takoDesktop?.reconnect;
   if (location.pathname === "/reconnect" && reconnect) return <ReconnectScreen bridge={reconnect} />;
   if (location.pathname === "/pair") {
     const signIn = takeBrowserSignInFromLocation();
@@ -65,9 +65,9 @@ async function chooseRoot(): Promise<React.ReactNode> {
     return <PairPage initialCode={takePairingCodeFromLocation()} />;
   }
   let session = await readSessionState();
-  if (session.kind === "unauthenticated" && window.duskDesktop?.ownerResync) {
-    const recovered = await recoverDesktopOwner(window.duskDesktop);
-    if (recovered === "refused") return <><WindowDragStrip /><DesktopRefused relaunch={window.duskDesktop.relaunch} /></>;
+  if (session.kind === "unauthenticated" && window.takoDesktop?.ownerResync) {
+    const recovered = await recoverDesktopOwner(window.takoDesktop);
+    if (recovered === "refused") return <><WindowDragStrip /><DesktopRefused relaunch={window.takoDesktop.relaunch} /></>;
     if (recovered !== "pair") session = recovered;
   }
   if (session.kind === "unauthenticated") {

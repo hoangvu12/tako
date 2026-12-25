@@ -14,7 +14,7 @@
 //   FAKE_CLAUDE_ANSWER_MODEL  the `model` of its assistant frames, as when the CLI answers with another model than asked
 //   FAKE_CLAUDE_RELEASE  with hang: the turn ends normally once this file exists; a scripted call's `hold` ends then too
 //   FAKE_CLAUDE_DUMP  path for the latest turn's {argv, env, cwd, prompt, systemPrompt, mcpConfig, askSocket}; a line
-//     {"t":"ask",id,tool,input} written to askSocket is asked as the CLI asks (can_use_tool, or ask_user on the dusk server)
+//     {"t":"ask",id,tool,input} written to askSocket is asked as the CLI asks (can_use_tool, or ask_user on the Tako server)
 //     and its answer comes back as one line
 //   FAKE_CLAUDE_DUMP_DIR  also keeps each process's latest turn as <dir>/dump-<pid>.json, so turns of other threads that
 //     overlap never overwrite the one a test reads
@@ -845,7 +845,7 @@ type TestAsk = { id?: unknown; tool?: unknown; input?: unknown; permission_sugge
 type TestAnswer = { behavior: string; message?: string; updatedInput?: unknown; always?: true };
 const relayAsk = async (ask: TestAsk): Promise<TestAnswer> => {
   if (ask.tool === "ask_user") {
-    const reply = await callHttpTool("dusk", "ask_user", ask.input ?? {});
+    const reply = await callHttpTool("tako", "ask_user", ask.input ?? {});
     return { behavior: reply.isError ? "deny" : "answer", message: reply.text };
   }
   if (argAfter("--permission-prompt-tool") !== "stdio") return { behavior: "deny", message: "fake claude: launched without --permission-prompt-tool stdio" };

@@ -9,7 +9,7 @@ vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({ state: { ...original.initialState, botCreationPending: fixture.pending }, dispatch: fixture.dispatch }) };
 });
-vi.mock("./Avatar", () => ({ MausAvatar: () => null }));
+vi.mock("./Avatar", () => ({ TakoAvatar: () => null }));
 
 import { CreateBotDialog, openCreateBot } from "./CreateBotDialog";
 

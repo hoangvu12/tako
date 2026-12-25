@@ -28,7 +28,7 @@ it("counts the person here only with recent input on an unlocked computer, focus
   expect(personHere(false, null, "granted", 0)).toBe(false);
 });
 
-it("a focused window counts for nothing once the computer has gone idle or locked: a display asleep with dusk in front", () => {
+it("a focused window counts for nothing once the computer has gone idle or locked: a display asleep with Tako in front", () => {
   expect(personHere(true, { idleSeconds: 61, locked: false }, "granted", 0)).toBe(false);
   expect(personHere(true, { idleSeconds: 2, locked: true }, "granted", 0)).toBe(false);
   expect(personHere(true, null, "granted", 61_000)).toBe(false);

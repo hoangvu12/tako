@@ -74,7 +74,7 @@ it.each([["with text", "It's 4.2 GB."], ["without text", undefined]])("ends an A
   const agents: NonNullable<SendTurnInput["integrations"]>["agents"] = {
     command: process.execPath,
     args: [join(dirname(fileURLToPath(import.meta.url)), "agents-proxy.ts")],
-    env: { DUSK_HARNESS_URL: origin, DUSK_BOT_ID: "bot-chat", DUSK_THREAD_ID: "thread-chat", DUSK_COMMS_TOKEN: "fixture-token", DUSK_TURN_DEPTH: "0" },
+    env: { TAKO_HARNESS_URL: origin, TAKO_BOT_ID: "bot-chat", TAKO_THREAD_ID: "thread-chat", TAKO_COMMS_TOKEN: "fixture-token", TAKO_TURN_DEPTH: "0" },
   };
 
   await instance.adapter.sendTurn({ threadId: randomUUID(), text: "How big is the backup?", model: "fixture-model", integrations: { agents } });

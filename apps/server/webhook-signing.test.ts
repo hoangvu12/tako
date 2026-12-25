@@ -45,7 +45,7 @@ describe("a webhook that requires a signature", () => {
   let manager: WebhookManager;
   const queued: unknown[] = [];
   beforeAll(async () => {
-    dir = mkdtempSync(join(tmpdir(), "dusk-webhook-signing-"));
+    dir = mkdtempSync(join(tmpdir(), "tako-webhook-signing-"));
     manager = new WebhookManager({ file: join(dir, "webhooks.json"), botState: () => "ready", enqueue: (input) => { queued.push(input); return { id: `run-${queued.length}` }; } });
     ingress = await listenWebhookIngress(manager, { port: 0 });
   });
@@ -55,7 +55,7 @@ describe("a webhook that requires a signature", () => {
   });
 
   it("runs only signed deliveries, shows the secret once, and keeps it sealed on disk", async () => {
-    const created = manager.create({ name: "Pull requests", prompt: "Review it", botId: "maus-1" });
+    const created = manager.create({ name: "Pull requests", prompt: "Review it", botId: "milo-1" });
     const url = webhookCredential(ingress.baseUrl, created.webhook.endpointId, created.secret).url;
     const post = (headers: Record<string, string>) => fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body });
     expect((await post({})).status).toBe(202);

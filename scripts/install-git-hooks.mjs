@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const hooks = join(root, "scripts", "git-hooks");
 
-if (process.env.CI || process.env.DUSK_SKIP_HOOKS || !existsSync(join(root, ".git")) || !existsSync(hooks)) {
+if (process.env.CI || process.env.TAKO_SKIP_HOOKS || !existsSync(join(root, ".git")) || !existsSync(hooks)) {
   process.exit(0);
 }
 try {

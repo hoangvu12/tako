@@ -24,7 +24,7 @@ function mount() {
 
 describe("PanelPlaceholder", () => {
   it("draws the panel's shell while the window loads, never a remembered bot's face or name", () => {
-    localStorage.setItem("duskbot.botPanelLast.v1", JSON.stringify({ id: "b1", name: "Tally", color: "green" }));
+    localStorage.setItem("tako.botPanelLast.v1", JSON.stringify({ id: "b1", name: "Tally", color: "green" }));
     const host = mount();
     const panel = host.querySelector("[data-panel-placeholder]")!;
     expect(panel.getAttribute("aria-busy")).toBe("true");

@@ -11,35 +11,35 @@ const store = {
   set: async (key: string, value: string, access?: number) => { items.delete(key); if (access !== undefined && failAccess) throw new Error("add failed"); items.set(key, { value, ...(access === undefined ? {} : { access }) }); },
   remove: async (key: string) => { items.delete(key); },
 };
-const secrets = (ios = true) => keychainSecrets({ store, prefix: "dusk.", ios, active: async () => active, prefs: prefStore });
+const secrets = (ios = true) => keychainSecrets({ store, prefix: "tako.", ios, active: async () => active, prefs: prefStore });
 
 beforeEach(() => { items = new Map(); prefs = new Map(); active = true; failAccess = false; });
 
 it("a new secret is kept readable after the first unlock", async () => {
   await secrets().set("token.mac", "t");
-  expect(items.get("dusk.token.mac")).toEqual({ value: "t", access: AFTER_FIRST_UNLOCK });
+  expect(items.get("tako.token.mac")).toEqual({ value: "t", access: AFTER_FIRST_UNLOCK });
 });
 
 it("an item kept the old way is rewritten after first unlock the first time it is read, its value unchanged, once", async () => {
-  items.set("dusk.token.mac", { value: "t" });
+  items.set("tako.token.mac", { value: "t" });
   const keychain = secrets();
   expect(await keychain.get("token.mac")).toBe("t");
-  expect(items.get("dusk.token.mac")).toEqual({ value: "t", access: AFTER_FIRST_UNLOCK });
-  expect(JSON.parse(prefs.get(UPGRADED_KEY)!)).toEqual(["dusk.token.mac"]);
+  expect(items.get("tako.token.mac")).toEqual({ value: "t", access: AFTER_FIRST_UNLOCK });
+  expect(JSON.parse(prefs.get(UPGRADED_KEY)!)).toEqual(["tako.token.mac"]);
   active = false;
   expect(await secrets().get("token.mac"), "a locked phone reads it now").toBe("t");
 });
 
 it("a rewrite the Keychain refuses puts the value back the old way", async () => {
-  items.set("dusk.token.box", { value: "grant" });
+  items.set("tako.token.box", { value: "grant" });
   failAccess = true;
   expect(await secrets().get("token.box")).toBe("grant");
-  expect(items.get("dusk.token.box")).toEqual({ value: "grant" });
+  expect(items.get("tako.token.box")).toEqual({ value: "grant" });
   expect(prefs.has(UPGRADED_KEY)).toBe(false);
 });
 
 it("on a locked iPhone an unreadable item is SecretsLocked, never no secret; in front, missing is null", async () => {
-  items.set("dusk.token.mac", { value: "t" });
+  items.set("tako.token.mac", { value: "t" });
   active = false;
   await expect(secrets().get("token.mac")).rejects.toBeInstanceOf(SecretsLocked);
   await expect(secrets().get("token.none")).rejects.toBeInstanceOf(SecretsLocked);
@@ -49,9 +49,9 @@ it("on a locked iPhone an unreadable item is SecretsLocked, never no secret; in 
 });
 
 it("a write right after a read is never undone by the read's rewrite", async () => {
-  items.set("dusk.token.box", { value: "old" });
+  items.set("tako.token.box", { value: "old" });
   const keychain = secrets();
   const [read] = await Promise.all([keychain.get("token.box"), keychain.set("token.box", "new")]);
   expect(read).toBe("old");
-  expect(items.get("dusk.token.box")?.value).toBe("new");
+  expect(items.get("tako.token.box")?.value).toBe("new");
 });

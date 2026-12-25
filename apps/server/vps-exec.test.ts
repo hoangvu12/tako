@@ -17,9 +17,9 @@ describe("vm_exec on a VPS desktop", () => {
     const args = vpsExecArgs("workspace-vps", id, command, { seconds: 30, screen: independentScreenTarget("screen-bot", 4), marker: "m:" });
     const box = args.indexOf(id);
     expect(args.slice(0, 7)).toEqual(["-H", "ssh://workspace-vps", "exec", "-w", "/home/cua/workspace", "-u", "cua"]);
-    expect(args.slice(7, box)).toEqual(expect.arrayContaining(["DISPLAY=:4", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/omb-screens/4/bus"]));
+    expect(args.slice(7, box)).toEqual(expect.arrayContaining(["DISPLAY=:4", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/tako-screens/4/bus"]));
     expect(args[box + 1]).toBe("sh");
-    expect(args.slice(-4)).toEqual(["dusk-exec", "30", command, "m:"]);
+    expect(args.slice(-4)).toEqual(["tako-exec", "30", command, "m:"]);
   });
   it("reads the exit code from the in-box marker and keeps stderr clean", async () => {
     const runner = vi.fn<VpsCommandRunner>(async (args) => ({ stdout: "13264 dummy.pdf\n", stderr: `warn\n\n${markerOf(args)}3\n` }));

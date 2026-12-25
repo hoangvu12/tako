@@ -42,11 +42,11 @@ async function start(env: NodeJS.ProcessEnv = {}) {
   child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
     cwd: join(SERVER_DIR, "..", ".."),
     env: {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, DUSK_PORT: String(PORT), DUSK_WEBHOOK_PORT: String(PORT + 1),
-      DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY, ...env,
+      HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT), TAKO_WEBHOOK_PORT: String(PORT + 1),
+      TAKO_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY, ...env,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -106,8 +106,8 @@ async function cardFrom(bot: { id: string }, threadId: string, sender?: string) 
 posixOnly("who may answer a card", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLI, 0o755);
-    home = mkdtempSync(join(tmpdir(), "dusk-card-answerers-"));
-    const data = join(home, ".duskbot");
+    home = mkdtempSync(join(tmpdir(), "tako-card-answerers-"));
+    const data = join(home, ".tako");
     mkdirSync(data, { recursive: true });
     writeFileSync(join(data, "config.json"), JSON.stringify({
       instances: { grok: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_CLI, fullAuto: false } } },
@@ -160,8 +160,8 @@ posixOnly("who may answer a card", () => {
   it("lets a session-less local service decline but never approve under service trust", async () => {
     const bot = await makeBot("Serviced");
     await waitForExit(child, { signal: "SIGTERM" });
-    await start({ DUSK_LOOPBACK_TRUST: "service" });
-    expect(log).toContain("local requests: service trust (DUSK_LOOPBACK_TRUST)");
+    await start({ TAKO_LOOPBACK_TRUST: "service" });
+    expect(log).toContain("local requests: service trust (TAKO_LOOPBACK_TRUST)");
     const requestId = await cardFrom(bot, bot.threadId, ADA);
 
     const approve = await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow" });

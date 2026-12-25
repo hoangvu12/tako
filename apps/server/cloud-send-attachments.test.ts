@@ -2,9 +2,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-process.env.DUSK_ATTACHMENTS_MAX_BYTES = String(8 * 1024);
+process.env.TAKO_ATTACHMENTS_MAX_BYTES = String(8 * 1024);
 const { ATTACHMENTS_DIR, DEFAULT_ATTACHMENTS_MAX_BYTES, attachmentsMaxBytes, saveNamedAttachment } = await import("./attachments.ts");
-delete process.env.DUSK_ATTACHMENTS_MAX_BYTES;
+delete process.env.TAKO_ATTACHMENTS_MAX_BYTES;
 
 const partials = () => existsSync(ATTACHMENTS_DIR) ? readdirSync(ATTACHMENTS_DIR).filter((name) => name.endsWith(".partial")) : [];
 async function* chunks(...parts: Buffer[]) { for (const part of parts) yield part; }
@@ -12,7 +12,7 @@ async function* chunks(...parts: Buffer[]) { for (const part of parts) yield par
 describe("the attachment store a move fills", () => {
   it("takes as much as the server says", () => {
     expect(attachmentsMaxBytes({})).toBe(DEFAULT_ATTACHMENTS_MAX_BYTES);
-    expect(attachmentsMaxBytes({ DUSK_ATTACHMENTS_MAX_BYTES: "1000" })).toBe(1000);
+    expect(attachmentsMaxBytes({ TAKO_ATTACHMENTS_MAX_BYTES: "1000" })).toBe(1000);
   });
 
   it("keeps an arriving attachment under its own name, once, counted against the store's limit, never leaving a partial file", async () => {
@@ -34,7 +34,7 @@ describe("the attachment store a move fills", () => {
     }
     await expect(saveNamedAttachment("broken.png", breaking())).rejects.toThrow("connection reset");
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toMatch(/^\.dusk-upload-[0-9a-f-]+-[0-9a-f-]+\.partial$/iu);
+    expect(seen[0]).toMatch(/^\.tako-upload-[0-9a-f-]+-[0-9a-f-]+\.partial$/iu);
     expect(partials()).toEqual([]);
     expect(existsSync(join(ATTACHMENTS_DIR, "broken.png"))).toBe(false);
   });

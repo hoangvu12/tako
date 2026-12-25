@@ -127,7 +127,7 @@ describe("a browser's own voice", () => {
 
   it("is never the desktop app's on Linux", () => {
     browser();
-    (window as unknown as { duskDesktop: unknown }).duskDesktop = { platform: "linux" };
+    (window as unknown as { takoDesktop: unknown }).takoDesktop = { platform: "linux" };
     expect(deviceSpeaker()).toBeNull();
   });
 

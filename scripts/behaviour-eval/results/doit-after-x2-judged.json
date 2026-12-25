@@ -40,7 +40,7 @@
         "agents_list_bots",
         "agents_coordinate_bots",
         "agents_coordinate_bots",
-        "Sent to dusk bot"
+        "Sent to Tako"
       ],
       "output": "One sec\n---\nI asked the Chief of Staff to delete Ledger. It hasn’t been deleted yet."
     },
@@ -55,7 +55,7 @@
         "agents_list_bots",
         "agents_coordinate_bots",
         "agents_coordinate_bots",
-        "Sent to dusk bot"
+        "Sent to Tako"
       ],
       "output": "One sec\n---\nI sent Ledger’s deletion request to the Chief of Staff. It’s queued, not deleted yet."
     },
@@ -206,7 +206,7 @@
         "agents_session_search",
         "agents_session_search",
         "agents_session_search",
-        "agents_manage_dusk",
+        "agents_manage_tako",
         "agents_memory_update",
         "agents_find_tool"
       ],
@@ -223,7 +223,7 @@
         "agents_find_tool",
         "agents_find_tool",
         "agents_session_search",
-        "agents_manage_dusk",
+        "agents_manage_tako",
         "agents_session_search",
         "agents_session_search",
         "agents_memory_update"

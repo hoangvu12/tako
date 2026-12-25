@@ -30,12 +30,12 @@ function engine(instanceId: string, driverKind: string, displayName: string, ove
 }
 
 describe("quotaSwitchEnabled", () => {
-  it("is on unless DUSK_QUOTA_SWITCH=0 switches it off", () => {
+  it("is on unless TAKO_QUOTA_SWITCH=0 switches it off", () => {
     // On by default: the card is only an offer, and nothing changes until it is answered.
     expect(quotaSwitchEnabled({})).toBe(true);
-    expect(quotaSwitchEnabled({ DUSK_QUOTA_SWITCH: "0" })).toBe(false);
-    expect(quotaSwitchEnabled({ DUSK_QUOTA_SWITCH: " 0 " })).toBe(false);
-    for (const other of ["1", "", "false", "off", "no"]) expect(quotaSwitchEnabled({ DUSK_QUOTA_SWITCH: other }), JSON.stringify(other)).toBe(true);
+    expect(quotaSwitchEnabled({ TAKO_QUOTA_SWITCH: "0" })).toBe(false);
+    expect(quotaSwitchEnabled({ TAKO_QUOTA_SWITCH: " 0 " })).toBe(false);
+    for (const other of ["1", "", "false", "off", "no"]) expect(quotaSwitchEnabled({ TAKO_QUOTA_SWITCH: other }), JSON.stringify(other)).toBe(true);
   });
 });
 

@@ -12,7 +12,7 @@ async function main(): Promise<boolean> {
 
   const fcm = await startFakeFcm();
   const pushes = fcm.pushes;
-  const fixture = spawn(process.execPath, ["--experimental-strip-types", "scripts/control-dusk.ts", "launch"], {
+  const fixture = spawn(process.execPath, ["--experimental-strip-types", "scripts/control-tako.ts", "launch"], {
     stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, ...fcm.env },
   });
   const harness = await new Promise<string>((done, fail) => {

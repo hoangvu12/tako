@@ -9,7 +9,7 @@ export type BackgroundCall = { kind: "wakes"; firesInMs?: number } | { kind: "en
 
 /** The longest a turn waits on background work after its prompt answered; a longer timer is not waited on. */
 export const backgroundWaitCapMs = (): number => {
-  const set = Number(process.env.DUSK_ACP_BACKGROUND_WAIT_MS);
+  const set = Number(process.env.TAKO_ACP_BACKGROUND_WAIT_MS);
   return Number.isFinite(set) && set > 0 ? set : 15 * 60_000;
 };
 /** The agent sends usage_update after each model call; one with nothing running and nothing following ends the wake. */

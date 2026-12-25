@@ -370,7 +370,7 @@ function Shell() {
   );
 
   return (
-    <div ref={rootRef} className="dusk-mobile relative">
+    <div ref={rootRef} className="tako-mobile relative">
       {split ? (
         <div className="mobile-split flex h-full">
           <div data-split-list="" className="relative h-full shrink-0">

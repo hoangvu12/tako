@@ -1,5 +1,5 @@
-// POST /api/bots/:id/helper-followup: Dusk's follow-up after its first look around, written once under its intro as
-// a real bot message, by Dusk's own person only.
+// POST /api/bots/:id/helper-followup: Tako's follow-up after its first look around, written once under its intro as
+// a real bot message, by Tako's own person only.
 import { readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -30,8 +30,8 @@ afterEach(async () => {
 
 async function fixture() {
   const store = new Store(() => sonnet);
-  const maus = createDefaultBot(store);
-  const routines = [{ botId: maus.id, enabled: true }, { botId: maus.id, enabled: false }, { botId: "elsewhere", enabled: true }];
+  const milo = createDefaultBot(store);
+  const routines = [{ botId: milo.id, enabled: true }, { botId: milo.id, enabled: false }, { botId: "elsewhere", enabled: true }];
   const deps = { store, routines: () => ({ listRoutines: () => routines }) } as unknown as BotMessageRouteDeps;
   const routes = [createBotMessageRoutes(deps)];
   let auth = OWNER;
@@ -47,17 +47,17 @@ async function fixture() {
   servers.push(server);
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const post = async (body: unknown, as: RequestAuth = OWNER, botId = maus.id) => {
+  const post = async (body: unknown, as: RequestAuth = OWNER, botId = milo.id) => {
     auth = as;
     const res = await fetch(`${base}/api/bots/${botId}/helper-followup`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     return { status: res.status, body: await res.json() as { message?: { id: string; text: string; helperFollowup?: unknown } } };
   };
-  return { store, maus, post };
+  return { store, milo, post };
 }
 
-describe("Dusk's follow-up", () => {
+describe("Tako's follow-up", () => {
   it("is written once under the intro, as a bot message the model reads, with the server's own counts", async () => {
-    const { store, maus, post } = await fixture();
+    const { store, milo, post } = await fixture();
     store.createBot({ name: "Scout" });
     store.createBot({ name: "Gone" });
     store.patchBot(store.bots.find((bot) => bot.name === "Gone")!.id, { hidden: true });
@@ -65,7 +65,7 @@ describe("Dusk's follow-up", () => {
     expect(first.status).toBe(201);
     expect(first.body.message?.helperFollowup).toEqual({ ai: "own", apps: ["Gmail", "GitHub"], bots: 1, routines: 1 });
     expect(first.body.message?.text).toBe(englishFollowup({ ai: "own", apps: ["Gmail", "GitHub"], bots: 1, routines: 1 }));
-    const thread = store.messagesFor(maus.threadId);
+    const thread = store.messagesFor(milo.threadId);
     expect(thread.map((message) => [message.role, message.kind, Boolean(message.helperIntro), Boolean(message.helperFollowup)]))
       .toEqual([["bot", "options", true, false], ["bot", "text", false, true]]);
     expect(isContextMessage(thread[1]!), "the model sees it").toBe(true);
@@ -73,19 +73,19 @@ describe("Dusk's follow-up", () => {
     const again = await post({ ai: "none", apps: [] });
     expect(again.status, "idempotent: the one already there").toBe(200);
     expect(again.body.message?.id).toBe(first.body.message?.id);
-    expect(store.messagesFor(maus.threadId)).toHaveLength(2);
+    expect(store.messagesFor(milo.threadId)).toHaveLength(2);
   });
 
-  it("is skipped when the person's first line already gave Dusk a job, and written when it only said hello", async () => {
+  it("is skipped when the person's first line already gave Tako a job, and written when it only said hello", async () => {
     const asked = await fixture();
-    asked.store.appendMessage(asked.maus.threadId, { role: "user", kind: "text", text: "Hi! Can you sort my inbox every morning?" });
+    asked.store.appendMessage(asked.milo.threadId, { role: "user", kind: "text", text: "Hi! Can you sort my inbox every morning?" });
     const skipped = await asked.post({ ai: "own" });
     expect(skipped.status).toBe(200);
     expect(skipped.body).toEqual({ skipped: true });
-    expect(asked.store.messagesFor(asked.maus.threadId).some((message) => message.helperFollowup)).toBe(false);
+    expect(asked.store.messagesFor(asked.milo.threadId).some((message) => message.helperFollowup)).toBe(false);
 
     const greeted = await fixture();
-    greeted.store.appendMessage(greeted.maus.threadId, { role: "user", kind: "text", text: "hey 👋" });
+    greeted.store.appendMessage(greeted.milo.threadId, { role: "user", kind: "text", text: "hey 👋" });
     const written = await greeted.post({ ai: "own" });
     expect(written.status).toBe(201);
     expect(written.body.message?.helperFollowup).toBeTruthy();
@@ -95,7 +95,7 @@ describe("Dusk's follow-up", () => {
     const place = await fixture();
     expect((await place.post({ ai: "own" }, BOT_SHELL)).status).toBe(403);
     expect((await place.post({ ai: "own" }, session(false))).status).toBe(403);
-    expect(place.store.messagesFor(place.maus.threadId)).toHaveLength(1);
+    expect(place.store.messagesFor(place.milo.threadId)).toHaveLength(1);
     expect((await place.post({ ai: "own" }, session(true))).status).toBe(201);
   });
 
@@ -105,11 +105,11 @@ describe("Dusk's follow-up", () => {
   });
 
   it("refuses another bot, a conversation without the intro, and a body it cannot read", async () => {
-    const { store, maus, post } = await fixture();
+    const { store, milo, post } = await fixture();
     const scout = store.createBot({ name: "Scout" });
     expect((await post({ ai: "own" }, OWNER, scout.id)).status).toBe(404);
     expect((await post({ ai: "own", threadId: scout.threadId })).status, "another bot's conversation").toBe(404);
-    const task = store.createTask(maus.id, "Later");
+    const task = store.createTask(milo.id, "Later");
     expect((await post({ ai: "own", threadId: task!.threadId })).status).toBe(409);
     expect((await post({ ai: "maybe" })).status).toBe(400);
     expect((await post({ ai: "own", apps: ["x".repeat(61)] })).status).toBe(400);

@@ -181,7 +181,7 @@ const BY_ID = new Map<string, AppPlace>(APP_PLACES.map((place) => [place.id, pla
 
 export const appPlace = (id: PlaceId): AppPlace => BY_ID.get(id)!;
 
-const PLACE_URL_PREFIX = "duskbot://settings/";
+const PLACE_URL_PREFIX = "tako://settings/";
 
 export const placeUrl = (id: PlaceId): string => PLACE_URL_PREFIX + id;
 

@@ -148,7 +148,7 @@ describe("Settings → Logins", () => {
   });
 
   it("connects 1Password with a masked token it then forgets, lists its logins read-only, and disconnects", async () => {
-    const on = { connected: true, vaults: [{ id: "v1", title: "Shared with dusk bot", items: 1, bots: "all" }], items: 1 };
+    const on = { connected: true, vaults: [{ id: "v1", title: "Shared with Tako", items: 1, bots: "all" }], items: 1 };
     fixture.api
       .mockResolvedValueOnce({ logins: [], onePassword: OFF })
       .mockResolvedValueOnce({ onePassword: on })
@@ -166,7 +166,7 @@ describe("Settings → Logins", () => {
     await click("Connect 1Password");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins/1password", { method: "POST", body: JSON.stringify({ sealed: { keyId: "k", encapsulatedKey: "E", ciphertext: "onepassword.connect||token" } }) });
-    expect(document.body.querySelector("[data-onepassword]")!.textContent).toContain("Connected to Shared with dusk bot · 1 login with a website");
+    expect(document.body.querySelector("[data-onepassword]")!.textContent).toContain("Connected to Shared with Tako · 1 login with a website");
     expect(document.body.querySelector("[data-vault]")!.textContent).toContain("1 login · All bots");
     expect(document.body.innerHTML).not.toContain("ops_fake-typed-token");
     const row = document.body.querySelector('[data-login-row="example.com"]')!;
@@ -184,7 +184,7 @@ describe("Settings → Logins", () => {
   });
 
   it("keeps a 1Password vault to the bots chosen for it, on the same screen", async () => {
-    const vault = { id: "v1", title: "Shared with dusk bot", items: 2, bots: "all" };
+    const vault = { id: "v1", title: "Shared with Tako", items: 2, bots: "all" };
     const on = { connected: true, vaults: [vault], items: 2 };
     const narrowed = { ...on, vaults: [{ ...vault, bots: ["quill"] }] };
     fixture.api
@@ -192,9 +192,9 @@ describe("Settings → Logins", () => {
       .mockResolvedValueOnce({ onePassword: narrowed })
       .mockResolvedValueOnce({ logins: [{ ...VAULT_LOGIN, bots: ["quill"] }], onePassword: narrowed });
     await render();
-    const row = () => document.body.querySelector('[data-vault="Shared with dusk bot"]')!;
+    const row = () => document.body.querySelector('[data-vault="Shared with Tako"]')!;
     expect(row().textContent).toContain("2 logins · All bots");
-    await click("Change who can use Shared with dusk bot");
+    await click("Change who can use Shared with Tako");
     await act(async () => { [...row().querySelectorAll<HTMLInputElement>('input[type="radio"]')][1]!.click(); });
     await act(async () => { [...row().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')][1]!.click(); });
     await click("Save changes");
@@ -205,7 +205,7 @@ describe("Settings → Logins", () => {
   });
 
   it("New item › 1Password shows the connected 1Password", async () => {
-    fixture.api.mockResolvedValueOnce({ logins: [VAULT_LOGIN], onePassword: { connected: true, vaults: [{ id: "v1", title: "Shared with dusk bot", items: 1, bots: "all" }], items: 1 } });
+    fixture.api.mockResolvedValueOnce({ logins: [VAULT_LOGIN], onePassword: { connected: true, vaults: [{ id: "v1", title: "Shared with Tako", items: 1, bots: "all" }], items: 1 } });
     await render();
     const tab = () => [...document.body.querySelectorAll('[role="tab"]')].find((candidate) => candidate.textContent?.startsWith("1Password"))!;
     expect(tab().getAttribute("aria-selected")).toBe("false");
@@ -243,7 +243,7 @@ describe("Settings → Logins", () => {
 });
 
 describe("Settings → Vault copy", () => {
-  afterEach(() => { delete (window as { duskDesktop?: unknown }).duskDesktop; });
+  afterEach(() => { delete (window as { takoDesktop?: unknown }).takoDesktop; });
   const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
   it("hides Copy to… without the desktop bridge", async () => {
@@ -253,7 +253,7 @@ describe("Settings → Vault copy", () => {
   });
 
   it("hides Copy to… when the person has no other place of their own", async () => {
-    (window as { duskDesktop?: unknown }).duskDesktop = { vaultCopy: { places: vi.fn().mockResolvedValue({ here: null, places: [] }), run: vi.fn() } };
+    (window as { takoDesktop?: unknown }).takoDesktop = { vaultCopy: { places: vi.fn().mockResolvedValue({ here: null, places: [] }), run: vi.fn() } };
     fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
     await render();
     await settle();
@@ -263,7 +263,7 @@ describe("Settings → Vault copy", () => {
   it("copies only the items the person picks, to the place they pick", async () => {
     const places = vi.fn().mockResolvedValue({ here: "local", places: [{ key: "server:https://vps.test", kind: "server", label: "Ubuntu VPS" }] });
     const run = vi.fn().mockResolvedValue({ kept: [{ kind: "login", label: "example.org" }], failed: [] });
-    (window as { duskDesktop?: unknown }).duskDesktop = { vaultCopy: { places, run, bots: vi.fn().mockResolvedValue([]) } };
+    (window as { takoDesktop?: unknown }).takoDesktop = { vaultCopy: { places, run, bots: vi.fn().mockResolvedValue([]) } };
     fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
     await render();
     await settle();
@@ -281,7 +281,7 @@ describe("Settings → Vault copy", () => {
   it("gives the copies to the bots there the person chooses, none by default", async () => {
     const run = vi.fn().mockResolvedValue({ kept: [{ kind: "login", label: "example.org" }], failed: [] });
     const bots = vi.fn().mockResolvedValue([{ id: "moss", name: "Moss" }, { id: "basil", name: "Basil" }]);
-    (window as { duskDesktop?: unknown }).duskDesktop = { vaultCopy: { places: vi.fn().mockResolvedValue({ here: "local", places: [{ key: "cloud:https://cloud.test", kind: "cloud", label: "My Cloud" }] }), run, bots } };
+    (window as { takoDesktop?: unknown }).takoDesktop = { vaultCopy: { places: vi.fn().mockResolvedValue({ here: "local", places: [{ key: "cloud:https://cloud.test", kind: "cloud", label: "My Cloud" }] }), run, bots } };
     fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
     await render();
     await settle();
@@ -300,7 +300,7 @@ describe("Settings → Vault copy", () => {
 
   it("shows a refusal as one plain sentence and offers Try again", async () => {
     const run = vi.fn().mockResolvedValue({ kept: [], failed: [{ kind: "login", label: "example.org", error: "Ubuntu VPS could not keep this login." }] });
-    (window as { duskDesktop?: unknown }).duskDesktop = { vaultCopy: { places: vi.fn().mockResolvedValue({ here: "local", places: [{ key: "server:https://vps.test", kind: "server", label: "Ubuntu VPS" }] }), run, bots: vi.fn().mockResolvedValue([]) } };
+    (window as { takoDesktop?: unknown }).takoDesktop = { vaultCopy: { places: vi.fn().mockResolvedValue({ here: "local", places: [{ key: "server:https://vps.test", kind: "server", label: "Ubuntu VPS" }] }), run, bots: vi.fn().mockResolvedValue([]) } };
     fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
     await render();
     await settle();

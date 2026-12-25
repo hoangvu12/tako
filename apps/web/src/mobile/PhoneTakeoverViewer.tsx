@@ -743,7 +743,7 @@ export function PhoneTakeoverShell({
       )}
       {createPortal(
         <UsingComputerHelpSheet open={helpOpen} onClose={() => setHelpOpen(false)} />,
-        document.querySelector(".dusk-mobile") ?? document.body,
+        document.querySelector(".tako-mobile") ?? document.body,
       )}
     </div>
   );

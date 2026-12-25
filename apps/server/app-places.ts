@@ -37,7 +37,7 @@ export function findPlaces(search: string, reader: PlaceReader): string[] {
   return best ? scored.filter(({ hits }) => hits === best).slice(0, MAX_FOUND).map(({ place }) => describePlace(place, reader)) : [];
 }
 
-const PLACE_LINK = /\[([^\]\n]+)\]\((duskbot:\/\/settings\/[^)\s]+)\)/gi;
+const PLACE_LINK = /\[([^\]\n]+)\]\((tako:\/\/settings\/[^)\s]+)\)/gi;
 
 export function placeLinksAsWords(text: string, reader: PlaceReader): string {
   return text.replace(PLACE_LINK, (_, written: string, url: string) => {

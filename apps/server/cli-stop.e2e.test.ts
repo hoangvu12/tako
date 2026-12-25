@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { CLAUDE_MODEL_PROBE_ARGS } from "./drivers/claude-model-probe-args.ts";
 
 function alive(pid: number): boolean {
@@ -16,7 +16,7 @@ describe.skipIf(process.platform === "win32")("Stop through the isolated server"
     const pids: number[] = [];
     const control = async (args: string[]) => {
       const command = [...args, "--url", fixture.info.url];
-      const result = await runControlDusk(command) as any;
+      const result = await runControlTako(command) as any;
       evidence.push({ command, result });
       return result;
     };

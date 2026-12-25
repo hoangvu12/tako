@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { BOT_HTML_CSP } from "../../packages/shared/app-frame/csp.ts";
 import { CSP_META_PREFIX } from "../../packages/shared/app-frame/document.ts";
 
@@ -23,8 +23,8 @@ export default function Pricing() {
 const PRICING_V2 = PRICING.replace("rounded-2xl border p-5", "rounded-2xl border p-5 data-[plan=Pro]:ring-2").replace("<section key={plan.name}", "<section key={plan.name} data-plan={plan.name}");
 
 beforeAll(async () => {
-  globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-dusk-desktop-owner": owner } });
-  fixture = await launchVerificationServer({ ...process.env, DUSK_TEST_DESKTOP_OWNER_TOKEN: owner }, undefined, undefined, undefined, { scripted: true });
+  globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-tako-desktop-owner": owner } });
+  fixture = await launchVerificationServer({ ...process.env, TAKO_TEST_DESKTOP_OWNER_TOKEN: owner }, undefined, undefined, undefined, { scripted: true });
 }, 90_000);
 afterAll(async () => {
   globalThis.fetch = realFetch;
@@ -32,7 +32,7 @@ afterAll(async () => {
 });
 
 it("shows a jsx page, takes what the person pointed at to the bot as records, replaces the page, ", async () => {
-  const cli = (...args: string[]) => runControlDusk(args, { env: { DUSK_URL: fixture.info.url } }) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: fixture.info.url } }) as Promise<any>;
   const api = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(`${fixture.info.url}${path}`, { ...init, headers: { "content-type": "application/json" } });
     return { status: response.status, body: await response.json() as any };
@@ -64,7 +64,7 @@ it("shows a jsx page, takes what the person pointed at to the bot as records, re
   expect(first.status).toBe(200);
   expect(String(first.body.srcdoc).startsWith(`${CSP_META_PREFIX}${BOT_HTML_CSP}">`)).toBe(true);
   expect(first.body.srcdoc).toContain("<script type=\"importmap\">");
-  expect(first.body.srcdoc).toContain("data-dusk-point");
+  expect(first.body.srcdoc).toContain("data-tako-point");
   expect(first.body.srcdoc).toContain(JSON.stringify(PRICING).replace(/</g, "\\u003c"));
 
   plan([{ tool: "update_html", arguments: { app_id: appId, jsx: PRICING_V2 } }]);

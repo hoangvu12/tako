@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { BOT_BUTTON, botButton, botButtonStyle, botButtonTone } from "./bot-button";
 import { contrastRatio, mixSrgb } from "./color-contrast";
-import { MAUS_COLOR_NAMES, type MausColor } from "./mascot";
+import { TAKO_COLOR_NAMES, type TakoColor } from "./mascot";
 import { SKIN_IDS } from "./skins";
 import { bothSchemes, grokFill, type Scheme } from "./user-bubble-tone";
 
@@ -29,7 +29,7 @@ function over(color: string, background: string): string {
 /** A focus ring against what it sits on: WCAG 1.4.11. */
 const RING_MIN = 3;
 
-const EXPECTED_BUTTON: Record<MausColor, Record<Scheme, { fill: string; hover: string }>> = {
+const EXPECTED_BUTTON: Record<TakoColor, Record<Scheme, { fill: string; hover: string }>> = {
   green: { light: { fill: "#10a760", hover: "#009654" }, dark: { fill: "#03a35d", hover: "#2ab36c" } },
   blue: { light: { fill: "#286ef9", hover: "#175de7" }, dark: { fill: "#286ef9", hover: "#4181ff" } },
   red: { light: { fill: "#ef3a3f", hover: "#dd2330" }, dark: { fill: "#ef3a3f", hover: "#ff5151" } },
@@ -49,7 +49,7 @@ const EXPECTED_BUTTON: Record<MausColor, Record<Scheme, { fill: string; hover: s
   lime: { light: { fill: "#64a600", hover: "#599500" }, dark: { fill: "#5f9e00", hover: "#6eae24" } },
   grey: { light: { fill: "#786c90", hover: "#6a5e81" }, dark: { fill: "#786c90", hover: "#877b9f" } },
 };
-const buttonIcon = (color: MausColor, scheme: Scheme) =>
+const buttonIcon = (color: TakoColor, scheme: Scheme) =>
   color === "silver" || color === "chrome" ? { light: "#fcfcfc", dark: "#121212" }[scheme] : { light: "#ffffff", dark: "#f5f5f5" }[scheme];
 
 const SCHEMES: Scheme[] = ["light", "dark"];
@@ -63,7 +63,7 @@ function rule(selector: string): string {
 }
 
 describe("a bot's own button", () => {
-  it.each(MAUS_COLOR_NAMES.flatMap((color) => SCHEMES.map((scheme) => [color, scheme] as const)))(
+  it.each(TAKO_COLOR_NAMES.flatMap((color) => SCHEMES.map((scheme) => [color, scheme] as const)))(
     "paints %s in %s with its unified fill, hover and icon colour",
     (color, scheme) => {
       const tone = botButtonTone(color, scheme);
@@ -76,7 +76,7 @@ describe("a bot's own button", () => {
     },
   );
 
-  it.each(MAUS_COLOR_NAMES)("follows the color-scheme for %s", (color) => {
+  it.each(TAKO_COLOR_NAMES)("follows the color-scheme for %s", (color) => {
     const light = botButtonTone(color, "light");
     const dark = botButtonTone(color, "dark");
     expect(botButtonTone(color)).toEqual({
@@ -88,7 +88,7 @@ describe("a bot's own button", () => {
   });
 
   it("darkens to the bubble's colour on hover in light and brightens in dark, as grok does", () => {
-    for (const color of MAUS_COLOR_NAMES.filter((one) => one !== "silver" && one !== "chrome")) {
+    for (const color of TAKO_COLOR_NAMES.filter((one) => one !== "silver" && one !== "chrome")) {
       expect(contrastRatio("#ffffff", botButtonTone(color, "light").hover)).toBeGreaterThan(contrastRatio("#ffffff", botButtonTone(color, "light").fill));
       expect(contrastRatio("#ffffff", botButtonTone(color, "dark").hover)).toBeLessThan(contrastRatio("#ffffff", botButtonTone(color, "dark").fill));
     }

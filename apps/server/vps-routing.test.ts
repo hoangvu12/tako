@@ -1,4 +1,4 @@
-// A fake `docker` on DUSK_EXTRA_PATH stands in for the VPS (the server runs in its own process): argv in, canned inspect JSON out, every call logged.
+// A fake `docker` on TAKO_EXTRA_PATH stands in for the VPS (the server runs in its own process): argv in, canned inspect JSON out, every call logged.
 import { randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -130,8 +130,8 @@ posixOnly("VPS turn routing e2e (fake ACP fleet + fake docker over SSH)", () => 
 
   beforeAll(async () => {
     chmodSync(FAKE_CLI, 0o755);
-    home = mkdtempSync(join(tmpdir(), "dusk-vps-routing-"));
-    mkdirSync(join(home, ".duskbot"), { recursive: true });
+    home = mkdtempSync(join(tmpdir(), "tako-vps-routing-"));
+    mkdirSync(join(home, ".tako"), { recursive: true });
     const fakeBin = join(home, "fakebin");
     mkdirSync(fakeBin, { recursive: true });
     gateFile = join(home, "turn.gate");
@@ -161,7 +161,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     writeFileSync(dockerLog, "");
 
     writeFileSync(
-      join(home, ".duskbot", "config.json"),
+      join(home, ".tako", "config.json"),
       JSON.stringify({
         // the echo engine repeats its prompt, and the warm style's "You're right" example would make every turn carry on
         talkingStyle: "casual",
@@ -182,19 +182,19 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     );
 
     const env: NodeJS.ProcessEnv = {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       HOME: home,
       USERPROFILE: home,
-      DUSK_PORT: String(PORT),
-      DUSK_EXTRA_PATH: fakeBin,
+      TAKO_PORT: String(PORT),
+      TAKO_EXTRA_PATH: fakeBin,
       FAKE_DOCKER_DIR: fakeBin,
       FAKE_DOCKER_LOG: dockerLog,
       FAKE_NODE: process.execPath,
       FAKE_DESKTOP: FAKE_AGENT_DESKTOP,
-      DUSK_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
-      DUSK_CLOUD_COMPUTER_IDLE_MS: "1500",
+      TAKO_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
+      TAKO_CLOUD_COMPUTER_IDLE_MS: "1500",
       // the server runs outside the test runner's env, so it would fetch the 50 MB embedding model on the first turn
-      DUSK_MEMORY_EMBED: "0",
+      TAKO_MEMORY_EMBED: "0",
     };
     if (process.env.PATH) env.PATH = process.env.PATH;
     if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
@@ -239,7 +239,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
   });
 
   it("routes a fresh install's Auto and cloud bots to one workspace computer whose screens wake on demand", async () => {
-    expect(JSON.parse(readFileSync(join(home, ".duskbot", "config.json"), "utf8")).vps).toEqual({ mode: "shared" });
+    expect(JSON.parse(readFileSync(join(home, ".tako", "config.json"), "utf8")).vps).toEqual({ mode: "shared" });
     expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps" } })).status).toBe(200);
     const auto = (await api("POST", "/api/bots")).body.bot;
     const cloud = (await api("POST", "/api/bots")).body.bot;
@@ -287,7 +287,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     const originalContainer = readFileSync(containerFile, "utf8");
     const old = JSON.parse(originalContainer)[0];
     old.Config.Labels[BOT_DESKTOP_LABEL] = "1";
-    old.Config.Image = "ghcr.io/hoangvu12/dusk-desktop:v1";
+    old.Config.Image = "ghcr.io/hoangvu12/tako-desktop:v1";
     Object.assign(old, { Image: `sha256:${"e".repeat(64)}`, State: { Running: false } });
     writeFileSync(containerFile, JSON.stringify([old]));
     writeFileSync(failRun, "fail");
@@ -498,7 +498,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
         const first = turnTools()!;
         expect(first.find((tool: { name: string }) => tool.name === "computer"), "its tools are offered before anything looks at it").toBeTruthy();
         const agents = first.find((tool: { name: string }) => tool.name === "agents");
-        const token = agents.env.find((entry: { name: string }) => entry.name === "DUSK_COMMS_TOKEN").value;
+        const token = agents.env.find((entry: { name: string }) => entry.name === "TAKO_COMMS_TOKEN").value;
         const availability = await (await fetch(`${BASE}/api/internal/computer/select`, { headers: { authorization: `Bearer ${token}` } })).json() as any;
         expect(availability.options.find((option: any) => option.surface === "cloud")).toMatchObject({ available: true, ready: false,
           canStart: state !== "missing", canCreate: state === "missing" });
@@ -772,7 +772,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
         schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 },
       });
       expect(created.status, JSON.stringify(created.body)).toBe(201);
-      expect(created.body.routine.runOn).toBe("maus");
+      expect(created.body.routine.runOn).toBe("here");
       const started = await api("POST", `/api/routines/${created.body.routine.id}/run`);
       expect(started.status, JSON.stringify(started.body)).toBe(201);
       let completed: any;
@@ -897,7 +897,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       await until(async () => existsSync(`${askerDump}.mcp.${asker.id}.json`), "the asker's turn");
       const agents = (JSON.parse(readFileSync(`${askerDump}.mcp.${asker.id}.json`, "utf8")) as Array<{ name: string; env?: Array<{ name: string; value: string }> }>)
         .find((server) => server.name === "agents");
-      const token = agents?.env?.find((entry) => entry.name === "DUSK_COMMS_TOKEN")?.value ?? "";
+      const token = agents?.env?.find((entry) => entry.name === "TAKO_COMMS_TOKEN")?.value ?? "";
       const sent = await fetch(`${BASE}/api/internal/coordinate-bots`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },

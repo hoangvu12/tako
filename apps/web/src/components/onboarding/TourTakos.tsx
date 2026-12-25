@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
-import { MausAvatar } from "../Avatar";
+import { TakoAvatar } from "../Avatar";
 import { usePrefersReducedMotion } from "../mascot-clock";
 
 export function TourTako({ look }: { look: "laptop" | "book" }) {
-  return <MausAvatar color="plum" size={84} look={look} state="working" />;
+  return <TakoAvatar color="plum" size={84} look={look} state="working" />;
 }
 
 const HOP_MS = 2_200;
@@ -28,14 +28,14 @@ function TeamMate({ hopAt, ...tako }: (typeof LEFT | typeof RIGHT)[number]) {
       setHopping(false);
     };
   }, [still, hopAt]);
-  return <MausAvatar {...tako} state={hopping ? "happy" : "idle"} idleBeats />;
+  return <TakoAvatar {...tako} state={hopping ? "happy" : "idle"} idleBeats />;
 }
 
 export function TourTeam() {
   return (
     <span className="flex items-end gap-1">
       {LEFT.map((tako) => <TeamMate key={tako.color} {...tako} />)}
-      <MausAvatar color="plum" size={88} state="excited" idleBeats />
+      <TakoAvatar color="plum" size={88} state="excited" idleBeats />
       {RIGHT.map((tako) => <TeamMate key={tako.color} {...tako} />)}
     </span>
   );

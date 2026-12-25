@@ -9,7 +9,7 @@ import { createAccountChoiceRoutes, keepDefaultAccount, readAccountChoices, setA
 import { PASS } from "./routes/table.ts";
 
 const dirs: string[] = [];
-const fresh = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-accounts-")); dirs.push(dir); return dir; };
+const fresh = () => { const dir = mkdtempSync(join(tmpdir(), "tako-accounts-")); dirs.push(dir); return dir; };
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 describe("account choices", () => {

@@ -120,9 +120,9 @@ function Attention({ shown: { automation, routine }, warning, slower, slowerErro
   return (
     <Surface data-routine-card="attention" className="bg-warning/10 [--row-gap:12px]">
       {notes.map(({ text, action }) => (
-        <div key={text} role="status" className={cn(rowCls, "in-[.dusk-mobile]:bg-[color-mix(in_srgb,var(--color-warning)_12%,var(--color-menu))]!")}>
+        <div key={text} role="status" className={cn(rowCls, "in-[.tako-mobile]:bg-[color-mix(in_srgb,var(--color-warning)_12%,var(--color-menu))]!")}>
           <AlertTriangle size={18} aria-hidden="true" className="shrink-0 text-warning" />
-          <span className="min-w-0 flex-1 text-pretty wrap-anywhere text-[13px] font-medium leading-[18px] text-ink in-[.dusk-mobile]:text-[15px]">{text}</span>
+          <span className="min-w-0 flex-1 text-pretty wrap-anywhere text-[13px] font-medium leading-[18px] text-ink in-[.tako-mobile]:text-[15px]">{text}</span>
           {action}
         </div>
       ))}
@@ -147,7 +147,7 @@ function Words({ draft, error, onSave, onCancel }: { draft: RoutineDraft; error?
           value={draft.prompt}
           onChange={(event) => draft.change({ prompt: event.target.value })}
           onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && draft.isChanged) save(); }}
-          className="m-0 block w-full resize-none border-0 bg-transparent p-0 text-[14px] leading-[21px] text-ink outline-none [field-sizing:content] placeholder:text-ink/40 in-[.dusk-mobile]:text-[16px] in-[.dusk-mobile]:leading-[22px]"
+          className="m-0 block w-full resize-none border-0 bg-transparent p-0 text-[14px] leading-[21px] text-ink outline-none [field-sizing:content] placeholder:text-ink/40 in-[.tako-mobile]:text-[16px] in-[.tako-mobile]:leading-[22px]"
         />
         {draft.isChanged && (
           <div className="mt-2.5 flex items-center justify-end gap-2">
@@ -165,14 +165,14 @@ const spent = ({ usd, tokens }: UsagePeriod) => (usd > 0 ? formatCost(usd) : tok
 
 function Heading({ children, end }: { children: ReactNode; end?: ReactNode }) {
   return (
-    <div className="mb-2 mt-6 flex justify-between gap-3 px-3.5 text-[12px] leading-4 text-ink-tertiary in-[.dusk-mobile]:px-4 in-[.dusk-mobile]:text-[14px] in-[.dusk-mobile]:leading-5">
+    <div className="mb-2 mt-6 flex justify-between gap-3 px-3.5 text-[12px] leading-4 text-ink-tertiary in-[.tako-mobile]:px-4 in-[.tako-mobile]:text-[14px] in-[.tako-mobile]:leading-5">
       <h3 className="m-0 text-[length:inherit] font-normal leading-[inherit]">{children}</h3>
       <span className="tabular-nums">{end}</span>
     </div>
   );
 }
 
-const quietRowCls = cn(rowCls, "text-[13px] leading-[18px] text-ink-secondary in-[.dusk-mobile]:text-[15px]");
+const quietRowCls = cn(rowCls, "text-[13px] leading-[18px] text-ink-secondary in-[.tako-mobile]:text-[15px]");
 
 function Runs({ runs, usage }: { runs: readonly RoutineRun[]; usage?: { week: UsagePeriod; month: UsagePeriod } }) {
   const [all, setAll] = useState(false);
@@ -196,14 +196,14 @@ function Runs({ runs, usage }: { runs: readonly RoutineRun[]; usage?: { week: Us
 const lineCls = cn(
   rowCls,
   "grid w-full grid-cols-[minmax(0,1fr)_auto_44px] gap-x-4 text-start text-[13px] leading-[18px] text-ink @max-[420px]:grid-cols-[minmax(0,1fr)_auto] @max-[420px]:gap-y-0",
-  "in-[.dusk-mobile]:text-[16px] in-[.dusk-mobile]:leading-[22px]",
+  "in-[.tako-mobile]:text-[16px] in-[.tako-mobile]:leading-[22px]",
 );
-const whenCls = "tabular-nums text-ink-tertiary @max-[420px]:col-start-1 @max-[420px]:row-start-2 @max-[420px]:text-[12px] @max-[420px]:leading-4 in-[.dusk-mobile]:text-[14px]! in-[.dusk-mobile]:leading-5!";
+const whenCls = "tabular-nums text-ink-tertiary @max-[420px]:col-start-1 @max-[420px]:row-start-2 @max-[420px]:text-[12px] @max-[420px]:leading-4 in-[.tako-mobile]:text-[14px]! in-[.tako-mobile]:leading-5!";
 
 function Run({ run }: { run: RoutineRun }) {
   const { when, at, failed, text, detail } = pastRunLine(run);
   return (
-    <li data-routine-run={run.id} className={cn(quietRowCls, "grid grid-cols-[76px_minmax(0,1fr)] content-center items-baseline gap-x-2 in-[.dusk-mobile]:grid-cols-[92px_minmax(0,1fr)] in-[.dusk-mobile]:leading-[20px]")}>
+    <li data-routine-run={run.id} className={cn(quietRowCls, "grid grid-cols-[76px_minmax(0,1fr)] content-center items-baseline gap-x-2 in-[.tako-mobile]:grid-cols-[92px_minmax(0,1fr)] in-[.tako-mobile]:leading-[20px]")}>
       <time dateTime={new Date(at).toISOString()} title={new Date(at).toLocaleString(activeLocale(), { dateStyle: "long", timeStyle: "short" })} className="whitespace-nowrap tabular-nums text-ink-tertiary">{when}</time>
       <span className="flex min-w-0 gap-1.5" title={detail}>
         {failed && <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />}

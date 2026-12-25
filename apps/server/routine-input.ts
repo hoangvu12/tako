@@ -28,8 +28,8 @@ function cleanInput(input: RoutineInput, after: number): CleanRoutine {
   if (!botId) throw new Error("Choose a bot");
   const target = input.target ?? "bot";
   if (target !== "bot" && target !== "room-goal") throw new Error("Choose a valid routine target");
-  const runOn = input.runOn ?? "maus";
-  if (runOn !== "maus" && runOn !== "cloud") throw new Error("Choose where this routine runs");
+  const runOn = input.runOn ?? "here";
+  if (runOn !== "here" && runOn !== "cloud") throw new Error("Choose where this routine runs");
   const attachments = cleanAttachments(input.attachments);
   const timeoutMinutes = cleanTimeoutMinutes(input.timeoutMinutes);
   const catchUpMinutes = cleanCatchUpMinutes(input.catchUpMinutes);
@@ -67,7 +67,7 @@ function cleanInput(input: RoutineInput, after: number): CleanRoutine {
   if (asked != null && (!checks || checks.length !== new Set(asked).size)) throw new Error("Choose checks from calendar, mail and runs");
   if (probe && checks!.length > 1) throw new Error("A page, feed or price check runs on its own, without other checks");
   if (probe && input.deliver === "brief") throw new Error("A page, feed or price check reports in its chat, not the brief");
-  if (probe?.kind === "script" && runOn !== "maus") throw new Error("A script check runs on this computer, so its routine runs here too");
+  if (probe?.kind === "script" && runOn !== "here") throw new Error("A script check runs on this computer, so its routine runs here too");
   if (checks && (target !== "bot" || runsOnce(schedule))) throw new Error("Checks need a bot routine that repeats");
   if (input.access != null && input.access !== "read-and-draft") throw new Error("Choose read-and-draft access or none");
   if (input.access != null && probe?.kind === "apps") throw new Error("A routine with read-and-draft access cannot have a script that reads apps");

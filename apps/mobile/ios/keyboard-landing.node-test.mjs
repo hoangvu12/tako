@@ -11,7 +11,7 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const swiftc = (() => { try { execFileSync("xcrun", ["--find", "swiftc"], { stdio: "ignore" }); return true; } catch { return false; } })();
 
 test("a stopped keyboard drops the status bar band and the frozen safe area once the page is back down, even with the keyboard still on screen", { skip: process.platform !== "darwin" || !swiftc }, () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-keyboard-landing-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-keyboard-landing-"));
   try {
     const binary = join(dir, "check");
     const sources = ["App/App/KeyboardLanding.swift", "App/Tests/KeyboardLanding/main.swift"];

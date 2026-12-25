@@ -40,11 +40,11 @@ export function updateSelfUpdate(dataDir: string, change: (state: SelfUpdateStat
   return state;
 }
 
-/** why this install does not update itself by its owner's choice: DUSK_AUTO_UPDATE=0 on the host, or `tako update --no-auto` */
+/** why this install does not update itself by its owner's choice: TAKO_AUTO_UPDATE=0 on the host, or `tako update --no-auto` */
 export function automaticOff(env: NodeJS.ProcessEnv, dataDir: string): "env" | "setting" | null {
-  if (/^(0|off|false|no)$/i.test(env.DUSK_AUTO_UPDATE?.trim() ?? "")) return "env";
+  if (/^(0|off|false|no)$/i.test(env.TAKO_AUTO_UPDATE?.trim() ?? "")) return "env";
   return readSelfUpdate(dataDir).automatic ? null : "setting";
 }
 
 /** set by `tako serve` on the server it starts: that parent starts it again on RESTART_EXIT_CODE */
-export const SERVE_PARENT_ENV = "DUSK_SERVE_PARENT";
+export const SERVE_PARENT_ENV = "TAKO_SERVE_PARENT";

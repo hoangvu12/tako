@@ -1,6 +1,6 @@
 import { savedHere } from "@/lib/saved";
 
-export const LAST_CONVERSATION_KEY = "duskbot.lastConversation.v1";
+export const LAST_CONVERSATION_KEY = "tako.lastConversation.v1";
 
 export function readLastConversation(): string | null {
   try {

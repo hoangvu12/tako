@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 const MCP_FIXTURE = `
 import { createInterface } from 'node:readline';
@@ -58,7 +58,7 @@ it("a saved note with a failed look-up after it settles without the tool-failure
     expect(response.ok, JSON.stringify(result)).toBe(true);
     return result;
   };
-  const control = (args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+  const control = (args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   try {
     await api("PATCH", "/api/config", { openaiCompat: { key: "synthetic-fixture-key", url: `http://127.0.0.1:${address.port}/v1`, model: "fixture-model" } });
     await api("POST", "/api/instances/openaiCompat/refresh-models", {});

@@ -26,7 +26,7 @@ function agentsEnv(headers: IncomingHttpHeaders, token: string, harness: string,
   } catch {}
   const env: NodeJS.ProcessEnv = {};
   for (const key of AGENTS_MCP_ENV) if (typeof settings[key] === "string") env[key] = settings[key];
-  return { ...env, DUSK_HARNESS_URL: harness, DUSK_COMMS_TOKEN: token, DUSK_BOT_ID: owner.botId, DUSK_THREAD_ID: owner.threadId };
+  return { ...env, TAKO_HARNESS_URL: harness, TAKO_COMMS_TOKEN: token, TAKO_BOT_ID: owner.botId, TAKO_THREAD_ID: owner.threadId };
 }
 
 const ownKind = (name: string): OwnMcpKind | null => name === "agents" || name === "cli" ? name : parseHarnessMcpKind(name);

@@ -12,5 +12,5 @@ export interface TurnStartLog {
 
 export function turnStartLogLine(turn: TurnStartLog): string {
   const text = turn.spoken ? "(spoken)" : `(${turn.text.length} chars)`;
-  return `[dusk-turn] bot=${turn.botId} text=${text} images=${turn.images} depth=${turn.depth} card=${turn.card}`;
+  return `[tako-turn] bot=${turn.botId} text=${text} images=${turn.images} depth=${turn.depth} card=${turn.card}`;
 }

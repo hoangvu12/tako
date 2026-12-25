@@ -2,7 +2,7 @@ import type { MobileOpenTarget } from "../../../../packages/shared/mobile-link";
 import { phoneActionFrom, type NativeAction } from "./phone-actions";
 
 export function fromBotHost(data: Record<string, unknown>): boolean {
-  if (data.dusk && typeof data.dusk === "object") return true;
+  if (data.tako && typeof data.tako === "object") return true;
   return typeof data.kind === "string" && typeof data.threadId === "string" && typeof data.botId === "string";
 }
 
@@ -25,7 +25,7 @@ const NOT_A_CHAT = new Set(["read", "badge"]);
 /** The chat a push that reached the running app is about, or null for one that only clears or counts. */
 export function pushedChat(data: Record<string, unknown>): MobileOpenTarget | null {
   if (!fromBotHost(data)) return null;
-  const block = data.dusk && typeof data.dusk === "object" ? data.dusk as Record<string, unknown> : undefined;
+  const block = data.tako && typeof data.tako === "object" ? data.tako as Record<string, unknown> : undefined;
   if (NOT_A_CHAT.has(String((block ?? data).kind))) return null;
   const action = phoneActionFrom({ actionId: "received", data });
   return action?.kind === "open" ? action.target : null;

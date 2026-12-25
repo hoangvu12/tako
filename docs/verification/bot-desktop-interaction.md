@@ -3,17 +3,17 @@
 Build the bot desktop under its own tag and select it explicitly:
 
 ```sh
-IMAGE=dusk-desktop:fixture deploy/bot-desktop/build.sh
-DUSK_VERIFY_DESKTOP_IMAGE=dusk-desktop:fixture node scripts/verify-bot-desktop-screens.mjs
-DUSK_VERIFY_DESKTOP_IMAGE=dusk-desktop:fixture node scripts/verify-bot-desktop-primary.mjs
-DUSK_VERIFY_DESKTOP_IMAGE=dusk-desktop:fixture node scripts/verify-vps-browser-close.mjs
+IMAGE=tako-desktop:fixture deploy/bot-desktop/build.sh
+TAKO_VERIFY_DESKTOP_IMAGE=tako-desktop:fixture node scripts/verify-bot-desktop-screens.mjs
+TAKO_VERIFY_DESKTOP_IMAGE=tako-desktop:fixture node scripts/verify-bot-desktop-primary.mjs
+TAKO_VERIFY_DESKTOP_IMAGE=tako-desktop:fixture node scripts/verify-vps-browser-close.mjs
 ```
 
 Each script starts its own read-only desktop without a network, as uid 1000, with the page it works on inside it, and
 removes it afterwards. No port is published, and no provider, model or real sign-in is used. The evidence folder it
 prints keeps `receipt.json`, the container's log and pictures.
 
-- **Two screens:** two bots get a screen each through the real broker and `omb-screen`, open their browser through the
+- **Two screens:** two bots get a screen each through the real broker and `tako-screen`, open their browser through the
   app's relay and fill in and save a form at the same time with agent-desktop. The page's server must get both texts.
   Each browser sees only its own cookie, also after a restart of its screen and after a reset; an old lease can't stop
   the screen's new owner.

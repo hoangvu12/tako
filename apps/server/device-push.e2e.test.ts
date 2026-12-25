@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import type { MobilePairingResponse, MobileRedeemResponse } from "../../packages/shared/mobile-link.ts";
 import { NOTIFY_GRACE_MS } from "../../packages/shared/notification.ts";
 import type { LinkRequest } from "./testing/link-wire.ts";
@@ -52,7 +52,7 @@ afterAll(async () => {
 }, 60_000);
 
 it("pushes a bot's notification on server B to server A's Full access phones once each, lists it on A also when B answers slowly, and reading it on A reads it on B and clears it on every phone", async () => {
-  const { id: botId } = (await runControlDusk(["new-bot", "--name", "Scout", "--url", serverB.url]) as { bot: { id: string } }).bot;
+  const { id: botId } = (await runControlTako(["new-bot", "--name", "Scout", "--url", serverB.url]) as { bot: { id: string } }).bot;
   const listedOnA = async () => ((await api(serverA, "GET", "/api/bots?messages=0")).bots as Array<{ id: string; threadId: string }>).find((one) => one.id === botId);
   await vi.waitFor(async () => { if (!await listedOnA()) throw new Error("server A does not list server B's bot yet"); }, POLL);
   const { threadId } = (await listedOnA())!;
@@ -92,7 +92,7 @@ it("pushes a bot's notification on server B to server A's Full access phones onc
 }, 180_000);
 
 async function botOnB(name: string): Promise<{ id: string; threadId: string }> {
-  const { id } = (await runControlDusk(["new-bot", "--name", name, "--url", serverB.url]) as { bot: { id: string } }).bot;
+  const { id } = (await runControlTako(["new-bot", "--name", name, "--url", serverB.url]) as { bot: { id: string } }).bot;
   return ((await api(serverB, "GET", "/api/bots?messages=0")).bots as Array<{ id: string; threadId: string }>).find((one) => one.id === id)!;
 }
 

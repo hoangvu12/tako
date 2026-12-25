@@ -40,7 +40,7 @@ export const DEFAULT_VOICE_PREFS: VoicePrefs = {
   at: 0,
 };
 
-export const VOICE_PREFS_KEY = "duskbot.voice-input.v1";
+export const VOICE_PREFS_KEY = "tako.voice-input.v1";
 const LANGUAGE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
 const text = (value: unknown, max = 500) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -148,7 +148,7 @@ let attached = false;
 function attachDeviceStore(): void {
   if (attached) return;
   attached = true;
-  const desktop = typeof window === "undefined" ? undefined : window.duskDesktop?.voiceInput?.prefs;
+  const desktop = typeof window === "undefined" ? undefined : window.takoDesktop?.voiceInput?.prefs;
   if (desktop) {
     void keepVoicePrefsIn({ read: () => desktop.read(), write: (raw) => desktop.write(raw) });
     return;

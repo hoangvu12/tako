@@ -40,7 +40,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   document.body.innerHTML = "";
-  delete (window as { duskDesktop?: unknown }).duskDesktop;
+  delete (window as { takoDesktop?: unknown }).takoDesktop;
 });
 
 const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T & HTMLElement>(selector);
@@ -61,7 +61,7 @@ describe("Start fresh", () => {
   });
 
   it("opens the reset dialog from the dev menu's event, and only in the desktop app", async () => {
-    (window as { duskDesktop?: unknown }).duskDesktop = { startFresh: fakeBridge() };
+    (window as { takoDesktop?: unknown }).takoDesktop = { startFresh: fakeBridge() };
     act(() => root.render(createElement(StartFreshHost)));
     await settle();
     expect($("[role=alertdialog]")).toBeNull();
@@ -70,7 +70,7 @@ describe("Start fresh", () => {
     expect($("[role=alertdialog]")?.textContent).toContain("This resets the Tako app on this computer and can't be undone");
     act(() => root.unmount());
     root = createRoot(host);
-    (window as { duskDesktop?: unknown }).duskDesktop = {};
+    (window as { takoDesktop?: unknown }).takoDesktop = {};
     act(() => root.render(createElement(StartFreshHost)));
     act(() => openStartFresh());
     await settle();

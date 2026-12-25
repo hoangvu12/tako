@@ -1,4 +1,4 @@
-/** One Device (a machine running a dusk server on the owner's tailnet), as `GET /api/devices` lists it. */
+/** One Device (a machine running a Tako server on the owner's tailnet), as `GET /api/devices` lists it. */
 export interface WireDevice {
   /** The Device's environment id, stable across restarts and Tailscale address changes. */
   id: string;
@@ -9,10 +9,10 @@ export interface WireDevice {
   /** When this Device last answered the device link, as ISO 8601 UTC to the second; absent for one never heard since this was
    * recorded. */
   lastSeenAt?: string;
-  /** Set while Tailscale reports the Device on but its dusk does not answer the device link on this port: unreachable,
+  /** Set while Tailscale reports the Device on but its Tako does not answer the device link on this port: unreachable,
    * not offline. */
   unreachablePort?: number;
-  /** Node's `process.platform` there; absent for a Device on a dusk that doesn't say. */
+  /** Node's `process.platform` there; absent for a Device on a Tako that doesn't say. */
   platform?: string;
   /** The Device never sleeps; defaults to on for a server with no desktop app. */
   alwaysOn: boolean;

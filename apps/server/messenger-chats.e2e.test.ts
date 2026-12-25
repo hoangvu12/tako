@@ -31,9 +31,9 @@ const status = async (bots: ScriptedBots, bot: ScriptedBot, app: string) => (awa
 const texts = (telegram: FakeTelegram, chatId: number) => telegram.sent().filter((call) => String(call.params.chat_id) === String(chatId)).map((call) => String(call.params.text));
 
 async function scriptedBots(env: NodeJS.ProcessEnv): Promise<ScriptedBots> {
-  const keys = mkdtempSync(join(tmpdir(), "dusk-chat-apps-key-"));
+  const keys = mkdtempSync(join(tmpdir(), "tako-chat-apps-key-"));
   cleanups.push(() => rmSync(keys, { recursive: true, force: true }));
-  const bots = await launchScriptedBots(["desktop-d"], { env: { ...env, DUSK_SAVED_SECRETS_KEY_FILE: join(keys, "saved-secrets.key") } });
+  const bots = await launchScriptedBots(["desktop-d"], { env: { ...env, TAKO_SAVED_SECRETS_KEY_FILE: join(keys, "saved-secrets.key") } });
   cleanups.push(() => bots.close());
   return bots;
 }
@@ -41,7 +41,7 @@ async function scriptedBots(env: NodeJS.ProcessEnv): Promise<ScriptedBots> {
 async function onTelegram(name: string) {
   const telegram = await startFakeTelegram({ token: TELEGRAM_TOKEN });
   cleanups.push(() => telegram.close());
-  const bots = await scriptedBots({ FAKE_CLAUDE_VERSION: "2.1.284", DUSK_TELEGRAM_API_URL: telegram.origin, DUSK_TELEGRAM_POLL_SECONDS: "1" });
+  const bots = await scriptedBots({ FAKE_CLAUDE_VERSION: "2.1.284", TAKO_TELEGRAM_API_URL: telegram.origin, TAKO_TELEGRAM_POLL_SECONDS: "1" });
   const bot = await bots.bot(bots.servers[0]!, name, "ask");
   const connected = await bots.api(bot.server, "PUT", `bots/${bot.id}/messengers/telegram`, { token: TELEGRAM_TOKEN });
   expect(connected.status, JSON.stringify(connected.body)).toBe(200);
@@ -121,7 +121,7 @@ it("carries the owner's one chat between the app and Telegram, with late results
 
 it("names a place in the app by its path on Telegram, where its link opens nothing", async () => {
   const { bots, bot, write, got } = await onTelegram("Guide");
-  bots.script(bot, { key: "login", match: ["give you my login"], reply: "Open [Vault](duskbot://settings/add-login), then press New item." });
+  bots.script(bot, { key: "login", match: ["give you my login"], reply: "Open [Vault](tako://settings/add-login), then press New item." });
   write("how do I give you my login?");
   await soon(got).toEqual(["Open Settings › Vault, then press New item."]);
 }, 120_000);
@@ -160,7 +160,7 @@ it("keeps a group away from the owner's things, and strangers out", async () => 
   expect(launch.argv).toContain("--restricted");
   expect(launch.argv[launch.argv.indexOf("--permission-mode") + 1]).toBe("default");
   expect(launch.argv[launch.argv.indexOf("--tools") + 1]!.split(",")).not.toContain("Bash");
-  expect(Object.keys(launch.mcpConfig.mcpServers)).toEqual(["dusk"]);
+  expect(Object.keys(launch.mcpConfig.mcpServers)).toEqual(["tako"]);
 
   const group = (await bots.tasks(bot)).find((task) => task.chatGroup);
   expect(group).toMatchObject({ title: "Book club", chatGroup: { app: "telegram", chatId: String(TEAM.id) } });
@@ -276,7 +276,7 @@ it("brings over a voice note and a closing question, stops on a reply, and leave
 it("answers the owner on Discord from their one chat, and a channel once it is let in", async () => {
   const discord = await startFakeDiscord({ token: DISCORD_TOKEN });
   cleanups.push(() => discord.close());
-  const bots = await scriptedBots({ FAKE_CLAUDE_VERSION: "2.1.284", DUSK_DISCORD_API_URL: discord.origin });
+  const bots = await scriptedBots({ FAKE_CLAUDE_VERSION: "2.1.284", TAKO_DISCORD_API_URL: discord.origin });
   const bot = await bots.bot(bots.servers[0]!, "Scout");
   const owner = { id: "111111111111111111", username: "sid" }, friend = { id: "222222222222222222", username: "robin" };
   const posted = (channel: string) => discord.posted().filter((call) => call.path.includes(`/${channel}/`)).map((call) => String(call.body.content));

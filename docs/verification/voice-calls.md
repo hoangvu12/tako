@@ -60,18 +60,18 @@ pinned upstream revision, hash-checked.
 ## Recipe
 
 ```sh
-DUSK_VITEST_WORKERS=2 pnpm exec vp test run apps/server/local-voice apps/server/routes/local-voice.test.ts apps/server/routes/bot-messages.test.ts apps/web/src/lib/voice-call
-# the real models, once downloaded (any DUSK_VOICE_MODELS_DIR that holds them):
-DUSK_VOICE_MODELS_DIR=~/Library/Caches/bot.dusk.app/voice pnpm exec vp test run apps/server/local-voice/engine.e2e.test.ts
+TAKO_VITEST_WORKERS=2 pnpm exec vp test run apps/server/local-voice apps/server/routes/local-voice.test.ts apps/server/routes/bot-messages.test.ts apps/web/src/lib/voice-call
+# the real models, once downloaded (any TAKO_VOICE_MODELS_DIR that holds them):
+TAKO_VOICE_MODELS_DIR=~/Library/Caches/io.github.hoangvu12.tako/voice pnpm exec vp test run apps/server/local-voice/engine.e2e.test.ts
 ```
 
 By hand, a whole call in headless Chromium with a WAV as the microphone:
 
 ```sh
-# terminal 1 (DUSK_VOICE_MODELS_DIR crosses into the fixture)
-DUSK_VOICE_MODELS_DIR=~/Library/Caches/bot.dusk.app/voice FAKE_CLAUDE_STREAM_CADENCE=10:30 \
+# terminal 1 (TAKO_VOICE_MODELS_DIR crosses into the fixture)
+TAKO_VOICE_MODELS_DIR=~/Library/Caches/io.github.hoangvu12.tako/voice FAKE_CLAUDE_STREAM_CADENCE=10:30 \
   FAKE_CLAUDE_REPLIES='["You have two meetings tomorrow."]' \
-  node --experimental-strip-types scripts/control-dusk.ts ui launch --tool-calls '[]'
+  node --experimental-strip-types scripts/control-tako.ts ui launch --tool-calls '[]'
 # terminal 2: Chromium with --use-fake-ui-for-media-stream --use-fake-device-for-media-stream
 # --use-file-for-fake-audio-capture=<16-bit WAV: silence, a question, long silence>, microphone permission granted;
 # open previewUrl, click [data-call-button="composer"], read [data-voice-call] for the phase and

@@ -553,37 +553,37 @@ describe("#Title thread links in markdown", () => {
   });
 
   it("renders a sent canonical link as a chip that opens the thread", () => {
-    const markup = render("done in [QA PR 245](duskbot://thread/qa-245?bot=scout) today");
+    const markup = render("done in [QA PR 245](tako://thread/qa-245?bot=scout) today");
     expect(markup).toContain('<button type="button" data-thread-link="qa-245"');
     expect(markup).toContain(">QA PR 245</button>");
-    expect(markup).not.toContain('href="duskbot://');
+    expect(markup).not.toContain('href="tako://');
   });
 
   it("keeps a dead thread link as plain text, never an external anchor", () => {
-    const markup = render("see [Gone](duskbot://thread/dead?bot=scout)");
+    const markup = render("see [Gone](tako://thread/dead?bot=scout)");
     expect(markup).toContain(">Gone<");
     expect(markup).not.toContain("data-thread-link");
-    expect(markup).not.toContain('href="duskbot://');
+    expect(markup).not.toContain('href="tako://');
     expect(markup).not.toContain('target="_blank"');
   });
 });
 
 describe("a Use my Mac link in an older bot message", () => {
-  const text = "To let me use your apps, press [Use my Mac](duskbot://use-my-computer).";
+  const text = "To let me use your apps, press [Use my Mac](tako://use-my-computer).";
 
   it("is plain text everywhere, even in this app with an older Cloud's bridge: this computer is lent by itself", () => {
     const offer = vi.fn(async () => {});
-    window.duskDesktop = { platform: "darwin", cloudLending: { open: async () => {}, offer } } as unknown as typeof window.duskDesktop;
+    window.takoDesktop = { platform: "darwin", cloudLending: { open: async () => {}, offer } } as unknown as typeof window.takoDesktop;
     try {
       const markup = renderToStaticMarkup(createElement(ChatMarkdown, { text }));
       expect(markup).toContain(">Use my Mac<");
       expect(markup).not.toContain("<button");
-      expect(markup).not.toContain('href="duskbot://');
+      expect(markup).not.toContain('href="tako://');
       expect(offer).not.toHaveBeenCalled();
     } finally {
-      delete window.duskDesktop;
+      delete window.takoDesktop;
     }
-    expect(chatUrlTransform("duskbot://use-my-computer")).toBe("duskbot://use-my-computer");
+    expect(chatUrlTransform("tako://use-my-computer")).toBe("tako://use-my-computer");
   });
 });
 
@@ -642,7 +642,7 @@ describe("Markdown image metadata", () => {
     expect(markdownImageName("https://example.test/random.png", "Final render")).toBe("Final render");
     expect(markdownImageName("https://example.test/output/Launch%20art.webp")).toBe("Launch art.webp");
     expect(markdownImageName("")).toBe("Image");
-    expect(markdownImageName("C:\\Users\\Maus\\chart.png")).toBe("chart.png");
+    expect(markdownImageName("C:\\Users\\Milo\\chart.png")).toBe("chart.png");
   });
 
   it("only offers an external action for HTTP sources", () => {
@@ -666,7 +666,7 @@ describe("message-scoped file targets", () => {
     expect(localFilePath("file://server/share/report.pdf")).toBe("//server/share/report.pdf");
     expect(localFilePath("//cdn.example.test/report.pdf")).toBeNull();
     expect(localFilePath("/C:/posix/report.pdf")).toBe("/C:/posix/report.pdf");
-    expect(localFilePath("file:///C:/Users/Maus/report.pdf")).toBe("C:/Users/Maus/report.pdf");
+    expect(localFilePath("file:///C:/Users/Milo/report.pdf")).toBe("C:/Users/Milo/report.pdf");
     expect(localFilePath("https://example.test/report.pdf")).toBeNull();
     expect(localFilePath("#section")).toBeNull();
     expect(localFilePath("javascript:alert(1)")).toBeNull();
@@ -674,9 +674,9 @@ describe("message-scoped file targets", () => {
 
   it("preserves supported local file spellings without widening unsafe protocols", () => {
     expect(chatUrlTransform("file:///Users/milind/report.md")).toBe("file:///Users/milind/report.md");
-    expect(chatUrlTransform("C:/Users/Maus/report.md")).toBe("C:/Users/Maus/report.md");
+    expect(chatUrlTransform("C:/Users/Milo/report.md")).toBe("C:/Users/Milo/report.md");
     expect(chatUrlTransform("\\\\server\\share\\report.md")).toBe("\\\\server\\share\\report.md");
-    expect(chatUrlTransform("C:%5CUsers%5CMaus%5Crelease%20notes.md")).toBe("C:\\Users\\Maus\\release%20notes.md");
+    expect(chatUrlTransform("C:%5CUsers%5CMilo%5Crelease%20notes.md")).toBe("C:\\Users\\Milo\\release%20notes.md");
     expect(chatUrlTransform("javascript:alert(1)")).toBe("");
     expect(chatUrlTransform("https://example.test/report.md")).toBe("https://example.test/report.md");
   });
@@ -705,12 +705,12 @@ describe("ChatMarkdown attachments", () => {
 
   it("keeps host paths private while routing them through the scoped file handler", () => {
     const html = renderToStaticMarkup(createElement(ChatMarkdown, {
-      text: "[macOS](file:///Users/milind/report.md) [Windows](C:/Users/Maus/report.md)",
+      text: "[macOS](file:///Users/milind/report.md) [Windows](C:/Users/Milo/report.md)",
       message: { threadId: "thread-1", messageId: "message-1" },
     }));
     expect(html).toContain('title="Preview file: report.md"');
     expect(html).not.toContain("/Users/milind/report.md");
-    expect(html).not.toContain("C:/Users/Maus/report.md");
+    expect(html).not.toContain("C:/Users/Milo/report.md");
   });
 
   it("renders a file link whose angle-bracketed path was left unclosed as the file, not its path", () => {
@@ -761,14 +761,14 @@ describe("ChatMarkdown attachments", () => {
     const preview = vi.spyOn(AttachmentPreview, "MarkdownImagePreview");
     try {
       const html = renderToStaticMarkup(createElement(ChatMarkdown, {
-        text: "[Report](C:\\Users\\Maus\\.duskbot\\report.md)\n\n![Chart](C:\\Users\\Maus\\.duskbot\\chart.png)",
+        text: "[Report](C:\\Users\\Milo\\.tako\\report.md)\n\n![Chart](C:\\Users\\Milo\\.tako\\chart.png)",
         message: { threadId: "thread-1", messageId: "message-1" },
       }));
       expect(html).toContain('title="Preview file: report.md"');
       expect(html).not.toContain('href=""');
       expect(html).not.toContain("Image unavailable");
-      expect(save.mock.calls[0]?.[0]).toBe("C:\\Users\\Maus\\.duskbot\\report.md");
-      expect(preview.mock.calls[0]?.[0].filePath).toBe("C:\\Users\\Maus\\.duskbot\\chart.png");
+      expect(save.mock.calls[0]?.[0]).toBe("C:\\Users\\Milo\\.tako\\report.md");
+      expect(preview.mock.calls[0]?.[0].filePath).toBe("C:\\Users\\Milo\\.tako\\chart.png");
     } finally {
       save.mockRestore();
       preview.mockRestore();
@@ -777,7 +777,7 @@ describe("ChatMarkdown attachments", () => {
 
   it("preserves dollar signs in Windows file destinations", () => {
     const save = vi.spyOn(AttachmentPreview, "useLocalFileSave");
-    const filePath = "C:\\Users\\Maus\\R$5\\receipt.pdf";
+    const filePath = "C:\\Users\\Milo\\R$5\\receipt.pdf";
     try {
       renderToStaticMarkup(createElement(ChatMarkdown, {
         text: `[Receipt](${filePath})`, message: { threadId: "thread-1", messageId: "message-1" },
@@ -825,7 +825,7 @@ describe("ChatMarkdown attachments", () => {
   });
 
   describe("a file link outside the conversation's workspace", () => {
-    const filePath = "C:\\Users\\Maus\\_draft\\ollama-gen.js";
+    const filePath = "C:\\Users\\Milo\\_draft\\ollama-gen.js";
     const render = (outsideWorkspace: boolean, href = filePath) => {
       const save = vi.spyOn(AttachmentPreview, "useLocalFileSave").mockReturnValue({
         state: "failed",
@@ -846,7 +846,7 @@ describe("ChatMarkdown attachments", () => {
     const revealInFolder = vi.fn(async () => "shown" as const);
 
     it("offers Show in folder in the local desktop app, without printing the path", () => {
-      vi.stubGlobal("window", { duskDesktop: { revealInFolder } });
+      vi.stubGlobal("window", { takoDesktop: { revealInFolder } });
       try {
         const html = render(true);
         expect(html).toContain("This file is outside this chat&#x27;s working folder, so it can&#x27;t be saved from here");
@@ -860,7 +860,7 @@ describe("ChatMarkdown attachments", () => {
 
     it("does not offer a retry for a refusal that happens on every try", () => {
       expect(render(true)).not.toContain("gi-rotate-ccw");
-      expect(render(true, "file:///Users/maus/Desktop/designs/Posts/2026-10-08_News")).not.toContain("gi-rotate-ccw");
+      expect(render(true, "file:///Users/milo/Desktop/designs/Posts/2026-10-08_News")).not.toContain("gi-rotate-ccw");
       expect(render(false)).toContain("gi-rotate-ccw");
     });
 
@@ -869,7 +869,7 @@ describe("ChatMarkdown attachments", () => {
     });
 
     it("leaves other failures alone", () => {
-      vi.stubGlobal("window", { duskDesktop: { revealInFolder } });
+      vi.stubGlobal("window", { takoDesktop: { revealInFolder } });
       try {
         const html = render(false);
         expect(html).toContain("the linked file is outside this conversation&#x27;s workspace");
@@ -1037,7 +1037,7 @@ describe("bidi: message content carries its own direction", () => {
     expect(labelled).toContain('dir="auto"');
 
     const path = renderToStaticMarkup(createElement(ChatMarkdown, {
-      text: `${ARABIC} [report](/Users/maus/out/report.md) ${ARABIC}`,
+      text: `${ARABIC} [report](/Users/milo/out/report.md) ${ARABIC}`,
       message: { threadId: "thread-1", messageId: "message-1" },
     }));
     expect(path).toContain('<span dir="ltr"');

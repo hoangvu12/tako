@@ -1,4 +1,4 @@
-// Seeds the test bots into a running dusk bot with only the requests the app itself makes: a team backup import
+// Seeds the test bots into a running Tako with only the requests the app itself makes: a team backup import
 // (bots, looks, instructions, memory, conversation text), then section moves, approval level, skills, routines,
 // webhooks, reactions and unread marks. Idempotent: anything already there by name in the "Test bots" section is kept
 // as it is and skipped. Never reads, changes or deletes anything outside what it creates.
@@ -6,7 +6,7 @@ import { BOTS, D, MEMORY, ROUTINES, SECTION, SKILLS, WEBHOOKS, threads } from ".
 import { backupProjection, buildThread } from "./transcripts.mjs";
 
 // the dev app's server takes changes only from the desktop window; its seeding child is handed the same capability
-const OWNER_HEADER = "X-Dusk-Desktop-Owner";
+const OWNER_HEADER = "X-Tako-Desktop-Owner";
 let ownerToken = null;
 /** Sends the desktop owner capability with every request from here on; refuses anything but a well-formed one. */
 export function useOwnerToken(token) {
@@ -61,7 +61,7 @@ export function teamBackup(now, bots = BOTS) {
       ...(memory ? { memory: { file: memory.file, topics: memory.topics, logs: memory.logs.map((log) => ({ name: `${day(now, log.day)}.md`, text: log.text })) } } : {}),
     };
   });
-  return { format: "tako.backup", version: 1, name: "dusk bot test bots", exportedAt: now, warnings: [], bots: backupBots, routines: [] };
+  return { format: "tako.backup", version: 1, name: "Tako test bots", exportedAt: now, warnings: [], bots: backupBots, routines: [] };
 }
 
 /**
@@ -105,7 +105,7 @@ export async function seedBots(base, now, log = console.log) {
 
   await Promise.all(Object.entries(SKILLS).filter(([key]) => fresh.has(key)).flatMap(([key, skills]) => skills.map((skill) =>
     call(base, "POST", `/api/bots/${ids.get(key)}/skill-template`, {
-      name: skill.name, description: skill.description, warnings: [], source: "duskbot-test-bots", text: skill.text, enabled: true,
+      name: skill.name, description: skill.description, warnings: [], source: "tako-test-bots", text: skill.text, enabled: true,
     }))));
 
   const [routineList, webhookList] = await Promise.all([call(base, "GET", "/api/routines"), call(base, "GET", "/api/webhooks")]);
@@ -116,7 +116,7 @@ export async function seedBots(base, now, log = console.log) {
     if (existing) { routines[routine.name] = { id: existing.id, botId }; continue; }
     const schedule = routine.schedule.type === "interval" ? { ...routine.schedule, anchorAt: now } : routine.schedule;
     const made = await call(base, "POST", "/api/routines", {
-      name: routine.name, prompt: routine.prompt, botId, target: "bot", runOn: "maus", schedule, enabled: false, durationMinutes: 15,
+      name: routine.name, prompt: routine.prompt, botId, target: "bot", runOn: "here", schedule, enabled: false, durationMinutes: 15,
     });
     routines[routine.name] = { id: made.routine.id, botId };
     created.routines.push({ id: made.routine.id, name: routine.name });

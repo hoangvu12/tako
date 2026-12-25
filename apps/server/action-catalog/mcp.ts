@@ -47,7 +47,7 @@ export const MCP: readonly Action[] = [
   action("messenger.disconnect", "DELETE /api/bots/:id/messengers/:platform", "Disconnect a chat app", {}, { risk: "approval" }),
   action("webhook.list", "GET /api/webhooks", "See webhook automations", {}, { risk: "everyday" }),
   action("webhook.create", "POST /api/webhooks", "Create a webhook automation", { name: z.string(), prompt: z.string(), botId: z.string(), eventTypes: z.array(z.string()).optional(), maxPendingRuns: z.number().optional() }, { risk: "everyday" }),
-  action("webhook.update", "PATCH /api/webhooks/:id", "Edit a webhook automation", { name: z.string().optional(), prompt: z.string().optional(), botId: z.string().optional(), eventTypes: z.array(z.string()).optional(), maxPendingRuns: z.number().optional(), runOn: z.enum(["maus", "cloud"]).optional() }, { risk: "everyday" }),
+  action("webhook.update", "PATCH /api/webhooks/:id", "Edit a webhook automation", { name: z.string().optional(), prompt: z.string().optional(), botId: z.string().optional(), eventTypes: z.array(z.string()).optional(), maxPendingRuns: z.number().optional(), runOn: z.enum(["here", "cloud"]).optional() }, { risk: "everyday" }),
   action("webhook.set-enabled", "PATCH /api/webhooks/:id", "Pause or resume a webhook", { enabled: z.boolean() }, { risk: "everyday" }),
   action("webhook.test", "POST /api/webhooks/:id/test", "Send a webhook a test event", { payload: z.unknown().optional() }, { risk: "everyday" }),
   action("webhook.address", "GET /api/webhooks/:id/address", "Copy a webhook's address", {}, { risk: "approval" }),

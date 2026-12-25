@@ -110,7 +110,7 @@ export interface ConfigStatus {
   /** Named browser sessions any bot can be pointed at. */
   browserProfiles?: BrowserProfile[];
   offersThisComputer?: boolean;
-  /** A Team Cloud: the team this server is the home of, and the Plan page (dusk cloud) where its people and plan
+  /** A Team Cloud: the team this server is the home of, and the Plan page (Tako cloud) where its people and plan
    * are managed. Absent everywhere else. */
   team?: { id: string; name: string; cloudPage?: string };
 }
@@ -127,7 +127,7 @@ export interface BrowserEngineSummary {
   installing?: boolean;
   installError?: string;
   /** Self-hosted servers only: whether bots' browsers may open this server's own sites and its local network
-   * (browserEngine.egress.localNetwork, off by default). Absent on the desktop and on dusk cloud. */
+   * (browserEngine.egress.localNetwork, off by default). Absent on the desktop and on Tako cloud. */
   serverSites?: boolean;
 }
 

@@ -55,16 +55,16 @@ test("a server that throws while starting is named by the error Node printed, no
     tail.push(run.stderr);
     return tail.problem();
   };
-  assert.equal(thrown("class DataDirLeaseError extends Error { name = 'DataDirLeaseError' }; function leaseError(m) { return new DataDirLeaseError(m) }; throw leaseError('The dusk bot desktop lease delegation is invalid; refusing to start to protect its state.')"),
-    "DataDirLeaseError: The dusk bot desktop lease delegation is invalid; refusing to start to protect its state.");
+  assert.equal(thrown("class DataDirLeaseError extends Error { name = 'DataDirLeaseError' }; function leaseError(m) { return new DataDirLeaseError(m) }; throw leaseError('The Tako desktop lease delegation is invalid; refusing to start to protect its state.')"),
+    "DataDirLeaseError: The Tako desktop lease delegation is invalid; refusing to start to protect its state.");
   assert.equal(thrown("const store = {}; store.bots.map(String)"), "TypeError: Cannot read properties of undefined (reading [text])");
   assert.equal(thrown("Promise.reject(new RangeError('Invalid time value'))"), "RangeError: Invalid time value");
   const listen = createStderrTail();
-  listen.push("dusk bot cannot listen on 127.0.0.1:18799: the port is already in use, often by another dusk bot server on the same host. Stop that program, or set DUSK_PORT to another port.\n");
-  assert.match(listen.problem() ?? "", /^dusk bot cannot listen on \[ip\]:18799: the port is already in use/);
+  listen.push("Tako cannot listen on 127.0.0.1:18799: the port is already in use, often by another Tako server on the same host. Stop that program, or set TAKO_PORT to another port.\n");
+  assert.match(listen.problem() ?? "", /^Tako cannot listen on \[ip\]:18799: the port is already in use/);
   const denied = createStderrTail();
-  denied.push("dusk bot's server failed to listen on 127.0.0.1:8799: listen EACCES: permission denied 127.0.0.1:8799\n");
-  assert.equal(denied.problem(), "dusk bot's server failed to listen on [ip]:8799: listen EACCES: permission denied [ip]:8799");
+  denied.push("Tako's server failed to listen on 127.0.0.1:8799: listen EACCES: permission denied 127.0.0.1:8799\n");
+  assert.equal(denied.problem(), "Tako's server failed to listen on [ip]:8799: listen EACCES: permission denied [ip]:8799");
 });
 
 test("a SQLite error at start is named by its message and SQLite's wording, not by its errstr line scrubbed to [text] (#521)", () => {

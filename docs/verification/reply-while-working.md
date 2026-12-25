@@ -72,7 +72,7 @@ each message steered in with `quick_reply: true` with that text after
 
 ```sh
 FAKE_CLAUDE_QUICK_REPLY="Yes, direct flights only." FAKE_CLAUDE_QUICK_REPLY_MS=500 \
-  node --experimental-strip-types scripts/control-dusk.ts ui launch --script "$(cat script.json)"
+  node --experimental-strip-types scripts/control-tako.ts ui launch --script "$(cat script.json)"
 ```
 
 The preview's composer reaches the fixture over plain loopback, which is not a

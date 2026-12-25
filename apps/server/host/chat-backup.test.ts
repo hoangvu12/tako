@@ -13,7 +13,7 @@ let lines: Message[];
 
 beforeEach(() => {
   vi.useFakeTimers();
-  dataDir = mkdtempSync(join(tmpdir(), "dusk-chat-backup-"));
+  dataDir = mkdtempSync(join(tmpdir(), "tako-chat-backup-"));
   lines = [];
 });
 afterEach(() => {

@@ -38,7 +38,7 @@ No personal provider account, real credentials, or user workspace is used.
 
 ```sh
 pnpm exec vp test run apps/web/src/components/AttachmentGallery.test.ts apps/web/src/components/AttachmentPreview.test.ts apps/web/src/components/ToolActivity.test.ts apps/web/src/components/SettingsPrimitives.test.ts apps/web/src/components/ShortcutHint.test.ts apps/server/message-file.test.ts scripts/testing/verification-docs.test.ts
-pnpm exec vp test run apps/server/tool-summary.test.ts apps/server/control-dusk.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/pi.test.ts apps/server/drivers/acp/acp.test.ts
+pnpm exec vp test run apps/server/tool-summary.test.ts apps/server/control-tako.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/pi.test.ts apps/server/drivers/acp/acp.test.ts
 pnpm typecheck
 pnpm lint
 pnpm check:contrast
@@ -59,7 +59,7 @@ advanced without a media error. Both gallery expansion directions, the image
 dialog, settings search/Escape, and the New Bot shortcut hint were exercised.
 At 390 px, document scroll width remained 390 px. No browser console errors were
 reported in this run. The retained fixture log was
-`server-1789307799660-26000.log` in the temporary `duskbot-verification-evidence`
+`server-1789307799660-26000.log` in the temporary `tako-verification-evidence`
 directory printed by the launcher.
 
 These are offline provider fixtures and browser renderer checks, not live-model

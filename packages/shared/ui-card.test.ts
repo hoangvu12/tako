@@ -3,8 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { parseShowUi, parseUiUpdate, uiCardAction, type UiCard } from "./ui-card.ts";
 
 const BASIC = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
-const DUSK = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
-const CAN_USE = "This card can use Text, Image, Icon, Video, AudioPlayer, Row, Column, List, Card, Tabs, Divider, Modal, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, and from dusk's catalog Badge, Progress, Markdown, CodeBlock, Table, Chart, Carousel and NumberStepper.";
+const TAKO = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
+const CAN_USE = "This card can use Text, Image, Icon, Video, AudioPlayer, Row, Column, List, Card, Tabs, Divider, Modal, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, and from Tako's catalog Badge, Progress, Markdown, CodeBlock, Table, Chart, Carousel and NumberStepper.";
 
 function card(components: unknown[]): unknown[] {
   return [
@@ -52,18 +52,18 @@ describe("parseShowUi", () => {
     expect(refusal(card([{ id: "root", component: "Spinner" }]))).toBe(`component "root": unknown component "Spinner". ${CAN_USE}`);
   });
 
-  it("refuses an icon name dusk cannot draw and takes a lucide one", () => {
+  it("refuses an icon name tako cannot draw and takes a lucide one", () => {
     expect(refusal(card([{ id: "root", component: "Icon", name: "utensils" }]))).toMatch(/^component "root": name "utensils" is not an icon this card can draw; use a lucide name: alarm-clock, .*, map-pin, .*, zoom-out\.$/);
     expect(refusal(card([{ id: "root", component: "Icon", name: "locationOn" }]))).toMatch(/^component "root": name "locationOn" is not an icon/);
     expect(parseShowUi(card([{ id: "root", component: "Icon", name: "map-pin" }])).ok).toBe(true);
   });
 
-  it("takes dusk's extra components only from dusk's catalog, on the surface or the component", () => {
+  it("takes Tako's extra components only from Tako's catalog, on the surface or the component", () => {
     const badge = { id: "root", component: "Badge", text: "Booked", color: "success" };
-    expect(refusal(card([badge]))).toBe(`component "root": "Badge" is in dusk's catalog; set catalogId on createSurface, or @catalogId on this component, to ${DUSK}.`);
-    expect(parseShowUi(card([{ ...badge, "@catalogId": DUSK }])).ok).toBe(true);
+    expect(refusal(card([badge]))).toBe(`component "root": "Badge" is in Tako's catalog; set catalogId on createSurface, or @catalogId on this component, to ${TAKO}.`);
+    expect(parseShowUi(card([{ ...badge, "@catalogId": TAKO }])).ok).toBe(true);
     expect(parseShowUi([
-      { version: "1.0", createSurface: { surfaceId: "booking", catalogId: DUSK } },
+      { version: "1.0", createSurface: { surfaceId: "booking", catalogId: TAKO } },
       { version: "1.0", updateComponents: { surfaceId: "booking", components: [{ id: "root", component: "Column", children: ["badge"] }, { ...badge, id: "badge" }] } },
     ]).ok).toBe(true);
   });
@@ -74,7 +74,7 @@ describe("parseShowUi", () => {
   });
 
   it("refuses a Progress value outside 0 to 1", () => {
-    expect(refusal(card([{ id: "root", component: "Progress", value: 38, "@catalogId": DUSK }]))).toBe('component "root": value must be a number from 0 to 1; got 38.');
+    expect(refusal(card([{ id: "root", component: "Progress", value: 38, "@catalogId": TAKO }]))).toBe('component "root": value must be a number from 0 to 1; got 38.');
   });
 
   it("names a missing child", () => {
@@ -275,34 +275,34 @@ describe("parseShowUi with card data", () => {
     expect(uiCardAction(stored, { cardId: "m1", componentId: "wine" }, at)).toMatchObject({ action: { name: "add_wine" }, label: "Add wine" });
   });
 
-  const dusk = (components: unknown[]) => [
-    { version: "1.0", createSurface: { surfaceId: "week", catalogId: DUSK, dataModel: { runs: [] } } },
+  const tako = (components: unknown[]) => [
+    { version: "1.0", createSurface: { surfaceId: "week", catalogId: TAKO, dataModel: { runs: [] } } },
     { version: "1.0", updateComponents: { surfaceId: "week", components } },
   ];
   const TABLE = { id: "root", component: "Table", rows: { "@path": "/runs" }, columns: [{ header: "Day", field: "day" }] };
   const CHART = { id: "root", component: "Chart", type: "bar", data: { "@path": "/runs" }, xField: "day", series: [{ field: "cost" }] };
 
-  it("takes a Table and a Chart from dusk's catalog", () => {
-    expect(parseShowUi(dusk([{ id: "root", component: "Column", children: ["table", "chart"] }, { ...TABLE, id: "table" }, { ...CHART, id: "chart" }])).ok).toBe(true);
-    expect(parseShowUi(card([{ ...TABLE, rows: [{ day: "Mon" }], "@catalogId": DUSK }])).ok).toBe(true);
+  it("takes a Table and a Chart from Tako's catalog", () => {
+    expect(parseShowUi(tako([{ id: "root", component: "Column", children: ["table", "chart"] }, { ...TABLE, id: "table" }, { ...CHART, id: "chart" }])).ok).toBe(true);
+    expect(parseShowUi(card([{ ...TABLE, rows: [{ day: "Mon" }], "@catalogId": TAKO }])).ok).toBe(true);
   });
 
   it("names a Table's bad columns and rows", () => {
-    expect(refusal(dusk([{ ...TABLE, columns: [{ header: "Day" }] }]))).toBe('component "root": columns item 0 needs a header and a field, and align may be start, center or end.');
-    expect(refusal(dusk([{ ...TABLE, columns: [] }]))).toBe('component "root": columns must be a list of 1 to 8 columns.');
-    expect(refusal(dusk([{ ...TABLE, rows: ["Mon"] }]))).toBe('component "root": rows must be a list of row objects or a data binding.');
-    expect(refusal(dusk([{ ...TABLE, rows: { "@path": "/ru~ns" } }]))).toBe('component "root": rows path "/ru~ns" is not a JSON Pointer; write ~ as ~0 and / inside a key as ~1.');
+    expect(refusal(tako([{ ...TABLE, columns: [{ header: "Day" }] }]))).toBe('component "root": columns item 0 needs a header and a field, and align may be start, center or end.');
+    expect(refusal(tako([{ ...TABLE, columns: [] }]))).toBe('component "root": columns must be a list of 1 to 8 columns.');
+    expect(refusal(tako([{ ...TABLE, rows: ["Mon"] }]))).toBe('component "root": rows must be a list of row objects or a data binding.');
+    expect(refusal(tako([{ ...TABLE, rows: { "@path": "/ru~ns" } }]))).toBe('component "root": rows path "/ru~ns" is not a JSON Pointer; write ~ as ~0 and / inside a key as ~1.');
   });
 
   it("names a Chart's bad type and series", () => {
-    expect(refusal(dusk([{ ...CHART, type: "radar" }]))).toBe('component "root": type must be one of bar, line, area, pie; got "radar".');
-    expect(refusal(dusk([{ ...CHART, series: [] }]))).toBe('component "root": series must be a list of 1 to 4 series, each {field, label?}.');
-    expect(refusal(dusk([{ ...CHART, type: "pie", series: [{ field: "cost" }, { field: "tokens" }] }]))).toBe('component "root": a pie Chart has one series.');
+    expect(refusal(tako([{ ...CHART, type: "radar" }]))).toBe('component "root": type must be one of bar, line, area, pie; got "radar".');
+    expect(refusal(tako([{ ...CHART, series: [] }]))).toBe('component "root": series must be a list of 1 to 4 series, each {field, label?}.');
+    expect(refusal(tako([{ ...CHART, type: "pie", series: [{ field: "cost" }, { field: "tokens" }] }]))).toBe('component "root": a pie Chart has one series.');
   });
 });
 
 describe("parseShowUi with inputs", () => {
-  const DUSK = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
+  const TAKO = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
   const FORM = [
     { id: "root", component: "Column", children: ["note", "texts", "seating", "budget", "when", "party"] },
     { id: "note", component: "TextField", label: "Note for the restaurant", value: { "@path": "/form/note" }, placeholder: "Allergies, a birthday", variant: "longText" },
@@ -310,7 +310,7 @@ describe("parseShowUi with inputs", () => {
     { id: "seating", component: "ChoicePicker", label: "Seating", variant: "mutuallyExclusive", displayStyle: "chips", options: [{ label: "Inside", value: "in" }, { label: "Terrace", value: "out" }], value: { "@path": "/form/seating" } },
     { id: "budget", component: "Slider", label: "Budget per person", min: 20, max: 120, steps: 20, value: { "@path": "/form/budget" } },
     { id: "when", component: "DateTimeInput", label: "When", enableDate: true, enableTime: true, min: "2026-12-17", value: { "@path": "/form/when" } },
-    { id: "party", component: "NumberStepper", "@catalogId": DUSK, label: "Party size", min: 1, max: 10, value: { "@path": "/form/party" } },
+    { id: "party", component: "NumberStepper", "@catalogId": TAKO, label: "Party size", min: 1, max: 10, value: { "@path": "/form/party" } },
   ];
   const form = (components: unknown[]) => [
     { version: "1.0", createSurface: { surfaceId: "booking", catalogId: BASIC, dataModel: { form: { party: 2 } } } },
@@ -329,9 +329,9 @@ describe("parseShowUi with inputs", () => {
       .toBe('component "note": value must be a data binding {"@path": "/where/it/goes"}, so what the person enters is kept in card data.');
   });
 
-  it("names NumberStepper as dusk's own component", () => {
+  it("names NumberStepper as Tako's own component", () => {
     expect(refusal(form(swap("party", { "@catalogId": undefined }))))
-      .toBe(`component "party": "NumberStepper" is in dusk's catalog; set catalogId on createSurface, or @catalogId on this component, to ${DUSK}.`);
+      .toBe(`component "party": "NumberStepper" is in Tako's catalog; set catalogId on createSurface, or @catalogId on this component, to ${TAKO}.`);
   });
 
   it("names an input without a label a screen reader can read", () => {
@@ -383,7 +383,7 @@ describe("parseShowUi with functions", () => {
     { id: "root", component: "Button", child: "label", action: { event: { name: "go" } }, ...extra },
     { id: "label", component: "Text", text: "Go" },
   ]);
-  const FUNCTIONS = "required, regex, length, numeric, email, formatString, formatNumber, formatCurrency, formatDate, pluralize, openUrl, and, or, not, and from dusk's catalog filter";
+  const FUNCTIONS = "required, regex, length, numeric, email, formatString, formatNumber, formatCurrency, formatDate, pluralize, openUrl, and, or, not, and from Tako's catalog filter";
 
   it("names an unknown function, in a field or inside a formatString", () => {
     expect(refusal(text({ "@call": "upper", args: { value: "x" } }))).toBe(`component "root": text unknown function "upper". This card can call ${FUNCTIONS}.`);
@@ -406,11 +406,11 @@ describe("parseShowUi with functions", () => {
     expect(refusal(regex("(\\w)\\1"))).toMatch(/A2UI regex dialect does not allow: backreferences/);
   });
 
-  it("takes filter only from dusk's catalog", () => {
+  it("takes filter only from Tako's catalog", () => {
     const filter = { "@call": "filter", args: { array: { "@path": "/runs" }, field: "engine", operator: "equals", value: "Claude" } };
-    expect(refusal(text(filter))).toBe(`component "root": text "filter" is in dusk's catalog; set catalogId on createSurface, or catalogId on this call, to ${DUSK}.`);
-    expect(parseShowUi(text(filter, DUSK)).ok).toBe(true);
-    expect(refusal(text({ ...filter, args: { ...filter.args, operator: "sortBy" } }, DUSK))).toBe('component "root": text filter args.operator must be one of equals, notEquals, contains.');
+    expect(refusal(text(filter))).toBe(`component "root": text "filter" is in Tako's catalog; set catalogId on createSurface, or catalogId on this call, to ${TAKO}.`);
+    expect(parseShowUi(text(filter, TAKO)).ok).toBe(true);
+    expect(refusal(text({ ...filter, args: { ...filter.args, operator: "sortBy" } }, TAKO))).toBe('component "root": text filter args.operator must be one of equals, notEquals, contains.');
   });
 
   it("runs openUrl only from a Button's press", () => {

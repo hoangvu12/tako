@@ -45,7 +45,7 @@ function fakeParent(answer: (request: ProxyResolveRequest) => string | null) {
     postMessage(message: object) {
       const request = message as ProxyResolveRequest;
       asked.push(request.url);
-      queueMicrotask(() => { for (const listener of listeners) listener({ data: { type: "duskbot:resolve-proxy-result", requestId: request.requestId, rule: answer(request) } }); });
+      queueMicrotask(() => { for (const listener of listeners) listener({ data: { type: "tako:resolve-proxy-result", requestId: request.requestId, rule: answer(request) } }); });
     },
   };
 }
@@ -95,7 +95,7 @@ describe("createProxyResolver", () => {
 
   it("drops an answer of the wrong shape", async () => {
     const resolver = createProxyResolver((request) => {
-      queueMicrotask(() => resolver.receive({ type: "duskbot:resolve-proxy-result", requestId: request.requestId, rule: 42 }));
+      queueMicrotask(() => resolver.receive({ type: "tako:resolve-proxy-result", requestId: request.requestId, rule: 42 }));
       return true;
     });
     expect(await resolver.resolve("https://models.dev/")).toBeNull();

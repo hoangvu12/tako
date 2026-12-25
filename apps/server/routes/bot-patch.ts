@@ -4,7 +4,7 @@ import { approvalModeFor, isApprovalMode, type ApprovalMode } from "../../../pac
 import { normalizeConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
 import { normalizeOutboundPolicy, reviewsEmail } from "../../../packages/shared/outbound.ts";
 import { parseToolScope } from "../../../packages/shared/tool-scope.ts";
-import { apartThread, isMausColor, LIMIT_MODES, MAUS_COLOR_NAMES, THREADS_USE, type LimitMode, type ThreadsUse, type WireBot } from "../../../packages/shared/wire.ts";
+import { apartThread, isTakoColor, LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE, type LimitMode, type ThreadsUse, type WireBot } from "../../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import type { BrowserLive } from "../browser-live.ts";
@@ -77,7 +77,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return json(res, 400, { error: "body must be a JSON object" });
       }
-      const pairedDevice = req.headers["x-dusk-companion"] === "1";
+      const pairedDevice = req.headers["x-tako-companion"] === "1";
       if ((auth.kind === "session" && !auth.scopes.includes("admin")) || pairedDevice) {
         const field = clientBotPatchViolation(body);
         if (field) {
@@ -88,8 +88,8 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           });
         }
       }
-      if (body.color !== undefined && !isMausColor(body.color)) {
-        return json(res, 400, { error: `color must be ${MAUS_COLOR_NAMES.slice(0, -1).join(", ")}, or ${MAUS_COLOR_NAMES.at(-1)}` });
+      if (body.color !== undefined && !isTakoColor(body.color)) {
+        return json(res, 400, { error: `color must be ${TAKO_COLOR_NAMES.slice(0, -1).join(", ")}, or ${TAKO_COLOR_NAMES.at(-1)}` });
       }
       if (body.mascotExpression !== undefined && body.mascotExpression !== null &&
         (typeof body.mascotExpression !== "string" || body.mascotExpression.length > 80)) {

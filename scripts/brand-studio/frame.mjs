@@ -12,7 +12,7 @@ import { ARRANGEMENTS, BACKGROUNDS, parseCrop } from "./layout.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 
-const HELP = `brand screen studio: a raw app screenshot on a dusk bot brand background
+const HELP = `brand screen studio: a raw app screenshot on a Tako brand background
 
   node scripts/brand-studio/frame.mjs --in RAW.png --out FRAMED.png [--bg 1|2|3]
   node scripts/brand-studio/frame.mjs --in BEFORE.png --in AFTER.png --out PAIR.png --label before --label after [--arrange auto|row|stack]
@@ -116,7 +116,7 @@ function readJobs(argv) {
 
 async function renderJobs(jobs) {
   for (const job of jobs) mkdirSync(dirname(job.out), { recursive: true });
-  const workDir = mkdtempSync(join(tmpdir(), "dusk-brand-studio-"));
+  const workDir = mkdtempSync(join(tmpdir(), "tako-brand-studio-"));
   try {
     writeFileSync(join(workDir, "jobs.json"), JSON.stringify({ jobs }));
     const env = { ...process.env };

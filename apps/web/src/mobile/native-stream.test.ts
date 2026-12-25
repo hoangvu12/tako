@@ -85,7 +85,7 @@ describe("createNativeStreamFetch", () => {
     expect(fake.open).not.toHaveBeenCalled();
   });
 
-  it("unwraps CapacitorHttp interceptor URLs through DuskStream when running on an http dev server", async () => {
+  it("unwraps CapacitorHttp interceptor URLs through TakoStream when running on an http dev server", async () => {
     vi.stubGlobal("window", { location: { origin: "http://127.0.0.1:5320" } });
     const fake = fakeStreamPlugin();
     fake.open.mockResolvedValueOnce({ status: 200, headers: { "content-type": "application/json" }, body: btoa("{\"ok\":true}") });

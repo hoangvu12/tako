@@ -8,7 +8,7 @@ import test from "node:test";
 import { bundleSource, createLocalUi, devSource, servedOrigins, uiPatterns, uiRoute } from "./local-ui.mjs";
 
 const VPS = "http://vps-abc.localhost:51234";
-const CLOUD = "https://me.dusk.cloud";
+const CLOUD = "https://me.tako.cloud";
 const html = [{ name: "Content-Type", value: "text/html; charset=utf-8" }];
 
 test("only a saved place's origin is served, never this computer's own page", () => {
@@ -28,7 +28,7 @@ test("a place's pages are paused once its server answered, its files before they
   const pausesFetch = (url) => patterns.some(({ urlPattern, resourceType }) => resourceType === "XHR" && url.startsWith(urlPattern.replace("*", "")));
   assert.equal(pausesFetch(`${CLOUD}/assets/canvaskit-D3.wasm`), true);
   assert.equal(pausesFetch(`${CLOUD}/api/bots`), false);
-  assert.equal(pausesFetch(`${CLOUD}/.well-known/duskbot/environment`), false);
+  assert.equal(pausesFetch(`${CLOUD}/.well-known/tako/environment`), false);
   assert.equal(patterns.find((pattern) => pattern.resourceType === "Media").urlPattern, `${CLOUD}/assets/*`);
   assert.deepEqual(uiPatterns([]), []);
 });
@@ -45,7 +45,7 @@ test("routing: pages, files, and what stays with the server", () => {
   assert.equal(uiRoute({ url: `${CLOUD}/`, resourceType: "Document", responseErrorReason: "ConnectionRefused" }, origins), "network");
   assert.equal(page(`${CLOUD}/download`, 200, [{ name: "content-type", value: "application/pdf" }]), "network");
   assert.equal(page(`${CLOUD}/api/files/x`), "network");
-  assert.equal(page(`${CLOUD}/.well-known/duskbot/environment`), "network");
+  assert.equal(page(`${CLOUD}/.well-known/tako/environment`), "network");
   assert.equal(page("https://elsewhere.example/"), "network");
 
   assert.equal(uiRoute({ url: `${CLOUD}/assets/index-abc.js`, resourceType: "Script" }, origins), "file");

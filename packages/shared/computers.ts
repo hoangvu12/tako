@@ -17,7 +17,7 @@ export interface ComputersView {
   computers: WireComputer[];
 }
 
-/** How dusk bot signs in to an SSH box: a private key, a token used as the user name with no key, or a password, with which it
+/** How Tako signs in to an SSH box: a private key, a token used as the user name with no key, or a password, with which it
  * installs a key of its own on the box once. */
 export type SshLogin = "key" | "token" | "password";
 
@@ -31,5 +31,5 @@ export interface NewComputer {
   secret: string;
 }
 
-export const COMPUTER_ALIAS_PREFIX = "dusk-computer-";
-export const E2B_COMPUTER_ALIAS_PREFIX = "dusk-e2b-";
+export const COMPUTER_ALIAS_PREFIX = "tako-computer-";
+export const E2B_COMPUTER_ALIAS_PREFIX = "tako-e2b-";

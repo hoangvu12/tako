@@ -42,10 +42,10 @@ function linkTo(pick: (deviceId: string, route: string) => Map<string, Entry>, b
   };
 }
 
-const SECRETS = { "⟦dusk:TOKEN:0123456789abcdef⟧": { value: "fake-device-value", mask: ["fake-device-value"] } };
+const SECRETS = { "⟦tako:TOKEN:0123456789abcdef⟧": { value: "fake-device-value", mask: ["fake-device-value"] } };
 
 beforeAll(() => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-device-commands-"));
+  scratch = mkdtempSync(join(tmpdir(), "tako-device-commands-"));
   const entry = device("this-device").get(runCommandRoute.name)!;
   run = (input) => entry.handler(runCommandRoute.input.parse(input), { id: "caller", address: "127.0.0.1" }).then((output) => runCommandRoute.output.parse(output));
 });
@@ -157,7 +157,7 @@ describe("a command with saved secrets on another Device", () => {
     expect(lines("swapped")).toEqual([]);
   });
 
-  it("runs nothing on a Device whose dusk has no way to take secrets, and says to update it", async () => {
+  it("runs nothing on a Device whose Tako has no way to take secrets, and says to update it", async () => {
     const older = device("older");
     older.delete(commandKeyRoute.name);
     await expect(runOnDevice(linkTo(() => older), "older", { command: command("older"), timeoutSeconds: 30 }, SECRETS, 30_000)).rejects.toThrow(OLDER_DEVICE);
@@ -166,13 +166,13 @@ describe("a command with saved secrets on another Device", () => {
 });
 
 describe.skipIf(windows)("tako-secret's access while a command with saved secrets runs on a Device", () => {
-  const ALPHA = "⟦dusk:ALPHA:0123456789abcdef⟧", BETA = "⟦dusk:BETA:fedcba9876543210⟧";
+  const ALPHA = "⟦tako:ALPHA:0123456789abcdef⟧", BETA = "⟦tako:BETA:fedcba9876543210⟧";
   const TWO = { [ALPHA]: { value: "fake-alpha-value", mask: ["fake-alpha-value"] }, [BETA]: { value: "fake-beta-value", mask: ["fake-beta-value"] } };
 
   async function started(name: string, then: string, timeoutSeconds: number) {
     const tokenFile = join(scratch, `${name}.token`);
     const pc = served("pc");
-    const command = `printf %s "$DUSK_PLACEHOLDER_TOKEN" > '${tokenFile}'; ${then} # ${ALPHA} ${BETA}`;
+    const command = `printf %s "$TAKO_PLACEHOLDER_TOKEN" > '${tokenFile}'; ${then} # ${ALPHA} ${BETA}`;
     let settled = false;
     const ran = runOnDevice(linkTo(() => pc.routes), "pc", { command, timeoutSeconds }, TWO, 60_000).finally(() => { settled = true; });
     await expect.poll(() => existsSync(tokenFile) && readFileSync(tokenFile, "utf8").length > 0, { timeout: 10_000 }).toBe(true);
@@ -184,13 +184,13 @@ describe.skipIf(windows)("tako-secret's access while a command with saved secret
     const { commands, ran, bearer } = await started("resolver", `while [ ! -e '${release}' ]; do sleep 0.1; done`, 30);
     expect(commands.secretRun(bearer, { argv: ["/bin/echo", ALPHA], env: {} }))
       .toEqual({ status: 200, body: { argv: ["/bin/echo", "fake-alpha-value"], env: {}, mask: ["fake-alpha-value"] } });
-    expect(commands.secretRun(bearer, { argv: ["/bin/echo", "⟦dusk:GAMMA:00000000000000aa⟧"], env: {} })).toMatchObject({ status: 400 });
+    expect(commands.secretRun(bearer, { argv: ["/bin/echo", "⟦tako:GAMMA:00000000000000aa⟧"], env: {} })).toMatchObject({ status: 400 });
     writeFileSync(release, "");
     expect((await ran).exitCode).toBe(0);
   }, 30_000);
 
   it("masks the command's own token in what it prints", async () => {
-    const { ran, bearer } = await started("printed", `printf 'token=%s\\n' "$DUSK_PLACEHOLDER_TOKEN"`, 30);
+    const { ran, bearer } = await started("printed", `printf 'token=%s\\n' "$TAKO_PLACEHOLDER_TOKEN"`, 30);
     const { stdout } = await ran;
     expect(stdout).toContain("token=••••••\n");
     expect(stdout).not.toContain(bearer.slice("Bearer ".length));

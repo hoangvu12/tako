@@ -9,12 +9,12 @@ Use an installed Playwright module and Chromium executable, as for the
 [Whop fixture](whop.md), then run:
 
 ```sh
-DUSK_UI_EVIDENCE_DIR=/tmp/dusk-x-connector-evidence \
+TAKO_UI_EVIDENCE_DIR=/tmp/tako-x-connector-evidence \
   node --experimental-strip-types scripts/verify-x-connector.ts
 ```
 
 It starts a fake-engine server with a loopback stand-in for treg
-(`DUSK_TREG_URL`). It drives the real Apps pop-up and checks:
+(`TAKO_TREG_URL`). It drives the real Apps pop-up and checks:
 
 - X (Twitter), opened from the window's search, asks for a treg key and links
   to treg.to when there is no key.

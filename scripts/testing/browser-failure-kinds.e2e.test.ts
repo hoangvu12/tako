@@ -1,6 +1,6 @@
 // The browser failures models met on the agent-browser engine, through the real harness, a scripted fake engine turn
-// and a real headless Chrome. Opt-in like local-browser.e2e.test.ts. DUSK_PROBE_STEPS runs a file of [tool, arguments]
-// steps instead and writes each answer to DUSK_PROBE_OUT, with no expectations.
+// and a real headless Chrome. Opt-in like local-browser.e2e.test.ts. TAKO_PROBE_STEPS runs a file of [tool, arguments]
+// steps instead and writes each answer to TAKO_PROBE_OUT, with no expectations.
 import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -8,11 +8,11 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../control-tako.ts";
 
-const binaryPath = process.env.DUSK_VERIFY_BROWSER_BINARY;
-const executablePath = process.env.DUSK_VERIFY_BROWSER_CHROME;
-const stepsFile = process.env.DUSK_PROBE_STEPS;
+const binaryPath = process.env.TAKO_VERIFY_BROWSER_BINARY;
+const executablePath = process.env.TAKO_VERIFY_BROWSER_CHROME;
+const stepsFile = process.env.TAKO_PROBE_STEPS;
 
 // each step's answer as the bot reads it: ok or not, a pattern its text must match, and at most how long it took
 const STOPPED = /^The site did not answer within \d+ s, so Tako stopped loading it; the browser is free for your next call\.[\s\S]*The page showing now: /;
@@ -75,7 +75,7 @@ it.skipIf(!binaryPath || !executablePath)("answers the browser calls that failed
   const origin = `http://127.0.0.1:${(page.address() as { port: number }).port}`;
   let fixture: VerificationServer;
   try {
-    fixture = await launchVerificationServer({ DUSK_TEST_LOCAL_BROWSER_GUARD: "1" }, undefined, undefined,
+    fixture = await launchVerificationServer({ TAKO_TEST_LOCAL_BROWSER_GUARD: "1" }, undefined, undefined,
       { binaryPath: binaryPath!, executablePath: executablePath! }, { scripted: true });
   } catch (error) { await new Promise<void>((resolve) => page.close(() => resolve())); throw error; }
   const api = async (method: string, path: string, body?: unknown) => {
@@ -87,21 +87,21 @@ it.skipIf(!binaryPath || !executablePath)("answers the browser calls that failed
   try {
     await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { egress: { allow: ["127.0.0.1"] } } });
     const bot = (await api("POST", "/api/bots", { name: "Probe" })).bot;
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true, browserProfile: process.env.DUSK_PROBE_PROFILE ?? "guest", approvalMode: "full" });
+    await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true, browserProfile: process.env.TAKO_PROBE_PROFILE ?? "guest", approvalMode: "full" });
     const listed: Array<[string, Record<string, unknown>]> = stepsFile ? JSON.parse(readFileSync(stepsFile, "utf8")) : EXPECTED;
     const steps = JSON.parse(JSON.stringify(listed).replaceAll("ORIGIN", origin)).map((s: [string, unknown]) => ({ server: "browser", tool: s[0], arguments: s[1] ?? {}, anyOutcome: true }));
     writeFileSync(planPath, JSON.stringify({ [bot.id]: { turns: [{ timeoutMs: 290_000, steps, reply: "PROBED" }] } }));
-    await runControlDusk(["send", "--bot", bot.id, "--text", "probe", "--url", fixture.info.url]);
+    await runControlTako(["send", "--bot", bot.id, "--text", "probe", "--url", fixture.info.url]);
     let turn: any;
     await expect.poll(() => {
       try { turn = JSON.parse(readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n")[0]!); return Boolean(turn); }
       catch { return false; }
-    }, { timeout: Number(process.env.DUSK_PROBE_WAIT_MS ?? 290_000), interval: 200 }).toBe(true);
+    }, { timeout: Number(process.env.TAKO_PROBE_WAIT_MS ?? 290_000), interval: 200 }).toBe(true);
     const lines = turn.evidence.filter((entry: any) => entry.step?.server === "browser").map((entry: any) => {
       const r = entry.response?.result; const text = (r?.content ?? []).filter((p: any) => p.type === "text").map((p: any) => p.text).join(" | ");
       return `${r?.isError ? "ERR" : entry.response?.error ? "RPC" : "ok "} ${entry.ms} ms ${entry.step.tool} ${JSON.stringify(entry.step.arguments).replace(origin, "")}\n    ${(entry.response?.error ? JSON.stringify(entry.response.error) : text).slice(0, 700).replaceAll("\n", "\\n")}`;
     });
-    writeFileSync(process.env.DUSK_PROBE_OUT ?? `${fixture.info.logPath}.probe.txt`, lines.join("\n") + "\n");
+    writeFileSync(process.env.TAKO_PROBE_OUT ?? `${fixture.info.logPath}.probe.txt`, lines.join("\n") + "\n");
     if (!stepsFile) {
       const ran = turn.evidence.filter((entry: any) => entry.step?.server === "browser");
       expect(ran).toHaveLength(EXPECTED.length);
@@ -114,7 +114,7 @@ it.skipIf(!binaryPath || !executablePath)("answers the browser calls that failed
       });
     }
   } finally {
-    if (process.env.DUSK_PROBE_LOG) writeFileSync(process.env.DUSK_PROBE_LOG, readFileSync(fixture.info.logPath, "utf8"));
+    if (process.env.TAKO_PROBE_LOG) writeFileSync(process.env.TAKO_PROBE_LOG, readFileSync(fixture.info.logPath, "utf8"));
     await promisify(execFile)(binaryPath!, ["close", "--all"], { env: { HOME: fixture.info.dataDir, USERPROFILE: fixture.info.dataDir,
       TMPDIR: join(fixture.info.dataDir, "tmp"), PATH: process.env.PATH }, timeout: 15_000 }).catch(() => {});
     await fixture.close();

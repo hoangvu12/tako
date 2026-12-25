@@ -10,7 +10,7 @@ import type { TeamComputers } from "../team-computers.ts";
 import type { SharedSettings } from "./settings.ts";
 import type { HomeState, HomeVault } from "./vault.ts";
 
-export const SIDEBAR_PREFS = ["duskbot.sidebarSectionOrder.v1", "duskbot.sidebarSectionOrder.simple.v1"] as const;
+export const SIDEBAR_PREFS = ["tako.sidebarSectionOrder.v1", "tako.sidebarSectionOrder.simple.v1"] as const;
 export const HOME_AWAY = "Home is unavailable until it's back.";
 const FOLLOW_MS = 5_000;
 const RETRY_MS = 2_000;

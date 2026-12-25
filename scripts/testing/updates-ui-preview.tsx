@@ -27,12 +27,12 @@ applySkin((params.get("skin") ?? "grok") as SkinId);
 installUpdateFakes(params);
 const app = params.get("app") ?? "current";
 const updated = params.get("updated");
-if (updated) localStorage.setItem("dusk-whats-new:desktop", params.get("from") ?? "0.2.30");
+if (updated) localStorage.setItem("tako-whats-new:desktop", params.get("from") ?? "0.2.30");
 const place = app.startsWith("place");
 const state = app.endsWith("ready") ? { ready: "0.2.32", mode: "self" }
   : app === "downloading" ? { ready: null, available: "0.2.32", progress: 0.42, mode: "self" }
   : { ready: null, mode: "self", ...(updated ? { updated } : {}) };
-window.duskDesktop = {
+window.takoDesktop = {
   platform: "darwin",
   app: { version: "0.2.31", ownPage: !place },
   getCapabilities: async () => initialDesktopCapabilities(),
@@ -43,7 +43,7 @@ window.duskDesktop = {
     restart: async () => false,
     seen: async () => {},
   },
-} as unknown as typeof window.duskDesktop;
+} as unknown as typeof window.takoDesktop;
 
 function Preview() {
   const { dispatch } = useStore();

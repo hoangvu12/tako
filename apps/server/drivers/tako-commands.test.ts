@@ -10,17 +10,17 @@ import { toolName } from "./tako-commands.ts";
 import { takoActionReads } from "./tako-commands-mcp.ts";
 
 const FULL = {
-  DUSK_BOT_ID: "bot-split", DUSK_THREAD_ID: "thread-split", DUSK_HARNESS_URL: "http://127.0.0.1:9", DUSK_COMMS_TOKEN: "unused",
-  DUSK_SKILL_AUTHORING_ENABLED: "1", DUSK_VOICE_NOTES: "1", DUSK_CHIEF_OF_STAFF: "1", DUSK_COMPUTER_SELECTION: "1",
-  DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1",
+  TAKO_BOT_ID: "bot-split", TAKO_THREAD_ID: "thread-split", TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_COMMS_TOKEN: "unused",
+  TAKO_SKILL_AUTHORING_ENABLED: "1", TAKO_VOICE_NOTES: "1", TAKO_CHIEF_OF_STAFF: "1", TAKO_COMPUTER_SELECTION: "1",
+  TAKO_X_RESEARCH: "1", TAKO_RESEARCH: "1",
 };
-const ARM_B = { ...FULL, DUSK_TAKO_CLI: "tools" };
+const ARM_B = { ...FULL, TAKO_CLI_SIDE: "tools" };
 const names = (tools: readonly { name: string }[]) => tools.map((tool) => tool.name);
 const loadedUpFront = (tools: readonly { name: string; _meta?: unknown }[]) => names(tools.filter((tool) => tool._meta === undefined));
 
 describe("the tool split", () => {
   it("keeps the sends on MCP beside the tako command, 4 of them loaded up front on Claude", () => {
-    const listed = agentsToolList({ ...ARM_B, DUSK_AGENTS_DEFER: "1" }).listed;
+    const listed = agentsToolList({ ...ARM_B, TAKO_AGENTS_DEFER: "1" }).listed;
     expect(names(listed)).toContain("chat_app_bots");
     expect(loadedUpFront(listed).sort()).toEqual(["request_credential", "send_message", "set_status", "use_secret"]);
   });
@@ -28,13 +28,13 @@ describe("the tool split", () => {
   it("splits today's tools between the tools and the command, with only tako_action on both", () => {
     const today = names(agentsToolList(FULL).available);
     const tools = names(agentsToolList(ARM_B).available);
-    const commands = names(agentsToolList({ ...FULL, DUSK_TAKO_CLI: "commands" }).available);
+    const commands = names(agentsToolList({ ...FULL, TAKO_CLI_SIDE: "commands" }).available);
     expect(tools.filter((name) => commands.includes(name))).toEqual(["tako_action"]);
     expect([...new Set([...tools, ...commands])].sort()).toEqual([...today].sort());
   });
 
   it("lists the 4 hot tools, the outbound sends and the bridge on a bridged engine", () => {
-    const listed = names(agentsToolList({ ...ARM_B, DUSK_AGENTS_TOOL_BRIDGE: "1" }).listed);
+    const listed = names(agentsToolList({ ...ARM_B, TAKO_AGENTS_TOOL_BRIDGE: "1" }).listed);
     expect(listed.sort()).toEqual(["confirm_purchase", "find_tool", "request_credential", "send_message", "send_voice_note", "set_status",
       "use_secret", "use_tool"]);
   });
@@ -74,7 +74,7 @@ describe("approving a tako command", () => {
 
 describe("the tako guide", () => {
   it("shows only command lines the parser and the catalog accept", () => {
-    const tools = agentsToolList({ ...FULL, DUSK_TAKO_CLI: "commands" }).available;
+    const tools = agentsToolList({ ...FULL, TAKO_CLI_SIDE: "commands" }).available;
     const guide = loadBundledSkills(join(import.meta.dirname, "..", "..", "..", "skills")).find((skill) => skill.manifest.id === "tako")!.instructions;
     const lines = [...`${guide}\n${TAKO_CLI_PROMPT}`.matchAll(/`(tako [^`]+)`/g)]
       .flatMap(([, code]) => code!.split(/\s*(?:&&|\|)\s*/))

@@ -216,7 +216,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
       offset: () => state.offset(botId), setOffset: (offset) => state.setOffset(botId, offset),
       onUpdate: (update) => telegramUpdate(botId, update),
       onState: (value, error) => setRuntime(botId, "telegram", { state: value, ...(error ? { error } : {}) }),
-      ...(env.DUSK_TELEGRAM_POLL_SECONDS ? { pollSeconds: Number(env.DUSK_TELEGRAM_POLL_SECONDS) } : {}),
+      ...(env.TAKO_TELEGRAM_POLL_SECONDS ? { pollSeconds: Number(env.TAKO_TELEGRAM_POLL_SECONDS) } : {}),
     });
     runners.set(runKey(botId, "telegram"), poller);
     poller.start();

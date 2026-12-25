@@ -1,17 +1,17 @@
 # Terminal setup
 
-Install [Node.js](https://nodejs.org/) 24 or newer, then install dusk bot from the newest GitHub release
+Install [Node.js](https://nodejs.org/) 24 or newer, then install Tako from the newest GitHub release
 (it is not on the npm registry, so installing it by name with npm or npx does not work):
 
 ```sh
-npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/tako.tgz
 export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
 tako
 ```
 
 `tako update` installs newer releases later.
 
-Use the same command next time. The first launch guides you through setup; later launches reuse your saved AI connection and phone-access choice. `tako start` is the same as the bare command. If that workspace is already running, dusk bot opens it instead of starting a second server.
+Use the same command next time. The first launch guides you through setup; later launches reuse your saved AI connection and phone-access choice. `tako start` is the same as the bare command. If that workspace is already running, Tako opens it instead of starting a second server.
 
 ## First launch
 
@@ -34,14 +34,14 @@ A phone cannot connect to this computer's `localhost` address. The harness also 
 
 Choose one connection method:
 
-- **Managed HTTPS address:** setup asks explicit permission for a public endpoint through Cloudflare and a possible connector download. Device pairing protects chat and settings; the pairing page and basic server identity remain publicly reachable. Sign in to a **dusk bot account** using an emailed code, or reuse this machine's saved account. This account is separate from ChatGPT, Claude, or an API-provider account. The connection stays active while dusk bot runs. Setup offers this option only when the secure access service answers, and dusk.bot does not run it today, so it is hidden; for a server, use Tailscale or your own domain instead ([self-hosting](self-hosting.md#your-own-server-linked-to-the-app)).
+- **Managed HTTPS address:** setup asks explicit permission for a public endpoint through Cloudflare and a possible connector download. Device pairing protects chat and settings; the pairing page and basic server identity remain publicly reachable. Sign in to a **Tako account** using an emailed code, or reuse this machine's saved account. This account is separate from ChatGPT, Claude, or an API-provider account. The connection stays active while Tako runs. Setup offers this option only when the secure access service answers, and dusk.bot does not run it today, so it is hidden; for a server, use Tailscale or your own domain instead ([self-hosting](self-hosting.md#your-own-server-linked-to-the-app)).
 - **Existing Tailscale:** both computer and phone must already be signed in to the same tailnet, with HTTPS certificates enabled. Setup asks before enabling HTTPS serving to that tailnet; it does not install or sign in to Tailscale for you.
-- **Existing HTTPS address (advanced):** supply the origin of a reverse proxy you already configured, such as `https://maus.example.com`. Do not paste a password, path, query, or pairing code. Entering an address does not create the proxy or open a LAN listener.
+- **Existing HTTPS address (advanced):** supply the origin of a reverse proxy you already configured, such as `https://tako.example.com`. Do not paste a password, path, query, or pairing code. Entering an address does not create the proxy or open a LAN listener.
 
 After the connection is ready:
 
-- **iPhone/iPad:** scan the QR with Camera to open Safari. If you already have the dusk bot iOS app, use its pairing scanner or paste the full link there.
-- **Android:** the QR is an app link, so scan it inside the dusk bot app. To use a browser instead, open the web address printed above it and type the code.
+- **iPhone/iPad:** scan the QR with Camera to open Safari. If you already have the Tako iOS app, use its pairing scanner or paste the full link there.
+- **Android:** the QR is an app link, so scan it inside the Tako app. To use a browser instead, open the web address printed above it and type the code.
 
 Choose **Connect** on the phone. Scanning alone is not a successful pairing. The code is private, single-use, and expires after five minutes. Guided phone pairing grants client access for chat and approvals, not settings or pairing administration.
 
@@ -63,13 +63,13 @@ The examples below assume a global install; prefix them with `npx` otherwise.
 | `tako push` / `tako push test` | List paired phones and whether each registered for notifications; `test` sends each one a test notification and prints what the push service answered. |
 | `tako sessions` | List paired devices; `tako sessions revoke ID` signs one out. |
 | `tako serve` | Start without onboarding prompts or automatic browser opening; specify remote-access flags explicitly for a service. |
-| `tako login` | Sign in to a dusk bot account for `--tunnel`; this does not sign in to an AI provider or start the tunnel. dusk.bot does not run the service behind it today, so it says so and points to the app's one line, `--tailscale` or `--domain`. |
+| `tako login` | Sign in to a Tako account for `--tunnel`; this does not sign in to an AI provider or start the tunnel. dusk.bot does not run the service behind it today, so it says so and points to the app's one line, `--tailscale` or `--domain`. |
 
 `start` accepts the same server options as `serve`, including `--port`, `--data-dir`, `--tailscale`, `--domain`, and `--public-url`. Keep using your custom data directory and port when starting or pairing:
 
 ```sh
-tako setup --data-dir /path/to/dusk-data --port 8799
-tako --data-dir /path/to/dusk-data --port 8799
+tako setup --data-dir /path/to/tako-data --port 8799
+tako --data-dir /path/to/tako-data --port 8799
 ```
 
 Setup needs an interactive terminal. Later starts can run without one once setup is complete. Stop a running server before changing its setup or access mode: `--local` does not turn off a remote connection belonging to a server that is already running. You do not need to delete configuration, bots, or conversations to reconfigure it.
@@ -78,6 +78,6 @@ Setup needs an interactive terminal. Later starts can run without one once setup
 
 API keys are hidden while typed or pasted. New API connections save their key in the data directory's `config.json` as **plaintext, not encrypted**, with owner-only permissions (`0600`) on Unix. Managed-access account credentials in `tunnel-account.json` are also plaintext with `0600` permissions on Unix. Keep these files and backups private. Native provider sign-in credentials are managed by the provider's own CLI.
 
-Ctrl-C during AI setup leaves unsaved dusk bot changes unapplied. Installations and provider sign-ins already completed remain available. Ctrl-C during the later phone step keeps the AI setup you already saved, exits without starting a server, and does not undo an account sign-in already completed. Run `tako setup` to continue; no destructive reset is needed.
+Ctrl-C during AI setup leaves unsaved Tako changes unapplied. Installations and provider sign-ins already completed remain available. Ctrl-C during the later phone step keeps the AI setup you already saved, exits without starting a server, and does not undo an account sign-in already completed. Run `tako setup` to continue; no destructive reset is needed.
 
 For remote access and background deployment options, see [self-hosting](self-hosting.md) and [the VPS guide](deploy-vps.md).

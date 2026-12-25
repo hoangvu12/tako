@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vite-plus/test";
-import { verificationServerEnvironment } from "../../scripts/control-dusk.ts";
+import { verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
 
@@ -20,7 +20,7 @@ afterEach(async () => {
 });
 
 it("gives a routine an address that runs it with the posted data, refuses a wrong secret, and deletes it with the routine", async () => {
-  const home = mkdtempSync(join(tmpdir(), "dusk-routine-address-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-routine-address-"));
   homes.push(home);
   mkdirSync(join(home, "tmp"), { recursive: true });
   writeFileSync(join(home, "config.json"), JSON.stringify({ instances: { claude: { driver: "claudeAgent", displayName: "Verification fixture", config: { cli: FAKE_CLI } } } }));

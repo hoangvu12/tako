@@ -1,12 +1,12 @@
-// Phase two of the seed, run while the demo harness is stopped and only with DUSK_DATA_DIR set to the demo folder:
+// Phase two of the seed, run while the demo harness is stopped and only with TAKO_DATA_DIR set to the demo folder:
 // replaces each imported conversation's text-only rows with the full ones (tool calls, reactions, cards, shared files,
 // a work summary) through the server's own message store, marks the unread chats and adds past routine runs.
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const expected = process.env.DUSK_DEMO_EXPECTED_DIR;
-if (!expected || !process.env.DUSK_DATA_DIR || resolve(process.env.DUSK_DATA_DIR) !== resolve(expected)) {
+const expected = process.env.TAKO_DEMO_EXPECTED_DIR;
+if (!expected || !process.env.TAKO_DATA_DIR || resolve(process.env.TAKO_DATA_DIR) !== resolve(expected)) {
   throw new Error("seed-offline runs only from scripts/demo/demo.mjs, against the demo data folder");
 }
 
@@ -80,7 +80,7 @@ for (const [name, daysAgo, status, text] of PAST_RUNS as Array<[string, number, 
   const scheduledFor = state.now - daysAgo * D - 3 * 60 * 60_000;
   runs.push({
     id: randomUUID(), routineId: routine.id, routineName: name, prompt: routine.prompt, target: "bot",
-    botId: seeded.botId, runOn: "maus", scheduledFor, status, manual: false, triggerSource: "schedule",
+    botId: seeded.botId, runOn: "here", scheduledFor, status, manual: false, triggerSource: "schedule",
     startedAt: scheduledFor + 2_000, finishedAt: scheduledFor + 95_000,
     ...(status === "completed" ? { output: text } : { error: text }),
   });

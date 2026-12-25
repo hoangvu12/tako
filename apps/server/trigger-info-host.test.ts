@@ -11,7 +11,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 function setup() {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-host-routine-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-host-routine-"));
   dirs.push(dir);
   const bots: Record<string, any> = { scout: { id: "scout", name: "Scout", color: "#000" }, other: { id: "other", name: "Other", color: "#000", hidden: true } };
   const poller = { id: "r1", botId: "scout", name: "Price watch", prompt: "Check the price.", enabled: true, schedule: { type: "interval", everyMinutes: 15, anchorAt: 0 }, nextRunAt: null };

@@ -72,7 +72,7 @@ describe("a provider refusing a message as too large", () => {
 });
 
 it("never shows an engine's internal error or a wall of text, only the plain line", () => {
-  const echoed = "Internal error: 'You are Campaign Manager, a personal bot in dusk bot.\\n\\nAbout you: kept in \"/Users/someone/.duskbot/workspaces/x/MEMORY.md\"'";
+  const echoed = "Internal error: 'You are Campaign Manager, a personal bot in Tako.\\n\\nAbout you: kept in \"/Users/someone/.tako/workspaces/x/MEMORY.md\"'";
   expect(isTechnicalError(echoed)).toBe(true);
   expect(plainErrorLine(echoed)).not.toContain("Campaign Manager");
   expect(isTechnicalError("The model said something long. ".repeat(12))).toBe(true);

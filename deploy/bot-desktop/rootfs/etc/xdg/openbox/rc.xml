@@ -5,7 +5,7 @@
   <focus><focusNew>yes</focusNew><followMouse>no</followMouse><raiseOnFocus>no</raiseOnFocus></focus>
   <placement><policy>Smart</policy><center>yes</center><monitor>Primary</monitor></placement>
   <theme>
-    <name>OMB</name>
+    <name>TAKO</name>
     <titleLayout>LIMC</titleLayout>
     <keepBorder>no</keepBorder>
     <animateIconify>no</animateIconify>

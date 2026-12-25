@@ -1,4 +1,4 @@
-//   DUSK_ELECTRON_E2E=1 xvfb-run -a pnpm exec vp test run scripts/testing/electron-desktop-commands.e2e.test.ts
+//   TAKO_ELECTRON_E2E=1 xvfb-run -a pnpm exec vp test run scripts/testing/electron-desktop-commands.e2e.test.ts
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -12,11 +12,11 @@ import { freePortBlock } from "../../apps/server/testing/ports.ts";
 import { connect } from "./chat-gallery/cdp.ts";
 import { REPO_ROOT } from "./preview-fixture.ts";
 
-const enabled = process.env.DUSK_ELECTRON_E2E === "1";
-if (!enabled) console.log("skipping the hidden desktop run: set DUSK_ELECTRON_E2E=1");
+const enabled = process.env.TAKO_ELECTRON_E2E === "1";
+if (!enabled) console.log("skipping the hidden desktop run: set TAKO_ELECTRON_E2E=1");
 
 (enabled ? it : it.skip)("turns the bot dock off from the app's own window, and refuses a program that is not the app", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "duskbot-electron-commands-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-electron-commands-"));
   const home = join(dir, "home");
   const userData = join(dir, "electron");
   mkdirSync(home, { recursive: true });
@@ -32,10 +32,10 @@ if (!enabled) console.log("skipping the hidden desktop run: set DUSK_ELECTRON_E2
       cwd: REPO_ROOT,
       env: {
         PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMPDIR: dir, DISPLAY: process.env.DISPLAY, XAUTHORITY: process.env.XAUTHORITY,
-        DUSK_PORT: String(port), DUSK_DEV_OWN_SERVER: "1", DUSK_DEV_SERVER_WATCH: "0", DUSK_NO_TEST_BOTS: "1", DUSK_DATA_DIR: join(dir, "data"),
+        TAKO_PORT: String(port), TAKO_DEV_OWN_SERVER: "1", TAKO_DEV_SERVER_WATCH: "0", TAKO_NO_TEST_BOTS: "1", TAKO_DATA_DIR: join(dir, "data"),
         ELECTRON_START_URL: `file://${join(dir, "blank.html")}`,
         NODE_OPTIONS: `--require ${join(REPO_ROOT, "scripts", "testing", "electron-hidden.cjs")}`,
-        DUSK_LOG_DIR: join(dir, "logs"),
+        TAKO_LOG_DIR: join(dir, "logs"),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });

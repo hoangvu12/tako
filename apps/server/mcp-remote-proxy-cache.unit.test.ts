@@ -17,7 +17,7 @@ const request = (cache: RemoteMcpMetadataCache, method: string, params: unknown 
 const deferred = () => { let resolve!: () => void; const promise = new Promise<void>(done => { resolve = done; }); return { promise, resolve }; };
 
 async function fixture() {
-  const directory = mkdtempSync(join(tmpdir(), "dusk-mcp-metadata-"));
+  const directory = mkdtempSync(join(tmpdir(), "tako-mcp-metadata-"));
   homes.push(directory);
   const file = join(directory, `${remoteMcpCacheKey(spec, {})}.json`);
   const upstream = { initialize: vi.fn(async () => initialize), request: vi.fn(async (_method: string, _params: unknown): Promise<unknown> => listed("old")) };

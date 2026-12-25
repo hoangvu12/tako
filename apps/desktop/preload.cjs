@@ -1,4 +1,4 @@
-// contextIsolation stays on: the renderer sees only window.duskDesktop, never Node or ipcRenderer.
+// contextIsolation stays on: the renderer sees only window.takoDesktop, never Node or ipcRenderer.
 const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 
 // Sandboxed preloads get Electron's restricted `require`, which cannot load sibling CommonJS files.
@@ -59,13 +59,13 @@ ipcRenderer.on("app:open-settings", () => {
 });
 
 // The full bridge goes only to the local server's UI; a remote page gets the safe subset, and main enforces the same rule.
-const currentLocalOrigin = process.argv.includes("--dusk-current-local-origin=1");
+const currentLocalOrigin = process.argv.includes("--tako-current-local-origin=1");
 const localOrigin = currentLocalOrigin ? (() => {
   try {
     const origin = ipcRenderer.sendSync("desktop:local-origin");
     return typeof origin === "string" && origin ? origin : null;
   } catch { return null; }
-})() : process.argv.find((arg) => arg.startsWith("--dusk-local-origin="))?.slice("--dusk-local-origin=".length) ?? null;
+})() : process.argv.find((arg) => arg.startsWith("--tako-local-origin="))?.slice("--tako-local-origin=".length) ?? null;
 const isLocalPage = (!currentLocalOrigin && !localOrigin) || (localOrigin !== null && location.origin === localOrigin);
 
 // The sheet's page (/rail) keeps its size whatever the zoom of this app's page: Chromium gives every page of a host the
@@ -98,7 +98,7 @@ const remoteKeys = isLocalPage ? REMOTE_SAFE : new Set([...REMOTE_SAFE, ...(onPl
 
 
 // main passes app.getVersion(): a server's page carries that server's version, so About asks this for the app's own.
-const appVersion = (process.argv.find((arg) => arg.startsWith("--dusk-app-version="))?.slice("--dusk-app-version=".length) ?? "").slice(0, 64);
+const appVersion = (process.argv.find((arg) => arg.startsWith("--tako-app-version="))?.slice("--tako-app-version=".length) ?? "").slice(0, 64);
 
 /** ipcRenderer wraps a main-process throw in "Error invoking remote method"; the page shows the text verbatim. */
 function invokeWithPlainError(channel, ...args) {
@@ -538,6 +538,6 @@ const bridge = {
 };
 
 contextBridge.exposeInMainWorld(
-  "duskDesktop",
+  "takoDesktop",
   isLocalPage ? bridge : Object.fromEntries(Object.entries(bridge).filter(([key]) => remoteKeys.has(key))),
 );

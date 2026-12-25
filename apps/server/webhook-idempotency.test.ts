@@ -12,10 +12,10 @@ const dirs: string[] = [];
 const week = 7 * 24 * 60 * 60_000;
 const input = {
   webhookId: "hook", webhookName: "Incoming", prompt: "Handle once", botId: "bot",
-  runOn: "maus" as const, deliveryId: "delivery", receivedAt: Date.now(),
+  runOn: "here" as const, deliveryId: "delivery", receivedAt: Date.now(),
 };
 function harness() {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-webhook-commit-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-webhook-commit-"));
   dirs.push(dir);
   let now = Date.now();
   const options = {
@@ -30,7 +30,7 @@ it("recovers a committed webhook post when the webhook receipt could not be save
   closeMessageDb();
   rmSync(DATA_DIR, { recursive: true, force: true });
   mkdirSync(DATA_DIR, { recursive: true });
-  const dir = mkdtempSync(join(tmpdir(), "dusk-webhook-post-commit-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-webhook-post-commit-"));
   dirs.push(dir);
   const file = join(dir, "webhooks.json");
   const commit = (endpointId: string, deliveryId: string) => runCommand({ kind: "webhook.post", key: `${endpointId}:${deliveryId}` }, () => {

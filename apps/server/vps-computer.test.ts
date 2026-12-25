@@ -140,7 +140,7 @@ function fixture({
         stdout: JSON.stringify([{
           Config: {
             Image: state.image ? BOT_DESKTOP_IMAGE : "old-image",
-            Env: ["VNC_PW=viewer-secret", "DUSK_MODE=strict"],
+            Env: ["VNC_PW=viewer-secret", "TAKO_MODE=strict"],
             Labels: {
               [VPS_MANAGED_LABEL]: managed ? "1" : "0",
               [VPS_CONTAINER_LABEL]: managed ? name : "other-container",
@@ -655,19 +655,19 @@ describe("VPS computer", () => {
     const args = boxDockerArgs(computer.program.args);
     expect(computer.program.command).toBe("ssh");
     expect(args.slice(0, 6)).toEqual(["-H", "ssh://production-vps", "exec", "-i", "-u", "cua"]);
-    expect(args.slice(-2)).toEqual([CONTAINER_ID, "/usr/local/libexec/duskbot/agent-desktop"]);
+    expect(args.slice(-2)).toEqual([CONTAINER_ID, "/usr/local/libexec/tako/agent-desktop"]);
     expect(vpsDesktop("production-vps", { containerId: CONTAINER_ID, startedAt: "2026-11-01T00:00:00Z" }, null).runId).toBe(computer.runId);
     expect(vpsDesktop("production-vps", { containerId: CONTAINER_ID, startedAt: "2026-11-01T01:00:00Z" }, null).runId).not.toBe(computer.runId);
     expect(() => vpsDesktop("production-vps", { containerId: "not a container" }, null)).toThrow(/identity/);
   });
 
   it("reaches this server's own Docker through its gate, with no SSH", () => {
-    vi.stubEnv("DUSK_VPS_DOCKER", "local");
-    vi.stubEnv("DOCKER_HOST", "unix:///run/duskbot-docker/docker.sock");
+    vi.stubEnv("TAKO_VPS_DOCKER", "local");
+    vi.stubEnv("DOCKER_HOST", "unix:///run/tako-docker/docker.sock");
     try {
       const { program } = vpsDesktop(THIS_SERVER_VPS, { containerId: CONTAINER_ID }, null);
       expect([program.command, program.args[0]]).toEqual(["docker", "exec"]);
-      expect(program.env.DOCKER_HOST).toBe("unix:///run/duskbot-docker/docker.sock");
+      expect(program.env.DOCKER_HOST).toBe("unix:///run/tako-docker/docker.sock");
     } finally { vi.unstubAllEnvs(); }
   });
 
@@ -951,7 +951,7 @@ describe("VPS computer", () => {
     expect(imageStatus.problem).toBe("Docker on production-vps can't be reached over SSH right now. Check that production-vps is online and Docker is running on it, then try again.");
   });
 
-  const GATE_EOF = 'error during connect: Get "http://%2Frun%2Fduskbot-docker%2Fdocker.sock/v1.56/images/ghcr.io/hoangvu12/dusk-desktop:v6/json": EOF';
+  const GATE_EOF = 'error during connect: Get "http://%2Frun%2Ftako-docker%2Fdocker.sock/v1.56/images/ghcr.io/hoangvu12/tako-desktop:v6/json": EOF';
 
   it("rides out a docker gate that drops the connection (EOF) twice, then answers", async () => {
     const fake = fixture();
@@ -1032,7 +1032,7 @@ describe("VPS computer", () => {
     expect(old.calls.filter(({ args }) => creates(args))).toHaveLength(1);
   });
 
-  it("never removes a container dusk bot did not create", async () => {
+  it("never removes a container Tako did not create", async () => {
     const unowned = fixture({ managed: false });
     await expect(vpsComputerAction("remove", CONFIG, BOT_ID, unowned.runner)).rejects.toThrow(/did not create/);
     expect(unowned.calls.some(({ args }) => args[2] === "rm")).toBe(false);

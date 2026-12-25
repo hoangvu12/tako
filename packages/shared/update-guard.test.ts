@@ -73,7 +73,7 @@ describe("update guard", () => {
     expect(taskFailure({ status: "missed", error: "The computer was asleep." })).toBe(true);
     expect(taskFailure({ status: "failed", error: "The assigned bot no longer exists" })).toBe(true);
     expect(taskFailure({ status: "failed", error: "You've hit your usage limit. Try again at 5pm." })).toBe(true);
-    expect(taskFailure({ status: "failed", failedFor: "restarted", error: "dusk bot restarted twice while this ran" })).toBe(false);
+    expect(taskFailure({ status: "failed", failedFor: "restarted", error: "Tako restarted twice while this ran" })).toBe(false);
     expect(taskFailure({ status: "failed", failedFor: "not_ready", error: "Claude Code is not installed" })).toBe(false);
     expect(taskFailure({ status: "failed", failedFor: "stalled", error: "It stopped answering." })).toBe(false);
     expect(taskFailure({ status: "failed", error: "TypeError: cannot read properties of undefined" })).toBe(false);

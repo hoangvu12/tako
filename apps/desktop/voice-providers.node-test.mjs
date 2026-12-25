@@ -98,14 +98,14 @@ test("Deepgram: raw WAV to listen with Token auth, the model and language or det
 });
 
 test("names to listen for: OpenAI-style services get them as the prompt, Deepgram none (its key terms are billed extra)", async () => {
-  const vocabulary = ["Juno", "dusk bot", "GitHub", "Juno", "bad\nname", "x".repeat(41)];
-  assert.deepEqual(vocabularyList(vocabulary), ["Juno", "dusk bot", "GitHub", "bad name"]);
+  const vocabulary = ["Juno", "Tako", "GitHub", "Juno", "bad\nname", "x".repeat(41)];
+  assert.deepEqual(vocabularyList(vocabulary), ["Juno", "Tako", "GitHub", "bad name"]);
   assert.deepEqual(vocabularyList(["aaaa", "bbbb", "cccc"], 12), ["aaaa", "bbbb"]);
   assert.deepEqual(vocabularyList("Juno"), []);
 
   const openai = fakeFetch([ok({ text: "hi" })]);
   await transcribeClip({ provider: "openai", wav, key: "sk", vocabulary, fetch: openai.fetch });
-  assert.equal(openai.calls[0].init.body.get("prompt"), "Juno, dusk bot, GitHub, bad name.");
+  assert.equal(openai.calls[0].init.body.get("prompt"), "Juno, Tako, GitHub, bad name.");
   const bare = fakeFetch([ok({ text: "hi" })]);
   await transcribeClip({ provider: "groq", wav, key: "gsk", fetch: bare.fetch });
   assert.equal(bare.calls[0].init.body.get("prompt"), null);

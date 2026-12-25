@@ -1,4 +1,4 @@
-# Run dusk bot from scripts and CI
+# Run Tako from scripts and CI
 
 The `tako` command can drive a running workspace without a screen: set
 up a team from a file, give a bot a job, wait until it and every teammate it
@@ -8,7 +8,7 @@ agents: every command can print one JSON document, and the exit code says how
 things went.
 
 ```sh
-npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz   # not on the npm registry
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/tako.tgz   # not on the npm registry
 tako serve --no-pair &         # a workspace with no screen (or use your desktop app)
 tako engine set claude --key-env ANTHROPIC_API_KEY
 tako team apply launch-room.yaml
@@ -20,9 +20,9 @@ files it links, and writes everything to `./rehearsal`.
 
 ## Which workspace, and as whom
 
-- `--url URL` or `DUSK_URL`: a workspace somewhere else. Use `https://`
+- `--url URL` or `TAKO_URL`: a workspace somewhere else. Use `https://`
   unless it is this computer (`ALLOW_INSECURE_HTTP=true` allows plain `http://`).
-- `--port N` or `DUSK_PORT`: this computer, on that port.
+- `--port N` or `TAKO_PORT`: this computer, on that port.
 - Otherwise the command looks on this computer's usual ports (8799, 18799,
   28799), as the desktop app uses them.
 
@@ -30,15 +30,15 @@ On this computer a headless server treats you as its owner, and no token is
 needed. Anywhere else you need a token:
 
 ```sh
-tako connect https://maus.example.com --code ABCD1234 --out ~/.duskbot-token
-tako doctor --url https://maus.example.com --token-file ~/.duskbot-token
+tako connect https://tako.example.com --code ABCD1234 --out ~/.tako-token
+tako doctor --url https://tako.example.com --token-file ~/.tako-token
 ```
 
 Get the code in the app under **Settings → Computer → Advanced → Use in a browser**. On this
 computer's own server, `connect` makes the code itself (`--client` gives a
 token that can chat but not change settings). The token goes to a file only
 you can read, and is never printed. Pass it with `--token-file FILE` or
-`DUSK_TOKEN`; there is no `--token` flag, because a command line can be
+`TAKO_TOKEN`; there is no `--token` flag, because a command line can be
 read by other programs. A token is never sent while the command is still
 looking for a server: with a token, name the server.
 
@@ -82,8 +82,8 @@ one of its conversations.
 | `engine set KIND`, `engine list` | Gives the workspace an engine key without a screen (below). |
 | `connect [URL]` | Gets a token for a workspace elsewhere. |
 | `new-bot`, `set-model`, `edit` | Make a bot, change a bot's model, rewrite an earlier message. |
-| `mcp` | The dusk bot MCP server on stdin and stdout ([docs/mcp-server.md](mcp-server.md)). |
-| `update [--check] [--yes]`, `update --auto\|--no-auto`, `version [--check]` | Whether a newer dusk bot is out, what changed for the server, and how to update this install ([Updating](self-hosting.md#updating)). `--check` exits 0 when up to date and 10 when an update is available. `--no-auto` stops a release-package install from updating itself; `--auto` turns it back on. |
+| `mcp` | The Tako MCP server on stdin and stdout ([docs/mcp-server.md](mcp-server.md)). |
+| `update [--check] [--yes]`, `update --auto\|--no-auto`, `version [--check]` | Whether a newer Tako is out, what changed for the server, and how to update this install ([Updating](self-hosting.md#updating)). `--check` exits 0 when up to date and 10 when an update is available. `--no-auto` stops a release-package install from updating itself; `--auto` turns it back on. |
 
 The message for `send` and `run` can be the next word, `--text TEXT`,
 `--message-file FILE`, or `-` to read it from stdin.
@@ -397,9 +397,9 @@ an engine that can limit built-in tools.
 
 ```yaml
 # .github/workflows/rehearse.yml (a sketch)
-- run: npm install -g https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz @anthropic-ai/claude-code
-- run: tako serve --no-pair --data-dir "$RUNNER_TEMP/omb" &
-  env: { DUSK_ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }   # the workspace's Claude key from the start
+- run: npm install -g https://github.com/hoangvu12/tako/releases/latest/download/tako.tgz @anthropic-ai/claude-code
+- run: tako serve --no-pair --data-dir "$RUNNER_TEMP/tako" &
+  env: { TAKO_ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }   # the workspace's Claude key from the start
 - run: tako doctor --wait 2m          # the server answers and an engine is ready
 - run: tako team apply team.yaml
 - run: tako run "Release checker" "Check the deploy at ${{ env.URL }}" --timeout 20m --strict --export ./out
@@ -408,12 +408,12 @@ an engine that can limit built-in tools.
 ```
 
 `doctor --wait` waits for an engine too, so the server gets its key in its
-own environment, as here (`DUSK_ANTHROPIC_API_KEY`; the team file's `engines:`
+own environment, as here (`TAKO_ANTHROPIC_API_KEY`; the team file's `engines:`
 section, or `tako engine set`, can set it later instead).
 
 The step fails when the job fails (exit 1), needs someone (exit 3) or runs out
 of time (exit 4). To drive a workspace that is already running elsewhere, set
-`DUSK_URL` and pass a token made with `tako connect` as a secret
+`TAKO_URL` and pass a token made with `tako connect` as a secret
 file (`--token-file`).
 
 ## For other agents

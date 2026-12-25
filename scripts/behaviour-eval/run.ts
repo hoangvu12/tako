@@ -85,8 +85,8 @@ async function runCase(model: string, run: number, item: Case): Promise<Result> 
   const minimax = needsMinimax ? await startFakeMiniMax() : null;
   const sandbox = {
     nodeArgs: minimax ? ["--import", join(here, "fake-minimax-route.mjs")] : [],
-    env: { ...(minimax ? { DUSK_EVAL_FAKE_MINIMAX: minimax.url } : {}),
-      ...(values.bridge === "off" ? { DUSK_AGENTS_TOOL_BRIDGE: "0" } : {}) },
+    env: { ...(minimax ? { TAKO_EVAL_FAKE_MINIMAX: minimax.url } : {}),
+      ...(values.bridge === "off" ? { TAKO_AGENTS_TOOL_BRIDGE: "0" } : {}) },
   };
   let box: Awaited<ReturnType<typeof launchSandbox>> | null = null;
   try {
@@ -180,7 +180,7 @@ async function waitIdle(api: ReturnType<typeof client>, threadId: string, timeou
   }
 }
 
-process.env.DUSK_NO_TEST_BOTS = "1";
+process.env.TAKO_NO_TEST_BOTS = "1";
 const all = await runAll(values.models!.split(","), Number(values.parallel) || 1);
 const summary: Record<string, Record<string, string>> = {};
 for (const model of new Set(all.map((r) => r.model))) {

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { TALK_HABITS_PROMPT, workHabitsPrompt } from "./reply-habits.ts";
 import { talkingStylePrompt } from "./talking-style.ts";
 
@@ -22,7 +22,7 @@ it("adds nothing to About me on its own and words a routine plainly", async () =
     expect(response.status, `${method} ${path}`).toBe(status);
     return response.json() as Promise<T>;
   };
-  const cli = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   const turn = async (bot: { id: string; activeTaskId: string }, text: string, steps: Step[], reply: string) => {
     const before = evidence().length;
     writeFileSync(planPath, JSON.stringify({ [bot.id]: { steps, reply, streamTools: true } }));

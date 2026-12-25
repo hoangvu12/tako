@@ -23,11 +23,11 @@ describe("independent shared-computer screen targets", () => {
   it("derives bounded ports, runtime folders and separate persistent profiles from a validated bot identity", () => {
     const a = independentScreenTarget("bot-a", 2, "11111111-1111-4111-8111-111111111111");
     const b = independentScreenTarget("bot-b", 3, "22222222-2222-4222-8222-222222222222");
-    expect(a).toMatchObject({ viewerPort: 6902, cdpPort: 9224, runtimeDir: "/run/user/1000/omb-screens/2" });
+    expect(a).toMatchObject({ viewerPort: 6902, cdpPort: 9224, runtimeDir: "/run/user/1000/tako-screens/2" });
     expect(a.chromiumProfile).not.toBe(b.chromiumProfile);
     expect(independentScreenTarget("bot-a", 5).chromiumProfile).toBe(a.chromiumProfile);
-    expect(independentScreenExecArgs(container.containerId, "ensure", a)).toEqual(["exec", "-u", "cua", container.containerId, "/usr/local/bin/omb-screen", "ensure", "2", a.botHash, "11111111-1111-4111-8111-111111111111"]);
-    expect(independentScreenExecArgs(container.containerId, "reset")).toEqual(["exec", "-u", "cua", container.containerId, "/usr/local/bin/omb-screen", "reset"]);
+    expect(independentScreenExecArgs(container.containerId, "ensure", a)).toEqual(["exec", "-u", "cua", container.containerId, "/usr/local/bin/tako-screen", "ensure", "2", a.botHash, "11111111-1111-4111-8111-111111111111"]);
+    expect(independentScreenExecArgs(container.containerId, "reset")).toEqual(["exec", "-u", "cua", container.containerId, "/usr/local/bin/tako-screen", "reset"]);
     expect(Object.isFrozen(a)).toBe(true);
   });
   it.each(["../foreign", "a/b", "bot;reboot", "bot\nother", "", "a".repeat(161)])("refuses an unsafe bot identity %j", botId => {

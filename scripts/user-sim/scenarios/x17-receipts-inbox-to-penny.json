@@ -76,5 +76,5 @@
       "max": 0
     }
   ],
-  "judge": "Wren sets a watcher that wakes only on new mail to receipts@, hands the Laguna invoice ($222) to Penny inside dusk bot (not by emailing anyone), and Penny logs it."
+  "judge": "Wren sets a watcher that wakes only on new mail to receipts@, hands the Laguna invoice ($222) to Penny inside Tako (not by emailing anyone), and Penny logs it."
 }

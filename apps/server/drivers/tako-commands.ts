@@ -1,6 +1,6 @@
 export const takoBotCliOn = (): boolean => process.env.TAKO_BOT_CLI === "1";
 
-export const TAKO_CLI_ENV = "DUSK_TAKO_CLI";
+export const TAKO_CLI_ENV = "TAKO_CLI_SIDE";
 
 export type TakoSurface = "tools" | "commands";
 

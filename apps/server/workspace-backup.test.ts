@@ -35,7 +35,7 @@ delete (RUNTIME_LIVE_ROW as { finishedAt?: unknown }).finishedAt;
 delete (RUNTIME_LIVE_ROW as { question?: unknown }).question;
 const scratch: string[] = [];
 function directory(): string {
-  const path = mkdtempSync(join(tmpdir(), "dusk-workspace-backup-"));
+  const path = mkdtempSync(join(tmpdir(), "tako-workspace-backup-"));
   scratch.push(path);
   return path;
 }
@@ -87,7 +87,7 @@ const PAYLOAD_SALT = randomBytes(16);
 let payloadKey: Buffer | undefined;
 function encryptedPayload(root: string, plaintext: Buffer): string {
   const iv = randomBytes(12);
-  const header = Buffer.concat([Buffer.from("DUSK-WORKSPACE-1\n"), PAYLOAD_SALT, iv]);
+  const header = Buffer.concat([Buffer.from("TAKO-WORKSPACE-1\n"), PAYLOAD_SALT, iv]);
   payloadKey ??= scryptSync(PASSWORD, PAYLOAD_SALT, 32, { N: 131_072, r: 8, p: 1, maxmem: 256 * 1024 ** 2 });
   const cipher = createCipheriv("aes-256-gcm", payloadKey, iv);
   cipher.setAAD(header);
@@ -103,7 +103,7 @@ function tarEntry(path: string, type: "File" | "Directory" | "SymbolicLink" | "L
   return Buffer.concat([block, body, Buffer.alloc((512 - body.length % 512) % 512)]);
 }
 function caseSensitiveTempFolder(): boolean {
-  const probe = mkdtempSync(join(tmpdir(), "dusk-case-probe-"));
+  const probe = mkdtempSync(join(tmpdir(), "tako-case-probe-"));
   try {
     writeFileSync(join(probe, "probe"), "");
     return !existsSync(join(probe, "PROBE"));
@@ -167,7 +167,7 @@ describe("encrypted full workspace backups", () => {
       const originalRuntimeDb = readFileSync(join(source, "runtime.db"));
       const exported = await createWorkspaceBackup(source, {
         password: PASSWORD, appVersion: "test",
-        clientState: { "dusk-drafts": '{"thread":"unsent"}', "dusk-draft-attachments": JSON.stringify({ thread: [{ kind: "file", path: join(source, "attachments", "image.png") }] }) },
+        clientState: { "tako-drafts": '{"thread":"unsent"}', "tako-draft-attachments": JSON.stringify({ thread: [{ kind: "file", path: join(source, "attachments", "image.png") }] }) },
       });
       expect(exported.summary).toMatchObject({ bots: 1, threads: 1, messages: 1 });
       expect(exported.summary).not.toHaveProperty("includesCredentials");
@@ -258,7 +258,7 @@ describe("encrypted full workspace backups", () => {
       const receipt = readLastWorkspaceRestore(target)!;
       expect(receipt.id).toBe(staged.id);
       expect(receipt).not.toHaveProperty("credentials");
-      expect(JSON.parse(receipt.clientState!["dusk-draft-attachments"]).thread[0].path).toBe(join(target, "attachments", "image.png"));
+      expect(JSON.parse(receipt.clientState!["tako-draft-attachments"]).thread[0].path).toBe(join(target, "attachments", "image.png"));
       expect(applyPendingWorkspaceRestore(target)).toEqual({ restored: false });
       if (process.platform !== "win32") {
         expect(statSync(exported.path).mode & 0o777).toBe(0o600);
@@ -304,11 +304,11 @@ describe("encrypted full workspace backups", () => {
   // A Windows PC moves to a Linux Cloud; restored on Windows, its paths are this computer's own and are kept.
   it.skipIf(process.platform === "win32")("brings a Windows computer's data folder over wherever it is written, and clears and lists the folders and files left on that PC", async () => {
     const source = directory();
-    const windows = "C:\\Users\\Ada\\.duskbot", site = "C:\\Users\\Ada\\Projects\\site";
+    const windows = "C:\\Users\\Ada\\.tako", site = "C:\\Users\\Ada\\Projects\\site";
     const soul = `Read ${windows}\\files\\brief.md before you start.`;
     json(join(source, "bots.json"), [
       { id: "bot", threadId: "thread", cwd: site, soul, tasks: [
-        { threadId: "thread", cwd: "c:\\users\\ada\\.duskbot\\task-workspaces\\bot\\thread", resumeCursors: { claude: "kept" } },
+        { threadId: "thread", cwd: "c:\\users\\ada\\.tako\\task-workspaces\\bot\\thread", resumeCursors: { claude: "kept" } },
         { threadId: "other", cwd: site, resumeCursors: { claude: "only-on-that-pc" } },
       ] },
       { id: "helper", threadId: "helper-thread", soul: "No paths here.", tasks: [{ threadId: "helper-thread", cwd: null }] },
@@ -317,7 +317,7 @@ describe("encrypted full workspace backups", () => {
     json(join(source, "routines.json"), { version: 1, routines: [{ id: "routine", botId: "bot", enabled: true, prompt }], runs: [] });
     mkdirSync(join(source, "workspaces", "bot", "memory"), { recursive: true });
     writeFileSync(join(source, "workspaces", "bot", "MEMORY.md"),
-      "- The brief: c:\\users\\ada\\.duskbot\\files\\brief.md\n- Drafts go to C:/Users/Ada/.duskbot/files/drafts/\n- C:\\Users\\Ada\\.duskbot-old\\notes.md is an old copy\n");
+      "- The brief: c:\\users\\ada\\.tako\\files\\brief.md\n- Drafts go to C:/Users/Ada/.tako/files/drafts/\n- C:\\Users\\Ada\\.tako-old\\notes.md is an old copy\n");
     writeFileSync(join(source, "workspaces", "bot", "memory", "people.md"), "Ada prefers short replies.\n");
     mkdirSync(join(source, "bots", "bot"), { recursive: true });
     writeFileSync(join(source, "bots", "bot", "SOUL.md"), soul);
@@ -340,10 +340,10 @@ describe("encrypted full workspace backups", () => {
     expect(readJson(join(target, "routines.json")).routines[0].prompt)
       .toBe(`Each morning read ${target}/files/brief.md, compare it with C:\\Users\\Ada\\Desktop\\x.docx, and save ${target}/files/out/report.md.`);
     expect(readFileSync(join(target, "workspaces", "bot", "MEMORY.md"), "utf8"))
-      .toBe(`- The brief: ${target}/files/brief.md\n- Drafts go to ${target}/files/drafts/\n- C:\\Users\\Ada\\.duskbot-old\\notes.md is an old copy\n`);
+      .toBe(`- The brief: ${target}/files/brief.md\n- Drafts go to ${target}/files/drafts/\n- C:\\Users\\Ada\\.tako-old\\notes.md is an old copy\n`);
     expect(readFileSync(join(target, "workspaces", "bot", "memory", "people.md"), "utf8")).toBe("Ada prefers short replies.\n");
     expect(readFileSync(join(target, "bots", "bot", "SOUL.md"), "utf8")).toBe(bot.soul);
-    const leftBehind = { bots: 1, paths: [site, "C:\\Users\\Ada\\.duskbot-old\\notes.md", "C:\\Users\\Ada\\Desktop\\x.docx"] };
+    const leftBehind = { bots: 1, paths: [site, "C:\\Users\\Ada\\.tako-old\\notes.md", "C:\\Users\\Ada\\Desktop\\x.docx"] };
     expect(result.leftBehind).toEqual(leftBehind);
     expect(readLastWorkspaceRestore(target)!.leftBehind).toEqual(leftBehind);
     expect(readLastWorkspaceRestore(target)!.pathsRewritten).toBe(true);
@@ -386,7 +386,7 @@ describe("encrypted full workspace backups", () => {
       "caddy/data/private.key", "chrome-profile/Cookies", ".agent-browser/auth.json",
       `${basename(browserProfilesRoot())}/0123456789abcdef/Default/Cookies`,
       "vm-home/.browser-profiles/chrome/Cookies", "vm-homes/abc/.browser-profiles/chromium/Cookies",
-      "tmp/dusk-mcp-123/mcp.json", ".tmp/secret",
+      "tmp/tako-mcp-123/mcp.json", ".tmp/secret",
       "logins.json.enc", "logins-key", "logins.json.enc.123.05a7b3e0-1234.tmp",
       "highlevel.json.enc", "highlevel-key", "connected-apps-installation.json", "webhook-key",
     ];

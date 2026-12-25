@@ -49,8 +49,8 @@ jobs:
       - uses: ./src/.github/actions/nightly-tree
       - working-directory: src
         env:
-          DUSK_VITEST_SUBSET: rules
-          DUSK_VITEST_WORKERS: "4"
+          TAKO_VITEST_SUBSET: rules
+          TAKO_VITEST_WORKERS: "4"
         run: |
           files=$(node -p 'require("./scripts/testing/rule-tests.ts").RULE_TESTS.join(" ")')
           vp test run $files
@@ -74,10 +74,10 @@ jobs:
         id: tests
         working-directory: src
         env:
-          DUSK_VITEST_E2E: all
-          DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
-          DUSK_VITEST_SUBSET: changed
-          DUSK_VITEST_WORKERS: "4"
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+          TAKO_VITEST_SUBSET: changed
+          TAKO_VITEST_WORKERS: "4"
         run: |
           git diff --name-only --no-renames --diff-filter=d origin/main...HEAD > "$RUNNER_TEMP/changed"
           mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
@@ -92,15 +92,15 @@ jobs:
         timeout-minutes: 6
         working-directory: src
         env:
-          DUSK_VITEST_E2E: all
-          DUSK_VITEST_WORKERS: "4"
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_WORKERS: "4"
         run: |
           vp test run --last-failed --reporter=default
           echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"
       - if: ${{ !cancelled() }}
         working-directory: src
         env:
-          DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+          TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
         run: node scripts/testing/ci-retry-summary.mjs
 
   ready:

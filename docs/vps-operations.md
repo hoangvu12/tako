@@ -11,8 +11,8 @@ tako vps logs --service fence --lines 50
 tako vps doctor --json
 ```
 
-If the installer used its default `dusk` account, its executable is
-`/home/dusk/.local/bin/tako`. Use that path when it is absent from your
+If the installer used its default `tako` account, its executable is
+`/home/tako/.local/bin/tako`. Use that path when it is absent from your
 SSH account's PATH.
 
 `status` checks the local HTTP endpoint, server and network-fence systemd
@@ -53,7 +53,7 @@ Verification uses temporary homes and a disposable fake-engine server:
 
 ```sh
 pnpm exec vp test run apps/server/vps-ops.test.ts apps/server/vps-ops.e2e.test.ts
-node --experimental-strip-types apps/server/duskbot.ts vps --help
+node --experimental-strip-types apps/server/tako.ts vps --help
 pnpm exec vp test run apps/server/update-check.test.ts apps/server/update-check.e2e.test.ts
 ```
 

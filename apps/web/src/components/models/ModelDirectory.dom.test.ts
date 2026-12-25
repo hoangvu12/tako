@@ -113,7 +113,7 @@ describe("Settings > Models", () => {
     serve("computer");
     flushSync(() => root.render(createElement(ModelDirectory)));
     await settle();
-    expect(kept.get("dusk.modelDirectory.v1")).toContain("Anthropic");
+    expect(kept.get("tako.modelDirectory.v1")).toContain("Anthropic");
     flushSync(() => root.unmount());
 
     vi.resetModules();

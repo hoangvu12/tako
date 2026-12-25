@@ -40,7 +40,7 @@ async function nothingPasses(): Promise<void> {
 }
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["home-a", "laptop-c"], { wires: true, env: { DUSK_TEST_LINK_CLOCK: "1", DUSK_TEST_TAILNET_IN_PROCESS: "0" } });
+  linked = await launchLinkedServers(["home-a", "laptop-c"], { wires: true, env: { TAKO_TEST_LINK_CLOCK: "1", TAKO_TEST_TAILNET_IN_PROCESS: "0" } });
   [home, laptop] = linked.servers as [LinkedServer, LinkedServer];
   [toHome, toLaptop] = linked.wires as [LinkWire, LinkWire];
   await api(home, "PUT", "home", { home: home.id });

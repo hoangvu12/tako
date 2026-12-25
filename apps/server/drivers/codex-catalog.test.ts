@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 function scratchHome(files: Record<string, string>, parent = tmpdir()): string {
-  const home = mkdtempSync(join(parent, "dusk-codex-catalog-"));
+  const home = mkdtempSync(join(parent, "tako-codex-catalog-"));
   scratchDirs.push(home);
   const root = join(home, ".codex");
   mkdirSync(root, { recursive: true });
@@ -61,7 +61,7 @@ describe("decodeCodexSelection", () => {
 
 describe("readCodexModelCatalog", () => {
   it("returns the static cloud fallback when there is no config or CLI probe", async () => {
-    expect(await readCodexModelCatalog({ HOME: join(tmpdir(), "dusk-codex-missing-home") })).toEqual(
+    expect(await readCodexModelCatalog({ HOME: join(tmpdir(), "tako-codex-missing-home") })).toEqual(
       STATIC_CODEX_MODELS,
     );
   });
@@ -69,7 +69,7 @@ describe("readCodexModelCatalog", () => {
   it("uses every visible page from the installed Codex app-server catalog", async () => {
     chmodSync(FAKE_CLI, 0o755);
     const catalog = await readCodexModelCatalog(
-      { HOME: join(tmpdir(), "dusk-codex-app-server-models"), PATH: process.env.PATH },
+      { HOME: join(tmpdir(), "tako-codex-app-server-models"), PATH: process.env.PATH },
       fetch,
       FAKE_CLI,
     );
@@ -169,7 +169,7 @@ base_url = "http://127.0.0.1:8317/v1"
     const ignored = scratchHome({
       "config.toml": `model_provider = "omlx"\nmodel = "ignored"\n`,
     });
-    const parent = mkdtempSync(join(tmpdir(), "dusk-codex-home-"));
+    const parent = mkdtempSync(join(tmpdir(), "tako-codex-home-"));
     scratchDirs.push(parent);
     const codexHome = join(parent, "codex");
     mkdirSync(codexHome, { recursive: true });

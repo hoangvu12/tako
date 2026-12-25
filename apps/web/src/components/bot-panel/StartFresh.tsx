@@ -18,10 +18,10 @@ const HINT = "m-0 px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-
 export const START_FRESH_PHRASE = "start fresh";
 export const startFreshTyped = (typed: string) => typed.trim().toLowerCase() === START_FRESH_PHRASE;
 
-type Bridge = NonNullable<NonNullable<Window["duskDesktop"]>["startFresh"]>;
-const bridge = (): Bridge | null => (typeof window === "undefined" ? null : window.duskDesktop?.startFresh ?? null);
+type Bridge = NonNullable<NonNullable<Window["takoDesktop"]>["startFresh"]>;
+const bridge = (): Bridge | null => (typeof window === "undefined" ? null : window.takoDesktop?.startFresh ?? null);
 
-const OPEN_EVENT = "dusk:start-fresh";
+const OPEN_EVENT = "tako:start-fresh";
 /** Support's dev row opens the reset; the host lives in the sidebar so it opens from any page */
 export const openStartFresh = () => window.dispatchEvent(new Event(OPEN_EVENT));
 

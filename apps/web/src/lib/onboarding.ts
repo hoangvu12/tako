@@ -115,7 +115,7 @@ export function useBehindWelcome(): { inert?: true; "aria-hidden"?: true } {
   return useWelcomeOnScreen() ? { inert: true, "aria-hidden": true } : {};
 }
 
-const WELCOME_FINISHED_KEY = "dusk.onboarding.welcomeFinished";
+const WELCOME_FINISHED_KEY = "tako.onboarding.welcomeFinished";
 /** The first-run welcome ended in this app session (never a replay): the full-screen Cloud Pro popup waits for a later
  * launch rather than following it. Kept for the window's session, so a reload counts as the same launch. */
 // Where browser storage is blocked, this page's memory stands in for it.

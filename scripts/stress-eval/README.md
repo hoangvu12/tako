@@ -1,7 +1,7 @@
 # Stress eval
 
-Many realistic conversations, judged. `run.ts` starts real dusk bot servers from `--repo` (each with its own data
-folder under `--tmp` and a port pair in 8900-8999, never `~/.duskbot`), gives each conversation a new bot on one
+Many realistic conversations, judged. `run.ts` starts real Tako servers from `--repo` (each with its own data
+folder under `--tmp` and a port pair in 8900-8999, never `~/.tako`), gives each conversation a new bot on one
 OpenAI-compatible engine pointed at the gateway (streaming, as the app runs it), and talks to it through the app's
 HTTP routes and live event stream (`/api/events`). Several conversations run at once on each server and several
 servers run at once; a server is replaced after `--recycle` conversations.
@@ -13,7 +13,7 @@ node --experimental-strip-types scripts/stress-eval/run.ts --tmp <scratch>/tmp -
 node --experimental-strip-types scripts/stress-eval/summary.ts <scratch>/run1/results.jsonl
 ```
 
-`DUSK_MODEL_DIR` may point at a copy of the local embedding model so servers do not download it. The gateway key is
+`TAKO_MODEL_DIR` may point at a copy of the local embedding model so servers do not download it. The gateway key is
 read as the memory eval reads it and is written only into each server's own `config.json` (0600), removed with its
 data folder; results hold transcripts, so keep `--out` outside the repo.
 
@@ -30,7 +30,7 @@ data folder; results hold transcripts, so keep `--out` outside the repo.
   start code the bot gave and asks on Telegram, `webhook` calls the bot's webhook automation; the eval then waits for
   the bot to speak by itself. `--set matrix` is the 60 conversations the engine matrix runs, and `--engine codex`
   (the gateway as Codex's Company endpoint) or `--engine opencode --model opencode/big-pickle` (Zen's free models, no
-  key, needs the network) swap the engine; those servers set `DUSK_ALLOW_REAL_ENGINES=1`.
+  key, needs the network) swap the engine; those servers set `TAKO_ALLOW_REAL_ENGINES=1`.
 - **Computer and developer work** (`scenarios3.ts`, `--set cu`): the headless browser on a site the eval serves
   (`site.ts`: a support form that rejects a badly written phone once, a three-page shop with a cart, a CSV report, a
   JSON API) and, with `--engine codex`, writing, running and testing code in the bot's own folder (Works on Auto,

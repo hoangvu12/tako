@@ -48,7 +48,7 @@ export async function connectVerb(ctx: VerbContext): Promise<VerbOutcome> {
   if (!code && !isLoopback(origin)) throw usageError("a workspace elsewhere needs a pairing code", "open Settings → Computer → Advanced → Use in a browser there, then pass --code CODE");
   const unreachable = () => new HeadlessError(`no Tako server answers at ${origin}`, EXIT.unreachable, "check the address, and that the server is running");
   const describe = (path: string) => call(origin, path).catch(() => { throw unreachable(); });
-  const described = await describe("/.well-known/duskbot/environment");
+  const described = await describe("/.well-known/tako/environment");
   if (described.status !== 200 || typeof described.body.environmentId !== "string") throw unreachable();
   const label = flag(ctx.flags, "label")?.trim() || "tako CLI";
   if (!code) {

@@ -1,8 +1,8 @@
 import { ELECTRIC } from "./pixel-bodies.ts";
-import type { MausColor } from "./wire.ts";
+import type { TakoColor } from "./wire.ts";
 
 /** The paint of a mascot's body in each bot colour: the electric palette, so a pixel bot reads at 16 px. */
-export const MASCOT_INK: Record<MausColor, string> = {
+export const MASCOT_INK: Record<TakoColor, string> = {
   green: ELECTRIC.emerald,
   blue: ELECTRIC.blue,
   red: "#ef3a3f",

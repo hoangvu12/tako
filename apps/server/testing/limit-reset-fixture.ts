@@ -3,7 +3,7 @@ import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } 
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk, verificationServerEnvironment } from "../../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, verificationServerEnvironment } from "../../../scripts/control-tako.ts";
 import { waitForExit } from "./cleanup.ts";
 
 export const codex = { instanceId: "codex", model: "gpt-fake-default" };
@@ -41,7 +41,7 @@ export async function withLimitFixture(setup: { recovery?: unknown; secondClaude
     return result;
   };
   const control = async (...args: string[]) => {
-    const result = await runControlDusk([...args, "--url", url]) as any;
+    const result = await runControlTako([...args, "--url", url]) as any;
     evidence.push({ command: args, result });
     return result;
   };
@@ -63,7 +63,7 @@ export async function withLimitFixture(setup: { recovery?: unknown; secondClaude
         "--experimental-strip-types", "--import", new URL("./limit-clock-hooks.mjs", import.meta.url).href, fileURLToPath(new URL("../index.ts", import.meta.url)),
       ], {
         cwd: fileURLToPath(new URL("../../..", import.meta.url)),
-        env: { ...verificationServerEnvironment({}, dataDir, Number(new URL(url).port)), DUSK_TEST_LIMIT_CLOCK: "1", DUSK_TEST_PLAN_USAGE_FILE: usageFile },
+        env: { ...verificationServerEnvironment({}, dataDir, Number(new URL(url).port)), TAKO_TEST_LIMIT_CLOCK: "1", TAKO_TEST_PLAN_USAGE_FILE: usageFile },
         stdio: ["ignore", log, log],
       });
       closeSync(log);

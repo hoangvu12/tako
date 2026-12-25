@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { DevicesView } from "../../packages/shared/device-link.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-claude-cli.ts");
@@ -14,7 +14,7 @@ const WORK = "claude-work";
 let linked: LinkedServers;
 let serverA: LinkedServer;
 let laptopB: LinkedServer;
-let duskBot: { id: string; threadId: string; modelSelection: { instanceId: string } };
+let takoBot: { id: string; threadId: string; modelSelection: { instanceId: string } };
 
 type Engine = { id: string; name: string; installed: boolean; enabled: boolean; signedIn: boolean | null; connected: boolean };
 type Hosted = { tasks: Array<{ title: string; hostedOn?: string; modelSelection?: { instanceId: string } }> };
@@ -32,24 +32,24 @@ const enginesIn = (answer: string): Engine[] => JSON.parse(answer.slice(answer.i
 const threadOnB = async (title: string) => ((await api(laptopB, "GET", "/api/bots?messages=0")).body.bots as Hosted[])
   .flatMap((bot) => bot.tasks).find((task) => task.hostedOn === laptopB.id && task.title === title);
 const resultBack = async (title: string) => {
-  const messages = async () => (await api(serverA, "GET", `/api/threads/${duskBot.threadId}/messages?limit=200`)).body.messages as Array<{ role: string; text?: string }>;
+  const messages = async () => (await api(serverA, "GET", `/api/threads/${takoBot.threadId}/messages?limit=200`)).body.messages as Array<{ role: string; text?: string }>;
   await expect.poll(async () => (await messages()).some((row) => row.role === "user" && row.text?.startsWith(`#${title} on laptop-b `)), { timeout: 60_000 }).toBe(true);
-  await runControlDusk(["wait", "--bot", duskBot.id, "--task", duskBot.threadId, "--timeout", "60", "--url", serverA.url]);
+  await runControlTako(["wait", "--bot", takoBot.id, "--task", takoBot.threadId, "--timeout", "60", "--url", serverA.url]);
 };
 
 function filesUnder(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? filesUnder(join(dir, entry.name)) : entry.isFile() ? [join(dir, entry.name)] : []);
 }
 
-async function duskBotTurn(key: string, steps: unknown[]): Promise<string[]> {
-  writeFileSync(serverA.planPath, JSON.stringify({ [duskBot.id]: { script: [{ key, match: [key], steps, reply: `${key} done.`, timeoutMs: 90_000 }, { key: "result", match: ["[thread id: "], repeat: true, reply: "Noted." }] } }));
-  const sent = await api(serverA, "POST", `/api/bots/${duskBot.id}/messages`, { text: `${key}: over to you.`, threadId: duskBot.threadId });
+async function takoBotTurn(key: string, steps: unknown[]): Promise<string[]> {
+  writeFileSync(serverA.planPath, JSON.stringify({ [takoBot.id]: { script: [{ key, match: [key], steps, reply: `${key} done.`, timeoutMs: 90_000 }, { key: "result", match: ["[thread id: "], repeat: true, reply: "Noted." }] } }));
+  const sent = await api(serverA, "POST", `/api/bots/${takoBot.id}/messages`, { text: `${key}: over to you.`, threadId: takoBot.threadId });
   expect(sent.status, JSON.stringify(sent.body)).toBeLessThan(300);
   const evidence = `${serverA.planPath}.evidence.jsonl`;
   const turn = () => existsSync(evidence)
     ? readFileSync(evidence, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)).find((entry) => entry.planKey === key) : undefined;
   await expect.poll(() => turn() !== undefined, { timeout: 90_000 }).toBe(true);
-  await runControlDusk(["wait", "--bot", duskBot.id, "--task", duskBot.threadId, "--timeout", "60", "--url", serverA.url]);
+  await runControlTako(["wait", "--bot", takoBot.id, "--task", takoBot.threadId, "--timeout", "60", "--url", serverA.url]);
   return turn().evidence.filter((entry: any) => entry?.step).map((entry: any) => String(entry.response.result?.content?.[0]?.text ?? entry.response.error?.message ?? ""));
 }
 
@@ -69,9 +69,9 @@ beforeAll(async () => {
     expect(views.every((view) => view.devices.length === 2 && view.devices.every((device) => device.online))).toBe(true);
   }, { timeout: 30_000, interval: 250 });
   expect((await api(serverA, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
-  duskBot = ((await api(serverA, "GET", "/api/bots?messages=0", undefined, { "x-dusk-own-only": "1" })).body.bots as Array<typeof duskBot & { defaultBot?: unknown }>).find((bot) => bot.defaultBot)!;
-  expect(duskBot.modelSelection.instanceId).toBe("claude");
-  expect((await api(serverA, "PATCH", `/api/bots/${duskBot.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
+  takoBot = ((await api(serverA, "GET", "/api/bots?messages=0", undefined, { "x-tako-own-only": "1" })).body.bots as Array<typeof takoBot & { defaultBot?: unknown }>).find((bot) => bot.defaultBot)!;
+  expect(takoBot.modelSelection.instanceId).toBe("claude");
+  expect((await api(serverA, "PATCH", `/api/bots/${takoBot.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
 }, 180_000);
 
 afterAll(async () => {
@@ -90,8 +90,8 @@ describe("engines on a Device, asked live", () => {
     expect(holding).toEqual([]);
   }, 60_000);
 
-  it("gives dusk bot on server-a laptop-b's own answer, and laptop-b signing an engine out changes the next one", async () => {
-    const [onB, here] = await duskBotTurn("T48-READ", [
+  it("gives Tako on server-a laptop-b's own answer, and laptop-b signing an engine out changes the next one", async () => {
+    const [onB, here] = await takoBotTurn("T48-READ", [
       { tool: "tako_action", arguments: { action: "device.engines", input: {}, device: "laptop-b" } },
       { tool: "tako_action", arguments: { action: "device.engines", input: {} } },
     ]);
@@ -99,14 +99,14 @@ describe("engines on a Device, asked live", () => {
     expect(enginesIn(here!).map((engine) => engine.name)).not.toContain(ONLY_ON_B);
 
     await signOutOnB(WORK);
-    const [after] = await duskBotTurn("T48-RECHECK", [
+    const [after] = await takoBotTurn("T48-RECHECK", [
       { tool: "tako_action", arguments: { action: "device.engines", input: {}, device: "laptop-b" } },
     ]);
     expect(enginesIn(after!).find((engine) => engine.id === WORK)).toMatchObject({ installed: true, enabled: true, signedIn: false, connected: false });
   }, 240_000);
 
   it("starts a thread on laptop-b with an engine it is signed out of, and warns that its first turn may fail", async () => {
-    const [started] = await duskBotTurn("T48-SIGNED-OUT", [
+    const [started] = await takoBotTurn("T48-SIGNED-OUT", [
       { tool: "start_thread", arguments: { title: "Signed out work", message: "Do signed out work.", device: "laptop-b", model_selection: { instanceId: WORK, model: "claude-opus-5" } } },
     ]);
     expect(started).toMatch(/^Started thread #Signed out work on laptop-b/);
@@ -123,7 +123,7 @@ describe("engines on a Device, asked live", () => {
       expect(engines.find((engine) => engine.id === WORK)?.connected).toBe(true);
       expect(engines.find((engine) => engine.id === "claude")?.connected).toBe(false);
     }, { timeout: 20_000, interval: 500 });
-    const [started] = await duskBotTurn("T48-PICKED", [
+    const [started] = await takoBotTurn("T48-PICKED", [
       { tool: "start_thread", arguments: { title: "Picked work", message: "Do picked work.", device: "laptop-b" } },
     ]);
     expect(started).toMatch(/^Started thread #Picked work on laptop-b/);
@@ -136,7 +136,7 @@ describe("engines on a Device, asked live", () => {
     await laptopB.stop();
     const asked = await api(serverA, "GET", `/api/engines?onDevice=${laptopB.id}`);
     expect(asked).toMatchObject({ status: 503, body: { error: expect.stringMatching(recentlyOfflineError("laptop-b", ".")) } });
-    const [offline] = await duskBotTurn("T48-OFFLINE", [
+    const [offline] = await takoBotTurn("T48-OFFLINE", [
       { tool: "tako_action", arguments: { action: "device.engines", input: {}, device: "laptop-b" }, expectError: true },
     ]);
     expect(offline).toMatch(recentlyOfflineError("laptop-b", "."));

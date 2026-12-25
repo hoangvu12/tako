@@ -58,7 +58,7 @@ export function Toast({ text, tone = "done", action, onDone, timeoutMs, classNam
     if (typeof text !== "string") {
       setMeasuredText(node.current?.querySelector("[data-toast-text]")?.textContent?.trim() ?? "");
     }
-    const composer = document.querySelector<HTMLElement>('.dusk-mobile [data-tour="composer"]');
+    const composer = document.querySelector<HTMLElement>('.tako-mobile [data-tour="composer"]');
     const sheetOpen = Boolean(document.querySelector(".mobile-sheet-layer"));
     const rect = !sheetOpen && composer ? composer.getBoundingClientRect() : null;
     if (rect && rect.height > 0 && rect.top < window.innerHeight) {

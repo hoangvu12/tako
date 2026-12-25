@@ -8,7 +8,7 @@ import UserNotifications
 @objc(TurnActivityPlugin)
 public class TurnActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "TurnActivityPlugin"
-    public let jsName = "DuskTurnActivity"
+    public let jsName = "TakoTurnActivity"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
@@ -26,13 +26,13 @@ public class TurnActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     override public func load() {
         NotificationCenter.default.addObserver(self, selector: #selector(flushActions), name: PhoneActionInbox.posted, object: nil)
         flushActions()
-        for activity in Activity<DuskTurnAttributes>.activities { watch(activity) }
+        for activity in Activity<TakoTurnAttributes>.activities { watch(activity) }
         addTask(Task { [weak self] in
-            for await activity in Activity<DuskTurnAttributes>.activityUpdates { self?.watch(activity) }
+            for await activity in Activity<TakoTurnAttributes>.activityUpdates { self?.watch(activity) }
         })
         if #available(iOS 17.2, *) {
             addTask(Task { [weak self] in
-                for await token in Activity<DuskTurnAttributes>.pushToStartTokenUpdates {
+                for await token in Activity<TakoTurnAttributes>.pushToStartTokenUpdates {
                     self?.notifyListeners("startToken", data: ["token": Self.hex(token)], retainUntilConsumed: true)
                 }
             })
@@ -58,7 +58,7 @@ public class TurnActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         stateLock.unlock()
     }
 
-    private func watch(_ activity: Activity<DuskTurnAttributes>) {
+    private func watch(_ activity: Activity<TakoTurnAttributes>) {
         stateLock.lock()
         let inserted = watched.insert(activity.id).inserted
         stateLock.unlock()
@@ -80,12 +80,12 @@ public class TurnActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         return try? JSONDecoder().decode(type, from: data)
     }
 
-    private func activity(_ id: String?) -> Activity<DuskTurnAttributes>? {
-        Activity<DuskTurnAttributes>.activities.first { $0.id == id }
+    private func activity(_ id: String?) -> Activity<TakoTurnAttributes>? {
+        Activity<TakoTurnAttributes>.activities.first { $0.id == id }
     }
 
     /// the line under "Done" is shown only where the person lets notifications show their text
-    private func withPreviewSetting(_ state: DuskTurnAttributes.ContentState) async -> DuskTurnAttributes.ContentState {
+    private func withPreviewSetting(_ state: TakoTurnAttributes.ContentState) async -> TakoTurnAttributes.ContentState {
         guard state.line != nil else { return state }
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         var shown = state
@@ -95,8 +95,8 @@ public class TurnActivityPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func start(_ call: CAPPluginCall) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { call.resolve([:]); return }
-        guard let attributes = decode(DuskTurnAttributes.self, call.getObject("attributes")),
-              let state = decode(DuskTurnAttributes.ContentState.self, call.getObject("state")) else {
+        guard let attributes = decode(TakoTurnAttributes.self, call.getObject("attributes")),
+              let state = decode(TakoTurnAttributes.ContentState.self, call.getObject("state")) else {
             call.reject("attributes and state are required", "invalid")
             return
         }
@@ -110,7 +110,7 @@ public class TurnActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func update(_ call: CAPPluginCall) {
-        guard let activity = activity(call.getString("id")), let state = decode(DuskTurnAttributes.ContentState.self, call.getObject("state")) else { call.resolve(); return }
+        guard let activity = activity(call.getString("id")), let state = decode(TakoTurnAttributes.ContentState.self, call.getObject("state")) else { call.resolve(); return }
         Task {
             await activity.update(ActivityContent(state: state, staleDate: nil))
             call.resolve()
@@ -118,7 +118,7 @@ public class TurnActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func end(_ call: CAPPluginCall) {
-        guard let activity = activity(call.getString("id")), let state = decode(DuskTurnAttributes.ContentState.self, call.getObject("state")) else { call.resolve(); return }
+        guard let activity = activity(call.getString("id")), let state = decode(TakoTurnAttributes.ContentState.self, call.getObject("state")) else { call.resolve(); return }
         let now = call.getBool("now") ?? false
         Task {
             let shown = await withPreviewSetting(state)
@@ -128,7 +128,7 @@ public class TurnActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func list(_ call: CAPPluginCall) {
-        let activities = Activity<DuskTurnAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }.map { activity -> JSObject in
+        let activities = Activity<TakoTurnAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }.map { activity -> JSObject in
             ["id": activity.id, "botId": activity.attributes.botId, "threadId": activity.attributes.threadId, "startedAt": activity.content.state.startedAt]
         }
         call.resolve(["activities": activities])

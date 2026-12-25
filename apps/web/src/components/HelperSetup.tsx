@@ -32,7 +32,7 @@ function IntroConnectAi({ onClose }: { onClose: () => void }) {
   return <ConnectAiDialog tested={useWelcomeAi(state.instances, true)} onClose={onClose} />;
 }
 
-/** What is still missing, as chips under Dusk's follow-up (Simple mode): at most INTRO_CHIPS. A tapped chip stays, so it
+/** What is still missing, as chips under Tako's follow-up (Simple mode): at most INTRO_CHIPS. A tapped chip stays, so it
  * can be tapped again if its flow was closed. */
 export function IntroChips({ chips }: { chips: readonly IntroChip[] }) {
   const { dispatch } = useStore();

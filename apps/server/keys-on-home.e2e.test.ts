@@ -6,7 +6,7 @@ import type { ApiKeysStatus } from "../../packages/shared/api-keys.ts";
 import type { HomeView } from "../../packages/shared/home.ts";
 import type { KeptValue } from "../../packages/shared/kept-values.ts";
 import type { BotQueuedMessages } from "../../packages/shared/wire.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { sseText, startFakeOpenAIProvider, type FakeOpenAIProvider } from "./testing/fake-openai-provider.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { launchRestartableServer } from "./testing/restartable-server.ts";
@@ -40,7 +40,7 @@ const inTheOpen = (dataDir: string, sections: object, times: Record<string, numb
 
 beforeAll(async () => {
   provider = await startFakeOpenAIProvider(() => ({ stream: sseText("Done with the shared key.") }), [{ id: "fixture-model" }]);
-  linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"], { env: { DUSK_TEST_CONNECTOR_HOSTS: new URL(provider.origin).host, DUSK_QUOTA_SWITCH: "0" } });
+  linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"], { env: { TAKO_TEST_CONNECTOR_HOSTS: new URL(provider.origin).host, TAKO_QUOTA_SWITCH: "0" } });
   [home, laptop, server] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   await Promise.all([laptop.stop(), server.stop()]);
   inTheOpen(laptop.dataDir, {
@@ -125,8 +125,8 @@ describe("API keys kept once, on Home", () => {
   it("let a bot on another device answer; while Home is away its message waits, says why, and goes by itself after", async () => {
     const engines = [["openaiCompat", SHARED], [ADDED_ID, ADDED]] as const;
     const bots = await Promise.all(engines.map(async ([instanceId, key]) => {
-      const { bot } = await runControlDusk(["new-bot", "--name", `Keyed ${key.slice(-4)}`, "--url", server.url]) as { bot: { id: string; threadId: string } };
-      await runControlDusk(["set-model", "--bot", bot.id, "--instance", instanceId, "--model", "fixture-model", "--url", server.url]);
+      const { bot } = await runControlTako(["new-bot", "--name", `Keyed ${key.slice(-4)}`, "--url", server.url]) as { bot: { id: string; threadId: string } };
+      await runControlTako(["set-model", "--bot", bot.id, "--instance", instanceId, "--model", "fixture-model", "--url", server.url]);
       return { ...bot, key };
     }));
     const send = (bot: { id: string }, text: string) => api(server, `/api/bots/${bot.id}/messages`, { method: "POST", body: { text } });
@@ -139,7 +139,7 @@ describe("API keys kept once, on Home", () => {
     };
     for (const bot of bots) expect((await send(bot, `first-${bot.key}`)).status).toBeLessThan(300);
     await answersTo("first");
-    for (const { id } of bots) await runControlDusk(["wait", "--bot", id, "--timeout", "30", "--url", server.url]);
+    for (const { id } of bots) await runControlTako(["wait", "--bot", id, "--timeout", "30", "--url", server.url]);
 
     await home.stop();
     await expect.poll(async () => (await config(server)).apiKeys, SOON).toMatchObject({ homeOffline: true, onHome: expect.arrayContaining(["openaiCompat"]) });

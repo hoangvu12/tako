@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { serverHas } from "@/lib/server-compat";
 import { savedHere } from "@/lib/saved";
 
-const SEEN_KEY = "dusk-egress-fallback-seen";
+const SEEN_KEY = "tako-egress-fallback-seen";
 const POLL_MS = 60_000;
 
 /** Once ever: a quiet note when "Route traffic through this computer" is on and the person's computer is offline. */

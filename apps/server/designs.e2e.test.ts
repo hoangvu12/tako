@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
-import { DUSK_ACTION_CARD } from "../../packages/shared/ask-first.ts";
+import { TAKO_ACTION_CARD } from "../../packages/shared/ask-first.ts";
 import type { Design, DesignSummary } from "../../packages/shared/design/design.ts";
 import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../packages/shared/design/live.ts";
 import { designFilePath, designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
@@ -435,7 +435,7 @@ it("deletes a Design for the bot once the person allows it", async () => {
   await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true });
   const answering = async (behavior: "allow" | "deny") => {
     const turnEnd = turn(bot, [{ tool: "delete_design", arguments: { design: id }, expectError: behavior === "deny" }]);
-    const openCard = async () => (await api("GET", `/api/threads/${bot.threadId}/messages`)).messages.map((message: any) => message.card).find((card: any) => card?.tool === DUSK_ACTION_CARD && !card.answered);
+    const openCard = async () => (await api("GET", `/api/threads/${bot.threadId}/messages`)).messages.map((message: any) => message.card).find((card: any) => card?.tool === TAKO_ACTION_CARD && !card.answered);
     await expect.poll(openCard, { timeout: 40_000 }).toMatchObject({ title: "Delete a Design", subtitle: expect.stringContaining('"Old", 1 Screen') });
     expect(await designsOf(bot)).toHaveLength(1);
     await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId: (await openCard()).requestId, behavior });

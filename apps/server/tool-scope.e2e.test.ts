@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 
 async function withFixture(mode: "happy" | "hang", run: (helpers: {
   api(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<{ status: number; body: any }>;
@@ -22,7 +22,7 @@ async function withFixture(mode: "happy" | "hang", run: (helpers: {
         const response = await fetch(`${fixture.info.url}${path}`, { method, headers: { "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
         return { status: response.status, body: await response.json() };
       },
-      control: (args) => runControlDusk([...args, "--url", fixture.info.url]),
+      control: (args) => runControlTako([...args, "--url", fixture.info.url]),
       dump: async () => {
         await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 15_000 }).toBe(true);
         const value = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
@@ -86,7 +86,7 @@ it.each(["direct", "preview"] as const)("keeps a corrupt persisted selection fai
   let restarted: ReturnType<typeof spawn> | undefined;
   const log = openSync(fixture.info.logPath, "a", 0o600);
   try {
-    const control = (args: string[]) => runControlDusk([...args, "--url", fixture.info.url]);
+    const control = (args: string[]) => runControlTako([...args, "--url", fixture.info.url]);
     const { bot } = await control(["new-bot", "--name", "Corrupt scope fixture"]) as any;
     const stopped = once(fixture.child, "close"); fixture.child.kill(); await stopped;
     const file = join(fixture.info.dataDir, "bots.json");
@@ -154,14 +154,14 @@ it("carries the latest original tool selection into each fresh MCP connection", 
     expect((await api("PATCH", `/api/bots/${bot.id}`, { toolScope: direct })).status).toBe(200);
     await control(["send", "--bot", bot.id, "--text", "Reply once."]);
     const first = await dump();
-    expect(JSON.parse(first.mcpConfig.mcpServers.notes.env.DUSK_GATE_TOOL_SCOPE)).toEqual(direct);
+    expect(JSON.parse(first.mcpConfig.mcpServers.notes.env.TAKO_GATE_TOOL_SCOPE)).toEqual(direct);
     await control(["wait", "--bot", bot.id, "--timeout", "30"]);
     const narrowed = { deny: ["mcp:notes:write_notes"] };
     expect((await api("PATCH", `/api/bots/${bot.id}`, { toolScope: narrowed })).status).toBe(200);
     await control(["send", "--bot", bot.id, "--text", "Reply once more."]);
     const second = await dump();
     expect(second.pid).not.toBe(first.pid);
-    expect(JSON.parse(second.mcpConfig.mcpServers.notes.env.DUSK_GATE_TOOL_SCOPE)).toEqual(narrowed);
+    expect(JSON.parse(second.mcpConfig.mcpServers.notes.env.TAKO_GATE_TOOL_SCOPE)).toEqual(narrowed);
     await control(["wait", "--bot", bot.id, "--timeout", "30"]);
   });
 }, 60_000);

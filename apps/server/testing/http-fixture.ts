@@ -18,7 +18,7 @@ export async function mintTestCapability(
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-dusk-test-capability": TEST_CAPABILITY_KEY,
+      "x-tako-test-capability": TEST_CAPABILITY_KEY,
     },
     body: JSON.stringify({
       botId,

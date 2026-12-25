@@ -4,14 +4,14 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { DevicesView } from "../../packages/shared/device-link.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const ENV_KEYS = ["FAKE_CLAUDE_MCP_TOOLS_FILE", "FAKE_CLAUDE_REPLIES"] as const;
 const before = ENV_KEYS.map((key) => process.env[key]);
-const scratch = mkdtempSync(join(tmpdir(), "dusk-list-devices-"));
+const scratch = mkdtempSync(join(tmpdir(), "tako-list-devices-"));
 const toolsFile = join(scratch, "tools.json");
 const PLATFORM = ({ darwin: "macOS", win32: "Windows", linux: "Linux" } as Record<string, string>)[process.platform] ?? process.platform;
 
@@ -37,7 +37,7 @@ async function callTool(bot: { id: string; threadId: string }, tool: string, arg
   const count = (await toolRows(bot.threadId, tool)).length;
   await api(desktopD, "POST", `/api/bots/${bot.id}/messages`, { text: "Go." });
   await expect.poll(async () => (await toolRows(bot.threadId, tool)).length, { timeout: 90_000 }).toBeGreaterThan(count);
-  await runControlDusk(["wait", "--bot", bot.id, "--timeout", "60", "--url", desktopD.url]);
+  await runControlTako(["wait", "--bot", bot.id, "--timeout", "60", "--url", desktopD.url]);
   const row = (await toolRows(bot.threadId, tool)).at(-1)!;
   return { ok: row.ok === true, text: (JSON.parse(row.output ?? "[]") as Array<{ text: string }>).map((part) => part.text).join("\n") };
 }
@@ -71,7 +71,7 @@ describe("list_devices", () => {
     await expect.poll(async () => (await listed()).filter((device) => !device.online).length, { timeout: OFFLINE_WITHIN_MS + 2_000 }).toBe(2);
     const seen = (await listed()).find((device) => device.id === laptopC.id)!.lastSeenAt!;
     expect(Date.now() - Date.parse(seen)).toBeLessThan(60_000);
-    const why = `server-a is on, but dusk there can't be reached on port ${linked.linkPort}; its firewall may be blocking it.`;
+    const why = `server-a is on, but Tako there can't be reached on port ${linked.linkPort}; its firewall may be blocking it.`;
     expect(await callTool(bot, "list_devices", {})).toEqual({ ok: true, text: [
       `- desktop-d (${PLATFORM}, always on): online, the Device you run on`,
       `- laptop-c (${PLATFORM}, always on): offline (last seen ${seen}, just now)`,

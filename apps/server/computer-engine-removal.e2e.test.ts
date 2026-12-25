@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 import { SNAPSHOT_REUSE_MS } from "./harness/registry.ts";
 import { freePortBlock } from "./testing/ports.ts";
@@ -41,7 +41,7 @@ function install(home: string, vm: LocalVm) {
     expect(response.status, `${method} ${path}: ${JSON.stringify(result)}`).toBeLessThan(400);
     return result;
   };
-  const control = (args: string[]) => runControlDusk([...args, "--url", base]) as Promise<any>;
+  const control = (args: string[]) => runControlTako([...args, "--url", base]) as Promise<any>;
   const send = (botId: string, threadId: string, text: string) => fetch(`${base}/api/bots/${botId}/messages`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, threadId }),
   }).then(response => response.status);
@@ -84,14 +84,14 @@ function install(home: string, vm: LocalVm) {
     output = "";
     const proc = spawn(process.execPath, [join(ROOT, "apps/server/index.ts")], {
       cwd: ROOT, env: {
-        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
-        PATH: engineFreePath(home), DUSK_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-        HOME: home, USERPROFILE: home, DUSK_DATA_DIR: data,
+        TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+        PATH: engineFreePath(home), TAKO_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+        HOME: home, USERPROFILE: home, TAKO_DATA_DIR: data,
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
-        DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: join(home, "static"),
-        DUSK_USER_DATA: join(home, "user-data"),
-        DUSK_EXTRA_PATH: [vm.binDir].join(delimiter), CONTAINER_HOST: vm.host, CONTAINER_SSHKEY: vm.sshKey,
+        TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: join(home, "static"),
+        TAKO_USER_DATA: join(home, "user-data"),
+        TAKO_EXTRA_PATH: [vm.binDir].join(delimiter), CONTAINER_HOST: vm.host, CONTAINER_SSHKEY: vm.sshKey,
       }, stdio: ["ignore", "pipe", "pipe"],
     });
     child = proc;
@@ -126,7 +126,7 @@ describe("removing the Computer engine", () => {
   const running: Array<{ stop: () => Promise<void> }> = [];
   let vps: Awaited<ReturnType<typeof createTeamVpsFixture>>;
   const fresh = () => {
-    const home = mkdtempSync(join(tmpdir(), "dusk-computer-engine-"));
+    const home = mkdtempSync(join(tmpdir(), "tako-computer-engine-"));
     homes.push(home);
     const server = install(home, vps.localVm);
     running.push(server);

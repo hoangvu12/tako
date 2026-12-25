@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 import { handleToolCall, request } from "../../scripts/mcp-server.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
@@ -30,7 +30,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     return result;
   };
   const control = async (args: string[]) => {
-    const result = await runControlDusk([...args, "--url", session.info.url]);
+    const result = await runControlTako([...args, "--url", session.info.url]);
     evidence.push({ command: args, result });
     return result as any;
   };
@@ -69,7 +69,7 @@ describe("independent bot tasks through the isolated control surface", () => {
 
   beforeEach(async () => {
     // The approval deadline fires only on a marker file.
-    session = await launchVerificationServer({ ...process.env, DUSK_TEST_APPROVAL_CLOCK: "1" });
+    session = await launchVerificationServer({ ...process.env, TAKO_TEST_APPROVAL_CLOCK: "1" });
     evidence = [{ fixture: session.info }];
     const wrapper = join(session.info.dataDir, "gated-claude.mjs");
     const fake = pathToFileURL(join(process.cwd(), "apps/server/testing/fake-claude-cli.ts")).href;
@@ -79,7 +79,7 @@ describe("independent bot tasks through the isolated control surface", () => {
       'const at = process.argv.indexOf("--model");',
       'const model = (at < 0 ? "probe" : process.argv[at + 1]).replace(/[^\\w-]/g, "_");',
       'process.env.FAKE_CLAUDE_MODE = "slow";',
-      'process.env.DUSK_FIXTURE_CWD = process.cwd();',
+      'process.env.TAKO_FIXTURE_CWD = process.cwd();',
       `process.env.FAKE_CLAUDE_SLOW_FINISH_GATE = join(${JSON.stringify(session.info.dataDir)}, model + ".gate");`,
       `process.env.FAKE_CLAUDE_DUMP = join(${JSON.stringify(session.info.dataDir)}, model + ".json");`,
       `await import(${JSON.stringify(fake)});`,
@@ -109,7 +109,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     // One thread per bot: the card's thread holds the peer's only slot.
     expect((await api("PATCH", "/api/config", { threads: { maxConcurrentPerBot: 1 } })).status).toBe(200);
     await control(["send", "--bot", chief.id, "--text", "Ask the reviewer to check the release notes, then return the result here."]);
-    const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const roster = await internal(token, "GET", "/api/internal/agents");
     expect(roster.body.bots.find((bot: any) => bot.id === peer.id)).toMatchObject({
       status: "waiting-on-user", state: expect.stringMatching(/^waiting on the person/),
@@ -150,7 +150,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     const peer = (await tool("create_bot", { name: "Release Peer", instance_id: "claude", model: models[1] })).bot;
     expect((await api("PATCH", `/api/bots/${peer.id}`, { approvalMode: "ask" })).status).toBe(200);
     await control(["send", "--bot", chief.id, "--text", "Ask the reviewer to run the release checks, then report back."]);
-    const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const sent = await internal(token, "POST", "/api/internal/coordinate-bots", { botIds: [peer.id], title: "Release checks", message: "RELEASE_CHECKS: run the release checks." });
     expect(sent.status, JSON.stringify(sent.body)).toBe(200);
     const { requestId } = sent.body.receipts[0];
@@ -203,7 +203,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     const run = (await api("POST", `/api/routines/${routine.body.routine.id}/run`)).body.run;
     const runThread = async () => (await api("GET", "/api/routines")).body.runs.find((candidate: any) => candidate.id === run.id)?.threadId as string | undefined;
     await expect.poll(runThread, { timeout: 20_000 }).toBeTruthy();
-    const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const sent = await internal(token, "POST", "/api/internal/coordinate-bots", { botIds: [peer.id], title: "Release checks", message: "RELEASE_CHECKS: run the release checks." });
     expect(sent.status, JSON.stringify(sent.body)).toBe(200);
     writeFileSync(modelFile(models[0], "gate"), "finish");
@@ -345,11 +345,11 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect(launchedA.argv[launchedA.argv.indexOf("--permission-mode") + 1]).toBe("default");
     expect(launchedB.argv[launchedB.argv.indexOf("--permission-mode") + 1]).toBe("auto");
     evidence.push({ providerSelections: [models[0], models[1]], distinctProcesses: true });
-    expect(launchedA.env.DUSK_FIXTURE_CWD).toBe(realpathSync(join(session.info.dataDir, "task-workspaces", botId, taskA)));
-    expect(launchedB.env.DUSK_FIXTURE_CWD).toBe(realpathSync(join(session.info.dataDir, "task-workspaces", botId, taskB)));
+    expect(launchedA.env.TAKO_FIXTURE_CWD).toBe(realpathSync(join(session.info.dataDir, "task-workspaces", botId, taskA)));
+    expect(launchedB.env.TAKO_FIXTURE_CWD).toBe(realpathSync(join(session.info.dataDir, "task-workspaces", botId, taskB)));
 
-    const tokenA = agentsEnv(launchedA.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
-    const tokenB = agentsEnv(launchedB.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    const tokenA = agentsEnv(launchedA.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
+    const tokenB = agentsEnv(launchedB.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     expect(tokenA).not.toBe(tokenB);
     const foreign = await tool("create_bot", { name: "Foreign memory owner" });
     expect((await internal(tokenA, "POST", "/api/internal/memory", { botId: foreign.bot.id, action: "write", type: "workstream", fact: "Apollo foreign write", meta: { name: "Apollo" } })).status).toBe(403);
@@ -401,7 +401,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     const selectedThread = created.bot.activeTaskId;
     const routine = await api("POST", "/api/routines", {
       // a run delivered to the brief keeps a conversation of its own, apart from the chat the person has selected
-      name: "Captured routine provider", prompt: "ROUTINE_PROVIDER_OWNER", botId, runOn: "maus", enabled: false, deliver: "brief",
+      name: "Captured routine provider", prompt: "ROUTINE_PROVIDER_OWNER", botId, runOn: "here", enabled: false, deliver: "brief",
       schedule: { type: "daily", time: "10:00", weekdays: [1] },
     });
     expect(routine.status).toBe(201);
@@ -456,12 +456,12 @@ describe("independent bot tasks through the isolated control surface", () => {
     mkdirSync(cwd);
     expect((await api("PATCH", `/api/bots/${botId}`, { cwd })).status).toBe(200);
     await control(["send", "--bot", botId, "--task", taskA, "--text", "PROJECT_A"]);
-    expect((await dump(models[0])).env.DUSK_FIXTURE_CWD).toBe(realpathSync(cwd));
+    expect((await dump(models[0])).env.TAKO_FIXTURE_CWD).toBe(realpathSync(cwd));
     const second = await tool("create_task", { bot_id: botId, title: "Project sibling" });
     const taskB = second.task.taskId;
     await control(["set-model", "--bot", botId, "--task", taskB, "--instance", "claude", "--model", models[1]]);
     await control(["send", "--bot", botId, "--task", taskB, "--text", "PROJECT_B_PARALLEL"]);
-    expect((await dump(models[1])).env.DUSK_FIXTURE_CWD).toBe(realpathSync(cwd));
+    expect((await dump(models[1])).env.TAKO_FIXTURE_CWD).toBe(realpathSync(cwd));
     const both = await botState(botId);
     expect(both.tasks.find((task: any) => task.taskId === taskA)?.busy).toBe(true);
     expect(both.tasks.find((task: any) => task.taskId === taskB)?.busy).toBe(true);
@@ -475,7 +475,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     const created = await tool("create_bot", { name: "Unattended fixture", instance_id: "claude", model: models[0] });
     const botId = created.bot.id;
     expect((await api("PATCH", `/api/bots/${botId}`, { approvalMode: "auto" })).status).toBe(200);
-    const hook = await api("POST", "/api/webhooks", { name: "Fixture event", prompt: "UNATTENDED_ONLY", botId, runOn: "maus" });
+    const hook = await api("POST", "/api/webhooks", { name: "Fixture event", prompt: "UNATTENDED_ONLY", botId, runOn: "here" });
     expect(hook.status).toBe(201);
     const delivered = await fetch(hook.body.credential.url, { method: "POST", body: "{}", headers: { "content-type": "application/json" } });
     expect(delivered.status).toBe(202);

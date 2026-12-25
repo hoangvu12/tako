@@ -22,7 +22,7 @@ const selected = new Set(files.map(project));
 const full = selected.has(-1);
 const configs = projects.filter((_, i) => full || selected.has(i));
 const workers = Math.min(4, availableParallelism());
-const env = { ...process.env, DUSK_VITEST_WORKERS: String(workers), DUSK_VITEST_E2E: "all" };
+const env = { ...process.env, TAKO_VITEST_WORKERS: String(workers), TAKO_VITEST_E2E: "all" };
 function run(bin, args) {
   const start = Date.now();
   console.log(bin, ...args);

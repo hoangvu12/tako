@@ -752,7 +752,7 @@ export const Composer = memo(function Composer({
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const copiedFiles = Array.from(e.clipboardData.files ?? []);
     if (copiedFiles.some((file) => !isImageFile(file))) {
-      // a file copied in Finder, such as the dusk-bot-notes.md another AI made
+      // a file copied in Finder, such as the tako-notes.md another AI made
       e.preventDefault();
       void pickFiles(copiedFiles);
       return;
@@ -798,7 +798,7 @@ export const Composer = memo(function Composer({
     if (keyGate.holdsPaste(pasted, start, end) || landPaste(pasted, start, end, false)) e.preventDefault();
   };
   const landPaste = (pasted: string, start: number, end: number, typeIn: boolean): boolean => {
-    // notes another AI wrote for dusk bot come in, wherever they are pasted, instead of being sent
+    // notes another AI wrote for Tako come in, wherever they are pasted, instead of being sent
     if (looksLikeNotes(pasted)) {
       takeNotes(pasted, undefined, "paste", bot?.id);
       return true;
@@ -939,7 +939,7 @@ export const Composer = memo(function Composer({
           {singleRow && !locked && <PhonePlus onAttach={pickers.files} attachChoices={pickers.choices} />}
           {!locked && !singleRow && (
             <div className={cn("flex items-center gap-1", simpleDock ? "shrink-0" : "flex-wrap")}>
-              {simpleDock && <ComposerPlusMenu onAttach={pickers.files} attachChoices={pickers.choices} onPoint={bot && !bot.sidebarHidden && window.duskDesktop?.point ? () => void window.duskDesktop?.point?.start(bot.id) : undefined} />}
+              {simpleDock && <ComposerPlusMenu onAttach={pickers.files} attachChoices={pickers.choices} onPoint={bot && !bot.sidebarHidden && window.takoDesktop?.point ? () => void window.takoDesktop?.point?.start(bot.id) : undefined} />}
               {/* a mode's chip shows only while it is on, so a choice made in the + menu or the bot panel stays in view */}
               {goal?.on && typedGoalText === null && <GoalToggle {...goal} compact={simpleDock} />}
               {simpleDock && approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}

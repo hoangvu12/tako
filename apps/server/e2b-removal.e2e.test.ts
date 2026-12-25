@@ -16,7 +16,7 @@ let fake: Awaited<ReturnType<typeof startFakeE2b>>;
 let linked: LinkedServers;
 let desktopD: LinkedServer;
 let laptopC: LinkedServer;
-const ENV_KEYS = ["DUSK_E2B_API_URL", "DUSK_VERIFY_HOME_OUTSIDE"] as const;
+const ENV_KEYS = ["TAKO_E2B_API_URL", "TAKO_VERIFY_HOME_OUTSIDE"] as const;
 const envBefore = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 
 async function api<T = any>(server: LinkedServer, path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
@@ -49,7 +49,7 @@ async function sandboxFor(server: LinkedServer, computer: WireComputer, name: st
 
 const botOn = async (server: LinkedServer, id: string) => (await api<{ bots: Array<Record<string, unknown>> }>(server, "/api/bots?messages=0")).body.bots.find((bot) => bot.id === id);
 const sandboxesOf = (botId: string) => [...fake.sandboxes.values()]
-  .filter((sandbox) => (sandbox.create.metadata as Record<string, string>).duskBot === createHash("sha256").update(botId).digest("hex").slice(0, 16));
+  .filter((sandbox) => (sandbox.create.metadata as Record<string, string>).takoBot === createHash("sha256").update(botId).digest("hex").slice(0, 16));
 
 async function moveTo(from: LinkedServer, to: LinkedServer, botId: string): Promise<void> {
   expect((await api(from, `/api/device-moves/${botId}`, { method: "POST", body: { deviceId: to.id } })).status).toBe(202);
@@ -62,7 +62,7 @@ const sshDir = () =>dirname(execFileSync(process.platform === "win32" ? "where" 
 describe("removing E2B from Computers", () => {
   beforeAll(async () => {
     fake = await startFakeE2b({ apiKey: KEY });
-    Object.assign(process.env, { DUSK_E2B_API_URL: fake.endpoints.apiUrl, DUSK_VERIFY_HOME_OUTSIDE: "1" });
+    Object.assign(process.env, { TAKO_E2B_API_URL: fake.endpoints.apiUrl, TAKO_VERIFY_HOME_OUTSIDE: "1" });
     linked = await launchLinkedServers(["desktop-d", "laptop-c"], { pathFirst: sshDir() });
     [desktopD, laptopC] = linked.servers as [LinkedServer, LinkedServer];
     expect((await api(desktopD, "/api/home", { method: "PUT", body: { home: desktopD.id } })).status).toBe(200);
@@ -122,7 +122,7 @@ describe("removing E2B from Computers", () => {
     const box = createServer((socket) => { boxReached++; socket.destroy(); });
     await new Promise<void>((resolve) => box.listen(0, "127.0.0.1", resolve));
     try {
-      const address = `dusk@127.0.0.1:${(box.address() as AddressInfo).port}`;
+      const address = `tako@127.0.0.1:${(box.address() as AddressInfo).port}`;
       const added = await api(laptopC, "/api/computers", { method: "POST", body: { name: "Studio box", address, secret: BOX_KEY } });
       expect(added.status, JSON.stringify(added.body)).toBe(201);
       await moveTo(desktopD, laptopC, bot.id);

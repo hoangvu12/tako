@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import type { WireBot } from "../../packages/shared/wire.ts";
 import { splitLaunchNote } from "./testing/launch-note.ts";
 import { NEXT_STEP_LEAD } from "./tool-next-step.ts";
@@ -15,7 +15,7 @@ type Fixture = Awaited<ReturnType<typeof launchVerificationServer>>;
 let fixture: Fixture, scratch = "", prompts = "", toolCalls = "";
 
 beforeAll(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-turn-context-"));
+  scratch = mkdtempSync(join(tmpdir(), "tako-turn-context-"));
   prompts = join(scratch, "prompts.jsonl");
   toolCalls = join(scratch, "tool-calls.json");
   fixture = await launchVerificationServer({ ...process.env, TZ: undefined, FAKE_CLAUDE_PROMPTS: prompts, FAKE_CLAUDE_TOOL_CALLS_FILE: toolCalls });
@@ -33,7 +33,7 @@ const api = async <T = any>(path: string, method = "GET", body?: unknown): Promi
   });
   return { status: response.status, body: await response.json() as T };
 };
-const control = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]);
+const control = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]);
 const sent = (): string[] => {
   try {
     return readFileSync(prompts, "utf8").trim().split("\n").filter(Boolean)

@@ -17,7 +17,7 @@ afterEach(() => {
 
 describe("the computer's voice when the window's server has none", () => {
   const desktop = (platform: string) => vi.stubGlobal("window", {
-    duskDesktop: { platform },
+    takoDesktop: { platform },
     SpeechSynthesisUtterance: class {},
     speechSynthesis: { getVoices: () => voices },
   });

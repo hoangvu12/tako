@@ -48,7 +48,7 @@ function makeDerived(): ReturnType<typeof import("./useBotSettingsDerived").useB
     connectedAppsEnabled: true,
     connectorGrantState: "full",
     browserSelectable: false,
-    browserDisabledReason: "The built-in browser needs the dusk bot desktop app",
+    browserDisabledReason: "The built-in browser needs the Tako desktop app",
     sectionName: "General",
     currentChief: undefined,
     botRoutines: [],

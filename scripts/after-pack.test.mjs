@@ -7,7 +7,7 @@ import afterPack from "./after-pack.mjs";
 const temporaryDirectories = [];
 
 function fixture() {
-  const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-after-pack-"));
+  const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "tako-after-pack-"));
   temporaryDirectories.push(appOutDir);
   const resources = path.join(appOutDir, "resources");
   fs.mkdirSync(resources, { mode: 0o775 });

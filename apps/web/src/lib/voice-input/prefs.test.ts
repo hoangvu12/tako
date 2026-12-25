@@ -54,7 +54,7 @@ describe("Settings > Voice's choices outlast the page's storage", () => {
   it("on the desktop, the window showing another port or a place keeps the computer's one record", async () => {
     let raw: string | null = OPENAI;
     const bridge = { read: vi.fn(async () => raw), write: vi.fn(async (next: string) => { raw = next; }) };
-    vi.stubGlobal("window", { duskDesktop: { voiceInput: { prefs: bridge } }, addEventListener() {}, removeEventListener() {} });
+    vi.stubGlobal("window", { takoDesktop: { voiceInput: { prefs: bridge } }, addEventListener() {}, removeEventListener() {} });
     const page = await freshPage(pageStorage());
     page.voicePrefs();
     await settle();
@@ -66,7 +66,7 @@ describe("Settings > Voice's choices outlast the page's storage", () => {
 
   it("a choice only an older app's page kept is handed to the device's record, not lost", async () => {
     const kept = keptRecord(null);
-    const page = await freshPage(pageStorage({ "duskbot.voice-input.v1": OPENAI }));
+    const page = await freshPage(pageStorage({ "tako.voice-input.v1": OPENAI }));
     page.registerPhoneVoice({ os: "ios", secrets: { get: async () => null, set: async () => {}, remove: async () => {} }, prefs: kept });
     expect(page.voicePrefs().engine).toBe("openai");
     await settle();
@@ -88,7 +88,7 @@ describe("Settings > Voice's choices outlast the page's storage", () => {
 
   it("a record that cannot be read leaves the page's own choices and replaces it", async () => {
     const writes: string[] = [];
-    const page = await freshPage(pageStorage({ "duskbot.voice-input.v1": OPENAI }));
+    const page = await freshPage(pageStorage({ "tako.voice-input.v1": OPENAI }));
     await page.keepVoicePrefsIn({ read: async () => "{not json", write: async (raw) => { writes.push(raw); } });
     expect(page.voicePrefs().engine).toBe("openai");
     expect(JSON.parse(writes.at(-1)!)).toMatchObject({ engine: "openai" });

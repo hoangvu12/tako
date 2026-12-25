@@ -10,7 +10,7 @@ import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { openSse } from "./testing/sse.ts";
 
-const turns = mkdtempSync(join(tmpdir(), "dusk-device-move-"));
+const turns = mkdtempSync(join(tmpdir(), "tako-device-move-"));
 const TOOL_CALLS_END_ONCE_THIS_EXISTS = join(turns, "release");
 const ENGINE = { FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "echo working" }, hold: true }]), FAKE_CLAUDE_RELEASE: TOOL_CALLS_END_ONCE_THIS_EXISTS };
 
@@ -63,7 +63,7 @@ async function busyBot(name: string, fileBytes: number, routineAt: number) {
 beforeAll(async () => {
   writeFileSync(TOOL_CALLS_END_ONCE_THIS_EXISTS, "");
   Object.assign(process.env, ENGINE);
-  linked = await launchLinkedServers(["laptop-c", "desktop-f", "desktop-e"], { env: { DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY } });
+  linked = await launchLinkedServers(["laptop-c", "desktop-f", "desktop-e"], { env: { TAKO_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY } });
   [laptopC, desktopF, watcher] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
 }, 120_000);
 
@@ -160,7 +160,7 @@ describe("moving a bot to another device", () => {
     expect((await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id })).status).toBe(202);
     expect(await until(60_000, () => move(bot.id), (view) => view?.state !== "moving")).toEqual({ state: "moved", device: { id: desktopF.id, name: "desktop-f" } });
     await until(10_000, () => botsOn(laptopC, bot.id), (shown) => shown.length === 1 && shown[0].movedTo === undefined);
-    const minted = await api(laptopC, "POST", "/api/testing/internal-capability", { botId: lead.id, threadId: lead.threadId, kind: "agents" }, { "x-dusk-test-capability": CAPABILITY_KEY });
+    const minted = await api(laptopC, "POST", "/api/testing/internal-capability", { botId: lead.id, threadId: lead.threadId, kind: "agents" }, { "x-tako-test-capability": CAPABILITY_KEY });
     expect(minted.status).toBe(201);
     const asLead = { authorization: `Bearer ${minted.body.token}` };
 
@@ -208,7 +208,7 @@ describe("moving a bot to another device", () => {
     await desktopF.stop();
     await until(OFFLINE_WITHIN_MS * 2, () => api(laptopC, "GET", "/api/devices"), (view) => (view.body as DevicesView).devices.some((device) => device.id === desktopF.id && !device.online));
     const refused = await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id });
-    expect(refused).toEqual({ status: 409, body: { error: expect.stringMatching(recentlyOfflineError("desktop-f", ". A bot moves only to a device dusk can reach.")) } });
+    expect(refused).toEqual({ status: 409, body: { error: expect.stringMatching(recentlyOfflineError("desktop-f", ". A bot moves only to a device Tako can reach.")) } });
     expect((await botOn(laptopC, bot.id)).movedTo).toBeUndefined();
     expect(await move(bot.id)).toBeNull();
     await desktopF.start();

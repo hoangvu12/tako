@@ -1,5 +1,5 @@
 const flag = (on: boolean) => (on ? "1" : "0");
-const DIRECT_CHAT_THAT_PICKS_ITS_COMPUTER = { DUSK_COMPUTER_SELECTION: "1" };
+const DIRECT_CHAT_THAT_PICKS_ITS_COMPUTER = { TAKO_COMPUTER_SELECTION: "1" };
 
 export function agentsCatalogProfiles(): Record<string, Record<string, string>> {
   const all: Record<string, Record<string, string>> = {};
@@ -10,18 +10,18 @@ export function agentsCatalogProfiles(): Record<string, Record<string, string>> 
           .filter(Boolean).join("+") || "default";
         all[name] = {
           ...DIRECT_CHAT_THAT_PICKS_ITS_COMPUTER,
-          DUSK_SKILL_AUTHORING_ENABLED: flag(skills),
-          DUSK_VOICE_NOTES: flag(voice),
-          DUSK_CHIEF_OF_STAFF: flag(chief),
+          TAKO_SKILL_AUTHORING_ENABLED: flag(skills),
+          TAKO_VOICE_NOTES: flag(voice),
+          TAKO_CHIEF_OF_STAFF: flag(chief),
         };
       }
     }
   }
-  all["skills+voice+x"] = { ...all["skills+voice"]!, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1" };
-  all["skills+voice+x+team"] = { ...all["skills+voice+x"]!, DUSK_TEAM_PEOPLE: "1" };
-  all["default+legacy-switches"] = { ...all.default!, DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" };
-  for (const name of ["default", "skills+voice"]) all[`${name}+dusk`] = { ...all[name]!, DUSK_DEFAULT_BOT: "1" };
-  all["default+no-computer-pick"] = { ...all.default!, DUSK_COMPUTER_SELECTION: "0" };
-  all["default+opened"] = { ...all.default!, DUSK_OPENED_THREAD: "1" };
+  all["skills+voice+x"] = { ...all["skills+voice"]!, TAKO_X_RESEARCH: "1", TAKO_RESEARCH: "1" };
+  all["skills+voice+x+team"] = { ...all["skills+voice+x"]!, TAKO_TEAM_PEOPLE: "1" };
+  all["default+legacy-switches"] = { ...all.default!, TAKO_OWN_THREAD_CREATION: "1", TAKO_EXTERNAL_RUNTIME: "1", TAKO_ACTIVE_WAITS: "0" };
+  for (const name of ["default", "skills+voice"]) all[`${name}+tako`] = { ...all[name]!, TAKO_DEFAULT_BOT: "1" };
+  all["default+no-computer-pick"] = { ...all.default!, TAKO_COMPUTER_SELECTION: "0" };
+  all["default+opened"] = { ...all.default!, TAKO_OPENED_THREAD: "1" };
   return all;
 }

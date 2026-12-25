@@ -1,7 +1,7 @@
 // Photographs the phone app's real screens for the store listing at 1320 x 2868 (440 x 956 points at 3x), on the
 // throwaway fixture in stage.ts.
 //
-//   node --experimental-strip-types apps/mobile/store/capture.ts [outDir]     (default ~/Desktop/code/omb-ref/store/raw)
+//   node --experimental-strip-types apps/mobile/store/capture.ts [outDir]     (default ~/Desktop/code/tako-ref/store/raw)
 //
 // STORE_ONLY=<regex> takes only the matching shots. STORE_SCHEMES=light,dark takes every screen in each scheme, named
 // <screen>-<scheme>.png, instead of the store set's own names and schemes.
@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { button, click, startStage, type Scheme, type Stage } from "./stage.ts";
 
-const out = process.argv[2] ?? join(homedir(), "Desktop/code/omb-ref/store/raw");
+const out = process.argv[2] ?? join(homedir(), "Desktop/code/tako-ref/store/raw");
 const only = process.env.STORE_ONLY ? new RegExp(process.env.STORE_ONLY) : null;
 const schemes = process.env.STORE_SCHEMES?.split(",").map((one) => one.trim()) as Scheme[] | undefined;
 

@@ -12,7 +12,7 @@ interface ClaudeListedModel {
 }
 
 const PROBE_TIMEOUT_MS = 25_000;
-const PROBE_REQUEST_ID = "dusk-model-probe";
+const PROBE_REQUEST_ID = "tako-model-probe";
 const ALIASES = new Set(["default", "opus", "sonnet", "haiku", "fable"]);
 const FAMILIES = ["fable", "opus", "sonnet", "haiku"];
 

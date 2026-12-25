@@ -9,15 +9,15 @@ import { afterAll, describe, expect, it } from "vite-plus/test";
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { readyBot } from "../../apps/web/src/lib/ready-bots.ts";
-import { runControlDusk } from "../control-dusk.ts";
-import { UI_TOOLS_DIR } from "./control-dusk-ui.ts";
+import { runControlTako } from "../control-tako.ts";
+import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
 import { closeBotPanel, openBotSheet, openPanelMenu, openTemplates } from "./grok-nav.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
-const forced = process.env.DUSK_UI_E2E === "1";
+const forced = process.env.TAKO_UI_E2E === "1";
 const enabled = forced || Boolean(binary);
-if (!enabled) console.log("skipping bot tools UI e2e: no agent-browser; set DUSK_UI_E2E=1 to install the pinned release");
+if (!enabled) console.log("skipping bot tools UI e2e: no agent-browser; set TAKO_UI_E2E=1 to install the pinned release");
 const LAUNCH_TIMEOUT_MS = forced && !binary ? 600_000 : 180_000;
 
 interface FixtureInfo { ui: string; url: string; dataDir: string; logPath: string }
@@ -36,7 +36,7 @@ describe("bot setup and tools in the real renderer", () => {
     let stderr = "";
     // Windows kill("SIGINT") terminates immediately instead of delivering a
     // catchable signal. Ask the disposable launcher to run its normal cleanup.
-    const launcher = new URL("./control-dusk-ui.ts", import.meta.url).href;
+    const launcher = new URL("./control-tako-ui.ts", import.meta.url).href;
     const bootstrap = `import { launchUi } from ${JSON.stringify(launcher)};
       process.on('message', message => { if (message === 'stop') process.emit('SIGINT'); });
       try { await launchUi([]); } finally { process.disconnect(); }`;
@@ -50,7 +50,7 @@ describe("bot setup and tools in the real renderer", () => {
       if (child!.exitCode !== null || child!.signalCode !== null) throw new Error(`UI launcher exited: ${stderr}`);
       try { info = JSON.parse(stdout); return Boolean(info.ui); } catch { return false; }
     }, { timeout: LAUNCH_TIMEOUT_MS + 120_000, interval: 250 }).toBe(true);
-    const ui = (verb: string, ...args: string[]) => runControlDusk(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
+    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
     const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
     const click = (name: string) => ui("click", "--name", name);
     const press = (keys: string) => ui("press", "--keys", keys);
@@ -112,8 +112,8 @@ describe("bot setup and tools in the real renderer", () => {
 
     // Give the selected disposable bot real usage so its header shortcut
     // exercises the same external open action as the shipped chat header.
-    await runControlDusk(["send", "--bot", created[0].id, "--text", "Reply briefly for the sidebar test.", "--url", info.url]);
-    expect((await runControlDusk(["wait", "--bot", created[0].id, "--timeout", "20", "--url", info.url]) as { status: string }).status).toBe("settled");
+    await runControlTako(["send", "--bot", created[0].id, "--text", "Reply briefly for the sidebar test.", "--url", info.url]);
+    expect((await runControlTako(["wait", "--bot", created[0].id, "--timeout", "20", "--url", info.url]) as { status: string }).status).toBe("settled");
     await openTools();
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("No servers");
     await press("Escape");
@@ -141,7 +141,7 @@ describe("bot setup and tools in the real renderer", () => {
       .find(([, entry]) => entry.role === "textbox" && entry.name === "Server link or setup command");
     expect(textarea).toBeDefined();
     // the fixture exits at once until a marker file exists, then serves as a real MCP server: switching on tests it first
-    const markerDir = mkdtempSync(join(tmpdir(), "dusk-mcp-fixture-"));
+    const markerDir = mkdtempSync(join(tmpdir(), "tako-mcp-fixture-"));
     const marker = join(markerDir, "ready");
     const fakeServer = fileURLToPath(new URL("../../apps/server/testing/fake-mcp-server.ts", import.meta.url));
     await ui("type", "--ref", `@${textarea![0]}`, "--text", JSON.stringify({ mcpServers: {

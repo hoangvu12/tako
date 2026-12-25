@@ -20,7 +20,7 @@ const params = new URLSearchParams(location.search);
 setLocale("en");
 setEmailGateDone("skipped");
 applySkin((params.get("skin") ?? "grok") as SkinId);
-window.duskDesktop = { platform: "darwin", app: { version: "0.2.34", ownPage: true }, getCapabilities: async () => initialDesktopCapabilities() } as unknown as typeof window.duskDesktop;
+window.takoDesktop = { platform: "darwin", app: { version: "0.2.34", ownPage: true }, getCapabilities: async () => initialDesktopCapabilities() } as unknown as typeof window.takoDesktop;
 
 function Preview() {
   const { state, dispatch } = useStore();

@@ -12,7 +12,7 @@ import { freePortBlock } from "./testing/ports.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const secretNames = [...new Set<string>([
-  ...WORKSPACE_CREDENTIAL_ENV, ...PROVIDER_CREDENTIAL_ENV, ...CONTROL_PLANE_ENV, "DUSK_CLOUD_FIXTURE_TOKEN",
+  ...WORKSPACE_CREDENTIAL_ENV, ...PROVIDER_CREDENTIAL_ENV, ...CONTROL_PLANE_ENV, "TAKO_CLOUD_FIXTURE_TOKEN",
 ])];
 const secrets: Record<string, string> = Object.fromEntries(secretNames.map((name) => {
   const unique = randomBytes(12).toString("hex");
@@ -51,8 +51,8 @@ function expectNoCredentials(file: string) {
 }
 
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "dusk-cli-probe-env-"));
-  const dataDir = join(home, ".duskbot");
+  home = mkdtempSync(join(tmpdir(), "tako-cli-probe-env-"));
+  const dataDir = join(home, ".tako");
   mkdirSync(dataDir, { recursive: true });
   // Answers like a signed-in Claude Code; `probe` (the CLI test) and
   // `update` (the Claude update) record the environment they ran with.
@@ -76,11 +76,11 @@ else if (args.at(-1) === "--version") console.log("9.9.9 (Claude Code)");
   child = spawn(process.execPath, ["--import", offlinePrelude, join(SERVER_DIR, "index.ts")], {
     cwd: join(SERVER_DIR, "..", ".."),
     env: {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       PATH: process.env.PATH,
       ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, DUSK_DATA_DIR: dataDir, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1),
+      HOME: home, USERPROFILE: home, TAKO_DATA_DIR: dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1),
       ...kept,
       ...secrets,
     },

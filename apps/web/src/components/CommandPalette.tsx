@@ -38,7 +38,7 @@ type PaletteEntry =
   | { kind: "message"; hit: SearchHit }
   | { kind: "command"; command: Command };
 
-const OPEN_EVENT = "dusk:open-command-palette";
+const OPEN_EVENT = "tako:open-command-palette";
 
 const IDLE_COMMANDS = new Set(["new-bot", "shortcuts", "settings-general", "settings-texting", "settings-computer"]);
 
@@ -171,7 +171,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
 
   const settings = (section: AppSettingsSection): Action => ({ type: "toggleAppSettings", open: true, section });
   const currentBot = state.bots.find((entry) => entry.id === state.selectedId);
-  const places = window.duskDesktop?.workspaces;
+  const places = window.takoDesktop?.workspaces;
   const appearance = t("palette.inSettings", { pane: t("settings.section.appearance") });
   const commands: Command[] = [
     { id: "new-bot", name: t("sidebar.grok.newBot"), icon: "plus", run: () => openCreateBot() },

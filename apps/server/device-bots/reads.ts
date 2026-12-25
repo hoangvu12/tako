@@ -1,6 +1,6 @@
 import type { WireDevice } from "../../../packages/shared/device-link.ts";
 
-export const AT_ONCE_HEADER = "x-dusk-at-once";
+export const AT_ONCE_HEADER = "x-tako-at-once";
 export const READ_MS = 2_000;
 const GRACE_MS = 250;
 const KEPT_ANSWERS = 200;

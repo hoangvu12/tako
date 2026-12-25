@@ -4,7 +4,7 @@
 import type { AiTileId } from "./funnel";
 import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
 
-const KEY = "dusk:ai-connected";
+const KEY = "tako:ai-connected";
 const CHECKING = /^Checking engine status$/;
 
 type Snapshot = { state: string; reason?: string };

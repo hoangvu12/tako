@@ -11,7 +11,7 @@ import { filesFolder } from "../kept-files.ts";
 import { createExporter, type ExportOrder } from "./exporter.ts";
 import { saveIn, type SavedScreen } from "./saving.ts";
 
-const root = mkdtempSync(join(tmpdir(), "dusk-design-export-"));
+const root = mkdtempSync(join(tmpdir(), "tako-design-export-"));
 const dir = join(root, "designs"), kept = filesFolder(dir, "pepper");
 const RED = [255, 0, 0], WHITE = [255, 255, 255];
 

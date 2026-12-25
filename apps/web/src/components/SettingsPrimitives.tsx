@@ -56,7 +56,7 @@ export function Switch({
       <span
         className={cn(
           "absolute left-[3px] top-[3px] h-[18px] w-[18px] rounded-full bg-white",
-          "[transition:translate_450ms_var(--dusk-ease-thumb),scale_160ms_var(--dusk-ease-out)] group-active/switch:scale-x-[1.11] group-active/switch:scale-y-[0.9] motion-reduce:transition-none motion-reduce:group-active/switch:scale-100",
+          "[transition:translate_450ms_var(--tako-ease-thumb),scale_160ms_var(--tako-ease-out)] group-active/switch:scale-x-[1.11] group-active/switch:scale-y-[0.9] motion-reduce:transition-none motion-reduce:group-active/switch:scale-100",
           "in-data-[settings-look=simple]:left-0.5 in-data-[settings-look=simple]:top-0.5 in-data-[settings-look=simple]:size-4 in-data-[settings-look=simple]:shadow-[0_1px_3px_0_rgb(28_28_28/0.12)]",
           checked ? "origin-right translate-x-[18px] in-data-[settings-look=simple]:translate-x-3" : "origin-left",
         )}
@@ -121,7 +121,7 @@ export function SettingsFold({ title, hint, open, onToggle, children }: { title:
           <span {...spot} data-row-title="" className="block text-ink">{title}</span>
           <span data-row-hint="" className="block text-ink-secondary">{hint}</span>
         </span>
-        <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--dusk-ease-out) group-aria-expanded:rotate-90 motion-reduce:transition-none rtl:-scale-x-100" />
+        <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--tako-ease-out) group-aria-expanded:rotate-90 motion-reduce:transition-none rtl:-scale-x-100" />
       </button>
       <div className="settings-fold" data-open={open ? "" : undefined} inert={!open}>
         <div id={id} className="flex flex-col gap-6 pt-1.5">{children}</div>

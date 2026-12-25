@@ -75,7 +75,7 @@ describe("Siri and Shortcuts runs", () => {
     const app = mount({});
     act(() => fire({ kind: "send", place: "env-cloud", botId: "nova", text: "Hi" }));
     expect(app.switchTo).toHaveBeenCalledWith("cloud");
-    expect(JSON.parse(sessionStorage.getItem("dusk.mobile.shortcut.held")!)).toEqual({ kind: "send", place: "env-cloud", botId: "nova", text: "Hi" });
+    expect(JSON.parse(sessionStorage.getItem("tako.mobile.shortcut.held")!)).toEqual({ kind: "send", place: "env-cloud", botId: "nova", text: "Hi" });
     expect(app.dispatch).not.toHaveBeenCalled();
   });
 });

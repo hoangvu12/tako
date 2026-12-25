@@ -7,7 +7,7 @@ import { readThreadEvents } from "./thread-events.ts";
 
 const dirs: string[] = [];
 function tmp() {
-  const d = mkdtempSync(join(tmpdir(), "dusk-thread-events-"));
+  const d = mkdtempSync(join(tmpdir(), "tako-thread-events-"));
   dirs.push(d);
   return d;
 }
@@ -140,7 +140,7 @@ describe("readThreadEvents", () => {
       threadId: "t1",
       type: "request.opened",
       requestType: "question",
-      tool: "dusk-ask",
+      tool: "tako-ask",
       summary: "Which framework?",
     };
     writeFileSync(

@@ -114,7 +114,7 @@ const spinning = () => document.querySelector(".animate-spin") !== null;
 
 beforeAll(() => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
-  vi.stubGlobal("duskDesktop", undefined);
+  vi.stubGlobal("takoDesktop", undefined);
 });
 afterEach(() => {
   root?.unmount();

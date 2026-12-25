@@ -1,6 +1,6 @@
 const RETRY_LOAD_MS = 2000;
 
-/** The background server could not come back by itself: one plain sentence, and one button restarts dusk bot. */
+/** The background server could not come back by itself: one plain sentence, and one button restarts Tako. */
 export function offerRestart({ dialog, app }) {
   return dialog.showMessageBox({
     title: "Tako", type: "error",

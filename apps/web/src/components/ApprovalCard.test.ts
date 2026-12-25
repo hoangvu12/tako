@@ -22,7 +22,7 @@ const createRoutineOperation = {
     name: "Backlog review",
     instructions: "review every item in the backlog.",
     schedule: { type: "daily" as const, time: "09:00", weekdays: [1, 2, 3, 4, 5] },
-    runOn: "maus" as const,
+    runOn: "here" as const,
     durationMinutes: 30,
   },
 };
@@ -460,7 +460,7 @@ describe("ApprovalCard tool-call kinds", () => {
       ["think", "Think"],
       ["other", "Take an action"],
       ["tool", "Use a tool"],
-      ["mcp__dusk__computer_batch", "computer batch"],
+      ["mcp__tako__computer_batch", "computer batch"],
     ];
     for (const [tool, phrase] of cases) {
       const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: kindMessage(tool) }));

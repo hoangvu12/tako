@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { launchVerificationServer, runControlDusk } from "./control-dusk.ts";
-import { ensureUiBrowser } from "./testing/control-dusk-ui.ts";
+import { launchVerificationServer, runControlTako } from "./control-tako.ts";
+import { ensureUiBrowser } from "./testing/control-tako-ui.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 import { startFakeOAuth } from "../apps/server/testing/fake-oauth-server.ts";
 import { startFakeHttpMcp } from "../apps/server/testing/fake-http-mcp-server.ts";
@@ -24,7 +24,7 @@ try {
   oauth = await startFakeOAuth({ beforeToken: () => tokenPending });
   mcp = await startFakeHttpMcp({ acceptBearer: oauth.isValid, wwwAuthenticate: oauth.challenge });
   const api = fixtureApi(fixture.info.url);
-  await runControlDusk(["doctor", "--url", fixture.info.url]);
+  await runControlTako(["doctor", "--url", fixture.info.url]);
   await api("POST", "/api/mcp/servers", { name: "documents", url: mcp.url });
   await api("POST", "/api/mcp/servers/documents/test");
   const pairing = await api("POST", "/api/auth/pairing", { scopes: ["admin", "client"] });
@@ -75,7 +75,7 @@ try {
   await command("wait", "--fn", "[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Sign in')");
   // Simulate a blocked popup; the explicit reopen and paste UI must still work.
   await evaluate("window.open = () => null");
-  const evidence = resolve(process.env.DUSK_UI_EVIDENCE_DIR ?? ".dusk-scratch/mcp-oauth-evidence");
+  const evidence = resolve(process.env.TAKO_UI_EVIDENCE_DIR ?? ".tako-scratch/mcp-oauth-evidence");
   mkdirSync(evidence, { recursive: true });
   await command("screenshot", join(evidence, "before.png"), "--full");
   await clickButton("Sign in");

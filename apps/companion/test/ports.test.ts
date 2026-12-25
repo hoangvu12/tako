@@ -6,7 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENTRY = join(HERE, "..", "src", "index.ts");
 
-/** Never reaches `listen`. HOME/USERPROFILE and DUSK_COMPANION_DIR must travel:
+/** Never reaches `listen`. HOME/USERPROFILE and TAKO_COMPANION_DIR must travel:
  * DeviceRegistry reads its file at module scope, before the port check, and
  * would otherwise read the developer's real paired fleet. */
 const start = (env: Record<string, string>): Promise<{ code: number | null; err: string }> =>
@@ -17,7 +17,7 @@ const start = (env: Record<string, string>): Promise<{ code: number | null; err:
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
         ...(process.env.USERPROFILE ? { USERPROFILE: process.env.USERPROFILE } : {}),
-        ...(process.env.DUSK_COMPANION_DIR ? { DUSK_COMPANION_DIR: process.env.DUSK_COMPANION_DIR } : {}),
+        ...(process.env.TAKO_COMPANION_DIR ? { TAKO_COMPANION_DIR: process.env.TAKO_COMPANION_DIR } : {}),
         ...env,
       },
       stdio: ["ignore", "ignore", "pipe"],
@@ -30,14 +30,14 @@ const start = (env: Record<string, string>): Promise<{ code: number | null; err:
 
 describe("port conflicts with the harness", () => {
   it("refuses the harness's own port, and says so", async () => {
-    const { code, err } = await start({ DUSK_PORT: "9100", DUSK_COMPANION_PORT: "9100" });
+    const { code, err } = await start({ TAKO_PORT: "9100", TAKO_COMPANION_PORT: "9100" });
     expect(code).toBe(1);
-    expect(err).toContain("DUSK_COMPANION_PORT");
+    expect(err).toContain("TAKO_COMPANION_PORT");
     expect(err).toContain("the harness itself");
   }, 20_000);
 
   it("refuses the webhook receiver's port, and names it", async () => {
-    const { code, err } = await start({ DUSK_PORT: "9100", DUSK_COMPANION_PORT: "9101" });
+    const { code, err } = await start({ TAKO_PORT: "9100", TAKO_COMPANION_PORT: "9101" });
     expect(code).toBe(1);
     expect(err).toContain("9101");
     expect(err).toContain("webhook receiver");
@@ -45,33 +45,33 @@ describe("port conflicts with the harness", () => {
 
   it("refuses it for the control port too", async () => {
     const { code, err } = await start({
-      DUSK_PORT: "9100",
-      DUSK_COMPANION_PORT: "9200",
-      DUSK_CONTROL_PORT: "9101",
+      TAKO_PORT: "9100",
+      TAKO_COMPANION_PORT: "9200",
+      TAKO_CONTROL_PORT: "9101",
     });
     expect(code).toBe(1);
-    expect(err).toContain("DUSK_CONTROL_PORT");
+    expect(err).toContain("TAKO_CONTROL_PORT");
     expect(err).toContain("webhook receiver");
   }, 20_000);
 
   it("refuses to put the device port and the control port on one socket", async () => {
     const { code, err } = await start({
-      DUSK_PORT: "9100",
-      DUSK_COMPANION_PORT: "9300",
-      DUSK_CONTROL_PORT: "9300",
+      TAKO_PORT: "9100",
+      TAKO_COMPANION_PORT: "9300",
+      TAKO_CONTROL_PORT: "9300",
     });
     expect(code).toBe(1);
-    expect(err).toContain("DUSK_COMPANION_PORT");
-    expect(err).toContain("DUSK_CONTROL_PORT");
+    expect(err).toContain("TAKO_COMPANION_PORT");
+    expect(err).toContain("TAKO_CONTROL_PORT");
     expect(err).toContain("9300");
     expect(err).not.toContain("already in use");
   }, 20_000);
 
-  it("follows DUSK_WEBHOOK_PORT rather than assuming the port above", async () => {
+  it("follows TAKO_WEBHOOK_PORT rather than assuming the port above", async () => {
     const { code, err } = await start({
-      DUSK_PORT: "9100",
-      DUSK_WEBHOOK_PORT: "9500",
-      DUSK_COMPANION_PORT: "9500",
+      TAKO_PORT: "9100",
+      TAKO_WEBHOOK_PORT: "9500",
+      TAKO_COMPANION_PORT: "9500",
     });
     expect(code).toBe(1);
     expect(err).toContain("webhook receiver");
@@ -79,13 +79,13 @@ describe("port conflicts with the harness", () => {
     // The companion port is checked before the control port, so an error
     // naming the control port proves the vacated 9101 got through.
     const moved = await start({
-      DUSK_PORT: "9100",
-      DUSK_WEBHOOK_PORT: "9500",
-      DUSK_COMPANION_PORT: "9101",
-      DUSK_CONTROL_PORT: "9500",
+      TAKO_PORT: "9100",
+      TAKO_WEBHOOK_PORT: "9500",
+      TAKO_COMPANION_PORT: "9101",
+      TAKO_CONTROL_PORT: "9500",
     });
     expect(moved.code).toBe(1);
-    expect(moved.err).toContain("DUSK_CONTROL_PORT");
-    expect(moved.err).not.toContain("DUSK_COMPANION_PORT");
+    expect(moved.err).toContain("TAKO_CONTROL_PORT");
+    expect(moved.err).not.toContain("TAKO_COMPANION_PORT");
   }, 40_000);
 });

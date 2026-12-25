@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
@@ -62,12 +62,12 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
       if (["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"].includes(key.toUpperCase()) && value) env[key.toUpperCase()] = value;
     }
     Object.assign(env, {
-      HOME: dataDir, USERPROFILE: dataDir, DUSK_DATA_DIR: dataDir,
+      HOME: dataDir, USERPROFILE: dataDir, TAKO_DATA_DIR: dataDir,
       APPDATA: join(dataDir, "AppData", "Roaming"), LOCALAPPDATA: join(dataDir, "AppData", "Local"),
       XDG_CONFIG_HOME: join(dataDir, ".config"), XDG_CACHE_HOME: join(dataDir, ".cache"),
       XDG_DATA_HOME: join(dataDir, ".local", "share"), HERMES_HOME: join(dataDir, ".hermes"),
       TEMP: join(dataDir, "tmp"), TMP: join(dataDir, "tmp"), TMPDIR: join(dataDir, "tmp"),
-      DUSK_PORT: new URL(url).port, DUSK_WEBHOOK_PORT: String(Number(new URL(url).port) + 1), PATH: dirname(process.execPath), DUSK_TEST_SEALED_PATH: "1",
+      TAKO_PORT: new URL(url).port, TAKO_WEBHOOK_PORT: String(Number(new URL(url).port) + 1), PATH: dirname(process.execPath), TAKO_TEST_SEALED_PATH: "1",
     });
     const log = openSync(logPath, "a", 0o600);
     restarted = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
@@ -120,7 +120,7 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     // thread would be steered in. Let the turn finish and have a second task
     // hold the bot's one slot: the attachment then waits in the durable queue.
     writeFileSync(join(dataDir, `${bot.threadId}.gate`), "finish the first task");
-    expect(await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--url", url])).toMatchObject({ status: "settled" });
+    expect(await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--url", url])).toMatchObject({ status: "settled" });
     const holder = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Hold the slot" }, 201)).task;
     // the main chat is never at capacity, so the holder is starred as main for the first one to wait
     await api("PATCH", `/api/bots/${bot.id}`, { mainThreadChoice: holder.threadId });
@@ -185,7 +185,7 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     expect((await messages(stoppedTask.threadId)).some((message) => message.queueId === stoppedReceipt.queueId && message.kind === "activity")).toBe(false);
     expect(prompts(stoppedTask.threadId)).toHaveLength(1);
     await expect.poll(async () => (await messages(bot.threadId)).filter((message) => message.sendId === body.sendId).length, { timeout: 15_000 }).toBe(1);
-    const settled = await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--url", url]);
+    const settled = await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--url", url]);
     expect(settled).toMatchObject({ status: "settled" });
     expect((await api("POST", `/api/bots/${bot.id}/messages`, body, 202)).message).toMatchObject({
       sendId: body.sendId, queueId: queued.queueId, replyToId, text, sender: PAIRED,

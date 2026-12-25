@@ -34,7 +34,7 @@ export function BatteryCard({ version }: { version: number }) {
   const withRoutines = (row: BatteryRow) => [row, ...routinesOf(row.id)];
   const shown = useKeptOrder(all ? bots : bots.slice(0, SHOWN), (bot) => bot.id);
   const asking = isAsking(report);
-  const { shows, places } = useHeldList("dusk-usage-rows", {
+  const { shows, places } = useHeldList("tako-usage-rows", {
     known: report !== null, asking, rows: bots.slice(0, SHOWN).flatMap(withRoutines).length, fixedRows: report ? devicesInSplit(report.devices, report) : 0,
   });
   const amount = (row: Pick<BatteryRow, "usd" | "tokens">) => (report?.basis === "usd" ? formatCost(row.usd) : formatTokens(row.tokens));

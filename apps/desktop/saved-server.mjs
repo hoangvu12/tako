@@ -7,7 +7,7 @@ const LOOK_AGAIN_MS = 1_000;
 
 export async function serverAnswers(origin, fetchImpl, timeoutMs = SERVER_LOOK_MS) {
   try {
-    const response = await fetchImpl(`${origin}/.well-known/duskbot/environment`, {
+    const response = await fetchImpl(`${origin}/.well-known/tako/environment`, {
       cache: "no-store", redirect: "manual", credentials: "omit", signal: AbortSignal.timeout(timeoutMs), headers: { accept: "application/json" },
     });
     await response.body?.cancel?.().catch(() => {});

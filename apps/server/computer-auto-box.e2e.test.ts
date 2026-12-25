@@ -23,7 +23,7 @@ let fake: Awaited<ReturnType<typeof startFakeE2b>>;
 let server: RestartableServer;
 let directory: string;
 let sshLog: string;
-const ENV_KEYS = ["DUSK_E2B_API_URL", "DUSK_VERIFY_HOME_OUTSIDE"] as const;
+const ENV_KEYS = ["TAKO_E2B_API_URL", "TAKO_VERIFY_HOME_OUTSIDE"] as const;
 const envBefore = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 
 async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
@@ -40,10 +40,10 @@ const container = (botId: string) => readdirSync(box.records).filter((file) => f
   .map((file) => JSON.parse(readFileSync(join(box.records, file), "utf8")) as { Name: string; State: { Running: boolean } })
   .find((row) => row.Name === `/${vpsContainerName(botId)}`) ?? null;
 const sshCalls = () => readFileSync(sshLog, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { args: string[]; block: string[] });
-const desktopCallsTo = (hostName: string, since: number) => sshCalls().slice(since).filter((call) => call.block.includes(`HostName ${hostName}`) && call.args.at(-2)?.startsWith("dusk-auto-"));
+const desktopCallsTo = (hostName: string, since: number) => sshCalls().slice(since).filter((call) => call.block.includes(`HostName ${hostName}`) && call.args.at(-2)?.startsWith("tako-auto-"));
 const boxIsDown = (hostName: string, down: boolean) => down ? writeFileSync(join(directory, `down-${hostName}`), "") : rmSync(join(directory, `down-${hostName}`), { force: true });
 const sandboxesOf = (botId: string) => [...fake.sandboxes.values()]
-  .filter((sandbox) => (sandbox.create.metadata as Record<string, string>).duskBot === createHash("sha256").update(botId).digest("hex").slice(0, 16));
+  .filter((sandbox) => (sandbox.create.metadata as Record<string, string>).takoBot === createHash("sha256").update(botId).digest("hex").slice(0, 16));
 const notes = async (threadId: string) => (await api<{ messages: Array<{ kind?: string; tool?: { name: string } }> }>(`/api/threads/${threadId}/messages`)).body.messages
   .filter((line) => line.kind === "activity").map((line) => line.tool?.name);
 
@@ -67,7 +67,7 @@ describe.skipIf(process.platform === "win32")("Auto uses the owner's SSH box fir
   beforeAll(async () => {
     box = await createTeamVpsFixture({ missingInitially: true });
     fake = await startFakeE2b({ apiKey: E2B_KEY });
-    directory = mkdtempSync(join(tmpdir(), "dusk-auto-box-"));
+    directory = mkdtempSync(join(tmpdir(), "tako-auto-box-"));
     const here = join(directory, "bin");
     mkdirSync(here);
     sshLog = join(directory, "ssh.jsonl");
@@ -89,10 +89,10 @@ describe.skipIf(process.platform === "win32")("Auto uses the owner's SSH box fir
   const env = { ...process.env, PATH: ${JSON.stringify(box.localVm.binDir)} + ':' + process.env.PATH };
   process.exit(spawnSync('/bin/sh', ['-c', args.at(-1)], { stdio: 'inherit', env }).status ?? 1);
   `, { mode: 0o700 });
-    Object.assign(process.env, { DUSK_E2B_API_URL: fake.endpoints.apiUrl, DUSK_VERIFY_HOME_OUTSIDE: "1" });
+    Object.assign(process.env, { TAKO_E2B_API_URL: fake.endpoints.apiUrl, TAKO_VERIFY_HOME_OUTSIDE: "1" });
     server = await launchRestartableServer({ pathFirst: here });
-    expect((await api<{ computer: WireComputer }>("/api/computers", { method: "POST", body: { name: "Studio box", address: `dusk@${STUDIO}`, secret: BOX_KEY } })).status).toBe(201);
-    expect((await api<{ computer: WireComputer }>("/api/computers", { method: "POST", body: { name: "Attic box", address: `dusk@${ATTIC}`, secret: BOX_KEY } })).status).toBe(201);
+    expect((await api<{ computer: WireComputer }>("/api/computers", { method: "POST", body: { name: "Studio box", address: `tako@${STUDIO}`, secret: BOX_KEY } })).status).toBe(201);
+    expect((await api<{ computer: WireComputer }>("/api/computers", { method: "POST", body: { name: "Attic box", address: `tako@${ATTIC}`, secret: BOX_KEY } })).status).toBe(201);
     expect((await api<{ computer: WireComputer }>("/api/computers", { method: "POST", body: { kind: "e2b", name: "E2B", address: "", secret: E2B_KEY } })).status).toBe(201);
   }, 120_000);
 

@@ -9,7 +9,7 @@ description is in [self-hosting](../self-hosting.md#loopback-trust-owner-or-serv
 
 - **Loopback trust.** At start-up the server logs `local requests: owner
   trust (…)` or `local requests: service trust (…)`. A self-hosted server defaults to `owner`.
-  `DUSK_LOOPBACK_TRUST=owner|service` overrides (anything else means
+  `TAKO_LOOPBACK_TRUST=owner|service` overrides (anything else means
   `service`); the desktop app always keeps `owner` behind its per-launch
   capability. Under `service` a session-less loopback request may use only
   `SERVICE_ALLOW` (`apps/server/request-auth.ts`): health, who-am-I, edition,
@@ -35,7 +35,7 @@ description is in [self-hosting](../self-hosting.md#loopback-trust-owner-or-serv
   records `actor` (session id and device label).
 - **Decision log retention.** Rows go to `<data>/decisions/YYYY-MM.ndjson`. A
   month file is deleted once all of it is older than the window (180 days by
-  default; `decisions.retentionDays` or `DUSK_DECISION_RETENTION_DAYS`). An
+  default; `decisions.retentionDays` or `TAKO_DECISION_RETENTION_DAYS`). An
   older server's `decisions.ndjson` and `.1` are still read and age out by
   their last write. `GET /api/decisions?limit=` is unchanged.
 
@@ -53,12 +53,12 @@ pnpm exec vp test run apps/server/request-auth.test.ts apps/server/decision-log.
   `service`, the desktop capability overriding `service`, the serving CLI's
   secret opening the pairing route and nothing else, and the start-up choice.
 - `apps/server/card-answerers.e2e.test.ts` boots a server with the fake ACP
-  engine asking permission every turn: under `DUSK_LOOPBACK_TRUST=service` a
+  engine asking permission every turn: under `TAKO_LOOPBACK_TRUST=service` a
   session-less caller cannot approve (or use the bot-scoped route or
   always-allow) but can decline. Each answer's decision row and card name who
   answered.
 - `apps/server/cli-service-trust.e2e.test.ts` runs the real `tako serve`
-  with `DUSK_LOOPBACK_TRUST=service`: it prints a pairing code and keeps
+  with `TAKO_LOOPBACK_TRUST=service`: it prints a pairing code and keeps
   running, the pairing route refuses every other local caller, and later
   `pair` and `sessions` commands exit with the explanation.
 

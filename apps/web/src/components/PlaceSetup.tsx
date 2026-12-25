@@ -72,16 +72,16 @@ export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: bo
     setBusy(true);
     setError(null);
     try {
-      if (await window.duskDesktop?.workspaces?.add?.("link", made.link) !== false) onClose();
+      if (await window.takoDesktop?.workspaces?.add?.("link", made.link) !== false) onClose();
     } catch (cause) {
       setError({ field: null, text: message(cause) });
     } finally {
       setBusy(false);
     }
   };
-  if (!window.duskDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn(inline ? "m-0 px-3.5 max-sm:px-4" : BODY, "text-[13px] leading-[18px] text-ink-secondary")}>{t("placeSetup.own.desktopOnly")}</p>;
+  if (!window.takoDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn(inline ? "m-0 px-3.5 max-sm:px-4" : BODY, "text-[13px] leading-[18px] text-ink-secondary")}>{t("placeSetup.own.desktopOnly")}</p>;
   const steps = [
-    { text: t("placeSetup.own.install"), line: serverInstallCommand(window.duskDesktop.app?.version ?? "") },
+    { text: t("placeSetup.own.install"), line: serverInstallCommand(window.takoDesktop.app?.version ?? "") },
     { text: t("placeSetup.own.serve"), line: "tako service install --tailscale" },
     { text: t("placeSetup.own.pair"), line: "tako pair --label desktop" },
   ];

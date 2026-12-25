@@ -6,8 +6,8 @@ logins or API keys, except the one sign-in file named below.
 ## Native local browser without a VPS
 
 ```sh
-DUSK_VERIFY_BROWSER_BINARY=/absolute/path/to/agent-browser \
-DUSK_VERIFY_BROWSER_CHROME=/absolute/path/to/chrome-headless-shell \
+TAKO_VERIFY_BROWSER_BINARY=/absolute/path/to/agent-browser \
+TAKO_VERIFY_BROWSER_CHROME=/absolute/path/to/chrome-headless-shell \
 pnpm exec vp test run scripts/testing/local-browser.e2e.test.ts
 ```
 
@@ -32,9 +32,9 @@ does not import personal chats, provider settings, skills or browser profiles.
 Never point its requests at the user's running app.
 
 ```sh
-DUSK_VERIFY_CODEX_CLI=/absolute/path/to/codex \
-DUSK_VERIFY_CODEX_AUTH=/absolute/path/to/auth.json \
-DUSK_VERIFY_CODEX_MODEL=your-supported-model \
+TAKO_VERIFY_CODEX_CLI=/absolute/path/to/codex \
+TAKO_VERIFY_CODEX_AUTH=/absolute/path/to/auth.json \
+TAKO_VERIFY_CODEX_MODEL=your-supported-model \
 node --experimental-strip-types scripts/verify-codex-surface-live.ts
 ```
 

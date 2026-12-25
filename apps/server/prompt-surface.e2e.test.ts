@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 const SNAPSHOT = join(import.meta.dirname, "prompt-surface", "personal-chat.txt");
 const BUDGET_CHARS = 28_000;
@@ -21,13 +21,13 @@ function normalise(system: string, dataDir: string, scratch: string): string {
 }
 
 async function renderPrompt(): Promise<string> {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-prompt-surface-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-prompt-surface-"));
   const fixture = await launchVerificationServer({ ...process.env, TZ: "Asia/Kolkata" }, undefined, undefined, undefined, { scripted: true });
   const planPath = join(fixture.info.dataDir, "room-plan.json");
   const evidence = () => existsSync(`${planPath}.evidence.jsonl`)
     ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
     : [];
-  const cli = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   try {
     const { bot } = await cli("new-bot", "--name", "Sage");
     writeFileSync(planPath, JSON.stringify({ [bot.id]: { steps: [], reply: "Sure." } }));

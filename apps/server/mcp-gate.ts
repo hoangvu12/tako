@@ -24,11 +24,11 @@ function gateEnvironment(): NodeJS.ProcessEnv {
   if (process.argv.length === 2) return process.env;
   try {
     const key = process.argv[3];
-    if (process.argv.length !== 4 || process.argv[2] !== "--config-env" || !key || !/^DUSK_GATE_CONFIG_[a-f0-9]{64}$/.test(key)) throw new Error();
+    if (process.argv.length !== 4 || process.argv[2] !== "--config-env" || !key || !/^TAKO_GATE_CONFIG_[a-f0-9]{64}$/.test(key)) throw new Error();
     const value = JSON.parse(process.env[key] ?? "");
     if (!value || typeof value !== "object" || Array.isArray(value)
-      || !["DUSK_GATE_NAME", "DUSK_GATE_UPSTREAM"].every(name => typeof value[name] === "string")
-      || (typeof value.DUSK_GATE_TOOL_SCOPE !== "string" && typeof value[GATE_APPS_ENV] !== "string")
+      || !["TAKO_GATE_NAME", "TAKO_GATE_UPSTREAM"].every(name => typeof value[name] === "string")
+      || (typeof value.TAKO_GATE_TOOL_SCOPE !== "string" && typeof value[GATE_APPS_ENV] !== "string")
       || !Object.entries(value).every(([name, setting]) => GATE_ENV_KEYS.includes(name) && typeof setting === "string")) throw new Error();
     return value;
   } catch {
@@ -36,13 +36,13 @@ function gateEnvironment(): NodeJS.ProcessEnv {
   }
 }
 /** The gate's own settings never reach the upstream server's environment. */
-const GATE_ENV_KEYS = ["DUSK_GATE_NAME", "DUSK_GATE_OUTPUT_DIR", "DUSK_GATE_BUDGET", "DUSK_GATE_UPSTREAM", "DUSK_GATE_TOOL_SCOPE", "DUSK_GATE_DIRECTORY", GATE_APPS_ENV];
+const GATE_ENV_KEYS = ["TAKO_GATE_NAME", "TAKO_GATE_OUTPUT_DIR", "TAKO_GATE_BUDGET", "TAKO_GATE_UPSTREAM", "TAKO_GATE_TOOL_SCOPE", "TAKO_GATE_DIRECTORY", GATE_APPS_ENV];
 const gateEnv = gateEnvironment();
-const NAME = gateEnv.DUSK_GATE_NAME || "mcp";
-const OUTPUT_DIR = gateEnv.DUSK_GATE_OUTPUT_DIR || "";
-const rawBudget = Number(gateEnv.DUSK_GATE_BUDGET);
+const NAME = gateEnv.TAKO_GATE_NAME || "mcp";
+const OUTPUT_DIR = gateEnv.TAKO_GATE_OUTPUT_DIR || "";
+const rawBudget = Number(gateEnv.TAKO_GATE_BUDGET);
 const BUDGET = Number.isFinite(rawBudget) && rawBudget >= 0 ? rawBudget : SPILL_BYTES;
-const DIRECTORY = gateEnv.DUSK_GATE_DIRECTORY === "1";
+const DIRECTORY = gateEnv.TAKO_GATE_DIRECTORY === "1";
 const SCHEMA_PROFILE = toolSchemaProfileFromEnv(process.env);
 const TOOL_LIMIT = toolLimitFromEnv(process.env);
 
@@ -52,7 +52,7 @@ function fail(message: string): never {
 }
 
 function toolScope(): ToolScope | undefined {
-  const raw = gateEnv.DUSK_GATE_TOOL_SCOPE;
+  const raw = gateEnv.TAKO_GATE_TOOL_SCOPE;
   if (raw === undefined) return;
   let value: unknown;
   try { value = JSON.parse(raw); } catch { fail("invalid tool selection JSON"); }
@@ -84,13 +84,13 @@ interface Upstream {
 function upstreamSpec(): Upstream {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(gateEnv.DUSK_GATE_UPSTREAM ?? "");
+    parsed = JSON.parse(gateEnv.TAKO_GATE_UPSTREAM ?? "");
   } catch {
-    fail("DUSK_GATE_UPSTREAM is not valid JSON");
+    fail("TAKO_GATE_UPSTREAM is not valid JSON");
   }
   const spec = parsed as Upstream | null;
   if (!spec || typeof spec !== "object" || typeof spec.command !== "string" || !spec.command) {
-    fail("DUSK_GATE_UPSTREAM needs a command");
+    fail("TAKO_GATE_UPSTREAM needs a command");
   }
   return spec;
 }
@@ -129,14 +129,14 @@ const observer = (() => {
 const appOnly = new Set<string>();
 const spec = upstreamSpec();
 
-// Security: the engine hands every MCP child its own DUSK_* names, a per-turn bearer among them; the upstream gets none
+// Security: the engine hands every MCP child its own TAKO_* names, a per-turn bearer among them; the upstream gets none
 // of them, only the server's own record (spec.env).
 const childEnv: NodeJS.ProcessEnv = {};
 for (const [key, value] of Object.entries(process.env)) {
-  if (value !== undefined && !key.startsWith("DUSK_")) childEnv[key] = value;
+  if (value !== undefined && !key.startsWith("TAKO_")) childEnv[key] = value;
 }
 Object.assign(childEnv, spec.env);
-for (const key of Object.keys(childEnv)) if (key.startsWith("DUSK_GATE_")) delete childEnv[key];
+for (const key of Object.keys(childEnv)) if (key.startsWith("TAKO_GATE_")) delete childEnv[key];
 
 // CreateProcess cannot exec an npm .cmd shim or a node-shebang script, and a shell would re-interpret JSON argv.
 const resolved = resolveCliSpawn(spec.command, spec.args ?? []);
@@ -213,7 +213,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (message?.method === "tools/call" && typeof params?.name === "string") {
     const target = callTarget(params.name, params.arguments);
     if (target !== undefined && appOnly.has(target)) return rejectRequest(message.id, -32602, APP_ONLY_REFUSAL);
-    // dusk bot's own agents tools write into its own chats; every other server's send reaches someone outside.
+    // Tako's own agents tools write into its own chats; every other server's send reaches someone outside.
     if (NAME !== "agents" && target !== undefined && isOutboundTool(target) && sendsErrorDump([{ arguments: params.arguments }])) {
       return rejectRequest(message.id, -32602, ERROR_DUMP_REFUSAL);
     }

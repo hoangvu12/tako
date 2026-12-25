@@ -116,7 +116,7 @@ export default defineConfig({
   },
   // per checkout: a worktree links the same node_modules, and a second dev server rewriting node_modules/.vite under a
   // running one makes that window's later imports (the screen viewer) fail until it restarts
-  cacheDir: fileURLToPath(new URL("../../.dusk-scratch/vite", import.meta.url)),
+  cacheDir: fileURLToPath(new URL("../../.tako-scratch/vite", import.meta.url)),
   // the screen viewer's dependency is bundled at start: found later, Vite re-bundles and fails the import in flight
   optimizeDeps: { include: ["@novnc/novnc"] },
   resolve: {
@@ -128,10 +128,10 @@ export default defineConfig({
     // IPv4 explicitly — a bare ::1 bind makes localhost a coin-flip for
     // clients that resolve IPv4 first
     host: "127.0.0.1",
-    port: Number(process.env.DUSK_UI_PORT) || 5199,
+    port: Number(process.env.TAKO_UI_PORT) || 5199,
     // the desktop window also runs this dev UI on a server's origin (apps/desktop/local-ui.mjs), so the client is told
     // where hot reload lives instead of reaching for the page's host
-    hmr: { protocol: "ws", host: "127.0.0.1", clientPort: Number(process.env.DUSK_UI_PORT) || 5199 },
+    hmr: { protocol: "ws", host: "127.0.0.1", clientPort: Number(process.env.TAKO_UI_PORT) || 5199 },
     warmup: {
       clientFiles: [
         "./src/main.tsx",
@@ -155,9 +155,9 @@ export default defineConfig({
     // the harness server owns every provider process; the app only ever
     // talks to /api — clients hold no transports
     proxy: {
-      "/api": devApiProxy(process.env.DUSK_PORT || 8799),
-      "/.well-known/duskbot/environment": {
-        target: `http://127.0.0.1:${process.env.DUSK_PORT || 8799}`,
+      "/api": devApiProxy(process.env.TAKO_PORT || 8799),
+      "/.well-known/tako/environment": {
+        target: `http://127.0.0.1:${process.env.TAKO_PORT || 8799}`,
       },
     },
   },

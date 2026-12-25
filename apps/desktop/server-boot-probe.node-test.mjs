@@ -10,7 +10,7 @@ import {
   pollServerIdentity,
 } from "./server-boot-probe.mjs";
 
-const OUR_BODY = () => ({ app: "duskbot", pid: 4242, static: true });
+const OUR_BODY = () => ({ app: "tako", pid: 4242, static: true });
 
 function okFetch({ body = OUR_BODY(), status = 200 } = {}) {
   return async () => ({
@@ -89,7 +89,7 @@ test("an identity mismatch (same payload shape, wrong pid) stays foreign", async
     port: 8799,
     pid: () => 4242,
     bootTimeoutMs: 5_000,
-    fetchImpl: okFetch({ body: { app: "duskbot", pid: 999, static: true } }),
+    fetchImpl: okFetch({ body: { app: "tako", pid: 999, static: true } }),
   });
   assert.equal(outcome.outcome, "foreign-owner");
 });
@@ -147,7 +147,7 @@ test("regression: a pid read before the spawn event must not doom our own child"
   const fetchImpl = async () => {
     calls += 1;
     if (calls === 1) throw new Error("ECONNREFUSED");
-    return { ok: true, status: 200, json: async () => ({ app: "duskbot", pid: 4242, static: true }) };
+    return { ok: true, status: 200, json: async () => ({ app: "tako", pid: 4242, static: true }) };
   };
   const outcome = await pollServerIdentity({
     port: 8799,
@@ -290,7 +290,7 @@ test("the listening line cuts a slow poll short: the next probe runs right after
   const sleep = async (ms) => {
     const before = clock.t;
     await clock.sleep(ms);
-    if (before < heardAt && clock.t >= heardAt) listening.hear("duskbot server on http://127.0.0.1:8799\n");
+    if (before < heardAt && clock.t >= heardAt) listening.hear("tako server on http://127.0.0.1:8799\n");
   };
   const outcome = await pollServerIdentity({
     port: 8799, pid: () => 4242, bootTimeoutMs: 60_000, now: clock.now, sleep,
@@ -302,7 +302,7 @@ test("the listening line cuts a slow poll short: the next probe runs right after
 
 test("the listening line is heard when stdout splits it across chunks", () => {
   const listening = listeningSignal();
-  listening.hear("boot… duskbot ser");
+  listening.hear("boot… tako ser");
   assert.equal(listening.heard(), false);
   listening.hear("ver on http://127.0.0.1:8799\n");
   assert.equal(listening.heard(), true);

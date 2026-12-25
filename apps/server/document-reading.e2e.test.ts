@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { agentsEnv, connectMcp } from "./testing/mounted-mcp.ts";
 import { pdfFixture } from "./testing/pdf-fixture.ts";
 
@@ -48,7 +48,7 @@ it("a bot with no key anywhere reads a PDF of its own conversation with read_fil
       await connection.close();
     }
     await api("POST", `/api/bots/${bot.id}/interrupt`, {});
-    expect((await api("POST", "/api/internal/document-text", { path: file }, agentsEnv(mount).DUSK_COMMS_TOKEN)).status).toBe(401);
+    expect((await api("POST", "/api/internal/document-text", { path: file }, agentsEnv(mount).TAKO_COMMS_TOKEN)).status).toBe(401);
   } finally {
     await fixture.close();
   }

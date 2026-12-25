@@ -108,7 +108,7 @@ struct OpenBotIntent: AppIntent {
 }
 
 /// Apple requires the app's name in every phrase.
-struct DuskAppShortcuts: AppShortcutsProvider {
+struct TakoAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: SendMessageIntent(), phrases: [
             "Send a message to \(\.$bot) in \(.applicationName)",

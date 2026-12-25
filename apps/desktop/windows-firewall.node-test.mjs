@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { blockingRules, createWindowsFirewall, elevatedFixCommand, firewallReportScript } from "./windows-firewall.mjs";
 
-const EXE = "C:\\Users\\person\\AppData\\Local\\Programs\\duskbot\\dusk bot.exe";
+const EXE = "C:\\Users\\person\\AppData\\Local\\Programs\\tako\\Tako.exe";
 const ENV = { SystemRoot: "C:\\Windows" };
 const POWERSHELL = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
 const report = (name) => readFileSync(new URL(`./fixtures/windows-firewall/${name}.json`, import.meta.url), "utf8");
@@ -26,8 +26,8 @@ test("finds nothing once the rules allow, or when no Block rule covers the profi
 });
 
 test("reads only this app's own rules and the Tailscale adapter's profile", () => {
-  const script = firewallReportScript("C:\\Apps\\o'dusk\\dusk bot.exe");
-  assert.match(script, /Where-Object \{ \$_\.Program -eq 'C:\\Apps\\o''dusk\\dusk bot\.exe' \} \| Get-NetFirewallRule/);
+  const script = firewallReportScript("C:\\Apps\\o'tako\\Tako.exe");
+  assert.match(script, /Where-Object \{ \$_\.Program -eq 'C:\\Apps\\o''tako\\Tako\.exe' \} \| Get-NetFirewallRule/);
   assert.match(script, /Get-NetConnectionProfile \| Where-Object \{ \$_\.InterfaceAlias -match 'Tailscale' \}/);
   assert.doesNotMatch(script, /Set-NetFirewallRule/);
 });

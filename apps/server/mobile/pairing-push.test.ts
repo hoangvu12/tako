@@ -20,7 +20,7 @@ const readBody = async (req: IncomingMessage) => (req as IncomingMessage & { bod
 
 let dir: string, sessions: SessionRegistry, sent: Array<{ target: PushTarget; message: PushMessage }>, outcome: PushOutcome, descriptors: Record<string, unknown>;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "dusk-mobile-push-"));
+  dir = mkdtempSync(join(tmpdir(), "tako-mobile-push-"));
   sessions = new SessionRegistry({ file: join(dir, "sessions.json") });
   sent = [];
   outcome = "sent";
@@ -35,7 +35,7 @@ function link(extra: Partial<Parameters<typeof createMobileLink>[0]> = {}) {
     publicOrigin: () => null,
     fetch: (async (url: string) => {
       const origin = new URL(url).origin;
-      if (url.endsWith("/.well-known/duskbot/environment") && origin in descriptors) return Response.json(descriptors[origin]);
+      if (url.endsWith("/.well-known/tako/environment") && origin in descriptors) return Response.json(descriptors[origin]);
       throw new Error(`offline: ${url}`);
     }) as typeof fetch,
     push: {
@@ -65,17 +65,17 @@ function signedIn(fields: Partial<SessionRecord> = {}, via: "bearer" | "cookie" 
 
 describe("pairing at an address the server does not know itself", () => {
   it("puts a --public-url origin in the code once it answers as this workspace", async () => {
-    descriptors["https://dusk.example"] = { environmentId: "env-1" };
-    const answer = await call(link(), owner, "POST", "/api/mobile/pairing", { label: "iPhone", origin: "https://dusk.example/" });
+    descriptors["https://tako.example"] = { environmentId: "env-1" };
+    const answer = await call(link(), owner, "POST", "/api/mobile/pairing", { label: "iPhone", origin: "https://tako.example/" });
     expect(answer.status).toBe(200);
-    expect((answer.body as MobilePairingResponse).payload.via).toEqual([{ kind: "https", url: "https://dusk.example" }]);
+    expect((answer.body as MobilePairingResponse).payload.via).toEqual([{ kind: "https", url: "https://tako.example" }]);
   });
 
   it.each([
     ["another workspace", "https://other.example", { environmentId: "env-2" }],
     ["nothing answering", "https://down.example", undefined],
-    ["plain http", "http://dusk.example", { environmentId: "env-1" }],
-    ["a path", "https://dusk.example/bots", { environmentId: "env-1" }],
+    ["plain http", "http://tako.example", { environmentId: "env-1" }],
+    ["a path", "https://tako.example/bots", { environmentId: "env-1" }],
   ])("refuses an origin that is %s, so no grant goes there", async (_, origin, descriptor) => {
     if (descriptor) descriptors[new URL(origin).origin] = descriptor;
     const answer = await call(link(), owner, "POST", "/api/mobile/pairing", { origin });

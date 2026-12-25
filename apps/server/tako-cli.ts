@@ -11,8 +11,8 @@ const FIND_MATCHES = 5;
 const GENERAL_USAGE = "usage: tako <command> [--field value ...] [--json] | tako help [command] | tako find <words>";
 
 function connection(env: NodeJS.ProcessEnv): { url: string; token: string } {
-  const url = env.DUSK_TAKO_URL ?? "";
-  const file = env.DUSK_TAKO_FILE ?? "";
+  const url = env.TAKO_CLI_URL ?? "";
+  const file = env.TAKO_CLI_TOKEN_FILE ?? "";
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || !file) throw new Exit(TAKO_EXIT.turnEnded, "this shell was not started by a Tako turn, so tako has no access here.");
   let token = "";
   try { token = readFileSync(file, "utf8").trim(); } catch {}

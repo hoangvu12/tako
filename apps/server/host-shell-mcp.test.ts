@@ -63,7 +63,7 @@ describe("hostShellLaunch", () => {
     const launch = hostShellLaunch(folder, ["/data"], output);
     expect(existsSync(folder)).toBe(true);
     expect(launch!.args.join(" ")).not.toContain(folder);
-    expect(launch!.env).toMatchObject({ DUSK_SHELL_CWD: folder, DUSK_SHELL_HIDDEN: "[\"/data\"]", DUSK_SHELL_OUTPUT_DIR: output });
+    expect(launch!.env).toMatchObject({ TAKO_SHELL_CWD: folder, TAKO_SHELL_HIDDEN: "[\"/data\"]", TAKO_SHELL_OUTPUT_DIR: output });
     expect(hostShellLaunch(undefined, [], output)).toBeNull();
   });
 });
@@ -124,12 +124,12 @@ describe("run_command", () => {
     expect(result.text).toMatch(/^The command was killed \(signal 9\) before its time limit, most likely because the computer ran out of memory\./);
     expect(result.text).toContain("started");
   });
-  it("keeps dusk bot's variables and API keys out of the command's environment", async () => {
+  it("keeps Tako's variables and API keys out of the command's environment", async () => {
     let seen: NodeJS.ProcessEnv = {};
     const run: Runner = async (_file, _args, options) => { seen = options.env; return { code: 0, stdout: "", stderr: "", output: "", timedOut: false }; };
-    await runCommand({ command: "env" }, { cwd, outputDir, env: { PATH: "/bin", DUSK_MCP_TOKEN_DATA: "x", OPENAI_COMPAT_API_KEY: "k", ELECTRON_RUN_AS_NODE: "1" }, run });
+    await runCommand({ command: "env" }, { cwd, outputDir, env: { PATH: "/bin", TAKO_MCP_TOKEN_DATA: "x", OPENAI_COMPAT_API_KEY: "k", ELECTRON_RUN_AS_NODE: "1" }, run });
     expect(seen).toEqual({ PATH: "/bin" });
-    expect(commandEnvironment({ dusk_cloud_x: "1", HOME: "/h" })).toEqual({ HOME: "/h" });
+    expect(commandEnvironment({ tako_cloud_x: "1", HOME: "/h" })).toEqual({ HOME: "/h" });
   });
   it("runs PowerShell on Windows, its output read as UTF-8", async () => {
     let call: string[] = [];
@@ -191,9 +191,9 @@ describe("find_files", () => {
     expect(search!.env).toEqual({ FIND_QUERY: "it's 50%", FIND_CONTENT: "0", FIND_FOLDER: "", FIND_LIMIT: "20" });
     expect(where).toEqual({ file: "where.exe", args: ["/r", "C:\\Users\\a", "*it's 50%*"] });
   });
-  it("lists matches without dusk bot's own folders, and says when nothing matched", async () => {
-    const run: Runner = async () => ({ code: 0, stdout: "/Users/a/Documents/invoice.pdf\n/Users/a/Library/Application Support/dusk/x/invoice.json\n", stderr: "", output: "", timedOut: false });
-    const found = await findFiles({ query: "invoice" }, { platform: "darwin", home: "/Users/a", hidden: ["/Users/a/Library/Application Support/dusk"], env: {}, run });
+  it("lists matches without Tako's own folders, and says when nothing matched", async () => {
+    const run: Runner = async () => ({ code: 0, stdout: "/Users/a/Documents/invoice.pdf\n/Users/a/Library/Application Support/tako/x/invoice.json\n", stderr: "", output: "", timedOut: false });
+    const found = await findFiles({ query: "invoice" }, { platform: "darwin", home: "/Users/a", hidden: ["/Users/a/Library/Application Support/tako"], env: {}, run });
     expect(found).toEqual({ text: "/Users/a/Documents/invoice.pdf" });
     const none = await findFiles({ query: "zzz" }, { platform: "darwin", home: "/Users/a", env: {}, run: async () => ({ code: 0, stdout: "", stderr: "", output: "", timedOut: false }) });
     expect(none.text).toMatch(/^No files matched "zzz"\./);

@@ -11,7 +11,7 @@ export type KeychainStore = {
  * written without one get KeychainSwift 21's default, kSecAttrAccessibleWhenUnlocked, which a locked iPhone refuses. */
 export const AFTER_FIRST_UNLOCK = 2;
 /** the stored keys already rewritten after first unlock, in the app's preferences */
-export const UPGRADED_KEY = "dusk.mobile.secretsAfterFirstUnlock";
+export const UPGRADED_KEY = "tako.mobile.secretsAfterFirstUnlock";
 
 /**
  * The phone's secrets over the Keychain/Keystore plugin. The plugin answers null for an item it could not read as well as

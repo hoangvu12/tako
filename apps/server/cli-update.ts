@@ -75,7 +75,7 @@ export interface UpdateProbes {
   progress(line: string, done: boolean): void;
 }
 
-export function defaultUpdateProbes(current: string, serverRoot: string, dataDir = dataDirFor(process.env.DUSK_DATA_DIR, homedir())): UpdateProbes {
+export function defaultUpdateProbes(current: string, serverRoot: string, dataDir = dataDirFor(process.env.TAKO_DATA_DIR, homedir())): UpdateProbes {
   const env = process.env;
   return {
     current, serverRoot, dataDir, env, platform: process.platform, home: homedir(),
@@ -93,27 +93,27 @@ export function defaultUpdateProbes(current: string, serverRoot: string, dataDir
       const rl = createInterface({ input: process.stdin, output: process.stdout });
       try { return /^y(es)?$/i.test((await rl.question(`${question} [y/N] `)).trim()); } finally { rl.close(); }
     },
-    tmpDir: () => mkdtempSync(join(tmpdir(), "duskbot-update-")),
+    tmpDir: () => mkdtempSync(join(tmpdir(), "tako-update-")),
     log: (line) => console.log(line),
     error: (line) => console.error(line),
     progress: (line, done) => { process.stdout.write(`\r\u001b[2K${line}${done ? "\n" : ""}`); },
   };
 }
 
-/** where an npm global install of this package lives: `<prefix>/lib/node_modules/duskbot` (Windows: `<prefix>/node_modules/duskbot`) */
+/** where an npm global install of this package lives: `<prefix>/lib/node_modules/tako` (Windows: `<prefix>/node_modules/tako`) */
 export function npmInstallOf(serverRoot: string, platform: NodeJS.Platform): { prefix: string; packageDir: string; modules: string } | null {
   const parts = serverRoot.split(sep);
   const at = parts.lastIndexOf("node_modules");
-  if (at < 1 || parts[at + 1] !== "duskbot" || parts.includes("_npx")) return null;
+  if (at < 1 || parts[at + 1] !== "tako" || parts.includes("_npx")) return null;
   const modules = parts.slice(0, at + 1).join(sep);
-  if (platform === "win32") return { prefix: parts.slice(0, at).join(sep), packageDir: join(modules, "duskbot"), modules };
+  if (platform === "win32") return { prefix: parts.slice(0, at).join(sep), packageDir: join(modules, "tako"), modules };
   if (parts[at - 1] !== "lib" || at < 2) return null;
-  return { prefix: parts.slice(0, at - 1).join(sep) || sep, packageDir: join(modules, "duskbot"), modules };
+  return { prefix: parts.slice(0, at - 1).join(sep) || sep, packageDir: join(modules, "tako"), modules };
 }
 
 export function detectInstall(probes: Pick<UpdateProbes, "env" | "serverRoot" | "exists">): UpdateInstall {
   return installKind({
-    desktopManaged: probes.env.DUSK_DESKTOP_PARENT === "1",
+    desktopManaged: probes.env.TAKO_DESKTOP_PARENT === "1",
     serverRoot: probes.serverRoot,
     exists: probes.exists,
   });
@@ -164,13 +164,13 @@ export class UpdateError extends Error {
 }
 
 function feedOf(env: NodeJS.ProcessEnv): { base: string; overridden: boolean; keys: readonly { kid: string; x: string }[] } {
-  const custom = env.DUSK_RELEASE_FEED?.trim();
+  const custom = env.TAKO_RELEASE_FEED?.trim();
   if (!custom) return { base: RELEASE_FEED, overridden: false, keys: DESKTOP_RELEASE_KEYS };
   let url: URL;
-  try { url = new URL(custom); } catch (error) { throw new UpdateError("DUSK_RELEASE_FEED is not a web address.", error); }
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new UpdateError("DUSK_RELEASE_FEED must start with https://.");
+  try { url = new URL(custom); } catch (error) { throw new UpdateError("TAKO_RELEASE_FEED is not a web address.", error); }
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new UpdateError("TAKO_RELEASE_FEED must start with https://.");
   let extra: { kid: string; x: string }[];
-  try { extra = parseReleaseKeys(env.DUSK_RELEASE_PUBLIC_KEYS); } catch (error) { throw new UpdateError("DUSK_RELEASE_PUBLIC_KEYS is not a list of kid:key pairs.", error); }
+  try { extra = parseReleaseKeys(env.TAKO_RELEASE_PUBLIC_KEYS); } catch (error) { throw new UpdateError("TAKO_RELEASE_PUBLIC_KEYS is not a list of kid:key pairs.", error); }
   return { base: url.href.replace(/\/+$/, ""), overridden: true, keys: [...DESKTOP_RELEASE_KEYS, ...extra] };
 }
 
@@ -220,16 +220,16 @@ function actionFor(install: UpdateInstall, latest: string, probes: UpdateProbes)
     case "docker":
     case "podman": {
       const tool = install === "podman" ? "podman compose" : "docker compose";
-      const image = probes.env.DUSK_COMPOSE_IMAGE;
+      const image = probes.env.TAKO_COMPOSE_IMAGE;
       if (image && !tracksOfficialLatest(image) && image.startsWith(OFFICIAL_SERVER_IMAGE)) {
-        return { kind: "command", command: `${tool} up -d`, message: `This server runs in a container pinned to ${image}. On the host, set DUSK_IMAGE to ${OFFICIAL_SERVER_IMAGE}:v${latest}, then run: ${tool} up -d` };
+        return { kind: "command", command: `${tool} up -d`, message: `This server runs in a container pinned to ${image}. On the host, set TAKO_IMAGE to ${OFFICIAL_SERVER_IMAGE}:v${latest}, then run: ${tool} up -d` };
       }
-      const command = `${tool} pull dusk && ${tool} up -d`;
+      const command = `${tool} pull tako && ${tool} up -d`;
       return { kind: "command", command, message: `This server runs in a container and is updated from the host. In the folder with its compose file, run: ${command}` };
     }
     case "npm": {
       const where = npmInstallOf(probes.serverRoot, probes.platform);
-      if (!where) return { kind: "manual", message: `This copy of duskbot does not run from a lasting npm install, so it can't update itself. Install it as ${SERVER_DOCS} shows.` };
+      if (!where) return { kind: "manual", message: `This copy of tako does not run from a lasting npm install, so it can't update itself. Install it as ${SERVER_DOCS} shows.` };
       return { kind: "install", command: "tako update", message: `tako update downloads ${latest}, checks it against the signed release and installs it into ${where.prefix}. ${automaticLine(probes)}` };
     }
     case "git": {
@@ -242,7 +242,7 @@ function actionFor(install: UpdateInstall, latest: string, probes: UpdateProbes)
 }
 
 function restartHint(probes: UpdateProbes): string {
-  if (probes.platform === "linux" && probes.exists(`/etc/systemd/system/${SYSTEMD_UNIT_NAME}`)) return "Restart the server to use it: sudo systemctl restart duskbot";
+  if (probes.platform === "linux" && probes.exists(`/etc/systemd/system/${SYSTEMD_UNIT_NAME}`)) return "Restart the server to use it: sudo systemctl restart tako";
   if (probes.platform === "darwin" && probes.exists(join(probes.home, "Library", "LaunchAgents", `${LAUNCHD_LABEL}.plist`))) {
     return `Restart the server to use it: launchctl kickstart -k gui/$(id -u)/${LAUNCHD_LABEL}`;
   }
@@ -316,7 +316,7 @@ export async function fetchSignedRelease(probes: UpdateProbes): Promise<SignedRe
 
 /** beside the live package in the same node_modules, so the swap is a rename */
 export function npmSlots(where: { modules: string }) {
-  return { next: join(where.modules, ".duskbot-next"), previous: join(where.modules, ".duskbot-previous"), lock: join(where.modules, ".duskbot-update.lock") };
+  return { next: join(where.modules, ".tako-next"), previous: join(where.modules, ".tako-previous"), lock: join(where.modules, ".tako-update.lock") };
 }
 
 /** one updater at a time per install: the server's own and `tako update` share the prefix */
@@ -343,7 +343,7 @@ export interface StagedNpm {
 export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say: (line: string) => void, showProgress: boolean): Promise<StagedNpm> {
   const { feed, manifest, latest, sumsSha } = release;
   const where = npmInstallOf(probes.serverRoot, probes.platform);
-  if (!where) throw new UpdateError(`This copy of duskbot does not run from a lasting npm install, so it can't update itself. See ${SERVER_DOCS}`);
+  if (!where) throw new UpdateError(`This copy of tako does not run from a lasting npm install, so it can't update itself. See ${SERVER_DOCS}`);
   if (!probes.writable(where.modules)) {
     throw new UpdateError(`Installing into ${where.prefix} needs more rights than this account has. Run it again as the account that installed tako, or with sudo: sudo "$(command -v tako)" update --yes`);
   }
@@ -359,19 +359,19 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
     if (match) lines.set(match[2]!, match[1]!);
   }
   const listed = cliPackageOf(manifest, latest);
-  const url = listed?.url ?? `${feed.base}/v${latest}/duskbot-${latest}.tgz`;
+  const url = listed?.url ?? `${feed.base}/v${latest}/tako-${latest}.tgz`;
   let parsed: URL;
   try { parsed = new URL(url); } catch (error) { throw new UpdateError("The release names a download that isn't a web address, so nothing was installed.", error); }
   if (parsed.protocol !== "https:" && !(feed.overridden && parsed.protocol === "http:")) throw new UpdateError("The release names a download that isn't https, so nothing was installed.");
   const name = basename(parsed.pathname);
-  if (!/^duskbot(-\d+\.\d+\.\d+(-nightly\.\d+)?)?\.tgz$/.test(name)) throw new UpdateError("The release names a download that isn't a server package, so nothing was installed.");
+  if (!/^tako(-\d+\.\d+\.\d+(-nightly\.\d+)?)?\.tgz$/.test(name)) throw new UpdateError("The release names a download that isn't a server package, so nothing was installed.");
   const expected = lines.get(name);
   if (!expected) throw new UpdateError(`The server package for ${latest} isn't published, so nothing was installed. See ${SERVER_DOCS}`);
   if (listed?.sha256 && listed.sha256 !== expected) throw new UpdateError("The release names a server package that doesn't match its checksums, so nothing was installed.");
 
   const dir = probes.tmpDir();
   try {
-    const file = join(dir, `duskbot-${latest}.tgz`);
+    const file = join(dir, `tako-${latest}.tgz`);
     const label = `Downloading Tako ${latest}`;
     let shown = 0;
     let got: string;
@@ -404,7 +404,7 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
     rmSync(next, { recursive: true, force: true });
     say(`Installing ${latest} beside the running copy...`);
     const result = await npmInstall(next);
-    const staged = join(next, "lib", "node_modules", "duskbot");
+    const staged = join(next, "lib", "node_modules", "tako");
     if (result.code !== 0) {
       rmSync(next, { recursive: true, force: true });
       throw new UpdateError("npm couldn't install the update. The version you had is still installed.", new Error(result.stderr.trim() || `npm exited ${result.code}`));
@@ -422,7 +422,7 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
   }
 }
 
-/** puts the staged package in place, keeping the one it replaces as .duskbot-previous for rollbackNpm */
+/** puts the staged package in place, keeping the one it replaces as .tako-previous for rollbackNpm */
 export function swapNpm(staged: StagedNpm): void {
   if (!staged.staged) return;
   const { next, previous } = npmSlots(staged.where);
@@ -441,7 +441,7 @@ export function swapNpm(staged: StagedNpm): void {
 export function rollbackNpm(where: { packageDir: string; modules: string }): boolean {
   const { previous } = npmSlots(where);
   if (!existsSync(join(previous, "package.json"))) return false;
-  const failed = join(where.modules, ".duskbot-failed");
+  const failed = join(where.modules, ".tako-failed");
   rmSync(failed, { recursive: true, force: true });
   renameSync(where.packageDir, failed);
   renameSync(previous, where.packageDir);
@@ -472,7 +472,7 @@ function printReport(report: UpdateReport, probes: UpdateProbes): void {
 
 function automaticLine(probes: UpdateProbes): string {
   const off = automaticOff(probes.env, probes.dataDir);
-  if (off === "env") return "Automatic updates are off on this machine (DUSK_AUTO_UPDATE). tako update installs new versions.";
+  if (off === "env") return "Automatic updates are off on this machine (TAKO_AUTO_UPDATE). tako update installs new versions.";
   if (off === "setting") return "Automatic updates are off. tako update --auto turns them back on.";
   return "Automatic updates are on: a server started with tako serve (or its service) installs new versions itself while no bot is working. tako update --no-auto turns them off.";
 }

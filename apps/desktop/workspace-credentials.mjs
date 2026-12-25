@@ -1,5 +1,5 @@
-export const API_KEYS_TO_SEAL_MESSAGE = "duskbot:api-keys-to-seal";
-export const API_KEYS_SEALED_MESSAGE = "duskbot:api-keys-sealed";
+export const API_KEYS_TO_SEAL_MESSAGE = "tako:api-keys-to-seal";
+export const API_KEYS_SEALED_MESSAGE = "tako:api-keys-sealed";
 
 const SETTING_BY_CREDENTIAL = {
   xaiApiKey: "xai.key",

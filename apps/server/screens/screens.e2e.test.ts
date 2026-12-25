@@ -21,13 +21,13 @@ async function signIn(): Promise<Record<string, string>> {
 }
 async function botToken(): Promise<Record<string, string>> {
   const { bot } = (await post("bots", { name: "Curious" })).body;
-  const { token } = (await post("testing/internal-capability", { botId: bot.id, threadId: bot.threadId }, { "x-dusk-test-capability": CAPABILITY_KEY })).body;
+  const { token } = (await post("testing/internal-capability", { botId: bot.id, threadId: bot.threadId }, { "x-tako-test-capability": CAPABILITY_KEY })).body;
   expect(token).toEqual(expect.any(String));
   return { authorization: `Bearer ${token}` };
 }
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY } });
+  linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { TAKO_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY } });
   [asking, watched] = linked.servers as [LinkedServer, LinkedServer];
 }, 120_000);
 afterAll(async () => { await linked?.close(); }, 60_000);
@@ -39,7 +39,7 @@ describe("another device's screen", () => {
     for (const [action, body] of Object.entries(asks)) {
       expect(await screens(action, body, token), action).toEqual(REFUSED);
       expect(await screens(action, body), action).toEqual(REFUSED);
-      expect(await screens(action, body, { "x-dusk-link-person": "1", "x-dusk-person": "1" }), action).toEqual(REFUSED);
+      expect(await screens(action, body, { "x-tako-link-person": "1", "x-tako-person": "1" }), action).toEqual(REFUSED);
     }
   });
 

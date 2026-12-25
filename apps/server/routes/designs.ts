@@ -1,6 +1,6 @@
 import type { ServerResponse } from "node:http";
 import type { Design, DesignSummary } from "../../../packages/shared/design/design.ts";
-import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
+import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { inWrittenOrder } from "../../../packages/shared/design/canvas-order.ts";
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
@@ -15,7 +15,7 @@ import type { DesignStore } from "../designs/store.ts";
 import type { Views } from "../designs/views.ts";
 import type { DesignWriter } from "../designs/writer.ts";
 import type { json as sendJson } from "../harness/http.ts";
-import type { ActionDecision } from "../host/dusk-actions.ts";
+import type { ActionDecision } from "../host/tako-actions.ts";
 import { recordsText } from "../records-block.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -117,7 +117,7 @@ export function createDesignRoutes({ store, writer, otherBots, views, exporter, 
       const design = store.summary(botId, designId ?? "");
       if (!design) return refused(404, unknownTo(designId));
       const which = `${JSON.stringify(design.name)}, ${counted(design.screens)}`;
-      const asked = await call.ask({ tool: DUSK_ACTION_CARD, subject: "Delete a Design", change: which });
+      const asked = await call.ask({ tool: TAKO_ACTION_CARD, subject: "Delete a Design", change: which });
       if (asked === "deny") return refused(403, NOT_ALLOWED);
       if (!await writer.remove(botId, design.id)) return refused(404, unknownTo(designId));
       decided({ threadId, botId, botName: bot(botId)!.name, tool: "delete_design", summary: `Delete a Design: ${which}`, asked });

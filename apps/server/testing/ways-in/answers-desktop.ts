@@ -226,8 +226,8 @@ export const SHELL_ANSWERS = answers(
     point/main.mjs: shortcut POINT_KEYS
     shortcut.mjs: globalShortcut.register
     talk-shortcut.mjs: shortcut TALK_KEYS`)],
-  [no("a link that opens a place in the app; it changes nothing"), ["link duskbot://apps", "link duskbot://bot", "link duskbot://thread"]],
-  [action("team.import-file"), ["link duskbot://install"]],
+  [no("a link that opens a place in the app; it changes nothing"), ["link tako://apps", "link tako://bot", "link tako://thread"]],
+  [action("team.import-file"), ["link tako://install"]],
 );
 
 export const LIVE_ANSWERS = answers(

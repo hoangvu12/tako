@@ -48,7 +48,7 @@ export function routineRunDefinition(routine: Routine): Pick<RoutineRun,
     attachments: cloneAttachments(routine.attachments),
     target: routine.target,
     botId: routine.botId,
-    runOn: routine.runOn ?? "maus",
+    runOn: routine.runOn ?? "here",
     access: routine.access,
     deliver: routine.deliver,
   };

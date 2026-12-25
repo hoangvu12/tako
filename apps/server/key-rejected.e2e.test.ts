@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { fixtureApi } from "../../scripts/testing/preview-fixture.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -33,10 +33,10 @@ it("a key the provider rejects stops showing Ready until it changes or works aga
   const address = provider.address();
   if (!address || typeof address === "string") throw new Error("fixture provider has no port");
   // a failed turn here must stay on the provider under test, not carry on with another AI by itself
-  const fixture = await launchVerificationServer({ ...process.env, DUSK_QUOTA_SWITCH: "0", FAKE_CHAT_RETRY_SCALE: "0.01" });
+  const fixture = await launchVerificationServer({ ...process.env, TAKO_QUOTA_SWITCH: "0", FAKE_CHAT_RETRY_SCALE: "0.01" });
   const api = fixtureApi(fixture.info.url);
   const sse = await openSse(`${fixture.info.url}/api/events`);
-  const control = (args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+  const control = (args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   const snapshot = async () => (await api("GET", "/api/instances")).instances
     .find((instance: { instanceId: string }) => instance.instanceId === "openaiCompat").snapshot;
   try {

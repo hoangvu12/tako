@@ -26,7 +26,7 @@ start() {
   fi
   docker exec "$container" curl -fsS http://127.0.0.1:8799/api/health
   echo
-  version=$(docker exec "$container" curl -fsS http://127.0.0.1:8799/.well-known/duskbot/environment | jq -r .version)
+  version=$(docker exec "$container" curl -fsS http://127.0.0.1:8799/.well-known/tako/environment | jq -r .version)
   expected=$(jq -r .version package.json)
   [ "$version" = "$expected" ] || { echo "::error::the server image runs $version, not $expected"; return 1; }
   docker exec "$container" sh -ec 'uname -m; claude --version; codex --version; agent-browser --version; "$AGENT_BROWSER_EXECUTABLE_PATH" --version'

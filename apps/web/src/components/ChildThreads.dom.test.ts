@@ -23,9 +23,9 @@ const bot = (id: string, name: string, tasks: Task[], extra: Partial<Bot> = {}):
   unread: false, modelSelection: { instanceId: "fake", model: "fake" }, tasks, messages: [], ...extra,
 } as unknown as Bot);
 
-const asked = (threadId = "plan") => ({ botId: "helper", name: "dusk bot", kind: "work" as const, at: 2, threadId });
+const asked = (threadId = "plan") => ({ botId: "helper", name: "Tako", kind: "work" as const, at: 2, threadId });
 const running = { subagent: { status: "running" as const } };
-const helper = bot("helper", "dusk bot", [
+const helper = bot("helper", "Tako", [
   task("plan", "Plan the release"),
   task("draft", "Draft the notes", { parent: { botId: "helper", threadId: "plan" }, ...running }),
   task("spelling", "Check the spelling", { parent: { botId: "helper", threadId: "plan" }, subagent: { status: "done" } }),

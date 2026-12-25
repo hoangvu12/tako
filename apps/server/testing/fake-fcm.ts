@@ -21,7 +21,7 @@ export async function startFakeFcm(): Promise<{ env: NodeJS.ProcessEnv; pushes: 
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const dir = mkdtempSync(join(tmpdir(), "dusk-fake-fcm-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-fake-fcm-"));
   const accountFile = join(dir, "service-account.json");
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   writeFileSync(accountFile, JSON.stringify({
@@ -29,7 +29,7 @@ export async function startFakeFcm(): Promise<{ env: NodeJS.ProcessEnv; pushes: 
     private_key: privateKey.export({ type: "pkcs8", format: "pem" }),
   }));
   return {
-    env: { DUSK_FCM_SERVICE_ACCOUNT_FILE: accountFile, DUSK_FCM_HOST: origin },
+    env: { TAKO_FCM_SERVICE_ACCOUNT_FILE: accountFile, TAKO_FCM_HOST: origin },
     pushes,
     close: () => { server.close(); rmSync(dir, { recursive: true, force: true }); },
   };

@@ -32,7 +32,7 @@ beforeEach(() => {
     if (path === "/api/mobile/devices") return { devices: [], current: null };
     if (path === "/api/mobile/pairing") {
       minted += 1;
-      return { payload: {}, link: `duskbot://pair?m=offer${minted}`, expiresAt: Date.now() + 10 * 60_000 };
+      return { payload: {}, link: `tako://pair?m=offer${minted}`, expiresAt: Date.now() + 10 * 60_000 };
     }
     throw new Error(`unexpected ${path}`);
   });
@@ -54,7 +54,7 @@ it("opens straight on the Android link: the app's download, then one qr to scan,
   expect(host.textContent).not.toMatch(/iphone|app store/i);
   expect(minted).toBe(1);
   expect(qrs()).toBe(1);
-  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
+  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("tako://pair?m=offer1");
   expect(host.textContent).toContain("Get the Tako app");
   expect(host.textContent).toContain("Open it and scan the QR code");
   const apk = host.querySelector("[data-phone-apk]")!;
@@ -70,7 +70,7 @@ it("copies the link the qr holds, to paste in the app on a phone that can't scan
   await mount({});
   await click("[data-phone-copy]");
   await flush();
-  expect(writeText).toHaveBeenCalledWith("duskbot://pair?m=offer1");
+  expect(writeText).toHaveBeenCalledWith("tako://pair?m=offer1");
   expect(host.querySelector("[data-phone-copy]")?.textContent).toBe("Copied");
 });
 
@@ -98,13 +98,13 @@ it("says when the phone links, then folds into the linked phones with a way to l
 it("swaps the code for a new one a minute before it ends, so the screen never shows a dead code", async () => {
   await mount({});
   await flush();
-  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
+  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("tako://pair?m=offer1");
   expect(host.textContent).toContain("A new code appears in 9 min");
   await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000 - RENEW_BEFORE_MS - 1_000); });
   expect(minted).toBe(1);
   await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
   expect(minted).toBe(2);
-  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer2");
+  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("tako://pair?m=offer2");
   expect(host.textContent).not.toContain("This code expired");
 });
 
@@ -141,7 +141,7 @@ it("when no code can be made, says why with one way to try again, and shows no e
   refuse = false;
   await click("[data-pairing-failed] [data-phone-new-code]");
   await flush();
-  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
+  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("tako://pair?m=offer1");
 });
 
 describe("no way for a phone to reach this workspace", () => {
@@ -155,7 +155,7 @@ describe("no way for a phone to reach this workspace", () => {
   };
 
   it("says this computer's phone access did not start, with Try again", async () => {
-    vi.stubGlobal("duskDesktop", {});
+    vi.stubGlobal("takoDesktop", {});
     await refuseUnreachable();
     await mount({});
     await flush();
@@ -166,7 +166,7 @@ describe("no way for a phone to reach this workspace", () => {
   });
 
   it("gives a server of the person's own the setup command, from the desktop app too", async () => {
-    vi.stubGlobal("duskDesktop", { app: { ownPage: false } });
+    vi.stubGlobal("takoDesktop", { app: { ownPage: false } });
     await refuseUnreachable();
     await mount({});
     await flush();
@@ -190,7 +190,7 @@ describe("the presence check before a plain QR", () => {
     await click("[data-pairing-failed] button");
     await flush();
     expect(host.querySelector("[data-pairing-failed]")).toBeNull();
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
+    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("tako://pair?m=offer1");
   });
 });
 
@@ -201,7 +201,7 @@ describe("the Connect your phone dialog", () => {
     await flush();
     expect(host.querySelector("[data-phone-flow]"), "no linked phones list").toBeNull();
     expect(minted).toBe(1);
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
+    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("tako://pair?m=offer1");
     expect(host.querySelector("[data-phone-apk]")?.getAttribute("aria-label")).toBe("Download Tako for Android");
     expect(host.textContent).not.toMatch(/iphone|app store/i);
     api.mockImplementation(async (path: string) => path === "/api/mobile/devices"

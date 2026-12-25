@@ -7,7 +7,7 @@
     <key>CFBundleExecutable</key>
     <string>speech-helper</string>
     <key>CFBundleIdentifier</key>
-    <string>bot.dusk.app.speech-helper</string>
+    <string>io.github.hoangvu12.tako.speech-helper</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>

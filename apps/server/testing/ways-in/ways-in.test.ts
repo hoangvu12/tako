@@ -56,7 +56,7 @@ describe("every way a person can change the app", () => {
   });
 });
 
-const bridge = (functions: string) => ({ file: "preload.cjs", text: `const { contextBridge, ipcRenderer } = require("electron");\ncontextBridge.exposeInMainWorld("duskDesktop", { ${functions} });` });
+const bridge = (functions: string) => ({ file: "preload.cjs", text: `const { contextBridge, ipcRenderer } = require("electron");\ncontextBridge.exposeInMainWorld("takoDesktop", { ${functions} });` });
 const menu = (items: string) => [{ file: "apps/desktop/menu.mjs", text: `import { Menu } from "electron";\nMenu.buildFromTemplate([${items}]);` }];
 const route = (check: string) => `if (${check}) return json(res, 200, {});\n`;
 
@@ -128,9 +128,9 @@ const EXAMPLES: Record<string, { door: Door; before: string[]; after: string[]; 
   },
   "a link that opens the app": {
     door: "desktop-shell",
-    before: shellIn([{ file: "apps/desktop/a.mjs", text: 'if (link.startsWith("duskbot://thread/")) open(link);' }]),
-    after: shellIn([{ file: "apps/desktop/a.mjs", text: 'if (link.startsWith("duskbot://thread/")) open(link);\nif (url.hostname === "erase") erase();' }]),
-    added: "link duskbot://erase",
+    before: shellIn([{ file: "apps/desktop/a.mjs", text: 'if (link.startsWith("tako://thread/")) open(link);' }]),
+    after: shellIn([{ file: "apps/desktop/a.mjs", text: 'if (link.startsWith("tako://thread/")) open(link);\nif (url.hostname === "erase") erase();' }]),
+    added: "link tako://erase",
   },
   "a kind of message over a live connection": {
     door: "live",

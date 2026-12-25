@@ -16,7 +16,7 @@ pnpm test:packaged-server
 ```
 
 The fixtures launch the shared isolated server and fake engine and drive it with
-`control-dusk`. `apps/server/context-compaction.e2e.test.ts` grows the fake Claude
+`control-tako`. `apps/server/context-compaction.e2e.test.ts` grows the fake Claude
 Code's context each turn (`FAKE_CLAUDE_CONTEXT_GROWTH`) until the fake API
 refuses the prompt as too long (`FAKE_CLAUDE_AUTOCOMPACT_AT`, with the person's
 own `autoCompactEnabled: false` in the fixture home's `.claude/settings.json`;
@@ -57,17 +57,17 @@ when one reports it, its session is resent as before.
 ### Codex and Pi compact on their own
 
 Neither can be stopped from compacting its own session, so each compaction is
-taken once as the session's boundary and dusk writes no summary of its own for
+taken once as the session's boundary and Tako writes no summary of its own for
 it:
 
 - **Codex** always compacts in the foreground before a request would overflow
   (by 90% of the window at the latest), and after a reply or in the background
-  as the person's own Codex config says: dusk's launch sets no compaction option
+  as the person's own Codex config says: Tako's launch sets no compaction option
   of its own. A `contextCompaction` item, or the older
   `thread/compacted` notice, makes the next turn send the bot's context note
   again.
 - **Pi**'s switch (`set_auto_compaction`) writes Pi's global settings and also
-  turns off its compact-and-retry on overflow, so dusk leaves it on.
+  turns off its compact-and-retry on overflow, so Tako leaves it on.
   `compaction_start`/`compaction_end` drop the prompt receipt, so the next turn
   sends the whole standing prompt again.
 
@@ -124,7 +124,7 @@ pnpm exec vp test run apps/server/acp-context-reports.e2e.test.ts
 
 A session rebuilt from the inline replay (an engine switched in mid-thread, a
 rewind, a session the provider lost, a compaction) is sent what was said. With
-`context.replayToolHistory: true` in config.json, or `DUSK_REPLAY_TOOL_HISTORY=1`
+`context.replayToolHistory: true` in config.json, or `TAKO_REPLAY_TOOL_HISTORY=1`
 in the server's environment (`0` forces it off), that replay also names each
 earlier tool call on one line, between the two messages it ran between, as
 `[ran: Bash: pnpm test — failed]` or `[ran: Read: apps/server/config.ts — ok]`. It is
@@ -136,7 +136,7 @@ pnpm exec vp test run apps/server/context-rebuild.test.ts apps/server/replay-set
 ```
 
 The fixture's engine runs a command and reads a file each turn. The test rewinds
-with `control-dusk edit` and reads the prompt the engine received: no such line
+with `control-tako edit` and reads the prompt the engine received: no such line
 while the setting is off, both lines in order once it is on (the command, and
 the file read), and the plain message for every turn that resumes its session.
 It then switches the bot to the fixture's Codex and reads what that engine was

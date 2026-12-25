@@ -1,6 +1,6 @@
 # Sentinel
 
-Sentinel is an opt-in health scanner for a dusk bot data dir. It reads the
+Sentinel is an opt-in health scanner for a Tako data dir. It reads the
 data dir's databases and logs without modifying them, groups failures into
 issues, and writes those issues to its own folder outside the data dir (see
 [Privacy model](#privacy-model)). An `--out` inside the data dir is refused.
@@ -82,11 +82,11 @@ Issues hold references and a normalized title, never raw content. A line in
   `events` → event id, `runtime` → assignment id). A later stage can look the
   evidence up there for someone who is allowed to see it.
 - Output goes to a folder outside the data dir: on macOS
-  `~/Library/Application Support/duskbot-sentinel/`, on Linux
-  `$XDG_STATE_HOME/duskbot-sentinel/` (by default
-  `~/.local/state/duskbot-sentinel/`), on Windows
-  `%LOCALAPPDATA%\duskbot-sentinel\`. You can choose another folder with
-  `--out`. A data dir other than `~/.duskbot` gets its own `data-<hash>`
+  `~/Library/Application Support/tako-sentinel/`, on Linux
+  `$XDG_STATE_HOME/tako-sentinel/` (by default
+  `~/.local/state/tako-sentinel/`), on Windows
+  `%LOCALAPPDATA%\tako-sentinel\`. You can choose another folder with
+  `--out`. A data dir other than `~/.tako` gets its own `data-<hash>`
   subfolder. The folder is `0700` and its files are `0600`. Sentinel refuses
   an `--out` inside a git repository or inside the data dir, so it never
   writes into the folder it reads, and backups of the data dir never carry its
@@ -117,13 +117,13 @@ in its `index.ts`. A detector may see the same record on several scans. The
 
 | Kind | Fires on | Origin |
 |---|---|---|
-| `tool_error` | A failed tool call, grouped by tool and normalized error | `harness` for dusk bot's own MCP servers (`mcp__agents__*`, `computer`, `browser`, …) and harness notices; `shell` for Bash and exec; `external` for other MCP servers and the engine's built-in tools |
+| `tool_error` | A failed tool call, grouped by tool and normalized error | `harness` for Tako's own MCP servers (`mcp__agents__*`, `computer`, `browser`, …) and harness notices; `shell` for Bash and exec; `external` for other MCP servers and the engine's built-in tools |
 | `turn_timeout` / `turn_stop` | A `turn.completed` that is not ok (stops the person chose are excluded), or a turn stopped on budget (`max_tokens`, `max_turns`) | `external` for account stops (`auth_required`, `quota`, …), otherwise `harness` |
 | `queue_wait` | Delegated work that waited longer than `--queue-wait` (default 300 s) before starting, or is still waiting | `harness` |
 | `cost` | A single turn that cost more than `--cost` (default $5) | `harness` |
 | `retry_loop` | The same tool failing with the same signature 3 or more times in one turn | That of the tool |
 
-Harness failures are ranked `high`, because they are bugs in dusk bot
+Harness failures are ranked `high`, because they are bugs in Tako
 itself.
 
 ## Installing it
@@ -137,9 +137,9 @@ commands that install it. It doesn't install anything itself, and it writes
 nothing to the data dir. The scheduled command passes `--data-dir` and `--out`
 explicitly, so the paths it prints are the ones the scan uses.
 
-- **macOS:** a launchd agent `bot.dusk.sentinel` with
+- **macOS:** a launchd agent `io.github.hoangvu12.tako.sentinel` with
   `StartInterval` 120, logging to `sentinel.log` in Sentinel's folder.
-- **Linux:** a systemd user service and timer, `duskbot-sentinel`, that
+- **Linux:** a systemd user service and timer, `tako-sentinel`, that
   runs every 120 s. It doesn't need root.
 - **Windows:** prints a `schtasks` command that runs the same scan every two
   minutes.
@@ -154,8 +154,8 @@ ships, whichever command you ran it from:
 
 | Platform | Node | Script |
 |---|---|---|
-| macOS | `/Applications/Dusk Bot.app/Contents/MacOS/Dusk Bot` (or under `~/Applications`) | `…/Contents/Resources/server/duskbot.js` |
-| Ubuntu `.deb` | `/opt/dusk-bot/duskbot` | `/opt/dusk-bot/resources/server/duskbot.js` |
+| macOS | `/Applications/Tako.app/Contents/MacOS/Tako` (or under `~/Applications`) | `…/Contents/Resources/server/tako.js` |
+| Ubuntu `.deb` | `/opt/tako/tako` | `/opt/tako/resources/server/tako.js` |
 
 The app's own executable runs as Node with `ELECTRON_RUN_AS_NODE=1`, just as
 the [MCP server](mcp-server.md#from-the-installed-desktop-app) does. App

@@ -46,7 +46,7 @@ export function useAutomationActions() {
 
   const runNow = (automation: Automation) => automation.kind === "schedule" && runUnderway(automation) ? Promise.resolve() : attempt(`run:${automation.id}`, () => automation.kind === "schedule"
     ? new Promise<void>((resolve, reject) => dispatch({ type: "runRoutine", routineId: automation.id, onStarted: () => resolve(), onError: reject }))
-    : api(`/api/webhooks/${automation.id}/test`, { method: "POST", body: JSON.stringify({ event: "dusk.test", message: "A test run from Automations" }) }));
+    : api(`/api/webhooks/${automation.id}/test`, { method: "POST", body: JSON.stringify({ event: "tako.test", message: "A test run from Automations" }) }));
 
   const remove = async (automation: Automation): Promise<boolean> => {
     let removed = false;

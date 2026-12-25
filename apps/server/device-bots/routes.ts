@@ -28,7 +28,7 @@ import type { ServerFrame } from "../../../packages/shared/wire.ts";
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
 import { botRow, type BotRow, type IndexView, type ThreadRow, type WrittenRows } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
-import type { NotificationsElsewhere } from "../routes/dusk-notifications.ts";
+import type { NotificationsElsewhere } from "../routes/tako-notifications.ts";
 import { bodyOf, createAnswers, mayHaveGoneThrough } from "./answers.ts";
 import { createRemoteAutomations, type AutomationsHere } from "./automations.ts";
 import { AT_ONCE_HEADER, createDeviceReads, READ_MS, within } from "./reads.ts";
@@ -437,7 +437,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         const lost = String(answer.headers["content-type"]).startsWith("application/json") && bytes.includes(APP_DID_NOT_ANSWER);
         if (!lost) return void res.writeHead(502, { "content-type": answer.headers["content-type"] ?? "application/json" }).end(bytes);
         const name = nameOf(deviceId);
-        return void res.writeHead(503, { "content-type": "application/json" }).end(JSON.stringify({ error: hasBody ? mayHaveGoneThrough(name) : `${name} is on, but dusk there did not answer.` }));
+        return void res.writeHead(503, { "content-type": "application/json" }).end(JSON.stringify({ error: hasBody ? mayHaveGoneThrough(name) : `${name} is on, but Tako there did not answer.` }));
       }
       if (method === "POST" && answer.statusCode === 201 && String(answer.headers["content-type"]).startsWith("application/json")) {
         const chunks: Buffer[] = [];

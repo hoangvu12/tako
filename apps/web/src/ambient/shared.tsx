@@ -2,7 +2,7 @@
 // clicks land, and a bot's mark.
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
-import { MausAvatar, type MausAvatarHandle } from "@/components/Avatar";
+import { TakoAvatar, type TakoAvatarHandle } from "@/components/Avatar";
 import type { MarkReaction, MarkState } from "@/components/mascot-engine";
 import { isBusy } from "./mood";
 import type { AmbientBot, AmbientBridge, AmbientSnapshot, AmbientStatus, AmbientStep, DockLayout, IslandLayout } from "./types";
@@ -176,7 +176,7 @@ export interface BotMarkProps {
  * pointer. Transform and opacity only. */
 export function BotMark({ bot, size, state, animated, awake = false, shown, index = 0, cheer = 0, moment }: BotMarkProps) {
   const reduced = useReducedMotion() === true;
-  const mark = useRef<MausAvatarHandle>(null);
+  const mark = useRef<TakoAvatarHandle>(null);
   const alive = animated && !reduced;
   const react = (kind: MarkReaction, delay = 0) => { const timer = setTimeout(() => mark.current?.react?.(kind), delay); return () => clearTimeout(timer); };
   const lastStatus = useRef(bot.status);
@@ -219,7 +219,7 @@ export function BotMark({ bot, size, state, animated, awake = false, shown, inde
   const face = bot.avatar
     ? <img className="amb-photo" src={bot.avatar} alt="" width={size} height={size} draggable={false} style={{ borderRadius: "50%" }} />
     : (
-      <MausAvatar
+      <TakoAvatar
         ref={mark}
         color={bot.color}
         look={bot.look}

@@ -49,7 +49,7 @@ export function codexCommands(engine: EngineCommands) {
       const asked = new Map<unknown, string>();
       server.onServerMessage = ({ id, method, params: p }) => {
         if (method === "item/started" && p?.item?.type === "commandExecution") {
-          const threadId = server.threads.get(p.threadId)?.duskThreadId;
+          const threadId = server.threads.get(p.threadId)?.takoThreadId;
           if (!threadId || typeof p.item.command !== "string") return;
           const item: Item = { nativeThreadId: p.threadId, threadId, command: unwrappedCommand(p.item.command), processId: p.item.processId ?? null, running: null };
           items.set(p.item.id, item);

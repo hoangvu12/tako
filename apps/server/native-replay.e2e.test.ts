@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { writeFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { fixtureApi } from "../../scripts/testing/preview-fixture.ts";
 
 it("sends history once through the real OpenAI-compatible server route after a rewind", async () => {
@@ -29,7 +29,7 @@ it("sends history once through the real OpenAI-compatible server route after a r
     fixture = await launchVerificationServer();
     const api = fixtureApi(fixture.info.url);
     const cli = async (...args: string[]) => {
-      const result = await runControlDusk([...args, "--url", fixture!.info.url]) as any;
+      const result = await runControlTako([...args, "--url", fixture!.info.url]) as any;
       evidence.push({ command: args, result });
       return result;
     };

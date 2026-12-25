@@ -20,7 +20,7 @@ export function refusalConnects(error: ApiError): boolean {
   return error.body?.connect === true;
 }
 
-/** A send dusk bot turned down for a reason a setting fixes: its card stays until fixed or closed. */
+/** A send Tako turned down for a reason a setting fixes: its card stays until fixed or closed. */
 export function errorWaitsForFix(error: string): boolean {
   const reason = plainCauseReason(error);
   return reason !== undefined && reason !== "no_ai";

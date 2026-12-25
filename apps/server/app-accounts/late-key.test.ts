@@ -12,7 +12,7 @@ import { linkDevices } from "../testing/linked-devices.ts";
 
 const SOON = { timeout: 20_000, interval: 50 };
 const MEETINGS: Routine = {
-  id: "watch", name: "My day", prompt: "Check my day.", target: "bot", botId: "chief", runOn: "maus", enabled: true, schedule: { type: "interval", everyMinutes: 15, anchorAt: 0 },
+  id: "watch", name: "My day", prompt: "Check my day.", target: "bot", botId: "chief", runOn: "here", enabled: true, schedule: { type: "interval", everyMinutes: 15, anchorAt: 0 },
   durationMinutes: 30, nextRunAt: null, createdAt: 0, updatedAt: 0, checks: ["calendar"], access: "read-and-draft", deliver: "brief",
 };
 const cleanUp: (() => unknown)[] = [];

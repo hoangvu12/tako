@@ -14,20 +14,20 @@ and requests to widen a provider sandbox cannot acquire a command rule. Only
 owners/admins manage bot-wide rules. Rules stay on this installation; templates,
 copies and workspace backups do not carry them to another bot or machine.
 
-Use the disposable server and browser from `control-dusk ui`; this recipe never
+Use the disposable server and browser from `control-tako ui`; this recipe never
 opens the user's desktop app or writes to the user's workspace data.
 
 ## Launch and drive
 
 ```sh
-node --experimental-strip-types scripts/control-dusk.ts ui launch
+node --experimental-strip-types scripts/control-tako.ts ui launch
 ```
 
 Keep the launcher running. In a second terminal, pass the exact `ui.json` path
 it printed to the asserted recipe:
 
 ```sh
-node --experimental-strip-types scripts/verify-command-allowlist-ui.ts /tmp/duskbot-verify-data-XXXXXX/ui.json
+node --experimental-strip-types scripts/verify-command-allowlist-ui.ts /tmp/tako-verify-data-XXXXXX/ui.json
 ```
 
 The script uses the real app, accessible control names and the fixture's HTTP
@@ -76,8 +76,8 @@ selectors inside an emoji are not marked.
 Launch a fixture whose fake Claude holds its turn open, then run the recipe:
 
 ```sh
-node --experimental-strip-types scripts/control-dusk.ts ui launch --mode hang
-node --experimental-strip-types scripts/verify-hidden-characters-ui.ts /tmp/duskbot-verify-data-XXXXXX/ui.json
+node --experimental-strip-types scripts/control-tako.ts ui launch --mode hang
+node --experimental-strip-types scripts/verify-hidden-characters-ui.ts /tmp/tako-verify-data-XXXXXX/ui.json
 ```
 
 It sets Pepper to Ask, sends a message through the real composer, raises a
@@ -87,14 +87,14 @@ and proves: the card names all three marks and none of the raw characters
 reaches the card or the transcript row; the server's card carries no rule and
 no session grant; **Allow once** answers the socket `allow` and saves nothing;
 a hand-entered command with a hidden character gets a 400 saying why. It saves
-`approval-card.png` under `.dusk-scratch/verify-evidence/hidden-characters/`
+`approval-card.png` under `.tako-scratch/verify-evidence/hidden-characters/`
 and asserts an error-free renderer console.
 
 ## Evidence and cleanup
 
 The recipe prints its passing checks, asserts an error-free renderer console,
 and prints the exact live handle and persistent server log path. Screenshots are kept under
-`.dusk-scratch/verify-evidence/command-allowlist/`: `saved-command.png`,
+`.tako-scratch/verify-evidence/command-allowlist/`: `saved-command.png`,
 `unsupported-provider.png` and `settings-allowlist.png`. The fixture stays open
 with the settings allowlist visible for inspection.
 

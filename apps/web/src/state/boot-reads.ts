@@ -5,7 +5,7 @@ import { ROUTINE_RUNS_WINDOW_MS } from "./routine-runs";
 
 export const MESSAGE_PAGE_SIZE = 200;
 export const SESSION_PATH = "/api/auth/session";
-export const ENVIRONMENT_PATH = "/.well-known/duskbot/environment";
+export const ENVIRONMENT_PATH = "/.well-known/tako/environment";
 const KEPT_MS = 15_000;
 /** as long as the store's own snapshot read waits: the store opens its live stream only once the chat read settles, so
  *  one that never answered (a home restarted under it) left the page on its loading cover for good (2026-11-28) */

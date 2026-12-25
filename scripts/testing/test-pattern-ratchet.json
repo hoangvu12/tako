@@ -5,7 +5,7 @@
   "scripts/packaged-native-modules.test.mjs": {"source": 1},
   "scripts/testing/browser-failure-kinds.e2e.test.ts": {"markup": 2},
   "scripts/testing/connect-send-feel.e2e.test.ts": {"markup": 1},
-  "scripts/testing/control-dusk-ui.e2e.test.ts": {"markup": 1},
+  "scripts/testing/control-tako-ui.e2e.test.ts": {"markup": 1},
   "scripts/testing/index-route-ratchet.test.ts": {"source": 1},
   "scripts/testing/key-readback.e2e.test.ts": {"fake": 1},
   "scripts/testing/lazy-server-modules.test.ts": {"source": 1},

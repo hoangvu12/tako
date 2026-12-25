@@ -1,12 +1,12 @@
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
-export const DUSK_MANAGE_PATH = "/api/internal/dusk-manage";
-export const DUSK_ACTION_PATH = "/api/internal/dusk-action";
+export const TAKO_MANAGE_PATH = "/api/internal/tako-manage";
+export const TAKO_ACTION_PATH = "/api/internal/tako-action";
 export const MANAGE_TOOL_NAMES: ReadonlySet<string> = new Set(["manage_tako", "tako_action"]);
 
 export async function callManageTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
-  const [path, body] = name === "tako_action" ? [DUSK_ACTION_PATH, args] : [DUSK_MANAGE_PATH, {}];
+  const [path, body] = name === "tako_action" ? [TAKO_ACTION_PATH, args] : [TAKO_MANAGE_PATH, {}];
   const { ok, body: answer } = await context.client.apiResponse(path, { method: "POST", body: JSON.stringify(body) });
   return ok ? { text: String(answer.text ?? "Done.") } : { text: String(answer.error ?? "That could not be done."), isError: true };
 }

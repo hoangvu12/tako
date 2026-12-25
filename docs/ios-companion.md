@@ -1,21 +1,21 @@
 # iOS companion architecture
 
-The iOS app is a thin, native client for the dusk bot instance running on
+The iOS app is a thin, native client for the Tako instance running on
 your Mac. The Mac remains the only machine that persists agent processes,
 credentials, SQLite data, transcripts, and computers. The iPhone trusts a Mac
 by scanning the QR code shown in desktop **Settings → Remote access**; it does not need
-a dusk bot account of its own.
+a Tako account of its own.
 
 ## Use My Cloud on your phone
 
-With dusk cloud, pair the phone with your Cloud instead of your computer, and
+With Tako cloud, pair the phone with your Cloud instead of your computer, and
 it keeps working while the computer is off.
 
 1. In the desktop app, open the menu under your name and choose **Get the
    phone app**: the App Store for iPhone, or the APK for Android. Scan its code
    with the phone's camera.
 2. In the same menu, choose **Connect your phone · to your Cloud (always on)**.
-   (**Settings → dusk cloud → Use My Cloud on your phone** does the same.) The
+   (**Settings → Tako cloud → Use My Cloud on your phone** does the same.) The
    app opens your Cloud in its window, at the Cloud's phone pairing.
 3. Choose **Create pairing code** and scan the QR code with the phone app.
 
@@ -59,7 +59,7 @@ Voice and App Store release automation are not part of this version. The optiona
 to the user's own computer; it is not a cloud transcript store and cannot wake
 a terminated iOS app.
 
-The Mac must be running dusk bot and must not be asleep. Desktop
+The Mac must be running Tako and must not be asleep. Desktop
 **Settings → Remote access** offers an off-by-default **Keep this computer awake**
 switch that prevents system sleep while device access is on; the display may
 still turn off. A sleeping or powered-off computer cannot receive phone
@@ -101,7 +101,7 @@ of this version.
  credential ciphertext only)
             │ loopback only
             ▼
- dusk bot harness :8799
+ Tako harness :8799
    HTTP API + event stream
    agent processes and approvals
             │ private Electron utility-process channel
@@ -144,7 +144,7 @@ harness API:
   If an API payload changes, regenerate the fixtures with
   `node scripts/capture-companion-fixtures.mjs` and review the diff.
 
-The sidecar keeps its device registry in `~/.duskbot/devices.json`. That is
+The sidecar keeps its device registry in `~/.tako/devices.json`. That is
 security state owned by the network boundary, not transcript data, so it does
 not belong in the message database.
 
@@ -174,7 +174,7 @@ card is only for people who already use Tailscale. Install or open Tailscale
 on both devices, sign in to the same tailnet, leave MagicDNS enabled, and
 choose **Turn on device access & check** followed by **Pair over Tailscale**.
 That first action explicitly starts Remote access so the phone has a listener
-to reach. dusk bot then places the computer's MagicDNS name in that
+to reach. Tako then places the computer's MagicDNS name in that
 dedicated QR; it never silently replaces the default hosted HTTPS route.
 Manual entry remains available as a fallback.
 
@@ -183,7 +183,7 @@ WireGuard inside the tailnet. Use the MagicDNS name rather than the
 `100.64.0.0/10` address: App Transport Security exceptions are domain-based,
 and `ios/project.yml` narrowly allows insecure HTTP for `ts.net` subdomains.
 
-Tailscale is optional. The direct path does not use a dusk bot-operated
+Tailscale is optional. The direct path does not use a Tako-operated
 relay or create a cloud copy of local transcript data.
 
 ### Optional hosted HTTPS
@@ -209,7 +209,7 @@ back. If no HTTPS address is free, the panel says when to try again, and
 Wi-Fi or Tailscale pairing still works.
 
 Cloudflare terminates and proxies the encrypted connection to the connector.
-The dusk bot control plane stores account and installation metadata plus
+The Tako control plane stores account and installation metadata plus
 opaque tunnel/DNS identifiers in D1, but not bots, transcripts, approvals,
 screen frames, pairing tokens, or connector tokens. See `docs/ios-privacy.md`
 for data and deletion details.
@@ -248,7 +248,7 @@ event stream and in-memory chat state, but keeps every saved pairing; removing
 one computer deletes only that computer's Keychain credential from the phone.
 An app upgrade migrates the previous single saved pairing automatically.
 
-The Mac must remain awake with dusk bot running for chats, approvals, and
+The Mac must remain awake with Tako running for chats, approvals, and
 routines to work, including through hosted HTTPS or Tailscale.
 
 After pairing, the phone periodically reads the authenticated, sidecar-owned
@@ -257,7 +257,7 @@ new hosted address—or its withdrawal—without another pairing ceremony. The
 route never reaches the harness and returns only the computer name plus a
 bounded list of connection origins.
 
-A dusk bot account is not required for nearby, manual, or Tailscale
+A Tako account is not required for nearby, manual, or Tailscale
 connections. Only the desktop owner signs in when enabling the optional hosted
 HTTPS route; the iPhone always uses the same QR trust flow.
 
@@ -265,7 +265,7 @@ HTTPS route; the iPhone always uses the same QR trust flow.
 
 This is Password AutoFill, not a password-vault integration. A native
 `SecureField` marked as a password lets the user explicitly choose Apple
-Passwords or any enabled third-party AutoFill provider. DuskMobile does
+Passwords or any enabled third-party AutoFill provider. TakoMobile does
 not enumerate a vault, receive a provider token, or save the entered value in
 its own Keychain.
 

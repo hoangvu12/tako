@@ -13,7 +13,7 @@ const OVERLAY_SEL = [
   '[data-phone-bot-page]',
   '.popover-surface',
   '.menu-surface',
-  '.dusk-mobile-overlay',
+  '.tako-mobile-overlay',
   '.ui-toast',
 ].join(", ");
 

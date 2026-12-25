@@ -7,7 +7,7 @@ import UIKit
 @objc(NativeDialogPlugin)
 public class NativeDialogPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationControllerDelegate {
     public let identifier = "NativeDialogPlugin"
-    public let jsName = "DuskDialog"
+    public let jsName = "TakoDialog"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "alert", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "form", returnType: CAPPluginReturnPromise),

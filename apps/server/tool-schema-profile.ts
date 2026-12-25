@@ -53,7 +53,7 @@ const PROFILES: Record<ToolSchemaProfileId, ToolSchemaProfile> = {
   },
 };
 
-export const TOOL_SCHEMA_PROFILE_ENV = "DUSK_TOOL_SCHEMA_PROFILE";
+export const TOOL_SCHEMA_PROFILE_ENV = "TAKO_TOOL_SCHEMA_PROFILE";
 
 export function toolSchemaProfile(id: unknown): ToolSchemaProfile | undefined {
   return typeof id === "string" && Object.hasOwn(PROFILES, id) ? PROFILES[id as ToolSchemaProfileId] : undefined;

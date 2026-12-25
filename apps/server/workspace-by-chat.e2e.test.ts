@@ -2,14 +2,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 const HELLO = "Hi, I'm Scout. I keep watch on your competitors. Which ones should I start with?";
 const QUILL = "Hi, I'm Quill. I draft your weekly report. Want this week's now?";
 const agents = (name: string, input: Record<string, unknown>) => ({ server: "agents", name, input });
 
 it("a bot makes a bot from a template, gives it an automation, the new bot says hello and makes a bot its person asks it for", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-workspace-by-chat-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-workspace-by-chat-"));
   const fixture = await launchVerificationServer({
     ...process.env,
     FAKE_CLAUDE_REPLIES: JSON.stringify(["Made Scout and told it you like short reports.", HELLO, "Made Quill for your weekly report.", QUILL]),
@@ -28,14 +28,14 @@ it("a bot makes a bot from a template, gives it an automation, the new bot says 
       [],
     ]),
   });
-  const cli = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   const get = async (path: string) => (await (await fetch(`${fixture.info.url}${path}`)).json()) as any;
   const rows = async (threadId: string) => (await get(`/api/threads/${encodeURIComponent(threadId)}/messages?limit=200`)).messages as Array<{
     role: string; kind: string; text?: string; tool?: { name: string; ok?: boolean; output?: string; result?: string } }>;
   try {
-    const [dusk] = (await get("/api/bots")).bots as any[];
-    expect(dusk.defaultBot).toBeDefined();
-    await cli("send", "--bot", dusk.id, "--text", "Make me a bot that watches my competitors, and tell it I prefer short reports.");
+    const [tako] = (await get("/api/bots")).bots as any[];
+    expect(tako.defaultBot).toBeDefined();
+    await cli("send", "--bot", tako.id, "--text", "Make me a bot that watches my competitors, and tell it I prefer short reports.");
 
     await expect.poll(async () => ((await get("/api/bots")).bots as any[]).some((bot) => bot.name === "Scout"), { timeout: 60_000 }).toBe(true);
     const scout = ((await get("/api/bots")).bots as any[]).find((bot) => bot.name === "Scout");
@@ -47,12 +47,12 @@ it("a bot makes a bot from a template, gives it an automation, the new bot says 
     await expect.poll(async () => (await rows(scout.threadId)).some((row) => row.role === "bot" && row.text === HELLO), { timeout: 60_000 }).toBe(true);
     expect((await rows(scout.threadId)).filter((row) => row.role === "user")).toEqual([]);
 
-    await expect.poll(async () => (await rows(dusk.threadId)).some((row) => row.text === "Made Scout and told it you like short reports."), { timeout: 60_000 }).toBe(true);
+    await expect.poll(async () => (await rows(tako.threadId)).some((row) => row.text === "Made Scout and told it you like short reports."), { timeout: 60_000 }).toBe(true);
     // the automation belongs to Scout
     await expect.poll(async () => ((await get("/api/routines")).routines as any[]).find((routine) => routine.name === "Competitor watch")?.botId, { timeout: 30_000 }).toBe(scout.id);
 
-    await expect.poll(async () => (await rows(dusk.threadId)).some((row) => row.text === "Made Scout and told it you like short reports."), { timeout: 60_000 }).toBe(true);
-    const results = (await rows(dusk.threadId)).filter((row) => row.tool).map((row) => [row.tool!.name, row.tool!.ok]);
+    await expect.poll(async () => (await rows(tako.threadId)).some((row) => row.text === "Made Scout and told it you like short reports."), { timeout: 60_000 }).toBe(true);
+    const results = (await rows(tako.threadId)).filter((row) => row.tool).map((row) => [row.tool!.name, row.tool!.ok]);
     expect(results).toEqual([["list_team_library", true], ["create_bot", true], ["trigger", true], ["session_search", true]]);
 
     // an ordinary bot asked directly by its person makes a bot too, and that one says hello

@@ -13,8 +13,8 @@ import { filesFolder, svgItWasDrawnFrom } from "../kept-files.ts";
 import { createExporter } from "./exporter.ts";
 import { saveIn, type SavedScreen } from "./saving.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
-if (!enabled) console.info("skipping the exported pages e2e: no Chrome at DUSK_CDP_CHROME");
+const enabled = process.env.TAKO_UI_E2E === "1" || existsSync(CHROME_PATH);
+if (!enabled) console.info("skipping the exported pages e2e: no Chrome at TAKO_CDP_CHROME");
 
 const INK = "#1c1b19", SAND = "#f7f5f0";
 const text = (name: string, words: string, more: SampleNode = {}): SampleNode => ({ name, text: words, color: INK, ...more });
@@ -46,7 +46,7 @@ function writeImagesFromSvgs(folder: string): void {
 }
 
 describe.skipIf(!enabled)("a Design exported as web pages", () => {
-  const root = mkdtempSync(join(tmpdir(), "dusk-design-pages-"));
+  const root = mkdtempSync(join(tmpdir(), "tako-design-pages-"));
   const exporter = createExporter(join(root, "designs"));
   const asked: string[] = [];
   let chrome: HeadlessPage;

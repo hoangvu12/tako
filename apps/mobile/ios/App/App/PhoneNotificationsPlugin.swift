@@ -38,7 +38,7 @@ final class ForegroundNotificationDelegate: NSObject, UNUserNotificationCenterDe
 @objc(PhoneNotificationsPlugin)
 public class PhoneNotificationsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "PhoneNotificationsPlugin"
-    public let jsName = "DuskNotifications"
+    public let jsName = "TakoNotifications"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "setViewing", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "delivered", returnType: CAPPluginReturnPromise),

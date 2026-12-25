@@ -59,8 +59,8 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
   }
   const options: CliOptions = {
     command: command === "--help" || command === "-h" ? "help" : (command as CliOptions["command"]),
-    port: Number(env.DUSK_PORT || 8799),
-    dataDir: dataDirFor(env.DUSK_DATA_DIR, homedir()),
+    port: Number(env.TAKO_PORT || 8799),
+    dataDir: dataDirFor(env.TAKO_DATA_DIR, homedir()),
     tailscale: false,
     client: false,
     pair: true,
@@ -154,13 +154,13 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 let serveOwnerToken: string | undefined;
 
 async function api(port: number, path: string, init: { method?: string; body?: string; timeoutMs?: number } = {}): Promise<{ status: number; body: any }> {
-  const headers: Record<string, string> = { "content-type": "application/json", ...(serveOwnerToken ? { "x-dusk-cli-owner": serveOwnerToken } : {}) };
+  const headers: Record<string, string> = { "content-type": "application/json", ...(serveOwnerToken ? { "x-tako-cli-owner": serveOwnerToken } : {}) };
   const res = await fetch(`http://127.0.0.1:${port}${path}`, { method: init.method, body: init.body, headers, signal: AbortSignal.timeout(init.timeoutMs ?? 3000) });
   const body: unknown = await res.json().catch(() => ({}));
   return { status: res.status, body };
 }
 
-export const SERVICE_TRUST_HELP = "This server does not treat commands on this computer as its owner (DUSK_LOOPBACK_TRUST=service), so it will not pair devices or list sessions for them. Sign in as an admin and use Settings → Computer → Advanced → Use in a browser, or restart the server with DUSK_LOOPBACK_TRUST=owner.";
+export const SERVICE_TRUST_HELP = "This server does not treat commands on this computer as its owner (TAKO_LOOPBACK_TRUST=service), so it will not pair devices or list sessions for them. Sign in as an admin and use Settings → Computer → Advanced → Use in a browser, or restart the server with TAKO_LOOPBACK_TRUST=owner.";
 
 function refusedAsService(status: number, body: any): boolean {
   return status === 403 && typeof body?.error === "string" && /shared server/.test(body.error);
@@ -169,7 +169,7 @@ function refusedAsService(status: number, body: any): boolean {
 async function serverUp(port: number, pid?: number): Promise<boolean> {
   try {
     const { status, body } = await api(port, "/api/health");
-    return status === 200 && body?.app === "duskbot" && (pid === undefined || body.pid === pid);
+    return status === 200 && body?.app === "tako" && (pid === undefined || body.pid === pid);
   } catch {
     return false;
   }
@@ -179,9 +179,9 @@ async function serverUp(port: number, pid?: number): Promise<boolean> {
 export async function isWorkspaceRunning(options: CliOptions): Promise<boolean> {
   try {
     const { status, body } = await api(options.port, "/api/health");
-    if (status !== 200 || body?.app !== "duskbot") return false;
+    if (status !== 200 || body?.app !== "tako") return false;
     const expected = readFileSync(join(options.dataDir, "environment-id"), "utf8").trim();
-    const descriptor = await api(options.port, "/.well-known/duskbot/environment");
+    const descriptor = await api(options.port, "/.well-known/tako/environment");
     return /^[0-9a-f-]{36}$/i.test(expected) && descriptor.status === 200 && descriptor.body?.environmentId === expected;
   } catch { return false; }
 }
@@ -262,7 +262,7 @@ async function mintPairing(port: number, options: { label?: string; client?: boo
 
 export async function runPair(options: CliOptions): Promise<number> {
   if (!(await serverUp(options.port))) {
-    console.error(`no Tako server on http://127.0.0.1:${options.port}; start one with \`tako serve\` or set DUSK_PORT`);
+    console.error(`no Tako server on http://127.0.0.1:${options.port}; start one with \`tako serve\` or set TAKO_PORT`);
     return 1;
   }
   // `--phone`: the phone app, as a paired phone that gets notifications, or a plain no
@@ -353,7 +353,7 @@ export function formatSessions(sessions: Array<{ id: string; label: string; scop
 export async function runStatus(options: CliOptions, io: CliIo = defaultIo()): Promise<number> {
   let code = 0;
   try {
-    const res = await fetch(`http://127.0.0.1:${options.port}/.well-known/duskbot/environment`);
+    const res = await fetch(`http://127.0.0.1:${options.port}/.well-known/tako/environment`);
     const body: any = await res.json();
     io.log(options.json ? JSON.stringify(body, null, 2) : `${body.label} · Tako ${body.version} on ${body.platform} · id ${body.environmentId}`);
   } catch {
@@ -406,8 +406,8 @@ export async function runFreeBackup(argv: string[], io: CliIo = defaultIo(), env
     io.error("usage: tako free-backup install [--data-dir DIR]");
     return 2;
   }
-  const dataDir = dir ? resolve(dir) : dataDirFor(env.DUSK_DATA_DIR, homedir());
-  env.DUSK_DATA_DIR = dataDir;
+  const dataDir = dir ? resolve(dir) : dataDirFor(env.TAKO_DATA_DIR, homedir());
+  env.TAKO_DATA_DIR = dataDir;
   const { registerEnginesBinDir } = await import("./engine-install.ts");
   const { preinstallFreeBackup } = await import("./free-backup.ts");
   registerEnginesBinDir(dataDir);
@@ -462,19 +462,19 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
   if (!entry.staticDir) log("note: no built UI found next to the server; the API runs but browsers get no page (build with `pnpm exec vp build --config vite.config.ts`)");
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    DUSK_DATA_DIR: options.dataDir,
-    DUSK_PORT: String(options.port),
-    DUSK_WEBHOOK_PORT: process.env.DUSK_WEBHOOK_PORT || String(options.port + 1), [SELF_HOSTED_ENV]: "1", [SERVE_PARENT_ENV]: "1",
+    TAKO_DATA_DIR: options.dataDir,
+    TAKO_PORT: String(options.port),
+    TAKO_WEBHOOK_PORT: process.env.TAKO_WEBHOOK_PORT || String(options.port + 1), [SELF_HOSTED_ENV]: "1", [SERVE_PARENT_ENV]: "1",
   };
-  if (options.local) delete env.DUSK_PUBLIC_URL;
+  if (options.local) delete env.TAKO_PUBLIC_URL;
   // The per-launch secret goes over stdin, not the environment that every engine the server starts inherits.
   const serviceTrust = resolveLoopbackTrust({ env, desktopManaged: false }).trust === "service";
   const ownerToken = serviceTrust ? randomBytes(32).toString("base64url") : undefined;
-  if (ownerToken) env.DUSK_CLI_OWNER_STDIN = "1";
-  else delete env.DUSK_CLI_OWNER_STDIN;
-  if (entry.staticDir) env.DUSK_STATIC_DIR = entry.staticDir;
-  if (entry.skillsDir && !process.env.DUSK_SKILLS_DIR) env.DUSK_SKILLS_DIR = entry.skillsDir;
-  if (options.label && !process.env.DUSK_ENVIRONMENT_LABEL) env.DUSK_ENVIRONMENT_LABEL = options.label;
+  if (ownerToken) env.TAKO_CLI_OWNER_STDIN = "1";
+  else delete env.TAKO_CLI_OWNER_STDIN;
+  if (entry.staticDir) env.TAKO_STATIC_DIR = entry.staticDir;
+  if (entry.skillsDir && !process.env.TAKO_SKILLS_DIR) env.TAKO_SKILLS_DIR = entry.skillsDir;
+  if (options.label && !process.env.TAKO_ENVIRONMENT_LABEL) env.TAKO_ENVIRONMENT_LABEL = options.label;
   let logPath: string | undefined;
   let logFd: number | undefined;
   let tailscaleServing = false;
@@ -502,7 +502,7 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
       log(`tailscale: serving https://${tailscale.dnsName} → http://127.0.0.1:${options.port} (only your tailnet can reach it)`);
     }
     if (startupCancelled) throw new SetupCancelled();
-    if (publicUrl) env.DUSK_PUBLIC_URL = publicUrl;
+    if (publicUrl) env.TAKO_PUBLIC_URL = publicUrl;
     child = spawn(entry.command, entry.args, { env, stdio: [ownerToken ? "pipe" : "ignore", logFd ?? "inherit", logFd ?? "inherit"] });
     if (ownerToken) {
       child.stdin?.on("error", () => {});
@@ -565,7 +565,7 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     if (stopping || exited !== null) return await childExit;
     if (options.domain && caddyBinary) {
       try {
-        caddy = await startCaddy({ binary: caddyBinary, dataDir: options.dataDir, domain: options.domain, appPort: options.port, webhookPort: Number(env.DUSK_WEBHOOK_PORT), log });
+        caddy = await startCaddy({ binary: caddyBinary, dataDir: options.dataDir, domain: options.domain, appPort: options.port, webhookPort: Number(env.TAKO_WEBHOOK_PORT), log });
         log(`https: Caddy serves ${publicUrl} → http://127.0.0.1:${options.port}; it gets the certificate from Let's Encrypt once DNS for ${options.domain} points at this machine`);
         void caddy.exited.then((code) => {
           if (!stopping) log(`caddy: stopped (exit ${code ?? "signal"}); ${publicUrl} is no longer served. Stop and start the server again.`);
@@ -633,7 +633,7 @@ export async function runOnboardingCommand(
     io.error("Setup needs an interactive terminal. Run `tako setup` in a terminal, then use `tako serve` for unattended starts.");
     return 1;
   }
-  process.env.DUSK_DATA_DIR = options.dataDir;
+  process.env.TAKO_DATA_DIR = options.dataDir;
   if (options.command !== "setup" && await (flow.running ?? isWorkspaceRunning)(options)) {
     if (options.local || options.tailscale || options.publicUrl) {
       io.error("This workspace is already running. Stop it before changing local or remote access; the current connection was not changed.");
@@ -668,7 +668,7 @@ export async function runOnboardingCommand(
     }
     if (options.command === "setup") {
       io.log("\nAll set. Start with: tako");
-      if (options.dataDir !== join(homedir(), ".duskbot") || options.port !== 8799) {
+      if (options.dataDir !== join(homedir(), ".tako") || options.port !== 8799) {
         io.log(`Use the same --data-dir (${options.dataDir}) and --port (${options.port}) options when starting.`);
       }
       return 0;
@@ -685,7 +685,7 @@ export async function runOnboardingCommand(
 export async function main(argv = process.argv.slice(2)): Promise<number> {
   if (argv[0] === "vps") {
     const { parseVpsOpsArgs, runVpsOps } = await import("./vps-ops.ts");
-    const options = parseVpsOpsArgs(argv.slice(1), { port: Number(process.env.DUSK_PORT || 8799), dataDir: dataDirFor(process.env.DUSK_DATA_DIR, homedir()) });
+    const options = parseVpsOpsArgs(argv.slice(1), { port: Number(process.env.TAKO_PORT || 8799), dataDir: dataDirFor(process.env.TAKO_DATA_DIR, homedir()) });
     if ("error" in options) { console.error(options.error); return 2; }
     return runVpsOps(options, { log: (line) => console.log(line), error: (line) => console.error(line) });
   }
@@ -699,7 +699,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     console.error(`${options.error}\n\n${USAGE}`);
     return 2;
   }
-  process.env.DUSK_DATA_DIR = options.dataDir;
+  process.env.TAKO_DATA_DIR = options.dataDir;
   switch (options.command) {
     case "setup":
     case "start":

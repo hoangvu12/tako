@@ -38,7 +38,7 @@ export class Browser {
 
   static async launch(extraArgs: string[] = []): Promise<Browser> {
     const browser = new Browser();
-    browser.profile = mkdtempSync(join(tmpdir(), "dusk-artifacts-e2e-"));
+    browser.profile = mkdtempSync(join(tmpdir(), "tako-artifacts-e2e-"));
     browser.child = spawn(findChromium(), [
       "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${browser.profile}`, "--no-first-run",
       "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", "--disable-background-networking",

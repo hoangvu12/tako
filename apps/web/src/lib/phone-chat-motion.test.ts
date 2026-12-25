@@ -48,7 +48,7 @@ describe("the phone chat's measured receive side", () => {
     expect(css).not.toMatch(/@keyframes phone-jump-(in|out)/);
     expect(css).toMatch(/\.chat-jump \{\n    animation: none;\n[^}]*transition: opacity var\(--phone-jump-in\) var\(--phone-jump-ease\), transform var\(--phone-jump-in\)/);
     expect(css).toMatch(/\.chat-jump\[data-leaving\] \{\n    opacity: 0;\n[^}]*transition-duration: var\(--phone-jump-out\);/);
-    expect(css).toMatch(/@starting-style \{\n    \.dusk-mobile \[data-mobile-chat\] \.chat-jump \{ opacity: 0;/);
+    expect(css).toMatch(/@starting-style \{\n    \.tako-mobile \[data-mobile-chat\] \.chat-jump \{ opacity: 0;/);
   });
 
   it("draws the native jump pill with the same values", () => {
@@ -60,8 +60,8 @@ describe("the phone chat's measured receive side", () => {
 
   it("rests a phone chat shorter than the screen at its foot, above the composer, and leaves the desktop's at the top", () => {
     const css = readFileSync(join(here, "../mobile/mobile.css"), "utf8");
-    expect(css).toMatch(/\.dusk-mobile \[data-mobile-chat\] \.glass-scroller:has\(> div > \[role=log\]\) \{ display: flex; flex-direction: column; \}/);
-    expect(css).toMatch(/\.dusk-mobile \[data-mobile-chat\] \.glass-scroller:has\(> div > \[role=log\]\) > div \{ flex-shrink: 0; margin-top: auto; \}/);
+    expect(css).toMatch(/\.tako-mobile \[data-mobile-chat\] \.glass-scroller:has\(> div > \[role=log\]\) \{ display: flex; flex-direction: column; \}/);
+    expect(css).toMatch(/\.tako-mobile \[data-mobile-chat\] \.glass-scroller:has\(> div > \[role=log\]\) > div \{ flex-shrink: 0; margin-top: auto; \}/);
     const desktop = readFileSync(join(here, "../styles.css"), "utf8");
     expect(desktop).not.toMatch(/\.glass-scroller[^{]*\{[^}]*margin-top: auto/);
   });

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const fixtureFlag = "--dusk-server-connection-fixture";
+const fixtureFlag = "--tako-server-connection-fixture";
 
 if (process.versions.electron && process.argv.includes(fixtureFlag)) {
   const { app, BrowserWindow, ipcMain, Menu, session } = await import("electron");
@@ -55,7 +55,7 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
         webPreferences: {
           preload: join(root, "apps/desktop/preload.cjs"), contextIsolation: true,
           sandbox: true, nodeIntegration: false,
-          additionalArguments: [`--dusk-local-origin=${local ? new URL(url).origin : "https://remote-fixture.invalid"}`],
+          additionalArguments: [`--tako-local-origin=${local ? new URL(url).origin : "https://remote-fixture.invalid"}`],
         },
       });
       win.webContents.on("console-message", (event) => { if (event.level === "error") console.error(event.message, event.sourceId, event.lineNumber); });
@@ -75,7 +75,7 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
     };
     const switcher = "document.querySelector('[aria-label^=\"Switch server:\"]')";
     await until(() => evaluate(`Boolean(${switcher})`), "server switcher rendered");
-    await evaluate("void window.duskDesktop.environments.onOpenSettings(() => { document.body.dataset.settingsRequested = 'yes'; })");
+    await evaluate("void window.takoDesktop.environments.onOpenSettings(() => { document.body.dataset.settingsRequested = 'yes'; })");
     await evaluate(`${switcher}.click()`);
     await until(() => evaluate("document.body.dataset.settingsRequested === 'yes'"), "native connect item requested Settings");
     assert.equal(saved.activeId, "local", "opening connection settings did not select a server");
@@ -104,7 +104,7 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
     await until(() => evaluate(`Boolean(${serversSettings})`), "native share request reopens workspace Settings");
 
     const remote = await open(false);
-    assert.deepEqual(await remote.webContents.executeJavaScript("({ server: typeof window.duskDesktop?.environments, node: typeof window.require, switcher: ['state', 'menu'].every((name) => typeof window.duskDesktop?.workspaces?.[name] === 'function') })"),
+    assert.deepEqual(await remote.webContents.executeJavaScript("({ server: typeof window.takoDesktop?.environments, node: typeof window.require, switcher: ['state', 'menu'].every((name) => typeof window.takoDesktop?.workspaces?.[name] === 'function') })"),
       { server: "undefined", node: "undefined", switcher: true });
     assert.deepEqual(blockedRequests, [], "unexpected external request attempted");
     // Exercise Chromium's actual HttpOnly cookie jar and main-process fetch.
@@ -126,20 +126,20 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
   const { createServer } = await import("vite");
   const { default: react } = await import("@vitejs/plugin-react");
   const { default: tailwindcss } = await import("@tailwindcss/vite");
-  const { launchVerificationServer } = await import("./control-dusk.ts");
+  const { launchVerificationServer } = await import("./control-tako.ts");
   const fixture = await launchVerificationServer();
-  const output = mkdtempSync(join(tmpdir(), "dusk-server-connection-"));
+  const output = mkdtempSync(join(tmpdir(), "tako-server-connection-"));
   for (const dir of ["home", "user-data"]) mkdirSync(join(output, dir));
   const ui = await createServer({
     // its own deps cache: the developer's running dev server keeps node_modules/.vite
-    cacheDir: `${root}/.dusk-scratch/vite-server-connection`,
+    cacheDir: `${root}/.tako-scratch/vite-server-connection`,
     configFile: false, root: join(root, "apps", "web"), resolve: { alias: { "@": join(root, "apps", "web", "src") } },
     server: { host: "127.0.0.1", port: 0, proxy: { "/api": { target: fixture.info.url } } },
     plugins: [react(), tailwindcss(), {
       name: "server-connection-fixture",
       resolveId(id) { if (id === "virtual:server-connection") return `\0${id}`; },
       load(id) {
-        if (id === "\0virtual:server-connection") return `import React from 'react'; import { createRoot } from 'react-dom/client'; import { setLocale } from '/src/lib/i18n.ts'; import { StoreProvider } from '/src/state/store.tsx'; import { DesktopWorkspaceSwitcher } from '/src/components/DesktopWorkspaceSwitcher.tsx'; import '/src/styles.css'; setLocale('en'); localStorage.setItem('dusk-analytics-opt-out', '1'); const root = createRoot(document.getElementById('root')); if (location.search.includes('app=1')) { document.body.classList.remove('p-4'); import('/src/App.tsx').then(({default: App}) => root.render(React.createElement(App))); } else root.render(React.createElement(StoreProvider, null, React.createElement(DesktopWorkspaceSwitcher)));`;
+        if (id === "\0virtual:server-connection") return `import React from 'react'; import { createRoot } from 'react-dom/client'; import { setLocale } from '/src/lib/i18n.ts'; import { StoreProvider } from '/src/state/store.tsx'; import { DesktopWorkspaceSwitcher } from '/src/components/DesktopWorkspaceSwitcher.tsx'; import '/src/styles.css'; setLocale('en'); localStorage.setItem('tako-analytics-opt-out', '1'); const root = createRoot(document.getElementById('root')); if (location.search.includes('app=1')) { document.body.classList.remove('p-4'); import('/src/App.tsx').then(({default: App}) => root.render(React.createElement(App))); } else root.render(React.createElement(StoreProvider, null, React.createElement(DesktopWorkspaceSwitcher)));`;
       },
       configureServer(server) {
         server.middlewares.use((req, res, next) => {

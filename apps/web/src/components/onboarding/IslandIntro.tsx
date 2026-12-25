@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { AnimatePresence, motion, useSpring, useTransform } from "motion/react";
 import { Plus } from "../../icons";
-import { MausAvatar, type MausAvatarHandle } from "@/components/Avatar";
+import { TakoAvatar, type TakoAvatarHandle } from "@/components/Avatar";
 import { usePrefersReducedMotion } from "@/components/mascot-clock";
 import { MOOD_EMOJI } from "@/ambient/mood";
 import { FADE, FADE_OUT, LIVELY, SETTLE, markState } from "@/ambient/shared";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { DEFAULT_BOT_NAME } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import type { MausColor } from "../../../../../packages/shared/wire";
+import type { TakoColor } from "../../../../../packages/shared/wire";
 
 export type IslandChoice = "notch" | "dock";
 
@@ -42,9 +42,9 @@ const CYCLE_MS = 1600;
 const CHEER_MS = 1500;
 const RESUME_MS = 900;
 
-interface DemoBot { id: string; name: () => string; color: MausColor; status: AmbientStatus; line: LocaleKey }
+interface DemoBot { id: string; name: () => string; color: TakoColor; status: AmbientStatus; line: LocaleKey }
 const BOTS: DemoBot[] = [
-  { id: "maus", name: () => DEFAULT_BOT_NAME, color: "chrome", status: "idle", line: "onboarding.notch.line.maus" },
+  { id: "tako", name: () => DEFAULT_BOT_NAME, color: "chrome", status: "idle", line: "onboarding.notch.line.tako" },
   { id: "invoices", name: () => t("onboarding.jobs.invoices"), color: "red", status: "working", line: "onboarding.notch.line.invoices" },
   { id: "standup", name: () => t("onboarding.jobs.standup"), color: "teal", status: "thinking", line: "onboarding.notch.line.standup" },
   { id: "forecast", name: () => t("onboarding.jobs.forecast"), color: "blue", status: "needs-you", line: "onboarding.notch.line.forecast" },
@@ -62,7 +62,7 @@ const faceOf = (status: Shown) => (status === "celebrate" ? "celebrate" : markSt
 
 /** The island's own prefs, read once; null until known, false where there is no island (not a Mac, not the desktop app). */
 export function useIslandAvailable(): boolean | null {
-  const bridge = window.duskDesktop?.ambient as AmbientAppBridge | undefined;
+  const bridge = window.takoDesktop?.ambient as AmbientAppBridge | undefined;
   const [available, setAvailable] = useState<boolean | null>(bridge ? null : false);
   useEffect(() => {
     if (!bridge) return;
@@ -75,7 +75,7 @@ export function useIslandAvailable(): boolean | null {
 
 /** Turns the real island on once `armed`, and back off if the step closes with no choice made. */
 function useLiveIsland(armed: boolean) {
-  const bridge = window.duskDesktop?.ambient as AmbientAppBridge | undefined;
+  const bridge = window.takoDesktop?.ambient as AmbientAppBridge | undefined;
   const [live, setLive] = useState(false);
   const was = useRef<boolean | null>(null);
   const turnedOn = useRef(false);
@@ -146,7 +146,7 @@ export function IslandIntro({ onDone, titleId = "welcome-title" }: { onDone: (ch
   const focus = BOTS[focusIndex]!;
   const statusOf = (index: number): Shown => (index === focusIndex ? focusStatus : BOTS[index]!.status);
 
-  const marks = useRef<(MausAvatarHandle | null)[]>([]);
+  const marks = useRef<(TakoAvatarHandle | null)[]>([]);
   const point = (index: number) => {
     clearTimeout(resume.current);
     setPinned(index);
@@ -271,7 +271,7 @@ export function IslandIntro({ onDone, titleId = "welcome-title" }: { onDone: (ch
                   {BOTS.map((bot, index) => (
                     <motion.li key={bot.id} variants={{ hidden: { opacity: 0, y: reduced ? 0 : 6 }, shown: { opacity: 1, y: 0 } }}
                       className="flex h-11 items-center gap-2.5 rounded-[14px] px-2">
-                      <MausAvatar color={bot.color} size={26} state={faceOf(statusOf(index))} animated={!reduced} trackPointer={false} />
+                      <TakoAvatar color={bot.color} size={26} state={faceOf(statusOf(index))} animated={!reduced} trackPointer={false} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-[550] leading-[18px]">{bot.name()}</span>
                         <span className="block truncate text-[11px] leading-4 text-[rgb(245_245_245/0.5)]">{t(bot.line)}</span>
@@ -285,7 +285,7 @@ export function IslandIntro({ onDone, titleId = "welcome-title" }: { onDone: (ch
           </motion.div>
           {live && (
             <motion.span aria-hidden className="pointer-events-none absolute left-0 flex" style={{ x: tileX, top: (BAR_H - TILE) / 2, width: TILE, height: TILE }}>
-              <MausAvatar color={focus.color} size={TILE} state={faceOf(focusStatus)} animated={!reduced} trackPointer={false} />
+              <TakoAvatar color={focus.color} size={TILE} state={faceOf(focusStatus)} animated={!reduced} trackPointer={false} />
             </motion.span>
           )}
           {phase !== "dark" && phase !== "notch" && (
@@ -303,7 +303,7 @@ export function IslandIntro({ onDone, titleId = "welcome-title" }: { onDone: (ch
             </motion.span>
           )}
 
-          {/* Dusk drops out of the notch, says hello, and flies home into the island */}
+          {/* Tako drops out of the notch, says hello, and flies home into the island */}
           {!reduced && (phase === "bloom" || phase === "hero" || phase === "home") && (
             <motion.span aria-hidden className="pointer-events-none absolute left-0 top-0 flex" style={{ width: HERO, height: HERO, zIndex: heroStage === "in" ? 0 : 2 }}
               initial={{ x: MID - HERO / 2, y: -HERO / 2, scale: 0.4, opacity: 0 }}
@@ -313,7 +313,7 @@ export function IslandIntro({ onDone, titleId = "welcome-title" }: { onDone: (ch
               transition={heroStage === "out" ? { x: LIVELY, y: { type: "spring", stiffness: 420, damping: 19 }, scale: LIVELY, opacity: FADE }
                 : { x: SETTLE, y: SETTLE, scale: SETTLE, opacity: FADE }}
               onAnimationComplete={() => { if (heroStage === "out") marks.current[BOTS.length]?.react?.("greet"); }}>
-              <MausAvatar ref={(node) => { marks.current[BOTS.length] = node; }} color="chrome" size={HERO}
+              <TakoAvatar ref={(node) => { marks.current[BOTS.length] = node; }} color="chrome" size={HERO}
                 state={heroStage === "out" ? "excited" : "idle"} animated trackPointer={false} />
             </motion.span>
           )}
@@ -394,7 +394,7 @@ function Dock({ shown, reduced, statusOf, focusIndex, absorbed, marks, onPoint, 
   statusOf: (index: number) => Shown;
   focusIndex: number;
   absorbed: number | null;
-  marks: RefObject<(MausAvatarHandle | null)[]>;
+  marks: RefObject<(TakoAvatarHandle | null)[]>;
   onPoint: (index: number) => void;
   onRelease: () => void;
   onCheer: (index: number) => void;
@@ -440,7 +440,7 @@ function Dock({ shown, reduced, statusOf, focusIndex, absorbed, marks, onPoint, 
                 if (dragged.current) { dragged.current = false; return; }
                 onCheer(index);
               }}>
-              <MausAvatar ref={(node) => { marks.current[index] = node; }} color={bot.color} size={DOCK_TILE}
+              <TakoAvatar ref={(node) => { marks.current[index] = node; }} color={bot.color} size={DOCK_TILE}
                 state={faceOf(statusOf(index))} animated={!reduced} trackPointer={false} />
               {bot.status === "needs-you" && (
                 <span aria-hidden className="absolute left-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#116dd2] px-1 text-[10px] font-semibold leading-none text-white shadow-[0_0_0_2px_#0c0c0c]">1</span>

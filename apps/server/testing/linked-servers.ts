@@ -20,7 +20,7 @@ export const STRANGER_ADDRESS = "127.0.0.250";
 /** An address the fake tailnet does not know. */
 export const OFF_TAILNET_ADDRESS = "127.0.0.251";
 const FAKE = join(dirname(fileURLToPath(import.meta.url)), "fake-tailscale.ts");
-const ENV_KEYS = ["DUSK_TAILSCALE_CLI", "DUSK_LINK_PORT"] as const;
+const ENV_KEYS = ["TAKO_TAILSCALE_CLI", "TAKO_LINK_PORT"] as const;
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -68,7 +68,7 @@ async function listedOnlineByRunningPeers(server: LinkedServer, peers: LinkedSer
 
 /** One server per host name, owner's user, at 127.0.0.2, .3, …; resolves once every server lists every other online. */
 export async function launchLinkedServers(hosts: string[], options: { readyMs?: number; pathFirst?: string; scripted?: boolean; env?: NodeJS.ProcessEnv; instances?: Record<string, unknown>; wires?: boolean } = {}): Promise<LinkedServers> {
-  const root = mkdtempSync(join(tmpdir(), "dusk-linked-"));
+  const root = mkdtempSync(join(tmpdir(), "tako-linked-"));
   const roots = hosts.map((host) => mkdtempSync(join(root, `${host.replace(/\W/g, "")}-`)));
   const addresses = hosts.map((_, index) => `127.0.0.${index + 2}`);
   const wireAddresses = hosts.map((_, index) => `127.0.0.${index + 102}`);
@@ -83,9 +83,9 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
   const linkPort = await freePortBlock([0]);
   const wires = options.wires ? await Promise.all(hosts.map((_, index) => startLinkWire({ listenOn: wireAddresses[index]!, server: addresses[index]!, port: linkPort }))) : [];
   const before = ENV_KEYS.map((key) => process.env[key]);
-  process.env.DUSK_TAILSCALE_CLI = cli;
-  process.env.DUSK_LINK_PORT = String(linkPort);
-  const started = await Promise.allSettled(roots.map((dataDirRoot) => launchRestartableServer({ dataDirRoot, pathFirst: options.pathFirst, scripted: options.scripted, env: { DUSK_TEST_TAILNET_IN_PROCESS: "1", ...options.env }, instances: options.instances })));
+  process.env.TAKO_TAILSCALE_CLI = cli;
+  process.env.TAKO_LINK_PORT = String(linkPort);
+  const started = await Promise.allSettled(roots.map((dataDirRoot) => launchRestartableServer({ dataDirRoot, pathFirst: options.pathFirst, scripted: options.scripted, env: { TAKO_TEST_TAILNET_IN_PROCESS: "1", ...options.env }, instances: options.instances })));
   const close = async () => {
     await Promise.all(started.map((outcome) => (outcome.status === "fulfilled" ? outcome.value.close() : undefined)));
     await Promise.all(wires.map((wire) => wire.close()));

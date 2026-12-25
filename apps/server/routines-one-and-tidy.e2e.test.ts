@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 const HOUR = 3_600_000;
 const rfc = (at: number) => new Date(at).toISOString().replace(/\.\d{3}Z$/, "+00:00");
@@ -19,7 +19,7 @@ it("keeps one job to one automation, and deletes a doubled one only when asked, 
     expect(response.ok, `${method} ${path}`).toBe(true);
     return response.json() as Promise<any>;
   };
-  const cli = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   const routinesOf = async (botId: string) => ((await api("GET", "/api/routines")).routines as any[]).filter((one) => one.botId === botId);
   const plans: Record<string, unknown> = {};
   const plan = (botId: string, script: unknown[]) => { plans[botId] = { script }; writeFileSync(planPath, JSON.stringify(plans)); };

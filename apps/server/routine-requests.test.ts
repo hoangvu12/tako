@@ -67,7 +67,7 @@ function harness(
   autoApply?: DirectApplyCheck,
 ) {
   const clock = { now: start };
-  const dir = mkdtempSync(join(tmpdir(), "dusk-routine-request-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-routine-request-"));
   tempDirs.push(dir);
   const file = join(dir, "routines.json");
   const routines = new RoutineManager({
@@ -1003,7 +1003,7 @@ describe("RoutineRequestService", () => {
     await service.propose({
       botId: "bot-a",
       threadId: "thread-a",
-      proposal: { action: "update", routineId: routine.id, changes: { runOn: "maus" } },
+      proposal: { action: "update", routineId: routine.id, changes: { runOn: "here" } },
     });
     await service.propose({
       botId: "bot-a",
@@ -1164,7 +1164,7 @@ describe("RoutineRequestService", () => {
       botId: "bot-a",
       name: "Morning brief",
       prompt: "Summarize the overnight support queue.",
-      runOn: "maus",
+      runOn: "here",
       enabled: true,
       schedule: { type: "daily", time: "09:00", weekdays: [1, 3] },
       durationMinutes: 5,
@@ -1743,7 +1743,7 @@ describe("RoutineRequestService", () => {
 describe("cross-bot routine targeting", () => {
   function targetedHarness(validateTarget?: (proposerBotId: string, target: { botId: string; name: string }) => string | null) {
     const clock = { now: Date.parse("2026-08-28T10:00:00Z") };
-    const dir = mkdtempSync(join(tmpdir(), "dusk-routine-target-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-routine-target-"));
     tempDirs.push(dir);
     const routines = new RoutineManager({
       file: join(dir, "routines.json"),
@@ -2184,7 +2184,7 @@ describe("a time the person named", () => {
   });
 
   it("loads a routine saved without a zone as it was", () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-routine-legacy-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-routine-legacy-"));
     tempDirs.push(dir);
     const options = { file: join(dir, "routines.json"), now: () => Date.parse("2026-10-22T12:00:00Z"), botState: () => "busy" as const, goalState: () => "busy" as const, createTask: () => null, startTurn: async () => {} };
     const saved = new RoutineManager(options).create({ botId: "bot-a", name: "Old brief", prompt: "Brief.", schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] } });

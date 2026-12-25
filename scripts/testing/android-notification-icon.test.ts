@@ -31,10 +31,10 @@ describe("Android notification monochrome icon", () => {
   it("ships a white monochrome vector drawable wired in AndroidManifest.xml", () => {
     const manifest = readFileSync(new URL("apps/mobile/android/app/src/main/AndroidManifest.xml", ROOT), "utf8");
     expect(manifest).toMatch(
-      /android:name="com\.google\.firebase\.messaging\.default_notification_icon"\s+android:resource="@drawable\/ic_stat_duskbot"/,
+      /android:name="com\.google\.firebase\.messaging\.default_notification_icon"\s+android:resource="@drawable\/ic_stat_tako"/,
     );
 
-    const drawable = readFileSync(new URL("apps/mobile/android/app/src/main/res/drawable/ic_stat_duskbot.xml", ROOT), "utf8");
+    const drawable = readFileSync(new URL("apps/mobile/android/app/src/main/res/drawable/ic_stat_tako.xml", ROOT), "utf8");
     expect(drawable).toContain('android:width="24dp"');
     expect(drawable).toContain('android:height="24dp"');
     expect(drawable).toContain('android:fillColor="#FFFFFFFF"');

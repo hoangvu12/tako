@@ -13,23 +13,23 @@ stopped, teammate included, by `--on-timeout stop`.
 
 ```sh
 pnpm exec vp test run apps/server/headless-cli.e2e.test.ts
-pnpm exec vp test run apps/server/headless/ apps/server/job-view.test.ts apps/server/routes/jobs.test.ts apps/server/mcp-server.test.ts apps/server/control-dusk.test.ts
+pnpm exec vp test run apps/server/headless/ apps/server/job-view.test.ts apps/server/routes/jobs.test.ts apps/server/mcp-server.test.ts apps/server/control-tako.test.ts
 pnpm typecheck
 pnpm lint
 ```
 
-By hand, against a fixture (`DUSK_TEST_PORTS` keeps it in a range):
+By hand, against a fixture (`TAKO_TEST_PORTS` keeps it in a range):
 
 ```sh
-DUSK_TEST_PORTS=19975-19999 node --experimental-strip-types scripts/control-dusk.ts launch
-pnpm control:dusk doctor --url http://127.0.0.1:PORT
-pnpm control:dusk team apply team.yaml --dry-run --url http://127.0.0.1:PORT
-pnpm control:dusk team apply team.yaml --url http://127.0.0.1:PORT
-pnpm control:dusk run --bot ID --text "Say hello" --url http://127.0.0.1:PORT
-pnpm control:dusk export --thread THREAD_ID --out /tmp/dusk-export --url http://127.0.0.1:PORT
+TAKO_TEST_PORTS=19975-19999 node --experimental-strip-types scripts/control-tako.ts launch
+pnpm control:Tako doctor --url http://127.0.0.1:PORT
+pnpm control:Tako team apply team.yaml --dry-run --url http://127.0.0.1:PORT
+pnpm control:Tako team apply team.yaml --url http://127.0.0.1:PORT
+pnpm control:Tako run --bot ID --text "Say hello" --url http://127.0.0.1:PORT
+pnpm control:Tako export --thread THREAD_ID --out /tmp/tako-export --url http://127.0.0.1:PORT
 ```
 
-`control-dusk` runs the same verbs as `tako` (docs/headless-cli.md) and
+`control-tako` runs the same verbs as `tako` (docs/headless-cli.md) and
 prints each JSON result; a verb that changes something needs the explicit
 `--url`. The job a wait watches is the server's own read,
 `GET /api/threads/:id/job`; keep its JSON with the run's result as evidence.

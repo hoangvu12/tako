@@ -16,7 +16,7 @@ export async function ensureVpsScreenBrowser(runner: VpsCommandRunner, alias: st
   } catch (error) {
     check();
     const message = error instanceof Error ? error.message.trim() : "";
-    if (message === SCREEN_BROWSER_LOW_MEMORY || message === `omb-screen: ${SCREEN_BROWSER_LOW_MEMORY}`) {
+    if (message === SCREEN_BROWSER_LOW_MEMORY || message === `tako-screen: ${SCREEN_BROWSER_LOW_MEMORY}`) {
       throw Object.assign(new Error(SCREEN_BROWSER_LOW_MEMORY), { status: 429 });
     }
     throw unavailable();

@@ -60,7 +60,7 @@ const LOOK_MS = 30_000;
 
 const ROUTES_BY_BOT_QUERY = [
   { methods: ["GET", "POST"], path: /^\/api\/cloud-send\/memory$/u },
-  { methods: ["GET"], path: /^\/\.well-known\/duskbot\/environment$/u },
+  { methods: ["GET"], path: /^\/\.well-known\/tako\/environment$/u },
 ];
 
 function refusal(bot: string, method: string, route: string): string | null {

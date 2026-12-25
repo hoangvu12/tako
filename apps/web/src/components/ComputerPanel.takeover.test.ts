@@ -166,7 +166,7 @@ beforeEach(() => {
   fixture.statusGate = null;
   fixture.surface = "cloud";
   state = { ...initialState, instances: [engine], config: { box: { configured: true } } as AppState["config"], computerControl: {} } as AppState;
-  vi.stubGlobal("duskDesktop", {
+  vi.stubGlobal("takoDesktop", {
     desktopViewer: { open: vi.fn(async () => true), close: vi.fn(async () => true), onState: () => () => {}, currentState: async () => ({ open: false, contextId: null }) },
   });
   vi.spyOn(window, "open").mockImplementation(() => null);
@@ -212,7 +212,7 @@ describe("taking control of a Local VM", () => {
     await press("Take control");
     await shownLive();
     expect(liveDesktop()!.dataset.target).toBe(`local/bot-${"a".repeat(64)}`);
-    expect(window.duskDesktop!.desktopViewer!.open, "nothing may open in another window").not.toHaveBeenCalled();
+    expect(window.takoDesktop!.desktopViewer!.open, "nothing may open in another window").not.toHaveBeenCalled();
     expect(window.open).not.toHaveBeenCalled();
     expect(fixture.controls).toEqual([{ action: "take", controlLeaseId: expect.stringMatching(/^[0-9a-f]{36}$/) }]);
     expect(liveDesktop()!.dataset.viewOnly).toBe("false");
@@ -343,7 +343,7 @@ describe("taking control of other computers", () => {
     expect(liveDesktop()?.dataset.viewOnly).toBe("false");
     expect(fixture.connections).toBe(1);
     expect(fixture.controls[0]?.action).toBe("take");
-    expect(window.duskDesktop!.desktopViewer!.open).not.toHaveBeenCalled();
+    expect(window.takoDesktop!.desktopViewer!.open).not.toHaveBeenCalled();
     expect(window.open).not.toHaveBeenCalled();
   });
 
@@ -411,7 +411,7 @@ describe("taking control of other computers", () => {
     await press("Take control");
     await shownLive();
     expect(liveDesktop()!.dataset.target).toBe("vps/scout");
-    expect(window.duskDesktop!.desktopViewer!.open).not.toHaveBeenCalled();
+    expect(window.takoDesktop!.desktopViewer!.open).not.toHaveBeenCalled();
     flushSync(() => fixture.live!.onHandBack?.());
     await settle();
     expect(fixture.beacons.some((beacon) => beacon.url.startsWith("/api/bots/scout/computer/viewer-close"))).toBe(false);

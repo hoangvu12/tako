@@ -9,7 +9,7 @@ import { enterRenewal, type RenewalSource } from "./login-renewal.ts";
 
 const dirs: string[] = [];
 const scratch = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-renewal-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-renewal-"));
   dirs.push(dir);
   return dir;
 };
@@ -104,8 +104,8 @@ describe("each install type", () => {
   });
 
   it("a VPS service on a Claude token from its environment has no file to renew", () => {
-    expect(claudeCredentialsFile({ HOME: "/home/dusk", CLAUDE_CODE_OAUTH_TOKEN: "x".repeat(30) })).toBeNull();
-    expect(claudeRenewalSource({ HOME: "/home/dusk", CLAUDE_CODE_OAUTH_TOKEN: "x".repeat(30) })).toBeNull();
+    expect(claudeCredentialsFile({ HOME: "/home/tako", CLAUDE_CODE_OAUTH_TOKEN: "x".repeat(30) })).toBeNull();
+    expect(claudeRenewalSource({ HOME: "/home/tako", CLAUDE_CODE_OAUTH_TOKEN: "x".repeat(30) })).toBeNull();
   });
 
   it("Windows, Linux, a cloud and a VPS service user keep it in HOME or CLAUDE_CONFIG_DIR, and agree on one lock per file", () => {

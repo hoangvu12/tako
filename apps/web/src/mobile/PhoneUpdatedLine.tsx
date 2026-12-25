@@ -7,7 +7,7 @@ import { usePlatform } from "./platform";
 import { WhatsNewPage } from "./sheets/UpdatesPage";
 import { savedHere } from "@/lib/saved";
 
-const RELEASE_KEY = "dusk-whats-new:phone-release";
+const RELEASE_KEY = "tako-whats-new:phone-release";
 
 export function PhoneUpdatedLine() {
   const platform = usePlatform();

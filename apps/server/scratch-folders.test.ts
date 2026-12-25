@@ -10,7 +10,7 @@ let temp: string;
 let root: string;
 
 beforeEach(() => {
-  temp = mkdtempSync(join(tmpdir(), "dusk-scratch-folders-"));
+  temp = mkdtempSync(join(tmpdir(), "tako-scratch-folders-"));
   root = scratchRoot(join(temp, "data"), temp);
 });
 

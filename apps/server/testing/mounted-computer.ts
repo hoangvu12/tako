@@ -17,7 +17,7 @@ export async function askMountedComputer(mounted: Mounted, method: "tools/list" 
     return { error: typeof reply.error === "string" ? reply.error : reply.error.message ?? JSON.stringify(reply.error) };
   }
   const env = Array.isArray(mounted.env) ? Object.fromEntries(mounted.env.map(({ name, value }) => [name, value])) : mounted.env;
-  const response = await fetch(new URL("/api/internal/computer/mcp", env.DUSK_HARNESS_URL), {
+  const response = await fetch(new URL("/api/internal/computer/mcp", env.TAKO_HARNESS_URL), {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${env[harnessMcpTokenEnv("computer")]}` },
     body: JSON.stringify({ method, params }),

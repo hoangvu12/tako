@@ -17,7 +17,7 @@ const MASK = "••••••";
 const SEALED_FOR_MS = 120_000;
 const CLOCK_SKEW_MS = 10 * 60_000;
 
-export const OLDER_DEVICE = "That device runs an older dusk that can't take saved secrets, so nothing was run. Update dusk there, then try again.";
+export const OLDER_DEVICE = "That device runs an older Tako that can't take saved secrets, so nothing was run. Update Tako there, then try again.";
 
 const sealedSecrets = z.object({ from: z.string(), to: z.string(), sealed: z.string() });
 const sealedPayload = z.object({
@@ -102,7 +102,7 @@ export function serveDeviceCommands(link: Pick<DeviceLink, "handle" | "id">, pla
       held.set(token, secrets);
       expiry = setTimeout(() => held.delete(token), timeoutSeconds * 1000);
       const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
-      env = { ...env, [pathKey]: [place.commandDir, env[pathKey]].filter(Boolean).join(delimiter), DUSK_PLACEHOLDER_URL: place.url, DUSK_PLACEHOLDER_TOKEN: token };
+      env = { ...env, [pathKey]: [place.commandDir, env[pathKey]].filter(Boolean).join(delimiter), TAKO_PLACEHOLDER_URL: place.url, TAKO_PLACEHOLDER_TOKEN: token };
       if (process.platform !== "win32") line = commandDirFirst(command, userInfo().shell || "/bin/sh", place.commandDir);
     }
     try {

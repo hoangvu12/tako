@@ -94,7 +94,7 @@ import { containerMemory, createMemoryGate, outOfMemoryText } from "./vps-contai
 import { compareVpsContainerStarts } from "./vps-container-start.ts";
 import { createSharedScreenBroker, independentScreenExecArgs, type IndependentScreenLease, type ScreenContainer } from "./shared-desktop-screens.ts";
 import { createVpsScreenRuntime } from "./vps-screen.ts";
-import { apartThread, betweenBots, isEffortLevel, isMausColor, MAUS_COLOR_NAMES, type MausColor, type CardAnswerer, type LineVia, type ResolvedSender, type SignInRequestCardData, type WireBot,type WireTask } from "../../packages/shared/wire.ts";
+import { apartThread, betweenBots, isEffortLevel, isTakoColor, TAKO_COLOR_NAMES, type TakoColor, type CardAnswerer, type LineVia, type ResolvedSender, type SignInRequestCardData, type WireBot,type WireTask } from "../../packages/shared/wire.ts";
 import { talkingStyleOf } from "../../packages/shared/talking-style.ts"; import { spokenProgressOf } from "../../packages/shared/spoken-progress.ts";
 import { isPersistentQuestionCard, shouldSettleRequestCard } from "../../packages/shared/ask-question.ts";
 import { parseToolScope } from "../../packages/shared/tool-scope.ts";
@@ -523,19 +523,19 @@ import { createPersonReplies } from "./person-replies.ts";
 import { personKey } from "./person-key.ts";
 import { createOutsideLineage, OUTSIDE_STAYS_HERE } from "./host/outside-lineage.ts"; import { OUTSIDE_REFUSAL, outsideRouteRefused } from "./host/outside-fence.ts"; import { createOutsideWrites } from "./host/outside-writes.ts";
 import { messagePerson } from "./host/message-person.ts"; import { createPlaceInbox } from "./host/place-inbox.ts";
-import { createAppSettings } from "./host/app-settings.ts"; import { createDuskManage } from "./host/dusk-manage.ts"; import { createDuskActions, type ActionDecision, type NamedKind } from "./host/dusk-actions.ts"; import { createAvatarFile } from "./host/avatar-file.ts"; import { messageImageNames } from "./media-size.ts"; import { createSettingsCards, settingsChangedCard } from "./host/settings-card.ts"; import { canUndoSettings, type SettingsChange } from "../../packages/shared/settings-change.ts"; import { createAnswerAs, OWNER } from "./answer-as.ts"; import { ownerControlRefusal, type ControlledWrite } from "./host/owner-control.ts"; import { createBotSkillManage } from "./host/bot-skill-manage.ts"; import { createShareAnswer } from "./host/share-answer.ts";
+import { createAppSettings } from "./host/app-settings.ts"; import { createTakoManage } from "./host/tako-manage.ts"; import { createTakoActions, type ActionDecision, type NamedKind } from "./host/tako-actions.ts"; import { createAvatarFile } from "./host/avatar-file.ts"; import { messageImageNames } from "./media-size.ts"; import { createSettingsCards, settingsChangedCard } from "./host/settings-card.ts"; import { canUndoSettings, type SettingsChange } from "../../packages/shared/settings-change.ts"; import { createAnswerAs, OWNER } from "./answer-as.ts"; import { ownerControlRefusal, type ControlledWrite } from "./host/owner-control.ts"; import { createBotSkillManage } from "./host/bot-skill-manage.ts"; import { createShareAnswer } from "./host/share-answer.ts";
 import { linePersonKey } from "./host/thread-person.ts"; import { MAX_THREAD_DEPTH, THREAD_DEPTH_REFUSAL, threadDepth } from "./host/self-threads.ts"; import { createThreadResults, openedOnItself } from "./host/thread-results.ts"; import { createResultWakes, THREAD_RESULT_NOTE } from "./host/result-wakes.ts"; import { createJobHelpers } from "./host/job-helpers.ts"; import { createWorkerThreadHost } from "./host/worker-thread-host.ts"; import { createActingPeople, HANDED_PEOPLE_FILE, HandedPeople, withPerson } from "./host/acting-person.ts";
 import { createThreadRoutes } from "./routes/threads.ts"; import { createPullRequests } from "./pull-requests.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
-import { startDeviceLink, whyNotOnline } from "./device-link/link.ts"; import { botRunsHere, createDeviceMoves } from "./device-move/device-moves.ts"; import { movedOutEntries } from "./device-move/moved-out.ts"; import { startDeletedBots } from "./device-move/deleted-bots.ts"; import { createParcels } from "./device-move/parcel.ts"; import { staysBehind } from "./device-move/stays-behind.ts"; import { sharedDocs } from "./home/docs.ts"; import { savedHome, startHome } from "./home/home.ts"; import { personalDocs } from "./home/personal-docs.ts"; import { createKeptValueRoutes } from "./home/kept-values.ts"; import { createScreenPrefRoutes, createSharedSettings } from "./home/settings.ts"; import { profilePictures } from "./home/profile-picture.ts"; import { homeElsewhere, leaveToHomesMainBot, retireDuskBotOffHome } from "./one-dusk-bot.ts"; import { createHomePlan } from "./routes/home-plan.ts"; import { exportBotLedger } from "./tracked-task-move.ts"; import { serveIndexOnHome } from "./home-index/on-home.ts"; import { indexHome } from "./home-index/device.ts"; import { startSidebarOnHome } from "./home/sidebar-on-home.ts"; import { removeComposioData } from "./composio-clean-up.ts"; import { settleOldCards } from "./host/old-cards.ts"; import { homeVault } from "./home/vault.ts"; import { vaultOps } from "./vault-ops.ts"; import { receiveLoginHandoff } from "./login-handoff.ts"; import { sshForConnection } from "./vps-ssh.ts"; import { startComputers } from "./computers/computers.ts"; import { startDeviceBots } from "./device-bots/start.ts"; import { RELAYED_FIELD } from "./device-bots/serve.ts"; import { pushedFrame } from "./mobile/pushed-to.ts"; import { clippedReport, createRemoteThreads, endedWithoutResult } from "./remote-threads/remote-threads.ts"; import { createTeammates, type Teammate } from "./teammates/teammates.ts";import { onThreadSeen, personAsks as personAskAt, sawThread } from "./thread-presence.ts"; import { createNewChat } from "./host/chat-commands-host.ts"; import type { PersonaRead } from "./remote-threads/persona.ts";
+import { startDeviceLink, whyNotOnline } from "./device-link/link.ts"; import { botRunsHere, createDeviceMoves } from "./device-move/device-moves.ts"; import { movedOutEntries } from "./device-move/moved-out.ts"; import { startDeletedBots } from "./device-move/deleted-bots.ts"; import { createParcels } from "./device-move/parcel.ts"; import { staysBehind } from "./device-move/stays-behind.ts"; import { sharedDocs } from "./home/docs.ts"; import { savedHome, startHome } from "./home/home.ts"; import { personalDocs } from "./home/personal-docs.ts"; import { createKeptValueRoutes } from "./home/kept-values.ts"; import { createScreenPrefRoutes, createSharedSettings } from "./home/settings.ts"; import { profilePictures } from "./home/profile-picture.ts"; import { homeElsewhere, leaveToHomesMainBot, retireTakoOffHome } from "./one-tako.ts"; import { createHomePlan } from "./routes/home-plan.ts"; import { exportBotLedger } from "./tracked-task-move.ts"; import { serveIndexOnHome } from "./home-index/on-home.ts"; import { indexHome } from "./home-index/device.ts"; import { startSidebarOnHome } from "./home/sidebar-on-home.ts"; import { removeComposioData } from "./composio-clean-up.ts"; import { settleOldCards } from "./host/old-cards.ts"; import { homeVault } from "./home/vault.ts"; import { vaultOps } from "./vault-ops.ts"; import { receiveLoginHandoff } from "./login-handoff.ts"; import { sshForConnection } from "./vps-ssh.ts"; import { startComputers } from "./computers/computers.ts"; import { startDeviceBots } from "./device-bots/start.ts"; import { RELAYED_FIELD } from "./device-bots/serve.ts"; import { pushedFrame } from "./mobile/pushed-to.ts"; import { clippedReport, createRemoteThreads, endedWithoutResult } from "./remote-threads/remote-threads.ts"; import { createTeammates, type Teammate } from "./teammates/teammates.ts";import { onThreadSeen, personAsks as personAskAt, sawThread } from "./thread-presence.ts"; import { createNewChat } from "./host/chat-commands-host.ts"; import type { PersonaRead } from "./remote-threads/persona.ts";
 
 let recheckRemoteViewers = () => {};
-const PORT = harnessPort(), WEBHOOK_PORT = Number(process.env.DUSK_WEBHOOK_PORT || PORT + 1);
-const WEBHOOK_PUBLIC_URL = process.env.DUSK_WEBHOOK_PUBLIC_URL || undefined, STATIC_DIR = process.env.DUSK_STATIC_DIR || null;
+const PORT = harnessPort(), WEBHOOK_PORT = Number(process.env.TAKO_WEBHOOK_PORT || PORT + 1);
+const WEBHOOK_PUBLIC_URL = process.env.TAKO_WEBHOOK_PUBLIC_URL || undefined, STATIC_DIR = process.env.TAKO_STATIC_DIR || null;
 
 ensureDirs();
 // Acquire before any durable identity, sessions, config or Store state is loaded.
-const dataDirLease = acquireDataDirLeaseForProcess(DATA_DIR); let diskPressure = () => {}; guardDiskFullRejections(); configureDiskRoom({ dataDir: DATA_DIR, reserveBytes: reserveBytesFromEnv(process.env.DUSK_DISK_RESERVE_MB), onPressure: () => diskPressure() });
+const dataDirLease = acquireDataDirLeaseForProcess(DATA_DIR); let diskPressure = () => {}; guardDiskFullRejections(); configureDiskRoom({ dataDir: DATA_DIR, reserveBytes: reserveBytesFromEnv(process.env.TAKO_DISK_RESERVE_MB), onPressure: () => diskPressure() });
 let dataDirLeaseReleaseAttempted = false;
 function releaseDataDirLeaseAtExit(): void {
   if (dataDirLeaseReleaseAttempted) return;
@@ -596,13 +596,13 @@ const heldSaved = new HeldSecrets(savedSecrets);
 addHeldSecretScrubber((text) => heldSaved.scrub(text));
 const botLogins = new BotLogins(vault);
 const vaultPlaceholders = createVaultPlaceholders({ vault, logins: botLogins, maskEverywhere: (value) => heldSecrets.remember(value, "password"), postUsedLines: (owner, names) => { for (const secret of names) store.appendMessage(owner.threadId, { role: "bot", kind: "activity", tool: { name: serverLine(threadLanguage(owner.threadId), "server.vault.used", { bot: store.bot(owner.botId)?.name ?? "", secret, device: deviceLink.name }), ok: true } }); } });
-const SESSION_COOKIE = sessionCookieName(PORT, ENVIRONMENT_ID), DESKTOP_MANAGED = process.env.DUSK_DESKTOP_PARENT === "1";
+const SESSION_COOKIE = sessionCookieName(PORT, ENVIRONMENT_ID), DESKTOP_MANAGED = process.env.TAKO_DESKTOP_PARENT === "1";
 const personZone = createPersonZone({ dataDir: DATA_DIR, setsServerClock: !DESKTOP_MANAGED && !process.env.TZ, changed: () => routines?.rescheduleLocalTimes() });
 const thisComputerHere = () => desktopApp.offers("computer-use/begin") === true;
 const LOOPBACK = resolveLoopbackTrust({ desktopManaged: DESKTOP_MANAGED, fromSource: import.meta.url.endsWith(".ts") });
 // The CLI's per-launch secret comes on stdin, never an env var: every engine this server starts inherits its environment.
 let cliOwnerToken: string | undefined;
-if (process.env.DUSK_CLI_OWNER_STDIN === "1" && LOOPBACK.trust === "service" && process.stdin) {
+if (process.env.TAKO_CLI_OWNER_STDIN === "1" && LOOPBACK.trust === "service" && process.stdin) {
   let received = "";
   process.stdin.setEncoding("utf8");
   process.stdin.on("error", () => {});
@@ -613,18 +613,18 @@ if (process.env.DUSK_CLI_OWNER_STDIN === "1" && LOOPBACK.trust === "service" && 
     if (received.includes("\n") && /^[A-Za-z0-9_-]{43}$/.test(line)) cliOwnerToken = line;
   });
 }
-delete process.env.DUSK_CLI_OWNER_STDIN;
+delete process.env.TAKO_CLI_OWNER_STDIN;
 // Empty is a deny-all bootstrap state; only Electron's private utility-process port replaces it.
 let desktopMutationToken: string | undefined = DESKTOP_MANAGED ? "" : undefined;
 const linkPersonToken = randomBytes(32).toString("base64url");
 let companionMutationToken: string | undefined = DESKTOP_MANAGED ? "" : undefined;
-const FALLBACK_PUBLIC_URL = process.env.DUSK_PUBLIC_URL?.trim().replace(/\/+$/, "") || null;
+const FALLBACK_PUBLIC_URL = process.env.TAKO_PUBLIC_URL?.trim().replace(/\/+$/, "") || null;
 const cfg = loadConfig();
 let home: ReturnType<typeof startHome> | undefined;
 const apiKeys = createApiKeys({ dataDir: DATA_DIR, sealingKey: savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), vault: homeVaults, cfg, self: () => thisDevice(),
   home: () => ({ home: home?.home() ?? savedHome(DATA_DIR), isHome: home ? home.state().isHome : savedHome(DATA_DIR) === ENVIRONMENT_ID, reachable: home?.reachable() ?? false, version: home?.versionOnHome("apiKeys") }),
   syncSoon: () => home?.soon(), busy: { get: () => providerConfigBusy, set: (busy) => { providerConfigBusy = busy; } }, registry: { forgetSnapshots: () => registry.forgetSnapshots() },
-  reloadProviders: (before) => reloadProviders(before), showConfig: () => broadcast({ kind: "config", ...configStatus() }), drainQueuedSends: () => drainQueuedSends(), desktopMayDropItsKeys: () => { postDesktopPrivateMessage({ type: "duskbot:api-keys-sealed" }); } });
+  reloadProviders: (before) => reloadProviders(before), showConfig: () => broadcast({ kind: "config", ...configStatus() }), drainQueuedSends: () => drainQueuedSends(), desktopMayDropItsKeys: () => { postDesktopPrivateMessage({ type: "tako:api-keys-sealed" }); } });
 bindDecisionRetention(() => decisionRetentionDays(cfg.decisions?.retentionDays));
 bindSafetyFloor(() => cfg);
 const customDomainVerifier = createCustomDomainVerifier({ environmentId: ENVIRONMENT_ID });
@@ -852,7 +852,7 @@ function othersHaveChatAccess(): boolean {
 
 let instantEvents: InstantEventsHost | undefined;
 const spend = createSpend({ dataDir: DATA_DIR, onHit: (hit) => routineGuard.capHit(hit), onSpike: (hit) => routineGuard.spike(hit) }); let routineGone = (_id: string) => {};const routineGuard = createRoutineGuard({ dataDir: DATA_DIR, routine: (id) => routines?.listRoutines().find((one) => one.id === id), runs: () => routines?.listRuns() ?? [], pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, recheck: (id, at) => void routines?.deferNextRun(id, at, true), language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), spendOver: (botId, routineId) => spend.over(botId, routineId), allowanceHeld: (run, language) => routineHost.allowanceHeld(run, language), signedOut: (run) => (run.threadId ? signedOutApps(store.messagesFor(run.threadId), run) : []), resume: (id) => { try { routines?.update(id, { enabled: true }); } catch (error) { console.error(`routines: could not resume ${id}: ${error instanceof Error ? error.message : String(error)}`); } },
-  reconnect: (routine, threadId, slug) => { const bot = store.bot(routine.botId); if (!bot) return; const thread = threadId && store.taskByThread(bot.id, threadId) ? threadId : bot.threadId, text = serverLine(conversationLanguage(thread), "server.routine.signedOut", { routine: routine.name, app: toolkitName(slug), count: 3 }); store.appendMessage(thread, reconnectCard(routine.id, slug, text)); notify(buildNoticeNotification(bot, thread, text)); }, tell: (...said) => appLines.tell(...said) }); const routineHost = createRoutineHost({ dataDir: DATA_DIR, readApp: (...asked) => appsHost.readChosen(...asked), appEvents: { runEvent: (...asked) => appsHost.runEvent(...asked), wayOf: (app, name) => appActions.events(app).find((one) => one.name === name)?.way, appName: (app) => appsHost.appName(app), instant: () => instantEvents }, workspace: workspaceDir, spend, routines: () => routines, botName: (id) => store.bot(id)?.name, model: (botId) => { const selection = store.bot(botId)?.modelSelection; return selection ? { driverKind: registry.get(selection.instanceId)?.driverKind ?? "unknown", model: selection.model } : undefined; }, tell: (botId, threadId, text) => routineGuard.tell(botId, threadId, text), language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), probeLoopbackOrigin: process.env.DUSK_PROBE_LOOPBACK_ORIGIN });
+  reconnect: (routine, threadId, slug) => { const bot = store.bot(routine.botId); if (!bot) return; const thread = threadId && store.taskByThread(bot.id, threadId) ? threadId : bot.threadId, text = serverLine(conversationLanguage(thread), "server.routine.signedOut", { routine: routine.name, app: toolkitName(slug), count: 3 }); store.appendMessage(thread, reconnectCard(routine.id, slug, text)); notify(buildNoticeNotification(bot, thread, text)); }, tell: (...said) => appLines.tell(...said) }); const routineHost = createRoutineHost({ dataDir: DATA_DIR, readApp: (...asked) => appsHost.readChosen(...asked), appEvents: { runEvent: (...asked) => appsHost.runEvent(...asked), wayOf: (app, name) => appActions.events(app).find((one) => one.name === name)?.way, appName: (app) => appsHost.appName(app), instant: () => instantEvents }, workspace: workspaceDir, spend, routines: () => routines, botName: (id) => store.bot(id)?.name, model: (botId) => { const selection = store.bot(botId)?.modelSelection; return selection ? { driverKind: registry.get(selection.instanceId)?.driverKind ?? "unknown", model: selection.model } : undefined; }, tell: (botId, threadId, text) => routineGuard.tell(botId, threadId, text), language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), probeLoopbackOrigin: process.env.TAKO_PROBE_LOOPBACK_ORIGIN });
 function bookTurnUsage(row: Omit<UsageRow, "at" | "costSource">, tokensReported = true): void {
   const cost = tokensReported || row.costUsd !== null ? ledgerCost(row, null) : { costUsd: null };
   const booked = { ...row, ...cost, ...usageTrace.settle(row.threadId), at: new Date().toISOString() };
@@ -883,12 +883,12 @@ await registry.load(instanceConfigs(cfg));
 const bundledSkills = loadBundledSkills().filter((skill) => skill.manifest.id !== TAKO_COMMAND || takoBotCliOn());
 const availableSkills = () => mergeSkills(bundledSkills, loadUserSkills(join(DATA_DIR, "skills")));
 
-type DesktopPrivateMessage = BrowserCleanupWireRequest | BrowsersFlushReply | CompanionEndpointsRequest | import("./login-handoff.ts").LoginHandoffResult | { type: "duskbot:settings-changed" } | {
-  type: "duskbot:browser-control";
+type DesktopPrivateMessage = BrowserCleanupWireRequest | BrowsersFlushReply | CompanionEndpointsRequest | import("./login-handoff.ts").LoginHandoffResult | { type: "tako:settings-changed" } | {
+  type: "tako:browser-control";
   botId: string;
   held: true;
 } | {
-  type: "duskbot:phone-secret-save";
+  type: "tako:phone-secret-save";
   requestId: string;
   target: string;
   value: string;
@@ -922,7 +922,7 @@ function postDesktopPrivateMessage(message: DesktopPrivateMessage | ApiKeysSeale
 function applyDesktopMutationTokenMessage(raw: unknown): boolean {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
   const message = raw as Record<string, unknown>;
-  if (message.type !== "duskbot:desktop-mutation-token") return false;
+  if (message.type !== "tako:desktop-mutation-token") return false;
   if (typeof message.token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(message.token)) {
     throw new Error("invalid desktop mutation capability");
   }
@@ -940,7 +940,7 @@ const browserCleanup: BrowserCleanupCoordinator = new BrowserCleanupCoordinator(
       console.warn("browser cleanup: could not clear saved session state", error);
       return false;
     }).then((ok) => {
-      browserCleanup.receive({ type: "duskbot:browser-lifecycle-result", requestId: request.requestId, ok });
+      browserCleanup.receive({ type: "tako:browser-lifecycle-result", requestId: request.requestId, ok });
     }).catch((error) => {
       console.warn("browser cleanup: could not acknowledge cleanup", error);
     });
@@ -968,7 +968,7 @@ receiveDesktopMessages((event) => {
 const contextOverflow = new ContextOverflow({ publish: (event) => bus.publish(event), log: (line) => console.warn(line) });
 const quickFallback = new QuickModelFallback({ file: join(DATA_DIR, "refused-quick-models.json"), publish: (event) => { if (!contextOverflow.take(event)) bus.publish(event); }, stopped: (threadId) => directRequestOwners.get(threadId)?.stopped === true });
 const rateLimits = createRateLimitWaits(); const bus = new EventBus(undefined, (event) => turnSends.isEndSendStopError(event) || quickFallback.take(event) || contextOverflow.take(event), { statusLanguage: (threadId) => threadLanguage(threadId), mark: (instanceId, event) => turnSends.mark(rateLimits.mark(instanceId, event)) });
-const turnSends = createTurnSends({ interrupt: (threadId) => void runningTurnEngines.get(threadId)?.adapter.interruptTurn(threadId).catch(() => {}), backgroundRunning: (threadId) => runningTurnEngines.get(threadId)?.adapter.backgroundRunning?.(threadId) ?? false, publishUnreported: (threadId, sent) => { const engine = runningTurnEngines.get(threadId); bus.publish(sentEvent({ provider: engine?.driverKind ?? "dusk", providerInstanceId: engine?.instanceId, threadId, createdAt: new Date().toISOString(), turnId: liveTurnByThread.get(threadId) }, sent)); } });
+const turnSends = createTurnSends({ interrupt: (threadId) => void runningTurnEngines.get(threadId)?.adapter.interruptTurn(threadId).catch(() => {}), backgroundRunning: (threadId) => runningTurnEngines.get(threadId)?.adapter.backgroundRunning?.(threadId) ?? false, publishUnreported: (threadId, sent) => { const engine = runningTurnEngines.get(threadId); bus.publish(sentEvent({ provider: engine?.driverKind ?? "tako", providerInstanceId: engine?.instanceId, threadId, createdAt: new Date().toISOString(), turnId: liveTurnByThread.get(threadId) }, sent)); } });
 // the store is made further down; the bus only delivers once turns run
 const runtimeTrail = traceRuntimeEvents(bus, (threadId) => store.botByThread(threadId)?.id);
 bus.attach(registry.instances());
@@ -1237,7 +1237,7 @@ function agentsIntegration(
     (turn) => mintInternalCapability({ botId, threadId, kind: "agents", createdBots: 0, ...turn }), `http://127.0.0.1:${PORT}`) };
 }
 
-const hooksEnabled = () => process.env.DUSK_HOOKS !== "0";
+const hooksEnabled = () => process.env.TAKO_HOOKS !== "0";
 const shellIntegrations = createEngineShellIntegrations({ port: PORT, dataDir: DATA_DIR, mint: (botId, threadId, generation, kind) => mintInternalCapability({ botId, threadId, generation, depth: 0, kind, skillAuthoring: false, createdBots: 0 }),
   mintTako: (botId, threadId, generation, tako) => mintInternalCapability({ botId, threadId, generation, depth: 0, kind: "cli", skillAuthoring: false, createdBots: 0, tako }, { perTurn: true }) });
 
@@ -1832,7 +1832,7 @@ function dataIntegration(botId: string, turn: { threadId: string; generation: st
   const token = mintInternalCapability({ botId, ...turn, kind: "data", depth: 0, skillAuthoring: false, createdBots: 0 });
   return {
     command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "data"], env: {
-      ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("data")]: token, DUSK_HARNESS_URL: `http://127.0.0.1:${PORT}`,
+      ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("data")]: token, TAKO_HARNESS_URL: `http://127.0.0.1:${PORT}`,
     },
   };
 }
@@ -1868,7 +1868,7 @@ async function browserEngineInstalled(botId: string): Promise<void> {
 function autoInstallBrowserEngine(): void {
   if (!browserNeedsAutoInstall({ enabled: builtInBrowserEnabled(cfg), status: browserEngineStatus(),
     installing: Boolean(browserEngineInstall), failed: Date.now() - browserInstallFailedAt < BROWSER_INSTALL_RETRY_MS, sealedTest: sealedFixture() || throwawayWorkspace(DATA_DIR),
-    optedOut: process.env.DUSK_BROWSER_AUTO_INSTALL === "0" })) return;
+    optedOut: process.env.TAKO_BROWSER_AUTO_INSTALL === "0" })) return;
   console.log("browser engine: not installed here; installing it for the bots' built-in browser");
   startBrowserEngineInstall(browserInstallDeps);
 }
@@ -1901,14 +1901,14 @@ const computerControl = new ComputerControl((key, snapshot) => {
   computerControlRevision.set(botId, (computerControlRevision.get(botId) ?? 0) + 1);
   // One-way, fail-closed mirror into Electron: never send release, since a loopback caller can influence the server record.
   if (snapshot.held && /^[A-Za-z0-9_-]{1,120}$/.test(botId)) {
-    postDesktopPrivateMessage({ type: "duskbot:browser-control", botId, held: true });
+    postDesktopPrivateMessage({ type: "tako:browser-control", botId, held: true });
   }
   broadcast({ kind: "computer-control", botId, held: snapshot.held, helpReason: snapshot.helpReason, ...(snapshot.help ? { help: snapshot.help } : {}) });
   }
   syncControlSilenceTimer();
 });
 const controlLeaseIdSchema = z.string().min(16).max(120).regex(/^[A-Za-z0-9_-]+$/);
-const controlSilenceMs = Math.max(500, Number(process.env.DUSK_CONTROL_SILENCE_MS) || CONTROL_SILENCE_MS);
+const controlSilenceMs = Math.max(500, Number(process.env.TAKO_CONTROL_SILENCE_MS) || CONTROL_SILENCE_MS);
 const syncControlSilenceTimer = createControlSilenceSweeper(computerControl, controlSilenceMs, (key) => trail("takeover.silent", { key, silenceMs: controlSilenceMs }));
 function computerServer(botId: string, { threadId, generation }: TurnOwner) {
   return computerServerSpec(mintInternalCapability({
@@ -3399,8 +3399,8 @@ interface SseClient {
 const sseClients = new Set<SseClient>();
 
 const upgrades = createUpgrades();
-// the live screen peer to peer (WebRTC) where the network lets it, the relay otherwise; DUSK_SCREEN_DIRECT=off turns it off
-const screenDirect = createScreenDirect({ ports: directPortRange(process.env.DUSK_SCREEN_DIRECT_PORTS), log: (line) => console.log(line) });
+// the live screen peer to peer (WebRTC) where the network lets it, the relay otherwise; TAKO_SCREEN_DIRECT=off turns it off
+const screenDirect = createScreenDirect({ ports: directPortRange(process.env.TAKO_SCREEN_DIRECT_PORTS), log: (line) => console.log(line) });
 const desktopViewer = createDesktopViewer({
   upgrades,
   direct: screenDirect,
@@ -3469,7 +3469,7 @@ sessions.onSessionRevoked((sessionId) => {
 /** A stream id makes the cursor safe across restarts, since sequence numbers restart at 1. It rides
  * in the SSE `id:` field, so a browser EventSource resumes through Last-Event-ID with no client code. */
 const STREAM_ID = randomUUID().slice(0, 8);
-const configuredSseHeartbeatMs = Number(process.env.DUSK_SSE_HEARTBEAT_MS);
+const configuredSseHeartbeatMs = Number(process.env.TAKO_SSE_HEARTBEAT_MS);
 const SSE_HEARTBEAT_MS =
   Number.isFinite(configuredSseHeartbeatMs) && configuredSseHeartbeatMs > 0
     ? configuredSseHeartbeatMs
@@ -3724,10 +3724,10 @@ function notify(notification: Notification | null, how?: { routine?: boolean }) 
 // Providers report cumulative-within-turn numbers; the final value folds into the task's tally at settle.
 const turnUsage = new Map<string, { input: number; output: number; cachedInput?: number }>();
 
-const TURN_STALL_MS = Math.max(60_000, stallLimitMs(process.env.DUSK_TURN_STALL_MS, 20 * 60_000));
-const TOOL_STALL_MS = Math.max(TURN_STALL_MS, stallLimitMs(process.env.DUSK_TOOL_STALL_MS, 2 * 60 * 60_000));
-const COMPUTER_WAIT_MAX_MS = Math.max(1_000, Number(process.env.DUSK_COMPUTER_WAIT_MAX_MS) || 30 * 60_000);
-const STOP_GRACE_MS = Math.max(1_000, stallLimitMs(process.env.DUSK_STOP_GRACE_MS, 20_000));
+const TURN_STALL_MS = Math.max(60_000, stallLimitMs(process.env.TAKO_TURN_STALL_MS, 20 * 60_000));
+const TOOL_STALL_MS = Math.max(TURN_STALL_MS, stallLimitMs(process.env.TAKO_TOOL_STALL_MS, 2 * 60 * 60_000));
+const COMPUTER_WAIT_MAX_MS = Math.max(1_000, Number(process.env.TAKO_COMPUTER_WAIT_MAX_MS) || 30 * 60_000);
+const STOP_GRACE_MS = Math.max(1_000, stallLimitMs(process.env.TAKO_STOP_GRACE_MS, 20_000));
 const turnStops = new TurnStops();
 function stoppedTurnText(threadId: string, turnId: string | undefined, cause?: string, stopReason?: string | null): string {
   const stop = turnStops.read(threadId, turnId);
@@ -3984,7 +3984,7 @@ ROUTES.push(designs.routes);
 bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) designs.onEvent(event); });
 const idleCompaction = createIdleCompaction({
   now: () => Date.now(),
-  ...(Number(process.env.DUSK_IDLE_COMPACT_AFTER_MS) > 0 ? { fireAfterRequestStartMs: Number(process.env.DUSK_IDLE_COMPACT_AFTER_MS) } : {}),
+  ...(Number(process.env.TAKO_IDLE_COMPACT_AFTER_MS) > 0 ? { fireAfterRequestStartMs: Number(process.env.TAKO_IDLE_COMPACT_AFTER_MS) } : {}),
   after: (ms, fire) => {
     const timer = setTimeout(fire, ms);
     timer.unref?.();
@@ -4233,10 +4233,10 @@ const localVmLifecycleBusy = new Set<string>();
 const localVmThreadTargets = new Map<string, LocalVmTarget>();
 const localVmActiveThreads = new Map<string, string>();
 const autoVmClaims: AutoVmClaimTable = new Map();
-const COMPUTER_CALL_WAIT_MS = Math.min(CONTROL_WAIT_MS, Math.max(500, Number(process.env.DUSK_COMPUTER_CALL_WAIT_MS) || CONTROL_WAIT_MS));
-const COMPUTER_CALL_ACT_WITHIN_MS = Math.min(CONTROL_ACT_WITHIN_MS, Math.max(100, Number(process.env.DUSK_COMPUTER_CALL_ACT_WITHIN_MS) || CONTROL_ACT_WITHIN_MS));
+const COMPUTER_CALL_WAIT_MS = Math.min(CONTROL_WAIT_MS, Math.max(500, Number(process.env.TAKO_COMPUTER_CALL_WAIT_MS) || CONTROL_WAIT_MS));
+const COMPUTER_CALL_ACT_WITHIN_MS = Math.min(CONTROL_ACT_WITHIN_MS, Math.max(100, Number(process.env.TAKO_COMPUTER_CALL_ACT_WITHIN_MS) || CONTROL_ACT_WITHIN_MS));
 const COMPUTER_CALL_POLL_MS = 250;
-const browserSeats = createBrowserSeats({ resources: turnResources, claim: claimTurnResource, active: (owner) => activeInternalGenerationByThread.get(owner.threadId) === owner.generation, working: (session) => browserRuntime.working(session), holderOf: holderOfTurn, language: threadLanguage, callWaitMs: COMPUTER_CALL_WAIT_MS, actWithinMs: COMPUTER_CALL_ACT_WITHIN_MS, ...(Number(process.env.DUSK_BROWSER_IDLE_HANDOVER_MS) > 0 ? { idleHandoverMs: Number(process.env.DUSK_BROWSER_IDLE_HANDOVER_MS) } : {}),
+const browserSeats = createBrowserSeats({ resources: turnResources, claim: claimTurnResource, active: (owner) => activeInternalGenerationByThread.get(owner.threadId) === owner.generation, working: (session) => browserRuntime.working(session), holderOf: holderOfTurn, language: threadLanguage, callWaitMs: COMPUTER_CALL_WAIT_MS, actWithinMs: COMPUTER_CALL_ACT_WITHIN_MS, ...(Number(process.env.TAKO_BROWSER_IDLE_HANDOVER_MS) > 0 ? { idleHandoverMs: Number(process.env.TAKO_BROWSER_IDLE_HANDOVER_MS) } : {}),
   row: appLines.browserWait,
   waitStarted: (threadId, resource, position, holder) => bus.publish({ ...waitEventBase(threadId), type: "turn.wait_started", resource, position, ...(holder ? { holder } : {}) }),
   waitEnded: (threadId, resource, outcome, waitedMs, holder) => bus.publish({ ...waitEventBase(threadId), type: "turn.wait_ended", resource, outcome, waitedMs, ...(holder ? { holder } : {}) }) });
@@ -5931,7 +5931,7 @@ function turnAnswers(threadId: string, opts?: {
 }
 
 // Provider sessions only know their own turns' messages, so a harness-appended result marks the task for one replay; the unique suffix keeps a newer marker through a racing replay.
-const EXTERNAL_CONTEXT_MARKER_PREFIX = "__dusk_external_context__:";
+const EXTERNAL_CONTEXT_MARKER_PREFIX = "__tako_external_context__:";
 
 function isExternalContextMarker(value: string | undefined): boolean {
   return Boolean(value?.startsWith(EXTERNAL_CONTEXT_MARKER_PREFIX));
@@ -6676,7 +6676,7 @@ function introRecent(newBotId: string, at: number): Pick<IntroFacts, "lastSeen" 
 }
 
 const introNow = () => {
-  const simulated = process.env.DUSK_TEST_INTRO_AT ? Date.parse(process.env.DUSK_TEST_INTRO_AT) : Number.NaN;
+  const simulated = process.env.TAKO_TEST_INTRO_AT ? Date.parse(process.env.TAKO_TEST_INTRO_AT) : Number.NaN;
   return Number.isFinite(simulated) ? simulated : Date.now();
 };
 
@@ -7955,8 +7955,8 @@ const automationDestinations = createAutomationDestinations({ store, mainThread:
 const runHealth = startRunHealth({ dataDir: DATA_DIR, turns: () => liveTurnByThread.size, log: (line) => console.log(line) }); if (codexAutoUpdateEnabled()) startCodexUpkeep(codexUpkeepFor(registry, { dataDir: DATA_DIR, cloud: false, turnsRunning: () => liveTurnByThread.size, log: (line) => console.log(line), modelsChanged: () => broadcast({ kind: "config", ...configStatus() }) })); const wakeGate = new WakeGate({ onRelease: () => routines?.lookAgain(), log: (line) => console.log(line) }); routines = new RoutineManager({ heldAfterWake: () => wakeGate.held(), chainHost: routineChainHost({ store, mainThread: botMainThread }),
   speaksBySend: (event) => streamedReplies.speaksBySend(event), emit: (event) => { broadcast(event); if (event.kind === "routine.deleted" && typeof event.routineId === "string") routineGone(event.routineId); }, limitResetAt: (engine) => limitClock.resetAt(engine), checks: routineHost.checks(proactive.checks), held: (run) => routineGuard.held(run), decorate: (routine) => ({ starts: routineHost.events.startsOf(routine), ...routineGuard.pausedFor(routine) }),
   limitBackup: (botId, scope, threadId) => { const bot = backupsHolder(botId, threadId); return quotaSwitchEnabled() ? Boolean(bot && limitTakeover.backups(botId, bot.modelSelection, scope, approvalModeFor(bot), threadId).length) : Boolean(bot && startupBackups(bot, cfg.automaticRecovery).length); },
-  launchId: DESKTOP_MANAGED && /^[\w-]{1,100}$/.test(process.env.DUSK_DESKTOP_LAUNCH_ID ?? "")
-    ? process.env.DUSK_DESKTOP_LAUNCH_ID : undefined,
+  launchId: DESKTOP_MANAGED && /^[\w-]{1,100}$/.test(process.env.TAKO_DESKTOP_LAUNCH_ID ?? "")
+    ? process.env.TAKO_DESKTOP_LAUNCH_ID : undefined,
   hasPendingDelegations: runtimeWorkPending, refusedHandoff: refusedHandoffs.take, handedOffWorkLive: (threadId) => coordinator.outstandingFor(threadId).length > 0,
   routineTurn: (threadId) => directRequestOwners.get(threadId)?.automation !== undefined,
   botState: unattendedDispatchState,
@@ -8631,7 +8631,7 @@ ROUTES.push(createRoutineEventRoutes({ routine: (id) => routines?.listRoutines()
 ROUTES.push(createLimitResetRoutes({ clock: limitClock, routines: routines!, requests: routineRequests, engineName, continuing: (threadId) => void limitHold.cancel(threadId), threadEngine: (botId, threadId) => turnSelection(botId, threadId)?.instanceId,
   threadTitle: (botId, threadId) => store.bot(botId) && !store.bot(botId)!.hidden ? store.taskByThread(botId, threadId)?.title ?? null : null,
   }));
-// a dusk cloud home routes only the sites that block it through the person's connection, never all of its traffic
+// a Tako cloud home routes only the sites that block it through the person's connection, never all of its traffic
 const computerEgress = createComputerEgress({ enabled: () => cfg.vps?.routeThroughComputer !== false, blockedSitesEnabled: () => cfg.vps?.routeBlockedSites !== false, log: (line) => console.warn(line),
   docker: () => (isThisServerVps(vpsSshAlias(cfg)) ? (args, timeoutMs) => vps.defaultRunner(args, { timeoutMs }) : null) });
 ROUTES.push(createComputerEgressRoutes({ egress: computerEgress, setEnabled: (enabled) => { saveConfig({ vps: { routeThroughComputer: enabled } }); Object.assign(cfg, loadConfig()); },
@@ -8645,10 +8645,10 @@ try {
     claimRequest: () => workspaceMaintenance.request(),
   });
   const advertised = WEBHOOK_PUBLIC_URL ? ` (advertised as ${webhookIngress.baseUrl})` : "";
-  console.log(`duskbot webhook receiver on http://${webhookIngress.host}:${webhookIngress.port}${advertised}`);
+  console.log(`tako webhook receiver on http://${webhookIngress.host}:${webhookIngress.port}${advertised}`);
 } catch (error) {
   webhookIngressError = error instanceof Error ? error.message : String(error);
-  console.error(`duskbot webhook receiver unavailable: ${webhookIngressError}`);
+  console.error(`tako webhook receiver unavailable: ${webhookIngressError}`);
 }
 
 const webhookIngressStatus = () => ({
@@ -9161,7 +9161,7 @@ const botOnAnyDevice = (id: string) => deviceBots.hasBot(id);
 ROUTES.push(createSavedSecretRoutes({ vault }), createVaultCopyRoutes({ logins, secrets: savedSecrets, keep: (secret) => vault.secretAdopt(secret), sealer, botExists: botOnAnyDevice, owners: (auth) => ownHome.owner(auth) }));
 ROUTES.push(createSecretCardRoutes({ cards: secretCards, backup: { start: (card, password) => chatBackup.start(card, password), cancel: (card) => chatBackup.cancel(card) }, phoneSecretSubmissions }));
 
-// By design dusk bot never receives a website password: the person signs in where the bot works, and the bot uses that session.
+// By design Tako never receives a website password: the person signs in where the bot works, and the bot uses that session.
 
 function recordTurnPlace(botId: string, threadId: string, place: Surface | null): void {
   if (place) turnPlaces.set(threadId, { botId, place });
@@ -9445,7 +9445,7 @@ function warmToolHints(bot: BotRecord): void {
   for (const [name, spec] of Object.entries(engineMcpServers(bot))) if ("url" in spec) void mcpToolHints.warm(name, spec);
 }
 
-/** The Connect apps app a server is: a vendor's own MCP server, or a token app's (`apiServer`: dusk bot's api_request). */
+/** The Connect apps app a server is: a vendor's own MCP server, or a token app's (`apiServer`: Tako's api_request). */
 function connectedAppOf(server: string, spec: McpServerSpec): { id: string; label: string; domain?: string; apiServer: boolean } | undefined {
   const url = "url" in spec ? spec.url : undefined;
   const remote = remoteMcpAppFor(url);
@@ -9660,7 +9660,7 @@ const deviceLink = startDeviceLink({ dataDir: DATA_DIR, id: ENVIRONMENT_ID, head
   hostedHere: { botOf: (threadId) => remoteThreads.hostedFor(threadId), hosts: (botId) => remoteThreads.hosts(botId), threads: () => remoteThreads.hostedBots().flatMap((bot) => (wireBot(bot).tasks ?? []).filter((task) => remoteThreads.hostedFor(task.threadId)).map((task) => ({ botId: bot.id, task }))) }, localBot: (id) => { const bot = store.bot(id); return bot ? wireBot(bot) : null; }, movedOut,
   automations: { queues: publicBotQueuedMessages, ids: (kind) => (kind === "routine" ? routines?.listRoutines() ?? [] : kind === "run" ? routines?.listRuns() ?? [] : kind === "wait" ? botWaits.all().filter((wait) => !wait.ending) : webhooks.list()).map((one) => one.id) } }); ROUTES.unshift(deviceBots.routes); shapeFrame = deviceBots.shapeFrame; const remoteThreads = createRemoteThreads({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, ownerNow: (botId) => deviceBots.index.lastRead()?.bots.find((row) => row.id === botId)?.owner, indexedTitle: (threadId) => deviceBots.index.lastRead()?.threads.find((row) => row.id === threadId)?.title, skills: skillsHost, threadStart, mcp: (bot, threadId) => signedInMcp(connections.engineMcp(mcpServersHost.withoutOwnMcpServers(withThreadMcp(bot, threadId))), mcpOAuth), staysHere: (name) => { const added = cfg.mcpServers?.[name]; return added ? !("url" in (added as object)) : mcpServersHost.addedOrOwnServer(name) !== undefined; }, returned: (threadId) => trackedTasks.returned(threadId), sourceApprovalMode, outside: fromOutside, worksInBotChat: (threadId) => worksInBotChat(store, threadId), openThread: (botId, threadId, text, origin, asker, passedOn) => startOrQueueOpenedThread(botId, threadId, text, true, origin, passedOn, () => {}, asker), checkModel: (raw) => checkedModelSelection(raw, undefined, true), threadDepth: (threadId) => threadDepthHere(threadId), engines: deviceEngines, engineContext: selectionContext, threadBusy: hasTurnToFinish, workUnder: (botId, threadId) => threadWorkUnder(botId, threadId) || coordinator.awaitingTeammateThreads().has(threadId), awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), drainQueue: drainQueuedSends, workers: { ...workerThreadHost.workers, lines: openedLines, messaged: (threadId) => trackedTasks.messaged(threadId), stopped: (threadId) => trackedTasks.stopped(threadId), stopJobs: (botId, threadIds) => stopThreadJobs(botId, threadIds) }, results: resultWakes, jobs: coordinator, files: jobFiles, settleLocal: () => threadResults.settleSoon() }); designs.serveOtherDevices(); ROUTES.push(remoteThreads.routes, deviceEngineRoutes({ engines: deviceEngines, context: selectionContext }));
 ROUTES.push(startScreens({ link: deviceLink, app: desktopApp, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
-const agentDesktopPath = process.env.DUSK_AGENT_DESKTOP_PATH;
+const agentDesktopPath = process.env.TAKO_AGENT_DESKTOP_PATH;
 const deviceControl = startDeviceControl({ link: deviceLink, app: computerApp(desktopApp), dataDir: DATA_DIR, agentDesktop: agentDesktopPath ? { command: agentDesktopPath, args: [], env: commandEnvironment(process.env) } : null, browser: deviceBrowser });
 const tabView = deviceTabView({ link: deviceLink, browser: deviceBrowser });
 const deviceComputers = createDeviceComputers({
@@ -9717,7 +9717,7 @@ const botJobs = createBotJobs({ store, dataDir: DATA_DIR, coordinator, lines: jo
 openBotJobs = jobLines.openJobs;
 const awayJobs = createAwayJobs({ link: deviceLink, coordinator, lines: jobLines, files: jobFiles, withheld: withheldAnswer, jobs: botJobs, store, outside: fromOutside, person: (id) => handedPeople.get(id)?.person, actsFor: (id, person) => handedPeople.record(id, person), lastStep: (threadId) => latestSteps.get(threadId) });
 ROUTES.push(createBotJobRoutes({ jobs: botJobs })); awayJobs.kick();
-setInterval(() => retireDuskBotOffHome({ store, self: deviceLink.id, chosenHome: () => home?.home() ?? null, index: deviceBots.index, moveTo: deviceMoves.moveDuskTo, approval: () => home!.approval(), holdsForHome: () => home?.holdsForHome() ?? true }), 2_000).unref();
+setInterval(() => retireTakoOffHome({ store, self: deviceLink.id, chosenHome: () => home?.home() ?? null, index: deviceBots.index, moveTo: deviceMoves.moveTakoTo, approval: () => home!.approval(), holdsForHome: () => home?.holdsForHome() ?? true }), 2_000).unref();
 // `routines` is assigned at boot, so it is read per request.
 const deviceCommands = serveDeviceCommands(deviceLink, { commandDir: shellIntegrations.commandDir, url: `http://127.0.0.1:${PORT}` }); const references = createReferences({ store, documentsDir: join(DATA_DIR, "bot-documents"), messageFileRoots: messageFileRootsForThread, attachmentsDir: ATTACHMENTS_DIR, filesAllowed: ownerOrAdmin }); ROUTES.push(createBotMessageRoutes({ clearConversation, compactThread, personWrote: (threadId, inPerson) => { xAccountCards.replied(threadId); runApprovals.typedOver(threadId); routines?.personWrote(threadId); if (inPerson && !cloudGuestDriven(threadId)) awayGuard.seen(); },
   store, registry, introduceBot, handoffs, liveTurn: (threadId) => liveTurns.running(threadId), phoneSecretSubmissions, directTurnDispatchClaims,
@@ -9921,7 +9921,7 @@ const modelProviderRoutes = createModelProviderRoutes({
   persistProviderInstance, busy: { get: () => providerConfigBusy, set: (busy) => { providerConfigBusy = busy; } }, sealer,
 }); ROUTES.push(modelProviderRoutes);
 const connectorSync = createConnectorSync({ dataDir: DATA_DIR, config: () => cfg, mcpConfig, mcpOAuth,
-  place: { id: ENVIRONMENT_ID, label: (process.env.DUSK_ENVIRONMENT_LABEL?.trim() || hostname()).slice(0, 120).trim() || "Tako" } });
+  place: { id: ENVIRONMENT_ID, label: (process.env.TAKO_ENVIRONMENT_LABEL?.trim() || hostname()).slice(0, 120).trim() || "Tako" } });
 connectorSyncRef = connectorSync;
 for (const url of removedServerUrls) connectorSync.removed(url);
 ROUTES.push(createConnectorSyncRoutes({ sync: connectorSync,
@@ -9957,12 +9957,12 @@ function showChangedSettings(bot: Pick<BotRecord, "id" | "name"> & { color?: Bot
   if (asking) store.patchMessage(threadId, asking.id, { card: { ...asking.card, ...card } });
   else store.appendMessage(threadId, { role: "bot", kind: "options", from: { botId: bot.id, name: bot.name, color: bot.color ?? store.bot(bot.id)!.color }, card });
 }
-instantEvents = startInstantEvents({ dataDir: DATA_DIR, port: Number(process.env.DUSK_EVENTS_PORT || 8796), link: deviceLink, home: () => home!.home(), arrived: routineHost.events.arrived,
+instantEvents = startInstantEvents({ dataDir: DATA_DIR, port: Number(process.env.TAKO_EVENTS_PORT || 8796), link: deviceLink, home: () => home!.home(), arrived: routineHost.events.arrived,
   onChange: routineHost.recheckPushedRoutines, onTick: () => { void routineHost.events.signOffUnwatched(); } });
 ROUTES.push(instantEvents.routes);
 const appSettings = createAppSettings({ sync: () => sharedSettings, changed: prefsChanged,
   showChangedSettings: (botId, threadId, change) => { const bot = store.bot(botId); if (bot) showChangedSettings(bot, threadId, randomUUID(), change); },
-  refusal: ownerControl }); const answerAs = createAnswerAs(PORT); const duskManage = createDuskManage({ config: () => cfg as unknown as Record<string, unknown> });
+  refusal: ownerControl }); const answerAs = createAnswerAs(PORT); const takoManage = createTakoManage({ config: () => cfg as unknown as Record<string, unknown> });
 const botDirectory = createBotDirectory({ link: deviceLink, home: () => indexHome(deviceLink, home?.home() ?? null), bots: botsHere, runsCommands: (bot) => runsCommands(bot, registry.get(bot.modelSelection.instanceId)?.driverKind), lastKnown: teammates.elsewhere, skills: (bot) => listBotSkills(bot).filter((skill) => skill.enabled).map((skill) => skill.name), mcpServers: (bot) => Object.keys(engineMcpServers(bot)), approvalMode: approvalModeForTurn, automations: (botId) => listTriggers({ botId, routines: routines!.listRoutines(), webhooks: webhooks.list(), runs: [], timeZone: "UTC", now: Date.now() }).triggers?.length ?? 0, engines: async () => selectableInstances(await registry.describe()) });
 const triggerKind = (id: string) => routines!.listRoutines().some((routine) => routine.id === id) ? "schedule" as const : "webhook" as const;
 const automationsAcross = createAutomationsAcross({ link: deviceLink, directory: botDirectory.members, here: { bot: (id) => (runsHere(id) ? store.bot(id) ?? undefined : undefined), listing: triggerInfo.listing, usage: triggerInfo.usageParts, change: changeHere({ mainThread: (botId) => botMainThread(botId)!, kindOf: triggerKind,
@@ -9987,7 +9987,7 @@ const withStoredAvatar = createAvatarFile({
   },
   chatImages: (threadId) => store.activePath(threadId).flatMap(messageImageNames),
 });
-const duskActions = createDuskActions({ refusal: ownerControl, answer: answerAs.answer, settings: settingsCards, showChangedSettings, nameOf: nameOnDevices,
+const takoActions = createTakoActions({ refusal: ownerControl, answer: answerAs.answer, settings: settingsCards, showChangedSettings, nameOf: nameOnDevices,
   actingAs() { return { auth: OWNER, person: false }; },
   cardInWords(threadId, requestId) {
     const card = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId)?.card;
@@ -10171,7 +10171,7 @@ ROUTES.push(createLiveRoutes({
   },
 }));
 
-// the trail (apps/server/trail.ts): a request that names itself with x-dusk-trail is recorded, with every event it causes
+// the trail (apps/server/trail.ts): a request that names itself with x-tako-trail is recorded, with every event it causes
 const handleRequest = (req: IncomingMessage, res: ServerResponse) => withRequestTrail(req, res, () => {
   const send = req.method === "POST" ? /^\/api\/bots\/([\w-]+)\/messages(?:\?|$)/.exec(req.url ?? "") : null;
   const cid = send ? currentTrailId() : undefined;
@@ -10202,10 +10202,10 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
     }
     // Two public routes come first; everything else needs the loopback owner or a paired session with the right scope.
     if (method === "GET" && !path.startsWith("/api/") && !path.startsWith("/.well-known/") && serveStatic(res, path, STATIC_DIR, req)) return;
-    if (method === "GET" && path === "/.well-known/duskbot/environment") {
+    if (method === "GET" && path === "/.well-known/tako/environment") {
       return json(res, 200, { ...environmentDescriptor({ environmentId: ENVIRONMENT_ID, desktopManaged: DESKTOP_MANAGED }), sealIdentity: sealer.identity() });
     }
-    const domainCheck = /^\/\.well-known\/duskbot\/domain-check\/([a-f0-9]{64})$/.exec(path);
+    const domainCheck = /^\/\.well-known\/tako\/domain-check\/([a-f0-9]{64})$/.exec(path);
     if (method === "GET" && domainCheck) {
       res.setHeader("cache-control", "no-store");
       const challenge = customDomainVerifier.challenge(domainCheck[1]);
@@ -10291,7 +10291,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
     }
     // Public reachability probe: a stranger learns only the app name; pid and the static flag stay behind the gate.
     if (method === "GET" && path === "/api/health" && !gate.auth) {
-      return json(res, 200, { app: "duskbot" });
+      return json(res, 200, { app: "tako" });
     }
     if (!gate.auth) { noteDesktopWindowRefusal(req, path, gate.error, desktopMutationToken); return json(res, gate.status, { error: gate.error }); }
     const auth = gate.auth;
@@ -10360,7 +10360,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         serverName,
         hint: base
           ? null
-          : "this server has no public address to put in a link: set DUSK_PUBLIC_URL, or open /pair on the address you use and type the code",
+          : "this server has no public address to put in a link: set TAKO_PUBLIC_URL, or open /pair on the address you use and type the code",
       });
     }
     if (method === "GET" && path === "/api/auth/pairing") return json(res, 200, { pairings: sessions.openPairings(), publicUrl: publicUrl() });
@@ -10409,10 +10409,10 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
     }
     // Test-only routes exist only when the launcher sets a high-entropy test key, which production builds never set.
     if (method === "POST" && path === "/api/testing/internal-capability") {
-      const expected = process.env.DUSK_TEST_INTERNAL_CAPABILITY_KEY ?? "";
-      const actual = Array.isArray(req.headers["x-dusk-test-capability"])
+      const expected = process.env.TAKO_TEST_INTERNAL_CAPABILITY_KEY ?? "";
+      const actual = Array.isArray(req.headers["x-tako-test-capability"])
         ? ""
-        : String(req.headers["x-dusk-test-capability"] ?? "");
+        : String(req.headers["x-tako-test-capability"] ?? "");
       const expectedBytes = Buffer.from(expected);
       const actualBytes = Buffer.from(actual);
       if (
@@ -10540,7 +10540,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         try { requireActiveInternalCapability(); return opened; }
         catch (error) { await opened.handle.close(); throw error; }
       };
-      if (await internalToolRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment }) !== PASS || await checklistRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await computers.choice({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, whyNoComputer: whyNoComputer(internalSender), personsDevice: computerSelectionTurns.get(internalCapability.threadId)?.selected === "local" ? "after-this-turn" : deviceComputers.target(internalCapability) ? "in-use" : null, moveAfterTurn: (surface) => selectTurnPlace(internalCapability, surface) }) !== PASS || await duskManage.internal({ method, path, res, json, readBody: readInternalBody }) !== PASS || await duskActions.internal({ method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, generation: internalCapability.generation, readBody: readInternalBody, ask: askPerson, withStoredAvatar: (auth, input) => withStoredAvatar(auth, { threadId: internalCapability.threadId, saveFile: (file) => saveTurnFile(internalCapability, internalSender.id, file) }, input) }) !== PASS || await botReactions({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await purchaseRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, browserSession: internalCapability.browserSession, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await documentRoutes.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await designs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment, active: () => internalCapabilityIsActive(internalCapability), authored: (id) => handoffs.authored(internalCapability.threadId, internalCapability.generation, id), ask: askPerson }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await jobs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, turn: () => jobTurn(internalCapability, internalSender), folders: async () => (await botFolders()).roots, started: (jobId) => turnWorkers.started(internalCapability.threadId, internalCapability.generation, { kind: "job", botId: internalSender.id, jobId }) }) !== PASS || await messagePerson(placeInbox, { method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS ||await appSettings.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await botSkillManage.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await messengerHost.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS) return;
+      if (await internalToolRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment }) !== PASS || await checklistRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await computers.choice({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, whyNoComputer: whyNoComputer(internalSender), personsDevice: computerSelectionTurns.get(internalCapability.threadId)?.selected === "local" ? "after-this-turn" : deviceComputers.target(internalCapability) ? "in-use" : null, moveAfterTurn: (surface) => selectTurnPlace(internalCapability, surface) }) !== PASS || await takoManage.internal({ method, path, res, json, readBody: readInternalBody }) !== PASS || await takoActions.internal({ method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, generation: internalCapability.generation, readBody: readInternalBody, ask: askPerson, withStoredAvatar: (auth, input) => withStoredAvatar(auth, { threadId: internalCapability.threadId, saveFile: (file) => saveTurnFile(internalCapability, internalSender.id, file) }, input) }) !== PASS || await botReactions({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await purchaseRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, browserSession: internalCapability.browserSession, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await documentRoutes.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await designs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment, active: () => internalCapabilityIsActive(internalCapability), authored: (id) => handoffs.authored(internalCapability.threadId, internalCapability.generation, id), ask: askPerson }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await jobs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, turn: () => jobTurn(internalCapability, internalSender), folders: async () => (await botFolders()).roots, started: (jobId) => turnWorkers.started(internalCapability.threadId, internalCapability.generation, { kind: "job", botId: internalSender.id, jobId }) }) !== PASS || await messagePerson(placeInbox, { method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS ||await appSettings.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await botSkillManage.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await messengerHost.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS) return;
       if (path === "/api/internal/computer/select" && (method === "GET" || method === "POST")) {
         const source = computerSelectionTurns.get(internalCapability.threadId);
         const bot = store.projectBotForTask(internalSender.id, internalCapability.threadId);
@@ -11232,8 +11232,8 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if (!name || !role || !instructions) {
           return json(res, 400, { error: "name, role, and instructions are required (or a template)" });
         }
-        if (body.color !== undefined && !isMausColor(body.color)) return json(res, 400, { error: `color must be one of ${MAUS_COLOR_NAMES.join(", ")}` });
-        const color = (body.color as MausColor | undefined) ?? template?.look.color;
+        if (body.color !== undefined && !isTakoColor(body.color)) return json(res, 400, { error: `color must be one of ${TAKO_COLOR_NAMES.join(", ")}` });
+        const color = (body.color as TakoColor | undefined) ?? template?.look.color;
         if (name.length > 80) return json(res, 400, { error: "name must be at most 80 characters" });
         if (role.length > 120) return json(res, 400, { error: "role must be at most 120 characters" });
         // Both fields are quoted into other bots' system prompts, one line each.
@@ -11923,7 +11923,7 @@ const useThisServerComputers = (): void => {
   }
 };
 useThisServerComputers();
-if (process.platform === "linux" || process.env.DUSK_VPS_DOCKER === "local") {
+if (process.platform === "linux" || process.env.TAKO_VPS_DOCKER === "local") {
   setInterval(useThisServerComputers, 15_000).unref();
 }
 // Before any row below settles: an interrupted dispatch's words come back with a review notice, never to a model a second time.
@@ -11972,13 +11972,13 @@ if (!DESKTOP_MANAGED) updateState = createUpdateHost({ dataDir: DATA_DIR, versio
 
 server.on("error", (error: NodeJS.ErrnoException) => {
   console.error(error.code === "EADDRINUSE"
-    ? `Tako cannot listen on 127.0.0.1:${PORT}: the port is already in use, often by another Tako server on the same host. Stop that program, or set DUSK_PORT to another port.`
+    ? `Tako cannot listen on 127.0.0.1:${PORT}: the port is already in use, often by another Tako server on the same host. Stop that program, or set TAKO_PORT to another port.`
     : `Tako's server failed to listen on 127.0.0.1:${PORT}: ${error.message}`);
   process.exit(1);
 });
 const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.0.0.1", async () => {
   engineProgressReady = true;
-  console.log(`duskbot server on http://127.0.0.1:${PORT}`);
+  console.log(`tako server on http://127.0.0.1:${PORT}`);
   void wslPortShareWarning(PORT).then((warning) => { if (warning) console.warn(warning); }, () => {});
   startFreeBackupPreinstall(process.env, () => freeBackupInstalled(), {}, () => broadcast({ kind: "config", ...configStatus() }));
   settleOldCards({ store, cards: openAppAndKeyCards(), hasApp: (app) => appActions.apps().some((listing) => listing.id === app), releaseCardNode });

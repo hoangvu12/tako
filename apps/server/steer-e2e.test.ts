@@ -65,7 +65,7 @@ posixOnly("mid-turn steering e2e", () => {
   };
   const getBot = async (id: string) => (await api("GET", "/api/bots")).body.bots.find((b: any) => b.id === id);
   // askedAt is a per-turn mark: bots.json gets it within a second (store.saveBotsLater), so callers poll
-  const askedAt = (botId: string, threadId: string) => (JSON.parse(readFileSync(join(home, ".duskbot", "bots.json"), "utf8")) as any[])
+  const askedAt = (botId: string, threadId: string) => (JSON.parse(readFileSync(join(home, ".tako", "bots.json"), "utf8")) as any[])
     .find((bot) => bot.id === botId).tasks.find((task: any) => task.threadId === threadId).askedAt;
   const PAIRED = { name: "Safari on Mac", id: expect.stringMatching(/^p_[\w-]{22}$/) };
   const asPairedPerson = async () => {
@@ -100,8 +100,8 @@ posixOnly("mid-turn steering e2e", () => {
     chmodSync(FAKE_CLAUDE, 0o755);
     chmodSync(FAKE_ACP, 0o755);
     chmodSync(FAKE_CODEX, 0o755);
-    home = mkdtempSync(join(tmpdir(), "dusk-steer-"));
-    mkdirSync(join(home, ".duskbot"), { recursive: true });
+    home = mkdtempSync(join(tmpdir(), "tako-steer-"));
+    mkdirSync(join(home, ".tako"), { recursive: true });
     steerGate = join(home, "delayed-steer.gate");
     steerFinishGate = join(home, "finish-steered-turn.gate");
     lateSteerFinishGate = join(home, "finish-late-steered-turn.gate");
@@ -135,7 +135,7 @@ posixOnly("mid-turn steering e2e", () => {
       "<<<\nwhat is 8am there in Vietnam time?": "It's 1 PM in Vietnam.",
     }));
     writeFileSync(
-      join(home, ".duskbot", "config.json"),
+      join(home, ".tako", "config.json"),
       JSON.stringify({
         instances: {
           claude: { driver: "claudeAgent", environment: { FAKE_CLAUDE_MODE: "slow" }, config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } },
@@ -207,7 +207,7 @@ posixOnly("mid-turn steering e2e", () => {
     );
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
-      env: { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home, DUSK_PORT: String(PORT) },
+      env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT) },
       stdio: ["ignore", "pipe", "pipe"],
     });
     child.stderr!.on("data", (c) => (stderr += c));
@@ -414,7 +414,7 @@ posixOnly("mid-turn steering e2e", () => {
         return false;
       }
     }, "the fake's spawn dump");
-    const token = agentsEnv(dump.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN as string;
+    const token = agentsEnv(dump.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN as string;
     expect(token).toMatch(/^[a-f0-9]{48}$/);
     const internalTools = async () =>
       (await fetch(`${BASE}/api/internal/agents`, { headers: { authorization: `Bearer ${token}` } })).status;
@@ -444,7 +444,7 @@ posixOnly("mid-turn steering e2e", () => {
       "bot:hello from fake claude",
       "bot:reply to: and also this",
     ]);
-    const events = readFileSync(join(home, ".duskbot", "events", `${created.threadId}.ndjson`), "utf8")
+    const events = readFileSync(join(home, ".tako", "events", `${created.threadId}.ndjson`), "utf8")
       .trim().split("\n").map((line) => JSON.parse(line));
     const completed = events.filter((e) => e.type === "turn.completed");
     expect(completed).toHaveLength(1);
@@ -477,7 +477,7 @@ posixOnly("mid-turn steering e2e", () => {
         "the image queue tool chip",
       );
 
-      const attachments = join(home, ".duskbot", "attachments");
+      const attachments = join(home, ".tako", "attachments");
       mkdirSync(attachments, { recursive: true });
       const firstImagePath = join(attachments, "123e4567-e89b-42d3-a456-426614174000.png");
       const secondImagePath = join(attachments, "123e4567-e89b-42d3-a456-426614174001.png");
@@ -519,7 +519,7 @@ posixOnly("mid-turn steering e2e", () => {
       );
 
       const nativeRows = readFileSync(
-        join(home, ".duskbot", "native", `${waiting}.ndjson`),
+        join(home, ".tako", "native", `${waiting}.ndjson`),
         "utf8",
       )
         .trim()
@@ -556,7 +556,7 @@ posixOnly("mid-turn steering e2e", () => {
     await waitFor(async () => (await getBot(created.id)).busy === true, "the turn to start");
     await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity"), "the tool chip");
 
-    const attachments = join(home, ".duskbot", "attachments");
+    const attachments = join(home, ".tako", "attachments");
     mkdirSync(attachments, { recursive: true });
     const imagePath = join(attachments, "123e4567-e89b-42d3-a456-426614174006.png");
     writeFileSync(imagePath, png("steered png"));
@@ -578,7 +578,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(replies).toHaveLength(1);
     expect(withoutTurnClock(replies[0].text)).toBe("reply to: first + steered: [image] and look at this");
 
-    const nativeRows = readFileSync(join(home, ".duskbot", "native", `${created.threadId}.ndjson`), "utf8")
+    const nativeRows = readFileSync(join(home, ".tako", "native", `${created.threadId}.ndjson`), "utf8")
       .trim().split("\n").map((line) => JSON.parse(line));
     const steerRow = nativeRows.filter((row) =>
       row.dir === "out" && row.source === "claude.sdk.message" && Array.isArray(row.msg?.message?.content),
@@ -604,7 +604,7 @@ posixOnly("mid-turn steering e2e", () => {
       "the race turn tool chip",
     );
 
-    const attachments = join(home, ".duskbot", "attachments");
+    const attachments = join(home, ".tako", "attachments");
     mkdirSync(attachments, { recursive: true });
     const imagePath = join(attachments, "123e4567-e89b-42d3-a456-426614174009.png");
     writeFileSync(imagePath, png("delayed png"));
@@ -963,7 +963,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(card.answeredText).toContain(`A: ${words}`);
     expect(card.answeredText).not.toContain("[Tako app:");
 
-    const nativeRows = readFileSync(join(home, ".duskbot", "native", `${created.threadId}.ndjson`), "utf8")
+    const nativeRows = readFileSync(join(home, ".tako", "native", `${created.threadId}.ndjson`), "utf8")
       .trim().split("\n").map((line) => JSON.parse(line));
     const reply = nativeRows.find((row) => row.dir === "out" && row.msg?.id === 101 && row.msg?.result)?.msg;
     expect(reply?.result).toEqual({ answers: { "q-ship": { answers: [`${words} ${TYPED_WHILE_ASKED_NOTE}`] } } });
@@ -997,7 +997,7 @@ posixOnly("mid-turn steering e2e", () => {
     const steered = (await getBot(created.id)).messages.find((m: any) => m.text === "and also this");
     expect(steered.steered).toBe(true);
 
-    const nativeRows = readFileSync(join(home, ".duskbot", "native", `${created.threadId}.ndjson`), "utf8")
+    const nativeRows = readFileSync(join(home, ".tako", "native", `${created.threadId}.ndjson`), "utf8")
       .trim().split("\n").map((line) => JSON.parse(line));
     const steerRow = nativeRows.find((row) => row.dir === "out" && row.msg?.method === "turn/steer")?.msg;
     expect(steerRow?.params).toMatchObject({
@@ -1104,7 +1104,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(steered.body.steered).toBe(true);
     expect(steered.body.queueIds).toEqual([replying.body.queueId, second.body.queueId]);
 
-    const nativeRows = readFileSync(join(home, ".duskbot", "native", `${created.threadId}.ndjson`), "utf8")
+    const nativeRows = readFileSync(join(home, ".tako", "native", `${created.threadId}.ndjson`), "utf8")
       .trim().split("\n").map((line) => JSON.parse(line));
     const foldRow = nativeRows.find((row) => row.dir === "out" && row.msg?.method === "turn/steer")?.msg;
     const foldedText = foldRow?.params.input.map((block: any) => block.text).join("\n") ?? "";
@@ -1129,7 +1129,7 @@ posixOnly("mid-turn steering e2e", () => {
     await waitFor(async () => (await getBot(created.id)).busy === true, "the codex turn to start");
     await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.card), "the codex question card");
 
-    const attachments = join(home, ".duskbot", "attachments");
+    const attachments = join(home, ".tako", "attachments");
     mkdirSync(attachments, { recursive: true });
     const imagePath = join(attachments, "123e4567-e89b-42d3-a456-426614174008.png");
     writeFileSync(imagePath, png("codex png"));
@@ -1146,7 +1146,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(still.body.steered).toBeUndefined();
     expect((await getBot(created.id)).busy).toBe(true);
     expect((await getBot(created.id)).messages.some((m: any) => m.text === imageText)).toBe(false);
-    const nativeRows = readFileSync(join(home, ".duskbot", "native", `${created.threadId}.ndjson`), "utf8")
+    const nativeRows = readFileSync(join(home, ".tako", "native", `${created.threadId}.ndjson`), "utf8")
       .trim().split("\n").map((line) => JSON.parse(line));
     expect(nativeRows.filter((row) => row.dir === "out" && row.msg?.method === "turn/steer")).toHaveLength(0);
 

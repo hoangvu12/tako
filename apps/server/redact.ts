@@ -7,7 +7,7 @@ const SECRET_KEY_PARTS = [
 
 export function isSecretName(name: string): boolean {
   const lower = name.toLowerCase();
-  if (lower === "dusk_gate_upstream" || lower === "dusk_remote_mcp_server" || lower.startsWith("dusk_remote_mcp_config_")) return true;
+  if (lower === "tako_gate_upstream" || lower === "tako_remote_mcp_server" || lower.startsWith("tako_remote_mcp_config_")) return true;
   if (SECRET_KEY_PARTS.some((part) => lower.includes(part))) return true;
   return /(^|[_.-])keys?$/.test(lower);
 }

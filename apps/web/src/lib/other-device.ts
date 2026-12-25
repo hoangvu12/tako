@@ -22,7 +22,7 @@ export function useDeviceApi(): typeof api {
 
 export function useThisComputerFolderPicker(): ((current?: string) => Promise<string | null>) | undefined {
   const elsewhere = useOtherDevice() !== null;
-  return elsewhere || typeof window === "undefined" ? undefined : window.duskDesktop?.pickFolder;
+  return elsewhere || typeof window === "undefined" ? undefined : window.takoDesktop?.pickFolder;
 }
 
 export function usePlaceName(): (place: EffectivePlace, how?: { inline: boolean }) => string {

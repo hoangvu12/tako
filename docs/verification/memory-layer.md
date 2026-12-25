@@ -40,18 +40,18 @@ EOF
 FAKE_CLAUDE_TOOL_CALLS_FILE=/tmp/memory-calls.json \
 FAKE_CLAUDE_TOOL_RESULTS=/tmp/memory-results.ndjson \
 FAKE_CLAUDE_PROMPTS=/tmp/memory-prompts.ndjson \
-  node --experimental-strip-types scripts/control-dusk.ts launch
+  node --experimental-strip-types scripts/control-tako.ts launch
 ```
 
 From a second terminal, with the printed URL:
 
 ```sh
-pnpm control:dusk new-bot --name Probe --url http://127.0.0.1:PORT
-pnpm control:dusk send --bot BOT_ID --text "remember my sister Sally lives in Porto" --url http://127.0.0.1:PORT
-pnpm control:dusk wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
+pnpm control:Tako new-bot --name Probe --url http://127.0.0.1:PORT
+pnpm control:Tako send --bot BOT_ID --text "remember my sister Sally lives in Porto" --url http://127.0.0.1:PORT
+pnpm control:Tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
 curl -s "http://127.0.0.1:PORT/api/bots/BOT_ID/library"
-pnpm control:dusk send --bot BOT_ID --text "where does Sally live?" --url http://127.0.0.1:PORT
-pnpm control:dusk wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
+pnpm control:Tako send --bot BOT_ID --text "where does Sally live?" --url http://127.0.0.1:PORT
+pnpm control:Tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
 ```
 
 Expect:
@@ -82,7 +82,7 @@ pnpm exec vp test run apps/server/past-chats.e2e.test.ts apps/server/past-chats.
 ```
 
 `apps/server/past-chats.e2e.test.ts` (fake Claude playing each tool call; set
-`DUSK_PAST_CHATS_TRANSCRIPTS` to a folder for each step's tool results) proves:
+`TAKO_PAST_CHATS_TRANSCRIPTS` to a folder for each step's tool results) proves:
 
 - `/new` writes nothing of the chat it left to memory.
 - The new chat's prompt carries the `session_search` guidance.

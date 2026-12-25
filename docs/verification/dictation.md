@@ -13,12 +13,12 @@ pnpm exec vp test run scripts/testing/dictation.e2e.test.ts --maxWorkers=1
 Launch the isolated fake-engine browser fixture:
 
 ```sh
-node --experimental-strip-types scripts/control-dusk.ts ui launch --entry dictation
+node --experimental-strip-types scripts/control-tako.ts ui launch --entry dictation
 ```
 
 Use its printed `ui` handle for every command. Click `Start dictation` with
-`control-dusk ui click --ui HANDLE --name ...`. This fixture never opens a microphone.
-With `control-dusk ui eval --ui HANDLE --js ...`, call:
+`control-tako ui click --ui HANDLE --name ...`. This fixture never opens a microphone.
+With `control-tako ui eval --ui HANDLE --js ...`, call:
 
 ```js
 window.dictationFixture.hear({ text: "架空の一文目。", partial: true, utteranceFinal: true, speechStart: 0 });
@@ -88,8 +88,8 @@ This checks actual recognition boundaries, but not physical microphone quality.
 
 `apps/web/src/lib/voice-input/vocabulary.ts` builds the names to listen for (the
 person's name, their bots, common products) and mends every transcript: spacing
-and case always ("Duskbot" to "dusk bot", "git hub" to "GitHub"), a near miss
-only where this computer's spelling dictionary (`duskDesktop.spellingKnows`)
+and case always ("Tako" to "Tako", "git hub" to "GitHub"), a near miss
+only where this computer's spelling dictionary (`takoDesktop.spellingKnows`)
 says the heard word is not a real word ("JitHub", "Sidharth"). The names also
 go as hints: the OpenAI-style prompt (OpenAI, Groq, OpenAI-compatible), Apple's
 `contextualStrings` (iPhone, and the Mac's older recognizer), Android 13's

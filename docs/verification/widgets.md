@@ -35,23 +35,23 @@ Launch the headless chat UI with a slow fake engine, as in
 
 ```sh
 FAKE_CLAUDE_SLOW_FINISH_GATE=/tmp/widget-gate \
-  node --experimental-strip-types scripts/control-dusk.ts ui launch --mode slow
+  node --experimental-strip-types scripts/control-tako.ts ui launch --mode slow
 ```
 
-Send Pepper a message so a turn is open, read that turn's `DUSK_COMMS_TOKEN`
+Send Pepper a message so a turn is open, read that turn's `TAKO_COMMS_TOKEN`
 from `fake-claude-dump.json` in the printed data directory, and post two of
 the samples in `packages/shared/widget-samples.ts` to `/api/internal/options-card` as
 `{"tool":"show_widget","widget":…}` with that bearer token. Create the gate
 file to let the turn finish, then:
 
 ```sh
-H=/tmp/duskbot-verify-data-XXXXXX/ui.json
-pnpm control:dusk ui snapshot --ui $H
-pnpm control:dusk ui click --ui $H --name "Create routine"
-pnpm control:dusk ui wait-settle --ui $H --timeout 60
-pnpm control:dusk ui click --ui $H --name "Details"
-pnpm control:dusk ui screenshot --ui $H --out .dusk-scratch/verify-evidence/widgets.png
-pnpm control:dusk ui console --ui $H
+H=/tmp/tako-verify-data-XXXXXX/ui.json
+pnpm control:Tako ui snapshot --ui $H
+pnpm control:Tako ui click --ui $H --name "Create routine"
+pnpm control:Tako ui wait-settle --ui $H --timeout 60
+pnpm control:Tako ui click --ui $H --name "Details"
+pnpm control:Tako ui screenshot --ui $H --out .tako-scratch/verify-evidence/widgets.png
+pnpm control:Tako ui console --ui $H
 ```
 
 Expected: the snapshot holds a `Pull requests` list with three rows and the

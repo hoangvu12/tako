@@ -10,7 +10,7 @@ reruns and recovery. It
 builds macOS (arm64 + x64, signed, notarized, stapled), Windows, and Ubuntu
 from a single pinned commit, verifies every artifact the way a user would
 receive it, and assembles the canonical draft in
-[dusk bot releases](https://github.com/hoangvu12/tako/releases).
+[Tako releases](https://github.com/hoangvu12/tako/releases).
 Tick **publish** to publish the release immediately, or leave it unticked to
 review the draft first.
 
@@ -22,9 +22,9 @@ name, size, or digest is absent or inconsistent.
 ## What every release carries
 
 [`scripts/release-assets.ts`](../scripts/release-assets.ts) holds the one list: the Mac, Windows and Linux installers
-(stable and versioned names), the Mac update zips and browser parts, **DuskBot.apk** (the newest phone app; a release
-that built none carries the last one forward), the **server and CLI package** `duskbot-<version>.tgz` plus its stable
-copy `duskbot.tgz` (the npm package `scripts/build-npm-package.mjs` assembles; `npm install -g <url>` works with Node
+(stable and versioned names), the Mac update zips and browser parts, **Tako.apk** (the newest phone app; a release
+that built none carries the last one forward), the **server and CLI package** `tako-<version>.tgz` plus its stable
+copy `tako.tgz` (the npm package `scripts/build-npm-package.mjs` assembles; `npm install -g <url>` works with Node
 24+ on any OS), a block map `<file>.blocks` beside each file the apps update from, `SHA256SUMS` and the signed
 `latest.json`. The Docker image is `ghcr.io/hoangvu12/tako:v<version>`
 (nightly.yml). release.yml's assemble job, `publish-downloads.sh` and `release-all.ts` all refuse a release that
@@ -36,7 +36,7 @@ gh release upload v0.2.32 release/gh/* --repo hoangvu12/tako --clobber
 ```
 
 It writes `SHA256SUMS` and `latest.json` (signed with
-`DUSK_RELEASE_SIGNING_KEY`, else marked unsigned) and prints every file as ok or MISSING.
+`TAKO_RELEASE_SIGNING_KEY`, else marked unsigned) and prints every file as ok or MISSING.
 
 ### What latest.json says
 
@@ -47,7 +47,7 @@ line in SHA256SUMS, whose own hash the signature vouches for.
 ### Block maps and delta updates
 
 An update fetches only the bytes that changed since the installer the app already has. `release-assets.ts` cuts each
-update file (`DuskBot-<v>-setup.exe`, `DuskBot-<v>-{arm64,x64}.zip`, `DuskBot-<v>-x86_64.AppImage`) into
+update file (`Tako-<v>-setup.exe`, `Tako-<v>-{arm64,x64}.zip`, `Tako-<v>-x86_64.AppImage`) into
 content-defined blocks (`apps/desktop/app-update-blocks.mjs`, about 64 KB each, a sha256 per block) and writes
 `<file>.blocks` beside it. It does this right before it writes `SHA256SUMS`, over the final signed files, so the
 sums vouch for every map. A release assembled by hand must run it after its last signing step and upload the
@@ -103,7 +103,7 @@ Every landing or preview deploy first runs `scripts/site-release-files.ts`, whic
 checkout's `latest.json`, its `SHA256SUMS`, `update-policy.json` and `releases.json` up to the newest release dusk.bot or
 the downloads repo announce under a pinned key, so a deploy from a checkout that did not publish the release never
 announces an older one. It never moves a file backwards and stops the deploy when neither answers
-(`DUSK_RELEASE_SYNC=0` skips it). Commit what it changed.
+(`TAKO_RELEASE_SYNC=0` skips it). Commit what it changed.
 
 ### The Mac browser part
 
@@ -191,7 +191,7 @@ must fail the build, not ship an installer that downloads them on first use.
 
 ## One-time setup: release secrets
 
-Set these in **dusk bot → Settings → Secrets and variables → Actions**.
+Set these in **Tako → Settings → Secrets and variables → Actions**.
 
 The **Prepare next release** workflow also needs
 **Settings → Actions → General → Workflow permissions → Allow GitHub Actions
@@ -203,8 +203,8 @@ The Mac signing secrets, exactly these names (the Mac job signs, notarizes and s
 
 | Secret | Value |
 |---|---|
-| `MAC_CERT_P12_BASE64` | base64 of `~/.config/duskbot/apple/developer-id.p12` |
-| `MAC_CERT_PASSWORD` | `APPLE_DEVELOPER_ID_P12_PASSWORD` from `~/.config/duskbot/dusk.env` |
+| `MAC_CERT_P12_BASE64` | base64 of `~/.config/tako/apple/developer-id.p12` |
+| `MAC_CERT_PASSWORD` | `APPLE_DEVELOPER_ID_P12_PASSWORD` from `~/.config/tako/tako.env` |
 | `APPLE_API_KEY_P8_BASE64` | base64 of the App Store Connect API key (`AuthKey_<KEYID>.p8`) |
 | `APPLE_API_KEY_ID` | the key's Key ID |
 | `APPLE_API_ISSUER_ID` | the Issuer ID for a Team key; leave unset for an Individual key |
@@ -212,13 +212,13 @@ The Mac signing secrets, exactly these names (the Mac job signs, notarizes and s
 ### 1. `MAC_CERT_P12_BASE64` + `MAC_CERT_PASSWORD`
 
 The Developer ID Application certificate (team `S85QBF7KWC`). Its private key never left this Mac: it is
-`~/.config/duskbot/apple/developer-id.key`, the certificate Apple issued for its CSR is `developer_id.cer` beside it,
-and `developer-id.p12` joins them, with its password saved as `APPLE_DEVELOPER_ID_P12_PASSWORD` in `dusk.env`. To hand
+`~/.config/tako/apple/developer-id.key`, the certificate Apple issued for its CSR is `developer_id.cer` beside it,
+and `developer-id.p12` joins them, with its password saved as `APPLE_DEVELOPER_ID_P12_PASSWORD` in `tako.env`. To hand
 it to Actions without printing either:
 
 ```sh
-base64 -i ~/.config/duskbot/apple/developer-id.p12 | gh secret set MAC_CERT_P12_BASE64 -R hoangvu12/tako
-sed -n 's/^APPLE_DEVELOPER_ID_P12_PASSWORD=//p' ~/.config/duskbot/dusk.env | gh secret set MAC_CERT_PASSWORD -R hoangvu12/tako
+base64 -i ~/.config/tako/apple/developer-id.p12 | gh secret set MAC_CERT_P12_BASE64 -R hoangvu12/tako
+sed -n 's/^APPLE_DEVELOPER_ID_P12_PASSWORD=//p' ~/.config/tako/tako.env | gh secret set MAC_CERT_PASSWORD -R hoangvu12/tako
 ```
 
 ### 2. `APPLE_API_KEY_P8_BASE64` + `APPLE_API_KEY_ID` + `APPLE_API_ISSUER_ID`
@@ -229,22 +229,22 @@ password for CI: revocable, scoped, no 2FA dance):
 1. [App Store Connect → Users and Access → Integrations → App Store Connect API](https://appstoreconnect.apple.com/access/integrations/api)
 2. Generate a **Team Key** (Developer role is enough for notarizing; App Manager also covers TestFlight uploads), or an
    Individual Key under your own user
-3. Download the `.p8` (one chance only) into `~/.config/duskbot/apple/`, `chmod 600` it, and fill in `APPLE_API_KEY_ID`,
-   `APPLE_API_ISSUER` (Team keys only) and `APPLE_API_KEY_PATH` in `dusk.env`
+3. Download the `.p8` (one chance only) into `~/.config/tako/apple/`, `chmod 600` it, and fill in `APPLE_API_KEY_ID`,
+   `APPLE_API_ISSUER` (Team keys only) and `APPLE_API_KEY_PATH` in `tako.env`
 
 ```sh
-source_env() { sed -n "s/^$1=//p" ~/.config/duskbot/dusk.env; }
+source_env() { sed -n "s/^$1=//p" ~/.config/tako/tako.env; }
 base64 -i "$(source_env APPLE_API_KEY_PATH)" | gh secret set APPLE_API_KEY_P8_BASE64 -R hoangvu12/tako
 source_env APPLE_API_KEY_ID | gh secret set APPLE_API_KEY_ID -R hoangvu12/tako
 source_env APPLE_API_ISSUER | gh secret set APPLE_API_ISSUER_ID -R hoangvu12/tako   # Team keys only
 ```
 
-### 3. `DUSK_RELEASE_SIGNING_KEY`
+### 3. `TAKO_RELEASE_SIGNING_KEY`
 
 The Ed25519 release key (`kid:<pkcs8 base64url>`) whose public half is pinned in
 `apps/server/release-signing.ts` and `apps/server/update-check.ts` (a test keeps them equal). The assemble job
 signs `latest.json` with it; without it the release still builds but apps never hear about it. A new key:
-`node scripts/release-keygen.mjs rel-2027-01 ~/.config/duskbot/keys`, pin the printed public key in both
+`node scripts/release-keygen.mjs rel-2027-01 ~/.config/tako/keys`, pin the printed public key in both
 files, ship an app with it, and only then switch the secret.
 
 ### Entitlements

@@ -9,7 +9,7 @@ import { openSse } from "./testing/sse.ts";
 const POLL = { timeout: 20_000, interval: 100 };
 const SOUL = "Always sign off as the night ranger 7c2e.";
 const DESCRIPTION = "Keeps the ledger of night patrols 91fa.";
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 let linked: LinkedServers;
 let desktopD: LinkedServer;
@@ -32,7 +32,7 @@ function linkCall(from: LinkedServer, to: LinkedServer, route: string, input: un
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(input);
     const req = request({ host: to.address, port: linked.linkPort, path: `/link/${route}`, method: "POST", localAddress: from.address,
-      headers: { "content-type": "application/json", "x-dusk-device": from.id } }, (res) => {
+      headers: { "content-type": "application/json", "x-tako-device": from.id } }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) }));
@@ -43,7 +43,7 @@ function linkCall(from: LinkedServer, to: LinkedServer, route: string, input: un
 }
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"], { wires: true });
   [desktopD, laptopC, serverA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   expect((await api(desktopD, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
@@ -58,8 +58,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await linked?.close();
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 describe("the Index on Home", () => {

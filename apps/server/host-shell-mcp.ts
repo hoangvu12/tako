@@ -14,11 +14,11 @@ import { FILE_MAX_BYTES, saveOutputIn } from "./tool-output-file.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "./proxy-paths.ts";
 
 export const HOST_SHELL_SERVER = "shell";
-export const HOST_SHELL_CWD_ENV = "DUSK_SHELL_CWD";
-export const HOST_SHELL_HIDDEN_ENV = "DUSK_SHELL_HIDDEN";
-export const HOST_SHELL_OUTPUT_ENV = "DUSK_SHELL_OUTPUT_DIR";
+export const HOST_SHELL_CWD_ENV = "TAKO_SHELL_CWD";
+export const HOST_SHELL_HIDDEN_ENV = "TAKO_SHELL_HIDDEN";
+export const HOST_SHELL_OUTPUT_ENV = "TAKO_SHELL_OUTPUT_DIR";
 /** Set by `tako serve` for the server it starts on the person's own computer. */
-export const SELF_HOSTED_ENV = "DUSK_SELF_HOSTED";
+export const SELF_HOSTED_ENV = "TAKO_SELF_HOSTED";
 
 const DEFAULT_SECONDS = 60;
 const MAX_SECONDS = 300;
@@ -85,13 +85,13 @@ function clip(text: string, limit = OUTPUT_LIMIT): string {
   return text.length > limit ? `${text.slice(0, limit)}\n…(cut at ${limit} characters)` : text;
 }
 
-/** The environment a command sees: the server's, without dusk bot's own variables or the workspace's API keys. */
+/** The environment a command sees: the server's, without Tako's own variables or the workspace's API keys. */
 export function commandEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   const dropped = new Set<string>(WORKSPACE_CREDENTIAL_ENV.map((name) => name.toUpperCase()));
   for (const [key, value] of Object.entries(source)) {
     const name = key.toUpperCase();
-    if (name.startsWith("DUSK_") || name === "ELECTRON_RUN_AS_NODE" || dropped.has(name)) continue;
+    if (name.startsWith("TAKO_") || name === "ELECTRON_RUN_AS_NODE" || dropped.has(name)) continue;
     env[key] = value;
   }
   return env;
@@ -307,7 +307,7 @@ export async function handleHostShellRpc(message: unknown, options: HostShellOpt
   const reply = (body: Json) => ({ jsonrpc: "2.0", id, ...body });
   switch (rpc.method) {
     case "initialize":
-      return reply({ result: { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "dusk-bot-shell", version: "1" } } });
+      return reply({ result: { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "tako-shell", version: "1" } } });
     case "ping":
       return reply({ result: {} });
     case "tools/list":

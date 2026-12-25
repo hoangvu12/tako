@@ -125,7 +125,7 @@ function isCachedTranscript(entry: unknown): entry is CachedTranscript {
 /** One shelf per workspace connection on a device that holds several (the phone app); `null` is the page's own
  * workspace. */
 export function transcriptShelfName(scope: string | null) {
-  return scope === null ? "dusk-transcripts" : `dusk-transcripts.${scope}` as const;
+  return scope === null ? "tako-transcripts" : `tako-transcripts.${scope}` as const;
 }
 
 /** Drops a workspace's saved transcripts from this device, once it is unlinked or replaced. */

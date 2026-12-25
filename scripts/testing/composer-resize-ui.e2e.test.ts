@@ -1,30 +1,30 @@
 // Dragging the desktop composer's top edge to make the message field taller, in the real app against a disposable
 // fake-engine server, with real pointer and key input from a headless Chrome: the field follows the pointer, stops at
 // half the chat, is kept across a reload, steps with the arrow keys and goes back to its text on a double-click.
-// DUSK_COMPOSER_RESIZE_SHOTS=<prefix> also writes <prefix>-rest.png, -hover.png, -dragged.png and -max.png.
+// TAKO_COMPOSER_RESIZE_SHOTS=<prefix> also writes <prefix>-rest.png, -hover.png, -dragged.png and -max.png.
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../control-tako.ts";
 import { CHROME_PATH, openHeadlessChrome } from "./headless-chrome.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture.ts";
 
-const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
-if (!enabled) console.info("skipping composer resize UI e2e: no Chrome at DUSK_CDP_CHROME");
-const shots = process.env.DUSK_COMPOSER_RESIZE_SHOTS;
+const enabled = process.env.TAKO_UI_E2E === "1" || existsSync(CHROME_PATH);
+if (!enabled) console.info("skipping composer resize UI e2e: no Chrome at TAKO_CDP_CHROME");
+const shots = process.env.TAKO_COMPOSER_RESIZE_SHOTS;
 const FIELD = 'textarea[aria-label="Message Pepper"]';
 const EDGE = '[role="separator"][data-composer-resize]';
 
 (enabled ? it : it.skip)("makes the message field taller by dragging the composer's top edge", async () => {
-  const fixture = await launchVerificationServer({ ...process.env, DUSK_TEST_PORTS: process.env.DUSK_TEST_PORTS ?? "19900-19990" });
+  const fixture = await launchVerificationServer({ ...process.env, TAKO_TEST_PORTS: process.env.TAKO_TEST_PORTS ?? "19900-19990" });
   let ui: MountedPreview | undefined;
-  const profile = mkdtempSync(join(tmpdir(), "dusk-composer-resize-chrome-"));
+  const profile = mkdtempSync(join(tmpdir(), "tako-composer-resize-chrome-"));
   let page: Awaited<ReturnType<typeof openHeadlessChrome>> | undefined;
   try {
     const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url } });
-    await runControlDusk(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
+    await runControlTako(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
     await api("PATCH", "/api/config", { language: "en" });
     const pepper = (await api("GET", "/api/bots?messages=0") as { bots: Array<{ id: string; name: string }> }).bots.find((bot) => bot.name === "Pepper")!.id;
 
@@ -43,7 +43,7 @@ const EDGE = '[role="separator"][data-composer-resize]';
 
     const field = () => evaluate(`document.querySelector('${FIELD}').getBoundingClientRect().height`) as Promise<number>;
     const box = (selector: string) => evaluate(`(() => { const box = document.querySelector('${selector}').getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2, top: box.top, height: box.height }; })()`) as Promise<{ x: number; y: number; top: number; height: number }>;
-    const kept = () => evaluate(`localStorage.getItem("dusk-composer-height")`) as Promise<string | null>;
+    const kept = () => evaluate(`localStorage.getItem("tako-composer-height")`) as Promise<string | null>;
     const mouse = (type: string, x: number, y: number, extra: Record<string, unknown> = {}) => send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1, ...extra });
     const key = async (name: string, code: number) => {
       await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: name, code: name, windowsVirtualKeyCode: code });

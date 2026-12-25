@@ -3,11 +3,11 @@ import { attachmentUnsent, isAttachment, type Attachment } from "./composer-atta
 import { savedHereIfAllowed, type SavedStorage } from "./saved.js";
 import type { SavedName } from "./saved-names.js";
 
-const KEY = "dusk-drafts";
-const ATTACHMENTS_KEY = "dusk-draft-attachments";
-const SEND_IDS_KEY = "dusk-draft-send-ids";
-const CHANNEL_MODES_KEY = "dusk-draft-channel-modes";
-const FAILED_SENDS_KEY = "dusk-draft-failed-sends";
+const KEY = "tako-drafts";
+const ATTACHMENTS_KEY = "tako-draft-attachments";
+const SEND_IDS_KEY = "tako-draft-send-ids";
+const CHANNEL_MODES_KEY = "tako-draft-channel-modes";
+const FAILED_SENDS_KEY = "tako-draft-failed-sends";
 // Outside React, so a late failure from an unmounted composer cannot overwrite a newer draft.
 const draftRevisions = new Map<string, number>();
 const replyDrafts = new Map<string, string>();

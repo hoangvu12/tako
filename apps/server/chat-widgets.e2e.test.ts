@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { WIDGET_SAMPLES } from "../../packages/shared/widget-samples.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 it("shows, replaces and answers a widget on a bot's own conversation, once per press", async () => {
-  const gates = mkdtempSync(join(tmpdir(), "dusk-chat-widgets-"));
+  const gates = mkdtempSync(join(tmpdir(), "tako-chat-widgets-"));
   const gate = join(gates, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_VERSION: "2.1.270" });
   const evidence: unknown[] = [];
@@ -26,7 +26,7 @@ it("shows, replaces and answers a widget on a bot's own conversation, once per p
     return result;
   };
   const control = async (...args: string[]) => {
-    const result = await runControlDusk([...args, "--url", fixture.info.url]) as any;
+    const result = await runControlTako([...args, "--url", fixture.info.url]) as any;
     evidence.push({ command: args, result });
     return result;
   };
@@ -45,7 +45,7 @@ it("shows, replaces and answers a widget on a bot's own conversation, once per p
     await control("send", "--bot", bot.id, "--task", bot.threadId, "--text", "What is open?");
     let token = "";
     await expect.poll(() => {
-      try { token = agentsEnv(dump().mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN; }
+      try { token = agentsEnv(dump().mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN; }
       catch { return false; }
       return Boolean(token);
     }, { timeout: 15_000 }).toBe(true);
@@ -124,7 +124,7 @@ it("shows, replaces and answers a widget on a bot's own conversation, once per p
       expect(await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, sendId: "widget-press-another-01", widgetAction }, 409))
         .toEqual({ error: "This was already answered." });
     }
-    token = agentsEnv(dump().mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    token = agentsEnv(dump().mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     expect(await card({ tool: "update_widget", widget_id: draft.messageId, widget: WIDGET_SAMPLES.buildStatus }, 409, token))
       .toEqual({ error: "The person already answered that widget. Show a new one." });
     const next = await card({ tool: "show_widget", widget: WIDGET_SAMPLES.buildStatus, fallback_text: "  Build 25 is uploading.  " }, 201, token);

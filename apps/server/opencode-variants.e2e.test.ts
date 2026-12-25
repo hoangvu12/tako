@@ -4,11 +4,11 @@ import { createServer } from "node:http";
 import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 // Deliberate opt-in: never discover the user's CLI; the supplied binary runs against synthetic config and an owned loopback API.
-const cli = process.env.DUSK_OPENCODE_E2E_CLI;
+const cli = process.env.TAKO_OPENCODE_E2E_CLI;
 const test = cli ? it : it.skip;
 
 type Receipt = { marker?: string; endpoint: string; model: string; effort?: string; effortPresent: boolean };
@@ -67,18 +67,18 @@ test("persists per-conversation OpenCode efforts and sends them through ACP afte
     return result;
   };
   const control = async (args: string[]) => {
-    const result = await runControlDusk([...args, "--url", url]) as any;
+    const result = await runControlTako([...args, "--url", url]) as any;
     evidence.push({ command: args, result });
     return result;
   };
   const isolatedEnv: NodeJS.ProcessEnv = {
-    DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
-    HOME: dataDir, USERPROFILE: dataDir, DUSK_DATA_DIR: dataDir,
+    TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+    HOME: dataDir, USERPROFILE: dataDir, TAKO_DATA_DIR: dataDir,
     APPDATA: join(dataDir, "AppData", "Roaming"), LOCALAPPDATA: join(dataDir, "AppData", "Local"),
     XDG_CONFIG_HOME: join(dataDir, ".config"), XDG_CACHE_HOME: join(dataDir, ".cache"),
     XDG_DATA_HOME: join(dataDir, ".local", "share"), HERMES_HOME: join(dataDir, ".hermes"),
     TEMP: join(dataDir, "tmp"), TMP: join(dataDir, "tmp"), TMPDIR: join(dataDir, "tmp"),
-    DUSK_PORT: new URL(url).port, DUSK_WEBHOOK_PORT: String(Number(new URL(url).port) + 1),
+    TAKO_PORT: new URL(url).port, TAKO_WEBHOOK_PORT: String(Number(new URL(url).port) + 1),
     PATH: dirname(process.execPath), FAKE_CLAUDE_MODE: "happy",
   };
   for (const key of ["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"]) {
@@ -127,10 +127,10 @@ test("persists per-conversation OpenCode efforts and sends them through ACP afte
     ].join("\n"), { mode: 0o700 });
     // The shared launcher installs only Claude: seed this fixture's optional instance while stopped.
     await waitForExit(fixture.child, { signal: "SIGTERM" });
-    const duskConfigPath = join(dataDir, "config.json");
-    const duskConfig = JSON.parse(readFileSync(duskConfigPath, "utf8"));
-    duskConfig.instances.opencodeGo = { driver: "opencodeGo", displayName: "OpenCode fixture", config: { cli: wrapper } };
-    writeFileSync(duskConfigPath, JSON.stringify(duskConfig));
+    const takoConfigPath = join(dataDir, "config.json");
+    const takoConfig = JSON.parse(readFileSync(takoConfigPath, "utf8"));
+    takoConfig.instances.opencodeGo = { driver: "opencodeGo", displayName: "OpenCode fixture", config: { cli: wrapper } };
+    writeFileSync(takoConfigPath, JSON.stringify(takoConfig));
     await restart();
     const instances = (await api("GET", "/api/instances")).instances;
     const instance = instances.find((entry: any) => entry.instanceId === "opencodeGo");

@@ -9,7 +9,7 @@ const MIB = 1024 * 1024;
 const dirs: string[] = [];
 const enospc = () => Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" });
 function setup(free: { bytes: number }, onPressure = vi.fn()) {
-  const dataDir = mkdtempSync(join(tmpdir(), "dusk-disk-room-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "tako-disk-room-"));
   dirs.push(dataDir);
   let clock = 0;
   configureDiskRoom({ dataDir, reserveBytes: 8 * MIB, space: () => ({ totalBytes: 1024 * MIB, freeBytes: free.bytes }), onPressure, now: () => (clock += 1000) });
@@ -61,7 +61,7 @@ describe("the reserve", () => {
     expect(() => withRoom(() => { throw enospc(); })).toThrow("ENOSPC");
   });
 
-  it("is sized from DUSK_DISK_RESERVE_MB, 0 turning it off", () => {
+  it("is sized from TAKO_DISK_RESERVE_MB, 0 turning it off", () => {
     expect(reserveBytesFromEnv(undefined)).toBe(64 * MIB);
     expect(reserveBytesFromEnv("4")).toBe(4 * MIB);
     expect(reserveBytesFromEnv("0")).toBe(0);
@@ -73,11 +73,11 @@ describe("a turn's temporary folder", () => {
   it("moves to the app's own folder when the system's is full", () => {
     const free = { bytes: 500 * MIB };
     const { dataDir } = setup(free);
-    const roomy = turnTempDir("dusk-test-");
+    const roomy = turnTempDir("tako-test-");
     dirs.push(roomy);
     expect(resolve(roomy).startsWith(resolve(tmpdir()))).toBe(true);
     free.bytes = MIB;
-    const spare = turnTempDir("dusk-test-");
+    const spare = turnTempDir("tako-test-");
     expect(resolve(spare).startsWith(resolve(dataDir, "tmp"))).toBe(true);
   });
 });

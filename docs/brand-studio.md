@@ -1,7 +1,7 @@
 # Brand screen studio
 
 Before and after pictures for a pull request: a real screenshot of the app,
-taken on an isolated fixture, set on one of dusk bot's own pictures. Two tools
+taken on an isolated fixture, set on one of Tako's own pictures. Two tools
 in `scripts/brand-studio/`:
 
 - `capture.ts` screenshots a named view of the app.
@@ -21,11 +21,11 @@ node --experimental-strip-types scripts/brand-studio/capture.ts \
 ```
 
 This starts the fake-engine fixture of
-[Chat UI, driven headlessly](verification/chat-ui.md) (`control-dusk ui
+[Chat UI, driven headlessly](verification/chat-ui.md) (`control-tako ui
 launch`: a temporary data directory, the real renderer in a headless Chrome),
 walks to the view, writes `qa-assets/chat-stop.after.raw.png` and stops the
-fixture. The person's own app and `~/.duskbot` are never involved. The first
-run downloads the pinned agent-browser and its Chrome into `.dusk-scratch/`.
+fixture. The person's own app and `~/.tako` are never involved. The first
+run downloads the pinned agent-browser and its Chrome into `.tako-scratch/`.
 
 | Option | Meaning | Default |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ Steps, for `--steps` or a new view:
 ```
 
 `click` and `type` take an element's exact accessible name; find names with
-`control-dusk ui snapshot`. `settle` waits for the bot's turn to finish,
+`control-tako ui snapshot`. `settle` waits for the bot's turn to finish,
 `waitFor` until an expression is true in the page (at most 30 seconds).
 `reload` loads the page again and waits for it to draw. `appendRows` adds
 JSON lines to a file in the fixture's data directory, for rows the fake engine
@@ -305,5 +305,5 @@ In the pull request body, link each picture by that commit's hash, so the
 picture a reviewer sees never changes under them:
 
 ```md
-![chat stop control, before and after](https://raw.githubusercontent.com/<owner>/duskbot/<commit>/chat-stop.before-after.png)
+![chat stop control, before and after](https://raw.githubusercontent.com/<owner>/tako/<commit>/chat-stop.before-after.png)
 ```

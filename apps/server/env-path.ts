@@ -17,9 +17,9 @@ function nvmBinDirs(): string[] {
   }
 }
 
-/** A sealed test fixture sees only its own PATH, DUSK_EXTRA_PATH, app-managed dirs and its temporary home, never this machine's CLIs or keychain. */
+/** A sealed test fixture sees only its own PATH, TAKO_EXTRA_PATH, app-managed dirs and its temporary home, never this machine's CLIs or keychain. */
 export function sealedFixture(): boolean {
-  return process.env.DUSK_TEST_SEALED_PATH === "1";
+  return process.env.TAKO_TEST_SEALED_PATH === "1";
 }
 
 /** A workspace in the system temp folder is a throwaway (a test or fixture server with its own fresh home): it never
@@ -129,7 +129,7 @@ export function augmentedPath(): string {
     const fallback = [...bundledAppDirs(), ...fallbackDirs].filter((d) => existsSync(d));
     cached = mergePaths([
       ...registeredDirs.filter((d) => existsSync(d)),
-      ...(process.env.DUSK_EXTRA_PATH ? process.env.DUSK_EXTRA_PATH.split(delimiter) : []),
+      ...(process.env.TAKO_EXTRA_PATH ? process.env.TAKO_EXTRA_PATH.split(delimiter) : []),
       ...(process.env.PATH ? process.env.PATH.split(delimiter) : []),
       // Keep the last login-shell result while a rescan re-probes, or rc-only CLIs vanish for the response that triggered it.
       ...(loginShellPath ? loginShellPath.split(delimiter) : []),
@@ -167,7 +167,7 @@ export function readLoginShellPath(shell: string, timeoutMs = 5000): Promise<str
     let child: ReturnType<typeof spawn>;
     try {
       // -l -i: nvm and friends live in .zshrc/.bashrc, which only interactive shells read; a marker isolates $PATH from rc noise.
-      child = spawn(shell, ["-l", "-i", "-c", 'printf "__DUSK_PATH__%s" "$PATH"'], { detached: true, stdio: ["ignore", "pipe", "ignore"] });
+      child = spawn(shell, ["-l", "-i", "-c", 'printf "__TAKO_PATH__%s" "$PATH"'], { detached: true, stdio: ["ignore", "pipe", "ignore"] });
     } catch {
       return resolvePath(null);
     }
@@ -178,7 +178,7 @@ export function readLoginShellPath(shell: string, timeoutMs = 5000): Promise<str
     child.on("error", () => { clearTimeout(timer); resolvePath(null); });
     child.on("close", (code) => {
       clearTimeout(timer);
-      const m = code === 0 ? /__DUSK_PATH__([^\n]*)/.exec(out) : null;
+      const m = code === 0 ? /__TAKO_PATH__([^\n]*)/.exec(out) : null;
       resolvePath(m?.[1] || null);
     });
   });

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { nextCronRuns } from "../../packages/shared/routine-schedule.ts";
 
 it("takes cron through the real routine tools, applying the bot's own routine at once, preserving its zone and rejecting invalid API input", async () => {
@@ -21,7 +21,7 @@ it("takes cron through the real routine tools, applying the bot's own routine at
     if (method !== "GET") evidence.push({ method, path, body, status: response.status, result: value });
     return value;
   };
-  const cli = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   try {
     expect((await cli("doctor")).ok).toBe(true);
     const { bot } = await cli("new-bot", "--name", "Cron fixture");
@@ -59,7 +59,7 @@ it("takes cron through the real routine tools, applying the bot's own routine at
     expect(create.subtitle).toContain("Cron: 6 9 1 * *");
     const { resultId: routineId } = applied(create);
     const current = async () => (await api("GET", "/api/routines")).routines.find((routine: any) => routine.id === routineId);
-    expect(await current()).toMatchObject({ schedule: placed, enabled: true, runOn: "maus", overlap: "queue", runOnStartup: true });
+    expect(await current()).toMatchObject({ schedule: placed, enabled: true, runOn: "here", overlap: "queue", runOnStartup: true });
     expect(create.subtitle).toContain("Queue one scheduled run");
     expect(create.subtitle).toContain("On startup: Also runs once each time Tako starts");
     expect((await current()).nextRunAt).toBe(nextCronRuns(placed, create.routineRequest.createdAt, 1)[0]);
@@ -104,7 +104,7 @@ it("takes cron through the real routine tools, applying the bot's own routine at
       name: "Unsupported runner", instructions: "This retired runner must not be used.", schedule, run_on: "box",
     }, "Try a retired computer target.", true);
     const retiredResponse = providerEvidence().at(-1).evidence.find((entry: any) => entry.step?.tool === "create_trigger").response;
-    expect(retiredResponse.result.content[0].text).toContain('run_on="maus"');
+    expect(retiredResponse.result.content[0].text).toContain('run_on="here"');
     expect(retiredResponse.result.content[0].text).toContain('run_on="cloud"');
     expect(retiredResponse.result.content[0].text).toContain("your own connected VPS");
     const before = await current();

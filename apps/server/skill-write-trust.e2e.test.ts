@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { OUTSIDE_SKILL_WARNING } from "./skill-write-trust.ts";
 import { skillMd } from "./testing/app-skills.ts";
 
@@ -21,7 +21,7 @@ type Row = { role: string; kind: string; text?: string; card?: { skillRequest?: 
 interface Before { text?: string; prepare?(server: { url: string; home: string }): Promise<void> }
 
 async function run(level: "ask" | "full", calls: unknown[], { text = "read our expense policy page and save how to file one as a skill", prepare }: Before = {}) {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-skill-trust-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-skill-trust-"));
   const results = join(scratch, "results.jsonl");
   const fixture = await launchVerificationServer({
     ...process.env,
@@ -32,13 +32,13 @@ async function run(level: "ask" | "full", calls: unknown[], { text = "read our e
   });
   const url = fixture.info.url;
   try {
-    const { bot } = await runControlDusk(["new-bot", "--name", "Ledger", "--url", url]) as { bot: { id: string; activeTaskId: string } };
+    const { bot } = await runControlTako(["new-bot", "--name", "Ledger", "--url", url]) as { bot: { id: string; activeTaskId: string } };
     await fetch(`${url}/api/bots/${bot.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalMode: level, applyToAllThreads: true }) });
     await prepare?.({ url, home: fixture.info.dataDir });
-    await runControlDusk(["send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", text, "--url", url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", text, "--url", url]);
     const rows = async () => ((await (await fetch(`${url}/api/threads/${encodeURIComponent(bot.activeTaskId)}/messages?limit=100`)).json()) as { messages: Row[] }).messages;
     await expect.poll(async () => (await rows()).some((row) => row.text === "Done."), { timeout: 60_000 }).toBe(true);
-    await runControlDusk(["wait", "--bot", bot.id, "--timeout", "30", "--url", url]);
+    await runControlTako(["wait", "--bot", bot.id, "--timeout", "30", "--url", url]);
     const skills = await (await fetch(`${url}/api/bots/${bot.id}/skills`)).json() as { skills: Array<{ name: string; description: string; enabled?: boolean }> };
     const cards = (await rows()).flatMap((row) => row.card?.skillRequest ? [row.card] : []);
     return { skills: skills.skills, cards, results: readFileSync(results, "utf8") };

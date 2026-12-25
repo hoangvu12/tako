@@ -8,8 +8,8 @@ case "${1:-}" in
   *) exit 0 ;;
 esac
 
-if [ -n "${DUSK_POSTINSTALL_TEST_ROOT:-}" ]; then
-  TEST_ROOT="$(realpath -e -- "$DUSK_POSTINSTALL_TEST_ROOT")"
+if [ -n "${TAKO_POSTINSTALL_TEST_ROOT:-}" ]; then
+  TEST_ROOT="$(realpath -e -- "$TAKO_POSTINSTALL_TEST_ROOT")"
   case "$TEST_ROOT" in
     /tmp/*) ;;
     *) echo "Tako test install root must stay under /tmp" >&2; exit 1 ;;
@@ -31,13 +31,13 @@ fi
 # remove an unrelated file that now happens to use the same command name.
 if [ "$TEST_MODE" -eq 0 ]; then
   if command -v update-alternatives >/dev/null 2>&1; then
-    update-alternatives --remove duskbot "/opt/dusk-bot/duskbot"
-  elif [ -L /usr/bin/duskbot ] && [ "$(readlink /usr/bin/duskbot)" = "/opt/dusk-bot/duskbot" ]; then
-    rm -- /usr/bin/duskbot
+    update-alternatives --remove tako "/opt/tako/tako"
+  elif [ -L /usr/bin/tako ] && [ "$(readlink /usr/bin/tako)" = "/opt/tako/tako" ]; then
+    rm -- /usr/bin/tako
   fi
 fi
 
-profile=$APPARMOR_DIR/duskbot-browser
+profile=$APPARMOR_DIR/tako-browser
 if [ ! -e "$profile" ] && [ ! -L "$profile" ]; then exit 0; fi
 if [ -L "$APPARMOR_DIR" ] || [ -L "$profile" ] || [ ! -f "$profile" ]; then
   echo "Tako AppArmor profile is unsafe; refusing to remove it: $profile" >&2
@@ -47,7 +47,7 @@ if [ "$TEST_MODE" -eq 0 ] && [ -x /usr/bin/ischroot ] && /usr/bin/ischroot; then
   : # Removing from an image must not change the host's loaded profiles.
 elif [ -x "$APPARMOR_STATUS" ] && ! "$APPARMOR_STATUS" --enabled >/dev/null 2>&1; then
   : # No live policy exists when AppArmor is disabled; remove the staged file.
-elif [ -r "$APPARMOR_PROFILES" ] && ! grep -q '^duskbot-browser ' "$APPARMOR_PROFILES"; then
+elif [ -r "$APPARMOR_PROFILES" ] && ! grep -q '^tako-browser ' "$APPARMOR_PROFILES"; then
   : # Already unloaded; purge must also work after an earlier removal.
 elif [ -x "$APPARMOR_PARSER" ]; then
   # A profile may already be unloaded (for example during purge after remove).

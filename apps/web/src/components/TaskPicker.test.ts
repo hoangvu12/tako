@@ -5,7 +5,7 @@ import { filterTasks } from "./TaskPicker";
 describe("filterTasks", () => {
   const tasks = [
     { title: "Clean up" },
-    { title: "dusk bot Update" },
+    { title: "Tako Update" },
     { title: "Investment report" },
     { title: "Report drafts" },
   ];
@@ -16,7 +16,7 @@ describe("filterTasks", () => {
   });
 
   it("matches titles case-insensitively", () => {
-    expect(filterTasks(tasks, "DUSK BOT U").map((task) => task.title)).toEqual(["dusk bot Update"]);
+    expect(filterTasks(tasks, "TAKO U").map((task) => task.title)).toEqual(["Tako Update"]);
   });
 
   it("ranks prefix hits ahead of substring hits, keeping input order in each tier", () => {

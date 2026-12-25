@@ -60,7 +60,7 @@ afterEach(async () => {
 });
 
 async function setup(mode = "") {
-  const directory = mkdtempSync(join(tmpdir(), "dusk-antigravity-auth-"));
+  const directory = mkdtempSync(join(tmpdir(), "tako-antigravity-auth-"));
   scratch.push(directory);
   const google = join(directory, "google");
   mkdirSync(google);

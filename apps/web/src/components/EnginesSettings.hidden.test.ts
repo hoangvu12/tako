@@ -176,8 +176,8 @@ describe("a provider's own page in Settings", () => {
     fixture.instances = [primary];
     const openExternal = vi.fn(async () => {});
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
-    const previousDesktop = (window as unknown as { duskDesktop?: unknown }).duskDesktop;
-    (window as unknown as { duskDesktop?: unknown }).duskDesktop = { openExternal };
+    const previousDesktop = (window as unknown as { takoDesktop?: unknown }).takoDesktop;
+    (window as unknown as { takoDesktop?: unknown }).takoDesktop = { openExternal };
     fixture.apiReply = (path) => {
       if (path === "/api/instances/antigravity-accounts") {
         fixture.instances = [primary, added];
@@ -250,7 +250,7 @@ describe("a provider's own page in Settings", () => {
       await settle();
       expect(openExternal).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/auth?client_id=test");
     } finally {
-      (window as unknown as { duskDesktop?: unknown }).duskDesktop = previousDesktop;
+      (window as unknown as { takoDesktop?: unknown }).takoDesktop = previousDesktop;
     }
   });
 });

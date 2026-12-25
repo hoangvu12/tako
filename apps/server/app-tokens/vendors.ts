@@ -1,5 +1,5 @@
 // How each token app is reached: the live check that proves a pasted token works, and either the vendor's own MCP
-// server (which takes the token in a header) or the API origin dusk bot's own api_request tool calls with it.
+// server (which takes the token in a header) or the API origin Tako's own api_request tool calls with it.
 // Endpoints and header formats are from each vendor's API docs (checked 2026-11-13).
 import { nativeConnector, type NativeConnector } from "../../../packages/shared/native-connectors.ts";
 
@@ -70,7 +70,7 @@ const text = (value: unknown) => (typeof value === "string" && value.trim() ? va
 export const VENDORS: Record<string, Vendor> = {
   github: {
     async check(fields, fetchImpl, signal) {
-      const body = await read(fetchImpl, "https://api.github.com/user", { headers: { ...bearer(need(fields, "token", "token")), accept: "application/vnd.github+json", "user-agent": "dusk-bot" } }, signal);
+      const body = await read(fetchImpl, "https://api.github.com/user", { headers: { ...bearer(need(fields, "token", "token")), accept: "application/vnd.github+json", "user-agent": "tako" } }, signal);
       return text(body.login) ?? "GitHub";
     },
     // GitHub's remote MCP server takes a personal or GitHub App user token as a bearer, on every plan
@@ -178,7 +178,7 @@ export function configuredVendor(connector: NativeConnector): Vendor {
   const auth = (token: string) => (connector.check.auth === "raw" ? { authorization: token } : bearer(token));
   return {
     async check(fields, fetchImpl, signal) {
-      const headers = { ...auth(need(fields, "token", "token")), accept: "application/json", "user-agent": "dusk-bot", ...connector.check.headers };
+      const headers = { ...auth(need(fields, "token", "token")), accept: "application/json", "user-agent": "tako", ...connector.check.headers };
       const body = await read(fetchImpl, connector.check.url, { method: connector.check.method ?? "GET", headers }, signal);
       return text(at(body, connector.check.label)) ?? connector.label;
     },

@@ -188,7 +188,7 @@ export function useLocalFileSave(filePath: string, name?: string, message?: Mess
     request.current = controller;
     try {
       const response = await requestMessageFile(filePath, message, controller.signal, entry === undefined ? { list: true } : { entry });
-      if (response.headers.get("x-dusk-folder") === "1") {
+      if (response.headers.get("x-tako-folder") === "1") {
         const listing = await response.json() as MessageFolderListing;
         if (!mounted.current || controller.signal.aborted) return;
         setFolder(listing);
@@ -314,8 +314,8 @@ export function MessageFolderFiles({ folderPath, listing, message }: {
 }
 
 const REVEALABLE_PATH = /^(?:\/(?!\/)|[a-zA-Z]:[\\/])/;
-function revealBridge(): NonNullable<Window["duskDesktop"]>["revealInFolder"] {
-  return typeof window === "undefined" ? undefined : window.duskDesktop?.revealInFolder;
+function revealBridge(): NonNullable<Window["takoDesktop"]>["revealInFolder"] {
+  return typeof window === "undefined" ? undefined : window.takoDesktop?.revealInFolder;
 }
 
 export function OutsideWorkspaceFile({ filePath }: { filePath: string }) {

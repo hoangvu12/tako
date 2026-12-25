@@ -43,7 +43,7 @@ const oldRoutes: RouteHandler = async ({ res, url, path, method, auth, json }) =
 };
 
 async function serve() {
-  const dataDir = mkdtempSync(join(tmpdir(), "dusk-boot-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "tako-boot-"));
   cleanups.push(() => { rmSync(dataDir, { recursive: true, force: true }); });
   const routes = [
     createBootRoutes((req, res) => handle(req, res)),

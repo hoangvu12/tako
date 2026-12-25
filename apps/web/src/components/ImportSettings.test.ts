@@ -11,11 +11,11 @@ import type { SetupDetection } from "../../../../packages/shared/setup-import";
 const f = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn() }));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: f.dispatch }), api: f.api }));
 vi.mock("@/state/api", () => ({ api: f.api }));
-vi.mock("@/components/Avatar", () => ({ BotAvatar: () => null, MausAvatar: () => null }));
+vi.mock("@/components/Avatar", () => ({ BotAvatar: () => null, TakoAvatar: () => null }));
 const { ImportSettings } = await import("./ImportSettings");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const maus = { id: "maus", name: "Dusk", defaultBot: {}, messages: [] };
+const milo = { id: "milo", name: "Tako", defaultBot: {}, messages: [] };
 const molty = { source: "openclaw", app: "OpenClaw", where: "~/.openclaw", channels: [], unreadable: [], bots: [{
   name: "Molty", title: "", description: "", instructions: "Be helpful.", memories: ["Sam's sister is Ana."], userFacts: [], skills: [], routines: [], apps: [],
 }] };
@@ -30,7 +30,7 @@ const client = (detection: SetupDetection) => ({
   apply: vi.fn(async () => ({ memory: { added: 2, sources: ["claudeCode" as const], failed: false } })),
 });
 async function show(options: { local?: boolean; detection?: SetupDetection } = {}) {
-  if (options.local !== false) vi.stubGlobal("duskDesktop", { app: { ownPage: true } });
+  if (options.local !== false) vi.stubGlobal("takoDesktop", { app: { ownPage: true } });
   const setup = client(options.detection ?? SETUP);
   await act(async () => root.render(createElement(ImportSettings, { client: setup })));
   await settle();
@@ -40,7 +40,7 @@ async function show(options: { local?: boolean; detection?: SetupDetection } = {
 beforeEach(() => {
   setLocale("en");
   resetBringRunForTests();
-  f.state = { bots: [maus], config: { profile: {} } };
+  f.state = { bots: [milo], config: { profile: {} } };
   f.dispatch = vi.fn();
   f.api.mockReset();
   f.api.mockImplementation(async (path: string, init?: { body?: string; method?: string }) => {
@@ -94,7 +94,7 @@ describe("Settings → bring in from other apps", () => {
     expect(host.querySelector('[data-bring-import="bots:openclaw"]'), "no second import of the same").toBeNull();
     await act(async () => { host.querySelector<HTMLButtonElement>('[data-bring-import="setup:claudeCode"]')!.click(); });
     await settle();
-    expect(setup.apply).toHaveBeenCalledWith({ sources: ["claudeCode"], memory: true, memoryBot: maus.id });
+    expect(setup.apply).toHaveBeenCalledWith({ sources: ["claudeCode"], memory: true, memoryBot: milo.id });
     expect(host.querySelector('[data-bring-find="setup:claudeCode"]')?.getAttribute("data-bring-state")).toBe("done");
   });
 
@@ -108,7 +108,7 @@ describe("Settings → bring in from other apps", () => {
     setup.apply.mockResolvedValueOnce({ memory: { added: 30, sources: ["claudeCode"], failed: false } });
     await act(async () => { hero.querySelector<HTMLButtonElement>("[data-bring-import]")!.click(); });
     await settle();
-    expect(setup.apply).toHaveBeenCalledWith({ sources: ["claudeCode"], memory: true, memoryBot: maus.id });
+    expect(setup.apply).toHaveBeenCalledWith({ sources: ["claudeCode"], memory: true, memoryBot: milo.id });
     expect(host.querySelector("[data-bring-said]")?.textContent).toBe("Done. Your bots now know 30 things about you.");
   });
 
@@ -125,7 +125,7 @@ describe("Settings → bring in from other apps", () => {
   });
 
   it("says when it couldn't look, keeps what it did find, and looks again when asked", async () => {
-    vi.stubGlobal("duskDesktop", { app: { ownPage: true } });
+    vi.stubGlobal("takoDesktop", { app: { ownPage: true } });
     const setup = client(SETUP);
     setup.detect.mockRejectedValueOnce(new Error("offline"));
     await act(async () => root.render(createElement(ImportSettings, { client: setup })));
@@ -153,7 +153,7 @@ describe("Settings → bring in from other apps", () => {
     expect(f.api.mock.calls.filter(([path]) => String(path).startsWith("/api/setup-import"))).toEqual([]);
     expect(host.querySelector("[data-bring-looking]")).toBeNull();
     expect(host.querySelector("[data-bring-find]")).toBeNull();
-    expect(host.querySelector("[data-bring-prompt] pre")?.textContent).toContain("dusk-bot-notes");
+    expect(host.querySelector("[data-bring-prompt] pre")?.textContent).toContain("tako-notes");
     expect(button("Copy the prompt")).toBeTruthy();
     expect(button("Import all")).toBeUndefined();
   });
@@ -161,7 +161,7 @@ describe("Settings → bring in from other apps", () => {
   it("takes the notes another AI wrote when they are pasted on the page, and says so there", async () => {
     await show({ local: false });
     const paste = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
-    Object.defineProperty(paste, "clipboardData", { value: { getData: () => JSON.stringify({ format: "dusk-bot-notes", version: 2, from: "ChatGPT", about_me: { basics: ["I live in Pune."] } }) } });
+    Object.defineProperty(paste, "clipboardData", { value: { getData: () => JSON.stringify({ format: "tako-notes", version: 2, from: "ChatGPT", about_me: { basics: ["I live in Pune."] } }) } });
     await act(async () => { host.dispatchEvent(paste); });
     expect(paste.defaultPrevented, "nothing behind gets it").toBe(true);
     await settle();

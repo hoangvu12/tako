@@ -104,7 +104,7 @@ export function apnsAlertBody(message: PushMessage): object {
       alert: { title: message.botName, body: "New message" }, sound: "default", "thread-id": message.threadId, "mutable-content": 1,
       ...(badge !== undefined ? { badge } : {}), ...(category ? { category } : {}),
     },
-    dusk: messageData(message),
+    tako: messageData(message),
   };
 }
 
@@ -115,7 +115,7 @@ export const READ_KIND = "read";
 /** Apple wakes the app for it in the background (content-available), shows nothing, and may hold or drop it: an iPhone
  * also clears what was read each time the app runs. */
 export function apnsReadBody(message: PushMessage): object {
-  return { aps: { "content-available": 1 }, dusk: messageData(message) };
+  return { aps: { "content-available": 1 }, tako: messageData(message) };
 }
 
 /** APNs makes it the notification's identifier: a retried push replaces itself, and a read takes away exactly the ones it
@@ -133,7 +133,7 @@ export function fcmMessage(target: PushTarget, message: PushMessage): object {
     const badge = badgeOf(message);
     return {
       token: target.token,
-      data: { dusk: "1", ...messageData(message), botName: message.botName, ...(badge !== undefined ? { badge: String(badge) } : {}) },
+      data: { tako: "1", ...messageData(message), botName: message.botName, ...(badge !== undefined ? { badge: String(badge) } : {}) },
       // FCM deprioritizes an app whose high priority messages show nothing, and a read only takes a notification away
       android: { priority: message.kind === READ_KIND ? "normal" : "high", ttl: "2419200s" },
     };
@@ -163,7 +163,7 @@ export function createPushSender(env: NodeJS.ProcessEnv = process.env, deps: {
   let apns: { key: KeyObject; keyId: string; teamId: string; topic: string } | undefined;
   let fcm: { key: KeyObject; projectId: string; email: string; tokenUri: string } | undefined;
 
-  const { DUSK_APNS_KEY_FILE: keyFile, DUSK_APNS_KEY_ID: keyId, DUSK_APNS_TEAM_ID: teamId, DUSK_APNS_TOPIC: topic } = env;
+  const { TAKO_APNS_KEY_FILE: keyFile, TAKO_APNS_KEY_ID: keyId, TAKO_APNS_TEAM_ID: teamId, TAKO_APNS_TOPIC: topic } = env;
   if (keyFile || keyId || teamId || topic) {
     try {
       if (!keyFile || !keyId || !teamId || !topic) throw new Error("incomplete credentials");
@@ -175,9 +175,9 @@ export function createPushSender(env: NodeJS.ProcessEnv = process.env, deps: {
       log("mobile push: could not load APNs credentials; APNs is disabled");
     }
   }
-  if (env.DUSK_FCM_SERVICE_ACCOUNT_FILE) {
+  if (env.TAKO_FCM_SERVICE_ACCOUNT_FILE) {
     try {
-      const account = JSON.parse(readFile(env.DUSK_FCM_SERVICE_ACCOUNT_FILE).toString());
+      const account = JSON.parse(readFile(env.TAKO_FCM_SERVICE_ACCOUNT_FILE).toString());
       if (![account.project_id, account.client_email, account.private_key, account.token_uri].every((value) => typeof value === "string" && value.length > 0)) throw new Error("invalid account");
       const key = createPrivateKey(account.private_key);
       if (key.asymmetricKeyType !== "rsa") throw new Error("invalid key");
@@ -214,7 +214,7 @@ export function createPushSender(env: NodeJS.ProcessEnv = process.env, deps: {
         createdAt: timestamp,
       };
     }
-    const origin = env.DUSK_APNS_HOST ?? (target.environment === "sandbox" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com");
+    const origin = env.TAKO_APNS_HOST ?? (target.environment === "sandbox" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com");
     const current = apnsSession(origin);
     return new Promise<PushOutcome>((resolve) => {
       const request = current.request({
@@ -282,7 +282,7 @@ export function createPushSender(env: NodeJS.ProcessEnv = process.env, deps: {
 
   async function sendFcm(target: PushTarget, message: PushMessage): Promise<PushOutcome> {
     const token = await fcmToken();
-    const origin = env.DUSK_FCM_HOST ?? "https://fcm.googleapis.com";
+    const origin = env.TAKO_FCM_HOST ?? "https://fcm.googleapis.com";
     const response = await fetch(`${origin}/v1/projects/${encodeURIComponent(fcm!.projectId)}/messages:send`, {
       method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify({ message: fcmMessage(target, message) }),

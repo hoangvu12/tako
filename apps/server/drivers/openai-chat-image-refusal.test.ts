@@ -26,7 +26,7 @@ const userText = (request: FakeProviderRequest) => JSON.stringify(request.body.m
 async function setup(model: string, reply: (request: FakeProviderRequest) => FakeProviderReply, models: unknown[] = []) {
   provider = await startFakeOpenAIProvider(reply, models);
   vi.stubGlobal("fetch", provider.routeFetch(new URL(REMOTE).origin));
-  folder = mkdtempSync(join(tmpdir(), "dusk-image-refusal-"));
+  folder = mkdtempSync(join(tmpdir(), "tako-image-refusal-"));
   const image = join(folder, "photo.png");
   writeFileSync(image, PNG);
   const instance = await OpenAICompatDriver.create({

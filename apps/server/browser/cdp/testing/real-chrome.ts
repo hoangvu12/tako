@@ -12,22 +12,22 @@ const INSTALLED: Partial<Record<NodeJS.Platform, string[]>> = {
 };
 
 function chromeForTests(): string | null {
-  const named = process.env.DUSK_CDP_CHROME;
+  const named = process.env.TAKO_CDP_CHROME;
   if (named) {
-    if (!existsSync(named)) throw new Error(`DUSK_CDP_CHROME names no file: ${named}`);
+    if (!existsSync(named)) throw new Error(`TAKO_CDP_CHROME names no file: ${named}`);
     return named;
   }
-  if (process.env.DUSK_CDP_E2E !== "1") return null;
+  if (process.env.TAKO_CDP_E2E !== "1") return null;
   const found = (INSTALLED[process.platform] ?? []).find((path) => existsSync(path));
-  if (!found) throw new Error("DUSK_CDP_E2E=1 but no installed Google Chrome was found; set DUSK_CDP_CHROME.");
+  if (!found) throw new Error("TAKO_CDP_E2E=1 but no installed Google Chrome was found; set TAKO_CDP_CHROME.");
   return found;
 }
 
 export const CHROME = chromeForTests();
-if (!CHROME) console.log("skipping the real-Chrome suites: set DUSK_CDP_CHROME to a Chrome executable, or DUSK_CDP_E2E=1 to use the installed Google Chrome");
+if (!CHROME) console.log("skipping the real-Chrome suites: set TAKO_CDP_CHROME to a Chrome executable, or TAKO_CDP_E2E=1 to use the installed Google Chrome");
 
 export function testRoot(): string {
-  const root = process.env.DUSK_CDP_TEST_TMP ?? tmpdir();
+  const root = process.env.TAKO_CDP_TEST_TMP ?? tmpdir();
   mkdirSync(root, { recursive: true });
   return root;
 }

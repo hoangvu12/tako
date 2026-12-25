@@ -5,13 +5,13 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlDusk } from "../control-dusk.ts";
+import { runControlTako } from "../control-tako.ts";
 import type { AppActionListing, AppListing, ConnectedAccount } from "../../packages/shared/connected-apps.ts";
-import { agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-dusk-ui.ts";
+import { agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-tako-ui.ts";
 import { clickByName, openBotSheet, settled, sheetPage } from "./grok-nav.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const enabled = process.env.DUSK_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
+const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
 const GMAIL: AppListing = { id: "gmail", label: "Gmail", about: "Read, search and send mail", categories: ["Communication"], actions: 2, ways: [{ kind: "sign-in", fields: [] }] };
 const WORK: ConnectedAccount = { id: "acc_1", app: "gmail", label: "Work", way: "sign-in", connectedAt: 1 };
 const GMAIL_ACTIONS: AppActionListing[] = [
@@ -36,7 +36,7 @@ describe("trust controls in the real renderer", () => {
   (enabled ? it : it.skip)("saves outbound limits, app limits and backup AIs from the bot's settings pages", async () => {
     let output = "", errors = "";
     let info!: FixtureInfo;
-    const launcher = new URL("./control-dusk-ui.ts", import.meta.url).href;
+    const launcher = new URL("./control-tako-ui.ts", import.meta.url).href;
     const bootstrap = `import { launchUi } from ${JSON.stringify(launcher)};
       process.on('message', message => { if (message === 'stop') process.emit('SIGINT'); });
       try { await launchUi(['--tool-calls', '[{"name":"Bash","input":{"command":"echo fixture"},"ok":true}]']); } finally { process.disconnect(); }`;
@@ -51,7 +51,7 @@ describe("trust controls in the real renderer", () => {
       try { info = JSON.parse(output); return Boolean(info.ui); } catch { return false; }
     }, { timeout: 300_000, interval: 250 }).toBe(true);
 
-    const ui = (verb: string, ...args: string[]) => runControlDusk(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
+    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
     const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
     const click = (name: string) => ui("click", "--name", name);
     const type = async (name: string, text: string) => {
@@ -86,8 +86,8 @@ describe("trust controls in the real renderer", () => {
 
     // the bot runs a harmless fixture tool first. Its Activity panel, which showed that run, left the Share menu on
     // purpose in 65902595e, so the run is not read back on screen here.
-    await runControlDusk(["send", "--bot", bot.id, "--text", "Run the harmless fixture tool.", "--url", info.url]);
-    await runControlDusk(["wait", "--bot", bot.id, "--timeout", "20", "--url", info.url]);
+    await runControlTako(["send", "--bot", bot.id, "--text", "Run the harmless fixture tool.", "--url", info.url]);
+    await runControlTako(["wait", "--bot", bot.id, "--timeout", "20", "--url", info.url]);
 
     const handle = JSON.parse(readFileSync(info.ui, "utf8")) as UiHandle;
     const browser = (...args: string[]) => agentBrowser(handle.binary, sessionEnv(handle), args);

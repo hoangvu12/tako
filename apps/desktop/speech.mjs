@@ -123,7 +123,7 @@ export function startSpeech(target, options = {}) {
   }
 
   // A direct spawn loses the bundle identity and TCC kills it; LaunchServices keeps it. `open` sends stdout/stderr to files, tailed here.
-  const sessionDir = mkdtempSync(path.join(app.getPath("temp"), "duskbot-speech-"));
+  const sessionDir = mkdtempSync(path.join(app.getPath("temp"), "tako-speech-"));
   const outputPath = path.join(sessionDir, "stdout.ndjson");
   const errorPath = path.join(sessionDir, "stderr.log");
   const stopPath = path.join(sessionDir, "stop");
@@ -175,7 +175,7 @@ export function startSpeech(target, options = {}) {
 }
 
 function startWindowsSpeech(sink, { endpointMs, locale }) {
-  const sessionDir = mkdtempSync(path.join(app.getPath("temp"), "duskbot-speech-"));
+  const sessionDir = mkdtempSync(path.join(app.getPath("temp"), "tako-speech-"));
   const stopPath = path.join(sessionDir, "stop");
   const finishPath = path.join(sessionDir, "finish");
   const args = [

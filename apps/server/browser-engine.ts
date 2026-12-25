@@ -33,7 +33,7 @@ const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 /** agent-browser's restore looks up a filename prefix; fixed-length keys keep `work` from restoring `work-client`. */
 export function browserRestoreKey(session: string): string {
   if (!/^[A-Za-z0-9_.-]{1,96}$/.test(session)) throw new Error("Invalid browser session.");
-  return `omb-${createHash("sha256").update(session).digest("hex")}`;
+  return `tako-${createHash("sha256").update(session).digest("hex")}`;
 }
 
 const PROFILES_DIR = "agent-browser-profiles";
@@ -60,7 +60,7 @@ export function browserSessionsDirectory(env: NodeJS.ProcessEnv): string {
 }
 
 function managedBrowserConfigPath(env: NodeJS.ProcessEnv): string {
-  return join(browserSessionsDirectory(env), "..", "omb-managed-config.json");
+  return join(browserSessionsDirectory(env), "..", "tako-managed-config.json");
 }
 
 function ensureManagedBrowserConfig(env: NodeJS.ProcessEnv): string {
@@ -214,7 +214,7 @@ function portInFile(path: string): number[] {
 }
 
 /** The stream servers of this machine's agent-browser daemons, each of which runs its session's commands. */
-export function agentBrowserStreamPorts(env: NodeJS.ProcessEnv = browserRuntimeEnv({ AGENT_BROWSER_SESSION: "dusk" })): number[] {
+export function agentBrowserStreamPorts(env: NodeJS.ProcessEnv = browserRuntimeEnv({ AGENT_BROWSER_SESSION: "tako" })): number[] {
   const directory = dirname(browserDaemonFile(env, ".stream"));
   try { return readdirSync(directory).filter((name) => name.endsWith(".stream")).flatMap((name) => portInFile(join(directory, name))); }
   catch { return []; }
@@ -286,7 +286,7 @@ export async function prepareBrowserSessionState(
 }
 
 export type BrowserEngineStatus =
-  /** `managed`: the engine dusk bot installed (bundled or pinned), not one named by DUSK_AGENT_BROWSER_PATH or found on PATH. */
+  /** `managed`: the engine Tako installed (bundled or pinned), not one named by TAKO_AGENT_BROWSER_PATH or found on PATH. */
   | { kind: "ready"; binaryPath: string; version: string; managed: boolean; warning?: string }
   | { kind: "unavailable"; reason: string; installable: boolean };
 
@@ -373,7 +373,7 @@ interface BrowserLookupOptions {
  * downloads on its first open (apps/server/app-parts.ts). */
 function packagedBrowser(options: BrowserLookupOptions) {
   const env = options.env ?? process.env;
-  const resources = env.DUSK_RESOURCES_PATH;
+  const resources = env.TAKO_RESOURCES_PATH;
   if (!resources) return null;
   const target = `${options.platform ?? process.platform}-${options.arch ?? process.arch}`;
   try {
@@ -388,8 +388,8 @@ function packagedBrowser(options: BrowserLookupOptions) {
 
 /** The packaged app's browser is still on its way: a turn waits for it, nothing falls back to another engine. */
 export function browserPartPending(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (!env.DUSK_RESOURCES_PATH || env.DUSK_AGENT_BROWSER_PATH?.trim()) return false;
-  if (existsSync(join(resolve(env.DUSK_RESOURCES_PATH), "browser-engine"))) return false;
+  if (!env.TAKO_RESOURCES_PATH || env.TAKO_AGENT_BROWSER_PATH?.trim()) return false;
+  if (existsSync(join(resolve(env.TAKO_RESOURCES_PATH), "browser-engine"))) return false;
   const part = declaredPart("browser", env);
   return Boolean(part && !part.installed);
 }
@@ -409,7 +409,7 @@ export function resolveAgentBrowserBinary(options: BrowserLookupOptions = {}): s
   const env = options.env ?? process.env;
   const platform = options.platform ?? process.platform;
   const exists = options.exists ?? existsSync;
-  const override = env.DUSK_AGENT_BROWSER_PATH?.trim();
+  const override = env.TAKO_AGENT_BROWSER_PATH?.trim();
   if (override) return resolve(override) && exists(resolve(override)) ? resolve(override) : null;
   const bundle = packagedBrowser(options);
   if (bundle && exists(bundle.directory)) return completePackage(bundle, exists) ? bundle.engine : null;
@@ -536,7 +536,7 @@ export function ensureChrome(binaryPath: string, options: EnsureChromeOptions = 
   });
 }
 
-/** On Linux ARM64 dusk bot installs the libraries and its pinned Chrome for Testing itself, where the launcher looks. */
+/** On Linux ARM64 Tako installs the libraries and its pinned Chrome for Testing itself, where the launcher looks. */
 async function ensureLinuxArmChrome(binaryPath: string, options: EnsureChromeOptions): Promise<void> {
   const log = options.log ?? (() => {});
   const dataDir = options.dataDir ?? DATA_DIR;
@@ -638,7 +638,7 @@ export function agentBrowserIntegration(input: {
   arch?: string;
   /** A browser that already runs: a computer's own, or the one the person has open. */
   attach?: { cdpUrl: string };
-  /** The Chrome dusk bot prepared for the engine to start (apps/server/browser/chrome/launcher.ts); unused when attaching. */
+  /** The Chrome Tako prepared for the engine to start (apps/server/browser/chrome/launcher.ts); unused when attaching. */
   launcher?: Record<string, string>;
   dataDir?: string;
 }): { command: string; args: string[]; env: Record<string, string> } {
@@ -660,7 +660,7 @@ export function agentBrowserIntegration(input: {
   const displayless = (input.platform ?? process.platform) === "linux" && !sourceEnv.DISPLAY && !sourceEnv.WAYLAND_DISPLAY;
   if (input.attach) {
     env.AGENT_BROWSER_CDP = input.attach.cdpUrl;
-    // It keeps its own sign-ins: restoring or saving would copy cookies between it and dusk bot's store.
+    // It keeps its own sign-ins: restoring or saving would copy cookies between it and Tako's store.
     env.AGENT_BROWSER_RESTORE_SAVE = "never";
   } else {
     // A restore name, not a boolean; fixed-length because agent-browser matches name prefixes.

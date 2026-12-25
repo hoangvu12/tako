@@ -8,7 +8,7 @@ import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./te
 
 const SETTLE_MS = 20_000;
 let linked: LinkedServers, desktop: LinkedServer, laptop: LinkedServer;
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 async function api<T = any>(server: LinkedServer, method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`${server.url}/api${path}`, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -35,14 +35,14 @@ async function importAll(server: LinkedServer, botId?: string) {
 }
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   linked = await launchLinkedServers(["desktop-d", "laptop-c"]);
   [desktop, laptop] = linked.servers as [LinkedServer, LinkedServer];
 }, 120_000);
 afterAll(async () => {
   await linked?.close();
-  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+  else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 it("joins two devices' lists when a home is picked, moves with it, and changes no bot's switches either time", async () => {

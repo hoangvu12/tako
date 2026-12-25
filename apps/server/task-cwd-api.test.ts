@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 it("pins an explicitly chosen new-thread folder without moving existing sessions or the bot default", async () => {
   const fixture = await launchVerificationServer();
@@ -17,7 +17,7 @@ it("pins an explicitly chosen new-thread folder without moving existing sessions
     return result;
   };
   const control = async (args: string[]) => {
-    const result = await runControlDusk([...args, "--url", fixture.info.url]) as any;
+    const result = await runControlTako([...args, "--url", fixture.info.url]) as any;
     evidence.push({ command: args, result });
     return result;
   };

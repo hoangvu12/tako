@@ -9,7 +9,7 @@ import { apnsAlertBody, createPushSender, fcmMessage, READ_KIND, SERVICE_TIMEOUT
 const ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const message: PushMessage = {
-  id: "message-1", kind: "reply", title: "body text", botId: "bot-1", botName: "Maus",
+  id: "message-1", kind: "reply", title: "body text", botId: "bot-1", botName: "Milo",
   threadId: "thread-1",
 };
 const data = { id: "message-1", kind: "reply", botId: "bot-1", threadId: "thread-1" };
@@ -20,12 +20,12 @@ const timestamp = 1_800_000_000_000;
 
 it("carries the source place in iPhone and Android notification data", () => {
   const placed = { ...message, environmentId: "env-cloud" };
-  expect(apnsAlertBody(placed)).toMatchObject({ dusk: { environmentId: "env-cloud" } });
+  expect(apnsAlertBody(placed)).toMatchObject({ tako: { environmentId: "env-cloud" } });
   expect(fcmMessage({ service: "fcm", token: "fixture-token", draws: true }, placed)).toMatchObject({ data: { environmentId: "env-cloud" } });
 });
 
 beforeAll(() => {
-  directory = mkdtempSync(join(tmpdir(), "dusk-push-"));
+  directory = mkdtempSync(join(tmpdir(), "tako-push-"));
   const apnsFile = join(directory, "apns.p8");
   const accountFile = join(directory, "account.json");
   writeFileSync(apnsFile, ec.privateKey.export({ format: "pem", type: "pkcs8" }));
@@ -33,8 +33,8 @@ beforeAll(() => {
     project_id: "fixture-project", client_email: "push@fixture.example", token_uri: "https://oauth.example/token",
     private_key: rsa.privateKey.export({ format: "pem", type: "pkcs8" }).toString(),
   }));
-  apnsEnv = { DUSK_APNS_KEY_FILE: apnsFile, DUSK_APNS_KEY_ID: "key-id", DUSK_APNS_TEAM_ID: "team-id", DUSK_APNS_TOPIC: "com.example.dusk" };
-  fcmEnv = { DUSK_FCM_SERVICE_ACCOUNT_FILE: accountFile, DUSK_FCM_HOST: "https://fcm.example" };
+  apnsEnv = { TAKO_APNS_KEY_FILE: apnsFile, TAKO_APNS_KEY_ID: "key-id", TAKO_APNS_TEAM_ID: "team-id", TAKO_APNS_TOPIC: "com.example.tako" };
+  fcmEnv = { TAKO_FCM_SERVICE_ACCOUNT_FILE: accountFile, TAKO_FCM_HOST: "https://fcm.example" };
 });
 afterAll(() => { rmSync(directory, { recursive: true, force: true }); });
 
@@ -95,7 +95,7 @@ describe("APNs push", () => {
   });
 
   function sender() {
-    return createPushSender({ ...apnsEnv, DUSK_APNS_HOST: origin }, {
+    return createPushSender({ ...apnsEnv, TAKO_APNS_HOST: origin }, {
       now: () => clock,
       http2Connect: ((...args: Parameters<typeof connect>) => {
         const client = connect(...args);
@@ -113,7 +113,7 @@ describe("APNs push", () => {
     expect(clients).toHaveLength(1);
     const { headers, body } = received[0];
     expect(headers).toMatchObject({
-      ":method": "POST", ":path": "/3/device/fixture-device", "apns-topic": "com.example.dusk",
+      ":method": "POST", ":path": "/3/device/fixture-device", "apns-topic": "com.example.tako",
       "apns-push-type": "alert", "apns-priority": "10",
     });
     // its own id, so a read takes exactly it away; distinct per message, so each still stacks under its conversation
@@ -129,45 +129,45 @@ describe("APNs push", () => {
     expect(received[1].headers.authorization === headers.authorization).toBe(true);
     expect(body.includes("body text")).toBe(false);
     expect(JSON.parse(body)).toEqual({
-      aps: { alert: { title: "Maus", body: "New message" }, sound: "default", "thread-id": "thread-1", "mutable-content": 1 }, dusk: data,
+      aps: { alert: { title: "Milo", body: "New message" }, sound: "default", "thread-id": "thread-1", "mutable-content": 1 }, tako: data,
     });
   });
 
   it("sends an iPhone a read as a background push that shows nothing, names what it takes away, and carries no count", async () => {
     expect(await sender().send(target, { ...message, kind: "read", badge: 2, ids: ["n0", message.id] })).toBe("sent");
     const { headers, body } = received[0];
-    expect(headers).toMatchObject({ "apns-push-type": "background", "apns-priority": "5", "apns-topic": "com.example.dusk" });
+    expect(headers).toMatchObject({ "apns-push-type": "background", "apns-priority": "5", "apns-topic": "com.example.tako" });
     expect(headers["apns-collapse-id"]).toBeUndefined();
     const sent = JSON.parse(body);
     expect(sent.aps).toEqual({ "content-available": 1 });
-    expect(sent.dusk).toMatchObject({ kind: "read", id: message.id, threadId: message.threadId, ids: `n0,${message.id}` });
+    expect(sent.tako).toMatchObject({ kind: "read", id: message.id, threadId: message.threadId, ids: `n0,${message.id}` });
   });
 
   it("sends an iPhone's count alone with its own keys: no alert, no sound, the low priority", async () => {
     expect(await sender().sendBadge!(target, 0)).toBe("sent");
-    expect(received[0].headers).toMatchObject({ "apns-push-type": "alert", "apns-priority": "5", "apns-topic": "com.example.dusk" });
+    expect(received[0].headers).toMatchObject({ "apns-push-type": "alert", "apns-priority": "5", "apns-topic": "com.example.tako" });
     expect(JSON.parse(received[0].body)).toEqual({ aps: { badge: 0 } });
   });
 
   it("carries the sealed preview for the app's extension and the app icon's count", async () => {
     expect(await sender().send(target, { ...message, sealed: "s".repeat(90), badge: 3 })).toBe("sent");
     const body = JSON.parse(received[0].body);
-    expect(body.aps).toMatchObject({ "mutable-content": 1, badge: 3, alert: { title: "Maus", body: "New message" } });
-    expect(body.dusk.sealed).toBe("s".repeat(90));
+    expect(body.aps).toMatchObject({ "mutable-content": 1, badge: 3, alert: { title: "Milo", body: "New message" } });
+    expect(body.tako.sealed).toBe("s".repeat(90));
     expect(received[0].body.includes("body text")).toBe(false);
   });
 
   it("gives an approval its buttons and its ask id", async () => {
     expect(await sender().send(target, { ...message, kind: "approval", requestId: "req-1" })).toBe("sent");
     const body = JSON.parse(received[0].body);
-    expect(body.aps.category).toBe("dusk.approval");
-    expect(body.dusk.requestId).toBe("req-1");
+    expect(body.aps.category).toBe("tako.approval");
+    expect(body.tako.requestId).toBe("req-1");
   });
 
   it("sends a Live Activity push on the liveactivity topic", async () => {
     const state = { phase: "working" as const, steps: 1, startedAt: 1_799_999_000, step: "web" as const };
     expect(await sender().sendActivity!(target, { event: "update", state, timestamp: 1_800_000_000, priority: 5 })).toBe("sent");
-    expect(received[0].headers).toMatchObject({ "apns-topic": "com.example.dusk.push-type.liveactivity", "apns-push-type": "liveactivity", "apns-priority": "5" });
+    expect(received[0].headers).toMatchObject({ "apns-topic": "com.example.tako.push-type.liveactivity", "apns-push-type": "liveactivity", "apns-priority": "5" });
     expect(received[0].headers["apns-collapse-id"]).toBeUndefined();
     expect(JSON.parse(received[0].body)).toEqual({ aps: { timestamp: 1_800_000_000, event: "update", "content-state": state } });
   });
@@ -248,7 +248,7 @@ describe("APNs push", () => {
       if (stalls-- > 0) { stream.resume(); return; }
       for (const listener of answer) (listener as (...args: unknown[]) => void)(stream, headers);
     });
-    const push = createPushSender({ ...apnsEnv, DUSK_APNS_HOST: origin }, {
+    const push = createPushSender({ ...apnsEnv, TAKO_APNS_HOST: origin }, {
       now: () => clock, serviceTimeoutMs: 200,
       http2Connect: ((...args: Parameters<typeof connect>) => { const client = connect(...args); clients.push(client); return client; }) as typeof connect,
     });
@@ -321,7 +321,7 @@ describe("FCM push", () => {
     const body = String(sent.init.body);
     expect(body.includes("body text")).toBe(false);
     expect(JSON.parse(body)).toEqual({ message: {
-      token: target.token, notification: { title: "Maus", body: "New message" }, data,
+      token: target.token, notification: { title: "Milo", body: "New message" }, data,
       android: { priority: "high", notification: { channel_id: "messages", tag: data.threadId } },
     } });
     expect(Object.values(JSON.parse(body).message.data).every((value) => typeof value === "string")).toBe(true);
@@ -333,7 +333,7 @@ describe("FCM push", () => {
     const sent = JSON.parse(String(requests.at(-1)!.init.body)).message;
     expect(sent).toEqual({
       token: target.token, android: { priority: "high", ttl: "2419200s" },
-      data: { dusk: "1", ...data, sealed: "s".repeat(90), botName: "Maus", badge: "2" },
+      data: { tako: "1", ...data, sealed: "s".repeat(90), botName: "Milo", badge: "2" },
     });
     expect(sent.notification).toBeUndefined();
     expect(JSON.stringify(sent).includes("body text")).toBe(false);
@@ -344,7 +344,7 @@ describe("FCM push", () => {
     expect(await push.send({ ...target, draws: true }, { ...message, kind: READ_KIND })).toBe("sent");
     const sent = JSON.parse(String(requests.at(-1)!.init.body)).message;
     expect(sent.android).toEqual({ priority: "normal", ttl: "2419200s" });
-    expect(sent.data).toMatchObject({ dusk: "1", kind: "read", threadId: data.threadId });
+    expect(sent.data).toMatchObject({ tako: "1", kind: "read", threadId: data.threadId });
   });
 
   it("refreshes five minutes before expiry", async () => {
@@ -392,7 +392,7 @@ describe("FCM push", () => {
   });
 
   it("uses the default origin", async () => {
-    const push = createPushSender({ DUSK_FCM_SERVICE_ACCOUNT_FILE: fcmEnv.DUSK_FCM_SERVICE_ACCOUNT_FILE }, { fetch });
+    const push = createPushSender({ TAKO_FCM_SERVICE_ACCOUNT_FILE: fcmEnv.TAKO_FCM_SERVICE_ACCOUNT_FILE }, { fetch });
     expect(await push.send(target, { ...message })).toBe("sent");
     expect(requests[1].url).toBe("https://fcm.googleapis.com/v1/projects/fixture-project/messages:send");
   });
@@ -413,7 +413,7 @@ describe("push configuration", () => {
     const log = vi.fn();
     const push = createPushSender({ ...apnsEnv, ...fcmEnv }, {
       log, readFile: (path) => {
-        if (path === apnsEnv.DUSK_APNS_KEY_FILE) throw new Error("sensitive fixture details");
+        if (path === apnsEnv.TAKO_APNS_KEY_FILE) throw new Error("sensitive fixture details");
         return JSON.stringify({ private_key: "sensitive fixture details" });
       },
     });
@@ -436,7 +436,7 @@ describe("push configuration", () => {
 
   it("rejects incomplete APNs credentials", () => {
     const log = vi.fn();
-    expect(createPushSender({ DUSK_APNS_KEY_ID: "key-id" }, { log }).configured).toEqual([]);
+    expect(createPushSender({ TAKO_APNS_KEY_ID: "key-id" }, { log }).configured).toEqual([]);
     expect(log).toHaveBeenCalledTimes(1);
   });
 });

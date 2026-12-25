@@ -396,7 +396,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       // Written on every turn: the extension also carries ask_user.
       const mcpServers = buildMcpServers(turn);
       const askUser = toolScope === undefined || allowsTool(toolScope, { kind: "native", name: ASK_USER_TOOL });
-      const mcpTempDir = mkdtempSync(join(tmpdir(), "dusk-pi-mcp-"));
+      const mcpTempDir = mkdtempSync(join(tmpdir(), "tako-pi-mcp-"));
       const scopeReadyPath = toolScope !== undefined ? join(mcpTempDir, "scope-ready.json") : undefined;
       try {
         writeFileSync(join(mcpTempDir, "mcp.json"), JSON.stringify({ mcpServers: mcpServers ?? {}, toolScope, scopeReadyPath, approvalMode: turn.approvalMode, askUser }), { mode: 0o600 });
@@ -420,7 +420,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
             env: piEnvironment({
               ...process.env,
               ...input.environment,
-              DUSK_MCP_CONFIG: join(mcpTempDir, "mcp.json"), ...secretRunEnv(turn.integrations?.secretRun), ...takoCliEnv(turn.integrations?.takoCli),
+              TAKO_MCP_CONFIG: join(mcpTempDir, "mcp.json"), ...secretRunEnv(turn.integrations?.secretRun), ...takoCliEnv(turn.integrations?.takoCli),
             }),
           }, "bot");
         } catch (err) {

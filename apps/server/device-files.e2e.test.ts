@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { FILE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
@@ -101,11 +101,11 @@ function holdingBack(file: Buffer) {
 
 function onServerA(uploadId: string): number {
   const inbox = join(serverA.dataDir, "attachments");
-  return readdirSync(inbox).filter((name) => name.startsWith(`.dusk-upload-${uploadId}-`)).reduce((bytes, name) => bytes + statSync(join(inbox, name)).size, 0);
+  return readdirSync(inbox).filter((name) => name.startsWith(`.tako-upload-${uploadId}-`)).reduce((bytes, name) => bytes + statSync(join(inbox, name)).size, 0);
 }
 
 beforeAll(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-device-files-"));
+  scratch = mkdtempSync(join(tmpdir(), "tako-device-files-"));
   const before = KNOBS.map((key) => process.env[key]);
   process.env.FAKE_CLAUDE_TOOL_CALLS_FILE = toolCalls();
   try {
@@ -115,7 +115,7 @@ beforeAll(async () => {
   }
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
   expect((await api(desktopD, "PUT", "/api/home", { home: desktopD.id })).status).toBe(200);
-  const { id } = (await runControlDusk(["new-bot", "--name", "Scout", "--url", serverA.url]) as { bot: { id: string } }).bot;
+  const { id } = (await runControlTako(["new-bot", "--name", "Scout", "--url", serverA.url]) as { bot: { id: string } }).bot;
   scout = { id, threadId: (await listed(serverA, id))!.threadId };
   await vi.waitFor(async () => { if (!await listed(desktopD, id)) throw new Error("desktop-d does not list Scout yet"); }, POLL);
 }, 120_000);

@@ -175,7 +175,7 @@ function engineSpecs(proxy: string, dataDir: string): EngineSpec[] {
     {
       id: "codex", model: "gpt-6.2-sol", cli: realCli("codex"),
       instance: { driver: "codex", displayName: "Codex", config: { cli: stamp, managed: { url: `${proxy}/v1`, models: ["gpt-6.2-sol"] } },
-        environment: { DUSK_COMPANY_API_KEY: "bench", CODEX_HOME: join(dataDir, "codex-home") } },
+        environment: { TAKO_COMPANY_API_KEY: "bench", CODEX_HOME: join(dataDir, "codex-home") } },
       setup: () => mkdirSync(join(dataDir, "codex-home"), { recursive: true }),
     },
     {
@@ -220,7 +220,7 @@ function engineSpecs(proxy: string, dataDir: string): EngineSpec[] {
 interface Fixture { url: string; dataDir: string; child: ChildProcess; stampDir: string; logPath: string }
 
 async function startFixture(specs: EngineSpec[], proxyUrl: string): Promise<Fixture> {
-  const root = mkdtempSync(join("/tmp", "dusk-bench-engines-"));
+  const root = mkdtempSync(join("/tmp", "tako-bench-engines-"));
   const dataDir = join(root, "data");
   const home = join(root, "home");
   const stampDir = join(root, "stamps");
@@ -241,16 +241,16 @@ async function startFixture(specs: EngineSpec[], proxyUrl: string): Promise<Fixt
   const env: NodeJS.ProcessEnv = {
     PATH: [...new Set(pathDirs)].join(":"), HOME: home, TMPDIR: join(dataDir, "tmp"), LANG: process.env.LANG ?? "en_US.UTF-8", TZ: process.env.TZ,
     XDG_CONFIG_HOME: join(home, ".config"), XDG_CACHE_HOME: join(home, ".cache"), XDG_DATA_HOME: join(home, ".local", "share"),
-    DUSK_DATA_DIR: dataDir, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_NO_TEST_BOTS: "1", DUSK_DEV_TRUST_LOCAL_BROWSER: "1", DUSK_ALLOW_REAL_ENGINES: "1", DUSK_TEST_SEALED_PATH: "1",
-    DUSK_MODEL_DIR: join(tmpdir(), "duskbot-bench-models"),
-    ...(opts["idle-ms"] ? { DUSK_SESSION_IDLE_MS: opts["idle-ms"], DUSK_SESSION_IDLE_MIN_MS: "1" } : {}),
+    TAKO_DATA_DIR: dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_NO_TEST_BOTS: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1", TAKO_ALLOW_REAL_ENGINES: "1", TAKO_TEST_SEALED_PATH: "1",
+    TAKO_MODEL_DIR: join(tmpdir(), "tako-bench-models"),
+    ...(opts["idle-ms"] ? { TAKO_SESSION_IDLE_MS: opts["idle-ms"], TAKO_SESSION_IDLE_MIN_MS: "1" } : {}),
   };
   for (const pair of opts.env ?? []) { const cut = pair.indexOf("="); env[pair.slice(0, cut)] = pair.slice(cut + 1); }
   const logPath = join(root, "server.log");
   const log = openSync(logPath, "a", 0o600);
   // built: the packaged server entry with its compile cache, as the desktop app runs it (pnpm build:server first)
   const entry = opts.server === "ts" ? ["--experimental-strip-types", join(ROOT, "apps", "server", "index.ts")] : [join(ROOT, "dist-server", "desktop-entry.mjs")];
-  if (opts.server !== "ts") env.DUSK_SERVER_COMPILE_CACHE = join(tmpdir(), "duskbot-bench-compile-cache");
+  if (opts.server !== "ts") env.TAKO_SERVER_COMPILE_CACHE = join(tmpdir(), "tako-bench-compile-cache");
   const child = spawn(process.execPath, entry, { cwd: ROOT, env, stdio: ["ignore", log, log] });
   closeSync(log);
   const url = `http://127.0.0.1:${port}`;

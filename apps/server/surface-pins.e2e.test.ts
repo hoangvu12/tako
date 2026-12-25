@@ -81,13 +81,13 @@ describe("surface pin provenance against the real server", () => {
     const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href,
       "--import", pathToFileURL(join(ROOT, "apps/server/testing/desktop-parent.mjs")).href, join(ROOT, "apps/server/index.ts")], {
       cwd: ROOT, env: {
-        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
-        PATH: engineFreePath(home), DUSK_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-        HOME: home, USERPROFILE: home, DUSK_DATA_DIR: data,
+        TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+        PATH: engineFreePath(home), TAKO_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+        HOME: home, USERPROFILE: home, TAKO_DATA_DIR: data,
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
-        DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui, DUSK_TEST_VM_STATE: stateFile, DUSK_TEST_VPS_STATE: vpsStateFile,
-        DUSK_TEST_DESKTOP_COMPUTER_USE: "1",
+        TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui, TAKO_TEST_VM_STATE: stateFile, TAKO_TEST_VPS_STATE: vpsStateFile,
+        TAKO_TEST_DESKTOP_COMPUTER_USE: "1",
       }, stdio: ["ignore", "pipe", "pipe"],
     });
     child = proc;
@@ -112,7 +112,7 @@ describe("surface pin provenance against the real server", () => {
   }
 
   beforeAll(async () => {
-    home = mkdtempSync(join(tmpdir(), "dusk-surface-pins-"));
+    home = mkdtempSync(join(tmpdir(), "tako-surface-pins-"));
     data = join(home, "data");
     ui = join(home, "static");
     stateFile = join(home, "vm.json");
@@ -323,7 +323,7 @@ describe("surface pin provenance against the real server", () => {
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chrome on the cloud computer.", threadId: task.threadId });
     const sent = await dump();
-    const token = agentsEnv(sent.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    const token = agentsEnv(sent.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const selected = await fetch(base + "/api/internal/computer/select", { method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ surface: "cloud" }) });
     expect(await selected.json()).toMatchObject({ status: "pending", surface: "cloud" });
@@ -361,7 +361,7 @@ describe("surface pin provenance against the real server", () => {
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
     await apiOk("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
     await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
-    vpsState({ unreachable: 'error during connect: Get "http://%2Frun%2Fduskbot-docker%2Fdocker.sock/v1.56/images/x/json": EOF' });
+    vpsState({ unreachable: 'error during connect: Get "http://%2Frun%2Ftako-docker%2Fdocker.sock/v1.56/images/x/json": EOF' });
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Review this paragraph for me.", threadId: task.threadId });
     const refused = JSON.stringify(await callComputer(await dump()));
@@ -388,7 +388,7 @@ describe("surface pin provenance against the real server", () => {
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chrome on the cloud computer.", threadId: task.threadId });
     const sent = await dump();
-    const token = agentsEnv(sent.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    const token = agentsEnv(sent.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const selected = await fetch(base + "/api/internal/computer/select", { method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ surface: "cloud" }) });
     expect(await selected.json()).toMatchObject({ status: "pending", surface: "cloud" });

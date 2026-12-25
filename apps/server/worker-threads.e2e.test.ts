@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { SEND_ONLY_LINE } from "./send-rules.ts";
 import { OPENED_THREAD_PROMPT } from "./system-prompt.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
@@ -30,7 +30,7 @@ const turnsOf = (server: LinkedServer, key: string) => turns(server).filter((tur
 const results = (server: LinkedServer, key: string) => (turnsOf(server, key).at(-1)?.evidence ?? []).filter((entry) => entry.step?.tool)
   .map((entry) => ({ error: entry.response?.result?.isError === true, text: (entry.response?.result?.content ?? []).map((part) => part.text).join("\n") }));
 const lines = async (server: LinkedServer, botId: string, threadId: string): Promise<Line[]> =>
-  ((await runControlDusk(["messages", "--bot", botId, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: Line[] }).messages;
+  ((await runControlTako(["messages", "--bot", botId, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: Line[] }).messages;
 const replies = async (server: LinkedServer, botId: string, threadId: string) =>
   (await lines(server, botId, threadId)).filter((line) => line.role === "bot" && line.kind === "text").map((line) => line.text ?? "");
 const busy = async (server: LinkedServer, threadId: string) => ((await (await fetch(`${server.url}/api/bots?messages=0`)).json()) as { bots: Array<{ tasks: Array<{ threadId: string; busy?: boolean }> }> })
@@ -45,12 +45,12 @@ function script(server: LinkedServer, botId: string, entries: Entry[]): void {
 }
 
 const settle = (server: LinkedServer, botId: string, threadId: string) =>
-  runControlDusk(["wait", "--bot", botId, "--task", threadId, "--timeout", "60", "--url", server.url]);
+  runControlTako(["wait", "--bot", botId, "--task", threadId, "--timeout", "60", "--url", server.url]);
 
 async function say(key: string, steps: Step[], who = bot): Promise<Array<{ error: boolean; text: string }>> {
   script(desktopD, who.id, [{ key, match: [key], steps, reply: `Done ${key}.` }]);
   await settle(desktopD, who.id, who.threadId);
-  await runControlDusk(["send", "--bot", who.id, "--task", who.threadId, "--text", key, "--url", desktopD.url]);
+  await runControlTako(["send", "--bot", who.id, "--task", who.threadId, "--text", key, "--url", desktopD.url]);
   await expect.poll(() => turnsOf(desktopD, key).length, { timeout: 60_000 }).toBe(1);
   await settle(desktopD, who.id, who.threadId);
   return results(desktopD, key);
@@ -64,7 +64,7 @@ const resumes = (prompt: string) => turns(desktopD).filter((turn) => turn.thread
 const why = (id: string) => `Thread ${id} is not one of yours: message_thread, read_thread and stop_thread reach only the threads you started with start_thread and the threads those started.`;
 
 beforeAll(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-worker-threads-"));
+  scratch = mkdtempSync(join(tmpdir(), "tako-worker-threads-"));
   linked = await launchLinkedServers(["desktop-d", "server-a"], { scripted: true, env: { ...process.env, FAKE_CLAUDE_PLAIN_TEXT: PLAIN } });
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
   const first = ((await (await fetch(`${desktopD.url}/api/bots?messages=0`)).json()) as { bots: Array<{ id: string; threadId: string }> }).bots[0]!;
@@ -135,7 +135,7 @@ describe("a bot orchestrates its workers", () => {
   }, 240_000);
 
   it("holds the result of a worker on another device until the bot it asked there is done", async () => {
-    const mate = (await runControlDusk(["new-bot", "--name", "Counter", "--url", serverA.url]) as { bot: { id: string } }).bot.id;
+    const mate = (await runControlTako(["new-bot", "--name", "Counter", "--url", serverA.url]) as { bot: { id: string } }).bot.id;
     script(serverA, mate, [{ key: "count", match: ["Count slowly."], gateFile: gate("count"), reply: "Forty." }]);
     script(serverA, bot.id, [
       { key: "count-top", match: ["Get the count."], steps: [{ tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [mate], message: "Count slowly." } }], reply: "Asked Counter." },
@@ -251,7 +251,7 @@ describe("a bot orchestrates its workers", () => {
 
     it("answers the question the worker waits on", async () => {
       workerSays([{ key: "ask", match: [`Ask me ${tag}.`], timeoutMs: 120_000,
-        steps: [{ server: "dusk", tool: "ask_user", arguments: { question: "Which colour?", choices: ["Red", "Blue"] }, capture: { answer: "([\\s\\S]+)" } }], reply: "Picked {{answer}}" }]);
+        steps: [{ server: "tako", tool: "ask_user", arguments: { question: "Which colour?", choices: ["Red", "Blue"] }, capture: { answer: "([\\s\\S]+)" } }], reply: "Picked {{answer}}" }]);
       await quiet();
       await say(`ASK ${tag}`, [message(worker, `Ask me ${tag}.`)]);
       await expect.poll(async () => (await lines(server(), bot.id, worker)).some((line) => line.kind === "options" && line.card?.subtitle === "Which colour?" && !line.card.answered), { timeout: 60_000 }).toBe(true);
@@ -307,7 +307,7 @@ describe("a bot orchestrates its workers", () => {
   });
 
   it("refuses to message, read or stop a thread the bot didn't start, or another bot's, and says so", async () => {
-    const { bot: made } = (await runControlDusk(["new-bot", "--name", "Other", "--url", desktopD.url])) as { bot: { id: string; activeTaskId: string } };
+    const { bot: made } = (await runControlTako(["new-bot", "--name", "Other", "--url", desktopD.url])) as { bot: { id: string; activeTaskId: string } };
     const other = { id: made.id, threadId: made.activeTaskId };
     for (const server of [desktopD, serverA]) {
       script(server, other.id, [{ key: "theirs", match: ["Their own work."], repeat: true, reply: "Theirs." }, { key: "other-back", match: ["finished [thread id:"], repeat: true, reply: "Fine." }]);
@@ -328,7 +328,7 @@ describe("a bot orchestrates its workers", () => {
   }, 240_000);
 
   it("stops the threads a worker on another device started there when the chat stops all its work", async () => {
-    const { bot: made } = (await runControlDusk(["new-bot", "--name", "Fleet", "--url", desktopD.url])) as { bot: { id: string; activeTaskId: string } };
+    const { bot: made } = (await runControlTako(["new-bot", "--name", "Fleet", "--url", desktopD.url])) as { bot: { id: string; activeTaskId: string } };
     const fleet = { id: made.id, threadId: made.activeTaskId };
     script(desktopD, fleet.id, [{ key: "fleet-back", match: ["finished [thread id:"], repeat: true, reply: "Noted." }]);
     script(serverA, fleet.id, [

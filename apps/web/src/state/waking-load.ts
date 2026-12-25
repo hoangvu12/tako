@@ -1,11 +1,11 @@
 import { cloudAsleep, cloudWaking } from "../lib/cloud-power";
 import { ApiError } from "./api";
 
-/** How long the first snapshot waits on a waking dusk cloud before it says the load failed: as long as the clouds
+/** How long the first snapshot waits on a waking Tako cloud before it says the load failed: as long as the clouds
  *  service itself keeps following a wake before it counts it as failed (apps/cloud-service lifecycle WAKE_PATIENCE_MS). */
 export const WAKING_LOAD_MS = 10 * 60_000;
 
-/** The first snapshot failed because the person's dusk cloud sleeps or is still starting, not because it broke.
+/** The first snapshot failed because the person's Tako cloud sleeps or is still starting, not because it broke.
  *  `waking`: an earlier answer already said it was waking, so a slow or cut-off answer is the same wake, unless this
  *  device is offline. */
 export function cloudWakingLoad(error: unknown, waking = false): boolean {

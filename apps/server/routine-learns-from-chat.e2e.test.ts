@@ -3,13 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 const KEYED = "https://nitter.example.test/llms.txt?key=fixturekey123";
 
 it("runs a routine in the starred chat, and after it fails there the person's corrected link reaches the next run", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-routine-learns-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-routine-learns-"));
   const tools = join(scratch, "tools.json");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MCP_TOOLS_FILE: tools, FAKE_CLAUDE_TOOL_CALLS: "[]" });
   const api = async (method: string, path: string, body?: unknown) => {

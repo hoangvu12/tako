@@ -13,7 +13,7 @@ import { savedHere } from "@/lib/saved";
 export const WelcomeFlowScreen = lazyScreen("WelcomeFlow", async () => (await import("./WelcomeFlow")).WelcomeFlow);
 
 export function localDesktopPage(): boolean {
-  return window.duskDesktop?.app?.ownPage === true;
+  return window.takoDesktop?.app?.ownPage === true;
 }
 
 export function useWelcomeViewer(): WelcomeViewer | null {
@@ -68,7 +68,7 @@ export function welcomeHoldsCover(due: boolean | null, settledHere: boolean): bo
   return due === null ? !settledHere : due;
 }
 
-const WELCOME_SETTLED_KEY = "duskbot.welcomeSettled.v1";
+const WELCOME_SETTLED_KEY = "tako.welcomeSettled.v1";
 
 /** This device has opened the app with no welcome due: a later launch need not wait for the server to know. */
 export function welcomeSettledHere(): boolean {

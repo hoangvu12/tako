@@ -12,7 +12,7 @@ export const setupImportApi: SetupImportClient = {
 };
 
 export function localSetupImport(): boolean {
-  return globalThis.window?.duskDesktop?.app?.ownPage === true;
+  return globalThis.window?.takoDesktop?.app?.ownPage === true;
 }
 
 export const DETECT_TIME_BOX_MS = 2_000;

@@ -1,7 +1,7 @@
 import { registerHooks } from "node:module";
 
-const directory = process.env.DUSK_DATA_DIR;
-if (!directory || directory !== process.env.HOME || process.env.DUSK_TEST_VPS_IDLE_CLOCK !== "1") {
+const directory = process.env.TAKO_DATA_DIR;
+if (!directory || directory !== process.env.HOME || process.env.TAKO_TEST_VPS_IDLE_CLOCK !== "1") {
   throw new Error("The VPS idle clock requires an explicitly isolated fixture");
 }
 const lifecycle = new URL("../vps-lifecycle.ts", import.meta.url).href;

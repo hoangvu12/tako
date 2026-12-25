@@ -1,10 +1,10 @@
-// Loaded with --import in isolated fixtures when DUSK_TEST_RESUME_CLOCK=1: writing a number of milliseconds to
+// Loaded with --import in isolated fixtures when TAKO_TEST_RESUME_CLOCK=1: writing a number of milliseconds to
 // <data dir>/resume-clock-ms moves Date.now() on by that much, as waking a suspended machine does. Timers carry on from
 // where they were, as they do across a suspend (apps/server/due-timer.ts).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-const dataDir = process.env.DUSK_DATA_DIR;
-if (!dataDir || dataDir !== process.env.HOME || process.env.DUSK_TEST_RESUME_CLOCK !== '1') {
+const dataDir = process.env.TAKO_DATA_DIR;
+if (!dataDir || dataDir !== process.env.HOME || process.env.TAKO_TEST_RESUME_CLOCK !== '1') {
   throw new Error('The resume clock requires an explicitly isolated fixture');
 }
 const marker = join(dataDir, 'resume-clock-ms');

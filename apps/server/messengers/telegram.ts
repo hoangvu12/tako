@@ -1,4 +1,4 @@
-// Telegram Bot API (https://core.telegram.org/bots/api, Bot API 9.x). One bot token per dusk bot.
+// Telegram Bot API (https://core.telegram.org/bots/api, Bot API 9.x). One bot token per Tako.
 import type { InboundChoice, InboundFile, InboundMessage, InboundReaction, MessengerTransport, OutboundFile } from "./bridge.ts";
 import { markdownToTelegramHtml } from "./text.ts";
 
@@ -20,9 +20,9 @@ const PHOTO_MAX = 10 * 1024 * 1024;
 /** Telegram sends message_reaction only where the bot is an administrator, and never for a bot's own reactions. */
 export const TELEGRAM_UPDATES = ["message", "my_chat_member", "callback_query", "message_reaction"];
 
-/** A test or self-hosted Bot API server on loopback only (DUSK_TELEGRAM_API_URL); anything else is api.telegram.org. */
+/** A test or self-hosted Bot API server on loopback only (TAKO_TELEGRAM_API_URL); anything else is api.telegram.org. */
 export function telegramApiBase(env: NodeJS.ProcessEnv = process.env): string {
-  const value = env.DUSK_TELEGRAM_API_URL;
+  const value = env.TAKO_TELEGRAM_API_URL;
   return value && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value) ? value : "https://api.telegram.org";
 }
 

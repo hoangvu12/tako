@@ -5,15 +5,15 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlDusk } from "../control-dusk.ts";
-import { agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-dusk-ui.ts";
+import { runControlTako } from "../control-tako.ts";
+import { agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-tako-ui.ts";
 import { openSettings, settled } from "./grok-nav.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const OUT = join(ROOT, "check-out");
 const MB = 1024 * 1024;
-const enabled = process.env.DUSK_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
-if (!enabled) console.log("skipping storage UI: set DUSK_UI_E2E=1 to install the pinned browser");
+const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
+if (!enabled) console.log("skipping storage UI: set TAKO_UI_E2E=1 to install the pinned browser");
 
 function file(path: string, bytes: number): void {
   mkdirSync(join(path, ".."), { recursive: true });
@@ -25,7 +25,7 @@ function file(path: string, bytes: number): void {
   let info: { ui: string; url: string; botId: string; dataDir: string; previewUrl: string } | undefined;
   try {
     let stdout = "", stderr = "";
-    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-dusk.ts"), "ui", "launch"], {
+    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-tako.ts"), "ui", "launch"], {
       cwd: ROOT, stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, FAKE_CLAUDE_SCRIPT: JSON.stringify([{ text: "On it." }, { waitMs: 900_000 }, { text: "Done." }]) },
     });
@@ -36,7 +36,7 @@ function file(path: string, bytes: number): void {
       try { info = JSON.parse(stdout); return Boolean(info?.ui); } catch { return false; }
     }, { timeout: 600_000, interval: 250 }).toBe(true);
     const handle = info!;
-    const ui = (verb: string, ...args: string[]) => runControlDusk(["ui", verb, "--ui", handle.ui, ...args]) as Promise<Record<string, any>>;
+    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", handle.ui, ...args]) as Promise<Record<string, any>>;
     const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
     const browser = JSON.parse(readFileSync(handle.ui, "utf8")) as UiHandle;
     const request = async (method: string, path: string, body?: unknown) => {
@@ -45,7 +45,7 @@ function file(path: string, bytes: number): void {
     };
 
     const pepper = handle.botId;
-    const basilId = ((await runControlDusk(["new-bot", "--name", "Basil", "--url", handle.url])) as { bot: { id: string } }).bot.id;
+    const basilId = ((await runControlTako(["new-bot", "--name", "Basil", "--url", handle.url])) as { bot: { id: string } }).bot.id;
     const bots = (await request("GET", "/api/bots")).body.bots as Array<{ id: string; threadId: string }>;
     const basil = bots.find((bot) => bot.id === basilId)!;
     const pepperMain = bots.find((bot) => bot.id === pepper)!.threadId;
@@ -122,7 +122,7 @@ function file(path: string, bytes: number): void {
 
     for (const skin of ["grok", "grok-dark"] as const) {
       const tag = skin === "grok" ? "light" : "dark";
-      await evaluate(`localStorage.setItem('dusk-skin', '${skin}'); window.leavingForSkin = true; location.reload(); true`);
+      await evaluate(`localStorage.setItem('tako-skin', '${skin}'); window.leavingForSkin = true; location.reload(); true`);
       await expect.poll(() => evaluate("window.leavingForSkin !== true && Boolean(document.querySelector('[data-sidebar]'))").catch(() => false), { timeout: 60_000 }).toBe(true);
 
       await evaluate(holdListing);

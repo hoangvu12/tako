@@ -6,25 +6,25 @@ import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 
 const bot = (id: string, fields: DefaultBotFields = {}): DefaultBotFields & { id: string } => ({ id, ...fields });
 
-describe("Dusk in the sidebar", () => {
+describe("Tako in the sidebar", () => {
   it("is found by its mark, and left out of the list while its Show switch is off", () => {
-    const bots = [bot("writer"), bot("maus", { defaultBot: {} })];
-    expect(myDefaultBot(bots)?.id).toBe("maus");
+    const bots = [bot("writer"), bot("milo", { defaultBot: {} })];
+    expect(myDefaultBot(bots)?.id).toBe("milo");
     expect(myDefaultBot([bot("writer")])).toBeUndefined();
-    expect(partitionSidebarBots([bots[0]!, bot("maus", { defaultBot: {}, sidebarHidden: true })], {}).unsectionedBots.map((entry) => entry.id)).toEqual(["writer"]);
+    expect(partitionSidebarBots([bots[0]!, bot("milo", { defaultBot: {}, sidebarHidden: true })], {}).unsectionedBots.map((entry) => entry.id)).toEqual(["writer"]);
   });
 });
 
-describe("Dusk's identity is its mark, never its name", () => {
-  it("keeps finding a renamed Dusk for the Settings switch and the sidebar, and keeps it out of the list while its welcome is open", () => {
-    const bots = [bot("writer"), { ...bot("maus", { defaultBot: {} }), name: "Jarvis" }];
-    expect(myDefaultBot(bots)?.id).toBe("maus");
-    expect(partitionSidebarBots(bots, {}).unsectionedBots.map((entry) => entry.id)).toEqual(["writer", "maus"]);
-    expect(partitionSidebarBots(bots, { welcoming: "maus" }).unsectionedBots.map((entry) => entry.id)).toEqual(["writer"]);
+describe("Tako's identity is its mark, never its name", () => {
+  it("keeps finding a renamed Tako for the Settings switch and the sidebar, and keeps it out of the list while its welcome is open", () => {
+    const bots = [bot("writer"), { ...bot("milo", { defaultBot: {} }), name: "Jarvis" }];
+    expect(myDefaultBot(bots)?.id).toBe("milo");
+    expect(partitionSidebarBots(bots, {}).unsectionedBots.map((entry) => entry.id)).toEqual(["writer", "milo"]);
+    expect(partitionSidebarBots(bots, { welcoming: "milo" }).unsectionedBots.map((entry) => entry.id)).toEqual(["writer"]);
   });
 });
 
-describe("what Dusk offers to set up", () => {
+describe("what Tako offers to set up", () => {
   const fresh = { aiReady: false, ownBots: 0, phoneApp: true };
 
   it("never offers the phone while the phone app is hidden", () => {
@@ -59,41 +59,41 @@ describe("what Dusk offers to set up", () => {
 });
 
 describe("the first run's Chief step", () => {
-  const maus = { id: "maus", defaultBot: {}, chiefOfStaff: true };
+  const milo = { id: "milo", defaultBot: {}, chiefOfStaff: true };
 
-  it("shows for a Dusk not yet introduced, where it is the Chief or there is none", () => {
-    expect(chiefStepFits([maus], maus)).toBe(true);
-    expect(chiefStepFits([{ ...maus, chiefOfStaff: false }], { ...maus, chiefOfStaff: false })).toBe(true);
+  it("shows for a Tako not yet introduced, where it is the Chief or there is none", () => {
+    expect(chiefStepFits([milo], milo)).toBe(true);
+    expect(chiefStepFits([{ ...milo, chiefOfStaff: false }], { ...milo, chiefOfStaff: false })).toBe(true);
   });
 
-  it("is skipped where another bot is the Chief, once Dusk has met the person, and with no Dusk", () => {
-    const other = { ...maus, chiefOfStaff: false };
+  it("is skipped where another bot is the Chief, once Tako has met the person, and with no Tako", () => {
+    const other = { ...milo, chiefOfStaff: false };
     expect(chiefStepFits([other, { id: "research", chiefOfStaff: true }], other)).toBe(false);
-    expect(chiefStepFits([{ ...maus, welcomed: true }], { ...maus, welcomed: true })).toBe(false);
+    expect(chiefStepFits([{ ...milo, welcomed: true }], { ...milo, welcomed: true })).toBe(false);
     expect(chiefStepFits([{ id: "research" }], undefined)).toBe(false);
   });
 
   it("counts a Chief in any sidebar section", () => {
-    const other = { ...maus, chiefOfStaff: false };
+    const other = { ...milo, chiefOfStaff: false };
     expect(chiefStepFits([other, { id: "sales", chiefOfStaff: true, section: "Sales" }], other)).toBe(false);
   });
 });
 
 describe("who becomes the Chief of Staff on the first run", () => {
   type Candidate = { id: string; defaultBot?: Record<string, never>; chiefOfStaff?: boolean; section?: string; hidden?: boolean };
-  const maus: Candidate = { id: "maus", defaultBot: {}, chiefOfStaff: true };
+  const milo: Candidate = { id: "milo", defaultBot: {}, chiefOfStaff: true };
   const research: Candidate = { id: "research" };
 
   it("finds the workspace's one Chief in any sidebar section, never a hidden one", () => {
-    expect(chiefFor([maus, research])?.id).toBe("maus");
-    expect(chiefFor([{ ...maus, chiefOfStaff: false }, { ...research, chiefOfStaff: true }])?.id).toBe("research");
-    expect(chiefFor([{ ...maus, chiefOfStaff: false }, { id: "sales", section: "Sales", chiefOfStaff: true }])?.id).toBe("sales");
-    expect(chiefFor([{ ...maus, chiefOfStaff: false }, { id: "old", chiefOfStaff: true, hidden: true }])).toBeUndefined();
+    expect(chiefFor([milo, research])?.id).toBe("milo");
+    expect(chiefFor([{ ...milo, chiefOfStaff: false }, { ...research, chiefOfStaff: true }])?.id).toBe("research");
+    expect(chiefFor([{ ...milo, chiefOfStaff: false }, { id: "sales", section: "Sales", chiefOfStaff: true }])?.id).toBe("sales");
+    expect(chiefFor([{ ...milo, chiefOfStaff: false }, { id: "old", chiefOfStaff: true, hidden: true }])).toBeUndefined();
   });
 
-  it("Create makes Dusk the Chief only where there is none, and never takes the role from a Chief someone has", () => {
+  it("Create makes Tako the Chief only where there is none, and never takes the role from a Chief someone has", () => {
     expect(createChiefPatch({ defaultBot: {} }, undefined)).toEqual({ welcomed: true, chiefOfStaff: true });
-    expect(createChiefPatch({ defaultBot: {} }, maus)).toEqual({ welcomed: true });
-    expect(createChiefPatch({ defaultBot: {}, sidebarHidden: true }, maus), "back in the sidebar").toEqual({ welcomed: true, sidebarHidden: false });
+    expect(createChiefPatch({ defaultBot: {} }, milo)).toEqual({ welcomed: true });
+    expect(createChiefPatch({ defaultBot: {}, sidebarHidden: true }, milo), "back in the sidebar").toEqual({ welcomed: true, sidebarHidden: false });
   });
 });

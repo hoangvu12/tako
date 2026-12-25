@@ -2,23 +2,23 @@ import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
 import { TakoPicture, type TakoPictureProps } from "@/components/ui/TakoPicture";
-import { MausAvatar } from "@/components/Avatar";
-import type { MausColor } from "@/lib/mascot";
+import { TakoAvatar } from "@/components/Avatar";
+import type { TakoColor } from "@/lib/mascot";
 import { spring } from "./motion";
 
-export function PixelMascot({ color = "blue", size = 64 }: { color?: MausColor; size?: number }) {
-  return <MausAvatar color={color} size={size} state="idle" label="" />;
+export function PixelMascot({ color = "blue", size = 64 }: { color?: TakoColor; size?: number }) {
+  return <TakoAvatar color={color} size={size} state="idle" label="" />;
 }
 
 /** The desktop's starting mascot (its empty window while it connects): the same mark in its loading motion, for
  * every moment the phone waits on its computer to start, connect or wake. */
-export function LoadingMascot({ size = 56, color = "green" }: { size?: number; color?: MausColor }) {
-  return <span aria-hidden className="inline-flex shrink-0"><MausAvatar color={color} size={size} state="loading" trackPointer={false} label="" /></span>;
+export function LoadingMascot({ size = 56, color = "green" }: { size?: number; color?: TakoColor }) {
+  return <span aria-hidden className="inline-flex shrink-0"><TakoAvatar color={color} size={size} state="loading" trackPointer={false} label="" /></span>;
 }
 
 export function EmptyState({ tako, mascot, title, body, action, secondary, tone = "empty", className }: {
   tako?: TakoPictureProps;
-  mascot?: MausColor;
+  mascot?: TakoColor;
   title: string;
   body?: ReactNode;
   action?: { label: string; onClick: () => void; icon?: ReactNode };

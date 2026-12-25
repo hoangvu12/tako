@@ -98,10 +98,10 @@ async function makePermissionBot(patch: Record<string, unknown>) {
 posixOnly("authorization decisions are logged", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLI, 0o755);
-    home = mkdtempSync(join(tmpdir(), "dusk-decisions-e2e-"));
-    mkdirSync(join(home, ".duskbot"), { recursive: true });
+    home = mkdtempSync(join(tmpdir(), "tako-decisions-e2e-"));
+    mkdirSync(join(home, ".tako"), { recursive: true });
     writeFileSync(
-      join(home, ".duskbot", "config.json"),
+      join(home, ".tako", "config.json"),
       JSON.stringify({
         instances: {
           grok: {
@@ -120,12 +120,12 @@ posixOnly("authorization decisions are logged", () => {
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
       env: {
-        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+        TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home,
         USERPROFILE: home,
-        DUSK_PORT: String(PORT),
+        TAKO_PORT: String(PORT),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -258,7 +258,7 @@ posixOnly("authorization decisions are logged", () => {
         name: "Nightly build",
         prompt: "Handle the incoming build event",
         botId: bot.id,
-        runOn: "maus",
+        runOn: "here",
       });
       expect(hook.status).toBe(201);
       const delivered = await fetch(hook.body.credential.url, {

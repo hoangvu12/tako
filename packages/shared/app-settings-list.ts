@@ -198,28 +198,28 @@ export const CONFIG_SETTINGS = {
 const ON_OR_OFF = { 1: "botPanel.sheet.on", 0: "botPanel.sheet.off" } as const;
 
 export const SCREEN_SETTINGS = {
-  "dusk-skin": { label: "settings.theme.title", settingsPage: GENERAL, shows: { system: "settings.simple.theme.system", grok: "settings.theme.light", "grok-dark": "settings.theme.dark" }, whenUnset: null, emptyLabel: "settings.simple.theme.system" },
-  "dusk-font": { label: "settings.font.title", settingsPage: GENERAL, shows: { skin: "settings.font.theme", system: "settings.language.system" }, whenUnset: null, emptyLabel: "settings.font.theme" },
-  "dusk-chat-width": { label: "settings.chatWidth.title", settingsPage: GENERAL, shows: { standard: "settings.chatWidth.standard", wide: "settings.chatWidth.wide", full: "settings.chatWidth.full" }, whenUnset: null, emptyLabel: "settings.chatWidth.standard" },
-  "dusk-send-key": { label: "settings.sendKey.title", settingsPage: GENERAL, shows: "capitalized", whenUnset: "enter" },
-  "dusk-language": { label: "settings.language.title", settingsPage: GENERAL, shows: "language", whenUnset: null, emptyLabel: "settings.language.system" },
-  "dusk-follow-up-v2": { label: "settings.followUp.title", settingsPage: GENERAL, shows: { steer: "settings.followUp.steer", queue: "settings.followUp.queue" }, whenUnset: "steer" },
-  "dusk-finished-notifications": { label: "settings.deviceNotifications.title", settingsPage: GENERAL, shows: ON_OR_OFF, whenUnset: "1" },
-  "dusk-notification-sounds": { label: "settings.notificationSound.title", settingsPage: GENERAL, shows: ON_OR_OFF, whenUnset: "1" },
-  "dusk-notification-sound": { label: "settings.notificationSound.title", settingsPage: GENERAL, shows: {
+  "tako-skin": { label: "settings.theme.title", settingsPage: GENERAL, shows: { system: "settings.simple.theme.system", grok: "settings.theme.light", "grok-dark": "settings.theme.dark" }, whenUnset: null, emptyLabel: "settings.simple.theme.system" },
+  "tako-font": { label: "settings.font.title", settingsPage: GENERAL, shows: { skin: "settings.font.theme", system: "settings.language.system" }, whenUnset: null, emptyLabel: "settings.font.theme" },
+  "tako-chat-width": { label: "settings.chatWidth.title", settingsPage: GENERAL, shows: { standard: "settings.chatWidth.standard", wide: "settings.chatWidth.wide", full: "settings.chatWidth.full" }, whenUnset: null, emptyLabel: "settings.chatWidth.standard" },
+  "tako-send-key": { label: "settings.sendKey.title", settingsPage: GENERAL, shows: "capitalized", whenUnset: "enter" },
+  "tako-language": { label: "settings.language.title", settingsPage: GENERAL, shows: "language", whenUnset: null, emptyLabel: "settings.language.system" },
+  "tako-follow-up-v2": { label: "settings.followUp.title", settingsPage: GENERAL, shows: { steer: "settings.followUp.steer", queue: "settings.followUp.queue" }, whenUnset: "steer" },
+  "tako-finished-notifications": { label: "settings.deviceNotifications.title", settingsPage: GENERAL, shows: ON_OR_OFF, whenUnset: "1" },
+  "tako-notification-sounds": { label: "settings.notificationSound.title", settingsPage: GENERAL, shows: ON_OR_OFF, whenUnset: "1" },
+  "tako-notification-sound": { label: "settings.notificationSound.title", settingsPage: GENERAL, shows: {
     "open-blip": "settings.notificationSound.openBlip", tick: "settings.notificationSound.tick", "double-tick": "settings.notificationSound.doubleTick",
     "chime-a": "settings.notificationSound.chimeA", "chime-b": "settings.notificationSound.chimeB",
   }, whenUnset: "chime-b" },
-  "dusk-show-run-card": NO_ROW,
-  "dusk-color-user-bubbles": NO_ROW,
-  "dusk-halloween-dress": NO_ROW,
-  "duskbot.callMode.v1": NO_ROW,
-  "duskbot.sidebarDensity": SIDEBAR,
-  "duskbot.sidebarCollapsedSections.v1": SIDEBAR,
-  "duskbot.sidebarSectionOrder.v1": SIDEBAR,
-  "duskbot.sidebarSectionOrder.simple.v1": SIDEBAR,
-  "duskbot.starredModels.v1": NO_ROW,
-  "duskbot.aiOrder.v1": NO_ROW,
+  "tako-show-run-card": NO_ROW,
+  "tako-color-user-bubbles": NO_ROW,
+  "tako-halloween-dress": NO_ROW,
+  "tako.callMode.v1": NO_ROW,
+  "tako.sidebarDensity": SIDEBAR,
+  "tako.sidebarCollapsedSections.v1": SIDEBAR,
+  "tako.sidebarSectionOrder.v1": SIDEBAR,
+  "tako.sidebarSectionOrder.simple.v1": SIDEBAR,
+  "tako.starredModels.v1": NO_ROW,
+  "tako.aiOrder.v1": NO_ROW,
 } as const satisfies Record<SyncedUiPref, ListedSetting>;
 
 export const DEVICE_SETTINGS = {

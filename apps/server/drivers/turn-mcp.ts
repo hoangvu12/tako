@@ -20,8 +20,8 @@ export interface TurnStdioMcpServer {
   env: Record<string, string>;
 }
 
-/** URL servers always go through dusk bot's remote proxy: agents' own MCP clients add capability
- * fields strict servers refuse. Under a schema profile dusk bot fits every tool list: its own proxies and gates read
+/** URL servers always go through Tako's remote proxy: agents' own MCP clients add capability
+ * fields strict servers refuse. Under a schema profile Tako fits every tool list: its own proxies and gates read
  * the profile, and the person's stdio servers go through a gate. */
 export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfile?: ToolSchemaProfileId; toolBudget?: number } = {}): TurnStdioMcpServer[] {
   const { schemaProfile, toolBudget } = options;
@@ -86,7 +86,7 @@ export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfil
   return toolBudget === undefined ? fitted : withToolShares(fitted, turn, toolBudget);
 }
 
-/** dusk bot's proxies and gates that cap their list at DUSK_TOOL_LIMIT. */
+/** Tako's proxies and gates that cap their list at TAKO_TOOL_LIMIT. */
 const LIMITING_PROXY = /(?:^|[\\/])(?:agents-proxy|harness-mcp-proxy|mcp-gate|mcp-remote-proxy)\.[jt]s$/;
 
 const CORE_INTEGRATIONS = { browser: "browser", data: "data", email: "email", computer: "localComputer" } as const;
@@ -118,15 +118,15 @@ export type AcpMcpServer = { name: string; command: string; args: string[]; env:
   | { type: "http"; name: string; url: string; headers: NameValue };
 
 
-/** dusk bot's own server behind a stdio proxy, as its HTTP endpoint on this server; null for any other server (the
+/** Tako's own server behind a stdio proxy, as its HTTP endpoint on this server; null for any other server (the
  * person's, or one wrapped in a tool-selection gate). */
 export function ownMcpOverHttp(server: TurnStdioMcpServer): { url: string; headers: Record<string, string> } | null {
-  const harness = server.env.DUSK_HARNESS_URL;
+  const harness = server.env.TAKO_HARNESS_URL;
   if (!harness || !/^http:\/\/127\.0\.0\.1:\d+$/.test(harness)) return null;
   const script = server.args.findIndex((arg) => /(?:^|[\\/])(?:harness-mcp-proxy|agents-proxy)\.[jt]s$/.test(arg));
   if (script < 0) return null;
   if (/agents-proxy\.[jt]s$/.test(server.args[script]!)) {
-    const token = server.env.DUSK_COMMS_TOKEN;
+    const token = server.env.TAKO_COMMS_TOKEN;
     if (!token) return null;
     const settings = Object.fromEntries(AGENTS_MCP_ENV.flatMap((key) => server.env[key] === undefined ? [] : [[key, server.env[key]]]));
     return { url: `${harness}${OWN_MCP_HTTP_PATH}agents`, headers: { authorization: `Bearer ${token}`,
@@ -136,11 +136,11 @@ export function ownMcpOverHttp(server: TurnStdioMcpServer): { url: string; heade
   const token = kind && server.env[harnessMcpTokenEnv(kind)];
   const limit = server.env[TOOL_LIMIT_ENV];
   return kind && token ? { url: `${harness}${OWN_MCP_HTTP_PATH}${kind}`,
-    headers: { authorization: `Bearer ${token}`, ...(limit === undefined ? {} : { [TOOL_LIMIT_HEADER]: limit }), ...(server.env[APP_TOOLS_SESSION_KEY_ENV] ? { "x-dusk-app-tools": server.env[APP_TOOLS_SESSION_KEY_ENV] } : {}) } } : null;
+    headers: { authorization: `Bearer ${token}`, ...(limit === undefined ? {} : { [TOOL_LIMIT_HEADER]: limit }), ...(server.env[APP_TOOLS_SESSION_KEY_ENV] ? { "x-tako-app-tools": server.env[APP_TOOLS_SESSION_KEY_ENV] } : {}) } } : null;
 }
 
 /** The turn's MCP servers as ACP session/new takes them. stdio is the baseline every ACP agent supports; an agent that
- * reaches servers by URL (`http`) gets dusk bot's own as endpoints of this server instead of a proxy process each.
+ * reaches servers by URL (`http`) gets Tako's own as endpoints of this server instead of a proxy process each.
  * `engine` is the driver kind, whose provider may limit each tool's schema; `toolBudget`, how many MCP tools the model's
  * provider takes in all. */
 export function acpMcpServers(turn: SendTurnInput, options: { http?: boolean; engine?: string; toolBudget?: number } = {}): AcpMcpServer[] {
@@ -152,9 +152,9 @@ export function acpMcpServers(turn: SendTurnInput, options: { http?: boolean; en
   });
 }
 
-/** dusk bot's own bearers: minted per session or per turn, they change what a server may do for this turn, not the
+/** Tako's own bearers: minted per session or per turn, they change what a server may do for this turn, not the
  * tools it lists. */
-const OWN_BEARER = /^DUSK_\w*(?:TOKEN|HEADERS)\w*$/;
+const OWN_BEARER = /^TAKO_\w*(?:TOKEN|HEADERS)\w*$/;
 
 function withoutOwnBearers(value: unknown): unknown {
   if (typeof value === "string" && /^[[{]/.test(value)) {
@@ -170,7 +170,7 @@ export function directoryMcpServers(servers: readonly AcpMcpServer[]): ReadonlyS
   const names = new Set<string>();
   for (const server of servers) {
     if ("url" in server) continue;
-    if (server.env.some(({ name, value }) => (name === "DUSK_REMOTE_MCP_DIRECTORY" && Boolean(value)) || (name === "DUSK_GATE_DIRECTORY" && value === "1"))) {
+    if (server.env.some(({ name, value }) => (name === "TAKO_REMOTE_MCP_DIRECTORY" && Boolean(value)) || (name === "TAKO_GATE_DIRECTORY" && value === "1"))) {
       names.add(server.name);
     }
   }
@@ -202,7 +202,7 @@ export function acpDirectoryPermission(
 }
 
 /** What the turn's MCP servers offer the engine: which servers, how each starts, and the app tools, accounts and limits
- * in its settings, without dusk bot's rotating bearers. An engine lists a server's tools once per session, so a change here
+ * in its settings, without Tako's rotating bearers. An engine lists a server's tools once per session, so a change here
  * means a new session. */
 export function acpMcpMountKey(servers: readonly AcpMcpServer[]): string {
   return JSON.stringify(servers.map((server) => "url" in server

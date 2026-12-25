@@ -6,8 +6,8 @@ set -eu
 # bot's separate Chrome uses its normal user-namespace sandbox, with an exact
 # root-owned AppArmor allowlist on Ubuntu 24.04. Never disable the sandbox or
 # change the machine-wide user-namespace restriction.
-if [ -n "${DUSK_POSTINSTALL_TEST_ROOT:-}" ]; then
-  TEST_ROOT="$(realpath -e -- "$DUSK_POSTINSTALL_TEST_ROOT")"
+if [ -n "${TAKO_POSTINSTALL_TEST_ROOT:-}" ]; then
+  TEST_ROOT="$(realpath -e -- "$TAKO_POSTINSTALL_TEST_ROOT")"
   case "$TEST_ROOT" in
     /tmp/*) APP_ROOT=$TEST_ROOT ;;
     *)
@@ -22,7 +22,7 @@ if [ -n "${DUSK_POSTINSTALL_TEST_ROOT:-}" ]; then
   APPARMOR_STATUS=$APP_ROOT/test-system/apparmor_status
   USERNS_RESTRICTION=$APP_ROOT/test-system/apparmor_restrict_unprivileged_userns
 else
-  APP_ROOT="/opt/dusk-bot"
+  APP_ROOT="/opt/tako"
   EXPECTED_OWNER=root:root
   TEST_MODE=0
   APPARMOR_DIR=/etc/apparmor.d
@@ -104,7 +104,7 @@ secure_browser_tree() {
 }
 
 install_browser_apparmor_profile() {
-  profile=$APP_ROOT/resources/duskbot-browser.apparmor
+  profile=$APP_ROOT/resources/tako-browser.apparmor
   if [ -L "$profile" ] || [ ! -f "$profile" ] || [ "$(stat -c '%h' -- "$profile")" != 1 ]; then
     echo "Tako browser AppArmor profile is missing or unsafe: $profile" >&2
     exit 1
@@ -148,7 +148,7 @@ install_browser_apparmor_profile() {
     echo "Tako AppArmor policy directory is unsafe: $APPARMOR_DIR" >&2
     exit 1
   fi
-  target=$APPARMOR_DIR/duskbot-browser
+  target=$APPARMOR_DIR/tako-browser
   if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
     echo "Tako AppArmor profile target is unsafe: $target" >&2
     exit 1

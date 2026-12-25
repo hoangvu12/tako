@@ -31,7 +31,7 @@ let mobilePairing: (body: Record<string, unknown>) => Response;
 const fetchMock = vi.fn<typeof fetch>();
 const local = () => `http://127.0.0.1:${options.port}`;
 const httpsPairing = (origin: string) => Response.json({
-  link: "duskbot://link?v=2&p=fixture", expiresAt: Date.now() + 300_000,
+  link: "tako://link?v=2&p=fixture", expiresAt: Date.now() + 300_000,
   payload: { via: [{ kind: "https", url: origin }] },
 });
 
@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   // The shared test setup supplies a throwaway HOME before module imports.
   dataDir = mkdtempSync(join(process.env.HOME!, "cli-pair-"));
-  vi.stubEnv("DUSK_DATA_DIR", dataDir);
+  vi.stubEnv("TAKO_DATA_DIR", dataDir);
   options = { command: "pair", port: 18451, dataDir, tailscale: false, client: false, pair: true, json: false };
   publicUrl = advertisedOrigin;
   mobilePairing = (body) => httpsPairing(typeof body.origin === "string" ? body.origin : advertisedOrigin);
@@ -50,7 +50,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   fetchMock.mockImplementation(async (input, init) => {
     const url = String(input);
-    if (url === `${local()}/api/health`) return Response.json({ app: "duskbot", pid: 12345 });
+    if (url === `${local()}/api/health`) return Response.json({ app: "tako", pid: 12345 });
     if (url === `${local()}/api/auth/pairing`) {
       if (init?.method === "POST") return Response.json({ code, expiresAt: Date.now() + 300_000, url: `${advertisedOrigin}/pair#code=${code}` });
       return Response.json({ pairings: [], publicUrl });
@@ -77,7 +77,7 @@ afterEach(async () => {
 
 const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST").map(([url, init]) => ({ url: String(url).replace(local(), ""), body: JSON.parse(String(init?.body ?? "{}")) }));
 const transcript = () => [...mocks.ui.log.mock.calls, ...vi.mocked(console.log).mock.calls, ...vi.mocked(console.error).mock.calls].map(([line]) => String(line)).join("\n");
-const qrLink = /open this link on the phone: {2}duskbot:\/\/pair\?v=2&p=fixture(\s|$)/;
+const qrLink = /open this link on the phone: {2}tako:\/\/pair\?v=2&p=fixture(\s|$)/;
 
 function expectPhonePairing(origin?: string): void {
   expect(posts()).toEqual([{ url: "/api/mobile/pairing", body: expect.objectContaining({ scopes: ["client"], ...(origin ? { origin } : {}) }) }]);
@@ -131,7 +131,7 @@ describe("guided phone pairing", () => {
   });
 });
 
-// `tako pair --label iPhone --phone ios --public-url https://dusk.example` on a server with no link service must pair
+// `tako pair --label iPhone --phone ios --public-url https://tako.example` on a server with no link service must pair
 // the phone app, never make a browser sign-in the phone takes as a pairing that push cannot use
 describe("tako pair --phone", () => {
   beforeEach(() => {

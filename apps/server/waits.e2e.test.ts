@@ -3,13 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { WAIT_MESSAGES } from "./routes/waits.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 async function scout(name: string) {
-  const folder = mkdtempSync(join(tmpdir(), `dusk-waits-${name}-`));
+  const folder = mkdtempSync(join(tmpdir(), `tako-waits-${name}-`));
   const gate = join(folder, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
   const evidence: unknown[] = [];
@@ -33,7 +33,7 @@ async function scout(name: string) {
   const turnToken = async () => {
     let token = "";
     await expect.poll(() => {
-      try { token = agentsEnv(dump().mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN; } catch { return false; }
+      try { token = agentsEnv(dump().mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN; } catch { return false; }
       return Boolean(token);
     }, { timeout: 15_000 }).toBe(true);
     return token;
@@ -47,7 +47,7 @@ async function scout(name: string) {
   const busy = async () => (await api("GET", "/api/bots?messages=0")).bots.find((candidate: any) => candidate.id === bot.id).busy;
   const settledTurn = () => expect.poll(busy, { timeout: 15_000 }).toBe(false);
   const transcript = async (): Promise<any[]> => (await api("GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages;
-  const send = (text: string) => runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", fixture.info.url]);
+  const send = (text: string) => runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", fixture.info.url]);
   return { folder, gate, api, bot, busy, settledTurn, transcript, send, turnPrompt, turnToken, close };
 }
 

@@ -68,7 +68,7 @@ export function createPlaces(deps: {
   const unknown = ({ field: { subject }, id, notAsked }: Held): Place => {
     if (!AN_ID.test(id)) return refused(400, `That is not a ${subject} id, so nothing was changed.`);
     if (notAsked.length) return refused(404, `No device that answered has this ${subject}. ${notAsked.map(whyNotOnline).join(" ")}`);
-    return deps.listsUnread() ? refused(503, `Home can't be reached, so dusk can't tell which device has this ${subject}. Nothing was changed.`) : refused(404, `No linked device has this ${subject}, so nothing was changed.`);
+    return deps.listsUnread() ? refused(503, `Home can't be reached, so Tako can't tell which device has this ${subject}. Nothing was changed.`) : refused(404, `No linked device has this ${subject}, so nothing was changed.`);
   };
   const elsewhere = ({ field, device }: Held, asked: string, method: string): Place =>
     refused(409, `This ${field.subject} is on ${nameOf(device!)}, not on ${nameOf(asked)}${isRead(method) ? "." : ", so nothing was changed."}`);

@@ -40,7 +40,7 @@ const controllers: AbortController[] = [];
 const schema = { type: "object", properties: { value: { type: "string" } }, required: ["value"], additionalProperties: false };
 
 function fixture(body = "", toolSchema: Record<string, unknown> = schema) {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-chat-mcp-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-chat-mcp-"));
   dirs.push(dir);
   const script = join(dir, "fake-mcp.mjs");
   const receipt = join(dir, "receipt.json");
@@ -61,7 +61,7 @@ function fixture(body = "", toolSchema: Record<string, unknown> = schema) {
         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1);
         const message = JSON.parse(line);
         calls.push(message);
-        writeFileSync(receipt, JSON.stringify({pid:process.pid,path:process.env.PATH,dusk:Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith("DUSK_"))),calls}));
+        writeFileSync(receipt, JSON.stringify({pid:process.pid,path:process.env.PATH,tako:Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith("TAKO_"))),calls}));
         ${body}
         if (message.method === "initialize") reply(message, {protocolVersion:"2024-11-05",capabilities:{tools:{}}});
         else if (message.method === "tools/list") reply(message, {tools:[{name:"write",description:"Fixture write",inputSchema:schema}]});
@@ -75,7 +75,7 @@ function fixture(body = "", toolSchema: Record<string, unknown> = schema) {
   const server: { command: string; args: string[]; env: Record<string, string> } = { command: script, args: [], env: { RECEIPT: receipt } };
   return {
     dir, receipt, controller, server,
-    read: () => JSON.parse(readFileSync(receipt, "utf8")) as { pid: number; path: string; dusk: Record<string, string>; calls: Array<{ method: string; params?: { name?: string; arguments?: unknown } }> },
+    read: () => JSON.parse(readFileSync(receipt, "utf8")) as { pid: number; path: string; tako: Record<string, string>; calls: Array<{ method: string; params?: { name?: string; arguments?: unknown } }> },
     async mount(computerUse = false, localComputer = false, toolScope?: ToolScope, outputs?: Owner, serverName = "audit", scrub?: (text: string) => string) {
       const session = await mountChatTools(localComputer ? { localComputer: server } : { custom: { [serverName]: server } }, controller.signal, computerUse, toolScope,
         undefined, undefined, outputs, scrub);
@@ -269,14 +269,14 @@ describe("Chat MCP session", () => {
   });
 
   it("keeps the operator's control-plane secrets from a chat bot's tool servers, but not what the descriptor grants", async () => {
-    const secrets = ["DUSK_CLOUD_READY_TOKEN", "DUSK_CLOUD_BOOTSTRAP", "DUSK_LICENSE_KEY", "DUSK_INSTALLATION_CREDENTIAL"];
+    const secrets = ["TAKO_CLOUD_READY_TOKEN", "TAKO_CLOUD_BOOTSTRAP", "TAKO_LICENSE_KEY", "TAKO_INSTALLATION_CREDENTIAL"];
     for (const name of secrets) vi.stubEnv(name, "should-not-leak");
-    vi.stubEnv("DUSK_CLOUDFLARED_PATH", "/usr/local/bin/cloudflared");
+    vi.stubEnv("TAKO_CLOUDFLARED_PATH", "/usr/local/bin/cloudflared");
     const f = fixture();
-    f.server.env = { ...f.server.env, DUSK_COMMS_TOKEN: "turn-capability" };
+    f.server.env = { ...f.server.env, TAKO_COMMS_TOKEN: "turn-capability" };
     await f.mount();
-    const seen = f.read().dusk;
-    expect(seen).toMatchObject({ DUSK_CLOUDFLARED_PATH: "/usr/local/bin/cloudflared", DUSK_COMMS_TOKEN: "turn-capability" });
+    const seen = f.read().tako;
+    expect(seen).toMatchObject({ TAKO_CLOUDFLARED_PATH: "/usr/local/bin/cloudflared", TAKO_COMMS_TOKEN: "turn-capability" });
     for (const name of secrets) expect(seen).not.toHaveProperty(name);
   });
 

@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
@@ -44,7 +44,7 @@ async function sayThere(threadId: string, text: string): Promise<void> {
 }
 
 beforeAll(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-app-limits-"));
+  scratch = mkdtempSync(join(tmpdir(), "tako-app-limits-"));
   writeFileSync(join(scratch, "calls.json"), JSON.stringify([
     opens("Start the far work.", "Far", "Do the far work.", { device: "server-a", plain: true, model_selection: MODEL }),
     ...tries("Do the far work."),
@@ -57,7 +57,7 @@ beforeAll(async () => {
     searches("Search from the third."),
   ]));
   apps = await startFakeApps();
-  linked = await launchLinkedServers(["desktop-d", "server-a", "server-b"], { env: { DUSK_APP_CATALOG_DIR: apps.catalogDir }, instances: {
+  linked = await launchLinkedServers(["desktop-d", "server-a", "server-b"], { env: { TAKO_APP_CATALOG_DIR: apps.catalogDir }, instances: {
     claude: { driver: "claudeAgent", displayName: "Fixture", config: { cli: FAKE_CLI }, environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: join(scratch, "calls.json"), FAKE_CLAUDE_TOOL_RESULTS: join(scratch, "results.jsonl") } },
   } });
   [home, far, third] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
@@ -74,7 +74,7 @@ afterAll(async () => {
 }, 60_000);
 
 it("a bot's plain threads on other devices keep its app limits, also below them, on a third device and after a restart, and use no apps where the limits aren't known", async () => {
-  await runControlDusk(["send", "--bot", bot.id, "--text", "Start the far work.", "--url", home.url]);
+  await runControlTako(["send", "--bot", bot.id, "--text", "Start the far work.", "--url", home.url]);
   const threadId = /thread id: ([\w-]+)/.exec(await resultOf('"title":"Far"'))![1]!;
   for (const [index, turn] of ["Do the far work.", "Do the work below.", "Do the third work."].entries()) await onlyReadsSlack(turn, index + 1);
 
@@ -98,7 +98,7 @@ it("a bot's plain threads on other devices keep its app limits, also below them,
 it("a tool the bot is denied stays denied in the threads opened from its thread on another device", async () => {
   const created = await fetch(`${home.url}/api/bots`, { method: "POST", ...json({ name: "Denied", settings: { approvalMode: "full", toolScope: { deny: ["mcp:agents:session_search"] } } }) });
   const { bot: denied } = (await created.json()) as { bot: typeof bot };
-  await runControlDusk(["send", "--bot", denied.id, "--text", "Start the search work.", "--url", home.url]);
+  await runControlTako(["send", "--bot", denied.id, "--text", "Start the search work.", "--url", home.url]);
   const ran: Record<string, boolean> = {};
   for (const turn of ["Search from far.", "Search from below.", "Search from the third."]) ran[turn] = (JSON.parse(await resultOf(`search: ${turn}`)) as { ok: boolean }).ok;
   expect(ran).toEqual({ "Search from far.": false, "Search from below.": false, "Search from the third.": false });

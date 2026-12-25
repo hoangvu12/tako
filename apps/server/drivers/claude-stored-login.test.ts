@@ -13,7 +13,7 @@ const homes: string[] = [];
 afterEach(() => { for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true }); });
 
 function home(): string {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-claude-login-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-claude-login-"));
   homes.push(dir);
   mkdirSync(join(dir, ".claude"), { recursive: true });
   return dir;

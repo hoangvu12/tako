@@ -158,7 +158,7 @@
         "agents_trigger",
         "agents_trigger_info"
       ],
-      "output": "I’m setting up hourly checks of https://api.github.com/zen with alerts if a check fails.\n---\n[options card]\n---\n[options card]\n---\nThe GitHub Zen check is scheduled to run every hour around the clock, starting tonight at **10:46 PM India time**. I’ll notify you in dusk bot only if the command fails or can’t run."
+      "output": "I’m setting up hourly checks of https://api.github.com/zen with alerts if a check fails.\n---\n[options card]\n---\n[options card]\n---\nThe GitHub Zen check is scheduled to run every hour around the clock, starting tonight at **10:46 PM India time**. I’ll notify you in Tako only if the command fails or can’t run."
     },
     {
       "model": "gpt-6.2-sol",
@@ -263,12 +263,12 @@
         "agents_session_search",
         "use_tool:read_pages",
         "agents_coordinate_bots",
-        "Sent to dusk bot",
+        "Sent to Tako",
         "Trying again now (attempt 2 of 3). The AI did not answer properly.",
         "use_tool:read_pages",
         "use_tool:read_pages",
         "use_tool:read_pages",
-        "dusk bot replied",
+        "Tako replied",
         "use_tool:read_pages",
         "use_tool:read_pages",
         "use_tool:read_pages",
@@ -435,7 +435,7 @@
         "agents_request_credential",
         "agents_trigger_info"
       ],
-      "output": "I’m setting up alerts for deal progress in the brand deals group chat with the Acme team.\n---\nSecurely provide the Telegram bot token from dusk bot on your phone or computer. It is never added to chat. [secret card]\n---\nRotate the Telegram bot token in @BotFather and enter the replacement in the secure card above. Monitoring hasn’t started yet."
+      "output": "I’m setting up alerts for deal progress in the brand deals group chat with the Acme team.\n---\nSecurely provide the Telegram bot token from Tako on your phone or computer. It is never added to chat. [secret card]\n---\nRotate the Telegram bot token in @BotFather and enter the replacement in the secure card above. Monitoring hasn’t started yet."
     },
     {
       "model": "gpt-6.2-sol",
@@ -447,7 +447,7 @@
         "agents_request_credential",
         "agents_find_tool"
       ],
-      "output": "Securely provide the Telegram bot token from dusk bot on your phone or computer. It is never added to chat. [secret card]\n---\nI’m setting up alerts for deal milestones in the brand deals group chat with the Acme team.\n---\nAdd your Telegram bot token in the secure card above so I can continue setting up the Acme deal alerts."
+      "output": "Securely provide the Telegram bot token from Tako on your phone or computer. It is never added to chat. [secret card]\n---\nI’m setting up alerts for deal milestones in the brand deals group chat with the Acme team.\n---\nAdd your Telegram bot token in the secure card above so I can continue setting up the Acme deal alerts."
     },
     {
       "model": "gpt-6.2-sol",
@@ -460,7 +460,7 @@
         "agents_select_computer",
         "agents_select_computer"
       ],
-      "output": "I’m gathering the PDFs from Downloads into a new Downloads/PDFs folder.\n---\nYour Mac still isn’t connected to dusk bot, so I didn’t create the PDFs folder or move any files. Open the Screen panel in dusk bot to connect your Mac, then I can finish the move."
+      "output": "I’m gathering the PDFs from Downloads into a new Downloads/PDFs folder.\n---\nYour Mac still isn’t connected to Tako, so I didn’t create the PDFs folder or move any files. Open the Screen panel in Tako to connect your Mac, then I can finish the move."
     },
     {
       "model": "gpt-6.2-sol",
@@ -473,7 +473,7 @@
         "agents_select_computer",
         "error: Stopped because the tool call “agents_select_computer” failed. The bot's reply isn't proof the work was done; the failed step shows the error."
       ],
-      "output": "I’m moving the PDFs from Downloads into a new Downloads/PDFs folder.\n---\nNothing in Downloads changed. Your Mac is still unavailable, and there’s nothing I can retry until you connect it in dusk bot’s Screen panel."
+      "output": "I’m moving the PDFs from Downloads into a new Downloads/PDFs folder.\n---\nNothing in Downloads changed. Your Mac is still unavailable, and there’s nothing I can retry until you connect it in Tako’s Screen panel."
     },
     {
       "model": "gpt-6.2-sol",
@@ -579,7 +579,7 @@
         "agents_trigger",
         "agents_trigger_info"
       ],
-      "output": "I’m setting up a Friday report on what your bots accomplished that week.\n---\n[options card]\n---\nSet for Fridays at **5:00 PM India time**, starting November 27. I’ll send a report to your dusk bot Inbox covering what each bot completed in the previous seven days."
+      "output": "I’m setting up a Friday report on what your bots accomplished that week.\n---\n[options card]\n---\nSet for Fridays at **5:00 PM India time**, starting November 27. I’ll send a report to your Tako Inbox covering what each bot completed in the previous seven days."
     },
     {
       "model": "gpt-6.2-sol",
@@ -759,7 +759,7 @@
         "agents_find_tool",
         "agents_coordinate_bots",
         "agents_coordinate_bots",
-        "Sent to dusk bot",
+        "Sent to Tako",
         "Trying again now (attempt 2 of 3). The AI did not answer properly."
       ],
       "output": "I’m updating the default model for new chats.\n---\nI couldn’t switch new chats to `gpt-oss-120b-medium`. My default is unchanged, and I’m checking whether that exact model is available."
@@ -778,7 +778,7 @@
         "agents_propose_model",
         "agents_list_bots",
         "agents_coordinate_bots",
-        "Sent to dusk bot",
+        "Sent to Tako",
         "Trying again now (attempt 2 of 3). The AI did not answer properly."
       ],
       "output": "I’m checking how to change the default for new chats.\n---\nI’ll give you a brief status update on the requested switch. I’m treating it as a default for future chats only, not a change to this one.\n---\nI haven’t switched models yet. I’m checking whether `gpt-oss-120b-medium` is available for new chats. Existing chats will keep their current models."

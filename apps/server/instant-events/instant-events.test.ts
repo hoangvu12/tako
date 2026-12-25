@@ -32,9 +32,9 @@ beforeEach(async () => {
   await vi.waitFor(() => { for (const { link } of linked.devices) expect(link.devices().filter((device) => device.online)).toHaveLength(2); }, SOON);
   const port = await freePortBlock([0]);
   start = ({ link, dataDir, cli }, events) => {
-    process.env.DUSK_TAILSCALE_CLI = cli;
+    process.env.TAKO_TAILSCALE_CLI = cli;
     const host = startInstantEvents({ dataDir, port, link, home: () => home.link.id, arrived: (...sent) => events()!.arrived(...sent), onChange: () => {}, onTick: () => { void events()?.signOffUnwatched(); } });
-    delete process.env.DUSK_TAILSCALE_CLI;
+    delete process.env.TAKO_TAILSCALE_CLI;
     return host;
   };
   onHome = start(home, () => undefined);

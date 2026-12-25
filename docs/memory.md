@@ -254,9 +254,9 @@ file, so adding the helper or taking it out again applies without a restart:
 { "helper": { "instanceId": "claude", "model": "claude-haiku-4-5" } }
 ```
 
-or set `DUSK_HELPER_INSTANCE` (and, if you want, `DUSK_HELPER_MODEL`) in the
+or set `TAKO_HELPER_INSTANCE` (and, if you want, `TAKO_HELPER_MODEL`) in the
 server's environment before it starts. The environment wins over the file,
-and an empty `DUSK_HELPER_INSTANCE` switches a saved helper off. `instanceId` is the id of
+and an empty `TAKO_HELPER_INSTANCE` switches a saved helper off. `instanceId` is the id of
 a connected instance as `config.json` and `GET /api/instances` name it, such
 as `claude`, `claudeApi`, `openai` or `openrouter`; it has to be Claude or an
 API model, the engines with a quick text call of their own. `model` is
@@ -375,7 +375,7 @@ transcripts or pasting a summary into every prompt:
 - **Other bots' chats, read only.** A bot may also read the person's other
   bots' chats when that helps with what they asked, unless the person turns
   *Can read other bots' chats* off in its Permissions (on by default for every
-  bot; on dusk cloud too, where it never reads a chat a guest drove). `session_search` then also takes `bot` (a teammate's id or name) and
+  bot; on Tako cloud too, where it never reads a chat a guest drove). `session_search` then also takes `bot` (a teammate's id or name) and
   searches that bot's one-on-one chats and threads; with `thread_id` and
   `message_id` it reads one of those messages. Only the person's own message
   in their chat with the bot, or a scheduled run of their own routine, may

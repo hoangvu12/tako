@@ -8,11 +8,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchVerificationServer } from "./control-dusk.ts";
+import { launchVerificationServer } from "./control-tako.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 
 const shots = resolve(process.argv[2] ?? "key-check-shots");
-const CHROME = process.env.DUSK_CDP_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.TAKO_CDP_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const [WIDTH, HEIGHT, CLIP_W] = [1000, 700, 520];
 const MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
 
@@ -112,7 +112,7 @@ try {
   const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url } });
   ui = await mountPreview(fixture, { entry: "/scripts/testing/key-check-preview.tsx", route: "/__key-check.html", title: "Key check", logLevel: "warn" });
   mkdirSync(shots, { recursive: true });
-  const profile = mkdtempSync(join(tmpdir(), "dusk-key-check-chrome-"));
+  const profile = mkdtempSync(join(tmpdir(), "tako-key-check-chrome-"));
   const chrome = await openChrome(profile);
   try {
     for (const view of VIEWS) for (const skin of ["daylight", "midnight"]) {

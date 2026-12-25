@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { foreignAntigravityIn } from "./antigravity-conflict.ts";
 
-const OWN = "/Users/a/Library/Application Support/duskbot/tools/antigravity-acp";
+const OWN = "/Users/a/Library/Application Support/tako/tools/antigravity-acp";
 
 describe("foreignAntigravityIn", () => {
   it("finds the person's own Gemini and Antigravity programs", () => {
@@ -13,7 +13,7 @@ describe("foreignAntigravityIn", () => {
     expect(foreignAntigravityIn(["/Users/a/.local/bin/agy acp"], OWN)).toEqual(["antigravity"]);
   });
 
-  it("leaves out dusk bot's own managed copy and unrelated programs", () => {
+  it("leaves out Tako's own managed copy and unrelated programs", () => {
     expect(foreignAntigravityIn([`${OWN}/darwin-arm64/versions/abc/antigravity acp --gemini-dir /tmp/x`], OWN)).toEqual([]);
     expect(foreignAntigravityIn(["/usr/bin/vim notes-about-gemini.txt", "/bin/zsh", "/Applications/Agyle.app/Contents/MacOS/Agyle"], OWN)).toEqual([]);
   });

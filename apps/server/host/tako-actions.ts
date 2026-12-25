@@ -1,0 +1,198 @@
+import { randomUUID } from "node:crypto";
+import type { ServerResponse } from "node:http";
+import { z } from "zod";
+
+import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
+import type { DeviceMovePlan } from "../../../packages/shared/device-move.ts";
+import { SETTINGS_ALLOW_KEY, type SettingChange, type SettingsChange } from "../../../packages/shared/settings-change.ts";
+import { describeAction, routeCall, searchActions } from "../action-catalog/call.ts";
+import { findAction } from "../action-catalog/index.ts";
+import type { RouteAnswer, RouteCall } from "../answer-as.ts";
+import { doneInWords, findPlaces } from "../app-places.ts";
+import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
+import { TAKO_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
+import { staysBehindText } from "../device-move/stays-behind.ts";
+import { PASS } from "../routes/table.ts";
+import { conversationLanguage } from "../server-lines.ts";
+import { finishingAfterTheirAnswerLast, groupedByPlace, changesWhatTheBotMayDo, isAlreadySo, same, settingsInWords, type SettingsCards, type SettingStep } from "./settings-card.ts";
+import type { RequestAuth } from "../request-auth.ts";
+
+const MAX_ANSWER = 6_000;
+const HIDDEN_FIELDS: ReadonlySet<string> = new Set(["secret", "base64", "pairingLink"]);
+
+export type NamedKind = "bot" | "conversation" | "computer" | "device" | "engine account";
+const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {
+  bots: "bot", "bot-moves": "bot", "device-moves": "bot", threads: "conversation", tasks: "conversation",
+  computers: "computer", devices: "device", instances: "engine account", "bot-files": "bot",
+};
+
+const NAMED_BY_FIELD: Readonly<Record<string, NamedKind>> = { home: "device", deviceId: "device", conversation: "conversation" };
+const IN_THE_ASKING_CHAT: ReadonlySet<string> = new Set(["backup.make"]);
+const PLAN_SHOWN_FIRST: Readonly<Record<string, string>> = { "device-move.start": "device-move.plan", "home.set": "home.plan" };
+
+const callSchema = z.strictObject({ action: z.string().min(1).max(80), input: z.record(z.string(), z.unknown()).default({}), device: z.string().min(1).max(128).optional() });
+const bodySchema = z.union([
+  z.strictObject({ search: z.string().min(1).max(200) }),
+  callSchema,
+  z.strictObject({ changes: z.array(callSchema).min(1).max(20) }),
+]);
+const CHANGED_WHILE_ASKING = "It was changed while the card waited for an answer, so it was left as it is now.";
+const OWN_PERMISSION = "A bot never switches on \"Always allow settings\" itself: change a setting, and the person can press it on that card.";
+
+interface PreparedCall extends SettingStep { staysBehind: DeviceMovePlan["staysBehind"]; confirm?: string; title: string }
+type Prepared = PreparedCall | { status: number; error: string };
+
+export interface ActionDecision { threadId: string; botId: string; botName: string; tool: string; summary: string; asked?: Exclude<AskFirstOutcome, "deny"> }
+
+export interface TakoActionsDeps {
+  refusal(botId: string, threadId: string, writesInstructions: boolean, actsAsPerson: boolean): string | null;
+  actingAs(threadId: string, generation: string): { auth: RequestAuth; person: boolean } | { refused: string };
+  device(nameOrId: string): { id: string; name: string } | undefined;
+  nameOf(kind: NamedKind, id: string): string | undefined;
+  answer(auth: RequestAuth, call: RouteCall): Promise<RouteAnswer>;
+  decided(row: ActionDecision): void;
+  cardInWords(threadId: string, requestId: string): string | undefined;
+  settings: Pick<SettingsCards, "rowsOf" | "rowsAsSavedNow">;
+  showChangedSettings(bot: { id: string; name: string }, threadId: string, cardRequestId: string, change: SettingsChange): void;
+}
+
+export interface TakoActionsContext {
+  method: string;
+  path: string;
+  res: ServerResponse;
+  json: (res: ServerResponse, status: number, body: unknown) => void;
+  bot: { id: string; name: string };
+  threadId: string;
+  generation: string;
+  readBody: () => Promise<unknown>;
+  ask: (request: AskFirstRequest) => Promise<AskFirstOutcome>;
+  withStoredAvatar: (auth: RequestAuth, input: Record<string, unknown>) => Promise<Record<string, unknown>>;
+}
+
+const shown = (name: string, value: unknown) => `${name}: ${HIDDEN_FIELDS.has(name) ? "(hidden)" : JSON.stringify(value).slice(0, 300)}`;
+const kindsByParam = (path: string) => new Map([...path.matchAll(/\/([\w-]+)\/:(\w+)/g)].flatMap(([, segment, param]) => NAMED_BY_SEGMENT[segment!] ? [[param!, NAMED_BY_SEGMENT[segment!]!] as const] : []));
+const answerText = (answer: RouteAnswer) => (typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body)).slice(0, MAX_ANSWER);
+const errorOf = (answer: RouteAnswer) => {
+  const error = (answer.body as { error?: unknown } | null)?.error;
+  return typeof error === "string" && error.trim() ? error.slice(0, 300) : `It answered ${answer.status}.`;
+};
+
+const readerOf = ({ threadId, bot }: TakoActionsContext) => ({ language: conversationLanguage(threadId), botName: bot.name });
+
+export function createTakoActions(deps: TakoActionsDeps) {
+  async function prepare(ctx: TakoActionsContext, call: z.output<typeof callSchema>, acting: { auth: RequestAuth; person: boolean }): Promise<Prepared> {
+    const action = findAction(call.action);
+    if (!action) return { status: 404, error: `No Action "${call.action}": search for its id first.` };
+    if (action.personOnly) return { status: 403, error: `${action.title} is the person's to do, never a bot's. Tell them it is in ${doneInWords(action.personOnly.doneIn, readerOf(ctx))}.` };
+    const input = action.input.safeParse(call.input);
+    if (!input.success) return { status: 400, error: `${action.id} input: ${z.prettifyError(input.error).slice(0, 600)}` };
+    if (JSON.stringify(input.data).includes(SETTINGS_ALLOW_KEY)) return { status: 403, error: OWN_PERMISSION };
+    const device = call.device === undefined ? undefined : deps.device(call.device);
+    if (call.device !== undefined && !device) return { status: 404, error: `No device "${call.device}": list them with the device.list Action.` };
+    const refused = deps.refusal(ctx.bot.id, ctx.threadId, action.writesInstructions(input.data), acting.person);
+    if (refused) return { status: 403, error: refused };
+    if (action.id === "bot.set-avatar") {
+      try {
+        input.data = await ctx.withStoredAvatar(acting.auth, input.data);
+      } catch (error) {
+        const { status = 500, message } = error as Error & { status?: number };
+        return { status, error: `${action.id}: ${message}` };
+      }
+    }
+    const planAction = findAction(PLAN_SHOWN_FIRST[action.id] ?? "");
+    const plan = planAction ? await deps.answer(acting.auth, routeCall(planAction, input.data, device?.id)) : null;
+    if (plan && plan.status !== 200) return { status: plan.status, error: `${action.title}: ${errorOf(plan)}` };
+    const { staysBehind, confirm } = (plan?.body ?? { staysBehind: [] }) as Partial<DeviceMovePlan> & Pick<DeviceMovePlan, "staysBehind">;
+    return { action, input: { ...input.data, ...(IN_THE_ASKING_CHAT.has(action.id) ? { botId: ctx.bot.id, threadId: ctx.threadId } : {}) }, title: action.title, staysBehind, ...(confirm ? { confirm } : {}), ...(device ? { device } : {}) };
+  }
+
+  const run = (auth: RequestAuth, { action, input, device, confirm }: PreparedCall) => deps.answer(auth, routeCall(action, { ...input, ...(confirm ? { confirm } : {}) }, device?.id));
+  const went = (answer: RouteAnswer) => answer.status >= 200 && answer.status < 300;
+  const leftBehind = (calls: readonly PreparedCall[]) => calls.flatMap(({ staysBehind }) => (staysBehind.length ? [`Does not move along:\n${staysBehindText(staysBehind)}`] : [])).join("\n");
+
+  function changeInWords({ action, input, device, staysBehind }: PreparedCall): string {
+    const kinds = kindsByParam(action.path);
+    const line = (name: string, value: unknown) => {
+      const kind = kinds.get(name) ?? NAMED_BY_FIELD[name];
+      const named = kind && typeof value === "string" ? deps.nameOf(kind, value) : undefined;
+      return named ? `${kind}: ${named}` : shown(name, value);
+    };
+    return [...Object.entries(input).map(([name, value]) => line(name, value)), ...(device ? [`on: ${device.name}`] : []), ...(staysBehind.length ? [`does not move along:\n${staysBehindText(staysBehind)}`] : [])].join("\n");
+  }
+
+  async function runOne(ctx: TakoActionsContext, call: PreparedCall, auth: RequestAuth) {
+    const { action, input, staysBehind } = call;
+    const undone = action.id === "thread.undo" ? deps.cardInWords(String(input.id), String(input.requestId)) : undefined;
+    const change = undone ?? changeInWords(call);
+    const asked = action.asksFirst(input) ? await ctx.ask({ tool: TAKO_ACTION_CARD, subject: action.title, change, ...(staysBehind.length || action.asksEvenWithFullAccess ? { evenWithFullAccess: true } : {}) }) : undefined;
+    if (asked === "deny") return ctx.json(ctx.res, 403, { error: NOT_ALLOWED });
+    const answer = await run(auth, call);
+    if (!went(answer)) return ctx.json(ctx.res, answer.status, { error: `${action.title}: ${errorOf(answer)}` });
+    if (action.method !== "GET") deps.decided({ threadId: ctx.threadId, botId: ctx.bot.id, botName: ctx.bot.name, tool: "tako_action", summary: `${action.title}: ${change.replace(/\n/g, "; ")}`, asked });
+    return ctx.json(ctx.res, 200, { text: `${action.title}: done.${action.done ? ` ${action.done}` : ""}\n${answerText(answer)}` });
+  }
+
+  async function changeSettings(ctx: TakoActionsContext, calls: readonly PreparedCall[], perCall: SettingChange[][], auth: RequestAuth) {
+    const requestId = randomUUID(), leavesBehind = leftBehind(calls);
+    const extraFor = (made: readonly PreparedCall[]) => ({ byBotId: ctx.bot.id, ...(leavesBehind ? { leavesBehind } : {}), ...(made.some(({ input }) => input.applyToAllThreads === true) ? { cannotUndo: true as const } : {}) });
+    const wanted: SettingsChange = { rows: groupedByPlace(perCall.flat()), ...extraFor(calls) };
+    if (wanted.rows.every(isAlreadySo)) return ctx.json(ctx.res, 200, { text: `Nothing to change:\n${settingsInWords(wanted, undefined).subtitle}` });
+    const words = settingsInWords(wanted, conversationLanguage(ctx.threadId));
+    const widens = changesWhatTheBotMayDo(wanted.rows);
+    const asked = widens || calls.some(({ action, input }) => action.asksFirst(input)) ? await ctx.ask({
+      tool: TAKO_ACTION_CARD, subject: words.title, change: words.subtitle, requestId, settingsChange: wanted,
+      ...(leavesBehind ? { evenWithFullAccess: true } : widens ? {} : { allowKey: SETTINGS_ALLOW_KEY }),
+    }) : undefined;
+    if (asked === "deny") return ctx.json(ctx.res, 403, { error: NOT_ALLOWED });
+    const afterTheirAnswer = asked === "allow" ? await deps.settings.rowsOf(calls, auth) : perCall;
+    const leftAlone = (index: number): RouteAnswer | undefined => {
+      if ("unread" in afterTheirAnswer) return { status: afterTheirAnswer.unread.status, body: afterTheirAnswer.unread };
+      const changed = Array.isArray(afterTheirAnswer) && afterTheirAnswer[index]!.some((row, at) => !same(row.from, perCall[index]![at]!.from));
+      return changed ? { status: 409, body: { error: CHANGED_WHILE_ASKING } } : undefined;
+    };
+    const outcomes = new Map<PreparedCall, SettingChange[]>(), made: PreparedCall[] = [], notes: string[] = [];
+    let refused: { status: number; error: string } | undefined;
+    const inOrder = finishingAfterTheirAnswerLast(calls.map((call, index) => ({ call, rows: perCall[index]!, refusal: leftAlone(index) })), ({ rows }) => rows[0]!);
+    for (const { call, rows: own, refusal } of inOrder) {
+      const answer = refusal ?? await run(auth, call);
+      if (went(answer)) made.push(call);
+      if (went(answer) && call.action.done) notes.push(call.action.done);
+      if (went(answer)) deps.decided({ threadId: ctx.threadId, botId: ctx.bot.id, botName: ctx.bot.name, tool: "tako_action", summary: `${call.title}: ${changeInWords(call).replace(/\n/g, "; ")}`, asked });
+      else refused ??= { status: answer.status, error: `${call.title}: ${errorOf(answer)}` };
+      outcomes.set(call, own.map((row) => (went(answer) ? row : { ...row, failure: errorOf(answer) })));
+    }
+    const change: SettingsChange = { rows: groupedByPlace(await deps.settings.rowsAsSavedNow(calls.flatMap((call) => outcomes.get(call)!), auth)), ...extraFor(made), applied: true };
+    if (asked !== undefined || change.rows.some((row) => !row.failure)) deps.showChangedSettings(ctx.bot, ctx.threadId, requestId, change);
+    if (refused && change.rows.every((row) => row.failure)) return ctx.json(ctx.res, refused.status, { error: refused.error });
+    const { title, subtitle } = settingsInWords(change, undefined);
+    return ctx.json(ctx.res, 200, { text: [`${title}:\n${subtitle}`, ...notes, "The person sees this on a card in the chat, so don't list it again."].join("\n") });
+  }
+
+  return {
+    async internal(ctx: TakoActionsContext): Promise<typeof PASS | void> {
+      if (ctx.path !== TAKO_ACTION_PATH) return PASS;
+      if (ctx.method !== "POST") return ctx.json(ctx.res, 405, { error: "method not allowed" });
+      const parsed = bodySchema.safeParse(await ctx.readBody());
+      if (!parsed.success) return ctx.json(ctx.res, 400, { error: "tako_action takes search (words), or action (an id from search) with input and optionally device, or changes (a list of those) for several settings at once." });
+      const body = parsed.data;
+      const reader = readerOf(ctx);
+      if ("search" in body) {
+        const found = [...searchActions(body.search, reader.language).map(({ action, choices }) => describeAction(action, reader, choices)), ...findPlaces(body.search, reader)];
+        return ctx.json(ctx.res, 200, { text: found.length ? found.join("\n") : `Nothing matches "${body.search}". Try other words, or search "places" for every place in the app.` });
+      }
+      const acting = deps.actingAs(ctx.threadId, ctx.generation);
+      if ("refused" in acting) return ctx.json(ctx.res, 403, { error: acting.refused });
+      const calls: PreparedCall[] = [];
+      for (const call of "changes" in body ? body.changes : [body]) {
+        const prepared = await prepare(ctx, call, acting);
+        if ("error" in prepared) return ctx.json(ctx.res, prepared.status, { error: prepared.error });
+        calls.push(prepared);
+      }
+      const rows = await deps.settings.rowsOf(calls, acting.auth);
+      if (Array.isArray(rows)) return changeSettings(ctx, calls, rows, acting.auth);
+      if ("unread" in rows) return ctx.json(ctx.res, rows.unread.status, { error: `${calls[0]!.title}: ${rows.unread.error} Nothing was changed.` });
+      if (calls.length > 1) return ctx.json(ctx.res, 400, { error: `${rows.notASetting.action.id} is not a setting, so it can't share a card: call it on its own. Nothing was changed.` });
+      return runOne(ctx, calls[0]!, acting.auth);
+    },
+  };
+}

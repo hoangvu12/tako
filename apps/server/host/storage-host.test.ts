@@ -18,9 +18,9 @@ function call(handler: ReturnType<typeof createStorageHost>["routes"], method: s
 
 describe("the storage routes", () => {
   it("report what is using the disk, and a clean frees the caches, empties the bot computers' and keeps the rest", async () => {
-    const home = mkdtempSync(join(tmpdir(), "dusk-storage-host-"));
+    const home = mkdtempSync(join(tmpdir(), "tako-storage-host-"));
     roots.push(home);
-    const dataDir = join(home, ".duskbot");
+    const dataDir = join(home, ".tako");
     mkdirSync(join(home, ".npm", "_cacache"), { recursive: true });
     writeFileSync(join(home, ".npm", "_cacache", "blob"), Buffer.alloc(256 * 1024, 1));
     mkdirSync(dataDir, { recursive: true });
@@ -48,9 +48,9 @@ describe("the storage routes", () => {
 
 describe("the automatic clean and the report", () => {
   it("cleans by itself only when the disk is really short, and keeps a report a few minutes until a clean", async () => {
-    const home = mkdtempSync(join(tmpdir(), "dusk-storage-host-"));
+    const home = mkdtempSync(join(tmpdir(), "tako-storage-host-"));
     roots.push(home);
-    const dataDir = join(home, ".duskbot");
+    const dataDir = join(home, ".tako");
     const blob = join(home, ".npm", "_cacache", "blob");
     mkdirSync(join(home, ".npm", "_cacache"), { recursive: true });
     writeFileSync(blob, Buffer.alloc(64 * 1024, 1));

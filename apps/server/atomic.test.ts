@@ -30,7 +30,7 @@ const { readSavedStateOrEmpty, renameWithRetry, writeFileAtomic, writeFileAtomic
 describe("writeFileAtomic", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "dusk-atomic-"));
+    dir = mkdtempSync(join(tmpdir(), "tako-atomic-"));
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -80,7 +80,7 @@ describe("writeFileAtomic", () => {
 describe("writeFileAtomic durability", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "dusk-atomic-"));
+    dir = mkdtempSync(join(tmpdir(), "tako-atomic-"));
     vi.mocked(spied.fsyncSync).mockClear();
   });
   afterEach(() => {
@@ -106,7 +106,7 @@ describe("writeFileAtomic durability", () => {
 describe("writeFileAtomicIfChanged", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "dusk-atomic-"));
+    dir = mkdtempSync(join(tmpdir(), "tako-atomic-"));
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -249,7 +249,7 @@ describe("renameWithRetry", () => {
 describe("readSavedStateOrEmpty", () => {
   const schema = z.record(z.string(), z.number());
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "dusk-saved-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "tako-saved-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
   it("reads what was saved, and empty with nothing said when there is no file yet", () => {

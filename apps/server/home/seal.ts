@@ -13,7 +13,7 @@ export function createSealer(): Sealer {
   const ownKey = publicKey.export({ type: "spki", format: "der" }).toString("base64");
   const secretWith = (theirKey: string) => {
     const shared = diffieHellman({ privateKey, publicKey: createPublicKey({ key: Buffer.from(theirKey, "base64"), format: "der", type: "spki" }) });
-    return Buffer.from(hkdfSync("sha256", shared, Buffer.alloc(0), `dusk home ${[ownKey, theirKey].sort().join(" ")}`, 32));
+    return Buffer.from(hkdfSync("sha256", shared, Buffer.alloc(0), `tako home ${[ownKey, theirKey].sort().join(" ")}`, 32));
   };
   return {
     publicKey: ownKey,

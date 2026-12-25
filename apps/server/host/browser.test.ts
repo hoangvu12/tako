@@ -30,7 +30,7 @@ vi.mock("../browser-processes.ts", async (original) => ({
 
 type Host = ReturnType<typeof createBrowserHost>;
 const hosts: Host[] = [];
-beforeEach(() => { vi.stubEnv("DUSK_AGENT_BROWSER_PATH", "/opt/agent-browser"); });
+beforeEach(() => { vi.stubEnv("TAKO_AGENT_BROWSER_PATH", "/opt/agent-browser"); });
 afterEach(async () => { vi.unstubAllEnvs(); await Promise.all(hosts.splice(0).map((host) => host.browserRuntime.closeAll())); });
 
 const turn = { threadId: "thread-1", generation: "gen-1" };
@@ -96,7 +96,7 @@ describe("the bots' browser host", () => {
     const { host, minted } = setup();
     const browser = await host.browserIntegration("scout", undefined, turn);
     expect(browser).toMatchObject({ session: "bot-scout", spec: { command: "/fixture/agent-browser" } });
-    expect(browser?.integration).toMatchObject({ command: process.execPath, env: { DUSK_HARNESS_URL: "http://127.0.0.1:4100" } });
+    expect(browser?.integration).toMatchObject({ command: process.execPath, env: { TAKO_HARNESS_URL: "http://127.0.0.1:4100" } });
     expect(minted).toEqual([expect.objectContaining({ botId: "scout", browserSession: "bot-scout", kind: "browser", ...turn })]);
     expect(host.usedBrowserSessions.get("bot-scout")).toEqual(browser?.spec);
   });
@@ -247,13 +247,13 @@ describe("what the memory guard sees of a bot's browser", () => {
 
 describe("a deleted bot's browser", () => {
   const PATH_ENGINE = "/usr/local/bin/agent-browser";
-  const MANAGED_ENGINE = "/data/.duskbot/tools/agent-browser";
+  const MANAGED_ENGINE = "/data/.tako/tools/agent-browser";
   const folders: string[] = [];
   afterEach(() => {
     vi.unstubAllEnvs();
     for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
   });
-  /** agent-browser on PATH, as the Cloud image installs it; with `managed`, also the one dusk bot installed. */
+  /** agent-browser on PATH, as the Cloud image installs it; with `managed`, also the one Tako installed. */
   function engines({ managed = false }: { managed?: boolean } = {}) {
     vi.mocked(browserEngineStatus).mockImplementation((options) => (options?.managedOnly && !managed
       ? { kind: "unavailable", reason: "not installed", installable: true }
@@ -262,17 +262,17 @@ describe("a deleted bot's browser", () => {
     vi.mocked(closeBrowserSession).mockClear().mockResolvedValue(true);
   }
   function daemons(sessions: string[]) {
-    const folder = mkdtempSync(join(tmpdir(), "dusk-host-sweep-"));
+    const folder = mkdtempSync(join(tmpdir(), "tako-host-sweep-"));
     folders.push(folder);
     mkdirSync(join(folder, "agent-browser"));
     for (const session of sessions) writeFileSync(join(folder, "agent-browser", `${session}.pid`), "0");
     vi.stubEnv("XDG_RUNTIME_DIR", folder);
     vi.mocked(runningBrowserSessionNames).mockResolvedValue(sessions);
   }
-  const deleted = { type: "duskbot:browser-bot-deleted" as const, requestId: "00000000-0000-4000-8000-000000000000", botId: "gone" };
+  const deleted = { type: "tako:browser-bot-deleted" as const, requestId: "00000000-0000-4000-8000-000000000000", botId: "gone" };
   const closed = () => vi.mocked(closeBrowserSession).mock.calls.map(([binary, env]) => `${binary} ${env.AGENT_BROWSER_SESSION}`);
 
-  it("elsewhere, is erased only with the agent-browser dusk bot installed, and otherwise just closed", async () => {
+  it("elsewhere, is erased only with the agent-browser Tako installed, and otherwise just closed", async () => {
     engines();
     const { host } = setup();
     expect(await host.eraseDeletedBrowser(deleted)).toBe(true);

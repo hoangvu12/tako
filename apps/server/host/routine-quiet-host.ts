@@ -50,7 +50,7 @@ export interface RoutineHostDeps {
   workspace(botId: string): string;
   readApp: ReadApp;
   appEvents: Pick<RoutineEventsDeps, "runEvent" | "wayOf" | "appName" | "instant">;
-  /** Only a verification fixture sets this (control-dusk): one loopback origin its probes may read. */
+  /** Only a verification fixture sets this (control-tako): one loopback origin its probes may read. */
   probeLoopbackOrigin?: string;
 }
 

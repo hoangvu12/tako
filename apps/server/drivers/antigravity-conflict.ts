@@ -12,7 +12,7 @@ const PATTERNS: ReadonlyArray<[RegExp, ForeignAntigravity]> = [
   [/Gemini\.app[\\/]|[\\/]Gemini\.exe|@google[\\/]gemini-cli|[\\/]bin[\\/]gemini(?:\s|$)/iu, "gemini"],
 ];
 
-/** Which of the person's own Gemini or Antigravity programs a process list shows, leaving out dusk bot's managed copy. */
+/** Which of the person's own Gemini or Antigravity programs a process list shows, leaving out Tako's managed copy. */
 export function foreignAntigravityIn(commandLines: readonly string[], ownRoot: string): ForeignAntigravity[] {
   const plain = (text: string) => text.replaceAll("\\", "/").toLowerCase();
   const own = plain(resolve(ownRoot)).replace(/^[a-z]:/u, "");
@@ -24,7 +24,7 @@ export function foreignAntigravityIn(commandLines: readonly string[], ownRoot: s
   return [...found];
 }
 
-/** Windows lists image names without folders, so dusk bot's own agy.exe could not be told apart there. */
+/** Windows lists image names without folders, so Tako's own agy.exe could not be told apart there. */
 function processList(platform: NodeJS.Platform): Promise<string[]> {
   if (platform === "win32") return Promise.resolve([]);
   return new Promise((resolveList) => {

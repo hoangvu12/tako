@@ -47,7 +47,7 @@ function runner(responses: Record<string, string | Error>) {
 }
 
 it("recognizes only a durable VM workspace directory as prior provisioning evidence", () => {
-  const root = mkdtempSync(join(tmpdir(), "dusk-vm-workspace-"));
+  const root = mkdtempSync(join(tmpdir(), "tako-vm-workspace-"));
   const target = { ...perBotLocalVmTarget("workspace-fixture"), workspaceDir: join(root, "workspace") };
   try {
     expect(localVmWorkspaceExists(target)).toBe(false);
@@ -238,10 +238,10 @@ describe("containerComputerStatus", () => {
     const derived = perBotLocalVmTarget("bot-win");
     const target: LocalVmTarget = {
       ...derived,
-      workspaceDir: "C:\\Users\\light\\.duskbot\\vm-homes\\win-target",
+      workspaceDir: "C:\\Users\\light\\.tako\\vm-homes\\win-target",
     };
     const detail = JSON.parse(perBotReadyInspect("bot-win", 41629))[0];
-    detail.Mounts[0].Source = "/mnt/c/Users/light/.duskbot/vm-homes/win-target";
+    detail.Mounts[0].Source = "/mnt/c/Users/light/.tako/vm-homes/win-target";
     detail.HostConfig = {
       ...detail.HostConfig,
       CapDrop: ["CAP_CHOWN", "CAP_DAC_OVERRIDE"],
@@ -623,7 +623,7 @@ describe("the picture of a Local VM", () => {
 });
 
 describe("containerComputerAction", () => {
-  it("never removes an exact-name container without dusk bot ownership labels", async () => {
+  it("never removes an exact-name container without Tako ownership labels", async () => {
     const fake = runner({
       ...linuxDocker,
       [`docker inspect ${CONTAINER}`]: readyInspect({
@@ -637,7 +637,7 @@ describe("containerComputerAction", () => {
     expect(fake.calls).not.toContain(`docker rm -f ${CONTAINER}`);
   });
 
-  it("removes a verified dusk bot container even when its version labels are stale", async () => {
+  it("removes a verified Tako container even when its version labels are stale", async () => {
     const fake = runner({
       ...linuxDocker,
       [`docker inspect ${CONTAINER}`]: readyInspect({

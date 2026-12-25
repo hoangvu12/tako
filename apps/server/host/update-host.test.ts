@@ -11,11 +11,11 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 
 describe("the update report's runs", () => {
   it("marks a run that failed for want of its computer, never one that failed otherwise or went through", () => {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-update-host-")); dirs.push(dataDir);
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-update-host-")); dirs.push(dataDir);
     const host = createUpdateHost({ dataDir, version: "1.0.0", health: () => true, browser: async () => null, reads: async () => null, log: () => {},
       runs: () => [
         { id: "a", status: "failed", finishedAt: Date.now() + 1, error: COMPUTER_UNREACHABLE },
-        { id: "b", status: "failed", finishedAt: Date.now() + 2, error: 'error during connect: Get "http://%2Frun%2Fduskbot-docker%2Fdocker.sock/v1.56/containers/json": EOF' },
+        { id: "b", status: "failed", finishedAt: Date.now() + 2, error: 'error during connect: Get "http://%2Frun%2Ftako-docker%2Fdocker.sock/v1.56/containers/json": EOF' },
         { id: "c", status: "failed", finishedAt: Date.now() + 3, error: "The model refused." },
         { id: "d", status: "completed", finishedAt: Date.now() + 4 },
       ] });
@@ -23,11 +23,11 @@ describe("the update report's runs", () => {
   });
 
   it("marks a run that failed for its task (its bot ended it as failed), never one the runtime broke", () => {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-update-host-")); dirs.push(dataDir);
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-update-host-")); dirs.push(dataDir);
     const host = createUpdateHost({ dataDir, version: "1.0.0", health: () => true, browser: async () => null, reads: async () => null, log: () => {},
       runs: () => [
         { id: "a", status: "failed", finishedAt: Date.now() + 1, failedFor: "bot_failed", error: "Nitter returned 403, so current post metrics could not be reconciled." },
-        { id: "b", status: "failed", finishedAt: Date.now() + 2, failedFor: "restarted", error: "dusk bot restarted twice while this ran" },
+        { id: "b", status: "failed", finishedAt: Date.now() + 2, failedFor: "restarted", error: "Tako restarted twice while this ran" },
         { id: "c", status: "failed", finishedAt: Date.now() + 3, error: "The assigned bot no longer exists" },
       ] });
     expect(host.report().runs.map(r => [r.id, r.task ?? false])).toEqual([["a", true], ["b", false], ["c", true]]);
@@ -36,7 +36,7 @@ describe("the update report's runs", () => {
 
 describe("the self-test after an update", () => {
   function setup() {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-update-host-")); dirs.push(dataDir);
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-update-host-")); dirs.push(dataDir);
     const apps = googleReads(), betweenReads = { run: () => {} };
     const host = createUpdateHost({ dataDir, version: "1.0.0", health: () => true, browser: async () => null, reads: async () => { const session = await apps.reads.open("b1"); betweenReads.run(); return session; }, log: () => {}, runs: () => [] });
     return { ...apps, betweenReads, selfTest: host.selfTest };

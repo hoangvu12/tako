@@ -10,7 +10,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 
 const dirs: string[] = [];
 afterEach(async () => { for (const dir of dirs.splice(0)) await removeTempDir(dir); });
-const temp = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-connections-host-")); dirs.push(dir); return dir; };
+const temp = () => { const dir = mkdtempSync(join(tmpdir(), "tako-connections-host-")); dirs.push(dir); return dir; };
 
 const LINEAR = "https://mcp.linear.app/sse";
 

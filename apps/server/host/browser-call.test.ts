@@ -130,8 +130,8 @@ describe.skipIf(!hasGnuTools)("files for a web page in the browser of a virtual 
 
   it("keeps the person's secrets, links, folders and everything outside the home folder from the page", async () => {
     const { upload, save, computerHome, received } = pageInComputer();
-    const secret = save(`${HOME}/workspace/.duskbot-secrets/key`, "secret");
-    symlinkSync(join(computerHome, "workspace", ".duskbot-secrets"), join(computerHome, "workspace", "notes"));
+    const secret = save(`${HOME}/workspace/.tako-secrets/key`, "secret");
+    symlinkSync(join(computerHome, "workspace", ".tako-secrets"), join(computerHome, "workspace", "notes"));
     const outside = join(folder(), "outside");
     writeFileSync(outside, "outside");
     for (const path of [secret, `${HOME}/workspace/notes/key`, `${HOME}/workspace`, outside, `${HOME}/../..${outside}`]) {

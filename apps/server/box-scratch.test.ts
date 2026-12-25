@@ -11,7 +11,7 @@ const gnuFind = spawnSync("find", [".", "-maxdepth", "0", "-printf", "%p"], { en
 
 const homes: string[] = [];
 function box(): string {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), "dusk-box-home-")));
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "tako-box-home-")));
   homes.push(home);
   return home;
 }
@@ -24,16 +24,16 @@ function file(path: string, ageMs = 0): string {
 }
 /** The script exactly as a desktop runs it, with its home moved into a temporary folder. */
 function run(home: string, mode: BoxScratchMode, limit = 100): string {
-  return execFileSync("bash", ["-c", BOX_SCRATCH_SCRIPT.replaceAll("/home/cua", home), "dusk-scratch", mode, String(limit)], { encoding: "utf8" });
+  return execFileSync("bash", ["-c", BOX_SCRATCH_SCRIPT.replaceAll("/home/cua", home), "tako-scratch", mode, String(limit)], { encoding: "utf8" });
 }
 afterEach(() => { for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true }); });
 
 describe("boxScratchArgs", () => {
   it("runs the fixed script as the desktop user, with only the mode and limit as arguments", () => {
-    const args = boxScratchArgs("my-vps", "dusk-vps-bot-1-abc", "turn");
+    const args = boxScratchArgs("my-vps", "tako-vps-bot-1-abc", "turn");
     expect(args.slice(0, 2)).toEqual(["-H", "ssh://my-vps"]);
-    expect(args.slice(2, 7)).toEqual(["exec", "-u", "cua", "dusk-vps-bot-1-abc", "bash"]);
-    expect(args.slice(-4)).toEqual([BOX_SCRATCH_SCRIPT, "dusk-scratch", "turn", "80"]);
+    expect(args.slice(2, 7)).toEqual(["exec", "-u", "cua", "tako-vps-bot-1-abc", "bash"]);
+    expect(args.slice(-4)).toEqual([BOX_SCRATCH_SCRIPT, "tako-scratch", "turn", "80"]);
   });
 
   it("refuses a container reference that is not a plain name or id", () => {
@@ -87,7 +87,7 @@ describe.skipIf(process.platform === "win32")("the desktop's scratch script", ()
     const old = file(join(home, "scratch", "old.png"), DAY_MS + 5 * 60_000);
     const fresh = file(join(home, "scratch", "fresh.png"));
     const oldDump = file(join(home, ".config", "chromium", "Crash Reports", "old.dmp"), DAY_MS + 5 * 60_000);
-    const screenDump = file(join(home, ".config", "dusk", "screens", "a".repeat(64), "chromium", "Crash Reports", "old.dmp"), DAY_MS + 5 * 60_000);
+    const screenDump = file(join(home, ".config", "tako", "screens", "a".repeat(64), "chromium", "Crash Reports", "old.dmp"), DAY_MS + 5 * 60_000);
     const report = file(join(home, "workspace", "old-report.pdf"), 30 * DAY_MS);
     run(home, "sweep");
     expect(existsSync(old)).toBe(false);

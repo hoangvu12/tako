@@ -21,8 +21,8 @@ const SILENT_IS_AWAY_AFTER_MS = 2 * OFFLINE_WITHIN_MS;
 const SEEN_SAVE_MS = 60_000;
 const GONE_AFTER_MS = 60 * 60_000;
 const UNWATCHED_MS = 5 * 60_000;
-const CALLER_HEADER = "x-dusk-device";
-const RECIPIENT_HEADER = "x-dusk-for-device";
+const CALLER_HEADER = "x-tako-device";
+const RECIPIENT_HEADER = "x-tako-for-device";
 const NOT_THE_RECIPIENT = 421;
 
 const identity = linkRoute("identity", z.object({}), deviceIdentity);
@@ -70,7 +70,7 @@ export function onlineDevice(link: Pick<DeviceLink, "devices">, wanted: string) 
 
 export function whyNotOnline(device: Pick<WireDevice, "name" | "unreachablePort" | "lastSeenAt">): string {
   return device.unreachablePort === undefined ? `${device.name} is offline${device.lastSeenAt ? ` (${lastSeen(device.lastSeenAt)})` : ""}.`
-    : `${device.name} is on, but dusk there can't be reached on port ${device.unreachablePort}; its firewall may be blocking it.`;
+    : `${device.name} is on, but Tako there can't be reached on port ${device.unreachablePort}; its firewall may be blocking it.`;
 }
 
 export function offlineState(device: Pick<WireDevice, "name" | "unreachablePort" | "lastSeenAt">): string {

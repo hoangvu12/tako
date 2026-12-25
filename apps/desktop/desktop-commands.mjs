@@ -1,8 +1,8 @@
-export const DESKTOP_COMMANDS_WANTED = "duskbot:desktop-commands-wanted";
-export const DESKTOP_COMMANDS_OFFER = "duskbot:desktop-commands";
-export const DESKTOP_COMMAND = "duskbot:desktop-command";
-export const DESKTOP_COMMAND_RESULT = "duskbot:desktop-command-result";
-export const COMPUTER_USE_STOPPED = "duskbot:computer-use-stopped";
+export const DESKTOP_COMMANDS_WANTED = "tako:desktop-commands-wanted";
+export const DESKTOP_COMMANDS_OFFER = "tako:desktop-commands";
+export const DESKTOP_COMMAND = "tako:desktop-command";
+export const DESKTOP_COMMAND_RESULT = "tako:desktop-command-result";
+export const COMPUTER_USE_STOPPED = "tako:computer-use-stopped";
 
 export function createDesktopCommands({ isCurrent }) {
   const commands = new Map();

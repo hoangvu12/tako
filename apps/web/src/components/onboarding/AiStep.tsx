@@ -16,7 +16,7 @@ import type { WelcomeAiNow } from "./welcome-ai";
 
 
 /** Marks each AI found here as the person's own, once per step, then reads the list again: from then on it counts as
- * connected everywhere (the new-bot default, Dusk's first chat), exactly as if its card had been tapped. */
+ * connected everywhere (the new-bot default, Tako's first chat), exactly as if its card had been tapped. */
 function useAutoConnect(instances: readonly InstanceInfo[], failed: readonly string[]) {
   const { refreshInstances } = useStore();
   const asked = useRef(new Set<string>());

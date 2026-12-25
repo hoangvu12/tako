@@ -18,7 +18,7 @@ import { savedHereIfAllowed } from "@/lib/saved";
 
 export { isNotesPrompt, looksLikeNotes };
 
-const KEY = "dusk.notesWaiting";
+const KEY = "tako.notesWaiting";
 export const REMIND_AFTER_MS = 15 * 60_000;
 
 export interface NotesWaiting { since: number; reminded?: boolean }
@@ -66,7 +66,7 @@ export async function copyNotesPrompt(now = Date.now()): Promise<boolean> {
   return copied;
 }
 
-const WATCH_KEY = "dusk.notesWatch";
+const WATCH_KEY = "tako.notesWatch";
 /** How long after a copy Downloads is checked for the notes file, and how much longer after each one that came. */
 export const WATCH_FOR_MS = 3 * 60 * 60_000;
 export const WATCH_AFTER_FILE_MS = 30 * 60_000;
@@ -120,7 +120,7 @@ export function useNotesOffer(): NotesOffer | null {
   return useSyncExternalStore((listener) => { offerListeners.add(listener); return () => offerListeners.delete(listener); }, notesOffer, () => null);
 }
 
-/** "Found dusk-bot-notes.md from Tuesday. Bring it in?": the day's name within a week, else its date. */
+/** "Found tako-notes.md from Tuesday. Bring it in?": the day's name within a week, else its date. */
 export function notesOfferLine(found: Pick<NotesOffer, "name" | "modifiedAt">, now = Date.now()): string {
   const saved = new Date(found.modifiedAt);
   const today = new Date(now);

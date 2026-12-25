@@ -2,8 +2,8 @@
 // and is answered only to the process it was asked of; nothing here keeps or logs it.
 import { randomUUID } from "node:crypto";
 
-const REQUEST = "duskbot:login-handoff";
-const RESULT = "duskbot:login-handoff-result";
+const REQUEST = "tako:login-handoff";
+const RESULT = "tako:login-handoff-result";
 
 const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const sentence = value => (typeof value === "string" && value.trim() ? value.trim().slice(0, 300) : null);

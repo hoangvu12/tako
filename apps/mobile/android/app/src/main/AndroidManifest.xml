@@ -18,7 +18,7 @@
             android:value="messages" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_stat_duskbot" />
+            android:resource="@drawable/ic_stat_tako" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
@@ -39,12 +39,12 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="duskbot" />
+                <data android:scheme="tako" />
             </intent-filter>
         </activity>
 
-        <!-- draws data-only dusk pushes itself; Capacitor's own service is replaced, its token flow kept -->
-        <service android:name=".DuskMessagingService" android:exported="false">
+        <!-- draws data-only Tako pushes itself; Capacitor's own service is replaced, its token flow kept -->
+        <service android:name=".TakoMessagingService" android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>

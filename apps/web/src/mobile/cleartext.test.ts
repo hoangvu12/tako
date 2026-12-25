@@ -9,7 +9,7 @@ describe("cleartextAllowed", () => {
   });
 
   it("refuses public names", () => {
-    for (const host of ["dusk.bot", "example.com", "local", "ts.net", "evil.ts.net.example.com", "mac..local", "localhost.example.com", "1.2.3.4.example.com"]) {
+    for (const host of ["tako.example", "example.com", "local", "ts.net", "evil.ts.net.example.com", "mac..local", "localhost.example.com", "1.2.3.4.example.com"]) {
       expect(cleartextAllowed(host), host).toBe(false);
     }
   });
@@ -22,14 +22,14 @@ describe("guardCleartext", () => {
   it("refuses http to a public name without sending", async () => {
     const send = ok();
     await expect(guardCleartext(send, base)("http://example.com/api/pair")).rejects.toBeInstanceOf(CleartextRefused);
-    await expect(guardCleartext(send, base)(new Request("http://dusk.bot/x"))).rejects.toBeInstanceOf(TypeError);
+    await expect(guardCleartext(send, base)(new Request("http://tako.example/x"))).rejects.toBeInstanceOf(TypeError);
     expect(send).not.toHaveBeenCalled();
   });
 
   it("sends https, relative and local http requests unchanged", async () => {
     const send = ok();
     const guarded = guardCleartext(send, base);
-    await guarded("https://dusk.bot/v1/x");
+    await guarded("https://tako.example/v1/x");
     await guarded("/api/health");
     await guarded("http://192.168.1.20:8787/api/pair", { method: "POST" });
     await guarded("http://mac.tail1234.ts.net:8787/api/health");

@@ -6,25 +6,25 @@ import { fileURLToPath } from "node:url";
 import { linuxDisablesGpu } from "../apps/desktop/linux-gpu.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const wayland = process.env.DUSK_SMOKE_WAYLAND === "1";
-const hardDeath = process.env.DUSK_SMOKE_HARD_DEATH === "1";
-const signalShutdown = process.env.DUSK_SMOKE_SIGNAL_SHUTDOWN === "1";
+const wayland = process.env.TAKO_SMOKE_WAYLAND === "1";
+const hardDeath = process.env.TAKO_SMOKE_HARD_DEATH === "1";
+const signalShutdown = process.env.TAKO_SMOKE_SIGNAL_SHUTDOWN === "1";
 if (hardDeath && signalShutdown) throw new Error("the hard-death and signal-shutdown smokes are mutually exclusive");
 const executable = path.resolve(
-  process.env.DUSK_SMOKE_EXECUTABLE ?? path.join(root, "release", "linux-unpacked", "duskbot"),
+  process.env.TAKO_SMOKE_EXECUTABLE ?? path.join(root, "release", "linux-unpacked", "tako"),
 );
 if (!existsSync(executable)) throw new Error(`[smoke-linux-package] missing executable: ${executable}`);
 
-const sandbox = mkdtempSync(path.join(tmpdir(), "dusk-linux-smoke-"));
+const sandbox = mkdtempSync(path.join(tmpdir(), "tako-linux-smoke-"));
 const home = path.join(sandbox, "home");
 const xdgConfig = path.join(sandbox, "config");
 const xdgRuntime = path.join(sandbox, "runtime");
-mkdirSync(path.join(home, ".duskbot"), { recursive: true });
+mkdirSync(path.join(home, ".tako"), { recursive: true });
 mkdirSync(xdgConfig, { recursive: true });
 mkdirSync(xdgRuntime, { recursive: true, mode: 0o700 });
 chmodSync(xdgRuntime, 0o700);
 writeFileSync(
-  path.join(home, ".duskbot", "config.json"),
+  path.join(home, ".tako", "config.json"),
   JSON.stringify({ instances: { ghost: { driver: "not-a-real-driver", displayName: "Ghost" } } }),
 );
 
@@ -35,9 +35,9 @@ const desktopEnv = {
   XDG_RUNTIME_DIR: xdgRuntime,
   XDG_SESSION_TYPE: wayland ? "wayland" : "x11",
   XDG_CURRENT_DESKTOP: "GNOME",
-  DUSK_SMOKE_TEST: "1",
+  TAKO_SMOKE_TEST: "1",
 };
-if (hardDeath || signalShutdown) desktopEnv.DUSK_SMOKE_KEEP_OPEN = "1";
+if (hardDeath || signalShutdown) desktopEnv.TAKO_SMOKE_KEEP_OPEN = "1";
 if (wayland) desktopEnv.WAYLAND_DISPLAY = "wayland-smoke";
 else delete desktopEnv.WAYLAND_DISPLAY;
 
@@ -110,7 +110,7 @@ async function stopProcess() {
 try {
   const result = await until(async () => smokeResult, "the packaged renderer smoke result");
   const { capabilities, health, location, title } = result;
-  if (health?.app !== "duskbot" || health.static !== true) {
+  if (health?.app !== "tako" || health.static !== true) {
     throw new Error(`unexpected embedded health response: ${JSON.stringify(health)}`);
   }
   if (!/\bTako\b/.test(String(title))) throw new Error(`unexpected renderer title: ${title}`);
@@ -121,7 +121,7 @@ try {
   // on Linux the page listens and Fish Audio transcribes (apps/desktop/capabilities.cjs); Apple speech is Mac only
   if (capabilities.dictation.engine !== "fish-audio" || capabilities.dictation.onDevice) throw new Error("dictation on Linux must be Fish Audio, not on-device");
   if (result.hardwareAccelerationEnabled !== !linuxDisablesGpu({ env: desktopEnv })) {
-    throw new Error("Linux package did not apply the GPU rule (off on NVIDIA or DUSK_LINUX_GPU=off) before startup");
+    throw new Error("Linux package did not apply the GPU rule (off on NVIDIA or TAKO_LINUX_GPU=off) before startup");
   }
   const serverStopped = async () => {
     const deadline = Date.now() + 10_000;
@@ -142,7 +142,7 @@ try {
     const restart = spawn(executable, electronArgs, {
       cwd: root,
       detached: true,
-      env: { ...desktopEnv, DUSK_SMOKE_KEEP_OPEN: "0" },
+      env: { ...desktopEnv, TAKO_SMOKE_KEEP_OPEN: "0" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     try {
@@ -163,6 +163,6 @@ try {
   console.log(`[smoke-linux-package] OK (${path.basename(executable)}, ${wayland ? "Wayland" : "X11"}, ${mode}): renderer, server and shutdown`);
 } finally {
   await stopProcess();
-  if (process.env.DUSK_KEEP_SMOKE_DIR !== "1") rmSync(sandbox, { recursive: true, force: true });
+  if (process.env.TAKO_KEEP_SMOKE_DIR !== "1") rmSync(sandbox, { recursive: true, force: true });
   else console.log(`[smoke-linux-package] kept ${sandbox}`);
 }

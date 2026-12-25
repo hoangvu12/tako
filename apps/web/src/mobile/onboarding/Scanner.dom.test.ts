@@ -11,7 +11,7 @@ vi.mock("motion/react", async (original) => {
   const motion = new Proxy({}, { get: (_, tag: string) => (props: Record<string, unknown>) => createElement(tag, strip(props)) });
   return { ...actual, motion, AnimatePresence: ({ children }: { children: ReactNode }) => createElement(Fragment, null, children), useReducedMotion: () => true };
 });
-vi.mock("@/components/Avatar", () => ({ MausAvatar: () => null }));
+vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => null }));
 vi.mock("../haptics", () => ({ haptic: vi.fn() }));
 
 import { Scanner } from "./Scanner";

@@ -44,7 +44,7 @@ export function createSseParser(onEvent: (event: SseEvent) => void) {
 }
 
 function apiPath(path: string): boolean {
-  return path.startsWith("/api/") || path.startsWith("/.well-known/duskbot/");
+  return path.startsWith("/api/") || path.startsWith("/.well-known/tako/");
 }
 
 function workspaceUrl(origin: string): URL {
@@ -169,7 +169,7 @@ function srcsetPaths(value: string): Array<{ start: number; end: number; path: s
   return paths;
 }
 
-const FAILED = "data-dusk-media-failed";
+const FAILED = "data-tako-media-failed";
 
 function awaitingBlob(element: Element): boolean {
   return (element.getAttribute("src") ?? "").startsWith("/api/") || srcsetPaths(element.getAttribute("srcset") ?? "").length > 0;
@@ -230,7 +230,7 @@ function installMedia(): () => void {
     let marks = processed.get(element);
     if (!marks) { marks = new Map(); processed.set(element, marks); }
     marks.set(attribute, next);
-    element.setAttribute("data-dusk-media", "1");
+    element.setAttribute("data-tako-media", "1");
     element.setAttribute(attribute, next);
     if (element instanceof HTMLMediaElement) element.load();
     else if (element.tagName.toLowerCase() === "source" && element.parentElement instanceof HTMLMediaElement) element.parentElement.load();
@@ -292,7 +292,7 @@ export async function nativeBody(body: BodyInit | null | undefined, contentType:
 }
 
 /** CapacitorHttp 8 sends every non-GET fetch through native http, which reads a body that is not JSON as text (Android's
- * `HttpRequestHandler.readData`), turning every byte above 0x7F into U+FFFD; DuskStream hands bodies back byte for byte.
+ * `HttpRequestHandler.readData`), turning every byte above 0x7F into U+FFFD; TakoStream hands bodies back byte for byte.
  * These POSTs answer with a file's bytes. */
 export function answersWithBytes(method: string, pathname: string): boolean {
   const verb = method.toUpperCase();

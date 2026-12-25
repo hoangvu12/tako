@@ -7,13 +7,13 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const home = homedir();
-const APP = join(home, "Library", "Application Support", "duskbot");
-const LOGS = join(home, "Library", "Logs", "duskbot");
+const APP = join(home, "Library", "Application Support", "tako");
+const LOGS = join(home, "Library", "Logs", "tako");
 // what only the owner changes: any byte different is a failure
 const STRICT = [
-  ...listFiles(join(home, ".config", "duskbot")),
+  ...listFiles(join(home, ".config", "tako")),
   ...["environments.json", "environments-staging.json", "places-chosen.json", "companion-settings.json", "desktop-prefs.json", "server-enroll.json", "account-places.json"].map((name) => join(APP, name)),
-  join(home, ".duskbot", "config.json"),
+  join(home, ".tako", "config.json"),
 ];
 
 function listFiles(dir) {

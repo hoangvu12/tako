@@ -4,7 +4,7 @@ import { connect, type Socket } from "node:net";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { openSse, type SseRecorder } from "./testing/sse.ts";
 
@@ -18,7 +18,7 @@ afterEach(async () => {
 });
 
 async function setup() {
-  fixture = await launchVerificationServer({ ...process.env, DUSK_TEST_APPROVAL_CLOCK: "1", FAKE_CLAUDE_MODE: "hang" });
+  fixture = await launchVerificationServer({ ...process.env, TAKO_TEST_APPROVAL_CLOCK: "1", FAKE_CLAUDE_MODE: "hang" });
   const { url, dataDir } = fixture.info;
   const dump = join(dataDir, "claude-turn.json");
   const api = async (method: string, path: string, body?: unknown) => {
@@ -27,7 +27,7 @@ async function setup() {
     expect(response.status, `${method} ${path}: ${JSON.stringify(value)}`).toBeLessThan(300);
     return value;
   };
-  const bot = (await runControlDusk(["new-bot", "--name", "Inbox bot", "--url", url]) as any).bot;
+  const bot = (await runControlTako(["new-bot", "--name", "Inbox bot", "--url", url]) as any).bot;
   // Each launch writes where the test can find its permission broker.
   const wrapper = join(dataDir, "claude-dumping.mjs");
   writeFileSync(wrapper, [

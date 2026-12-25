@@ -74,7 +74,7 @@ it("translations in languages with capitals start with one too, fragments aside"
     for (const [key, value] of Object.entries(pack)) {
       if (isFragment(key) || /^desktopViewer\.(key|notice)/.test(key)) continue;
       const word = value.replace(/^[\s“"'«„([¿¡]*/, "").split(/\s/)[0]!;
-      if (/^\p{Ll}/u.test(word) && !/\p{Lu}|[0-9@/.]/u.test(word.slice(1).replace(/[.,:;!?…]+$/, "")) && !/^dusk$/.test(word)) offending.push(`${code} ${key}: "${value}"`);
+      if (/^\p{Ll}/u.test(word) && !/\p{Lu}|[0-9@/.]/u.test(word.slice(1).replace(/[.,:;!?…]+$/, "")) && !/^tako$/.test(word)) offending.push(`${code} ${key}: "${value}"`);
     }
   }
   expect(offending).toEqual([]);

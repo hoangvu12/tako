@@ -36,7 +36,7 @@ import { callDesignTool, DESIGN_TOOL_NAMES } from "./agents-design-tools.ts";
 import { callDocumentTool, DOCUMENT_TOOL_NAMES } from "./agents-document-tools.ts";
 import { callWaitTool, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts";
 import { callJobTool, JOB_TOOL } from "./agents-job-tools.ts";
-import { callDuskTool, DUSK_TOOL_NAMES } from "./agents-dusk-tools.ts";
+import { callTakoTool, TAKO_TOOL_NAMES } from "./agents-tako-tools.ts";
 import { callPersonTool, PERSON_TOOL_NAMES } from "./agents-person-tools.ts";
 import { callProactiveTool, PROACTIVE_TOOL_NAMES } from "./agents-proactive-tools.ts";
 import { APP_SETTINGS_TOOL_NAMES, callAppSettingsTool } from "./agents-app-settings-tool.ts";
@@ -76,9 +76,9 @@ export function toolCallContextFromEnv(env: NodeJS.ProcessEnv, stop?: AbortSigna
   const profile = catalogProfileFromEnv(env);
   return {
     botId: profile.botId,
-    threadId: env.DUSK_THREAD_ID ?? "",
-    depth: Number(env.DUSK_TURN_DEPTH ?? "0") || 0,
-    externalRuntime: env.DUSK_EXTERNAL_RUNTIME === "1",
+    threadId: env.TAKO_THREAD_ID ?? "",
+    depth: Number(env.TAKO_TURN_DEPTH ?? "0") || 0,
+    externalRuntime: env.TAKO_EXTERNAL_RUNTIME === "1",
     client: harnessClientFromEnv(env, stop),
   };
 }
@@ -282,7 +282,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === READ_PAGES_TOOL) return callReadPages(args);
   if (name === ASSIGNMENT_CONTROL_TOOL) return callAssignmentControl(args, context);
   if (DEVICE_TOOL_NAMES.has(name)) return callDeviceTool(name, args, context);
-  if (DUSK_TOOL_NAMES.has(name)) return callDuskTool(name, args, context);
+  if (TAKO_TOOL_NAMES.has(name)) return callTakoTool(name, args, context);
   if (PERSON_TOOL_NAMES.has(name)) return callPersonTool(name, args, context);
   if (PROACTIVE_TOOL_NAMES.has(name)) return callProactiveTool(name, args, context);
   if (APP_SETTINGS_TOOL_NAMES.has(name)) return callAppSettingsTool(name, args, context);

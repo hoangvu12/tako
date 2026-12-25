@@ -55,7 +55,7 @@ describe("whether a turn read outside content", () => {
     expect(readOutsideContent([fetched, ask], { whole: true })).toBe(true);
   });
 
-  it("judges dusk bot's own tools by their bare names under every engine's spelling", () => {
+  it("judges Tako's own tools by their bare names under every engine's spelling", () => {
     for (const own of ["mcp__agents__memory_update", "agents__session_search", "agents_list_bots", "mcp__agents__set_status"]) {
       expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name: own } }]), own).toBe(false);
     }
@@ -70,7 +70,7 @@ describe("whether a turn read outside content", () => {
   });
 
   it("counts whatever a connected app answered, under any engine's spelling", () => {
-    for (const name of ["run_app_action", "mcp__apps__run_app_action", "duskbot_apps.run_app_action", "apps_run_app_action", "mcp__apps__find_app_actions", "googlecalendar_list_events"]) {
+    for (const name of ["run_app_action", "mcp__apps__run_app_action", "tako_apps.run_app_action", "apps_run_app_action", "mcp__apps__find_app_actions", "googlecalendar_list_events"]) {
       expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name } }]), name).toBe(true);
     }
   });

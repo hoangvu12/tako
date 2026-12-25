@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import type { BackupTask, TeamBackup } from "../../packages/shared/team-backup.ts";
 import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
 
@@ -64,8 +64,8 @@ it("sends full history only for the selected conversation and preserves on-deman
     expect(afterSwitch.loadedThreads).toEqual([sibling.threadId]);
     expect(afterSwitch.bots.find((bot: WireBot) => bot.id === other.id).messages).toEqual(switched.messages);
 
-    await runControlDusk(["send", "--bot", selected.id, "--task", selected.threadId, "--text", "Startup fixture live reply", "--url", fixture.info.url]);
-    const settled = await runControlDusk(["wait", "--bot", selected.id, "--task", selected.threadId, "--timeout", "15", "--url", fixture.info.url]) as { status: string };
+    await runControlTako(["send", "--bot", selected.id, "--task", selected.threadId, "--text", "Startup fixture live reply", "--url", fixture.info.url]);
+    const settled = await runControlTako(["wait", "--bot", selected.id, "--task", selected.threadId, "--timeout", "15", "--url", fixture.info.url]) as { status: string };
     expect(settled.status).toBe("settled");
     const afterReply = (await request(`/api/bots?messages=200&selected=${selected.id}`)).body;
     expect(afterReply.bots.find((bot: WireBot) => bot.id === selected.id).messages.some((message: { text?: string }) => message.text === "Startup fixture live reply")).toBe(true);

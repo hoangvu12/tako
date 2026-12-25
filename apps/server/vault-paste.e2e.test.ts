@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import type { HomeView } from "../../packages/shared/home.ts";
 import { VAULT_SECRET_TARGET } from "../../packages/shared/saved-secrets.ts";
 import { vaultRef } from "../../packages/shared/vault-ref.ts";
@@ -22,7 +22,7 @@ let serverA: LinkedServer;
 let laptopC: LinkedServer;
 let notes: FakeHttpMcp;
 let bot: { id: string; threadId: string };
-const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 async function api<T = any>(server: LinkedServer, path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
   const response = await fetch(`${server.url}${path}`, {
@@ -57,7 +57,7 @@ const evidence = (server: LinkedServer) => existsSync(`${server.planPath}.eviden
 
 describe.skipIf(process.platform === "win32")("a key stored in the Vault from the composer on a Device that is not Home", () => {
   beforeAll(async () => {
-    process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+    process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
     notes = await startFakeHttpMcp({ requireHeader: { name: "authorization", value: `Bearer ${KEY}` } });
     linked = await launchLinkedServers(["server-a", "laptop-c"], { scripted: true });
     [serverA, laptopC] = linked.servers as [LinkedServer, LinkedServer];
@@ -70,25 +70,25 @@ describe.skipIf(process.platform === "win32")("a key stored in the Vault from th
   afterAll(async () => {
     await linked?.close();
     await notes?.close();
-    if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
-    else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+    if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+    else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
   }, 60_000);
 
   it("reaches the bot's MCP server by its name while the message, transcript, engine input and logs hold only the name", async () => {
     expect(await storeFromComposer(laptopC, NAME, KEY, [bot.id])).toMatchObject({ status: 200, body: { secret: { label: NAME, bots: [bot.id] } } });
     writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { turns: [{ steps: [
-      { tool: "use_secret", arguments: { name: NAME }, capture: { placeholder: "(⟦dusk:[A-Z0-9_]+:[0-9a-f]{16}⟧)" } },
+      { tool: "use_secret", arguments: { name: NAME }, capture: { placeholder: "(⟦tako:[A-Z0-9_]+:[0-9a-f]{16}⟧)" } },
       { tool: "mcp_server", arguments: { action: "add", name: "notes", url: notes.url, headers: { Authorization: "Bearer {{placeholder}}" } } },
     ], reply: "Connected the notes server." }] } }));
 
     const sent = `Connect the notes server with ${vaultRef(NAME)}`;
     expect((await api(laptopC, `/api/bots/${bot.id}/messages`, { method: "POST", body: { threadId: bot.threadId, text: sent } })).status).toBeLessThan(300);
     await expect.poll(() => evidence(laptopC).length, { timeout: 60_000 }).toBe(1);
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", laptopC.url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", laptopC.url]);
 
     expect(notes.seenHeaders.map((headers) => headers.authorization)).toContain(`Bearer ${KEY}`);
     const [turn] = evidence(laptopC);
-    expect(JSON.stringify(turn.prompt)).toContain(`duskbot://vault/${NAME}`);
+    expect(JSON.stringify(turn.prompt)).toContain(`tako://vault/${NAME}`);
     expect(JSON.stringify([turn.system, turn.prompt])).not.toContain(MARKER);
     const transcript = (await api<{ messages: Array<{ role: string; text?: string }> }>(laptopC, `/api/threads/${bot.threadId}/messages`)).body.messages;
     expect(transcript.find((message) => message.role === "user")?.text).toBe(sent);

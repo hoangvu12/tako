@@ -19,8 +19,8 @@ const removals: Array<() => void> = [];
 afterEach(() => { while (removals.length) removals.pop()!(); });
 
 function homes() {
-  const root = mkdtempSync(join(tmpdir(), "dusk-saved-secrets-"));
-  return { dataDir: join(root, "data"), keyFile: join(root, "config", "duskbot", "saved-secrets.key") };
+  const root = mkdtempSync(join(tmpdir(), "tako-saved-secrets-"));
+  return { dataDir: join(root, "data"), keyFile: join(root, "config", "tako", "saved-secrets.key") };
 }
 
 describe("saved secrets at rest", () => {
@@ -109,7 +109,7 @@ describe("saved secrets at rest", () => {
     expect(store.ready()).toBe(false);
     expect(() => store.save({ label: "Key", botId: "b", value: CANARY })).toThrow(SavedSecretsUnavailable);
     expect(store.secretValues()).toEqual([]);
-    expect(key.receive({ type: "duskbot:saved-secrets-key", key: randomBytes(32).toString("hex") })).toBe(true);
+    expect(key.receive({ type: "tako:saved-secrets-key", key: randomBytes(32).toString("hex") })).toBe(true);
     const saved = store.save({ label: "Key", botId: "b", value: CANARY });
     expect(existsSync(keyFile)).toBe(false);
     expect(store.remove(saved.id)).toBe(true);

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 let home: string;
 
 async function freshStore() {
-  home = mkdtempSync(join(tmpdir(), "dusk-tasks-"));
+  home = mkdtempSync(join(tmpdir(), "tako-tasks-"));
   vi.resetModules();
   vi.stubEnv("HOME", home);
   vi.stubEnv("USERPROFILE", home);

@@ -60,13 +60,13 @@ export function keepWarmArgs(
 type QuestionsServer = { headers?: Record<string, string> } | undefined;
 
 export function questionsToken(mcpServers: Record<string, unknown>): string {
-  return /^Bearer (\S+)$/.exec((mcpServers.dusk as QuestionsServer)?.headers?.authorization ?? "")?.[1] ?? "";
+  return /^Bearer (\S+)$/.exec((mcpServers.tako as QuestionsServer)?.headers?.authorization ?? "")?.[1] ?? "";
 }
 
 export function keepWarmMcpServers(mcpServers: Record<string, unknown>, listOnlyToken: string): Record<string, unknown> {
   const out: Record<string, unknown> = { ...mcpServers };
-  const dusk = out.dusk as QuestionsServer;
-  if (dusk?.headers) out.dusk = { ...dusk, headers: { ...dusk.headers, authorization: `Bearer ${listOnlyToken}` } };
+  const tako = out.tako as QuestionsServer;
+  if (tako?.headers) out.tako = { ...tako, headers: { ...tako.headers, authorization: `Bearer ${listOnlyToken}` } };
   return out;
 }
 
@@ -145,7 +145,7 @@ export function runForkedPrompt<T>(opts: {
   const { contract, what } = opts;
   let dir: string;
   try {
-    dir = mkdtempSync(join(tmpdir(), "dusk-keepwarm-"));
+    dir = mkdtempSync(join(tmpdir(), "tako-keepwarm-"));
   } catch (error) {
     return Promise.resolve(opts.failed(`the ${what} could not start: ${(error as Error).message}`));
   }
@@ -170,7 +170,7 @@ export function runForkedPrompt<T>(opts: {
     }
     args = keepWarmArgs(contract.args, { sessionId: opts.sessionId, mcpConfigPath, settingsPath, systemPromptPath }, opts.persist);
     // The harness's hook helper must never hear about a fork.
-    for (const key of Object.keys(env)) if (key.startsWith("DUSK_HOOK_")) delete env[key];
+    for (const key of Object.keys(env)) if (key.startsWith("TAKO_HOOK_")) delete env[key];
     // In the packaged app process.execPath is Electron: the deny hook runs it as node.
     if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
   } catch (error) {

@@ -33,7 +33,7 @@ export function parseBotCounts(raw: unknown): Record<string, number> {
   return Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter((entry): entry is [string, number] => Number.isSafeInteger(entry[1]) && (entry[1] as number) >= 0));
 }
 
-/** No bots of the person's own here: Dusk, the helper every place gets, and bots taken off the sidebar don't count. */
+/** No bots of the person's own here: Tako, the helper every place gets, and bots taken off the sidebar don't count. */
 export function emptyHere(bots: readonly { defaultBot?: unknown; hidden?: boolean }[]): boolean {
   return !bots.some((bot) => !bot.defaultBot && !bot.hidden);
 }
@@ -58,7 +58,7 @@ export function macEmptyFrom({ view, empty, screen, counts }: { view: ElsewhereV
   return view.places[0] ?? null;
 }
 
-const CHOSEN = "dusk-places-chosen";
+const CHOSEN = "tako-places-chosen";
 /** The same choice kept on this page, for an app whose main does not keep it yet. */
 export function placesChosenHere(): boolean {
   try { return savedHere().getItem(CHOSEN) === "1"; } catch { return false; }
@@ -87,7 +87,7 @@ export function dismissKey(screen: ElsewhereScreen): string {
   return `place:${screen.place.id}`;
 }
 
-const DISMISSED = "dusk-elsewhere-dismissed";
+const DISMISSED = "tako-elsewhere-dismissed";
 export function dismissedPlaces(): string[] {
   try {
     const kept: unknown = JSON.parse(savedHere().getItem(DISMISSED) ?? "[]");
@@ -98,10 +98,10 @@ export function dismissPlace(key: string): void {
   try { savedHere().setItem(DISMISSED, JSON.stringify([...dismissedPlaces().filter((entry) => entry !== key), key].slice(-20))); } catch {}
 }
 
-/** Dev builds, or any build with localStorage "dusk-dev-tools" set to "1"; never a test preview, which renders the app as it
- * ships (VITE_DUSK_DEV_TOOLS=0, scripts/testing/preview-fixture.ts). */
+/** Dev builds, or any build with localStorage "tako-dev-tools" set to "1"; never a test preview, which renders the app as it
+ * ships (VITE_TAKO_DEV_TOOLS=0, scripts/testing/preview-fixture.ts). */
 export function devToolsShown(): boolean {
-  if (import.meta.env.VITE_DUSK_DEV_TOOLS === "0") return false;
+  if (import.meta.env.VITE_TAKO_DEV_TOOLS === "0") return false;
   if (import.meta.env.DEV) return true;
-  try { return savedHere().getItem("dusk-dev-tools") === "1"; } catch { return false; }
+  try { return savedHere().getItem("tako-dev-tools") === "1"; } catch { return false; }
 }

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { withAttachedDocuments } from "./attached-documents.ts";
 import { heifAsJpeg } from "./attached-media.ts";
 
-const home = mkdtempSync(join(tmpdir(), "dusk-attached-media-"));
+const home = mkdtempSync(join(tmpdir(), "tako-attached-media-"));
 const attachmentsDir = join(home, "attachments");
 const cacheDir = join(home, "attachment-text");
 mkdirSync(attachmentsDir);

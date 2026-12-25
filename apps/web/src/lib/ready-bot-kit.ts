@@ -1,6 +1,6 @@
 import type { BotRoutineTemplate } from "../../../../packages/shared/new-bot-defaults.ts";
-import type { DuskBodyId } from "../../../../packages/shared/body-migration.ts";
-import type { MausColor } from "../../../../packages/shared/wire.ts";
+import type { MascotBodyId } from "../../../../packages/shared/body-migration.ts";
+import type { TakoColor } from "../../../../packages/shared/wire.ts";
 
 export type ReadyBotCategory = "everyday" | "work" | "writing" | "design" | "sales" | "personal";
 
@@ -15,7 +15,7 @@ export interface ReadyBot {
   title: string;
   description: string;
   soul: string;
-  look: { color: MausColor; mascotBody: DuskBodyId };
+  look: { color: TakoColor; mascotBody: MascotBodyId };
   tryAsking: string[];
   /** Connected apps the bot works best with; suggested, never connected for the person. */
   apps: string[];

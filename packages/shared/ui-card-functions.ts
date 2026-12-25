@@ -2,9 +2,9 @@ import { isRecord, type JsonObject, type JsonValue } from "./json.ts";
 import { regexProblem, UI_REGEX_MAX_VALUE } from "./ui-regex.ts";
 
 export const UI_BASIC_CATALOG = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
-/** dusk's own catalog: every basic component and function plus dusk's extras. */
-export const UI_DUSK_CATALOG = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
-export const UI_CATALOGS = [UI_BASIC_CATALOG, UI_DUSK_CATALOG];
+/** Tako's own catalog: every basic component and function plus Tako's extras. */
+export const UI_TAKO_CATALOG = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
+export const UI_CATALOGS = [UI_BASIC_CATALOG, UI_TAKO_CATALOG];
 
 export const UI_FILTER_OPERATORS = ["equals", "notEquals", "contains"] as const;
 
@@ -19,7 +19,7 @@ interface FunctionSpec {
   args: Record<string, Arg>;
   required: string[];
   minOrMax?: true;
-  dusk?: true;
+  tako?: true;
   onPress?: true;
 }
 
@@ -38,11 +38,11 @@ const FUNCTIONS: Record<string, FunctionSpec> = {
   and: { args: { values: "booleans" }, required: ["values"] },
   or: { args: { values: "booleans" }, required: ["values"] },
   not: { args: { value: "boolean" }, required: ["value"] },
-  filter: { args: { array: "value", field: "field", operator: "operator", value: "value" }, required: ["array", "field", "operator", "value"], dusk: true },
+  filter: { args: { array: "value", field: "field", operator: "operator", value: "value" }, required: ["array", "field", "operator", "value"], tako: true },
 };
 
-const BASIC_NAMES = Object.keys(FUNCTIONS).filter((name) => !FUNCTIONS[name]!.dusk);
-const CAN_CALL = `This card can call ${BASIC_NAMES.join(", ")}, and from dusk's catalog filter.`;
+const BASIC_NAMES = Object.keys(FUNCTIONS).filter((name) => !FUNCTIONS[name]!.tako);
+const CAN_CALL = `This card can call ${BASIC_NAMES.join(", ")}, and from Tako's catalog filter.`;
 
 export function uiPointerProblem(path: string): Problem {
   return /~(?![01])/.test(path) ? "is not a JSON Pointer; write ~ as ~0 and / inside a key as ~1" : undefined;
@@ -114,7 +114,7 @@ function callProblem(call: Record<string, unknown>, catalog: string | undefined,
   const spec = Object.hasOwn(FUNCTIONS, name) ? FUNCTIONS[name]! : undefined;
   if (!spec) return `unknown function "${name}". ${CAN_CALL}`;
   const resolved = (call.catalogId as string | undefined) ?? catalog;
-  if (spec.dusk && resolved !== UI_DUSK_CATALOG) return `"${name}" is in dusk's catalog; set catalogId on createSurface, or catalogId on this call, to ${UI_DUSK_CATALOG}`;
+  if (spec.tako && resolved !== UI_TAKO_CATALOG) return `"${name}" is in Tako's catalog; set catalogId on createSurface, or catalogId on this call, to ${UI_TAKO_CATALOG}`;
   if (spec.onPress && !onPress) return `${name} runs only when the person presses a Button: action {"functionCall": {"@call": "${name}", ...}}`;
   const { args } = call;
   if (!isRecord(args)) return `${name} needs args`;

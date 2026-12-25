@@ -11,7 +11,7 @@ describe("signed releases", () => {
   it("signs and verifies a package by its sha256 and kind, and refuses another artifact or key", () => {
     const { signing, key } = releaseKey(), other = releaseKey("rel-other");
     const sha256 = "c".repeat(64);
-    const signature = signRelease({ kind: "vps-package", name: "duskbot", version: "0.1.150", sha256, signedAt: 1 }, signing);
+    const signature = signRelease({ kind: "vps-package", name: "tako", version: "0.1.150", sha256, signedAt: 1 }, signing);
     expect(verifyRelease(signature, { kind: "vps-package", sha256 }, [key]).version).toBe("0.1.150");
     expect(() => verifyRelease(signature, { kind: "vps-package", sha256: "d".repeat(64) }, [key])).toThrow("another artifact");
     expect(() => verifyRelease(signature, { kind: "desktop" }, [key])).toThrow("another artifact");

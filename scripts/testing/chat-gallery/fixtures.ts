@@ -5,7 +5,7 @@ import { CUSTOM_SECRET_TARGET } from "../../../packages/shared/credential-reques
 import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples";
 import { parseWidgetInput, widgetToText, type WidgetPayload } from "../../../packages/shared/widget";
 import { uiCardAction, type UiCardPayload } from "../../../packages/shared/ui-card";
-import { UI_DUSK_CATALOG } from "../../../packages/shared/ui-card-functions";
+import { UI_TAKO_CATALOG } from "../../../packages/shared/ui-card-functions";
 import { ADVANCED_SCENARIOS } from "./advanced-fixtures";
 import { tripsCard } from "./design-samples";
 import { BOOKED, BOOKING_AT_EIGHT, BOOKING_FORM, BOOKING_PICKED, BOOKING_SENT, FROM_THE_RESTAURANT, MENU_BY_EMAIL, PLACE, PLACE_DATA, PREFERENCES, RUNS_BY_ENGINE, RUNS_THIS_WEEK, uiCardRow } from "./ui-card-samples";
@@ -77,21 +77,21 @@ const secret = (overrides: Partial<NonNullable<Message["secret"]>> = {}): NonNul
 /** A real transcript is a chain: each line answers the one before it. Without it every root line reads as an edit of the others. */
 const chained = (list: Message[]): Message[] => list.map((message, index) => ({ ...message, parentId: index ? list[index - 1]!.id : null }));
 
-const dusk = { botId: "gallery-dusk", name: "dusk bot", color: "blue" as const };
+const tako = { botId: "gallery-tako", name: "Tako", color: "blue" as const };
 const writer = { botId: "gallery-writer", name: "Writer", color: "green" as const };
-const writerRef = { botId: writer.botId, threadId: "gallery-writer-work", title: "@dusk bot · work" };
+const writerRef = { botId: writer.botId, threadId: "gallery-writer-work", title: "@Tako · work" };
 const askerExchange = (): Message[] => [
   user("Ask Writer what they do and tell me."),
   bot("Asking Writer now."),
-  row("activity", { tool: { name: "Sent to Writer", ok: true }, from: dusk, threadRef: writerRef,
-    handoff: { phase: "sent", from: dusk, to: writer, text: "What do you do? Give me a short answer, then three kinds of work you are best at." } }),
+  row("activity", { tool: { name: "Sent to Writer", ok: true }, from: tako, threadRef: writerRef,
+    handoff: { phase: "sent", from: tako, to: writer, text: "What do you do? Give me a short answer, then three kinds of work you are best at." } }),
   row("activity", { tool: { name: "Writer replied", ok: true, output: "I write. Short answer: I turn rough notes into clear posts.\n\n- Launch posts\n- Release notes\n- Help articles" },
-    roomRequest: { id: "gallery-req", phase: "result" }, from: writer, threadRef: writerRef, handoff: { phase: "result", from: writer, to: dusk } }),
+    roomRequest: { id: "gallery-req", phase: "result" }, from: writer, threadRef: writerRef, handoff: { phase: "result", from: writer, to: tako } }),
   row("activity", { tool: { name: "Resumed with Writer's results, reviewing", ok: true }, peerResume: true }),
   bot("Writer turns rough notes into clear posts: launch posts, release notes and help articles."),
 ];
 const askedExchange = (): Message[] => [
-  bot("@Writer What do you do? Give me a short answer, then three kinds of work you are best at.", { roomRequest: { id: "gallery-req", phase: "request" }, from: dusk, turnTerminal: undefined }),
+  bot("@Writer What do you do? Give me a short answer, then three kinds of work you are best at.", { roomRequest: { id: "gallery-req", phase: "request" }, from: tako, turnTerminal: undefined }),
   bot("I write. Short answer: I turn rough notes into clear posts.\n\n- Launch posts\n- Release notes\n- Help articles"),
 ];
 const appliedCard = (card: Partial<NonNullable<Message["card"]>>): Message => row("options", { card: {
@@ -137,7 +137,7 @@ const threadMail = (botId: string): Message[] => [
   fromOwnThread(botId, "From your parent thread #Plan the launch on Laptop [thread id: 00000000-0000-4000-8000-000000000001]:\n\nAlso look at the changelog."),
   user("Ask Writer for a one-line summary too."),
   row("activity", { tool: { name: "Writer replied", ok: true, output: "The launch notes are ready for review." },
-    roomRequest: { id: "gallery-req", phase: "result" }, from: writer, threadRef: writerRef, handoff: { phase: "result", from: writer, to: dusk } }),
+    roomRequest: { id: "gallery-req", phase: "result" }, from: writer, threadRef: writerRef, handoff: { phase: "result", from: writer, to: tako } }),
   fromOwnThread(botId, "#README and launch plan staleness check finished [thread id: 00000000-0000-4000-8000-000000000002]:\n\nThe README is current. Two sections of the docs site still name the old pricing:\n\n- Getting started\n- Plans and billing"),
   fromOwnThread(botId, "#Docs site link check failed [thread id: 00000000-0000-4000-8000-000000000003]:\n\nThe docs site did not answer."),
   bot("The README is fine; two docs pages still show the old pricing, and the link check could not reach the docs site."),
@@ -286,7 +286,7 @@ const RAW_SCENARIOS: GalleryScenario[] = [
     id: "ui-card-inputs",
     title: "UI cards: a booking form and a preferences card being filled in, and one done",
     messages: () => {
-      const form = uiCard(BOOKING_FORM, { version: 1 }, { catalogId: UI_DUSK_CATALOG, dataModel: BOOKING_PICKED });
+      const form = uiCard(BOOKING_FORM, { version: 1 }, { catalogId: UI_TAKO_CATALOG, dataModel: BOOKING_PICKED });
       return [
         user("Can you book us a table at Osteria Lume on Friday? Two of us, around half seven."),
         bot("Sure. They have tables for 2 on Friday from 18:00 to 21:30. I picked 19:30, change anything you like and tap Book table."),
@@ -296,7 +296,7 @@ const RAW_SCENARIOS: GalleryScenario[] = [
         uiCard(PREFERENCES, { version: 1 }, { dataModel: { likes: { seating: ["out"], budget: 45, extras: ["cake"], course: ["soup"] } } }),
         tapped(form, "book", BOOKING_SENT),
         bot("Booked. Osteria Lume has you down for Friday at 19:30."),
-        uiCard(BOOKED, { version: 2, done: true }, { catalogId: UI_DUSK_CATALOG, dataModel: BOOKING_SENT }),
+        uiCard(BOOKED, { version: 2, done: true }, { catalogId: UI_TAKO_CATALOG, dataModel: BOOKING_SENT }),
       ];
     },
   },
@@ -306,10 +306,10 @@ const RAW_SCENARIOS: GalleryScenario[] = [
     messages: () => [
       user("Tell me about Osteria Lume before I book."),
       bot("Here it is. The menu is in its own tab, and you can flip through the rooms."),
-      uiCard(PLACE, { version: 1 }, { catalogId: UI_DUSK_CATALOG, dataModel: PLACE_DATA }),
+      uiCard(PLACE, { version: 1 }, { catalogId: UI_TAKO_CATALOG, dataModel: PLACE_DATA }),
       user("Did everyone confirm for Friday?"),
       bot("Three of four so far. The restaurant also sent a voice note and a short room tour."),
-      uiCard(FROM_THE_RESTAURANT, { version: 1 }, { catalogId: UI_DUSK_CATALOG }),
+      uiCard(FROM_THE_RESTAURANT, { version: 1 }, { catalogId: UI_TAKO_CATALOG }),
     ],
   },
   {
@@ -318,7 +318,7 @@ const RAW_SCENARIOS: GalleryScenario[] = [
     messages: () => [
       user("How much have my bots used this month?"),
       bot("Here is the week so far and where you stand on the monthly limit. Tap an engine to narrow it down."),
-      uiCard(RUNS_BY_ENGINE, { version: 1 }, { catalogId: UI_DUSK_CATALOG, dataModel: RUNS_THIS_WEEK }),
+      uiCard(RUNS_BY_ENGINE, { version: 1 }, { catalogId: UI_TAKO_CATALOG, dataModel: RUNS_THIS_WEEK }),
       user("Can Osteria Lume send me their menu?"),
       bot("They can email it. Put in your address and tap Send the menu."),
       uiCard(MENU_BY_EMAIL, { version: 1 }, { dataModel: { email: "ana@example" } }),

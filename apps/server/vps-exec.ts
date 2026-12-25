@@ -26,7 +26,7 @@ function refusal(message: string, status: number): Error {
 /** The argv for one shell command inside a bot's VPS desktop, as its desktop user, in its workspace. */
 export function vpsExecArgs(alias: string, containerId: string, command: string, opts: { seconds: number; marker: string; screen?: IndependentScreenTarget }): string[] {
   if (!CONTAINER_ID.test(containerId)) throw refusal("invalid VPS computer identity", 400);
-  return vpsDockerArgs(alias, onScreen(containerId, opts.screen, ["sh", "-c", EXEC_WRAPPER, "dusk-exec", String(opts.seconds), command, opts.marker], ["-w", VM_WORKSPACE_GUEST]));
+  return vpsDockerArgs(alias, onScreen(containerId, opts.screen, ["sh", "-c", EXEC_WRAPPER, "tako-exec", String(opts.seconds), command, opts.marker], ["-w", VM_WORKSPACE_GUEST]));
 }
 
 export function runOnVps(alias: string, containerId: string): RunOnComputer {
@@ -45,7 +45,7 @@ export async function vpsContainerExec(
   if (command.length > MAX_COMMAND) throw refusal("command is too long", 400);
   if (options.timeoutSeconds !== undefined && !Number.isFinite(options.timeoutSeconds)) throw refusal("timeout_seconds must be finite", 400);
   const seconds = Math.min(Math.max(Math.floor(options.timeoutSeconds ?? DEFAULT_SECONDS), 1), MAX_SECONDS);
-  const marker = `dusk-exit-${randomBytes(8).toString("hex")}:`;
+  const marker = `tako-exit-${randomBytes(8).toString("hex")}:`;
   const args = vpsExecArgs(alias, containerId, command, { seconds, marker, screen: options.screen });
   const now = options.now ?? Date.now;
   const started = now();
@@ -83,7 +83,7 @@ export async function pullVpsFile(alias: string, containerId: string, guestPath:
   const guest = posix.join(GUEST_HOME, ...relative(hostDir, local).split(sep));
   let stdout: string;
   try {
-    ({ stdout } = await runner(vpsDockerArgs(alias, ["exec", "-u", "cua", containerId, "sh", "-c", PULL, "dusk-pull", guest, String(VPS_PULL_MAX_BYTES)]), { timeoutMs: 60_000 }));
+    ({ stdout } = await runner(vpsDockerArgs(alias, ["exec", "-u", "cua", containerId, "sh", "-c", PULL, "tako-pull", guest, String(VPS_PULL_MAX_BYTES)]), { timeoutMs: 60_000 }));
   } catch (error) {
     const detail = error instanceof Error ? error.message : "";
     if (/^missing$/m.test(detail)) throw refusal(`No file was found at ${guest} on your VPS computer. Save it under /home/cua/workspace and pass its exact path.`, 404);
@@ -99,7 +99,7 @@ export async function pullVpsFile(alias: string, containerId: string, guestPath:
 export async function withVpsGuestFile<T>(desktop: () => Promise<{ alias: string; containerId: string } | undefined>, guestPath: string, use: (guest?: { root: string; host: string }) => Promise<T>): Promise<T> {
   const vps = guestWorkspaceToHost(guestPath, GUEST_HOME, "/") ? await desktop() : undefined;
   if (!vps) return use();
-  const dir = await mkdtemp(join(tmpdir(), "dusk-vps-file-"));
+  const dir = await mkdtemp(join(tmpdir(), "tako-vps-file-"));
   try {
     await pullVpsFile(vps.alias, vps.containerId, guestPath, dir);
     return await use({ root: GUEST_HOME, host: dir });

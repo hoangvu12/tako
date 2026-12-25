@@ -9,7 +9,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 it("says no bot moved out while nothing did, whatever the bot's id, and keeps an entry under any id", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-moved-out-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-moved-out-"));
   dirs.push(dir);
   const entries = movedOutEntries(dir);
   for (const id of ["constructor", "toString", "hasOwnProperty"]) {

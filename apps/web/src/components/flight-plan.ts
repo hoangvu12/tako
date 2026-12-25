@@ -8,7 +8,7 @@ const OWN_BUBBLE = "[role=log] [data-own-row] > [data-chat-bubble].chat-bubble-u
 
 /** The list ends at a different height over the composer with the keyboard up, so each keeps its own gap. */
 const gapKey = () =>
-  globalThis.document?.querySelector<HTMLElement>("[data-keyboard]")?.dataset.keyboard === "open" ? "dusk.sendRestGapBelow.keyboard" : "dusk.sendRestGapBelow";
+  globalThis.document?.querySelector<HTMLElement>("[data-keyboard]")?.dataset.keyboard === "open" ? "tako.sendRestGapBelow.keyboard" : "tako.sendRestGapBelow";
 
 const restGaps = new Map<string, number>();
 

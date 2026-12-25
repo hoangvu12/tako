@@ -482,7 +482,7 @@ function reducedMotionNow(): boolean {
 }
 
 const REORDER_KEYS = "Alt+ArrowUp Alt+ArrowDown";
-const AI_DRAG_TYPE = "application/x-dusk-ai";
+const AI_DRAG_TYPE = "application/x-tako-ai";
 const SWAP = "transition-opacity motion-reduce:transition-none";
 const DROP_LINES = "data-ai-dragging:opacity-40"
   + " before:pointer-events-none before:absolute before:inset-x-2 before:-top-[3px] before:h-0.5 before:rounded-full before:bg-accent before:opacity-0 data-[ai-drop=before]:before:opacity-100"

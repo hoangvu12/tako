@@ -9,7 +9,7 @@ describe("voiceVocabulary", () => {
   it("puts the person and their bots before the products, once each", () => {
     const hints = vocabularyHints(terms);
     expect(hints.slice(0, 6)).toEqual(["Siddharth Meena", "Siddharth", "Meena", "Ember", "Marvin", "Juno"]);
-    expect(hints).toContain("dusk bot");
+    expect(hints).toContain("Tako");
     expect(new Set(hints).size).toBe(hints.length);
     expect(vocabularyHints(voiceVocabulary({ bots: [{ name: "github" }, { name: "  " }] })).filter((h) => h.toLowerCase() === "github")).toHaveLength(1);
   });
@@ -17,7 +17,7 @@ describe("voiceVocabulary", () => {
 
 describe("mendTranscript", () => {
   it("fixes spacing and case of names it hears exactly", () => {
-    expect(mendTranscript("What if duskbot could do it?", terms)).toBe("What if dusk bot could do it?");
+    expect(mendTranscript("What if tako could do it?", terms)).toBe("What if Tako could do it?");
     expect(mendTranscript("Push it to git hub.", terms)).toBe("Push it to GitHub.");
     expect(mendTranscript("move the figma review", terms, known)).toBe("move the Figma review");
     expect(mendTranscript("ask juno's opinion", terms)).toBe("ask Juno's opinion");

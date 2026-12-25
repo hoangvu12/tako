@@ -31,16 +31,16 @@ const messages: Message[] = [
   said("answer", "Fathom, Fireflies and Granola are the three to look at.", 29_000, true),
 ].map((message, index, all): Message => ({ ...message, parentId: all[index - 1]?.id }));
 const bot: Bot = {
-  id: "maus", threadId: "maus-thread", name: "Dusk", title: "", description: "", color: "green",
+  id: "milo", threadId: "tako-thread", name: "Tako", title: "", description: "", color: "green",
   notifications: true, unread: false, busy: false, messages, activeLeafId: "answer", modelSelection: { instanceId: "test", model: "m" },
-  tasks: [{ threadId: "maus-thread", title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" }],
+  tasks: [{ threadId: "tako-thread", title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" }],
 };
 
 function mount(showToolCalls: boolean) {
   const state: AppState = {
     ...initialState,
     connected: true,
-    selectedId: "maus",
+    selectedId: "milo",
     bots: [bot],
     instances: [{ instanceId: "test", driverKind: "claude", displayName: "Claude", snapshot: { state: "available" } } as InstanceInfo],
     config: { features: { showToolCalls, advancedMode: showToolCalls } } as unknown as AppState["config"],
@@ -88,21 +88,21 @@ describe("a finished turn in a conversation", () => {
   });
 });
 
-const brief: Message = { id: "brief", at, role: "user", kind: "text", text: "Map the repo's data model", peerAsk: { botId: "maus", name: "Dusk" } };
+const brief: Message = { id: "brief", at, role: "user", kind: "text", text: "Map the repo's data model", peerAsk: { botId: "milo", name: "Tako" } };
 const call = (id: string, offset: number, ok?: boolean): Message =>
   ({ id, at: at + offset, role: "bot", kind: "activity", tool: { name: "Bash", itemId: id, input: `ls ${id}`, ...(ok === undefined ? {} : { ok }) }, turnId: "toolu_agent" });
 const working: Bot = { ...bot, messages: [brief, call("ls-1", 2_000, true), call("ls-2", 4_000)], activeLeafId: undefined };
-const subagent: Bot = { ...working, tasks: [{ ...bot.tasks![0]!, parent: { botId: "maus", threadId: "main" }, subagent: { status: "running" } }] };
+const subagent: Bot = { ...working, tasks: [{ ...bot.tasks![0]!, parent: { botId: "milo", threadId: "main" }, subagent: { status: "running" } }] };
 const startedThread: Bot = {
   ...working, busy: true, turnStartedAt: at,
-  tasks: [{ ...bot.tasks![0]!, busy: true, activity: "working", turnStartedAt: at, openedBy: { botId: "maus", name: "Dusk", kind: "work", threadId: "main", at } }],
+  tasks: [{ ...bot.tasks![0]!, busy: true, activity: "working", turnStartedAt: at, openedBy: { botId: "milo", name: "Tako", kind: "work", threadId: "main", at } }],
 };
 const mainChat: Bot = { ...working, busy: true, turnStartedAt: at, tasks: [{ ...bot.tasks![0]!, busy: true, activity: "working", turnStartedAt: at }] };
 
 function mountView(view: Bot, features: Record<string, boolean>) {
   vi.stubGlobal("fetch", () => new Promise(() => {}));
   const state: AppState = {
-    ...initialState, connected: true, selectedId: "maus", bots: [view],
+    ...initialState, connected: true, selectedId: "milo", bots: [view],
     instances: [{ instanceId: "test", driverKind: "claude", displayName: "Claude", snapshot: { state: "available" } } as InstanceInfo],
     config: { features } as unknown as AppState["config"],
   };

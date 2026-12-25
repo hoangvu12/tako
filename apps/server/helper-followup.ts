@@ -1,4 +1,4 @@
-// POST /api/bots/:id/helper-followup (routes/bot-messages.ts): Dusk's follow-up after its first look around, written
+// POST /api/bots/:id/helper-followup (routes/bot-messages.ts): Tako's follow-up after its first look around, written
 // once under its intro as a real bot message. Its client says what it saw (an AI, the apps); the counts are the server's.
 import { z } from "zod";
 
@@ -15,15 +15,15 @@ export const helperFollowupBody = z.object({
   apps: z.array(appName).max(20).default([]),
 });
 
-/** What Dusk found: what its client saw, with the person's other bots and the routines they run counted here. */
+/** What Tako found: what its client saw, with the person's other bots and the routines they run counted here. */
 export function followupFacts(
-  maus: BotRecord,
+  tako: BotRecord,
   seen: { ai: HelperFollowupFacts["ai"]; apps: readonly string[] },
   bots: readonly BotRecord[],
   routines: readonly { botId: string; enabled: boolean }[],
 ): HelperFollowupFacts {
-  const others = bots.filter((bot) => bot.id !== maus.id && !bot.hidden && !bot.defaultBot && !bot.movedTo);
-  const theirs = new Set([maus.id, ...others.map((bot) => bot.id)]);
+  const others = bots.filter((bot) => bot.id !== tako.id && !bot.hidden && !bot.defaultBot && !bot.movedTo);
+  const theirs = new Set([tako.id, ...others.map((bot) => bot.id)]);
   return {
     ai: seen.ai,
     apps: [...new Set(seen.apps)],
@@ -32,8 +32,8 @@ export function followupFacts(
   };
 }
 
-/** The follow-up to append to `transcript`, or the one already there: a conversation gets one, under Dusk's intro.
- * `skip`: the person's first line after the intro already gave Dusk a job, so a "here's what I found" would only
+/** The follow-up to append to `transcript`, or the one already there: a conversation gets one, under Tako's intro.
+ * `skip`: the person's first line after the intro already gave Tako a job, so a "here's what I found" would only
  * land between their ask and its answer. */
 export function helperFollowup(transcript: readonly Message[], facts: () => HelperFollowupFacts):
   { existing: Message } | { append: Omit<Message, "id" | "at"> } | { skip: true } | null {

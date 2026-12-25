@@ -2,12 +2,12 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 
 const DAY = 24 * 60 * 60_000;
 
 it("asks a person who has been gone a week, pauses their routines three days later, and turns them back on when they return and say so", async () => {
-  const fixture = await launchVerificationServer({ ...process.env, DUSK_TEST_RESUME_CLOCK: "1" });
+  const fixture = await launchVerificationServer({ ...process.env, TAKO_TEST_RESUME_CLOCK: "1" });
   const { url, dataDir } = fixture.info;
   const api = async (method: string, path: string, body?: unknown) => {
     const response = await fetch(url + path, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

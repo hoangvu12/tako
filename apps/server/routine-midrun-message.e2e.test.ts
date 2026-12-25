@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 const MCP_FIXTURE = `
 import { createInterface } from 'node:readline';
@@ -73,7 +73,7 @@ it("keeps a routine's turn its own when the person writes in the starred chat mi
     await api("PATCH", "/api/mcp/servers/words", { enabled: true });
     const { bot } = await api("POST", "/api/bots", { name: "Pepper" });
     await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["words"], approvalMode: "full" });
-    await runControlDusk(["set-model", "--bot", bot.id, "--instance", "openaiCompat", "--model", "fixture-model", "--url", fixture.info.url]);
+    await runControlTako(["set-model", "--bot", bot.id, "--instance", "openaiCompat", "--model", "fixture-model", "--url", fixture.info.url]);
     const { routine } = await api("POST", "/api/routines", {
       name: "Durian", prompt: ROUTINE, botId: bot.id, enabled: false,
       schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 },

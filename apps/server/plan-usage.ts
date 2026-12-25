@@ -567,7 +567,7 @@ async function fetchGrok(
   return { kind: "ok", row: okRow(account, windows) };
 }
 
-/** No sign-in token passes through dusk bot: the CLI reads and renews the profile's own sign-in. */
+/** No sign-in token passes through Tako: the CLI reads and renews the profile's own sign-in. */
 async function fetchAntigravity(account: PlanAccount, now: number, deps: PlanUsageDeps): Promise<PlanProviderRow | null> {
   const loginKey = createHash("sha256").update(`antigravity\0${account.id}`).digest("hex");
   const recent = antigravityReadings.get(loginKey);

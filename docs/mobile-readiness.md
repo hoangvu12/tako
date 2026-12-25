@@ -23,7 +23,7 @@ is built into the app; the app never loads its interface from a server.
         |
         |  one of these transports, all behind the page's own fetch and EventSource
         v
-   https .............. the workspace's public address (your server, a hosted address, a dusk cloud computer)
+   https .............. the workspace's public address (your server, a hosted address, a Tako cloud computer)
    companion .......... the Mac's sidecar on the same Wi-Fi or tailnet (http, port 8810, allowlisted routes)
 ```
 
@@ -73,7 +73,7 @@ Two runs drive real clients:
 | Permission asks answered once | **unverified here** | the phone renders the shared approval card and the workspace refuses a second answer (server tests). Not driven with two clients: the fake engine's approval recipe was not wired into the run |
 | Attachments and file cards across two clients | **unverified here** | file upload and download are in the existing run. Not driven with two clients |
 | Routines switched on or off | **unverified here** | the routines sheet reads the same store; not driven |
-| A dusk cloud computer that is asleep | **fixed** (wording), **unverified** | the store stops reconnecting to a sleeping Cloud by design, and the phone's home said "Reconnecting" though it was not trying. It now says "Asleep · wakes when you type", then "Waking up", from the same power state the desktop reads (`apps/web/src/lib/cloud-power.ts`). Not checked against a real Cloud computer |
+| A Tako cloud computer that is asleep | **fixed** (wording), **unverified** | the store stops reconnecting to a sleeping Cloud by design, and the phone's home said "Reconnecting" though it was not trying. It now says "Asleep · wakes when you type", then "Waking up", from the same power state the desktop reads (`apps/web/src/lib/cloud-power.ts`). Not checked against a real Cloud computer |
 
 ### Bugs found and fixed
 
@@ -132,9 +132,9 @@ Two runs drive real clients:
   composer by its placeholder. Not a phone matter.
 - Message action buttons in a chat row (reply, copy, more, react) measure 36 x 36 css px in the phone layout
   (`apps/web/src/components/`, shared with the desktop). WCAG 2.5.5 asks for 44. Fix: give them `min-width: 44px;
-  min-height: 44px` inside `.dusk-mobile [data-mobile-chat]`, as `mobile.css` already does for the composer's buttons.
+  min-height: 44px` inside `.tako-mobile [data-mobile-chat]`, as `mobile.css` already does for the composer's buttons.
   Left alone because it changes the shared transcript's row layout.
-- `docs/ios-companion.md` and `docs/ios-privacy.md` describe an earlier Swift companion ("DuskMobile": a Share
+- `docs/ios-companion.md` and `docs/ios-privacy.md` describe an earlier Swift companion ("TakoMobile": a Share
   extension, Bonjour discovery, Password AutoFill credential entry). The Capacitor app has none of those. Read them as
   history until someone rewrites them.
 
@@ -154,7 +154,7 @@ Two runs drive real clients:
 | Reduced motion | pass | `MotionConfig reducedMotion="user"`, CSS branches, the nav stack cross-fades instead of sliding |
 | Orientation, iPad | **fixed** | portrait only; iPhone only (`TARGETED_DEVICE_FAMILY = 1`) |
 | Empty and error states | pass | empty home, skeleton, unreachable screen with retry and countdown, pairing errors by cause |
-| First run | pass (browser) | intro, pairing by camera or 12 character code or pasted link, sign in to dusk cloud |
+| First run | pass (browser) | intro, pairing by camera or 12 character code or pasted link, sign in to Tako cloud |
 | Dead ends, placeholder text, debug UI | **fixed** | bugs 9, 10 and 16 |
 
 ## 4. App Store checklist
@@ -167,7 +167,7 @@ Two runs drive real clients:
 | Crashes | **unverified** | nothing was launched on iOS |
 | Placeholder art and text | **fixed** | bug 6 |
 | Links work | **needs owner** | https://dusk.bot/privacy, /terms and /docs must be live and final |
-| Reviewer can use it without a Mac | **needs owner** | the built-in demo workspace was removed. App Review needs a live review workspace (a long-lived typed code in the notes) or a review account with a dusk cloud. Steps are in docs/store/ios-listing.md |
+| Reviewer can use it without a Mac | **needs owner** | the built-in demo workspace was removed. App Review needs a live review workspace (a long-lived typed code in the notes) or a review account with a Tako cloud. Steps are in docs/store/ios-listing.md |
 | Demo account | **needs owner** | give a review account and a way to get its code, or a review workspace kept running for the whole review |
 
 ### 4.2 Minimum functionality
@@ -185,7 +185,7 @@ Two runs drive real clients:
 
 | Item | Status | Notes |
 |---|---|---|
-| Prices, upgrade buttons | pass | every plan, price and upgrade card in the shared code renders only with the desktop bridge (`window.duskDesktop.cloudAccount`), which the phone does not have. Checked by walking the phone's import graph for the components that carry plan or price strings |
+| Prices, upgrade buttons | pass | every plan, price and upgrade card in the shared code renders only with the desktop bridge (`window.takoDesktop.cloudAccount`), which the phone does not have. Checked by walking the phone's import graph for the components that carry plan or price strings |
 | External purchase links | **fixed** | the dashboard link is off in the store apps (`accountRows` in `SettingsSheet.tsx`, tested) |
 | Account deletion page | **needs owner** | "Delete account" opens `dusk.bot/account#delete` in the in-app Safari view. That page's sidebar links to "Plans & billing". Ask the dashboard branch for a page with the delete section alone, or a delete call the app's own token may make (today `POST /v1/account/delete` needs a website session) |
 
@@ -220,7 +220,7 @@ Two runs drive real clients:
 
 | Item | Value | Status |
 |---|---|---|
-| Bundle ID | `bot.dusk.mobile` | pass |
+| Bundle ID | `io.github.hoangvu12.tako.mobile` | pass |
 | Version, build | 1.0, 1 | pass; raise the build per upload |
 | Minimum iOS | 17.0 | **fixed** (was 15): the relay needs X25519 in WebCrypto, which arrived in iOS 17. On 15 and 16 a server reached through the relay could not pair |
 | Devices | iPhone | **fixed** |
@@ -304,7 +304,7 @@ Grok's, and the Grok Bot logo in the import dialog. The skin ids are visible in 
 | Phone bundle builds | `pnpm mobile:build` | pass |
 | iOS app compiles for the simulator | `xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build` | BUILD SUCCEEDED |
 | Release build stops at the gate | same with `-configuration Release` | BUILD FAILED at "Release gate", 53 findings (intended) |
-| Typecheck | `pnpm typecheck`, `pnpm --filter @duskbot/mobile typecheck` | pass |
+| Typecheck | `pnpm typecheck`, `pnpm --filter @tako/mobile typecheck` | pass |
 | Lint | `pnpm lint` | 0 warnings in files this branch touched; the command still exits 1 on 6 warnings that are on `main` in files this branch did not touch (`apps/web/src/components/chat-bubble.ts`, `apps/server/first-message-job.ts`) |
 | Tests for everything this branch changed | `pnpm exec vp test run apps/web/src/mobile packages/shared/mobile-link.test.ts apps/web/src/lib/chat-in-front.test.ts apps/web/src/lib/random-uuid.test.ts scripts/testing/mobile-release-gate.test.ts scripts/ci-workflow.test.ts apps/web/src/components/account-gate` | 22 files, 295 tests, all pass |
 | Renderer, shared, Electron, companion and link service tests | `pnpm exec vp test run src shared electron apps/companion apps/link-service` | 937 of 952 files pass (9676 tests pass, 24 fail). The same 24 tests in the same 15 files fail on the base commit `b40320d40` (run there from an export of it), so none is new; the `random-uuid` guard that was red on the base is green here |
@@ -327,19 +327,19 @@ To do the simulator pass once a runtime is in:
 xcodebuild -downloadPlatform iOS                       # once; check with: xcrun simctl list runtimes
 cd apps/mobile && pnpm build && npx cap sync ios
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dusk-dd CODE_SIGNING_ALLOWED=NO build
-UDID=$(xcrun simctl create "Dusk 6.9" "iPhone 17 Pro Max")   # headless: never open Simulator.app
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/tako-dd CODE_SIGNING_ALLOWED=NO build
+UDID=$(xcrun simctl create "Tako 6.9" "iPhone 17 Pro Max")   # headless: never open Simulator.app
 xcrun simctl boot "$UDID"
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-xcrun simctl install "$UDID" /tmp/dusk-dd/Build/Products/Debug-iphonesimulator/App.app
-xcrun simctl launch "$UDID" bot.dusk.mobile
+xcrun simctl install "$UDID" /tmp/tako-dd/Build/Products/Debug-iphonesimulator/App.app
+xcrun simctl launch "$UDID" io.github.hoangvu12.tako.mobile
 xcrun simctl io "$UDID" screenshot docs/store/ios/6.9/01-your-team.png
-xcrun simctl openurl "$UDID" "duskbot://open?view=settings"          # a deep link
-xcrun simctl push "$UDID" bot.dusk.mobile payload.apns               # a push, with a payload file
+xcrun simctl openurl "$UDID" "tako://open?view=settings"          # a deep link
+xcrun simctl push "$UDID" io.github.hoangvu12.tako.mobile payload.apns               # a push, with a payload file
 ```
 
 Taps cannot be sent with `simctl`; walk the flows by deep link and by building with
-`DUSK_MOBILE_DEV_URL=http://localhost:5320` so a headless driver can reach the page, or do the tap-through on a device.
+`TAKO_MOBILE_DEV_URL=http://localhost:5320` so a headless driver can reach the page, or do the tap-through on a device.
 
 ## 7. What blocks submission today, in order
 
@@ -348,7 +348,7 @@ Taps cannot be sent with `simctl`; walk the flows by deep link and by building w
    Deploy it, or ship the phone app without the sign-in screen (decision 1 below).
 3. **Nothing ran on iOS.** Install a simulator runtime and do the pass above, then a real iPhone pass: camera scan, the
    local network prompt, the keyboard in chat, Larger Text, haptics, a push opening its chat, a universal link.
-4. **Apple developer setup** (owner only): the app id `bot.dusk.mobile` with Push Notifications and Associated Domains,
+4. **Apple developer setup** (owner only): the app id `io.github.hoangvu12.tako.mobile` with Push Notifications and Associated Domains,
    an APNs key for the workspace, the App Store Connect record, signing.
 5. **Legal pages final**: the privacy policy and terms are drafts with placeholders.
 6. **The delete-account page** should not show plan links (dashboard branch), and Sign in with Apple must be configured
@@ -360,8 +360,8 @@ Taps cannot be sent with `simctl`; walk the flows by deep link and by building w
 ## 8. Owner decisions
 
 1. **Should the phone need an account?** Today the native app shows sign-in before pairing unless it is built with
-   `VITE_DUSK_ALLOW_SIGNED_OUT=1`. Pairing with your own computer needs no account. Shipping 1.0 signed-out removes
-   blockers 2 and 6, the demo-account question, and two rows of the privacy label; the account can come back when Dusk
+   `VITE_TAKO_ALLOW_SIGNED_OUT=1`. Pairing with your own computer needs no account. Shipping 1.0 signed-out removes
+   blockers 2 and 6, the demo-account question, and two rows of the privacy label; the account can come back when Tako
    Cloud needs it on the phone. My recommendation is to ship 1.0 signed-out.
 2. **Minimum iOS 17.** Needed for the relay. Lower it only if relay pairing is given another key agreement.
 3. **Links in the in-app Safari view** raise the age rating answer for web access. Opening them in Safari itself avoids
@@ -372,8 +372,8 @@ Taps cannot be sent with `simctl`; walk the flows by deep link and by building w
 ## 9. Steps left for the owner
 
 1. Merge `chore/own-assets` and the mascot work; run `pnpm mobile:release` until the gate prints "is clean".
-2. Decide 1 to 5 above. For a signed-out build: `VITE_DUSK_ALLOW_SIGNED_OUT=1 pnpm mobile:release`.
-3. In the Apple developer account: register `bot.dusk.mobile`, turn on Push Notifications and Associated Domains, make
+2. Decide 1 to 5 above. For a signed-out build: `VITE_TAKO_ALLOW_SIGNED_OUT=1 pnpm mobile:release`.
+3. In the Apple developer account: register `io.github.hoangvu12.tako.mobile`, turn on Push Notifications and Associated Domains, make
    an APNs key (docs/phone-push.md), and let Xcode manage signing for the App target.
 4. Open `apps/mobile/ios/App/App.xcodeproj` in Xcode, select your team, Product, Archive. The Release gate runs first.
    Validate, then upload from the Organizer. (This pass uploaded nothing.)

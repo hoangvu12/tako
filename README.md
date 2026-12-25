@@ -39,7 +39,7 @@ Get the newest build from the [releases page](https://github.com/hoangvu12/tako/
 - **Linux server.** Bots on a server keep working while your PC is off. With Node 24 or newer, run:
 
   ```sh
-  npm install --global --prefix "$HOME/.local" ./duskbot-*.tgz
+  npm install --global --prefix "$HOME/.local" ./tako-*.tgz
   tako serve
   tako pair    # prints a code to link your desktop app
   ```

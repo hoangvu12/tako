@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { availableTools, catalogProfileFromEnv } from "./drivers/agents-catalog.ts";
 import { launchRestartableServer } from "./testing/restartable-server.ts";
 import { agentsEnv, type McpMount } from "./testing/mounted-mcp.ts";
@@ -55,13 +55,13 @@ it("mounts no browser for a bot's turn and offers it no Private desktop or brows
   const url = fixture.info.url;
   try {
     expect((await send(url, "GET", "/api/config")).body.features.browser).toBe(false);
-    const { bot } = await runControlDusk(["new-bot", "--name", "Picker", "--url", url]) as { bot: Bot };
-    await runControlDusk(["send", "--bot", bot.id, "--text", "book me a table for two", "--url", url]);
+    const { bot } = await runControlTako(["new-bot", "--name", "Picker", "--url", url]) as { bot: Bot };
+    await runControlTako(["send", "--bot", bot.id, "--text", "book me a table for two", "--url", url]);
     await expect.poll(() => existsSync(dump), { timeout: 30_000 }).toBe(true);
     const { mcpConfig, systemPrompt } = JSON.parse(readFileSync(dump, "utf8")) as { mcpConfig: { mcpServers: Record<string, McpMount> }; systemPrompt: string };
     expect(Object.keys(mcpConfig.mcpServers)).not.toContain("browser");
     expect(systemPrompt).not.toContain("agent_browser");
-    const token = agentsEnv(mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
+    const token = agentsEnv(mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const listed = await fetch(`${url}/api/internal/computer/select`, { headers: { authorization: `Bearer ${token}` } });
     expect(listed.status).toBe(200);
     const surfaces = ((await listed.json()) as { options: Array<{ surface: string }> }).options.map((option) => option.surface);

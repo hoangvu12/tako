@@ -5,7 +5,7 @@ import { connect, type Socket } from "node:net";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 import { AUTOMATION_IN_CHAT_PROMPT, AUTOMATION_REPLY_PROMPT } from "./system-prompt.ts";
 import { launchRestartableServer } from "./testing/restartable-server.ts";
 import { openSse, type SseRecorder } from "./testing/sse.ts";
@@ -49,7 +49,7 @@ async function server(env: NodeJS.ProcessEnv = {}) {
     else expect(response.status, `${method} ${path}: ${JSON.stringify(value)}`).toBe(status);
     return value;
   };
-  const cli = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
   const { bot } = await cli("new-bot", "--name", "Pepper");
   const main = bot.activeTaskId as string;
   const planPath = join(dataDir, "room-plan.json");
@@ -85,7 +85,7 @@ async function server(env: NodeJS.ProcessEnv = {}) {
 async function askChannelOf(s: Awaited<ReturnType<typeof server>>, threadId: string): Promise<any[]> {
   const dump = join(s.dataDir, "fake-claude-dump.json");
   await expect.poll(() => {
-    try { return agentsEnv(JSON.parse(readFileSync(dump, "utf8")).mcpConfig?.mcpServers?.agents)?.DUSK_THREAD_ID === threadId; } catch { return false; }
+    try { return agentsEnv(JSON.parse(readFileSync(dump, "utf8")).mcpConfig?.mcpServers?.agents)?.TAKO_THREAD_ID === threadId; } catch { return false; }
   }, { timeout: 20_000 }).toBe(true);
   const socketPath = JSON.parse(readFileSync(dump, "utf8")).askSocket;
   const socket = askChannel = connect(socketPath);
@@ -319,7 +319,7 @@ it("tells the main chat about a run missed while the computer was off, which has
     method, headers: { "content-type": "application/json", origin: restartable.url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })).json() as Promise<any>;
   try {
-    const { bot } = await runControlDusk(["new-bot", "--name", "Pepper", "--url", restartable.url]) as any;
+    const { bot } = await runControlTako(["new-bot", "--name", "Pepper", "--url", restartable.url]) as any;
     const main = bot.activeTaskId as string;
     const { routine } = await api("POST", "/api/routines", {
       name: "Inbox watch", prompt: "Do the Inbox watch check.", botId: bot.id,

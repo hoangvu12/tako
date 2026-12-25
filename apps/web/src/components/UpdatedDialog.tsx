@@ -13,7 +13,7 @@ export function resetUpdatedDialogForTests() { shownThisLaunch = false; }
  * shows until they are written. A launch that already showed another popup leaves it for the next launch.
  */
 export function UpdatedDialog({ updated, seen }: { updated: string | null; seen: () => void }) {
-  const before = updatedThisLaunch("desktop", window.duskDesktop?.app?.version ?? appVersion());
+  const before = updatedThisLaunch("desktop", window.takoDesktop?.app?.version ?? appVersion());
   const [notes, setNotes] = useState<{ version: string; releases: Release[] } | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {

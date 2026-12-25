@@ -11,7 +11,7 @@ export interface BotMovesDeps {
   waits(): Pick<WaitManager, "all" | "cancel"> | null;
   /** A turn or a routine run of this bot is going. */
   busy(botId: string): boolean;
-  duskMoves?: true;
+  takoMoves?: true;
   now?: () => number;
 }
 
@@ -68,7 +68,7 @@ export function createBotMoves(deps: BotMovesDeps) {
     async hold(botId: string, team: Team): Promise<{ movedTo: Held } | { busy: string } | { refused: string }> {
       const bot = deps.store.bot(botId);
       if (!bot) return { refused: "This bot is no longer here." };
-      if (bot.defaultBot && !deps.duskMoves) return { refused: `${bot.name} stays here: everyone on a team gets their own.` };
+      if (bot.defaultBot && !deps.takoMoves) return { refused: `${bot.name} stays here: everyone on a team gets their own.` };
       const held = bot.movedTo;
       if (held?.state === "moved") return held.team.id === team.id ? { movedTo: held } : { refused: botMoveRefusal(bot)! };
       if (held && held.team.id !== team.id) return { refused: botMoveRefusal(bot)! };

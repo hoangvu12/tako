@@ -12,7 +12,7 @@ pnpm exec vp test run apps/server/openai-tools.e2e.test.ts
 ```
 
 `apps/server/openai-tools.e2e.test.ts` launches its own server with
-`launchVerificationServer`, then uses `runControlDusk` with the launcher's exact
+`launchVerificationServer`, then uses `runControlTako` with the launcher's exact
 URL for `new-bot`, `set-model`, `send`, `wait`, `messages`, and `interrupt`.
 Configuration and approval go through the fixture's existing HTTP routes;
 approval uses `/api/bots/ID/respond`. The fixture explicitly enables each MCP
@@ -91,7 +91,7 @@ order, and prove that a ninth read and a following write wait. They also prove
 that denial and Stop prevent a later operation from being dispatched. These
 are synthetic protocol checks, not a live-provider latency benchmark.
 
-The chat runtime answers dusk bot's own built-in servers (agents, data,
+The chat runtime answers Tako's own built-in servers (agents, data,
 email, browser, phone) in the server's own process, through the code their
 stdio proxies run and with the environment those proxies would get, so a turn
 starts no child process for them; tool schemas are compiled once per schema
@@ -180,7 +180,7 @@ Content-Type: application/json
 {"tools": false}
 ```
 
-Use the exact instance ID from `pnpm control:dusk models --url URL`, and direct
+Use the exact instance ID from `pnpm control:Tako models --url URL`, and direct
 the request only to that explicitly selected server. The route accepts this
 setting for OpenAI-compatible, Grok API, and MiniMax API instances, refuses
 changes while the instance is busy, and stores `config.tools` on that instance.

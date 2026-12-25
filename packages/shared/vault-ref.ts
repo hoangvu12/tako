@@ -1,7 +1,7 @@
-export const VAULT_REF_ADDRESS = "duskbot://vault/";
+export const VAULT_REF_ADDRESS = "tako://vault/";
 
 const NAME = /^[\p{L}\p{N}_ .-]{1,80}$/u;
-const REF = /\[[^\]\n]{1,80}\]\(duskbot:\/\/vault\/([^)\s]{1,240})\)/gu;
+const REF = /\[[^\]\n]{1,80}\]\(tako:\/\/vault\/([^)\s]{1,240})\)/gu;
 
 export const vaultSecretName = (name: string): boolean => NAME.test(name);
 

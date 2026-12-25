@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { savedHereIfAllowed } from "@/lib/saved";
 
-export const NOTIFICATION_SOUNDS_KEY = "dusk-notification-sounds";
-export const FINISHED_NOTIFICATIONS_KEY = "dusk-finished-notifications";
+export const NOTIFICATION_SOUNDS_KEY = "tako-notification-sounds";
+export const FINISHED_NOTIFICATIONS_KEY = "tako-finished-notifications";
 
 let sessionChoice: boolean | undefined;
 let finishedSessionChoice: boolean | undefined;

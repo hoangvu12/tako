@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 import { fixtureApi } from "../../scripts/testing/preview-fixture.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
@@ -9,7 +9,7 @@ it.skipIf(process.platform === "win32")("protects an admitted shared-screen turn
   const vps = await createTeamVpsFixture({ screens: true });
   let fixture: VerificationServer | undefined;
   try {
-    fixture = await launchVerificationServer({ DUSK_TEST_VPS_IDLE_CLOCK: "1", FAKE_CLAUDE_MODE: "hang" }, undefined, vps.localVm);
+    fixture = await launchVerificationServer({ TAKO_TEST_VPS_IDLE_CLOCK: "1", FAKE_CLAUDE_MODE: "hang" }, undefined, vps.localVm);
     const api = fixtureApi(fixture.info.url);
     await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: true,
       lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 } } });
@@ -34,7 +34,7 @@ it.skipIf(process.platform === "win32")("protects an admitted shared-screen turn
     expect((await askMountedComputer(computer!, "tools/call", LOOK)).result.isError).toBeFalsy();
     expect((await api("GET", `/api/bots/${bot.id}/computer`)).viewerKey).toBe(ready.viewerKey);
     const commands = readFileSync(vps.calls, "utf8").slice(offset).split("\n").filter(Boolean).map(line => JSON.parse(line) as string[]);
-    expect(commands.find(args => args.includes("mcp"))).toContain(`DUSK_SCREEN_GENERATION=${ready.viewerKey}`);
+    expect(commands.find(args => args.includes("mcp"))).toContain(`TAKO_SCREEN_GENERATION=${ready.viewerKey}`);
     expect(commands.some(args => args.includes("browser-close") || args.includes("stop") || args.includes("reset"))).toBe(false);
     const current = (await api("GET", "/api/bots?messages=0")).bots.find((entry: { id: string }) => entry.id === bot.id);
     expect(current.busy).toBe(true);

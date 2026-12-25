@@ -2,14 +2,14 @@ import { describe, expect, it } from "vite-plus/test";
 import { aboutYouPrompt, type AboutYouFacts } from "./about-you.ts";
 
 const base: AboutYouFacts = {
-  name: "Dusk", home: "mac", computer: null, browser: false, routines: false, apps: false,
+  name: "Tako", home: "mac", computer: null, browser: false, routines: false, apps: false,
   memory: { enabled: true, file: "/data/bots/b1/workspace/MEMORY.md", topicDir: "/data/bots/b1/workspace/memory", managedWrites: true },
 };
 
 describe("aboutYouPrompt", () => {
   it("names the bot, its home and its own memory", () => {
     const text = aboutYouPrompt(base);
-    expect(text).toContain("you are Dusk, a bot in the Tako app");
+    expect(text).toContain("you are Tako, a bot in the Tako app");
     expect(text).toContain("the person's Mac");
     expect(text).toContain("memory_update");
     expect(text, "the memory block names the file when memory_update writes it").not.toContain("/data/bots/b1/workspace/MEMORY.md");

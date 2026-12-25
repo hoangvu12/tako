@@ -5,11 +5,11 @@ import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
 import type { Design } from "../../packages/shared/design/design.ts";
 import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 import { SIDEBAR_DENSITY_KEY } from "../../apps/web/src/lib/sidebar-preferences.ts";
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../control-tako.ts";
 import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { tripsPictureRoute } from "./chat-gallery/design-picture-route.ts";
 import { DESIGN_ID, tripsCard, tripsDesign } from "./chat-gallery/design-samples.ts";
-import { ensureUiBrowser } from "./control-dusk-ui.ts";
+import { ensureUiBrowser } from "./control-tako-ui.ts";
 import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type MountedPreview } from "./preview-fixture.ts";
 
 const BOTS = { Pepper: "orange", Research: "pink", Inbox: "teal", Writer: "yellow", Travel: "blue", Recipes: "coral", Notes: "green", Ledger: "purple" };
@@ -85,7 +85,7 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     const { url, dataDir } = fixture.info;
     const api = fixtureApi(url, { headers: { origin: url } });
     await api("PATCH", "/api/config", { language: "en" });
-    for (const name of Object.keys(BOTS)) await runControlDusk(["new-bot", "--name", name, "--url", url]);
+    for (const name of Object.keys(BOTS)) await runControlTako(["new-bot", "--name", name, "--url", url]);
     const everyBot = async () => (await api("GET", "/api/bots") as { bots: Array<{ id: string; name: string; threadId: string; defaultBot?: boolean; messages: Array<{ id: string }> }> }).bots;
     const bots = await everyBot();
     for (const bot of bots) await api("PATCH", `/api/bots/${bot.id}`, bot.defaultBot ? { welcomed: true, color: "silver" } : { color: BOTS[bot.name as keyof typeof BOTS] });

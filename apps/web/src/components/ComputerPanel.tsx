@@ -276,7 +276,7 @@ export function ComputerPanel({
 
   useEffect(() => {
     let alive = true;
-    const dv = window.duskDesktop?.desktopViewer;
+    const dv = window.takoDesktop?.desktopViewer;
     if (dv?.currentState) {
       void dv
         .currentState()

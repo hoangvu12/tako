@@ -16,7 +16,7 @@ const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const setup = vi.hoisted(() => ({ runSetup: vi.fn(), isSetupComplete: vi.fn(), readCliStartup: vi.fn(), saveCliStartup: vi.fn() }));
 vi.mock("./cli-setup.ts", () => setup);
 
-describe("duskbot command line", () => {
+describe("tako command line", () => {
   it("update --help and version --help show that command's help, not unknown argument", async () => {
     for (const command of ["update", "version"]) {
       const out = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -38,7 +38,7 @@ describe("duskbot command line", () => {
     expect(serve).toMatchObject({ command: "serve", port: 9001, dataDir: resolve("/tmp/x"), label: "cab mini", tailscale: true, pair: false });
     expect(parseArgs(["pair", "--client", "--public-url", "https://h/"], {})).toMatchObject({ command: "pair", client: true, publicUrl: "https://h" });
     expect(parseArgs(["sessions", "revoke", "abc"], {})).toMatchObject({ command: "sessions", revoke: "abc" });
-    expect(parseArgs([], { DUSK_PORT: "8123" })).toMatchObject({ command: "start", port: 8123 });
+    expect(parseArgs([], { TAKO_PORT: "8123" })).toMatchObject({ command: "start", port: 8123 });
     expect(parseArgs(["--port", "8125", "--no-open", "--local"], {})).toMatchObject({ command: "start", port: 8125, open: false, local: true });
     expect(parseArgs(["--help"], {})).toMatchObject({ command: "help" });
     expect(parseArgs(["-h"], {})).toMatchObject({ command: "help" });
@@ -56,14 +56,14 @@ describe("duskbot command line", () => {
     expect(parseArgs(["browser", "status"], {})).toMatchObject({ command: "browser", browserAction: "status" });
     expect(parseArgs(["browser", "setup"], {})).toMatchObject({ command: "browser", browserAction: "setup" });
     expect(parseArgs(["browser"], {})).toEqual({ error: "browser needs an action: install, status or setup" });
-    expect(parseArgs(["service", "install", "--domain", "maus.example.com", "--port", "8799"], {})).toMatchObject({ command: "service", serviceAction: "install", domain: "maus.example.com", port: 8799 });
+    expect(parseArgs(["service", "install", "--domain", "milo.example.com", "--port", "8799"], {})).toMatchObject({ command: "service", serviceAction: "install", domain: "milo.example.com", port: 8799 });
     expect(parseArgs(["service", "uninstall"], {})).toMatchObject({ command: "service", serviceAction: "uninstall" });
     expect(parseArgs(["service", "install", "--sentinel"], {})).toMatchObject({ command: "service", serviceAction: "install", sentinel: true });
     expect(parseArgs(["serve", "--sentinel"], {})).toEqual({ error: expect.stringContaining("--sentinel") });
     expect(parseArgs(["service"], {})).toEqual({ error: expect.stringContaining("service needs one of") });
-    expect(parseArgs(["serve", "--domain", "Maus.Example.com"], {})).toMatchObject({ command: "serve", domain: "maus.example.com" });
+    expect(parseArgs(["serve", "--domain", "Milo.Example.com"], {})).toMatchObject({ command: "serve", domain: "milo.example.com" });
     expect(parseArgs(["serve", "--domain", "localhost"], {})).toEqual({ error: expect.stringContaining("bare hostname") });
-    expect(parseArgs(["serve", "--domain", "maus.example.com", "--tailscale"], {})).toEqual({ error: expect.stringContaining("--domain already gives") });
+    expect(parseArgs(["serve", "--domain", "milo.example.com", "--tailscale"], {})).toEqual({ error: expect.stringContaining("--domain already gives") });
   });
 
   it("takes the phone kind non-interactively, because a scripted pair never sees the chooser", () => {
@@ -85,15 +85,15 @@ describe("duskbot command line", () => {
     expect(block).toContain("pairing code:  ABCD-EFGH-JKLM");
     expect(block).toContain("web browser:   https://mini.example/pair#code=ABCD-EFGH-JKLM");
     expect(block).toMatch(/[▀▄█]/);
-    const noUrl = pairingBlock({ code: "ABCD-EFGH-JKLM", url: null, expiresAt: Date.now(), hint: "set DUSK_PUBLIC_URL" });
+    const noUrl = pairingBlock({ code: "ABCD-EFGH-JKLM", url: null, expiresAt: Date.now(), hint: "set TAKO_PUBLIC_URL" });
     expect(noUrl).toContain("/pair on the address you use");
-    expect(noUrl).toContain("set DUSK_PUBLIC_URL");
+    expect(noUrl).toContain("set TAKO_PUBLIC_URL");
     expect(qrToString("https://example.com").length).toBeGreaterThan(200);
   });
 
   it("adds a link that signs in a browser on this computer, which is no longer the owner by being here", () => {
     const local = "http://127.0.0.1:8799/pair#code=ABCD-EFGH-JKLM";
-    const block = pairingBlock({ code: "ABCD-EFGH-JKLM", url: null, localUrl: local, expiresAt: Date.now() + 60_000, hint: "set DUSK_PUBLIC_URL" });
+    const block = pairingBlock({ code: "ABCD-EFGH-JKLM", url: null, localUrl: local, expiresAt: Date.now() + 60_000, hint: "set TAKO_PUBLIC_URL" });
     expect(block).toContain(`this computer: ${local}`);
     expect(block).toContain("/pair on the address you use");
     expect(block).not.toContain(qrToString(local));
@@ -107,7 +107,7 @@ describe("duskbot command line", () => {
   it("never offers its sign-in code as a phone-app link, and names the command that pairs a phone", () => {
     const out = pairingBlock({ code: "ABCD-EFGH-JKLM", url: "https://mini.example/pair#code=ABCD-EFGH-JKLM", expiresAt: Date.now() + 60_000 });
     expect(out).not.toContain("phone app:");
-    expect(out).not.toContain("duskbot://");
+    expect(out).not.toContain("tako://");
     expect(out).toContain("signs in a web browser");
     expect(out).toContain("tako pair --phone ios");
   });
@@ -133,11 +133,11 @@ describe("duskbot command line", () => {
   });
 
   it("serve: starts the server, prints the pairing link, and stops on SIGTERM", async () => {
-    const home = mkdtempSync(join(tmpdir(), "dusk-cli-serve-"));
+    const home = mkdtempSync(join(tmpdir(), "tako-cli-serve-"));
     const port = workerPort(21000, 9000);
-    const child = spawn(process.execPath, ["--experimental-strip-types", join(SERVER_DIR, "duskbot.ts"), "serve", "--port", String(port), "--data-dir", join(home, "data"), "--label", "cli test", "--public-url", "https://mini.example"], {
+    const child = spawn(process.execPath, ["--experimental-strip-types", join(SERVER_DIR, "tako.ts"), "serve", "--port", String(port), "--data-dir", join(home, "data"), "--label", "cli test", "--public-url", "https://mini.example"], {
       cwd: join(SERVER_DIR, "..", ".."),
-      env: { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", PATH: dirname(process.execPath), DUSK_TEST_SEALED_PATH: "1", HOME: home, USERPROFILE: home, DUSK_WEBHOOK_PORT: String(port + 1), DUSK_BROWSER_CONNECTION: join(home, "browser-connection.json") },
+      env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", PATH: dirname(process.execPath), TAKO_TEST_SEALED_PATH: "1", HOME: home, USERPROFILE: home, TAKO_WEBHOOK_PORT: String(port + 1), TAKO_BROWSER_CONNECTION: join(home, "browser-connection.json") },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
@@ -150,7 +150,7 @@ describe("duskbot command line", () => {
       expect(out).toMatch(/pairing code:  [A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}/);
       expect(out).toContain("web browser:   https://mini.example/pair#code=");
       expect(out).toMatch(/[▀▄█]/);
-      const descriptor: any = await (await fetch(`http://127.0.0.1:${port}/.well-known/duskbot/environment`)).json();
+      const descriptor: any = await (await fetch(`http://127.0.0.1:${port}/.well-known/tako/environment`)).json();
       expect(descriptor.label).toBe("cli test");
       const pairing: any = await (await fetch(`http://127.0.0.1:${port}/api/auth/pairing`)).json();
       expect(pairing.pairings.length).toBeGreaterThanOrEqual(1);
@@ -186,7 +186,7 @@ describe("terminal onboarding commands", () => {
   });
   const command = (name: "setup" | "start") => parseArgs([name, "--data-dir", join(process.env.HOME!, "onboarding"), "--port", "18451"], {}) as CliOptions;
   const io = () => ({ log: vi.fn(), error: vi.fn(), ask: vi.fn() });
-  const preserveEnv = () => vi.stubEnv("DUSK_DATA_DIR", process.env.DUSK_DATA_DIR);
+  const preserveEnv = () => vi.stubEnv("TAKO_DATA_DIR", process.env.TAKO_DATA_DIR);
   const phoneSetup = vi.fn<NonNullable<NonNullable<Parameters<typeof runOnboardingCommand>[3]>["phoneSetup"]>>();
   const running = vi.fn().mockResolvedValue(false);
   const open = vi.fn().mockResolvedValue(true);
@@ -204,7 +204,7 @@ describe("terminal onboarding commands", () => {
     const output = io();
     const serve = vi.fn();
     setup.runSetup.mockImplementation(async () => {
-      expect(process.env.DUSK_DATA_DIR).toBe(options.dataDir);
+      expect(process.env.TAKO_DATA_DIR).toBe(options.dataDir);
       return true;
     });
     expect(await runOnboardingCommand(options, output, serve, flow)).toBe(0);
@@ -348,7 +348,7 @@ describe("saved startup access", () => {
     expect(applyStartupPreferences(options(), { access: "tunnel", phone: "ios" })).toMatchObject({ tailscale: false, publicUrl: undefined });
   });
   it("explicit route flags take priority over saved settings", () => {
-    expect(applyStartupPreferences({ ...options(), publicUrl: "https://maus.example" }, { access: "tailscale" })).toMatchObject({ publicUrl: "https://maus.example", tailscale: false });
+    expect(applyStartupPreferences({ ...options(), publicUrl: "https://milo.example" }, { access: "tailscale" })).toMatchObject({ publicUrl: "https://milo.example", tailscale: false });
   });
   it("refuses a saved URL that embeds a credential or points to localhost", () => {
     for (const publicUrl of ["https://localhost", "https://user:secret@example.com", "https://example.com/pair#code=secret"])
@@ -360,15 +360,15 @@ const exited = (child: ChildProcess) => (child.exitCode !== null ? Promise.resol
 
 describe.skipIf(process.platform === "win32")("serve --domain", () => {
   it("runs a managed Caddy for the domain and serves the pairing link there", async () => {
-    const home = mkdtempSync(join(tmpdir(), "dusk-cli-domain-"));
+    const home = mkdtempSync(join(tmpdir(), "tako-cli-domain-"));
     const dataDir = join(home, "data");
     mkdirSync(dataDir, { recursive: true });
     const fake = join(home, "fake-caddy");
     writeFileSync(fake, `#!/bin/sh\necho "$@" > "${join(home, "caddy-args.txt")}"\necho $$ > "${join(home, "caddy.pid")}"\nexec sleep 300\n`, { mode: 0o755 });
     const port = workerPort(21000, 9000);
-    const child = spawn(process.execPath, ["--experimental-strip-types", join(SERVER_DIR, "duskbot.ts"), "serve", "--domain", "dusk.example.test", "--port", String(port), "--data-dir", dataDir], {
+    const child = spawn(process.execPath, ["--experimental-strip-types", join(SERVER_DIR, "tako.ts"), "serve", "--domain", "tako.example.test", "--port", String(port), "--data-dir", dataDir], {
       cwd: join(SERVER_DIR, "..", ".."),
-      env: { PATH: [dirname(process.execPath), "/usr/bin", "/bin"].join(":"), DUSK_TEST_SEALED_PATH: "1", HOME: home, USERPROFILE: home, DUSK_WEBHOOK_PORT: String(port + 1), DUSK_BROWSER_CONNECTION: join(home, "browser-connection.json"), DUSK_CADDY_PATH: fake },
+      env: { PATH: [dirname(process.execPath), "/usr/bin", "/bin"].join(":"), TAKO_TEST_SEALED_PATH: "1", HOME: home, USERPROFILE: home, TAKO_WEBHOOK_PORT: String(port + 1), TAKO_BROWSER_CONNECTION: join(home, "browser-connection.json"), TAKO_CADDY_PATH: fake },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
@@ -377,13 +377,13 @@ describe.skipIf(process.platform === "win32")("serve --domain", () => {
     try {
       const deadline = Date.now() + 60_000;
       while (!out.includes("web browser:") && Date.now() < deadline && child.exitCode === null) await new Promise((r) => setTimeout(r, 200));
-      expect(out).toContain(`Tako is running on http://127.0.0.1:${port}, reachable at https://dusk.example.test`);
-      expect(out).toContain("https: Caddy serves https://dusk.example.test");
-      expect(out).toContain("web browser:   https://dusk.example.test/pair#code=");
+      expect(out).toContain(`Tako is running on http://127.0.0.1:${port}, reachable at https://tako.example.test`);
+      expect(out).toContain("https: Caddy serves https://tako.example.test");
+      expect(out).toContain("web browser:   https://tako.example.test/pair#code=");
       const args = readFileSync(join(home, "caddy-args.txt"), "utf8").trim();
       expect(args).toMatch(/^run --config .*Caddyfile --adapter caddyfile$/);
       const caddyfile = readFileSync(join(dataDir, "caddy", "Caddyfile"), "utf8");
-      expect(caddyfile).toContain("dusk.example.test {");
+      expect(caddyfile).toContain("tako.example.test {");
       expect(caddyfile).toContain(`reverse_proxy 127.0.0.1:${port}`);
       expect(caddyfile).toContain(`reverse_proxy 127.0.0.1:${port + 1}`);
     } finally {

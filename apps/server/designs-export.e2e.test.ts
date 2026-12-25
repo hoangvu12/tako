@@ -18,7 +18,7 @@ const MANY = 300;
 
 let server: RestartableServer, bot: Bot;
 beforeAll(async () => {
-  server = await launchRestartableServer({ scripted: true, env: { DUSK_CHROME_PATH: CHROME_PATH } });
+  server = await launchRestartableServer({ scripted: true, env: { TAKO_CHROME_PATH: CHROME_PATH } });
   bot = await newBot("Ada");
 }, 90_000);
 afterAll(() => server?.close());

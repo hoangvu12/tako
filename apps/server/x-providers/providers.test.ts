@@ -68,7 +68,7 @@ describe("oEmbed", () => {
   });
 
   it("decodes entities and finds the date link", () => {
-    expect(readEmbed('<blockquote><p lang="en">a &amp; b&#39;s &mdash; <a href="x">#c</a></p>&mdash; Maus (@maus) <a href="https://x.com/maus/status/1">March 3, 2026</a></blockquote>'))
+    expect(readEmbed('<blockquote><p lang="en">a &amp; b&#39;s &mdash; <a href="x">#c</a></p>&mdash; Milo (@milo) <a href="https://x.com/milo/status/1">March 3, 2026</a></blockquote>'))
       .toEqual({ text: "a & b's — #c", day: "2026-03-03T00:00:00.000Z" });
   });
 

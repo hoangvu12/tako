@@ -21,8 +21,8 @@ function usableMilliseconds(raw: string | undefined): number | null {
   return Number.isFinite(value) && value > 0 && value <= MAX_TIMER_MS ? value : null;
 }
 
-/** Per-harness names (DUSK_CLAUDE_SESSION_IDLE_*, DUSK_ACP_SESSION_IDLE_*) win over DUSK_SESSION_IDLE_MS /
- *  DUSK_SESSION_IDLE_MIN_MS, which win over the box's default; the floor is the greater of ten seconds and any configured
+/** Per-harness names (TAKO_CLAUDE_SESSION_IDLE_*, TAKO_ACP_SESSION_IDLE_*) win over TAKO_SESSION_IDLE_MS /
+ *  TAKO_SESSION_IDLE_MIN_MS, which win over the box's default; the floor is the greater of ten seconds and any configured
  *  minimum. */
 export function sessionIdlePolicy(
   driverPrefix: string,
@@ -32,12 +32,12 @@ export function sessionIdlePolicy(
   const minimumMs = Math.max(
     MINIMUM_IDLE_MS,
     usableMilliseconds(
-      env[`DUSK_${driverPrefix}_SESSION_IDLE_MIN_MS`] ?? env.DUSK_SESSION_IDLE_MIN_MS,
+      env[`TAKO_${driverPrefix}_SESSION_IDLE_MIN_MS`] ?? env.TAKO_SESSION_IDLE_MIN_MS,
     ) ?? 0,
   );
   const configured =
     usableMilliseconds(
-      env[`DUSK_${driverPrefix}_SESSION_IDLE_MS`] ?? env.DUSK_SESSION_IDLE_MS,
+      env[`TAKO_${driverPrefix}_SESSION_IDLE_MS`] ?? env.TAKO_SESSION_IDLE_MS,
     ) ?? (boxBytes <= SMALL_BOX_BYTES ? SMALL_BOX_IDLE_MS : DEFAULT_IDLE_MS);
   return { idleMs: Math.max(minimumMs, configured), minimumMs };
 }
@@ -52,7 +52,7 @@ export function idleEnginesAllowed(
   availableBytes: number,
   env: Record<string, string | undefined> = process.env,
 ): number {
-  const override = env.DUSK_MAX_IDLE_ENGINES?.trim();
+  const override = env.TAKO_MAX_IDLE_ENGINES?.trim();
   if (override === "Infinity") return Infinity;
   const parsed = Number(override);
   if (override && Number.isInteger(parsed) && parsed >= 1) return parsed;

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { DevicesView } from "../../packages/shared/device-link.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { THREAD_DEPTH_REFUSAL } from "./host/self-threads.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
@@ -24,7 +24,7 @@ type Turn = { botId: string; threadId?: string; planKey?: string; unplanned?: bo
 const tasks = async (): Promise<Task[]> => ((await (await fetch(`${desktopD.url}/api/bots?messages=0`)).json()) as { bots: Array<{ id: string; tasks: Task[] }> }).bots.find((one) => one.id === bot.id)!.tasks;
 const task = async (title: string) => (await tasks()).find((one) => one.title === title);
 const lines = async (threadId: string): Promise<Line[]> =>
-  ((await runControlDusk(["messages", "--bot", bot.id, "--task", threadId, "--limit", "200", "--url", desktopD.url])) as { messages: Line[] }).messages;
+  ((await runControlTako(["messages", "--bot", bot.id, "--task", threadId, "--limit", "200", "--url", desktopD.url])) as { messages: Line[] }).messages;
 const turns = (server = desktopD): Turn[] => existsSync(`${server.planPath}.evidence.jsonl`)
   ? readFileSync(`${server.planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as Turn) : [];
 const toolText = (key: string, title: string, server = desktopD) => {
@@ -42,7 +42,7 @@ async function engines(server: LinkedServer, instances: Record<string, unknown>)
 
 async function ask(text: string, script: unknown[]): Promise<void> {
   writeFileSync(desktopD.planPath, JSON.stringify({ [bot.id]: { script } }));
-  await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", desktopD.url]);
+  await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", desktopD.url]);
 }
 
 beforeAll(async () => {
@@ -83,7 +83,7 @@ describe("start_thread from a bot's own chat", () => {
     ]);
     await expect.poll(() => turns().some((turn) => turn.planKey === "orchestrate" || turn.unplanned), { timeout: 60_000 }).toBe(true);
     await expect.poll(async () => (await lines(bot.threadId)).filter((line) => line.role === "user" && line.text?.includes("finished [thread id:")).length, { timeout: 60_000 }).toBe(2);
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
 
     const codex = toolText("orchestrate", "Codex research");
     const pi = toolText("orchestrate", "Pi research");
@@ -137,7 +137,7 @@ describe("start_thread from a bot's own chat", () => {
       expect(refused.text).toContain(THREAD_DEPTH_REFUSAL);
     }
     await expect.poll(async () => (await lines(bot.threadId)).some((line) => line.role === "user" && line.text === `#Hop 1 finished [thread id: ${hop1.threadId}]:\n\nRead a thread's result.`), { timeout: 60_000 }).toBe(true);
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
   }, 180_000);
 
   it("names an unknown Device and an offline one, and says which Devices are online", async () => {
@@ -145,7 +145,7 @@ describe("start_thread from a bot's own chat", () => {
       { key: "elsewhere", match: ["ELSEWHERE"], steps: [open("Nowhere", { device: "Laptop Z" }, true)], reply: "No such device." },
     ]);
     await expect.poll(() => toolText("elsewhere", "Nowhere").text, { timeout: 30_000 }).not.toBe("");
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", desktopD.url]);
     expect(toolText("elsewhere", "Nowhere").text).toBe('Couldn\'t start that thread: No device is named "Laptop Z". Online now: desktop-d (this device), server-a.');
 
     await serverA.stop();

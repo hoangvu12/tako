@@ -51,7 +51,7 @@ test("the box's words and timings are fixed", () => {
     busy: "Voice is in use in Tako",
     serverDown: "Open Tako to talk",
     starting: "The app is still starting. Try again in a moment.",
-    noDusk: "Set up your helper first, then try again.",
+    noTako: "Set up your helper first, then try again.",
     moved: "Your bots moved to your server: talk to them there",
     permission: "Talking needs Microphone + Speech Recognition access in System Settings → Privacy & Security.",
     micOff: "Turn on the microphone for Tako in System Settings → Privacy & Security.",
@@ -180,11 +180,11 @@ test("permission and setup problems say what to fix, in the composer's words: on
   }
 });
 
-test("a server that can't take asks says why and stops listening: down, still starting, no Dusk, or moved to My Cloud", async () => {
+test("a server that can't take asks says why and stops listening: down, still starting, no Tako, or moved to My Cloud", async () => {
   const notices = [
     ["server-down", "Open Tako to talk"],
     ["starting", TALK_TEXT.starting],
-    ["no-dusk", TALK_TEXT.noDusk],
+    ["no-tako", TALK_TEXT.noTako],
     ["moved", "Your bots moved to your server: talk to them there"],
   ];
   for (const [code, text] of notices) {
@@ -318,7 +318,7 @@ test("replaced while listening closes the box and nothing is sent", async () => 
   assert.equal(h.starts.length, 2);
 });
 
-test("clicking the box opens the chat; before the chat is known it only brings Dusk forward", async () => {
+test("clicking the box opens the chat; before the chat is known it only brings Tako forward", async () => {
   const idle = harness(); idle.session.open();
   assert.deepEqual(idle.opened, []); assert.equal(idle.closed, 0);
 

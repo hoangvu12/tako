@@ -23,10 +23,10 @@ const { BotRoutines } = await import("./BotRoutines");
 const now = Date.now();
 const scout = { id: "bot-a", name: "Scout", color: "green", threadId: "thread-a", hidden: false, messages: [], modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, tasks: [{ threadId: "thread-r", title: "Inbox digests" }] } as unknown as Bot;
 const routine: Routine = {
-  id: "routine-1", name: "Morning summary", prompt: "Send me a summary of my inbox.", target: "bot", botId: "bot-a", runOn: "maus", enabled: true,
+  id: "routine-1", name: "Morning summary", prompt: "Send me a summary of my inbox.", target: "bot", botId: "bot-a", runOn: "here", enabled: true,
   schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, durationMinutes: 30, nextRunAt: now + 3_600_000, createdAt: now, updatedAt: now,
 };
-const webhook = { id: "hook-1", endpointId: "wh_abc", name: "Sales form leads", prompt: "Draft a follow-up for the lead.", botId: "bot-a", runOn: "maus", enabled: true, createdAt: now, updatedAt: now, deliveryCount: 1 };
+const webhook = { id: "hook-1", endpointId: "wh_abc", name: "Sales form leads", prompt: "Draft a follow-up for the lead.", botId: "bot-a", runOn: "here", enabled: true, createdAt: now, updatedAt: now, deliveryCount: 1 };
 
 let root: Root | null = null;
 let container: HTMLElement;
@@ -71,7 +71,7 @@ describe("a bot's routines in its panel", () => {
 
   it("leaves out a one-time routine that already ran or whose time passed, even one that failed, keeping one still to run or running", () => {
     const once = (id: string, at: number): Routine => ({ ...routine, id, name: id, schedule: { type: "once", at }, nextRunAt: at > now ? at : null });
-    const ranRun = { id: "run-ran", routineId: "ran", routineName: "ran", target: "bot" as const, botId: "bot-a", runOn: "maus" as const, scheduledFor: now - 7_200_000, status: "completed" as const, manual: false, createdAt: now - 7_200_000 };
+    const ranRun = { id: "run-ran", routineId: "ran", routineName: "ran", target: "bot" as const, botId: "bot-a", runOn: "here" as const, scheduledFor: now - 7_200_000, status: "completed" as const, manual: false, createdAt: now - 7_200_000 };
     fixture.state.routines = [routine, once("ran", now - 7_200_000), once("passed", now - 60_000), once("later", now + 3_600_000), once("running", now - 60_000), once("failed", now - 60_000)];
     fixture.state.routineRuns = [ranRun, { ...ranRun, id: "run-live", routineId: "running", status: "running" }, { ...ranRun, id: "run-failed", routineId: "failed", status: "failed" }];
     mount();
@@ -134,7 +134,7 @@ describe("a bot's routines that have not loaded", () => {
 describe("what a bot set to happen later on its own", () => {
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   const followUp = (id: string) => container.querySelector<HTMLElement>(`[data-panel-follow-up="${id}"]`);
-  const again = { id: "run-again", routineId: "routine-gone", routineName: "Next likes wave", target: "bot", botId: "bot-a", runOn: "maus", scheduledFor: now + 7_200_000,
+  const again = { id: "run-again", routineId: "routine-gone", routineName: "Next likes wave", target: "bot", botId: "bot-a", runOn: "here", scheduledFor: now + 7_200_000,
     status: "queued", manual: false, againOf: "run-1", createdAt: now };
   const wait = { id: "wait-1", botId: "bot-a", threadId: "thread-a", label: "Likes on the launch post", waitsFor: { kind: "time", at: now + 3_600_000 }, until: now + 86_400_000 };
 

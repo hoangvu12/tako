@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 import type { AppState, Bot } from "@/state/store";
 import { onAnyTurnLive, turnLive, type TurnLive } from "@/state/turn-status";
-import { duskBody } from "../../../../packages/shared/body-migration";
+import { mascotBodyOf } from "../../../../packages/shared/body-migration";
 import { turnActivityEnded, turnActivityStart, type TurnActivityRegistration, type TurnActivityState } from "../../../../packages/shared/phone-activity";
 import { liveActivityEnabled, subscribeLiveActivity } from "./live-activity-setting";
 import type { MobilePlatform } from "./platform";
@@ -126,7 +126,7 @@ export function useTurnActivities(platform: MobilePlatform, state: AppState): (b
     const initialLive = turnLive(bot.threadId);
     starting.current.add(bot.threadId);
     const initial = turnActivityStart(startedAt);
-    void bridge.start({ botId: bot.id, botName: bot.name, threadId: bot.threadId, color: bot.color, body: duskBody(bot.mascotBody) }, initial).then((id) => {
+    void bridge.start({ botId: bot.id, botName: bot.name, threadId: bot.threadId, color: bot.color, body: mascotBodyOf(bot.mascotBody) }, initial).then((id) => {
       if (!id) return;
       if (!liveActivityEnabled()) { void bridge.end(id, initial, true).catch(() => {}); return; }
       tracked.current.set(id, { id, botId: bot.id, threadId: bot.threadId, state: initial, underway: false, createdAt, initialLive });

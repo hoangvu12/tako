@@ -8,7 +8,7 @@ import type { CompanionState } from "./PhoneSetupFlow";
 import { sleepDeviceWord } from "./RoutineSleepCard";
 
 export function KeepAwakeGroup({ phones }: { phones: boolean }) {
-  const routines = window.duskDesktop?.routines;
+  const routines = window.takoDesktop?.routines;
   const companion = phones ? companionBridge() : null;
   const [wake, setWake] = useRoutineWake(routines, 30_000);
   const [phone, setPhone] = useState<CompanionState | null>(null);

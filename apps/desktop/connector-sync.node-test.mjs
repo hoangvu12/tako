@@ -6,7 +6,7 @@ import { parseListing, syncConnectors, TOPUP_MS } from "./connector-sync.mjs";
 
 const NOW = 1_800_000_000_000;
 const URL_A = "https://mcp.notion.example/mcp", URL_B = "https://mcp.notes.example/mcp";
-const digest = (access) => createHash("sha256").update(`omb-connector:${access}`).digest("hex");
+const digest = (access) => createHash("sha256").update(`tako-connector:${access}`).digest("hex");
 const settingsOf = (server) => createHash("sha256").update(`settings:${server.enabled !== false}`).digest("hex");
 
 /** One place as apps/server/connector-sync.ts answers it, in memory: its servers, sign-ins and times, every call recorded. */

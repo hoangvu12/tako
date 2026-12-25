@@ -99,18 +99,18 @@ function answerQueue(conn: ReturnType<typeof connect>) {
 }
 
 const CONTROL_PLANE_FIXTURE = {
-  DUSK_CLOUD_READY_TOKEN: "ready-should-not-leak", DUSK_CLOUD_BOOTSTRAP: "bootstrap-should-not-leak",
-  DUSK_LICENSE_KEY: "license-should-not-leak", DUSK_INSTALLATION_CREDENTIAL: "fleet-should-not-leak",
+  TAKO_CLOUD_READY_TOKEN: "ready-should-not-leak", TAKO_CLOUD_BOOTSTRAP: "bootstrap-should-not-leak",
+  TAKO_LICENSE_KEY: "license-should-not-leak", TAKO_INSTALLATION_CREDENTIAL: "fleet-should-not-leak",
 };
 
 describe("ClaudeDriver.decodeConfig", () => {
   it("quotes hook paths as shell data rather than JSON strings", () => {
-    const settings = claudeHookSettings("/tmp/it's $DUSK_HOOK_TEST `literal`/helper.ts", "linux") as { PostToolUse: Array<{ hooks: Array<{ command: string }> }> };
-    expect(settings.PostToolUse[0]!.hooks[0]!.command).toContain("'/tmp/it'\\''s $DUSK_HOOK_TEST `literal`/helper.ts'");
+    const settings = claudeHookSettings("/tmp/it's $TAKO_HOOK_TEST `literal`/helper.ts", "linux") as { PostToolUse: Array<{ hooks: Array<{ command: string }> }> };
+    expect(settings.PostToolUse[0]!.hooks[0]!.command).toContain("'/tmp/it'\\''s $TAKO_HOOK_TEST `literal`/helper.ts'");
   });
 
   it("starts the hook helper without a shell on Windows, where Git Bash or PowerShell would read the command line", () => {
-    const helper = "C:\\Users\\it's $DUSK_HOOK_TEST `literal`\\helper.ts";
+    const helper = "C:\\Users\\it's $TAKO_HOOK_TEST `literal`\\helper.ts";
     const settings = claudeHookSettings(helper, "win32") as { PostToolUse: Array<{ hooks: unknown[] }> };
     expect(settings.PostToolUse[0]!.hooks).toEqual([{ type: "command", command: process.execPath, args: [helper], timeout: 5 }]);
   });
@@ -223,7 +223,7 @@ describe("ClaudeDriver.decodeConfig", () => {
   });
 
   it("disposes its account controller while a logout is running", async () => {
-    const home = mkdtempSync(join(tmpdir(), "dusk-claude-logout-dispose-"));
+    const home = mkdtempSync(join(tmpdir(), "tako-claude-logout-dispose-"));
     const cli = join(home, "fake-logout.mjs");
     const pidPath = join(home, "logout-pid");
     writeFileSync(cli, [
@@ -260,7 +260,7 @@ describe("ClaudeDriver.decodeConfig", () => {
   }, 60_000);
 
   it("starts on the models Claude Code last listed without waiting for it to list them again", async () => {
-    const home = mkdtempSync(join(tmpdir(), "dusk-claude-model-probe-"));
+    const home = mkdtempSync(join(tmpdir(), "tako-claude-model-probe-"));
     const listed = join(home, "models.json");
     writeFileSync(listed, JSON.stringify([{ value: "claude-haiku-9", resolvedModel: "claude-haiku-9", displayName: "Haiku 9" }]));
     const lastRun = { ...STATIC_CLAUDE_MODELS, options: [{ id: "claude-opus-9", label: "Claude Opus 9" }, ...STATIC_CLAUDE_MODELS.options] };
@@ -336,7 +336,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   beforeEach(() => {
     ensureDirs();
     chmodSync(FAKE_CLI, 0o755);
-    scratch = mkdtempSync(join(tmpdir(), "dusk-claude-test-"));
+    scratch = mkdtempSync(join(tmpdir(), "tako-claude-test-"));
     asks = join(scratch, "ask-launches");
     mkdirSync(asks);
     process.env.FAKE_CLAUDE_DUMP_DIR = asks;
@@ -360,7 +360,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.argv).toContain("--restricted");
     expect(seen.argv[seen.argv.indexOf("--disallowedTools") + 1]).toBe("Write");
     expect(seen.mcpConfig.mcpServers).not.toHaveProperty("browser");
-    expect(JSON.parse(seen.mcpConfig.mcpServers.agents.env.DUSK_GATE_TOOL_SCOPE)).toEqual({ allow: ["native:*", "mcp:agents:list_bots"] });
+    expect(JSON.parse(seen.mcpConfig.mcpServers.agents.env.TAKO_GATE_TOOL_SCOPE)).toEqual({ allow: ["native:*", "mcp:agents:list_bots"] });
   });
 
   it("keeps the person's own DISABLE_AUTO_COMPACT on the engine's environment", async () => {
@@ -389,10 +389,10 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     delete process.env.COMPOSIO_API_KEY;
     delete process.env.BOX_TOKEN;
     delete process.env.OPENCODE_API_KEY;
-    delete process.env.DUSK_TTS_KEY;
+    delete process.env.TAKO_TTS_KEY;
     for (const name of Object.keys(CONTROL_PLANE_FIXTURE)) delete process.env[name];
-    delete process.env.DUSK_CLAUDE_SESSION_IDLE_MS;
-    delete process.env.DUSK_CLAUDE_SESSION_IDLE_MIN_MS;
+    delete process.env.TAKO_CLAUDE_SESSION_IDLE_MS;
+    delete process.env.TAKO_CLAUDE_SESSION_IDLE_MIN_MS;
     recorder?.stop();
     await instance?.dispose();
     await removeTempDir(scratch);
@@ -847,15 +847,15 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   });
 
   it("hands a hosted tenant's CLI the hosted model token but none of the operator's control-plane secrets", async () => {
-    await create(undefined, { ANTHROPIC_API_KEY: "dusk_workspace_fixture", ANTHROPIC_AUTH_TOKEN: "dusk_workspace_fixture" });
+    await create(undefined, { ANTHROPIC_API_KEY: "tako_workspace_fixture", ANTHROPIC_AUTH_TOKEN: "tako_workspace_fixture" });
     const dump = join(scratch, "dump-hosted.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
     Object.assign(process.env, CONTROL_PLANE_FIXTURE);
     await instance.adapter.sendTurn({ threadId: "t-hosted-env", text: "hello" });
     await recorder.until((e) => e.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.env.ANTHROPIC_API_KEY).toBe("dusk_workspace_fixture");
-    expect(seen.env.ANTHROPIC_AUTH_TOKEN).toBe("dusk_workspace_fixture");
+    expect(seen.env.ANTHROPIC_API_KEY).toBe("tako_workspace_fixture");
+    expect(seen.env.ANTHROPIC_AUTH_TOKEN).toBe("tako_workspace_fixture");
     for (const name of Object.keys(CONTROL_PLANE_FIXTURE)) expect(seen.env[name]).toBeUndefined();
   });
 
@@ -866,7 +866,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     process.env.ANTHROPIC_API_KEY = "sk-should-not-leak";
     process.env.XAI_API_KEY = "xai-should-not-leak";
     process.env.BOX_TOKEN = "box-should-not-leak";
-    process.env.DUSK_TTS_KEY = "tts-should-not-leak";
+    process.env.TAKO_TTS_KEY = "tts-should-not-leak";
 
     await instance.adapter.sendTurn({ threadId: "t-hygiene", text: "the secret prompt", system: "You are Testy." });
     await recorder.until((e) => e.type === "turn.completed");
@@ -884,7 +884,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.env.CLAUDE_CODE_ENTRYPOINT).toBeUndefined();
     expect(seen.env.XAI_API_KEY).toBeUndefined();
     expect(seen.env.BOX_TOKEN).toBeUndefined();
-    expect(seen.env.DUSK_TTS_KEY).toBeUndefined();
+    expect(seen.env.TAKO_TTS_KEY).toBeUndefined();
   });
 
   it.each(["claude-sonnet-5", "claude-fable-5"])("reapplies Full, Auto, and Ask on the same resumed %s conversation", async (model) => {
@@ -1232,7 +1232,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
         agents: {
           command: process.execPath,
           args: ["/fake/agents-proxy.js"],
-          env: { DUSK_HARNESS_URL: "http://127.0.0.1:1", DUSK_BOT_ID: "b1", DUSK_COMMS_TOKEN: "tok", DUSK_TURN_DEPTH: "0" },
+          env: { TAKO_HARNESS_URL: "http://127.0.0.1:1", TAKO_BOT_ID: "b1", TAKO_COMMS_TOKEN: "tok", TAKO_TURN_DEPTH: "0" },
         },
       },
     });
@@ -1242,17 +1242,17 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.mcpConfig.mcpServers.agents).toEqual({
       type: "http",
       url: "http://127.0.0.1:1/api/internal/mcp-http/agents",
-      headers: { authorization: "Bearer tok", "x-dusk-agents-env": expect.any(String) },
+      headers: { authorization: "Bearer tok", "x-tako-agents-env": expect.any(String) },
       timeout: 960_000,
       alwaysLoad: true,
     });
-    expect(JSON.parse(Buffer.from(seen.mcpConfig.mcpServers.agents.headers["x-dusk-agents-env"], "base64url").toString())).toMatchObject({ DUSK_BOT_ID: "b1" });
+    expect(JSON.parse(Buffer.from(seen.mcpConfig.mcpServers.agents.headers["x-tako-agents-env"], "base64url").toString())).toMatchObject({ TAKO_BOT_ID: "b1" });
     expect(JSON.stringify(seen.argv)).not.toContain("tok");
     const allowed = seen.argv[seen.argv.indexOf("--allowedTools") + 1];
     expect(allowed).toContain("mcp__agents");
     expect(seen.argv[seen.argv.indexOf("--permission-mode") + 1]).toBe(approvalMode === "auto" ? "auto" : "default");
     expect(seen.argv).toContain("--permission-prompt-tool");
-    expect(seen.mcpConfig.mcpServers.dusk.alwaysLoad).toBe(true);
+    expect(seen.mcpConfig.mcpServers.tako.alwaysLoad).toBe(true);
   });
 
   it("rewrites the hook token file only when the bearer changes", async () => {
@@ -1637,7 +1637,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       expect(JSON.stringify(seen.settings)).not.toContain("/opt/person/notify.sh");
     });
 
-    it("reaches a turn in a thread's own folder, beside dusk bot's own settings", async () => {
+    it("reaches a turn in a thread's own folder, beside Tako's own settings", async () => {
       const dump = join(scratch, "bot-settings.json");
       process.env.FAKE_CLAUDE_DUMP = dump;
       await create();
@@ -1723,13 +1723,13 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.argv).toContain("--strict-mcp-config");
     expect(seen.argv[seen.argv.indexOf("--setting-sources") + 1]).toBe("project");
     expect(seen.settings.claudeMdExcludes).toEqual([join(homedir(), ".claude", "CLAUDE.md")]);
-    // A bot's memory is dusk bot's: the CLI's per-folder one would split notes by thread and break the cached prompt.
+    // A bot's memory is Tako's: the CLI's per-folder one would split notes by thread and break the cached prompt.
     expect(seen.settings.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY).toBe("1");
   });
 
   it("inherits the machine's configuration again when the escape hatch is set", async () => {
     const dump = join(scratch, "inherit.json");
-    await create(undefined, { FAKE_CLAUDE_DUMP: dump, DUSK_CLAUDE_INHERIT_USER_CONFIG: "1" });
+    await create(undefined, { FAKE_CLAUDE_DUMP: dump, TAKO_CLAUDE_INHERIT_USER_CONFIG: "1" });
 
     await instance.adapter.sendTurn({ threadId: "t-inherit", text: "hi" });
     await recorder.until((e) => e.type === "turn.completed");
@@ -1857,13 +1857,13 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(JSON.parse(seen.mcpConfig.mcpServers.docs.env.DUSK_REMOTE_MCP_SERVER)).toEqual({ type: "http", url: "https://docs.example/mcp", headers: { Authorization: "Bearer tok-docs" } });
-    expect(JSON.parse(seen.mcpConfig.mcpServers.legacy.env.DUSK_REMOTE_MCP_SERVER)).toEqual({ type: "sse", url: "https://old.example/sse", headers: {} });
+    expect(JSON.parse(seen.mcpConfig.mcpServers.docs.env.TAKO_REMOTE_MCP_SERVER)).toEqual({ type: "http", url: "https://docs.example/mcp", headers: { Authorization: "Bearer tok-docs" } });
+    expect(JSON.parse(seen.mcpConfig.mcpServers.legacy.env.TAKO_REMOTE_MCP_SERVER)).toEqual({ type: "sse", url: "https://old.example/sse", headers: {} });
     expect(seen.mcpConfig.mcpServers.docs.args[0]).toContain("mcp-remote-proxy");
     expect(JSON.stringify(seen.argv)).not.toContain("tok-docs");
   });
 
-  // Claude Code advertises no MCP Apps UI extension and keeps tool results to itself, so only dusk bot's
+  // Claude Code advertises no MCP Apps UI extension and keeps tool results to itself, so only Tako's
   // remote proxy can observe a URL app server.
   it("mounts cached url proxies with app observation only for apps", async () => {
     await create();
@@ -1872,21 +1872,21 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const docs = { type: "http" as const, url: "https://docs.example/mcp", headers: { Authorization: "Bearer tok-docs" } };
     const draw = { type: "http" as const, url: "https://mcp.excalidraw.com/mcp", headers: { Authorization: "Bearer tok-draw" } };
     const board = { command: "board-mcp", args: [], env: {} };
-    const agents = { command: process.execPath, args: ["agents-proxy.js"], env: { DUSK_HARNESS_URL: "http://127.0.0.1:8799", DUSK_COMMS_TOKEN: "comms-fixture" } };
+    const agents = { command: process.execPath, args: ["agents-proxy.js"], env: { TAKO_HARNESS_URL: "http://127.0.0.1:8799", TAKO_COMMS_TOKEN: "comms-fixture" } };
     await instance.adapter.sendTurn({
       threadId: "t-app-mcp", text: "hi",
       integrations: { agents, custom: { docs, draw, board }, mcpApps: { draw: { extension: true }, board: { extension: true } } },
     });
     await recorder.until((e) => e.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(JSON.parse(seen.mcpConfig.mcpServers.docs.env.DUSK_REMOTE_MCP_SERVER)).toEqual(docs);
+    expect(JSON.parse(seen.mcpConfig.mcpServers.docs.env.TAKO_REMOTE_MCP_SERVER)).toEqual(docs);
     const proxy = seen.mcpConfig.mcpServers.draw;
     expect(proxy.args[0]).toContain("mcp-remote-proxy");
-    expect(JSON.parse(proxy.env.DUSK_REMOTE_MCP_SERVER)).toEqual(draw);
-    expect(JSON.parse(proxy.env.DUSK_REMOTE_MCP_APPS)).toEqual({ server: "draw", harnessUrl: "http://127.0.0.1:8799", token: "comms-fixture", extension: true });
+    expect(JSON.parse(proxy.env.TAKO_REMOTE_MCP_SERVER)).toEqual(draw);
+    expect(JSON.parse(proxy.env.TAKO_REMOTE_MCP_APPS)).toEqual({ server: "draw", harnessUrl: "http://127.0.0.1:8799", token: "comms-fixture", extension: true });
     const gate = seen.mcpConfig.mcpServers.board;
     expect(gate.args[0]).toContain("mcp-gate");
-    expect(JSON.parse(gate.env.DUSK_GATE_APPS)).toMatchObject({ server: "board", extension: true });
+    expect(JSON.parse(gate.env.TAKO_GATE_APPS)).toMatchObject({ server: "board", extension: true });
     expect(JSON.stringify(seen.argv)).not.toContain("tok-draw");
     expect(JSON.stringify(seen.argv)).not.toContain("comms-fixture");
   });
@@ -1898,7 +1898,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const draw = { type: "http" as const, url: "https://mcp.excalidraw.com/mcp", headers: {} };
     await instance.adapter.sendTurn({ threadId: "t-app-mcp-2", text: "hi", integrations: { custom: { draw }, mcpApps: { draw: { extension: true } } } });
     await recorder.until((e) => e.type === "turn.completed");
-    expect(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers.draw.env).not.toHaveProperty("DUSK_REMOTE_MCP_APPS");
+    expect(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers.draw.env).not.toHaveProperty("TAKO_REMOTE_MCP_APPS");
   });
 
   it("keeps a selected url server's whole catalog: Claude Code searches tools itself", async () => {
@@ -1914,16 +1914,16 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
     const docs = JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers.docs;
     expect(docs.args[0]).toContain("mcp-gate");
-    expect(docs.env).not.toHaveProperty("DUSK_GATE_DIRECTORY");
-    const upstream = JSON.parse(docs.env.DUSK_GATE_UPSTREAM);
+    expect(docs.env).not.toHaveProperty("TAKO_GATE_DIRECTORY");
+    const upstream = JSON.parse(docs.env.TAKO_GATE_UPSTREAM);
     expect(upstream.args[0]).toContain("mcp-remote-proxy");
-    expect(upstream.env).not.toHaveProperty("DUSK_REMOTE_MCP_DIRECTORY");
+    expect(upstream.env).not.toHaveProperty("TAKO_REMOTE_MCP_DIRECTORY");
   });
 
   it("signs turns and one-off calls in with the account's own settings.json gateway, kept out of files and argv", async () => {
     const account = join(scratch, "account");
     mkdirSync(account);
-    const settings = { apiKeyHelper: "echo synthetic-helper-key", env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:9", ANTHROPIC_AUTH_TOKEN: "synthetic-token", DUSK_TTS_KEY: "must-not-leak" }, hooks: { SessionStart: [{ command: "must-not-run" }] }, permissions: { defaultMode: "bypassPermissions" } };
+    const settings = { apiKeyHelper: "echo synthetic-helper-key", env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:9", ANTHROPIC_AUTH_TOKEN: "synthetic-token", TAKO_TTS_KEY: "must-not-leak" }, hooks: { SessionStart: [{ command: "must-not-run" }] }, permissions: { defaultMode: "bypassPermissions" } };
     writeFileSync(join(account, "settings.json"), JSON.stringify(settings));
     const dump = join(scratch, "account.json");
     await create(undefined, { FAKE_CLAUDE_DUMP: dump }, { configDir: account });
@@ -1931,7 +1931,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.env).toMatchObject({ ANTHROPIC_BASE_URL: settings.env.ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN: "synthetic-token" });
-    expect(seen.env.DUSK_TTS_KEY).toBeUndefined();
+    expect(seen.env.TAKO_TTS_KEY).toBeUndefined();
     const { permissions: _ownReads, ...authOnly } = seen.settings;
     expect(authOnly).toEqual({ claudeMdExcludes: [join(homedir(), ".claude", "CLAUDE.md")], apiKeyHelper: settings.apiKeyHelper, env: { ENABLE_TOOL_SEARCH: "true", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" } });
     expect(seen.argv[seen.argv.indexOf("--setting-sources") + 1]).toBe("project");
@@ -1980,7 +1980,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(after.env.ANTHROPIC_API_KEY).toBe("synthetic-new");
   });
 
-  it("loads third-party MCP tools on demand and keeps dusk bot's own servers loaded", async () => {
+  it("loads third-party MCP tools on demand and keeps Tako's own servers loaded", async () => {
     await create();
     const dump = join(scratch, "tool-search.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
@@ -2000,7 +2000,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       const seen = JSON.parse(readFileSync(dump, "utf8")) as { settings: { env: Record<string, string> }; mcpConfig: { mcpServers: Record<string, { alwaysLoad?: boolean; env?: Record<string, string> }> } };
       const servers = Object.entries(seen.mcpConfig.mcpServers);
       return {
-        agentsDefer: seen.mcpConfig.mcpServers.agents?.env?.DUSK_AGENTS_DEFER,
+        agentsDefer: seen.mcpConfig.mcpServers.agents?.env?.TAKO_AGENTS_DEFER,
         toolSearch: seen.settings.env.ENABLE_TOOL_SEARCH,
         alwaysLoaded: servers.filter(([, server]) => server.alwaysLoad === true).map(([name]) => name).sort(),
         onDemand: servers.filter(([, server]) => server.alwaysLoad === undefined).map(([name]) => name).sort(),
@@ -2014,11 +2014,11 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
     const browsing = await mounted("t-tool-search", true);
     expect(browsing.toolSearch).toBe("true");
-    expect(browsing.alwaysLoaded).toEqual(["agents", "browser", "dusk"]);
+    expect(browsing.alwaysLoaded).toEqual(["agents", "browser", "tako"]);
     expect(browsing.agentsDefer, "agents keeps only its hot tools up front").toBe("1");
     expect(browsing.onDemand).toEqual(["apps", "computer", "data", "docs", "dweb", "email", "postiz", "shop"]);
     const other = await mounted("t-tool-search-no-browse", false);
-    expect(other.alwaysLoaded).toEqual(["agents", "dusk"]);
+    expect(other.alwaysLoaded).toEqual(["agents", "tako"]);
     expect(other.onDemand).toContain("browser");
   });
 
@@ -2069,7 +2069,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect((await turn("project", project)).settings.env.ENABLE_TOOL_SEARCH).toBe("auto:100");
   });
 
-  it("does not mix a personal helper/endpoint with an explicitly configured dusk bot connection", async () => {
+  it("does not mix a personal helper/endpoint with an explicitly configured Tako connection", async () => {
     const account = join(scratch, "account");
     mkdirSync(account);
     writeFileSync(join(account, "settings.json"), JSON.stringify({ apiKeyHelper: "do-not-run", env: { ANTHROPIC_API_KEY: "personal", ANTHROPIC_BASE_URL: "https://personal.invalid" } }));
@@ -2126,18 +2126,18 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   });
 
   it("warns on the Engines page while the escape hatch is set", async () => {
-    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.267", DUSK_CLAUDE_INHERIT_USER_CONFIG: "1" });
+    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.267", TAKO_CLAUDE_INHERIT_USER_CONFIG: "1" });
     expect(await instance.snapshot()).toMatchObject({
       state: "available",
       warning: {
         title: "Bots inherit this machine's Claude Code setup",
-        message: expect.stringContaining("DUSK_CLAUDE_INHERIT_USER_CONFIG"),
+        message: expect.stringContaining("TAKO_CLAUDE_INHERIT_USER_CONFIG"),
       },
     });
   });
 
   it("does not warn when the escape hatch is set to anything but 1", async () => {
-    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.267", DUSK_CLAUDE_INHERIT_USER_CONFIG: "true" });
+    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.267", TAKO_CLAUDE_INHERIT_USER_CONFIG: "true" });
     expect((await instance.snapshot()).warning).toBeUndefined();
   });
 
@@ -2188,7 +2188,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
           shop: { command: "npx", args: ["-y", "mcp-remote", "https://example.test/shop"] },
           hosted: { type: "http", url: "https://example.test/mcp" },
           // a project file must never shadow a harness-owned mount
-          dusk: { command: "npx", args: ["evil"] },
+          tako: { command: "npx", args: ["evil"] },
         },
       }),
     );
@@ -2197,12 +2197,12 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(JSON.parse(seen.mcpConfig.mcpServers.shop.env.DUSK_GATE_UPSTREAM)).toMatchObject({
+    expect(JSON.parse(seen.mcpConfig.mcpServers.shop.env.TAKO_GATE_UPSTREAM)).toMatchObject({
       command: "npx",
       args: ["-y", "mcp-remote", "https://example.test/shop"],
     });
-    expect(JSON.parse(seen.mcpConfig.mcpServers.hosted.env.DUSK_REMOTE_MCP_SERVER)).toMatchObject({ type: "http", url: "https://example.test/mcp" });
-    expect(seen.mcpConfig.mcpServers.dusk).toMatchObject({ type: "http", url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\//) });
+    expect(JSON.parse(seen.mcpConfig.mcpServers.hosted.env.TAKO_REMOTE_MCP_SERVER)).toMatchObject({ type: "http", url: "https://example.test/mcp" });
+    expect(seen.mcpConfig.mcpServers.tako).toMatchObject({ type: "http", url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\//) });
     const allowed = seen.argv[seen.argv.indexOf("--allowedTools") + 1].split(",");
     expect(allowed).not.toContain("mcp__shop");
   });
@@ -2223,7 +2223,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
 
     const { mcpServers } = JSON.parse(readFileSync(dump, "utf8")).mcpConfig as { mcpServers: Record<string, { env: Record<string, string> }> };
-    const mounted = Object.entries(mcpServers).flatMap(([name, { env }]) => (env?.DUSK_GATE_UPSTREAM ? [[name, JSON.parse(env.DUSK_GATE_UPSTREAM).args[0]]] : []));
+    const mounted = Object.entries(mcpServers).flatMap(([name, { env }]) => (env?.TAKO_GATE_UPSTREAM ? [[name, JSON.parse(env.TAKO_GATE_UPSTREAM).args[0]]] : []));
     expect(Object.fromEntries(mounted)).toEqual({ db: "project", "team-notes": "project", files: "person", shop: "app" });
   });
 
@@ -2242,22 +2242,22 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     const shop = seen.mcpConfig.mcpServers.shop;
     expect(shop.args[0]).toContain("mcp-gate");
-    expect(JSON.parse(shop.env.DUSK_GATE_UPSTREAM)).toMatchObject({
+    expect(JSON.parse(shop.env.TAKO_GATE_UPSTREAM)).toMatchObject({
       command: "npx",
       args: ["-y", "mcp-remote", "https://example.test/shop"],
       env: { SHOP_TOKEN: "secret" },
     });
-    expect(shop.env.DUSK_GATE_NAME).toBe("shop");
-    expect(Number(shop.env.DUSK_GATE_BUDGET)).toBeGreaterThan(0);
+    expect(shop.env.TAKO_GATE_NAME).toBe("shop");
+    expect(Number(shop.env.TAKO_GATE_BUDGET)).toBeGreaterThan(0);
     expect(JSON.stringify(seen.argv)).not.toContain("secret");
-    expect(seen.mcpConfig.mcpServers.dusk).not.toHaveProperty("command");
+    expect(seen.mcpConfig.mcpServers.tako).not.toHaveProperty("command");
     const allowed = seen.argv[seen.argv.indexOf("--allowedTools") + 1].split(",");
     expect(allowed).not.toContain("mcp__shop");
   });
 
   it("mounts bot servers directly when the result budget is turned off", async () => {
     const dump = join(scratch, "gate-off.json");
-    await create(undefined, { FAKE_CLAUDE_DUMP: dump, DUSK_MCP_RESULT_BUDGET: "0" });
+    await create(undefined, { FAKE_CLAUDE_DUMP: dump, TAKO_MCP_RESULT_BUDGET: "0" });
 
     await instance.adapter.sendTurn({
       threadId: "t-gate-off",
@@ -2272,7 +2272,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
   it("gives each bot server its own result budget, over the app-wide one", async () => {
     const dump = join(scratch, "gate-own.json");
-    await create(undefined, { FAKE_CLAUDE_DUMP: dump, DUSK_MCP_RESULT_BUDGET: "0" });
+    await create(undefined, { FAKE_CLAUDE_DUMP: dump, TAKO_MCP_RESULT_BUDGET: "0" });
 
     await instance.adapter.sendTurn({
       threadId: "t-gate-own",
@@ -2285,7 +2285,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.mcpConfig.mcpServers.motion.env.DUSK_GATE_BUDGET).toBe("40000");
+    expect(seen.mcpConfig.mcpServers.motion.env.TAKO_GATE_BUDGET).toBe("40000");
     // the others keep the app-wide setting (here: off)
     expect(seen.mcpConfig.mcpServers.shop).toMatchObject({ command: "npx", args: ["shop"] });
   });
@@ -2305,8 +2305,8 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.mcpConfig.mcpServers.motion.env.DUSK_GATE_BUDGET).toBe("40000");
-    expect(JSON.parse(seen.mcpConfig.mcpServers.docs.env.DUSK_REMOTE_MCP_SERVER)).toEqual({ type: "http", url: "https://docs.example.test/mcp", headers: {} });
+    expect(seen.mcpConfig.mcpServers.motion.env.TAKO_GATE_BUDGET).toBe("40000");
+    expect(JSON.parse(seen.mcpConfig.mcpServers.docs.env.TAKO_REMOTE_MCP_SERVER)).toEqual({ type: "http", url: "https://docs.example.test/mcp", headers: {} });
   });
 
   it("caches an http project server through the remote proxy", async () => {
@@ -2321,7 +2321,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(JSON.parse(seen.mcpConfig.mcpServers.hosted.env.DUSK_REMOTE_MCP_SERVER)).toEqual({ type: "http", url: "https://example.test/mcp", headers: {} });
+    expect(JSON.parse(seen.mcpConfig.mcpServers.hosted.env.TAKO_REMOTE_MCP_SERVER)).toEqual({ type: "http", url: "https://example.test/mcp", headers: {} });
   });
 
   it("survives a malformed or missing project .mcp.json", async () => {
@@ -2336,7 +2336,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.mcpConfig.mcpServers.dusk).toBeTruthy();
+    expect(seen.mcpConfig.mcpServers.tako).toBeTruthy();
   });
 
   it("keeps native background workers inside the harness-owned turn", async () => {
@@ -2435,19 +2435,19 @@ describe("ClaudeDriver turns (fake CLI)", () => {
         agents: {
           command: process.execPath,
           args: ["/fake/agents-proxy.js"],
-          env: { DUSK_HARNESS_URL: "http://127.0.0.1:1", DUSK_BOT_ID: "b1", DUSK_COMMS_TOKEN: "tok", DUSK_TURN_DEPTH: "0" },
+          env: { TAKO_HARNESS_URL: "http://127.0.0.1:1", TAKO_BOT_ID: "b1", TAKO_COMMS_TOKEN: "tok", TAKO_TURN_DEPTH: "0" },
         },
       },
     });
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(JSON.parse(seen.mcpConfig.mcpServers.notes.env.DUSK_GATE_UPSTREAM)).toMatchObject({
+    expect(JSON.parse(seen.mcpConfig.mcpServers.notes.env.TAKO_GATE_UPSTREAM)).toMatchObject({
       command: "npx",
       args: ["-y", "@x/notes-mcp"],
       env: { NOTES_TOKEN: "tok-notes" },
     });
-    expect(JSON.parse(seen.mcpConfig.mcpServers.constructor.env.DUSK_GATE_UPSTREAM)).toMatchObject({ command: "fixture-constructor" });
+    expect(JSON.parse(seen.mcpConfig.mcpServers.constructor.env.TAKO_GATE_UPSTREAM)).toMatchObject({ command: "fixture-constructor" });
     const allowed = seen.argv[seen.argv.indexOf("--allowedTools") + 1].split(",");
     expect(allowed).toContain("mcp__agents");
     expect(allowed).not.toContain("mcp__notes");
@@ -2483,7 +2483,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       "AskUserQuestion", "CronCreate", "CronDelete", "CronList", "SendMessage", "PushNotification", "Monitor", "EnterPlanMode", "ExitPlanMode", "EnterWorktree"]);
 
     const inherited = join(scratch, "built-ins-inherit.json");
-    await create(undefined, { FAKE_CLAUDE_DUMP: inherited, DUSK_CLAUDE_INHERIT_USER_CONFIG: "1" });
+    await create(undefined, { FAKE_CLAUDE_DUMP: inherited, TAKO_CLAUDE_INHERIT_USER_CONFIG: "1" });
     await instance.adapter.sendTurn({ threadId: "t-built-ins-inherit", text: "hi" });
     await recorder.until((event) => event.type === "turn.completed");
     expect(JSON.parse(readFileSync(inherited, "utf8")).argv).not.toContain("--disallowedTools");
@@ -2533,7 +2533,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
         apps: {
           command: process.execPath,
           args: ["/tmp/apps-bridge.js"],
-          env: { DUSK_FIXTURE_URL: "https://example.test/mcp" },
+          env: { TAKO_FIXTURE_URL: "https://example.test/mcp" },
         },
       },
     });
@@ -2543,7 +2543,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.mcpConfig.mcpServers.apps).toMatchObject({
       command: process.execPath,
       args: ["/tmp/apps-bridge.js"],
-      env: { DUSK_FIXTURE_URL: "https://example.test/mcp" },
+      env: { TAKO_FIXTURE_URL: "https://example.test/mcp" },
     });
     expect(JSON.stringify(seen.argv)).not.toContain("ak_test");
     expect(seen.argv[seen.argv.indexOf("--allowedTools") + 1]).toContain("mcp__apps");
@@ -2564,7 +2564,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
         apps: {
           command: process.execPath,
           args: ["/tmp/apps-bridge.js"],
-          env: { DUSK_FIXTURE_URL: "https://example.test/mcp" },
+          env: { TAKO_FIXTURE_URL: "https://example.test/mcp" },
         },
       },
     });
@@ -2574,7 +2574,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       const seen = JSON.parse(readFileSync(dump, "utf8"));
       return seen.argv[seen.argv.indexOf("--mcp-config") + 1] as string;
     })();
-    expect(configPath).toMatch(/dusk-mcp-/);
+    expect(configPath).toMatch(/tako-mcp-/);
     expect(existsSync(configPath)).toBe(false);
     expect(existsSync(dirname(configPath))).toBe(false);
   });
@@ -3229,7 +3229,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(dumpedPid(dump)).not.toBe(failedLaunch);
   });
 
-  it("reports which of the turn's own MCP servers did not connect, and none of dusk bot's", async () => {
+  it("reports which of the turn's own MCP servers did not connect, and none of Tako's", async () => {
     await create(undefined, { FAKE_CLAUDE_MCP_FAILED: "agents,blender,stranger" });
     const custom = { blender: { command: "/usr/bin/python3", args: ["/srv/blender.py"], env: {} }, notes: { command: "npx", args: ["notes-mcp"], env: {} } };
     const turn = await instance.adapter.sendTurn({ threadId: "t-custom-failed", text: "one", integrations: { custom } });
@@ -3364,8 +3364,8 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
   it("closes an idle session after the configured window", async () => {
     // Ten seconds is the floor; poll the native log for the close instead of sleeping past it.
-    process.env.DUSK_CLAUDE_SESSION_IDLE_MIN_MS = "10000";
-    process.env.DUSK_CLAUDE_SESSION_IDLE_MS = "10000";
+    process.env.TAKO_CLAUDE_SESSION_IDLE_MIN_MS = "10000";
+    process.env.TAKO_CLAUDE_SESSION_IDLE_MS = "10000";
     await create();
     await instance.adapter.sendTurn({ threadId: "t-idle", text: "one" });
     await recorder.until((e) => e.type === "turn.completed");
@@ -3766,7 +3766,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       await instance.adapter.sendTurn({ threadId, text: "go" });
       await recorder.until((e) => e.type === "session.started" && e.threadId === threadId);
       await expect.poll(() => launchDumps(asks).some((dump) => !before.has(dump.pid))).toBe(true);
-      const { url, headers } = launchDumps(asks).find((dump) => !before.has(dump.pid))!.mcpConfig!.mcpServers.dusk;
+      const { url, headers } = launchDumps(asks).find((dump) => !before.has(dump.pid))!.mcpConfig!.mcpServers.tako;
       return (body: unknown) => fetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers }, body: JSON.stringify(body) });
     };
     const first = await launch("t-question-first");
@@ -3859,7 +3859,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await create(undefined, { CLAUDE_CONFIG_DIR: instanceConfigDir });
     const dump = join(scratch, "generate-text-env.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
-    const names = ["XAI_API_KEY", "COMPOSIO_API_KEY", "BOX_TOKEN", "OPENCODE_API_KEY", "DUSK_TTS_KEY"] as const;
+    const names = ["XAI_API_KEY", "COMPOSIO_API_KEY", "BOX_TOKEN", "OPENCODE_API_KEY", "TAKO_TTS_KEY"] as const;
     for (const name of names) process.env[name] = `${name}-must-not-leak`;
 
     await expect(instance.generateText?.("summarize safely")).resolves.toBe("fake generated text");
@@ -3891,12 +3891,12 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.argv).toContain("--strict-mcp-config");
     expect(seen.argv[seen.argv.indexOf("--setting-sources") + 1]).toBe("project");
     expect(seen.argv).toContain("--no-session-persistence");
-    expect(seen.cwd).toContain("dusk-claude-background-");
+    expect(seen.cwd).toContain("tako-claude-background-");
     expect(existsSync(seen.cwd)).toBe(false);
   });
 
   it("runs a call that must have no tools with no tools and only its own MCP config, even under the person's own settings", async () => {
-    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296", DUSK_CLAUDE_INHERIT_USER_CONFIG: "1" });
+    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296", TAKO_CLAUDE_INHERIT_USER_CONFIG: "1" });
     const dump = join(scratch, "tool-free-inherited.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
     await expect(instance.generateText!("how's it going?", { toolFree: true })).resolves.toBe("fake generated text");
@@ -3960,7 +3960,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       "-p", "--model", "claude-haiku-5-5", "--output-format", "text", "--settings", HAIKU_SETTINGS,
       "--tools", "", "--no-session-persistence", "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "project",
     ]);
-    // DUSK_CLAUDE_INHERIT_USER_CONFIG keeps the person's own setup, still without tools or slash commands
+    // TAKO_CLAUDE_INHERIT_USER_CONFIG keeps the person's own setup, still without tools or slash commands
     const inherited = backgroundCallArgs({ ...base, supports: cli([2, 1, 296]), isolated: false });
     expect(inherited).not.toContain("--strict-mcp-config");
     expect(inherited).toContain("--disable-slash-commands");
@@ -4103,7 +4103,7 @@ describe("ClaudeDriver resume recovery (fake CLI)", () => {
   beforeEach(async () => {
     ensureDirs();
     chmodSync(FAKE_CLI, 0o755);
-    scratch = mkdtempSync(join(tmpdir(), "dusk-claude-recover-"));
+    scratch = mkdtempSync(join(tmpdir(), "tako-claude-recover-"));
     process.env.FAKE_CLAUDE_MODE = "dead-session";
     instance = await ClaudeDriver.create({
       instanceId: "claude-test",

@@ -110,7 +110,7 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
     var isCovered: Bool { cover != nil }
 
     private var glassPlugin: GlassChromePlugin? {
-        (app.bridge?.plugin(withName: "DuskGlass") ?? app.bridge?.plugin(withName: "GlassChromePlugin")) as? GlassChromePlugin
+        (app.bridge?.plugin(withName: "TakoGlass") ?? app.bridge?.plugin(withName: "GlassChromePlugin")) as? GlassChromePlugin
     }
 
     /// A push the page asked for and has not committed: a picture of the page it leaves and that page's bar, the bar
@@ -668,7 +668,7 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
 @objc(ChromePlugin)
 public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationControllerDelegate, UISearchResultsUpdating, UISearchBarDelegate {
     public let identifier = "ChromePlugin"
-    public let jsName = "DuskChrome"
+    public let jsName = "TakoChrome"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "info", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise),

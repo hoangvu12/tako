@@ -278,7 +278,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
             onRemove={confirmRemovePlace}
           />
         )}
-        <SettingsRow icon={<Plus />} label={t("mobile.settings.addPlace")} onClick={() => { haptic("pick"); onClose(); window.dispatchEvent(new Event("dusk:add-place")); }} />
+        <SettingsRow icon={<Plus />} label={t("mobile.settings.addPlace")} onClick={() => { haptic("pick"); onClose(); window.dispatchEvent(new Event("tako:add-place")); }} />
       </SettingsSection>
 
       <SettingsSection card title={t("mobile.settings.notifications")}>
@@ -499,7 +499,7 @@ function PlaceMenuButton({ place, disabled, onRename, onRemove }: { place: Place
         <MoreHorizontal size={18} aria-hidden />
       </button>
       {typeof document !== "undefined" && menuMotion.shown && coords && createPortal(
-        <div className={cn("dusk-mobile-overlay fixed inset-0 z-[75]", menuMotion.closing && "pointer-events-none")}>
+        <div className={cn("tako-mobile-overlay fixed inset-0 z-[75]", menuMotion.closing && "pointer-events-none")}>
           <div aria-hidden className="absolute inset-0" onClick={() => close(false)} />
           <div
             ref={menuRef}
@@ -534,7 +534,7 @@ function PlaceMenuButton({ place, disabled, onRename, onRemove }: { place: Place
             </button>
           </div>
         </div>,
-        document.querySelector(".dusk-mobile") ?? document.body,
+        document.querySelector(".tako-mobile") ?? document.body,
       )}
     </>
   );

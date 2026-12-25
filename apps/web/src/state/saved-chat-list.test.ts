@@ -163,7 +163,7 @@ async function savedDevice(place: string | null, { scope = place, server = "env-
   await indexedDbShelf(factory, place, place === null ? async () => "env-a" : null)!.write([cacheEntry("one-thread", [line("one-old"), line("one-preview")], false, "one-preview", 1)], [], savedList());
   vi.stubGlobal("indexedDB", factory);
   let boot!: (answer: Response) => void;
-  const request = vi.fn((path: string) => path === "/.well-known/duskbot/environment"
+  const request = vi.fn((path: string) => path === "/.well-known/tako/environment"
     ? Promise.resolve(new Response(JSON.stringify({ environmentId: server })))
     : path.startsWith("/api/boot?")
     ? new Promise<Response>((resolve) => { boot = resolve; })

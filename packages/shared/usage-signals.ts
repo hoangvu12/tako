@@ -37,9 +37,9 @@ export const USAGE_REASONS = ["rate_limit", "quota", "auth", "timeout", "network
 export type UsageReason = (typeof USAGE_REASONS)[number];
 /** why a routine run ended without its work, as its runner knew it: `missed` the computer was off or asleep past the
  * run's window, `held` a plan limit, spend cap or ended watch kept it from starting (not a failure), `not_ready` its AI
- * could not start, `script` its own script failed, `restarted` dusk bot restarted under it twice, `stalled` and
+ * could not start, `script` its own script failed, `restarted` Tako restarted under it twice, `stalled` and
  * `run_limit` it ran out of time, `unanswered` nobody answered its question, `bot_failed` its own bot ended it as failed
- * (trigger action=fail): the job could not be done, in the bot's own words, which are never read as dusk bot's failure */
+ * (trigger action=fail): the job could not be done, in the bot's own words, which are never read as Tako's failure */
 export const ROUTINE_FAILED_FOR = ["missed", "held", "not_ready", "script", "restarted", "stalled", "run_limit", "unanswered", "bot_failed"] as const;
 export type RoutineFailedFor = (typeof ROUTINE_FAILED_FOR)[number];
 const REASON_OF_FAILED_FOR: Readonly<Record<RoutineFailedFor, UsageReason>> = {

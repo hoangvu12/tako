@@ -8,10 +8,10 @@ describe("an ACP error that repeats the prompt back", () => {
     // The Python ACP SDK answers an unexpected exception with {code: -32603, message: "Internal error", data: {details: str(exc)}};
     // a KeyError keyed by the prompt text makes str(exc) the prompt's repr.
     const prompt = "You are Campaign Manager, a personal bot in the Tako app.\n\nAbout you: you are Campaign Manager, a bot in the Tako app. "
-      + "Notes are kept in \"/Users/someone/.duskbot/workspaces/0f6c2a4e/MEMORY.md\".\n\n".repeat(6) + "Reply to the group.";
+      + "Notes are kept in \"/Users/someone/.tako/workspaces/0f6c2a4e/MEMORY.md\".\n\n".repeat(6) + "Reply to the group.";
     const error = acpRpcError({ code: -32603, message: "Internal error", data: { details: `'${prompt.replace(/\n/g, "\\n")}'` } }, "session/prompt");
     expect(error.message).toBe(`Internal error: ${ECHOED_PROMPT} (session/prompt)`);
-    expect(error.message).not.toMatch(/Campaign Manager|\.duskbot/);
+    expect(error.message).not.toMatch(/Campaign Manager|\.tako/);
     expect((error as { acpSessionFailure?: boolean }).acpSessionFailure).toBe(true);
   });
 

@@ -162,7 +162,7 @@ function claudeEnvironment(
 /** Escape hatch: the bot inherits this machine's Claude Code setup (MCP servers, connectors,
  * skills, agents, hooks, personal CLAUDE.md). */
 function inheritsUserConfig(env: NodeJS.ProcessEnv): boolean {
-  return env.DUSK_CLAUDE_INHERIT_USER_CONFIG === "1";
+  return env.TAKO_CLAUDE_INHERIT_USER_CONFIG === "1";
 }
 
 export function claudeInheritWarning(env: NodeJS.ProcessEnv): ProviderSnapshot["warning"] | undefined {
@@ -170,7 +170,7 @@ export function claudeInheritWarning(env: NodeJS.ProcessEnv): ProviderSnapshot["
   return {
     title: "Bots inherit this machine's Claude Code setup",
     message:
-      "DUSK_CLAUDE_INHERIT_USER_CONFIG=1 is set on the Tako process, so every Claude bot also loads this " +
+      "TAKO_CLAUDE_INHERIT_USER_CONFIG=1 is set on the Tako process, so every Claude bot also loads this " +
       "computer's own MCP servers, connectors, skills, hooks and personal CLAUDE.md on every turn: often thousands " +
       "of extra tokens per model call, and tools nobody gave the bot. Unless a bot genuinely needs a server from " +
       "your user-scope Claude config, remove the variable and restart; add the server under Settings → Advanced → Apps and tools → MCP servers " +
@@ -623,7 +623,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       claudeEnvironment(config.managed ? undefined : model, { ...process.env, ...input.environment }, config.configDir, input.environment);
     const catalogEnv = environment();
     if (inheritsUserConfig(catalogEnv)) {
-      console.error(`claude (${instanceId}): DUSK_CLAUDE_INHERIT_USER_CONFIG=1, bots inherit this machine's Claude Code MCP servers, skills, hooks and CLAUDE.md on every turn; remove it unless a bot needs a user-scope server`);
+      console.error(`claude (${instanceId}): TAKO_CLAUDE_INHERIT_USER_CONFIG=1, bots inherit this machine's Claude Code MCP servers, skills, hooks and CLAUDE.md on every turn; remove it unless a bot needs a user-scope server`);
     }
     let models = config.managedModels ? { default: config.managedModels[0], options: config.managedModels.map(id => ({ id, label: id })) } : STATIC_CLAUDE_MODELS;
     const orgBlocks = createOrgModelBlocks(() => [catalogEnv], (blocked) => { models = withOrgBlocks(models, blocked); });
@@ -982,16 +982,16 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
       let broker: ReturnType<typeof createAskBroker> | undefined;
       if (permissionMode !== "bypassPermissions") args.push("--permission-prompt-tool", "stdio");
-      const allowQuestion = allowsTool(turn.toolScope, { kind: "mcp", server: "dusk", name: ASK_USER_TOOL });
-      mcpServers.dusk = { type: "http", url: `http://127.0.0.1:${harnessPort()}${OWN_MCP_HTTP_PATH}${SESSION_MCP_SERVER}`,
+      const allowQuestion = allowsTool(turn.toolScope, { kind: "mcp", server: "tako", name: ASK_USER_TOOL });
+      mcpServers.tako = { type: "http", url: `http://127.0.0.1:${harnessPort()}${OWN_MCP_HTTP_PATH}${SESSION_MCP_SERVER}`,
         headers: { authorization: "Bearer " }, timeout: QUESTION_WAIT_MS, alwaysLoad: true };
-      allowed.push("mcp__dusk");
+      allowed.push("mcp__tako");
       // A guest pre-allows only harness tools; anything else (the browser can open file:) asks.
-      if (turn.guestConfined) allowed.splice(0, allowed.length, ...allowed.filter((name) => name === "mcp__dusk" || name === "mcp__agents" || name === "mcp__apps"));
+      if (turn.guestConfined) allowed.splice(0, allowed.length, ...allowed.filter((name) => name === "mcp__tako" || name === "mcp__agents" || name === "mcp__apps"));
       // The MCP config carries credentials and argv is readable via `ps`: a 0600 file, removed at settle.
       let mcpConfigPath: string | null = null;
       if (Object.keys(mcpServers).length) {
-        mcpConfigPath = join(turnTempDir("dusk-mcp-"), "mcp.json");
+        mcpConfigPath = join(turnTempDir("tako-mcp-"), "mcp.json");
         args.push("--mcp-config", mcpConfigPath);
         args.push("--allowedTools", allowed.join(","));
       }
@@ -1006,8 +1006,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (hooks && hookTokenPath) {
         mkdirSync(dirname(hookTokenPath), { recursive: true, mode: 0o700 });
         writeFileAtomicIfChanged(hookTokenPath, hooks.token, { mode: 0o600, durable: false });
-        env.DUSK_HOOK_URL = hooks.url;
-        env.DUSK_HOOK_TOKEN_FILE = hookTokenPath;
+        env.TAKO_HOOK_URL = hooks.url;
+        env.TAKO_HOOK_TOKEN_FILE = hookTokenPath;
         // in the packaged app process.execPath is Electron, run the helper as node
         if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
       }
@@ -1123,7 +1123,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
 
       try {
         if (launchSystem) {
-          systemPromptPath = join(turnTempDir("dusk-system-"), "prompt.txt");
+          systemPromptPath = join(turnTempDir("tako-system-"), "prompt.txt");
           writeTurnFile(systemPromptPath, launchSystem);
           args.push("--append-system-prompt-file", systemPromptPath);
         }
@@ -1168,7 +1168,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         });
         const questionServer = serveSessionMcp(sessionQuestionsMcp(allowQuestion, asks.ask));
         broker = { ...asks, close: () => { asks.close(); questionServer.close(); } };
-        (mcpServers.dusk as { headers: Record<string, string> }).headers.authorization = `Bearer ${questionServer.token}`;
+        (mcpServers.tako as { headers: Record<string, string> }).headers.authorization = `Bearer ${questionServer.token}`;
 
         if (mcpConfigPath) {
           writeTurnFile(mcpConfigPath, JSON.stringify({ mcpServers }));
@@ -2035,7 +2035,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             return cliVersionChecked && cliVersion !== null && claudeCliSupports(cliVersion, "--system-prompt-snapshot");
           },
           localComputerMcp: true,
-          hooks: true, takoCli: true, askTool: { kind: "mcp", server: "dusk", name: "ask_user" },
+          hooks: true, takoCli: true, askTool: { kind: "mcp", server: "tako", name: "ask_user" },
           nativeCompact: true,
         },
         sendTurn: (turn) => authRecovery.send(turn, sendTurn),

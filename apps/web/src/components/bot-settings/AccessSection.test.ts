@@ -10,7 +10,7 @@ vi.mock("@/state/store", async (importOriginal) => {
   return { ...original, useStore: () => ({ state: { ...original.initialState, config: fixture.config ?? original.initialState.config }, dispatch: vi.fn() }) };
 });
 
-// DesktopCapabilities reads window.duskDesktop at module scope, and this suite runs in the node environment.
+// DesktopCapabilities reads window.takoDesktop at module scope, and this suite runs in the node environment.
 vi.mock("../DesktopCapabilities", () => ({
   useDesktopCapabilities: () => ({ capabilities: { host: { homeDir: undefined } } }),
 }));

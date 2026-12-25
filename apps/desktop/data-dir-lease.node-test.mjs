@@ -17,7 +17,7 @@ const MODULE_URL = new URL("./data-dir-lease.mjs", import.meta.url).href;
 const roots = [];
 
 function temporaryDirectory(name = "data") {
-  const root = mkdtempSync(path.join(tmpdir(), "dusk-electron-lease-"));
+  const root = mkdtempSync(path.join(tmpdir(), "tako-electron-lease-"));
   roots.push(root);
   const dataDir = path.join(root, name);
   mkdirSync(dataDir, { recursive: true });

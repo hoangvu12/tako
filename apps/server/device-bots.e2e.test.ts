@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { APP_STREAM, appStreamRequest } from "./device-bots/serve.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
@@ -35,7 +35,7 @@ const listed = async (server: RestartableServer): Promise<{ bots: ListedBot[]; s
 const bot = async (server: RestartableServer, id: string) => (await listed(server)).bots.find((one) => one.id === id);
 const messages = async (server: RestartableServer, threadId: string): Promise<any[]> => (await api(server, "GET", `/api/threads/${threadId}/messages?limit=200`)).messages ?? [];
 async function newBot(server: RestartableServer, name: string, section?: string): Promise<{ id: string; threadId: string }> {
-  const { id } = (await runControlDusk(["new-bot", "--name", name, ...(section ? ["--section", section] : []), "--url", server.url]) as { bot: { id: string } }).bot;
+  const { id } = (await runControlTako(["new-bot", "--name", name, ...(section ? ["--section", section] : []), "--url", server.url]) as { bot: { id: string } }).bot;
   return { id, threadId: (await bot(server, id))!.threadId };
 }
 async function askThenLeave(to: TcpNetConnectOpts, method: string, path: string, headers: OutgoingHttpHeaders): Promise<void> {
@@ -45,7 +45,7 @@ async function askThenLeave(to: TcpNetConnectOpts, method: string, path: string,
 }
 
 beforeAll(async () => {
-  gates = mkdtempSync(join(tmpdir(), "dusk-device-bots-"));
+  gates = mkdtempSync(join(tmpdir(), "tako-device-bots-"));
   release = join(gates, "release");
   const before = FAKE_KNOBS.map((key) => process.env[key]);
   Object.assign(process.env, {
@@ -78,7 +78,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe("one bot list across Devices", () => {
-  it("lists both Devices' bots in one list, each in its own section, with one Dusk", async () => {
+  it("lists both Devices' bots in one list, each in its own section, with one Tako", async () => {
     await expect.poll(async () => (await listed(desktopD)).bots.filter((one) => !one.sidebarHidden).map((one) => one.name).sort(), POLL)
       .toEqual(["Loner", "Scout", "Writer", "tako"]);
     const fromDesktopD = await listed(desktopD);
@@ -175,7 +175,7 @@ describe("one bot list across Devices", () => {
   it("keeps server-a answering after desktop-d drops its link request for the bot's computer before server-a has the answer", async () => {
     const computer = `/api/bots/${scout.id}/computer`;
     await askThenLeave({ host: serverA.address, port: linked.linkPort, localAddress: desktopD.address }, "POST", `/link/${APP_STREAM}`,
-      { ...appStreamRequest("GET", computer, {}), "x-dusk-device": desktopD.id, "content-length": "0" });
+      { ...appStreamRequest("GET", computer, {}), "x-tako-device": desktopD.id, "content-length": "0" });
     expect((await api(desktopD, "GET", computer)).status).toBe(200);
     expect((await api(serverA, "GET", "/api/health")).status).toBe(200);
   });

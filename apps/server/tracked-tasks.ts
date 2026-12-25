@@ -265,7 +265,7 @@ export function updateTrackedTasks(context: LedgerContext, input: unknown): Ledg
   });
 }
 
-export function setTrackedState(botId: string, key: string, status: TrackedStatus, pending: Pending | null, worker?: { thread: string; attempt: boolean }, editor = "dusk"): TrackedTask | undefined {
+export function setTrackedState(botId: string, key: string, status: TrackedStatus, pending: Pending | null, worker?: { thread: string; attempt: boolean }, editor = "tako"): TrackedTask | undefined {
   return transaction(() => {
     const row = rowOf(botId, key);
     if (!row) return undefined;

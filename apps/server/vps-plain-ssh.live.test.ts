@@ -4,13 +4,13 @@ import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_MODE_LABEL, BOT_DESKTOP_NETWORK } from "../../packages/shared/bot-desktop.ts";
 import { botDesktopVolume } from "./bot-desktop.ts";
 import { vpsContainerName } from "./vps-computer.ts";
 
-const alias = process.env.DUSK_LIVE_SSH_BOX ?? "";
-const sshConfig = process.env.DUSK_LIVE_SSH_CONFIG ?? join(userInfo().homedir, ".ssh", "config");
+const alias = process.env.TAKO_LIVE_SSH_BOX ?? "";
+const sshConfig = process.env.TAKO_LIVE_SSH_CONFIG ?? join(userInfo().homedir, ".ssh", "config");
 const sshBinary = ["/usr/bin/ssh", "/bin/ssh"].find((path) => existsSync(path));
 const SSH_CONNECTION_FAILED = 255;
 const RETRIES_WHILE_BOX_WAKES = 3;
@@ -27,10 +27,10 @@ function onBox(...docker: string[]): { ok: boolean; out: string } {
   }
 }
 
-it.skipIf(!alias || !sshBinary || process.platform === "win32")("with DUSK_LIVE_SSH_BOX=<ssh alias with a known host key> (and DUSK_LIVE_SSH_CONFIG=<its ssh config>): creates a Desktop on that box, takes a picture of its screen, opens take control and removes all it made", async () => {
+it.skipIf(!alias || !sshBinary || process.platform === "win32")("with TAKO_LIVE_SSH_BOX=<ssh alias with a known host key> (and TAKO_LIVE_SSH_CONFIG=<its ssh config>): creates a Desktop on that box, takes a picture of its screen, opens take control and removes all it made", async () => {
   const imageWasThere = onBox("image", "inspect", "--format", "{{.Id}}", BOT_DESKTOP_IMAGE).ok;
   const networkWasThere = onBox("network", "inspect", "--format", "{{.Id}}", BOT_DESKTOP_NETWORK).ok;
-  const here = mkdtempSync(join(tmpdir(), "dusk-live-ssh-"));
+  const here = mkdtempSync(join(tmpdir(), "tako-live-ssh-"));
   symlinkSync(sshBinary!, join(here, "ssh"));
   const fixture = await launchVerificationServer({}, undefined, { binDir: here, host: "ssh://127.0.0.1:1", sshKey: join(here, "unused-key"), staticDir: here });
   mkdirSync(join(fixture.info.dataDir, ".ssh"), { recursive: true });

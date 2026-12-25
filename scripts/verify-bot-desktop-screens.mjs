@@ -7,11 +7,11 @@ import { promisify } from "node:util";
 
 import { connectDesktop, eventually, httpFixture, saveFixtureForm } from "./testing/bot-desktop-fixture.mjs";
 
-const image = process.env.DUSK_VERIFY_DESKTOP_IMAGE;
-assert.ok(image, "select the desktop image with DUSK_VERIFY_DESKTOP_IMAGE");
-const evidence = await mkdtemp(join(tmpdir(), "dusk-screens-"));
-process.env.DUSK_DATA_DIR = join(evidence, "server-data");
-process.env.DUSK_VPS_DOCKER = "local";
+const image = process.env.TAKO_VERIFY_DESKTOP_IMAGE;
+assert.ok(image, "select the desktop image with TAKO_VERIFY_DESKTOP_IMAGE");
+const evidence = await mkdtemp(join(tmpdir(), "tako-screens-"));
+process.env.TAKO_DATA_DIR = join(evidence, "server-data");
+process.env.TAKO_VPS_DOCKER = "local";
 const { desktopPictureOn, desktopProbeOn } = await import("../apps/server/computers/virtual/virtual-screen.ts");
 const { createSharedScreenBroker, independentScreenExecArgs, independentScreenTarget } = await import("../apps/server/shared-desktop-screens.ts");
 const { createVpsScreenRuntime } = await import("../apps/server/vps-screen.ts");
@@ -41,12 +41,12 @@ const exec = args => docker(["exec", "-u", "1000:1000", container, ...args]);
 
 try {
   container = await docker([
-    "run", "--rm", "-d", "--name", `dusk-screens-${process.pid}`, "--label", "bot.dusk.verification=screens",
+    "run", "--rm", "-d", "--name", `tako-screens-${process.pid}`, "--label", "io.github.hoangvu12.tako.verification=screens",
     "--network", "none", "--user", "1000:1000", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
     "--read-only", "--memory", "4g", "--cpus", "2", "--pids-limit", "4096", "--shm-size", "512m",
     "--tmpfs", "/home/cua:rw,nosuid,nodev,size=512m,uid=1000,gid=1000,mode=0700",
     "--tmpfs", "/tmp:rw,nosuid,nodev,size=512m", "--tmpfs", "/run:rw,nosuid,nodev,size=128m,uid=1000,gid=1000,mode=0755",
-    "-e", "DUSK_START_URL=about:blank", "--entrypoint", "/usr/local/bin/omb-session", receipt.image,
+    "-e", "TAKO_START_URL=about:blank", "--entrypoint", "/usr/local/bin/tako-session", receipt.image,
   ]);
   await docker(desktopProbeOn(container, 20_000));
   await docker(["exec", "-d", "-u", "1000:1000", container, "python3", "-I", "-c", httpFixture]);

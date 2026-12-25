@@ -1,29 +1,29 @@
 # Open a chat from outside the app
 
-Open a chat row's **···** menu in the sidebar and choose **Copy link**. It copies a `duskbot://` link that
+Open a chat row's **···** menu in the sidebar and choose **Copy link**. It copies a `tako://` link that
 opens that chat in the desktop app, so an external dashboard, a browser
 bookmark, or a script can bring the person straight to the right conversation:
 
 ```text
-duskbot://thread/<thread-id>?bot=<bot-id>
+tako://thread/<thread-id>?bot=<bot-id>
 ```
 
 A dashboard that only knows a bot also has a link, which opens
 its current conversation:
 
 ```text
-duskbot://bot/<bot-id>
+tako://bot/<bot-id>
 ```
 
 ## The link
 
-- **`duskbot://thread/<thread-id>?bot=<bot-id>`** — one exact chat. The
+- **`tako://thread/<thread-id>?bot=<bot-id>`** — one exact chat. The
   `?bot=` part names the bot that owns it. It is optional when
-  opening (a bare `duskbot://thread/<thread-id>` resolves against the chats
+  opening (a bare `tako://thread/<thread-id>` resolves against the chats
   on this computer the same way a pasted in-app reference does), but **Copy
   link** always writes it, and the app checks it strictly: if the thread is not
   that bot's, nothing opens.
-- **`duskbot://bot/<bot-id>`** — the bot's current conversation, exactly
+- **`tako://bot/<bot-id>`** — the bot's current conversation, exactly
   as clicking the bot in the sidebar opens it: with threads hidden, its main
   thread, the conversation the person last wrote in. Handy for an external
   dashboard whose Chat button only knows the bot's id.
@@ -48,7 +48,7 @@ duskbot://bot/<bot-id>
   instead." — the window moves to that bot, the same way a dead in-app thread
   reference behaves.
 
-Like the `duskbot://cloud` and `duskbot://organization` links, these are
+Like the `tako://cloud` and `tako://organization` links, these are
 local-shell actions: a page loaded from a remote server never receives them, and
 the browser build has no such links at all. An app connected to another
 computer as its companion (**Settings → Remote access → Connect to another

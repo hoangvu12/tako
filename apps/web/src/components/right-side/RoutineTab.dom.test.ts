@@ -16,11 +16,11 @@ import { RoutineTab } from "./RoutineTab";
 const now = Date.now();
 const scout: Bot = { id: "scout", threadId: "main", name: "Scout", title: "", description: "", color: "green", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
   notifications: true, unread: false, messages: [], tasks: [{ threadId: "work", title: "Inbox" }] } as unknown as Bot;
-const routine: Routine = { id: "r1", name: "Morning summary", prompt: "Summarize my inbox.", target: "bot", botId: "scout", runOn: "maus", enabled: true, durationMinutes: 30, createdAt: 1, updatedAt: 1,
+const routine: Routine = { id: "r1", name: "Morning summary", prompt: "Summarize my inbox.", target: "bot", botId: "scout", runOn: "here", enabled: true, durationMinutes: 30, createdAt: 1, updatedAt: 1,
   schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, nextRunAt: now + 3_600_000 };
 const hourly: Routine = { ...routine, schedule: { type: "interval", everyMinutes: 60, anchorAt: 1 } };
-const webhook: WebhookTrigger = { id: "h1", endpointId: "wh_abc", name: "Sales leads", prompt: "Draft a reply.", botId: "scout", runOn: "maus", enabled: true, createdAt: 1, updatedAt: 1, deliveryCount: 0 };
-const run = (id: string, status: RoutineRun["status"], extra: Partial<RoutineRun> = {}): RoutineRun => ({ id, routineId: "r1", routineName: "Morning summary", target: "bot", botId: "scout", runOn: "maus",
+const webhook: WebhookTrigger = { id: "h1", endpointId: "wh_abc", name: "Sales leads", prompt: "Draft a reply.", botId: "scout", runOn: "here", enabled: true, createdAt: 1, updatedAt: 1, deliveryCount: 0 };
+const run = (id: string, status: RoutineRun["status"], extra: Partial<RoutineRun> = {}): RoutineRun => ({ id, routineId: "r1", routineName: "Morning summary", target: "bot", botId: "scout", runOn: "here",
   scheduledFor: now - 60_000, startedAt: now - 60_000, status, manual: false, threadId: "work", createdAt: now - 60_000, ...extra });
 
 const forecast = { runsPerWeek: 7, perRunUsd: null, weekUsd: null, shareOfWeek: null, warnings: [], spentUsd: 0, usage: { week: { runs: 0, usd: 0, tokens: 0 }, month: { runs: 0, usd: 0, tokens: 0 } } };

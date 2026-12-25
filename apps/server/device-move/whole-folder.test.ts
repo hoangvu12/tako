@@ -9,7 +9,7 @@ import { bytesOf, finishFolder, isExactly, missingFiles, namesThere, placeFiles,
 const WINDOWS = { windows: true, foldsCase: true };
 const scratch: string[] = [];
 afterEach(async () => { for (const dir of scratch.splice(0)) await removeTempDir(dir); });
-const temp = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-folder-")); scratch.push(dir); return dir; };
+const temp = () => { const dir = mkdtempSync(join(tmpdir(), "tako-folder-")); scratch.push(dir); return dir; };
 
 describe("names a device can hold", () => {
   it("keeps every name on a system that takes them all", () => {
@@ -41,7 +41,7 @@ it.skipIf(process.platform === "win32")("sends only what is missing, says so whi
   put("workspaces/old/a.txt", "one");
   put("workspaces/old/empty", "");
   put("workspaces/old/deep/b.txt", "two");
-  put("workspaces/old/.duskbot-secrets/key", "fake-secret");
+  put("workspaces/old/.tako-secrets/key", "fake-secret");
   symlinkSync("deep", join(from, "workspaces/old/again"));
   symlinkSync(from, join(from, "workspaces/old/outside"));
   const folder = await wholeFolder(from, ["workspaces/old"]);

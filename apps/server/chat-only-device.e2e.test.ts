@@ -27,7 +27,7 @@ async function pair(scopes: string[]): Promise<Record<string, string>> {
 
 describe("a chat-only device", () => {
   beforeAll(async () => {
-    server = await launchRestartableServer({ env: { DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY } });
+    server = await launchRestartableServer({ env: { TAKO_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY } });
     await server.start();
     full = await pair(["admin", "client"]);
     chatOnly = await pair(["client"]);
@@ -65,7 +65,7 @@ describe("a chat-only device", () => {
       expect((await api("PATCH", `/api/bots/${zebra.id}`, full, { color: "purple" })).status).toBe(200);
       expect((await live.until((frame) => frame.kind === "bot" && frame.bot.id === zebra.id && frame.bot.color === "purple")).bot.name).toBe("Payroll Zebra");
 
-      const { token } = (await api("POST", "/api/testing/internal-capability", { "x-dusk-test-capability": CAPABILITY_KEY }, { botId: zebra.id, threadId: zebra.threadId })).body;
+      const { token } = (await api("POST", "/api/testing/internal-capability", { "x-tako-test-capability": CAPABILITY_KEY }, { botId: zebra.id, threadId: zebra.threadId })).body;
       const drawn = await api("POST", "/api/internal/designs", { authorization: `Bearer ${token}` }, { action: "draw", name: "Poster", code: `Insert("canvas", { type: "frame", name: "Front" });` });
       expect(drawn.status, JSON.stringify(drawn.body)).toBe(200);
       const design = /dsg_[0-9a-f]{8}/u.exec(drawn.body.text)![0];
@@ -90,7 +90,7 @@ describe("a chat-only device", () => {
     expect((await api("DELETE", `/api/auth/sessions/${id}`, full)).status).toBe(200);
 
     const routes = [["GET", "/api/bots"], ["GET", `/api/threads/${zebra.threadId}/messages`], ["GET", "/api/events"], ["POST", `/api/bots/${zebra.id}/messages`]] as const;
-    for (const [who, headers, refusal] of [["never paired", elsewhere, 403], ["unknown token", { ...elsewhere, authorization: "Bearer dusk_sess_unknown" }, 401], ["removed", removed, 401]] as const) {
+    for (const [who, headers, refusal] of [["never paired", elsewhere, 403], ["unknown token", { ...elsewhere, authorization: "Bearer tako_sess_unknown" }, 401], ["removed", removed, 401]] as const) {
       for (const [method, path] of routes) {
         expect((await api(method, path, headers, method === "POST" ? { text: "hello" } : undefined)).status, `${who}: ${method} ${path}`).toBe(refusal);
       }

@@ -19,7 +19,7 @@ describe("OpenCode Go session header", () => {
     expect(opencodeSessionHeaders("not a url")).toEqual({});
     expect(opencodeSessionHeaders(GO, "ses_a")["x-opencode-session"]).toBe("ses_a");
     expect(opencodeSessionHeaders("https://opencode.ai/zen/v1")["x-opencode-session"]).toMatch(/^ses_[0-9a-f]{26}$/);
-    expect(opencodeSessionHeaders(GO)["user-agent"]).toMatch(/^dusk-bot\//);
+    expect(opencodeSessionHeaders(GO)["user-agent"]).toMatch(/^tako\//);
     expect(conversationSession("thread-1")).toBe(conversationSession("thread-1"));
     expect(conversationSession("thread-1")).not.toBe(conversationSession("thread-2"));
     expect(conversationSession("thread-1")).not.toContain("thread");
@@ -49,7 +49,7 @@ describe("OpenCode Go session header", () => {
     const sessions = provider.requests.map((request) => request.headers["x-opencode-session"]);
     expect(sessions[0]).toBe(sessions[1]);
     expect(sessions[2]).not.toBe(sessions[0]);
-    expect(provider.requests.every((request) => String(request.headers["user-agent"]).startsWith("dusk-bot/"))).toBe(true);
+    expect(provider.requests.every((request) => String(request.headers["user-agent"]).startsWith("tako/"))).toBe(true);
     await instance.dispose();
   });
 });

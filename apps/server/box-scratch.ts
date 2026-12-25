@@ -22,7 +22,7 @@ export const BOX_SCRATCH_SCRIPT = [
   `scratch=${BOX_SCRATCH_DIR}`,
   "plain() { [ -d \"$1\" ] && [ ! -L \"$1\" ] && [ \"$(readlink -f -- \"$1\")\" = \"$1\" ]; }",
   "set -- \"$scratch\" \"/home/cua/.config/chromium/Crash Reports\"",
-  "for d in /home/cua/.config/omb/screens/*/chromium; do set -- \"$@\" \"$d/Crash Reports\"; done",
+  "for d in /home/cua/.config/tako/screens/*/chromium; do set -- \"$@\" \"$d/Crash Reports\"; done",
   "roots=()",
   "for r in \"$@\"; do plain \"$r\" && roots+=(\"$r\"); done",
   "if { [ \"$mode\" = turn ] || [ \"$mode\" = clean ]; } && plain \"$scratch\"; then find -P \"$scratch\" -xdev -mindepth 1 -delete 2>/dev/null; fi",
@@ -54,7 +54,7 @@ export type BoxScratchMode = "turn" | "sweep" | "idleSweep" | "clean";
 
 export function boxScratchArgs(alias: string, container: string, mode: BoxScratchMode, limit = DISK_GUARD_PERCENT): string[] {
   if (!CONTAINER_REF.test(container)) throw new Error("invalid bot desktop identity");
-  return vpsDockerArgs(alias, ["exec", "-u", "cua", container, "bash", "-c", BOX_SCRATCH_SCRIPT, "dusk-scratch", mode, String(limit)]);
+  return vpsDockerArgs(alias, ["exec", "-u", "cua", container, "bash", "-c", BOX_SCRATCH_SCRIPT, "tako-scratch", mode, String(limit)]);
 }
 
 export interface BoxScratchResult { usedPercent: number; full: boolean }

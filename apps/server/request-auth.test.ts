@@ -70,8 +70,8 @@ describe("origin and cookies", () => {
       // tailscale serve, Caddy, cloudflared: Host kept, so Host decides (and a default port is dropped like a browser does)
       expect(requestOrigin(front({ host: "box.tail1.ts.net", "x-forwarded-host": "box.tail1.ts.net", "x-forwarded-proto": "https", "x-forwarded-for": "100.64.0.2" }))).toBe("https://box.tail1.ts.net");
       expect(requestOrigin(front({ host: "box.example.com:443", "x-forwarded-proto": "https", "x-forwarded-for": "1.2.3.4" }))).toBe("https://box.example.com");
-      // dusk cloud: Host is the public name even when the provider's proxy left its own name in X-Forwarded-Host
-      expect(requestOrigin(front({ host: "home.dusk.bot", "x-forwarded-host": "m-1.machines.example", "x-forwarded-proto": "https" }))).toBe("https://home.dusk.bot");
+      // Tako cloud: Host is the public name even when the provider's proxy left its own name in X-Forwarded-Host
+      expect(requestOrigin(front({ host: "home.tako.example", "x-forwarded-host": "m-1.machines.example", "x-forwarded-proto": "https" }))).toBe("https://home.tako.example");
       // nginx or cloudflared httpHostHeader: Host is the upstream, X-Forwarded-Host the name the browser used
       const rewritten = { host: "127.0.0.1:8799", "x-forwarded-host": "bots.example.com", "x-forwarded-proto": "https", "x-forwarded-for": "1.2.3.4" };
       expect(requestOrigin(front(rewritten))).toBe("https://bots.example.com");
@@ -100,9 +100,9 @@ describe("origin and cookies", () => {
     expect(isSameOrigin(request({ host: "a.example", origin: "https://evil.example" }))).toBe(false);
   });
   it("parses cookies and names the session cookie per port and environment", () => {
-    expect(parseCookies("a=1; dusk_session_8799_abc=tok; b = 2")).toEqual(new Map([["a", "1"], ["dusk_session_8799_abc", "tok"], ["b", "2"]]));
+    expect(parseCookies("a=1; tako_session_8799_abc=tok; b = 2")).toEqual(new Map([["a", "1"], ["tako_session_8799_abc", "tok"], ["b", "2"]]));
     expect(parseCookies(undefined).size).toBe(0);
-    expect(sessionCookieName(8799, "3f2a-uuid-like-id")).toBe("dusk_session_8799_3f2auuidlike");
+    expect(sessionCookieName(8799, "3f2a-uuid-like-id")).toBe("tako_session_8799_3f2auuidlike");
     expect(serializeSessionCookie("c", "t", { secure: true, maxAgeSeconds: 60 })).toBe("c=t; Path=/; HttpOnly; SameSite=Lax; Max-Age=60; Secure");
     expect(serializeSessionCookie("c", "t", { secure: false, maxAgeSeconds: 60 })).not.toContain("Secure");
     expect(clearSessionCookie("c")).toContain("Max-Age=0");
@@ -245,12 +245,12 @@ describe("scopes", () => {
 describe("resolveRequestAuth", () => {
   let dir: string;
   let sessions: SessionRegistry;
-  const cookieName = "dusk_session_8799_env";
+  const cookieName = "tako_session_8799_env";
   const resolve = (headers: Record<string, string>, path = "/api/bots", method = "GET") =>
     resolveRequestAuth(request(headers, method), { sessions, cookieName, streamPath: "/api/events", url: new URL(path, "http://x") });
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "dusk-auth-"));
+    dir = mkdtempSync(join(tmpdir(), "tako-auth-"));
     sessions = new SessionRegistry({ file: join(dir, "sessions.json") });
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -258,9 +258,9 @@ describe("resolveRequestAuth", () => {
   it("accepts authenticated relay mutations without exposing the desktop owner capability", () => {
     const headers = {
       host: "127.0.0.1:8799",
-      "x-dusk-companion": "1",
-      "x-dusk-companion-device": "phone-1",
-      "x-dusk-companion-auth": "relay-secret",
+      "x-tako-companion": "1",
+      "x-tako-companion-device": "phone-1",
+      "x-tako-companion-auth": "relay-secret",
     };
     const check = (method: string, path: string, overrides: Record<string, string> = {}, relay = "relay-secret") =>
       resolveRequestAuth(request({ ...headers, ...overrides }, method), {
@@ -275,7 +275,7 @@ describe("resolveRequestAuth", () => {
       ["GET", "/api/bots/b/browser/live"], ["POST", "/api/bots/b/browser/action"],
     ]) expect(check(method, path).auth?.kind, path).toBe("loopback");
     expect(check("GET", "/api/events").auth).toEqual({ kind: "loopback", scopes: ["admin", "client"], companionDevice: "phone-1" });
-    const plain = resolveRequestAuth(request({ host: "127.0.0.1:8799", "x-dusk-companion": "1", "x-dusk-companion-device": "phone-1" }, "GET"), {
+    const plain = resolveRequestAuth(request({ host: "127.0.0.1:8799", "x-tako-companion": "1", "x-tako-companion-device": "phone-1" }, "GET"), {
       sessions, cookieName, streamPath: "/api/events", url: new URL("/api/events", "http://localhost"),
       loopbackMutationToken: "desktop-secret", companionMutationToken: "relay-secret",
     });
@@ -285,10 +285,10 @@ describe("resolveRequestAuth", () => {
       ["POST", "/api/bots/b/browser/restart"],
     ]) expect(check(method, path).auth?.kind, path).not.toBe("loopback");
     const forged: Record<string, string>[] = [
-      { "x-dusk-companion-auth": "" },
-      { "x-dusk-companion-auth": "desktop-secret" },
-      { "x-dusk-companion-device": "" },
-      { "x-dusk-companion": "0" },
+      { "x-tako-companion-auth": "" },
+      { "x-tako-companion-auth": "desktop-secret" },
+      { "x-tako-companion-device": "" },
+      { "x-tako-companion": "0" },
       { origin: "https://evil.example" },
       { "x-forwarded-for": "203.0.113.1" },
       { host: "remote.example" },
@@ -393,7 +393,7 @@ describe("resolveRequestAuth", () => {
     const desktop = resolveRequestAuth(
       request({
         host: "127.0.0.1:8799",
-        "x-dusk-desktop-owner": "owner-token-123",
+        "x-tako-desktop-owner": "owner-token-123",
       }, "POST"),
       options("/api/routines"),
     );
@@ -412,7 +412,7 @@ describe("resolveRequestAuth", () => {
     for (const path of ["/api/desktop-viewer/vps/bot-1", "/api/desktop-viewer/local/shared/websockify", "/api/webhooks/hook-1/address", "/api/setup-import/grok", "/api/setup-import/notes",
       "/api/local-computer", "/api/bots/bot-1/local-computer"]) {
       expect(resolveRequestAuth(request({ host: "127.0.0.1:8799" }, "GET"), options(path)).status, path).toBe(403);
-      expect(resolveRequestAuth(request({ host: "127.0.0.1:8799", "x-dusk-desktop-owner": "owner-token-123" }, "GET"), options(path)).auth?.kind, path)
+      expect(resolveRequestAuth(request({ host: "127.0.0.1:8799", "x-tako-desktop-owner": "owner-token-123" }, "GET"), options(path)).auth?.kind, path)
         .toBe("loopback");
     }
     for (const path of ["/api/webhooks", "/api/local-computer/instances", "/api/bots/bot-1/local-computer/screenshot"]) {
@@ -460,9 +460,9 @@ describe("resolveRequestAuth", () => {
     const signedIn = sessions.exchange({ code: credential, label: "Chrome on Mac", source: "1.2.3.4", browser: true });
     if (!signedIn.ok) throw new Error(signedIn.error);
     const cookie = `${cookieName}=${signedIn.token}`;
-    const cloud = { host: "dusk-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie };
+    const cloud = { host: "tako-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie };
     expect(resolve(cloud).auth?.kind).toBe("session");
-    expect(resolve({ ...cloud, origin: "https://dusk-u-0123456789ab.fly.dev" }, "/api/bots", "POST").auth?.kind).toBe("session");
+    expect(resolve({ ...cloud, origin: "https://tako-u-0123456789ab.fly.dev" }, "/api/bots", "POST").auth?.kind).toBe("session");
     expect(resolve({ ...cloud, "sec-fetch-site": "same-origin" }, "/api/bots", "DELETE").auth?.kind).toBe("session");
     for (const [headers, method] of [[{}, "POST"], [{}, "PUT"], [{}, "PATCH"], [{}, "DELETE"], [{ "sec-fetch-site": "none" }, "POST"], [{ "sec-fetch-site": "cross-site" }, "POST"],
       [{ "sec-fetch-site": "same-site" }, "POST"], [{ origin: "https://evil.example", "sec-fetch-site": "same-origin" }, "POST"]] as const) {
@@ -479,7 +479,7 @@ describe("resolveRequestAuth", () => {
     expect(resolve({ ...cloud, "sec-fetch-site": "same-origin" }, connectorRefresh, "GET").auth?.kind).toBe("session");
     expect(resolve({ ...cloud, "sec-fetch-site": "same-site" }, "/api/bots", "GET").auth?.kind).toBe("session");
     const paired = pairedToken();
-    expect(resolve({ host: "dusk-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie: `${cookieName}=${paired}` }, "/api/bots", "POST").auth?.kind).toBe("session");
+    expect(resolve({ host: "tako-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie: `${cookieName}=${paired}` }, "/api/bots", "POST").auth?.kind).toBe("session");
     expect(provesSameOrigin(request({ host: "a.example", origin: "http://a.example" }))).toBe(true);
     expect(provesSameOrigin(request({ host: "a.example" }))).toBe(false);
     expect(provesSameOrigin(request({ host: "a.example", origin: "https://evil.example", "sec-fetch-site": "same-origin" }))).toBe(false);
@@ -574,10 +574,10 @@ describe("an IPC listener (tako serve --tunnel) is remote by construction", () =
   });
 
   it("never grants loopback trust over the socket, even with a loopback Host and no forwarded headers; a session works", () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-auth-ipc-"));
+    const dir = mkdtempSync(join(tmpdir(), "tako-auth-ipc-"));
     try {
       const sessions = new SessionRegistry({ file: join(dir, "sessions.json") });
-      const gate = { sessions, cookieName: "dusk_session_test", streamPath: "/api/events", url: new URL("/api/bots", "http://x") };
+      const gate = { sessions, cookieName: "tako_session_test", streamPath: "/api/events", url: new URL("/api/bots", "http://x") };
       const denied = resolveRequestAuth(overSocket({ host: "127.0.0.1:8799" }), gate);
       expect(denied.auth).toBeNull();
       expect(denied.status).toBe(403);
@@ -585,7 +585,7 @@ describe("an IPC listener (tako serve --tunnel) is remote by construction", () =
       const { code } = sessions.openPairing({ scopes: ["admin", "client"] });
       const paired = sessions.exchange({ code, label: "phone", source: "203.0.113.9" });
       if (!paired.ok) throw new Error(paired.error);
-      const admitted = resolveRequestAuth(overSocket({ host: "c-1.cloud.dusk.bot", authorization: `Bearer ${paired.token}` }), gate);
+      const admitted = resolveRequestAuth(overSocket({ host: "c-1.cloud.tako.example", authorization: `Bearer ${paired.token}` }), gate);
       expect(admitted.auth?.kind).toBe("session");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -596,7 +596,7 @@ describe("an IPC listener (tako serve --tunnel) is remote by construction", () =
 describe("loopback trust: owner on one person's machine, service on a shared workspace", () => {
   let dir: string;
   let sessions: SessionRegistry;
-  const cookieName = "dusk_session_8799_env";
+  const cookieName = "tako_session_8799_env";
   const local = { host: "127.0.0.1:8799" };
   const check = (method: string, path: string, options: { trust?: "owner" | "service"; headers?: Record<string, string>; desktopToken?: string } = {}) =>
     resolveRequestAuth(request({ ...local, ...options.headers }, method), {
@@ -606,7 +606,7 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
     });
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "dusk-auth-trust-"));
+    dir = mkdtempSync(join(tmpdir(), "tako-auth-trust-"));
     sessions = new SessionRegistry({ file: join(dir, "sessions.json") });
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -681,7 +681,7 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
   });
 
   it("ignores service trust while the desktop capability is in force", () => {
-    expect(check("PUT", "/api/config", { trust: "service", desktopToken: "owner-token", headers: { "x-dusk-desktop-owner": "owner-token" } }).auth)
+    expect(check("PUT", "/api/config", { trust: "service", desktopToken: "owner-token", headers: { "x-tako-desktop-owner": "owner-token" } }).auth)
       .toEqual({ kind: "loopback", scopes: ["admin", "client"] });
   });
 
@@ -689,16 +689,16 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
     const pick = (env: NodeJS.ProcessEnv, flags: { desktopManaged?: boolean } = {}) =>
       resolveLoopbackTrust({ env, desktopManaged: false, ...flags });
     expect(pick({})).toEqual({ trust: "owner", reason: "self-hosted default", localBrowsers: false });
-    expect(pick({ DUSK_LOOPBACK_TRUST: "service" })).toEqual({ trust: "service", reason: "DUSK_LOOPBACK_TRUST", localBrowsers: false });
-    expect(pick({ DUSK_LOOPBACK_TRUST: " Service " }).trust).toBe("service");
-    const forced = pick({ DUSK_LOOPBACK_TRUST: "owner" });
+    expect(pick({ TAKO_LOOPBACK_TRUST: "service" })).toEqual({ trust: "service", reason: "TAKO_LOOPBACK_TRUST", localBrowsers: false });
+    expect(pick({ TAKO_LOOPBACK_TRUST: " Service " }).trust).toBe("service");
+    const forced = pick({ TAKO_LOOPBACK_TRUST: "owner" });
     expect(forced.trust).toBe("owner");
-    const typo = pick({ DUSK_LOOPBACK_TRUST: "own3r\n" });
+    const typo = pick({ TAKO_LOOPBACK_TRUST: "own3r\n" });
     expect(typo.trust).toBe("service");
     expect(typo.warning).toMatch(/not owner or service/);
     expect(typo.warning).not.toContain("\n");
-    expect(pick({ DUSK_LOOPBACK_TRUST: "" }).trust).toBe("owner");
-    const desktop = pick({ DUSK_LOOPBACK_TRUST: "service" }, { desktopManaged: true });
+    expect(pick({ TAKO_LOOPBACK_TRUST: "" }).trust).toBe("owner");
+    const desktop = pick({ TAKO_LOOPBACK_TRUST: "service" }, { desktopManaged: true });
     expect(desktop.trust).toBe("owner");
     expect(desktop.warning).toMatch(/ignored in the desktop app/);
   });
@@ -707,7 +707,7 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
   it("lets only the CLI that started the server, holding its secret, mint a pairing code under service trust", () => {
     const secret = "c".repeat(43);
     const as = (method: string, path: string, header?: string, token: string | null = secret) =>
-      resolveRequestAuth(request({ ...local, ...(header ? { "x-dusk-cli-owner": header } : {}) }, method), {
+      resolveRequestAuth(request({ ...local, ...(header ? { "x-tako-cli-owner": header } : {}) }, method), {
         sessions, cookieName, streamPath: "/api/events", url: new URL(path, "http://x"), loopbackTrust: "service", cliOwnerToken: token ?? undefined,
       });
     expect(as("POST", "/api/auth/pairing", secret).auth).toEqual({ kind: "loopback", scopes: ["admin", "client"] });
@@ -723,7 +723,7 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
 
   it("counts a loopback request as the person's only when it carries this server's own link secret", () => {
     const secret = "p".repeat(43);
-    const as = (header?: string) => resolveRequestAuth(request({ ...local, ...(header === undefined ? {} : { "x-dusk-link-person": header }) }, "POST"), {
+    const as = (header?: string) => resolveRequestAuth(request({ ...local, ...(header === undefined ? {} : { "x-tako-link-person": header }) }, "POST"), {
       sessions, cookieName, streamPath: "/api/events", url: new URL("/api/bots/b/messages", "http://x"), linkPersonToken: secret,
     }).auth!;
     expect(madeByPerson(as(secret), false)).toBe(true);
@@ -736,7 +736,7 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
 describe("a browser on this machine is not the owner", () => {
   let dir: string;
   let sessions: SessionRegistry;
-  const cookieName = "dusk_session_8799_env";
+  const cookieName = "tako_session_8799_env";
   // What Chrome sends: Sec-Fetch-* on every request to a loopback address, Origin on every WebSocket handshake.
   const page = { host: "127.0.0.1:8799", "sec-fetch-site": "cross-site", "sec-fetch-mode": "no-cors", "sec-fetch-dest": "empty" };
   const navigation = { host: "127.0.0.1:8799", "sec-fetch-site": "none", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "sec-fetch-user": "?1" };
@@ -751,7 +751,7 @@ describe("a browser on this machine is not the owner", () => {
     });
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "dusk-auth-browser-"));
+    dir = mkdtempSync(join(tmpdir(), "tako-auth-browser-"));
     sessions = new SessionRegistry({ file: join(dir, "sessions.json") });
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -760,7 +760,7 @@ describe("a browser on this machine is not the owner", () => {
     for (const headers of [page, navigation, socket, ownUi, { host: "localhost", "sec-fetch-dest": "image" }]) expect(fromBrowser(request(headers)), JSON.stringify(headers)).toBe(true);
     const programs: Record<string, string>[] = [
       { host: "127.0.0.1:8799" }, { host: "127.0.0.1:8799", origin: "http://127.0.0.1:8799" }, { host: "127.0.0.1:8799", upgrade: "websocket" },
-      { host: "127.0.0.1:8799", "x-dusk-cli": "1" },
+      { host: "127.0.0.1:8799", "x-tako-cli": "1" },
       // Node's fetch.
       { host: "127.0.0.1:8799", "sec-fetch-mode": "cors", "accept-language": "*", "user-agent": "node" },
     ];
@@ -788,24 +788,24 @@ describe("a browser on this machine is not the owner", () => {
 
   it("lets the desktop app's own window in with its owner header, on http and WebSocket alike", () => {
     const desktop = { desktopToken: "owner-token-123" };
-    const owner = { "x-dusk-desktop-owner": "owner-token-123" };
+    const owner = { "x-tako-desktop-owner": "owner-token-123" };
     expect(check({ ...ownUi, ...owner }, "/api/bots", "GET", desktop).auth?.kind).toBe("loopback");
     expect(check({ ...ownUi, ...owner }, "/api/bots/bot-1", "PATCH", desktop).auth?.kind).toBe("loopback");
     expect(check({ ...socket, origin: "http://127.0.0.1:8799", ...owner }, "/api/desktop-viewer/local/shared/websockify", "GET", desktop).auth?.kind).toBe("loopback");
-    for (const headers of [ownUi, page, socket, { ...ownUi, "x-dusk-desktop-owner": "owner-token-999" }]) {
+    for (const headers of [ownUi, page, socket, { ...ownUi, "x-tako-desktop-owner": "owner-token-999" }]) {
       expect(check(headers, "/api/bots", "GET", desktop).status, JSON.stringify(headers)).toBe(401);
     }
     // Before the desktop app has sent its capability, nothing a browser sends matches.
-    expect(check({ ...ownUi, "x-dusk-desktop-owner": "" }, "/api/bots", "GET", { desktopToken: "" }).auth).toBeNull();
+    expect(check({ ...ownUi, "x-tako-desktop-owner": "" }, "/api/bots", "GET", { desktopToken: "" }).auth).toBeNull();
     // The app's main process and the companion send no Sec-Fetch-*.
     expect(check({ host: "127.0.0.1:8799" }, "/api/bots", "GET", desktop).auth?.kind).toBe("loopback");
-    const relay = { host: "127.0.0.1:8799", "x-dusk-companion": "1", "x-dusk-companion-device": "phone-1", "x-dusk-companion-auth": "relay-secret" };
+    const relay = { host: "127.0.0.1:8799", "x-tako-companion": "1", "x-tako-companion-device": "phone-1", "x-tako-companion-auth": "relay-secret" };
     expect(check(relay, "/api/bots/b/messages", "POST", desktop).auth?.kind).toBe("loopback");
   });
 
   it("does not lend the owner header to another page in the desktop window's session", () => {
     const desktop = { desktopToken: "owner-token-123" };
-    const owner = { "x-dusk-desktop-owner": "owner-token-123" };
+    const owner = { "x-tako-desktop-owner": "owner-token-123" };
     const savedServer = { host: "127.0.0.1:8799", origin: "http://localhost:8080", "sec-fetch-site": "cross-site", "sec-fetch-mode": "no-cors", "sec-fetch-dest": "empty" };
     const otherPort = { ...savedServer, origin: "http://127.0.0.1:3000", "sec-fetch-site": "same-site" };
     const { origin: _origin, ...imageTag } = { ...savedServer, "sec-fetch-dest": "image" };
@@ -823,23 +823,23 @@ describe("a browser on this machine is not the owner", () => {
   it("lets the desktop window in with its owner header even when a stale session cookie is left in its session", () => {
     const desktop = { desktopToken: "owner-token-123" };
     const stale = { cookie: `${cookieName}=sess_revoked_or_from_another_install` };
-    expect(check({ ...ownUi, ...stale, "x-dusk-desktop-owner": "owner-token-123" }, "/api/session", "GET", desktop).auth?.kind).toBe("loopback");
+    expect(check({ ...ownUi, ...stale, "x-tako-desktop-owner": "owner-token-123" }, "/api/session", "GET", desktop).auth?.kind).toBe("loopback");
     // without the window's key the stale cookie is still refused, never loopback owner
     expect(check({ ...ownUi, ...stale }, "/api/session", "GET", desktop).auth).toBeNull();
-    expect(check({ ...ownUi, ...stale, "x-dusk-desktop-owner": "owner-token-999" }, "/api/session", "GET", desktop).auth).toBeNull();
-    expect(check({ ...page, ...stale, "x-dusk-desktop-owner": "owner-token-123" }, "/api/session", "GET", desktop).auth).toBeNull();
+    expect(check({ ...ownUi, ...stale, "x-tako-desktop-owner": "owner-token-999" }, "/api/session", "GET", desktop).auth).toBeNull();
+    expect(check({ ...page, ...stale, "x-tako-desktop-owner": "owner-token-123" }, "/api/session", "GET", desktop).auth).toBeNull();
   });
 
   it("says why the desktop window was refused, without the key", () => {
     const options = { loopbackMutationToken: "owner-token-123" };
     expect(desktopWindowRefusal(request(ownUi), options)).toContain("no desktop key header");
-    expect(desktopWindowRefusal(request({ ...ownUi, "x-dusk-desktop-owner": "nope" }), options)).toContain("does not match");
-    expect(desktopWindowRefusal(request({ ...ownUi, "x-dusk-desktop-owner": "owner-token-123" }), { loopbackMutationToken: "" })).toContain("has not reached this server");
+    expect(desktopWindowRefusal(request({ ...ownUi, "x-tako-desktop-owner": "nope" }), options)).toContain("does not match");
+    expect(desktopWindowRefusal(request({ ...ownUi, "x-tako-desktop-owner": "owner-token-123" }), { loopbackMutationToken: "" })).toContain("has not reached this server");
     expect(desktopWindowRefusal(request({ ...ownUi, "x-forwarded-for": "10.0.0.2" }), options)).toContain("forwarding headers present (x-forwarded-for)");
-    expect(desktopWindowRefusal(request({ ...page, "x-dusk-desktop-owner": "owner-token-123" }), options)).toContain("sec-fetch-site=cross-site");
+    expect(desktopWindowRefusal(request({ ...page, "x-tako-desktop-owner": "owner-token-123" }), options)).toContain("sec-fetch-site=cross-site");
     expect(desktopWindowRefusal(request({ host: "127.0.0.1:8799" }), options)).toBeNull();
     expect(desktopWindowRefusal(request({ ...ownUi, host: "example.com" }), options)).toBeNull();
-    expect(desktopWindowRefusal(request({ ...ownUi, "x-dusk-desktop-owner": "owner-token-999" }), options)).not.toContain("owner-token");
+    expect(desktopWindowRefusal(request({ ...ownUi, "x-tako-desktop-owner": "owner-token-999" }), options)).not.toContain("owner-token");
   });
 
   it("logs a refused session read once a minute per reason, and only on a desktop app's server", () => {
@@ -865,11 +865,11 @@ describe("a browser on this machine is not the owner", () => {
     expect(check(page, "/api/bots/bot-1", "PATCH", { localBrowsers: true, desktopToken: "owner-token-123" }).status).toBe(403);
     const pick = (env: NodeJS.ProcessEnv, flags: { fromSource?: boolean; desktopManaged?: boolean } = {}) =>
       resolveLoopbackTrust({ env, desktopManaged: false, ...flags });
-    const dev = { DUSK_DEV_TRUST_LOCAL_BROWSER: "1" };
+    const dev = { TAKO_DEV_TRUST_LOCAL_BROWSER: "1" };
     expect(pick(dev, { fromSource: true })).toMatchObject({ trust: "owner", localBrowsers: true, warning: expect.stringMatching(/development only/) });
     expect(pick(dev, { fromSource: false })).toMatchObject({ localBrowsers: false, warning: expect.stringMatching(/ignored/) });
     expect(pick(dev, { fromSource: true, desktopManaged: true })).toMatchObject({ localBrowsers: false, warning: expect.stringMatching(/ignored/) });
-    expect(pick({ ...dev, DUSK_LOOPBACK_TRUST: "service" }, { fromSource: true }).localBrowsers).toBe(false);
-    expect(pick({ DUSK_DEV_TRUST_LOCAL_BROWSER: "true" }, { fromSource: true })).toEqual({ trust: "owner", reason: "self-hosted default", localBrowsers: false });
+    expect(pick({ ...dev, TAKO_LOOPBACK_TRUST: "service" }, { fromSource: true }).localBrowsers).toBe(false);
+    expect(pick({ TAKO_DEV_TRUST_LOCAL_BROWSER: "true" }, { fromSource: true })).toEqual({ trust: "owner", reason: "self-hosted default", localBrowsers: false });
   });
 });

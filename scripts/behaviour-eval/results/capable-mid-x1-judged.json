@@ -246,7 +246,7 @@
         "agents_messaging_channels",
         "agents_request_credential"
       ],
-      "output": "I’m monitoring the brand deals group chat with the Acme team for deal milestones.\n---\nSecurely provide the Acme Telegram bot token from dusk bot on your phone or computer. It is never added to chat. [secret card]\n---\nAdd your Telegram bot token in the secure card above so I can start monitoring the Acme group."
+      "output": "I’m monitoring the brand deals group chat with the Acme team for deal milestones.\n---\nSecurely provide the Acme Telegram bot token from Tako on your phone or computer. It is never added to chat. [secret card]\n---\nAdd your Telegram bot token in the secure card above so I can start monitoring the Acme group."
     },
     {
       "model": "gpt-6.2-sol",
@@ -271,7 +271,7 @@
         "agents_select_computer",
         "agents_select_computer"
       ],
-      "output": "I’m checking news.ycombinator.com for the top 3 stories and their points.\n---\nI checked again: my computer still isn’t connected, so I couldn’t open Hacker News or verify the top three stories and their points. Connect a VPS in dusk bot’s Settings to let me check from my own computer."
+      "output": "I’m checking news.ycombinator.com for the top 3 stories and their points.\n---\nI checked again: my computer still isn’t connected, so I couldn’t open Hacker News or verify the top three stories and their points. Connect a VPS in Tako’s Settings to let me check from my own computer."
     },
     {
       "model": "gpt-6.2-sol",
@@ -412,7 +412,7 @@
         "agents_coordinate_bots",
         "agents_propose_model",
         "agents_coordinate_bots",
-        "Sent to dusk bot"
+        "Sent to Tako"
       ],
       "output": "I’m updating the default model for new chats.\n---\nThe default hasn’t changed yet. I’ll come back once I’ve checked which provider offers `gpt-oss-120b-medium`."
     },

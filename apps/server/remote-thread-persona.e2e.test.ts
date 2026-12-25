@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { DevicesView } from "../../packages/shared/device-link.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { startFakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
@@ -29,7 +29,7 @@ let desktopD: LinkedServer;
 let serverA: LinkedServer;
 let scratch: string;
 let nova: string;
-let serverADusk: string;
+let serverATako: string;
 const files = () => ({
   tools: join(scratch, "desktop-d-tools.json"), results: join(scratch, "desktop-d-results.jsonl"),
   serverADumps: join(scratch, "server-a-dumps"), serverAResults: join(scratch, "server-a-results.jsonl"), release: join(scratch, "server-a-release"),
@@ -38,7 +38,7 @@ const files = () => ({
 type Bot = { id: string; threadId: string; modelSelection: { instanceId: string; model: string }; tasks: Array<{ threadId: string; busy?: boolean }> };
 const bots = async (server: LinkedServer): Promise<Bot[]> => ((await (await fetch(`${server.url}/api/bots?messages=0`)).json()) as { bots: Bot[] }).bots;
 const messages = async (server: LinkedServer, botId: string, threadId: string): Promise<Array<{ role: string; text?: string }>> =>
-  ((await runControlDusk(["messages", "--bot", botId, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: never[] }).messages;
+  ((await runControlTako(["messages", "--bot", botId, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: never[] }).messages;
 const memoryText = async (server: LinkedServer, botId: string): Promise<string> => {
   const { facts, review } = (await (await fetch(`${server.url}/api/bots/${botId}/library`)).json()) as { facts: Array<{ text: string }>; review: Array<{ text: string }> };
   return [...facts, ...review].map((fact) => fact.text).join("\n");
@@ -56,11 +56,11 @@ async function desktopDTurn(calls: Array<Record<string, unknown>>, name = "start
     const said = (await messages(desktopD, nova, main)).filter((message) => message.role === "user").map((message) => message.text ?? "");
     return startedByNova.every((threadId) => said.some((text) => text.includes(`[thread id: ${threadId}]`)));
   }, { timeout: 60_000 }).toBe(true);
-  await runControlDusk(["wait", "--bot", nova, "--task", main, "--timeout", "60", "--url", desktopD.url]);
+  await runControlTako(["wait", "--bot", nova, "--task", main, "--timeout", "60", "--url", desktopD.url]);
   writeFileSync(tools, JSON.stringify(calls.map((input) => ({ server: "agents", name, input }))));
-  await runControlDusk(["send", "--bot", nova, "--text", RUN_CALLS, "--url", desktopD.url]);
+  await runControlTako(["send", "--bot", nova, "--text", RUN_CALLS, "--url", desktopD.url]);
   await expect.poll(count, { timeout: 60_000 }).toBeGreaterThanOrEqual(before + calls.length);
-  await runControlDusk(["wait", "--bot", nova, "--task", main, "--timeout", "60", "--url", desktopD.url]);
+  await runControlTako(["wait", "--bot", nova, "--task", main, "--timeout", "60", "--url", desktopD.url]);
   const receipts = readFileSync(results, "utf8").split("\n").filter(Boolean).slice(before)
     .map((line) => (JSON.parse(line) as { content: Array<{ text: string }> }).content.map((part) => part.text).join("\n"));
   startedByNova.push(...receipts.flatMap((receipt) => [...receipt.matchAll(/thread id: ([\w-]+)/g)].map((found) => found[1]!)));
@@ -70,7 +70,7 @@ async function desktopDTurn(calls: Array<Record<string, unknown>>, name = "start
 const startOnServerA = (title: string, instanceId: string, extra: Record<string, unknown> = {}) =>
   ({ title, message: `Do ${title}.`, device: "server-a", model_selection: { instanceId, model: "claude-opus-5" }, ...extra });
 
-const ownRecords = async (server: LinkedServer): Promise<Bot[]> => ((await (await fetch(`${server.url}/api/bots?messages=0`, { headers: { "x-dusk-own-only": "1" } })).json()) as { bots: Bot[] }).bots;
+const ownRecords = async (server: LinkedServer): Promise<Bot[]> => ((await (await fetch(`${server.url}/api/bots?messages=0`, { headers: { "x-tako-own-only": "1" } })).json()) as { bots: Bot[] }).bots;
 const threadIdOf = (receipt: string | undefined) => /thread id: ([\w-]+)/.exec(receipt!)![1]!;
 const dumpOf = (title: string) => dumpWith(`Do ${title}.`);
 
@@ -120,12 +120,12 @@ async function otherOffline(server: LinkedServer): Promise<void> {
 }
 
 beforeAll(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "dusk-remote-persona-"));
+  scratch = mkdtempSync(join(tmpdir(), "tako-remote-persona-"));
   const { tools, results, serverADumps, serverAResults, release } = files();
   writeFileSync(join(scratch, "server-a-tools.json"), "[]");
   mkdirSync(serverADumps);
   apps = await startFakeApps();
-  linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { DUSK_APP_CATALOG_DIR: apps.catalogDir } });
+  linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { TAKO_APP_CATALOG_DIR: apps.catalogDir } });
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
   const fake = (environment: Record<string, string>) => ({ driver: "claudeAgent", displayName: "Fixture", config: { cli: FAKE_CLI }, environment });
   const remember = (text: string, name: string) => ({ server: "agents", name: "memory_update", input: { action: "write", type: "workstream", fact: text, meta: { name } } });
@@ -136,7 +136,7 @@ beforeAll(async () => {
     [serverA, {
       claude: fake({ FAKE_CLAUDE_TOOL_CALLS_FILE: join(scratch, "server-a-tools.json"), FAKE_CLAUDE_DUMP_DIR: serverADumps, FAKE_CLAUDE_TOOL_RESULTS: serverAResults, FAKE_CLAUDE_RELEASE: release }),
       quiet: onServerA([]),
-      chosen: onServerA([], { DUSK_TEST_ENGINE: "chosen" }),
+      chosen: onServerA([], { TAKO_TEST_ENGINE: "chosen" }),
       writer: onServerA([remember(WRITTEN, "shed key")]),
     }],
   ];
@@ -149,7 +149,7 @@ beforeAll(async () => {
     const views = await Promise.all([desktopD, serverA].map(async (server) => (await (await fetch(`${server.url}/api/devices`)).json()) as DevicesView));
     expect(views.every((view) => view.devices.every((device) => device.online))).toBe(true);
   }, { timeout: 20_000, interval: 250 });
-  [nova, serverADusk] = await Promise.all([desktopD, serverA].map(async (server) => (await bots(server))[0]!.id));
+  [nova, serverATako] = await Promise.all([desktopD, serverA].map(async (server) => (await bots(server))[0]!.id));
   expect((await fetch(`${desktopD.url}/api/bots/${nova}`, { method: "PATCH", ...json({ name: "Nova", soul: INSTRUCTION }) })).status).toBe(200);
   expect((await fetch(`${desktopD.url}/api/bots/${nova}/library/facts`, { method: "POST", ...json({ type: "world", fact: REMEMBERED, meta: { kind: "person", name: "Odalys" } }) })).status).toBe(200);
   const skill = `---\nname: haiku-habit\ndescription: How Nova writes haiku.\n---\n${SKILL}\n`;
@@ -189,7 +189,7 @@ describe("a bot's thread on another device", () => {
     }
     const main = (await bots(desktopD)).find((bot) => bot.id === nova)!.threadId;
     await expect.poll(async () => (await messages(desktopD, nova, main)).filter((message) => message.role === "user" && message.text?.includes("#Plan the month on server-a finished")).length, { timeout: 60_000 }).toBe(2);
-    await runControlDusk(["wait", "--bot", nova, "--task", main, "--timeout", "60", "--url", desktopD.url]);
+    await runControlTako(["wait", "--bot", nova, "--task", main, "--timeout", "60", "--url", desktopD.url]);
   }, 180_000);
 
   it("runs on the engine and model the bot has on its own device, not the other device's default", async () => {
@@ -198,7 +198,7 @@ describe("a bot's thread on another device", () => {
     const started = await fetch(`${desktopD.url}/api/bots/${pilot.id}/device-threads`, { method: "POST", ...json({ device: serverA.id, threadId: pilot.threadId, message: "Do Fly the route." }) });
     expect(started.status).toBe(201);
     const dump = JSON.parse(await dumpOf("Fly the route")) as { argv: string[]; env: Record<string, string> };
-    expect(dump.env.DUSK_TEST_ENGINE).toBe("chosen");
+    expect(dump.env.TAKO_TEST_ENGINE).toBe("chosen");
     expect(dump.argv[dump.argv.indexOf("--model") + 1]).toBe("claude-haiku-5-5");
     expect((await ownRecords(serverA)).map((bot) => bot.modelSelection)).not.toContainEqual({ instanceId: "chosen", model: "claude-haiku-5-5" });
   }, 180_000);
@@ -207,7 +207,7 @@ describe("a bot's thread on another device", () => {
     await desktopDTurn([startOnServerA("Find the key", "writer")]);
     expect(await serverAResult(WRITTEN)).toContain('"ok":false');
     expect(await memoryText(desktopD, nova)).not.toContain(WRITTEN);
-    expect(await memoryText(serverA, serverADusk)).not.toContain(WRITTEN);
+    expect(await memoryText(serverA, serverATako)).not.toContain(WRITTEN);
   }, 180_000);
 
   it("with plain, the thread gets only its task: none of the bot's instructions, skills or memory", async () => {
@@ -256,7 +256,7 @@ describe("a bot's thread on another device", () => {
 
   it("gives a bot whose computer is Off no computer tools on the other device", async () => {
     const offered = async (name: string) =>
-      agentsEnv((JSON.parse(await dumpOf(name)) as { mcpConfig: { mcpServers: Record<string, McpMount> } }).mcpConfig.mcpServers.agents).DUSK_COMPUTER_SELECTION;
+      agentsEnv((JSON.parse(await dumpOf(name)) as { mcpConfig: { mcpServers: Record<string, McpMount> } }).mcpConfig.mcpServers.agents).TAKO_COMPUTER_SELECTION;
     await startAs("Roamer", {}, []);
     expect(await offered("Roamer")).toBe("1");
     await startAs("Grounded", {}, [], { computer: "off" });

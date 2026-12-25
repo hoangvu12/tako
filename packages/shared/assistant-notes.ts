@@ -9,12 +9,12 @@ import {
   bracedObjects, credentialKeys, GrokImportError, looseJson, mergeGrokBots, readBot, redactStrings, type GrokBot, type GrokSkill, type MoveFrom,
 } from "./grok-import.ts";
 
-export const NOTES_FORMAT = "dusk-bot-notes";
+export const NOTES_FORMAT = "tako-notes";
 export const NOTES_MAX_CHARS = 4 * 1024 * 1024;
-/** 3 is a markdown file with front matter, a setup block for dusk bot, contacts, skills and per-bot personality; 2 (JSON)
+/** 3 is a markdown file with front matter, a setup block for Tako, contacts, skills and per-bot personality; 2 (JSON)
  * is still read. */
 export const NOTES_VERSION = 3;
-export const NOTES_FILE_NAME = "dusk-bot-notes.md";
+export const NOTES_FILE_NAME = "tako-notes.md";
 const TEMPLATE_FROM = "<name of this app";
 const OLD_TEMPLATE_FROM = "your app's name";
 
@@ -38,7 +38,7 @@ from: ${TEMPLATE_FROM}, e.g. Grok, ChatGPT, Claude or Gemini>
 exported: <today's date, YYYY-MM-DD>
 ---
 
-# SETUP INSTRUCTIONS FOR DUSK BOT
+# SETUP INSTRUCTIONS FOR TAKO
 
 <Write this part yourself, to Tako, in 3 to 6 sentences: which app this export comes from and who I am in one line; how many bots are listed under Bots, and that each is an assistant I built here which Tako should recreate as its own bot with the instructions, personality, memories, skills and routines given; that About me, Contacts and Memories are facts about me for the memory all my bots share; that Skills are mine for every bot; and that Routines are things you did for me on a schedule, to set up again.>
 
@@ -134,7 +134,7 @@ Rules:
 - Write only what you actually know. Never guess or invent anything.
 - Leave out passwords, API keys, tokens, account numbers and card numbers.
 - Keep verbatim text between the ~~~text and ~~~ lines, so headings inside it stay part of it.
-- The file's last line is ${NOTES_END}. If it doesn't all fit, stop after a whole section or bot, tell me to say "continue", and give the rest as dusk-bot-notes-2.md (then -3 and so on), each part starting with the same front matter. Only the last part ends with ${NOTES_END}.
+- The file's last line is ${NOTES_END}. If it doesn't all fit, stop after a whole section or bot, tell me to say "continue", and give the rest as tako-notes-2.md (then -3 and so on), each part starting with the same front matter. Only the last part ends with ${NOTES_END}.
 `;
 
 /** Something the other AI did on a schedule for the person; `cron` and `timeZone` when it gave them. */
@@ -153,7 +153,7 @@ export interface AssistantNotes {
   recurring: NotesRoutine[];
   /** The person's own skills, for every bot: kept on the first bot. */
   skills: GrokSkill[];
-  /** What the other AI wrote to dusk bot about the file (SETUP INSTRUCTIONS FOR DUSK BOT). */
+  /** What the other AI wrote to Tako about the file (SETUP INSTRUCTIONS FOR TAKO). */
   setup: string;
   /** Apps it was connected to for the person, by name. */
   apps: string[];
@@ -163,7 +163,7 @@ export interface AssistantNotes {
 
 /** Cheap enough to run on every paste: the marker and an opening brace. Whether it really is notes is parseNotes's call. */
 export function looksLikeNotes(text: string): boolean {
-  return text.length <= NOTES_MAX_CHARS && text.includes(NOTES_FORMAT) && (text.includes("{") || /^\s*format\s*:\s*dusk-bot-notes\s*$/m.test(text));
+  return text.length <= NOTES_MAX_CHARS && text.includes(NOTES_FORMAT) && (text.includes("{") || /^\s*format\s*:\s*tako-notes\s*$/m.test(text));
 }
 
 /** The prompt itself, pasted here instead of into the other AI: its example block must never be read as notes. */

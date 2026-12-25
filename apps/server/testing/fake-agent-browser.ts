@@ -44,7 +44,7 @@ export async function fakeAgentBrowser(url: string) {
   });
   await new Promise<void>((ready) => bridge.listen(port, "127.0.0.1", ready));
 
-  const tools = mkdtempSync(join(tmpdir(), "dusk-fake-agent-browser-"));
+  const tools = mkdtempSync(join(tmpdir(), "tako-fake-agent-browser-"));
   const binaryPath = join(tools, "agent-browser");
   writeFileSync(binaryPath, `#!${process.execPath}
 const args = process.argv.slice(2).filter((arg) => arg !== "--json" && arg !== "--no-webmcp");
@@ -69,7 +69,7 @@ else bridge("/engine", { args, proxy: process.env.AGENT_BROWSER_PROXY }).then((t
   const executablePath = join(tools, "chrome");
   return {
     page, engineArgs, proxies, binaryPath, executablePath,
-    env: { DUSK_AGENT_BROWSER_PATH: binaryPath, AGENT_BROWSER_EXECUTABLE_PATH: executablePath },
+    env: { TAKO_AGENT_BROWSER_PATH: binaryPath, AGENT_BROWSER_EXECUTABLE_PATH: executablePath },
     close: async () => {
       page.close();
       await new Promise((done) => bridge.close(done));

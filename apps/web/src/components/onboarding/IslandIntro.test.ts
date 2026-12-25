@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 
-vi.mock("@/components/Avatar", () => ({ MausAvatar: () => null, BotAvatar: () => null }));
+vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => null, BotAvatar: () => null }));
 vi.mock("@/components/mascot-clock", () => ({ usePrefersReducedMotion: () => true }));
 const { IslandIntro } = await import("./IslandIntro");
 
@@ -27,7 +27,7 @@ beforeEach(() => {
   prefs = { available: true, island: false, dock: true };
   set.mockReset().mockImplementation(async (change: object) => Object.assign(prefs, change));
   onDone.mockReset();
-  vi.stubGlobal("duskDesktop", { ambient: { prefs: async () => ({ ...prefs }), set } });
+  vi.stubGlobal("takoDesktop", { ambient: { prefs: async () => ({ ...prefs }), set } });
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

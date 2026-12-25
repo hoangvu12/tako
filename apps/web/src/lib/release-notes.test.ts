@@ -37,12 +37,12 @@ describe("the line after an update", () => {
 describe("once a launch", () => {
   it("answers a second ask the same, so a twice-run effect still says it", async () => {
     const { updatedThisLaunch, resetLaunchesForTests } = await import("./release-notes");
-    const store = new Map<string, string>([["dusk-whats-new:twice", "1.2.9"]]);
+    const store = new Map<string, string>([["tako-whats-new:twice", "1.2.9"]]);
     Object.defineProperty(globalThis, "localStorage", { value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }, configurable: true });
     resetLaunchesForTests();
     expect(updatedThisLaunch("twice", "1.2.12")).toBe("1.2.9");
     expect(updatedThisLaunch("twice", "1.2.12")).toBe("1.2.9");
-    expect(store.get("dusk-whats-new:twice")).toBe("1.2.12");
+    expect(store.get("tako-whats-new:twice")).toBe("1.2.12");
   });
 });
 
@@ -99,13 +99,13 @@ describe("the update a surface still owes its notes for", () => {
   it("owes 0.2.37's notes once to a surface told 0.2.37 that never showed any", async () => {
     const { updateToTell, updateTold } = await import("./release-notes");
     const store = memory();
-    store.setItem("dusk-whats-new:told:desktop", "0.2.37");
+    store.setItem("tako-whats-new:told:desktop", "0.2.37");
     expect(updateToTell("desktop", null, null, store)).toEqual({ from: null, to: "0.2.37" });
     updateTold("desktop", "0.2.37", store);
     expect(updateToTell("desktop", null, null, store)).toBeNull();
     expect(updateToTell("desktop", "0.2.38", "0.2.37", store)).toBeNull();
     const fresh = memory();
-    fresh.setItem("dusk-whats-new:told:desktop", "0.2.32");
+    fresh.setItem("tako-whats-new:told:desktop", "0.2.32");
     expect(updateToTell("desktop", null, null, fresh)).toBeNull();
   });
 

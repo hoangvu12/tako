@@ -126,9 +126,9 @@ describe("two bots working at once", () => {
     engine(quill, { type: "turn.started" });
     show(nova);
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
-    const novaInk = host.querySelector(".turn-presence [data-dusk-mark]")?.getAttribute("data-colour");
+    const novaInk = host.querySelector(".turn-presence [data-tako-mark]")?.getAttribute("data-colour");
     show(quill);
-    expect(host.querySelectorAll(".turn-presence [data-dusk-mark]")).toHaveLength(1);
-    expect(host.querySelector(".turn-presence [data-dusk-mark]")?.getAttribute("data-colour")).not.toBe(novaInk);
+    expect(host.querySelectorAll(".turn-presence [data-tako-mark]")).toHaveLength(1);
+    expect(host.querySelector(".turn-presence [data-tako-mark]")?.getAttribute("data-colour")).not.toBe(novaInk);
   });
 });

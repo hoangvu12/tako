@@ -1,6 +1,6 @@
 {
   "label": "v2-live",
-  "repo": "/Users/siddharth/Desktop/code/omb-memory-v2b",
+  "repo": "/Users/siddharth/Desktop/code/tako-memory-v2b",
   "model": "gpt-6.1-terra",
   "started": "2026-11-14T23:37:18.128Z",
   "months": [
@@ -554,5 +554,5 @@
       "tokens": 35527
     }
   },
-  "serverLog": "/var/folders/h0/0l0xp6fj0vj312kk775yqvfh0000gn/T/dusk-memory-eval-KmCFMy/server.log"
+  "serverLog": "/var/folders/h0/0l0xp6fj0vj312kk775yqvfh0000gn/T/tako-memory-eval-KmCFMy/server.log"
 }

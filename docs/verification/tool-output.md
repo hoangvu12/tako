@@ -8,7 +8,7 @@ pnpm exec vp test run apps/server/tool-output.test.ts apps/server/drivers/agents
 
 The end-to-end test launches the shared `launchVerificationServer` fixture with
 its fake engine, temporary home and explicit loopback URL. It uses
-`control-dusk doctor`, `new-bot`, thread-pinned `send` and `interrupt`, and the
+`control-tako doctor`, `new-bot`, thread-pinned `send` and `interrupt`, and the
 same isolated server's HTTP API for skills, tasks and deletion. It saves a
 long skill, then calls the real provider-mounted agents MCP process. No live
 models, computers, credentials, user data or external services are used.

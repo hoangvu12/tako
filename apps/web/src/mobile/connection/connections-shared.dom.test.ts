@@ -9,14 +9,14 @@ import { useConnections } from "./connections";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const record: MobileConnectionRecord = {
-  id: "cloud", environmentId: "env-cloud", label: "my cloud", transport: "https", origin: "https://d1.dusk.bot", sessionRef: "token.cloud", deviceId: "device",
+  id: "cloud", environmentId: "env-cloud", label: "my cloud", transport: "https", origin: "https://d1.tako.example", sessionRef: "token.cloud", deviceId: "device",
   capabilities: {} as MobileConnectionRecord["capabilities"], addedAt: 1, lastUsedAt: 1,
 };
 
 let host: HTMLDivElement, root: Root, prefs: Map<string, string>, reads: number, platform: MobilePlatform;
 beforeEach(() => {
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  prefs = new Map([["dusk.mobile.connections.v1", JSON.stringify([record])], ["dusk.mobile.active.v1", "cloud"]]);
+  prefs = new Map([["tako.mobile.connections.v1", JSON.stringify([record])], ["tako.mobile.active.v1", "cloud"]]);
   reads = 0;
   const slow = async <T,>(value: T) => { reads += 1; await new Promise((done) => setTimeout(done, 15)); return value; };
   platform = { ...webPlatform(), native: true, kind: "ios",
@@ -45,7 +45,7 @@ describe("the saved places, shared by every screen", () => {
     const probe = () => { latest = useConnections(); return null; };
     await act(async () => { root.render(createElement(PlatformContext, { value: platform }, createElement(probe))); });
     await act(async () => { await new Promise((done) => setTimeout(done, 60)); });
-    prefs.set("dusk.mobile.connections.v1", JSON.stringify([record, { ...record, id: "two", sessionRef: "token.two", environmentId: "env-two" }]));
+    prefs.set("tako.mobile.connections.v1", JSON.stringify([record, { ...record, id: "two", sessionRef: "token.two", environmentId: "env-two" }]));
     await act(async () => { await latest!.refresh(); });
     expect(latest!.connections.map((one) => one.id)).toEqual(["cloud", "two"]);
   });

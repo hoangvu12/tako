@@ -34,9 +34,9 @@ async function boot(extraConfig: Record<string, unknown>) {
   for (const name of FAKES) chmodSync(fake(name), 0o755);
   const port = workerPort(18800, 10_000);
   const base = `http://127.0.0.1:${port}`;
-  const home = mkdtempSync(join(tmpdir(), "dusk-helper-model-"));
-  mkdirSync(join(home, ".duskbot"), { recursive: true });
-  writeFileSync(join(home, ".duskbot", "config.json"), JSON.stringify({
+  const home = mkdtempSync(join(tmpdir(), "tako-helper-model-"));
+  mkdirSync(join(home, ".tako"), { recursive: true });
+  writeFileSync(join(home, ".tako", "config.json"), JSON.stringify({
     instances: {
       claude: { driver: "claudeAgent", config: { cli: fake("fake-claude-cli.ts"), permissionMode: "bypassPermissions" } },
       codex: { driver: "codex", config: { cli: fake("fake-codex-app-server.ts") } },
@@ -45,7 +45,7 @@ async function boot(extraConfig: Record<string, unknown>) {
     ...extraConfig,
   }));
   let stderr = "";
-  const env: NodeJS.ProcessEnv = { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", HOME: home, USERPROFILE: home, DUSK_PORT: String(port) };
+  const env: NodeJS.ProcessEnv = { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", HOME: home, USERPROFILE: home, TAKO_PORT: String(port) };
   if (process.env.PATH) env.PATH = process.env.PATH;
   const child: ChildProcess = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], { cwd: join(SERVER_DIR, "..", ".."), env, stdio: ["ignore", "pipe", "pipe"] });
   child.stderr!.on("data", (chunk) => (stderr += chunk));
@@ -100,11 +100,11 @@ async function boot(extraConfig: Record<string, unknown>) {
     }, `a turn of ${bot.id} to settle`);
   };
   const ledger = (botId: string): Row[] => {
-    const file = join(home, ".duskbot", "usage", `${new Date().toISOString().slice(0, 7)}.jsonl`);
+    const file = join(home, ".tako", "usage", `${new Date().toISOString().slice(0, 7)}.jsonl`);
     if (!existsSync(file)) return [];
     return readFileSync(file, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as Row).filter((row) => row.botId === botId);
   };
-  return { api, waitFor, getBot, newBot, turn, ledger, close, log: () => stdout, dataDir: join(home, ".duskbot") };
+  return { api, waitFor, getBot, newBot, turn, ledger, close, log: () => stdout, dataDir: join(home, ".tako") };
 }
 
 posixOnly("the helper model, through the real server", () => {

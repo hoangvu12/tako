@@ -40,14 +40,14 @@ const failure = (message: string, status = 409) => Object.assign(new Error(messa
 export function independentScreenTarget(botId: string, display: IndependentDisplay, generation: string = randomUUID()): IndependentScreenTarget {
   if (!ID.test(botId) || !INDEPENDENT_DISPLAYS.includes(display) || !GENERATION.test(generation)) throw failure("Invalid independent screen target", 400);
   const botHash = createHash("sha256").update(botId).digest("hex");
-  const runtimeDir = `/run/user/1000/omb-screens/${display}`;
+  const runtimeDir = `/run/user/1000/tako-screens/${display}`;
   return Object.freeze({ botId, botHash, display, viewerPort: 6900 + display, cdpPort: 9222 + display, runtimeDir,
-    chromiumProfile: `/home/cua/.config/omb/screens/${botHash}/chromium`, generation });
+    chromiumProfile: `/home/cua/.config/tako/screens/${botHash}/chromium`, generation });
 }
 
 export function independentScreenExecArgs(containerId: string, action: "version" | "reset" | "ensure" | "stop" | "browser-ensure" | "browser-close", target?: IndependentScreenTarget): string[] {
   if (!CONTAINER.test(containerId) || !["version", "reset", "ensure", "stop", "browser-ensure", "browser-close"].includes(action)) throw failure("Invalid independent screen operation", 400);
-  const args = ["exec", "-u", "cua", containerId, "/usr/local/bin/omb-screen", action];
+  const args = ["exec", "-u", "cua", containerId, "/usr/local/bin/tako-screen", action];
   if (action === "reset" || action === "version") {
     if (target) throw failure("This operation does not accept a screen target", 400);
     return args;

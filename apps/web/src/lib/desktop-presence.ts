@@ -104,7 +104,7 @@ function sendReport(report: DesktopPresenceReport, keepalive: boolean): Promise<
 
 /** Tells the server, for as long as this page is open, whether the person is at this computer. */
 export function startDesktopPresence(): () => void {
-  const bridge = window.duskDesktop?.desktopNotifications?.presence;
+  const bridge = window.takoDesktop?.desktopNotifications?.presence;
   let inputAt = Date.now();
   const input = () => { inputAt = Date.now(); };
   const presence = createDesktopPresence({

@@ -2,12 +2,12 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, unlinkSync, writeFi
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 it("Clive sets up multi-provider teams at Ask with no card, keeps existing threads through setup and a deletion the person confirms on its card, and adds a specialist it picked itself at once, with an Undo", async () => {
-  const gates = mkdtempSync(join(tmpdir(), "dusk-team-setup-gates-"));
+  const gates = mkdtempSync(join(tmpdir(), "tako-team-setup-gates-"));
   const gate = join(gates, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_DUMP_DIR: gates }, undefined, undefined, undefined, undefined, ["codex"]);
   const evidence: unknown[] = [{ fixture: fixture.info }];
@@ -21,7 +21,7 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
     expect(response.status, JSON.stringify(result)).toBe(expected); return result;
   };
   const control = async (...args: string[]) => {
-    const result = await runControlDusk([...args, "--url", fixture.info.url]) as any;
+    const result = await runControlTako([...args, "--url", fixture.info.url]) as any;
     evidence.push({ command: args, result }); return result;
   };
   try {
@@ -31,7 +31,7 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
     expect(codex).toBeDefined();
     const selection = (instance: any) => ({ instanceId: instance.instanceId, model: instance.models.default });
     const chief = (await api("POST", "/api/bots", { name: "Clive", title: "Chief of Staff", section: "Operations", modelSelection: selection(claude) }, 201)).bot;
-    // At Ask: team setup applies at once, since dusk bot adds no card of its own.
+    // At Ask: team setup applies at once, since Tako adds no card of its own.
     await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, approvalMode: "ask", connectorTools: { slack: { tools: ["SLACK_SEND_MESSAGE"] } } });
     const state = async () => (await api("GET", "/api/bots")).bots;
     // The fixture pins its starter's name, but identity is the honest comparison: a name once collided with a random starter.
@@ -41,7 +41,7 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
       await control("send", "--bot", chief.id, "--task", chief.threadId, "--text", text);
       const dump = () => existsSync(fixture.fixtureDumpPath) ? JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) : null;
       await expect.poll(() => JSON.stringify(dump()?.prompt ?? "").includes(text), { timeout: 15_000 }).toBe(true);
-      return agentsEnv(dump().mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN as string;
+      return agentsEnv(dump().mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN as string;
     };
     const finish = async () => {
       writeFileSync(gate, "finish");

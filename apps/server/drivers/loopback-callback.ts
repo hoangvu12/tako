@@ -1,5 +1,5 @@
 // A provider CLI's own browser sign-in ends on http://localhost:<port>/<path> on the machine running the CLI. When
-// the browser is on another computer (dusk cloud, the person's server), the desktop app listens on that same port
+// the browser is on another computer (Tako cloud, the person's server), the desktop app listens on that same port
 // there and hands the callback here over the authenticated link; this file checks it belongs to the sign-in and gives
 // it to the CLI's own listener. The CLI does its own token exchange: no token ever crosses the link, and none is logged.
 import { request } from "node:http";
@@ -93,7 +93,7 @@ export async function forwardLoopbackCallback(expected: Loopback, callbackUrl: s
  * and the app opens the link where the person is. On Windows a batch file: Claude Code there opened its own localhost
  * tab next to the app's paste page, two sign-in tabs for one sign-in. */
 export function browserRecorder(platform: NodeJS.Platform = process.platform): { env: Record<string, string>; read(): string | null; dispose(): void } {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-signin-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-signin-"));
   chmodSync(dir, 0o700);
   const file = join(dir, "link");
   const script = join(dir, platform === "win32" ? "open.cmd" : "open");

@@ -9,8 +9,8 @@ import "../../apps/web/src/styles/motion.css";
 setEmailGateDone("skipped");
 localStorage.setItem(GROK_MOVE_NOTICE, "1");
 const pepper = new URLSearchParams(location.search).get("bot")!;
-localStorage.setItem("duskbot.rightSide.v1", JSON.stringify({ chats: { [pepper]: { open: true } } }));
-window.duskDesktop = { app: { version: "preview", ownPage: false } } as unknown as typeof window.duskDesktop;
+localStorage.setItem("tako.rightSide.v1", JSON.stringify({ chats: { [pepper]: { open: true } } }));
+window.takoDesktop = { app: { version: "preview", ownPage: false } } as unknown as typeof window.takoDesktop;
 const probe = { firstChatAt: null as number | null, mascotAtFirstChat: false, panelAtFirstChat: false };
 Object.assign(window, { __panelStartupProbe: probe });
 const observer = new MutationObserver(() => {

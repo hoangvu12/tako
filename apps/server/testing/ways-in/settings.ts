@@ -39,7 +39,7 @@ export const SETTING_ANSWERS = answers(
     setting.tts.deepgramKey`)],
   [no("a list with Actions of its own"), ["setting.instances", "setting.mcpServers"]],
   [no("changed at an address of its own, /api/settings/custom-domain"), ["setting.customDomain"]],
-  [no("the server's copy of what duskbot.voice-input.v1 holds, which has its own lines"), ["setting.voiceInput"]],
+  [no("the server's copy of what tako.voice-input.v1 holds, which has its own lines"), ["setting.voiceInput"]],
   [no("the app writes it down as it goes"), ["setting.defaultModelChosen", "setting.onboarding"]],
   [no("no screen changes it; it is only in the config file"), each(`
     setting.cliStartup

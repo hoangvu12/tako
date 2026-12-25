@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
-import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { runControlTako } from "../../scripts/control-tako.ts";
 import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchRestartableServer } from "./testing/restartable-server.ts";
@@ -29,14 +29,14 @@ function client(url: string) {
     return run;
   };
   const say = async (bot: WireBot, text: string) => {
-    await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", url]);
-    await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url]);
   };
   return { api, finished, say };
 }
 
 it("a routine the bot suggests waits in the chat across a restart, is made as shown by Add, and never by Dismiss or from inside a run", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-suggestion-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-suggestion-"));
   const tools = join(scratch, "tools.json");
   const server = await launchRestartableServer({ env: { FAKE_CLAUDE_MCP_TOOLS_FILE: tools } });
   const { api, finished, say } = client(server.url);
@@ -83,7 +83,7 @@ it("a routine the bot suggests waits in the chat across a restart, is made as sh
 it("a bot working for another bot suggests no routine where nobody can add it, and says so in its answer", async () => {
   const suggestion = { tool: "trigger", arguments: { action: "create", when: "schedule", suggest: true, name: "Stock count",
     instructions: "Count the flour bags in the stock sheet.", schedule: { type: "weekly", time: "08:00", weekdays: ["monday"] } } };
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-suggestion-job-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-suggestion-job-"));
   const asks = join(scratch, "asks.json");
   const cli = join(TESTING, "fake-claude-cli.ts");
   const server = await launchRestartableServer({ instances: {
@@ -116,9 +116,9 @@ it("a test run, then a real run, still reports the new item and keeps the notes"
   const pages = createServer((_request, response) => response.writeHead(200, { "content-type": "text/html" }).end(`<html><body><h1>Release notes</h1><p>${version}</p></body></html>`));
   await new Promise<void>((resolve) => pages.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(pages.address() as AddressInfo).port}`;
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-test-run-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-test-run-"));
   const tools = join(scratch, "tools.json");
-  const server = await launchRestartableServer({ env: { DUSK_PROBE_LOOPBACK_ORIGIN: origin, FAKE_CLAUDE_MCP_TOOLS_FILE: tools, FAKE_CLAUDE_REPLIES: JSON.stringify(Array(4).fill("Version 1.1 adds dark mode.")) } });
+  const server = await launchRestartableServer({ env: { TAKO_PROBE_LOOPBACK_ORIGIN: origin, FAKE_CLAUDE_MCP_TOOLS_FILE: tools, FAKE_CLAUDE_REPLIES: JSON.stringify(Array(4).fill("Version 1.1 adds dark mode.")) } });
   const { api, finished, say } = client(server.url);
   try {
     const { bot } = await api<{ bot: WireBot }>("/api/bots", "POST", { name: "Watcher" });
@@ -148,7 +148,7 @@ it("a test run, then a real run, still reports the new item and keeps the notes"
 }, 180_000);
 
 it.skipIf(process.platform === "win32")("a scheduled run opens the skill its instructions name, on Claude Code, Codex and Pi", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-names-skill-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-names-skill-"));
   const file = (name: string) => join(scratch, name);
   const server = await launchRestartableServer({ env: { TAKO_BOT_CLI: "1" }, instances: {
     claude: { driver: "claudeAgent", config: { cli: join(TESTING, "fake-claude-cli.ts") }, environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: file("claude.json"), FAKE_CLAUDE_RUN_BASH: "1" } },

@@ -46,8 +46,8 @@ const mount = async (element: ReturnType<typeof createElement>) => {
 beforeEach(() => {
   fixture.dispatch.mockClear();
   // the Mac's own desktop bridge is there and local; it is never asked about the workspace's AIs
-  vi.stubGlobal("window", Object.assign(window, { duskDesktop: { platform: "darwin" } }));
-  fixture.bots = [{ id: "dusk", name: "dusk bot", modelSelection: { instanceId: "githubCopilot", model: "auto" } } as Bot];
+  vi.stubGlobal("window", Object.assign(window, { takoDesktop: { platform: "darwin" } }));
+  fixture.bots = [{ id: "tako", name: "Tako", modelSelection: { instanceId: "githubCopilot", model: "auto" } } as Bot];
 });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; });
 
@@ -61,7 +61,7 @@ describe("a signed-out AI reads signed out everywhere, from the workspace's own 
 
   it("the card's Sign in opens Connect an AI on that AI's card with nothing running, never a terminal step or Settings", async () => {
     fixture.instances = [copilot(false)];
-    await mount(createElement(FailedReplyCard, { rows: trailingRows([ask, refused]), botId: "dusk", threadId: "main", onRetry: vi.fn() }));
+    await mount(createElement(FailedReplyCard, { rows: trailingRows([ask, refused]), botId: "tako", threadId: "main", onRetry: vi.fn() }));
     const card = document.querySelector("[data-chat-error]")!;
     expect(card.textContent).not.toMatch(/terminal|copilot login/i);
     const buttons = [...card.querySelectorAll<HTMLButtonElement>("button:not([aria-label])")];
@@ -97,9 +97,9 @@ describe("a bot on the signed-out ChatGPT account while the other one is signed 
   const press = async (instances: InstanceInfo[], selection: Bot["modelSelection"]) => {
     vi.useFakeTimers();
     fixture.instances = instances;
-    fixture.bots = [{ id: "dusk", name: "dusk bot", threadId: "main", modelSelection: selection } as Bot];
+    fixture.bots = [{ id: "tako", name: "Tako", threadId: "main", modelSelection: selection } as Bot];
     const retry = vi.fn();
-    await mount(createElement(FailedReplyCard, { rows: trailingRows([ask, signedOut()]), botId: "dusk", threadId: "main", onRetry: retry }));
+    await mount(createElement(FailedReplyCard, { rows: trailingRows([ask, signedOut()]), botId: "tako", threadId: "main", onRetry: retry }));
     const signIn = [...document.querySelectorAll<HTMLButtonElement>("[data-chat-error] button")].find((button) => button.textContent === "Sign in")!;
     await act(async () => { signIn.click(); vi.runAllTimers(); });
     vi.useRealTimers();
@@ -108,7 +108,7 @@ describe("a bot on the signed-out ChatGPT account while the other one is signed 
 
   it("Sign in moves the bot to the signed-in account on the same model and tries again, never opening a Connected dialog", async () => {
     const retry = await press([codex(true), plan(false)], { instanceId: "chatgpt", model: "gpt-6.2-sol" });
-    expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "setModel", botId: "dusk", threadId: "main", updateBotDefault: true,
+    expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "setModel", botId: "tako", threadId: "main", updateBotDefault: true,
       selection: { instanceId: "codex", model: "gpt-6.2-sol" } }));
     expect(retry).toHaveBeenCalledOnce();
     expect(document.querySelector("[data-ai-cards]")).toBeNull();
@@ -134,7 +134,7 @@ describe("a failure for no named reason beside a sign-out notice", () => {
       tool: { name: "error: API Error: 401 authentication_error", ok: false } };
     const notice: Message = { id: "notice-401", role: "bot", kind: "activity", at: T0 + 3,
       tool: { name: "error: GitHub Copilot needs you to sign in again.", ok: false, setup: true } };
-    await mount(createElement(FailedReplyCard, { rows: { failures: [failed], notices: [notice] }, botId: "dusk", threadId: "main", onRetry: vi.fn() }));
+    await mount(createElement(FailedReplyCard, { rows: { failures: [failed], notices: [notice] }, botId: "tako", threadId: "main", onRetry: vi.fn() }));
     const card = document.querySelector("[data-chat-error]")!;
     expect(card.textContent).not.toMatch(/couldn't finish this reply/);
     expect(card.textContent).toMatch(/isn't signed in/);

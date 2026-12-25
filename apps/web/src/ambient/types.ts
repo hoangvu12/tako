@@ -1,6 +1,6 @@
 // The summary the app's page publishes for the notch island and the bot dock, as apps/desktop/ambient-state.mjs checks it.
 import type { ScreenPick } from "../../../../packages/shared/screen-pick";
-import type { MausColor } from "../../../../packages/shared/wire";
+import type { TakoColor } from "../../../../packages/shared/wire";
 
 export type AmbientStatus = "idle" | "thinking" | "working" | "talking" | "needs-you" | "done" | "error";
 /** What a bot waits on the person for: one of packages/shared/person-wait's kinds, or a wait it reports without a card. */
@@ -12,7 +12,7 @@ export interface AmbientBot {
   id: string;
   threadId: string;
   name: string;
-  color: MausColor;
+  color: TakoColor;
   /** The colour itself, "#rrggbb". */
   ink?: string;
   look: string | null;
@@ -145,7 +145,7 @@ export interface AmbientBridge {
   settled?(): void;
   /** The chat this surface shows now (null when none), so that bot's summary carries a long stretch of it. */
   viewing?(viewing: AmbientViewing | null): void;
-  /** Present only while main traces the surfaces (DUSK_AMBIENT_TRACE): one event of this page's side of the timeline. */
+  /** Present only while main traces the surfaces (TAKO_AMBIENT_TRACE): one event of this page's side of the timeline. */
   trace?(event: string, detail?: string): void;
   open(botId: string, threadId: string): void;
   act(act: AmbientAct): void;

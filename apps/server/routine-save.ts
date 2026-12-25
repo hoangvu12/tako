@@ -1,4 +1,4 @@
-// A script check's output kept in the bot's own folder (RoutineProbe.saveTo). dusk bot writes it, not the script, so the
+// A script check's output kept in the bot's own folder (RoutineProbe.saveTo). Tako writes it, not the script, so the
 // script stays in its fence. Security: the file must resolve inside the folder, and a link at its name is never followed.
 import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, sep } from "node:path";

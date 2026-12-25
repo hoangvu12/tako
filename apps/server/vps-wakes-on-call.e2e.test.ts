@@ -50,7 +50,7 @@ const asked = () => existsSync(askedLog) ? readFileSync(askedLog, "utf8").trim()
     .filter((entry) => entry.tool !== "desktop_session_start").map((entry) => [entry.computer[1], entry.tool]) : [];
 
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "dusk-vps-wakes-"));
+  home = mkdtempSync(join(tmpdir(), "tako-vps-wakes-"));
   const data = join(home, "data"), ui = join(home, "static");
   vpsStateFile = join(home, "vps.json");
   dumpFile = join(home, "dump.json");
@@ -76,11 +76,11 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href, join(ROOT, "apps/server/index.ts")], {
     cwd: ROOT, env: {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
-      PATH: engineFreePath(home), DUSK_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, DUSK_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
-      TEMP: home, TMP: home, TMPDIR: home, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui,
-      DUSK_TEST_VM_STATE: join(home, "vm.json"), DUSK_TEST_VPS_STATE: vpsStateFile,
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+      PATH: engineFreePath(home), TAKO_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+      HOME: home, USERPROFILE: home, TAKO_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
+      TEMP: home, TMP: home, TMPDIR: home, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui,
+      TAKO_TEST_VM_STATE: join(home, "vm.json"), TAKO_TEST_VPS_STATE: vpsStateFile,
     }, stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout!.on("data", () => {});
@@ -117,12 +117,12 @@ describe("a bot's own VPS computer asleep at turn start", () => {
     await api("PATCH", `/api/bots/${bot.id}`, { computer: null, browser: false });
     vpsState({ containers: { [bot.id]: "stopped" } });
     writeFileSync(callsFile, JSON.stringify([
-      { name: "desktop_act", server: "computer", input: { command: "launch", app: "chromium", args: ["https://dusk.bot"] } },
+      { name: "desktop_act", server: "computer", input: { command: "launch", app: "chromium", args: ["https://tako.example"] } },
       { name: "desktop_observe", server: "computer", input: { command: "screenshot" } },
       { name: "vm_exec", server: "agents", input: { command: "uname -m" } },
     ]));
     rmSync(dumpFile, { force: true });
-    await api("POST", `/api/bots/${bot.id}/messages`, { text: "can u use computer and open dusk.bot in it" });
+    await api("POST", `/api/bots/${bot.id}/messages`, { text: "can u use computer and open tako.example in it" });
     const sent: any = await dump();
     await idle(bot.id);
 

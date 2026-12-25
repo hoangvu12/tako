@@ -7,8 +7,8 @@ import { stripVTControlCharacters } from "node:util";
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
 
 const SERVICES = {
-  server: "duskbot.service",
-  fence: "omb-box-fence.service",
+  server: "tako.service",
+  fence: "tako-box-fence.service",
 } as const;
 
 type ServiceName = keyof typeof SERVICES;
@@ -195,7 +195,7 @@ async function httpHealth(port: number, request: typeof fetch): Promise<VpsOpsRe
       chunks.push(chunk.value);
     }
     const body: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    return body !== null && typeof body === "object" && Reflect.get(body, "app") === "duskbot"
+    return body !== null && typeof body === "object" && Reflect.get(body, "app") === "tako"
       ? { url, ready: true }
       : { url, ready: false, error: "a different service answered" };
   } catch { return { url, ready: false, error: "server unavailable or health check timed out" }; }
@@ -213,7 +213,7 @@ export async function collectVpsOpsStatus(options: VpsOpsOptions, dependencies: 
   if (!http.ready) hints.push("The local server is not answering. Inspect: tako vps logs --service server");
   if (server.state !== "active") hints.push("The server service is not active or cannot be inspected. Check your installed service and this account's permissions.");
   if (!["active", "not-installed"].includes(fence.state)) hints.push("The computer network fence is not active or cannot be inspected. Inspect: tako vps logs --service fence");
-  if (!computers.available) hints.push("Local Docker could not be inspected. Check that Docker is installed and this account may reach its socket (on a VPS install, the duskbot docker gate).");
+  if (!computers.available) hints.push("Local Docker could not be inspected. Check that Docker is installed and this account may reach its socket (on a VPS install, the tako docker gate).");
   if (host.diskBytes && host.diskBytes.free < 1024 ** 3) hints.push("Less than 1 GiB is available on the data filesystem.");
   return { healthy, http, services: { server, fence }, computers, host, hints };
 }

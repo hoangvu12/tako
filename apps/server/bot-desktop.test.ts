@@ -98,7 +98,7 @@ describe("bot desktop run flags", () => {
     expect(strict).toContain("--read-only");
     expect(flag(strict, "--cap-add").sort()).toEqual(["NET_ADMIN", "SETGID", "SETUID"]);
     expect(flag(strict, "--security-opt")).toEqual(["no-new-privileges"]);
-    expect(flag(strict, "-e")).toEqual(["DUSK_MODE=strict", "DUSK_BROWSER_AT_START=off", `VNC_PW=${SECRET}`, "DUSK_BLOCK_EXTRA=203.0.113.7"]);
+    expect(flag(strict, "-e")).toEqual(["TAKO_MODE=strict", "TAKO_BROWSER_AT_START=off", `VNC_PW=${SECRET}`, "TAKO_BLOCK_EXTRA=203.0.113.7"]);
     expect(strict).not.toContain("--runtime");
   });
 
@@ -109,19 +109,19 @@ describe("bot desktop run flags", () => {
     for (const cap of ["NET_ADMIN", "NET_RAW", "SYS_ADMIN", "SYS_PTRACE", "SYS_MODULE", "MKNOD", "DAC_READ_SEARCH", "SETFCAP"]) {
       expect(flag(free, "--cap-add")).not.toContain(cap);
     }
-    expect(flag(free, "-e")).toEqual(["DUSK_MODE=free", "DUSK_BROWSER_AT_START=off", `VNC_PW=${SECRET}`]);
+    expect(flag(free, "-e")).toEqual(["TAKO_MODE=free", "TAKO_BROWSER_AT_START=off", `VNC_PW=${SECRET}`]);
     expect(flag(free, "--runtime")).toEqual(["runsc"]);
     expect(flag(free, "--label")).toContain(`${BOT_DESKTOP_MODE_LABEL}=free`);
   });
 
   it("names the bridge the host fence keys on", () => {
-    expect(botDesktopNetworkCreateArgs()).toEqual(expect.arrayContaining(["com.docker.network.bridge.name=omb-desk0", "com.docker.network.bridge.enable_icc=false"]));
+    expect(botDesktopNetworkCreateArgs()).toEqual(expect.arrayContaining(["com.docker.network.bridge.name=tako-desk0", "com.docker.network.bridge.enable_icc=false"]));
   });
 });
 
 describe("a strict box's own firewall", () => {
   it("lets only the docker host reach every screen's viewer, the independent screens' included", () => {
-    const script = readFileSync(resolve(import.meta.dirname, "..", "..", "deploy", "bot-desktop", "rootfs", "usr", "local", "bin", "omb-firewall"), "utf8");
+    const script = readFileSync(resolve(import.meta.dirname, "..", "..", "deploy", "bot-desktop", "rootfs", "usr", "local", "bin", "tako-firewall"), "utf8");
     const accepts = [...script.matchAll(/-A INPUT -s \$\{gateway\}\/32 -p tcp --dport (\d+)(?::(\d+))? -j ACCEPT/g)].map(m => [Number(m[1]), Number(m[2] ?? m[1])]);
     expect(accepts).toEqual([[6901, 6900 + Math.max(...INDEPENDENT_DISPLAYS)]]);
     for (let port = 6900; port <= 6923; port++) expect(accepts.some(([a, b]) => port >= a! && port <= b!), String(port)).toBe(isManagedScreenViewerPort(port));
@@ -162,9 +162,9 @@ describe("bot desktop isolation checks", () => {
   });
 
   it("judges a box only as the mode its label and environment agree on", () => {
-    expect(containerBotDesktopMode({ [BOT_DESKTOP_MODE_LABEL]: "free" }, ["DUSK_MODE=free"])).toBe("free");
+    expect(containerBotDesktopMode({ [BOT_DESKTOP_MODE_LABEL]: "free" }, ["TAKO_MODE=free"])).toBe("free");
     expect(containerBotDesktopMode({ [BOT_DESKTOP_MODE_LABEL]: "strict" }, ["VNC_PW=x"])).toBe("strict");
-    expect(containerBotDesktopMode({ [BOT_DESKTOP_MODE_LABEL]: "free" }, ["DUSK_MODE=strict"])).toBeUndefined();
+    expect(containerBotDesktopMode({ [BOT_DESKTOP_MODE_LABEL]: "free" }, ["TAKO_MODE=strict"])).toBeUndefined();
     expect(containerBotDesktopMode({}, [])).toBeUndefined();
     expect(botDesktopIsHardened(freeInspected(), undefined)).toBe(false);
     expect(botDesktopIsHardened(freeInspected(), "strict")).toBe(false);
@@ -190,13 +190,13 @@ describe("bot desktop isolation checks", () => {
     const plain = hostIsolation('{"Runtimes":{"runc":{}},"SecurityOptions":["name=seccomp,profile=builtin"]}', {});
     expect(gvisor).toEqual({ runtime: "runsc", userns: false });
     expect(remapped).toEqual({ runtime: null, userns: true });
-    expect(hostIsolation('{"Runtimes":{"runsc":{}}}', { DUSK_VPS_GVISOR: "off" }).runtime).toBeNull();
+    expect(hostIsolation('{"Runtimes":{"runsc":{}}}', { TAKO_VPS_GVISOR: "off" }).runtime).toBeNull();
     expect(hostIsolation("not json", {})).toEqual({ runtime: null, userns: false });
     expect(botDesktopMode(true, gvisor, {})).toBe("free");
     expect(botDesktopMode(true, remapped, {})).toBe("free");
     expect(botDesktopMode(true, plain, {})).toBe("strict");
     expect(botDesktopMode(false, gvisor, {})).toBe("strict");
-    expect(botDesktopMode(true, gvisor, { DUSK_VPS_BOX: "strict" })).toBe("strict");
+    expect(botDesktopMode(true, gvisor, { TAKO_VPS_BOX: "strict" })).toBe("strict");
   });
 
   it("reads host addresses defensively", () => {
@@ -205,12 +205,12 @@ describe("bot desktop isolation checks", () => {
 
   it("keeps build.sh's fallback tag and host-fence.sh's bridge in step with the constants", () => {
     const script = readFileSync(new URL("../../deploy/bot-desktop/build.sh", import.meta.url), "utf8");
-    expect(script).toContain(`image="\${image:-ghcr.io/hoangvu12/dusk-desktop:v$version}"`);
+    expect(script).toContain(`image="\${image:-ghcr.io/hoangvu12/tako-desktop:v$version}"`);
     expect(script).toContain(`version="\${version:-${BOT_DESKTOP_VERSION}}"`);
     expect(readFileSync(new URL("../../deploy/bot-desktop/Dockerfile", import.meta.url), "utf8")).toContain(`ARG BOT_DESKTOP_VERSION=${BOT_DESKTOP_VERSION}\n`);
-    expect(readFileSync(new URL("../../deploy/bot-desktop/rootfs/usr/local/bin/omb-session", import.meta.url), "utf8")).toContain('${DUSK_BROWSER_AT_START:-off}');
-    expect(BOT_DESKTOP_IMAGE).toBe(`ghcr.io/hoangvu12/dusk-desktop:v${BOT_DESKTOP_VERSION}`);
-    expect(readFileSync(new URL("../../deploy/bot-desktop/host-fence.sh", import.meta.url), "utf8")).toContain("BRIDGE=omb-desk0\n");
+    expect(readFileSync(new URL("../../deploy/bot-desktop/rootfs/usr/local/bin/tako-session", import.meta.url), "utf8")).toContain('${TAKO_BROWSER_AT_START:-off}');
+    expect(BOT_DESKTOP_IMAGE).toBe(`ghcr.io/hoangvu12/tako-desktop:v${BOT_DESKTOP_VERSION}`);
+    expect(readFileSync(new URL("../../deploy/bot-desktop/host-fence.sh", import.meta.url), "utf8")).toContain("BRIDGE=tako-desk0\n");
   });
 
 });
@@ -225,10 +225,10 @@ describe("bot desktop provisioning", () => {
       if (args[0] === "image") return { stdout: JSON.stringify([{ Id: IMAGE_ID, Config: { Labels: { [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION } } }]) };
       if (args[0] === "network" && args[1] === "inspect") {
         if (!network) throw new Error(`Error: No such network: ${BOT_DESKTOP_NETWORK}`);
-        return { stdout: JSON.stringify({ Labels: { [DOCKER_NAMES.label("vps-network")]: "1" }, Options: { "com.docker.network.bridge.name": "omb-desk0" } }) };
+        return { stdout: JSON.stringify({ Labels: { [DOCKER_NAMES.label("vps-network")]: "1" }, Options: { "com.docker.network.bridge.name": "tako-desk0" } }) };
       }
       if (args[0] === "info") return { stdout: JSON.stringify({ Runtimes: runsc ? { runc: {}, runsc: {} } : { runc: {} }, SecurityOptions: [] }) };
-      if (args.includes("/usr/local/bin/omb-host-fence")) { if (!fenced) throw new Error("exit status 1"); return { stdout: "" }; }
+      if (args.includes("/usr/local/bin/tako-host-fence")) { if (!fenced) throw new Error("exit status 1"); return { stdout: "" }; }
       if (args.includes("--entrypoint")) return { stdout: "2: eth0 inet 198.51.100.4/24 scope global eth0\n" };
       return { stdout: "" };
     };
@@ -240,10 +240,10 @@ describe("bot desktop provisioning", () => {
   it("without the host fence: pulls, makes the network, and starts a strict box that fences the host's addresses itself", async () => {
     const fake = host({ runsc: true });
     expect(await provisionBotDesktop(fake.run, input)).toBe("strict");
-    expect(steps(fake.calls)).toEqual([`pull ${BOT_DESKTOP_IMAGE}`, "image inspect", "network inspect", "info --format", "probe /usr/local/bin/omb-host-fence", "network create", "probe ip", "run -d"]);
+    expect(steps(fake.calls)).toEqual([`pull ${BOT_DESKTOP_IMAGE}`, "image inspect", "network inspect", "info --format", "probe /usr/local/bin/tako-host-fence", "network create", "probe ip", "run -d"]);
     const started = fake.calls.at(-1)!;
     expect(started.at(-1)).toBe(IMAGE_ID);
-    expect(started).toEqual(expect.arrayContaining(["--read-only", "--runtime", "runsc", "DUSK_MODE=strict", "DUSK_BLOCK_EXTRA=198.51.100.4"]));
+    expect(started).toEqual(expect.arrayContaining(["--read-only", "--runtime", "runsc", "TAKO_MODE=strict", "TAKO_BLOCK_EXTRA=198.51.100.4"]));
   });
 
   it("behind the host fence with gVisor: a free box, no address probe needed", async () => {
@@ -251,8 +251,8 @@ describe("bot desktop provisioning", () => {
     const progress: string[] = [];
     expect(await provisionBotDesktop(fake.run, { ...input, onProgress: step => progress.push(step) })).toBe("free");
     expect(progress).toEqual(["pulling"]);
-    expect(steps(fake.calls)).toEqual([`pull ${BOT_DESKTOP_IMAGE}`, "image inspect", "network inspect", "info --format", "probe /usr/local/bin/omb-host-fence", "run -d"]);
-    expect(fake.calls.at(-1)).toEqual(expect.arrayContaining(["--runtime", "runsc", "DUSK_MODE=free"]));
+    expect(steps(fake.calls)).toEqual([`pull ${BOT_DESKTOP_IMAGE}`, "image inspect", "network inspect", "info --format", "probe /usr/local/bin/tako-host-fence", "run -d"]);
+    expect(fake.calls.at(-1)).toEqual(expect.arrayContaining(["--runtime", "runsc", "TAKO_MODE=free"]));
     expect(fake.calls.at(-1)).not.toContain("--read-only");
   });
 
@@ -265,7 +265,7 @@ describe("bot desktop provisioning", () => {
   it("says nothing about gVisor when the box has it and is strict for another reason", async () => {
     const unfenced: string[] = [], forced: string[] = [];
     expect(await provisionBotDesktop(host({ runsc: true, network: true }).run, { ...input, onProgress: step => unfenced.push(step) })).toBe("strict");
-    vi.stubEnv("DUSK_VPS_BOX", "strict");
+    vi.stubEnv("TAKO_VPS_BOX", "strict");
     try {
       expect(await provisionBotDesktop(host({ runsc: true, network: true, fenced: true }).run, { ...input, onProgress: step => forced.push(step) })).toBe("strict");
     } finally { vi.unstubAllEnvs(); }
@@ -299,7 +299,7 @@ describe("bot desktop provisioning", () => {
   });
 
   it("refuses with a clear reason, creating nothing, when the image can be neither pulled nor built", async () => {
-    vi.stubEnv("DUSK_BOT_DESKTOP_KIT", join(tmpdir(), "dusk-no-such-kit"));
+    vi.stubEnv("TAKO_BOT_DESKTOP_KIT", join(tmpdir(), "tako-no-such-kit"));
     try {
       const fake = host({ pull: false, network: true });
       await expect(provisionBotDesktop(fake.run, input)).rejects.toMatchObject({ status: 409, code: "bot_desktop_unavailable", message: BOT_DESKTOP_SETUP_LATER });
@@ -312,11 +312,11 @@ describe("bot desktop provisioning", () => {
   });
 
   it("never tries to build behind the docker gate, which forwards no build", async () => {
-    expect(dockerHostBuilds({ DOCKER_HOST: "unix:///run/duskbot-docker/docker.sock" })).toBe(false);
-    expect(dockerHostBuilds({ DOCKER_HOST: "unix:///run/duskbot-docker/docker.sock" })).toBe(false);
+    expect(dockerHostBuilds({ DOCKER_HOST: "unix:///run/tako-docker/docker.sock" })).toBe(false);
+    expect(dockerHostBuilds({ DOCKER_HOST: "unix:///run/tako-docker/docker.sock" })).toBe(false);
     expect(dockerHostBuilds({ DOCKER_HOST: "unix:///var/run/docker.sock" })).toBe(true);
     expect(dockerHostBuilds({})).toBe(true);
-    vi.stubEnv("DOCKER_HOST", "unix:///run/duskbot-docker/docker.sock");
+    vi.stubEnv("DOCKER_HOST", "unix:///run/tako-docker/docker.sock");
     try {
       const gated = host({ pull: false, network: true });
       await expect(provisionBotDesktop(gated.run, input)).rejects.toMatchObject({ code: "bot_desktop_unavailable", message: BOT_DESKTOP_SETUP_LATER });
@@ -325,7 +325,7 @@ describe("bot desktop provisioning", () => {
   });
 
   describe("on a managed cloud home, whose own machine builds the image", () => {
-    const status = () => join(mkdtempSync(join(tmpdir(), "dusk-host-build-")), "desktop-image");
+    const status = () => join(mkdtempSync(join(tmpdir(), "tako-host-build-")), "desktop-image");
     /** the registry refuses; `image inspect` answers once the machine's build has finished `afterChecks` checks later */
     function building(afterChecks: number) {
       let checks = 0;
@@ -343,7 +343,7 @@ describe("bot desktop provisioning", () => {
     it("waits for the machine's build instead of building through the gate, and reports it as building", async () => {
       const file = status();
       writeFileSync(file, "building\n");
-      vi.stubEnv("DUSK_BOT_DESKTOP_HOST_BUILD", file);
+      vi.stubEnv("TAKO_BOT_DESKTOP_HOST_BUILD", file);
       try {
         const fake = building(3), progress: string[] = [];
         expect(await provisionBotDesktop(fake.run, { ...input, onProgress: step => progress.push(step) })).toBe("strict");
@@ -356,7 +356,7 @@ describe("bot desktop provisioning", () => {
     it("refuses at once with a clear reason when the machine's build failed, creating nothing", async () => {
       const file = status();
       writeFileSync(file, "failed\n");
-      vi.stubEnv("DUSK_BOT_DESKTOP_HOST_BUILD", file);
+      vi.stubEnv("TAKO_BOT_DESKTOP_HOST_BUILD", file);
       try {
         const fake = building(Number.POSITIVE_INFINITY);
         await expect(provisionBotDesktop(fake.run, input)).rejects.toMatchObject({ status: 409, code: "bot_desktop_unavailable", message: expect.stringContaining("could not build") });
@@ -365,7 +365,7 @@ describe("bot desktop provisioning", () => {
     });
 
     it("gives up after its limit with a try-again message while the build still runs", async () => {
-      vi.stubEnv("DUSK_BOT_DESKTOP_HOST_BUILD", status());
+      vi.stubEnv("TAKO_BOT_DESKTOP_HOST_BUILD", status());
       Object.assign(hostBuildTiming, { pollMs: 5, limitMs: 30 });
       try {
         await expect(provisionBotDesktop(building(Number.POSITIVE_INFINITY).run, input)).rejects.toMatchObject({ code: "bot_desktop_unavailable", message: expect.stringContaining("still building") });
@@ -374,19 +374,19 @@ describe("bot desktop provisioning", () => {
   });
 
   it("only offers a kit that builds exactly this app's desktop version, outside any asar archive", () => {
-    const directory = mkdtempSync(join(tmpdir(), "dusk-kit-"));
+    const directory = mkdtempSync(join(tmpdir(), "tako-kit-"));
     try {
       const kit = join(directory, "bot-desktop");
       mkdirSync(kit);
       writeFileSync(join(kit, "Dockerfile"), `FROM debian\nARG BOT_DESKTOP_VERSION=${Number(BOT_DESKTOP_VERSION) - 1}\n`);
-      expect(botDesktopKit({ DUSK_BOT_DESKTOP_KIT: kit })).toBeNull();
+      expect(botDesktopKit({ TAKO_BOT_DESKTOP_KIT: kit })).toBeNull();
       writeFileSync(join(kit, "Dockerfile"), `FROM debian\nARG BOT_DESKTOP_VERSION=${BOT_DESKTOP_VERSION}\n`);
-      expect(botDesktopKit({ DUSK_BOT_DESKTOP_KIT: kit })).toBe(kit);
+      expect(botDesktopKit({ TAKO_BOT_DESKTOP_KIT: kit })).toBe(kit);
       const packed = join(directory, "app.asar", "deploy", "bot-desktop");
       mkdirSync(packed, { recursive: true });
       writeFileSync(join(packed, "Dockerfile"), `ARG BOT_DESKTOP_VERSION=${BOT_DESKTOP_VERSION}\n`);
-      expect(botDesktopKit({ DUSK_BOT_DESKTOP_KIT: packed })).toBeNull();
-      expect(botDesktopKit({ DUSK_BOT_DESKTOP_KIT: join(directory, "missing") })).toBeNull();
+      expect(botDesktopKit({ TAKO_BOT_DESKTOP_KIT: packed })).toBeNull();
+      expect(botDesktopKit({ TAKO_BOT_DESKTOP_KIT: join(directory, "missing") })).toBeNull();
     } finally { rmSync(directory, { recursive: true, force: true }); }
   });
 
@@ -405,18 +405,18 @@ describe("bot desktop provisioning", () => {
     expect(fake.calls.filter((args) => args[0] === "pull")).toHaveLength(1);
     expect(fake.calls.filter((args) => args[0] === "network")).toHaveLength(1);
     expect(fake.calls.filter((args) => args[0] === "info")).toHaveLength(1);
-    expect(fake.calls.filter((args) => args.includes("/usr/local/bin/omb-host-fence"))).toHaveLength(1);
+    expect(fake.calls.filter((args) => args.includes("/usr/local/bin/tako-host-fence"))).toHaveLength(1);
     const starts = fake.calls.filter((args) => args[0] === "run" && args[1] === "-d");
     expect(starts).toHaveLength(2);
     expect(starts.map((args) => flag(args, "--name")[0])).toEqual([NAME, `${NAME}-other`]);
 
     const unfenced = host({ runsc: true, network: true, fenced: false });
     expect(await provisionBotDesktop(unfenced.run, { ...input, imageId: IMAGE_ID, hostKey: "shared-vps" })).toBe("strict");
-    expect(unfenced.calls.some((args) => args.includes("/usr/local/bin/omb-host-fence"))).toBe(true);
+    expect(unfenced.calls.some((args) => args.includes("/usr/local/bin/tako-host-fence"))).toBe(true);
   });
 
   it("keeps preparation separate across hosts and lets a failed pull retry", async () => {
-    vi.stubEnv("DUSK_BOT_DESKTOP_KIT", join(tmpdir(), "dusk-no-such-kit"));
+    vi.stubEnv("TAKO_BOT_DESKTOP_KIT", join(tmpdir(), "tako-no-such-kit"));
     const unavailable = host({ pull: false });
     const available = host({ runsc: true, network: true, fenced: true });
     expect(await Promise.all([
@@ -610,7 +610,7 @@ describe("bot desktop on the VPS path", () => {
     expect(builds.map(args => args.at(-1))).toEqual([botDesktopKit()]);
 
     const refused = daemon();
-    vi.stubEnv("DUSK_BOT_DESKTOP_KIT", join(tmpdir(), "dusk-no-such-kit"));
+    vi.stubEnv("TAKO_BOT_DESKTOP_KIT", join(tmpdir(), "tako-no-such-kit"));
     const offline: VpsCommandRunner = async (args, options) => {
       if (args[2] === "pull") throw new Error("manifest unknown");
       return refused.runner(args, options);
@@ -618,7 +618,7 @@ describe("bot desktop on the VPS path", () => {
     try {
       await expect(vpsComputerAction("provision", CONFIG, `${BOT}-offline`, offline)).rejects.toMatchObject({ status: 409, code: "bot_desktop_unavailable" });
       expect(refused.calls.some(args => ["build", "run", "network"].includes(args[0]!))).toBe(false);
-    } finally { vi.stubEnv("DUSK_BOT_DESKTOP_KIT", undefined); }
+    } finally { vi.stubEnv("TAKO_BOT_DESKTOP_KIT", undefined); }
   });
 
   it("pins an in-box browser to its observed container and SSH host", async () => {
@@ -643,7 +643,7 @@ describe("bot desktop on the VPS path", () => {
     const screen = { containerId: "d".repeat(64), target };
     const relay = vi.spyOn(vpsLocal, "boxChromeRelay");
     const runner: VpsCommandRunner = async (args, options) => {
-      if (args.includes("browser-ensure")) throw new Error(`omb-screen: ${SCREEN_BROWSER_LOW_MEMORY}`);
+      if (args.includes("browser-ensure")) throw new Error(`tako-screen: ${SCREEN_BROWSER_LOW_MEMORY}`);
       return fake.runner(args, options);
     };
     try {

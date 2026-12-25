@@ -28,7 +28,7 @@ import extension, {
 
 const tempDirs: string[] = [];
 const clients: StdioMcp[] = [];
-const originalMcpConfig = process.env.DUSK_MCP_CONFIG;
+const originalMcpConfig = process.env.TAKO_MCP_CONFIG;
 
 type ExtensionApi = Parameters<typeof extension>[0];
 type RegisteredTool = Parameters<ExtensionApi["registerTool"]>[0];
@@ -45,7 +45,7 @@ interface SchemaNode {
 }
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-pi-mcp-ext-"));
+  const dir = mkdtempSync(join(tmpdir(), "tako-pi-mcp-ext-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -68,8 +68,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
   for (const client of clients.splice(0)) client.dispose();
   for (const dir of tempDirs.splice(0)) await removeTempDir(dir);
-  if (originalMcpConfig === undefined) delete process.env.DUSK_MCP_CONFIG;
-  else process.env.DUSK_MCP_CONFIG = originalMcpConfig;
+  if (originalMcpConfig === undefined) delete process.env.TAKO_MCP_CONFIG;
+  else process.env.TAKO_MCP_CONFIG = originalMcpConfig;
 });
 
 describe("Pi MCP JSON Schema conversion", () => {
@@ -294,8 +294,8 @@ describe("Pi MCP extension registration", () => {
   };
   const scopeConfig = (toolScope: unknown, other = {}) => {
     const dir = tempDir();
-    process.env.DUSK_MCP_CONFIG = join(dir, "scope.json");
-    writeFileSync(process.env.DUSK_MCP_CONFIG, JSON.stringify({ toolScope, ...other }));
+    process.env.TAKO_MCP_CONFIG = join(dir, "scope.json");
+    writeFileSync(process.env.TAKO_MCP_CONFIG, JSON.stringify({ toolScope, ...other }));
     return dir;
   };
 
@@ -304,10 +304,10 @@ describe("Pi MCP extension registration", () => {
     const f = scopedApi(["bash"]);
     await extension(f.api);
     const bash = (command: string) => f.handlers.get("tool_call")?.({ toolName: "bash", input: { command } });
-    expect(await bash("curl -H 'Authorization: Bearer ⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧' https://api.example.test")).toEqual({ block: true, reason: PLAIN_PLACEHOLDER_REFUSAL });
-    expect(await bash("GH_TOKEN=⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧ tako-secret gh api user")).toBeUndefined();
-    expect(await bash("GH_TOKEN=⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧ other-secret gh api user")).toEqual({ block: true, reason: PLAIN_PLACEHOLDER_REFUSAL });
-    expect(await bash("echo 'dusk: [notes]'")).toBeUndefined();
+    expect(await bash("curl -H 'Authorization: Bearer ⟦tako:GITHUB_TOKEN:0123456789abcdef⟧' https://api.example.test")).toEqual({ block: true, reason: PLAIN_PLACEHOLDER_REFUSAL });
+    expect(await bash("GH_TOKEN=⟦tako:GITHUB_TOKEN:0123456789abcdef⟧ tako-secret gh api user")).toBeUndefined();
+    expect(await bash("GH_TOKEN=⟦tako:GITHUB_TOKEN:0123456789abcdef⟧ other-secret gh api user")).toEqual({ block: true, reason: PLAIN_PLACEHOLDER_REFUSAL });
+    expect(await bash("echo 'tako: [notes]'")).toBeUndefined();
   });
 
   it("intersects native and package tools before the first turn and after restoration", async () => {
@@ -355,7 +355,7 @@ describe("Pi MCP extension registration", () => {
     expect(f.current()).toEqual([]);
     expect(await f.handlers.get("tool_call")?.({ toolName: "read" })).toMatchObject({ block: true });
     await expect(extension({ registerTool() {}, on() {} })).rejects.toThrow(/enforcement/i);
-    writeFileSync(process.env.DUSK_MCP_CONFIG!, "not json");
+    writeFileSync(process.env.TAKO_MCP_CONFIG!, "not json");
     await expect(extension(f.api)).rejects.toThrow(/configuration/i);
   });
 
@@ -475,7 +475,7 @@ describe("Pi MCP extension registration", () => {
     const dir = tempDir();
     const config = join(dir, "mcp.json");
     writeFileSync(config, JSON.stringify({ mcpServers: { test: { command: process.execPath, args: [script] } } }));
-    process.env.DUSK_MCP_CONFIG = config;
+    process.env.TAKO_MCP_CONFIG = config;
 
     const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     const tools: RegisteredTool[] = [];
@@ -519,7 +519,7 @@ describe("Pi MCP extension registration", () => {
     const dir = tempDir();
     const config = join(dir, "mcp.json");
     writeFileSync(config, JSON.stringify({ mcpServers: { test: { command: process.execPath, args: [script] } } }));
-    process.env.DUSK_MCP_CONFIG = config;
+    process.env.TAKO_MCP_CONFIG = config;
 
     const tools: RegisteredTool[] = [];
     const handlers = new Map<string, ShutdownHandler>();
@@ -557,11 +557,11 @@ describe("Pi's own servers over HTTP", () => {
     try {
       const mount = (token: string) => {
         const servers = buildMcpServers({ threadId: "t1", text: "hi", integrations: { browser: {
-          command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "browser"], env: { DUSK_HARNESS_URL: harness, [harnessMcpTokenEnv("browser")]: token },
+          command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "browser"], env: { TAKO_HARNESS_URL: harness, [harnessMcpTokenEnv("browser")]: token },
         } } })!;
         const config = join(tempDir(), "mcp.json");
         writeFileSync(config, JSON.stringify({ mcpServers: servers }));
-        process.env.DUSK_MCP_CONFIG = config;
+        process.env.TAKO_MCP_CONFIG = config;
         return servers.browser;
       };
       expect(mount("pi-browser-token")).toEqual({ url: `${harness}${OWN_MCP_HTTP_PATH}browser`, headers: { authorization: "Bearer pi-browser-token" } });
@@ -588,8 +588,8 @@ describe("Pi's own servers over HTTP", () => {
 describe("Pi ask_user tool", () => {
   const load = async (config: Record<string, unknown>, active = ["read", "ask_user"]) => {
     const dir = tempDir();
-    process.env.DUSK_MCP_CONFIG = join(dir, "mcp.json");
-    writeFileSync(process.env.DUSK_MCP_CONFIG, JSON.stringify(config));
+    process.env.TAKO_MCP_CONFIG = join(dir, "mcp.json");
+    writeFileSync(process.env.TAKO_MCP_CONFIG, JSON.stringify(config));
     const tools: RegisteredTool[] = [];
     let current = active;
     await extension({

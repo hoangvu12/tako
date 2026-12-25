@@ -1,4 +1,4 @@
-/** Completes "dusk bot wants to …" in the OS prompt. */
+/** Completes "Tako wants to …" in the OS prompt. */
 export const PAIRING_PRESENCE_REASON = "show a code that links a phone";
 
 type PresenceBridge = {
@@ -7,7 +7,7 @@ type PresenceBridge = {
 };
 
 function currentBridge(): PresenceBridge | undefined {
-  return typeof window === "undefined" ? undefined : (window.duskDesktop as PresenceBridge | undefined);
+  return typeof window === "undefined" ? undefined : (window.takoDesktop as PresenceBridge | undefined);
 }
 
 /**

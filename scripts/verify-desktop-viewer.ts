@@ -1,13 +1,13 @@
 // Full server + built viewer + synthetic Docker/RFB, in disposable homes.
-// Build first, then run with explicit DUSK_AGENT_BROWSER_PATH and
+// Build first, then run with explicit TAKO_AGENT_BROWSER_PATH and
 // AGENT_BROWSER_EXECUTABLE_PATH if reusing installed browser binaries.
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "./control-dusk.ts";
-import { agentBrowser, ensureUiBrowser, sessionEnv } from "./testing/control-dusk-ui.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "./control-tako.ts";
+import { agentBrowser, ensureUiBrowser, sessionEnv } from "./testing/control-tako-ui.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 import { connectCdp } from "../apps/server/browser-sites.ts";
 import { fakeVnc } from "./testing/fake-vnc.ts";
@@ -16,7 +16,7 @@ import { FAKE_DESKTOP_IMAGE, fakeBotDesktop } from "./testing/fake-bot-desktop.t
 import { MANAGED_LABEL, WORKSPACE_LABEL } from "../apps/server/container-computer.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const scratch = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "dusk-viewer-fixture-"));
+const scratch = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "tako-viewer-fixture-"));
 const bin = join(scratch, "bin");
 mkdirSync(bin);
 mkdirSync(join(scratch, "tmp"));
@@ -37,14 +37,14 @@ const labels = ${JSON.stringify({ ...FAKE_DESKTOP_IMAGE.Config.Labels, [MANAGED_
 const vpsDesktop = ${JSON.stringify(JSON.stringify(fakeBotDesktop("VPS_NAME", "b".repeat(64))))};
 let result;
 const imageId = ${JSON.stringify(FAKE_DESKTOP_IMAGE.Id)};
-if (args[0] === 'inspect' && /^duskbot-vps-/.test(args[1])) result = [{...JSON.parse(vpsDesktop.replaceAll('VPS_NAME', args[1])), State:{Running:!fs.existsSync(stopped)}}];
-else if (['start','stop'].includes(args[0]) && (/^duskbot-vps-/.test(args[1]) || args[1] === 'b'.repeat(64))) { if(args[0]==='start') fs.rmSync(stopped,{force:true}); else fs.writeFileSync(stopped,'stopped'); result = args[1]; }
+if (args[0] === 'inspect' && /^tako-vps-/.test(args[1])) result = [{...JSON.parse(vpsDesktop.replaceAll('VPS_NAME', args[1])), State:{Running:!fs.existsSync(stopped)}}];
+else if (['start','stop'].includes(args[0]) && (/^tako-vps-/.test(args[1]) || args[1] === 'b'.repeat(64))) { if(args[0]==='start') fs.rmSync(stopped,{force:true}); else fs.writeFileSync(stopped,'stopped'); result = args[1]; }
 else if (args[0] === 'inspect' && args[1] === '--format' && args[3] === 'b'.repeat(64)) result = (fs.existsSync(stopped) ? 'false 0 ' : 'true 4242 ') + imageId;
-else if (args[0] === 'run' && args.includes('dusk.role=sandbox-reaper')) { fs.writeFileSync(stopped, 'stopped'); result = ''; }
+else if (args[0] === 'run' && args.includes('tako.role=sandbox-reaper')) { fs.writeFileSync(stopped, 'stopped'); result = ''; }
 else if (args[0] === 'exec') result = '';
 else if (args[0] === 'info') result = 'fixture';
 else if (args[0] === 'image' && args[1] === 'inspect') result = [{Id:imageId,Config:{Labels:labels}}];
-else if (args[0] === 'inspect' && args[1] === 'duskbot-computer') result = [{
+else if (args[0] === 'inspect' && args[1] === 'tako-computer') result = [{
   Config:{Labels:labels,Env:['VNC_PW=fixture-password']},
   State:{Running:true},Image:imageId,
   HostConfig:{PortBindings:{'6901/tcp':[{HostIp:'127.0.0.1',HostPort:'${desktop.port}'}]}},
@@ -230,16 +230,16 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   };
   if (process.argv.includes("--linger-only")) {
     // Computer, Advanced and back: the live screen stays connected and shows again with no waking card between
-    await runControlDusk(["new-bot", "--name", "Linger fixture", "--url", fixture.info.url]);
+    await runControlTako(["new-bot", "--name", "Linger fixture", "--url", fixture.info.url]);
     const { bots } = await api("GET", "/api/bots?messages=0");
     const bot = bots.find((candidate: { name: string }) => candidate.name === "Linger fixture");
     await api("PATCH", "/api/config", { vps: { sshAlias: "viewer-fixture", independentScreens: false } });
     await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud", cloudBackend: "vps" });
     await api("POST", `/api/bots/${bot.id}/computer/join?viewer=proxy`, {});
     preview = await mountPreview(fixture, { entry: "/scripts/testing/live-computer-preview.tsx", route: "/__live-computer.html", title: "Isolated live computer", logLevel: "silent", hmr: false });
-    const evidence = process.env.DUSK_UI_EVIDENCE_DIR ?? dirname(fixture.info.logPath);
+    const evidence = process.env.TAKO_UI_EVIDENCE_DIR ?? dirname(fixture.info.logPath);
     mkdirSync(evidence, { recursive: true });
-    const label = process.env.DUSK_LINGER_LABEL ?? "run";
+    const label = process.env.TAKO_LINGER_LABEL ?? "run";
     const shot = async (name: string) => { const path = join(evidence, `${label}-${name}.png`); await command("screenshot", path); return path; };
     await command("set", "viewport", "1100", "850");
     if (process.argv.includes("--asleep")) await api("POST", `/api/bots/${bot.id}/computer/sleep`, {});
@@ -266,7 +266,7 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
     assert.equal(desktop.connections(), connections);
     console.log(JSON.stringify({ ok: true, entry: stages, checks: ["the tab wakes its computer on open", "back from Advanced: same RFB connection, no waking card"], screenshots: [entry, live, away, back, settled] }));
   } else if (process.argv.includes("--live-only")) {
-    await runControlDusk(["new-bot", "--name", "Live watch fixture", "--url", fixture.info.url]);
+    await runControlTako(["new-bot", "--name", "Live watch fixture", "--url", fixture.info.url]);
     const { bots } = await api("GET", "/api/bots?messages=0");
     const bot = bots.find((candidate: { name: string }) => candidate.name === "Live watch fixture");
     await api("PATCH", "/api/config", { vps: { sshAlias: "viewer-fixture", independentScreens: false } });
@@ -298,7 +298,7 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   assert.equal(status.viewer_url.includes("password"), false);
   const matchingBackgrounds = "getComputedStyle(document.querySelector('#screen > div')).backgroundColor === getComputedStyle(document.querySelector('main')).backgroundColor";
   assert.equal(await evaluate(matchingBackgrounds), true);
-  const evidenceDir = process.env.DUSK_UI_EVIDENCE_DIR ? resolve(root, process.env.DUSK_UI_EVIDENCE_DIR) : dirname(fixture.info.logPath);
+  const evidenceDir = process.env.TAKO_UI_EVIDENCE_DIR ? resolve(root, process.env.TAKO_UI_EVIDENCE_DIR) : dirname(fixture.info.logPath);
   mkdirSync(evidenceDir, { recursive: true });
   const desktopScreenshot = join(evidenceDir, `viewer-${process.pid}-desktop.png`);
   await command("wait", "--fn", "document.getAnimations().every(a => a.playState !== 'running')");
@@ -436,7 +436,7 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   await nextConnection;
   await command("wait", "--fn", "document.getElementById('status').textContent === 'Desktop connected'");
   // Exercise the real VPS join route, SSH process lifecycle and the same UI.
-  await runControlDusk(["new-bot", "--name", "VPS fixture", "--url", fixture.info.url]);
+  await runControlTako(["new-bot", "--name", "VPS fixture", "--url", fixture.info.url]);
   const { bots } = await api("GET", "/api/bots?messages=0");
   const vpsBot = bots.find((bot: { name: string }) => bot.name === "VPS fixture");
   await api("PATCH", "/api/config", { vps: { sshAlias: "viewer-fixture", independentScreens: false } });

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { savedHereIfAllowed } from "@/lib/saved";
 
-export const USER_BUBBLE_COLOR_KEY = "dusk-color-user-bubbles";
+export const USER_BUBBLE_COLOR_KEY = "tako-color-user-bubbles";
 
 let sessionChoice: boolean | undefined;
 const unsetChoice = true;

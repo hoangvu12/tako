@@ -9,31 +9,31 @@ import WebSocket from "ws";
 import { connectDesktop, eventually, httpFixture } from "./testing/bot-desktop-fixture.mjs";
 
 const run = promisify(execFile);
-const image = process.env.DUSK_VERIFY_DESKTOP_IMAGE;
-assert.ok(image, "select a fixture image with DUSK_VERIFY_DESKTOP_IMAGE");
+const image = process.env.TAKO_VERIFY_DESKTOP_IMAGE;
+assert.ok(image, "select a fixture image with TAKO_VERIFY_DESKTOP_IMAGE");
 const imageId = (await run("docker", ["image", "inspect", image, "--format", "{{.Id}}"])).stdout.trim();
 assert.match(imageId, /^sha256:[a-f0-9]{64}$/);
-const evidence = await mkdtemp(join(process.platform === "win32" ? tmpdir() : "/tmp", "dusk-primary-"));
-process.env.DUSK_DATA_DIR = join(evidence, "server-data");
+const evidence = await mkdtemp(join(process.platform === "win32" ? tmpdir() : "/tmp", "tako-primary-"));
+process.env.TAKO_DATA_DIR = join(evidence, "server-data");
 const { boxChromeExecArgs, boxChromeRelay } = await import("../apps/server/vps-local.ts");
 const { desktopProbeOn } = await import("../apps/server/computers/virtual/virtual-screen.ts");
 const suffix = `${process.pid}-${Date.now()}`;
-const volume = `dusk-primary-home-${suffix}`;
+const volume = `tako-primary-home-${suffix}`;
 const names = new Set();
 const receipt = { imageId, evidence, volume, cases: [], ok: false };
 const docker = args => run("docker", args, { timeout: 20_000, maxBuffer: 4 * 1024 * 1024 });
 let madeVolume = false;
 
 async function create(label, browser = true) {
-  const name = `dusk-primary-${suffix}-${label}`;
+  const name = `tako-primary-${suffix}-${label}`;
   names.add(name);
   const result = await docker([
-    "run", "-d", "--name", name, "--label", "bot.dusk.verification=primary-lifecycle",
+    "run", "-d", "--name", name, "--label", "io.github.hoangvu12.tako.verification=primary-lifecycle",
     "--network", "none", "--user", "1000:1000", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
     "--read-only", "--memory", "4g", "--cpus", "2", "--pids-limit", "4096", "--shm-size", "512m",
     "--mount", `type=volume,source=${volume},target=/home/cua`,
     "--tmpfs", "/tmp:rw,nosuid,nodev,size=512m", "--tmpfs", "/run:rw,nosuid,nodev,size=128m,uid=1000,gid=1000,mode=0755",
-    "-e", "DUSK_START_URL=about:blank", "-e", `DUSK_BROWSER_AT_START=${browser ? "on" : "off"}`, imageId,
+    "-e", "TAKO_START_URL=about:blank", "-e", `TAKO_BROWSER_AT_START=${browser ? "on" : "off"}`, imageId,
   ]);
   const container = result.stdout.trim();
   assert.match(container, /^[a-f0-9]{64}$/);
@@ -98,7 +98,7 @@ async function navigate(send, url) {
 }
 
 try {
-  await docker(["volume", "create", "--label", "bot.dusk.verification=primary-lifecycle", volume]);
+  await docker(["volume", "create", "--label", "io.github.hoangvu12.tako.verification=primary-lifecycle", volume]);
   madeVolume = true;
   const fixture = await create("cookie");
   await fixtureServer(fixture);
@@ -131,12 +131,12 @@ try {
   }, false);
   const ownership = JSON.parse((await docker(["exec", "-u", "1000:1000", fixture.container, "python3", "-I", "-c", `import json
 from pathlib import Path
-state=json.loads(Path('/run/user/1000/omb-primary/browser.json').read_text())
+state=json.loads(Path('/run/user/1000/tako-primary/browser.json').read_text())
 for key in ('parent','browser'):
  entry=state[key]; fields=(Path('/proc')/str(entry['pid'])/'stat').read_text().rsplit(')',1)[1].split()
  assert entry == dict(pid=entry['pid'],start=fields[19],group=int(fields[2]),session=int(fields[3]))
 assert state['browser']['pid']==state['browser']['group']==state['browser']['session']
-assert b'/usr/local/bin/omb-session' in (Path('/proc')/str(state['parent']['pid'])/'cmdline').read_bytes().split(b'\\0')
+assert b'/usr/local/bin/tako-session' in (Path('/proc')/str(state['parent']['pid'])/'cmdline').read_bytes().split(b'\\0')
 print(json.dumps(state))`])).stdout);
   const reopened = await stop(fixture);
   assert.equal(reopened.exitCode, 0);

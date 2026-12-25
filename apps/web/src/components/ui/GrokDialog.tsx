@@ -16,7 +16,7 @@ import { dialogMotion, phoneDialogMotion } from "@/lib/motion-presets";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "./SheetMotion";
 import "../../styles/settings.css";
 
-const buttonBase = "dusk-press inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-[9999px] font-normal outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default";
+const buttonBase = "tako-press inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-[9999px] font-normal outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default";
 const sizeMd = "h-8 px-3 text-[13px] leading-[18px]";
 const sizeRow = "h-7 px-3 text-[13px] leading-[18px]";
 const primaryTone = "bg-ink text-app enabled:hover:bg-[color-mix(in_srgb,var(--color-ink)_88.5%,var(--color-menu))] disabled:bg-ink/15 disabled:text-ink/30";
@@ -238,7 +238,7 @@ function SheetView({ title, description, art, width = 440, onClose, alwaysOnFoot
     if (phone && leaving) wakeSystemControls();
   }, [phone, leaving]);
 
-  const portalRoot = phone ? (document.querySelector(".dusk-mobile") ?? document.body) : document.body;
+  const portalRoot = phone ? (document.querySelector(".tako-mobile") ?? document.body) : document.body;
 
   return createPortal(
     <div

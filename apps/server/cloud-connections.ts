@@ -17,7 +17,7 @@ function privateAddress(host: string): boolean {
 
 /** Fixtures only: loopback stand-ins for public services ("127.0.0.1:4321,…"), which every fixture place reaches. */
 function testReachable(url: string): boolean {
-  const hosts = process.env.DUSK_TEST_CONNECTOR_HOSTS;
+  const hosts = process.env.TAKO_TEST_CONNECTOR_HOSTS;
   if (!hosts) return false;
   try { return hosts.split(",").map((host) => host.trim()).includes(new URL(url).host); } catch { return false; }
 }

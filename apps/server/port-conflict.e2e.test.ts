@@ -11,7 +11,7 @@ import { engineFreePath } from "./testing/engine-free-path.ts";
 import { freePortBlock } from "./testing/ports.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
-const home = mkdtempSync(join(tmpdir(), "dusk-port-conflict-"));
+const home = mkdtempSync(join(tmpdir(), "tako-port-conflict-"));
 afterAll(async () => { await removeTempDir(home); });
 
 it("a second server on a held port says so and stops, instead of crashing on an unhandled error", async () => {
@@ -22,7 +22,7 @@ it("a second server on a held port says so and stops, instead of crashing on an 
   const roomyDisk = pathToFileURL(join(SERVER_DIR, "testing", "roomy-disk.mjs")).href;
   const child = spawn(process.execPath, ["--import", roomyDisk, "--import", offline, join(SERVER_DIR, "index.ts")], {
     cwd: join(SERVER_DIR, "..", ".."), stdio: ["ignore", "pipe", "pipe"],
-    env: { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", PATH: engineFreePath(home, process.env.PATH), HOME: home, DUSK_DATA_DIR: join(home, ".duskbot"), DUSK_PORT: String(base), DUSK_WEBHOOK_PORT: String(base + 1), DUSK_NO_TEST_BOTS: "1" },
+    env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", PATH: engineFreePath(home, process.env.PATH), HOME: home, TAKO_DATA_DIR: join(home, ".tako"), TAKO_PORT: String(base), TAKO_WEBHOOK_PORT: String(base + 1), TAKO_NO_TEST_BOTS: "1" },
   });
   let said = "";
   child.stderr.on("data", (chunk) => { said += chunk; });
@@ -34,11 +34,11 @@ it("a second server on a held port says so and stops, instead of crashing on an 
     ]);
     await waitForExit(child, { signal: "SIGTERM" });
     expect(outcome, said.slice(-2000)).toBe(1);
-    expect(said).toMatch(/DUSK_PORT/);
+    expect(said).toMatch(/TAKO_PORT/);
     expect(said).not.toMatch(/Unhandled 'error' event/);
     expect(said).not.toMatch(/EADDRINUSE/);
   } finally {
     holder.close();
-    rmSync(join(home, ".duskbot"), { recursive: true, force: true });
+    rmSync(join(home, ".tako"), { recursive: true, force: true });
   }
 }, 90_000);

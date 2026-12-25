@@ -2,14 +2,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 const toolText = (content: unknown): string => Array.isArray(content) ? content.map((part) => String(part?.text ?? "")).join("\n") : String(content ?? "");
 const agents = (name: string, input: Record<string, unknown>) => ({ server: "agents", name, input });
 
 async function setup(env: NodeJS.ProcessEnv = {}) {
-  const scratch = mkdtempSync(join(tmpdir(), "dusk-past-chats-"));
+  const scratch = mkdtempSync(join(tmpdir(), "tako-past-chats-"));
   const file = (name: string) => join(scratch, name);
   writeFileSync(file("routes.json"), "{}");
   writeFileSync(file("tools.json"), "[]");
@@ -20,7 +20,7 @@ async function setup(env: NodeJS.ProcessEnv = {}) {
     FAKE_CLAUDE_TOOL_CALLS_FILE: file("tools.json"), FAKE_CLAUDE_REPLY_FILE: file("reply.txt"), FAKE_CLAUDE_TEXT_DUMP: file("text-dump.json"), FAKE_CLAUDE_TOOL_RESULTS: file("tool-results.jsonl"),
   });
   const url = fixture.info.url;
-  const control = (...args: string[]) => runControlDusk([...args, "--url", url]);
+  const control = (...args: string[]) => runControlTako([...args, "--url", url]);
   const api = async (path: string, method = "GET", body?: unknown, status?: number): Promise<any> => {
     const response = await fetch(url + path, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     if (status !== undefined) expect(response.status, `${method} ${path}`).toBe(status);
@@ -44,7 +44,7 @@ async function setup(env: NodeJS.ProcessEnv = {}) {
     const dump = existsSync(dumped) ? JSON.parse(readFileSync(dumped, "utf8")) : {};
     return { prompt: lines("prompts.jsonl").slice(before).join("\n"), system: String(dump.systemPrompt ?? ""), results: results().slice(called) };
   };
-  const out = process.env.DUSK_PAST_CHATS_TRANSCRIPTS;
+  const out = process.env.TAKO_PAST_CHATS_TRANSCRIPTS;
   const record = (name: string, text: string) => {
     if (!out) return;
     mkdirSync(out, { recursive: true });
@@ -66,7 +66,7 @@ it("after /new the bot finds and reads a detail only the old chat has", async ()
 
     const chat1 = bot.threadId as string;
     await f.turn(bot.id, chat1, "Let's plan the launch. We decided the launch date is March 3 and the vendor is Nordlane.", { reply: "Got it: March 3, with Nordlane." });
-    await f.turn(bot.id, chat1, "For the banner, use teal #0FA3A3 with the tagline 'Ship at dusk'.", { reply: "Banner: teal #0FA3A3, 'Ship at dusk'." });
+    await f.turn(bot.id, chat1, "For the banner, use teal #0FA3A3 with the tagline 'Ship at tako'.", { reply: "Banner: teal #0FA3A3, 'Ship at tako'." });
     await f.turn(other.id, other.threadId, "My locker code is zebra-4471, keep it to yourself.", { reply: "Kept." });
 
     const fresh = await f.api(`/api/bots/${bot.id}/tasks`, "POST", { from: chat1 });
@@ -118,7 +118,7 @@ it("after /new the bot finds and reads a detail only the old chat has", async ()
     expect(resumed.results[0]!.output).toMatch(/Your conversations since today, 3 chats/);
     expect(resumed.results[1]!.output).toContain("Banner: teal #0FA3A3");
     expect(resumed.results[2]!.output).toContain("For the banner, use teal");
-    expect(resumed.results[3]!.output).toContain("Banner: teal #0FA3A3, 'Ship at dusk'.");
+    expect(resumed.results[3]!.output).toContain("Banner: teal #0FA3A3, 'Ship at tako'.");
 
     // another bot's chats never show up on their own: not listed, not found, not readable by id
     const fenced = await f.turn(bot.id, third.task.threadId, "What's Vault's locker code?", {

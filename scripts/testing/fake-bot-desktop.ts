@@ -16,7 +16,7 @@ export function fakeBotDesktop(name: string, id: string) {
     Image: FAKE_DESKTOP_IMAGE.Id,
     Config: {
       Image: BOT_DESKTOP_IMAGE,
-      Env: ["VNC_PW=test-viewer-secret", "DUSK_MODE=strict"],
+      Env: ["VNC_PW=test-viewer-secret", "TAKO_MODE=strict"],
       Labels: { ...FAKE_DESKTOP_IMAGE.Config.Labels, [BOT_DESKTOP_MODE_LABEL]: "strict", [VPS_MANAGED_LABEL]: "1", [VPS_CONTAINER_LABEL]: name, [VPS_VIEWER_LABEL]: "1" },
     },
     State: { Running: true, Status: "running" },

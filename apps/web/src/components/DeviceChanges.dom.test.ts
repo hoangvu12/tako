@@ -42,7 +42,7 @@ const juniper: Bot = { id: "juniper", threadId: "thread", name: "Juniper", title
 const here = (id: string, name: string): Bot => ({ ...juniper, id, threadId: `${id}-thread`, name, device: undefined, deviceOffline: undefined });
 const atlas = here("atlas", "Atlas"), sage = here("sage", "Sage"), moss = here("moss", "Moss");
 const away = { ...juniper, deviceOffline: true };
-const routine = { id: "r1", name: "Morning summary", prompt: "Summarize", target: "bot", botId: juniper.id, runOn: "maus", enabled: true, durationMinutes: 30, createdAt: 1, updatedAt: 1,
+const routine = { id: "r1", name: "Morning summary", prompt: "Summarize", target: "bot", botId: juniper.id, runOn: "here", enabled: true, durationMinutes: 30, createdAt: 1, updatedAt: 1,
   schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, nextRunAt: Date.now() + 3_600_000 } as Routine;
 
 let root: Root | undefined;
@@ -63,7 +63,7 @@ beforeEach(() => {
     return answer === "down" ? new Response('{"error":"not now"}', { status: 503 }) : new Response(JSON.stringify(answer ?? {}));
   }));
 });
-afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlobals(); delete window.duskDesktop; document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlobals(); delete window.takoDesktop; document.body.innerHTML = ""; });
 
 const settle = (ms = 0) => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, ms)); });
 async function show(screen: ReactNode, state: Partial<AppState> = {}) {
@@ -351,7 +351,7 @@ describe("a key a bot asks for in chat", () => {
     logins = [];
     refuses = undefined;
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
-      const url = new URL(String(input), "http://dusk.test");
+      const url = new URL(String(input), "http://tako.test");
       const place = (url.searchParams.get("onDevice") ?? "here") as Place;
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       if (url.pathname === "/api/seal-key") return new Response(JSON.stringify({ sealKey: await sealKeys[place] }));

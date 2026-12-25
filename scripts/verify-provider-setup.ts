@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { InstanceInfo } from "../apps/web/src/state/store.tsx";
-import { launchVerificationServer } from "./control-dusk.ts";
+import { launchVerificationServer } from "./control-tako.ts";
 import { mountPreview } from "./testing/preview-fixture.ts";
-import { ensureUiBrowser, sessionEnv, agentBrowser } from "./testing/control-dusk-ui.ts";
+import { ensureUiBrowser, sessionEnv, agentBrowser } from "./testing/control-tako-ui.ts";
 
 const fixture = await launchVerificationServer();
 const engine: InstanceInfo = {
@@ -54,7 +54,7 @@ try {
   await check();
   await command("wait", "--fn", "document.body.innerText.includes('Sign in to Kimi')");
   assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
-  const evidence = join(import.meta.dirname, "..", ".dusk-scratch", "provider-setup");
+  const evidence = join(import.meta.dirname, "..", ".tako-scratch", "provider-setup");
   mkdirSync(evidence, { recursive: true });
   await command("screenshot", join(evidence, "sign-in.png"));
   engine.snapshot = { state: "available", authenticated: true, version: "fixture 1.0.0" };

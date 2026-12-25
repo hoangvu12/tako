@@ -32,7 +32,7 @@ async function botWithAccess(name: string): Promise<{ id: string; label: string;
 }
 
 beforeAll(async () => {
-  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   linked = await launchLinkedServers(["home", "laptop-c"]);
   [home, laptopC] = linked.servers as [LinkedServer, LinkedServer];
   await ok(laptopC, "PUT", "/api/home", { home: home.id });
@@ -40,7 +40,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await linked?.close();
-  delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
+  delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
 }, 60_000);
 
 describe.skipIf(process.platform === "win32")("deleting a bot removes its access", () => {

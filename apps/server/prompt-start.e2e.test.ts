@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 import { startModelStandIn, type ModelStandIn } from "./testing/model-stand-in.ts";
 
 let fixture: VerificationServer, provider: ModelStandIn;
@@ -17,8 +17,8 @@ async function trustedBot(modelSelection?: { instanceId: string; model: string }
   const { bot } = await api("POST", "/api/bots", { name: `Helper ${modelSelection?.instanceId ?? "claude"}`, ...(modelSelection ? { modelSelection } : {}) });
   await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", browser: false, approvalMode: "full" });
   const say = async (text: string, threadId = bot.threadId) => {
-    await runControlDusk(["send", "--bot", bot.id, "--task", threadId, "--text", text, "--url", fixture.info.url]);
-    await runControlDusk(["wait", "--bot", bot.id, "--task", threadId, "--timeout", "60", "--url", fixture.info.url]);
+    await runControlTako(["send", "--bot", bot.id, "--task", threadId, "--text", text, "--url", fixture.info.url]);
+    await runControlTako(["wait", "--bot", bot.id, "--task", threadId, "--timeout", "60", "--url", fixture.info.url]);
   };
   const learn = async (fact: string) => (await api("POST", `/api/bots/${bot.id}/library/facts`, { type: "workstream", fact, meta: { name: "Atlas" } }));
   const forget = async (fact: string) => {

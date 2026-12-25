@@ -67,16 +67,16 @@ export type CloudBackend = "box" | "vps";
 /** A place a bot can act. `cloud` uses the user's own VPS. */
 export type Surface = "cloud" | "vm" | "local" | "browser";
 
-export const MAUS_COLOR_NAMES = ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral",
+export const TAKO_COLOR_NAMES = ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral",
   "brown", "silver", "chrome", "plum", "lavender", "indigo", "lime", "grey"] as const;
-export type MausColor = (typeof MAUS_COLOR_NAMES)[number];
+export type TakoColor = (typeof TAKO_COLOR_NAMES)[number];
 
-export function isMausColor(value: unknown): value is MausColor {
-  return typeof value === "string" && (MAUS_COLOR_NAMES as readonly string[]).includes(value);
+export function isTakoColor(value: unknown): value is TakoColor {
+  return typeof value === "string" && (TAKO_COLOR_NAMES as readonly string[]).includes(value);
 }
 
 /** The face a bot rests on, as one of the engine's state names. */
-export type MausExpression = string;
+export type TakoExpression = string;
 
 /** What the bot is doing right now, as the harness sees it. `parked.computer`
  * is task-level only: a turn that settled at the computer wait ceiling and
@@ -296,8 +296,8 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   /** The SOUL.md mirror differed from soul at the last turn dispatch. */
   soulDrift?: boolean;
   notifications: boolean;
-  color: MausColor;
-  mascotExpression?: MausExpression | null;
+  color: TakoColor;
+  mascotExpression?: TakoExpression | null;
   mascotBody?: StoredBodyId | null;
   /** The tako's accessory. Kept apart from mascotBody, which older versions validate strictly. Any value reads through takoLookId; absent draws plain. */
   look?: string | null;
@@ -791,7 +791,7 @@ export interface SecretRequestCardData {
   description: string;
   placeholder: string;
   helpUrl: string;
-  /** A custom secret's use: "ref", dusk bot's own tools only; "file", the bot's commands; "email", the Email connector, never a bot;
+  /** A custom secret's use: "ref", Tako's own tools only; "file", the bot's commands; "email", the Email connector, never a bot;
    * "login", a website login fill_login types for the bot, which never receives it. */ delivery?: SecretDelivery | "email" | "login" | "backup";
   backup?: "waiting" | "made" | "failed" | "cancelled";
   /** A login card: the site it fills on (a login page's host, or the domain the bot named). */ site?: string;

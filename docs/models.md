@@ -1,6 +1,6 @@
 # Models and providers
 
-dusk bot can run a bot on almost any model from almost any provider. This page
+Tako can run a bot on almost any model from almost any provider. This page
 covers what is supported, how the model list stays current, where a connection
 is saved, and what a new person gets before they connect anything.
 
@@ -19,7 +19,7 @@ is saved, and what a new person gets before they connect anything.
   name, a Bedrock region, a Vertex project and location). **Check** lists the
   provider's models with that key before you save it.
 - **The connection is saved where the bots run**: on this computer, on your
-  dusk cloud, or on your own server. See [Where a connection lives](#where-a-connection-lives).
+  Tako cloud, or on your own server. See [Where a connection lives](#where-a-connection-lives).
 
 ## Providers
 
@@ -70,12 +70,12 @@ if it needs one.
 ## How each AI gets installed and signed in
 
 Pressing an AI's card under **Connect an AI** runs one connect, in stages, on
-the machine the bots run on (this computer, your dusk cloud or your own
+the machine the bots run on (this computer, your Tako cloud or your own
 server). Each stage has a deadline; one that runs past it ends with a plain
 message and **Try again**, never a spinner left alone. Only one connect runs at
 a time: pressing another card cancels the one under way.
 
-1. **Waking your cloud.** A dusk cloud that went to sleep is woken first.
+1. **Waking your cloud.** A Tako cloud that went to sleep is woken first.
 2. **Getting the AI ready.** The app reads the AI's status again. A sign-in that
    already works is used as it is, without asking. If the AI's official helper
    (its own command-line program) is missing, it is downloaded now, from the
@@ -87,21 +87,21 @@ a time: pressing another card cancels the one under way.
    connects by itself when you finish.
 5. **Connected.** The card turns green.
 
-Your password is only ever typed on the provider's own page. dusk bot never
+Your password is only ever typed on the provider's own page. Tako never
 sees it; it keeps the sign-in token the provider's helper saves, where the bots
 run.
 
 | AI | What is downloaded, and from where | Where it is kept | How you sign in |
 |---|---|---|---|
-| ChatGPT | Codex CLI, the npm package `@openai/codex` (from OpenAI, via the npm registry). Not downloaded when a copy is already there: one on your PATH, or the one inside ChatGPT.app (`/Applications/ChatGPT.app/Contents/Resources/codex-cli`) | dusk bot's `tools/npm` folder | On this computer: ChatGPT's own sign-in page, which comes back to the app by itself (the token is kept in dusk bot's own folder, `providers/chatgpt-plan`, apart from any other Codex login). On a server or dusk cloud: a code to enter at `auth.openai.com/codex/device`; the token is kept in Codex's own `~/.codex` on that machine. A Codex login that already works there is reused |
-| Claude | Claude Code, the npm package `@anthropic-ai/claude-code` (from Anthropic) | dusk bot's `tools/npm` folder | Claude's page opens; it shows a code, which you paste back into the card. Claude Code keeps the token |
-| Gemini | Google's official Antigravity CLI (`agy acp`), downloaded from `storage.googleapis.com` (checked against its SHA-512 checksum) | dusk bot's `tools/antigravity-acp` folder | Google's own page opens and shows a code (or page URL) to paste back into the app. Each account's sign-in is kept in its own profile, and signing out calls the CLI's ACP `logout` method |
+| ChatGPT | Codex CLI, the npm package `@openai/codex` (from OpenAI, via the npm registry). Not downloaded when a copy is already there: one on your PATH, or the one inside ChatGPT.app (`/Applications/ChatGPT.app/Contents/Resources/codex-cli`) | Tako's `tools/npm` folder | On this computer: ChatGPT's own sign-in page, which comes back to the app by itself (the token is kept in Tako's own folder, `providers/chatgpt-plan`, apart from any other Codex login). On a server or Tako cloud: a code to enter at `auth.openai.com/codex/device`; the token is kept in Codex's own `~/.codex` on that machine. A Codex login that already works there is reused |
+| Claude | Claude Code, the npm package `@anthropic-ai/claude-code` (from Anthropic) | Tako's `tools/npm` folder | Claude's page opens; it shows a code, which you paste back into the card. Claude Code keeps the token |
+| Gemini | Google's official Antigravity CLI (`agy acp`), downloaded from `storage.googleapis.com` (checked against its SHA-512 checksum) | Tako's `tools/antigravity-acp` folder | Google's own page opens and shows a code (or page URL) to paste back into the app. Each account's sign-in is kept in its own profile, and signing out calls the CLI's ACP `logout` method |
 | Grok | Grok Build, xAI's own installer (`x.ai/cli`) | `~/.grok` | A code to enter on xAI's page. Grok keeps the token in `~/.grok` |
-| GitHub Copilot | Copilot CLI, the npm package `@github/copilot` (from GitHub) | dusk bot's `tools/npm` folder | A code to enter at `github.com/login/device`. Copilot keeps the token in the system's credential store (or `~/.copilot`) |
+| GitHub Copilot | Copilot CLI, the npm package `@github/copilot` (from GitHub) | Tako's `tools/npm` folder | A code to enter at `github.com/login/device`. Copilot keeps the token in the system's credential store (or `~/.copilot`) |
 | Cursor | Cursor's CLI, Cursor's own installer (`cursor.com/install`) | `~/.local/bin` | A one-time link to Cursor's page; approve there. Cursor keeps the token |
-| OpenRouter | Nothing | The key, in dusk bot's settings where the bots run | Paste an API key |
-| Local model | Nothing | The address, in dusk bot's settings | Ollama, LM Studio and others are found on this computer |
-| Free backup (OpenCode) | OpenCode's pinned build, downloaded in the background right after setup | dusk bot's `tools/standalone` folder | No sign-in |
+| OpenRouter | Nothing | The key, in Tako's settings where the bots run | Paste an API key |
+| Local model | Nothing | The address, in Tako's settings | Ollama, LM Studio and others are found on this computer |
+| Free backup (OpenCode) | OpenCode's pinned build, downloaded in the background right after setup | Tako's `tools/standalone` folder | No sign-in |
 
 Grok's and Cursor's helpers come from their vendors' shell installers, which
 the app does not run for you yet; where one is missing, the card says how to
@@ -126,7 +126,7 @@ licensed and is the same one OpenCode uses.
   when Settings > Models or the search is opened. It asks with the last ETag,
   so an unchanged catalog costs almost nothing. The copy is kept in
   `<data dir>/providers/model-providers/models-dev.json`. Setting
-  `DUSK_DISABLE_MODEL_CATALOG_FETCH=1` turns the download off.
+  `TAKO_DISABLE_MODEL_CATALOG_FETCH=1` turns the download off.
 - **A snapshot ships with the app** (`apps/server/model-catalog/models-dev.snapshot.json`,
   231 providers and 7,054 models as of 2026-11-14), so search works offline
   and on first start. The newest of the cache, OpenCode's own models.dev cache
@@ -163,8 +163,8 @@ names and order on top, so a new model shows up without an app release.
   the list there was. Claude Code has no list to read.
 - **Codex itself is kept current.** ChatGPT offers a new model to Codex only
   from a Codex version on (GPT-6.3 Astra needs codex-cli 0.177.1). Where Codex
-  is set up in dusk bot (an engine on the default `codex` command) and signed
-  in, and nowhere else, dusk bot asks the npm registry for `@openai/codex`'s
+  is set up in Tako (an engine on the default `codex` command) and signed
+  in, and nowhere else, Tako asks the npm registry for `@openai/codex`'s
   latest release about every 5 minutes (backing off to an hour after
   failures; not while a Mac or Linux machine runs on battery; one server at a
   time on a shared data folder). A newer release is handled like this:
@@ -184,7 +184,7 @@ names and order on top, so a new model shows up without an app release.
     `npm audit signatures` must verify both packages' signatures and
     attestations before anything of it runs.
   - It is then asked its version and its model list (`model/list`, the
-    driver's own handshake), with no key or token of dusk bot's in its
+    driver's own handshake), with no key or token of Tako's in its
     environment. It uses the person's own `CODEX_HOME`, not a copy: ChatGPT
     rotates the refresh token when Codex renews a sign-in, so a renewal in a
     copy would sign the real one out. Known risk: a newer Codex that changes
@@ -196,14 +196,14 @@ names and order on top, so a new model shows up without an app release.
     and the next try backs off. Otherwise the release waits until it has been
     out 48 hours. A copy below 0.166.0 (or dusk.bot's `min`), or one that is
     blocked or set aside, does not wait.
-  - dusk bot never moves Codex down: not to npm's latest moving back, not to a
+  - Tako never moves Codex down: not to npm's latest moving back, not to a
     `max` below the copy in use, never below 0.166.0, `min`, or the version the
-    person had when dusk bot first switched. The one way down is `blocked`
+    person had when Tako first switched. The one way down is `blocked`
     (below).
   - The switch waits until no turn is running, and is one rename of
     `tools/codex/bin/codex`, which runs ahead of any Codex the person
     installed (that one is never changed). The copy before is kept to switch
-    back to (on a dusk cloud only the copy in use is kept: each copy is about
+    back to (on a Tako cloud only the copy in use is kept: each copy is about
     420 MB of the cloud's disk).
   - Until the new copy has served 3 good turns, an app-server that does not
     start or crashes switches back at once, and 3 turns in a row that fail in
@@ -215,7 +215,7 @@ names and order on top, so a new model shows up without an app release.
     back from is set aside for a day and tried again, and refused on its
     third strike. A timeout or a signed-out account is only tried again later.
   - Nothing is installed with under 2 GB free on the data disk.
-- **Turning Codex updates off.** `DUSK_CODEX_AUTO_UPDATE=0` turns them off on
+- **Turning Codex updates off.** `TAKO_CODEX_AUTO_UPDATE=0` turns them off on
   one server.
 - **Names from models.dev.** Claude, Codex, Grok, Gemini and Antigravity name
   their models from the models.dev catalog (the provider named by the engine's
@@ -231,22 +231,22 @@ names and order on top, so a new model shows up without an app release.
   picker reads it again when the copy is over 5 minutes old. The copy lives in
   `<data dir>/providers/model-providers/models-dev.json`; when models.dev cannot
   be reached the last good copy (or the snapshot built into the app) stays in
-  use. `DUSK_DISABLE_MODEL_CATALOG_FETCH=1` turns the download off.
+  use. `TAKO_DISABLE_MODEL_CATALOG_FETCH=1` turns the download off.
 
 ## Where a connection lives
 
-Each window of the app talks to one server: this computer, your dusk cloud, or
+Each window of the app talks to one server: this computer, your Tako cloud, or
 your own server. A connection is saved on the server the window is connected
 to, because that is the machine its bots run on. The connect sheet says which
 one:
 
 - **This computer**: "Connections you add here are saved on this computer."
-  The key is kept in this computer's dusk bot settings.
-- **dusk cloud**: the key is sealed for your cloud's server before it leaves
+  The key is kept in this computer's Tako settings.
+- **Tako cloud**: the key is sealed for your cloud's server before it leaves
   the app (the same sealing the app uses for every other API key), and only
   that server can open it. It is stored there. It is never written to logs or
   sent back to the app; the app only learns that the provider is connected.
-- **Your own server**: the same as dusk cloud, saved on that server.
+- **Your own server**: the same as Tako cloud, saved on that server.
 
 Local models follow the same rule:
 
@@ -257,7 +257,7 @@ Local models follow the same rule:
   running it. The server checks its own `127.0.0.1` ports: 11434 for Ollama,
   1234 for LM Studio, 8080 for llama.cpp, 8000 for vLLM and 8317 for
   CLIProxyAPI.
-- **On dusk cloud**, local models are never offered, because a cloud cannot
+- **On Tako cloud**, local models are never offered, because a cloud cannot
   reach the models on your own computer. The cloud also refuses any custom
   address on its own network (loopback or private ranges). No server accepts
   a link-local address, which is where cloud metadata services live.
@@ -268,8 +268,8 @@ follows no redirects when it checks a key.
 ## What a brand-new person gets
 
 **With nothing connected, a new bot runs on OpenCode's free models.** OpenCode
-is one of dusk bot's engines, and OpenCode Zen offers a few models for free
-with no login. dusk bot calls this the **free backup**. Someone can start
+is one of Tako's engines, and OpenCode Zen offers a few models for free
+with no login. Tako calls this the **free backup**. Someone can start
 chatting without connecting anything, as long as OpenCode is installed where
 the bots run.
 
@@ -361,4 +361,4 @@ OK") is preferred over one that did not answer or was not tested.
   `apps/server/model-providers.test.ts`, `apps/server/routes/model-providers.test.ts`,
   and `apps/web/src/components/models/ModelDirectory.dom.test.ts`. The live check against a real
   gateway, which sends one short message, is
-  `DUSK_LIVE_GATEWAY_URL=http://127.0.0.1:8317/v1 DUSK_LIVE_GATEWAY_KEY=… pnpm exec vp test run apps/server/model-providers.live.test.ts`.
+  `TAKO_LIVE_GATEWAY_URL=http://127.0.0.1:8317/v1 TAKO_LIVE_GATEWAY_KEY=… pnpm exec vp test run apps/server/model-providers.live.test.ts`.

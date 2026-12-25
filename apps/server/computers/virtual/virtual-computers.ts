@@ -48,7 +48,7 @@ function within<T>(work: Promise<T>, deadline: number, signal?: AbortSignal): Pr
 export function computerServerSpec(token: string, port: number) {
   return {
     command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "computer"],
-    env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("computer")]: token, DUSK_HARNESS_URL: `http://127.0.0.1:${port}` },
+    env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("computer")]: token, TAKO_HARNESS_URL: `http://127.0.0.1:${port}` },
   };
 }
 

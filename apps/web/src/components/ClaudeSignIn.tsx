@@ -136,7 +136,7 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
           <p className="text-[12px] font-medium text-ink">{t(opened ? "accounts.claude.step1" : "accounts.claude.step1NotOpened")}</p>
           <a href={link} target="_blank" rel="noopener noreferrer" data-claude-open="" onClick={(event) => {
             setOpened(true);
-            if (window.duskDesktop?.openExternal) { event.preventDefault(); void openExternalLink(link); }
+            if (window.takoDesktop?.openExternal) { event.preventDefault(); void openExternalLink(link); }
           }} className="flex w-fit items-center gap-1.5 rounded-lg bg-control px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-raised-hover">
             {t("accounts.claude.openAgain")} <ExternalLink size={12} />
           </a>

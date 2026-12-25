@@ -38,7 +38,7 @@ const CATEGORY_WORDS: ReadonlyArray<[Category, RegExp]> = [
   ["productivity", /productiv|file|document|storage|project|task|note|office|automation|workflow|spreadsheet|form|survey|signature|time tracking|bookmark|collaborat|human resources|\bhr\b|recruit|contact|product management/],
 ];
 
-/** The Grok category a dusk bot catalog category belongs to, or null when none fits. */
+/** The Grok category a Tako catalog category belongs to, or null when none fits. */
 export function grokCategory(name: string): Category | null {
   const normalized = name.trim().toLowerCase().replace(/&/g, " and ");
   return CATEGORY_WORDS.find(([, words]) => words.test(normalized))?.[0] ?? null;
@@ -52,7 +52,7 @@ export function grokCategories(names: readonly string[] | undefined): Category[]
 
 export type AppKind = "app" | "remote" | "native" | "hosted" | "logins" | "token" | "custom";
 
-/** Apps from a provider's catalog, as opposed to dusk bot's own cards. */
+/** Apps from a provider's catalog, as opposed to Tako's own cards. */
 export const fromCatalog = (entry: Pick<AppEntry, "kind">): boolean => entry.kind === "app" || entry.kind === "remote";
 
 export interface AppIcon {
@@ -109,7 +109,7 @@ export const byPopularity = (list: readonly AppEntry[]): AppEntry[] => list
   .sort((a, b) => a.rank - b.rank || a.index - b.index)
   .map(({ entry }) => entry);
 
-/** dusk bot's own apps lead their category, then the catalog's popular apps, then the rest in its order. */
+/** Tako's own apps lead their category, then the catalog's popular apps, then the rest in its order. */
 export function inCategory(entries: readonly AppEntry[], category: Category): AppEntry[] {
   const members = entries.filter((entry) => entry.categories.includes(category));
   return [...members.filter((entry) => !fromCatalog(entry)), ...byPopularity(members.filter(fromCatalog))];

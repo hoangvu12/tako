@@ -7,7 +7,7 @@ import { motion, useTransform, type MotionValue } from "motion/react";
 import { BellDot, Check, ChevronDown, FolderInput, GripVertical, Loader2, MonitorSmartphone, Pin, PinOff, Plus, RotateCcw, Search, Star, UserRound } from "../icons";
 import { api, backgroundSyncing, retryLoad, useStore, type Bot } from "@/state/store";
 import { dataShown } from "@/state/saved-chat-list";
-import { BotAvatar, MausAvatar } from "@/components/Avatar";
+import { BotAvatar, TakoAvatar } from "@/components/Avatar";
 import { MascotLoader, loaderRecentlyShown } from "@/components/MascotLoader";
 import { useYou } from "@/components/use-you";
 import { UserFace } from "@/components/UserAvatar";
@@ -386,7 +386,7 @@ function RefreshMark({ bot, progress, refreshing }: { bot?: Bot; progress: Motio
     <motion.div style={{ scale, y }} className="pt-1">
       {bot
         ? <BotAvatar bot={bot} size={30} state={refreshing ? "working" : "idle"} animated={refreshing} label={t("mobile.home.refreshing")} />
-        : <MausAvatar color="blue" size={30} state={refreshing ? "working" : "idle"} label={t("mobile.home.refreshing")} />}
+        : <TakoAvatar color="blue" size={30} state={refreshing ? "working" : "idle"} label={t("mobile.home.refreshing")} />}
     </motion.div>
   );
 }

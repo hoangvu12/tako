@@ -2,13 +2,13 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 const NO_INTERNET = { NODE_USE_ENV_PROXY: "1", HTTPS_PROXY: "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9", NO_PROXY: "127.0.0.1,localhost" };
 
 it.skipIf(process.platform === "win32")("never takes a typed yes for the X account question, and closes it when the person writes on", async () => {
-  const tools = mkdtempSync(join(tmpdir(), "dusk-x-question-")), binaryPath = join(tools, "agent-browser");
+  const tools = mkdtempSync(join(tmpdir(), "tako-x-question-")), binaryPath = join(tools, "agent-browser");
   writeFileSync(binaryPath, `#!/bin/sh\nif [ "$1" = session ] && [ "$2" = list ]; then printf '{"success":true,"data":{"sessions":[]}}'; fi\nexit 0\n`, { mode: 0o755 });
   const fixture = await launchVerificationServer(NO_INTERNET, undefined, undefined, { binaryPath, executablePath: join(tools, "chrome") }, { scripted: true });
   const { url, dataDir } = fixture.info;

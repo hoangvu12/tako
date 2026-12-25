@@ -3,7 +3,7 @@
 // a stray shadow, a dark field, an overlap or a spacing slip is flagged before it ships, not after.
 //
 //   pnpm ui:baseline                capture the key surfaces and diff them against the approved set (exit 1 on a change)
-//   pnpm ui:baseline -- --diff-only diff an existing capture (DUSK_GALLERY_DIR) without capturing again
+//   pnpm ui:baseline -- --diff-only diff an existing capture (TAKO_GALLERY_DIR) without capturing again
 //   pnpm ui:baseline -- --approve   capture, then store the captures as the new approved set (after a person looked)
 //   pnpm ui:baseline -- --approve surface-settings-engines-desktop  approve only the named shots
 //
@@ -47,15 +47,15 @@ const args = process.argv.slice(2).filter((arg) => arg !== "--");
 const approve = args.includes("--approve");
 const diffOnly = args.includes("--diff-only");
 const named = args.filter((arg) => !arg.startsWith("--"));
-const dir = process.env.DUSK_GALLERY_DIR || join(REPO_ROOT, ".dusk-scratch", "visual-baseline");
+const dir = process.env.TAKO_GALLERY_DIR || join(REPO_ROOT, ".tako-scratch", "visual-baseline");
 
 function capture() {
   mkdirSync(dir, { recursive: true });
-  const env = { ...process.env, DUSK_UI_E2E: "1", DUSK_GALLERY_DIR: dir, DUSK_GALLERY_STEADY: "1" };
+  const env = { ...process.env, TAKO_UI_E2E: "1", TAKO_GALLERY_DIR: dir, TAKO_GALLERY_STEADY: "1" };
   const runs = [
-    { test: "scripts/testing/surface-gallery.e2e.test.ts", env: { DUSK_SURFACES_ONLY: [...KEY_SURFACES, ...KEY_SMALL].join(","), DUSK_SURFACES_SKINS: SKINS, DUSK_SURFACES_VIEWPORTS: VIEWPORTS } },
-    { test: "scripts/testing/chat-gallery.e2e.test.ts", env: { DUSK_GALLERY_ONLY: KEY_CHATS.join(","), DUSK_GALLERY_SKINS: SKINS, DUSK_GALLERY_VIEWPORTS: VIEWPORTS, DUSK_GALLERY_MODES: "still" } },
-    { test: "scripts/testing/chat-gallery.e2e.test.ts", env: { DUSK_GALLERY_ONLY: UI_CARD_CHATS.join(","), DUSK_GALLERY_SKINS: SKINS, DUSK_GALLERY_VIEWPORTS: `${VIEWPORTS},phone`, DUSK_GALLERY_MODES: "still" } },
+    { test: "scripts/testing/surface-gallery.e2e.test.ts", env: { TAKO_SURFACES_ONLY: [...KEY_SURFACES, ...KEY_SMALL].join(","), TAKO_SURFACES_SKINS: SKINS, TAKO_SURFACES_VIEWPORTS: VIEWPORTS } },
+    { test: "scripts/testing/chat-gallery.e2e.test.ts", env: { TAKO_GALLERY_ONLY: KEY_CHATS.join(","), TAKO_GALLERY_SKINS: SKINS, TAKO_GALLERY_VIEWPORTS: VIEWPORTS, TAKO_GALLERY_MODES: "still" } },
+    { test: "scripts/testing/chat-gallery.e2e.test.ts", env: { TAKO_GALLERY_ONLY: UI_CARD_CHATS.join(","), TAKO_GALLERY_SKINS: SKINS, TAKO_GALLERY_VIEWPORTS: `${VIEWPORTS},phone`, TAKO_GALLERY_MODES: "still" } },
   ];
   const failed: string[] = [];
   for (const run of runs) {

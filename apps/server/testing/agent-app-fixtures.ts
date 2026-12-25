@@ -1,5 +1,5 @@
 // Homes holding other agent apps as they lay out their folders (OpenClaw 2026.3 and 2026.11, Hermes Agent, Claude
-// Code's and Gemini CLI's agents and saved commands, Codex prompts, Windsurf workflows, OpenHands microagents, dusk
+// Code's and Gemini CLI's agents and saved commands, Codex prompts, Windsurf workflows, OpenHands microagents, tako
 // bot's older builds), for the import's tests and screenshots, built from each app's public docs. Every login, key,
 // session and history file holds SENTINEL.
 import { DatabaseSync } from "node:sqlite";

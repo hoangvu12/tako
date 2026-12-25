@@ -99,7 +99,7 @@ beforeEach(() => {
     sections: ["Work"],
   };
   vi.stubGlobal("window", Object.assign(new EventTarget(), {
-    innerWidth: 1280, innerHeight: 800, duskDesktop: undefined, setTimeout, clearTimeout, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    innerWidth: 1280, innerHeight: 800, takoDesktop: undefined, setTimeout, clearTimeout, addEventListener: vi.fn(), removeEventListener: vi.fn(),
     matchMedia: (query: string) => ({ matches: fixture.phone && query === PHONE_LAYOUT, addEventListener() {}, removeEventListener() {} }),
   }));
   vi.stubGlobal("document", { body: {}, querySelector: () => null });
@@ -115,7 +115,7 @@ beforeEach(() => {
     removeItem: (key: string) => { fixture.storage.delete(key); },
   });
   // dragging is the person's own order; by recent activity the lists order themselves
-  fixture.storage.set("duskbot.sidebarBotOrder", "custom");
+  fixture.storage.set("tako.sidebarBotOrder", "custom");
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -172,7 +172,7 @@ describe("Alt+Up/Down", () => {
 
 describe("by recent activity", () => {
   it("still lets a bot be dragged to another section, but Alt+Up/Down moves nothing, as the lists sort themselves", () => {
-    fixture.storage.set("duskbot.sidebarBotOrder", "recent");
+    fixture.storage.set("tako.sidebarBotOrder", "recent");
     for (const props of rows()) {
       expect(typeof props.botDrag!.row(props.bot.id).onPointerDown).toBe("function");
       expect(props.botDrag!.steps()).toBe(false);
@@ -190,7 +190,7 @@ describe("the order bots show in", () => {
   const said = (at: number) => [{ id: `m${at}`, at, role: "bot", kind: "text", text: "Done." } as Message];
 
   it("is the order the person gave them, as Discord's channels: a working or chatty bot stays where it was put", () => {
-    fixture.storage.set("duskbot.sidebarNeedsYou", "off");
+    fixture.storage.set("tako.sidebarNeedsYou", "off");
     busy("cleo", { busy: true, turnStartedAt: 300 });
     busy("echo", { busy: true, turnStartedAt: 200 });
     expect(listed()).toEqual(["dodo", "echo", "atlas", "bea", "cleo"]);

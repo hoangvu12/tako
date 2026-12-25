@@ -17,8 +17,8 @@ import { freePortBlock } from "./testing/ports.ts";
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 
 class Fixture {
-  home = mkdtempSync(join(tmpdir(), "dusk-parallel-"));
-  dataDir = join(this.home, ".duskbot");
+  home = mkdtempSync(join(tmpdir(), "tako-parallel-"));
+  dataDir = join(this.home, ".tako");
   gates = join(this.home, "gates");
   base = "";
   log = "";
@@ -94,7 +94,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-ac
     const prelude = `data:text/javascript,${encodeURIComponent('const real = globalThis.fetch; globalThis.fetch = async (url, init) => String(url).startsWith("http://127.0.0.1:") ? real(url, init) : new Response("offline fixture", { status: 503 });')}`;
     this.child = spawn(process.execPath, ["--import", prelude, join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
-      env: { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", PATH: process.env.PATH, HOME: this.home, USERPROFILE: this.home, DUSK_DATA_DIR: this.dataDir, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), ...this.extraEnv },
+      env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", PATH: process.env.PATH, HOME: this.home, USERPROFILE: this.home, TAKO_DATA_DIR: this.dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), ...this.extraEnv },
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.child.stdout?.on("data", (chunk) => { this.log += chunk; });
@@ -230,7 +230,7 @@ describe.skipIf(process.platform === "win32")("two threads wanting one bot's bro
   afterEach(async () => { await f?.stop(); });
   const running = async (env: Record<string, string>) => {
     f = new Fixture();
-    f.extraEnv = { DUSK_AGENT_BROWSER_PATH: inertBrowser(f.home), DUSK_COMPUTER_CALL_WAIT_MS: "500", ...env };
+    f.extraEnv = { TAKO_AGENT_BROWSER_PATH: inertBrowser(f.home), TAKO_COMPUTER_CALL_WAIT_MS: "500", ...env };
     await f.start();
     const { botId, threads } = await botWithThreads(f, CLAUDE, 2);
     await send(f, botId, threads[0]!, "First job");
@@ -255,7 +255,7 @@ describe.skipIf(process.platform === "win32")("two threads wanting one bot's bro
   }, 90_000);
 
   it("hand the browser over once its holder has stopped using it, and the holder does not act on a page it did not open", async () => {
-    const { botId, threads } = await running({ DUSK_BROWSER_IDLE_HANDOVER_MS: "200", DUSK_COMPUTER_CALL_WAIT_MS: "5000" });
+    const { botId, threads } = await running({ TAKO_BROWSER_IDLE_HANDOVER_MS: "200", TAKO_COMPUTER_CALL_WAIT_MS: "5000" });
     expect((await browse(f, threads[0]!)).body.result.isError).toBeFalsy();
     expect((await browse(f, threads[1]!)).body.result.isError, "taken from a holder that went quiet, with both turns still running").toBeFalsy();
     expect((await busyThreads(f, botId)).sort()).toEqual([...threads].sort());
@@ -280,7 +280,7 @@ describe("two threads of a bot on the team's shared computer", () => {
     vps = await createTeamVpsFixture({ screens: true });
     f = new Fixture();
     f.extraConfig = { vps: { sshAlias: "fixture-vps" } };
-    f.extraEnv = { DUSK_COMPUTER_CALL_WAIT_MS: "500", DUSK_EXTRA_PATH: vps.localVm.binDir, CONTAINER_HOST: vps.localVm.host, CONTAINER_SSHKEY: vps.localVm.sshKey };
+    f.extraEnv = { TAKO_COMPUTER_CALL_WAIT_MS: "500", TAKO_EXTRA_PATH: vps.localVm.binDir, CONTAINER_HOST: vps.localVm.host, CONTAINER_SSHKEY: vps.localVm.sshKey };
     await f.start();
     const requestId = randomUUID();
     const made = await f.api("POST", "/api/team-computers", { requestId, name: "Ops desktop", acknowledgeCost: true });

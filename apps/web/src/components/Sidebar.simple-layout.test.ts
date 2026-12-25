@@ -83,7 +83,7 @@ beforeEach(() => {
     bots: [bot("atlas"), bot("bea"), bot("dodo", { section: "Work" })],
     sections: ["Work"],
   };
-  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1280, innerHeight: 800, duskDesktop: undefined, setTimeout, clearTimeout }));
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1280, innerHeight: 800, takoDesktop: undefined, setTimeout, clearTimeout }));
   vi.stubGlobal("document", { body: {}, documentElement: { dataset: { reducedMotion: "true" } } });
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => fixture.storage.get(key) ?? null,
@@ -110,7 +110,7 @@ describe("Simple-mode sidebar layout", () => {
   });
 
   it("in the person's own order, keeps the order they dragged the bots into, as Discord's channels do: a turn starting or a message arriving moves no row", () => {
-    fixture.storage.set("duskbot.sidebarBotOrder", "custom");
+    fixture.storage.set("tako.sidebarBotOrder", "custom");
     const at = Date.now() - 60_000;
     const said = (id: string, when: number): Message => ({ id, at: when, role: "bot", kind: "text", text: id });
     fixture.state = { ...fixture.state, sections: [], bots: [
@@ -129,8 +129,8 @@ describe("Simple-mode sidebar layout", () => {
   });
 
   it("by recent activity, puts the bot with a new message first and the latest chats next, pinned ones still above", () => {
-    fixture.storage.set("duskbot.sidebarBotOrder", "recent");
-    fixture.storage.set("duskbot.sidebarNeedsYou", "off");
+    fixture.storage.set("tako.sidebarBotOrder", "recent");
+    fixture.storage.set("tako.sidebarNeedsYou", "off");
     const at = Date.now() - 60_000;
     const thread = (id: string, when: number) => [{ threadId: `${id}-thread`, title: "Chat", createdAt: at, updatedAt: when, lastThreadOrderAt: when }];
     fixture.state = { ...fixture.state, sections: [], bots: [
@@ -237,7 +237,7 @@ describe("Simple-mode sidebar layout", () => {
 
   it("opens the search palette from the round search button, as grok's Search does, with the list as it was", () => {
     const opened = vi.fn();
-    window.addEventListener("dusk:open-command-palette", opened);
+    window.addEventListener("tako:open-command-palette", opened);
     (render().tree.find((node) => node.props["aria-label"] === "Search")!.props.onClick as () => void)();
     expect(opened).toHaveBeenCalledOnce();
     expect(listedBots(render().tree)).toHaveLength(3);

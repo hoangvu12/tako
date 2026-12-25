@@ -9,7 +9,7 @@ import { foreignDataDir, rebaseOwnFolder, rebaseStoredFolders, settleChatFolder 
 import { describeSpawnFailure } from "./procs.ts";
 import { Store } from "./store.ts";
 
-const root = mkdtempSync(join(tmpdir(), "dusk-own-folders-"));
+const root = mkdtempSync(join(tmpdir(), "tako-own-folders-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const BOT = "b3ce933b-e438-49ee-8ff3-b5dff0a6043e", THREAD = "b056d17b-13cc-4569-9dd1-8524fbd97c2b";
@@ -30,7 +30,7 @@ describe("rebaseOwnFolder", () => {
   it("maps a chat's and a bot's own folder from another data dir onto this one", () => {
     expect(rebaseOwnFolder(otherChat, here, isBot)).toBe(join(here, "task-workspaces", BOT, THREAD));
     expect(rebaseOwnFolder(join(other, "workspaces", BOT), here, isBot)).toBe(join(here, "workspaces", BOT));
-    expect(rebaseOwnFolder(`C:\\Users\\me\\.duskbot\\task-workspaces\\${BOT}\\${THREAD}\\out`, here, isBot)).toBe(join(here, "task-workspaces", BOT, THREAD, "out"));
+    expect(rebaseOwnFolder(`C:\\Users\\me\\.tako\\task-workspaces\\${BOT}\\${THREAD}\\out`, here, isBot)).toBe(join(here, "task-workspaces", BOT, THREAD, "out"));
   });
 
   it("leaves a picked folder, another bot's id and an escaping tail alone", () => {

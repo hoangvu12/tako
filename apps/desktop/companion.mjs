@@ -74,7 +74,7 @@ async function control(method, urlPath, body, { timeoutMs = 4_000 } = {}) {
   const options = {
     method,
     signal: AbortSignal.timeout(timeoutMs),
-    headers: { "x-dusk-control-token": controlToken },
+    headers: { "x-tako-control-token": controlToken },
   };
   if (body !== undefined) {
     options.body = JSON.stringify(body);
@@ -129,12 +129,12 @@ async function start({ resourcesPath, harnessPort, mutationToken, secretPublicKe
 
   // Security: the sidecar never takes a public address, a private origin or a key from the launch environment.
   const childEnvironment = { ...process.env };
-  delete childEnvironment.DUSK_COMPANION_HOSTED_URL;
-  delete childEnvironment.DUSK_COMPANION_INTERNAL_ORIGIN;
-  delete childEnvironment.DUSK_PHONE_SECRET_PUBLIC_KEY;
-  childEnvironment.DUSK_COMPANION_DIR ||= companionFolder({ home: app.getPath("home"), harnessPort, packaged: app.isPackaged });
+  delete childEnvironment.TAKO_COMPANION_HOSTED_URL;
+  delete childEnvironment.TAKO_COMPANION_INTERNAL_ORIGIN;
+  delete childEnvironment.TAKO_PHONE_SECRET_PUBLIC_KEY;
+  childEnvironment.TAKO_COMPANION_DIR ||= companionFolder({ home: app.getPath("home"), harnessPort, packaged: app.isPackaged });
   if (/^[A-Za-z0-9_-]{87}$/.test(String(secretPublicKey ?? ""))) {
-    childEnvironment.DUSK_PHONE_SECRET_PUBLIC_KEY = secretPublicKey;
+    childEnvironment.TAKO_PHONE_SECRET_PUBLIC_KEY = secretPublicKey;
   }
 
   controlToken = randomBytes(32).toString("base64url");
@@ -144,9 +144,9 @@ async function start({ resourcesPath, harnessPort, mutationToken, secretPublicKe
     child = utilityProcess.fork(resolved.entry, [], {
       env: {
         ...childEnvironment,
-        DUSK_PORT: String(harnessPort),
-        DUSK_COMPANION_PORT: String(ports.companion),
-        DUSK_CONTROL_PORT: String(ports.control),
+        TAKO_PORT: String(harnessPort),
+        TAKO_COMPANION_PORT: String(ports.companion),
+        TAKO_CONTROL_PORT: String(ports.control),
       },
       execArgv: resolved.execArgv,
       stdio: ["ignore", "pipe", "pipe"],
@@ -159,7 +159,7 @@ async function start({ resourcesPath, harnessPort, mutationToken, secretPublicKe
   child.once("spawn", () => {
     // Never expose this capability in argv, environment, logs or the renderer.
     try {
-      child.postMessage({ type: "duskbot:companion-mutation-token", token: mutationToken, controlToken });
+      child.postMessage({ type: "tako:companion-mutation-token", token: mutationToken, controlToken });
     } catch {
       log?.("companion authorization could not be initialized");
       child.kill();
@@ -296,7 +296,7 @@ export async function companionPairing(open, expectedToken) {
   if (!proc) return companionState();
   const conditionalClose = !open && expectedToken !== undefined;
   const candidate = String(expectedToken ?? "");
-  const token = /^dusk_pair_[A-Za-z0-9_-]{43}$/.test(candidate)
+  const token = /^tako_pair_[A-Za-z0-9_-]{43}$/.test(candidate)
     ? candidate
     : "invalid-pairing-token";
   const path = conditionalClose

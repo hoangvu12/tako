@@ -7,7 +7,7 @@ import { REPLY_STYLES } from "../../../packages/shared/reply-style.ts";
 import { MAX_CATCH_UP_MINUTES } from "../../../packages/shared/routines.ts";
 import { PINNABLE_TAKO_FACES } from "../../../packages/shared/tako-faces.ts";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
-import { MAUS_COLOR_NAMES } from "../../../packages/shared/wire.ts";
+import { TAKO_COLOR_NAMES } from "../../../packages/shared/wire.ts";
 import { agentToolAnnotations, OPENER_ONLY_AGENT_TOOL_NAMES } from "../agent-tool-policy.ts";
 import { CHAT_CARD_TOOL_DEFINITIONS } from "./agents-chat-card-tools.ts";
 import { APP_SETTINGS_TOOL_DEFINITIONS } from "./agents-app-settings-tool.ts"; import { AI_KEY_TOOL_DEFINITIONS } from "./agents-ai-key-tool.ts"; import { BOT_SETUP_TOOL_DEFINITIONS } from "./agents-skill-tools.ts"; import { MANAGE_TOOL_DEFINITIONS } from "./agents-manage-tool.ts"; import { BOT_TOOL_DEFINITIONS } from "./agents-bot-tools.ts";
@@ -22,7 +22,7 @@ import { DESIGN_TOOL_DEFINITIONS } from "./agents-design-tools.ts";
 import { DOCUMENT_TOOL_DEFINITIONS } from "./agents-document-tools.ts";
 import { WAIT_TOOL_DEFINITIONS } from "./agents-wait-tools.ts";
 import { JOB_TOOL_DEFINITION } from "./agents-job-tools.ts";
-import { DUSK_TOOL_DEFINITIONS } from "./agents-dusk-tools.ts";
+import { TAKO_TOOL_DEFINITIONS } from "./agents-tako-tools.ts";
 import { PERSON_TOOL_DEFINITIONS } from "./agents-person-tools.ts";
 import { MEMORY_READ_DEFINITIONS, MEMORY_UPDATE_DEFINITION } from "./agents-memory-tools.ts";
 import { PROACTIVE_TOOL_DEFINITIONS } from "./agents-proactive-tools.ts";
@@ -141,8 +141,8 @@ const TRIGGER_FIELDS_SCHEMA = {
   },
   run_on: {
     type: "string",
-    enum: ["maus", "cloud"],
-    description: "maus (default) keeps the bot's model and configured computer. cloud uses the bot's own sandboxed VPS computer with the same model; the VPS must already be connected.",
+    enum: ["here", "cloud"],
+    description: "here (default) keeps the bot's model and configured computer. cloud uses the bot's own sandboxed VPS computer with the same model; the VPS must already be connected.",
   },
   timeout_minutes: {
     type: "integer",
@@ -360,7 +360,7 @@ const TOOL_DEFINITIONS = [
         name: { type: "string", description: "Unique display name." },
         role: { type: "string", description: "Job title, one line." },
         instructions: { type: "string", description: "Standing instructions (SOUL.md), at most 4,000 characters." },
-        color: { type: "string", enum: MAUS_COLOR_NAMES.filter((color) => color !== "chrome" && color !== "silver"), description: "Avatar colour." },
+        color: { type: "string", enum: TAKO_COLOR_NAMES.filter((color) => color !== "chrome" && color !== "silver"), description: "Avatar colour." },
         modelSelection: { type: "object", additionalProperties: false, properties: {
           instanceId: { type: "string" }, model: { type: "string" },
           effort: { type: "string" }, variant: { type: "string" },
@@ -641,7 +641,7 @@ const TOOL_DEFINITIONS = [
           description: "Speak this bot's replies aloud as they settle, without being asked.",
         },
         voiceNotes: { type: "boolean" },
-        color: { type: "string", enum: [...MAUS_COLOR_NAMES] },
+        color: { type: "string", enum: [...TAKO_COLOR_NAMES] },
         look: { type: "string", enum: [...TAKO_LOOK_IDS] },
         takoBody: { type: "string", enum: [...TAKO_BODY_IDS] },
         mascotExpression: { type: "string", enum: [...PINNABLE_TAKO_FACES, ""], description: "Pinned face; empty: none." },
@@ -846,7 +846,7 @@ export function availableTools(profile: CatalogProfile) {
   return withOfferedPlaces(profile, catalogTools(profile)).map((tool) => ({ ...tool, inputSchema: advertisedSchema(tool.inputSchema, tool.description) }));
 }
 
-const FULL_INPUT_SCHEMAS = new Map<string, unknown>([...TOOL_DEFINITIONS, ...DUSK_TOOL_DEFINITIONS].map((tool) => [tool.name, tool.inputSchema]));
+const FULL_INPUT_SCHEMAS = new Map<string, unknown>([...TOOL_DEFINITIONS, ...TAKO_TOOL_DEFINITIONS].map((tool) => [tool.name, tool.inputSchema]));
 
 /** A tool's input schema as the catalog writes it, before tools/list leaves anything out: what every call is held to. */
 export function fullInputSchema(name: string): unknown {
@@ -877,5 +877,5 @@ function catalogTools(profile: CatalogProfile) {
       return { ...tool, description: tool.description.replace(CHIEF_PROFILE_TARGET, ""), inputSchema: { ...tool.inputSchema, properties } };
     });
   const READ_TOOLS = profile.readsOtherChats === true ? ROLE_TOOLS : ROLE_TOOLS.map((tool) => tool.name === "session_search" ? withoutOtherChats(tool) : tool);
-  return [...READ_TOOLS, ...(profile.dusk === true ? DUSK_TOOL_DEFINITIONS : [])].filter((tool) => listedOn(profile.takoCli, tool.name));
+  return [...READ_TOOLS, ...(profile.tako === true ? TAKO_TOOL_DEFINITIONS : [])].filter((tool) => listedOn(profile.takoCli, tool.name));
 }

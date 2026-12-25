@@ -1,6 +1,6 @@
 import { savedHere } from "@/lib/saved";
 
-const GATE_KEY = "dusk-email-gate";
+const GATE_KEY = "tako-email-gate";
 export function emailGateDone(): boolean {
   try {
     return Boolean(savedHere().getItem(GATE_KEY));

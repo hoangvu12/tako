@@ -13,7 +13,7 @@ const BROWSER_RESTART_TOOL_SPEC = {
  * person or other bot sees. */
 const NOT_OFFERED = /^agent_browser_(?:dialog|flow)_/u;
 
-export function withDuskTools(result: unknown): unknown {
+export function withTakoTools(result: unknown): unknown {
   if (!result || typeof result !== "object" || !Array.isArray((result as { tools?: unknown }).tools)) return result;
   const own = [BROWSER_GUIDE_SPEC, ...RELAYED_TOOL_SPECS, AGENT_BROWSER_BATCH_SPEC, BROWSER_RESTART_TOOL_SPEC];
   const tools = ((result as { tools: unknown[] }).tools).filter((tool) => {

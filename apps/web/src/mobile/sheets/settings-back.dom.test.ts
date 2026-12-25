@@ -42,7 +42,7 @@ const openSettings = async () => {
   const onClose = vi.fn();
   await act(async () => {
     root.render(createElement(PlatformContext, { value: { ...webPlatform(), native: false, kind: "web" } },
-      createElement("div", { className: "dusk-mobile" },
+      createElement("div", { className: "tako-mobile" },
         createElement(SettingsSheet, { sheet: { kind: "settings" }, open: true, onClose, onOpenSheet: vi.fn(), onOpenChat: vi.fn() }))));
   });
   await settle();

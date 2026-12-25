@@ -35,9 +35,9 @@ describe.skipIf(process.platform === "win32")("Codex browser turns with a minima
   };
 
   beforeAll(async () => {
-    home = mkdtempSync(join(tmpdir(), "dusk-browser-codex-path-"));
+    home = mkdtempSync(join(tmpdir(), "tako-browser-codex-path-"));
     bin = join(home, ".local", "bin");
-    const data = join(home, ".duskbot");
+    const data = join(home, ".tako");
     mkdirSync(bin, { recursive: true });
     mkdirSync(data);
     // The extensionless executable must exercise /usr/bin/env node, rather
@@ -66,9 +66,9 @@ describe.skipIf(process.platform === "win32")("Codex browser turns with a minima
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
       env: {
-        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
-        PATH: FINDER_PATH, HOME: home, DUSK_DATA_DIR: data, DUSK_PORT: String(port),
-        DUSK_AGENT_BROWSER_PATH: browser, VITEST: "1",
+        TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+        PATH: FINDER_PATH, HOME: home, TAKO_DATA_DIR: data, TAKO_PORT: String(port),
+        TAKO_AGENT_BROWSER_PATH: browser, VITEST: "1",
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -80,7 +80,7 @@ describe.skipIf(process.platform === "win32")("Codex browser turns with a minima
       child.once("exit", () => { clearTimeout(timer); reject(new Error(`Fixture exited: ${stderr}`)); });
       child.stdout!.on("data", (chunk) => {
         output += chunk;
-        if (output.includes(`duskbot server on ${base}`)) { clearTimeout(timer); resolve(); }
+        if (output.includes(`tako server on ${base}`)) { clearTimeout(timer); resolve(); }
       });
     });
     events = await openSse(`${base}/api/events`);
@@ -113,14 +113,14 @@ describe.skipIf(process.platform === "win32")("Codex browser turns with a minima
     // absolute CLI retained access to the user's discovered runtime directory.
     expect(dump.env.PATH.split(":")).toContain(bin);
     expect(dump.env.PATH).toContain(FINDER_PATH);
-    expect(dump.argv).toContain(`mcp_servers.duskbot_browser.command=${JSON.stringify(process.execPath)}`);
-    expect(dump.argv.some((arg: string) => arg.startsWith("mcp_servers.duskbot_browser.args=") && arg.includes("harness-mcp-proxy.ts") && arg.includes('"browser"'))).toBe(true);
+    expect(dump.argv).toContain(`mcp_servers.tako_browser.command=${JSON.stringify(process.execPath)}`);
+    expect(dump.argv.some((arg: string) => arg.startsWith("mcp_servers.tako_browser.args=") && arg.includes("harness-mcp-proxy.ts") && arg.includes('"browser"'))).toBe(true);
     // Codex starts every MCP server from one shared environment and passes
     // each only the names in its env_vars. A token name two servers share
     // holds the last mount's value, and the browser was refused.
     const envVars = (server: string) => JSON.parse(dump.argv.find((arg: string) => arg.startsWith(`mcp_servers.${server}.env_vars=`))?.split("=").slice(1).join("=") ?? "[]") as string[];
-    const browserToken = envVars("duskbot_browser").filter((name) => name.startsWith("DUSK_MCP_TOKEN"));
-    const dataToken = envVars("data").filter((name) => name.startsWith("DUSK_MCP_TOKEN"));
+    const browserToken = envVars("tako_browser").filter((name) => name.startsWith("TAKO_MCP_TOKEN"));
+    const dataToken = envVars("data").filter((name) => name.startsWith("TAKO_MCP_TOKEN"));
     expect(browserToken).toHaveLength(1);
     expect(dataToken).toHaveLength(1);
     expect(browserToken[0]).not.toBe(dataToken[0]);

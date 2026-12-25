@@ -8,7 +8,7 @@ export interface ServiceCredential {
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 export const elevenLabsProviderApi = (env: NodeJS.ProcessEnv = process.env): string =>
-  env.DUSK_ELEVENLABS_API || ELEVENLABS_API_DEFAULT;
+  env.TAKO_ELEVENLABS_API || ELEVENLABS_API_DEFAULT;
 
 export function voiceCredential(own: string | undefined, env: NodeJS.ProcessEnv = process.env): ServiceCredential | null {
   return own ? { token: own, api: elevenLabsProviderApi(env) } : null;
@@ -17,7 +17,7 @@ export function voiceCredential(own: string | undefined, env: NodeJS.ProcessEnv 
 export const TREG_API_DEFAULT = "https://treg.to";
 /** Security: the person's treg key goes only to treg (https), or to a loopback stand-in in development and tests. */
 export function tregProviderApi(env: NodeJS.ProcessEnv = process.env): string {
-  const configured = env.DUSK_TREG_URL?.trim().replace(/\/+$/, "");
+  const configured = env.TAKO_TREG_URL?.trim().replace(/\/+$/, "");
   if (!configured) return TREG_API_DEFAULT;
   try {
     const parsed = new URL(configured);

@@ -13,7 +13,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MB = 1024 * 1024;
 /** the whole trail on disk, across main's and the server's files */
 export const TRAIL_CAP_BYTES = { packaged: 20 * MB, dev: 50 * MB };
-export const TRAIL_HEADER = "x-dusk-trail";
+export const TRAIL_HEADER = "x-tako-trail";
 export const TRAIL_EXPORT_PREVIEW = "App actions, connection routes, errors from the last 7 days. No messages, passwords or personal files";
 
 const EVENT_NAME = /^[a-z][a-z0-9_.-]{0,63}$/;
@@ -83,7 +83,7 @@ const TOOL_KEY = /^(?:tool|toolname)$/i;
 const TOOL_NAME = /^[A-Za-z_][\w:.-]{0,63}$/;
 const TOOL_FILE = /\.(?:m?[jt]sx?|cjs|json|jsonl|log|txt|md|png|jpe?g|gif|svg|webp|html?|css|sh|py|rb|zip|pdf|csv|xlsx?|docx?|ya?ml|toml)$/i;
 
-/** a tool's own name ("Bash", "browser_open", "mcp__dusk__get_url"), or undefined for anything else a tool field may
+/** a tool's own name ("Bash", "browser_open", "mcp__tako__get_url"), or undefined for anything else a tool field may
  * hold: a shell command, a script, a file name or a sentence is never a name */
 export function toolName(value) {
   if (typeof value !== "string") return undefined;

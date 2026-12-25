@@ -57,7 +57,7 @@ describe("wait tools", () => {
     expect(properties.label!.description).toBe('A noun phrase in the person\'s words, e.g. "the build".');
     expect(list!.description).toMatch(/^Your waits in this chat that have not ended/);
     // The advertised bytes ride every turn that lists it: the catalog wire test budgets them, this keeps them small.
-    const [advertised] = availableTools(catalogProfileFromEnv({ DUSK_BOT_ID: "scout" })).filter((tool) => tool.name === "wait_until");
+    const [advertised] = availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "scout" })).filter((tool) => tool.name === "wait_until");
     expect(JSON.stringify(advertised).length).toBeLessThan(1_250);
   });
 });
@@ -82,7 +82,7 @@ describe("the wait tools in a chat with no wait", () => {
   afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
   const send = (env: Record<string, string>, method: string, params?: Json) =>
-    agentsMcp({ DUSK_BOT_ID: "scout", DUSK_THREAD_ID: "t1", DUSK_COMMS_TOKEN: "token", DUSK_HARNESS_URL: url, ...env })(
+    agentsMcp({ TAKO_BOT_ID: "scout", TAKO_THREAD_ID: "t1", TAKO_COMMS_TOKEN: "token", TAKO_HARNESS_URL: url, ...env })(
       { jsonrpc: "2.0", id: 1, method, ...(params ? { params } : {}) } as Json,
     ) as Promise<{ result?: { tools?: Array<{ name: string }>; content?: Array<{ text: string }>; isError?: boolean }; error?: { message: string } }>;
   const answer = async (env: Record<string, string>, name: string, args: Json = {}) => {
@@ -100,7 +100,7 @@ describe("the wait tools in a chat with no wait", () => {
   });
 
   it("runs through use_tool on a bridged turn, whose find_tool offers them with or without a wait", async () => {
-    const bridged = { DUSK_AGENTS_TOOL_BRIDGE: "1" };
+    const bridged = { TAKO_AGENTS_TOOL_BRIDGE: "1" };
     const found = (JSON.parse((await answer(bridged, "find_tool", { query: "cancel_wait" })).text!) as { matches: Array<{ name: string }> })
       .matches.map((match) => match.name);
     expect(found).toContain("cancel_wait");

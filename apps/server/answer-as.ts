@@ -3,7 +3,7 @@ import { request, type IncomingMessage } from "node:http";
 
 import type { RequestAuth } from "./request-auth.ts";
 
-const ACTING_HEADER = "x-dusk-acting";
+const ACTING_HEADER = "x-tako-acting";
 
 export interface RouteAnswer { status: number; body: unknown }
 export interface RouteCall { method: string; path: string; body?: { bytes: Buffer; type: string } }

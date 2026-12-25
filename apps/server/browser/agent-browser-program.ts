@@ -2,7 +2,7 @@ import { browserEngineStatus, browserPartPending, installAgentBrowserBinary, typ
 import { DATA_DIR } from "../config.ts";
 import { sealedFixture, throwawayWorkspace } from "../env-path.ts";
 
-const mayFetch = () => process.env.DUSK_BROWSER_AUTO_INSTALL !== "0" && !browserPartPending() && !sealedFixture() && !throwawayWorkspace(DATA_DIR);
+const mayFetch = () => process.env.TAKO_BROWSER_AUTO_INSTALL !== "0" && !browserPartPending() && !sealedFixture() && !throwawayWorkspace(DATA_DIR);
 
 let fetching: Promise<unknown> | null = null;
 

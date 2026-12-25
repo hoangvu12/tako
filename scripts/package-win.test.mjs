@@ -19,17 +19,17 @@ describe("windows signing", () => {
   });
 
   it("turns on Azure Artifact Signing only when every value is set", () => {
-    expect(winSigningArgs({ ...azure, WIN_PUBLISHER_NAME: "dusk bot, Inc." })).toEqual([
+    expect(winSigningArgs({ ...azure, WIN_PUBLISHER_NAME: "Tako, Inc." })).toEqual([
       "-c.win.azureSignOptions.endpoint=AZURE_SIGNING_ENDPOINT-value",
       "-c.win.azureSignOptions.codeSigningAccountName=AZURE_SIGNING_ACCOUNT-value",
       "-c.win.azureSignOptions.certificateProfileName=AZURE_SIGNING_PROFILE-value",
-      "-c.win.azureSignOptions.publisherName=dusk bot, Inc.",
+      "-c.win.azureSignOptions.publisherName=Tako, Inc.",
     ]);
     expect(() => winSigningArgs({ ...azure, AZURE_CLIENT_SECRET: "" })).toThrow(/missing AZURE_CLIENT_SECRET/);
   });
 
   it("signs the app, installer and uninstaller, never the pinned cloudflared", () => {
-    for (const file of ["Dusk Bot.exe", "DuskBot-0.2.25-setup.exe", "__uninstaller-nsis-duskbot.exe", "elevate.exe"]) {
+    for (const file of ["Tako.exe", "Tako-0.2.25-setup.exe", "__uninstaller-nsis-tako.exe", "elevate.exe"]) {
       expect(signs(file), file).toBe(true);
     }
     expect(signs("C:\\r\\resources\\cloudflared\\cloudflared.exe")).toBe(false);

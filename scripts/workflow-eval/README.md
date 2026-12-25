@@ -2,7 +2,7 @@
 
 Can a business owner hand a bot a whole piece of their business in plain words ("every morning go through my support
 inbox…", "chase unpaid invoices…", "set up an accounting team like xAI's…") and get a working, observable, editable
-setup? `run.ts` starts one dusk bot server per case from `--repo` (stress-eval's launcher, its own data folder under
+setup? `run.ts` starts one Tako server per case from `--repo` (stress-eval's launcher, its own data folder under
 `--tmp`), with fake connected apps as MCP servers (`apps-mcp.mjs`: Gmail, Google Sheets, Google Calendar, Stripe, Meta
 ads, Apollo) that read and write one JSON state file seeded by the case, so every draft, send, sheet row and event the
 workflow made is ground truth. The bot runs on one OpenAI-compatible engine at Full access with no computer.

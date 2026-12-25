@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchVerificationServer } from "./control-dusk.ts";
+import { launchVerificationServer } from "./control-tako.ts";
 import { openHeadlessChrome, type HeadlessPage } from "./testing/headless-chrome.ts";
 import { fixtureApi, mountPreview } from "./testing/preview-fixture.ts";
 
@@ -46,7 +46,7 @@ async function shoot(page: HeadlessPage, url: string, shot: Shot, file: string, 
   await page.send("Page.navigate", { url: "about:blank" });
   await page.send("Page.navigate", { url });
   await delay(1000);
-  await page.evaluate(`(() => { const keep = ${JSON.stringify(shot.phone ? { "dusk.mobile.introSeen": "1" } : {})}; localStorage.clear(); for (const [k, v] of Object.entries(keep)) localStorage.setItem(k, v); })()`);
+  await page.evaluate(`(() => { const keep = ${JSON.stringify(shot.phone ? { "tako.mobile.introSeen": "1" } : {})}; localStorage.clear(); for (const [k, v] of Object.entries(keep)) localStorage.setItem(k, v); })()`);
   await page.send("Page.navigate", { url });
   if (shot.phone) {
     await page.until(`Boolean(document.querySelector('[aria-label^="you and settings" i]'))`, 60_000);
@@ -70,11 +70,11 @@ try {
   for (const name of ["Nova", "Quill", "Rivet"]) await api("POST", "/api/bots", { name }).catch(() => {});
   const desk = await mountPreview(fixture, { entry: "/scripts/testing/updates-ui-preview.tsx", route: "/__updates.html", title: "Updates", logLevel: "warn" });
   closers.push(desk.close);
-  const phone = await mountPreview(fixture, { entry: "/scripts/testing/updates-ui-phone.tsx", route: "/__updates-phone.html", title: "dusk bot", logLevel: "warn",
+  const phone = await mountPreview(fixture, { entry: "/scripts/testing/updates-ui-phone.tsx", route: "/__updates-phone.html", title: "Tako", logLevel: "warn",
     viewport: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" });
   closers.push(phone.close);
   mkdirSync(shots, { recursive: true });
-  const profile = mkdtempSync(join(tmpdir(), "dusk-updates-chrome-"));
+  const profile = mkdtempSync(join(tmpdir(), "tako-updates-chrome-"));
   const page = await openHeadlessChrome(profile);
   try {
     for (const shot of SHOTS) for (const dark of [false, true]) {

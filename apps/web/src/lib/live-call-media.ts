@@ -81,7 +81,7 @@ const defaults: LiveMediaDeps = {
   capabilities: desktopCapabilitiesNow,
   pageMicrophone: async () => {
     try {
-      return (await globalThis.window?.duskDesktop?.permStatus?.())?.pageMic;
+      return (await globalThis.window?.takoDesktop?.permStatus?.())?.pageMic;
     } catch {
       return undefined;
     }

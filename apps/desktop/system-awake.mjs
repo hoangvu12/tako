@@ -17,7 +17,7 @@ export function systemAwakeCommand(platform, parentPid) {
   if (platform === "win32") {
     const script = [
       "$ErrorActionPreference = 'Stop'",
-      "$k = Add-Type -Name Awake -Namespace DuskBot -PassThru -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint esFlags);'",
+      "$k = Add-Type -Name Awake -Namespace Tako -PassThru -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint esFlags);'",
       `if ($k::SetThreadExecutionState([uint32]${ES_CONTINUOUS_SYSTEM_REQUIRED}) -eq 0) { exit 3 }`,
       `Wait-Process -Id ${Number(parentPid)} -ErrorAction SilentlyContinue`,
     ].join("; ");

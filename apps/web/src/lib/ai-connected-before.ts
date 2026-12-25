@@ -6,8 +6,8 @@ import { savedHere } from "@/lib/saved";
 
 // The AIs this device has seen connected, by instance id: one that signs out or stops answering later keeps its place
 // in the lists and says it is disconnected, instead of reading like an AI that was never set up.
-export const AI_CONNECTED_BEFORE_KEY = "duskbot.aiConnectedBefore.v1";
-const CHANGED = "dusk-ai-connected-before";
+export const AI_CONNECTED_BEFORE_KEY = "tako.aiConnectedBefore.v1";
+const CHANGED = "tako-ai-connected-before";
 const NONE: ReadonlySet<string> = new Set();
 
 export function parseConnectedBefore(raw: string | null | undefined): ReadonlySet<string> {

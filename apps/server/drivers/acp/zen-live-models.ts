@@ -31,8 +31,8 @@ export function parseZenModels(body: unknown, at: number): ZenList | null {
 
 /** Reads the list again when it is older than ZEN_LIST_TTL_MS; never throws, and a failed read keeps the last list. */
 export function refreshZenModels(fetchImpl: typeof fetch = fetch, now = Date.now(), env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  // DUSK_ZEN_LIVE_MODELS=0: tests and offline fixtures never reach the network
-  if (env.DUSK_ZEN_LIVE_MODELS === "0" || (list && now - list.at < ZEN_LIST_TTL_MS)) return Promise.resolve();
+  // TAKO_ZEN_LIVE_MODELS=0: tests and offline fixtures never reach the network
+  if (env.TAKO_ZEN_LIVE_MODELS === "0" || (list && now - list.at < ZEN_LIST_TTL_MS)) return Promise.resolve();
   reading ??= (async () => {
     try {
       const response = await fetchImpl(ZEN_MODELS_URL, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });

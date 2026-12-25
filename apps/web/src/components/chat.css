@@ -437,24 +437,24 @@
 }
 .turn-status-in {
   transform-origin: 0 18px;
-  animation: turn-status-in 260ms var(--dusk-ease-out) backwards;
+  animation: turn-status-in 260ms var(--tako-ease-out) backwards;
 }
 .turn-status-in .turn-status-mark {
-  animation: turn-mark-pop 360ms var(--dusk-ease-out) backwards;
+  animation: turn-mark-pop 360ms var(--tako-ease-out) backwards;
 }
 .turn-status-in .turn-label-slot {
-  animation: turn-label-rise 260ms var(--dusk-ease-out) 40ms backwards;
+  animation: turn-label-rise 260ms var(--tako-ease-out) 40ms backwards;
 }
 .turn-status-out {
   transform-origin: 0 18px;
-  animation: turn-status-out 140ms var(--dusk-ease-out) forwards;
+  animation: turn-status-out 140ms var(--tako-ease-out) forwards;
 }
 .turn-label-in {
-  animation: turn-label-rise 180ms var(--dusk-ease-out) backwards;
+  animation: turn-label-rise 180ms var(--tako-ease-out) backwards;
 }
 /* after a Stop: one quiet word where the line was, faded in once the line has left */
 .turn-stopped {
-  animation: dusk-fade-in 180ms var(--dusk-ease-out) backwards;
+  animation: tako-fade-in 180ms var(--tako-ease-out) backwards;
 }
 .status-shimmer {
   min-width: 0;
@@ -470,7 +470,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .turn-status-in, .turn-status-in .turn-status-mark, .turn-status-in .turn-label-slot, .turn-label-in { animation-name: chat-row-fade; }
-  .turn-status-out { animation-name: dusk-fade-out; }
+  .turn-status-out { animation-name: tako-fade-out; }
   .status-shimmer { animation: none; opacity: 1; }
 }
 
@@ -513,32 +513,32 @@
 }
 [data-working-line].turn-status-in, [data-working-line].turn-status-in .turn-status-mark, [data-working-line].turn-status-in .turn-label-slot { animation: none; }
 [data-working-line="restore"] { --sheen-ms: 3.4s; }
-[data-working-line="restore"].turn-status-in { --from-scale: 0.96; animation: working-line-grow calc(320 * var(--line-ms)) var(--dusk-ease-out) backwards; }
-[data-working-line="restore"].turn-status-in .turn-status-mark { --from-scale: 0.86; animation: working-line-grow calc(420 * var(--line-ms)) var(--dusk-ease-out) backwards; }
-[data-working-line="restore"].turn-status-in .turn-label-slot { animation: working-line-rise calc(320 * var(--line-ms)) var(--dusk-ease-out) calc(40 * var(--line-ms)) backwards; }
+[data-working-line="restore"].turn-status-in { --from-scale: 0.96; animation: working-line-grow calc(320 * var(--line-ms)) var(--tako-ease-out) backwards; }
+[data-working-line="restore"].turn-status-in .turn-status-mark { --from-scale: 0.86; animation: working-line-grow calc(420 * var(--line-ms)) var(--tako-ease-out) backwards; }
+[data-working-line="restore"].turn-status-in .turn-label-slot { animation: working-line-rise calc(320 * var(--line-ms)) var(--tako-ease-out) calc(40 * var(--line-ms)) backwards; }
 [data-working-line="restore"].turn-status-out, [data-working-line="ponder"].turn-status-out, [data-working-line="rock"].turn-status-out {
   transform-origin: 0 18px;
-  animation: working-line-fade-out calc(200 * var(--line-ms)) var(--dusk-ease-out) forwards;
+  animation: working-line-fade-out calc(200 * var(--line-ms)) var(--tako-ease-out) forwards;
 }
 [data-working-line="drift"] { --sheen-ms: 4.4s; }
-[data-working-line="drift"].turn-status-in { --rise: 4px; animation: working-line-rise calc(480 * var(--line-ms)) var(--dusk-ease-out) backwards; }
-[data-working-line="drift"].turn-status-out, [data-working-line="ellipsis"].turn-status-out { animation: working-line-blur-out calc(240 * var(--line-ms)) var(--dusk-ease-out) forwards; }
+[data-working-line="drift"].turn-status-in { --rise: 4px; animation: working-line-rise calc(480 * var(--line-ms)) var(--tako-ease-out) backwards; }
+[data-working-line="drift"].turn-status-out, [data-working-line="ellipsis"].turn-status-out { animation: working-line-blur-out calc(240 * var(--line-ms)) var(--tako-ease-out) forwards; }
 [data-working-line="ponder"] { --sheen-ms: 3.4s; }
-[data-working-line="ponder"].turn-status-in .turn-status-mark { --from-scale: 0.88; animation: working-line-grow calc(360 * var(--line-ms)) var(--dusk-ease-out) backwards; }
-[data-working-line="ponder"].turn-status-in .turn-label-slot { animation: working-line-rise calc(360 * var(--line-ms)) var(--dusk-ease-out) calc(120 * var(--line-ms)) backwards; }
+[data-working-line="ponder"].turn-status-in .turn-status-mark { --from-scale: 0.88; animation: working-line-grow calc(360 * var(--line-ms)) var(--tako-ease-out) backwards; }
+[data-working-line="ponder"].turn-status-in .turn-label-slot { animation: working-line-rise calc(360 * var(--line-ms)) var(--tako-ease-out) calc(120 * var(--line-ms)) backwards; }
 [data-working-line="rock"] { --sheen-ms: 4.34s; }
-[data-working-line="rock"].turn-status-in .turn-status-mark { transform-origin: 50% 100%; animation: working-line-drop calc(520 * var(--line-ms)) var(--dusk-ease-out) backwards; }
-[data-working-line="rock"].turn-status-in .turn-label-slot { animation: working-line-rise calc(320 * var(--line-ms)) var(--dusk-ease-out) calc(80 * var(--line-ms)) backwards; }
+[data-working-line="rock"].turn-status-in .turn-status-mark { transform-origin: 50% 100%; animation: working-line-drop calc(520 * var(--line-ms)) var(--tako-ease-out) backwards; }
+[data-working-line="rock"].turn-status-in .turn-label-slot { animation: working-line-rise calc(320 * var(--line-ms)) var(--tako-ease-out) calc(80 * var(--line-ms)) backwards; }
 [data-working-line="glance"] { --sheen-ms: 4.34s; }
-[data-working-line="glance"].turn-status-in .turn-status-mark { animation: working-line-glance-in calc(340 * var(--line-ms)) var(--dusk-ease-out) backwards; }
-[data-working-line="glance"].turn-status-in .turn-label-slot { animation: working-line-rise calc(320 * var(--line-ms)) var(--dusk-ease-out) calc(80 * var(--line-ms)) backwards; }
+[data-working-line="glance"].turn-status-in .turn-status-mark { animation: working-line-glance-in calc(340 * var(--line-ms)) var(--tako-ease-out) backwards; }
+[data-working-line="glance"].turn-status-in .turn-label-slot { animation: working-line-rise calc(320 * var(--line-ms)) var(--tako-ease-out) calc(80 * var(--line-ms)) backwards; }
 [data-working-line="glance"].turn-status-out {
   transform-origin: 0 18px;
-  animation: working-line-fade-out calc(200 * var(--line-ms)) var(--dusk-ease-out) forwards;
+  animation: working-line-fade-out calc(200 * var(--line-ms)) var(--tako-ease-out) forwards;
 }
 @keyframes working-line-glance-in { from { opacity: 0; transform: translateY(15%); } 60% { opacity: 1; } }
 [data-working-line="ellipsis"] { --sheen-ms: 4s; }
-[data-working-line="ellipsis"].turn-status-in { animation: working-line-blur-in calc(440 * var(--line-ms)) var(--dusk-ease-out) backwards; }
+[data-working-line="ellipsis"].turn-status-in { animation: working-line-blur-in calc(440 * var(--line-ms)) var(--tako-ease-out) backwards; }
 .working-ellipsis { display: inline-flex; margin-inline-start: -4px; color: var(--color-ink-secondary); }
 .working-ellipsis > span { animation: working-ellipsis 1.6s ease-in-out infinite; }
 .working-ellipsis > span:nth-child(2) { animation-delay: 0.2s; }
@@ -546,7 +546,7 @@
 @keyframes working-ellipsis { 0%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   [data-working-line].turn-status-in, [data-working-line].turn-status-in .turn-status-mark, [data-working-line].turn-status-in .turn-label-slot { animation: chat-row-fade 200ms ease-out backwards; }
-  [data-working-line].turn-status-out { animation: dusk-fade-out 200ms ease-out forwards; }
+  [data-working-line].turn-status-out { animation: tako-fade-out 200ms ease-out forwards; }
   [data-working-line] .status-shimmer { animation: none; color: var(--color-ink-secondary); background-image: none; }
   .working-ellipsis > span { animation: none; opacity: 0.6; }
 }

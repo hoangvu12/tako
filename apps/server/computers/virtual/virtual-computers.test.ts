@@ -20,7 +20,7 @@ const homes: string[] = [];
 afterEach(async () => { await Promise.all(homes.splice(0).map((home) => removeTempDir(home))); });
 
 function cloudComputer(options: { budgetMs?: number } = {}) {
-  const home = mkdtempSync(join(tmpdir(), "dusk-virtual-"));
+  const home = mkdtempSync(join(tmpdir(), "tako-virtual-"));
   homes.push(home);
   const computers = createVirtualComputers(options);
   const pointers: BotPointer[] = [];

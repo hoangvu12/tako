@@ -31,7 +31,7 @@ export function notInstalledYet(reason: string | undefined): boolean {
 }
 
 export function serverTerminal(): boolean {
-  return Boolean(window.duskDesktop?.openInstallTerminal);
+  return Boolean(window.takoDesktop?.openInstallTerminal);
 }
 
 export function grokKeyInstead(instance: InstanceInfo): boolean {
@@ -64,7 +64,7 @@ export function CommandRow({
     : status === "failed" ? <X size={size} className="text-danger" /> : <Copy size={size} />;
 
   const openTerminal = async () => {
-    const opened = await window.duskDesktop!.openInstallTerminal!(command);
+    const opened = await window.takoDesktop!.openInstallTerminal!(command);
     if (!opened) setNoTerminal(true);
     settle(opened ? "opened" : "copied");
   };
@@ -807,7 +807,7 @@ function EngineSetupRows({ instance, title, description, command, signInOnly }: 
         <>
           <ItemRow title={title} hint={description}>
             {canOpen && (
-              <button type="button" className="ui-button" onClick={() => void window.duskDesktop!.openInstallTerminal!(command!).then((done) => setOpened(Boolean(done)))}>
+              <button type="button" className="ui-button" onClick={() => void window.takoDesktop!.openInstallTerminal!(command!).then((done) => setOpened(Boolean(done)))}>
                 {opened ? t("engineSetup.opened") : t("engineSetup.terminal")}
               </button>
             )}

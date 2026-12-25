@@ -8,7 +8,7 @@ it("preserves the local legacy onboarding flag", () => {
   vi.stubGlobal("localStorage", { getItem: (key: string) => values.get(key), setItem: (key: string, value: string) => values.set(key, value) });
   expect(emailGateDone()).toBe(false);
   setEmailGateDone("submitted");
-  expect(values.get("dusk-email-gate")).toBe("submitted");
+  expect(values.get("tako-email-gate")).toBe("submitted");
   expect(emailGateDone()).toBe(true);
 });
 

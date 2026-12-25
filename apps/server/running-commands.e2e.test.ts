@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import type { WireCommand } from "../../packages/shared/bot-work.ts";
 
 const KEY = ["sk", "ant", "api03", "q7".repeat(16)].join("-");
@@ -20,7 +20,7 @@ it.skipIf(process.platform === "win32")("lists a command once it has run for 5 s
     expect(body, `${method} ${path} keeps the key`).not.toContain(KEY);
     return JSON.parse(body);
   };
-  const control = (args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
+  const control = (args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
   try {
     const { bot } = await control(["new-bot", "--name", "Counter"]);
     const threadId: string = bot.activeTaskId;

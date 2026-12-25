@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { botAccent, botAccentScope, botAccentStyle, SHEET_SURFACES } from "./bot-accent";
 import { contrastRatio } from "./color-contrast";
-import { MAUS_COLORS, type MausColor } from "./mascot";
+import { TAKO_COLORS, type TakoColor } from "./mascot";
 
-const COLORS = Object.keys(MAUS_COLORS) as MausColor[];
+const COLORS = Object.keys(TAKO_COLORS) as TakoColor[];
 
 describe("a bot's accent in its own sheet", () => {
   for (const scheme of ["light", "dark"] as const) {

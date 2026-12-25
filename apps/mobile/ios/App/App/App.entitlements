@@ -10,8 +10,8 @@
 	</array>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>$(AppIdentifierPrefix)bot.dusk.mobile</string>
-		<string>$(AppIdentifierPrefix)bot.dusk.shared</string>
+		<string>$(AppIdentifierPrefix)io.github.hoangvu12.tako.mobile</string>
+		<string>$(AppIdentifierPrefix)io.github.hoangvu12.tako.shared</string>
 	</array>
 </dict>
 </plist>

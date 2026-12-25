@@ -11,7 +11,7 @@ export function SaveLogsRow() {
   const [saved, setSaved] = useState("");
   const [problem, setProblem] = useState("");
   if (!canSaveLogs()) return null;
-  const openLogsFolder = window.duskDesktop?.openLogsFolder;
+  const openLogsFolder = window.takoDesktop?.openLogsFolder;
 
   const save = async () => {
     setSaving(true);

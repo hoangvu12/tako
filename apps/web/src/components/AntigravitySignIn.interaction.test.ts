@@ -75,7 +75,7 @@ beforeEach(() => {
   fixture.refreshInstances.mockResolvedValue(undefined);
   fixture.refreshModels.mockResolvedValue(undefined);
   fixture.copyText.mockResolvedValue(true);
-  vi.stubGlobal("window", { setTimeout, clearTimeout, setInterval, clearInterval, duskDesktop: { openExternal: fixture.openExternal, copyText: fixture.copyText } });
+  vi.stubGlobal("window", { setTimeout, clearTimeout, setInterval, clearInterval, takoDesktop: { openExternal: fixture.openExternal, copyText: fixture.copyText } });
 });
 afterEach(() => vi.unstubAllGlobals());
 

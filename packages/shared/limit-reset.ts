@@ -47,7 +47,7 @@ export interface PlanSpend {
   exponent: number;
 }
 
-/** One engine's usage limit as dusk bot knows it now. */
+/** One engine's usage limit as Tako knows it now. */
 export interface EngineLimit {
   /** Engine instance id. */
   engine: string;

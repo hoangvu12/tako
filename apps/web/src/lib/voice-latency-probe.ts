@@ -1,10 +1,10 @@
 // Inert voice-latency recorder. Every exported function is a no-op unless the
-// measurement harness installed a sink array at `window.__duskVoiceProbe`, with
+// measurement harness installed a sink array at `window.__takoVoiceProbe`, with
 // the probe off, the speak path runs exactly as it did before the probe existed.
 import type { RuntimeEvent, ThreadId } from "../../../../packages/shared/runtime-events";
 import type { VoiceProbeSample } from "../../../../packages/shared/voice-latency-probe";
 
-const PROBE_KEY = "__duskVoiceProbe";
+const PROBE_KEY = "__takoVoiceProbe";
 
 type ProbeWindow = Window & { [PROBE_KEY]?: VoiceProbeSample[] };
 

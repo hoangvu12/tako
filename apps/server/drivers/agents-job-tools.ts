@@ -10,9 +10,9 @@ export async function callJobTool(args: Json, context: ToolCallContext): Promise
 
 export const JOB_TOOL_DEFINITION = {
   name: JOB_TOOL,
-  // Rides every turn: the start answer carries the rest (dusk-notify, the Telegram fixes).
+  // Rides every turn: the start answer carries the rest (tako-notify, the Telegram fixes).
   description:
-    "Your program that keeps running after this turn (a chat poller, a watcher); its dusk-notify \"<text>\" wakes you. start: template telegram_watch (secret: Vault label of the bot token; optional chats, keywords) or command; secrets: ENV_NAME to Vault label. logs, stop: id.",
+    "Your program that keeps running after this turn (a chat poller, a watcher); its tako-notify \"<text>\" wakes you. start: template telegram_watch (secret: Vault label of the bot token; optional chats, keywords) or command; secrets: ENV_NAME to Vault label. logs, stop: id.",
   inputSchema: {
     type: "object",
     additionalProperties: false,

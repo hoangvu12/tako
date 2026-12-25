@@ -4,7 +4,7 @@ import { connect, type Socket } from "node:net";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
 it("keeps a real routine waiting until both concurrent broker approvals settle and cancels it once", async () => {

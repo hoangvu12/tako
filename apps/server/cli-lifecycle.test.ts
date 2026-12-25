@@ -135,13 +135,13 @@ describe("CLI startup lifecycle", () => {
 
   it("reopens a matching desktop workspace even when its server PID differs from the lease owner", async () => {
     writeFileSync(join(dataDir, "environment-id"), workspaceId);
-    writeFileSync(join(dataDir, "duskbot-server.lease"), JSON.stringify({
+    writeFileSync(join(dataDir, "tako-server.lease"), JSON.stringify({
       version: 1, pid: process.pid, host: hostname(), token: workspaceId, createdAt: Date.now(),
     }));
-    vi.stubEnv("DUSK_DATA_DIR", process.env.DUSK_DATA_DIR);
+    vi.stubEnv("TAKO_DATA_DIR", process.env.TAKO_DATA_DIR);
     for (const stream of [process.stdin, process.stdout]) Object.defineProperty(stream, "isTTY", { value: true, configurable: true });
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => String(url).endsWith("/api/health")
-      ? Response.json({ app: "duskbot", pid: childPid })
+      ? Response.json({ app: "tako", pid: childPid })
       : Response.json({ environmentId: workspaceId })));
     const start = vi.fn();
     const open = vi.fn().mockResolvedValue(true);
@@ -154,7 +154,7 @@ describe("CLI startup lifecycle", () => {
 
   it("does not mistake another workspace on the same port for this one", async () => {
     writeFileSync(join(dataDir, "environment-id"), workspaceId);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ app: "duskbot", pid: childPid }))
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ app: "tako", pid: childPid }))
       .mockResolvedValueOnce(Response.json({ environmentId: "different-workspace" })));
     expect(await isWorkspaceRunning(options)).toBe(false);
   });
@@ -166,12 +166,12 @@ describe("CLI startup lifecycle", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const address = String(url);
       if (address.endsWith("/api/health")) {
-        return ++healthRequests === 1 ? Response.json({}, { status: 503 }) : Response.json({ app: "duskbot", pid: childPid });
+        return ++healthRequests === 1 ? Response.json({}, { status: 503 }) : Response.json({ app: "tako", pid: childPid });
       }
       expect(address).toBe(`http://127.0.0.1:${options.port}/api/auth/pairing`);
       expect(init?.method).toBe("POST");
       pairings.push(JSON.parse(String(init?.body)));
-      return Response.json({ code, url: null, expiresAt: Date.now() + 120_000, hint: "set DUSK_PUBLIC_URL" });
+      return Response.json({ code, url: null, expiresAt: Date.now() + 120_000, hint: "set TAKO_PUBLIC_URL" });
     }));
     const log = vi.fn((line: string) => { if (line.includes(guided ? "Keep this terminal open" : "stop with Ctrl+C")) interrupt(); });
     expect(await runServe({ ...options, guided, pair: true }, log)).toBe(0);
@@ -191,7 +191,7 @@ describe("CLI startup lifecycle", () => {
       const address = String(url);
       requests.push({ url: address, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
       if (address.endsWith("/api/health")) {
-        return ++healthRequests === 1 ? Response.json({}, { status: 503 }) : Response.json({ app: "duskbot", pid: childPid });
+        return ++healthRequests === 1 ? Response.json({}, { status: 503 }) : Response.json({ app: "tako", pid: childPid });
       }
       if (address.endsWith("/api/mobile/pairing")) return Response.json({ error: "no", code: "origin_unverified" }, { status: 409 });
       throw new Error(`unexpected ${address}`);
@@ -210,12 +210,12 @@ describe("CLI startup lifecycle", () => {
     const fetcher = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const address = String(url);
       if (address.endsWith("/api/health")) {
-        return ++healthRequests === 1 ? Response.json({}, { status: 503 }) : Response.json({ app: "duskbot", pid: childPid });
+        return ++healthRequests === 1 ? Response.json({}, { status: 503 }) : Response.json({ app: "tako", pid: childPid });
       }
       if (address === `http://127.0.0.1:${options.port}/api/mobile/pairing`) {
         expect(init?.method).toBe("POST");
         expect(JSON.parse(String(init?.body))).toEqual({ label: "Android", scopes: ["client"], origin });
-        return Response.json({ link: "duskbot://link?v=2&p=fixture", expiresAt, payload: { via: [{ kind: "https", url: origin }] } });
+        return Response.json({ link: "tako://link?v=2&p=fixture", expiresAt, payload: { via: [{ kind: "https", url: origin }] } });
       }
       if (address === `http://127.0.0.1:${options.port}/api/mobile/push`) return Response.json({ own: ["fcm"] });
       throw new Error(`unexpected ${address}`);
@@ -231,7 +231,7 @@ describe("CLI startup lifecycle", () => {
     expect(output).toContain("Scan this in the Tako app");
     expect(output).toContain("notifications:  Android (FCM) through this server's own keys");
     expect(output).toContain("This phone gets chat and approvals, not settings or pairing.");
-    expect(output).toContain("open this link on the phone:  duskbot://pair?v=2&p=fixture\n");
+    expect(output).toContain("open this link on the phone:  tako://pair?v=2&p=fixture\n");
     expect(output).not.toMatch(/pairing complete|phone (?:is |successfully )?connected|paired successfully/i);
   });
 });

@@ -44,7 +44,7 @@ function hostPage(host: Host, doc: AppDocument): string {
   if (host === "phone") {
     // the Android shape of the native bridge: an injected appHost object the page posts JSON to
     const native = "<script>window.appHost={postMessage:function(){}};</script>";
-    const load = `<script>window.duskAppHost.load(${json({ v: 1, doc, hostContext: { theme: "light" } })});</script>`;
+    const load = `<script>window.takoAppHost.load(${json({ v: 1, doc, hostContext: { theme: "light" } })});</script>`;
     return APP_HOST_HTML.replace("<body>", `<body>${native}`).replace("</body>", `${load}</body>`);
   }
   return `<!DOCTYPE html><meta charset=utf-8><title>desktop frame</title><body><script>

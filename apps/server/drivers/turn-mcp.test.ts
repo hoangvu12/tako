@@ -14,17 +14,17 @@ const turn = (extra: Partial<SendTurnInput> = {}): SendTurnInput => ({
   text: "x",
   integrations: {
     agents: { command: "/usr/local/bin/node", args: ["/app/dist-server/drivers/agents-proxy.js"],
-      env: { DUSK_HARNESS_URL: HARNESS, DUSK_COMMS_TOKEN: "agents-capability", DUSK_BOT_ID: "chief", DUSK_THREAD_ID: "t1", DUSK_CHIEF_OF_STAFF: "1", NODE_OPTIONS: "--x" } },
+      env: { TAKO_HARNESS_URL: HARNESS, TAKO_COMMS_TOKEN: "agents-capability", TAKO_BOT_ID: "chief", TAKO_THREAD_ID: "t1", TAKO_CHIEF_OF_STAFF: "1", NODE_OPTIONS: "--x" } },
     browser: { command: "/usr/local/bin/node", args: ["/app/dist-server/harness-mcp-proxy.js", "browser"],
-      env: { DUSK_HARNESS_URL: HARNESS, DUSK_MCP_TOKEN_BROWSER: "browser-capability" } },
+      env: { TAKO_HARNESS_URL: HARNESS, TAKO_MCP_TOKEN_BROWSER: "browser-capability" } },
     data: { command: "node", args: ["--experimental-strip-types", "/src/server/harness-mcp-proxy.ts", "data"],
-      env: { DUSK_HARNESS_URL: HARNESS, DUSK_MCP_TOKEN_DATA: "data-capability" } },
+      env: { TAKO_HARNESS_URL: HARNESS, TAKO_MCP_TOKEN_DATA: "data-capability" } },
     custom: { notes: { command: "npx", args: ["-y", "notes-mcp"], env: { NOTES_KEY: "k" } } },
   },
   ...extra,
 } as SendTurnInput);
 
-describe("dusk bot's own MCP servers for an engine that reaches servers by URL", () => {
+describe("Tako's own MCP servers for an engine that reaches servers by URL", () => {
   it("turns each own proxy into this server's endpoint with the same capability, and leaves the person's servers as they are", () => {
     const servers = acpMcpServers(turn(), { http: true });
     expect(servers.map((server) => [server.name, "url" in server ? server.url : server.command])).toEqual([
@@ -38,7 +38,7 @@ describe("dusk bot's own MCP servers for an engine that reaches servers by URL",
     const header = (name: string) => agents.headers.find((entry) => entry.name === name)?.value;
     expect(header("authorization")).toBe("Bearer agents-capability");
     expect(JSON.parse(Buffer.from(header(AGENTS_ENV_HEADER)!, "base64url").toString("utf8")))
-      .toEqual({ DUSK_BOT_ID: "chief", DUSK_THREAD_ID: "t1", DUSK_CHIEF_OF_STAFF: "1" });
+      .toEqual({ TAKO_BOT_ID: "chief", TAKO_THREAD_ID: "t1", TAKO_CHIEF_OF_STAFF: "1" });
     expect((servers[1] as { headers: unknown }).headers).toEqual([{ name: "authorization", value: "Bearer browser-capability" }]);
   });
 
@@ -49,11 +49,11 @@ describe("dusk bot's own MCP servers for an engine that reaches servers by URL",
   });
 
   it("recognises only a proxy that reaches this server on loopback and carries its capability", () => {
-    const browser = { name: "browser", command: "node", args: ["/app/dist-server/harness-mcp-proxy.js", "browser"], env: { DUSK_HARNESS_URL: HARNESS } };
+    const browser = { name: "browser", command: "node", args: ["/app/dist-server/harness-mcp-proxy.js", "browser"], env: { TAKO_HARNESS_URL: HARNESS } };
     expect(ownMcpOverHttp(browser)).toBeNull();
-    expect(ownMcpOverHttp({ ...browser, env: { DUSK_HARNESS_URL: "http://203.0.113.9:8799", DUSK_MCP_TOKEN_BROWSER: "c" } })).toBeNull();
-    expect(ownMcpOverHttp({ ...browser, args: ["/app/dist-server/harness-mcp-proxy.js", "shell"], env: { DUSK_HARNESS_URL: HARNESS, DUSK_MCP_TOKEN_BROWSER: "c" } })).toBeNull();
-    expect(ownMcpOverHttp({ name: "x", command: "node", args: ["/tmp/my-agents-proxy.js.bak"], env: { DUSK_HARNESS_URL: HARNESS, DUSK_COMMS_TOKEN: "c" } })).toBeNull();
+    expect(ownMcpOverHttp({ ...browser, env: { TAKO_HARNESS_URL: "http://203.0.113.9:8799", TAKO_MCP_TOKEN_BROWSER: "c" } })).toBeNull();
+    expect(ownMcpOverHttp({ ...browser, args: ["/app/dist-server/harness-mcp-proxy.js", "shell"], env: { TAKO_HARNESS_URL: HARNESS, TAKO_MCP_TOKEN_BROWSER: "c" } })).toBeNull();
+    expect(ownMcpOverHttp({ name: "x", command: "node", args: ["/tmp/my-agents-proxy.js.bak"], env: { TAKO_HARNESS_URL: HARNESS, TAKO_COMMS_TOKEN: "c" } })).toBeNull();
   });
 });
 
@@ -71,7 +71,7 @@ describe("the MCP servers a Kimi Code turn gets", () => {
     for (const server of servers) expect([server.name, env(server)[TOOL_SCHEMA_PROFILE_ENV]]).toEqual([server.name, "moonshot"]);
     const notes = servers.find((server) => server.name === "notes") as { command: string; args: string[] };
     expect(notes.args).toEqual([SPAWNED_PROXIES.mcpGate]);
-    expect(JSON.parse(env(servers[3]!).DUSK_GATE_UPSTREAM!)).toEqual({ command: "npx", args: ["-y", "notes-mcp"], env: { NOTES_KEY: "k" } });
+    expect(JSON.parse(env(servers[3]!).TAKO_GATE_UPSTREAM!)).toEqual({ command: "npx", args: ["-y", "notes-mcp"], env: { NOTES_KEY: "k" } });
     expect((servers[4] as { args: string[] }).args).toEqual([SPAWNED_PROXIES.mcpRemote]);
   });
 
@@ -89,16 +89,16 @@ describe("the MCP servers a Kimi Code turn gets", () => {
     for (const server of servers) expect([server.name, env(server)[TOOL_SCHEMA_PROFILE_ENV]]).toEqual([server.name, "antigravity"]);
     expect((servers[3] as { args: string[] }).args).toEqual([SPAWNED_PROXIES.mcpGate]);
     expect((servers[4] as { args: string[] }).args).toEqual([SPAWNED_PROXIES.mcpRemote]);
-    expect(JSON.parse(env(servers[4]!).DUSK_REMOTE_MCP_DIRECTORY!)).toEqual({ name: "docs" });
+    expect(JSON.parse(env(servers[4]!).TAKO_REMOTE_MCP_DIRECTORY!)).toEqual({ name: "docs" });
     expect([...directoryMcpServers(servers)]).toEqual(["docs"]);
 
     const scoped = acpMcpServers(withRemote({ toolScope: { allow: ["mcp:docs:*"] } }), { engine: "antigravityAgent" });
     expect(scoped.map((server) => server.name)).toEqual(["docs"]);
     expect((scoped[0] as { args: string[] }).args).toEqual([SPAWNED_PROXIES.mcpGate]);
-    expect(env(scoped[0]!).DUSK_GATE_DIRECTORY).toBe("1");
-    const upstream = JSON.parse(env(scoped[0]!).DUSK_GATE_UPSTREAM!) as { env: Record<string, string> };
+    expect(env(scoped[0]!).TAKO_GATE_DIRECTORY).toBe("1");
+    const upstream = JSON.parse(env(scoped[0]!).TAKO_GATE_UPSTREAM!) as { env: Record<string, string> };
     expect(upstream.env[TOOL_SCHEMA_PROFILE_ENV]).toBe("antigravity");
-    expect(JSON.parse(upstream.env.DUSK_REMOTE_MCP_DIRECTORY!)).toEqual({ name: "docs", toolScope: { allow: ["mcp:docs:*"] } });
+    expect(JSON.parse(upstream.env.TAKO_REMOTE_MCP_DIRECTORY!)).toEqual({ name: "docs", toolScope: { allow: ["mcp:docs:*"] } });
     expect([...directoryMcpServers(scoped)]).toEqual(["docs"]);
   });
 
@@ -118,7 +118,7 @@ describe("the MCP servers of a turn whose model takes a limited number of tools"
     ("headers" in server ? server.headers : []).find((entry) => entry.name === name)?.value;
   const agentsTools = agentsToolList(turn().integrations!.agents!.env).listed.length;
 
-  it("keeps the agents server's whole list, then dusk bot's own before the person's, each over the way that server reads it", () => {
+  it("keeps the agents server's whole list, then Tako's own before the person's, each over the way that server reads it", () => {
     const servers = acpMcpServers(turn(), { http: true, toolBudget: agentsTools + 10 });
     expect(servers.map((server) => server.name)).toEqual(["agents", "browser", "data", "notes"]);
     const agents = JSON.parse(Buffer.from(header(servers[0]!, AGENTS_ENV_HEADER)!, "base64url").toString("utf8"));
@@ -127,7 +127,7 @@ describe("the MCP servers of a turn whose model takes a limited number of tools"
     const notes = servers[3] as { args: string[] };
     expect(notes.args).toEqual([SPAWNED_PROXIES.mcpGate]);
     expect(env(servers[3]!)[TOOL_LIMIT_ENV]).toBe("0");
-    expect(JSON.parse(env(servers[3]!).DUSK_GATE_UPSTREAM!)).toEqual({ command: "npx", args: ["-y", "notes-mcp"], env: { NOTES_KEY: "k" } });
+    expect(JSON.parse(env(servers[3]!).TAKO_GATE_UPSTREAM!)).toEqual({ command: "npx", args: ["-y", "notes-mcp"], env: { NOTES_KEY: "k" } });
   });
 
   it("trims the agents server too when the budget is smaller than its list", () => {

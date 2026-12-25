@@ -1,7 +1,7 @@
 {
   "label": "quality-before-smoke",
   "at": "2026-12-12T10:02:01.200Z",
-  "repo": "/Users/siddharth/Desktop/code/dusk-wt-art-before",
+  "repo": "/Users/siddharth/Desktop/code/tako-wt-art-before",
   "judge": "gpt-6.2-sol",
   "out": "/private/tmp/claude-501/s/672028156714/scratchpad/smoke-out",
   "calls": {

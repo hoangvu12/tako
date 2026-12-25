@@ -13,7 +13,7 @@ export interface ServerCompat {
   missing: ServerFeature[];
 }
 
-const DESCRIPTOR = "/.well-known/duskbot/environment";
+const DESCRIPTOR = "/.well-known/tako/environment";
 
 let reading: Promise<ServerCompat> | null = null;
 let described: Omit<ServerCompat, "missing"> | null = null;

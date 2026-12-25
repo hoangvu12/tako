@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
@@ -40,8 +40,8 @@ const skillFoldersOf = ({ argv, cwd }: { argv: string[]; cwd: string }) =>
 
 async function claudeTurnSkills(bot: Bot) {
   writeFileSync(gate, "finish");
-  await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Draft this week's issue", "--url", fixture.info.url]);
-  await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", fixture.info.url]);
+  await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Draft this week's issue", "--url", fixture.info.url]);
+  await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", fixture.info.url]);
   const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as { argv: string[]; cwd: string; settings?: { skillOverrides?: Record<string, string> } | null };
   return {
     given: (names: string[]) => names.filter((name) => skillFoldersOf(dump).some((folder) => existsSync(join(folder, name, "SKILL.md")))),
@@ -58,7 +58,7 @@ async function openedThreadSkills(title: string) {
   const ofThread = () => readdirSync(gates).filter((name) => name.startsWith("dump-")).map((name) => JSON.parse(readFileSync(join(gates, name), "utf8")) as Dump).find((dump) => dump.cwd.includes(threadId));
   await expect.poll(ofThread, { timeout: 60_000 }).toBeDefined();
   const dump = ofThread()!, { systemPrompt } = dump, loads = skillFoldersOf(dump);
-  await runControlDusk(["wait", "--bot", chief.id, "--task", threadId, "--timeout", "60", "--url", fixture.info.url]);
+  await runControlTako(["wait", "--bot", chief.id, "--task", threadId, "--timeout", "60", "--url", fixture.info.url]);
   const names = [EVERY_BOT, OFFERED, PERSONS];
   return {
     told: names.filter((name) => systemPrompt.includes(`- ${name}: `)),
@@ -70,19 +70,19 @@ async function openedThreadSkills(title: string) {
 async function whileChiefTurnHeldOpen(ask: string, act: (manage: (body: unknown) => Promise<any>, token: string) => Promise<void>) {
   if (existsSync(gate)) unlinkSync(gate);
   if (existsSync(fixture.fixtureDumpPath)) unlinkSync(fixture.fixtureDumpPath);
-  await runControlDusk(["send", "--bot", chief.id, "--task", chief.threadId, "--text", ask, "--url", fixture.info.url]);
+  await runControlTako(["send", "--bot", chief.id, "--task", chief.threadId, "--text", ask, "--url", fixture.info.url]);
   await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 15_000 }).toBe(true);
-  const token = agentsEnv(JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN as string;
+  const token = agentsEnv(JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN as string;
   await act((body) => api("POST", "/api/internal/bot-skills", body, 200, token), token);
   writeFileSync(gate, "finish");
-  await runControlDusk(["wait", "--bot", chief.id, "--task", chief.threadId, "--timeout", "60", "--url", fixture.info.url]);
+  await runControlTako(["wait", "--bot", chief.id, "--task", chief.threadId, "--timeout", "60", "--url", fixture.info.url]);
 }
 
 beforeAll(async () => {
-  gates = mkdtempSync(join(tmpdir(), "dusk-skill-switches-"));
+  gates = mkdtempSync(join(tmpdir(), "tako-skill-switches-"));
   gate = join(gates, "finish");
-  globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-dusk-desktop-owner": owner } });
-  fixture = await launchVerificationServer({ ...process.env, DUSK_TEST_DESKTOP_OWNER_TOKEN: owner, FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_DUMP_DIR: gates });
+  globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-tako-desktop-owner": owner } });
+  fixture = await launchVerificationServer({ ...process.env, TAKO_TEST_DESKTOP_OWNER_TOKEN: owner, FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_DUMP_DIR: gates });
 
   plantInFixtureHome(`task-workspaces/.claude/skills/${PROJECT}/SKILL.md`, SKILL(PROJECT, "Writes release notes."));
   plantInFixtureHome(`.claude/skills/${PERSONS}/SKILL.md`, SKILL(PERSONS, "Reviews the way the person does."));

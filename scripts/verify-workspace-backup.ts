@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { launchVerificationServer, runControlDusk, type VerificationServer } from "./control-dusk.ts";
+import { launchVerificationServer, runControlTako, type VerificationServer } from "./control-tako.ts";
 import { waitForExit } from "../apps/server/testing/cleanup.ts";
 import { escapeAttribute } from "../apps/web/src/lib/composer-attachments.ts";
 import { KeptFiles } from "../apps/server/designs/kept-files.ts";
@@ -37,8 +37,8 @@ async function restartFixture(fixture: VerificationServer): Promise<ChildProcess
     LOCALAPPDATA: join(home, "AppData", "Local"), XDG_CONFIG_HOME: join(home, ".config"),
     XDG_CACHE_HOME: join(home, ".cache"), XDG_DATA_HOME: join(home, ".local", "share"),
     TEMP: temp, TMP: temp, TMPDIR: temp, HERMES_HOME: join(home, ".hermes"),
-    DUSK_DATA_DIR: dataDir, DUSK_PORT: new URL(fixture.info.url).port,
-    DUSK_WEBHOOK_PORT: String(Number(new URL(fixture.info.url).port) + 1),
+    TAKO_DATA_DIR: dataDir, TAKO_PORT: new URL(fixture.info.url).port,
+    TAKO_WEBHOOK_PORT: String(Number(new URL(fixture.info.url).port) + 1),
     FAKE_CLAUDE_MODE: "happy",
     PATH: dirname(process.execPath),
   });
@@ -54,7 +54,7 @@ async function restartFixture(fixture: VerificationServer): Promise<ChildProcess
       try {
         const response = await fetch(`${fixture.info.url}/api/health`, { signal: AbortSignal.timeout(1_000) });
         const health = await response.json() as { app?: string; pid?: number };
-        if (response.ok && health.app === "duskbot" && health.pid === child.pid) return child;
+        if (response.ok && health.app === "tako" && health.pid === child.pid) return child;
       } catch { /* Only this owned child can satisfy the PID handshake. */ }
       if (Date.now() >= deadline) throw new Error(`Restored fixture did not start; see ${fixture.info.logPath}`);
       await new Promise((done) => setTimeout(done, 100));
@@ -87,7 +87,7 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
   const evidencePath = `${source.info.logPath}.workspace-backup.json`;
   record({ source: source.info });
   const control = async (fixture: VerificationServer, ...args: string[]) => {
-    const result = await runControlDusk([...args, "--url", fixture.info.url]);
+    const result = await runControlTako([...args, "--url", fixture.info.url]);
     record({ command: [...args, "--url", fixture.info.url], result });
     return result;
   };
@@ -161,7 +161,7 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     const original = before.bots.find((candidate: { id: string }) => candidate.id === bot.id);
     assert.ok(original.messages.some((message: { text?: string }) => message.text?.includes("hello from fake claude")));
     const oldBytes = readFileSync(join(destination.info.dataDir, "bots.json"));
-    const clientState = { "dusk-skin": "default", "dusk-drafts": JSON.stringify({ [bot.threadId]: "Keep draft" }), "dusk-webhook-credentials": "private-source-webhook-url", "unrelated-auth-token": "must-not-transfer" };
+    const clientState = { "tako-skin": "default", "tako-drafts": JSON.stringify({ [bot.threadId]: "Keep draft" }), "tako-webhook-credentials": "private-source-webhook-url", "unrelated-auth-token": "must-not-transfer" };
     const exported = await api(source, "POST", "/api/workspace-backup/export", { password: PASSWORD, clientState });
     assert.equal(exported.status, 200, JSON.stringify(exported.body));
     assert.equal(exported.body.summary.bots, before.bots.length);
@@ -232,7 +232,7 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     assert.ok(status.safetyCopyPath.startsWith(join(destination.info.dataDir, ".backups")));
     assert.deepEqual(readFileSync(join(status.safetyCopyPath, "data", "bots.json")), oldBytes);
     const preferences = await api(destination, "POST", "/api/workspace-backup/client-state", { restoreId: preview.body.id });
-    assert.deepEqual(preferences.body.clientState, { "dusk-skin": "default", "dusk-drafts": clientState["dusk-drafts"] });
+    assert.deepEqual(preferences.body.clientState, { "tako-skin": "default", "tako-drafts": clientState["tako-drafts"] });
     await control(destination, "send", "--bot", bot.id, "--text", "Continue this restored conversation. Reply once.");
     assert.equal((await control(destination, "wait", "--bot", bot.id, "--timeout", "30") as { status: string }).status, "settled");
     await control(destination, "messages", "--bot", bot.id, "--limit", "20");

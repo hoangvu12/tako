@@ -1,4 +1,4 @@
-// dusk bot's own listening ports, which no bot's browser may reach, and one egress gate per running browser.
+// Tako's own listening ports, which no bot's browser may reach, and one egress gate per running browser.
 import { subscribe } from "node:diagnostics_channel";
 import type { Server } from "node:net";
 
@@ -21,7 +21,7 @@ const DEFAULT_PORTS = Object.values({
   eventReceiver: [8796],
 }).flat();
 const SELF_HOSTED_WEB_SERVER_PORTS = [8080, 2019];
-const PORT_ENV = ["DUSK_PORT", "DUSK_WEBHOOK_PORT", "DUSK_COMPANION_PORT", "DUSK_CONTROL_PORT", "DUSK_EVENTS_PORT"];
+const PORT_ENV = ["TAKO_PORT", "TAKO_WEBHOOK_PORT", "TAKO_COMPANION_PORT", "TAKO_CONTROL_PORT", "TAKO_EVENTS_PORT"];
 const DEVTOOLS_SCAN_MS = 2_000;
 const NOTICE_LIMIT = 20;
 const NOTICE_SHOWN = 3;
@@ -53,7 +53,7 @@ function hearDesktopReports(): void {
   hearingReports = true;
   parentPort.on("message", ({ data }) => {
     const message = data as { type?: unknown; ports?: unknown } | undefined;
-    if (message?.type !== "duskbot:own-listeners" || !Array.isArray(message.ports) || message.ports.length > 256) return;
+    if (message?.type !== "tako:own-listeners" || !Array.isArray(message.ports) || message.ports.length > 256) return;
     reportedPorts = new Set(message.ports.filter(validPort));
   });
 }
@@ -131,12 +131,12 @@ export class BrowserEgress {
     return dropped;
   }
 
-  /** Why a destination is refused by its name alone on this host: Reddit, from dusk cloud. */
+  /** Why a destination is refused by its name alone on this host: Reddit, from Tako cloud. */
   nameRefusal(name: string): Refusal | null {
     return this.setup && refusesReddit(this.setup.host, name) ? "reddit" : null;
   }
 
-  /** What a browser tool call that would open Reddit from dusk cloud is told instead of running, or null. */
+  /** What a browser tool call that would open Reddit from Tako cloud is told instead of running, or null. */
   callRefusal(params: unknown): string | null {
     return this.setup && opensReddit(this.setup.host, params) ? REDDIT_REFUSAL : null;
   }

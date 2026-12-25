@@ -66,7 +66,7 @@ const FAKE_ACP = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", 
 const scratch: string[] = [];
 
 function fakeRuntime(startupDelayMs = 0): { directory: string; executable: string } {
-  const directory = mkdtempSync(join(tmpdir(), "dusk-antigravity-acp-"));
+  const directory = mkdtempSync(join(tmpdir(), "tako-antigravity-acp-"));
   scratch.push(directory);
   const executable = join(directory, "fake-antigravity.ts");
   copyFileSync(FAKE_ACP, executable);
@@ -733,7 +733,7 @@ describe("official Antigravity runtime", () => {
   }, 20_000);
 
   it("rejects a download redirected to insecure HTTP", async () => {
-    const baseDir = mkdtempSync(join(tmpdir(), "dusk-antigravity-insecure-"));
+    const baseDir = mkdtempSync(join(tmpdir(), "tako-antigravity-insecure-"));
     scratch.push(baseDir);
     const asset: AntigravityReleaseAsset = {
       version: "1.5.13",
@@ -762,7 +762,7 @@ describe("official Antigravity runtime", () => {
       format: process.platform === "win32" ? "executable" : "tar.gz",
     });
     const base = () => {
-      const directory = mkdtempSync(join(tmpdir(), "dusk-antigravity-reasons-"));
+      const directory = mkdtempSync(join(tmpdir(), "tako-antigravity-reasons-"));
       scratch.push(directory);
       return directory;
     };
@@ -818,7 +818,7 @@ describe("official Antigravity runtime", () => {
   });
 
   it("coalesces, verifies SHA-512, extracts, activates, and reuses a managed download without touching another install", async () => {
-    const baseDir = mkdtempSync(join(tmpdir(), "dusk-antigravity-install-"));
+    const baseDir = mkdtempSync(join(tmpdir(), "tako-antigravity-install-"));
     scratch.push(baseDir);
     const versions = join(baseDir, "tools", "antigravity-acp", `${process.platform}-${process.arch}`, "versions");
     const otherStaging = join(versions, ".install-other-active", "runtime");
@@ -1012,7 +1012,7 @@ describe("Antigravity OAuth validation", () => {
   });
 
   it("reads the sign-in link from either announcement Google makes", () => {
-    expect(authorizationUrlFromLine(`__DUSK_ANTIGRAVITY_AUTH_URL__${JSON.stringify(authorizationUrl)}`))
+    expect(authorizationUrlFromLine(`__TAKO_ANTIGRAVITY_AUTH_URL__${JSON.stringify(authorizationUrl)}`))
       .toBe(authorizationUrl);
     expect(authorizationUrlFromLine(`${ANTIGRAVITY_AUTH_PREFIX}${authorizationUrl}`)).toBe(authorizationUrl);
   });
@@ -1020,7 +1020,7 @@ describe("Antigravity OAuth validation", () => {
   it("ignores ordinary server logs, including ones quoting a link", () => {
     expect(authorizationUrlFromLine("I0905 11:02:06.473720 8283299200 main.py:80] Starting AGY ACP Server...")).toBeNull();
     expect(authorizationUrlFromLine(`I0905 credential_manager.py:553] ${ANTIGRAVITY_AUTH_PREFIX}${authorizationUrl}`)).toBeNull();
-    expect(authorizationUrlFromLine("__DUSK_ANTIGRAVITY_AUTH_URL__not-json")).toBeNull();
+    expect(authorizationUrlFromLine("__TAKO_ANTIGRAVITY_AUTH_URL__not-json")).toBeNull();
     expect(authorizationUrlFromLine("")).toBeNull();
   });
 
@@ -1146,8 +1146,8 @@ describe("Antigravity driver over shared ACP", () => {
     expect(mcp).toHaveLength(1);
     const gateEnv = Object.fromEntries(mcp[0].env.map(({ name, value }: { name: string; value: string }) => [name, value]));
     expect(mcp[0]).toMatchObject({ name: "docs", command: process.execPath, args: [expect.stringMatching(/mcp-gate\.ts$/u)] });
-    expect(gateEnv).toMatchObject({ DUSK_GATE_NAME: "docs", DUSK_TOOL_SCHEMA_PROFILE: "antigravity" });
-    expect(JSON.parse(gateEnv.DUSK_GATE_UPSTREAM)).toEqual({ command: "docs-mcp", args: ["serve"], env: { TOKEN: "scoped" } });
+    expect(gateEnv).toMatchObject({ TAKO_GATE_NAME: "docs", TAKO_TOOL_SCHEMA_PROFILE: "antigravity" });
+    expect(JSON.parse(gateEnv.TAKO_GATE_UPSTREAM)).toEqual({ command: "docs-mcp", args: ["serve"], env: { TOKEN: "scoped" } });
     // Checked on every OS, so the macOS and Linux runs prove the dump carries TEMP.
     const expectedTemp = process.platform === "win32" ? antigravityTempDir(DATA_DIR, instanceId) : fake.directory;
     expect([dumpState.env.TEMP, dumpState.env.TMP]).toEqual([expectedTemp, expectedTemp]);
@@ -1228,7 +1228,7 @@ describe("Antigravity driver over shared ACP", () => {
     expect(normalizeAntigravityTurn({ ...turn, model: "gemini-4-argon-high" }, ["gemini-3.8-flash"])).toEqual({ ...turn, model: "gemini-4-argon-high" });
   });
 
-  it("keeps one process across approval and model changes, starting on dusk bot's model", async () => {
+  it("keeps one process across approval and model changes, starting on Tako's model", async () => {
     ensureDirs();
     const fake = fakeRuntime();
     const dump = join(fake.directory, "dump.json");
@@ -1504,7 +1504,7 @@ describe("Antigravity driver over shared ACP", () => {
       return { done, events: recorder!.events.filter((event) => event.turnId === turnId) };
     };
     expect((await run("thread-known", "gemini-3.8-flash-low")).done).toMatchObject({ ok: true });
-    // a tier-locked model, and dusk bot's static default the account lacks
+    // a tier-locked model, and Tako's static default the account lacks
     for (const [index, model] of ["gemini-3.8-pro-high", STATIC_ANTIGRAVITY_MODELS.default].entries()) {
       const { done, events } = await run(`thread-unavailable-${index}`, model);
       expect(done).toMatchObject({ ok: true });
@@ -1720,7 +1720,7 @@ describe("Antigravity driver over shared ACP", () => {
         cwd: fake.directory,
           // The harness mints fresh MCP credentials every turn, so later turns resume on the pooled process.
         ...(index ? { resumeCursor: "fake-acp-session" } : {}),
-        integrations: { agents: { command: "agents-mcp", args: [], env: { DUSK_COMMS_TOKEN: `turn-${index}` } } },
+        integrations: { agents: { command: "agents-mcp", args: [], env: { TAKO_COMMS_TOKEN: `turn-${index}` } } },
       });
       expect(await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId)).toMatchObject({ ok: true });
       expect(promptModes()).toHaveLength(index + 1);
@@ -1956,7 +1956,7 @@ describe("Antigravity driver over shared ACP", () => {
       "try / side and / fork and / rewind and / init",
     );
     // Workspace skills & workflows in `.agents/` are neutralized even before available_commands_update arrives.
-    const workspace = mkdtempSync(join(tmpdir(), "dusk-agy-workspace-cmds-"));
+    const workspace = mkdtempSync(join(tmpdir(), "tako-agy-workspace-cmds-"));
     scratch.push(workspace);
     mkdirSync(join(workspace, ".agents", "skills", "deploy-prod"), { recursive: true });
     mkdirSync(join(workspace, ".agents", "workflows"), { recursive: true });
@@ -2002,7 +2002,7 @@ describe("Antigravity driver over shared ACP", () => {
       approvalMode: "ask",
       model: "gemini-3.8-flash",
       cwd: fake.directory,
-      integrations: { agents: { command: "agents-mcp", args: [], env: { DUSK_COMMS_TOKEN: "turn-1" } } },
+      integrations: { agents: { command: "agents-mcp", args: [], env: { TAKO_COMMS_TOKEN: "turn-1" } } },
     });
     expect(await recorder.until((event) => event.type === "turn.completed" && event.turnId === first.turnId)).toMatchObject({ ok: true });
     expect(JSON.parse(readFileSync(`${dump}.prompt.json`, "utf8"))[0].text).toContain("/ ephemeral-cmd");
@@ -2015,7 +2015,7 @@ describe("Antigravity driver over shared ACP", () => {
       model: "gemini-3.8-flash",
       resumeCursor: "fake-acp-session",
       cwd: fake.directory,
-      integrations: { agents: { command: "agents-mcp", args: [], env: { DUSK_COMMS_TOKEN: "turn-2" } } },
+      integrations: { agents: { command: "agents-mcp", args: [], env: { TAKO_COMMS_TOKEN: "turn-2" } } },
     });
     expect(await recorder.until((event) => event.type === "turn.completed" && event.turnId === second.turnId)).toMatchObject({ ok: true });
     const turn2Prompt = JSON.parse(readFileSync(`${dump}.prompt.json`, "utf8"))[0].text as string;
@@ -2054,7 +2054,7 @@ describe("Antigravity driver over shared ACP", () => {
     const appsBridge = (token: string, appTools: string[]) => ({
       command: process.execPath,
       args: [join(fake.directory, "apps-bridge.ts")],
-      env: { DUSK_MCP_TOKEN_CONNECTORS: token, DUSK_APP_TOOLS: appTools.join(",") },
+      env: { TAKO_MCP_TOKEN_CONNECTORS: token, TAKO_APP_TOOLS: appTools.join(",") },
     });
     const turn = async (text: string, integrations: Integrations, resumeCursor?: string) => {
       const { turnId } = await started.adapter.sendTurn({
@@ -2070,7 +2070,7 @@ describe("Antigravity driver over shared ACP", () => {
     const methods = () => JSON.parse(readFileSync(rpcDump, "utf8")) as string[];
     return { fake, appsBridge, turn, mounted, prompt, launchCount, methods };
   };
-  const agentsOnly = (token: string): Integrations => ({ agents: { command: "agents-mcp", args: [], env: { DUSK_COMMS_TOKEN: token } } });
+  const agentsOnly = (token: string): Integrations => ({ agents: { command: "agents-mcp", args: [], env: { TAKO_COMMS_TOKEN: token } } });
 
   it("hands a fresh chat the connected-apps server, fitted to Antigravity's schema check", async () => {
     const { appsBridge, turn, mounted, methods } = await appsDriver("antigravity-apps-fresh");
@@ -2079,7 +2079,7 @@ describe("Antigravity driver over shared ACP", () => {
     const apps = mounted().find((server) => server.name === "apps");
     expect(apps).toMatchObject({ command: process.execPath, args: [expect.stringMatching(/apps-bridge\.ts$/u)] });
     const env = Object.fromEntries(apps!.env.map(({ name, value }) => [name, value]));
-    expect(env).toMatchObject({ DUSK_APP_TOOLS: "gmail.search_emails", DUSK_TOOL_SCHEMA_PROFILE: "antigravity" });
+    expect(env).toMatchObject({ TAKO_APP_TOOLS: "gmail.search_emails", TAKO_TOOL_SCHEMA_PROFILE: "antigravity" });
   });
 
   it("mounts an app connected mid-chat on the next turn, in a new session that carries the conversation", async () => {

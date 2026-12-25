@@ -1,6 +1,6 @@
 # Team files
 
-A team file (`<team>-<version>.dusk.json`) holds a set of bots for someone
+A team file (`<team>-<version>.tako.json`) holds a set of bots for someone
 else to add in **Templates → Import**. Nothing in Tako writes one any more.
 
 ## What a file can hold
@@ -52,7 +52,7 @@ If any step fails, everything the import created is removed again.
 **Settings → General → Bring in from other apps** opens the import page, where
 Grok Bot has its own row. It needs no sign-in. Grok Bot has no export button, so
 each Bot writes down its own setup. Desktop app only, on the computer running
-dusk bot.
+Tako.
 
 1. Send each Bot the export request in its chat. The Bot saves
    `grok-bot-export-<name>.json`, or replies with it and the person saves it, in
@@ -88,9 +88,9 @@ privilege-bearing field itself. A server name you already have is skipped, and a
 Bot already moved is not added twice. One file or item that can't be read costs
 the rest nothing.
 
-The earlier `dusk.grok/1` export still reads.
+The earlier `tako.grok/1` export still reads.
 
-When Bring in from other apps opens, and on the computer running dusk bot only, the
+When Bring in from other apps opens, and on the computer running Tako only, the
 desktop app reads through `GET /api/setup-import/grok` (its own window only, never
 a paired device, a browser, a bot's shell, a Cloud or a hosted server) those
 Downloads files and one slice of the Grok Bot app's UI cache in

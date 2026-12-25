@@ -7,12 +7,12 @@ import { afterAll, expect, it } from "vite-plus/test";
 import { fixtureServer, guardRealEngines, realEngine, temporaryRoots } from "./engine-guard.ts";
 
 // stand-ins for installed engines: outside every temporary folder, never run
-const installed = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "node_modules", ".cache", `dusk-engine-guard-unit-${process.pid}`);
+const installed = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "node_modules", ".cache", `tako-engine-guard-unit-${process.pid}`);
 const bin = join(installed, "bin"), sdk = join(installed, "@anthropic-ai", "claude-agent-sdk", "cli.js");
 mkdirSync(bin, { recursive: true });
 mkdirSync(dirname(sdk), { recursive: true });
 for (const file of [join(bin, "claude"), join(bin, "codex"), sdk]) writeFileSync(file, "", { mode: 0o755 });
-const fixtureHome = mkdtempSync(join(tmpdir(), "dusk-engine-guard-"));
+const fixtureHome = mkdtempSync(join(tmpdir(), "tako-engine-guard-"));
 mkdirSync(join(fixtureHome, "bin"));
 writeFileSync(join(fixtureHome, "bin", "claude"), "", { mode: 0o755 });
 afterAll(() => { rmSync(installed, { recursive: true, force: true }); rmSync(fixtureHome, { recursive: true, force: true }); });
@@ -39,10 +39,10 @@ it("lets the read-only probes through, and an engine that is not installed fail 
 });
 
 it("guards a server whose data folder is temporary, never an installed one, unless a live check allows real engines", () => {
-  expect(fixtureServer({ DUSK_DATA_DIR: fixtureHome })).toBe(true);
-  expect(fixtureServer({ DUSK_DATA_DIR: fixtureHome, DUSK_ALLOW_REAL_ENGINES: "1" })).toBe(false);
+  expect(fixtureServer({ TAKO_DATA_DIR: fixtureHome })).toBe(true);
+  expect(fixtureServer({ TAKO_DATA_DIR: fixtureHome, TAKO_ALLOW_REAL_ENGINES: "1" })).toBe(false);
   // the account's real home: the suite's setup points HOME at a throwaway folder under the temp root
-  expect(fixtureServer({ DUSK_DATA_DIR: join(userInfo().homedir, ".duskbot") })).toBe(false);
+  expect(fixtureServer({ TAKO_DATA_DIR: join(userInfo().homedir, ".tako") })).toBe(false);
   expect(fixtureServer({})).toBe(false);
 });
 
