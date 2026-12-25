@@ -109,7 +109,7 @@ describe("ModelStore", () => {
     mkdirSync(path.join(dir, "release", "lib"), { recursive: true });
     writeFileSync(path.join(dir, "release", "lib", "lib.so.1.31.1"), library);
     writeFileSync(path.join(dir, "release", "readme"), "not kept");
-    execFileSync("tar", ["-czf", path.join(dir, "release.tgz"), "-C", dir, "release"]);
+    execFileSync("tar", ["-czf", "release.tgz", "release"], { cwd: dir });
     const archive = readFileSync(path.join(dir, "release.tgz"));
     const packed: ModelFile = { path: "runtime/release.tgz", url: "https://models.example/release.tgz", bytes: archive.length, sha256: createHash("sha256").update(archive).digest("hex"), unpack: [{ from: "release/lib/lib.so.1.31.1", path: "runtime/lib.so.1", bytes: library.length }] };
     let release: () => void = () => {};
@@ -166,7 +166,7 @@ describe("ModelStore", () => {
     let release: (value: Response) => void = () => {};
     const slow = new ModelStore({ dir, files: [hearing], fetchImpl: () => new Promise<Response>((resolve) => { release = resolve; }) });
     const running = slow.ensure();
-    expect(() => slow.removeModelsKeepingRuntime()).toThrow(/still running/);
+    expect(() => slow.remove({ keepRuntime: true })).toThrow(/still running/);
     release(new Response(body, { status: 200 }));
     await running;
   });

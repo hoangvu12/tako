@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -43,7 +43,7 @@ async function until(what, look, seconds) {
 async function openPage(port) {
   const { webSocketDebuggerUrl } = await until("the app's page", async () => {
     const targets = await fetch(`http://127.0.0.1:${port}/json`).then((answer) => answer.json(), () => []);
-    return targets.find(({ type, url }) => type === "page" && /^http:\/\/127\.0\.0\.1:/.test(url));
+    return targets.find(({ type, url }) => type === "page" && url.startsWith("http://127.0.0.1:"));
   }, 120);
   const socket = new WebSocket(webSocketDebuggerUrl);
   await new Promise((open, refused) => { socket.onopen = open; socket.onerror = refused; });
@@ -126,7 +126,7 @@ try {
   assert.equal(bytesIn(models), 0);
   console.log("removed: nothing left on disk");
 } finally {
-  if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
   else child.kill();
   await sleep(2_000);
   rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
