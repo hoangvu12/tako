@@ -339,6 +339,20 @@ describe("mobile link", () => {
       expect(sent).toHaveLength(2);
     });
 
+    it("stops pushing to a phone whose service says its token is dead when it is told of a read", async () => {
+      vi.useFakeTimers();
+      const mobile = link({ push: { configured: ["apns"], send: async (target, message) => { sent.push({ target, message }); return message.kind === "read" ? "gone" : "sent"; } } });
+      const auth = await pushPhone(mobile, "attempt-0114");
+      await mobile.notify(note("n1"));
+      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
+      mobile.read(["n1"]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect((await call(mobile, auth, "GET", "/api/mobile/device")).body.device.push).toBeNull();
+      await mobile.notify(note("n2"));
+      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
+      expect(sent.map((one) => one.message.id)).toEqual(["n1", "n1"]);
+    });
+
     it("tells each iPhone its new count once a read anywhere changes it, so its icon never keeps a number nothing is behind", async () => {
       vi.useFakeTimers();
       let unread = 2;

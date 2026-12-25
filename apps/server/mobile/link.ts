@@ -219,6 +219,9 @@ export function createMobileLink(deps: MobileLinkDeps) {
     const thread = shown.get(device.id)?.get(message.threadId) ?? { ids: [], botId: message.botId, botName: message.botName };
     setShown(device.id, message.threadId, { ...thread, ids: [...thread.ids.filter((id) => id !== message.id), message.id].slice(-20) });
   }
+  function dropDead(device: DeviceRecord, registration: DeviceRecord["push"], outcome: PushOutcome) {
+    if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
+  }
   /** a conversation read anywhere clears its notification on every phone that was shown it, even with the app closed: a
    * `read` push naming the newest line it got (data only on Android, a background push on an iPhone) */
   function clearElsewhere(done: ReadonlySet<string>) {
@@ -239,7 +242,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
         }, {
           id: thread.ids[thread.ids.length - 1], ids: thread.ids, kind: READ_KIND, title: "", botId: thread.botId, botName: thread.botName, threadId,
           ...(badge !== undefined ? { badge } : {}),
-        }).catch(() => "failed" as const);
+        }).catch(() => "failed" as const).then((outcome) => dropDead(device, registration, outcome));
       }
     }
   }
@@ -259,7 +262,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
           .catch(() => "failed" as const)
           .then((outcome) => {
             if (outcome === "sent") iconShows.set(device.id, count);
-            if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
+            dropDead(device, registration, outcome);
           });
       }
     }, BADGE_SYNC_MS);
@@ -304,7 +307,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
       .catch(() => "failed" as const)
       .then((outcome) => {
         if (outcome === "sent" && registration.service === "apns" && shown.badge !== undefined) iconShows.set(device.id, shown.badge);
-        if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
+        dropDead(device, registration, outcome);
         return outcome;
       });
   }
