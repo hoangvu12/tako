@@ -73,7 +73,6 @@ export const SAVED_NAMES = {
 
   "tako-egress-fallback-seen": { own: "a note already shown" },
   "tako-mac-empty-seen": { own: "a note already shown" },
-  "tako-elsewhere-dismissed": { own: "notes about bots elsewhere already closed" },
   "tako-resend-notice-dismissed": { own: "notes about a long chat already closed" },
   "tako-server-behind:<id>": { own: "a note about an older server already closed" },
   "tako-apk-line:<id>": { own: "a note about a new phone app already closed" },
@@ -86,7 +85,6 @@ export const SAVED_NAMES = {
   "tako.launch.notice": { own: "the one notice this launch showed" },
   "tako.lastOpenedAt": { own: "when the app was last opened" },
 
-  "tako-places-chosen": { own: "the first-start question about bots elsewhere was answered" },
   "tako-email-gate": { own: "an older first start was finished" },
   "tako.welcomeSettled.v1": { own: "no welcome is due here" },
   "tako.onboarding.welcomeDraft": { own: "the welcome's step, to go on after a reload" },
