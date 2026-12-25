@@ -1,4 +1,4 @@
-// The self-test an install runs on the version it just started (packages/shared/update-guard.ts): the server answers, a page opens
+// The self-test an install runs on the version it just started: the server answers, a page opens
 // in the bot's browser, and one cheap read-only call per connected connector goes through. A check that failed on the
 // version before as well is this machine's own trouble (no browser, a revoked token), not the update's: only a check
 // that passed before and fails now fails the test, so a broken connector never rolls a good update back.

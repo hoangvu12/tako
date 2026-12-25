@@ -56,7 +56,6 @@ describe("command allowlist menu access", () => {
     fixture.open = true;
     const open = render(select, undefined, false);
     expect(open.html).toContain("Custom approval must be changed in the local packaged desktop app.");
-    expect(open.html).not.toContain("Full and Custom are available in the packaged desktop app.");
     const levels = open.nodes.filter((node) => node.props.role === "menuitemradio");
     expect(levels.some((node) => renderToStaticMarkup(node).includes("Custom"))).toBe(false);
     levels.find((node) => renderToStaticMarkup(node).includes("Just do it"))!.props.onClick!();

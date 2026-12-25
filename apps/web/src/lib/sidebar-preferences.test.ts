@@ -3,9 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
-  PINNED_CIRCLES_KEY,
   PINNED_CIRCLE_ORDER_KEY,
-  UNIVERSAL_PINS_KEY,
   SIDEBAR_COLLAPSED_SECTIONS_KEY,
   SIDEBAR_DENSITY_KEY,
   SIDEBAR_WIDTH_KEY,
@@ -23,9 +21,7 @@ import {
   parseUniversalPins,
   parseSidebarDensity,
   saveCollapsedSections,
-  savePinnedCircles,
   setPinnedCircleOrder,
-  saveUniversalPins,
   saveSectionOrder,
   saveSidebarDensity,
   saveSidebarWidth,
@@ -150,25 +146,17 @@ describe("sidebar section preferences", () => {
 });
 
 describe("pinned circles preference", () => {
-  it("defaults off, stores the exact flag, and survives blocked storage", () => {
+  it("defaults off, reads only the exact flag, and survives blocked storage", () => {
     expect(parsePinnedCircles("true")).toBe(true);
     expect(parsePinnedCircles("false")).toBe(false);
     expect(parsePinnedCircles("yes")).toBe(false);
     expect(parsePinnedCircles("1")).toBe(false);
     expect(parsePinnedCircles(null)).toBe(false);
-
-    const setItem = vi.fn();
-    savePinnedCircles(true, { setItem });
-    savePinnedCircles(false, { setItem });
-    expect(setItem).toHaveBeenNthCalledWith(1, PINNED_CIRCLES_KEY, "true");
-    expect(setItem).toHaveBeenNthCalledWith(2, PINNED_CIRCLES_KEY, "false");
     expect(loadPinnedCircles({ getItem: () => "true" })).toBe(true);
     expect(loadPinnedCircles({ getItem: () => "false" })).toBe(false);
     expect(loadPinnedCircles({ getItem: () => "untrusted" })).toBe(false);
     expect(loadPinnedCircles({ getItem: () => { throw new Error("blocked"); } })).toBe(false);
     expect(loadPinnedCircles(null)).toBe(false);
-    expect(() => savePinnedCircles(true, { setItem: () => { throw new Error("blocked"); } })).not.toThrow();
-    expect(() => savePinnedCircles(true, null)).not.toThrow();
   });
 });
 
@@ -187,23 +175,15 @@ describe("pinned circle order", () => {
 });
 
 describe("universal pins preference", () => {
-  it("defaults off, stores the exact flag, and survives blocked storage", () => {
+  it("defaults off, reads only the exact flag, and survives blocked storage", () => {
     expect(parseUniversalPins("true")).toBe(true);
     expect(parseUniversalPins("false")).toBe(false);
     expect(parseUniversalPins("yes")).toBe(false);
     expect(parseUniversalPins(null)).toBe(false);
-
-    const setItem = vi.fn();
-    saveUniversalPins(true, { setItem });
-    saveUniversalPins(false, { setItem });
-    expect(setItem).toHaveBeenNthCalledWith(1, UNIVERSAL_PINS_KEY, "true");
-    expect(setItem).toHaveBeenNthCalledWith(2, UNIVERSAL_PINS_KEY, "false");
     expect(loadUniversalPins({ getItem: () => "true" })).toBe(true);
     expect(loadUniversalPins({ getItem: () => "false" })).toBe(false);
     expect(loadUniversalPins({ getItem: () => "untrusted" })).toBe(false);
     expect(loadUniversalPins({ getItem: () => { throw new Error("blocked"); } })).toBe(false);
     expect(loadUniversalPins(null)).toBe(false);
-    expect(() => saveUniversalPins(true, { setItem: () => { throw new Error("blocked"); } })).not.toThrow();
-    expect(() => saveUniversalPins(true, null)).not.toThrow();
   });
 });

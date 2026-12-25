@@ -30,7 +30,7 @@ vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   },
 }));
 
-const { ChatMoreMenu, ChatShareMenu } = await import("./ChatMoreMenu");
+const { ChatMoreMenu } = await import("./ChatMoreMenu");
 afterAll(() => vi.unstubAllGlobals());
 
 const task = (threadId: string, title: string, at: number, extra: Partial<Task> = {}): Task => ({
@@ -127,12 +127,5 @@ describe("the phone header's Model row", () => {
     expect(modelRow({ instanceId: "codex", model: "gpt-5.6-sol" })).toBe("Sign-in required");
     fixture.instances = [free];
     expect(modelRow({ instanceId: "codex", model: "gpt-5.6-sol" })).toBe("Unavailable");
-  });
-});
-
-describe("ChatShareMenu, the bot panel's Share", () => {
-  it("copies or downloads the conversation, in those words", () => {
-    const menu = menuOf(createElement(ChatShareMenu, { bot, className: "" }));
-    expect(menu.items.map((item) => [item.key, item.label])).toEqual([["copy", "Copy conversation"], ["download", "Download conversation"]]);
   });
 });

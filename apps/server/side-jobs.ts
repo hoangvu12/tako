@@ -34,11 +34,10 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
   return HELPER_MODEL_ID.test(model) ? { instanceId, model } : null;
 }
 
-/** "representative": a person's assistant answering a teammate's question for them, which must never get tools. */
 /** "turn-beat": the short ack and progress lines sent while a turn works (turn-beats.ts), on the engine's quick model. */
 /** "new-chat-greeting": the bot's first line in a chat the person opened (new-chat-greeting.ts), on the engine's quick model. */
 /** "thread-title": a conversation's title from its first message, on the engine's quick model. */
-export type SideJob = "compaction" | "setup-suggestions" | "representative" | "status-reply" | "turn-beat" | "side-reply" | "new-chat-greeting" | "thread-title" | "import-schedule";
+export type SideJob = "compaction" | "setup-suggestions" | "status-reply" | "turn-beat" | "side-reply" | "new-chat-greeting" | "thread-title" | "import-schedule";
 
 export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "models" | "quickModelsUsable">;
 
@@ -72,9 +71,9 @@ export interface SideJobs {
 
 type TextCall = (prompt: string, options?: TextGenerationOptions) => Promise<string>;
 
-/** Jobs someone is waiting on, and the representative, which must never get tools, run only on a one-off text call:
+/** Jobs someone is waiting on run only on a one-off text call:
  * generateMemoryText starts a whole agent process. */
-const ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set(["compaction", "setup-suggestions", "representative", "status-reply", "new-chat-greeting", "thread-title", "import-schedule"]);
+const ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set(["compaction", "setup-suggestions", "status-reply", "new-chat-greeting", "thread-title", "import-schedule"]);
 
 function ownCall(job: SideJob, instance: SideJobInstance): TextCall | undefined {
   const call = ONE_OFF_ONLY.has(job) ? instance.generateText : instance.generateText ?? instance.generateMemoryText;

@@ -28,7 +28,6 @@ import { cacheUntilConfigChanges,
   threadEventLogRetentionDays,
   showToolCallsEnabled,
   advancedModeEnabled,
-  advancedStopInComposerEnabled,
   saveConfig,
   skillAuthoringEnabled,
   builtInBrowserEnabled,
@@ -552,10 +551,6 @@ describe("configuration boundaries", () => {
 
   it("shows tool steps only in advanced mode, which is off until switched on", () => {
     expect(advancedModeEnabled({})).toBe(false);
-    expect(advancedStopInComposerEnabled({})).toBe(false);
-    expect(advancedStopInComposerEnabled({ features: { advancedMode: true } })).toBe(true);
-    expect(advancedStopInComposerEnabled({ features: { advancedMode: true, advancedStopInComposer: false } })).toBe(false);
-    expect(advancedStopInComposerEnabled({ features: { advancedStopInComposer: true } })).toBe(true);
     expect(parseConfigPatch({ features: { advancedMode: true } })).toEqual({ features: { advancedMode: true } });
     // every Settings > Advanced piece is kept, not dropped as an unknown flag
     const pieces = Object.fromEntries([...ADVANCED_FEATURE_KEYS, "acpPlanLines", "threadSteps"].map((key) => [key, true]));

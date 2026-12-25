@@ -448,7 +448,7 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
       const chats = await checkChats({ localJson, session, threads });
       const attachments = await missingAttachments(session, Array.isArray(here.attachments) ? here.attachments : []);
       const ok = checkPassed({ gaps, chats, attachments });
-      // What the person knows things by, for what stayed behind (move-gaps.mjs): bots by name, and the bot
+      // What the person knows things by, for what stayed behind: bots by name, and the bot
       // each conversation the check found short belongs to.
       const short = new Set([...gaps.conversations, ...gaps.settings, ...chats.filter((entry) => entry.missing || entry.unstamped || entry.path === "broken").map((entry) => entry.threadId)]);
       const names = ok ? {} : Object.fromEntries((here.items ?? []).filter((item) => item.kind === "bot" && item.id).map((item) => [item.id, item.label]));

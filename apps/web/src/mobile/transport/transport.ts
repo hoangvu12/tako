@@ -387,7 +387,3 @@ export function installTransport(transport: PhoneTransport): () => void {
     if (installed === context) installed = previous;
   };
 }
-
-export function mediaUrl(path: string): string {
-  return installed ? rewriteApiUrl(path, window.location.origin, installed.transport.origin) ?? path : path;
-}

@@ -1,5 +1,5 @@
 // Security: model output never reaches the DOM as raw HTML (no rehype-raw); Shiki's output is generator-escaped.
-import { createContext, memo, use, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { createContext, memo, use, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import Markdown, { defaultUrlTransform, type Components, type ExtraProps, type Options as MarkdownOptions } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -10,7 +10,6 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { remarkMentions, sameMentionPerson, type MentionPeer, type MentionPerson } from "@/lib/mentions";
 import { createMarkdownRenderCache } from "@/lib/markdown-render-cache";
-import { rehypeRevealWords } from "@/lib/text-reveal";
 
 import { parseFenceInfo } from "../lib/code-block";
 import { markdownImageName, markdownImageOpenUrl } from "../lib/markdown-image";
@@ -857,13 +856,11 @@ export function clearChatMarkdownCache(): void {
   markdownCache.clear();
 }
 
-function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = NO_MENTION_PEERS, mentionPerson, delivered, reveal }: {
+function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = NO_MENTION_PEERS, mentionPerson, delivered }: {
   text: string; message?: MessageAttachmentContext;
   sourceStart?: number;
   mentionPeers?: readonly MentionPeer[]; mentionPerson?: MentionPerson;
   delivered?: DeliveredFiles;
-  /** Words from this index on fade in (`.md-rv`), a step apart. */
-  reveal?: { from: number; step: number };
 }) {
   // use() may be called conditionally: only a message that can hold a thread link subscribes to the thread list.
   const { threads, currentBotId } = MAY_LINK_THREAD.test(text) ? use(ThreadRefsContext) : NO_THREAD_REFS;
@@ -893,14 +890,14 @@ function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = 
     const remarkPlugins = [...BASE_REMARK_PLUGINS];
     if (mentions) remarkPlugins.push([remarkMentions, { peers: mentionPeers, person: mentionPerson }]);
     if (linksThreads) remarkPlugins.push(remarkThreadRefs(threads, currentBotId));
-    const rehypePlugins = reveal ? [...rehypePluginsFor(mathPlugin), rehypeRevealWords({ from: reveal.from })] : rehypePluginsFor(mathPlugin);
+    const rehypePlugins = rehypePluginsFor(mathPlugin);
     return Markdown({ children: source, remarkPlugins, rehypePlugins, urlTransform: chatUrlTransform, components: MARKDOWN_COMPONENTS });
   };
-  const markdown = reveal ? draw() : markdownCache.render(text, variant, draw);
+  const markdown = markdownCache.render(text, variant, draw);
   return (
     <MessageScopeContext.Provider value={{ message, sourceStart, imageOffsets, threads, currentBotId, delivered, mentionPeers }}>
       <MessageImageViewer>
-        <div className="chat-md min-w-0 [&>:where(:not(:first-child))]:mt-2" data-revealing={reveal ? "" : undefined} style={reveal ? { "--rv-step": `${reveal.step}ms` } as CSSProperties : undefined}>{markdown}</div>
+        <div className="chat-md min-w-0 [&>:where(:not(:first-child))]:mt-2">{markdown}</div>
       </MessageImageViewer>
     </MessageScopeContext.Provider>
   );
@@ -917,7 +914,6 @@ export function samePeers(previous: readonly MentionPeer[], next: readonly Menti
 
 export const ChatMarkdown = memo(ChatMarkdownComponent, (previous, next) => (
   previous.text === next.text && previous.sourceStart === next.sourceStart
-  && previous.reveal?.from === next.reveal?.from && previous.reveal?.step === next.reveal?.step
   && samePeers(previous.mentionPeers ?? NO_MENTION_PEERS, next.mentionPeers ?? NO_MENTION_PEERS)
   && sameMentionPerson(previous.mentionPerson, next.mentionPerson)
   && previous.message?.threadId === next.message?.threadId

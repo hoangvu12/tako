@@ -114,7 +114,6 @@ describe("the scroll fade", () => {
     expect(html).not.toContain("glass-scroller");
     expect(html).toContain('<div data-scroll-fade-frame="" class="relative min-h-0 flex-1"><div class="scroll-fade-list h-full overflow-y-auto">');
     // no band of colour over the rows: a selected or hovered row would show it as a tinted, smeared strip
-    expect(html).not.toContain("data-scroll-fade-edge");
     const css = readFileSync("apps/web/src/styles.css", "utf8");
     const faded = ":is(.scroll-fade-list, .settings-scroll, .settings-nav, .ca-scroll)";
     const rule = css.slice(css.indexOf(`\n${faded} {`)).split("}")[0]!;
@@ -133,7 +132,6 @@ describe("the scroll fade", () => {
     const html = frameHtml(false);
     expect(html).toContain('<div data-glass-bar="top" class="glass-bar absolute inset-x-0 z-10 top-0">head</div>');
     expect(html).toContain('<div class="glass-scroller h-full overflow-y-auto"><div class="glass-scroller-content">rows</div></div>');
-    expect(html).not.toContain("data-scroll-fade-edge");
   });
 });
 

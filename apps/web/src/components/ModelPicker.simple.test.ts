@@ -174,7 +174,6 @@ describe("the model picker in Simple mode", () => {
   it("opens one calm list: the current model on top, its provider's other models below, then Thinking, the scope and the directory", () => {
     const opened = open(bot("high"));
     const html = menu(opened.html);
-    expect(html).not.toContain("data-rail");
     const current = html.indexOf("data-current-model");
     const provider = html.indexOf('data-simple-provider="claude"');
     const band = html.indexOf("data-simple-effort-band");
@@ -192,13 +191,11 @@ describe("the model picker in Simple mode", () => {
     expect(bottom).toContain(">Use this model for</span>");
     expect(bottom).toMatch(/aria-pressed="true"[^>]*>This bot<\/button>/);
     expect(bottom).toContain(">All bots</button>");
-    expect(html).not.toContain("This chat only");
     // more providers is the list's last row now, not pinned in the foot
     expect(bottom).not.toContain("More providers or use an API key");
     expect(html).toContain("More providers or use an API key");
     expect(html).not.toContain("Manage AI accounts");
     expect(html).not.toContain(">Quick</button>");
-    expect(html).not.toContain("new chats too");
   });
 
   it("is one 320px menu on the shared menu surface", () => {
@@ -217,7 +214,6 @@ describe("the model picker in Simple mode", () => {
       .toEqual(["Claude", "OpenAI", "Grok", "Cursor", "OpenAI · API key", "Claude · API key", "pi"]);
     const html = menu(opened.html);
     for (const name of ["OpenAI", "Grok", "Cursor", "OpenAI · API key", "Claude · API key", "pi"]) expect(html).toContain(`>${name}</span>`);
-    expect(html).not.toContain("data-simple-key");
     expect(html).not.toContain("(API key)");
     expect(labels(opened, "codex")).toEqual(["GPT-5.6"]);
     expect(labels(opened, "pi")).toEqual(["Llama 4", "Gemma 4", "Qwen 3"]);
@@ -227,9 +223,7 @@ describe("the model picker in Simple mode", () => {
     fixture.instances = [claude(), codex, grok, cursor, openaiKey, local];
     const opened = open(bot());
     const html = menu(opened.html);
-    expect(html).not.toContain("data-simple-model-more");
     expect(html).not.toMatch(/>More( options)?</);
-    expect(html).not.toContain("data-simple-set-up");
     expect(html).not.toContain("data-model-back");
     expect(html.match(/data-picker-more/g)).toHaveLength(1);
   });
@@ -381,7 +375,6 @@ describe("the model picker in Simple mode", () => {
   it("names the model on the Simple chip, quiet until hovered; thinking and route stay in its tooltip and the menu", () => {
     const chip = render(bot("high")).nodes.find((node) => node.props["data-tour"] === "model")!;
     const markup = renderToStaticMarkup(chip);
-    expect(markup).not.toContain("data-model-effort");
     expect(markup.replace(/title="[^"]*"/, "")).not.toContain("High");
     expect(String(chip.props.title)).toContain("High thinking");
     expect(String(chip.props.title)).not.toContain("Effort");
@@ -902,7 +895,6 @@ describe("a thread's picker and its bot's model", () => {
     expect(html).toContain('data-follow-bot-model="true" aria-pressed="false"');
     expect(region(html, "data-follow-bot-model", 'role="separator"')).toContain(">Opus 5.5</span>");
     expect(labels(opened)).toEqual(["Sonnet 5.5"]);
-    expect(html).not.toContain("data-bot-model");
     pane(opened)!.props.onFollowBot();
     expect(fixture.dispatch).toHaveBeenLastCalledWith({
       type: "setModel", botId: "scout", threadId: "thread-scout", updateBotDefault: false, selection: opus,

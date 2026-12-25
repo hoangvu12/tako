@@ -110,9 +110,9 @@ describe("the summary the island and the dock draw", () => {
 
   it("marks the bots of the person's own sidebar, and finds their main bot only among those", () => {
     const bots = [
-      bot({ id: "tucked", sidebarHidden: true }), bot({ id: "arriving" }), bot({ id: "nova" }),
+      bot({ id: "tucked", sidebarHidden: true }), bot({ id: "nova" }),
     ];
-    const snapshot = ambientSnapshot(bots, [], turnLive, "en", undefined, null, "arriving");
+    const snapshot = ambientSnapshot(bots, [], turnLive, "en");
     expect(snapshot.bots.filter(({ inSidebar }) => inSidebar).map(({ id }) => id)).toEqual(["nova"]);
     expect(snapshot.main).toBe("nova");
   });

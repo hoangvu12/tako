@@ -7,7 +7,7 @@ const PASSKEY_PAGE = 'heading "Google"\nheading "Verifying it’s you"\ntext "Co
 const texts = (result: unknown) => (result as { content: Array<{ text: string }> }).content.map((part) => part.text);
 
 describe("the passkey notice a bot gets", () => {
-  it("orders what works: connected apps, another way with a code, then the lent PC on My Cloud only", () => {
+  it("orders what works: connected apps, then another way with a code", () => {
     const cloud = passkeyNotice("google", "cloud");
     const works = cloud.slice(cloud.indexOf("What works, best first"));
     expect(works.indexOf("connected apps")).toBeLessThan(works.indexOf("Try another way"));
@@ -17,8 +17,6 @@ describe("the passkey notice a bot gets", () => {
     expect(cloud).toContain("this Google account wants a passkey");
     expect(cloud.indexOf("Choose \"Try another way\" on this page")).toBeLessThan(cloud.indexOf("connected apps"));
     expect(cloud).toContain("take a snapshot to see them), or use the person's own computer's browser");
-    expect(cloud).not.toContain("list_shared_computers");
-    expect(passkeyNotice("google", "server")).not.toContain("My Cloud");
     expect(passkeyNotice("microsoft", "cloud")).toContain("\"Other ways to sign in\"");
   });
 

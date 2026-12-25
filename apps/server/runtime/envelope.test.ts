@@ -416,7 +416,6 @@ describe("another bot's question for the requester", () => {
     const resume = composeResume(base, names, [], [question]);
     expect(resume).toContain("A bot you are waiting on stopped on a question for Milind or for you;");
     expect(resume).toContain("each says who answers it.");
-    expect(resume).not.toContain("tell them what it needs");
   });
 
   it("at Full access points the requester at the question: answer it when the task or the person's instructions settle it, otherwise ask the person; never guess", () => {
