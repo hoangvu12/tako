@@ -106,9 +106,9 @@ describe("thread setting save recovery", () => {
     expect(requests).toHaveBeenLastCalledWith("/api/bots/bot/messages", expect.objectContaining({ method: "POST" }));
   });
 
-  it.each(["unreachable", "missing bot"])("stays blocked when reconciliation is %s", async (failure) => {
+  it("stays blocked while reconciliation is unreachable", async () => {
     const requests = vi.fn<typeof fetch>(async (path) => path === SNAPSHOT
-      ? response({ bots: [], error: "Offline" }, failure === "unreachable" ? 503 : 200)
+      ? response({ error: "Offline" }, 503)
       : response({ error: "Save failed" }, 500));
     const controls = mount(requests);
     controls.update();
@@ -116,6 +116,64 @@ describe("thread setting save recovery", () => {
     controls.send();
     await flush();
     expect(requests.mock.calls.map(([path]) => path)).toEqual(["/api/bots/bot/tasks/thread", SNAPSHOT]);
+  });
+
+  it("lets the chat send again once the server is back, with nothing saved again", async () => {
+    let online = false;
+    const requests = vi.fn<typeof fetch>(async (path) => {
+      if (path === "/api/bots/bot/tasks/thread") return response({ error: "Save failed" }, 500);
+      if (path === SNAPSHOT) return online ? response({ bots: [bot] }) : response({ error: "Offline" }, 503);
+      return response({});
+    });
+    const controls = mount(requests);
+    controls.update();
+    await flush();
+    online = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+    controls.send();
+    await flush();
+    expect(requests).toHaveBeenLastCalledWith("/api/bots/bot/messages", expect.objectContaining({ method: "POST" }));
+  });
+
+  it.each([
+    { answer: "refuses", snapshot: () => response({ error: "Not allowed" }, 403) },
+    { answer: "makes no sense", snapshot: () => response({}) },
+  ])("asks for the bots once when the server's answer $answer", async ({ snapshot }) => {
+    let asked = 0;
+    const controls = mount(vi.fn<typeof fetch>(async (path) => {
+      if (path !== SNAPSHOT) return response({ error: "Save failed" }, 500);
+      asked++;
+      return snapshot();
+    }));
+    controls.update();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(asked).toBe(1);
+  });
+
+  it("asks less and less often while the server stays away", async () => {
+    let asked = 0;
+    const controls = mount(vi.fn<typeof fetch>(async (path) => {
+      if (path === SNAPSHOT) { asked++; throw new TypeError("Failed to fetch"); }
+      return response({ error: "Save failed" }, 500);
+    }));
+    controls.update();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(asked).toBeGreaterThan(2);
+    expect(asked).toBeLessThan(25);
+  });
+
+  it("lets a send reach the server, which says so, when the bot is gone", async () => {
+    const posted: string[] = [];
+    const controls = mount(vi.fn<typeof fetch>(async (path, init) => {
+      if (path === SNAPSHOT) return response({ bots: [] });
+      if (path === "/api/bots/bot/messages") { posted.push(JSON.parse(String(init?.body)).text); return response({ error: "No such bot" }, 404); }
+      return response({ error: "Save failed" }, 500);
+    }));
+    controls.update();
+    await flush();
+    controls.send();
+    await flush();
+    expect(posted).toEqual(["Continue"]);
   });
 
   it("does not let an old reconciliation clear a newer write", async () => {

@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 import { CircleAlert } from "../icons";
 import { t } from "@/lib/i18n";
 import { formatBytes } from "@/lib/format-bytes";
-import { hearsLanguage, isHearModel, listHearModels, prepareHearModel, removeHearModel, type HearList, type HearModelId } from "@/lib/voice-input/local-hearing";
+import { NO_HEARING, hearsLanguage, isHearModel, listHearModels, prepareHearModel, removeHearModel, type HearList, type HearModelId } from "@/lib/voice-input/local-hearing";
 import { NoteRow } from "./ListRows";
 import { SettingRow } from "./SettingsPrimitives";
 
 const POLL_MS = 1_000;
+const FAILED_CHECKS_IN_A_ROW = 10;
 
 export function hearModelLabel(model: string): string {
   return isHearModel(model) ? t(`settings.voice.local.${model}`) : model;
@@ -25,20 +26,36 @@ export function VoiceLocalModelRow({ model, language }: { model: HearModelId; la
   const [list, setList] = useState<HearList | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [isLost, setLost] = useState(false);
   const [tick, setTick] = useState(0);
   const found = list?.models.find((entry) => entry.id === model);
-  const state = found?.state.phase ?? "missing";
+  const phase = found?.state.phase ?? "missing";
+  const state = isLost && phase === "downloading" ? "missing" : phase;
 
   useEffect(() => {
     let live = true;
-    listHearModels().then((next) => { if (live) setList(next); }, () => { if (live) setList({ available: false, models: [] }); });
-    return () => { live = false; };
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const checkAgain = () => { timer = setTimeout(check, POLL_MS); };
+    const check = () => void listHearModels().then((next) => {
+      if (!live) return;
+      failures = 0;
+      setLost(false);
+      setList(next);
+      if (next.models.some((entry) => entry.id === model && entry.state.phase === "downloading")) checkAgain();
+    }, () => {
+      if (!live) return;
+      failures += 1;
+      setList((last) => last ?? NO_HEARING);
+      if (failures < FAILED_CHECKS_IN_A_ROW) checkAgain();
+      else setLost(true);
+    });
+    check();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [tick, model]);
-  useEffect(() => {
-    if (state !== "downloading") return;
-    const timer = setTimeout(() => setTick((value) => value + 1), POLL_MS);
-    return () => clearTimeout(timer);
-  }, [state, list]);
 
   const act = async (run: () => Promise<unknown>) => {
     if (busy) return;
@@ -69,7 +86,7 @@ export function VoiceLocalModelRow({ model, language }: { model: HearModelId; la
       <SettingRow
         title={t("settings.voice.local.model")}
         subtitle={subtitle}
-        message={(problem || found.state.phase === "failed") && (
+        message={(problem || isLost || found.state.phase === "failed") && (
           <p role="alert" className="flex gap-1.5 text-[12px] leading-4 text-danger">
             <CircleAlert size={13} aria-hidden="true" className="mt-px shrink-0" />
             <span>{t("settings.voice.local.failed")}</span>

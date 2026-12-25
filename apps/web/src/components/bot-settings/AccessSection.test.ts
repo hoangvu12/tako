@@ -64,5 +64,7 @@ describe("a bot's own server where it works", () => {
     const config = { vps: { configured: false, sshAlias: "" } } as ConfigStatus;
     expect(placeFacts({ bot: makeBot(), place: "cloud", seat, config, instances: [] }).vpsConfigured).toBe(false);
     expect(placeFacts({ bot: makeBot({ vpsAlias: "nas-vm" }), place: "cloud", seat, config, instances: [] }).vpsConfigured).toBe(true);
+    const everyBot = { vps: { configured: false, sshAlias: "", anyBot: true } } as ConfigStatus;
+    expect(placeFacts({ bot: makeBot(), place: "cloud", seat, config: everyBot, instances: [] }).vpsConfigured, "a cloud computer made by itself").toBe(true);
   });
 });

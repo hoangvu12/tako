@@ -5,7 +5,8 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { isDeepStrictEqual } from "node:util";
+import { isMap, parse as parseYaml, parseDocument } from "yaml";
 
 import type { ModelCatalog } from "../../contracts.ts";
 import { harnessHome } from "../../env-path.ts";
@@ -32,37 +33,13 @@ export function bindHermesScreenshotCompat(
   env[HERMES_TAKO_SCREENSHOT_COMPAT_MODEL] = inject.model;
 }
 
-function quoteYaml(value: string): string {
-  if (/^[\w./:+-]+$/.test(value)) return value;
-  return JSON.stringify(value);
-}
-
 function upsertHermesProvider(text: string, hostId: string, baseUrl: string, apiKey: string): string {
-  const block = [`  ${hostId}:`, `    base_url: ${quoteYaml(baseUrl)}`, `    api_key: ${quoteYaml(apiKey)}`, ""].join(
-    "\n",
-  );
-  if (/^providers:\s*$/m.test(text)) {
-    const replaced = replaceHermesHostBlock(text, hostId, block);
-    if (replaced !== null) return replaced;
-    return text.replace(/^providers:\s*$/m, `providers:\n${block.trimEnd()}`);
-  }
-  const prefix = text && !text.endsWith("\n") ? `${text}\n` : text;
-  return `${prefix}\nproviders:\n${block}`;
-}
-
-/** Replace `  hostId:` through the next sibling 2-space key or a top-level key. */
-function replaceHermesHostBlock(text: string, hostId: string, block: string): string | null {
-  const lines = text.split("\n");
-  const start = lines.findIndex((line) => line === `  ${hostId}:`);
-  if (start < 0) return null;
-  let end = start + 1;
-  while (end < lines.length) {
-    const line = lines[end]!;
-    if (/^  \S/.test(line) || /^\S/.test(line)) break;
-    end++;
-  }
-  while (end > start + 1 && lines[end - 1] === "") end--;
-  return [...lines.slice(0, start), ...block.replace(/\n$/, "").split("\n"), ...lines.slice(end)].join("\n");
+  const config = parseDocument(text);
+  const provider = { base_url: baseUrl, api_key: apiKey };
+  if (config.errors.length || isDeepStrictEqual(config.toJS()?.providers?.[hostId], provider)) return text;
+  if (!isMap(config.get("providers"))) config.set("providers", config.createNode({}));
+  config.setIn(["providers", hostId], config.createNode(provider));
+  return config.toString({ lineWidth: 0 });
 }
 
 export function ensureHermesInjectProvider(

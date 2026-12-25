@@ -2006,10 +2006,10 @@ describe("with computer sharing off and no Chief of Staff (the defaults)", () =>
   });
 
   it("refuses a Chief-only tool called by name without reaching the harness", async () => {
-    lastCreateBody = null;
+    lastTeamRequestBody = null;
     const created = await gatedRpc("tools/call", { name: "propose_team_setup", arguments: { reason: "x", operations: [] } });
     expect(created.error).toMatchObject({ code: -32602, message: "Unknown tool: propose_team_setup" });
-    expect(lastCreateBody).toBeNull();
+    expect(lastTeamRequestBody).toBeNull();
   });
 });
 
@@ -2262,9 +2262,9 @@ describe("tool bridge", () => {
   });
 
   it("refuses a Chief-only tool to a bot that is not a Chief without reaching the harness, and hands a Chief-only parameter to the harness to refuse", async () => {
-    lastCreateBody = null;
+    lastTeamRequestBody = null;
     expect(refusalOf(await use(plain, "propose_team_setup", { reason: "x", operations: [] }))).toBe("Unknown tool: propose_team_setup");
-    expect(lastCreateBody).toBeNull();
+    expect(lastTeamRequestBody).toBeNull();
     // A parameter only a Chief has is the harness's to refuse (index.ts
     // chiefPeerTargetRule), on a bridged call exactly as on a direct one: the
     // proxy hands both on with the same request.

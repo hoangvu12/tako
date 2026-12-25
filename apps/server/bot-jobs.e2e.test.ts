@@ -104,6 +104,33 @@ it.concurrent("leaves a permission card open when the asking bot sends more to t
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
+it.concurrent("asks the person once about a message to a job that ends while they decide", async () => {
+  const [desk, press] = await pair("Once");
+  expect((await bots.api(server, "PATCH", `bots/${desk.id}`, { approvePeerComms: true, approvalMode: "ask" })).status).toBe(200);
+  const cards = async () => (await bots.messages(server, desk.threadId)).flatMap((row) => row.card?.tool?.endsWith("_bot") ? [row.card] : []);
+  const allow = async (requestId: string | undefined) => expect((await bots.api(server, "POST", `threads/${desk.threadId}/respond`, { requestId, behavior: "allow" })).status).toBe(200);
+  bots.script(desk,
+    { key: "once-go", match: ["ONCE-GO"], steps: [ask(press, "Leaflet", "ONCE-LEAFLET: print it")], reply: "Asked." },
+    { key: "once-read", ...ended });
+  bots.script(press,
+    { key: "once-leaflet", match: ["ONCE-LEAFLET"], readyFile: bots.gate("leaflet-runs"), gateFile: bots.gate("leaflet"), reply: "Printed." },
+    { key: "once-red", match: ["ONCE-RED"], reply: "Printed in red." });
+  await bots.say(desk, "ONCE-GO");
+  await soon(async () => (await cards()).length).toEqual(1);
+  await allow((await cards())[0]!.requestId);
+  await bots.reached("leaflet-runs");
+  const leaflet = await jobId(desk, "Leaflet");
+  bots.script(desk, { key: "once-change", match: ["ONCE-CHANGE"], steps: [{ arguments: { job: leaflet, message: "ONCE-RED: in red" } }], reply: "Told them." });
+  await bots.say(desk, "ONCE-CHANGE");
+  await soon(async () => (await cards()).length).toEqual(2);
+  bots.open("leaflet");
+  await soon(() => states(desk)).toEqual({ Leaflet: "replied" });
+  await allow((await cards())[1]!.requestId);
+
+  await soon(() => bots.answers(desk)).toEqual(["Printed.", "Printed in red."]);
+  expect(await cards()).toHaveLength(2);
+}, 120_000);
+
 it.concurrent("shows the person where a question waits, and takes the asking bot's words as its answer", async () => {
   const [desk, press] = await pair("Size", "ask");
   bots.script(desk,

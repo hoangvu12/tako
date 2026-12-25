@@ -100,7 +100,7 @@ export function FoldTree<N extends FoldNode<N>>({ roots, level, depth = 0, nameI
       {played
         ? <AnimatePresence initial={false} mode="popLayout">
             {rows.map((row) => (
-              <motion.div key={row.key} layout="position" initial={{ opacity: 0, y: played.travel(-4) }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: played.leave }} transition={played.row}>
+              <motion.div key={row.key} initial={{ opacity: 0, y: played.travel(-4) }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: played.leave }} transition={played.row}>
                 {content(row)}
               </motion.div>
             ))}

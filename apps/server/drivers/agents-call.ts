@@ -317,16 +317,16 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (TRACKED_TASK_TOOL_NAMES.has(name)) return callTrackedTaskTool(name, args, context);
   if (name === READ_THREAD_TOOL || name === STOP_THREAD_TOOL) return callWorkerThread(name === READ_THREAD_TOOL ? "read" : "stop", args, context);
   if (name === READ_FILE_TOOL) {
-    if (typeof args.path !== "string" || (["offset", "limit", "column"] as const).some((key) => args[key] !== undefined && !Number.isSafeInteger(args[key]))) {
+    const range = Object.fromEntries((["offset", "limit", "column"] as const).flatMap((key) => args[key] === undefined || args[key] === null ? [] : [[key, args[key]]]));
+    if (typeof args.path !== "string" || !Object.values(range).every(Number.isSafeInteger)) {
       return { text: "read_file takes the file's path and whole-number offset, limit and column.", isError: true };
     }
     if (savedOutputName(args.path) === null) {
-      const { path, offset, limit, column } = args;
-      const { ok, body } = await apiResponse("/api/internal/document-text", { method: "POST", body: JSON.stringify({ path, offset, limit, column }), signal: AbortSignal.timeout(60_000) });
+      const { ok, body } = await apiResponse("/api/internal/document-text", { method: "POST", body: JSON.stringify({ path: args.path, ...range }), signal: AbortSignal.timeout(60_000) });
       return { text: String(body.text ?? body.error ?? "Could not read that file."), ...(ok ? {} : { isError: true }) };
     }
-    const query = new URLSearchParams({ path: String(args.path) });
-    for (const key of ["offset", "limit", "column"] as const) if (typeof args[key] === "number") query.set(key, String(args[key]));
+    const query = new URLSearchParams({ path: args.path });
+    for (const [key, value] of Object.entries(range)) query.set(key, String(value));
     const { ok, body } = await apiResponse(`/api/internal/read-file?${query}`, { signal: AbortSignal.timeout(30_000) });
     return { text: String(body.text ?? body.error ?? "Could not read that file."), ...(!ok || body.isError ? { isError: true } : {}) };
   }
@@ -342,7 +342,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     if (id && !/^[\w-]{4,64}$/.test(id)) {
       return { text: 'assignment_status takes an optional "id" (the job id from a coordinate_bots receipt or list_threads) and an optional "wait_ms" (0-240000). Omit id to list every open job of this conversation.', isError: true };
     }
-    if (args.wait_ms !== undefined && (typeof args.wait_ms !== "number" || !Number.isFinite(args.wait_ms) || args.wait_ms < 0)) {
+    if (args.wait_ms !== undefined && args.wait_ms !== null && (typeof args.wait_ms !== "number" || !Number.isFinite(args.wait_ms) || args.wait_ms < 0)) {
       return { text: "assignment_status wait_ms must be a whole number of milliseconds from 0 to 240000.", isError: true };
     }
     const waitMs = Math.min(Math.trunc(Number(args.wait_ms) || 0), 240_000);
@@ -372,14 +372,16 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "vm", "browser"].includes(args.surface))) {
       return { text: "Choose auto, cloud, vm or browser; omit surface to inspect connected choices.", isError: true };
     }
-    const result = await api("/api/internal/computer/select", args.surface === undefined ? undefined : {
-      method: "POST", body: JSON.stringify({ surface: args.surface }),
-    });
+    const { ok, status, body: result } = args.surface === undefined
+      ? { ok: true, status: 200, body: await api("/api/internal/computer/select") }
+      : await apiResponse("/api/internal/computer/select", { method: "POST", body: JSON.stringify({ surface: args.surface }) });
     const options = Array.isArray(result.options) ? result.options.filter(jsonRecord) : [];
-    const owned = args.surface === undefined ? await api("/api/internal/computer/choice") : {};
+    const noneOffered = options.length > 0 && !options.some((option) => option.available === true);
+    const owned = args.surface === undefined || noneOffered ? await api("/api/internal/computer/choice") : {};
     const computers = Array.isArray(owned.computers) ? owned.computers.filter(jsonRecord) : [];
-    const none = (Boolean(result.error) || (options.length > 0 && !options.some((option) => option.available === true))) && !computers.some((computer) => computer.state === "on");
-    return { text: JSON.stringify(computers.length ? { ...result, computers, chosenComputer: owned.chosen } : result) + (none ? NO_COMPUTER_NOTE : "") };
+    const note = noneOffered && !computers.some((computer) => computer.state === "on") ? NO_COMPUTER_NOTE : "";
+    if (!ok) return { text: String(result.error ?? `HTTP ${status}`) + note, isError: true };
+    return { text: JSON.stringify(computers.length ? { ...result, computers, chosenComputer: owned.chosen } : result) + note };
   }
   if (name === "list_threads") {
     const query = new URLSearchParams({ fromBotId: BOT_ID, fromThreadId: THREAD_ID });

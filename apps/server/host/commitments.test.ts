@@ -14,6 +14,12 @@ describe("the commitments list", () => {
     expect(parseCommitments(renderCommitments(list))).toEqual({ open: [{ text: "Send Asha the Q4 deck", who: "Asha is waiting", due: "2026-11-27", since: "2026-11-21" }], done: [] });
   });
 
+  it("adds a promise whose words all appear in another one beside it", () => {
+    const { list } = withCommitment(empty(), { text: "Call Raj about the budget", due: "2026-11-28" }, "2026-11-21");
+    const added = withCommitment(list, { text: "Call Raj", due: "2026-11-22" }, "2026-11-21");
+    expect(added.list.open.map(({ text, due }) => [text, due])).toEqual([["Call Raj about the budget", "2026-11-28"], ["Call Raj", "2026-11-22"]]);
+  });
+
   it("closes an item named by its words, refuses a text that names none or several, and drops done ones after a week", () => {
     let { list } = withCommitment(empty(), { text: "Send Asha the Q4 deck", who: "Asha" }, "2026-11-01");
     ({ list } = withCommitment(list, { text: "Send Raj the Q4 numbers", who: "Raj" }, "2026-11-01"));

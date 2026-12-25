@@ -45,6 +45,17 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
+it("says it couldn't load when the first read fails, and reads again on Try again", async () => {
+  const answers = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (path, init) => path === "/api/waits" ? new Response("{}", { status: 503 }) : answers(path, init));
+  await open();
+  expect(document.querySelector("[role=alert]")?.textContent).toBe("Couldn't load this.");
+  vi.mocked(fetch).mockImplementation(answers);
+  await act(async () => document.querySelector<HTMLButtonElement>("[role=alert] + button")!.click());
+  await settle();
+  expect(text()).toContain("https://ci.example/42 to say “Passed”");
+});
+
 it("says what it waits for, the chat it was set in and what happens then, and opens that chat", async () => {
   await open();
   for (const words of ["Build is green", "https://ci.example/42 to say “Passed”", "Launch week", "Post the release note."]) expect(text()).toContain(words);
