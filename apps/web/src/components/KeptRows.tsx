@@ -8,10 +8,11 @@ import { friendlyError } from "@/lib/plain-error";
 import { rowCls, rowEndCls, RowMark } from "./ListRows";
 import { rowButtonCls } from "./ui/GrokDialog";
 
-interface Kept { ids: readonly string[]; from: string; at: number; value?: string }
+interface Kept { ids: readonly string[]; from: string; at: number; value?: string; ownKey?: boolean }
 
-function keptWords({ from: device, at, value }: Kept): string {
+function keptWords({ from: device, at, value, ownKey }: Kept): string {
   const date = at ? lastWhen(at) : "";
+  if (ownKey) return date ? t("kept.key", { device, date }) : t("kept.key.undated", { device });
   if (value === undefined) return date ? t("kept.version", { device, date }) : t("kept.version.undated", { device });
   return date ? t("kept.value", { device, date, value }) : t("kept.value.undated", { device, value });
 }
@@ -52,6 +53,6 @@ export function KeptChoicesOf({ titles }: { titles: readonly string[] }) {
   return useKeptChoices().filter((choice) => titles.includes(choice.label)).map((choice) => <KeptRow key={choice.ids[0]} {...choice} underMark />);
 }
 
-export function KeptVersions({ of, entry }: { of: "contact" | "mailbox"; entry: string }) {
-  return useKeptVersions(of, entry).map(({ id, from, at }) => <KeptRow key={id} ids={[id]} from={from} at={at} />);
+export function KeptVersions({ of, entry }: { of: "contact" | "mailbox" | "key"; entry: string }) {
+  return useKeptVersions(of, entry).map(({ id, from, at }) => <KeptRow key={id} ids={[id]} from={from} at={at} ownKey={of === "key"} />);
 }

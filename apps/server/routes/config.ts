@@ -28,6 +28,7 @@ import { unsealConfig } from "../sealed-fields.ts";
 import type { JsonValue } from "../schema.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
 import { forgetKey } from "../key-rejections.ts";
+import type { ApiKeys } from "../host/api-keys.ts";
 import type { ComputerIdleTimer } from "../computer-idle.ts";
 import { PROVIDER_KEY_KINDS } from "../provider-key-check.ts";
 import { parseSkillMd } from "../../../packages/shared/skill-md.ts";
@@ -75,6 +76,7 @@ export interface ConfigRouteDeps {
   reloadProviders(before: Record<string, unknown>): Promise<void>;
   broadcast(payload: Record<string, unknown>): void;
   drainQueuedSends(): void;
+  apiKeys: Pick<ApiKeys, "save" | "use">;
   /** Opens API keys a remote app sealed for this server; a plain one comes only from this computer's own app. */
   sealer: CardSealer;
 }
@@ -86,9 +88,9 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
     localVmIdleMs, localVmIdles, localVmActiveThreads, localVmLifecycleBusy, localVmImageBusy, localVmModeChangeBusy,
     providerConfigBusy, computerProviderConfigTransitions, managedVpsOwners, providerOperationConflict, vpsSharingChanged,
     perBotLocalVmCountForModeChange, checkedModelSelection, configStatus, computerName,
-    configForAccess, revokeEngineCapabilities, reloadProviders, broadcast, drainQueuedSends, sealer,
+    configForAccess, revokeEngineCapabilities, reloadProviders, broadcast, drainQueuedSends, sealer, apiKeys,
   } = deps;
-  return async ({ req, res, url, path, method, auth, json, readBody }) => {
+  return async ({ req, res, path, method, auth, json, readBody }) => {
     // API keys are never echoed back: booleans only.
     if (method === "GET" && path === "/api/config") {
       return json(res, 200, configForAccess({ ...configStatus(), computerName: computerName() }, auth));
@@ -238,6 +240,12 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         .flatMap(([provider, value]) => value?.trim() ? [tts.verifyKey(provider, value.trim())] : []));
       const refusedSpeechKey = speechChecks.find((check) => !check.ok);
       if (refusedSpeechKey && !refusedSpeechKey.ok) return json(res, 400, { error: refusedSpeechKey.message });
+      if (patch.live) patch.live = liveSavePatch(cfg.live, patch.live);
+      if (patch.opencodeGo?.providerKeys) {
+        const merged = mergeOpenCodeProviderKeys(cfg, patch.opencodeGo.providerKeys);
+        if (!merged.ok) return json(res, 400, { error: merged.error });
+      }
+      const plain = await apiKeys.save(patch);
       if (patch.browserProfiles !== undefined) {
         // Revalidated: the awaits above let a turn claim a profile. No awaits from here through the save.
         const retained = new Set(patch.browserProfiles.map((profile) => profile.id));
@@ -254,12 +262,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       for (const provider of transitioningProviders) {
         const conflict = providerOperationConflict(provider);
         if (conflict) return json(res, 409, { error: conflict });
-      }
-      // Only the named keys change; merged with no await before the save.
-      if (patch.opencodeGo?.providerKeys) {
-        const merged = mergeOpenCodeProviderKeys(cfg, patch.opencodeGo.providerKeys);
-        if (!merged.ok) return json(res, 400, { error: merged.error });
-        patch.opencodeGo = { ...patch.opencodeGo, providerKeys: merged.keys };
       }
       const browserCleanupRequests: BrowserCleanupRequest[] = [];
       if (profileControlConflict()) return json(res, 409, { error: "Release browser control before deleting its profile." });
@@ -281,35 +283,15 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       });
       let configWriteCommitted = false;
       const enginesBefore = engineLaunches(providerConfigs());
-      const externalSecretStorage = url.searchParams.get("secretStorage") === "external";
       try {
-        if (patch.live) patch.live = liveSavePatch(cfg.live, patch.live);
         // Before the provider commit, so a failed write never leaves a foreign voice id to speak.
         if (changingVoiceProvider) store.clearVoiceSelections();
-        if (externalSecretStorage) {
-          // Supplied credentials are already in the OS-encrypted store: tombstone them so no older plaintext survives the merge.
-          const persisted = structuredClone(patch);
-          if (persisted.xai?.key !== undefined) persisted.xai.key = "";
-          if (persisted.opencodeGo?.apiKey !== undefined) persisted.opencodeGo.apiKey = "";
-          if (persisted.tts?.key !== undefined) persisted.tts.key = "";
-          if (persisted.tts?.fishKey !== undefined) persisted.tts.fishKey = "";
-          if (persisted.tts?.geminiKey !== undefined) persisted.tts.geminiKey = "";
-          if (persisted.tts?.deepgramKey !== undefined) persisted.tts.deepgramKey = "";
-          if (persisted.tts?.cartesiaKey !== undefined) persisted.tts.cartesiaKey = "";
-          if (persisted.tts?.assemblyAiKey !== undefined) persisted.tts.assemblyAiKey = "";
-          if (persisted.live?.key !== undefined) persisted.live.key = "";
-          if (persisted.treg?.key !== undefined) persisted.treg.key = "";
-          saveConfig(persisted);
-          configWriteCommitted = true;
-          syncCredentialEnv(patch);
-          Object.assign(cfg, loadConfig());
-        } else {
-          saveConfig(patch);
-          configWriteCommitted = true;
-          // loadConfig prefers env over the file for credentials, so the env must follow the save.
-          syncCredentialEnv(patch);
-          Object.assign(cfg, loadConfig());
-        }
+        saveConfig(plain, { sharedServerMoved: patch.openaiCompat?.url !== undefined });
+        configWriteCommitted = true;
+        apiKeys.use();
+        // loadConfig prefers env over the file for credentials, so the env must follow the save.
+        syncCredentialEnv(patch);
+        Object.assign(cfg, loadConfig());
       } catch (error) {
         if (configWriteCommitted) {
           for (const request of browserCleanupRequests) {

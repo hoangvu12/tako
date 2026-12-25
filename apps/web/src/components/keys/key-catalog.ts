@@ -19,13 +19,10 @@ export const KEY_SECTIONS: ReadonlyArray<{ id: KeySectionId; titleKey: LocaleKey
 
 export type TestableProvider = "anthropic" | "openai" | "openrouter" | "openaiCompat" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "treg";
 
-export type DesktopSlot = Parameters<NonNullable<NonNullable<Window["duskDesktop"]>["setCredential"]>>[0];
-
 export interface SavedState { configured: boolean; last4?: string }
 
 export interface KeyTarget {
   patch: (value: string, firstKey: boolean) => Record<string, unknown>;
-  slot?: DesktopSlot;
   saved: (config: ConfigStatus) => SavedState;
   placeholder: string;
   placeholderKey?: LocaleKey;
@@ -85,7 +82,7 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
       placeholder: "sk-ant-…", href: "https://console.anthropic.com/settings/keys", creditHref: "https://console.anthropic.com/settings/billing", test: "anthropic", shape: /^sk-ant-/ } },
   { id: "xai", section: "ai", labelKey: "keys.xai.label", purposeKey: "keys.purpose.xai", name: "xAI", env: ["XAI_API_KEY"],
     words: ["xai", "grok"], mark: provider("grok", "xai"), kind: "key",
-    target: providerKey("xai", { slot: "xaiApiKey", placeholder: "xai-…", href: "https://console.x.ai", test: "xai", shape: /^xai-/ }) },
+    target: providerKey("xai", { placeholder: "xai-…", href: "https://console.x.ai", test: "xai", shape: /^xai-/ }) },
   { id: "openrouter", section: "ai", labelKey: "keys.openrouter.label", purposeKey: "keys.purpose.openrouter", name: "OpenRouter", env: ["DUSK_OPENROUTER_API_KEY"],
     words: ["openrouter", "router", "models"], mark: provider("openai-compat", "openrouter"), kind: "key",
     target: providerKey("openrouter", { placeholder: "sk-or-v1-…", href: "https://openrouter.ai/keys", creditHref: "https://openrouter.ai/settings/credits", test: "openrouter", shape: /^sk-or-/ }) },
@@ -109,7 +106,7 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     target: providerKey("deepseek", { placeholder: "sk-…", href: "https://platform.deepseek.com/api_keys" }) },
   { id: "opencodeGo", section: "ai", labelKey: "keys.opencode.label", purposeKey: "keys.purpose.opencodeGo", name: "OpenCode", env: ["OPENCODE_API_KEY"],
     words: ["opencode", "zen", "go"], mark: provider("opencodeGo"), kind: "key",
-    target: { patch: (value) => ({ opencodeGo: { apiKey: value } }), slot: "opencodeGoApiKey", saved: (config) => flag(config.opencodeGo),
+    target: { patch: (value) => ({ opencodeGo: { apiKey: value } }), saved: (config) => flag(config.opencodeGo),
       placeholder: "…", placeholderKey: "keys.opencode.placeholder", href: "https://opencode.ai/docs/providers/" } },
   { id: "opencodeProviders", section: "ai", labelKey: "keys.opencode.otherProviders.title", purposeKey: "keys.purpose.opencodeProviders", name: "OpenCode", env: [],
     words: ["opencode", "venice", "providers", "provider keys"], mark: provider("opencodeGo"), kind: "panel",
@@ -124,37 +121,37 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     words: ["openai", "live calls", "calls", "voice", "talk", "gpt-live"], mark: { icon: Phone }, kind: "uses", uses: "openai" },
   { id: "liveKey", section: "voice", labelKey: "keys.label.liveKey", purposeKey: "keys.purpose.liveKey", name: "OpenAI", env: ["DUSK_OPENAI_LIVE_KEY"],
     words: ["openai", "live calls", "calls", "voice", "gpt-live", "azure", "foundry"], mark: { icon: Phone }, kind: "key",
-    target: { patch: (value) => ({ live: { key: value } }), slot: "openaiLiveKey",
+    target: { patch: (value) => ({ live: { key: value } }),
       saved: (config) => flag(config.savedKeys?.openaiLiveKey ?? { configured: config.live?.keySource === "live" }),
       placeholder: "sk-…", href: "https://platform.openai.com/api-keys", shape: OPENAI_SHAPE } },
   { id: "elevenlabs", section: "voice", labelKey: "keys.label.elevenlabs", purposeKey: "keys.purpose.elevenlabs", name: "ElevenLabs", env: ["DUSK_TTS_KEY"],
     words: ["elevenlabs", "eleven labs", "voice", "voices", "speech", "tts"], mark: { icon: AudioLines }, kind: "key",
-    target: { patch: (value) => ({ tts: { key: value } }), slot: "ttsKey", verifiedOnSave: true,
+    target: { patch: (value) => ({ tts: { key: value } }), verifiedOnSave: true,
       saved: (config) => flag(config.savedKeys?.ttsKey ?? { configured: config.tts?.provider === "elevenlabs" && config.tts.configured }),
       placeholder: "sk_…", href: "https://elevenlabs.io/app/settings/api-keys", shape: /^sk_(?!car_)/ } },
   { id: "geminiTts", section: "voice", labelKey: "keys.label.geminiTts", purposeKey: "keys.purpose.geminiTts", name: "Gemini", env: ["DUSK_GEMINI_API_KEY"],
     words: ["google", "gemini", "speech", "voice", "tts"], mark: { icon: AudioLines }, kind: "key",
-    target: { patch: (value) => ({ tts: { geminiKey: value } }), slot: "geminiTtsKey",
+    target: { patch: (value) => ({ tts: { geminiKey: value } }),
       saved: (config) => flag(config.savedKeys?.geminiTtsKey), placeholderKey: "voice.gemini.keyPlaceholder", placeholder: "...",
       href: "https://aistudio.google.com/api-keys" } },
   { id: "fishAudio", section: "voice", labelKey: "keys.label.fishAudio", purposeKey: "keys.purpose.fishAudio", name: "Fish Audio", env: ["DUSK_FISH_AUDIO_API_KEY"],
     words: ["fish", "fish audio", "voice", "voices", "speech", "tts"], mark: { icon: AudioLines }, kind: "key",
-    target: { patch: (value) => ({ tts: { fishKey: value } }), slot: "fishAudioKey", verifiedOnSave: true,
+    target: { patch: (value) => ({ tts: { fishKey: value } }), verifiedOnSave: true,
       saved: (config) => flag(config.savedKeys?.fishAudioKey ?? { configured: config.tts?.provider === "fish" && config.tts.configured }),
       placeholder: "…", placeholderKey: "voice.fish.keyPlaceholder", href: "https://fish.audio/app/api-keys/" } },
   { id: "deepgram", section: "voice", labelKey: "keys.label.deepgram", purposeKey: "keys.purpose.deepgram", name: "Deepgram", env: ["DUSK_DEEPGRAM_API_KEY"],
     words: ["deepgram", "aura", "nova", "voice", "voices", "speech", "tts", "transcription", "dictation"], mark: { icon: AudioLines }, kind: "key",
-    target: { patch: (value) => ({ tts: { deepgramKey: value } }), slot: "deepgramKey", verifiedOnSave: true,
+    target: { patch: (value) => ({ tts: { deepgramKey: value } }), verifiedOnSave: true,
       saved: (config) => flag(config.savedKeys?.deepgramKey), placeholder: "…", placeholderKey: "keys.deepgram.placeholder",
       href: "https://console.deepgram.com/" } },
   { id: "cartesia", section: "voice", labelKey: "keys.label.cartesia", purposeKey: "keys.purpose.cartesia", name: "Cartesia", env: ["DUSK_CARTESIA_API_KEY"],
     words: ["cartesia", "sonic", "ink", "voice", "voices", "speech", "tts", "transcription", "dictation"], mark: { icon: AudioLines }, kind: "key",
-    target: { patch: (value) => ({ tts: { cartesiaKey: value } }), slot: "cartesiaKey", verifiedOnSave: true,
+    target: { patch: (value) => ({ tts: { cartesiaKey: value } }), verifiedOnSave: true,
       saved: (config) => flag(config.savedKeys?.cartesiaKey), placeholder: "sk_car_…",
       href: "https://play.cartesia.ai/keys", shape: /^sk_car_/ } },
   { id: "assemblyAi", section: "voice", labelKey: "keys.label.assemblyAi", purposeKey: "keys.purpose.assemblyAi", name: "AssemblyAI", env: ["DUSK_ASSEMBLYAI_API_KEY"],
     words: ["assemblyai", "assembly ai", "universal", "speech", "transcription", "dictation", "listen"], mark: { icon: AudioLines }, kind: "key",
-    target: { patch: (value) => ({ tts: { assemblyAiKey: value } }), slot: "assemblyAiKey", verifiedOnSave: true,
+    target: { patch: (value) => ({ tts: { assemblyAiKey: value } }), verifiedOnSave: true,
       saved: (config) => flag(config.savedKeys?.assemblyAiKey), placeholder: "…", placeholderKey: "keys.assemblyAi.placeholder",
       href: "https://www.assemblyai.com/app/api-keys" } },
   { id: "openaiVoice", section: "voice", labelKey: "keys.label.openaiVoice", purposeKey: "keys.purpose.openaiVoice", name: "OpenAI", env: [],
@@ -166,7 +163,7 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     opens: "logins", whereKey: "keys.where.logins" },
   { id: "treg", section: "apps", labelKey: "keys.treg.label", purposeKey: "keys.purpose.treg", name: "treg", env: ["DUSK_TREG_KEY"],
     words: ["treg", "research", "x", "twitter", "companies", "people", "funding", "news"], mark: { icon: Search }, kind: "key",
-    target: { ...providerKey("treg", { slot: "tregApiKey", placeholder: "…", placeholderKey: "keys.treg.placeholder", href: "https://treg.to", test: "treg" }),
+    target: { ...providerKey("treg", { placeholder: "…", placeholderKey: "keys.treg.placeholder", href: "https://treg.to", test: "treg" }),
       saved: (config) => flag(config.treg) } },
 ];
 
@@ -192,6 +189,7 @@ export function keySection(entry: KeyEntry) {
 export function savedState(entry: KeyEntry, config: ConfigStatus | null | undefined): SavedState {
   if (!config) return { configured: false };
   if (entry.uses) return savedState(keyEntry(entry.uses), config);
+  if (config.apiKeys?.onHome.includes(entry.id)) return { configured: true };
   return entry.target?.saved(config) ?? entry.status?.(config) ?? { configured: false };
 }
 

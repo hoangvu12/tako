@@ -11,7 +11,7 @@ export const keptSchema = <T extends z.ZodType>(value: T) => z.object({ id: z.st
 export interface KeptIn {
   list(): KeptValue[];
   use(id: string): void | Promise<void>;
-  remove(id: string): void;
+  remove(id: string): void | Promise<void>;
 }
 
 export const keep = <T>(entry: string, value: T, from: string, at: number): Kept<T> => ({ id: digest(JSON.stringify([entry, from, at])).slice(0, 24), value, from, at });
@@ -38,7 +38,7 @@ export function createKeptValueRoutes(stores: readonly KeptIn[]): RouteHandler {
     req.resume();
     if (!store) return json(res, 404, { error: "This value is no longer kept." });
     if (method === "POST" && use) await store.use(id);
-    else if (method === "DELETE" && !use) store.remove(id);
+    else if (method === "DELETE" && !use) await store.remove(id);
     else return json(res, 405, { error: "method not allowed" });
     return answer();
   };

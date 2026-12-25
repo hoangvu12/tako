@@ -1,5 +1,6 @@
 import type { LiveKeySource, LiveSettings } from "../../packages/shared/wire.ts";
 import { saveConfig, syncCredentialEnv, type AppConfig } from "./config.ts";
+import type { ApiKeys } from "./host/api-keys.ts";
 import { azureLiveEndpoint, LIVE_NEEDS_AZURE, LIVE_NEEDS_KEY, openAiLiveEndpoint, type LiveEndpoint } from "./live-call.ts";
 import { liveSavePatch, usableLiveKey, type LiveConfig as LiveConfigSection } from "./live-config.ts";
 
@@ -30,9 +31,10 @@ export function liveSetupProblem(cfg: LiveConfig): string | null {
 }
 
 /** The environment follows the save, as for PUT /api/config: loadConfig prefers it over the file. */
-export function saveLiveSettings(cfg: Pick<AppConfig, "live">, patch: LiveConfigSection): void {
+export async function saveLiveSettings(cfg: Pick<AppConfig, "live">, patch: LiveConfigSection, keys: Pick<ApiKeys, "save" | "use">): Promise<void> {
   const live = liveSavePatch(cfg.live, patch);
-  saveConfig({ live });
+  saveConfig(await keys.save({ live }));
+  keys.use();
   syncCredentialEnv({ live });
 }
 

@@ -56,6 +56,7 @@ export async function removeTempDir(dir: string): Promise<void> {
   for (let i = 0; i < 20; i++) {
     try {
       rmSync(dir, { recursive: true, force: true });
+      rmSync(`${dir}.key`, { force: true });
       return;
     } catch (error) {
       lastError = error;

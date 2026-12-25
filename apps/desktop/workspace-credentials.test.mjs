@@ -1,105 +1,19 @@
-import { describe, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
-import {
-  migrateWorkspaceCredentials,
-  workspaceCredentialEnv,
-  WORKSPACE_CREDENTIALS,
-} from "./workspace-credentials.mjs";
+import { apiKeyPatch, apiKeysToSeal, withoutApiKeys } from "./workspace-credentials.mjs";
 
-describe("workspace credential migration", () => {
-  it("moves every plaintext secret into the store and deletes the field", () => {
-    const config = {
-      xai: { key: "xai-secret", url: "https://api.example.test/v1" },
-      box: { token: "retired-secret" },
-      tts: { key: "tts-secret", fishKey: "fish-secret", voice: "narrator" },
-      opencodeGo: { apiKey: "ocg-secret" },
-      profile: { name: "Ada" },
-    };
-    const result = migrateWorkspaceCredentials(config, {});
-    expect(result.configChanged).toBe(true);
-    expect(result.credentialsChanged).toBe(true);
-    expect(result.credentials).toEqual({
-      xaiApiKey: "xai-secret",
-      ttsKey: "tts-secret",
-      fishAudioKey: "fish-secret",
-      opencodeGoApiKey: "ocg-secret",
-    });
-    expect(result.config).toEqual({
-      xai: { url: "https://api.example.test/v1" },
-      box: { token: "retired-secret" },
-      tts: { voice: "narrator" },
-      opencodeGo: {},
-      profile: { name: "Ada" },
-    });
-    expect(config.xai.key).toBe("xai-secret");
-  });
+const SAVED = { xaiApiKey: "xai-secret", openaiLiveKey: "live-secret", opencodeGoApiKey: "ocg-secret", savedSecretsKey: "sealing-key", ttsKey: "" };
 
-  it("is idempotent: a second boot over migrated output changes nothing", () => {
-    const first = migrateWorkspaceCredentials(
-      { xai: { key: "xai-secret" }, tts: { key: "tts-secret", voice: "narrator" } },
-      {},
-    );
-    const second = migrateWorkspaceCredentials(first.config, first.credentials);
-    expect(second.configChanged).toBe(false);
-    expect(second.credentialsChanged).toBe(false);
-    expect(second.credentials).toEqual(first.credentials);
-    expect(second.config).toEqual(first.config);
-  });
-
-  it("treats an empty saved value as no information and keeps the stored secret", () => {
-    // The packaged app tombstones every external-mode save as "" in config.json while the key goes to credentials.bin.
-    const result = migrateWorkspaceCredentials(
-      { xai: { key: "" }, tts: { key: "   " } },
-      { xaiApiKey: "xai-OLD", ttsKey: "tts-OLD", boxToken: "box-keep" },
-    );
-    expect(result.credentialsChanged).toBe(false);
-    expect(result.credentials).toEqual({ xaiApiKey: "xai-OLD", ttsKey: "tts-OLD", boxToken: "box-keep" });
-    expect(result.config).toEqual({ xai: {}, tts: {} });
-    expect(result.configChanged).toBe(true);
-  });
-
-  it("keeps stored secrets when the field is absent (already migrated)", () => {
-    const stored = { xaiApiKey: "xai-keep", boxToken: "box-keep" };
-    const result = migrateWorkspaceCredentials({ profile: { name: "Ada" } }, stored);
-    expect(result.configChanged).toBe(false);
-    expect(result.credentialsChanged).toBe(false);
-    expect(result.credentials).toEqual(stored);
-  });
-
-  it("leaves non-string junk for the server's schema instead of destroying it", () => {
-    const result = migrateWorkspaceCredentials({ xai: { key: 42 }, box: "not-an-object" }, {});
-    expect(result.configChanged).toBe(false);
-    expect(result.credentialsChanged).toBe(false);
-    expect(result.config.xai.key).toBe(42);
-  });
+it("hands the server the API keys kept here, by setting, and nothing else", () => {
+  expect(apiKeysToSeal(SAVED)?.keys).toEqual({ "xai.key": "xai-secret", "live.key": "live-secret", "opencodeGo.apiKey": "ocg-secret" });
+  expect(apiKeysToSeal({ savedSecretsKey: "sealing-key" })).toBeNull();
 });
 
-describe("workspace credential env", () => {
-  it("maps each stored secret to exactly its server env var", () => {
-    expect(
-      workspaceCredentialEnv({
-        xaiApiKey: "xai-secret",
-          ttsKey: "tts-secret",
-        fishAudioKey: "fish-secret",
-        opencodeGoApiKey: "ocg-secret",
-      }),
-    ).toEqual({
-      XAI_API_KEY: "xai-secret",
-      DUSK_TTS_KEY: "tts-secret",
-      DUSK_FISH_AUDIO_API_KEY: "fish-secret",
-      OPENCODE_API_KEY: "ocg-secret",
-    });
-  });
+it("drops only the API keys once they are sealed", () => {
+  expect(withoutApiKeys(SAVED)).toEqual({ savedSecretsKey: "sealing-key" });
+});
 
-  it("emits nothing for absent or empty secrets", () => {
-    expect(workspaceCredentialEnv({})).toEqual({});
-    expect(workspaceCredentialEnv({ xaiApiKey: "" })).toEqual({});
-    expect(workspaceCredentialEnv(undefined)).toEqual({});
-  });
-
-  it("covers every credential the migration table declares", () => {
-    const credentials = Object.fromEntries(WORKSPACE_CREDENTIALS.map((c) => [c.name, `v-${c.name}`]));
-    const env = workspaceCredentialEnv(credentials);
-    expect(Object.keys(env).sort()).toEqual(WORKSPACE_CREDENTIALS.map((c) => c.env).sort());
-  });
+it("saves a key typed on the phone under its setting", () => {
+  expect(apiKeyPatch("deepgramKey", "dg")).toEqual({ tts: { deepgramKey: "dg" } });
+  expect(() => apiKeyPatch("savedSecretsKey", "x")).toThrow("Unsupported credential");
 });

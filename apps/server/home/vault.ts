@@ -9,8 +9,8 @@ export const HOME_OFFLINE = "Home is offline, so the Vault can't be read until i
 
 export class HomeOffline extends Error {
   readonly status = 503;
-  constructor() {
-    super(HOME_OFFLINE);
+  constructor(message = HOME_OFFLINE) {
+    super(message);
     this.name = "HomeOffline";
   }
 }

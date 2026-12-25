@@ -177,14 +177,17 @@ describe("SecretRequestCard key analytics", () => {
   });
   afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; });
 
-  it("saves a voice key over the desktop bridge once, even when only the resume is retried", async () => {
-    const setCredential = vi.fn().mockResolvedValue({ tts: { configured: true } });
-    desktop({ setCredential });
-    fixture.api.mockRejectedValueOnce(new Error("resume failed")).mockResolvedValueOnce({ ok: true });
+  it("saves a voice key once, even when only the resume is retried", async () => {
+    let resumes = 0;
+    fixture.api.mockImplementation(async (path: string) => {
+      if (path === "/api/config") return { tts: { configured: true } };
+      if (path.endsWith("/provided") && ++resumes === 1) throw new Error("resume failed");
+      return path === "/api/seal-key" ? { sealKey: { version: 1, keyId: "k1", x: "x", y: "y" } } : { ok: true };
+    });
     await submit("ttsKey");
     await press();
-    expect(setCredential).toHaveBeenCalledExactlyOnceWith("ttsKey", KEY);
-    expect(fixture.api).toHaveBeenCalledTimes(2);
+    expect(fixture.api.mock.calls.filter(([path]) => path === "/api/config")).toHaveLength(1);
+    expect(resumes).toBe(2);
   });
 
   // Even with the desktop bridge, the 1Password token goes to this server's Logins (which checks it with 1Password),

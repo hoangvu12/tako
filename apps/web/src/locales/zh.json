@@ -5304,5 +5304,10 @@
   "kept.version": "{device} 上的另一个版本，保存于 {date}",
   "kept.version.undated": "{device} 上的另一个版本",
   "kept.use": "使用这个",
-  "kept.remove": "移除"
+  "kept.remove": "移除",
+  "server.queued.homeOffline": "Home 处于离线状态，这个机器人的 API 密钥保存在 Home 上。Home 恢复后会自动发送。",
+  "keys.onlyHere": "仅此设备",
+  "keys.homeOffline": "Home 处于离线状态。恢复之前无法添加或更改 API 密钥。",
+  "kept.key": "{device} 上的另一个密钥，保存于 {date}",
+  "kept.key.undated": "{device} 上的另一个密钥"
 }

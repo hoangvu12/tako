@@ -20,7 +20,7 @@ function useStoreIfAny(): ReturnType<typeof useStore> | null {
 export function CardHint({ id }: { id: keyof typeof COPY }) {
   const store = useStoreIfAny();
   const dispatch = store?.dispatch;
-  const { save } = useOwnConfigSaver(dispatch);
+  const save = useOwnConfigSaver(dispatch);
   const record = store?.state.config?.onboarding;
   const [show] = useState(() => Boolean(dispatch) && Boolean(record?.completedAt) && !hintSeen(record, id) && !shownHere.has(id));
   useEffect(() => {

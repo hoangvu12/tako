@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ExternalLink, Loader2, LockKeyhole, RefreshCw } from "../icons";
 
-import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, desktopCredentialSlot, isConfigCredentialTarget, isCredentialTargetId } from "../../../../packages/shared/credential-request";
+import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, isConfigCredentialTarget, isCredentialTargetId } from "../../../../packages/shared/credential-request";
 import { cn } from "@/lib/cn";
 import { connectOnePassword } from "@/lib/logins";
 import { useBotDeviceConfigSaver } from "@/lib/config-saver";
@@ -80,7 +80,7 @@ function SecretRequestCardBody({
   threadId,
   message,
 }: SecretRequestCardProps) {
-  const { saveKey } = useBotDeviceConfigSaver(useStore().dispatch);
+  const saveConfig = useBotDeviceConfigSaver(useStore().dispatch);
   const request = useDeviceApi();
   const answerFailed = useAnswerFailed();
   const secret = message.secret!;
@@ -192,7 +192,7 @@ function SecretRequestCardBody({
       if (!savedLocally && secret.target !== CUSTOM_SECRET_TARGET) {
         const next = value.trim();
         const target = secret.target;
-        if (isConfigCredentialTarget(target)) await saveKey(desktopCredentialSlot(target), next, credentialConfigPatch(target, next) as Record<string, unknown>);
+        if (isConfigCredentialTarget(target)) await saveConfig(credentialConfigPatch(target, next) as Record<string, unknown>);
         else await connectOnePassword(next, request);
         setValue("");
         setSavedLocally(true);

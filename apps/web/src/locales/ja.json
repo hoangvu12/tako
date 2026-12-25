@@ -4404,5 +4404,10 @@
   "kept.version": "{device}の別のバージョン、{date}に保存",
   "kept.version.undated": "{device}の別のバージョン",
   "kept.use": "これを使う",
-  "kept.remove": "削除"
+  "kept.remove": "削除",
+  "server.queued.homeOffline": "Home がオフラインで、このボットの API キーは Home にあります。Home が戻ると自動で送信されます。",
+  "keys.onlyHere": "このデバイスのみ",
+  "keys.homeOffline": "Home がオフラインです。戻るまで API キーの追加や変更はできません。",
+  "kept.key": "{device} の別のキー（{date} に保存）",
+  "kept.key.undated": "{device} の別のキー"
 }

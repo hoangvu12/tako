@@ -4671,5 +4671,10 @@
   "kept.version": "{device}의 다른 버전, {date} 저장",
   "kept.version.undated": "{device}의 다른 버전",
   "kept.use": "이것 사용",
-  "kept.remove": "제거"
+  "kept.remove": "제거",
+  "server.queued.homeOffline": "Home이 오프라인이고 이 봇의 API 키는 Home에 있어요. Home이 돌아오면 저절로 전송돼요.",
+  "keys.onlyHere": "이 기기에서만",
+  "keys.homeOffline": "Home이 오프라인이에요. 돌아올 때까지 API 키를 추가하거나 바꿀 수 없어요.",
+  "kept.key": "{device}의 다른 키, {date} 저장됨",
+  "kept.key.undated": "{device}의 다른 키"
 }

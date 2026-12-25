@@ -26,7 +26,7 @@ import {
   installDesktopCrashListeners,
   readSafeLogTail,
 } from "./diagnostics.mjs";
-import { workspaceCredentialEnv } from "./workspace-credentials.mjs";
+import { API_KEYS_SEALED_MESSAGE, apiKeyPatch, apiKeysToSeal, withoutApiKeys } from "./workspace-credentials.mjs";
 import { evictStartupCacheOnce } from "./startup-cache-eviction.mjs";
 import { bringToFront, windowToReveal } from "./single-instance.mjs";
 import { createWindowPlacement } from "./window-placement.mjs";
@@ -64,7 +64,7 @@ import {
 } from "./phone-secret-identity.mjs";
 import { ensureSavedSecretsKey, savedSecretsKeyMessage } from "./saved-secrets-key.mjs";
 import { isKnownSkin, skinChrome, skinIsLight } from "./skin-overlay.cjs";
-import { createCredentialFile, dropRetiredCredentials, secureWorkspaceConfig } from "./secure-credentials.mjs";
+import { createCredentialFile, dropRetiredCredentials } from "./secure-credentials.mjs";
 import capabilitiesModule from "./capabilities.cjs";
 import environmentsModule from "./environments.cjs";
 import localOriginModule from "./local-origin.cjs"; import { createLocalOriginAnswer } from "./local-origin-answer.mjs";
@@ -75,7 +75,7 @@ import { UTILITY_NAMES } from "./utility-names.mjs"; import { createStderrTail, 
 import { colorDotIcons, placeKindIcons } from "./menu-icons.mjs";
 import { createDesktopPrefs, DESKTOP_PORTS, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
 import { createOpenAtLogin, installOpenAtLogin } from "./open-at-login.mjs"; import { repointDeadTaskbarPins, taskbarPinsFolder } from "./taskbar-pins.mjs";
-import { createOwnServers, handSaved, watchSessions } from "./own-servers.mjs"; import { createLoginHandoffClient } from "./cloud-logins.mjs"; import { watchTyping } from "./last-input.mjs"; import { newServerReach, serverOpens } from "./saved-server.mjs"; import { installConnectorSyncMain } from "./connector-sync-main.mjs"; import { installSettingsSyncMain } from "./settings-sync-main.mjs"; import { installVaultCopyMain } from "./vault-copy-main.mjs";
+import { createOwnServers, handSaved, watchSessions } from "./own-servers.mjs"; import { createLoginHandoffClient } from "./cloud-logins.mjs"; import { watchTyping } from "./last-input.mjs"; import { newServerReach, serverOpens } from "./saved-server.mjs"; import { installConnectorSyncMain } from "./connector-sync-main.mjs"; import { installVaultCopyMain } from "./vault-copy-main.mjs";
 import { askForMicrophone, openPrivacySettings } from "./privacy-settings.mjs"; import { installUserPresence } from "./user-presence.mjs";
 import { settledActive } from "./workspace-choice.mjs"; import { createWorkspaceReconnect, installWorkspaceReconnectIpc, proxyAnswersForDownServer, RECONNECT_PATH } from "./workspace-reconnect.mjs";
 import { createWorkspaceSwitch, installWorkspaceSwitchIpc } from "./workspace-switch.mjs";
@@ -382,7 +382,6 @@ import {
 import { autoStartCompanion } from "./companion-autostart.mjs";
 import { createCompanionWakeHold } from "./companion-wake.mjs";
 import { createRoutineWakeHold, rememberRoutineWake, routineWakePatch, routineWakeSettings } from "./routine-wake.mjs"; import { createSystemAwake } from "./system-awake.mjs";
-import { CREDENTIAL_PATCH, credentialSaveError } from "./credential-patch.mjs";
 import { createCappedLog } from "./capped-log.mjs";
 import { TRAIL_CAP_BYTES, configureTrail, createTrailWriter, trail } from "./trail.mjs";
 import { installTrailMain } from "./trail-main.mjs";
@@ -577,8 +576,16 @@ function runServerPageAction(action, win) {
   void shell.openExternal(serverProblemReportUrl({ reason: serverFailure, version: app.getVersion(), platform: process.platform, arch: process.arch, exit: lastServerExit })).catch(() => {});
 }
 
+function receiveApiKeysSealed(message) {
+  if (message?.type !== API_KEYS_SEALED_MESSAGE) return false;
+  void updateSecureCredentialDocument(withoutApiKeys).catch((error) => slog(`API keys the server sealed are still kept here: ${error?.message ?? error}`));
+  return true;
+}
+
 function syncSavedSecretsKey(proc) {
   try {
+    const keys = apiKeysToSeal(secureCredentials);
+    if (keys) proc.postMessage(keys);
     proc.postMessage(savedSecretsKeyMessage(savedSecretsKey));
   } catch (error) {
     slog(`saved secrets key sync failed: ${error?.message ?? error}`);
@@ -611,9 +618,7 @@ function syncDesktopMutationToken(proc) {
   }
 }
 
-const savePhoneSecretOnce = createPhoneSecretSaveCoordinator((target, value) =>
-  saveWorkspaceCredential(target, value),
-);
+const savePhoneSecretOnce = createPhoneSecretSaveCoordinator(saveApiKey);
 
 /** The harness asks for the Mac companion's addresses when a phone signed in to this account links: only while the
  * companion already runs and policy allows remote access. Security: a remote request never starts it. */
@@ -667,7 +672,7 @@ async function startServerOn(port) {
     DUSK_USER_DATA: app.getPath("userData"),
     DUSK_PREINSTALL_FREE_BACKUP: "1",
     DUSK_CREDENTIAL_STORE: credentialFile.unavailable() ? "unavailable" : "ok",
-    ...workspaceCredentialEnv(secureCredentials), ...agentDesktopEnv,
+    ...agentDesktopEnv,
   };
   delete childEnv.DUSK_BROWSER_CONNECTION;
   delete childEnv.DUSK_SERVER_COMPILE_CACHE;
@@ -693,7 +698,7 @@ async function startServerOn(port) {
     try {
       if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message)) return;
       if (browsersFlush.receive(message)) return;
-      if (settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session) || loginHandoff.receive(proc, message)) return;
+      if (receiveApiKeysSealed(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session) || loginHandoff.receive(proc, message)) return;
     } catch (error) {
       slog(`desktop private sync rejected: ${error?.message ?? error}`);
     }
@@ -769,7 +774,7 @@ async function startDevServer() {
     entry: path.join(root, "apps", "server", "dev-server.ts"),
     env: { ...process.env, DUSK_PORT: String(SERVER_PORT), DUSK_DATA_DIR: desktopDataDir(), ...agentDesktopEnv },
     port: SERVER_PORT,
-    connectToApp: (proc) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.once("exit", computerUse.serverExited); proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); },
+    connectToApp: (proc) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.once("exit", computerUse.serverExited); proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || receiveApiKeysSealed(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); },
     conflict: (port) => {
       const message = devServerConflictMessage(port);
       console.error(`[dev-server] ${message}`);
@@ -1712,7 +1717,6 @@ const lastInput = watchTyping(() => mainWindow);
 const ownServers = createOwnServers({ fetch: windowFetch, environments: () => environmentsState.environments, log: slog });
 const placeSync = { localRequest: localServerRequest, handoff, fetch: windowFetch, environments: () => environmentsState.environments, ownServers, log: slog };
 installConnectorSyncMain(placeSync);
-const settingsSyncMain = installSettingsSyncMain({ ...placeSync, saveSecret: saveSyncedSecret });
 installVaultCopyMain({ ...placeSync, ipcMain, isLocal: event => senderIsLocal(event), pageOrigin: activePageOrigin });
 trailMain = installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, logDir: LOG_DIR, writer: trailWriter, report: gatherLogs,
   accept: event => senderIsLocal(event) || Boolean(activePageOrigin(event)) });
@@ -1805,59 +1809,16 @@ ipcMain.handle("desktop:capabilities", (event) =>
   }),
 );
 
-async function saveWorkspaceCredential(name, value) {
-  const patchFor = CREDENTIAL_PATCH[name];
-  if (!patchFor || typeof value !== "string") {
-    throw new Error("Unsupported credential");
-  }
-  if (app.isPackaged && !(await safeStorage.isAsyncEncryptionAvailable())) {
-    throw new Error("The operating-system credential store is unavailable");
-  }
-  const secret = value.trim();
-  const applyToHarness = async () => {
-    if (app.isPackaged && !serverReady) throw new Error("The embedded bot server is unavailable");
-    const secretStorage = app.isPackaged ? "?secretStorage=external" : "";
-    const response = await fetch(`http://127.0.0.1:${SERVER_PORT}/api/config${secretStorage}`, {
-      method: "PUT",
-      headers: desktopServerHeaders(
-        { "content-type": "application/json" },
-        { packaged: app.isPackaged, token: desktopMutationToken },
-      ),
-      body: JSON.stringify(patchFor(secret)),
-    });
-    const body = await response.json().catch(() => null);
-    if (!response.ok) throw credentialSaveError(response.status, body);
-    return body;
-  };
-  if (!app.isPackaged) return applyToHarness();
-
-  // Commit the encrypted value before the server makes it live; a failed reload rolls credentials.bin back.
-  return updateSecureCredentialDocument(
-    (credentials) => {
-      if (secret) credentials[name] = secret;
-      else delete credentials[name];
-      return credentials;
-    },
-    applyToHarness,
-  );
-}
-
-// a key another of the person's places has: kept the way this app keeps the ones typed here (encrypted, when packaged)
-async function saveSyncedSecret(path, value) {
-  if (!app.isPackaged || typeof value !== "string") return false;
-  const name = Object.keys(CREDENTIAL_PATCH).find((candidate) => {
-    const patch = CREDENTIAL_PATCH[candidate]("x");
-    const [section, field] = path.split(".");
-    return patch?.[section]?.[field] === "x" && Object.keys(patch).length === 1 && Object.keys(patch[section]).length === 1;
+async function saveApiKey(name, value) {
+  if (typeof value !== "string") throw new Error("Unsupported credential");
+  if (app.isPackaged && !serverReady) throw new Error("The embedded bot server is unavailable");
+  const response = await fetch(`http://127.0.0.1:${SERVER_PORT}/api/config`, {
+    method: "PUT",
+    headers: desktopServerHeaders({ "content-type": "application/json" }, { packaged: app.isPackaged, token: desktopMutationToken }),
+    body: JSON.stringify(apiKeyPatch(name, value.trim())),
   });
-  if (!name) return false;
-  await saveWorkspaceCredential(name, value);
-  return true;
+  if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || `Could not save credential (HTTP ${response.status})`);
 }
-
-ipcMain.handle("credential:set", localOnly("credential:set", (_event, name, value) =>
-  saveWorkspaceCredential(name, value),
-));
 
 ipcMain.handle("approvals:set-trusted-mode", localOnly("approvals:set-trusted-mode", (_event, botId, mode, options) => {
   // A separately launched dev server is outside this trust path: never degrade this grant to loopback HTTP.
@@ -1934,10 +1895,6 @@ app.whenReady().then(async () => {
   // a packaged app keeps its bundle icon in the Dock, which macOS 26+ redraws for the dark, tinted and clear icon styles
   if (process.platform === "darwin" && !app.isPackaged) app.dock.setIcon(APP_ICON);
   if (!credentialFile.unavailable()) secureCredentials = await dropRetiredCredentials({ credentials: secureCredentials, save: saveSecureCredentials, log: slog });
-  if (app.isPackaged) {
-    const migration = { configPath: path.join(desktopDataDir(), "config.json"), save: saveSecureCredentials, log: slog };
-    secureCredentials = await secureWorkspaceConfig({ ...migration, credentials: secureCredentials });
-  }
   // From here on every credential writer must go through this serialized state.
   secureCredentialState = createSecureCredentialState(secureCredentials, saveSecureCredentials, {
     writable: !credentialFile.unavailable(),

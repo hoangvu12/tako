@@ -10,7 +10,7 @@ export type AdmissionSurface =
   | "bot-opened-thread"
   | "incident"; // a report to the Chief's incidents thread: never refused
 
-export type AdmissionQueueReason = "capacity";
+export type AdmissionQueueReason = "capacity" | "home-offline";
 
 export type AdmissionRefusalCode = "busy" | "missing";
 
@@ -56,6 +56,7 @@ export interface AdmissionState {
   botPresent?: boolean;
   threadBusy?: boolean;
   atCapacity?: boolean;
+  keysAway?: boolean;
   parksBehindCoordination?: boolean;
 }
 
@@ -70,6 +71,8 @@ export type AdmissionDecision =
 function imagesBlockSteer(message: AdmissionMessage): boolean {
   return message.carriesImages === true && message.engineCanSteerImages !== true;
 }
+
+const queueReason = (state: AdmissionState): AdmissionQueueReason | undefined => (state.keysAway ? "home-offline" : state.atCapacity ? "capacity" : undefined);
 
 export function admit(
   surface: AdmissionSurface,
@@ -88,30 +91,30 @@ export function admit(
       return { action: "steer" };
     }
     case "direct": {
-      if (state.atCapacity || state.threadBusy || state.parksBehindCoordination) {
-        return { action: "queue", reason: state.atCapacity ? "capacity" : undefined };
+      if (state.atCapacity || state.keysAway || state.threadBusy || state.parksBehindCoordination) {
+        return { action: "queue", reason: queueReason(state) };
       }
       return { action: "start" };
     }
     case "unattended": {
       if (state.botPresent === false) return { action: "refuse", code: "missing" };
-      if (state.atCapacity) return { action: "refuse", code: "busy" };
+      if (state.atCapacity || state.keysAway) return { action: "refuse", code: "busy" };
       return { action: "start" };
     }
     case "peer": {
-      if (state.threadBusy || state.atCapacity) return { action: "refuse", code: "busy" };
+      if (state.threadBusy || state.atCapacity || state.keysAway) return { action: "refuse", code: "busy" };
       return { action: "start" };
     }
     case "bot-opened-thread": {
-      if (state.atCapacity || state.threadBusy) {
-        return { action: "queue", reason: state.atCapacity ? "capacity" : undefined };
+      if (state.atCapacity || state.keysAway || state.threadBusy) {
+        return { action: "queue", reason: queueReason(state) };
       }
       return { action: "start" };
     }
     case "incident": {
       // Never refused (a refused report is a lost one), never parked behind handed-on work, never steered.
-      if (state.atCapacity || state.threadBusy) {
-        return { action: "queue", reason: state.atCapacity ? "capacity" : undefined };
+      if (state.atCapacity || state.keysAway || state.threadBusy) {
+        return { action: "queue", reason: queueReason(state) };
       }
       return { action: "start" };
     }
