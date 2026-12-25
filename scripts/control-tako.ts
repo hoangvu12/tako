@@ -262,7 +262,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
     ...(childEnv.TAKO_TEST_LOCAL_BROWSER_GUARD === "1" ? hook("local-browser-guard.mjs") : []),
     ...(childEnv.TAKO_E2B_API_URL ? hook("e2b-endpoint-hooks.mjs") : []),
     ...(childEnv.TAKO_SERVER_COMPILE_CACHE ? ["--import", new URL("./desktop-server-entry.mjs?preload", import.meta.url).href] : []),
-    join(ROOT, "apps", "server", "index.ts"),
+    process.env.TAKO_TEST_SERVER_ENTRY ?? join(ROOT, "apps", "server", "index.ts"),
   ];
 }
 

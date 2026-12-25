@@ -81,7 +81,7 @@ html[data-mobile-app][data-skin="grok-dark"] { --color-menu: #2a2a2d; }
 /* a chat shorter than the screen rests at its foot, its newest message just above the composer, as a messenger's does;
    once it fills the screen the margin is gone and it scrolls as before */
 .tako-mobile [data-mobile-chat] .glass-scroller:has(> div > [role=log]) { display: flex; flex-direction: column; }
-.tako-mobile [data-mobile-chat] .glass-scroller:has(> div > [role=log]) > div { flex-shrink: 0; margin-top: auto; }
+.tako-mobile [data-mobile-chat] .glass-scroller > div:has(> [role=log]) { flex-shrink: 0; margin-top: auto; }
 
 /* the shared chat header row keeps its height as the spacer under the shell's floating nav */
 .tako-mobile [data-mobile-chat] [data-chathead-row] { visibility: hidden; }

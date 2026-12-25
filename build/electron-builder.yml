@@ -16,6 +16,9 @@ directories:
 afterExtract: ./scripts/after-extract.mjs
 afterPack: ./scripts/after-pack.mjs
 
+# electron-builder does not match pt-BR with pt_BR: Windows and Linux name the files one way, the Mac the other
+electronLanguages: [en-US, en-GB, en_GB, de, es, fr, hi, it, ja, ko, pl, pt-BR, pt_BR, ru, tr, uk, vi, zh-CN, zh_CN, zh-TW, zh_TW]
+
 files:
   - apps/desktop/**
   - "!apps/desktop/**/*.test.*"
@@ -150,7 +153,6 @@ win:
     - target: zip
       arch: x64
   icon: build/icon.ico
-  electronLanguages: [en-US, en-GB, de, es, fr, hi, it, ja, ko, pl, pt-BR, ru, tr, uk, vi, zh-CN, zh-TW]
   extraResources:
     # built-in dictation: Windows PowerShell 5.1 + System.Speech, run by apps/desktop/speech.mjs
     - from: apps/desktop/resources/windows-speech.ps1
@@ -198,12 +200,16 @@ linux:
   vendor: Tako
   syncDesktopName: true
   extraResources:
-    - from: dist-native/browser/linux-x64
-      to: browser-engine
     - from: dist-native/duckdb/linux-x64/node_modules
       to: duckdb/node_modules
-    - from: build/linux-tako-browser.apparmor
-      to: tako-browser.apparmor
+    - from: dist-native/agent-browser/agent-browser
+      to: agent-browser
+    - from: third_party/browser/agent-browser-LICENSE.txt
+      to: licenses/agent-browser-LICENSE.txt
+    - from: third_party/browser/LICENSE-axe-core.txt
+      to: licenses/axe-core-LICENSE.txt
+    - from: third_party/browser/LICENSE-axe-core-THIRD-PARTY.txt
+      to: licenses/axe-core-THIRD-PARTY.txt
     # the icon an AppImage copies into the person's app menu (apps/desktop/appimage-menu-entry.mjs)
     - from: build/icon.svg
       to: icon.svg
@@ -229,7 +235,6 @@ deb:
     - libsecret-1-0
     - libgbm1
     - libasound2t64 | libasound2
-    - apparmor
   fpm: ["--deb-compression-level", "6"]
   # dpkg can preserve legacy directory modes during an upgrade.
   afterInstall: build/linux-after-install.sh

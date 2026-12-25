@@ -255,6 +255,7 @@ export function VoicePicker({
   const sheet = motion.shown && (
     <div
       ref={sheetRef}
+      id={`${listId}-sheet`}
       data-voice-picker-list
       {...motion.exitProps}
       style={{ position: "fixed", ...place, visibility: place ? undefined : "hidden" }}
@@ -319,6 +320,7 @@ export function VoicePicker({
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-owns={open ? `${listId}-sheet` : undefined}
         aria-busy={Boolean(pending)}
         disabled={Boolean(pending)}
         onClick={() => (open ? close() : show())}

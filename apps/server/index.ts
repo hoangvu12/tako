@@ -960,7 +960,7 @@ receiveDesktopMessages((event) => {
 const contextOverflow = new ContextOverflow({ publish: (event) => bus.publish(event), log: (line) => console.warn(line) });
 const quickFallback = new QuickModelFallback({ file: join(DATA_DIR, "refused-quick-models.json"), publish: (event) => { if (!contextOverflow.take(event)) bus.publish(event); }, stopped: (threadId) => directRequestOwners.get(threadId)?.stopped === true });
 const rateLimits = createRateLimitWaits(); const bus = new EventBus(undefined, (event) => turnSends.isEndSendStopError(event) || quickFallback.take(event) || contextOverflow.take(event), { statusLanguage: (threadId) => threadLanguage(threadId), mark: (instanceId, event) => turnSends.mark(rateLimits.mark(instanceId, event)) });
-const turnSends = createTurnSends({ interrupt: (threadId) => void runningTurnEngines.get(threadId)?.adapter.interruptTurn(threadId).catch(() => {}), backgroundRunning: (threadId) => runningTurnEngines.get(threadId)?.adapter.backgroundRunning?.(threadId) ?? false, publishUnreported: (threadId, sent) => { const engine = runningTurnEngines.get(threadId); bus.publish(sentEvent({ provider: engine?.driverKind ?? "tako", providerInstanceId: engine?.instanceId, threadId, createdAt: new Date().toISOString(), turnId: liveTurnByThread.get(threadId) }, sent)); } });
+const turnSends = createTurnSends({ interrupt: (threadId) => void runningTurnEngines.get(threadId)?.adapter.interruptTurn(threadId, undefined, "reply-sent").catch(() => {}), backgroundRunning: (threadId) => runningTurnEngines.get(threadId)?.adapter.backgroundRunning?.(threadId) ?? false, publishUnreported: (threadId, sent) => { const engine = runningTurnEngines.get(threadId); bus.publish(sentEvent({ provider: engine?.driverKind ?? "tako", providerInstanceId: engine?.instanceId, threadId, createdAt: new Date().toISOString(), turnId: liveTurnByThread.get(threadId) }, sent)); } });
 // the store is made further down; the bus only delivers once turns run
 const runtimeTrail = traceRuntimeEvents(bus, (threadId) => store.botByThread(threadId)?.id);
 bus.attach(registry.instances());
@@ -4029,7 +4029,6 @@ function ingestEngineHook(capability: InternalCapability, body: unknown): { ok: 
     return { ok: true };
   }
   if (name === "SessionStart") {
-    if (payload.source !== "compact") return { ok: true, ignored: `SessionStart ${String(payload.source ?? "")}` };
     const bot = store.bot(capability.botId);
     const sinceReset = sinceCleared(store.activePath(threadId));
     const digests = sinceReset.filter((m) => m.kind === "digest" && m.digest).slice(-DIGESTS_AFTER_COMPACTION);
@@ -7119,6 +7118,7 @@ async function beginTurn(
         skillAuthoring ? ["skillAuthoring"] : [],
         skills,
       );
+      const vaultRead = vaultLines(bot.id);
       const appBot = instance.adapter.capabilities.appsMcp === true ? botWithLimitsHere(bot.id, threadId) : null;
       if (appBot && appBot.composio !== false && appsHost.available()) {
         const names = instance.adapter.capabilities.mcpToolsFoundByName ? "dotted" : "plain";
@@ -7535,7 +7535,7 @@ async function beginTurn(
       applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd));
       const confined = proactive.fence.confines(threadId), groupFenced = lockedThread(threadId); if (confined || groupFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(groupFenced ? GROUP_ALLOWED_TOOLS : READ_AND_DRAFT_TOOLS).has(key)) delete integrations[key];
       const heldTurnMemory = memoryParts(bot, threadId, { tools: Boolean(integrations.agents), compacting: Boolean(opts?.compact) });
-      const vaultSays = await vaultLines(bot.id);
+      const vaultSays = await vaultRead;
       const localModel = modelPlace(bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd)) !== "hosted";
       const canSelect = setting !== "off" && (picksComputers || computerSelectionTurns.has(threadId));
       const screenRules = (at: typeof mountedComputer, note = "") => surfacePrompt({ computer: at, browser: Boolean(integrations.browser) }, { deviceName: deviceInUse(bot.id, threadId)?.name, note, canSelect, botOpened: plan.botOpened, browserInComputerTab });
@@ -9272,8 +9272,12 @@ function browserPromptFor(place: Surface | null, agentsMounted: boolean, vaultSa
 
 type VaultLines = { logins: string; secrets: string };
 
+const VAULT_WAIT_MS = 3_000;
+
 async function vaultLines(botId: string): Promise<VaultLines> {
-  const [sites, labels] = await Promise.all([botLogins.sitesFor(botId).catch(() => []), vault.secretLabels(botId).catch(() => [])]);
+  const late = new Promise<never[]>((resolve) => { setTimeout(resolve, VAULT_WAIT_MS, []).unref(); });
+  const inTime = <T>(read: Promise<T[]>) => Promise.race([read.catch((): T[] => []), late]);
+  const [sites, labels] = await Promise.all([inTime(botLogins.sitesFor(botId)), inTime(vault.secretLabels(botId))]);
   return { logins: savedLoginsPrompt(sites), secrets: savedSecretsPrompt(labels, sites) };
 }
 
@@ -9645,10 +9649,11 @@ ROUTES.push(createBotPresetRoutes({ presets: presetStore })); ROUTES.push(create
 } })); ROUTES.push(createWorkspaceBannerRoutes({ changed: () => broadcast({ kind: "config", ...configStatus() }) }));
 const workerThreadHost = createWorkerThreadHost({ store, awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), busy: threadBusy, openAsk: (threadId, requestId) => askMessageByRequest.has(`${threadId}:${requestId}`), answerAsk: async (botId, threadId, requestId, text) => await answerRequest(threadId, botForThread(botId, threadId)?.modelSelection.instanceId ?? "", requestId, "answer", text) === "answered", canSteer: canSteerThread, steer: steerThread, startQueuedTurns: drainQueuedSends, stop: (botId, threadId) => stopThreadForPerson(botId, threadId) });
 const jobHelpers = createJobHelpers({ coordinator, dataDir: DATA_DIR, betweenBots: chatBetweenBots, stop: async (botId, threadIds) => { const bot = store.bot(botId); if (bot) await remoteThreads.stopThreads(bot, threadIds); }, lastSender: (threadId) => { const mail = store.activePath(threadId).map((row) => threadMail(row)).findLast((one) => one?.kind === "message"); return mail?.kind === "message" ? mail.threadId : undefined; } });
-const resultWakes = createResultWakes({ keepForJobs: jobHelpers.keepForJobs, chatToWake: jobHelpers.chatToWake, busy: threadBusy, steer: workerThreadHost.workers.steer, steered: (threadId, { text, peerAsk }) => void store.appendMessage(threadId, { role: "user", kind: "text", text, peerAsk, steered: true }), queue: (botId, threadId, { text, prompt, peerAsk, origin }) => void queueSteeredMessage(botId, threadId, text, { prompt, peerAsk, origin }), startQueuedTurns: drainQueuedSends });
+const resultWakes = createResultWakes({ moreToCome: (botId, threadId) => resultsToCome(botId, threadId), keepForJobs: jobHelpers.keepForJobs, chatToWake: jobHelpers.chatToWake, busy: threadBusy, steer: workerThreadHost.workers.steer, steered: (threadId, { text, peerAsk }) => void store.appendMessage(threadId, { role: "user", kind: "text", text, peerAsk, steered: true }), queue: (botId, threadId, { text, prompt, peerAsk, origin }) => void queueSteeredMessage(botId, threadId, text, { prompt, peerAsk, origin }), startQueuedTurns: drainQueuedSends });
 const rerunsAfterRestart = (threadId: string) => coordinator.active().some((node) => node.threadId === threadId && node.status === "queued" && node.restart === "rerun");
 const hasTurnToFinish = (botId: string, threadId: string) => threadBusy(botId, threadId) || cutOffContinue.carryOnPending(threadId) || rerunsAfterRestart(threadId);
-const threadWorkUnder = (botId: string, threadId: string) => threadResults.owes(threadId) || resultWakes.waiting(threadId) || remoteThreads.waitsElsewhere(threadId) || store.tasks(botId).some((task) => (task.parent?.threadId === threadId && task.subagent?.status === "running") || (task.openedBy?.threadId === threadId && ["running", "queued"].includes(workerThreadHost.workers.state(botId, task.threadId))));
+const threadWorkUnder = (botId: string, threadId: string) => resultWakes.waiting(threadId) || resultsToCome(botId, threadId);
+const resultsToCome = (botId: string, threadId: string) => threadResults.owes(threadId) || remoteThreads.waitsElsewhere(threadId) || store.tasks(botId).some((task) => (task.parent?.threadId === threadId && task.subagent?.status === "running") || (task.openedBy?.threadId === threadId && ["running", "queued"].includes(workerThreadHost.workers.state(botId, task.threadId))));
 function stopThreadJobs(botId: string, threadIds: readonly string[]): { stopped: string[]; failed: string[] } { const stopped: string[] = [], failed: string[] = []; for (const job of jobs.supervisor.list().filter((one) => one.botId === botId && one.state === "running" && threadIds.includes(one.threadId))) (jobs.supervisor.stop(job.id, botId, "stopped with the work that started it")?.state === "stopped" ? stopped : failed).push(job.label); return { stopped, failed }; }
 function trackedTaskContext(bot: BotRecord, threadId: string): LedgerContext { const latestRequest = store.activePath(threadId).findLast((message) => message.role === "user" && !message.peerAsk)?.id; return { botId: bot.id, prefixFrom: bot.name, editor: `thread:${threadId}`, threadId, ...(latestRequest ? { latestRequest } : {}), mayOwn: (id) => { const member = store.bot(id); return id !== bot.id && member !== null && !member.hidden; } }; }
 const trackedTasks = createTrackedTaskLifecycle({ workerLive: (botId, threadId) => workerThreadHost.workers.state(botId, threadId) !== "idle" || remoteThreads.startedLive(threadId), resultOwed: (botId, threadId) => threadResults.owes(threadId) || resultWakes.waiting(threadId) || hasQueuedSteeredMessages(botId, threadId), changed: (botId) => broadcast({ kind: TRACKED_TASKS_FRAME, botId }) });
@@ -11947,7 +11952,7 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
   void wslPortShareWarning(PORT).then((warning) => { if (warning) console.warn(warning); }, () => {});
   startFreeBackupPreinstall(process.env, () => freeBackupInstalled(), {}, () => broadcast({ kind: "config", ...configStatus() }));
   settleOldCards({ store, cards: openAppAndKeyCards(), hasApp: (app) => appActions.apps().some((listing) => listing.id === app), releaseCardNode });
-  personWaits.boot(); chatBackup.boot(); browserSweep.start(); if (!sealedFixture()) browserPart.start(); autoInstallBrowserEngine();  void afterFirstEngineRead().then(() => { if (builtInBrowserEnabled(cfg)) chromeLauncher.start(); }); void Promise.resolve(updateState?.boot()).then((result) => { if (updateState) serverUpdates.settle(result ? result.ok : updateState.report().selfTest !== "failed"); }, (error) => console.warn("[update] self-test failed to run:", error)); if (updateState) routineHost.rerunFree(updateState.takeFreeReruns());
+  personWaits.boot(); chatBackup.boot(); browserSweep.start(); if (!sealedFixture() && browserPart.pending()) browserPart.start(); autoInstallBrowserEngine();  void afterFirstEngineRead().then(() => { if (builtInBrowserEnabled(cfg)) chromeLauncher.start(); }); void Promise.resolve(updateState?.boot()).then((result) => { if (updateState) serverUpdates.settle(result ? result.ok : updateState.report().selfTest !== "failed"); }, (error) => console.warn("[update] self-test failed to run:", error)); if (updateState) routineHost.rerunFree(updateState.takeFreeReruns());
   followupsReady = true;
   drainQueuedSends();
   try { const hidden = hideBotMadeChats(store, botMainThread); if (hidden) console.log(`[chats] hid ${hidden} chat(s) a bot made by itself`); } catch (error) { console.warn("[chats] hiding the chats bots made failed:", error); }

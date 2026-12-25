@@ -1,7 +1,8 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { brotliCompressSync, constants } from "node:zlib";
 import { build } from "esbuild";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -107,7 +108,8 @@ describe("bundled snapshot", () => {
       bundle: true, platform: "node", target: "node20", format: "esm", outdir: out, logLevel: "silent",
     });
     mkdirSync(join(out, "model-catalog"));
-    copyFileSync(join(import.meta.dirname, "models-dev.snapshot.json"), join(out, "model-catalog", "models-dev.snapshot.json"));
+    writeFileSync(join(out, "model-catalog", "models-dev.snapshot.json.br"),
+      brotliCompressSync(readFileSync(join(import.meta.dirname, "models-dev.snapshot.json")), { params: { [constants.BROTLI_PARAM_QUALITY]: 1 } }));
     const bundled = await import(pathToFileURL(join(out, "catalog.js")).href) as typeof import("./catalog.ts");
     const catalog = new bundled.ModelCatalogStore({ dataDir: tempDir(), env: {}, openCodeCachePath: null, log: () => {} }).get();
     expect(catalog.origin).toBe("snapshot");
