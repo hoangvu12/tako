@@ -5,7 +5,7 @@ import type { Sources } from "./page-sources.ts";
 const PHONE_FILE = "apps/mobile/src/native-platform.ts";
 const PLATFORM = "MobilePlatform";
 const HANDS_OVER = /^(set|register|install)[A-Z]/;
-const ASKED_FROM_OUTSIDE = ["PhoneAction", "ShortcutAction"];
+const ASKED_FROM_OUTSIDE = ["PhoneAction"];
 
 type Members = ts.NodeArray<ts.TypeElement>;
 

@@ -1,9 +1,8 @@
 import type { Answer } from "../../../../packages/shared/ways-in.ts";
 import { pageAndPhoneSources } from "./page-sources.ts";
 import { phoneFunctions } from "./phone-functions.ts";
-import { iPhoneWays } from "./read-phone-native.ts";
 
-export const phoneWays = (): string[] => [...phoneFunctions(pageAndPhoneSources()), ...iPhoneWays()];
+export const phoneWays = (): string[] => phoneFunctions(pageAndPhoneSources());
 
 const each = (at: string, answer: Answer, ...names: string[]): Record<string, Answer> => Object.fromEntries(names.map((name) => [`${at}.${name}`, answer]));
 
@@ -20,31 +19,19 @@ const DRAWING: Answer = { notAPersons: "draws the page in the phone's own style;
 const PHONE_TELLS: Answer = { notAPersons: "the phone tells the page something happened" };
 
 export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
-  ...each("MobilePlatform", DRAWING, "haptic", "hideKeyboard", "keyboardMode", "setStatusBar", "setAppearance", "backAtRoot", "backGesture", "showMenu",
-    "orientation.allowLandscape", "orientation.rotate"),
-  ...each("MobilePlatform.chrome", DRAWING, "setBar", "onBarPress", "onPictureTaken", "onSearchChange", "onSearchCancel", "freeze", "thaw", "presentSheet",
-    "resizeSheet", "dismissSheet", "onSheetDismissed", "beginPush", "commitPush", "cancelPush", "popPage", "finishPop", "resetPushStack", "onPagePopped"),
-  ...each("MobilePlatform.controls", DRAWING, "place", "trigger", "remove", "onChange"),
-  ...each("MobilePlatform.dialogs", DRAWING, "alert", "form", "dismissForm"),
-  ...each("MobilePlatform.glass", DRAWING, "update", "setText", "clearText", "setAvatar", "focus", "blur", "clear", "slide", "glyphs", "flight", "endFlight",
-    "shiftFlight", "planFlight", "dropFlight", "answerSend", "home", "takeover", "swipeReply", "pullRefresh", "viewer", "pill", "onEvent"),
-  ...each("MobilePlatform.menu", DRAWING, "arm", "disarm", "resolve", "onEvent"),
+  ...each("MobilePlatform", DRAWING, "haptic", "hideKeyboard", "keyboardMode", "setStatusBar", "setAppearance", "backAtRoot", "backGesture"),
 
-  ...each("MobilePlatform", PHONE_TELLS, "onKeyboard", "onBack", "onBackGesture", "onAppUrl", "onResume", "onPause", "onNetworkChange", "onNotificationOpen",
-    "onPushReceived", "turnActivity.onToken", "turnActivity.onStartToken"),
-  ...each("MobilePlatform", { notAPersons: "brings what a notification button or Siri asked; each kind has its own line" }, "onPhoneAction", "shortcuts.onAction"),
-  ...each("MobilePlatform", { notAPersons: "the page asks the phone something and changes nothing" }, "deviceName", "launchOpens", "camera.permission",
-    "pushPermission", "pushPreviewKey", "deliveredNotifications", "turnActivity.list", "turnActivity.lineKey"),
+  ...each("MobilePlatform", PHONE_TELLS, "onKeyboard", "onBack", "onBackGesture", "onAppUrl", "onResume", "onPause", "onNetworkChange", "onNotificationOpen", "onPushReceived"),
+  ...each("MobilePlatform", { notAPersons: "brings what a notification button or Siri asked; each kind has its own line" }, "onPhoneAction"),
+  ...each("MobilePlatform", { notAPersons: "the page asks the phone something and changes nothing" }, "deviceName", "launchOpens", "camera.permission", "pushPermission", "pushPreviewKey", "deliveredNotifications"),
 
   ...each("MobilePlatform", SAVED, "prefs.get", "prefs.set", "prefs.remove", "secrets.get", "secrets.set", "secrets.remove"),
   ...each("PhoneVoice", SAVED, "secrets.get", "secrets.set", "secrets.remove", "prefs.get", "prefs.set"),
 
   ...each("MobilePlatform", { notAPersons: "the page keeps notifications in step with what was read" }, "setViewingThread", "removeDeliveredNotifications", "setBadge"),
   ...each("MobilePlatform", { notAPersons: "the page keeps the bots' pictures for notifications in step" }, "cacheNotificationAvatars"),
-  ...each("MobilePlatform.turnActivity", { notAPersons: "the page shows a running turn on the lock screen; the switch for it is tako.mobile.liveActivity in the saved list" }, "start", "update", "end"),
   ...each("MobilePlatform.shortcuts", { notAPersons: "the page keeps Siri's list of bots in step" }, "setBots", "forget"),
   ...each("MobilePlatform", { notAPersons: "the page closes the sign-in page it opened once the sign-in is done" }, "closeBrowser"),
-  ...each("MobilePlatform.camera", { notAPersons: "the page shows that a scanned code is being read" }, "start().busy"),
   ...each("PhoneVoice.voice", { notAPersons: "reads a bot's words aloud in a call or after Listen, and changes nothing" }, "speak", "stop"),
 
   ...each("MobilePlatform", LINKING, "camera.request", "camera.openSettings", "camera.start", "camera.start().stop", "camera.start().torch.set"),
@@ -54,19 +41,9 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("MobilePlatform", NOTIFICATIONS, "registerPush", "requestPushPermission", "openPushSettings"),
   ...each("PhoneVoice.speech", TALKING, "speechStart", "speechStop", "speechFinish", "onSpeechTranscript", "onSpeechEnd", "onSpeechLevel"),
   ...each("PhoneVoice", { person: { place: "voice" }, why: "the phone lets only the person turn its microphone on for an app" }, "openSettings"),
-  ...each("NativeAttach", PICKING, "photos", "files", "camera"),
 
-  "iPhone SendMessageIntent": PERSONS_MESSAGE,
-  "iPhone StartCallIntent": TALKING,
-  "iPhone OpenBotIntent": { action: "thread.open" },
-  "iPhone ApproveAskIntent": { person: { spot: "approval-card" }, why: "only the person may allow what a bot asks for" },
-  "iPhone CloseTurnActivityIntent": { notAPersons: "takes the card off the lock screen; the turn goes on" },
 
   "PhoneAction decide": { person: { spot: "approval-card" }, why: "only the person may allow what a bot asks for" },
   "PhoneAction reply": PERSONS_MESSAGE,
   "PhoneAction open": { action: "thread.open" },
-  "ShortcutAction send": PERSONS_MESSAGE,
-  "ShortcutAction share": PICKING,
-  "ShortcutAction call": TALKING,
-  "ShortcutAction open": { action: "thread.open" },
 };
