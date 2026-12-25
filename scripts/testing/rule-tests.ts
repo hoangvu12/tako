@@ -10,5 +10,6 @@ export const RULE_TESTS = [
   "scripts/testing/file-size-ratchet.test.ts",
   "scripts/testing/host-e2e.test.ts",
   "scripts/testing/index-route-ratchet.test.ts",
+  "scripts/testing/old-names.test.ts",
   "scripts/testing/test-pattern-ratchet.test.ts",
 ];

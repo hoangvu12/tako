@@ -69,8 +69,8 @@ describe("team library", () => {
   it("loads only the manifest selected by the trusted catalog", async () => {
     const fetcher = vi.fn(async (url: string | URL | Request) => {
       const target = String(url);
-      if (target === TEAM_LIBRARY_CATALOG_URL) return response(catalog);
-      if (target === `${TEAM_LIBRARY_RAW_ROOT}/teams/engineering/team.mausteam.json`) return response(manifest);
+      if (target === TEAM_LIBRARY_CATALOG_URL) return response({ ...catalog, format: "openmaus.catalog" });
+      if (target === `${TEAM_LIBRARY_RAW_ROOT}/teams/engineering/team.mausteam.json`) return response({ ...manifest, format: "openmaus.team" });
       return response({}, 404);
     }) as unknown as typeof fetch;
 
