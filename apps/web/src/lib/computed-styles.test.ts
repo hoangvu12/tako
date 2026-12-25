@@ -21,7 +21,7 @@ function computedInChrome(tag: "div" | "button", styleNames: string[], readInPag
       }
       document.body.innerHTML = "<pre></pre>"; document.querySelector("pre").textContent = JSON.stringify(found);
     </script>`);
-    const html = execFileSync("google-chrome", ["--headless", "--no-sandbox", "--disable-gpu", `--user-data-dir=${join(folder, "profile")}`, ...flags, "--dump-dom", `file://${page}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const html = execFileSync("google-chrome", ["--headless", "--no-sandbox", "--disable-gpu", "--use-mock-keychain", "--password-store=basic", `--user-data-dir=${join(folder, "profile")}`, ...flags, "--dump-dom", `file://${page}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     return JSON.parse(/<pre>(.*)<\/pre>/s.exec(html)![1]!);
   } finally { rmSync(folder, { recursive: true, force: true }); }
 }
