@@ -109,6 +109,7 @@ export function loadRoutine(routine: Routine, now: number): Routine | null {
     resultsThreadId: persistedSourceThreadId.parse(routine.resultsThreadId),
     overlap: routine.overlap === "queue" ? "queue" : undefined,
     runOnStartup: routine.runOnStartup === true ? true : undefined,
+    watch: routine.watch === "once" || routine.watch === "repeating" ? routine.watch : undefined,
     skippedRuns: Number.isSafeInteger(routine.skippedRuns) && routine.skippedRuns! > 0 ? routine.skippedRuns : undefined,
     lastSkippedAt: Number.isSafeInteger(routine.lastSkippedAt) && routine.lastSkippedAt! >= 0 && routine.lastSkippedAt! <= MAX_DATE_MS ? routine.lastSkippedAt : undefined,
     installedPackage: loadInstalledPackage(routine.installedPackage),
@@ -122,7 +123,7 @@ export function loadRoutine(routine: Routine, now: number): Routine | null {
   };
   delete loaded.failureStreak;
   delete (loaded as { deliver?: unknown }).deliver;
-  return withCheckFields(withoutUndefined(loaded, ["timeoutMinutes", "catchUpMinutes", "runOnStartup", "installedPackage", "checkedAt", "checkTrouble", "wakeAt", "scriptRemoved", "changedFromOutside", "pausedAway", "notes"]));
+  return withCheckFields(withoutUndefined(loaded, ["timeoutMinutes", "catchUpMinutes", "runOnStartup", "watch", "installedPackage", "checkedAt", "checkTrouble", "wakeAt", "scriptRemoved", "changedFromOutside", "pausedAway", "notes"]));
 }
 
 export function loadRun(run: RoutineRun): RoutineRun {

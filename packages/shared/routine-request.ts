@@ -65,6 +65,8 @@ export interface RoutineRequestDefinition {
   overlap?: "skip" | "queue";
   /** Also run once each time Tako starts. Repeating routines only. */
   runOnStartup?: boolean;
+  /** Only on a watch, a routine that tells the person when something happens: true ends it with its first report. */
+  watch?: "once" | "repeating";
   /** A plain check before each run: the bot runs only when it found something new. */
   probe?: RoutineProbe;
   /** Other routines it reads from or runs after, and the bot its reports also go to. */
@@ -119,6 +121,7 @@ type RoutineRequestAi = Pick<ModelSelection, "instanceId" | "model">;
 export interface RoutineRequestSnapshot extends RoutineRequestDefinition {
   enabled: boolean;
   target?: "room-goal";
+  sourceThreadId?: string;
   resultsThreadId?: string;
   checks?: RoutineCheck[];
   access?: RoutineAccess;

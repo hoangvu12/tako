@@ -86,6 +86,7 @@ function cleanInput(input: RoutineInput, after: number): CleanRoutine {
     ...(continuity ? { continuity: true } : {}),
     ...(input.overlap === "queue" ? { overlap: "queue" as const } : {}),
     ...(input.runOnStartup === true && !runsOnce(schedule) ? { runOnStartup: true } : {}),
+    ...((input.watch === "once" || input.watch === "repeating") && !runsOnce(schedule) ? { watch: input.watch } : {}),
     ...(checks ? { checks } : {}),
     ...(input.access === "read-and-draft" ? { access: "read-and-draft" as const } : {}),
     ...(chain ? { chain } : {}),

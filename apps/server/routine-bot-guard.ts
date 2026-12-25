@@ -4,31 +4,9 @@ import type { RoutineProbe } from "../../packages/shared/routines.ts";
 export const WATCH_MAX_DAYS = 30;
 const DAY_MS = 24 * 60 * 60_000;
 
-const URGENT = new RegExp([
-  String.raw`\burgent`, String.raw`\bimmediately\b`, String.raw`\basap\b`, String.raw`\bas soon as\b`, String.raw`\bright away\b`,
-  String.raw`\bany ?time\b`, String.raw`\b24 ?/ ?7\b`, String.raw`\b(?:all|round|around) the clock\b`, String.raw`\b(?:over ?night|all night|at night|nightly|midnight)\b`,
-  String.raw`\b(?:is |goes |went |site |server |service |website )?(?:down|offline|outage|unreachable)\b`, String.raw`\buptime\b`, String.raw`\bincident`,
-  String.raw`\bsecurity\b`, String.raw`\bbreach`, String.raw`\bintrusion`, String.raw`\bfraud`, String.raw`\bsuspicious\b`,
-  String.raw`\btrad(?:e|es|ing)\b`, String.raw`\bstop.?loss\b`, String.raw`\b(?:drops?|falls?|rises?|goes|gets|hits?) (?:below|under|above|over|to)\b`,
-  String.raw`\b(?:below|under|above|over) [$€£₹¥]?\d`, String.raw`\bthreshold`,
-].join("|"), "i");
-const WHEN = /\b(?:tell|let|notify|ping|alert|message|text|email|remind|inform)\b[^.\n]{0,40}\b(?:when|once|as soon as|the moment|if)\b/i;
-const HAPPENS_ONCE = new RegExp([
-  String.raw`\bships?\b`, String.raw`\bshipped\b`, String.raw`\blaunch(?:es|ed)?\b`, String.raw`\breleased?\b`, String.raw`\bcomes? out\b`,
-  String.raw`\b(?:is|are|it's|gets?|goes|go) (?:out|live|released|published|announced|available|approved|merged|accepted|done|ready|back|open|delivered|shipped)\b`,
-  String.raw`\b(?:back )?in stock\b`, String.raw`\barrives?\b`, String.raw`\b(?:re)?opens?\b`, String.raw`\b(?:replies|responds|answers|writes back|gets back)\b`,
-  String.raw`\bfinish(?:es|ed)?\b`, String.raw`\bappears?\b`, String.raw`\bbecomes? available\b`, String.raw`\bresults? (?:are|is) (?:out|up|posted)\b`,
-].join("|"), "i");
-const ONGOING = /\b(?:every ?time|each time|whenever|any ?time|every new|each new|all new|any new|keep (?:watching|checking|an eye|me (?:posted|updated))|ongoing|always|until i say|until (?:i|you) stop|(?:when|once|if) (?:an?|any|some(?:one|body)?|any(?:one|body)))\b/i;
-
-/** Instructions that watch for something that happens once ("tell me when the new iPad ships"), not one that repeats. */
-export function looksOneOff(text: string): boolean {
-  return WHEN.test(text) && HAPPENS_ONCE.test(text) && !ONGOING.test(text) && !URGENT.test(text);
-}
-
 export function guardBotDefinition(definition: RoutineRequestDefinition, now: number): RoutineRequestDefinition {
   const { schedule } = definition;
-  if (schedule.type !== "interval" || !looksOneOff(`${definition.name}\n${definition.instructions}`)) return definition;
+  if (schedule.type !== "interval" || !definition.watch) return definition;
   return { ...definition, schedule: { ...schedule, endsAt: Math.min(schedule.endsAt ?? Infinity, now + WATCH_MAX_DAYS * DAY_MS) } };
 }
 
@@ -74,17 +52,17 @@ export function selfSpawnRefusal(run: { routineName: string; triggerSource?: str
   return `This is a run of the automation "${run.routineName}", which already repeats on its own schedule. Nothing was set up: do its work now and report the result.`;
 }
 
-export interface WatchFacts { prompt: string; name: string; createdAt: number; sourceThreadId?: string; schedule: { type: string } }
+export interface WatchFacts { watch?: "once" | "repeating"; updatedAt: number; sourceThreadId?: string; schedule: { type: string } }
 
 /** A watch a bot made from a chat for something that happens once: it ends once it has told the person. */
 export function endsOnReport(routine: WatchFacts): boolean {
-  return Boolean(routine.sourceThreadId) && routine.schedule.type !== "once" && routine.schedule.type !== "limit_reset" &&
-    looksOneOff(`${routine.name}\n${routine.prompt}`);
+  return routine.watch === "once" && Boolean(routine.sourceThreadId) && routine.schedule.type !== "once" && routine.schedule.type !== "limit_reset";
 }
 
-/** Such a watch that has been looking for 30 days without the thing happening. */
+/** A watch, for something that happens once or again and again, that nobody changed or turned back on for 30 days. */
 export function watchExpired(routine: WatchFacts, now: number): boolean {
-  return endsOnReport(routine) && now - routine.createdAt >= WATCH_MAX_DAYS * DAY_MS;
+  const unchangedFor = now - routine.updatedAt;
+  return routine.watch !== undefined && unchangedFor >= WATCH_MAX_DAYS * DAY_MS;
 }
 
 /** Two automations' names and instructions that read as one job: the same name apart from a place in a series, or

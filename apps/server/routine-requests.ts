@@ -345,7 +345,8 @@ function normalizeDefinition(input: RoutineToolDefinitionInput, now: number, own
     ...runMinutesOf({ timeoutMinutes: timeout(input.timeoutMinutes), catchUpMinutes: catchUp(input.catchUpMinutes) }),
     ...(input.continuity === true ? { continuity: true } : {}),
     ...(input.overlap === "queue" ? { overlap: "queue" as const } : {}),
-    ...(input.runOnStartup === true ? { runOnStartup: true } : {}), ...(input.probe ? { probe: requestProbe(input.probe) } : {}),
+    ...(input.runOnStartup === true ? { runOnStartup: true } : {}), ...(input.watch ? { watch: input.watch } : {}),
+    ...(input.probe ? { probe: requestProbe(input.probe) } : {}),
     ...(input.chain ? { chain: requestChain(input.chain) } : {}),
   };
 }
@@ -361,7 +362,9 @@ function normalizeChanges(input: RoutineToolChangesInput, now: number, ownEngine
   if (input.catchUpMinutes !== undefined) changes.catchUpMinutes = catchUp(input.catchUpMinutes);
   if (input.continuity !== undefined) changes.continuity = input.continuity === true;
   if (input.overlap !== undefined) changes.overlap = input.overlap;
-  if (input.runOnStartup !== undefined) changes.runOnStartup = input.runOnStartup === true; if (input.probe !== undefined) changes.probe = input.probe === null ? null : requestProbe(input.probe);
+  if (input.runOnStartup !== undefined) changes.runOnStartup = input.runOnStartup === true;
+  if (input.watch !== undefined) changes.watch = input.watch;
+  if (input.probe !== undefined) changes.probe = input.probe === null ? null : requestProbe(input.probe);
   if (input.chain !== undefined) changes.chain = input.chain === null ? null : requestChain(input.chain);
   return changes;
 }
@@ -565,7 +568,8 @@ function effectiveDefinition(operation: RoutineRequestOperation, manager: Routin
     ...runMinutesOf(existing),
     ...(existing.continuity ? { continuity: true } : {}),
     ...(existing.overlap ? { overlap: existing.overlap } : {}),
-    ...(existing.runOnStartup ? { runOnStartup: true } : {}), ...(existing.probe ? { probe: existing.probe } : {}), ...(existing.chain ? { chain: existing.chain } : {}),
+    ...(existing.runOnStartup ? { runOnStartup: true } : {}), ...(existing.watch ? { watch: existing.watch } : {}),
+    ...(existing.probe ? { probe: existing.probe } : {}), ...(existing.chain ? { chain: existing.chain } : {}),
   };
   if (operation.action !== "update") return base;
   const { schedule, timeoutMinutes, catchUpMinutes, probe, chain, ...changes } = operation.changes;
@@ -579,7 +583,7 @@ function effectiveDefinition(operation: RoutineRequestOperation, manager: Routin
   if (catchUpMinutes === null) delete merged.catchUpMinutes; else if (catchUpMinutes !== undefined) merged.catchUpMinutes = catchUpMinutes;
   if (probe) merged.probe = probe; else if (probe === null || !checkFitsInstructions(existing.probe, existing.prompt, merged.instructions)) delete merged.probe;
   if (chain === null) delete merged.chain; else if (chain !== undefined) merged.chain = chain;
-  if (runsOnce(merged.schedule)) delete merged.runOnStartup;
+  if (runsOnce(merged.schedule)) { delete merged.runOnStartup; delete merged.watch; }
   return merged;
 }
 
@@ -658,6 +662,7 @@ function cardCopy(
       ...(definition.runOnStartup || (operation.action === "update" && operation.changes.runOnStartup !== undefined)
         ? [`On startup: ${definition.runOnStartup ? "Also runs once each time Tako starts" : "Runs only on its schedule"}`]
         : []),
+      ...(!definition.watch ? [] : [`After a report: ${definition.watch === "once" ? "Stops watching" : "Keeps watching"}`]),
       ...(operation.action === "create" || operation.action === "update"
         ? [consequenceLine(definition.schedule, Boolean(definition.continuity))]
         : []),
@@ -685,7 +690,9 @@ function updateFromChanges(
   if (changes.catchUpMinutes !== undefined) patch.catchUpMinutes = changes.catchUpMinutes;
   if (changes.continuity !== undefined) patch.continuity = changes.continuity;
   if (changes.overlap !== undefined) patch.overlap = changes.overlap;
-  if (changes.runOnStartup !== undefined) patch.runOnStartup = changes.runOnStartup; if (changes.probe !== undefined) patch.probe = changes.probe;
+  if (changes.runOnStartup !== undefined) patch.runOnStartup = changes.runOnStartup;
+  if (changes.watch !== undefined) patch.watch = changes.watch;
+  if (changes.probe !== undefined) patch.probe = changes.probe;
   if (changes.chain !== undefined) patch.chain = changes.chain;
   return patch;
 }
@@ -760,7 +767,8 @@ function revalidateOperation(operation: RoutineRequestOperation, manager: Routin
         || routine.timeoutMinutes !== definition.timeoutMinutes || routine.catchUpMinutes !== definition.catchUpMinutes
         || Boolean(routine.continuity) !== Boolean(definition.continuity)
         || (routine.overlap ?? "skip") !== (definition.overlap ?? "skip")
-        || Boolean(routine.runOnStartup) !== Boolean(definition.runOnStartup) || !isDeepStrictEqual(routine.probe ?? null, definition.probe ?? null) || !isDeepStrictEqual(routine.chain ?? null, definition.chain ?? null)
+        || Boolean(routine.runOnStartup) !== Boolean(definition.runOnStartup) || routine.watch !== definition.watch
+        || !isDeepStrictEqual(routine.probe ?? null, definition.probe ?? null) || !isDeepStrictEqual(routine.chain ?? null, definition.chain ?? null)
         || (routine.attachments?.length ?? 0) > 0) return false;
       if (schedule.type === "limit_reset" || routine.schedule.type === "limit_reset") {
         return schedule.type === routine.schedule.type && isDeepStrictEqual(requestSchedule(schedule), requestSchedule(routine.schedule));
@@ -845,7 +853,8 @@ function routineSnapshot(routine: Routine): RoutineRequestSnapshot | undefined {
     ...runMinutesOf(routine),
     ...(routine.continuity ? { continuity: true } : {}),
     ...(routine.overlap === "queue" ? { overlap: "queue" as const } : {}),
-    ...(routine.runOnStartup ? { runOnStartup: true } : {}), ...(routine.probe ? { probe: routine.probe } : {}), ...(routine.chain ? { chain: routine.chain } : {}),
+    ...(routine.runOnStartup ? { runOnStartup: true } : {}), ...(routine.watch ? { watch: routine.watch } : {}),
+    ...(routine.probe ? { probe: routine.probe } : {}), ...(routine.chain ? { chain: routine.chain } : {}),
     enabled: routine.enabled,
     ...(routine.target === "room-goal" ? { target: "room-goal" as const } : {}),
     ...(routine.resultsThreadId ? { resultsThreadId: routine.resultsThreadId } : {}),
@@ -873,7 +882,7 @@ function restorePatch(before: RoutineRequestSnapshot, now: number): Partial<Rout
     timeoutMinutes: before.timeoutMinutes ?? null, catchUpMinutes: before.catchUpMinutes ?? null,
     continuity: before.continuity === true,
     overlap: before.overlap ?? "skip",
-    runOnStartup: before.runOnStartup === true, probe: before.probe ?? null, chain: before.chain ?? null,
+    runOnStartup: before.runOnStartup === true, watch: before.watch ?? null, probe: before.probe ?? null, chain: before.chain ?? null,
   };
 }
 
@@ -1110,7 +1119,8 @@ export class RoutineRequestService {
             ...runMinutesOf(before),
             ...(before.continuity ? { continuity: true } : {}),
             ...(before.overlap === "queue" ? { overlap: "queue" as const } : {}),
-            ...(before.runOnStartup ? { runOnStartup: true } : {}), ...(before.probe ? { probe: before.probe } : {}), ...(before.chain ? { chain: before.chain } : {}),
+            ...(before.runOnStartup ? { runOnStartup: true } : {}), watch: before.watch,
+            ...(before.probe ? { probe: before.probe } : {}), ...(before.chain ? { chain: before.chain } : {}),
             ...(before.resultsThreadId ? { resultsThreadId: before.resultsThreadId } : {}),
             checks: before.checks, access: before.access, timing: before.timing, modelSelection: before.modelSelection, fallback: before.fallback,
           }, undefined, { fromOutside: before.changedFromOutside === true }).id;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { RoutineRequestDefinition } from "../../packages/shared/routine-request.ts";
-import { duplicateOf, duplicateRefusal, endsOnReport, guardBotDefinition, looksOneOff, MAX_PENDING_ONCE, onceSiblingOf, PENDING_ONCE_DAYS, onceSiblingRefusal, repeatRefusal, WATCH_MAX_DAYS, watchExpired } from "./routine-bot-guard.ts";
+import { duplicateOf, duplicateRefusal, guardBotDefinition, MAX_PENDING_ONCE, onceSiblingOf, PENDING_ONCE_DAYS, onceSiblingRefusal, repeatRefusal } from "./routine-bot-guard.ts";
 
 const NOW = Date.parse("2026-11-20T10:00:00Z");
 const DAY = 24 * 60 * 60_000;
@@ -19,39 +19,6 @@ describe("bot routine defaults", () => {
     ]) {
       expect(guardBotDefinition(def({ name: "Digest", instructions: "Summarize my work inbox and Slack.", schedule }), NOW).schedule).toEqual(schedule);
     }
-  });
-
-  it("gives a one-off watch an end 30 days on, but not one that repeats", () => {
-    const watch = guardBotDefinition(def({ name: "iPad watch", instructions: "Check apple.com and tell me when the new iPad ships.", schedule: { type: "interval", everyMinutes: 60 } }), NOW);
-    expect(watch.schedule).toMatchObject({ endsAt: NOW + WATCH_MAX_DAYS * DAY });
-    const feed = guardBotDefinition(def({ name: "HN", instructions: "Tell me every time a new post about Rust appears.", schedule: { type: "interval", everyMinutes: 60 } }), NOW);
-    expect(feed.schedule).not.toHaveProperty("endsAt");
-  });
-
-  it("tells one-off watches from ongoing ones", () => {
-    expect(looksOneOff("Let me know when the PS6 is back in stock")).toBe(true);
-    expect(looksOneOff("Tell me when my PR gets merged")).toBe(true);
-    expect(looksOneOff("Tell me whenever a new release is out")).toBe(false);
-    expect(looksOneOff("Tell me when BTC drops below 50000")).toBe(false);
-    expect(looksOneOff("Summarize the news")).toBe(false);
-  });
-
-  it.each([
-    "Every morning go through my inbox and alert me if a client replies.",
-    "Tell me when an order is ready.",
-    "Ping me if anyone answers the survey.",
-  ])("keeps a routine going after its first report when it can happen again: %s", (prompt) => {
-    const routine = { name: "Inbox", prompt, createdAt: NOW, sourceThreadId: "t1", schedule: { type: "daily" } };
-    expect(endsOnReport(routine)).toBe(false);
-    expect(watchExpired(routine, NOW + 60 * DAY)).toBe(false);
-  });
-
-  it("ends a one-off watch made from a chat once it reports, and after 30 days", () => {
-    const routine = { name: "iPad", prompt: "Tell me when the new iPad ships", createdAt: NOW, sourceThreadId: "t1", schedule: { type: "interval" } };
-    expect(endsOnReport(routine)).toBe(true);
-    expect(endsOnReport({ ...routine, sourceThreadId: undefined })).toBe(false);
-    expect(watchExpired(routine, NOW + 29 * DAY)).toBe(false);
-    expect(watchExpired(routine, NOW + 30 * DAY)).toBe(true);
   });
 
   it("finds the bot's routine that already checks the same thing", () => {

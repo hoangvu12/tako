@@ -99,6 +99,7 @@ export const routineToolDefinitionSchema = z.object({
   continuity: z.boolean().optional(),
   overlap: z.enum(["skip", "queue"]).optional(),
   runOnStartup: z.boolean().optional(),
+  watch: z.enum(["once", "repeating"]).optional(),
   probe: probeSchema.optional(),
   chain: chainSchema.optional(),
 }).strict();
@@ -231,6 +232,7 @@ export const storedDefinitionSchema = z.object({
   continuity: z.boolean().optional(),
   overlap: z.enum(["skip", "queue"]).optional(),
   runOnStartup: z.boolean().optional(),
+  watch: z.enum(["once", "repeating"]).optional(),
   probe: probeSchema.optional(),
   chain: chainSchema.optional(),
 }).strict();
@@ -266,6 +268,7 @@ const aiSchema = z.object({ instanceId: z.string().min(1), model: z.string().min
 export const storedSnapshotSchema = storedDefinitionSchema.extend({
   enabled: z.boolean(),
   target: z.literal("room-goal").optional(),
+  sourceThreadId: z.string().min(1).max(128).optional(),
   resultsThreadId: z.string().min(1).max(128).optional(),
   checks: z.array(z.enum(ROUTINE_CHECKS)).optional(),
   access: z.literal("read-and-draft").optional(),
