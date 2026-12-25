@@ -12,7 +12,8 @@ import { installKeyWithPassword } from "./ssh-password.ts";
 import { createComputerChoice, type ComputerChoiceDeps } from "./computer-choice.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import type { SharedDoc } from "../home/docs.ts";
-import type { HomeVault } from "../home/vault.ts";
+import type { startHome } from "../home/home.ts";
+import { HomeOffline, type HomeVault } from "../home/vault.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { SavedSecretsUnavailable, type SavedSecretStore } from "../saved-secrets.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
@@ -21,6 +22,7 @@ import { ONCE_PREFIX, VPS_COMPUTERS_CONFIG, VPS_SSH_DIR, serveSshLogins, sshConf
 
 const APPLY_MS = 2_000;
 export const VAULT_OWNER = "computers";
+const DOC_NAME = "computers";
 const ID = /^[a-f0-9]{12}$/;
 const ADDRESS = /^(?:([A-Za-z0-9._-]{1,64})@)?([A-Za-z0-9](?:[A-Za-z0-9.-]{0,252}))(?::(\d{1,5}))?$/;
 const PRIVATE_KEY = /^-----BEGIN [A-Z ]*PRIVATE KEY-----\n[\s\S]+\n-----END [A-Z ]*PRIVATE KEY-----$/;
@@ -92,6 +94,7 @@ export interface ComputersDeps {
   dataDir: string;
   homeStore: Pick<SavedSecretStore, "adopt" | "find" | "list" | "remove">;
   home: HomeVault;
+  homeSync(): Pick<ReturnType<typeof startHome>, "state" | "reachable" | "chosenAt" | "versionOnHome"> | undefined;
   store: Pick<Store, "bots" | "bot" | "tasks" | "patchBot" | "patchTask" | "appendMessage">;
   devices: ComputerChoiceDeps["devices"];
   movedAway(botId: string): boolean;
@@ -141,6 +144,8 @@ export function startComputers(deps: ComputersDeps) {
   });
 
   let known: List | null = null;
+  let knownVersion: string | null = null;
+  let reading: Promise<List> | null = null;
   const current = (): List => known ?? listSchema.parse({});
 
   function moveBotsOffRemoved(list: List): void {
@@ -248,6 +253,7 @@ export function startComputers(deps: ComputersDeps) {
   }
 
   let settling: Promise<void> | null = null;
+  let saidOffline = false;
   let offered = current().computers.length > 0;
   const sandboxPlan = (computerId: string, botId: string): SandboxPlan => {
     const bot = deps.store.bot(botId);
@@ -258,14 +264,35 @@ export function startComputers(deps: ComputersDeps) {
     return onThisE2b || choice.chosenByThreadsOf(botId).has(computerId) ? "keep" : "pause";
   };
 
-  async function apply(): Promise<void> {
+  function versionOnHome(): string | null {
+    const sync = deps.homeSync();
+    if (!sync?.reachable()) return null;
+    const { home, isHome } = sync.state();
+    const version = sync.versionOnHome(DOC_NAME);
+    const online = deps.devices.list().some((device) => device.id === home && device.online);
+    return isHome || !online || version === undefined ? null : `${home}:${sync.chosenAt()}:${version}`;
+  }
+
+  async function readFromHome(): Promise<List> {
+    const version = versionOnHome();
     try {
       known = await onHome.computerList();
+      knownVersion = version;
+      return known;
     } catch (error) {
       known = null;
+      knownVersion = null;
       throw error;
     }
-    const list = current();
+  }
+
+  async function readAfterOthers(): Promise<List> {
+    while (reading) await reading.catch(() => undefined);
+    reading = readFromHome().finally(() => { reading = null; });
+    return reading;
+  }
+
+  function follow(list: List): void {
     moveBotsOffRemoved(list);
     auto.keepOnly(new Set(deps.store.bots.map((bot) => bot.id)));
     writeSshHosts(list);
@@ -277,14 +304,26 @@ export function startComputers(deps: ComputersDeps) {
       .catch((error: unknown) => console.warn(`computers: ${(error as Error).message}`))
       .finally(() => { settling = null; });
   }
-  const applied = () => apply().catch((error: unknown) => console.warn(`computers: ${(error as Error).message}`));
+  const apply = async () => follow(await readAfterOthers());
+  async function keepUp(): Promise<void> {
+    const version = versionOnHome();
+    if (known && version !== null && version === knownVersion) follow(known);
+    else await apply();
+  }
+  const orWarn = (round: Promise<void>) => round.then(() => { saidOffline = false; }, (error: unknown) => {
+    const offline = error instanceof HomeOffline;
+    if (!offline || !saidOffline) console.warn(`computers: ${(error as Error).message}`);
+    saidOffline = offline;
+  });
+  const applied = () => orWarn(apply());
+  const nextRound = () => { if (!reading) void orWarn(keepUp()); };
 
-  const timer = setInterval(() => void applied(), APPLY_MS);
+  const timer = setInterval(nextRound, APPLY_MS);
   timer.unref();
   void applied();
 
   const doc: SharedDoc = {
-    name: "computers",
+    name: DOC_NAME,
     stamp: () => JSON.stringify(load()),
     read: () => load(),
     write(value) {
@@ -342,6 +381,10 @@ export function startComputers(deps: ComputersDeps) {
     return json(res, removed.status, removed.body);
   };
 
-  return { doc, routes, choice: choice.route, threadComputers: { of: choice.of, keep: choice.keep, deviceId: choice.deviceId }, computerName: (computerId: string) => current().computers.find((one) => one.id === computerId)?.name,
+  function synced(): void {
+    if (known && versionOnHome() !== knownVersion) nextRound();
+  }
+
+  return { doc, routes, synced, choice: choice.route, threadComputers: { of: choice.of, keep: choice.keep, deviceId: choice.deviceId }, computerName: (computerId: string) => current().computers.find((one) => one.id === computerId)?.name,
     autoChoice: (botId: string) => auto.choices().get(botId), keepAutoChoice: auto.keep };
 }
