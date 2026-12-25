@@ -14,7 +14,7 @@ const PART_BYTES = 1024 * 1024;
 const WAITING_MS = 250;
 const NOWHERE = "This browser only prints our own files.";
 
-export const NO_BROWSER = "A PDF is printed with a browser, and the computer this bot runs on has none yet. Install Google Chrome there, or wait if Tako is still downloading one, then export again.";
+export const NO_BROWSER = "A PDF is printed with a browser, and the computer this bot runs on has none that Tako can use. Install Google Chrome there, then export again.";
 
 async function pdfOf(browser: CdpConnection, url: string): Promise<Buffer> {
   const { targetId } = await browser.root.send<{ targetId: string }>("Target.createTarget", { url: "about:blank" });

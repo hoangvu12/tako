@@ -1,20 +1,17 @@
-# The bots' browser in the desktop packages
+# Browsers and the desktop packages
 
-No desktop package carries a browser. Bots use a browser that is installed on
-the computer, driven by the pinned `agent-browser` engine.
-Browser access is on by default, both for the workspace (Settings) and for
-each bot (its computer panel); switching either off withholds the browser.
+No desktop package carries a browser. Tako uses one that is installed on the
+computer, and the pinned `agent-browser` engine drives it.
 
-## What is fetched, and when
+| What needs it | What it uses |
+|---|---|
+| A design exported as PDF | an installed browser; without one the export says to install Google Chrome |
+| A bot on a virtual or cloud computer | that computer's own browser, driven by `agent-browser` from here |
+| The built-in browser, offered only where `TAKO_AGENT_BROWSER_PATH` names an engine | the browser chosen below |
 
-| | In the package | On the first start | Only when no usable browser is installed |
-|---|---|---|---|
-| Linux, Windows | nothing | `agent-browser`, about 25 MB | Chrome for Testing through `agent-browser install`, about 200 MB |
-| macOS | `parts.json`, which pins the part | `agent-browser`, about 22 MB | the pinned part with a headless shell, then Chrome for Testing |
-
-Both downloads show their progress in the chat of a bot that is waiting for
-them. A download that fails is tried again after ten minutes, and at once from
-the chat's **Try again**.
+`agent-browser` (about 25 MB) is fetched into the data directory the first time
+a bot needs it, checked against its pinned size and SHA-256. A Mac without any
+usable browser also fetches the part its `parts.json` pins, on its first start.
 
 The server receives `TAKO_RESOURCES_PATH` from Electron. It resolves an explicit
 `TAKO_AGENT_BROWSER_PATH` override first, then the Mac's downloaded part, then
@@ -243,13 +240,8 @@ There is no recording control in Tako's browser panel.
 
 Ubuntu 23.10 and newer let only programs with an AppArmor rule open a browser
 sandbox. Ubuntu ships that rule for the packaged Google Chrome, Edge and Brave,
-so they work with both the `.deb` and the AppImage.
-
-A downloaded Chrome for Testing has no rule. The `.deb` installs Electron's own
-sandbox helper setuid root, and the app names it to the browser through
-`CHROME_DEVEL_SANDBOX`. An AppImage has no such helper: there the app downloads
-nothing and asks the person to install Google Chrome. See
-[Linux desktop](linux-desktop.md).
+so those work. A Chrome for Testing in a home folder has no rule and cannot
+start there. See [Linux desktop](linux-desktop.md).
 
 ## Release verification and updates
 

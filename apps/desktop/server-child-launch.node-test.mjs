@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-import { sandboxHelperEnv, serverChildLaunch } from "./server-child-launch.mjs";
+import { serverChildLaunch } from "./server-child-launch.mjs";
 
 const bootstrapSource = fileURLToPath(new URL("../../scripts/desktop-server-entry.mjs", import.meta.url));
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -237,16 +237,4 @@ test("nothing is pruned when Node keeps its cache somewhere else", (t) => {
   const result = runEntry(dir, cacheRoot, { NODE_COMPILE_CACHE: path.join(dir, "elsewhere") });
   assert.equal(result.status, 0, result.stderr);
   assert.ok(existsSync(stale));
-});
-
-test("the server names the app's sandbox helper only where root installed it setuid", () => {
-  const resourcesPath = path.join("/opt", "tako", "resources");
-  const helper = path.join("/opt", "tako", "chrome-sandbox");
-  const setuid = { uid: 0, mode: 0o104755 };
-  const env = (given, launchEnv = {}) => sandboxHelperEnv({ resourcesPath, env: launchEnv, stat: (file) => { assert.equal(file, helper); return given; } });
-  assert.deepEqual(env(setuid), { CHROME_DEVEL_SANDBOX: helper });
-  assert.deepEqual(env({ ...setuid, uid: 1000 }), {});
-  assert.deepEqual(env({ ...setuid, mode: 0o100755 }), {});
-  assert.deepEqual(env(setuid, { APPIMAGE: "/home/someone/Tako.AppImage" }), {});
-  assert.deepEqual(sandboxHelperEnv({ resourcesPath, env: {}, stat: () => { throw new Error("ENOENT"); } }), {});
 });

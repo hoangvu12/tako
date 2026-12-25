@@ -25,7 +25,6 @@ import {
   ensureChrome,
   inRunningBrowser,
   installAgentBrowserBinary,
-  installProgress,
   isMusl,
   isTemporaryBrowserSession,
   pinnedBinaryPath,
@@ -1025,11 +1024,6 @@ describe("getting a browser for the bots", () => {
     await ensureChrome(engine, options);
     expect(spawn).not.toHaveBeenCalled();
   });
-
-  it("reads how far agent-browser's download is from its own lines", () => {
-    expect(installProgress("Installing Chrome...\n")).toBeNull();
-    expect(installProgress("  10/199 MB (5%)\r  120/199 MB (60%)\r")).toEqual({ received: 120 * 1_048_576, total: 199 * 1_048_576 });
-  });
 });
 
 describe("the bots' browser on Linux ARM64, where `agent-browser install` always exits 1", () => {
@@ -1085,12 +1079,10 @@ describe("the bots' browser on Linux ARM64, where `agent-browser install` always
 describe("a turn with no built-in browser", () => {
   it("says the browser is setting up only while an install is under way", () => {
     const missing = { kind: "unavailable" };
-    const nothing = { pending: false, installing: false, noBrowser: false };
-    expect(browserMissingWhy(missing, { ...nothing, installing: true })).toBe("setting-up");
-    expect(browserMissingWhy(missing, { ...nothing, pending: true })).toBe("setting-up");
-    expect(browserMissingWhy(missing, nothing)).toBe("unavailable");
-    expect(browserMissingWhy({ kind: "ready" }, nothing)).toBeNull();
-    expect(browserMissingWhy({ kind: "ready" }, { ...nothing, noBrowser: true })).toBe("unavailable");
+    expect(browserMissingWhy(missing, { pending: false, installing: true })).toBe("setting-up");
+    expect(browserMissingWhy(missing, { pending: true, installing: false })).toBe("setting-up");
+    expect(browserMissingWhy(missing, { pending: false, installing: false })).toBe("unavailable");
+    expect(browserMissingWhy({ kind: "ready" }, { pending: false, installing: false })).toBeNull();
     expect(browserMissingPrompt("setting-up")).toContain("still being set up");
     expect(browserMissingPrompt("unavailable")).not.toContain("set up");
   });

@@ -34,7 +34,7 @@ import { bootFailureMessage, listeningSignal, pollServerIdentity, SERVER_BOOT_TI
 import { createServerSupervisor } from "./server-supervisor.mjs";
 import { createDesktopCommands } from "./desktop-commands.mjs"; import { addFirewallCommands } from "./windows-firewall.mjs"; import { addScreens } from "./screens/screens.mjs"; import { addComputerUse, agentDesktopEnv } from "./computer-use/computer-use.mjs"; import { isInUseBar } from "./computer-use/bar.mjs";
 import { createBrowsersFlush, installSessionEndFlush } from "./browser-flush.mjs";
-import { sandboxHelperEnv, serverChildLaunch } from "./server-child-launch.mjs"; import { answerHarnessProxy } from "./harness-proxy.mjs";
+import { serverChildLaunch } from "./server-child-launch.mjs"; import { answerHarnessProxy } from "./harness-proxy.mjs";
 import { waitForLocalStartup } from "./local-startup.mjs";
 import { packageUrlFromCommandLine, packageUrlFromDeepLink } from "./package-link.mjs";
 import { chatLinkFrom, chatLinkFromCommandLine } from "./chat-link.mjs"; import { installDesktopNotifications } from "./desktop-notifications.mjs";
@@ -662,7 +662,6 @@ async function startServerOn(port) {
     TAKO_PREINSTALL_FREE_BACKUP: "1",
     TAKO_CREDENTIAL_STORE: credentialFile.unavailable() ? "unavailable" : "ok",
     ...agentDesktopEnv,
-    ...sandboxHelperEnv({ resourcesPath: process.resourcesPath }),
   };
   delete childEnv.TAKO_BROWSER_CONNECTION;
   delete childEnv.TAKO_SERVER_COMPILE_CACHE;

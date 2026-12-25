@@ -506,7 +506,7 @@ import { createMcpConfig } from "./host/mcp-config.ts";
 import { createMcpServerRoutes } from "./routes/mcp-servers.ts";
 import { createSetupImportRoutes } from "./routes/setup-import.ts";
 import { createComputerRoutes } from "./routes/computers.ts";
-import { browserNeedsAutoInstall, createStatusRoutes, startBrowserEngineInstall } from "./routes/status.ts"; import { createBrowserChat } from "./host/browser-chat.ts"; import { createBrowserLine, createBrowserPartHost } from "./host/browser-part.ts"; import { sealedFixture, throwawayWorkspace } from "./env-path.ts"; import { createCompanionEndpointsBridge, type CompanionEndpointsRequest } from "./companion-endpoints.ts"; import { createAppSignIns } from "./app-sign-ins.ts";
+import { browserNeedsAutoInstall, createStatusRoutes, startBrowserEngineInstall } from "./routes/status.ts"; import { createBrowserChat } from "./host/browser-chat.ts"; import { createBrowserPartHost } from "./host/browser-part.ts"; import { sealedFixture, throwawayWorkspace } from "./env-path.ts"; import { createCompanionEndpointsBridge, type CompanionEndpointsRequest } from "./companion-endpoints.ts"; import { createAppSignIns } from "./app-sign-ins.ts";
 import { findAntigravityLeftovers, removeAntigravityLeftovers } from "./drivers/antigravity-temp.ts";
 import { createLiveRoutes } from "./routes/live.ts";
 import { createNotificationRoutes } from "./routes/notifications.ts";
@@ -1847,23 +1847,13 @@ const browserPart = createBrowserPartHost({
   onReady: () => broadcast({ kind: "config", ...configStatus() }),
   log: (line) => console.log(line),
 });
-const browserInstallLine = createBrowserLine((frame) => broadcast({ ...frame }));
-let browserInstallProgress = { received: 0, total: 1 };
 const browserInstallDeps = {
-  browserEngineInstall: { get: () => browserEngineInstall, set: (install: Promise<void> | null) => { browserEngineInstall = install; if (install) void install.then(browserInstallEnded); } },
+  browserEngineInstall: { get: () => browserEngineInstall, set: (install: Promise<void> | null) => { browserEngineInstall = install; } },
   browserEngineInstallError: { set: (error: string | null) => { browserEngineInstallError = error; if (error !== null) browserInstallFailedAt = Date.now(); } },
-  browserEngineProgress: (progress: { received: number; total: number }) => { browserInstallProgress = progress; browserInstallLine.show({ phase: "download", ...progress }); },
   broadcast: (payload: Record<string, unknown>) => broadcast(payload),
   configStatus: () => configStatus(),
   browserPart,
 };
-
-function browserInstallEnded(): void {
-  browserInstallLine.show({ phase: browserEngineInstallError === null ? "ready" : "failed", ...browserInstallProgress });
-  if (browserEngineInstallError !== null) setTimeout(autoInstallBrowserEngine, BROWSER_INSTALL_RETRY_MS + 1_000).unref();
-}
-
-const browserMissingHere = () => browserEngineStatus().kind !== "ready" || chromeLauncher.hostBrowserMissing();
 
 /** Called at start and before each turn: a missing engine is fetched rather than leaving bots without a browser. A turn
  * waits for an install under way, up to a minute and a half, so its browser is there when it starts; the packaged app's
@@ -1872,13 +1862,11 @@ async function browserEngineInstalled(botId: string): Promise<void> {
   if (browserPart.pending()) { await browserPart.waitFor(botId); return; }
   autoInstallBrowserEngine();
   const install = browserEngineInstall;
-  if (install || (browserEngineInstallError !== null && browserMissingHere())) browserInstallLine.neededBy(botId);
-  else if (browserEngineInstallError !== null) { browserEngineInstallError = null; browserInstallLine.show({ phase: "ready" }); }
   if (install) await Promise.race([install.catch(() => {}), new Promise((resolve) => setTimeout(resolve, 90_000).unref?.())]);
 }
 
 function autoInstallBrowserEngine(): void {
-  if (!browserNeedsAutoInstall({ enabled: builtInBrowserEnabled(cfg), status: browserEngineStatus(), noBrowser: chromeLauncher.hostBrowserMissing(),
+  if (!browserNeedsAutoInstall({ enabled: builtInBrowserEnabled(cfg), status: browserEngineStatus(),
     installing: Boolean(browserEngineInstall), failed: Date.now() - browserInstallFailedAt < BROWSER_INSTALL_RETRY_MS, sealedTest: sealedFixture() || throwawayWorkspace(DATA_DIR),
     optedOut: process.env.TAKO_BROWSER_AUTO_INSTALL === "0" })) return;
   console.log("browser engine: not installed here; installing it for the bots' built-in browser");
@@ -7519,7 +7507,7 @@ async function beginTurn(
         const needsEngine = !hasItsOwnBrowser(mountedComputer) || (mountedComputer === "local" && browserEngineStatus().kind !== "ready");
         if (needsEngine) await browserEngineInstalled(bot.id);
         browser = await browserIntegration(bot.id, selectedProfile, { threadId, generation: dispatchClaimId }, { connect: false });
-        if (browser) integrations.browser = browser.integration; else if (needsEngine) browserMissing = browserMissingWhy(browserEngineStatus(), { pending: browserPart.pending(), installing: Boolean(browserEngineInstall), noBrowser: chromeLauncher.hostBrowserMissing() });
+        if (browser) integrations.browser = browser.integration; else if (needsEngine) browserMissing = browserMissingWhy(browserEngineStatus(), { pending: browserPart.pending(), installing: Boolean(browserEngineInstall) });
         if (browser && !hasItsOwnBrowser(mountedComputer)) {
           // The preview shares the profile with tool calls: claim the same browser:<session> resource, and skip the frame while another thread holds it.
           browserCapture = browserPreviewCapture(threadId, browser);
@@ -10043,7 +10031,6 @@ ROUTES.push(createStatusRoutes({
   configStatus, broadcast,
   browserEngineInstall: browserInstallDeps.browserEngineInstall,
   browserEngineInstallError: browserInstallDeps.browserEngineInstallError,
-  browserEngineProgress: browserInstallDeps.browserEngineProgress,
   browserPart, sealer,
 }));
 

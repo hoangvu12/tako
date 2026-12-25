@@ -89,16 +89,11 @@ A full desktop install (for example EndeavourOS with KDE or GNOME) usually has a
 `--needed` skips the ones that are present. This was checked with the v0.1.138 AppImage on a current Arch
 Linux image (fuse3 3.18, gtk3 3.24, mesa 26.2): the app opens to the welcome screen.
 
-### The bots' browser
+### A browser for PDFs
 
-Bots use the browser on your computer, with profiles of their own: Google Chrome first, then Microsoft Edge,
-Chromium or Brave. Chromium from the Snap store does not work, because a Snap cannot open the bots' profiles.
-On its first start Tako fetches a small helper that drives the browser (about 25 MB).
-
-With none of these installed, the **`.deb`** fetches a Chrome for Testing for the bots (about 200 MB). The **AppImage**
-does the same, except on systems that restrict unprivileged user namespaces, such as Ubuntu 24.04: a downloaded
-browser cannot open its sandbox there, so Tako asks you to install Google Chrome. Do not add `--no-sandbox` or disable
-AppArmor globally. See [Chromium's explanation of the Ubuntu restriction](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md).
+The packages carry no browser. Exporting a design as a PDF uses the one on your computer: Google Chrome, Microsoft
+Edge, Chromium or Brave. With none of them, the export asks you to install Google Chrome. Chromium from the Snap store
+is not used, because a Snap cannot open files in Tako's data folder.
 
 Application data remains local in `~/.tako`. Electron browser data and window state use the normal XDG
 configuration directory (`~/.config/tako` unless the environment overrides it).
