@@ -129,9 +129,10 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
   };
 
   /** One read at a time per profile, each after its turn in the bucket. */
-  function paced<T>(target: XSessionTarget, work: () => Promise<T>): Promise<T> {
+  function paced<T>(target: XSessionTarget, signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
     const previous = queues.get(target.key) ?? Promise.resolve();
     const run = previous.catch(() => undefined).then(async () => {
+      if (signal?.aborted) throw new XSkip("busy");
       const record = store.get(target.key);
       if ((record.cooldownUntil ?? 0) > now()) throw new XSkip("cooling_down");
       const today = dayOf(now());
@@ -149,6 +150,7 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
         const wait = bucket.refillAt - now();
         if (wait > MAX_WAIT_MS) throw new XSkip("busy");
         await sleep(wait);
+        if (signal?.aborted) throw new XSkip("busy");
         bucket.refillAt += gap();
       }
       buckets.set(target.key, bucket);
@@ -253,7 +255,7 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
       const watch = `search:${input.sort}:${input.query.toLowerCase()}`;
       watchDue(where, watch, input.sinceId);
       const query = input.sinceId === undefined ? input.query : `${input.query} since_id:${input.sinceId}`;
-      const data = await paced(where, () => read(where, `${origin}/search?q=${encodeURIComponent(query)}&src=typed_query&f=${input.sort === "top" ? "top" : "live"}`, "SearchTimeline"));
+      const data = await paced(where, call.signal, () => read(where, `${origin}/search?q=${encodeURIComponent(query)}&src=typed_query&f=${input.sort === "top" ? "top" : "live"}`, "SearchTimeline"));
       const posts = postsOrChangedShape(findTimeline(data));
       watchRead(where, watch, input.sinceId);
       if (input.sort === "latest") posts.sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
@@ -264,7 +266,7 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
       const watch = `user:${input.handle.toLowerCase()}:${input.includeReplies}`;
       watchDue(where, watch, input.sinceId);
       const op = input.includeReplies ? "UserTweetsAndReplies" : "UserTweets";
-      const data = await paced(where, () => read(where, `${origin}/${input.handle}${input.includeReplies ? "/with_replies" : ""}`, op));
+      const data = await paced(where, call.signal, () => read(where, `${origin}/${input.handle}${input.includeReplies ? "/with_replies" : ""}`, op));
       const listed = postsOrChangedShape(findTimeline(data), input.handle);
       watchRead(where, watch, input.sinceId);
       const posts = listed
@@ -275,7 +277,7 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
     },
     async post(input: PostInput, call: XCall): Promise<XPostWithReplies> {
       const where = await target(call);
-      const data = await paced(where, () => read(where, `${origin}/${input.handle ?? "i"}/status/${input.id}`, "TweetDetail"));
+      const data = await paced(where, call.signal, () => read(where, `${origin}/${input.handle ?? "i"}/status/${input.id}`, "TweetDetail"));
       const posts = timelinePosts(findTimeline(data));
       const post = posts.find((one) => one.id === input.id);
       if (!post) throw new XResearchError("not_found", X_MESSAGES.postNotFound);
@@ -284,7 +286,7 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
     },
     async profile(handle: string, call: XCall): Promise<XProfile> {
       const where = await target(call);
-      const data = await paced(where, () => read(where, `${origin}/${handle}`, "UserByScreenName"));
+      const data = await paced(where, call.signal, () => read(where, `${origin}/${handle}`, "UserByScreenName"));
       const found = toProfile(at(data, "user", "result"));
       if (!found) throw new XResearchError("not_found", X_MESSAGES.accountNotFound(handle));
       return found;
