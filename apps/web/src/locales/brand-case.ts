@@ -30,7 +30,7 @@ export const KEEP_PHRASES: readonly string[] = [
   "VS Code", "Node.js", "Wi-Fi", "Gmail, Calendar or Drive", "Outlook, Calendar or OneDrive", "Google Drive",
   "Tako's own Email", "New Application", "Bot page", "Reset Token", "press Start", "pressed Stop", "its Stop",
   "1Password", "“Shop”", "AirPods Pro", "Google Calendar", "Google Sheets", "Google Docs", "Google Meet", "Microsoft Teams", "X Developer",
-  "in Settings, under Voice", "Change in Settings", "Open Voice settings", "Settings › Phone", "Settings › Computer", "Settings › Voice", "Settings › Transfer", "Scan a QR code", "New code", "Chime A", "All models", "More AI companies", "Name and role", "Ask me first", "Decide for me", "Just do it",
+  "in Settings, under Voice", "Change in Settings", "Voice settings", "Settings › Phone", "Settings › Computer", "Settings › Voice", "Settings › Transfer", "Scan a QR code", "New code", "Chime A", "All models", "More AI companies", "Name and role", "Ask me first", "Decide for me", "Just do it",
 ];
 
 /** whole strings left alone: the remote desktop's key caps, drawn as keys, and the viewer's line that starts with noVNC's own name */
