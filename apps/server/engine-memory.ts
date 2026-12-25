@@ -536,9 +536,9 @@ export function withEngineMemory(instance: ProviderInstance, memory: EngineMemor
         throw error;
       }
     },
-    interruptTurn: async (threadId, turnId) => {
+    interruptTurn: async (threadId, turnId, reason) => {
       waiting.get(threadId)?.abort();
-      return adapter.interruptTurn(threadId, turnId);
+      return adapter.interruptTurn(threadId, turnId, reason);
     },
     stopAll: async () => {
       for (const controller of waiting.values()) controller.abort();

@@ -43,12 +43,18 @@ export function codexCommands(engine: EngineCommands) {
     },
   });
 
+  const unfinished = new WeakMap<CodexAppServer, Set<string>>();
+
   return {
+    running: (server: CodexAppServer): boolean => (unfinished.get(server)?.size ?? 0) > 0,
     watch(server: CodexAppServer): void {
       const items = new Map<string, Item>();
+      const started = new Set<string>();
+      unfinished.set(server, started);
       const asked = new Map<unknown, string>();
       server.onServerMessage = ({ id, method, params: p }) => {
         if (method === "item/started" && p?.item?.type === "commandExecution") {
+          started.add(p.item.id);
           const threadId = server.threads.get(p.threadId)?.takoThreadId;
           if (!threadId || typeof p.item.command !== "string") return;
           const item: Item = { nativeThreadId: p.threadId, threadId, command: unwrappedCommand(p.item.command), processId: p.item.processId ?? null, running: null };
@@ -66,8 +72,8 @@ export function codexCommands(engine: EngineCommands) {
           const itemId = asked.get(p.requestId), item = itemId === undefined ? undefined : items.get(itemId);
           asked.delete(p.requestId);
           if (item) item.running = start(server, itemId!, item);
-        } else if (method === "item/completed" && items.has(p?.item?.id)) {
-          const { running } = items.get(p.item.id)!;
+        } else if (method === "item/completed" && started.delete(p?.item?.id)) {
+          const running = items.get(p.item.id)?.running;
           items.delete(p.item.id);
           running?.replaceIfLonger(p.item.aggregatedOutput ?? "");
           running?.end(p.item.status === "completed" ? "done" : "failed");
