@@ -116,6 +116,7 @@ beforeAll(async () => {
     full.autoApprove = false;
     for (const task of full.tasks) { task.approvalMode = "full"; task.autoApprove = false; }
   }
+  // Full access asks only for a bot someone set a sending rule on.
   for (const bot of [fullBot, draftBot, draftHelper, outboundPolicyBot]) bots.find((row: any) => row.id === bot.id).outbound = { policy: "ask", dailyCap: 100 };
   writeFileSync(botsFile, JSON.stringify(bots));
   const configFile = join(fixture.info.dataDir, "config.json");
@@ -171,6 +172,7 @@ it("honors outbound approval and the daily allowance at Full access, and still r
   const denied = act(token, "gmail/gmail_send_email", mail("first@fixture.test"));
   notSent(await denied);
   await respond(b.threadId, "deny");
+  // a declined send is final for the chat: the same one again is refused with no new card
   const asked = async () => (await cards(b.threadId)).filter(row => row.card?.outboundRequest).length;
   const afterDeny = await asked();
   expect((await act(token, "gmail/gmail_send_email", mail("first@fixture.test"))).failed).toBe(true);
@@ -200,7 +202,7 @@ it("honors Ask every time at Full access whatever the person wrote, and for ever
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "invalid", dailyCap: 100 } })).status).toBe(400);
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 100 } }, member)).status).toBe(403);
   const before = apps.calls.length;
-  for (const text of ["Responde a Sam, no lo envíes"]) {
+  for (const text of ["Responde a Sam, no lo envíes", "Sam को जवाब लिखो, भेजना मत", "Samに返信を書いて、送信しないで", "Send the email now"]) {
     expect((await api("POST", `/api/bots/${b.id}/messages`, { text, threadId: b.threadId })).status).toBe(202);
     await expect.poll(async () => (await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.id === b.id).busy, { timeout: 10_000 }).toBe(false);
     const send = act(await mint(b.id, b.threadId), "gmail/gmail_send_email", mail("sam@example.test", `Never sent without consent: ${text}`));
@@ -325,6 +327,7 @@ it("honors Ask every time on Full-access delegated and resumed turns without rel
 
 it("sends 25 a day at Full access with no sending rule, refuses the 26th, and a routine at the cap reports it with no card", async () => {
   const b = capBot;
+  // an email waits on the person's review even here, so the allowance is counted with chat messages
   const message = (channel: string) => ({ channel, text: "Reminder: see you at nine." });
   const token = await mint(b.id, b.threadId);
   const before = apps.calls.length;
@@ -404,6 +407,7 @@ it("honors Ask every time enabled while a Full-access send is waiting for dispat
   await respond(b.threadId, "deny");
   notSent(await nextSend);
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 100 } })).status).toBe(200);
+  // the send declined on the card stays declined; another goes out at once
   expect((await act(token, "gmail/gmail_send_email", mail("kim@example.test"))).failed).toBe(true);
   expect((await act(token, "gmail/gmail_send_email", mail("lee@example.test"))).failed).toBe(false);
   expect(did(before)).toEqual(["gmail_send_email"]);

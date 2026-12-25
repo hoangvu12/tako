@@ -72,12 +72,13 @@ function appCache(put: (path: string, text: string) => string) {
 describe("what the desktop app finds about Grok Bot", () => {
   it("reads only the roster slice, never a chat or login material", () => {
     const { home, put } = fixtureHome();
-    appCache(put);
+    const never = appCache(put);
     const machine = machineAt(home);
     const look = lookForGrokBot(machine);
     expect(look.bots).toEqual(["Drew", "dr eggbot"]);
     expect(JSON.stringify(look)).not.toContain(SECRET);
     expect(machine.opened).toEqual([join(home, slice("roster.last-roster"))]);
+    for (const path of never) expect(machine.opened).not.toContain(path);
   });
 
   it("works without the app, and with an unreadable or foreign cache", () => {

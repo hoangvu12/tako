@@ -49,6 +49,7 @@ function fakeHost(script: Script = () => undefined): Host {
       host.runs.push({ node, resumed, text, signal, composed });
       const outcome = host.script(node, text);
       if (outcome !== "hold") return Promise.resolve(outcome ?? { ok: true, text: `${node.botId} done` });
+      // Like the real host: a stop resolves the turn with its own words.
       return new Promise<Outcome>(resolve => {
         const abort = () => { host.held.delete(node.id); resolve({ ok: false, text: "Coordinated work was stopped" }); };
         signal.addEventListener("abort", abort, { once: true });
@@ -88,6 +89,7 @@ const other: ConversationAddress = { botId: "other", threadId: "other-chat" };
 const userOrigin = { kind: "user" as const, request: "Ship the CSV export" };
 const hold: Script = (node) => node.botId === "builder" ? "hold" : undefined;
 
+/** Like the host, begin each turn's root before it can hand work on, once per generation. */
 const begun = (w: World, source: ConversationAddress, generation: string, sourceText = "Ship the CSV export", over: Partial<BeginTurnRequest> = {}) => {
   if (w.coordinator.has(generation)) return;
   w.coordinator.beginTurn({ id: generation, address: source, brief: sourceText, level: w.host.levelOf(source).level, origin: userOrigin, ...over });
@@ -258,6 +260,7 @@ describe("RuntimeCoordinator: the requesting turn and its tree", () => {
       expect(w.coordinator.all().map(n => n.status)).toEqual(["completed", "completed"]);
       const { node } = send(w, chief, "gen-2", undefined, builder, "Build it");
       ended(w, "gen-2"); w.coordinator.tick();
+      // The settled tree's rows go bad on disk; nothing live reads them.
       const db = new DatabaseSync(join(dir, "runtime.db"));
       db.prepare("UPDATE assignments SET json = 'not json' WHERE root_id = ?").run("gen-1");
       db.close();
@@ -354,6 +357,16 @@ describe("RuntimeCoordinator: refusals", () => {
     w.coordinator.tick();
     expect(send(w, builder, "gen-1", node.id, chief, "Approve it").node).toMatchObject({ botId: "chief", status: "queued" });
     await w.host.release(node.id, { ok: true, text: "done" });
+  });
+
+  it("takes new work to a teammate that completed one as a new request", async () => {
+    const w = world();
+    const { node } = send(w, chief, "gen-1", undefined, builder, "Build it");
+    w.coordinator.tick(); await flush();
+    expect(w.coordinator.node(node.id)?.status).toBe("completed");
+    const again = send(w, chief, "gen-1", undefined, builder, "Also add a header row");
+    expect(again.node).toMatchObject({ status: "queued", text: "Also add a header row" });
+    expect(again.node.id).not.toBe(node.id);
   });
 
   it("lets one Chief turn brief 25 visitors and starts every one of them", async () => {
@@ -656,9 +669,11 @@ describe("RuntimeCoordinator: a stop the person made is remembered", () => {
     w.coordinator.stopAwaitingDirect("builder-work");
     expect(w.coordinator.node(node.id)?.status).toBe("cancelled");
     await tick();
+    // The request that handed it out, in other words, and another conversation on the same line of the person's: refused.
     expect(() => send(w, chief, "gen-1", undefined, builder, "Please build the CSV export after all")).toThrow("The person stopped this bot's work on this request.");
     expect(() => send(w, { botId: "tester", threadId: "tester-chat" }, "gen-2", undefined, builder, "Build it for me")).toThrow(/stopped this bot's work/);
     expect(w.coordinator.children("gen-2")).toEqual([]);
+    // Another request of the person's, other teammates, and the person asking again after the stop, go through.
     expect(send(w, { botId: "tester", threadId: "tester-other" }, "gen-4", undefined, builder, "Order the paper").node).toMatchObject({ botId: "builder" });
     expect(send(w, chief, "gen-1", undefined, tester, "Test it").node).toMatchObject({ botId: "tester", status: "queued" });
     expect(send(w, { botId: "chief", threadId: "chief-2" }, "gen-3", undefined, builder, "Build it").node).toMatchObject({ botId: "builder", status: "queued" });
@@ -726,6 +741,7 @@ describe("RuntimeCoordinator: read models", () => {
     expect(w.coordinator.activeDirect("builder-work")).toBe(false);
     const { node: b } = send(w, chief, "gen-1", undefined, builder, "Build it");
     const { node: r } = send(w, chief, "gen-1", undefined, scout, "Scout it");
+    // The close_thread guard must see queued work before a dispatch tick.
     expect(w.coordinator.node(b.id)?.status).toBe("queued");
     expect(w.coordinator.activeDirect("builder-work")).toBe(true);
     expect(w.host.runs).toHaveLength(0);
@@ -868,6 +884,7 @@ describe("RuntimeCoordinator: modes and openers", () => {
     it("spends no requester turn on a plain ACK, and shows the helper both messages as data", async () => {
       const { resumed, asked, askers } = await after(asking("ACK"), {}, {});
       expect(resumed).toBe(false);
+      // The requester's engine answers, never the teammate's, whose engine is busy with the work itself.
       expect(askers).toEqual(["chief"]);
       expect(asked).toHaveLength(1);
       expect(asked![0]).toContain("<sender_message>\nFYI: the mailbox moved.\n</sender_message>");
@@ -951,6 +968,7 @@ describe("RuntimeCoordinator: modes and openers", () => {
     const { node } = handoff(w, chief, "gen-1", undefined, ops, "FYI: shipping tonight", { mode: "notify", reply: "resume" });
     expect(node).toMatchObject({ mode: "notify", reply: "none", status: "queued" });
     expect(w.coordinator.outstandingFor("chief-chat")).toEqual([]);
+    expect(w.coordinator.outstandingFor("chief-chat")).toEqual([]);
     ended(w, "gen-1");
     expect(w.coordinator.node("gen-1")).toMatchObject({ status: "completed", outcome: "done", executions: 1 });
     w.coordinator.tick();
@@ -1031,6 +1049,7 @@ describe("RuntimeCoordinator: modes and openers", () => {
     const { node: b } = send(w, chief, "gen-1", undefined, builder, "Build it");
     const { node: r } = send(w, chief, "gen-1", undefined, scout, "Scout it");
     const { node: n } = handoff(w, chief, "gen-1", undefined, ops, "FYI", { mode: "notify" });
+    expect(w.coordinator.outstandingFor("chief-chat").map(x => x.id).sort()).toEqual([b.id, r.id].sort());
     expect(w.coordinator.outstandingFor("chief-chat").map(x => x.id).sort()).toEqual([b.id, r.id].sort());
     expect(w.coordinator.outstandingFor("builder-work")).toEqual([]);
     expect(w.coordinator.outstandingFor("ops-work")).toEqual([]);
@@ -1510,6 +1529,7 @@ describe("RuntimeCoordinator: outward restart policy, answerNode, continuation o
 });
 
 describe("RuntimeCoordinator: who answers a teammate's question", () => {
+  /** A coordinator on the server's own limits, with a clock the test moves. */
   function clocked(script: Script) {
     const host = fakeHost(script);
     let at = 1_800_000_000_000;

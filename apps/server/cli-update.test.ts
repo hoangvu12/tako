@@ -51,6 +51,7 @@ function probes(patch: Partial<UpdateProbes> & { markers?: string[] } = {}) {
   const out: string[] = [], err: string[] = [], progress: string[] = [];
   const markers = new Set(patch.markers ?? []);
   const run = vi.fn(async (_file: string, args: string[]) => {
+    // a stand-in npm: installs the tarball's version under the prefix it is given; the staged copy answers --version
     const at = args.indexOf("--prefix");
     if (at >= 0) {
       const dir = join(args[at + 1]!, "lib", "node_modules", "tako");

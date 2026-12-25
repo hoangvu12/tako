@@ -50,6 +50,7 @@ describe("live browser route authorization", () => {
     const crossOrigin = await call(method, path, body, { ...remote, cookie: ownerCookie, origin: "https://attacker.invalid" });
     expect(crossOrigin.status).toBe(403);
     expect(crossOrigin.body.error).toContain("cross-origin");
+    expect((await call("PATCH", "/api/config", { features: { browser: true } })).status).toBe(200);
     const noEngine = await call(method, path, body, { ...remote, cookie: ownerCookie });
     expect(noEngine.status).toBe(503);
     expect(noEngine.body.error).toContain("Install the browser");

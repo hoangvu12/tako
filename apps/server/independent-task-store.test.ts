@@ -12,6 +12,7 @@ const selection = (): ModelSelection => ({ instanceId: "claude", model: "default
 const savedBots = (): BotRecord[] => JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
 
 describe("independent bot task state", () => {
+  // The shared Vitest setup gives this file its own disposable home.
   beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
 
   it("applies an explicit bot-wide approval mode without changing history or provider choices", () => {
@@ -534,21 +535,40 @@ describe("independent bot task state", () => {
     expect(restarted.taskByThread(bot.id, task.threadId)?.updatedAt).toBe(message.at);
   });
 
-  it("stamps terminal completion and repairs its persisted stamp", () => {
+  it("orders terminal completion after newer activity and repairs its persisted stamp", () => {
     const store = new Store(selection);
     const bot = store.createBot({}, { seedMessages: false });
     const task = store.createTask(bot.id, "Running")!;
+    const other = store.createTask(bot.id, "Other")!;
     const at = task.createdAt;
     const reply = store.appendMessage(task.threadId, { role: "bot", kind: "text", text: "Working", turnId: "turn", at: at + 10 });
+    store.appendMessage(other.threadId, { role: "user", kind: "text", text: "New", at: at + 20 });
     const clock = vi.spyOn(Date, "now").mockReturnValue(at + 30);
     try {
       const terminal = store.markTerminalAssistantMessage(task.threadId, "turn");
       expect(terminal?.at).toBe(reply.at);
-      expect(store.taskByThread(bot.id, task.threadId)).toMatchObject({ updatedAt: at + 10, lastThreadOrderAt: at + 30 });
-      expect(new Store(selection).taskByThread(bot.id, task.threadId)).toMatchObject({ updatedAt: at + 10, lastThreadOrderAt: at + 30 });
+      expect(store.taskByThread(bot.id, task.threadId)?.lastThreadOrderAt).toBe(at + 30);
+      expect(new Store(selection).taskByThread(bot.id, task.threadId)?.lastThreadOrderAt).toBe(at + 30);
       clock.mockReturnValue(at + 40);
       store.markTerminalAssistantMessage(task.threadId, "turn");
       expect(store.taskByThread(bot.id, task.threadId)?.lastThreadOrderAt).toBe(at + 30);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("keeps completion time separate from its visible update time", () => {
+    const store = new Store(selection);
+    const bot = store.createBot({}, { seedMessages: false });
+    const task = store.createTask(bot.id, "Running")!;
+    const readTask = (current: Store) => current.taskByThread(bot.id, task.threadId);
+    const at = task.createdAt;
+    store.appendMessage(task.threadId, { role: "bot", kind: "text", text: "Working", turnId: "turn", at: at + 10 });
+    const clock = vi.spyOn(Date, "now").mockReturnValue(at + 30);
+    try {
+      store.markTerminalAssistantMessage(task.threadId, "turn");
+      expect(readTask(store)).toMatchObject({ updatedAt: at + 10, lastThreadOrderAt: at + 30 });
+      expect(readTask(new Store(selection))).toMatchObject({ updatedAt: at + 10, lastThreadOrderAt: at + 30 });
     } finally {
       clock.mockRestore();
     }

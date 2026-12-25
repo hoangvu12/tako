@@ -26,7 +26,7 @@ function fixture() {
     savedCustomDomain: () => null,
     changed,
   });
-  return { cfg, config, changed, forget };
+  return { cfg, config, changed, forget, setBusy: (value: boolean) => { busy = value; } };
 }
 
 describe("shared MCP config", () => {
@@ -85,6 +85,13 @@ describe("shared MCP config", () => {
     await config.test("notes", { signal: new AbortController().signal, asBot: { cwd: "/tmp/bot-1" } });
     expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { cwd: "/tmp/bot-1" } });
     probe.mockRestore();
+  });
+
+  it("a write while busy returns 409 \"MCP servers are already being updated.\"", () => {
+    const { config, changed, setBusy } = fixture();
+    setBusy(true);
+    expect(config.add("warehouse", remote())).toEqual({ status: 409, error: "MCP servers are already being updated." });
+    expect(changed).not.toHaveBeenCalled();
   });
 
   it("replace to a new url forgets the sign-in", () => {

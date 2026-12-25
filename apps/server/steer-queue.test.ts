@@ -1,3 +1,4 @@
+// The e2e half runs the fake ACP CLI in echo-gated mode: turns stay open until a gate file exists, and the echo carries the full prompt.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -98,6 +99,7 @@ describe("steer-queue module", () => {
     expect(run.mock.calls[0][3]).toMatchObject({ refs });
   });
 
+  // After a crash the first coordinator read opens the job runtime, whose restart changes drain the queue from inside it.
   it("drains a send once when the block check re-enters the drain", () => {
     const bot = fakeBot("bot-reentrant-drain", "thread-reentrant-drain", false);
     const store = fakeStore([bot]);
@@ -294,6 +296,25 @@ describe("steer-queue module", () => {
     expect(run.mock.calls[0][3].sender).toBeUndefined();
   });
 
+  it("keeps a call's via on the message it drains", () => {
+    const bot = fakeBot("bot-via-drain", "thread-via-drain", true);
+    const store = fakeStore([bot]);
+    const run = vi.fn();
+    queueSteeredMessage(bot.id, bot.threadId, "typed while the bot worked");
+    queueSteeredMessage(bot.id, bot.threadId, "what is on my calendar", { via: "call" });
+    restoreSteeredMessages();
+    bot.busy = false;
+    drainSteeredMessages(store, run);
+    drainSteeredMessages(store, run);
+    expect(store.messages.map((message) => [message.text, message.via])).toEqual([
+      ["typed while the bot worked", undefined],
+      ["what is on my calendar", "call"],
+    ]);
+    expect("via" in store.messages[0]).toBe(false);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(run.mock.calls[1][3].via).toBe("call");
+  });
+
   it("keeps a call's id on the line it drains, also after a restart", () => {
     const bot = fakeBot("bot-call-id-drain", "thread-call-id-drain", true);
     const store = fakeStore([bot]);
@@ -308,7 +329,6 @@ describe("steer-queue module", () => {
       ["typed while the bot worked", undefined, undefined],
       ["what is on my calendar", "call", "call-1"],
     ]);
-    expect("via" in store.messages[0]!).toBe(false);
     expect("callId" in store.messages[0]!).toBe(false);
     expect(run).toHaveBeenCalledTimes(2);
     expect(run.mock.calls[0]![3].callId).toBeUndefined();
@@ -375,6 +395,7 @@ describe("steer-queue module", () => {
     const bot = fakeBot("bot-boot-damage", "thread-boot-damage", false);
     const store = fakeStore([bot]);
     const run = vi.fn();
+    // the older row names a bot the chat moved away from: the chat's owner now is read first, never the oldest row
     saveChatFollowup({ id: "boot-stranger", kind: "bot", ownerId: "some-other-bot", threadId: bot.threadId, payload: { text: "not yours", prompt: "not yours" } });
     saveChatFollowup({ id: "boot-good", kind: "bot", ownerId: bot.id, threadId: bot.threadId, payload: { text: "the good one", prompt: "the good one" } });
     saveChatFollowup({ id: "boot-damaged", kind: "bot", ownerId: bot.id, threadId: "thread-boot-damaged", payload: { text: "x" } });
@@ -535,9 +556,7 @@ describe("steer-queue module", () => {
     const listener = vi.fn();
     const unsubscribe = onSteeredQueueChange(listener);
     try {
-      const run = vi.fn();
-      drainSteeredMessages(fakeStore([]), run);
-      expect(run).not.toHaveBeenCalled();
+      drainSteeredMessages(fakeStore([]), vi.fn());
       expect(listener).toHaveBeenCalledTimes(1);
       expect(queuedSteerSnapshot(() => true)).toEqual({});
     } finally { unsubscribe(); }
@@ -686,6 +705,7 @@ describe("steer-queue module", () => {
     expect(store.messages[0]).toMatchObject({ text: "That part", replyToId: "original-message" });
     expect(run.mock.calls[0][2]).toBe("Reply context\nThat part");
   });
+
   it("cancels a pinned-task queue after the bot switches without crossing bot ownership", () => {
     const bot = fakeBot("bot-switch-cancel", "thread-original-cancel", true);
     const queued = queueSteeredMessage(bot.id, bot.threadId, "cancel on the old task");
@@ -696,6 +716,21 @@ describe("steer-queue module", () => {
     expect(_queuedCount("thread-original-cancel")).toBe(1);
     expect(cancelSteeredMessage(bot.id, queued.id, "thread-original-cancel")).toBe(true);
     expect(_queuedCount("thread-original-cancel")).toBe(0);
+  });
+
+  it("fires nothing when nothing is queued", () => {
+    const run = vi.fn();
+    drainSteeredMessages(fakeStore([fakeBot("bot-c", "thread-c", false)]), run);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("drops the queue of a deleted bot without running it", () => {
+    const bot = fakeBot("bot-d", "thread-d", true);
+    queueSteeredMessage(bot.id, bot.threadId, "orphaned");
+    const run = vi.fn();
+    drainSteeredMessages(fakeStore([]), run);
+    expect(run).not.toHaveBeenCalled();
+    expect(_queuedCount("thread-d")).toBe(0);
   });
 
   it("drains an idle task B while the same bot's task A stays busy", () => {
@@ -799,6 +834,7 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     receiptGate = join(home, "gates", "receipt-provider.gate");
     dispatchGate = join(home, "gates", "early-dispatch.gate");
     evidencePath = join(tmpdir(), `tako-steer-evidence-${Date.now()}-${process.pid}.json`);
+    // Delay only the adapter's returned acknowledgment, reproducing completion before sendTurn resolves.
     const prelude = join(home, "delayed-dispatch.mjs");
     writeFileSync(prelude, [
       `import { ProviderRegistry } from ${JSON.stringify(pathToFileURL(join(SERVER_DIR, "harness/registry.ts")).href)};`,
@@ -830,6 +866,7 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
       '  receipt.adapter.sendTurn = async (turn) => {',
       '    const replacement = ++calls === 2;',
       '    if (replacement) {',
+      // Replay a completion from the old provider turn after the replacement installed its generation but before its ACK.
       '      publish.call(receiptBus, { ...oldCompletion, eventId: randomUUID(), createdAt: new Date().toISOString() });',
       `      writeFileSync(${JSON.stringify(`${receiptGate}.late`)}, "old completion delivered");`,
       `      while (!existsSync(${JSON.stringify(`${receiptGate}.dispatch`)})) await new Promise(resolve => setTimeout(resolve, 20));`,
@@ -843,6 +880,8 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     writeFileSync(
       join(home, ".tako", "config.json"),
       JSON.stringify({
+        // the echo repeats the whole prompt, and warm's "You're right" example would read as an
+        // agreed correction and start a carry-on turn; casual has no such line
         talkingStyle: "casual",
         instances: {
           steer: {
@@ -860,6 +899,7 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
             environment: { FAKE_ACP_MODE: "echo-gated", FAKE_ACP_GATE_FILE: receiptGate, FAKE_ACP_ECHO_QUOTED: "1" },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
+          // Wait for session/prompt to be in flight: an earlier interrupt is a no-op on a turn the driver has not registered.
           steerStop: {
             driver: "grokAgent",
             environment: {
@@ -1035,7 +1075,7 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
       await until(async () => {
         const snapshot = await botById(bot.id);
         const message = snapshot.messages.find((m: any) => m.text === "after stop please");
-        return Boolean(message);
+        return Boolean(message) && !message.queued;
       }, "the post-interrupt drain");
 
       writeFileSync(stopGate, "open");

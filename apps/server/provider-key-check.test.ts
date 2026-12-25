@@ -120,21 +120,43 @@ describe("provider key check", () => {
     expect(urls).toEqual(["https://api.openai.com/v1/models"]);
   });
 
-  // Its /models answers without a key, but a wrong key gets 401 (checked 2026-10-30), so a key's own list proves it.
-  it.each([
-    ["groq", "https://api.groq.com/openai/v1/models", "openai/gpt-oss-120b"],
-    ["greenference", "https://llm.eu.greenference.com/v1/models", "greenference/glm-5.3-flash"],
-    ["meta", "https://api.meta.ai/v1/models", "muse-spark-1.3"],
-  ] as const)("checks %s at its preset endpoint without claiming chat authentication", async (provider, url, model) => {
-    const preset: typeof fetch = async (input, init) => {
-      expect(String(input)).toBe(url);
-      expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer fixture-${provider}`);
+  it("checks Groq at its preset endpoint without claiming chat authentication", async () => {
+    const groq: typeof fetch = async (input, init) => {
+      expect(String(input)).toBe("https://api.groq.com/openai/v1/models");
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer fixture-groq");
       expect(init?.redirect).toBe("manual");
-      return Response.json({ data: [{ id: model }] });
+      return Response.json({ data: [{ id: "openai/gpt-oss-120b" }] });
     };
-    expect(await checkProviderKey({ provider, key: `fixture-${provider}` }, preset))
-      .toEqual({ ok: true, check: "models", models: [model] });
-    expect(await checkProviderKey({ provider, key: "bad-key", url: base }))
+    expect(await checkProviderKey({ provider: "groq", key: "fixture-groq" }, groq))
+      .toEqual({ ok: true, check: "models", models: ["openai/gpt-oss-120b"] });
+    expect(await checkProviderKey({ provider: "groq", key: "bad-key", url: base }))
+      .toEqual({ ok: false, reason: "rejected", status: 401 });
+  });
+
+  // Its /models answers without a key, but a wrong key gets 401 (checked 2026-10-30), so a key's own list proves it.
+  it("checks Greenference at its preset endpoint", async () => {
+    const greenference: typeof fetch = async (input, init) => {
+      expect(String(input)).toBe("https://llm.eu.greenference.com/v1/models");
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer fixture-greenference");
+      expect(init?.redirect).toBe("manual");
+      return Response.json({ object: "list", data: [{ id: "greenference/glm-5.3-flash" }] });
+    };
+    expect(await checkProviderKey({ provider: "greenference", key: "fixture-greenference" }, greenference))
+      .toEqual({ ok: true, check: "models", models: ["greenference/glm-5.3-flash"] });
+    const refused: typeof fetch = async () => Response.json({ error: { code: "authentication", message: "invalid or expired token" } }, { status: 401 });
+    expect(await checkProviderKey({ provider: "greenference", key: "bad-key" }, refused)).toEqual({ ok: false, reason: "rejected", status: 401 });
+  });
+
+  it("checks Meta at its preset endpoint without claiming chat authentication", async () => {
+    const meta: typeof fetch = async (input, init) => {
+      expect(String(input)).toBe("https://api.meta.ai/v1/models");
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer fixture-meta");
+      expect(init?.redirect).toBe("manual");
+      return Response.json({ data: [{ id: "muse-spark-1.3" }] });
+    };
+    expect(await checkProviderKey({ provider: "meta", key: "fixture-meta" }, meta))
+      .toEqual({ ok: true, check: "models", models: ["muse-spark-1.3"] });
+    expect(await checkProviderKey({ provider: "meta", key: "bad-key", url: base }))
       .toEqual({ ok: false, reason: "rejected", status: 401 });
   });
 

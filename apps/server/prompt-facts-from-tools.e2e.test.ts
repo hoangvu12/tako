@@ -40,7 +40,7 @@ it("leaves automations, teammates and recent work out of a turn's prompt, and tr
       steps: [{ tool: "trigger_info", arguments: { action: "list" } }, { tool: "list_bots", arguments: {} }], reply: "One monitor, and the ledger helper.",
     });
     const told = `${main.system}\n${JSON.stringify(main.prompt)}`;
-    for (const note of [monitor.id, helper.id]) {
+    for (const note of [monitor.id, helper.id, "Your enabled automations", "Your recent work", "recent work with their other bots", "[TEAM ROSTER]", "Team availability"]) {
       expect(told, note).not.toContain(note);
     }
     const said = (tool: string) => main.evidence.find((entry: any) => entry.step?.tool === tool).response.result.content[0].text as string;

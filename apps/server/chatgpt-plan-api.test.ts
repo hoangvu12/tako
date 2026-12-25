@@ -1,3 +1,4 @@
+// Real HTTP server, disposable home, fake CLI; OAuth stops before its callback.
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -42,6 +43,7 @@ function expectSignedOut(instance: Record<string, any>) {
     snapshot: { state: "available", authenticated: false, chatgptPlan: true, billing: "subscription" },
     models: { default: "", options: [] }, authentication: { method: "browser-pkce" },
   });
+  expect(instance).not.toHaveProperty("shadow");
   expect(JSON.stringify(instance)).not.toMatch(/access_token|refresh_token|id_token|code_verifier|credentials\.json/);
 }
 

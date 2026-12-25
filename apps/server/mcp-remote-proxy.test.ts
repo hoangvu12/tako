@@ -290,6 +290,7 @@ describe("remote MCP tool directory", () => {
     }
     child = undefined;
     await fake?.close(); fake = undefined;
+    // the proxy caches each server's catalog by its url and headers: a later fake on a reused port must not read this one's
     rmSync(join(DATA_DIR, "remote-mcp-cache"), { recursive: true, force: true });
   });
 
@@ -363,40 +364,6 @@ describe("remote MCP tool directory", () => {
     expect((await request("tools/list")).result.tools).toEqual(tools);
   });
 
-  it("collapses a medium remote catalog to the 3-tool directory under the antigravity profile", async () => {
-    const medium = Array.from({ length: 12 }, (_, index) => ({
-      name: `tool_${index}`,
-      description: `Runs action ${index}.`,
-      inputSchema: { type: "object", properties: {} },
-    }));
-    fake = await startFakeHttpMcp({ tools: medium });
-    start(mcpStdioServer(spec(fake.url), { directory: { name: "whop" } })!, { ...process.env, [TOOL_SCHEMA_PROFILE_ENV]: "antigravity" });
-    await initialize();
-    const listed = (await request("tools/list")).result.tools as Array<{ name: string; description: string; _meta?: Record<string, unknown> }>;
-    expect(listed.map((tool) => tool.name)).toEqual([SEARCH_TOOL, DESCRIBE_TOOL, CALL_TOOL]);
-    for (const tool of listed) {
-      expect(tool._meta).toEqual({ "antigravity/alwaysLoad": true });
-      expect(tool.description.length).toBeLessThanOrEqual(120);
-    }
-    const called = await call(CALL_TOOL, { name: "tool_0", arguments: {} });
-    expect(called.result.isError).toBeUndefined();
-    expect(fake.calls).toEqual([{ name: "tool_0", arguments: {} }]);
-  });
-
-  it("keeps a small compact remote catalog directly listed under the antigravity profile", async () => {
-    const small = Array.from({ length: 4 }, (_, index) => ({
-      name: `small_${index}`,
-      description: `Small action ${index}.`,
-      inputSchema: { type: "object", properties: {} },
-    }));
-    fake = await startFakeHttpMcp({ tools: small });
-    start(mcpStdioServer(spec(fake.url), { directory: { name: "whop" } })!, { ...process.env, [TOOL_SCHEMA_PROFILE_ENV]: "antigravity" });
-    await initialize();
-    const direct = (await request("tools/list")).result.tools as Array<{ name: string; _meta?: Record<string, unknown> }>;
-    expect(direct.map((tool) => tool.name)).toEqual(small.map((tool) => tool.name));
-    for (const tool of direct) expect(tool._meta).toEqual({ "antigravity/alwaysLoad": true });
-  });
-
   it("strips non-RE2 regex patterns under the antigravity profile while keeping valid patterns", async () => {
     const tools = [{
       name: "get_repository",
@@ -455,6 +422,40 @@ describe("remote MCP tool directory", () => {
     });
   });
 
+  it("collapses a medium remote catalog to the 3-tool directory under the antigravity profile", async () => {
+    const medium = Array.from({ length: 12 }, (_, index) => ({
+      name: `tool_${index}`,
+      description: `Runs action ${index}.`,
+      inputSchema: { type: "object", properties: {} },
+    }));
+    fake = await startFakeHttpMcp({ tools: medium });
+    start(mcpStdioServer(spec(fake.url), { directory: { name: "whop" } })!, { ...process.env, [TOOL_SCHEMA_PROFILE_ENV]: "antigravity" });
+    await initialize();
+    const listed = (await request("tools/list")).result.tools as Array<{ name: string; description: string; _meta?: Record<string, unknown> }>;
+    expect(listed.map((tool) => tool.name)).toEqual([SEARCH_TOOL, DESCRIBE_TOOL, CALL_TOOL]);
+    for (const tool of listed) {
+      expect(tool._meta).toEqual({ "antigravity/alwaysLoad": true });
+      expect(tool.description.length).toBeLessThanOrEqual(120);
+    }
+    const called = await call(CALL_TOOL, { name: "tool_0", arguments: {} });
+    expect(called.result.isError).toBeUndefined();
+    expect(fake.calls).toEqual([{ name: "tool_0", arguments: {} }]);
+  });
+
+  it("keeps a small compact remote catalog directly listed under the antigravity profile", async () => {
+    const small = Array.from({ length: 4 }, (_, index) => ({
+      name: `small_${index}`,
+      description: `Small action ${index}.`,
+      inputSchema: { type: "object", properties: {} },
+    }));
+    fake = await startFakeHttpMcp({ tools: small });
+    start(mcpStdioServer(spec(fake.url), { directory: { name: "whop" } })!, { ...process.env, [TOOL_SCHEMA_PROFILE_ENV]: "antigravity" });
+    await initialize();
+    const direct = (await request("tools/list")).result.tools as Array<{ name: string; _meta?: Record<string, unknown> }>;
+    expect(direct.map((tool) => tool.name)).toEqual(small.map((tool) => tool.name));
+    for (const tool of direct) expect(tool._meta).toEqual({ "antigravity/alwaysLoad": true });
+  });
+
   it("lists no more of a remote server's tools than its share of the model's tool limit", async () => {
     const tools = ["a", "b", "c"].map((name) => ({ name, inputSchema: { type: "object" } }));
     fake = await startFakeHttpMcp({ tools });
@@ -480,7 +481,6 @@ describe("remote MCP tool directory", () => {
     await initialize();
     expect((await request("tools/list")).result).toEqual({ tools: small });
     expect((await request("tools/list", { cursor: "page-7" })).error?.code).toBe(-32602);
-    expect((await call("payments_list", { company_id: "biz_1" })).result.content[0].text).toBe("remote execution recorded");
   });
 
   it.each([
@@ -498,12 +498,18 @@ describe("remote MCP tool directory", () => {
     const tool = (name: string, inputSchema: Record<string, unknown>) => ({ name, description: `Checks ${name}.`, inputSchema });
     fake = await startFakeHttpMcp({ tools: [
       ...catalog,
+      // a schema that refers to itself forever
       tool("self_ref", { $ref: "#" }),
+      // a regular expression that would stall the proxy on the wrong input
       tool("codes_check", { type: "object", properties: { code: { type: "string", pattern: "^(a+)+$" } }, required: ["code"] }),
+      // validators disagree on formats: a date for a date-time
       tool("reports_since", { type: "object", properties: { since: { type: "string", format: "date-time" } }, required: ["since"] }),
+      // properties a branch declares, refused by a strict reading of the level
       tool("charges_make", { type: "object", additionalProperties: false, properties: { kind: { type: "string" } }, anyOf: [{ properties: { amount: { type: "number" } } }] }),
       tool("headers_send", { type: "object", additionalProperties: false, patternProperties: { "^x-": { type: "string" } } }),
+      // too big to be worth compiling
       tool("huge_check", { type: "object", description: "x".repeat(70_000), properties: { id: { type: "string" } }, required: ["id"] }),
+      // a keyword no JSON Schema version defines
       tool("notes_tagged", { type: "object", properties: { id: { type: "string", example: "note_1", "x-display": "inline" } }, required: ["id"] }),
     ] });
     start(mcpStdioServer(spec(fake.url), { directory: { name: "whop" } })!);
@@ -523,6 +529,15 @@ describe("remote MCP tool directory", () => {
     expect(JSON.parse((await call(CALL_TOOL, { name: "codes_check", arguments: {} })).result.content[0].text).problems).toContain("must have required property 'code'");
     expect(JSON.parse((await call(CALL_TOOL, { name: "notes_tagged", arguments: {} })).result.content[0].text).problems).toContain("must have required property 'id'");
     expect(fake.calls).toEqual(calls);
+  });
+
+  it("passes a small catalog through unchanged", async () => {
+    const small = whopLikeCatalog(10);
+    fake = await startFakeHttpMcp({ tools: small });
+    start(mcpStdioServer(spec(fake.url), { directory: { name: "whop" } })!);
+    await initialize();
+    expect((await request("tools/list")).result).toEqual({ tools: small });
+    expect((await call("payments_list", { company_id: "biz_1" })).result.content[0].text).toBe("remote execution recorded");
   });
 
   it("lists a big catalog whole when the engine searches tools itself", async () => {
@@ -548,6 +563,7 @@ describe("remote MCP tool directory", () => {
   });
 
   it("behind the gate, checks call_tool as the tool it runs, saves its big result, and leaves schemas whole", async () => {
+    // more than forty selected tools: still a searched catalog, with a narrow selection
     const selected = [...catalog.filter((tool) => tool.name.endsWith("_list")).map((tool) => tool.name), "payments_get", "stats_get"];
     expect(selected.length).toBeGreaterThan(40);
     const padded = whopLikeCatalog(300, 1_000);
@@ -607,6 +623,7 @@ describe("remote MCP tool directory", () => {
 
   const withoutProxies = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(https?_proxy|no_proxy|node_use_env_proxy)$/i.test(name)));
 
+  // A throwaway certificate for an https:// fake, trusted by the proxy child via NODE_EXTRA_CA_CERTS; undefined without openssl.
   const tlsDir = mkdtempSync(join(tmpdir(), "tako-remote-proxy-tls-"));
   const tls = makeTestTls(tlsDir);
   afterAll(() => removeTempDir(tlsDir));
@@ -615,6 +632,7 @@ describe("remote MCP tool directory", () => {
   it.skipIf(!tls)("reaches an internet https server through the person's proxy", async () => {
     fake = await startFakeHttpMcp({ tools: catalog, tls });
     const port = Number(new URL(fake.url).port);
+    // a CONNECT proxy that knows where the test's "internet" host lives
     const tunnels: string[] = [];
     const forwarded: string[] = [];
     const sockets = new Set<Socket>();
@@ -651,7 +669,9 @@ describe("remote MCP tool directory", () => {
 
   it("reaches a server on this computer directly, past a proxy that could not", async () => {
     fake = await startFakeHttpMcp({ tools: catalog });
+    // nothing listens here: a request sent to this "proxy" is refused
     const unreachable = "http://127.0.0.1:9";
+    // an http:// server: no proxy switch at all, so a direct connection
     for (const sourceEnv of [{ HTTP_PROXY: unreachable }, { HTTP_PROXY: unreachable, NO_PROXY: "corp.internal" }]) {
       start(mcpStdioServer(spec(fake.url), { directory: { name: "whop" }, sourceEnv })!, withoutProxies());
       await initialize();
@@ -689,6 +709,7 @@ describe("remote MCP tool directory", () => {
     } catch {
       return ctx.skip(); // no IPv6 loopback on this machine
     }
+    // a proxy that records what it is asked and answers nothing
     const tunnels: string[] = [];
     const proxy = createServer((req, res) => { tunnels.push(`${req.method} ${req.url}`); res.writeHead(502).end(); });
     proxy.on("connect", (req: IncomingMessage, client: Socket) => { tunnels.push(`CONNECT ${req.url}`); client.end("HTTP/1.1 502 Bad Gateway\r\n\r\n"); });

@@ -32,6 +32,7 @@ it("keeps a real routine waiting until both concurrent broker approvals settle a
     await api("PATCH", "/api/instances/claude", { cli: wrapper });
     await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" });
     const input = { name: "Parallel approvals", prompt: "Run fixture actions", botId: bot.id, timeoutMinutes: 5, schedule: { type: "daily", time: "23:59", weekdays: [0, 1, 2, 3, 4, 5, 6] } };
+    for (const at of [8_640_000_000_000_001, -1, 0.5]) await api("POST", "/api/routines", { ...input, schedule: { type: "once", at } }, 400);
     const { routine } = await api("POST", "/api/routines", input, 201);
     await api("POST", `/api/routines/${routine.id}/run`, undefined, 201);
     const run = async () => (await api("GET", "/api/routines")).runs.find((candidate: any) => candidate.routineId === routine.id);

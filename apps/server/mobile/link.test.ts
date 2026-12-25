@@ -82,6 +82,7 @@ describe("mobile link", () => {
     expect(phone.token).toMatch(/^tako_sess_/);
     expect(phone.scopes.sort()).toEqual(["admin", "client"]);
     expect(sessions.authenticate(phone.token)?.label).toBe("Sid's iPhone");
+    // a lost answer is fetched again with the same attempt, never a second device
     expect((await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-0001", device: { name: "x", platform: "ios" } })).body.token).toBe(phone.token);
     expect((await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-0002", device: { name: "x", platform: "ios" } })).status).toBe(410);
 
@@ -294,6 +295,7 @@ describe("mobile link", () => {
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS - 1);
       expect(sent).toHaveLength(0);
       await vi.advanceTimersByTimeAsync(1);
+      // the open app on another chat gets the push, so iOS shows its own banner
       expect(sent.map((one) => one.message.id)).toEqual(["n2"]);
     });
 
@@ -318,6 +320,7 @@ describe("mobile link", () => {
       await mobile.notify(note("n2", "t2"));
       await mobile.notify(note("n3", "t3"));
       mobile.read(["n1"]);
+      // read somewhere without a frame reaching here: the push still checks before it leaves
       read.add("n2");
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
       expect(sent.map((one) => one.message.id)).toEqual(["n3"]);
@@ -340,6 +343,7 @@ describe("mobile link", () => {
       await mobile.notify(note("n3", "t2"));
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
       sent.length = 0;
+      // part of a conversation read: its notification still has news
       mobile.read(["n1"]);
       expect(sent).toHaveLength(0);
       mobile.read(["n2"]);
@@ -471,6 +475,24 @@ describe("mobile link", () => {
       expect(sent).toHaveLength(0);
     });
 
+    it("pushes after the grace to a phone that never reported, and tries a failed push again at 10 s and 60 s", async () => {
+      vi.useFakeTimers();
+      const outcomes = ["failed", "failed", "sent"] as const;
+      const tries: string[] = [];
+      const mobile = link({ push: { configured: ["apns"], send: async (_target, message) => { tries.push(message.id); return outcomes[tries.length - 1] ?? "sent"; } } });
+      await pushPhone(mobile, "attempt-0104");
+      await mobile.notify(note("n1"));
+      expect(tries).toEqual([]);
+      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
+      expect(tries).toEqual(["n1"]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(tries).toEqual(["n1", "n1"]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(tries).toEqual(["n1", "n1", "n1"]);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(tries).toHaveLength(3);
+    });
+
     it("never tries again a push the service refused, and keeps the phone's registration", async () => {
       vi.useFakeTimers();
       const tries: string[] = [];
@@ -483,6 +505,7 @@ describe("mobile link", () => {
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
       expect(tries).toEqual(["n1", "n2"]);
     });
+
     it("keeps trying a push the service could not take for five minutes", async () => {
       vi.useFakeTimers();
       const outcomes = ["failed", "failed", "failed", "sent"] as const;
@@ -490,11 +513,7 @@ describe("mobile link", () => {
       const mobile = link({ push: { configured: ["apns"], send: async () => { tries.push(Date.now()); return outcomes[tries.length - 1] ?? "sent"; } } });
       await pushPhone(mobile, "attempt-0106");
       await mobile.notify(note("n1"));
-      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
-      expect(tries).toHaveLength(1);
-      await vi.advanceTimersByTimeAsync(10_000);
-      expect(tries).toHaveLength(2);
-      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS + 10_000 + 60_000);
       expect(tries).toHaveLength(3);
       await vi.advanceTimersByTimeAsync(300_000);
       expect(tries).toHaveLength(4);

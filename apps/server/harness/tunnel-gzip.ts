@@ -1,6 +1,8 @@
 // Gzips large JSON replies on a phone tunnel listener, on forwarded requests (the VPS link agent) and on calls between linked devices.
 // Those hops run over a home upload or a relay, uncompressed; Caddy's `encode` leaves an encoded reply alone, and
 // loopback would only spend CPU.
+// This file is both apps/server/harness/tunnel-gzip.ts and apps/companion/src/tunnel-gzip.ts, since the companion builds alone;
+// a test keeps the two equal.
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { gzip } from "node:zlib";
 
@@ -17,6 +19,7 @@ export function gzipTunnelReplies<T>(handle: (req: IncomingMessage, res: ServerR
   };
 }
 
+/** Whether this reply goes out on a tunnel listener or to a forwarded request. */
 export function isTunnelReply(res: ServerResponse): boolean {
   return tunnelReplies.has(res);
 }
@@ -42,6 +45,8 @@ export function varyOnEncoding(vary: number | string | string[] | undefined): st
   return names.join(", ");
 }
 
+/** A JSON body on a tunnel listener, with a body to send, that nothing has encoded yet. Other listeners stop at the
+ * first check, before the body is measured. */
 export function gzipCandidate(res: ServerResponse, status: number, headers: OutgoingHttpHeaders, body: string): boolean {
   return tunnelReplies.has(res) && res.req.method !== "HEAD" && status !== 204 && status !== 304
     && JSON_TYPE.test(String(headers["content-type"] ?? "")) && !headers["content-encoding"] && !res.hasHeader("content-encoding")
@@ -49,6 +54,8 @@ export function gzipCandidate(res: ServerResponse, status: number, headers: Outg
     && typeof body === "string" && Buffer.byteLength(body) >= GZIP_MIN_BYTES;
 }
 
+/** Sends a whole JSON `body` (headers carry no Content-Length), gzipped when the client takes gzip. False means it is
+ * not a candidate and nothing was sent: the caller replies exactly as it did before. */
 export function sendTunnelJson(res: ServerResponse, status: number, headers: OutgoingHttpHeaders, body: string): boolean {
   if (!gzipCandidate(res, status, headers, body)) return false;
   const vary = varyOnEncoding(headers.vary ?? res.getHeader("vary"));
