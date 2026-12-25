@@ -1,4 +1,5 @@
-import { lstat, mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { ATTACHMENTS_DIR, SCRIPT_EXTENSIONS } from "./attachments.ts";
@@ -60,6 +61,17 @@ async function plainText(path: string): Promise<Read> {
   }
 }
 
+async function keepText(file: string, text: string): Promise<void> {
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+  const partial = `${file}.${randomUUID()}.partial`;
+  try {
+    await writeFile(partial, text, { mode: 0o600 });
+    await rename(partial, file);
+  } finally {
+    await rm(partial, { force: true });
+  }
+}
+
 /** Uploads never change under their name, so a document's text is read once and kept beside the uploads. */
 async function readOnce(path: string, cacheDir: string): Promise<Read> {
   const extension = extname(path);
@@ -71,10 +83,7 @@ async function readOnce(path: string, cacheDir: string): Promise<Read> {
   try {
     refuseLargeDocument((await lstat(path)).size);
     const text = await documentText(await readFile(path), extname(path));
-    await mkdir(cacheDir, { recursive: true, mode: 0o700 });
-    const partial = `${cached}.${process.pid}.partial`;
-    await writeFile(partial, text, { mode: 0o600 });
-    await rename(partial, cached);
+    await keepText(cached, text).catch((error: unknown) => { console.warn("Attachments: a document's text could not be kept for later turns:", error); });
     return { text };
   } catch (error) {
     if (error instanceof DocumentTextError) return error.scanned ? { scanned: true } : { problem: error.message };
