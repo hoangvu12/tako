@@ -27,7 +27,7 @@ export function trailForAction(action: Action): { ev: string; fields: TrailField
     case "dismissCard": return { ev: "card.dismiss", fields: { bot: str(action.botId) } };
     case "interrupt": return { ev: "turn.stop", fields: { bot: str(action.botId) } };
     case "runRoutine": return { ev: "routine.run", fields: { routine: str(action.routineId), test: action.test === true } };
-    case "cancelRoutineRun": return { ev: "routine.cancel", fields: { routine: str(action.routineId) } };
+    case "cancelRoutineRun": return { ev: "routine.cancel", fields: { run: str(action.runId) } };
     case "createRoutine": case "updateRoutine": case "deleteRoutine": return { ev: `routine.${action.type.replace("Routine", "")}`, fields: { routine: str(action.routineId) } };
     case "select": return { ev: "ui.nav", fields: { page: "chat", bot: str(action.id) } };
     case "newTask": case "switchTask": return { ev: "ui.nav", fields: { page: "task", bot: str(action.botId), task: str(action.taskId) } };
