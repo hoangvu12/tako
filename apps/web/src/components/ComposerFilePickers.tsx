@@ -7,9 +7,9 @@ import type { AttachNotice } from "@/lib/intake-files";
 import { t } from "@/lib/i18n";
 import { nativeAttach, onAttachToComposer, PickProblem } from "@/lib/native-attach";
 import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
-import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
+import { PHONE_LAYOUT, TOUCH_ONLY, useMediaQuery } from "@/lib/use-media-query";
 
-export const TOUCH_ATTACH = `${PHONE_LAYOUT}, (hover: none) and (pointer: coarse)`;
+const TOUCH_ATTACH = `${PHONE_LAYOUT}, ${TOUCH_ONLY}`;
 
 export interface AttachChoices { photos: () => void; camera: () => void }
 
@@ -48,8 +48,8 @@ export function useComposerFilePickers(onPick: (files: ArrayLike<File> | null) =
   return {
     inputs: <>
       {picker(files, { multiple: true })}
-      {touch && picker(photos, { multiple: true, accept: "image/*,video/*", "data-picker": "photos" } as InputHTMLAttributes<HTMLInputElement>)}
-      {touch && picker(camera, { accept: "image/*", capture: "environment", "data-picker": "camera" } as InputHTMLAttributes<HTMLInputElement>)}
+      {touch && picker(photos, { multiple: true, accept: "image/*,video/*" })}
+      {touch && picker(camera, { accept: "image/*", capture: "environment" })}
     </>,
     files: native ? () => void native.files().then(onPick, () => {}) : () => files.current?.click(),
     choices: touch ? {
@@ -67,7 +67,7 @@ export function PickProblemCard({ pickers }: { pickers: Pick<ReturnType<typeof u
   if (!problem) return null;
   const tooLarge = problem.tooLarge.length > 0;
   return (
-    <div className="pointer-events-auto mb-2 w-full" data-pick-problem="">
+    <div className="pointer-events-auto mb-2 w-full">
       <ChatErrorCard tone="warning" title={t(tooLarge ? "composer.attach.pickTooLargeTitle" : "composer.attach.pickFailedTitle")}
         onDismiss={pickers.dismissProblem}
         actions={<button type="button" className={CARD_ACTION} onClick={pickers.pickPhotosAgain}>

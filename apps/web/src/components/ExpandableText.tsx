@@ -8,18 +8,12 @@ export function expandableTextIsLong(text: string): boolean {
   return text.length > EXPANDABLE_TEXT_LIMIT || text.split("\n").length > 6;
 }
 
-export function expandableTextClass(expanded: boolean): string {
-  return expanded
-    ? "whitespace-pre-wrap break-words"
-    : "line-clamp-4 whitespace-pre-wrap break-words";
-}
-
 export function ExpandableText({ text, className }: { text: string; className?: string }) {
   const [expanded, setExpanded] = useState(false);
   const long = expandableTextIsLong(text);
   return (
     <div>
-      <div className={cn(className, expandableTextClass(long ? expanded : true))}>{text}</div>
+      <div className={cn("whitespace-pre-wrap break-words", long && !expanded && "line-clamp-4", className)}>{text}</div>
       {long && (
         <button
           type="button"

@@ -6,7 +6,6 @@ import { Download, RotateCcw, Scan } from "../icons";
 
 import { activeLocale, t } from "@/lib/i18n";
 import { Icon } from "./Icon";
-import { MotionDiv } from "./ui/SheetMotion";
 
 export interface DiagramView { scale: number; x: number; y: number }
 
@@ -209,7 +208,6 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
   };
 
   const percent = new Intl.NumberFormat(activeLocale(), { style: "percent", maximumFractionDigits: 0 }).format(view.scale);
-  const transition = { duration: 0 };
 
   return createPortal(
     <div
@@ -232,15 +230,12 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
       >
-        <MotionDiv
+        <div
           className="shrink-0"
-          style={{ width: size?.width, height: size?.height, opacity: size ? 1 : 0 }}
-          initial={false}
-          animate={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
-          transition={transition}
+          style={{ width: size?.width, height: size?.height, opacity: size ? 1 : 0, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
         >
           <div ref={contentRef} dir="ltr" className="[&_svg]:block" dangerouslySetInnerHTML={markup} />
-        </MotionDiv>
+        </div>
       </div>
       <div data-viewer-controls="" className="absolute end-[calc(var(--safe-area-inset-right,env(safe-area-inset-right,0px))+12px)] mr-[calc(max(12px,var(--caption-room,0px))-12px)] top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)] z-[1] flex items-center gap-2">
         <div className={GROUP}>
