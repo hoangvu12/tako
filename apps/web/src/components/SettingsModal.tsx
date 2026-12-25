@@ -159,7 +159,7 @@ export function SettingsModal() {
   const botPages = (): SubPage[] => botTarget && bot ? [targetPage(botTarget, bot)] : [];
   const linkedPage = (section: AppSettingsSection): SubPage[] => {
     if (section === "bots") return botPages();
-    if (section === "computer" && state.appSettingsDevice) return [deviceSubPage(state.appSettingsDevice)];
+    if (section === "computer" && state.appSettingsOtherDevice) return [deviceSubPage(state.appSettingsOtherDevice)];
     const target = sectionPage(section);
     const place = settingsLocation(section);
     const home = place.page ? ADVANCED_PAGES.find((entry) => entry.id === place.page)?.sections : SETTINGS_PANES.find((entry) => entry.id === place.pane)?.sections;
@@ -168,8 +168,8 @@ export function SettingsModal() {
     return [{ id: target.id, title: t(target.title) }];
   };
   const [sub, setSub] = useState<{ key: string; stack: SubPage[] }>(() => ({ key: paneKey, stack: linkedPage(requested) }));
-  const [device, setDevice] = useState({ request: state.appSettingsRequest, picked: state.appSettingsDevice });
-  if (device.request !== state.appSettingsRequest) setDevice({ request: state.appSettingsRequest, picked: state.appSettingsDevice });
+  const [device, setDevice] = useState({ request: state.appSettingsRequest, picked: state.appSettingsOtherDevice });
+  if (device.request !== state.appSettingsRequest) setDevice({ request: state.appSettingsRequest, picked: state.appSettingsOtherDevice });
   // on a phone Settings opens on its list of panes, unless it was asked for a particular place
   const phone = useMediaQuery(PHONE_SETTINGS);
   const [phoneList, setPhoneList] = useState(() => requested === "general");

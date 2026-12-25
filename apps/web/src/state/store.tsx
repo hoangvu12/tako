@@ -469,8 +469,7 @@ export interface AppState {
   /** Counts requests to open Settings: Settings moves between its panes locally and still follows the next request. */
   appSettingsRequest: number;
   appSettingsMarkedLabel?: LocaleKey;
-  /** The device whose settings were asked for; none is this one. */
-  appSettingsDevice?: Bot["device"];
+  appSettingsOtherDevice?: Bot["device"];
   shortcutsOpen: boolean;
   welcomeOpen: boolean;
   botSettingsSection: BotSettingsSection;
@@ -1334,7 +1333,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         appSettingsSection: action.section ?? (open && state.appSettingsSection === "bots" ? "general" : state.appSettingsSection),
         appSettingsRequest: open ? state.appSettingsRequest + 1 : state.appSettingsRequest,
         appSettingsMarkedLabel: action.markedLabel,
-        appSettingsDevice: action.device,
+        appSettingsOtherDevice: action.device,
         pluginsOpen: open ? false : state.pluginsOpen,
       };
     }

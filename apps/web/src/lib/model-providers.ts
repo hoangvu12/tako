@@ -30,7 +30,7 @@ export type ProviderFields = Partial<Record<ProviderFieldId, string>>;
 
 const PROVIDERS_KEY = "dusk.modelDirectory.v1";
 
-function storedProviders(): ProvidersAnswer | null {
+function savedAnswerOfThisDevice(): ProvidersAnswer | null {
   try {
     const value = JSON.parse(savedHere().getItem(PROVIDERS_KEY) ?? "null") as Partial<ProvidersAnswer> | null;
     return value && typeof value.place === "string" && value.catalog && typeof value.catalog === "object"
@@ -38,15 +38,14 @@ function storedProviders(): ProvidersAnswer | null {
   } catch { return null; }
 }
 
-// the last answer, this device's kept across restarts, shown at once when the directory opens while a fresh one loads behind it
-const lastProviders = new Map([[THIS_DEVICE, storedProviders()]]);
+const lastAnswerByDevice = new Map([[THIS_DEVICE, savedAnswerOfThisDevice()]]);
 const loadedNow = new Set<string>();
 const loadingProviders = new Map<string, Promise<ProvidersAnswer>>();
 
 /** One request at a time, kept for the next open. */
 export function loadProviders(device = THIS_DEVICE): Promise<ProvidersAnswer> {
   const loading = loadingProviders.get(device) ?? apiOf(device)<ProvidersAnswer>("/api/model-providers").then((answer) => {
-    lastProviders.set(device, answer);
+    lastAnswerByDevice.set(device, answer);
     loadedNow.add(device);
     if (device === THIS_DEVICE) try { savedHere().setItem(PROVIDERS_KEY, JSON.stringify(answer)); } catch {}
     return answer;
@@ -62,7 +61,7 @@ export function prefetchProviders(): void {
 
 export function useProviders(again: readonly unknown[]): { answer: ProvidersAnswer | null; failed: boolean } {
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
-  const [answer, setAnswer] = useState(() => lastProviders.get(device) ?? null);
+  const [answer, setAnswer] = useState(() => lastAnswerByDevice.get(device) ?? null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;

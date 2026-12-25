@@ -15,12 +15,10 @@ export type WaitsFor =
 export interface BotWaitView {
   id: string;
   botId: string;
-  /** The chat it was set in. */
   threadId: string;
   /** The bot's own name for it. */
   label: string;
   waitsFor: WaitsFor;
-  /** What the bot does once it fires. */
   followUp?: string;
   /** When it stops waiting if it has not fired. */
   until: number;
