@@ -17,21 +17,6 @@ import { rewordedRpcError } from "./rpc-error.ts";
 
 const EMPTY: ModelCatalog = { default: "", options: [] };
 
-export const HERMES_TAKO_SCREENSHOT_COMPAT = "HERMES_TAKO_SCREENSHOT_COMPAT";
-export const HERMES_TAKO_SCREENSHOT_COMPAT_MODEL = "HERMES_TAKO_SCREENSHOT_COMPAT_MODEL";
-
-export function bindHermesScreenshotCompat(
-  env: Record<string, string | undefined>,
-  modelId: string | null | undefined,
-): void {
-  delete env[HERMES_TAKO_SCREENSHOT_COMPAT];
-  delete env[HERMES_TAKO_SCREENSHOT_COMPAT_MODEL];
-  const inject = decodeInjectId(modelId);
-  if (!inject) return;
-  env[HERMES_TAKO_SCREENSHOT_COMPAT] = "1";
-  env[HERMES_TAKO_SCREENSHOT_COMPAT_MODEL] = inject.model;
-}
-
 function quoteYaml(value: string): string {
   if (/^[\w./:+-]+$/.test(value)) return value;
   return JSON.stringify(value);
@@ -132,10 +117,10 @@ function yamlString(value: unknown): string {
 /** The forms Hermes' `_normalize_root_model_keys` accepts: a scalar `model`, or a mapping whose id is
  * `default`, `model` or `name` (itself possibly `{ provider, model/default }`). An explicit outer provider
  * wins except `auto`; root-level `provider` is Hermes' legacy fallback. */
-function hermesConfigDefault(text: string): { model: string; provider: string } | null {
+function hermesConfigDefault(env: Record<string, string | undefined>): { model: string; provider: string } | null {
   let raw: unknown;
   try {
-    raw = parseYaml(text);
+    raw = parseYaml(readFileSync(join(env.HERMES_HOME || harnessHome("hermes", env), "config.yaml"), "utf8"));
   } catch {
     return null;
   }
@@ -170,19 +155,15 @@ function hermesConfigDefault(text: string): { model: string; provider: string } 
 export function hermesConfiguredModel(
   env: Record<string, string | undefined> = process.env,
 ): { id: string; label: string; custom: true } | null {
-  const dir = env.HERMES_HOME || harnessHome("hermes", env);
   let secrets = "";
   try {
-    secrets = readFileSync(join(dir, ".env"), "utf8");
+    secrets = readFileSync(join(env.HERMES_HOME || harnessHome("hermes", env), ".env"), "utf8");
   } catch {}
 
   const hasHostedProviderKey = HERMES_HOSTED_PROVIDER_KEYS.some((name) => nonEmptyDotenvValue(secrets, name));
 
   // `hermes login` / `hermes setup` record the default in config.yaml; the OAuth token lives in Hermes' auth store.
-  let configuredDefault: { model: string; provider: string } | null = null;
-  try {
-    configuredDefault = hermesConfigDefault(readFileSync(join(dir, "config.yaml"), "utf8"));
-  } catch {}
+  const configuredDefault = hermesConfigDefault(env);
 
   const configuredProvider = configuredDefault?.provider.toLowerCase() ?? "";
   const configIsLocal =
@@ -201,24 +182,15 @@ export function hermesConfiguredModel(
   };
 }
 
-export const HERMES_ACP_MODELS_TIMEOUT_ENV = "HERMES_ACP_MODELS_TIMEOUT_MS";
 /** Hermes with several providers answers initialize in about a second but session/new, which carries
  * the models, in ~6-7 s. */
-export const HERMES_ACP_MODELS_DEFAULT_TIMEOUT_MS = 15_000;
-
-function hermesAcpModelsTimeoutMs(env: Record<string, string | undefined>): number {
-  const raw = env[HERMES_ACP_MODELS_TIMEOUT_ENV];
-  if (raw === undefined) return HERMES_ACP_MODELS_DEFAULT_TIMEOUT_MS;
-  const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed > 0 && parsed <= 2_147_483_647
-    ? parsed
-    : HERMES_ACP_MODELS_DEFAULT_TIMEOUT_MS;
-}
+const MODELS_TIMEOUT_MS = 15_000;
 
 /** Hermes advertises its whole catalog on session/new and has no `hermes models` subcommand. */
 export async function fetchHermesAcpModels(
   cli: string,
   env: Record<string, string | undefined>,
+  timeoutMs = MODELS_TIMEOUT_MS,
 ): Promise<{ id: string; label: string; custom: true }[]> {
   return await new Promise((resolve) => {
     let child: ReturnType<typeof spawn>;
@@ -247,7 +219,7 @@ export async function fetchHermesAcpModels(
       } catch {}
       resolve(out);
     };
-    timer = setTimeout(() => done([]), hermesAcpModelsTimeoutMs(env));
+    timer = setTimeout(() => done([]), timeoutMs);
     child.once("error", () => done([]));
     // A child that already exited makes stdin emit EPIPE, and an unhandled stream 'error' crashes the server.
     child.stdin?.on("error", () => done([]));
@@ -332,11 +304,7 @@ async function resolveModels(
 
 /** The model Hermes' config.yaml names now, as an ACP set_model id; null when it names none. Read per turn, never written. */
 export function hermesConfigModelId(env: Record<string, string | undefined>): string | null {
-  const dir = env.HERMES_HOME || harnessHome("hermes", env);
-  let picked: { model: string; provider: string } | null = null;
-  try {
-    picked = hermesConfigDefault(readFileSync(join(dir, "config.yaml"), "utf8"));
-  } catch {}
+  const picked = hermesConfigDefault(env);
   if (!picked) return null;
   const provider = picked.provider.toLowerCase();
   return provider && provider !== "auto" ? `${provider}:${picked.model}` : picked.model;
@@ -410,10 +378,8 @@ const support: AcpSupport = {
   displayName: "Hermes",
   access: "custom",
   models: EMPTY,
-  resolveModels: (env: Record<string, string | undefined>, config: any) => resolveModels(env, config),
+  resolveModels,
   resolveTurnModel: (model, env) => {
-    // Never inherit a broad or stale compatibility grant from the parent; bind one concrete model.
-    bindHermesScreenshotCompat(env, model);
     if (!model) return model;
     ensureHermesInjectProvider(model, env);
     return model;
@@ -443,7 +409,6 @@ const support: AcpSupport = {
   authFailure: "continue",
   isAuthenticated: () => true,
   configureSession: (ctx) => configureHermesSession(ctx),
-  buildPromptText: (turn) => (turn.system ? `${turn.system}\n\n${turn.text}` : turn.text),
 };
 
 export const HermesAgentDriver = createAcpDriver(support);
