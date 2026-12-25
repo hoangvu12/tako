@@ -1,3 +1,6 @@
+// request_sign_in's card: the person signs in themselves where the bot works, for what no saved login can fill.
+// A human check or bot block goes through Tako's own recovery first (site-block-ladder.ts): wait, reload, the
+// person's own connection, another route; the card is the last step, and a task asks for a site at most once.
 import type { Surface } from "../../../packages/shared/wire.ts";
 import { toolSurfaceKind } from "../../../packages/shared/tool-surface.ts";
 import { isPendingSignInRequest, normalizeSignInSite } from "../../../packages/shared/sign-in-request.ts";
@@ -17,22 +20,28 @@ export interface SignInRequestDeps {
   followCard(threadId: string, from: string, to: string): void;
   computerControl: Pick<ComputerControl, "settleHelp" | "requestHelp">;
   signInControlKey(bot: BotRecord, threadId: string, place: Surface): string;
+  /** Watches a human check's page and settles its card once the check clears. */
   watchCheck?(ref: { botId: string; threadId: string; messageId: string; site: string; place: Surface }): void;
+  /** Tako's own recovery on the page behind a check; `quick` once it already ran for this site in this task. */
   recoverCheck?(ref: CheckRef, options: { quick: boolean }): Promise<LadderResult>;
   now?(): number;
 }
 
 export type SignInCard = { messageId: string; site: string; place: Surface; reused?: true };
+/** A check request that ended without a new card, and what the bot does next. */
 export type CheckAnswer = {
   site: string; place: Surface;
   outcome: "cleared" | "no-check" | "other-routes" | "blocked" | "asked-before";
   via?: "wait" | "home"; homeTried?: boolean; hint?: string;
 };
+/** A sign-in request that ended without a new card: the person already answered one for this site in this task. */
 export type SignInAnswer = { site: string; place: Surface; outcome: "signed-in-before" | "declined-before" };
 export type SignInRefusal = { status: number; error: string };
 
+/** The ladder ran for this site in this conversation lately: a second request only looks again. */
 const RECOVERED_MS = 10 * 60_000;
 
+/** The current task: what came after the person's latest message in the conversation. */
 function currentTask(path: readonly Message[]): readonly Message[] {
   let from = 0;
   for (let index = path.length - 1; index >= 0; index--) {
@@ -41,6 +50,7 @@ function currentTask(path: readonly Message[]): readonly Message[] {
   return path.slice(from);
 }
 
+/** A bot with both a computer and the built-in browser asks on the page it last acted on in this task. */
 function placeOfLastScreen(place: Surface, path: readonly Message[]): Surface {
   if (place === "local") return place;
   const task = currentTask(path);
@@ -54,7 +64,7 @@ function placeOfLastScreen(place: Surface, path: readonly Message[]): Surface {
 
 export function createSignInRequests(deps: SignInRequestDeps) {
   const now = deps.now ?? Date.now;
-  const recovered = new Map<string, number>();
+  const recovered = new Map<string, { at: number; homeTried: boolean }>();
 
   function postCard(from: BotRecord, threadId: string, target: { url: string; site: string }, place: Surface, reason: string, check: boolean): SignInCard {
     const language = deps.threadLanguage(threadId);
@@ -64,7 +74,10 @@ export function createSignInRequests(deps: SignInRequestDeps) {
       text: check ? humanCheckCardText(from.name, target.site, language) : signInCardText(from.name, target.site, language),
       signIn: { url: target.url, site: target.site, place, ...(reason ? { reason } : {}), ...(check ? { check: true as const } : {}) },
     };
+    // a check's ask is the card's alone: the bot's own lines this turn that only said it go, and one that said nothing
+    // else becomes the card, so the person sees one ask
     const merged = check ? mergeCheckAsk(threadId) : null;
+    // Appends the new card first, so a failed append leaves the older one actionable.
     const message = (merged && deps.store.patchMessage(threadId, merged.id, card)) || deps.store.appendMessage(threadId, card);
     for (const prior of deps.store.activePath(threadId)) {
       if (prior.id === message.id || !prior.signIn || !isPendingSignInRequest(prior, target.site)) continue;
@@ -78,6 +91,7 @@ export function createSignInRequests(deps: SignInRequestDeps) {
     return { messageId: message.id, site: target.site, place };
   }
 
+  /** The bot's text since the person's latest message and its own latest card; the newest one that only asked, if any. */
   function mergeCheckAsk(threadId: string): Message | null {
     const said: Message[] = [];
     for (const message of [...currentTask(deps.store.activePath(threadId))].reverse()) {
@@ -94,6 +108,7 @@ export function createSignInRequests(deps: SignInRequestDeps) {
     return onlyAsked;
   }
 
+  /** The order for a check: one ask per site per task, Tako's own recovery, other routes, and only then the card. */
   async function requestCheck(from: BotRecord, threadId: string, target: { url: string; site: string }, place: Surface, otherRoutes: string):
     Promise<SignInCard | CheckAnswer> {
     const site = target.site;
@@ -104,18 +119,21 @@ export function createSignInRequests(deps: SignInRequestDeps) {
     if (asked.length) return { site, place, outcome: "asked-before" };
 
     const key = `${from.id}\u0000${threadId}\u0000${site}`;
-    for (const [entry, at] of recovered) if (now() - at > RECOVERED_MS) recovered.delete(entry);
-    const quick = recovered.has(key);
+    for (const [entry, { at }] of recovered) if (now() - at > RECOVERED_MS) recovered.delete(entry);
+    const earlier = recovered.get(key);
+    const quick = earlier !== undefined;
     const result = deps.recoverCheck ? await deps.recoverCheck({ botId: from.id, threadId, site, place }, { quick }) : { outcome: "unreadable" as const };
-    if (result.outcome !== "unreadable") recovered.set(key, now());
+    const homeTried = earlier?.homeTried === true || ("homeTried" in result && result.homeTried);
+    if (result.outcome !== "unreadable") recovered.set(key, { at: now(), homeTried });
     if (result.outcome === "cleared") { recovered.delete(key); return { site, place, outcome: "cleared", via: result.via }; }
     if (result.outcome === "none") return { site, place, outcome: "no-check" };
-    const homeTried = "homeTried" in result && result.homeTried;
+    // a block is no check a person can answer: another route, or the person hears what could not be done
     if (result.outcome === "blocked") return { site, place, outcome: "blocked", homeTried, hint: otherRoutesHint(site) };
     if (!otherRoutes) return { site, place, outcome: "other-routes", homeTried, hint: otherRoutesHint(site) };
     return postCard(from, threadId, target, place, "", true);
   }
 
+  /** How the person already answered a plain sign-in card for this site in this task, or with their latest line. */
   function answeredSignIn(threadId: string, site: string, place: Surface): SignInAnswer | null {
     const path = deps.store.activePath(threadId);
     const people = path.flatMap((message, index) => (message.role === "user" ? [index] : []));

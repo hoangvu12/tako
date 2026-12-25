@@ -110,7 +110,7 @@ const NAME_CHARS = 48;
 
 /** A name for a routine saved without one: the first clause of what it does. */
 export function autoRoutineName(prompt: string): string {
-  const clause = prompt.trim().replace(/^please\s+/i, "").split(/[.!?\n:;]/)[0]?.trim() ?? "";
+  const clause = prompt.trim().replace(/^please\s+/i, "").split(/[.!?:;](?=\s|$)|\n/)[0]?.trim() ?? "";
   if (!clause) return "";
   const named = clause.charAt(0).toLocaleUpperCase() + clause.slice(1);
   if (named.length <= NAME_CHARS) return named;

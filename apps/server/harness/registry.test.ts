@@ -734,6 +734,7 @@ process.exit(0);
   });
 
   it("runs the vendor's own installer script when there is no npm package, and the npm-less fallback before giving up", async () => {
+    withFakeNpm(false);
     const fake = makeFakeDriver();
     fake.driver.defaultConfig = () => ({ cli: "fakebin" });
     const curl = "curl -fsSL https://example.test/install.sh | bash";

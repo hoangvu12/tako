@@ -195,12 +195,13 @@ export async function setModel(ctx: VerbContext): Promise<VerbOutcome> {
 
 export async function edit(ctx: VerbContext): Promise<VerbOutcome> {
   const explicit = flag(ctx.flags, "bot")?.trim();
+  const byThread = Boolean(flag(ctx.flags, "thread")?.trim());
   const [first, second] = ctx.positionals;
   const target: Target | undefined = explicit ? { id: explicit, ...(flag(ctx.flags, "task") ? { taskId: flag(ctx.flags, "task")!.trim() } : {}) } : undefined;
-  if (!target && !first) throw usageError("a bot is required", "tako edit BOT --message ID TEXT, or --bot ID");
+  if (!target && !byThread && !first) throw usageError("a bot is required", "tako edit BOT --message ID TEXT, or --bot ID or --thread ID");
   const messageId = requiredFlag(ctx.flags, "message");
-  const text = await readMessage(ctx, target ? first : second);
-  const resolved = target ?? await resolveTarget(ctx, first);
+  const text = await readMessage(ctx, target || byThread ? first : second);
+  const resolved = target ?? await resolveTarget(ctx, byThread ? undefined : first);
   const args = { bot_id: resolved.id, message_id: messageId, text, ...(resolved.taskId ? { task_id: resolved.taskId } : {}) };
   const preview = dryRun(ctx, "edit_bot_message", args);
   if (preview) return preview;

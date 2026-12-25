@@ -171,11 +171,22 @@ it("masks secrets in the quotes and identifiers", () => {
   expect(anchors).toContain("https://api.example.com/v1");
 });
 
-it("pulls exact identifiers in order of first mention", () => {
+it("pulls exact identifiers in the order they were mentioned", () => {
   expect(extractIdentifiers([
     "Config at /Users/sid/atlas/config.yaml, notes in ~/notes, and/or src/test.ts. Budget $4,500, 12.5% of 18,000 USD.",
     "Order ORD-88231, commit a1b2c3d4, PR #4521, priya@example.com, due 2026-12-03, https://example.com/x?y=1). Three apples.",
   ])).toEqual(["/Users/sid/atlas/config.yaml", "~/notes", "src/test.ts", "$4,500", "12.5%", "18,000 USD", "ORD-88231", "a1b2c3d4", "#4521", "priya@example.com", "2026-12-03", "https://example.com/x?y=1"]);
+});
+
+it("keeps the newest identifiers when there are more than fit", () => {
+  const anchors = checkpointAnchors(Array.from({ length: 100 }, (_, at) => ({ id: `${at}`, role: "assistant" as const, text: `Made ticket OPS-${1000 + at}` })));
+  expect(anchors).toContain("- OPS-1099");
+  expect(anchors).not.toContain("- OPS-1000");
+});
+
+it("keeps an early identifier the latest message names again", () => {
+  const tickets = Array.from({ length: 100 }, (_, at) => ({ id: `${at}`, role: "assistant" as const, text: `Made ticket OPS-${1000 + at}` }));
+  expect(checkpointAnchors([...tickets, { id: "last", role: "user", text: "Now close OPS-1000" }])).toContain("- OPS-1000");
 });
 
 it("a later fold carries the earlier checkpoint's quotes, identifiers and archives forward", async () => {
@@ -210,6 +221,17 @@ describe("a long folded part", () => {
     expect(prompts[1]).toContain("checkpoint 1");
     expect(summary).toContain(`checkpoint ${prompts.length}`);
     for (let i = 0; i < 200; i++) expect(prompts.some((prompt) => prompt.includes(`${i % 2 ? "reply" : "ask"} ${i}:`)), `message ${i}`).toBe(true);
+  });
+
+  it.each(["y", '"'])("is read whole when parts are full beside a long checkpoint of %s, and when one message is longer than a call takes", async (letter) => {
+    const words = (from: number, count: number) => Array.from({ length: count }, (_, at) => `w${from + at}`).join(" ");
+    const history: ReplayEntry[] = [...Array.from({ length: 900 }, (_, at) => ({ id: `s${at}`, role: "user" as const, text: words(at * 100, 100) })), { id: "long", role: "assistant", text: words(100_000, 50_000) }];
+    const prompts: string[] = [];
+    const generateText = async (prompt: string) => { prompts.push(prompt); return `## Goal\n${letter.repeat(4_800)}`; };
+    await draftSummary(history, { signal: new AbortController().signal, generateText });
+    expect(prompts.length).toBeGreaterThan(3);
+    const read = prompts.flatMap((prompt) => prompt.split("\n").filter((line) => line.startsWith('{"role"')).map((line) => (JSON.parse(line) as ReplayEntry).text));
+    expect(read.filter((text) => !text.startsWith("Checkpoint of the earlier part")).join("")).toBe(history.map((entry) => entry.text).join(""));
   });
 
   it("writes nothing when one part's call fails, so no message is marked covered without being read", async () => {

@@ -236,6 +236,16 @@ describe("Claude Code's and Gemini CLI's own agents", () => {
   });
 });
 
+it("keeps a USER.md of plain sentences, without the lines of OpenClaw's template", () => {
+  const home = newHome();
+  const put = putter(home);
+  put(".openclaw/openclaw.json", "{}");
+  put(".openclaw/workspace/SOUL.md", "You are Claw.\n");
+  put(".openclaw/workspace/USER.md", "# USER.md - About Your Human\n\n_Learn about the person you're helping._\n\n- **Name:**\n\nSam likes short answers.\n\n---\n\nThe more you know, the better you can help. But remember: you're learning about a person.\n");
+  const [claw] = lookForBots(machineAt(home), { now: NOW }).apps[0]!.bots;
+  expect(claw!.distill).toEqual(["About me, from OpenClaw's USER.md:\nSam likes short answers."]);
+});
+
 it("answers nothing on a computer with none of these apps", () => {
   expect(lookForBots(machineAt(newHome())).apps).toEqual([]);
 });
@@ -243,6 +253,40 @@ it("answers nothing on a computer with none of these apps", () => {
 describe("chat apps that move along", () => {
   const TG = "7000001:AAH" + "x".repeat(32);
   const DC = `${"M".repeat(26)}.Gabcde.${"z".repeat(38)}`;
+
+  it("keeps who may message a Hermes bot whose token is in config.yaml", () => {
+    const home = newHome();
+    const put = putter(home);
+    put(".hermes/.env", "TELEGRAM_ALLOWED_USERS=501, 502\n");
+    put(".hermes/config.yaml", `telegram:\n  token: "${TG}"\n`);
+    expect(channelLinks(machineAt(home), `hermes:${join(home, ".hermes")}`)).toEqual([{ platform: "telegram", token: TG, allowed: ["501", "502"] }]);
+  });
+
+  it("leaves out a chat app that was switched off there", () => {
+    const home = newHome();
+    const put = putter(home);
+    put(".openclaw/openclaw.json", JSON.stringify({ channels: { telegram: { botToken: TG }, discord: { enabled: false, token: DC } } }));
+    put(".hermes/.env", `DISCORD_BOT_TOKEN=${DC}\n`);
+    put(".hermes/config.yaml", `telegram:\n  token: "${TG}"\ndiscord:\n  enabled: false\n`);
+    for (const ref of [`openclaw:${join(home, ".openclaw")}`, `hermes:${join(home, ".hermes")}`]) expect(channelLinks(machineAt(home), ref).map((link) => link.platform), ref).toEqual(["telegram"]);
+  });
+
+  it("leaves out an OpenClaw chat app whose accounts are all switched off, also with a token in .env", () => {
+    const home = newHome();
+    const put = putter(home);
+    put(".openclaw/.env", `TELEGRAM_BOT_TOKEN=${TG}\nDISCORD_BOT_TOKEN=${DC}\n`);
+    put(".openclaw/openclaw.json", JSON.stringify({ channels: { telegram: { accounts: { home: { enabled: false, botToken: TG }, work: { enabled: false } } }, discord: { accounts: { main: {} } } } }));
+    expect(channelLinks(machineAt(home), `openclaw:${join(home, ".openclaw")}`).map((link) => link.platform)).toEqual(["discord"]);
+  });
+
+  it("reads OpenClaw's settings from the place OPENCLAW_CONFIG_PATH names, as the look does", () => {
+    const home = newHome();
+    const put = putter(home);
+    put("elsewhere/claw.json", JSON.stringify({ channels: { telegram: { botToken: TG } } }));
+    put(".openclaw/workspace/SOUL.md", "You are Claw.\n");
+    const machine = { ...machineAt(home), env: { OPENCLAW_CONFIG_PATH: join(home, "elsewhere/claw.json") } };
+    expect(channelLinks(machine, `openclaw:${join(home, ".openclaw")}`)).toEqual([{ platform: "telegram", token: TG, allowed: [] }]);
+  });
 
   it("marks the bot without reading a token, and only the carry reads its Telegram and Discord bots", () => {
     const home = newHome();
@@ -265,6 +309,6 @@ describe("chat apps that move along", () => {
     expect(channelLinks(machine, "hermes:relative/path")).toEqual([]);
     expect(channelLinks(machine, `shell:${home}`)).toEqual([]);
     const setup = look.apps.find((app) => app.source === "openclaw")!.bots[0]!.memoryFiles!["memory/openclaw-setup.md"]!;
-    expect(setup).toContain("Telegram and Discord came along");
+    expect(setup).toContain("Telegram and Discord answer here only once connected to this bot in Tako.");
   });
 });

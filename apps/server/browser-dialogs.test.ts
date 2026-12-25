@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { BotDialogs, dialogAnswerOf, dialogNote, PageWatch, localDevToolsUrl, stoppedLoad, withoutDialogAnswer, withoutDialogWarning } from "./browser-dialogs.ts";
+import { BotDialogs, dialogAnswerOf, dialogNote, PageWatch, localDevToolsUrl, stoppedLoad, withoutInlineDialogAnswer, withoutDialogWarning } from "./browser-dialogs.ts";
 import type { Cdp, CdpListeners } from "./browser-sites.ts";
 
 async function watching(options?: { closesAlerts: boolean }) {
@@ -72,7 +72,51 @@ describe("a page question a bot call brought up", () => {
   it("is answered Cancel unless the call said accept, and the answer never reaches the engine", () => {
     expect(dialogAnswerOf({ name: "agent_browser_click", arguments: { selector: "#delete" } })).toEqual({ accept: false });
     expect(dialogAnswerOf({ arguments: { selector: "#name", dialog: "accept", promptText: "Ada" } })).toEqual({ accept: true, promptText: "Ada" });
-    expect(withoutDialogAnswer({ name: "agent_browser_click", arguments: { selector: "#c", dialog: "accept" } })).toEqual({ name: "agent_browser_click", arguments: { selector: "#c" } });
+    expect(withoutInlineDialogAnswer({ name: "agent_browser_click", arguments: { selector: "#c", dialog: "accept" } })).toEqual({ name: "agent_browser_click", arguments: { selector: "#c" } });
+  });
+
+  function page() {
+    let listeners: CdpListeners = {};
+    const sent: string[] = [];
+    const connect = async (_url: string, _timeout: number, given: CdpListeners): Promise<Cdp> => {
+      listeners = given;
+      return { send: async (method: string) => {
+        sent.push(method);
+        if (method === "Target.setAutoAttach") given.event?.({ method: "Target.attachedToTarget", params: { sessionId: "page-1", targetInfo: { type: "page" } } });
+        if (method === "Page.handleJavaScriptDialog") {
+          given.event?.({ method: "Page.javascriptDialogClosed", sessionId: "page-1", params: {} });
+          closed();
+        }
+        return {};
+      }, close: () => {} } as unknown as Cdp;
+    };
+    let closed = () => {};
+    const asksAndIsAnswered = (type: string, message: string) => new Promise<void>((resolve) => {
+      closed = resolve;
+      listeners.event?.({ method: "Page.javascriptDialogOpening", sessionId: "page-1", params: { type, message, defaultPrompt: "" } });
+    });
+    return { dialogs: new BotDialogs(() => false, connect), devTools: async () => "ws://127.0.0.1:9222/devtools/browser/x", sent, asksAndIsAnswered };
+  }
+
+  it("is left to agent_browser_dialog when the bot answers with that, its text included", async () => {
+    const { dialogs, devTools, sent, asksAndIsAnswered } = page();
+    const done = { content: [{ type: "text", text: "ok" }] };
+    await dialogs.during("s", { name: "agent_browser_snapshot", arguments: {} }, devTools, async () => done);
+    void asksAndIsAnswered("prompt", "Your name?");
+    const answer = { name: "agent_browser_dialog", arguments: { accept: true, promptText: "Ada" } };
+    await expect(dialogs.during("s", answer, devTools, async () => done)).resolves.toBe(done);
+    expect(sent).not.toContain("Page.handleJavaScriptDialog");
+    expect(withoutInlineDialogAnswer(answer)).toEqual(answer);
+  });
+
+  it("is told to the bot for each question one click brought up", async () => {
+    const { dialogs, devTools, asksAndIsAnswered } = page();
+    const result = await dialogs.during("s", { name: "agent_browser_click", arguments: { selector: "#go" } }, devTools, async () => {
+      for (const message of ["Delete it?", "Really?"]) await asksAndIsAnswered("confirm", message);
+      return { content: [{ type: "text", text: "Clicked #go" }] };
+    }) as { content: Array<{ text: string }> };
+    expect(result.content[1]!.text).toContain('The page asked "Delete it?"');
+    expect(result.content[1]!.text).toContain('The page asked "Really?"');
   });
 
   it("tells the bot what was asked and how to say yes, without agent-browser's warning that the dialog is open", () => {
@@ -122,6 +166,25 @@ describe("a navigation to a site that never answers", () => {
     const again = browser();
     const back = await again.dialogs.during("s", { name: "agent_browser_back", arguments: {} }, again.devTools, () => again.stopped.then(() => ({ content: [{ type: "text", text: "http://before.test/" }] })), 50);
     expect(stoppedLoad(back)).toBe(true);
+  });
+
+  it("is not stopped once its call has ended while the browser was still being reached", async () => {
+    const { dialogs, sent } = browser();
+    let reached: (url: string) => void = () => {};
+    let lookedAgain: () => void = () => {};
+    const looking = new Promise<void>((resolve) => { lookedAgain = resolve; });
+    let looks = 0;
+    const devTools = async () => {
+      if (looks++ === 0) return null;
+      lookedAgain();
+      return new Promise<string>((resolve) => { reached = resolve; });
+    };
+    const page = { content: [{ type: "text", text: "Example" }] };
+    await expect(dialogs.during("s", { name: "agent_browser_open", arguments: {} }, devTools, () => looking.then(() => page), 10)).resolves.toBe(page);
+    dialogs.forget("s");
+    reached("ws://127.0.0.1:9222/devtools/browser/x");
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(sent).toEqual([]);
   });
 
   it("leaves a site that answers in time, and calls that do not navigate, alone", async () => {

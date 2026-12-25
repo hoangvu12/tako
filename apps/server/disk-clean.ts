@@ -71,7 +71,7 @@ export async function measure(path: string, budget = { entries: WALK_MAX_ENTRIES
 }
 
 async function profileRunning(profile: string): Promise<boolean> {
-  for (const lock of ["SingletonLock", "SingletonSocket"]) { try { await lstat(join(profile, lock)); return true; } catch {} }
+  for (const lock of ["SingletonLock", "SingletonSocket", "lockfile"]) { try { await lstat(join(profile, lock)); return true; } catch {} }
   return false;
 }
 
@@ -186,7 +186,6 @@ export async function storageReport(plan: CleanPlan, options: { system?: boolean
   return { disk, system, almostFull: isAlmostFull(disk) || (system !== null && isAlmostFull(system)), items: shown, cleanableBytes };
 }
 
-/** Deletes what can be fetched or made again, biggest kinds first; returns the bytes the disk got back. */
 export async function cleanRegenerable(plan: CleanPlan): Promise<{ freedBytes: number; kinds: Array<{ kind: StorageItem["kind"]; bytes: number }> }> {
   const before = (await statfs(plan.dataDir).then(diskNumbers)).freeBytes;
   const kinds = new Map<StorageItem["kind"], number>();

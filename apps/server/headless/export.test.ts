@@ -5,7 +5,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { removeTempDir } from "../testing/cleanup.ts";
 import type { HeadlessIo } from "./output.ts";
@@ -15,6 +15,7 @@ import { runHeadless } from "./main.ts";
 const dir = mkdtempSync(join(tmpdir(), "tako-export-"));
 let server: Server;
 let origin: string;
+let stalled = () => {};
 
 const LEAD = "lead-thread-0001";
 const PRIYA = "priya-thread-0002";
@@ -66,6 +67,14 @@ function answer(req: IncomingMessage, res: ServerResponse, raw: string) {
     if (body.path === "priya-1.png") {
       res.writeHead(200, { "content-type": "image/png", "content-length": "3" });
       return res.end("png");
+    }
+    if (body.path === "cut-off.zip") {
+      res.writeHead(200, { "content-type": "application/zip", "content-length": "100" });
+      return res.write("half", () => res.destroy());
+    }
+    if (body.path === "stalled.zip") {
+      res.writeHead(200, { "content-type": "application/zip" });
+      return res.write("half", () => stalled());
     }
     if (body.path === "big.bin") {
       // no content-length: sent in chunks, as a proxy may
@@ -191,6 +200,41 @@ describe("export", () => {
     expect(markdown).not.toContain(KEY);
     expect(markdown).not.toContain("The very first message");
     expect(markdown).toContain("**User:**\n\nmessage 52");
+  });
+
+  it("finishes when a file's download breaks off, and lists that file as skipped", async () => {
+    const out = join(dir, "cut-off");
+    const priya = messages[PRIYA]!;
+    messages[PRIYA] = [{ id: "p1", role: "bot", kind: "text", text: "[all of it](cut-off.zip) ![step 1](priya-1.png)" }];
+    try {
+      const { code, result } = await run(["export", "--thread", LEAD, "--out", out, "--json"]);
+      expect(code).toBe(0);
+      expect(result.skipped).toContainEqual({ threadId: PRIYA, messageId: "p1", link: "cut-off.zip", reason: expect.stringContaining("broke off") });
+    } finally {
+      messages[PRIYA] = priya;
+    }
+    expect(readdirSync(join(out, "files/priya-visit-priya-th"))).toEqual(["priya-1.png"]);
+    expect(existsSync(join(out, "manifest.json"))).toBe(true);
+  });
+
+  it("gives up on a file whose download stops arriving, and goes on with the rest", async () => {
+    const out = join(dir, "stalled");
+    const priya = messages[PRIYA]!;
+    messages[PRIYA] = [{ id: "p1", role: "bot", kind: "text", text: "[all of it](stalled.zip) ![step 1](priya-1.png)" }];
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const reached = new Promise<void>((resolve) => { stalled = resolve; });
+      const exported = run(["export", "--thread", LEAD, "--out", out, "--json"]);
+      await reached;
+      vi.advanceTimersByTime(60_000);
+      const { code, result } = await exported;
+      expect(code).toBe(0);
+      expect(result.skipped).toContainEqual(expect.objectContaining({ messageId: "p1", link: "stalled.zip" }));
+    } finally {
+      vi.useRealTimers();
+      messages[PRIYA] = priya;
+    }
+    expect(readdirSync(join(out, "files/priya-visit-priya-th"))).toEqual(["priya-1.png"]);
   });
 
   it("names every file so any system can write it: no path, no device name, no trailing dot", () => {

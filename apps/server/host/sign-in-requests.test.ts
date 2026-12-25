@@ -74,6 +74,11 @@ describe("a human check or bot block, before anyone is asked", () => {
     expect(run.pleas).toHaveLength(1);
   });
 
+  it("remembers from the first try whether the person's own connection was used", async () => {
+    const run = harness([{ outcome: "check", homeTried: true, waitedMs: 70_000 }, { outcome: "check", homeTried: false, waitedMs: 0 }]);
+    for (let ask = 0; ask < 2; ask++) expect(await run.requestSignIn(bot, "t1", "pastebin.com", "", true)).toMatchObject({ outcome: "other-routes", homeTried: true });
+  });
+
   it("never posts a card for a hard block nobody can tick past, and says which other routes there are", async () => {
     const run = harness([{ outcome: "blocked", homeTried: true, waitedMs: 40_000 }]);
     expect(await run.requestSignIn(bot, "t1", "shop.example", "", true, "tried everything")).toMatchObject({ outcome: "blocked", homeTried: true, hint: expect.stringContaining("official API") });

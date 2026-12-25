@@ -89,7 +89,7 @@ export function createEmailService(deps: EmailServiceDeps) {
         if (existing.smtp) found.smtp = [existing.smtp, ...found.smtp.filter((server) => server.host !== existing.smtp!.host || server.port !== existing.smtp!.port)];
       }
       let signedIn: Awaited<ReturnType<typeof signIn>>;
-      try { signedIn = await signIn(address, password, request.username?.trim() || undefined, found, deadline); } catch (error) {
+      try { signedIn = await signIn(address, password, request.username?.trim() || existing?.username, found, deadline); } catch (error) {
         const failed = error instanceof EmailError ? error : new EmailError("server", "The mail server said no.");
         return { ok: false, error: failed.code === "password" ? passwordHelp(address) : failed.message };
       }

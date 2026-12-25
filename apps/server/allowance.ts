@@ -132,9 +132,9 @@ export function createAllowance(deps: AllowanceDeps) {
 
   const limit = () => (state.weeklyUsd === undefined ? null : cents(state.weeklyUsd + state.extraUsd));
   const charged = (at: number) => deps.since(at).filter((entry) => !(entry.runId && deps.free?.(entry.runId)));
-  const spentTotal = () => state.weeklyUsd === undefined ? 0 : cents(charged(state.week).reduce((sum, entry) => sum + entry.usd, 0));
+  const spentTotal = () => state.weeklyUsd === undefined ? 0 : cents(charged(state.week).reduce((sum, entry) => sum + entry.usd, 0) - state.overrunUsd - state.saverUsd);
   const saverOn = () => state.saverUntil !== undefined && now() < state.saverUntil;
-  const monthUsd = () => { const month = monthOf(now()); return cents(state.topUps.filter((one) => monthOf(one.at) === month).reduce((sum, one) => sum + one.usd, 0)); };
+  const monthUsd = () => { const month = monthOf(now()); return cents(state.topUps.filter((one) => one.auto && monthOf(one.at) === month).reduce((sum, one) => sum + one.usd, 0)); };
 
   function levelOf(spent: number, cap: number | null): AllowanceReport["level"] {
     if (cap === null) return "off";
@@ -163,7 +163,7 @@ export function createAllowance(deps: AllowanceDeps) {
           if (spent < limit()!) return;
         }
         state.hitAt = now();
-        state.overrunUsd = Math.max(0, spent - limit()!);
+        state.overrunUsd += Math.max(0, spent - limit()!);
         delete state.dismissed;
         save();
         state.notice = "over";
@@ -219,7 +219,7 @@ export function createAllowance(deps: AllowanceDeps) {
       if (usd === null) delete state.weeklyUsd;
       else state.weeklyUsd = cents(usd);
       const cap = limit(), spent = spentTotal();
-      if (cap === null || spent < cap) { delete state.hitAt; state.overrunUsd = 0; }
+      if (cap === null || spent < cap) delete state.hitAt;
       else state.hitAt ??= now();
       if (cap === null || spent < cents(cap * NEAR_SHARE)) delete state.noticedNear;
       delete state.dismissed;

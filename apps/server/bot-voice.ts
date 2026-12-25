@@ -65,6 +65,9 @@ function personTagEdits(text: string, prose: string): Edit[] {
 
 const DASH = /[ \t]*(?:\u2014|(?<=\s)\u2013(?=\s))[ \t]*/g;
 
+const RANGE_START = /\d\S*(?:\s?[ap]\.?m\.?)?\s*$/iu;
+const RANGE_END = /^\p{Sc}?\d/u;
+
 /** Em dashes (and a spaced en dash used as one) in prose, as a comma, or a list marker at a line's start. */
 function dashEdits(prose: string): Edit[] {
   const edits: Edit[] = [];
@@ -73,6 +76,8 @@ function dashEdits(prose: string): Edit[] {
     const lineStart = prose.lastIndexOf("\n", start - 1) + 1;
     const before = prose.slice(lineStart, start);
     const next = prose[end];
+    if (hit[0].includes("\u2013") && RANGE_START.test(before) && RANGE_END.test(prose.slice(end))) continue;
+    if (before.trimEnd().endsWith("|") && next === "|") continue;
     if (!before.trim()) edits.push({ start, end, text: "- " });
     else if (next === undefined || next === "\n") edits.push({ start, end, text: "" });
     else if (/[,.;:!?(]$/.test(before.trimEnd()) || /^[,.;:!?)]/.test(next)) edits.push({ start, end, text: " " });

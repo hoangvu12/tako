@@ -1,4 +1,5 @@
-import { lstat, mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { ATTACHMENTS_DIR, SCRIPT_EXTENSIONS } from "./attachments.ts";
@@ -10,8 +11,10 @@ import { unpackAttachedZip, zipBlock, ZipUnpackError } from "./attached-zip.ts";
 import { HEIF_EXTENSIONS, heifAsJpeg, VIDEO_EXTENSIONS, videoNote } from "./attached-media.ts";
 
 export const ATTACHED_TEXT_MAX_CHARS = 60_000;
+/** A document up to this many characters goes in whole; a longer one as its first pages and an outline. */
 export const DOCUMENT_INLINE_CHARS = 20_000;
 const HEAD_CHARS = 12_000;
+/** Document text a replayed conversation carries again, over its last few messages with files. */
 export const REPLAYED_TEXT_MAX_CHARS = 20_000;
 const REPLAYED_MESSAGES = 2;
 const DOCUMENTS_PER_TURN = 6;
@@ -58,6 +61,18 @@ async function plainText(path: string): Promise<Read> {
   }
 }
 
+async function keepText(file: string, text: string): Promise<void> {
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+  const partial = `${file}.${randomUUID()}.partial`;
+  try {
+    await writeFile(partial, text, { mode: 0o600 });
+    await rename(partial, file);
+  } finally {
+    await rm(partial, { force: true });
+  }
+}
+
+/** Uploads never change under their name, so a document's text is read once and kept beside the uploads. */
 async function readOnce(path: string, cacheDir: string): Promise<Read> {
   const extension = extname(path);
   if (extension in UNOPENABLE) return { unopenable: `it is ${UNOPENABLE[extension]}` };
@@ -68,10 +83,7 @@ async function readOnce(path: string, cacheDir: string): Promise<Read> {
   try {
     refuseLargeDocument((await lstat(path)).size);
     const text = await documentText(await readFile(path), extname(path));
-    await mkdir(cacheDir, { recursive: true, mode: 0o700 });
-    const partial = `${cached}.${process.pid}.partial`;
-    await writeFile(partial, text, { mode: 0o600 });
-    await rename(partial, cached);
+    await keepText(cached, text).catch((error: unknown) => { console.warn("Attachments: a document's text could not be kept for later turns:", error); });
     return { text };
   } catch (error) {
     if (error instanceof DocumentTextError) return error.scanned ? { scanned: true } : { problem: error.message };
@@ -84,10 +96,13 @@ const quoteName = (name: string) => name.replace(/["<>\r\n]/g, "").slice(0, 200)
 const fenced = (text: string) => text.replace(/<\/?attached-file-text\b/gi, (tag) => tag.replace("<", "&lt;"));
 
 export interface AttachedDocumentsOptions {
+  /** The engine takes images: a scanned PDF's first pages go along as pictures. */
   vision: boolean;
+  /** Pictures the turn already carries, so pages never push it past its image count. */
   imageRoom: number;
   attachmentsDir?: string;
   cacheDir?: string;
+  /** Characters of document text these documents may take together; the turn's budget when left out. */
   budget?: number;
 }
 
@@ -170,6 +185,7 @@ export async function withAttachedDocuments(text: string, options: AttachedDocum
   return { text: out, images };
 }
 
+/** The files of the last messages that had any, read again into a conversation replayed to an engine that never saw them. */
 export async function withReplayedDocuments<T extends { role: "user" | "assistant"; text: string }>(
   transcript: readonly T[],
   options: Pick<AttachedDocumentsOptions, "attachmentsDir" | "cacheDir"> = {},

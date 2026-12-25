@@ -5,6 +5,8 @@ import { redactSecretsInText } from "./redact.ts";
 import { envelopeBrief } from "./runtime/envelope.ts";
 import type { Message } from "./store.ts";
 
+/** Preserve recent exchanges verbatim. The caller excludes the incoming
+ * request, so compaction never folds a turn that has not executed yet. */
 export function foldPoint(history: readonly ReplayEntry[], keepExchanges = 2): { folded: ReplayEntry[]; firstKeptId: string } | null {
   if (!Number.isSafeInteger(keepExchanges) || keepExchanges < 1) throw new Error("invalid number of exchanges to retain");
   const users = history.flatMap((entry, index) => entry.role === "user" ? [index] : []);
@@ -69,13 +71,31 @@ export function checkpointPrompt(history: readonly ReplayEntry[], { today, focus
   ].join("\n\n");
 }
 
+function inPieces(entry: ReplayEntry, room: number): ReplayEntry[] {
+  if (entrySize(entry) <= room) return [entry];
+  let middle = Math.floor(entry.text.length / 2);
+  if (/[\ud800-\udbff]/.test(entry.text[middle - 1]!)) middle--;
+  return [entry.text.slice(0, middle), entry.text.slice(middle)].flatMap((text) => inPieces({ ...entry, text }, room));
+}
+
+function boundedAsJson(text: string, bytes: number): string {
+  let bounded = boundedContextText(text, bytes);
+  for (let limit = bytes, size = Buffer.byteLength(JSON.stringify(bounded)); size > bytes; size = Buffer.byteLength(JSON.stringify(bounded))) {
+    limit = Math.floor(limit * bytes / size);
+    bounded = boundedContextText(text, limit);
+  }
+  return bounded;
+}
+
+const entrySize = ({ role, text }: ReplayEntry) => Buffer.byteLength(JSON.stringify({ role, text })) + 1;
+
 export function checkpointChunks(history: readonly ReplayEntry[], inputBytes = CALL_INPUT_BYTES): ReplayEntry[][] {
-  const room = inputBytes - 2_000;
+  const room = inputBytes - 2_000 - MODEL_BYTES;
   const chunks: ReplayEntry[][] = [];
   let current: ReplayEntry[] = [];
   let bytes = 0;
-  for (const entry of history) {
-    const size = Buffer.byteLength(JSON.stringify({ role: entry.role, text: entry.text })) + 1;
+  for (const entry of history.flatMap((whole) => inPieces(whole, room))) {
+    const size = entrySize(entry);
     if (current.length && bytes + size > room) {
       chunks.push(current);
       current = [];
@@ -90,6 +110,7 @@ export function checkpointChunks(history: readonly ReplayEntry[], inputBytes = C
 
 const CHECKPOINT_SO_FAR = "Checkpoint of the earlier part of this same conversation (update it with what follows):";
 
+/** Lines of one section of an earlier checkpoint, without its heading. */
 function sectionLines(summary: string | undefined, heading: string): string[] {
   if (!summary) return [];
   const lines = summary.split("\n");
@@ -110,8 +131,11 @@ function earlierQuotes(previous: string | undefined): string[] {
   });
 }
 
+/** A message that corrects something or sets a rule for the rest of the work. */
 const STANDING = /\b(?:actually|correction|instead|not\s+\d|no longer|changed? my mind|scratch that|never|always|don'?t|do not|stop|from now on|make (?:it|that)|i meant|wrong|rather|switch(?:ed)? to|we(?:'re| are) going with|decided|keep)\b|^\s*no[,.!\s]/i;
 
+/** Every message the person sent, oldest first; past the budget the first (the opening ask), the newest and, between
+ * them, the newest corrections and rules (half the room left after the opening ask) stay. */
 export function personWords(history: readonly ReplayEntry[], previous?: string, maxBytes = QUOTES_BYTES): string {
   const said = [...earlierQuotes(previous), ...history.filter(entry => entry.role === "user" && entry.text.trim()).map(entry => entry.text.trim())];
   if (!said.length) return "";
@@ -124,6 +148,7 @@ export function personWords(history: readonly ReplayEntry[], previous?: string, 
   if (total - size(lines[0]!) > available) {
     let room = Math.floor(available / 2);
     for (let i = lines.length - 1; i > 0; i--) {
+      // each kept message can open one more "not quoted" gap line
       const cost = size(lines[i]!) + GAP_BYTES;
       if (!STANDING.test(said[i]!) || cost > room) continue;
       kept.add(i);
@@ -159,7 +184,9 @@ const IDENTIFIER_PATTERNS: readonly RegExp[] = [
 ];
 const TRAILING = /[.,;:!?)\]}'"]+$/;
 
-export function extractIdentifiers(texts: readonly string[], limit = 80): string[] {
+const newestFirst = (values: readonly string[]) => new Set(values.toReversed());
+
+export function extractIdentifiers(texts: readonly string[], newest = 80): string[] {
   const found: Array<{ at: number; order: number; value: string }> = [];
   texts.forEach((text, order) => {
     const taken: Array<[number, number]> = [];
@@ -174,27 +201,19 @@ export function extractIdentifiers(texts: readonly string[], limit = 80): string
     }
   });
   found.sort((a, b) => a.order - b.order || a.at - b.at);
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const { value } of found) {
-    const clean = redactSecretsInText(value);
-    if (seen.has(clean)) continue;
-    seen.add(clean);
-    out.push(clean);
-    if (out.length >= limit) break;
-  }
-  return out;
+  return [...newestFirst(found.map(({ value }) => redactSecretsInText(value)))].slice(0, newest).reverse();
 }
 
 function identifierSection(history: readonly ReplayEntry[], previous: string | undefined, previousId: string | undefined): string {
   const carried = sectionLines(previous, IDENTIFIERS_HEADING).map(line => line.replace(/^- /, ""));
   const fresh = extractIdentifiers(history.filter(entry => entry.id !== previousId).map(entry => entry.text));
-  const all = [...new Set([...carried, ...fresh])];
-  if (!all.length) return "";
+  const all = newestFirst([...carried, ...fresh]);
+  if (!all.size) return "";
+  // newest mentions are likelier to matter next, so the oldest give way first
   const lines: string[] = [];
   let available = IDENTIFIER_BYTES - Buffer.byteLength(IDENTIFIERS_HEADING) - 8;
-  for (let i = all.length - 1; i >= 0; i--) {
-    const line = `- ${all[i]}`;
+  for (const value of all) {
+    const line = `- ${value}`;
     if (Buffer.byteLength(line) + 1 > available) break;
     lines.unshift(line);
     available -= Buffer.byteLength(line) + 1;
@@ -210,8 +229,11 @@ function archiveSection(previous: string | undefined, archive: string | undefine
 }
 
 export interface CheckpointOptions {
+  /** The checkpoint this fold replaces, which the history opens with. */
   previous?: { id: string; summary: string };
+  /** One line naming the file the folded tool results were saved to. */
   archive?: string;
+  /** Plan steps still open and questions still waiting, as the app holds them when the fold runs. */
   openWork?: { steps: readonly string[]; questions: readonly string[] };
   personLines?: readonly ReplayEntry[];
   briefs?: readonly string[];
@@ -229,6 +251,7 @@ function briefSection(briefs: readonly string[] = []): string {
   return briefs.length ? [BRIEF_HEADING, ...briefs.map((brief) => `- ${JSON.stringify(boundedContextText(redactSecretsInText(brief), BRIEF_BYTES))}`)].join("\n") : "";
 }
 
+/** The deterministic parts of a checkpoint: what no helper may paraphrase or drop. */
 export function checkpointAnchors(history: readonly ReplayEntry[], options: CheckpointOptions = {}): string {
   const previous = options.previous?.summary;
   return [openWorkSection(options.openWork), personWords(options.personLines ?? history, previous), briefSection(options.briefs), identifierSection(history, previous, options.previous?.id), archiveSection(previous, options.archive)].filter(Boolean).join("\n\n");
@@ -245,6 +268,7 @@ export function helperCheckpoint(model: string): string {
 
 type GenerateText = (prompt: string, options?: { signal?: AbortSignal }) => Promise<string>;
 
+/** One helper call under its own timeout; "" when it failed, timed out or wrote nothing. */
 async function helperCall(generateText: GenerateText, prompt: string, outer: AbortSignal, timeoutMs: number): Promise<string> {
   const signal = AbortSignal.any([outer, AbortSignal.timeout(timeoutMs)]);
   let abort: (() => void) | undefined;
@@ -270,7 +294,7 @@ export async function draftSummary(history: readonly ReplayEntry[], options: {
   options.signal.throwIfAborted();
   let model = "";
   for (const chunk of checkpointChunks(history)) {
-    const part: ReplayEntry[] = model ? [{ id: "", role: "assistant", text: `${CHECKPOINT_SO_FAR}\n${model}` }, ...chunk] : chunk;
+    const part: ReplayEntry[] = model ? [{ id: "", role: "assistant", text: `${CHECKPOINT_SO_FAR}\n${boundedAsJson(model, MODEL_BYTES)}` }, ...chunk] : chunk;
     const written = await helperCall(options.generateText, checkpointPrompt(part, { today: options.today, focus: options.focus }), options.signal, options.timeoutMs ?? CALL_TIMEOUT_MS);
     options.signal.throwIfAborted();
     if (!written) return null;

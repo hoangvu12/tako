@@ -38,7 +38,8 @@ export async function runPush(action: "status" | "test", call: Loopback, io: Io)
     return stuck ? 1 : 0;
   }
   const answer = await call("/api/mobile/push/test", { method: "POST", body: "{}", timeoutMs: 30_000 }).catch(() => null);
-  if (!answer || answer.status === 404) { io.error("This server is too old to send a test notification. Update it, then try again."); return 1; }
+  if (!answer) { io.error("The server did not answer, so the test may or may not have been sent. Check the phone, then try again."); return 1; }
+  if (answer.status === 404) { io.error("This server is too old to send a test notification. Update it, then try again."); return 1; }
   if (answer.status !== 200) { io.error(`The server did not send the test (${typeof answer.body?.error === "string" ? answer.body.error : answer.status}).`); return 1; }
   const result = answer.body as PushTestResponse;
   for (const one of result.results) io.log(`${one.name} (${one.platform}): ${OUTCOME[one.outcome]}`);

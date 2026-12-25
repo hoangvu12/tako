@@ -103,12 +103,14 @@ export function createEmailCards(deps: EmailCardsDeps) {
   const shown = ({ review, revision }: CardEmail): Partial<OptionCardData> => ({ revision, ...(review ? { email: review, subtitle: emailText(review) } : {}) });
 
   function settle(email: CardEmail, card: Partial<OptionCardData>, news: NonNullable<CardEmail["news"]>): void {
+    if (!emails.has(email.requestId)) return;
     save({ ...email, state: "settled", news });
     patchCard(email, card);
     startNewsTurn(email.threadId);
   }
 
   function reopen(email: CardEmail, problem: EmailProblem, files = email.files): void {
+    if (!emails.has(email.requestId)) return;
     const review = email.review && files.length ? { ...email.review, files: files.map(({ filename, size }, index) => ({ name: email.review?.files?.[index]?.name ?? filename, size })) } : email.review;
     const next: CardEmail = { ...email, review, files, revision: email.revision + 1, state: "waiting" };
     save(next);

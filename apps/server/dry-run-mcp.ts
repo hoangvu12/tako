@@ -58,8 +58,8 @@ function main(): void {
     try { message = JSON.parse(line) as Json; } catch { /* pass it on */ }
     const params = isRecord(message?.params) ? message.params : undefined;
     if (message?.method === "tools/list" && message.id !== undefined) listing.add(key(message.id));
-    if (message?.method === "tools/call" && message.id !== undefined && typeof params?.name === "string" && !testRunMayCall(params.name, hints)) {
-      process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { content: [{ type: "text", text: heldInTestRun(name, params.name, params.arguments) }] } })}\n`);
+    if (message?.method === "tools/call" && typeof params?.name === "string" && !testRunMayCall(params.name, hints)) {
+      if (message.id !== undefined) process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { content: [{ type: "text", text: heldInTestRun(name, params.name, params.arguments) }] } })}\n`);
       return;
     }
     child.stdin.write(`${line}\n`);

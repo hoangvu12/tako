@@ -117,6 +117,7 @@ describe("CdpConnection", () => {
     browser.reply({ method: "Target.detachedFromTarget", params: { sessionId: "S1" } });
     await expect(pending).rejects.toMatchObject({ code: "closed" });
     await expect(child.send("Page.enable")).rejects.toMatchObject({ code: "closed" });
+    await expect(child.waitFor("Page.loadEventFired")).rejects.toMatchObject({ code: "closed" });
   });
 
   it("times a call out, and fails every call when the browser goes away", async () => {

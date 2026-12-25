@@ -15,7 +15,9 @@ const DOWNLOADS = ".downloads";
 export type PartName = "browser";
 export interface PartSpec {
   name: PartName;
+  /** what is inside, independent of the release: the same id in a later app reuses the unpacked part */
   id: string;
+  /** PLATFORM-ARCH the part was built for */
   target: string;
   url: string;
   bytes: number;
@@ -27,6 +29,7 @@ export interface PartsManifest { v: 1; parts: PartSpec[] }
 
 const NAMES = new Set<PartName>(["browser"]);
 
+/** Throws on anything but a well-formed manifest: a bad one is a broken build, never a part to fetch. */
 export function parsePartsManifest(value: unknown): PartsManifest {
   const manifest = value as Partial<PartsManifest> | null;
   if (!manifest || manifest.v !== 1 || !Array.isArray(manifest.parts)) throw new Error("parts.json is not a v1 parts manifest");
@@ -54,6 +57,7 @@ export function readPartsManifest(env: NodeJS.ProcessEnv = process.env): PartsMa
   return parsePartsManifest(JSON.parse(readFileSync(file, "utf8")));
 }
 
+/** Shared by every workspace of this app (Start fresh keeps them): beside its user data, not in a workspace. */
 export function partsRoot(env: NodeJS.ProcessEnv = process.env): string | null {
   const explicit = env.TAKO_PARTS_DIR?.trim();
   if (explicit) return resolve(explicit);
@@ -65,12 +69,14 @@ export function partDirectory(root: string, part: Pick<PartSpec, "name" | "id">)
   return join(root, part.name, part.id);
 }
 
+/** Unpacked and checked: the ready marker names the archive it came from. */
 export function partInstalled(root: string, part: PartSpec): boolean {
   try { return readFileSync(join(partDirectory(root, part), READY_FILE), "utf8").trim() === part.id; }
   catch { return false; }
 }
 
 let cached: { key: string; manifest: PartsManifest | null } | null = null;
+/** For lookups on request paths: what this app declares for `name`, and where it lives once here. */
 export function declaredPart(name: PartName, env: NodeJS.ProcessEnv = process.env): { part: PartSpec; root: string; directory: string; installed: boolean } | null {
   const key = `${env.TAKO_RESOURCES_PATH ?? ""}\0${env.TAKO_PARTS_DIR ?? ""}\0${env.TAKO_USER_DATA ?? ""}`;
   if (cached?.key !== key) {
@@ -84,51 +90,71 @@ export function declaredPart(name: PartName, env: NodeJS.ProcessEnv = process.en
   return { part, root, directory: partDirectory(root, part), installed: partInstalled(root, part) };
 }
 
+/** A lock untouched this long is a holder that died or hung, and is taken over. */
 export const PART_LOCK_STALE_MS = 120_000;
 
 const alive = (pid: number) => {
   try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; }
 };
 
+async function isHeld(file: string, staleMs: number): Promise<boolean> {
+  const [holder, info] = await Promise.all([readFile(file, "utf8").catch(() => null), stat(file).catch(() => null)]);
+  const pid = Number(holder ?? NaN);
+  return Boolean(info) && Number.isSafeInteger(pid) && alive(pid) && Date.now() - info!.mtimeMs <= staleMs;
+}
+
+/**
+ * One app process at a time downloads a part: every workspace's server shares the parts folder, and two appending to the
+ * same partial file leave bytes that fail the SHA-256 check on every try. Resolves "mine" with the lock held (touch it
+ * while working, release it after), or "installed" once the process that held it put the part in place.
+ */
 export async function partLock(root: string, part: PartSpec, options: { signal?: AbortSignal; pollMs?: number; staleMs?: number; onWait?: () => void } = {}):
   Promise<{ kind: "mine"; touch(): void; release(): Promise<void> } | { kind: "installed" }> {
   const directory = join(root, DOWNLOADS);
   await mkdir(directory, { recursive: true });
-  const file = join(directory, `${part.sha256}.lock`);
+  const prefix = `${part.sha256}.lock.`;
+  const fileOf = (number: number) => join(directory, `${prefix}${number}`);
+  const newestFirst = async () => (await readdir(directory)).filter((name) => name.startsWith(prefix)).map((name) => Number(name.slice(prefix.length))).sort((a, b) => b - a);
   const staleMs = options.staleMs ?? PART_LOCK_STALE_MS;
   let waited = false;
   for (;;) {
     options.signal?.throwIfAborted();
     if (partInstalled(root, part)) return { kind: "installed" };
-    try {
-      await writeFile(file, `${process.pid}\n`, { flag: "wx" });
-      let touched = Date.now();
-      return {
-        kind: "mine",
-        touch() { if (Date.now() - touched < 10_000) return; touched = Date.now(); void utimes(file, new Date(), new Date()).catch(() => {}); },
-        async release() { await rm(file, { force: true }); },
-      };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    const [newest = 0, ...older] = await newestFirst();
+    if (newest && await isHeld(fileOf(newest), staleMs)) {
+      if (!waited) { waited = true; options.onWait?.(); }
+      await new Promise((resolve) => setTimeout(resolve, options.pollMs ?? 2_000));
+      continue;
     }
-    const [holder, info] = await Promise.all([readFile(file, "utf8").catch(() => ""), stat(file).catch(() => null)]);
-    const pid = Number(holder.trim());
-    if (!info || !Number.isSafeInteger(pid) || !alive(pid) || Date.now() - info.mtimeMs > staleMs) {
+    const number = newest + 1, file = fileOf(number);
+    try { await writeFile(file, `${process.pid}\n`, { flag: "wx" }); } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      continue;
+    }
+    if ((await newestFirst())[0] !== number || partInstalled(root, part)) {
       await rm(file, { force: true });
       continue;
     }
-    if (!waited) { waited = true; options.onWait?.(); }
-    await new Promise((resolve) => setTimeout(resolve, options.pollMs ?? 2_000));
+    for (const old of [newest, ...older]) await rm(fileOf(old), { force: true });
+    let touched = Date.now(), touching = Promise.resolve();
+    const setTime = (time: Date) => utimes(file, time, time).catch(() => {});
+    return {
+      kind: "mine",
+      touch() { if (Date.now() - touched < 10_000) return; touched = Date.now(); touching = setTime(new Date()); },
+      async release() { await touching; await setTime(new Date(0)); },
+    };
   }
 }
 
 export interface PartProgress { phase: "download" | "setup"; received: number; total: number }
 
+/** Resumes a partial download with a Range request; the whole file must then match the pinned size and SHA-256. */
 export async function downloadPart(part: PartSpec, options: {
   root: string;
   fetchImpl?: typeof fetch;
   signal?: AbortSignal;
   onProgress?: (progress: PartProgress) => void;
+  /** a connection that sends nothing for this long is given up, so a waiting turn is never stuck on it */
   stallMs?: number;
 }): Promise<string> {
   const stall = new AbortController();
@@ -245,6 +271,8 @@ export async function verifyMacSignatures(directory: string, teamId: string | nu
   return files.length;
 }
 
+/** Unpacks a verified archive beside the final place and only then renames it in; a second app process that got
+ * there first wins and this copy is dropped. */
 export async function installPart(part: PartSpec, archive: string, options: {
   root: string;
   platform?: NodeJS.Platform;
@@ -277,6 +305,7 @@ export async function installPart(part: PartSpec, archive: string, options: {
   }
 }
 
+/** Earlier versions of this part (another app version's) go once a newer one is in place. */
 async function pruneOtherIds(parent: string, keep: string): Promise<void> {
   for (const name of await readdir(parent).catch(() => [] as string[])) {
     if (name === keep || name.startsWith(".")) continue;
@@ -290,12 +319,15 @@ export type PartState =
   | { phase: "ready"; directory: string }
   | { phase: "failed"; error: string; received: number; total: number };
 
+/** Tries after a failure: soon, then less often; offline it keeps trying every ten minutes. */
 export const PART_RETRY_MS = [5_000, 30_000, 120_000, 600_000];
 
 export interface PartsDownloader {
   start(): void;
   state(name: PartName): PartState | null;
+  /** true once ready; false when the current try fails (the next one is already scheduled) */
   ready(name: PartName): Promise<boolean>;
+  /** a person asked: try again now rather than at the next scheduled retry */
   retry(name: PartName): void;
   stop(): void;
 }
@@ -391,6 +423,7 @@ export function createPartsDownloader(options: {
       const state = states.get(name);
       if (!part || !state) return Promise.resolve(false);
       if (state.phase === "ready") return Promise.resolve(true);
+      // a bot needs it now: a failed part is tried again at once rather than at its next retry
       if (!running.has(name)) begin(part);
       return new Promise((resolve) => { waiters.set(name, [...(waiters.get(name) ?? []), resolve]); });
     },

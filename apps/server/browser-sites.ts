@@ -254,6 +254,19 @@ async function onPage<T>(cdp: Cdp, target: PageTarget, act: (sessionId: string) 
   finally { await cdp.send("Target.detachFromTarget", { sessionId }).catch(() => undefined); }
 }
 
+export async function evaluateInEveryTabOrThrow(cdpUrl: string, expression: string): Promise<void> {
+  const cdp = await connectCdp(cdpUrl, 5_000);
+  try {
+    const ran = await Promise.allSettled((await pages(cdp)).map((page) => onPage(cdp, page, async (sessionId) => {
+      const { exceptionDetails } = await cdp.send("Runtime.evaluate", { expression }, sessionId);
+      if (exceptionDetails) throw new Error("The script failed in the page.");
+    })));
+    if (ran.some(({ status }) => status === "rejected")) throw new Error("A tab of the browser did not answer.");
+  } finally {
+    cdp.close();
+  }
+}
+
 function originOf(url: string): string | null {
   try {
     const parsed = new URL(url);

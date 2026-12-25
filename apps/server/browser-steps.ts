@@ -1,5 +1,5 @@
 // before() and after() run inside the call's lane, so no other call clears its lists or moves its page between them.
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { readFileSync, unlinkSync } from "node:fs";
 
 import { redactSecretsInText, scrubHeldSecrets } from "../../packages/shared/redact.ts";
@@ -66,7 +66,7 @@ interface StepState {
   target: { selector: string; role?: string; name?: string; inFrame: boolean } | null;
 }
 
-const ACTIONS = new Set(["open", "click", "fill", "type", "press", "check", "uncheck", "select", "scroll", "back", "forward", "reload", "tab_new", "tab_switch", "tab_close", "eval", "close"]
+const ACTIONS = new Set(["open", "click", "fill", "type", "press", "check", "uncheck", "select", "scroll", "back", "forward", "reload", "tab_new", "tab_switch", "tab_close", "eval", "upload", "hover", "dialog", "close"]
   .map((name) => `agent_browser_${name}`));
 const REFS_RESET = new Set(["open", "tab_new", "tab_switch", "tab_close", "close"].map((name) => `agent_browser_${name}`));
 
@@ -81,9 +81,14 @@ const FRESH_IMAGE_MS = 2_000;
 
 const RELAUNCHED = "The browser had stopped and was started again during this call: pages, refs and form input from before are gone. Take a snapshot before acting on refs.";
 
+const SECRET_FIELD = String.raw`pass|pwd|otp|one.?time|2fa|mfa|security.?code|verif\w*.?code|cvc|cvv|card.?num|cc.?num|pin.?code|ssn|secret|token`;
+const PIN_BY_LETTER_CASE = "(?:^|[^A-Za-z]|[a-z](?=P))(?:pin|Pin|PIN)(?![a-z]|[A-Z]{2})";
+
 /** Read-only; reports how much the focused element holds, never its value. A cross-origin frame stops the focus walk. */
 export const GEOMETRY_SCRIPT = `(() => {
-  const SECRET = /pass|pwd|otp|one.?time|2fa|mfa|security.?code|verif\\w*.?code|cvc|cvv|card.?num|cc.?num/i;
+  const SECRET = /${SECRET_FIELD}/i;
+  const PIN = /${PIN_BY_LETTER_CASE}/;
+  const asksSecret = (text) => SECRET.test(text) || PIN.test(text);
   const AUTO = /(?:^|\\s)(?:current-password|new-password|one-time-code|cc-number|cc-csc)(?:\\s|$)/i;
   const tag = (el) => String(el.tagName || "").toLowerCase();
   const attr = (el, name) => (el.getAttribute && el.getAttribute(name)) || "";
@@ -94,7 +99,7 @@ export const GEOMETRY_SCRIPT = `(() => {
   };
   const field = (el) => tag(el) === "input" || tag(el) === "textarea";
   const secret = (el) => field(el) && (el.type === "password" || AUTO.test(attr(el, "autocomplete")) ||
-    SECRET.test([el.name, el.id, label(el), attr(el, "placeholder")].join(" ")));
+    asksSecret([el.name, el.id, label(el), attr(el, "placeholder")].join(" ")));
   const shown = (el) => {
     const view = el.ownerDocument.defaultView || window;
     const r = el.getBoundingClientRect();
@@ -139,7 +144,7 @@ export const GEOMETRY_SCRIPT = `(() => {
     const name = String(label(a) || "").slice(0, 200);
     focus = { role, name, editable: Boolean(a.isContentEditable || (field(a) && !a.readOnly && !a.disabled)),
       valueLength: typeof a.value === "string" ? a.value.length : a.isContentEditable ? (a.innerText || "").length : 0,
-      secret: frame === "cross" ? SECRET.test(name + " " + attr(a, "name")) : secret(a), rect: { x: r.x, y: r.y, w: r.width, h: r.height }, frame };
+      secret: frame === "cross" ? asksSecret(name + " " + attr(a, "name")) : secret(a), rect: { x: r.x, y: r.y, w: r.width, h: r.height }, frame };
   }
   return JSON.stringify({ url: location.href, title: document.title, vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, sx: scrollX, sy: scrollY, focus, unmasked, loadedAt: performance.timeOrigin });
 })()`;
@@ -214,7 +219,9 @@ export class RefIndex {
   }
 }
 
-const SECRET_TARGET = /pass|pwd|otp|one.?time|2fa|mfa|security.?code|verif\w*.?code|cvc|cvv|card.?num|cc.?num|\bpin\b|ssn|secret|token/iu;
+const SECRET_TARGET = new RegExp(SECRET_FIELD, "iu");
+const PIN_TARGET = new RegExp(PIN_BY_LETTER_CASE, "u");
+const asksSecret = (text: string) => SECRET_TARGET.test(text) || PIN_TARGET.test(text);
 
 /** Typed text is scrubbed of held secrets and masked outright for any field that looks secret. */
 export function stepLabel(tool: string, args: Record<string, unknown>, ref?: { role: string; name: string }, focus?: Focus | null): string {
@@ -226,7 +233,7 @@ export function stepLabel(tool: string, args: Record<string, unknown>, ref?: { r
   const typed = () => {
     const raw = String(args.text ?? "");
     const hint = `${ref?.role ?? ""} ${ref?.name ?? ""} ${selector}`;
-    if (SECRET_TARGET.test(hint) || focus?.secret) return "••••";
+    if (asksSecret(hint) || focus?.secret) return "••••";
     return q(redactSecretsInText(scrubHeldSecrets(raw)));
   };
   switch (tool.replace(/^agent_browser_/u, "")) {
@@ -246,6 +253,9 @@ export function stepLabel(tool: string, args: Record<string, unknown>, ref?: { r
     case "tab_switch": return `Switched to tab ${q(args.tab)}`;
     case "tab_close": return args.tab === undefined ? "Closed the tab" : `Closed tab ${q(args.tab)}`;
     case "eval": return "Ran a script on the page";
+    case "upload": return `Uploaded ${Array.isArray(args.files) && args.files.length ? args.files.slice(0, 3).map((file) => q(basename(String(file)))).join(", ") : "a file"} to ${element}`;
+    case "hover": return `Hovered over ${element}`;
+    case "dialog": return `Answered ${args.accept === true ? "OK" : "Cancel"} to the page's question`;
     case "close": return "Closed the browser";
     case "restart_browser": return "Restarted the browser";
     default: return `Used ${sanitizePageText(tool, 60)}`;
@@ -519,7 +529,7 @@ export class BrowserSteps {
     if (steps.secretPage !== null && here !== null && here !== steps.secretPage) steps.secretPage = null;
     const typed = call.tool === "agent_browser_fill" || call.tool === "agent_browser_type";
     const target = state.target;
-    if (typed && here !== null && ((target?.inFrame && SECRET_TARGET.test(`${target.role ?? ""} ${target.name ?? ""}`)) || (geometry?.focus?.frame === "cross" && geometry.focus.secret))) {
+    if (typed && here !== null && ((target?.inFrame && asksSecret(`${target.role ?? ""} ${target.name ?? ""}`)) || (geometry?.focus?.frame === "cross" && geometry.focus.secret))) {
       steps.secretPage = here;
     }
     if (!this.evidence.accepts(ctx.threadId)) return null;

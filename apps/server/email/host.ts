@@ -67,6 +67,9 @@ export function emailAccess(bot: EmailBot, name: string): Verdict {
 
 export const mailboxesFor = (_bot: EmailBot, all: readonly EmailAccount[]): readonly EmailAccount[] => all;
 
+const PASSWORD_REFUSED = "The mail server stopped accepting this password. Connect it again.";
+const CANNOT_SEND = "Reading works. Sending doesn't yet.";
+
 export function createEmailHost(deps: EmailHostDeps) {
   const { service } = deps;
   deps.onChange?.((change) => {
@@ -125,7 +128,7 @@ export function createEmailHost(deps: EmailHostDeps) {
 
   function failureOf(error: unknown, mailbox: EmailAccount): EmailError {
     const failed = error instanceof EmailError ? error : new EmailError("server", "The mail server did not finish this call.");
-    if (failed.code === "password") service.store.markProblem(mailbox.address, mailbox.password, "The mail server stopped accepting this password. Connect it again.");
+    if (failed.code === "password") service.store.markProblem(mailbox.address, mailbox.password, PASSWORD_REFUSED);
     return failed;
   }
 
@@ -209,7 +212,7 @@ export function createEmailHost(deps: EmailHostDeps) {
           : failed.message);
       }
       assertActive();
-      if (mailbox.problem && !result.isError) service.store.markProblem(mailbox.address, mailbox.password, mailbox.smtp ? undefined : mailbox.problem);
+      if (mailbox.problem && !result.isError) service.store.markProblem(mailbox.address, mailbox.password, mailbox.smtp ? undefined : mailbox.problem === PASSWORD_REFUSED ? CANNOT_SEND : mailbox.problem);
       if (name === "EMAIL_SEND_MESSAGE" && !result.isError) {
         deps.appendMessage(capability.threadId, {
           role: "bot", kind: "activity", tool: { name: `mcp__${EMAIL_MCP_SERVER}__${name}`, ok: true, summary: `Sent from ${mailbox.address} to ${[args.to, args.cc, args.bcc].flat().filter(Boolean).length} recipient(s)` },

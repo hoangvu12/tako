@@ -58,7 +58,7 @@ export declare function squirrelBytes(root: string, bundleId: string, since: num
 export declare function quietNow(signals: { locked(): boolean; idleMs(): number; typedAt(): number; work(): Promise<string | null>; busy?(): string | null; focused?(): boolean }, now?: number, options?: { skewed?: boolean }): Promise<boolean>;
 export declare const SKEWED_IDLE_MS: number;
 export declare function justUpdated(memory: { read(): { version?: string } | null; write(value: { version: string }): void }, current: string, installedHere?: () => boolean): boolean;
-export interface AppUpdater { /** `again`: the person asked, so a version that did not install is tried once more */ check(options?: { again?: boolean }): Promise<string | null>; restart(): boolean; state(): AppUpdateState; start(): void; soon(delayMs?: number): void; stop(): void }
+export interface AppUpdater { /** `again`: the person asked, so a version that did not install is tried once more */ check(options?: { again?: boolean }): Promise<string | null>; restart(): boolean; state(): AppUpdateState; start(): void; soon(delayMs?: number): void }
 export declare function createAppUpdater(options: {
   current: string; arch: string; dir: string; fetchImpl?: typeof fetch; keys?: readonly { kid: string; x: string }[];
   installs?: boolean; platform?: string; appImage?: boolean; blocked?(): Promise<"move" | "readonly" | "portable" | null>;

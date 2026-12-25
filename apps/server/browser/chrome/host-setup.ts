@@ -12,7 +12,7 @@
 
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { isAbsolute, posix } from "node:path";
+import { dirname, isAbsolute, join, posix } from "node:path";
 
 export const SETUP_COMMAND = "sudo tako browser setup";
 
@@ -21,6 +21,11 @@ export const SETUP_COMMAND = "sudo tako browser setup";
 export function sudoCommand(args: string, execPath = process.execPath, script: string | undefined = process.argv[1]): string {
   const word = (value: string) => /^[\w@%+=:,./-]+$/u.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
   return script ? `sudo ${word(execPath)} ${word(posix.resolve(script))} ${args}` : `sudo tako ${args}`;
+}
+
+function setupCommandHere(): string {
+  const cli = join(dirname(process.argv[1] ?? ""), "tako.js");
+  return existsSync(cli) && !process.versions.electron ? sudoCommand("browser setup", process.execPath, cli) : SETUP_COMMAND;
 }
 
 /** What Chrome prints before aborting when it cannot sandbox itself. */
@@ -62,8 +67,8 @@ export class BrowserHostError extends Error {
 
   constructor(kind: "sandbox" | "libraries", libraries: readonly string[] = []) {
     super(kind === "sandbox"
-      ? `This host blocks the sandbox the browser runs in (AppArmor on Ubuntu 23.10+). Run \`${SETUP_COMMAND}\` on the host once to allow it, then try again.`
-      : `This host is missing libraries the browser needs (${libraries.join(", ")}). Run \`${SETUP_COMMAND}\` on the host to install them, then try again.`);
+      ? `This host blocks the sandbox the browser runs in (AppArmor on Ubuntu 23.10+). Run \`${setupCommandHere()}\` on the host once to allow it, then try again.`
+      : `This host is missing libraries the browser needs (${libraries.join(", ")}). Run \`${setupCommandHere()}\` on the host to install them, then try again.`);
     this.name = "BrowserHostError";
     this.kind = kind;
     this.libraries = libraries;

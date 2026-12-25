@@ -114,9 +114,9 @@ export async function refusalFor(
     if (kind === "metadata" || kind === "link-local" || kind === "reserved") return kind;
     if (kind === "private") {
       if (port === linkPort()) return "tako";
-      if (rules.host === "desktop" ? rules.localNetwork : rules.host === "server" && rules.allowed(address, port)) continue;
-      // The owner's switch opens the local network, but never Tako's own ports through it (a Docker host's gateway).
-      if (rules.host === "server" && rules.localNetwork) {
+      if (rules.host === "desktop" && rules.localNetwork) continue;
+      // The owner's switch and allow-list open the local network, but never Tako's own ports through it (a Docker host's gateway).
+      if (rules.host === "server" && (rules.localNetwork || rules.allowed(address, port))) {
         if (rules.ownPort(port)) return "tako";
         continue;
       }

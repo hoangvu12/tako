@@ -145,18 +145,17 @@ async function closeOnce(binaryPath: string, env: NodeJS.ProcessEnv, session: st
   const deadline = Date.now() + timeoutMs;
   // `close` to a stopped session starts a daemon only to stop it again and leaves its .config file behind.
   const running = await runningBrowserSessions(binaryPath, closeEnv, deadline);
-  if (!running) return false;
-  if (!running.includes(session)) return true;
+  if (running && !running.includes(session)) return true;
   const pidFile = browserDaemonFile(env, ".pid");
   const daemonPid = () => { try { return readFileSync(pidFile, "utf8").trim(); } catch { return null; } };
   const closing = daemonPid();
   // Read first: once the daemon exits, its Chrome is re-parented and can no longer be found under it.
   const tree = closing === null ? null : await browserProcessTree(binaryPath, Number(closing), session).catch(() => null);
-  if ((await runBrowserCommand(binaryPath, closeEnv, ["close"], deadline)).ok) {
+  if (running && (await runBrowserCommand(binaryPath, closeEnv, ["close"], deadline)).ok) {
     // Native close answers before the daemon exits, and Chrome's helper processes can outlive the answer.
     while (Date.now() < deadline) {
       const sessions = await runningBrowserSessions(binaryPath, closeEnv, deadline);
-      if (!sessions) return false;
+      if (!sessions) break;
       const listed = sessions.includes(session) && daemonPid() === closing;
       if (!listed && !(tree && await browserProcessesRunning(tree))) return true;
       await new Promise((resolve) => setTimeout(resolve, Math.min(25, Math.max(1, deadline - Date.now()))));

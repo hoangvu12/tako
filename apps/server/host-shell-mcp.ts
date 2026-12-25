@@ -206,7 +206,7 @@ export function findInvocations(query: string, opts: { content: boolean; folder?
   }
   if (opts.platform === "win32") {
     return [
-      { file: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_SEARCH_SCRIPT],
+      { file: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_UTF8 + WINDOWS_SEARCH_SCRIPT],
         env: { FIND_QUERY: query, FIND_CONTENT: opts.content ? "1" : "0", FIND_FOLDER: opts.folder ?? "", FIND_LIMIT: String(opts.limit) }, index: true },
       { file: "where.exe", args: ["/r", opts.folder ?? opts.home, `*${query.replace(/[*?]/g, "")}*`] },
     ];
@@ -238,23 +238,27 @@ export async function findFiles(
   const style = platform === "win32" ? win32 : posix;
   let failure = "";
   let empty = false;
+  let unread = false;
   let elsewhere: string[] = [];
   const inHome = (path: string) => path === home || path.startsWith(home.endsWith(style.sep) ? home : home + style.sep);
   for (const step of findInvocations(query, { content: args.in_content === true, folder, limit, platform, home })) {
     const result = await run(step.file, step.args, { cwd: home, env: { ...env, ...step.env }, timeoutMs: FIND_SECONDS * 1000 });
     const paths = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && style.isAbsolute(line) && !hiddenBy(options.hidden ?? [], line, style.sep));
-    // where.exe and grep answer 1 when nothing matched, find answers 1 when a folder could not be read: answers, not
-    // failures; a walk stopped at its time limit still answers with what it found by then
-    const answered = result.code === 0 || (!step.index && result.code === 1 && !result.timedOut) || paths.length > 0;
+    // where.exe and grep answer 1 when nothing matched, find answers 1 when a folder could not be read, and grep -s
+    // answers 2 without a word when a file could not be read
+    const filesUnread = step.file === "grep" && result.code === 2 && !result.stderr.trim();
+    const exitMeansSearched = result.code === 1 || filesUnread;
+    const answered = result.code === 0 || (!step.index && exitMeansSearched && !result.timedOut) || paths.length > 0;
     if (!answered) { failure = (result.stderr || (result.timedOut ? "the search ran past its time limit" : "the search could not run")).trim(); continue; }
     if (step.index && !folder && paths.length && !paths.some(inHome)) { elsewhere = paths; continue; }
+    if (filesUnread || (step.file === "find" && result.code === 1)) unread = true;
     if (!paths.length) { empty = true; if (step.index) continue; if (!elsewhere.length) break; }
     const found = [...paths, ...elsewhere.filter((path) => !paths.includes(path))];
     const shown = found.slice(0, limit);
     return { text: `${shown.join("\n")}${found.length > shown.length ? `\n…(${found.length - shown.length} more; narrow the query or pass a folder)` : ""}` };
   }
   if (elsewhere.length) return { text: elsewhere.slice(0, limit).join("\n") };
-  if (empty) return { text: `No files matched "${query}"${folder ? ` in ${folder}` : ""}. Try one distinctive word of the name, or in_content for a word inside the file.` };
+  if (empty) return { text: `No files matched "${query}"${folder ? ` in ${folder}` : ""}. Try one distinctive word of the name, or in_content for a word inside the file.${unread ? " Some files or folders could not be read, so they were not searched." : ""}` };
   return { text: `The file search could not run on this computer (${clip(failure, 300)}). Use run_command to look in a likely folder instead, with a depth limit.`, isError: true };
 }
 

@@ -71,7 +71,7 @@ async function imageOf(svg: string): Promise<CanvasImageSource | null> {
 }
 
 /** The bot's picture as base64 PNG: its photo where it has one, cropped as the app shows it, else its mark. */
-export async function drawNotificationAvatar(bot: AvatarBot): Promise<string | null> {
+export async function drawNotificationAvatar(bot: AvatarBot): Promise<{ png: string; missingPhoto: boolean } | null> {
   const size = NOTIFICATION_AVATAR_PX;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -98,31 +98,33 @@ export async function drawNotificationAvatar(bot: AvatarBot): Promise<string | n
     if (!image) return null;
     context.drawImage(image, 0, 0, size, size);
   }
-  return canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
+  return { png: canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, ""), missingPhoto: Boolean(avatarUrl) && !photo };
 }
 
-/** Keeps the bots' pictures where the system's notification code reads them while the app is closed, drawn again only
- * when a bot's look changes. */
-export function useNotificationAvatars(platform: MobilePlatform, bots: readonly AvatarBot[]): void {
+/** Keeps the bots' pictures where the system's notification code reads them while the app is closed, drawn again when a
+ * bot's look changes, or on the next connection when a photo could not be read. */
+export function useNotificationAvatars(platform: MobilePlatform, bots: readonly AvatarBot[], connected: boolean): void {
   const looks = bots.map(avatarLook).join("\n");
   const latest = useRef(bots);
   latest.current = bots;
   useEffect(() => {
     const cache = platform.cacheNotificationAvatars;
-    if (!cache || !looks) return;
+    if (!cache || !looks || !connected) return;
     let stopped = false;
     const timer = setTimeout(() => void (async () => {
       if (await platform.prefs.get(KEY) === looks) return;
       const avatars: NotificationAvatar[] = [];
+      let complete = true;
       for (const bot of latest.current) {
         if (stopped) return;
-        const png = await drawNotificationAvatar(bot).catch(() => null);
-        if (png) avatars.push({ botId: bot.id, png });
+        const drawn = await drawNotificationAvatar(bot).catch(() => null);
+        if (drawn) avatars.push({ botId: bot.id, png: drawn.png });
+        if (!drawn || drawn.missingPhoto) complete = false;
       }
       if (stopped) return;
       await cache(avatars);
-      await platform.prefs.set(KEY, looks);
+      if (complete) await platform.prefs.set(KEY, looks);
     })().catch(() => {}), SETTLE_MS);
     return () => { stopped = true; clearTimeout(timer); };
-  }, [platform, looks]);
+  }, [platform, looks, connected]);
 }

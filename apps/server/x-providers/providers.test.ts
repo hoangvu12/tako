@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { ResearchClient } from "../research.ts";
 import { XResearchError } from "../x-research.ts";
 import { createOembedProvider, readEmbed } from "./oembed.ts";
-import { createSyndicationProvider, syndicationToken } from "./syndication.ts";
+import { createSyndicationProvider } from "./syndication.ts";
 import { XSkip, type XCall } from "./types.ts";
 import { createWebSearchProvider, statusLinks, webQuery } from "./websearch.ts";
 import { createXPageProvider, embeddedAnswers } from "./xpage.ts";
@@ -36,7 +36,7 @@ describe("syndication", () => {
     expect(post).toMatchObject({ id: POST_ID, author: "@OpenAI", authorName: "OpenAI", url: `https://x.com/OpenAI/status/${POST_ID}`, createdAt: "2026-11-20T22:00:53.000Z", likes: 1425, replies: 97 });
     expect(post.text).toContain("neurodegenerative");
     expect(post.quoted?.url).toBe("https://x.com/OpenAI/status/2112899854569762936");
-    expect(String(fetcher.mock.calls[0]![0])).toContain(`token=${syndicationToken(POST_ID)}`);
+    expect(String(fetcher.mock.calls[0]![0])).toContain("token=55cfd3i23v");
   });
 
   it("says not found for a missing post or a tombstone, and fails on an outage", async () => {

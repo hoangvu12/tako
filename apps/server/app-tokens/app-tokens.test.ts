@@ -68,6 +68,23 @@ describe("vendor checks", () => {
     });
   }
 
+  describe("a Cloudflare token of an account, which the check for user tokens refuses", () => {
+    const API = "https://api.cloudflare.com/client/v4/";
+    const check = (accounts: { status?: number; body: unknown } | null) => VENDORS.cloudflare.check({ token: "cfat_1" }, fakeFetch({
+      [`${API}user/tokens/verify`]: () => ({ status: 401, body: { success: false, errors: [{ code: 1000, message: "Invalid API Token" }] } }),
+      ...(accounts ? { [`${API}accounts`]: () => accounts } : {}),
+    }).impl, signal());
+
+    it("is taken when it opens an account, and names it", async () => {
+      expect(await check({ body: { success: true, result: [{ id: "a1", name: "Acme account" }] } })).toBe("Acme account");
+    });
+
+    it("is refused when it opens none, and not called wrong when Cloudflare can't be reached", async () => {
+      for (const answer of [{ status: 403, body: { success: false } }, { body: { success: false } }, { body: { success: true, result: [] } }]) await expect(check(answer), JSON.stringify(answer)).rejects.toMatchObject({ kind: "refused" });
+      await expect(check(null)).rejects.toMatchObject({ kind: "network" });
+    });
+  });
+
   it("puts Trello's key and token in the query, never a header", async () => {
     const fake = fakeFetch({ "https://api.trello.com/": () => ({ body: { fullName: "T" } }) });
     await VENDORS.trello.check({ key: "k1", token: "t1" }, fake.impl, signal());
@@ -496,6 +513,25 @@ describe("native sign-ins to Tako's own OAuth apps", () => {
     expect(apps.status().accounts[0]!.needsReconnect).toBeUndefined();
   });
 
+  it("renews once for calls refused at the same time, where the app takes a refresh token only once", async () => {
+    let refresh = "r1";
+    const { apps, servers } = setup({
+      "https://airtable.com/oauth2/v1/token": (call) => {
+        const asked = new URLSearchParams(String(call.init.body));
+        if (asked.get("grant_type") !== "refresh_token") return { body: { access_token: "air-1", refresh_token: refresh, expires_in: 3600 } };
+        if (asked.get("refresh_token") !== refresh) return { status: 400, body: { error: "invalid_grant" } };
+        refresh = "r2";
+        return { body: { access_token: "air-2", refresh_token: refresh, expires_in: 3600 } };
+      },
+      "https://api.airtable.com/v0/meta/whoami": () => ({ body: { email: "a@b.test" } }),
+      "https://api.airtable.com/v0/bases": (call) => (header(call, "authorization") === "Bearer air-2" ? { body: { bases: [] } } : { status: 401, body: { error: "AUTHENTICATION_REQUIRED" } }),
+    }, { airtable: { clientId: "aid", clientSecret: "as" } });
+    await signIn(apps, "airtable");
+    const results = await Promise.all([apiCall(apps, servers, "/v0/bases"), apiCall(apps, servers, "/v0/bases")]);
+    expect(results.map((result) => result.content[0]!.text)).toEqual([expect.stringMatching(/^HTTP 200/u), expect.stringMatching(/^HTTP 200/u)]);
+    expect(apps.status().accounts[0]!.needsReconnect).toBeUndefined();
+  });
+
   it("asks for a reconnect when the app refuses both the token and its refresh token, and says so to the bot", async () => {
     const { apps, servers } = setup({
       "https://airtable.com/oauth2/v1/token": (call) => new URLSearchParams(String(call.init.body)).get("grant_type") === "refresh_token"
@@ -509,6 +545,23 @@ describe("native sign-ins to Tako's own OAuth apps", () => {
     expect(result.isError).toBe(true);
     expect(result.content[0]!.text).toContain("Ask the person to reconnect Airtable in Connect apps.");
     expect(apps.status().accounts[0]!.needsReconnect).toBe(true);
+  });
+
+  it("keeps an account whose renewal failed only for the moment, and renews it on the next call", async () => {
+    let down = true;
+    const { apps, servers } = setup({
+      "https://airtable.com/oauth2/v1/token": (call) => new URLSearchParams(String(call.init.body)).get("grant_type") !== "refresh_token"
+        ? { body: { access_token: "air-1", refresh_token: "r1", expires_in: 3600 } }
+        : down ? { status: 503, body: {} } : { body: { access_token: "air-2", refresh_token: "r2", expires_in: 3600 } },
+      "https://api.airtable.com/v0/meta/whoami": () => ({ body: { email: "a@b.test" } }),
+      "https://api.airtable.com/v0/bases": (call) => (header(call, "authorization") === "Bearer air-2" ? { body: { bases: [] } } : { status: 401, body: { error: "AUTHENTICATION_REQUIRED" } }),
+    }, { airtable: { clientId: "aid", clientSecret: "as" } });
+    await signIn(apps, "airtable");
+    const failed = await apiCall(apps, servers, "/v0/bases");
+    expect(failed.content[0]!.text).toContain("Try again in a minute");
+    expect(failed.content[0]!.text).not.toContain("reconnect");
+    down = false;
+    expect((await apiCall(apps, servers, "/v0/bases")).content[0]!.text).toMatch(/^HTTP 200/u);
   });
 
   it("marks a dead refresh token for a reconnect when the background renewal meets it", async () => {

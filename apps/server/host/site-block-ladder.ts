@@ -43,7 +43,7 @@ export async function runSiteBlockLadder(deps: LadderDeps, { quick = false }: { 
   if (!first) return { outcome: "unreadable" };
   let last = wallState(first);
   if (last === "clear") return quick ? { outcome: "cleared", via: "wait", waitedMs: 0 } : { outcome: "none" };
-  if (quick) return { outcome: last === "blocked" ? "blocked" : "check", homeTried: true, waitedMs: 0 };
+  if (quick) return { outcome: last === "blocked" ? "blocked" : "check", homeTried: false, waitedMs: 0 };
 
   async function watch(limitMs: number, reloadAtMs: number): Promise<boolean> {
     const from = now();

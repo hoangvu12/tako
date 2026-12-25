@@ -90,11 +90,11 @@ export async function applyEngine(client: HeadlessClient, request: EngineRequest
   const unverified = configured && !request.rotate && request.baseUrl !== undefined && typeof status.url !== "string";
   const result: Rec = { ok: true, kind: request.kind, instanceId, configured: configured || changed.includes("key"), changed, ...(request.dryRun ? { dryRun: true } : {}),
     ...(unverified ? { warnings: [`${request.kind} already has a key and the server does not show its base URL, so --base-url was not written: pass --rotate to write both`] } : {}) };
-  if (request.dryRun) return result;
-  if (Object.keys(patch).length) await client.json("/api/config", { method: "PUT", body: JSON.stringify({ [kind.config]: patch }) });
+  if (!request.dryRun && Object.keys(patch).length) await client.json("/api/config", { method: "PUT", body: JSON.stringify({ [kind.config]: patch }) });
   if (request.install) {
     const state = ((await client.json<Rec>("/api/instances")).instances as Rec[] | undefined)?.find((instance) => instance.instanceId === instanceId)?.snapshot?.state;
     if (state === "available") result.installed = "already";
+    else if (request.dryRun) result.installed = "would";
     else {
       request.progress?.({ event: "installing", engine: instanceId });
       const after = await installEngine(client, instanceId);
@@ -133,7 +133,7 @@ export async function engineVerb(ctx: VerbContext): Promise<VerbOutcome> {
   const done = result.changed.length
     ? `${result.dryRun ? "Would set" : "Set"} ${result.changed.join(", ")} for ${kind}`
     : `${kind} was already set up; nothing changed (pass --rotate to replace its key)`;
-  const installed = result.installed === undefined ? "" : result.installed === "already" ? " Its command was already installed." : " Installed its command.";
+  const installed = ({ already: " Its command was already installed.", would: " Would install its command.", now: " Installed its command." } as Rec)[result.installed] ?? "";
   return { result, exitCode: EXIT.done, human: [`${done}.${installed} Bots use it as ${result.instanceId}/MODEL (tako models).`,
     ...((result.warnings ?? []) as string[]).map((line) => `warning: ${line}`)] };
 }

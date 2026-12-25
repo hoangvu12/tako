@@ -76,6 +76,10 @@ async function serverToolCall(server: AgentsIntegration, name: string, args: unk
   }
 }
 
+/** Plan fields: `launch` replaces Claude's argv files; `progress`/`progressAfterGate` stream around the
+ * gate; `approve` asks through Claude's permission-prompt tool (`replyIfDenied` otherwise);
+ * `echoSteered` reads what was sent into the turn while it ran and ends the scripted reply with it (after a turn that did not fail, Claude runs a message nobody read as its next turn); `streamTools` reports each scripted step to `toolCall`, so the engine
+ * stream shows the calls a real turn would (the host's claim check reads them). */
 export interface ScriptedToolCall { id: string; tool: string; args: unknown; ok?: boolean; text?: string }
 export async function runRoomHandoffAgent(argv: string[], planPath: string, prompt?: unknown,
   launch?: { integration: AgentsIntegration; system: string; evidence?: Record<string, unknown> },
@@ -227,7 +231,8 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
       if (typeof plan.failWith === "string") throw new Error(plan.failWith);
       if (plan.failResumed && resumed) throw new Error("Scripted failure of a resumed turn");
       if (approval && approval.behavior !== "allow") return plan.replyIfDenied ?? `${plan.reply} (approval ${approval.behavior})`;
-      const echoed = plan.echoSteered && steered().length ? ` + steered: ${steered().join(" | ")}` : "";
+      const read = plan.echoSteered ? steered() : [];
+      const echoed = read.length ? ` + steered: ${read.join(" | ")}` : "";
       if (entry) return `${String(withCaptured(plan.reply ?? `Result from ${botId}`, captured))}${echoed}`;
       return basePlan.turns ? plan.reply : resumed ? plan.resumeReply ?? `Summary from ${botId}` : plan.reply ?? `Result from ${botId}`;
     })()]);

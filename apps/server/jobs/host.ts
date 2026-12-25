@@ -15,7 +15,7 @@ import type { RoutineManager } from "../routines.ts";
 import { PASS } from "../routes/table.ts";
 import { JOB_TOOL } from "../drivers/agents-job-tools.ts";
 import type { BotRecord, Store } from "../store.ts";
-import { createJobLauncher, envNameRefusal, JOB_NOTIFY_PATH, nodeScriptCommand, TELEGRAM_WATCH_SCRIPT, type LaunchDeps } from "./launch.ts";
+import { bringStateAlong, createJobLauncher, envNameRefusal, JOB_NOTIFY_PATH, nodeScriptCommand, TELEGRAM_WATCH_SCRIPT, type LaunchDeps } from "./launch.ts";
 import { DEFAULT_ON_NOTIFY, jobBlock, jobRunPrompt, TELEGRAM_NOTE } from "./prompt.ts";
 import { JOB_TOKEN_PREFIX, JobRefusal, JobSupervisor, type JobLimits, type JobNote, type JobRecord, type JobSpec, type JobUsage } from "./supervisor.ts";
 import { newId } from "../contracts.ts";
@@ -136,11 +136,13 @@ export function processStamp(pid: number): string | null {
   }
 }
 
+const TELLS_KEPT = 50;
+
 export function createJobsHost(deps: JobsHostDeps) {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? ((line: string) => console.warn(line));
   const launch = createJobLauncher(deps);
-  const pendingTells: Array<{ job: JobRecord; text: string; until: number }> = [];
+  const pendingTells: Array<{ job: JobRecord; text: string }> = [];
 
   const chatOf = (job: JobRecord) => (deps.directChat(job.botId, job.threadId) ? job.threadId : deps.mainThread(job.botId));
   const post = (job: JobRecord, text: string): boolean => {
@@ -161,35 +163,38 @@ export function createJobsHost(deps: JobsHostDeps) {
   };
   const flushTells = () => {
     for (const pending of pendingTells.splice(0)) {
-      if (post(pending.job, pending.text)) continue;
-      if (now() < pending.until) pendingTells.push(pending);
+      if (!post(pending.job, pending.text)) pendingTells.push(pending);
     }
     if (pendingTells.length === 0) stopTellTimer();
   };
   const tell = (job: JobRecord, text: string) => {
     if (post(job, text)) return;
-    pendingTells.push({ job, text, until: now() + 30 * 60_000 });
+    pendingTells.push({ job, text });
     if (!tellTimer) {
       tellTimer = setInterval(flushTells, 5_000);
       tellTimer.unref?.();
     }
   };
 
-  const deliver = (job: JobRecord, note: JobNote) => {
+  const deliver = (job: JobRecord, note: JobNote): string | undefined => {
     if (note.tell) {
-      tell(job, note.text);
-      return;
+      const chat = chatOf(job);
+      if (pendingTells.filter((pending) => pending.job.botId === job.botId && chatOf(pending.job) === chat).length >= TELLS_KEPT) {
+        return `This message was not taken: ${TELLS_KEPT} already wait for this chat to be free. Send it again later.`;
+      }
+      return void tell(job, note.text);
     }
     const delivery = { id: randomUUID(), at: now(), text: note.text };
     const webhookId = `job:${job.id}`;
     const routines = deps.routines();
     const merged = routines.mergeIntoQueuedRun(webhookId, delivery.id, (prompt) => mergeEventBlock(prompt, jobBlock(job, delivery)));
-    if (merged) return;
+    if (merged) return undefined;
     const chat = deps.directChat(job.botId, job.threadId) ? job.threadId : undefined;
     routines.enqueueWebhook({
       webhookId, webhookName: job.label, prompt: jobRunPrompt(job, delivery), botId: job.botId, runOn: "here",
       deliveryId: delivery.id, receivedAt: delivery.at, eventSource: "job", ...(chat ? { resultsThreadId: chat } : {}),
     });
+    return undefined;
   };
 
   const supervisor = new JobSupervisor({
@@ -261,8 +266,8 @@ export function createJobsHost(deps: JobsHostDeps) {
     if (body.template === "telegram_watch") {
       if (!body.secret) return fail("telegram_watch needs secret: the label the person's Telegram bot token is saved under (request_credential first if you don't have it).");
       secrets.TELEGRAM_BOT_TOKEN = body.secret;
-      if (body.chats?.length) env.TELEGRAM_WATCH_CHATS = body.chats.join(",");
-      if (body.keywords?.length) env.TELEGRAM_WATCH_KEYWORDS = body.keywords.join(",");
+      if (body.chats?.length) env.TELEGRAM_WATCH_CHATS = JSON.stringify(body.chats);
+      if (body.keywords?.length) env.TELEGRAM_WATCH_KEYWORDS = JSON.stringify(body.keywords);
       command = nodeScriptCommand(TELEGRAM_WATCH_SCRIPT, deps.execPath);
     } else if (body.secret || body.chats || body.keywords) {
       return fail("secret, chats and keywords go with a template; for your own command use secrets ({ \"ENV_NAME\": \"Vault label\" }) and env.");
@@ -358,7 +363,12 @@ export function createJobsHost(deps: JobsHostDeps) {
     internal,
     notifyRoute,
     ownCards,
-    start: () => { closeStaleCards(); void supervisor.restore(); },
+    start: () => {
+      closeStaleCards();
+      try { bringStateAlong(deps.dataDir, supervisor.list()); }
+      catch (error) { log(`jobs: saved state could not be brought along: ${error instanceof Error ? error.message : String(error)}`); }
+      void supervisor.restore();
+    },
     /** A Cloud stays awake while a job should be running. */
     busy: () => supervisor.running() > 0,
     tellsWaiting: (botId: string) => pendingTells.some(({ job }) => job.botId === botId),

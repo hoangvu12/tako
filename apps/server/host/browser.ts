@@ -26,7 +26,7 @@ import {
   setBrowserViewport,
 } from "../browser-engine.ts";
 import { BrowserSweep, browserIdleMs, type BrowserCleanupWireRequest } from "../browser-lifecycle-cleanup.ts";
-import type { BrowserSitesTarget } from "../browser-sites.ts";
+import { evaluateInEveryTabOrThrow, type BrowserSitesTarget } from "../browser-sites.ts";
 import { namedUploadPaths } from "../browser-upload.ts";
 import type { BrowserSitesRef } from "../routes/browser-sites.ts";
 import { chromeLauncher } from "../browser/chrome/launcher.ts";
@@ -105,6 +105,17 @@ async function agentBrowserTabs(session: string, spec: { command: string; env: R
     closing.push({ ...tab, image: await shot() });
   }
   return closing;
+}
+
+export function loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): Omit<FillLoginDeps, "remember"> {
+  const engine = (args: string[]) => inRunningBrowser(spec.command, env, args);
+  const inEveryTab = async (script: string) => {
+    const running = await engine(["get", "cdp-url"]);
+    if (!running) return;
+    if (typeof running.cdpUrl !== "string") throw new Error("The browser gave no address to reach its tabs.");
+    await evaluateInEveryTabOrThrow(running.cdpUrl, script);
+  };
+  return { engine, inEveryTab, ...relayInput(spec, session) };
 }
 
 export function createBrowserHost(deps: BrowserHostDeps) {
@@ -215,9 +226,15 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   function endEngineOnOtherAddress(session: string, spec: Spec, cdpUrl: string): Promise<void> {
     const attached = attachedTo.get(session);
     if (attached?.cdpUrl === cdpUrl) return attached.free;
-    const free = closeBrowser(session, spec).then(() => browserRuntime.close(session));
-    attachedTo.set(session, { cdpUrl, free });
-    return free;
+    const next = { cdpUrl, free: (attached?.free ?? Promise.resolve()).catch(() => {}).then(async () => {
+      const closed = await closeBrowser(session, spec);
+      await browserRuntime.close(session);
+      if (closed) return;
+      if (attachedTo.get(session) === next) attachedTo.delete(session);
+      throw new Error("The browser is still connected to this bot's earlier computer. Try again in a moment.");
+    }) };
+    attachedTo.set(session, next);
+    return next.free;
   }
   async function boxChromeOf(botId: string, turn?: BrowserTurn): Promise<string | false | null> {
     if (!deps.boxChrome) return null;
@@ -300,9 +317,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const used = usedBrowserSessions.get(session);
     const spec = browserSessionSpec(engine.binaryPath, session, profile, inBox ? undefined : await browserEgress.open(session), inBox ?? undefined);
     return { session, spec: used && used.env.AGENT_BROWSER_CDP === spec.env.AGENT_BROWSER_CDP ? used : spec };
-  }
-  function loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click" | "reloadIfBotsScriptRan"> {
-    return { engine: (args) => inRunningBrowser(spec.command, env, args), ...relayInput(spec, session) };
   }
   function browserSystemPrompt({ localModel = false } = {}): string {
     return localModel ? LOCAL_MODEL_BROWSER_PROMPT : BUILT_IN_BROWSER_SYSTEM_PROMPT;

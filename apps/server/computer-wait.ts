@@ -4,8 +4,9 @@ export interface ComputerHolder {
 }
 
 const minutes = (ms: number): string => {
-  const value = ms >= 60_000 ? Math.round(ms / 60_000) : Math.round(ms / 1000);
-  const unit = ms >= 60_000 ? "minute" : "second";
+  const seconds = Math.round(ms / 1000);
+  const value = seconds >= 60 ? Math.round(ms / 60_000) : seconds;
+  const unit = seconds >= 60 ? "minute" : "second";
   return `${value} ${unit}${value === 1 ? "" : "s"}`;
 };
 

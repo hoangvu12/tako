@@ -96,6 +96,7 @@ export function createCardSealer(options: { identity?: KeyObject } = {}) {
     async openValues(sealed: SealedCardSecret, purpose: SealPurpose, target: readonly string[], allowed: readonly string[], maxBytes = 8192): Promise<Record<string, string>> {
       if (sealed.keyId !== keyId) throw new CardSealError("This server restarted since the app got its key. Save again.", 409, publicKey);
       if (opened.has(sealed.encapsulatedKey)) throw new CardSealError("This sealed value was already used. Nothing was saved.", 409);
+      opened.add(sealed.encapsulatedKey);
       let plain: Uint8Array;
       try {
         plain = new Uint8Array(await (await suite()).open(
@@ -104,9 +105,9 @@ export function createCardSealer(options: { identity?: KeyObject } = {}) {
           sealedValueAAD(keyId, purpose, target),
         ));
       } catch {
+        opened.delete(sealed.encapsulatedKey);
         throw new CardSealError("The sealed value could not be verified for this change. Nothing was saved.");
       }
-      opened.add(sealed.encapsulatedKey);
       if (opened.size > REPLAY_MEMORY) opened.delete(opened.values().next().value!);
       try {
         let parsed: unknown;

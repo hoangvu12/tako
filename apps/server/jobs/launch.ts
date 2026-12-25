@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { resolveProxy } from "../proxy-paths.ts";
@@ -44,8 +45,25 @@ export function jobsFolder(dataDir: string, botId: string): string {
   return join(dataDir, "workspaces", botId, ".jobs");
 }
 
+const plainSlug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "job";
+
 export function labelSlug(label: string): string {
-  return label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "job";
+  const name = label.trim().toLowerCase(), slug = plainSlug(name);
+  if (slug === name.replaceAll(" ", "-") && !name.includes("-")) return slug;
+  return `${slug}-${createHash("sha256").update(name).digest("hex").slice(0, 12)}`;
+}
+
+const stateFolder = (dataDir: string, botId: string, slug: string) => join(jobsFolder(dataDir, botId), "state", slug);
+
+/** Gives each saved job a copy of the state it kept under its label's plain slug, which several labels could share. */
+export function bringStateAlong(dataDir: string, jobs: readonly Pick<JobRecord, "botId" | "label">[]): void {
+  for (const { botId, label } of jobs) {
+    const from = stateFolder(dataDir, botId, plainSlug(label)), to = stateFolder(dataDir, botId, labelSlug(label)), copying = `${to}.copying`;
+    if (existsSync(to) || !existsSync(from)) continue;
+    rmSync(copying, { recursive: true, force: true });
+    cpSync(from, copying, { recursive: true });
+    renameSync(copying, to);
+  }
 }
 
 export function nodeScriptCommand(script: string, execPath = process.execPath): string {
@@ -58,7 +76,7 @@ export function createJobLauncher(deps: LaunchDeps) {
   return async (job: JobRecord, token: string): Promise<{ process: JobProcess; secrets: string[] }> => {
     if (process.platform === "win32") throw new JobRefusal("Background jobs need a Mac or Linux computer; this one runs Windows.");
     if (!existsSync(job.cwd)) throw new JobRefusal(`The job's folder ${job.cwd} is gone.`);
-    const folder = jobsFolder(deps.dataDir, job.botId), bin = join(folder, "bin"), home = join(folder, "home"), state = join(folder, "state", labelSlug(job.label));
+    const folder = jobsFolder(deps.dataDir, job.botId), bin = join(folder, "bin"), home = join(folder, "home"), state = stateFolder(deps.dataDir, job.botId, labelSlug(job.label));
     for (const dir of [bin, home, state]) mkdirSync(dir, { recursive: true, mode: 0o700 });
     const notify = join(bin, "tako-notify");
     writeFileSync(notify, `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec ${shellQuote(execPath)} ${shellQuote(NOTIFY_SCRIPT)} "$@"\n`, { mode: 0o755 });

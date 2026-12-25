@@ -19,7 +19,7 @@ export async function testCliBinary(
         maxBuffer: 1024 * 64,
         env: cliProbeEnvironment(),
       },
-      (err, stdout) => {
+      (err, stdout, stderr) => {
         if (err) {
           const e = err as NodeJS.ErrnoException & { killed?: boolean };
           // Node's err.code is an errno string only for spawn failures; a non-zero exit gives the status, a timeout null with killed.
@@ -31,7 +31,7 @@ export async function testCliBinary(
               ? describeSpawnFailure(e, cli).message
               : e.killed
               ? "CLI test timed out after 10s"
-              : `CLI exited with error ${String(e.code)}: ${(stderrOf(err) || "").slice(0, 200) || err.message.split("\n")[0]}`;
+              : `CLI exited with error ${String(e.code)}: ${stderr?.trim().slice(0, 200) || err.message.split("\n")[0]}`;
           resolve({ ok: false, message, ...(driver?.install && isSpawnError ? { install: clientInstall(driver.install) } : {}) });
           return;
         }
@@ -47,9 +47,4 @@ export function cliProbeEnvironment(): NodeJS.ProcessEnv {
   stripWorkspaceCredentialEnv(env);
   for (const key of PROVIDER_CREDENTIAL_ENV) delete env[key];
   return env;
-}
-
-function stderrOf(err: unknown): string {
-  const s = (err as { stderr?: unknown }).stderr;
-  return typeof s === "string" ? s : Buffer.isBuffer(s) ? s.toString("utf8") : "";
 }

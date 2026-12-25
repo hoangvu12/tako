@@ -107,8 +107,7 @@ function readSettings(env: Record<string, string | undefined>): FactorySettings 
   return JSON.parse(readFileSync(join(env.FACTORY_HOME_OVERRIDE || userHome(env), ".factory", "settings.json"), "utf8")) as FactorySettings;
 }
 
-async function resolveModels(env: Record<string, string | undefined>) {
-  let catalog = MODELS;
+function ownModels(env: Record<string, string | undefined>) {
   try {
     const settings = readSettings(env);
     const custom = (settings.customModels ?? []).flatMap((m) => {
@@ -123,13 +122,13 @@ async function resolveModels(env: Record<string, string | undefined>) {
     const options = merged.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
 
     const configured = settings.sessionDefaultSettings?.model;
-    const fallback = options[0]?.id ?? MODELS.default;
-    catalog = {
-      default: configured && options.some((o) => o.id === configured) ? configured : fallback,
+    return {
+      default: configured && options.some((o) => o.id === configured) ? configured : MODELS.default,
       options,
     };
-  } catch {}
-  return mergeLocalInject(catalog, env);
+  } catch {
+    return MODELS;
+  }
 }
 
 // droid rejects a setting with a bare message ("Model not recognized") naming neither engine nor setting.
@@ -196,8 +195,8 @@ const support: AcpSupport = {
   pickAuthMethod: () => null,
   authFailure: "continue",
   isAuthenticated: (env) => authFilePaths(env).some(existsSync) || Boolean(env.FACTORY_API_KEY),
-  resolveModels,
-  resolveTurnModel: (model, env) => (model ? ensureDroidInjectModel(model, env) : model),
+  resolveModels: async (env) => mergeLocalInject(ownModels(env), env),
+  resolveTurnModel: (model, env) => (model ? ensureDroidInjectModel(model, env) : ownModels(env).default),
   applyTurnEnv: (env, { requestedModel }) => {
     applyDroidLocalAuthEnv(env, requestedModel);
   },

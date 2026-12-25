@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { z } from "zod";
 
 import { writeFileAtomic } from "../atomic.ts";
@@ -64,7 +65,8 @@ export interface SupervisorOptions {
    * `secrets`: the values it handed over, which the log and notes never carry. */
   launch(job: JobRecord, token: string): Launched | Promise<Launched>;
   /** What the job reported, already rate-limited and size-checked. */
-  deliver(job: JobRecord, note: JobNote): void;
+  /** Answers why the note cannot be taken now, or nothing once it was. */
+  deliver(job: JobRecord, note: JobNote): string | undefined;
   /** The job kept failing (CRASH_STREAK exits in a row): told once per streak. */
   crashing(job: JobRecord, tail: string): void;
   /** Ends a job's whole process group. */
@@ -185,15 +187,13 @@ export class JobSupervisor {
     return this.jobs.filter((job) => job.state === "running").length;
   }
 
-  /** Starts a job; one of this bot's with the same label is replaced. Throws a message for the bot when it can't. */
   async start(spec: JobSpec): Promise<{ job: JobRecord; replaced: boolean }> {
-    const earlier = this.jobs.find((job) => job.botId === spec.botId && sameLabel(job.label, spec.label));
-    const others = this.jobs.filter((job) => job !== earlier && job.state === "running");
+    const earlier = this.jobs.filter((job) => job.botId === spec.botId && sameLabel(job.label, spec.label));
+    const others = this.jobs.filter((job) => !earlier.includes(job) && job.state === "running");
     if (others.filter((job) => job.botId === spec.botId).length >= this.limits.perBot) {
       throw new JobRefusal(`You already run ${this.limits.perBot} background jobs, the most one bot can. Stop one first (action list, then stop).`);
     }
     if (others.length >= this.limits.total) throw new JobRefusal("This computer already runs as many background jobs as it can. Stop one first.");
-    if (earlier) this.remove(earlier, "replaced");
     const job: JobRecord = { ...spec, id: randomUUID(), createdAt: this.now(), state: "running", starts: 0, crashes: 0 };
     this.jobs.push(job);
     try {
@@ -203,9 +203,10 @@ export class JobSupervisor {
       this.save();
       throw error;
     }
+    for (const old of earlier) this.remove(old, "replaced");
     this.save();
     this.startSampler();
-    return { job: { ...job }, replaced: Boolean(earlier) };
+    return { job: { ...job }, replaced: earlier.length > 0 };
   }
 
   /** Stops a job for good (it is kept in the list as stopped). */
@@ -258,9 +259,10 @@ export class JobSupervisor {
       this.notes.set(job.id, recent);
       return { ok: false, status: 429, error: `Too many notifications: at most ${this.limits.notifiesPerHour} an hour. Send fewer, each with more in it.` };
     }
+    const refusal = this.options.deliver({ ...job }, { text: redact(text, this.live.get(job.id)?.secrets ?? []), tell: note.tell });
+    if (refusal) return { ok: false, status: 429, error: refusal };
     recent.push(at);
     this.notes.set(job.id, recent);
-    this.options.deliver({ ...job }, { text: redact(text, this.live.get(job.id)?.secrets ?? []), tell: note.tell });
     return { ok: true };
   }
 
@@ -330,8 +332,9 @@ export class JobSupervisor {
   private async launchNow(job: JobRecord): Promise<void> {
     const token = JOB_TOKEN_PREFIX + randomBytes(24).toString("base64url");
     const launched = await this.options.launch(job, token), child = launched.process;
+    if (!child.pid) throw await new Promise<Error>((failed) => { child.once("error", failed); });
     if (this.closed || job.state !== "running" || !this.jobs.includes(job)) {
-      if (child.pid) this.killGroup(child.pid, "SIGKILL");
+      this.killGroup(child.pid, "SIGKILL");
       return;
     }
     const startedAt = this.now();
@@ -340,14 +343,20 @@ export class JobSupervisor {
     this.tokens.set(token, job.id);
     job.starts += 1;
     job.lastStartAt = startedAt;
-    if (child.pid) {
-      job.pid = child.pid;
-      const stamp = this.options.stamp?.(child.pid);
-      if (stamp) job.pidStamp = stamp; else delete job.pidStamp;
+    job.pid = child.pid;
+    const stamp = this.options.stamp?.(child.pid);
+    if (stamp) job.pidStamp = stamp; else delete job.pidStamp;
+    const redactor = outputRedactor(live.secrets);
+    const open = new Set(OUTPUTS.filter((name) => child[name]));
+    for (const name of open) {
+      const decoder = new StringDecoder("utf8");
+      child[name]!.on("data", (chunk: Buffer | string) => this.appendLog(job, redactor.next(name, typeof chunk === "string" ? chunk : decoder.write(chunk))));
+      child[name]!.once("end", () => {
+        this.appendLog(job, redactor.next(name, decoder.end()));
+        open.delete(name);
+        if (!open.size) this.appendLog(job, redactor.rest());
+      });
     }
-    const write = (chunk: Buffer | string) => this.appendLog(job, redact(chunk.toString(), live.secrets));
-    child.stdout?.on("data", write);
-    child.stderr?.on("data", write);
     let ended = false;
     const exited = (code: number | null, signal: NodeJS.Signals | null, error?: Error) => {
       if (ended) return;
@@ -480,4 +489,30 @@ export function redact(text: string, secrets: readonly string[]): string {
   let out = text;
   for (const secret of secrets) if (secret) out = out.split(secret).join("[secret]");
   return out;
+}
+
+const OUTPUTS = ["stdout", "stderr"] as const;
+type Output = typeof OUTPUTS[number];
+
+function outputRedactor(secrets: readonly string[]): { next(output: Output, text: string): string; rest(): string } {
+  const possibleSecretStart: Record<Output, string> = { stdout: "", stderr: "" };
+  const startsSecret = (ending: string) => secrets.some((secret) => secret.length > ending.length && secret.startsWith(ending));
+  const longest = Math.max(0, ...secrets.map((secret) => secret.length - 1));
+  return {
+    next(output, added) {
+      const other = output === "stdout" ? "stderr" : "stdout";
+      let text = redact(possibleSecretStart[output] + added, secrets);
+      const afterOther = possibleSecretStart[other] + text;
+      const acrossBoth = redact(afterOther, secrets);
+      if (acrossBoth !== afterOther) {
+        text = acrossBoth;
+        possibleSecretStart[other] = "";
+      }
+      let from = Math.max(0, text.length - longest);
+      while (from < text.length && !startsSecret(text.slice(from))) from += 1;
+      possibleSecretStart[output] = text.slice(from);
+      return text.slice(0, from);
+    },
+    rest: () => redact(possibleSecretStart.stdout + possibleSecretStart.stderr, secrets),
+  };
 }

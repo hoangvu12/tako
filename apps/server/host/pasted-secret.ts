@@ -96,7 +96,10 @@ export type PastedLogin = { username: string; password: string };
 
 const unquoted = (value: string): string => QUOTED.exec(value)?.[2] ?? value;
 
-export function loginIn(text: string): PastedLogin | null {
+const lettersOf = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+const namesSite = (word: string, host: string): boolean => host.split(".").slice(0, -1).some((label) => lettersOf(label).startsWith(lettersOf(word)));
+
+export function loginIn(text: string, host: string): PastedLogin | null {
   const lines = text.split(/\r?\n/u).filter((line) => line.trim());
   let username: string | undefined, password: string | undefined;
   for (const line of lines) {
@@ -108,7 +111,7 @@ export function loginIn(text: string): PastedLogin | null {
   if (username && password) return { username, password };
   const [first, second] = lines;
   const user = first === undefined ? undefined : BARE_TOKEN.exec(first)?.[1];
-  if (lines.length === 2 && user && second!.trim().length >= MIN_PASSWORD) return { username: user, password: second!.trim() };
+  if (lines.length === 2 && user && !namesSite(user, host) && second!.trim().length >= MIN_PASSWORD) return { username: user, password: second!.trim() };
   const bare = lines.map((line) => BARE_TOKEN.exec(line)?.[1]).filter((word): word is string => word !== undefined);
   if (bare.length === 2) return { username: bare[0]!, password: bare[1]! };
   const separated = lines.length === 1 ? SEPARATED_PAIR.exec(lines[0]!) : null;
@@ -117,12 +120,12 @@ export function loginIn(text: string): PastedLogin | null {
 
 const ownersOwn = (message: Message): boolean => typedInThisChat(message) && !message.sender;
 
-export function pastedLogin(path: readonly Message[], askId: string | undefined): (PastedLogin & { inAsk: boolean }) | null {
+export function pastedLogin(path: readonly Message[], askId: string | undefined, host: string): (PastedLogin & { inAsk: boolean }) | null {
   const at = path.findIndex((message) => message.id === askId);
   for (let index = at; index >= 0 && at - index < PERSON_RUN_MAX; index--) {
     const message = path[index]!;
     if (!ownersOwn(message)) return null;
-    const login = loginIn(message.text!);
+    const login = loginIn(message.text!, host);
     if (login) return { ...login, inAsk: index === at };
   }
   return null;

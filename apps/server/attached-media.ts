@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { rename, rm, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
@@ -39,7 +40,7 @@ const CONVERTERS: Converter[] = [
 export async function heifAsJpeg(path: string, cacheDir: string, converters: Converter[] = CONVERTERS): Promise<string | null> {
   const out = join(cacheDir, `${basename(path)}.jpg`);
   if ((await stat(out).catch(() => null))?.isFile()) return out;
-  const partial = `${out}.${process.pid}.partial.jpg`;
+  const partial = `${out}.${randomUUID()}.partial.jpg`;
   for (const converter of converters) {
     const command = converter(path, partial);
     if (!command) continue;
