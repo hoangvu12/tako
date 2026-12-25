@@ -506,11 +506,13 @@ export const MessagesList = memo(function MessagesList({
       const mail = threadMail(row, linePlace);
       return mail?.kind === "result" && opened.has(mail.threadId);
     };
-    const drawsNothing = new Set(rows.filter((row) => hiddenChatRow(row, botId, showToolCalls) || saidByItsOpenedLine(row)).map((row) => row.id));
+    const saidByACard = (row: Message) => statusActivity(row)?.kind === "notice" && Boolean(row.tool?.setup || row.tool?.rescue || folded.has(row.id));
+    const drawsNothing = new Set(rows.filter((row) => hiddenChatRow(row, botId, showToolCalls) || saidByItsOpenedLine(row) || saidByACard(row)).map((row) => row.id));
     const lineOf = new Map(rows.map((row) => [row.id, drawsNothing.has(row.id) ? null : eventOf(row, linePlace)] as const));
     const runs = linesInARow(rows, (row) => drawsNothing.has(row.id) ? "skip" : lineOf.get(row.id) ?? null);
+    for (const [row, run] of runs) if (run === "joined") drawsNothing.add(row.id);
     return { lineOf, runs, drawsNothing };
-  }, [items, botId, showToolCalls, linePlace]);
+  }, [items, botId, showToolCalls, linePlace, folded]);
   const { traces, details } = useMemo(() => turnExtras(messages), [messages]);
   const newestMessageId = messages.at(-1)?.id;
   let newestUserMessageId: string | undefined;
@@ -520,7 +522,7 @@ export const MessagesList = memo(function MessagesList({
   const focusedId = focus && !focus.consumed ? focus.messageId : null;
   const unreadIds = useMemo(() => unreadMessageIds(messages, unreadDividerId), [messages, unreadDividerId]);
   let dividerPlaced = false;
-  const layout = useMemo(() => simpleRowLayout(items, { botId, showToolCalls, unreadIds, computerCardUnderId: cardStands ? computerCardUnderId : undefined }), [items, unreadIds, showToolCalls, botId, cardStands, computerCardUnderId]);
+  const layout = useMemo(() => simpleRowLayout(items, { botId, showToolCalls, drawsNothing: lines.drawsNothing, unreadIds, computerCardUnderId: cardStands ? computerCardUnderId : undefined }), [items, lines, unreadIds, showToolCalls, botId, cardStands, computerCardUnderId]);
   const joins = useMemo(() => {
     if (!workingLineAnchorId) return layout.joins;
     const at = items.findIndex((item) => item.kind === "message" && item.message.id === workingLineAnchorId);
@@ -539,7 +541,6 @@ export const MessagesList = memo(function MessagesList({
     <Bubble message={{ ...m, text }} editing={false} pinned={m.id === pinnedMessageId} onStartEdit={onStartEdit} onCancelEdit={onCancelEdit} onSubmitEdit={onSubmitEdit} onReply={onReply} underItsLine />
   );
   const lineRow = (m: Message, line: EventLine) => {
-    if (statusActivity(m)?.kind === "notice" && (m.tool?.setup || m.tool?.rescue || folded.has(m.id))) return null;
     const said = line.opens?.kind !== "message" ? null
       : m.compacted ? m.compacted.summary?.trim() ?? ""
       : m.role === "user" ? threadMail(m, linePlace)?.body ?? peerLine(m)?.body ?? "" : m.text ?? "";
@@ -555,8 +556,7 @@ export const MessagesList = memo(function MessagesList({
   return (
     <>
       {items.map((item, i) => {
-        const previous = items[i - 1];
-        const prev = previous && (previous.kind === "message" ? previous.message : previous.messages.at(-1));
+        const prev = layout.stampsCompareWith[i];
         const first = item.kind === "message" ? item.message : item.messages[0];
         const stamp = needsStamp(prev, first) && <DaySeparator at={first.at} today={today} prev={prev} next={first} />;
         const dividerRow = dividerAbove(item.kind === "message" ? [item.message] : item.messages);
@@ -580,8 +580,7 @@ export const MessagesList = memo(function MessagesList({
         const row = (() => {
           if (lines.drawsNothing.has(m.id)) return null;
           const run = lines.runs.get(m);
-          if (run === "joined") return null;
-          if (run) return <EventRow line={run.line} botId={botId} data-line-of={m.id} behind={run.rows.map((one) => <div key={one.id} className="contents" data-mid={one.id}>{lineRow(one, lines.lineOf.get(one.id)!)}</div>)} />;
+          if (run && run !== "joined") return <EventRow line={run.line} botId={botId} data-line-of={m.id} behind={run.rows.map((one) => <div key={one.id} className="contents" data-mid={one.id}>{lineRow(one, lines.lineOf.get(one.id)!)}</div>)} />;
           const line = lines.lineOf.get(m.id);
           if (line) return lineRow(m, line);
           switch (richRowKind(m)) {

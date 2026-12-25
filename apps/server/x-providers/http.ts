@@ -1,6 +1,6 @@
 // Plain HTTPS reads for the free routes: capped bodies, a timeout, no redirects followed unless asked, and every
 // failure as an XResearchError the router can weigh.
-import { readCapped, X_MESSAGES, XResearchError } from "../x-research.ts";
+import { readCapped, unavailable, X_MESSAGES, XResearchError } from "../x-research.ts";
 
 /** A desktop Chrome's: x.com and the search page serve a bare client an empty shell. */
 export const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -12,7 +12,6 @@ export interface HttpOptions {
 
 export interface HttpAnswer { status: number; text: string; url: string }
 
-export const unavailable = () => new XResearchError("unavailable", X_MESSAGES.unavailable);
 export const rateLimited = () => new XResearchError("rate_limited", X_MESSAGES.rateLimited);
 
 /** GET a page or JSON. 429 and 5xx throw; any other status comes back for the route to read (a 404 means not found). */
@@ -45,7 +44,6 @@ export function parseJson(text: string): unknown {
 
 const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " ", mdash: "—", ndash: "–", hellip: "…" };
 
-/** Tags out, entities decoded, white space as written. */
 export function htmlText(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, "\n")

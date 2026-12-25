@@ -1,17 +1,16 @@
 // Sealed under a key of its own (a 0600 file beside it), never the browser engine's, which every browser process gets in
 // its environment. Neither file is ever backed up or exported. A saved login reaches only the person's own Cloud, each one
 // on its own and sealed for that Cloud's server (login-handoff.ts): with Also use on My Cloud, or when they move there.
-import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
 import { listChanged } from "./list-changes.ts";
 import { HELD_SECRET_MASK } from "../../packages/shared/redact.ts";
 import { LOGIN_FIELD_MAX, LOGIN_HOSTS_MAX, loginMatchesHost, loginSite, loginUsableBy, type LoginBots, type LoginPlace, type LoginSummary } from "../../packages/shared/logins.ts";
-import { writeFileAtomic } from "./atomic.ts";
 import { grantedBy, grantTimes, grantTimesSchema, type GrantTimes } from "./bot-grants.ts";
-import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
+import { SealedFile } from "./sealed-file.ts";
 import type { TotpKey } from "./totp.ts";
 
 export const LOGINS_FILE = "logins.json.enc";
@@ -81,7 +80,7 @@ export interface LoginPatch {
 
 const named = (bots: LoginBots): string[] => (bots === "all" ? [] : bots);
 
-const EMPTY: StoreFile = { version: 1, logins: [] };
+const EMPTY: DiskFile = { version: 1, logins: [] };
 
 /** A record written before logins had a site: its one host becomes its sign-in host, and its site the host's. */
 function fromDisk({ host, site, hosts, exactHost, ...rest }: DiskLogin): StoredLogin {
@@ -110,70 +109,42 @@ function sameAccount(login: StoredLogin, input: NewLogin): boolean {
 }
 
 export class LoginStore {
-  private readonly file: string;
+  private readonly file: SealedFile<DiskFile>;
   private readonly keyFile: string;
   private readonly now: () => number;
-  private cache: StoreFile | null = null;
-  private unreadableWarned = false;
+  private loaded: { disk: DiskFile; data: StoreFile } | null = null;
   version = 0;
 
   constructor(options: { dataDir: string; now?: () => number }) {
-    this.file = join(options.dataDir, LOGINS_FILE);
+    this.file = new SealedFile({
+      dataDir: options.dataDir, file: LOGINS_FILE, key: LOGINS_KEY_FILE, schema: fileSchema, empty: EMPTY,
+      warningWithoutContents: "saved logins: the saved logins file could not be opened; it is kept aside before the next save",
+    });
     this.keyFile = join(options.dataDir, LOGINS_KEY_FILE);
     this.now = options.now ?? Date.now;
   }
 
-  private key(create: boolean): string | null {
-    try {
-      const existing = readFileSync(this.keyFile, "utf8").trim();
-      if (/^[0-9a-f]{64}$/u.test(existing)) return existing;
-    } catch {
-    }
-    if (!create) return null;
-    const key = randomBytes(32).toString("hex");
-    mkdirSync(join(this.keyFile, ".."), { recursive: true });
-    writeFileAtomic(this.keyFile, `${key}\n`, { mode: 0o600 });
-    return key;
-  }
-
   private read(): StoreFile {
-    if (this.cache) return this.cache;
-    let data: StoreFile = EMPTY;
-    if (existsSync(this.file)) {
-      const key = this.key(false);
-      try {
-        if (!key) throw new Error("missing key");
-        const disk = fileSchema.parse(JSON.parse(decryptBrowserState(readFileSync(this.file), key)));
-        data = { ...disk, logins: disk.logins.map(fromDisk) };
-      } catch {
-        // Never log an unreadable file's contents.
-        if (!this.unreadableWarned) console.warn("saved logins: the saved logins file could not be opened; it will be replaced on the next save");
-        this.unreadableWarned = true;
-        data = EMPTY;
-      }
-    }
-    this.cache = data;
+    const disk = this.file.read();
+    if (this.loaded?.disk === disk) return this.loaded.data;
+    const data = { ...disk, logins: disk.logins.map(fromDisk) };
+    this.loaded = { disk, data };
     this.version++;
     return data;
   }
 
   private write(data: StoreFile): void {
-    const parsed = fileSchema.parse({ ...data, logins: data.logins.map(toDisk) });
-    const key = this.key(true)!;
-    mkdirSync(join(this.file, ".."), { recursive: true });
-    writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
-    this.cache = { ...parsed, logins: parsed.logins.map(fromDisk) };
-    this.version++;
+    this.file.write({ ...data, logins: data.logins.map(toDisk) });
+    this.read();
     listChanged("logins");
   }
 
   exportAll(): DiskFile { const data = this.read(); return { ...data, logins: data.logins.map(toDisk) }; }
   importAll(data: unknown): void { const disk = fileSchema.parse(data); this.write({ ...disk, logins: disk.logins.map(fromDisk) }); }
   clearHere(): void {
-    rmSync(this.file, { force: true });
+    this.file.remove();
     rmSync(this.keyFile, { force: true });
-    this.cache = null;
-    this.version++;
+    this.read();
   }
 
   list(): LoginSummary[] {

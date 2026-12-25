@@ -119,7 +119,7 @@ Email privacy@dusk.bot for correction or other requests. Include enough informat
 
 ## Security measures
 
-We use encryption in transit, hashed session tokens and encrypted cloud backups. These measures protect different parts of the service. No system can guarantee complete security. Keep your own devices, provider accounts and keys secure. Report vulnerabilities to security@dusk.bot.
+We use encryption in transit, hashed session tokens and encrypted cloud backups. These measures protect different parts of the service. No system can guarantee complete security. Keep your own devices, provider accounts and keys secure. Report vulnerabilities to talk@nguyenvu.dev.
 
 ## Cookies and local storage
 

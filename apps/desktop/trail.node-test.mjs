@@ -150,3 +150,8 @@ test("events from the renderer are checked one by one and capped", () => {
   assert.equal(trailFrom("renderer", [{ ev: "ui.click", control: "send" }, { ev: "BAD" }, null, { nope: 1 }]), 1);
   assert.equal(trailFrom("renderer", Array.from({ length: 500 }, () => ({ ev: "ui.nav" }))), 200);
 });
+
+test("the export scrubber hashes a bare machine name in a server field", () => {
+  const event = scrubForExport({ ts: "2026-11-14T10:00:00.000Z", ev: "link.open", server: "adas-mac-mini" }, { home: "/home/ada", salt: "s" });
+  assert.match(event.server, /^h-[0-9a-f]{10}$/);
+});
