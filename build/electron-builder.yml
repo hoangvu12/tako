@@ -16,6 +16,9 @@ directories:
 afterExtract: ./scripts/after-extract.mjs
 afterPack: ./scripts/after-pack.mjs
 
+# electron-builder does not match pt-BR with pt_BR: Windows and Linux name the files one way, the Mac the other
+electronLanguages: [en-US, en-GB, en_GB, de, es, fr, hi, it, ja, ko, pl, pt-BR, pt_BR, ru, tr, uk, vi, zh-CN, zh_CN, zh-TW, zh_TW]
+
 files:
   - apps/desktop/**
   - "!apps/desktop/**/*.test.*"
@@ -150,7 +153,6 @@ win:
     - target: zip
       arch: x64
   icon: build/icon.ico
-  electronLanguages: [en-US, en-GB, de, es, fr, hi, it, ja, ko, pl, pt-BR, ru, tr, uk, vi, zh-CN, zh-TW]
   extraResources:
     # built-in dictation: Windows PowerShell 5.1 + System.Speech, run by apps/desktop/speech.mjs
     - from: apps/desktop/resources/windows-speech.ps1
