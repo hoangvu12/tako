@@ -226,7 +226,7 @@ describe("thread control placement", () => {
     expect(render()).toContain("Try again</button>");
     expect(render()).toContain('data-testid="call-record"');
     messages.push({ id: "next", role: "user", kind: "text", at: T0 + 4, text: "A different request" });
-    expect(render()).not.toContain("try again</button>");
+    expect(render()).not.toContain("Try again</button>");
   });
   it.each([false, true])("keeps recovery visible and outside tool folds when tool calls are %s", (showToolCalls) => {
     fixture.showToolCalls = showToolCalls;
