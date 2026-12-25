@@ -124,7 +124,7 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
     }
     if (raw.window != null && (!jsonRecord(raw.window)
       || Object.keys(raw.window).some((key) => key !== "start" && key !== "end")
-      || typeof raw.window.start !== "string" || typeof raw.window.end !== "string")) {
+      || [raw.window.start, raw.window.end].some((time) => time !== null && typeof time !== "string"))) {
       return { error: '"window" must contain "start" and "end" in HH:MM, for example {"start":"09:00","end":"17:00"}.' };
     }
     const rawMinutes = raw.every_minutes ?? raw.everyMinutes;
@@ -161,13 +161,13 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
     const rawWindow = jsonRecord(raw.window) ? raw.window : undefined;
     const windowStart = raw.window_start ?? rawWindow?.start;
     const windowEnd = raw.window_end ?? rawWindow?.end;
-    if (raw.all_day === true && (windowStart !== undefined || windowEnd !== undefined)) {
+    if (raw.all_day === true && (windowStart != null || windowEnd != null)) {
       return { error: 'Choose window_start + window_end or "all_day", not both.' };
     }
     let window: Json | null | undefined;
     if (raw.all_day === true) {
       window = null;
-    } else if (windowStart !== undefined || windowEnd !== undefined) {
+    } else if (windowStart != null || windowEnd != null) {
       if (typeof windowStart !== "string" || !windowStart.trim() || typeof windowEnd !== "string" || !windowEnd.trim()) {
         return { error: 'An interval time window needs both "window_start" and "window_end" in 24-hour HH:MM.' };
       }

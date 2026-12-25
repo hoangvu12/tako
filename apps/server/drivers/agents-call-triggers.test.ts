@@ -288,6 +288,22 @@ describe("fields an AI sends as null because it does not use them", () => {
     expect(calls[0]!.body).not.toHaveProperty("routine.overlap");
   });
 
+  it.each([{ window: { start: null, end: null } }, { window: { start: null, end: null }, all_day: true }, { window_start: null, window_end: null, window: { start: null, end: null } }])("creates an interval automation that runs all day from %j", async (unused) => {
+    const { calls, context: ctx } = context();
+    const made = await callTool("trigger", { action: "create", when: "schedule", name: "Inbox", instructions: "Check the inbox.",
+      schedule: { type: "interval", every_minutes: 30, ...unused } }, ctx);
+    expect(made.isError, made.text).toBeUndefined();
+    expect((calls[0]!.body as { routine: { schedule: { window?: unknown } } }).routine.schedule.window ?? null).toBeNull();
+  });
+
+  it("still refuses a time window with only one end", async () => {
+    const { calls, context: ctx } = context();
+    const refused = await callTool("trigger", { action: "create", when: "schedule", name: "Inbox", instructions: "Check the inbox.",
+      schedule: { type: "interval", every_minutes: 30, window: { start: null, end: "17:00" } } }, ctx);
+    expect(refused).toMatchObject({ isError: true, text: expect.stringContaining('needs both "window_start" and "window_end"') });
+    expect(calls).toEqual([]);
+  });
+
   it.each([{ action: "pause" }, { action: "update", name: "Inbox" }, { action: "run_now" }])("runs $action without a sample", async (args) => {
     const { calls, context: ctx } = context();
     const done = await callTool("trigger", { ...args, trigger_id: "t-1", payload: null, overlap: null }, ctx);
