@@ -364,6 +364,8 @@ const replyToThread = (response: unknown) => {
   process.stdout.write(`${JSON.stringify(response)}\n${JSON.stringify(restored)}\n`);
 };
 
+// Write the dump whole or not at all (temp file, then rename): Windows CI read a half-rewritten
+// dump. Windows may refuse the rename briefly while an indexer holds the file.
 const RENAME_RETRY_DELAYS_MS = [5, 10, 20, 40, 80];
 const RETRYABLE_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
 const writeDumpAtomic = (path: string, contents: string): void => {
