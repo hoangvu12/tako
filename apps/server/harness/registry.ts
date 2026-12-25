@@ -123,7 +123,7 @@ export class ProviderRegistry {
   private unread: Set<InstanceId> | null = null;
   private startupProgress: (() => void) | null = null;
   private snapshotListeners: Array<(instanceId: InstanceId, snapshot: ProviderSnapshot) => void> = [];
-  private snapshotGeneration = 0;
+  private snapshotGenerations = new Map<InstanceId, number>();
   /** Per instance object: settings that reload an engine make a new one, so its status is read afresh. */
   private readsOf = new WeakMap<ProviderInstance, { snapshot: ProviderSnapshot; at: number; generation: number }>();
   private driversByKind: Map<string, AnyProviderDriver>;
@@ -303,19 +303,32 @@ export class ProviderRegistry {
     const read = instance.snapshot.bind(instance);
     let held: SharedRead | undefined;
     instance.snapshot = () => {
-      if (held && held.generation === this.snapshotGeneration
+      if (held && held.generation === this.generationOf(instance.instanceId)
         && (held.settledAt === undefined || Date.now() - held.settledAt < SNAPSHOT_REUSE_MS)) return held.read;
-      const current: SharedRead = { generation: this.snapshotGeneration, read: withinDeadline(read) };
+      const current: SharedRead = { generation: this.generationOf(instance.instanceId), read: withinDeadline(read) };
       held = current;
       current.read.then(() => { current.settledAt = Date.now(); }, () => { if (held === current) held = undefined; });
       return current.read;
     };
   }
 
+  private generationOf(instanceId: InstanceId): number {
+    return this.snapshotGenerations.get(instanceId) ?? 0;
+  }
+
   /** Every engine's next status read probes its CLI again: an install, update, sign-in or key change may alter what it reports. */
   forgetSnapshots(): void {
-    this.snapshotGeneration += 1;
-    this.seeds.clear();
+    for (const id of this.byId.keys()) this.forgetSnapshot(id);
+  }
+
+  forgetSnapshotsOfSameDriver(instanceId: InstanceId): void {
+    const driverKind = this.cliTarget(instanceId)?.driverKind;
+    for (const id of this.byId.keys()) if (this.cliTarget(id)?.driverKind === driverKind) this.forgetSnapshot(id);
+  }
+
+  private forgetSnapshot(instanceId: InstanceId): void {
+    this.snapshotGenerations.set(instanceId, this.generationOf(instanceId) + 1);
+    this.seeds.delete(instanceId);
   }
 
   /**
@@ -440,7 +453,7 @@ export class ProviderRegistry {
     try {
       await instance.refreshModels?.();
     } finally {
-      this.forgetSnapshots();
+      this.forgetSnapshotsOfSameDriver(instanceId);
     }
     return true;
   }
@@ -470,7 +483,7 @@ export class ProviderRegistry {
       await this.installScript(script, { cli: cliDefaultOf(driver) });
       return true;
     } finally {
-      this.forgetSnapshots();
+      this.forgetSnapshotsOfSameDriver(instanceId);
     }
   }
 
@@ -508,7 +521,7 @@ export class ProviderRegistry {
     const configured = this.cliByInstance.get(instanceId);
     if (configured !== undefined && configured !== cli) return null;
     if (!live || !cli || !installed.executablePath || this.appStandaloneCopy(driver, cli)) return null;
-    this.forgetSnapshots();
+    this.forgetSnapshotsOfSameDriver(instanceId);
     let state: ProviderSnapshot["state"];
     try {
       state = (await live.snapshot()).state;
@@ -526,8 +539,9 @@ export class ProviderRegistry {
 
   /** `reuse`: answer from a status read since the last forgetSnapshots(); one older than `ms` is read again in the background
    * and `changed` runs when that read differs. */
-  describe(options: { known?: boolean; reuse?: { ms: number; changed(): void } } = {}) {
-    return this.describeWith((instance) => {
+  async describe(options: { known?: boolean; reuse?: { ms: number; changed(): void } } = {}) {
+    const asked = new Map(this.snapshotGenerations);
+    const listed = await this.describeWith((instance) => {
       if (options.known && this.unread?.has(instance.instanceId)) {
         const seed = this.seeds.get(instance.instanceId);
         if (seed) return Promise.resolve(seed);
@@ -536,18 +550,27 @@ export class ProviderRegistry {
         return Promise.resolve(checking);
       }
       const last = options.reuse && this.readsOf.get(instance);
-      if (!options.reuse || !last || last.generation !== this.snapshotGeneration) return this.read(instance);
+      if (!options.reuse || !last || last.generation !== this.generationOf(instance.instanceId)) return this.read(instance);
       if (Date.now() - last.at >= options.reuse.ms) {
         const { changed } = options.reuse;
         void this.read(instance).then((snapshot) => { if (JSON.stringify(snapshot) !== JSON.stringify(last.snapshot)) changed(); });
       }
       return Promise.resolve(last.snapshot);
     });
+    return this.withStatusesReadSince(asked, listed);
+  }
+
+  private withStatusesReadSince<Listed extends { instanceId: InstanceId; snapshot: ProviderSnapshot; cli?: string }>(asked: ReadonlyMap<InstanceId, number>, listed: Listed[]): Listed[] {
+    return listed.map((engine) => {
+      const forgotten = this.generationOf(engine.instanceId) !== (asked.get(engine.instanceId) ?? 0);
+      const newer = forgotten ? this.lastSnapshot(engine.instanceId) : undefined;
+      return newer ? { ...engine, snapshot: withWslNotice(newer, engine.cli) } : engine;
+    });
   }
 
   private async read(instance: ProviderInstance): Promise<ProviderSnapshot> {
     let snapshot: ProviderSnapshot;
-    const generation = this.snapshotGeneration;
+    const generation = this.generationOf(instance.instanceId);
     try {
       snapshot = await instance.snapshot();
       this.readsOf.set(instance, { snapshot, at: Date.now(), generation });
@@ -659,6 +682,7 @@ export class ProviderRegistry {
     this.cliByInstance.clear();
     this.lastSnapshots.clear();
     this.lastGenerations.clear();
+    this.snapshotGenerations.clear();
     this.seeds.clear();
   }
 
@@ -668,6 +692,7 @@ export class ProviderRegistry {
     this.cliByInstance.delete(instanceId);
     this.lastSnapshots.delete(instanceId);
     this.lastGenerations.delete(instanceId);
+    this.snapshotGenerations.delete(instanceId);
     this.seeds.delete(instanceId);
     await entry?.live?.dispose();
   }

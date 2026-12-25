@@ -314,7 +314,7 @@ export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
       if (signOut) await api(`${path}/auth/sign-out`, { method: "POST" });
       await api(path, { method: "PATCH", body: JSON.stringify({ hidden: true }) });
       setConfirming(false);
-      await Promise.resolve(refreshInstances()).catch(() => {});
+      await Promise.resolve(refreshInstances({ onlyEngine: instance.instanceId })).catch(() => {});
     } catch (cause) {
       setConfirming(false);
       setError(friendlyError(cause));

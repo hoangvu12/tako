@@ -53,3 +53,13 @@ it("releases a hung shared probe after its bounded timeout so retry can work", a
   await request;
   await expect(store.refreshInstances({ reportErrors: true })).resolves.toBeUndefined();
 });
+
+it("asks the server to check only the named engine, and every engine when none is named", async () => {
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => { asked.push(path); return new Response(JSON.stringify({ instances: [] })); }));
+  const store = controls();
+  await store.refreshInstances({ onlyEngine: "claude" });
+  await store.refreshInstances();
+  await store.refreshInstances({ cached: true });
+  expect(asked).toEqual(["/api/instances?fresh=claude", "/api/instances?fresh=1", "/api/instances"]);
+});
