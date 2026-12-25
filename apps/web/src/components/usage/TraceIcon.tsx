@@ -18,18 +18,12 @@ const ICONS: Record<Exclude<TraceToolIcon, "app">, GlyphIcon> = {
 
 const BOX = "flex size-6 shrink-0 items-center justify-center rounded-md border border-transparent bg-raised";
 
-let cards: ReadonlyMap<string, AppCard> | null = null;
-
-/** The connected-app catalog's cards, fetched once for every trace on the page. */
+/** The connected-app catalog's cards. */
 export function useAppCards(): ReadonlyMap<string, AppCard> {
-  const [loaded, setLoaded] = useState(cards ?? new Map<string, AppCard>());
+  const [loaded, setLoaded] = useState<ReadonlyMap<string, AppCard>>(new Map());
   useEffect(() => {
-    if (cards) return;
     let current = true;
-    void loadAppCards().then((result) => {
-      cards = result;
-      if (current) setLoaded(result);
-    });
+    void loadAppCards().then((result) => { if (current) setLoaded(result); });
     return () => { current = false; };
   }, []);
   return loaded;
