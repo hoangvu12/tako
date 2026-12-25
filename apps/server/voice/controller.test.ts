@@ -140,6 +140,15 @@ describe("a call's start and end", () => {
     expect(t.line().given.offer).toBe("offer-sdp");
   });
 
+  it("keeps a call whose sound goes straight to the service, though its page never joins here", async () => {
+    const t = setup({}, { sound: "direct" });
+    await t.start({ offer: "offer-sdp" });
+    await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS + 1_000);
+    expect(t.controller.current()).toMatchObject({ status: "live" });
+    t.line().tell({ type: "closed", why: "done" });
+    expect(t.controller.current()).toBeNull();
+  });
+
   it("sends the page to the voice on the computer when calls use that", async () => {
     const t = setup({ service: () => ({ next: "turns" }) });
     expect(await t.start()).toEqual({ next: "turns" });
