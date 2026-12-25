@@ -3,8 +3,7 @@
 //
 //   node apps/mobile/scripts/release-gate.mjs [dir]          (default apps/mobile/dist)
 //
-// The Xcode Release build runs it on App/public (ios/App/release-gate.sh). The flagged list holds SHA-1 hashes and labels
-// only, never the files.
+// The flagged list holds SHA-1 hashes and labels only, never the files.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
