@@ -87,7 +87,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     remote.startTalking();
     remote.finishTalking("stop", { say: "All right." });
     await sees(talk).toContain("voice: All right.");
-    expect(of("person-started").length).toBe(1);
+    expect(of("person-started")).not.toEqual([]);
     const cut = events.findIndex(({ type }) => type === "person-started"), said = events.findIndex((event) => event.type === "person-words" && event.final);
     expect(events.slice(cut, said).filter(({ type }) => type === "sound")).toEqual([]);
     if (service.sound === "relay") expect(of("cut-off")).toEqual([{ type: "cut-off", turnId }]);

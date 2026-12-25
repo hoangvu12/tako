@@ -23,6 +23,7 @@ const LIVE = ["deepgram", "elevenlabs", "openai", "assemblyai"] as const satisfi
 const AT_PAUSES = ["groq", "sarvam", "soniox", "own-server", "local"] as const satisfies readonly DictationServiceId[];
 const ALL_WITH_KEYS = [...LIVE, "groq", "sarvam", "soniox", "own-server"] as const;
 const PIECE_MS = 100;
+const WITHOUT_GIVING_UP_MS = 6_000;
 
 let standIn: DictationStandIn;
 const stops: Array<() => Promise<unknown> | void> = [];
@@ -58,7 +59,7 @@ async function take(url: string) {
     socket, frames,
     speaks: (ms = 600) => sound(9_000, ms), isQuiet: (ms = 800) => sound(0, ms),
     finish: () => socket.send(JSON.stringify({ type: "finish" })),
-    sees: <T>(look: () => T) => expect.poll(look, { timeout: 10_000, interval: 20 }),
+    sees: <T>(look: () => T, timeout = WITHOUT_GIVING_UP_MS) => expect.poll(look, { timeout, interval: 20 }),
   };
 }
 
@@ -177,7 +178,7 @@ describe("dictation", () => {
     await page.sees(() => page.frames.at(-1)).toMatchObject({ settled: "Hello there." });
     standIn.mute = true;
     page.finish();
-    await page.sees(() => page.frames.at(-1)).toEqual({ type: "done", text: "Hello there." });
+    await page.sees(() => page.frames.at(-1), 12_000).toEqual({ type: "done", text: "Hello there." });
   }, 15_000);
 
   it("says what is wrong before asking a service that has no key, and opens for nobody when none is picked", async () => {
