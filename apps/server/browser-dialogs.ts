@@ -11,6 +11,15 @@ export interface PageDialog {
   defaultValue: string;
 }
 
+/** Whether the browser has a page to go back or forward to from the one a tab shows. */
+export interface PageHistory { canGoBack: boolean; canGoForward: boolean }
+
+/** The blank page a tab starts on is no page to go back to. */
+function pageHistory(answer: Record<string, unknown>): PageHistory {
+  const { currentIndex, entries } = answer as { currentIndex: number; entries: Array<{ url: string }> };
+  return { canGoBack: currentIndex > (entries[0]!.url === "about:blank" ? 1 : 0), canGoForward: currentIndex < entries.length - 1 };
+}
+
 /** Only what the engine drives through this machine is ever addressed. */
 export function localDevToolsUrl(value: unknown): string | null {
   return typeof value === "string" && /^wss?:\/\/(?:127\.0\.0\.1|0\.0\.0\.0|localhost\.?|\[::1\]):\d+\//u.test(value) ? value : null;
@@ -19,20 +28,22 @@ export function localDevToolsUrl(value: unknown): string | null {
 const MESSAGE_LIMIT = 2_000;
 type Open = { session: string; dialog: PageDialog } | null;
 
-/** One browser's open page dialog, watched over its own DevTools connection. */
+/** One browser's open page dialog, and with `onHistory` each tab's way back and forward, watched over its own DevTools connection. */
 export class DialogWatch {
   readonly #onChange: (dialog: PageDialog | null) => void;
   readonly #closesAlerts: boolean;
+  readonly #onHistory: (() => void) | undefined;
   #cdp: Cdp | null = null;
   #open: Open = null;
   #waiters = new Set<() => void>();
   #closed = false;
   #opened = 0;
-  readonly #pages = new Set<string>();
+  readonly #pages = new Map<string, { targetId: unknown; history?: PageHistory }>();
 
-  constructor(onChange: (dialog: PageDialog | null) => void, { closesAlerts = false } = {}) {
+  constructor(onChange: (dialog: PageDialog | null) => void, { closesAlerts = false, onHistory }: { closesAlerts?: boolean; onHistory?: () => void } = {}) {
     this.#onChange = onChange;
     this.#closesAlerts = closesAlerts;
+    this.#onHistory = onHistory;
   }
 
   get dialog(): PageDialog | null { return this.#open?.dialog ?? null; }
@@ -44,8 +55,11 @@ export class DialogWatch {
     const cdp = await connect(url, 10_000, {
       event: ({ method, params, sessionId }) => {
         if (method === "Target.attachedToTarget" && (params?.targetInfo as { type?: unknown } | undefined)?.type === "page" && typeof params?.sessionId === "string") {
-          this.#pages.add(params.sessionId);
-          void cdp.send("Page.enable", {}, params.sessionId).catch(() => undefined);
+          const session = params.sessionId;
+          this.#pages.set(session, { targetId: (params.targetInfo as { targetId?: unknown }).targetId });
+          void cdp.send("Page.enable", {}, session).catch(() => undefined).then(() => this.#readHistory(session));
+        } else if ((method === "Page.frameNavigated" || method === "Page.navigatedWithinDocument") && sessionId) {
+          void this.#readHistory(sessionId);
         } else if (method === "Page.javascriptDialogOpening" && this.#closesAlerts && (params?.type === "alert" || params?.type === "beforeunload")) {
           void cdp.send("Page.handleJavaScriptDialog", { accept: true }, sessionId).catch(() => undefined);
         } else if (method === "Page.javascriptDialogOpening" && sessionId && (params?.type === "confirm" || params?.type === "prompt")) {
@@ -74,11 +88,29 @@ export class DialogWatch {
     this.#onChange(open?.dialog ?? null);
   }
 
+  /** Undefined until the browser has answered for that tab. */
+  historyOf(targetId: string): PageHistory | undefined {
+    return [...this.#pages.values()].find((page) => page.targetId === targetId)?.history;
+  }
+
+  readHistories(): void {
+    for (const session of this.#pages.keys()) void this.#readHistory(session);
+  }
+
+  async #readHistory(session: string): Promise<void> {
+    const page = this.#pages.get(session);
+    if (!this.#onHistory || !this.#cdp || !page) return;
+    const history = await this.#cdp.send("Page.getNavigationHistory", {}, session).then(pageHistory).catch(() => undefined);
+    if (!history || (history.canGoBack === page.history?.canGoBack && history.canGoForward === page.history.canGoForward)) return;
+    page.history = history;
+    this.#onHistory();
+  }
+
   /** Stops every page's loading, as the browser's stop button does: a navigation waiting on a site that never answers
    * then fails, which frees the engine waiting on it. */
   async stopLoading(): Promise<void> {
     const cdp = this.#cdp;
-    if (cdp) await Promise.all([...this.#pages].map((session) => cdp.send("Page.stopLoading", {}, session).catch(() => undefined)));
+    if (cdp) await Promise.all([...this.#pages.keys()].map((session) => cdp.send("Page.stopLoading", {}, session).catch(() => undefined)));
   }
 
   /** False when there was no dialog to answer, or the browser did not take the answer. */

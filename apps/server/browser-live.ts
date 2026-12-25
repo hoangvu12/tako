@@ -6,7 +6,7 @@ import type { PageSize } from "./browser-page-size.ts";
 import { browserRuntimeEnv, type BrowserRuntime } from "./browser-runtime.ts";
 import { SELECTED_TEXT } from "./browser/viewers/selected-text.ts";
 import { requestedSize } from "./browser/viewers/viewport.ts";
-import { threadOfTabLabel } from "./browser-thread-tabs.ts";
+import { frontTarget, threadOfTabLabel } from "./browser-thread-tabs.ts";
 import { readFileSync } from "node:fs";
 import { browserDaemonFile, closeBrowserSession } from "./browser-engine.ts";
 import { DialogWatch, localDevToolsUrl } from "./browser-dialogs.ts";
@@ -298,6 +298,7 @@ interface Viewer extends OpenOptions {
   requested?: PageSize & { order: number };
   /** The address of the page in front, as its stream last said. */
   url?: string;
+  frontTarget?: string;
 }
 /** The view a person's hold was used from, gone with its stream dropped. Its late hand-back still counts, and the view of
  * theirs that carries on with the hold waits until what it pressed is let go. */
@@ -391,6 +392,8 @@ export class BrowserLive {
       // A view used together with the bot drives whenever nobody holds the browser.
       const shared = this.shared(viewer);
       this.send(viewer, { type: "control", held: holder !== null, owned: shared || (holder !== null && !hidden), controlling: shared || this.controlling(viewer), ...(dialog ? { dialog } : {}) });
+      const history = hidden || !viewer.frontTarget ? undefined : this.dialogs.get(session)?.watch.historyOf(viewer.frontTarget);
+      if (history) this.send(viewer, { type: "history", ...history });
       if (viewer.hiddenFrame && !this.unseen(viewer)) {
         const frame = viewer.hiddenFrame; viewer.hiddenFrame = undefined;
         this.frame(viewer, frame);
@@ -789,13 +792,14 @@ export class BrowserLive {
       const entry = this.dialogs.get(viewer.session);
       if (!entry || entry.watch.closed) return false;
       if (this.current(viewer)) entry.views.add(viewer.id);
+      entry.watch.readHistories();
       return true;
     };
     if (join()) return;
     const url = localDevToolsUrl(await devTools.url(port).catch(() => null));
     if (join() || !url || !this.current(viewer)) return;
     const session = viewer.session;
-    const watch = new DialogWatch(() => this.control(session));
+    const watch = new DialogWatch(() => this.control(session), { onHistory: () => this.control(session) });
     this.dialogs.set(session, { watch, views: new Set([viewer.id]) });
     await watch.start(url, devTools.connect).catch(() => watch.close());
   }
@@ -864,10 +868,10 @@ export class BrowserLive {
       socket.addEventListener("message", (event) => {
         if (!this.current(viewer)) { this.close(viewer, true, true); return; }
         if (typeof event.data !== "string" || event.data.length > MAX_BUFFER) { this.close(viewer); return; }
-        let message: ObjectValue | null;
-        let raw: ObjectValue | null;
+        let message: ObjectValue | null, raw: ObjectValue | null;
         try { raw = object(JSON.parse(event.data)); message = normalizeBrowserLiveMessage(raw); } catch { this.close(viewer); return; }
         if (!message) { if (raw?.type === "frame") this.close(viewer); return; }
+        if (message.type === "tabs") viewer.frontTarget = frontTarget(raw?.tabs);
         const heldBy = this.runtime.heldBy(viewer.session);
         if (heldBy && heldBy !== viewer.person && ["tabs", "url"].includes(String(message.type))) return;
         if (message.type === "url" && typeof message.url === "string") viewer.url = message.url;
@@ -877,6 +881,7 @@ export class BrowserLive {
         }
         if (message.type === "frame") this.frame(viewer, message);
         else this.send(viewer, message);
+        if (message.type === "tabs") this.control(viewer.session);
       });
       socket.addEventListener("error", () => { if (!viewer.restarting) { this.send(viewer, { type: "error", retryable: true, message: "The browser stream disconnected." }); this.close(viewer); } });
       socket.addEventListener("close", () => { if (!viewer.restarting) this.close(viewer); });
@@ -893,6 +898,7 @@ export class BrowserLive {
         const oldest = viewer.unacked.values().next().value;
         if (!this.current(viewer) || (oldest !== undefined && Date.now() - oldest > 2 * HEARTBEAT_MS)) { this.close(viewer, true, true); return; }
         this.control(viewer.session);
+        void this.watchDialogs(viewer).catch(() => undefined);
         this.send(viewer, { type: "heartbeat" });
       }, HEARTBEAT_MS);
       viewer.heartbeat.unref();
