@@ -17,7 +17,7 @@ export function ComputerTab({ bot }: { bot: Bot }) {
   const setTo = effectivePlace(bot), surface = bot.tasks?.find((task) => task.threadId === bot.threadId)?.surface;
   const otherServer = useOtherServerName();
   const local = !otherServer;
-  const ownScreen = setTo === "vm" || surface === "vm" || hasOwnComputer(bot, state.config) || (!local && setTo !== "browser");
+  const ownScreen = surface === "vm" || hasOwnComputer(bot, state.config) || !local;
   const signInBrowser = state.signInFocus?.botId === bot.id && !state.signInFocus.consumed && state.signInFocus.place === "browser";
   const helpBrowser = state.computerControl[bot.id]?.help?.place === "browser";
   const [hasComputer, setHasComputer] = useState(true);

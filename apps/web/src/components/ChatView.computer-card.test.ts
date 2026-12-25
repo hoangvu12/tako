@@ -164,18 +164,27 @@ it("says it above the message box for as long as the card stands, in view or not
 });
 
 const COMPUTER = { kind: "computer", botId: "scout" } as const;
+const OPENS = { type: "openTab", tab: COMPUTER }, CLOSES = { type: "closeSide" };
 it.each([
-  ["another computer opens it on the right side", false, [], { type: "openTab", tab: COMPUTER }],
-  ["another computer that is open there closes the right side", false, [COMPUTER], { type: "closeSide" }],
-  ["the PC the person sits at goes to the card", true, [], { type: "focusMessage", threadId: "t", messageId: "q1" }],
-])("a click on the line's name: %s", async (_what, self, open, action) => {
+  ["apps on another computer", false, "screen", [], OPENS, "Open Workshop's screen"],
+  ["apps on another computer, open already", false, "screen", [COMPUTER], CLOSES, "Open Workshop's screen"],
+  ["web pages on the PC the person sits at", true, "tab", [], OPENS, "Open Scout's browser"],
+  ["web pages on the PC the person sits at, open already", true, "tab", [COMPUTER], CLOSES, "Open Scout's browser"],
+  ["apps on the PC the person sits at, whose screen is in front of them", true, "screen", [], { type: "focusMessage", threadId: "t", messageId: "q1" }, undefined],
+] as const)("a click on the line's name and what the picture opens: %s", async (_what, self, watch, open, action, pictureOpens) => {
   window.takoDesktop = {} as typeof window.takoDesktop;
   noteDevices({ tailnet: true, devices: [{ id: "d1", name: "Workshop", self, platform: "win32" }] } as Parameters<typeof noteDevices>[0]);
   try {
-    using = { deviceId: "d1", name: "Workshop", watch: "screen" };
-    await draw([step("s1", 10, { name: "mcp__computer__desktop_act" }), question("chat")], {}, {}, open);
-    act(() => pill()!.querySelector("button")!.click());
+    using = { deviceId: "d1", name: "Workshop", watch };
+    await draw([step("s1", 10, watch === "tab" ? {} : { name: "mcp__computer__desktop_act" }), question("chat")], {}, {}, [...open]);
+    const name = pill()!.querySelector("button")!, picture = card()!.querySelector("button[data-computer-picture]");
+    expect([name.textContent, name.getAttribute("aria-expanded")]).toEqual([self ? "Using this PC" : "Using Workshop", pictureOpens ? String(open.length > 0) : null]);
+    act(() => name.click());
     expect(sent.filter(({ type }) => type === action.type)).toEqual([action]);
+    expect(picture?.getAttribute("aria-label")).toBe(pictureOpens);
+    sent = [];
+    act(() => (picture as HTMLElement | null)?.click());
+    expect(sent.filter(({ type }) => type === "openTab")).toEqual(pictureOpens ? [OPENS] : []);
   } finally {
     delete window.takoDesktop;
     noteDevices({ tailnet: true, devices: [] });

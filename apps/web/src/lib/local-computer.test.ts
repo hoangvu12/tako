@@ -28,12 +28,12 @@ describe("the picture of the cloud desktop", () => {
   });
 
   it("normalizes saved legacy backends to VPS and rejects a changed destination", () => {
-    const expected = { computer: "cloud" as const, cloudBackend: "vps" as const };
+    const expected = { computer: "0a1b2c3d4e5f", cloudBackend: "vps" as const };
     expect(persistedComputerSelectionMatches({ ...expected, persistedBot: expected })).toBe(true);
-    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: "cloud" } })).toBe(true);
-    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: "cloud", cloudBackend: "box" } })).toBe(true);
+    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: expected.computer } })).toBe(true);
+    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: expected.computer, cloudBackend: "box" } })).toBe(true);
     expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: undefined } })).toBe(false);
-    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: "vm" } })).toBe(false);
+    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: "3f1f4c2e-8f6b-4a52-9d3e-1c2b3a4d5e6f" } })).toBe(false);
   });
 });
 

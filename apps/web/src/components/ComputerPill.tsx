@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 import { Monitor } from "../icons";
-import { StopSquare, useIsThisPc, useWorkTitle } from "./ComputerCard";
+import { StopSquare, useWorkInView } from "./ComputerCard";
 import { jumpRoom, PILL, PILL_PART } from "./StartedWork";
 import { ICON } from "./strip-rows";
 
@@ -32,10 +32,9 @@ function hideWordsWithoutRoom(pill: HTMLElement) {
 
 export function ComputerPill({ work, onShow }: { work: ComputerAtWork; onShow: () => void }) {
   const pill = useRef<HTMLDivElement>(null);
-  const title = useWorkTitle(work);
+  const { title, opens, liveIsShown } = useWorkInView(work);
   const { dispatch } = useStore();
-  const opens = useIsThisPc(work) ? undefined : work.opens;
-  const isOpen = opens && work.liveIsShown;
+  const isOpen = opens && liveIsShown;
   const isStopping = work.state === "stopping";
   useLayoutEffect(() => hideWordsWithoutRoom(pill.current!), []);
   return (

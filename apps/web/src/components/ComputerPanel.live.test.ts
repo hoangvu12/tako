@@ -37,7 +37,7 @@ const { publishLiveFrame } = await import("@/lib/live-events");
 
 const bot = {
   id: "bot", threadId: "thread", name: "Fixture", title: "", description: "", color: "green",
-  notifications: true, unread: false, busy: true, computer: "cloud", messages: [],
+  notifications: true, unread: false, busy: true, computer: "0a1b2c3d4e5f", messages: [],
   modelSelection: { instanceId: "claude", model: "m" },
   tasks: [{ threadId: "thread", title: "Thread", createdAt: 1, approvalMode: "ask" }],
 } as unknown as Bot;

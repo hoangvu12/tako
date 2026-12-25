@@ -629,7 +629,8 @@ describe("the Library", () => {
 describe("the phone's Computer tab", () => {
   // a screen belongs to a bot whose computer is a VPS or the cloud; one on this computer has none to show
   beforeEach(() => { fixture.otherServer = "Studio VPS"; fixture.storeState = { ...fixture.storeState, config: { features: { browser: true } } }; });
-  const cloudBot = (extra: Partial<Bot> = {}) => makeBot({ computer: "cloud", ...extra });
+  const SERVER = "0a1b2c3d4e5f";
+  const cloudBot = (extra: Partial<Bot> = {}) => makeBot({ computer: SERVER, ...extra });
 
   it("opening the tab wakes the computer: the grey waking mascot shows before the live panel module or status resolves", () => {
     const rendered = computer(cloudBot());
@@ -660,7 +661,7 @@ describe("the phone's Computer tab", () => {
     expect(auto.html).toContain('data-computer-waking=""');
   });
 
-  it.each([undefined, "cloud"] as const)("keeps a remote %s bot's live browser above its machine screen", (computerPlace) => {
+  it.each([undefined, SERVER])("keeps a remote %s bot's live browser above its machine screen", (computerPlace) => {
     fixture.storeState = { ...fixture.storeState, config: { features: { browser: true } } };
     const rendered = computer(cloudBot({ computer: computerPlace }));
     expect(rendered.nodes.find((node) => node.props.onlyWhileOpen === true)?.props.bot).toMatchObject({ id: "scout" });
@@ -671,7 +672,7 @@ describe("the phone's Computer tab", () => {
   it.each([["this computer", null], ["a server", "Studio VPS"]] as const)("on %s with the browser off shows no Start browser, only the screen", (_where, server) => {
     fixture.otherServer = server;
     fixture.storeState = { ...fixture.storeState, config: {} };
-    for (const bot of [makeBot(), makeBot({ computer: "cloud" })]) {
+    for (const bot of [makeBot(), cloudBot()]) {
       const rendered = computer(bot);
       expect(rendered.nodes.some((node) => node.type === LocalBrowserSection), bot.computer ?? "auto").toBe(false);
       expect(rendered.nodes.some((node) => node.type === OwnComputer), bot.computer ?? "auto").toBe(true);
@@ -693,14 +694,6 @@ describe("the phone's Computer tab", () => {
     for (const gone of ['data-panel-select="place"', 'data-panel-advanced="computer"']) {
       expect(rendered.html, gone).not.toContain(gone);
     }
-  });
-
-  it("on a server shows a browser bot its browser there, not a screen with nothing on it, and no move to Tako cloud", () => {
-    const rendered = computer(makeBot({ computer: "browser" }));
-    const section = rendered.nodes.find((node) => node.type === LocalBrowserSection);
-    expect(section?.props.bot).toMatchObject({ id: "scout" });
-    expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(false);
-    expect(rendered.html).not.toContain('data-panel-screen-of=""');
   });
 
   it("on a server a bot with no computer shows its browser, never an add-a-computer screen or the move to Tako cloud", () => {
@@ -745,14 +738,6 @@ describe("the phone's Computer tab", () => {
     } finally {
       vi.stubGlobal("document", before);
     }
-  });
-
-  it("on this computer still shows a Private desktop bot's own screen, with no Tako cloud offer under it", () => {
-    fixture.otherServer = null;
-    const rendered = computer(makeBot({ computer: "vm" }));
-    expect(rendered.nodes.find((node) => node.type === OwnComputer)?.props.bot).toMatchObject({ id: "scout" });
-    expect(rendered.html).toContain('data-computer-waking=""');
-    expect(rendered.html).toContain(">Scout&#x27;s screen<");
   });
 
   it("on this computer follows an Auto bot's conversation onto the Private desktop and shows its screen", () => {

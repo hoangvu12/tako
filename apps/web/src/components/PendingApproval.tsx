@@ -8,7 +8,7 @@ import { useAnswerFailed } from "@/lib/use-answer-failed";
 import type { LocaleKey } from "@/locales";
 import { SkillRequestPreview } from "@/components/SkillRequestPreview";
 import { RevealedText } from "@/components/RevealedText";
-import { AppActionLogo, titledCard, toolLabel } from "./ApprovalCard";
+import { allowLabel, AppActionLogo, titledCard, toolLabel } from "./ApprovalCard";
 import { appActionLine } from "@/lib/app-action";
 import { AskDetail, CARD_BUTTON_MD, CardTitlebar, cardPrimary, cardSecondary, cardTertiary, type Asker } from "./AskCard";
 import { AllowAllMenu, type AllowAll } from "./AllowAllMenu";
@@ -432,7 +432,7 @@ export function PendingApprovalActions({
               : t("approval.action.enable")
             : isRoutineRequest || isProfileRequest
               ? t("approval.action.confirm")
-              : t(computer ? "approval.action.allowChat" : "approval.action.allowOnce")}
+              : t(allowLabel(pending.message.card))}
         </button>
         {allowAll && <AllowAllMenu {...allowAll} />}
       </span>
