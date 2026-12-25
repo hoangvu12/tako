@@ -36,7 +36,7 @@ const KEY_SHAPES: Array<[RegExp, string]> = [
   [/\bnpm_[A-Za-z0-9]{20,}/g, "NPM_TOKEN"],
   [/\bwhsec_[A-Za-z0-9_-]{20,}/g, "WEBHOOK_SECRET"],
   [/\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "SENDGRID_API_KEY"],
-  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "ACCESS_TOKEN"],
+  [/\beyJ(?<!\beyJ[A-Za-z0-9_-]*?eyJ)[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "ACCESS_TOKEN"],
   [/\btako_sess_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "TAKO_SESSION"],
   [/\btako_tick_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])/g, "TAKO_TICKET"],
   [/\btako_pair_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "TAKO_PAIRING_KEY"],
@@ -51,8 +51,12 @@ export function holdsCredential(text: string): boolean {
 }
 /** The first span of `text` that `holdsCredential` matches: the key itself, or a whole private key block. */
 export function firstCredential(text: string): string | null {
-  const block = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/.exec(text)?.[0] ?? PRIVATE_KEY_BLOCK.exec(text)?.[0];
-  if (block) return block;
+  const open = PRIVATE_KEY_BLOCK.exec(text);
+  if (open) {
+    const rest = text.slice(open.index + open[0].length);
+    const close = /-----END [A-Z ]*PRIVATE KEY-----/.exec(rest);
+    return close ? open[0] + rest.slice(0, close.index + close[0].length) : open[0];
+  }
   let first: RegExpExecArray | null = null;
   for (const re of KEY_PREFIX_TESTS) {
     const found = re.exec(text);
@@ -69,28 +73,27 @@ const BEARER = /(\bBearer\s+)([A-Za-z0-9._~+/=-]{12,})/g;
 /** `Authorization: Basic dXNlcjpwYXNz`: the base64 is `user:password` in the clear. Only after an
  * Authorization header, so prose like "Basic configuration" stays. */
 const BASIC_AUTH = /(\bAuthorization["']?\s*[:=]\s*["']?Basic\s+)([A-Za-z0-9+/]{4,}={0,2})(?![A-Za-z0-9._~+/=-])/gi;
-const PEM_BLOCK = /(-----BEGIN [A-Z ]*PRIVATE KEY-----)([\s\S]*?)(-----END [A-Z ]*PRIVATE KEY-----)/g;
+const PEM_BLOCK = /(-----BEGIN [A-Z ]*PRIVATE KEY-----)([\s\S]*?)(?:(-----END [A-Z ]*PRIVATE KEY-----)|$)/g;
 /** key=value / key: value / key="value" where the key is secret-shaped.
  * The value must be a single token of some length; prose after a colon
  * ("token: leave blank…") has spaces and does not match. */
 const KEY_VALUE =
-  /\b((?:[A-Za-z0-9_-]*_)?(?:api[_-]?key|apikey|secret|token|authorization|auth[_-]?token|access[_-]?key|private[_-]?key)s?)(["']?\s*[=:]\s*)(["']?)([A-Za-z0-9._~+/=-]{8,})\3/gi;
+  /(?<![A-Za-z0-9])((?:api[_-]?key|apikey|secret|token|authorization|auth[_-]?token|access[_-]?key|private[_-]?key)s?)(["']?\s*[=:]\s*)(["']?)([A-Za-z0-9._~+/=-]{8,})\3/gi;
 /** The same for a password, which may hold symbols. Security invariant: an approval card shows a command through this,
  * so a character that can start another command (`;`, `|`, `&`, a bracket, a backtick) ends the value and stays visible. */
-const PASSWORD_VALUE = /\b((?:[A-Za-z0-9_-]*_)?(?:password|passwd)s?)(["']?\s*[=:]\s*)(["']?)([A-Za-z0-9._~+/=!#$%*?@^-]{8,})\3/gi;
+const PASSWORD_VALUE = /(?<![A-Za-z0-9])((?:password|passwd)s?)(["']?\s*[=:]\s*)(["']?)([A-Za-z0-9._~+/=!#$%*?@^-]{8,})\3/gi;
 const VARIABLE_REFERENCE = /^(?:\$[A-Z_][A-Z0-9_]*|%[A-Z_][A-Z0-9_]*%)$/;
 /** `X_KEY=value`, `xai-key=value`: an assignment to a name that ENDS in key
  * is a credential whatever the value looks like, so no length floor. The
  * separator before `key` is what keeps `hotkey=` and `keyboard=` out. */
-const KEY_SUFFIX_ASSIGNMENT = /\b([A-Za-z][A-Za-z0-9_-]*[_-]key)s?(=)(["']?)([A-Za-z0-9._~+/=-]+)\3/gi;
+const KEY_SUFFIX_ASSIGNMENT = /([_-]key)s?(=)(?<=\b[A-Za-z][A-Za-z0-9_-]*[_-]keys?=)(["']?)([A-Za-z0-9._~+/=-]+)\3/gi;
 /** `--token abc`, `--password=abc`: the flag names a secret; the value is
  * whatever single token follows, never another flag. */
 const SECRET_FLAG = /(--(?:token|password|passwd|api-key|apikey|secret|access-key|auth-token)(?:=|\s+))(["']?)(?!-)([A-Za-z0-9._~+/=-]+)\2/gi;
 /** `scheme://user:secret@host`, the password in a URL's userinfo. */
-const URL_USERINFO = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"]+:)([^\s/@'"«»]+)(@)/gi;
-/** A pairing link's `m` payload is the workspace grant in base64 and its `c` is the typed code: the address may stay. */
-const PAIR_LINK = /\btako:\/\/pair\?[^\s'"<>]*/gi;
-const PAIR_LINK_VALUE = /([?&#](?:m|c)=)([A-Za-z0-9_-]{4,})/gi;
+const URL_USERINFO = /(:\/\/(?<=\b[a-z][a-z0-9+.-]*:\/\/)[^\s/:@'"]+:)([^\s/@'"«»]+)(@)/gi;
+const PAIRING_OR_SIGN_IN_LINK = /\b(?:tako:\/\/pair\?|https?:\/\/(?<!\bhttps?:\/\/[^\s'"<>#]*?https?:\/\/)[^\s'"<>#]+\/pair#)[^\s'"<>]*/gi;
+const LINK_GRANT_OR_CODE = /([?&#](?:m|c|code)=)([^&#«]{4,})/gi;
 
 // A saved website password has no shape: it is known by value. The server
 // registers a scrubber for the values it holds, and every redaction below
@@ -120,8 +123,8 @@ export function redactSecretsInText(text: string): string {
   const held = scrubHeldSecrets(text);
   if (held.length < 8) return held;
   let out = held;
-  out = out.replace(PEM_BLOCK, (_m, open: string, body: string, close: string) => `${open}\n${mask(body.trim())}\n${close}`);
-  out = out.replace(PAIR_LINK, (link) => link.replace(PAIR_LINK_VALUE, (_m, lead: string, value: string) => `${lead}${mask(value)}`));
+  out = out.replace(PEM_BLOCK, (block, open: string, body: string, close?: string) => close ? `${open}\n${mask(body.trim())}\n${close}` : block);
+  out = out.replace(PAIRING_OR_SIGN_IN_LINK, (link) => link.replace(LINK_GRANT_OR_CODE, (_m, lead: string, value: string) => `${lead}${mask(value)}`));
   for (const [re] of KEY_SHAPES) out = out.replace(re, (m) => mask(m));
   out = out.replace(BEARER, (_m, lead: string, tok: string) => `${lead}${mask(tok)}`);
   out = out.replace(BASIC_AUTH, (_m, lead: string, creds: string) => `${lead}${mask(creds)}`);

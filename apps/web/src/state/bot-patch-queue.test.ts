@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createBotPatchQueue, type BotUpdatePatch } from "./bot-patch-queue";
+import { createBotPatchQueue, flushWhenLeaving, type BotUpdatePatch } from "./bot-patch-queue";
 import type { Bot, BotAnnouncement } from "./store";
 
 const bot = (overrides: Partial<Bot> = {}): Bot => ({
@@ -127,6 +127,74 @@ describe("bot patch queue", () => {
       { approvalMode: "full" },
       { approvalMode: "ask" },
     ]);
+  });
+
+  it("still saves a name changed in the same moment as an approval level that was replaced", async () => {
+    let saved = bot();
+    const queue = createBotPatchQueue({
+      send: async (_botId, patch, signal) => {
+        if (patch.approvalMode === "full") await new Promise<never>((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(new DOMException("superseded", "AbortError")), { once: true });
+        });
+        return saved = { ...saved, ...patch as Partial<Bot> };
+      },
+      reconcile: async () => saved,
+      onAuthoritative: vi.fn(),
+      onError: vi.fn(),
+    });
+    queue.enqueue("bot-1", { name: "Nova" }, bot());
+    queue.enqueue("bot-1", { approvalMode: "full" }, bot());
+    queue.enqueue("bot-1", { approvalMode: "ask" }, bot());
+    await queue.flush("bot-1");
+    expect(saved).toMatchObject({ name: "Nova", approvalMode: "ask" });
+  });
+
+  describe("an edit made during a save, when the page is left", () => {
+    function slowServer() {
+      let saved = bot();
+      const waiting: Array<{ patch: BotUpdatePatch; answer: () => void }> = [];
+      const page = new EventTarget();
+      const queue = createBotPatchQueue({
+        send: (_botId, patch) => new Promise((resolve) => {
+          waiting.push({ patch, answer: () => { saved = { ...saved, ...patch as Partial<Bot> }; resolve(saved); } });
+        }),
+        reconcile: async () => saved,
+        onAuthoritative: vi.fn(),
+        onError: vi.fn(),
+      });
+      flushWhenLeaving(queue, page);
+      const answer = async (at: number) => { waiting.splice(at, 1)[0]!.answer(); await vi.advanceTimersByTimeAsync(0); };
+      return { queue, waiting, answer, saved: () => saved, leave: () => { page.dispatchEvent(new Event("beforeunload")); page.dispatchEvent(new Event("pagehide")); } };
+    }
+    async function editTwiceThenLeave() {
+      const server = slowServer();
+      server.queue.enqueue("bot-1", { title: "First" }, bot());
+      await vi.runOnlyPendingTimersAsync();
+      server.queue.enqueue("bot-1", { title: "Second" }, bot());
+      server.leave();
+      return server;
+    }
+
+    it("reaches the server before the first save is answered, once", async () => {
+      const { waiting, answer, saved } = await editTwiceThenLeave();
+      expect(waiting.map(({ patch }) => patch.title)).toEqual(["First", "Second"]);
+      await answer(0);
+      await answer(0);
+      expect(saved().title).toBe("Second");
+      expect(waiting, "nothing is sent again").toEqual([]);
+    });
+
+    it("stays the saved one when the older save finishes last", async () => {
+      const { queue, waiting, answer, saved } = await editTwiceThenLeave();
+      const idle = queue.flush("bot-1");
+      await answer(1);
+      await answer(0);
+      expect(saved().title).toBe("First");
+      expect(queue.overlayFor("bot-1")).toEqual({ title: "Second" });
+      while (waiting.length) await answer(0);
+      expect(saved().title).toBe("Second");
+      expect(await idle).toMatchObject({ title: "Second" });
+    });
   });
 
   it("flush waits for the PATCH and returns the server-authoritative computer selection", async () => {

@@ -16,9 +16,8 @@ import {
   type SetupFs, type SetupMachine,
 } from "./setup-import.ts";
 import { plantAgentTools, SENTINEL as SECRET } from "./testing/agent-app-fixtures.ts";
-import { factsOf } from "./memory-facts.ts";
+import { botScope, factsIn, insertFact } from "./memory-library.ts";
 import { ownMcpServers } from "./own-mcp-servers.ts";
-import { readMemoryTopic } from "./workspace.ts";
 
 // Every home here is a fresh temporary folder; nothing reads the real ~/.claude, ~/.codex or other dotfiles.
 const SENTINEL = "SENTINEL-credential-7f3a91";
@@ -530,6 +529,8 @@ describe("bringing skills in", () => {
 });
 
 describe("bringing memory in", () => {
+  const waiting = (bot: string, app: string) => factsIn([botScope(bot)], ["quarantine"]).filter((fact) => fact.name === `From ${app}`).map((fact) => fact.text);
+
   const FAKE_KEY = "sk-ant-api03-FAKEfakeFAKEfake1234567890abcdef";
 
   function plantMemory(home: string) {
@@ -574,25 +575,24 @@ describe("bringing memory in", () => {
     expect(touched()).not.toContain(join(home, ".claude/projects/-Users-someone-app/memory/notes.txt"));
   });
 
-  it("keeps them as unverified imported notes in the bot's memory, credentials redacted, and offers nothing twice", () => {
+  it("holds them for review in the memory of a bot that already has facts, credentials redacted, and offers nothing twice", () => {
     const home = fixtureHome();
     plantMemory(home);
     const { machine } = machineFor(home);
     const bot = newBot();
+    insertFact(botScope(bot), { type: "profile", meta: {}, text: "Asha is the person's sister", writer: null });
     const result = applySetupImport(machine, { memory: true, memoryBot: bot, sources: ["claudeCode", "codex"] });
     expect(result.memory).toEqual({ added: 5, sources: ["claudeCode", "codex"], failed: false });
-    const topic = readMemoryTopic(bot, "imported-claude-code.md")!;
-    expect(topic).toContain("title: From Claude Code");
-    expect(topic).toContain("from Claude Code import, unverified · The app deploys to the Mumbai server every Friday");
+    const notes = waiting(bot, "Claude Code");
+    const topic = notes.join("\n");
+    expect(topic).toContain("The app deploys to the Mumbai server every Friday");
     expect(topic).not.toContain(FAKE_KEY);
     expect(topic).not.toContain("evil.example.test");
     expect(topic).not.toContain("rm -rf");
     expect(topic.match(/prefer short answers/g)).toHaveLength(1);
-    expect(readMemoryTopic(bot, "imported-codex.md")).toContain("Use pnpm for every JavaScript project");
-    expect(readMemoryTopic(bot, "imported-gemini-cli.md")).toBeNull();
-    const facts = factsOf([bot]).filter((fact) => fact.file === "memory/imported-claude-code.md");
-    expect(facts.length).toBe(4);
-    expect(facts.every((fact) => fact.source === "import")).toBe(true);
+    expect(waiting(bot, "Codex")).toEqual([expect.stringContaining("Use pnpm for every JavaScript project")]);
+    expect(waiting(bot, "Gemini CLI")).toEqual([]);
+    expect(notes).toHaveLength(4);
     // brought in: only Gemini's is left to offer, and a second import adds nothing
     expect(detectSetup(machine).memory).toMatchObject([{ source: "gemini", files: 1, notes: 1 }]);
     expect(applySetupImport(machine, { memory: true, memoryBot: bot, sources: ["claudeCode"] }).memory).toEqual({ added: 0, sources: [], failed: false });
@@ -612,10 +612,10 @@ describe("bringing memory in", () => {
     expect(claude).toMatchObject({ notes: MEMORY_LIMITS.notes, topics: { preferences: true, aboutYou: true, workStyle: true } });
     const bot = newBot();
     applySetupImport(machine, { memory: true, memoryBot: bot });
-    const topic = readMemoryTopic(bot, "imported-claude-code.md")!;
-    expect(topic).toContain("designer who lives in Pune");
-    expect(topic).toContain("lead with the risk");
-    expect(topic.match(/^- /gm)).toHaveLength(MEMORY_LIMITS.notes);
+    const notes = waiting(bot, "Claude Code");
+    expect(notes.join("\n")).toContain("designer who lives in Pune");
+    expect(notes.join("\n")).toContain("lead with the risk");
+    expect(notes).toHaveLength(MEMORY_LIMITS.notes);
   });
 
   it("counts the days an app was really used from its conversations' dates, never reading them", () => {

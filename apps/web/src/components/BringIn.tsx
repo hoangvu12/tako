@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { copyNotesPrompt, looksLikeNotes, notesInFiles } from "@/lib/assistant-notes";
 import { NOTES_PROMPT } from "../../../../packages/shared/assistant-notes";
-import { amountLine, bringFocus, broughtIds, knowsLine, memorySource, type BringRun, type LocalFind } from "@/lib/first-run-import";
+import { amountLine, bringFocus, broughtIds, focusBringFind, knowsLine, memorySource, type BringRun, type LocalFind } from "@/lib/first-run-import";
 import { GrokBotMark } from "./GrokBotMark";
 import { useNotesIntake, type NotesSay } from "./NotesWaiting";
 import { ClaudeMark, CodexMark, CursorMark, GeminiMark, HermesMark } from "./ProviderIcons";
@@ -116,6 +116,7 @@ function RunLine({ run }: { run: BringRun }) {
 /** The one memory source, and (for Settings) everything else here. The source the bring card named leads when it
  * still qualifies, so the page answers the card. */
 export function useBringChoice(finds: readonly LocalFind[] | null) {
+  useEffect(() => () => focusBringFind(null), []);
   return useMemo(() => {
     const rows = finds ?? [];
     const named = rows.find((find) => find.id === bringFocus());

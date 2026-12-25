@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { clockTime, decideDrag, installMessageTimes, revealOffset, TIMES_GUTTER } from "./message-times";
+import { movedBy } from "@/testing/moved-by";
 
 afterEach(() => { document.body.innerHTML = ""; });
 
@@ -44,6 +45,23 @@ describe("dragging the chat to see each message's time", () => {
     expect(chat.querySelector<HTMLElement>("[data-message-row]")!.dataset.time).toBeTruthy();
     fire("touchend", 0, 0);
     expect(log.style.transform).toBe("");
+    stop();
+  });
+
+  it("puts the transcript back when a second finger lands during the drag", () => {
+    document.body.innerHTML = `<div id="chat"><div role="log"><div data-message-row data-sent-at="1"><p id="text">hi</p></div></div></div>`;
+    const chat = document.getElementById("chat")!;
+    const stop = installMessageTimes(chat);
+    const fire = (type: string, touches: Array<{ clientX: number; clientY: number }>) =>
+      document.getElementById("text")!.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches }));
+    const log = chat.querySelector<HTMLElement>("[role='log']")!;
+    fire("touchstart", [{ clientX: 200, clientY: 300 }]);
+    fire("touchmove", [{ clientX: 150, clientY: 300 }]);
+    expect(movedBy(log.style.transform).x).toBeLessThan(0);
+    fire("touchstart", [{ clientX: 150, clientY: 300 }, { clientX: 250, clientY: 300 }]);
+    expect(movedBy(log.style.transform).x).toBe(0);
+    fire("touchend", []);
+    expect(movedBy(log.style.transform).x).toBe(0);
     stop();
   });
 

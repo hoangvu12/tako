@@ -228,6 +228,9 @@ describe("bot packages", () => {
     expect(renderBotPackageMarkdown(parsed)).toContain("Monday, Wednesday, Friday");
     expect(renderBotPackageMarkdown(parsed)).toContain("09:00–17:00");
     expect(renderBotPackageMarkdown(parsed)).toContain("**Run limit:** 20 minutes");
+    const written = (schedule: object) => renderBotPackageMarkdown(parseBotPackage({ ...document, package: { ...document.package, routines: [{ ...document.package.routines[0], schedule }] } } as Parameters<typeof parseBotPackage>[0]));
+    expect(written({ type: "daily", time: "08:00", weekdays: [1, 2] })).toContain("08:00 on Monday, Tuesday");
+    expect(written({ type: "once", at: Date.UTC(2026, 11, 24, 9) })).toContain("once at 2026-12-24T09:00:00.000Z");
     expect(() => parseBotPackage({
       ...document,
       package: {
@@ -283,5 +286,10 @@ describe("bot packages", () => {
         agents: [{ ...validPackage.package.agents[0], playbooks: ["missing"] }],
       },
     })).toThrow("unknown playbook");
+    expect(() => parseBotPackage({
+      ...validPackage,
+      package: { ...validPackage.package, routines: [{ key: "morning-brief", name: "Morning brief", agent: "missing", prompt: "Summarize the queue.", runOn: "here",
+        schedule: { type: "daily", time: "09:00", weekdays: [1] }, durationMinutes: 5, enabledAfterInstall: false }] },
+    })).toThrow("unknown agent: missing");
   });
 });

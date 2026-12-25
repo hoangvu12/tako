@@ -63,13 +63,11 @@ const EDGE = '[role="separator"][data-composer-resize]';
 
     await mouse("mousePressed", edge.x, edge.y);
     for (let step = 1; step <= 8; step++) { await mouse("mouseMoved", edge.x, edge.y - step * 20, { buttons: 1 }); await delay(24); }
-    await delay(120);
-    const dragged = await field();
-    expect(dragged).toBeGreaterThan(rest + 120);
+    await expect.poll(field).toBeGreaterThan(rest + 120);
     expect(await kept(), "nothing kept until it is let go").toBeNull();
     await mouse("mouseReleased", edge.x, edge.y - 160);
-    await delay(200);
-    expect(Number(await kept())).toBe(Math.round(dragged));
+    await expect.poll(async () => Number(await kept()) - Math.round(await field())).toBe(0);
+    const dragged = await field();
     await shot("dragged");
 
     await open();

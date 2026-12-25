@@ -25,7 +25,7 @@ applySkin((params.get("skin") ?? "grok") as SkinId);
 installUpdateFakes(params);
 const app = params.get("app") ?? "current";
 const updated = params.get("updated");
-if (updated) localStorage.setItem("tako-whats-new:desktop", params.get("from") ?? "0.2.30");
+if (updated) localStorage.setItem("tako-whats-new:desktop", params.get("from") ?? "0.2.29");
 const place = app.startsWith("place");
 const state = app.endsWith("ready") ? { ready: "0.2.32", mode: "self" }
   : app === "downloading" ? { ready: null, available: "0.2.32", progress: 0.42, mode: "self" }

@@ -6,11 +6,11 @@ import type { Bot, InstanceInfo, Message } from "@/state/store";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("fetch", () => new Promise(() => {}));
-  return { dispatch: vi.fn(), bots: [] as Bot[], instances: [] as InstanceInfo[] };
+  return { dispatch: vi.fn(), bots: [] as Bot[], instances: [] as InstanceInfo[], sideData: "syncing" as "syncing" | "idle" };
 });
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
-  return { ...original, useStore: () => ({ state: { ...original.initialState, config: {}, instances: fixture.instances, bots: fixture.bots }, dispatch: fixture.dispatch }) };
+  return { ...original, useStore: () => ({ state: { ...original.initialState, config: {}, instances: fixture.instances, bots: fixture.bots, sync: { ...original.initialState.sync, peripherals: fixture.sideData } }, dispatch: fixture.dispatch }) };
 });
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
@@ -48,7 +48,13 @@ const show = async (instances: InstanceInfo[], failed: Message = noReply) => {
   await act(async () => { root!.render(createElement(FailedReplyCard, { rows: trailingRows([ask, failed]), botId: "echo", threadId: "main", onRetry: retry })); });
   return document.querySelector("[data-chat-error]");
 };
-afterEach(async () => { await act(async () => root?.unmount()); root = null; });
+const showAgain = async (instances: InstanceInfo[], failed: Message) => {
+  fixture.instances = instances;
+  await act(async () => { root!.render(createElement(FailedReplyCard, { rows: trailingRows([ask, failed]), botId: "echo", threadId: "main", onRetry: retry })); });
+  return document.querySelector("[data-chat-error]");
+};
+const echo = fixture.bots[0]!;
+afterEach(async () => { await act(async () => root?.unmount()); root = null; fixture.sideData = "syncing"; fixture.bots = [echo]; });
 
 describe("a first reply with no AI connected", () => {
   it("is a card to connect one: the way to connect first, a quiet try again after it", async () => {
@@ -63,6 +69,26 @@ describe("a first reply with no AI connected", () => {
     expect(retry).toHaveBeenCalledOnce();
     await act(async () => buttons[0]!.click());
     expect(document.querySelector("[data-connect-ai-dialog]")).not.toBeNull();
+  });
+
+  it("stays when the list of AIs arrives after the chat, as it does right after a restart", async () => {
+    const failed = { ...timedOut, id: "before-restart" };
+    await show([], failed);
+    expect((await showAgain([free, claude], failed))?.textContent).toContain("Try again");
+  });
+
+  it("closes when the person connects their first AI, with none in the list before", async () => {
+    const failed = { ...timedOut, id: "no-ai-at-all" };
+    fixture.sideData = "idle";
+    expect(await show([], failed)).not.toBeNull();
+    expect(await showAgain([claude], failed)).toBeNull();
+  });
+
+  it("closes when the bot moves to another model while the list of AIs still loads", async () => {
+    const failed = { ...timedOut, id: "moved-while-loading" };
+    expect(await show([], failed)).not.toBeNull();
+    fixture.bots = [{ ...echo, modelSelection: { instanceId: "claude", model: "sonnet" } }];
+    expect(await showAgain([], failed)).toBeNull();
   });
 
   it("says so when the free backup timed out, never that the bot failed or timed out", async () => {
