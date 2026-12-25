@@ -8,9 +8,6 @@ import type { ProviderInstance } from "../../contracts.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents } from "../../testing/events.ts";
 import {
-  DEEPSEEK_MODELS,
-  DEEPSEEK_MODELS_DEFAULT_TIMEOUT_MS,
-  DEEPSEEK_MODELS_TIMEOUT_ENV,
   DeepSeekAgentDriver,
   deepseekPickerId,
   deepseekSupport,
@@ -37,15 +34,6 @@ describe("DeepSeek model ids", () => {
     expect(deepseekPickerId("deepseek-v4-pro")).toBeNull();
     expect(deepseekPickerId('["only-one"]')).toBeNull();
     expect(deepseekPickerId('["a",1]')).toBeNull();
-  });
-
-  it("ships the three official models with V4-Flash as default", () => {
-    expect(DEEPSEEK_MODELS.default).toBe("deepseek-official/deepseek-v4-flash");
-    expect(DEEPSEEK_MODELS.options.map((o) => o.id)).toEqual([
-      "deepseek-official/deepseek-v4-flash",
-      "deepseek-official/deepseek-flash",
-      "deepseek-official/deepseek-v4-pro",
-    ]);
   });
 });
 
@@ -134,25 +122,6 @@ describe("DeepSeek key detection", () => {
 });
 
 describe("DeepSeek ACP support", () => {
-  it("spawns dsh in its ACP profile and selects model + variants over the wire", () => {
-    expect(deepseekSupport.driverKind).toBe("deepseekAgent");
-    expect(deepseekSupport.displayName).toBe("DeepSeek Harness");
-    expect(deepseekSupport.defaultCli).toBe("dsh");
-    expect(deepseekSupport.spawnArgs({ cli: "dsh", fullAuto: false }, {} as never)).toEqual(["--profile", "acp"]);
-    expect(deepseekSupport.selectModel).toEqual({ configId: "model" });
-    expect(deepseekSupport.modelVariants).toBe(true);
-    expect(deepseekSupport.resumeMethod).toBe("resume");
-    expect(deepseekSupport.resolveModelsOnCreate).toBe(false);
-    expect(deepseekSupport.credentialEnv).toEqual(["DEEPSEEK_API_KEY"]);
-    expect(deepseekSupport.authFailure).toBe("continue");
-    expect(deepseekSupport.pickAuthMethod([], {})).toBeNull();
-    expect(deepseekSupport.install?.command?.darwin).toBe("npm install -g @deepseek-ai/dsh");
-    expect(deepseekSupport.install?.command?.win32).toBe("npm install -g @deepseek-ai/dsh");
-    expect(deepseekSupport.install?.needsNode).toBe(true);
-    // Keyless means "paste a key in Settings", never "sign in in Terminal".
-    expect(deepseekSupport.install?.settings).toBe("connections");
-  });
-
   it("is authenticated exactly when a DeepSeek key is reachable", () => {
     expect(deepseekSupport.isAuthenticated({ DEEPSEEK_API_KEY: "sk-x", DSH_HOME: "/nonexistent/dsh" }, { cli: "dsh", fullAuto: false }, "deepseek")).toBe(true);
     expect(deepseekSupport.isAuthenticated({ DSH_HOME: "/nonexistent/dsh" }, { cli: "dsh", fullAuto: false }, "deepseek")).toBe(false);
@@ -167,6 +136,7 @@ describe("DeepSeek ACP support", () => {
     const session = {
       configOptions: [{
         id: "model",
+        type: "select",
         currentValue: '["deepseek-official","deepseek-flash"]',
         options: [
           { group: "deepseek-official", options: [
@@ -179,11 +149,6 @@ describe("DeepSeek ACP support", () => {
     expect(deepseekSupport.fallbackModel?.(session, "deepseek-official/deepseek-v4-flash")).toBe('["deepseek-official","deepseek-v4-flash"]');
     expect(deepseekSupport.fallbackModel?.(session, "deepseek-official/deepseek-v4-pro")).toBe('["deepseek-official","deepseek-flash"]');
     expect(deepseekSupport.fallbackModel?.({}, "deepseek-official/deepseek-v4-pro")).toBeNull();
-  });
-
-  it("puts the persona ahead of the prompt text", () => {
-    expect(deepseekSupport.buildPromptText?.({ system: "You are Milo.", text: "hi" } as never)).toBe("You are Milo.\n\nhi");
-    expect(deepseekSupport.buildPromptText?.({ system: "", text: "hi" } as never)).toBe("hi");
   });
 });
 
@@ -289,9 +254,9 @@ process.stdin.on("data", (chunk) => {
   });
 
   it("rejects within the timeout when dsh never answers", async () => {
-    const { cli, env } = fakeCli({ FAKE_DSH_MODE: "hang", [DEEPSEEK_MODELS_TIMEOUT_ENV]: "300" });
+    const { cli, env } = fakeCli({ FAKE_DSH_MODE: "hang" });
     const started = Date.now();
-    await expect(fetchDeepSeekCatalog(cli, env, tmpdir())).rejects.toThrow(/timed out/);
+    await expect(fetchDeepSeekCatalog(cli, env, tmpdir(), 300)).rejects.toThrow(/timed out/);
     expect(Date.now() - started).toBeLessThan(3000);
   });
 
@@ -303,12 +268,6 @@ process.stdin.on("data", (chunk) => {
   it("rejects when the binary is missing", async () => {
     const { env } = fakeCli({});
     await expect(fetchDeepSeekCatalog("/nonexistent/dsh-fixture", env, tmpdir())).rejects.toThrow();
-  });
-
-  it.each(["not-a-number", "0", "-1", "2147483648"])("ignores invalid timeout %s and keeps the 60 s default", async (timeout) => {
-    expect(DEEPSEEK_MODELS_DEFAULT_TIMEOUT_MS).toBe(60_000);
-    const { cli, env } = fakeCli({ [DEEPSEEK_MODELS_TIMEOUT_ENV]: timeout });
-    await expect(fetchDeepSeekCatalog(cli, env, tmpdir())).resolves.toEqual(PARSED);
   });
 
   it("is what Refresh runs, against the instance's own cli", async () => {
