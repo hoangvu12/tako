@@ -26,9 +26,12 @@ function earlyHashes(readBase, read) {
   const english = JSON.parse(read(`${LOCALES}/en.json`));
   const current = (key) => createHash("sha256").update(english[key] ?? "").digest("hex");
   const refreshed = (code, key) => before[code]?.[key] !== undefined && before[code][key] !== current(key) && after[code]?.[key] === current(key);
+  const movedWithItsKey = (code, key) => Object.hasOwn(english, key)
+    ? Object.entries(before[code] ?? {}).some(([old, hash]) => !Object.hasOwn(english, old) && hash === after[code]?.[key])
+    : after[code]?.[key] === undefined;
   const early = [...new Set([...Object.keys(before), ...Object.keys(after)])].some((code) =>
     [...new Set([...Object.keys(before[code] ?? {}), ...Object.keys(after[code] ?? {})])]
-      .some((key) => before[code]?.[key] !== after[code]?.[key] && !refreshed(code, key)));
+      .some((key) => before[code]?.[key] !== after[code]?.[key] && !refreshed(code, key) && !movedWithItsKey(code, key)));
   return early ? [`${HASHES}: hashes are recorded at a release only; take main's file back (git checkout <main> -- ${HASHES})`] : [];
 }
 
