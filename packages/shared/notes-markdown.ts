@@ -176,7 +176,7 @@ const ABOUT_KEYS: Record<string, string> = {
 /** One file's (or part's) text after its front matter, as a JSON-shaped notes document. */
 function document(front: Record<string, string>, lines: string[]): Record<string, unknown> {
   const root = sections(lines);
-  const { top, loose } = topSections(root.children);
+  const { named: top, aboutPerson } = splitByKnownHeading(root.children);
   const at = (...names: string[]) => top.find((child) => names.includes(key(child.title)));
   const about: Record<string, string[]> = {};
   const aboutMe = at("about me", "about the user", "about you");
@@ -187,7 +187,7 @@ function document(front: Record<string, string>, lines: string[]): Record<string
       about[name] = [...(about[name] ?? []), ...items(child.body), ...child.children.flatMap(listed)];
     }
   }
-  for (const section of loose) {
+  for (const section of aboutPerson) {
     const name = ABOUT_KEYS[key(section.title)] ?? "basics";
     about[name] = [...(about[name] ?? []), ...items(section.body), ...section.children.flatMap(listed)];
   }
@@ -225,20 +225,18 @@ const KNOWN_TOP = new Set([
 
 const holdsKnown = (section: Section): boolean => section.children.some((child) => KNOWN_TOP.has(key(child.title)) || holdsKnown(child));
 
-/** The sections the format names, looking through a heading the AI added around them ("# My notes"), and the ones it
- * does not name, whose lines are still about the person. */
-function topSections(children: Section[]): { top: Section[]; loose: Section[] } {
-  const top: Section[] = [];
-  const loose: Section[] = [];
+function splitByKnownHeading(children: Section[]): { named: Section[]; aboutPerson: Section[] } {
+  const named: Section[] = [];
+  const aboutPerson: Section[] = [];
   for (const child of children) {
-    if (KNOWN_TOP.has(key(child.title))) top.push(child);
+    if (KNOWN_TOP.has(key(child.title))) named.push(child);
     else if (holdsKnown(child)) {
-      const inside = topSections(child.children);
-      top.push(...inside.top);
-      loose.push({ ...child, body: child.body.filter((line) => BULLET.test(line)), children: [] }, ...inside.loose);
-    } else loose.push(child);
+      const inside = splitByKnownHeading(child.children);
+      named.push(...inside.named);
+      aboutPerson.push({ ...child, body: child.body.filter((line) => BULLET.test(line)), children: [] }, ...inside.aboutPerson);
+    } else aboutPerson.push(child);
   }
-  return { top, loose };
+  return { named, aboutPerson };
 }
 
 /** Front matter naming `format`: its keys, and where the text after it starts. */

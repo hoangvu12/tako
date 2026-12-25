@@ -44,12 +44,12 @@ export function noiseReason(line: string, now = Date.now()): NoiseReason | null 
 
 const words = (line: string) => line.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 1 || /\p{N}/u.test(word));
 
-/** Whether a line adds nothing to a known one: all its words and numbers are there, and it is no mere fragment. */
-function repeats(line: string, known: string): boolean {
+function addsNothingTo(line: string, known: string): boolean {
   const said = new Set(words(line));
   const there = new Set(words(known));
   if (!said.size || [...said].some((word) => !there.has(word))) return false;
-  return said.size >= 4 || said.size / there.size >= 0.8;
+  const isMoreThanFragment = said.size >= 4 || said.size / there.size >= 0.8;
+  return isMoreThanFragment;
 }
 
 export interface Distilled {
@@ -70,7 +70,7 @@ export function distillLines(lines: readonly string[], options: { cap: number; n
   let dropped = 0;
   for (const raw of lines) {
     const line = raw.replace(/\s+/g, " ").trim();
-    if (noiseReason(line, options.now) || [...known, ...kept, ...later].some((other) => repeats(line, other))) {
+    if (noiseReason(line, options.now) || [...known, ...kept, ...later].some((other) => addsNothingTo(line, other))) {
       dropped += 1;
       continue;
     }
@@ -81,8 +81,7 @@ export function distillLines(lines: readonly string[], options: { cap: number; n
   return { keep: kept, later, dropped };
 }
 
-/** A line in pieces of at most `max` characters, cut between words where it can be. */
-function pieces(line: string, max: number): string[] {
+function splitBetweenWords(line: string, max: number): string[] {
   const out: string[] = [];
   let rest = line;
   while (rest.length > max) {
@@ -100,7 +99,7 @@ export function distillChunks(parts: readonly string[], now = Date.now()): strin
   let current = "";
   const lines = parts.flatMap((part) => part.split(/\r?\n/)).map((line) => line.trimEnd())
     .filter((line) => line.trim() && (line.trim().startsWith("#") || !noiseReason(line.replace(/^\s*(?:[-*]|\d+[.)])\s+/, ""), now)));
-  for (const piece of lines.flatMap((line) => pieces(line, DISTILL_CHUNK_CHARS))) {
+  for (const piece of lines.flatMap((line) => splitBetweenWords(line, DISTILL_CHUNK_CHARS))) {
     if (current.length + piece.length + 1 > DISTILL_CHUNK_CHARS) {
       chunks.push(current);
       current = "";

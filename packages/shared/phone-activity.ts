@@ -112,15 +112,16 @@ export function nextTurnActivity(state: TurnActivityState, event: TurnActivityEv
   }
 }
 
-/** Markdown's marks dropped where they are a pair around words; a lone one is part of what is written ("a_file.md"). */
-const withoutMarks = (text: string): string => text.split(/(`[^`]+`)/).map((part, at) => (at % 2 ? part.slice(1, -1) : part
+const PAIRED_ASTERISKS = /(?<![\p{L}\p{N}*])\*(?=\S)([^*]*[^*\s])\*(?![\p{L}\p{N}*])/gu;
+const PAIRED_UNDERSCORES = /(?<![\p{L}\p{N}_/.])(__?)(?=[^\s_])(.*?[^\s_])\1(?![\p{L}\p{N}_])/gu;
+const withoutPairedMarks = (text: string): string => text.split(/(`[^`]+`)/).map((part, at) => (at % 2 ? part.slice(1, -1) : part
   .replace(/\*\*|~~|`/g, "")
-  .replace(/(?<![\p{L}\p{N}*])\*(?=\S)([^*]*[^*\s])\*(?![\p{L}\p{N}*])/gu, "$1")
-  .replace(/(?<![\p{L}\p{N}_/.])(__?)(?=[^\s_])(.*?[^\s_])\1(?![\p{L}\p{N}_])/gu, "$2"))).join("");
+  .replace(PAIRED_ASTERISKS, "$1")
+  .replace(PAIRED_UNDERSCORES, "$2"))).join("");
 
 /** The reply's first line as the lock screen shows it: markdown marks dropped, at most 120 characters. */
 export function replyFirstLine(text: string): string {
-  const line = text.split("\n").map((one) => withoutMarks(one.replace(/^(?:[#>\-\s]|\*\s)+/, "")).trim()).find((one) => /[^*_\s]/.test(one)) ?? "";
+  const line = text.split("\n").map((one) => withoutPairedMarks(one.replace(/^(?:[#>\-\s]|\*\s)+/, "")).trim()).find((one) => /[^*_\s]/.test(one)) ?? "";
   const chars = [...line];
   return chars.length > 120 ? `${chars.slice(0, 119).join("").trimEnd()}…` : line;
 }

@@ -505,8 +505,7 @@ function typeOf(raw: Record<string, unknown>): string {
   return typeof raw.type === "string" ? TYPE_ALIASES[raw.type] ?? raw.type : "";
 }
 
-/** A chart's rows with only the columns it draws, so a wide table is carried no further than it is seen. */
-function drawnColumns(chart: WidgetNode): Array<Record<string, unknown>> {
+function rowsWithDrawnColumns(chart: WidgetNode): Array<Record<string, unknown>> {
   const drawn = new Set([chart.xAxis as { dataKey: string }, ...chart.series as Array<{ dataKey: string }>].map(({ dataKey }) => dataKey));
   return (chart.data as Array<Record<string, unknown>>).map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => drawn.has(key))));
 }
@@ -540,7 +539,7 @@ function normalize(input: unknown, path: string, depth: number, slot: "root" | "
     const value = read(source[key], `${path}.${key}`);
     if (value !== undefined) node[key] = value;
   }
-  if (type === "Chart") node.data = drawnColumns(node);
+  if (type === "Chart") node.data = rowsWithDrawnColumns(node);
   if (type === "Button") node.style = buttonStyle(raw);
   if (type === "Icon") node.name ??= "dot";
   if (type === "Progress") {

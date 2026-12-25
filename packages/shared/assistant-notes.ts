@@ -388,8 +388,6 @@ export function notesThreadsText(notes: Pick<AssistantNotes, "from" | "openThrea
 
 export const ABOUT_ME_LIMIT = 24_000;
 
-/** About me with the person's facts and their standing instructions added under a heading for the app, lines it already
- * has left out; null when nothing is new. What doesn't fit the limit is in `leftOut`, whole. */
 const LEARNED_PREFIX = /^\s*-\s*\d{4}-\d{2}-\d{2} · learned by ([^·\n]*) · /;
 
 function localDay(now = new Date()): string {
@@ -400,7 +398,8 @@ function localDay(now = new Date()): string {
 /** Imported facts join the general memory as learned lines (`- date · learned by ChatGPT · fact`), so the nightly
  * consolidation merges them with what bots learn, lets a newer fact replace one, and keeps them within its budget;
  * the custom instructions stay the person's own words. Facts from the app whose list the text ends with carry on that
- * list, so several bots moved from one app read as one list about the person. */
+ * list, so several bots moved from one app read as one list about the person. null when nothing is new; what doesn't fit
+ * the limit is in `leftOut`, whole. */
 export function aboutMeWithNotes(current: string, notes: Pick<AssistantNotes, "from" | "aboutMe" | "instructions">, today = localDay()): { text: string; added: number; leftOut: string[] } | null {
   const fold = (line: string) => line.replace(LEARNED_PREFIX, "").replace(BULLET, "").replace(/\s+/g, " ").trim().toLowerCase();
   const have = new Set(current.split("\n").map(fold).filter(Boolean));
