@@ -128,7 +128,7 @@ export function SidebarSectionHeader({
             aria-expanded={menuOpen}
             onClick={(event) => onMenu(event.currentTarget)}
             // out of the line's flow and shown for the keyboard or an open menu only: the line itself matches grok's
-            className="absolute inset-y-0 right-1 my-auto flex h-[18px] w-[22px] shrink-0 items-center justify-center rounded-[5px] bg-[color-mix(in_srgb,var(--color-raised)_75%,var(--color-panel))] pointer-events-none text-ink-tertiary opacity-0 transition-opacity hover:bg-raised hover:text-ink focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus group-has-[:focus-visible]/section:pointer-events-auto group-has-[:focus-visible]/section:opacity-100 touch:pointer-events-auto touch:static touch:bg-transparent touch:opacity-100"
+            className="absolute inset-y-0 right-1 my-auto flex h-[18px] w-[22px] shrink-0 items-center justify-center rounded-[5px] bg-[color-mix(in_srgb,var(--color-raised)_75%,var(--color-panel))] pointer-events-none text-ink-tertiary opacity-0 transition-opacity hover:bg-raised hover:text-ink focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus section-focus-seen:pointer-events-auto section-focus-seen:opacity-100 touch:pointer-events-auto touch:static touch:bg-transparent touch:opacity-100"
           >
             <MoreHorizontal size={15} aria-hidden="true" />
           </button>

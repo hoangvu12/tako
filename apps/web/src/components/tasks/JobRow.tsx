@@ -41,8 +41,8 @@ function FinishMark({ job }: { job: Job }) {
   return (
     <button type="button" data-finish-task disabled={busy} onClick={finish} aria-label={t("tasks.finish", { title: job.task.title })} title={t("tasks.finish", { title: job.task.title })}
       className={cn(MARK_SLOT, "relative cursor-pointer text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-default")}>
-      <span aria-hidden="true" className="size-2.5 rounded-full bg-accent group-hover/job:hidden group-has-[:focus-visible]/job:hidden touch:hidden" />
-      <CheckCircle2 size={18} aria-hidden="true" className="hidden group-hover/job:block group-has-[:focus-visible]/job:block touch:block" />
+      <span aria-hidden="true" className="size-2.5 rounded-full bg-accent group-hover/job:hidden job-focus-seen:hidden touch:hidden" />
+      <CheckCircle2 size={18} aria-hidden="true" className="hidden group-hover/job:block job-focus-seen:block touch:block" />
     </button>
   );
 }

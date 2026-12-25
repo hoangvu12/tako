@@ -61,7 +61,7 @@ describe("the phone chat's measured receive side", () => {
   it("rests a phone chat shorter than the screen at its foot, above the composer, and leaves the desktop's at the top", () => {
     const css = readFileSync(join(here, "../mobile/mobile.css"), "utf8");
     expect(css).toMatch(/\.tako-mobile \[data-mobile-chat\] \.glass-scroller:has\(> div > \[role=log\]\) \{ display: flex; flex-direction: column; \}/);
-    expect(css).toMatch(/\.tako-mobile \[data-mobile-chat\] \.glass-scroller:has\(> div > \[role=log\]\) > div \{ flex-shrink: 0; margin-top: auto; \}/);
+    expect(css).toMatch(/\.tako-mobile \[data-mobile-chat\] \.glass-scroller > div:has\(> \[role=log\]\) \{ flex-shrink: 0; margin-top: auto; \}/);
     const desktop = readFileSync(join(here, "../styles.css"), "utf8");
     expect(desktop).not.toMatch(/\.glass-scroller[^{]*\{[^}]*margin-top: auto/);
   });
