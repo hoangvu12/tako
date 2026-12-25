@@ -5,7 +5,6 @@ import {
   FILE_MAX_BYTES,
   uploadTurnedAway,
   attachmentsFromDroppedFiles,
-  fileAttachmentFromFile,
   fitImagesToSlots,
   IMAGE_MAX_BYTES,
   imageSentAsFile,
@@ -60,21 +59,17 @@ export async function intakeFiles<T extends DroppedFile & { type: string }>(
     allowImages: boolean;
     getPath: (file: T) => string;
     uploadImage: (file: T) => Promise<Attachment | null>;
-    uploadFile?: (file: T) => Promise<FileAttachment | "placed" | null>;
+    uploadFile: (file: T) => Promise<FileAttachment | "placed" | null>;
     imageSlots?: number;
     imageBytes?: number;
   },
 ): Promise<{ attachments: Attachment[]; notice: AttachNotice | null }> {
-  const { allowImages, getPath, uploadImage } = _opts;
+  const { allowImages, getPath, uploadImage, uploadFile } = _opts;
   const asImage = (file: T) => allowImages && isImageFile(file) && !imageSentAsFile(file);
   const images = _files.filter(asImage);
   const overflow = new Set(fitImagesToSlots(images, _opts.imageSlots ?? Infinity, _opts.imageBytes).leftOut);
   const leftOut = [...overflow].map((file) => file.name);
   const files = _files.filter((file) => !overflow.has(file));
-  const uploadFile = _opts.uploadFile ?? (async (file: T) => {
-    if (!file.arrayBuffer) return null;
-    return fileAttachmentFromFile(file as unknown as File);
-  });
   const results = await Promise.all(files.map(async (file): Promise<{
     attachments: Attachment[];
     rejectedNames: string[];

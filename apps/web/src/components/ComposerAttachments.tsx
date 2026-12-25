@@ -50,7 +50,7 @@ export function ComposerAttachments({
   onPendingChange?: (pending: boolean) => void;
   onDraggingChange?: (dragging: boolean) => void;
   uploadImage: (file: File) => Promise<Attachment | null>;
-  uploadFile?: (file: File) => Promise<FileAttachment | "placed" | null>;
+  uploadFile: (file: File) => Promise<FileAttachment | "placed" | null>;
 }) {
   const [dragging, setDragging] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);

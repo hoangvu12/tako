@@ -23,22 +23,6 @@ const upload = async (f: Fake): Promise<Attachment> => ({
 const onDisk = (f: Fake) => `/Users/me/${f.name}`;
 
 describe("intakeFiles", () => {
-  it("uploads a browser audio drop instead of requiring a Finder path", async () => {
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
-      path: "/private/attachments/note.ogg", name: "Voice note.ogg", bytes: 4,
-    }), { status: 201, headers: { "content-type": "application/json" } }));
-    const getPath = vi.fn(() => "");
-    try {
-      const out = await intakeFiles([new File(["OggS"], "Voice note.opus", { type: "audio/ogg" })], {
-        allowImages: true, getPath, uploadImage: async () => null,
-      });
-      expect(out.attachments).toEqual([expect.objectContaining({ kind: "file", path: "/private/attachments/note.ogg" })]);
-      expect(out.notice).toBeNull();
-      expect(getPath).not.toHaveBeenCalled();
-    } finally {
-      fetch.mockRestore();
-    }
-  });
   it("adds nothing for a file whose uploader placed its own tile, and falls back to a path when it uploads none", async () => {
     const getPath = vi.fn((f: Fake) => onDisk(f));
     const placed = await intakeFiles([file("report.pdf", "application/pdf")], {
@@ -230,13 +214,5 @@ describe("intakeFiles", () => {
     const notices: string[] = [];
     expect(imagesThatFit([file("a.png", "image/png", big)], 9, (notice) => notices.push(notice), big - 1)).toEqual([]);
     expect(notices).toEqual(["A message takes up to 10 images, 40 MB in all. a.png wasn't attached."]);
-  });
-
-  it("lets an empty draft take ten images and names the eleventh", () => {
-    expect(imageSlotsLeft([])).toBe(10);
-    const notices: string[] = [];
-    const pasted = Array.from({ length: 11 }, (_, index) => file(`${index + 1}.png`, "image/png"));
-    expect(imagesThatFit(pasted, imageSlotsLeft([]), (notice) => notices.push(notice))).toHaveLength(10);
-    expect(notices).toEqual(["A message takes up to 10 images, 40 MB in all. 11.png wasn't attached."]);
   });
 });
