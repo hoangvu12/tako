@@ -58,7 +58,7 @@ describe("the stall monitor", () => {
   it("writes one line when the main loop is held for more than a second", async () => {
     const lines: string[] = [];
     const run = startRunHealth({ dataDir: folder(), turns: () => 1, log: (line) => lines.push(line), stallCheckMs: 1_500 });
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const until = performance.now() + 1_200;
     while (performance.now() < until) { /* hold the loop */ }
     await new Promise((resolve) => setTimeout(resolve, 2_000));
