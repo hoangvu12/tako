@@ -76,6 +76,7 @@ import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
 
 
 import { useLiveMedia } from "@/lib/live-call-media";
+import { MASCOT_INK } from "@/lib/mascot";
 import { LiveCallPill, liveBadgeFor } from "./LiveCallPill";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { myDefaultBot, useViewerEmail, useWelcomingBot } from "@/lib/default-bot";
@@ -210,7 +211,7 @@ function RowGazeAvatar(props: Omit<React.ComponentProps<typeof BotAvatar>, "gaze
     <span ref={anchor} className="flex">
       {drawn
         ? <BotAvatar {...props} gaze={gaze ?? undefined} hovered={gaze !== null} trackPointer={false} animated={props.animated || gaze !== null} />
-        : <span style={{ width: props.size, height: props.size }} />}
+        : <span className="rounded-full" style={{ width: props.size, height: props.size, background: MASCOT_INK[props.bot.color] }} />}
     </span>
   );
 }

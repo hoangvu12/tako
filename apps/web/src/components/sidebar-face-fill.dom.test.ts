@@ -36,6 +36,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 it("opens a long list with the first rows' faces, brings in the rest, and keeps them when the list is sent again", async () => {
@@ -51,9 +52,16 @@ it("opens a long list with the first rows' faces, brings in the rest, and keeps 
   expect(withoutFace()).toHaveLength(0);
 });
 
-it("has the faces of rows scrolled to before the next frame", () => {
+it("brings in the faces of the rows in view first after a scroll", async () => {
+  const ROW_PX = 58, inView = NAMES.length - 10;
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return new DOMRect(0, (listedBots().indexOf(this.closest("[data-sidebar-bot-row]") as HTMLElement) - inView) * ROW_PX, 40, 40);
+  });
   show(bots());
+  const missing = withoutFace().length;
+  expect(withoutFace()).toEqual(expect.arrayContaining(listedBots().slice(inView)));
+
+  for (let left = 100; left > 0 && withoutFace().length === missing; left -= 1) await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
   expect(withoutFace().length).toBeGreaterThan(0);
-  act(() => void document.dispatchEvent(new Event("scroll")));
-  expect(withoutFace()).toHaveLength(0);
+  expect(listedBots().slice(inView).filter((row) => withoutFace().includes(row))).toHaveLength(0);
 });

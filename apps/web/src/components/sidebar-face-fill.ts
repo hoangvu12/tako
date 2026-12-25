@@ -1,8 +1,6 @@
-import { createContext, startTransition, useContext, useLayoutEffect, useState, type RefObject } from "react";
-import { flushSync } from "react-dom";
+import { createContext, useContext, useLayoutEffect, useState, type RefObject } from "react";
 
 const SHORTEST_ROW_PX = 52;
-/** React 19 warns in development about more than 10 updates in one transition. */
 const FACES_PER_STEP = 10;
 
 type Draw = () => void;
@@ -12,60 +10,43 @@ export interface FaceFill {
   add(slot: Element, draw: Draw): () => void;
 }
 
-const rowsPerWindow = () => Math.ceil(innerHeight / SHORTEST_ROW_PX);
-const nearWindow = (slot: Element) => {
+const pxFromWindow = (slot: Element) => {
   const { top, bottom } = slot.getBoundingClientRect();
-  return bottom > -innerHeight && top < 2 * innerHeight;
+  return Math.max(-bottom, top - innerHeight, 0);
 };
 
 export function createFaceFill(): FaceFill {
   const waiting = new Map<Element, Draw>();
-  let drawnAtOnce = 0;
-  let started = false;
-  let painted = false;
+  let drawnWithPage = 0;
   let finished = false;
-  let lastStep: Element[] = [];
+  let frame = 0;
+  let timer = 0;
 
-  const drawScrolledToThenRest = ({ target }: Event) => {
-    const list = target as Node;
-    const scrolled = [...waiting].filter(([slot]) => list.contains(slot));
-    if (scrolled.length === 0) return;
-    const near = scrolled.filter(([slot]) => nearWindow(slot));
-    flushSync(() => near.forEach(([, draw]) => draw()));
-    setTimeout(() => waiting.forEach((draw) => draw()));
-  };
-  const afterPaint = (work: () => void) => requestAnimationFrame(() => setTimeout(work));
+  const stepAfterPaint = () => { frame = requestAnimationFrame(() => { timer = window.setTimeout(step); }); };
   const step = () => {
-    painted = true;
-    if (waiting.size === 0) {
-      finished = true;
-      document.removeEventListener("scroll", drawScrolledToThenRest, true);
-      return;
-    }
-    const lastStepShown = !lastStep.some((slot) => waiting.has(slot));
-    if (lastStepShown) {
-      const next = [...waiting].slice(0, FACES_PER_STEP);
-      lastStep = next.map(([slot]) => slot);
-      startTransition(() => next.forEach(([, draw]) => draw()));
-    }
-    afterPaint(step);
+    const nearest = [...waiting].map(([slot, draw]) => ({ draw, away: pxFromWindow(slot) })).sort((a, b) => a.away - b.away);
+    nearest.slice(0, FACES_PER_STEP).forEach(({ draw }) => draw());
+    stepAfterPaint();
+  };
+  const leave = (slot: Element) => {
+    waiting.delete(slot);
+    if (waiting.size > 0) return;
+    finished = true;
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
   };
 
   return {
     get finished() { return finished; },
     add(slot, draw) {
-      if (!started) {
-        started = true;
-        document.addEventListener("scroll", drawScrolledToThenRest, { capture: true, passive: true });
-        afterPaint(step);
-      }
-      if (finished || drawnAtOnce < rowsPerWindow() || (painted && nearWindow(slot))) {
-        drawnAtOnce += 1;
+      if (finished || drawnWithPage * SHORTEST_ROW_PX < innerHeight) {
+        drawnWithPage += 1;
         draw();
         return () => {};
       }
+      if (waiting.size === 0) stepAfterPaint();
       waiting.set(slot, draw);
-      return () => waiting.delete(slot);
+      return () => leave(slot);
     },
   };
 }
