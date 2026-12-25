@@ -112,10 +112,8 @@ const placesOf = (bot: string, places: readonly string[]) => places.map((place) 
 export const foldersOf = (bot: string): string[] => placesOf(bot, AS_THEY_ARE);
 export const foldersBesideChats = (bot: string): string[] => placesOf(bot, AS_THEY_ARE.filter((place) => !OF_ITS_CHATS.has(place)));
 export const singleFilesOf = (bot: string): string[] => [`memory-journal/${bot}.ndjson`, `memory-journal/${bot}.rotated.ndjson.gz`];
-export const savedDataFolder = (bot: string): string => `bots/${bot}`;
 export const PAGES_FOLDER = "app-docs";
 export const documentsFolder = (bot: string): string => `bot-documents/${bot}`;
 export const designsFolder = (bot: string): string => `designs/${bot}`;
 
-export const hasSavedData = (root: string, bot: string): boolean => existsSync(join(root, savedDataFolder(bot), "data.duckdb"));
 export const hasRecordedSteps = (dataDir: string, threadId: string): boolean => existsSync(join(dataDir, "evidence", threadId));

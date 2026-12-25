@@ -4228,8 +4228,6 @@
   "screenLoad.failed": "No se pudo cargar esta pantalla. Recarga la ventana para abrirla.",
   "screenLoad.failedShort": "Algo no se ha cargado.",
   "screenLoad.reload": "Recargar",
-  "data.card.sql": "SQL",
-  "data.chart.loading": "Dibujando el gráfico…",
   "data.chart.failed": "No se pudo dibujar el gráfico: {reason}",
   "computer.files.homeFolder": "Carpeta personal",
   "computer.files.changeDefaultFolder": "Cambiar carpeta predeterminada",

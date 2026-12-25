@@ -26,7 +26,6 @@ interface QueueEntry {
     prompt: string;
     replyToId?: string;
     sendId?: string;
-    dataContext?: Message["dataContext"];
     reason?: SteerQueueReason;
     /** Queued by a bot running unattended: the drained turn inherits it (a queue is a delay, not a person at the keyboard). */
     unattended?: boolean;
@@ -119,7 +118,7 @@ export function queueSteeredMessage(
   botId: string,
   threadId: string,
   text: string,
-  options: { prompt?: string; replyToId?: string; sendId?: string; dataContext?: Message["dataContext"]; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: LineVia; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; refs?: Message["refs"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
+  options: { prompt?: string; replyToId?: string; sendId?: string; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: LineVia; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; refs?: Message["refs"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
 ): QueuedSteer {
   const id = newId();
   const entry = queues.get(threadId) ?? { botId, items: [] };
@@ -130,7 +129,6 @@ export function queueSteeredMessage(
     prompt: options.prompt ?? text,
     replyToId: options.replyToId,
     sendId: options.sendId,
-    dataContext: options.dataContext,
     reason: options.reason,
     unattended: options.unattended,
     peerAsk: options.peerAsk,
@@ -231,7 +229,6 @@ export function drainSteeredMessages(
           text: item.text,
           replyToId: item.replyToId,
           sendId: item.sendId,
-          ...(item.dataContext ? { dataContext: item.dataContext } : {}),
           queueId: item.messageId,
           peerAsk: item.peerAsk,
           ...(item.passedOn ? { passedOn: item.passedOn } : {}),

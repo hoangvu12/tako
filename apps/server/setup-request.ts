@@ -4,7 +4,6 @@
 // conversation marked as waiting (on its task, so a reload or another device sees it); the person's next line there
 // then runs as setup. Anything else the person writes runs as typed, and the card settles. Setup stays explicit: only
 // a pick, the line after Something else, or a typed /setup ever starts it.
-import { dataContextPrompt } from "../../packages/shared/data-context.ts";
 import { setupRequestLine } from "./initial-greeting.ts";
 import { parseSetupCommand } from "./setup-mode.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
@@ -109,11 +108,7 @@ export function setupCommandText(text: string): string {
   return parseSetupCommand(text) ? text : `/setup ${text}`;
 }
 
-/** What the bot reads for a setup request, from the stored line, so a direct send, a queued one, a retry and an edit
- * read alike: its words as a typed /setup (the command must come first to be read as one), then what the person was
- * looking at in the Data tab. `nativeImages`: the AI takes the line's pictures as images, not as their tags. */
 export function setupTurnText(line: Message, nativeImages: boolean): string {
   const words = nativeImages ? extractTurnImages(line.text ?? "").text : line.text ?? "";
-  const request = setupCommandText(words);
-  return line.dataContext ? `${request}\n\n${dataContextPrompt(line.dataContext)}` : request;
+  return setupCommandText(words);
 }

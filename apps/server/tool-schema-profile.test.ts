@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { withTakoTools } from "./browser/offered-tools.ts";
-import { DATA_TOOLS } from "./data/tools.ts";
 import bridgedAgents from "./drivers/agents-catalog-goldens/bridged.tools-list.json" with { type: "json" };
 import fullAgents from "./drivers/agents-catalog-goldens/full.tools-list.json" with { type: "json" };
 import { createPageSchema, wideSchema } from "./testing/oversized-tool-schema.ts";
@@ -292,7 +291,6 @@ describe("Tako's own tools", () => {
   const browser = withTakoTools({ tools: [] }) as { tools: Array<{ name: string; inputSchema: unknown }> };
   const catalogs: Array<[string, ReadonlyArray<{ name: string; inputSchema: unknown }>]> = [
     ["agents (full)", fullAgents.tools], ["agents (bridged)", bridgedAgents.tools], ["browser", browser.tools],
-    ["data", DATA_TOOLS],
   ];
 
   it.each(catalogs)("fit every profile as written: %s", (_name, tools) => {

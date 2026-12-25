@@ -34,7 +34,6 @@ describe("typed capability fields for the VPS computer", () => {
       config: OpenAICompatDriver.defaultConfig(),
     }));
     expect(mounted.adapter.capabilities.computerMcp).toBe(true);
-    expect(mounted.adapter.capabilities.dataMcp).toBe(true);
     expect(mounted.adapter.capabilities.emailMcp).toBe(true);
     expect(onVps(mounted)).toBe(true);
     const bare = await keep(OpenAICompatDriver.create({
@@ -42,7 +41,6 @@ describe("typed capability fields for the VPS computer", () => {
       config: { ...OpenAICompatDriver.defaultConfig(), tools: false },
     }));
     expect(bare.adapter.capabilities.computerMcp).toBe(false);
-    expect(bare.adapter.capabilities.dataMcp).toBe(false);
     expect(bare.adapter.capabilities.emailMcp).toBe(false);
     expect(onVps(bare)).toBe(false);
     expect(cloudPlaceRefusal({ computerMcp: bare.adapter.capabilities.computerMcp, name: "Caps Compat Bare" }, "works-on", "Scout")?.message)

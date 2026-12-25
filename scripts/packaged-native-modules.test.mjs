@@ -22,8 +22,8 @@ function nativelyRequired() {
 }
 
 describe("packaged native modules", () => {
-  it("finds the Data engine, chart rendering, 1Password and direct screen loads in the server", () => {
-    expect(nativelyRequired()).toEqual(["@1password/sdk", "@duckdb/node-api", "@resvg/resvg-js", "node-datachannel"]);
+  it("finds the picture rendering, 1Password and direct screen loads in the server", () => {
+    expect(nativelyRequired()).toEqual(["@1password/sdk", "@resvg/resvg-js", "node-datachannel"]);
   });
 
   it("declares every natively required package in the npm manifest at the app's exact pin", () => {

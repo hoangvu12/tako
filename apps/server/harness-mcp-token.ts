@@ -1,6 +1,6 @@
 export const APP_TOOLS_SESSION_KEY_ENV = "TAKO_APP_TOOLS";
 
 /** Codex starts every MCP server from one shared environment, so each harness family needs its own token variable. */
-export function harnessMcpTokenEnv(kind: "browser" | "computer" | "data" | "email" | "connectors"): string {
+export function harnessMcpTokenEnv(kind: "browser" | "computer" | "email" | "connectors"): string {
   return `TAKO_MCP_TOKEN_${kind.toUpperCase()}`;
 }
