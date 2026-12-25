@@ -165,8 +165,8 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "a stream this device opened",
     routes: [
       "GET /api/desktop-viewer/(?:local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)/websockify",
-      "GET /api/desktop-viewer/(local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)(/websockify|/direct)?", "GET /api/desktop-viewer/transport",
-      "POST /api/desktop-viewer/(local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)(/websockify|/direct)?", "POST /api/desktop-viewer/transport",
+      "GET /api/desktop-viewer/(vps/[\\w-]+)(/websockify|/direct)?", "GET /api/desktop-viewer/transport",
+      "POST /api/desktop-viewer/(vps/[\\w-]+)(/websockify|/direct)?", "POST /api/desktop-viewer/transport",
     ],
   },
   {
