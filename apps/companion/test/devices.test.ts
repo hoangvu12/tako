@@ -7,6 +7,7 @@ import {
   bearerToken,
   cleanDeviceName,
   DeviceRegistry,
+  MAX_DEVICES,
   MAX_PAIRING_ATTEMPTS,
   PAIRING_TTL_MS,
 } from "../src/devices.ts";
@@ -301,6 +302,27 @@ describe("a device list that cannot be read at start", () => {
 
     const second = pair(registry, "Pixel");
     for (const phone of [first, second]) expect(new DeviceRegistry().authenticate(phone.token)?.id).toBe(phone.device.id);
+  });
+
+  it("still allows no more phones than the limit once it can be read again", () => {
+    const full = new DeviceRegistry();
+    for (let n = 0; n < MAX_DEVICES; n += 1) pair(full, `Phone ${n}`);
+    const saved = readFileSync(file, "utf8");
+    rmSync(file);
+    mkdirSync(file);
+    const registry = new DeviceRegistry();
+    rmSync(file, { recursive: true });
+    writeFileSync(file, saved);
+
+    expect(registry.redeem(registry.openPairing().code, "One more")).toEqual({ error: "too many paired devices: remove one first" });
+    expect(new DeviceRegistry().count()).toBe(MAX_DEVICES);
+  });
+
+  it("is left where it is while it still cannot be read, and the pairing says it was not saved", () => {
+    mkdirSync(file, { recursive: true });
+    const registry = new DeviceRegistry();
+    expect(registry.redeem(registry.openPairing().code, "Pixel")).toEqual({ error: expect.stringMatching(/^could not save the pairing: /) });
+    expect(readdirSync(DATA_DIR)).toEqual(["devices.json"]);
   });
 
   it("sets a damaged one aside before the next pairing writes a new one", () => {

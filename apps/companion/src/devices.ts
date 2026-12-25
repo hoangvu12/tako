@@ -132,9 +132,11 @@ export class DeviceRegistry {
 
   private recoverUnreadable() {
     try {
-      this.devices = [...readDevices(), ...this.devices];
-    } catch {
-      renameSync(DEVICES_FILE, `${DEVICES_FILE}.unreadable-${Date.now()}`);
+      this.devices = readDevices();
+    } catch (error) {
+      const readFailure = (error as NodeJS.ErrnoException).code;
+      if (readFailure && readFailure !== "ENOENT") throw error;
+      if (!readFailure) renameSync(DEVICES_FILE, `${DEVICES_FILE}.unreadable-${Date.now()}`);
     }
     this.unreadable = false;
   }
@@ -142,7 +144,6 @@ export class DeviceRegistry {
   /** Atomic: a torn file reads as empty and would sign every phone out. */
   private persist() {
     ensureDataDir();
-    if (this.unreadable) this.recoverUnreadable();
     writeFileAtomic(DEVICES_FILE, JSON.stringify({ devices: this.devices }, null, 2));
   }
 
@@ -150,7 +151,7 @@ export class DeviceRegistry {
     return this.devices.map(({ tokenHash: _tokenHash, ...rest }) => rest);
   }
 
-  /** Until the next successful save. The list is then empty only because
+  /** Until the next pairing. The list is then empty only because
    * nothing could be read, so it must not read as "nothing is paired". */
   devicesUnreadable(): boolean {
     return this.unreadable;
@@ -229,6 +230,11 @@ export class DeviceRegistry {
     }
     // After the code check: a full fleet must not answer wrong guesses, which
     // would leak state and cost no attempts.
+    try {
+      if (this.unreadable) this.recoverUnreadable();
+    } catch (error) {
+      return { error: `could not save the pairing: ${(error as Error).message}` };
+    }
     if (this.devices.length >= MAX_DEVICES) return { error: "too many paired devices: remove one first" };
     // Consume the window without clearing a replay; `closePairing` clears both.
     this.window = null;
