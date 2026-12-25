@@ -107,7 +107,7 @@ const { PAGES, sectionTarget } = await import("./bot-panel/page-registry");
 const { isModalPage, pendingPanelModal, takePanelModalRequest } = await import("./bot-panel/modals/panel-modal");
 const { openBotSettings } = await import("./bot-panel/panel-link");
 const { SegmentedTabs } = await import("./ui/SegmentedTabs");
-const { VOICE_LANGUAGES, VOICE_SPEEDS } = await import("./bot-panel/voice-prefs");
+const { VOICE_LANGUAGES, VOICE_SPEEDS } = await import("../../../../packages/shared/voice-chat");
 const { LocalComputerAutoWarning } = await import("./LocalComputerAutoWarning");
 const { BotRoutines } = await import("./routines/BotRoutines");
 const { LocalBrowserSection } = await import("./bot-panel/LocalBrowser");
@@ -294,6 +294,14 @@ describe("the bot panel in Simple mode", () => {
     expect(rendered.html).not.toContain(">settings for the whole app<");
     expect(rendered.html).not.toContain("advanced-features");
     expect(rendered.html).not.toContain(">Advanced features<");
+  });
+
+  it("offers what the bot's coding threads use under Skills, its AI apps' skills unless chosen", () => {
+    expect(settingsPage(makeBot()).html).toMatch(/data-panel-page="skills".*data-panel-select="threads-use"[^>]*>.*?>AI apps(?:'|&#x27;) skills</);
+    const chosen = settingsPage(makeBot({ threadsUse: "bot" }));
+    expect(chosen.html).toMatch(/data-panel-select="threads-use"[^>]*>.*?>This bot(?:'|&#x27;)s skills</);
+    (find(chosen, "data-panel-select", "threads-use").props.onChange as (value: string) => void)("engine");
+    expect(patch).toHaveBeenLastCalledWith({ threadsUse: "engine" });
   });
 
   it("leads Access with where the bot works", () => {

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { DATA_DIR } from "../config.ts";
 import { thisMachine } from "../setup-import.ts";
 import type { BotRecord } from "../store.ts";
-import { botsWithSkills, skillMd } from "../testing/app-skills.ts";
+import { botsWithSkills, skillMd, switchedOn } from "../testing/app-skills.ts";
 import { appSkill, appSkills, appSkillText } from "./list.ts";
 import { moveOldSkills } from "./move.ts";
 
@@ -61,7 +61,7 @@ function oldInstallation({ library = true }: { library?: boolean } = {}) {
     device: "laptop", bots: () => store.bots, save, machine: { ...thisMachine(), home, env: {} },
     engineOf: (bot) => ({ driverKind: bot.id === rivet.id ? "codex" : "claudeAgent", environment: { HOME: home, CODEX_HOME: join(home, ".codex") } }),
   });
-  const uses = () => Object.fromEntries([nova, quill, rivet].map((bot) => [bot.name, skills.turnSkills(store.bot(bot.id)!).map((skill) => skill.name).sort()]));
+  const uses = () => Object.fromEntries([nova, quill, rivet].map((bot) => [bot.name, switchedOn(skills, store.bot(bot.id)!).map((skill) => skill.name).sort()]));
   return { home, store, move, uses, newBot, skills, rivet };
 }
 
@@ -79,7 +79,7 @@ describe("the skills of the version before", () => {
     expect(appSkills().map((skill) => skill.name)).toEqual(["draft", "house-style", "minutes", "minutes-quill", "old-notes", "pdf", "setup", "shell-helper", "travel"]);
     expect(appSkillText("minutes")!.skillMd).toBe(skillMd("minutes", "Rivet's own way."));
     expect(appSkillText("minutes-quill")!.skillMd).toBe(skillMd("minutes-quill", "Does minutes.", "Steps for minutes."));
-    expect(skills.turnSkills(newBot()).map((skill) => skill.name), "a new bot starts with what every bot was given on purpose").toEqual(["house-style"]);
+    expect(switchedOn(skills, newBot()).map((skill) => skill.name), "a new bot starts with what every bot was given on purpose").toEqual(["house-style"]);
     expect(store.bots.some((bot) => "assignedSkills" in bot && bot.assignedSkills !== undefined)).toBe(false);
   });
 
@@ -177,7 +177,7 @@ describe("the skills of the version before", () => {
       device: "laptop", bots: () => store.bots, save: (id, patch) => { store.patchBot(id, patch); }, machine: { ...thisMachine(), home, env: {} },
       engineOf: (bot) => engines[bot.name as keyof typeof engines],
     });
-    const used = (bot: BotRecord) => skills.turnSkills(store.bot(bot.id)!).map(({ folder }) => {
+    const used = (bot: BotRecord) => switchedOn(skills, store.bot(bot.id)!).map(({ folder }) => {
       const beside = join(folder, "how.md");
       return existsSync(beside) ? readFileSync(beside, "utf8") : appSkill(basename(folder))!.description;
     }).sort();

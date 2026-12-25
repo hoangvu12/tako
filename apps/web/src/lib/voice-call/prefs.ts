@@ -1,3 +1,4 @@
+import { CALL_BAR_SPEEDS } from "../../../../../packages/shared/voice-chat";
 import { useSyncExternalStore } from "react";
 import { savedHere } from "@/lib/saved";
 
@@ -16,9 +17,9 @@ export const ACCOUNT_VOICE = "account";
 export type CallVoiceId = (typeof CALL_VOICES)[number]["id"] | typeof ACCOUNT_VOICE;
 
 export const CALL_SPEEDS = [
-  { value: 0.9, label: "call.voice.speed.slower" },
+  { value: Number(CALL_BAR_SPEEDS.slower), label: "call.voice.speed.slower" },
   { value: 1, label: "call.voice.speed.normal" },
-  { value: 1.15, label: "call.voice.speed.faster" },
+  { value: Number(CALL_BAR_SPEEDS.faster), label: "call.voice.speed.faster" },
 ] as const;
 
 export interface CallPrefs {

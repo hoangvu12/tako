@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { listChanged } from "./list-changes.ts";
 import {
   COSTLY_SHARE,
   FREQUENT_RUNS_PER_DAY,
@@ -161,6 +162,7 @@ export function createSpend(deps: SpendDeps) {
   function save(): void {
     try {
       writeFileAtomic(file, JSON.stringify(caps), { mode: 0o600 });
+      listChanged("usage");
     } catch (error) {
       console.error(`spend: could not save the caps: ${error instanceof Error ? error.message : String(error)}`);
     }

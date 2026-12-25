@@ -8,7 +8,6 @@ import { friendlyError } from "@/lib/plain-error";
 import type { LocaleKey } from "@/locales";
 import { useStore, type api, type Bot } from "@/state/store";
 import { SKILLS_FRAME, switchIsOn, withProjectSwitch, withSwitch, type AppSkillList, type AppSkillWire, type SkillOriginApp, type SkillSwitches } from "../../../../../packages/shared/app-skills";
-import type { ThreadsUse } from "../../../../../packages/shared/wire";
 import { SKILL_WARNINGS } from "../../../../../packages/shared/skill-md";
 import { askConfirm } from "../ConfirmDialog";
 
@@ -108,7 +107,6 @@ export interface SkillSaves {
   setEveryBot(skill: AppSkillWire, on: boolean): Promise<boolean>;
   setForBot(bot: Bot, skill: AppSkillWire, on: boolean): Promise<boolean>;
   setProjectSkill(bot: Bot, name: string, on: boolean): Promise<boolean>;
-  setThreadsUse(bot: Bot, threadsUse: ThreadsUse): Promise<boolean>;
   markRead(skill: AppSkillWire): Promise<boolean>;
   remove(skill: AppSkillWire): Promise<boolean>;
 }
@@ -145,7 +143,7 @@ export function useSkillSaves(request: typeof api, reload: () => Promise<void>, 
       await reload();
     }
   });
-  function showSaved(botId: string, after: (now: Bot) => Partial<Bot>) {
+  function showSavedSwitch(botId: string, after: (now: Bot) => SkillSwitches) {
     const now = bots.current.find((one) => one.id === botId);
     if (!now) return;
     const { messages: _messages, ...row } = now;
@@ -153,7 +151,7 @@ export function useSkillSaves(request: typeof api, reload: () => Promise<void>, 
   }
   const setSwitch = (bot: Bot, ref: string, on: boolean, after: (now: Bot) => SkillSwitches) => save(switchKey(bot, ref), async () => {
     await request(`/api/bots/${bot.id}/skills/${ref}`, { method: "PATCH", body: JSON.stringify({ enabled: on }) });
-    showSaved(bot.id, after);
+    showSavedSwitch(bot.id, after);
   });
 
   return {
@@ -168,10 +166,6 @@ export function useSkillSaves(request: typeof api, reload: () => Promise<void>, 
     setEveryBot: (skill, everyBot) => ofSkill(skill, "PATCH", { everyBot }),
     setForBot: (bot, skill, on) => setSwitch(bot, skill.id, on, (now) => withSwitch(now, skill, on)),
     setProjectSkill: (bot, name, on) => setSwitch(bot, name, on, (now) => withProjectSwitch(now, name, on)),
-    setThreadsUse: (bot, threadsUse) => save(switchKey(bot, "threadsUse"), async () => {
-      await request(`/api/bots/${bot.id}`, { method: "PATCH", body: JSON.stringify({ threadsUse }) });
-      showSaved(bot.id, () => ({ threadsUse }));
-    }),
     markRead: (skill) => ofSkill(skill, "PATCH", { read: true }, "", "reviewed"),
     remove: (skill) => ofSkill(skill, "DELETE"),
   };

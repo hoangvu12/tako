@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { activeLocale } from "@/lib/i18n";
 import { localizedRelativeTime } from "@/lib/relative-time";
 import { api } from "@/state/api";
@@ -50,5 +51,6 @@ export function useDeviceParts<T extends MissingDevices>(path: string, version: 
     setFailed(false);
     void ask().catch(fail);
   }, [path, version, attempt]);
+  useRereadOn(["usage"], () => setAttempt((n) => n + 1));
   return { value, failed, retry: () => setAttempt((n) => n + 1) };
 }

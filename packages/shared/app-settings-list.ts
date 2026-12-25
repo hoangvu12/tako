@@ -52,6 +52,8 @@ export const BOT_SETTINGS = {
   takoBody: { label: "botPanel.avatar.body", shows: "capitalized", whenUnset: "regular" },
   mascotExpression: { label: "botPanel.avatar.face", shows: "capitalized", whenUnset: null, emptyLabel: "botPanel.backupModel.automatic" },
   voice: { label: "voice.title", shows: "text", whenUnset: "", emptyLabel: "voice.installDefault" },
+  voiceSpeed: { label: "botPanel.voice.speed", shows: "text", whenUnset: null, emptyLabel: "botPanel.voice.default" },
+  voiceLanguage: { label: "botPanel.voice.language", shows: "text", whenUnset: "auto" },
   speakReplies: { label: "voice.readReplies", shows: "switch", whenUnset: false },
   voiceNotes: { label: "voice.notes", shows: "switch", whenUnset: true },
   notifications: { label: "voice.notifications.title", shows: "switch", whenUnset: true },

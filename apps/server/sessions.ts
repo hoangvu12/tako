@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, unlinkSync } from "node:fs";
 import { dirname } from "node:path";
 import { z } from "zod";
+import { listChanged } from "./list-changes.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { hasTokenPrefix } from "../desktop/legacy-names.mjs";
 
@@ -232,6 +233,7 @@ export class SessionRegistry {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     writeFileAtomic(this.options.file, JSON.stringify({ version: 1, sessions: this.sessions }, null, 2) + "\n", { mode: 0o600 });
     this.syncDirectory();
+    listChanged("sign-ins");
   }
 
   /** Call after HTTP/stream shutdown. Never remove the open marker before the reduced set is saved. */

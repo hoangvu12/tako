@@ -1,3 +1,4 @@
+import { listChanged } from "./list-changes.ts";
 import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { vpsContainerStartedAt } from "./vps-container-start.ts";
 import { pollVpsReadiness, readinessCanImprove } from "./vps-readiness.ts";
@@ -805,6 +806,7 @@ export async function removeManagedVpsComputer(
     invalidateVpsStatus(key);
     viewerConnections.delete(key);
     if (instance.ownerBotId) stopDesktopTunnel(instance.ownerBotId);
+    listChanged("bot-desktops");
     return { removed: true, name: instance.name };
   });
 }
@@ -909,7 +911,10 @@ export async function vpsComputerAction(
   const registry = action === "provision" ? pendingProvisions : action === "update" ? pendingUpdates : null;
   registry?.set(key, preparation);
   try { return await preparation; }
-  finally { if (registry?.get(key) === preparation) registry.delete(key); }
+  finally {
+    if (registry?.get(key) === preparation) registry.delete(key);
+    listChanged("bot-desktops");
+  }
 }
 
 async function prefetchUpdateImage(cfg: AppConfig, botId: string, alias: string, runner: VpsCommandRunner): Promise<void> {

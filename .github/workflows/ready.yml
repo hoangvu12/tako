@@ -82,6 +82,7 @@ jobs:
           filter: blob:none
       - uses: ./src/.github/actions/nightly-tree
       - name: the tests around the change
+        id: tests
         working-directory: src
         env:
           DUSK_VITEST_E2E: all
@@ -96,6 +97,17 @@ jobs:
           fi
           if [ ${#files[@]} -eq 0 ]; then echo "No code changed."; exit 0; fi
           vp test related --run "${files[@]}" --shard=${{ matrix.shard }}/${{ strategy.job-total }} --passWithNoTests --reporter=default --reporter=github-actions
+      - name: once more, what was red (the job stays red)
+        if: ${{ failure() && steps.tests.outcome == 'failure' }}
+        continue-on-error: true
+        timeout-minutes: 6
+        working-directory: src
+        env:
+          DUSK_VITEST_E2E: all
+          DUSK_VITEST_WORKERS: "4"
+        run: |
+          vp test run --last-failed --reporter=default
+          echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"
       - if: ${{ !cancelled() }}
         working-directory: src
         env:

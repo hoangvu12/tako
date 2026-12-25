@@ -97,6 +97,9 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["GET /api/storage/bot-files", several("bot-files")],
   ["* /api/storage/bot-files/:bot/:thread", { to: "owner", by: [path("thread", "thread"), path("bot", "bot")], onDeviceDecides: true }],
 
+  ["GET /api/computers/vps", several("bot-desktops")],
+  ["POST /api/computers/vps/:name/*", several("bot-desktop")],
+
   ["POST /api/saved-secrets", { to: "home-for-bots-elsewhere" }],
   ["POST /api/logins", { to: "home-for-bots-elsewhere" }],
   ["PATCH /api/logins/:id", { to: "home-for-bots-elsewhere" }],

@@ -202,6 +202,7 @@ export interface SendTurnInput {
    * attribution, deny and ask rules and env, never what could change its account or model, and what could approve an action only with `ownEngineSetup`. */
   claudeUserSetupDir?: string;
   ownEngineSetup?: boolean;
+  ownSkills?: { folders: readonly string[]; linkedIn: string };
   /** The bot's own Claude Code settings: `.claude/settings.json` in its working folder, else in its own folder. A Claude
    * turn in any other folder takes their hooks, plugins, permission rules and env. */
   botSettingsFile?: string;
@@ -521,6 +522,7 @@ export interface ModelCatalog {
     provider?: string;
     /** Context window in tokens, when known; sizes the model-facing rebuild. */
     contextWindow?: number;
+    systemMessagesMidConversation?: true;
     /** Discovery hints; the native session revalidates these before each turn. */
     variants?: ModelVariantOption[];
     /** The levels this model takes, on an engine whose `effortByModel` capability is set. */

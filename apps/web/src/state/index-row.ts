@@ -1,9 +1,38 @@
 import type { Bot, BotAnnouncement } from "./store";
 
-export function clearableSettings(incoming: BotAnnouncement, current: Bot): Partial<Bot> {
-  if (incoming.fromIndex) return { fromIndex: current.fromIndex };
-  const { browserProfile, computer, toolScope, vpsAlias, onlyPeopleAdded, skillsOn, skillsOff } = incoming;
-  return { browserProfile, computer, toolScope, vpsAlias, onlyPeopleAdded, skillsOn, skillsOff, fromIndex: undefined };
+type OptionalField = { [Key in keyof Bot]-?: undefined extends Bot[Key] ? Key : never }[keyof Bot];
+type ClearedBy = "any row" | "full record" | "own record" | "never";
+
+const CLEARED_BY: Record<OptionalField, ClearedBy> = {
+  section: "any row", movedTo: "any row", hidden: "any row", pinned: "any row", visibility: "any row", mainThreadId: "any row",
+  skillsOn: "any row", skillsOff: "any row", look: "any row", takoBody: "any row", mascotFaceColor: "any row",
+  mascotExpression: "any row", mascotBody: "any row", avatarUrl: "any row", avatarCrop: "any row", avatarZoom: "any row",
+  avatarFocusX: "any row", avatarFocusY: "any row",
+
+  soul: "full record", soulDrift: "full record", projects: "full record", onlyPeopleAdded: "full record", createdBy: "full record", reportsTo: "full record",
+  toolScope: "full record", computer: "full record", cloudBackend: "full record", autoStartVps: "full record", vpsAlias: "full record", cwd: "full record",
+  autoApprove: "full record", approvalMode: "full record", alwaysAllow: "full record", approvePeerComms: "full record", peers: "full record",
+  speakReplies: "full record", replyStyle: "full record", voice: "full record", voiceSpeed: "full record", voiceLanguage: "full record", voiceNotes: "full record",
+  xResearch: "full record", suggestions: "full record", memoryEnabled: "full record", memoryUpkeep: "full record", readsOtherChats: "full record",
+  composio: "full record", connectorTools: "full record", connectorScopes: "full record", outbound: "full record", emailReview: "full record",
+  fallback: "full record", limitMode: "full record", threadsUse: "full record", cacheKeepWarm: "full record", helperModel: "full record",
+  browser: "full record", browserProfile: "full record", recordBrowserSteps: "full record", mcpServers: "full record", mcpServersOff: "full record",
+  installedPackage: "full record", pinnedMessageId: "full record", fromIndex: "full record",
+
+  defaultBot: "own record", sidebarHidden: "own record", chiefOfStaff: "own record", welcomed: "own record",
+
+  access: "never", yourAccess: "never", device: "never", deviceOffline: "never", tasks: "never",
+  busy: "never", activity: "never", turnStartedAt: "never", waitingForTeammates: "never", waitingOnStarted: "never",
+  hasMore: "never", awaitingThreadSnapshot: "never", transcriptLoaded: "never", transcriptStale: "never",
+  previewMessages: "never", switchingTo: "never", activeLeafId: "never",
+};
+
+export function clearedSettings(incoming: BotAnnouncement, current: Bot): Partial<Bot> {
+  const clears = new Set<ClearedBy | undefined>(["any row"]);
+  if (!incoming.fromIndex) clears.add("full record");
+  if (!incoming.fromIndex && !current.device) clears.add("own record");
+  const gone = Object.keys(current).filter((key) => !(key in incoming) && clears.has(CLEARED_BY[key as OptionalField]));
+  return { ...Object.fromEntries(gone.map((key) => [key, undefined])), fromIndex: incoming.fromIndex && current.fromIndex };
 }
 
 export function clearDeviceOfOwnBot(frame: BotAnnouncement): BotAnnouncement {

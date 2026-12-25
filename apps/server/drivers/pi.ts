@@ -1,5 +1,5 @@
 // The pi coding agent (@earendil-works/pi-coding-agent) over its own stdio JSON-RPC mode
-// (`pi --mode rpc --no-session`), not ACP. pi is BYOK and reads ~/.pi/agent/auth.json itself, so
+// (`pi --mode rpc`), not ACP. pi is BYOK and reads ~/.pi/agent/auth.json itself, so
 // this driver holds no key; resumeCursor is pi's `sessionFile` (switch_session).
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -55,7 +55,8 @@ import { compactPiSession, piCompactionConfirmed, piCompactionUpdates, type PiCo
 export { decodePiFrame, PiRpcChunks, piLineReader } from "./pi-rpc.ts";
 
 const DRIVER_KIND = "piAgent";
-const PI_ARGS = ["--mode", "rpc", "--no-session"];
+const PI_ARGS = ["--mode", "rpc"];
+const PI_UNSAVED_ARGS = [...PI_ARGS, "--no-session"];
 const PI_MODEL_UPDATE_ARGS = ["update", "--models", "--no-approve"];
 /** omp's RPC transport caps a frame at 1 MiB and chunks bigger ones only after the client
  *  negotiates protocol 2. Vanilla pi has no handshake frame to wait for. */
@@ -199,7 +200,7 @@ export async function fetchPiModels(
   cli: string,
   env: Record<string, string | undefined>,
 ): Promise<ModelCatalog> {
-  const child = spawnCli(cli, PI_ARGS, { stdio: ["pipe", "pipe", "pipe"], env });
+  const child = spawnCli(cli, PI_UNSAVED_ARGS, { stdio: ["pipe", "pipe", "pipe"], env });
   return new Promise((resolve) => {
     let done = false;
     const fallbackDefault = readPiDefaultModel(env);
@@ -406,8 +407,9 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         } catch {}
         throw err;
       }
-      const onlyProjectSkills = ["--no-skills", ...(turn.projectSkills ?? []).filter((skill) => skill.on).flatMap((skill) => ["--skill", dirname(skill.file)])];
-      const childArgs = [...PI_ARGS, ...(turn.ownEngineSetup ? [] : onlyProjectSkills), "-e", SPAWNED_PROXIES.piMcpExtension];
+      const skillFolders = [...(turn.projectSkills ?? []).filter((skill) => skill.on).map((skill) => dirname(skill.file)), ...(turn.ownSkills?.folders ?? [])];
+      const onlyBotSkills = ["--no-skills", ...skillFolders.flatMap((folder) => ["--skill", folder])];
+      const childArgs = [...(threadId.startsWith(HIDDEN_TURN_PREFIX) ? PI_UNSAVED_ARGS : PI_ARGS), ...(turn.ownEngineSetup ? [] : onlyBotSkills), "-e", SPAWNED_PROXIES.piMcpExtension];
 
       // spawnCli can throw synchronously, before settle() could remove the credential file.
       const child = (() => {
@@ -756,9 +758,13 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         const hsPromise = awaitResponse(command, Infinity);
         send(sessionPath ? { type: "switch_session", sessionPath } : { type: "new_session" });
         const slow = setTimeout(() => emit({ ...base(threadId, turnId), type: "runtime.notice", message: PI_SESSION_SLOW }), PI_SESSION_SLOW_MS);
-        const hs = (await hsPromise.finally(() => clearTimeout(slow))) as { sessionFile?: string; sessionId?: string } | undefined;
-        if (hs?.sessionFile) sessionFile = hs.sessionFile;
-        sessionId = sessionFile ?? hs?.sessionId ?? null;
+        await hsPromise.finally(() => clearTimeout(slow));
+        if (!sessionPath) {
+          const statePromise = awaitResponse("get_state");
+          send({ type: "get_state" });
+          sessionFile = (await statePromise as { sessionFile?: string } | undefined)?.sessionFile ?? null;
+        }
+        sessionId = sessionFile;
         sessionReady = true;
         sessionOpened = true;
       } catch {

@@ -37,19 +37,13 @@ export function crossReadRefusal(input: { enabled: boolean; turn: CrossReadTurn;
   return null;
 }
 
-/** The bot a session_search `bot` names, with the chats this turn may read of it; null when it names none. */
-export function crossReadTarget<T extends RosterMember & { readsOtherChats?: boolean }>(raw: string | null, from: T, deps: {
-  bots: readonly T[]; bot(id: string): T | undefined; turn: CrossReadTurn;
-  /** A chat this reader may see: on a dusk cloud, not one a guest drove. */
-  readable(threadId: string): boolean;
-  threads(bot: T): string[];
-}): { bot: T; threads: string[] } | { status: number; error: string } | null {
+export function crossReadTarget<T extends RosterMember>(raw: string | null, from: RosterMember & { readsOtherChats?: boolean }, deps: { bots: readonly T[]; turn: CrossReadTurn }): { bot: T } | { status: number; error: string } | null {
   const wanted = raw?.trim();
   if (!wanted) return null;
-  const found = resolveTeammate(deps.bots, from, wanted), target = "id" in found ? deps.bot(found.id) : undefined;
+  const found = resolveTeammate(deps.bots, from, wanted), target = "id" in found ? deps.bots.find((bot) => bot.id === found.id) : undefined;
   const refusal = crossReadRefusal({ enabled: from.readsOtherChats !== false, self: target?.id === from.id || wanted === from.id || wanted.replace(/^@/, "").toLowerCase() === from.name.toLowerCase(), turn: deps.turn });
   if (refusal) return { status: 403, error: refusal };
   if (!target) return { status: 404, error: "error" in found ? found.error : "no such bot" };
   if (!canReach(from, target)) return { status: 403, error: reachRefusal(from, target) ?? "that bot cannot be reached" };
-  return { bot: target, threads: deps.threads(target).filter(deps.readable) };
+  return { bot: target };
 }

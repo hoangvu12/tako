@@ -8,7 +8,8 @@ import { whyNotOnline } from "../device-link/link.ts";
 import { onJsonBody, peekBody } from "../harness/http.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { PASS, type RouteContext } from "../routes/table.ts";
-import { mergeAccountChoices, mergeBattery, mergeBotFiles, mergeCsv, mergeDaily, mergeSearch, mergeTraces, mergeUsage, type DeviceName, type From } from "./merge.ts";
+import { mergeAccountChoices, mergeBattery, mergeBotDesktops, mergeBotFiles, mergeCsv, mergeDaily, mergeSearch, mergeTraces, mergeUsage, type DeviceName, type From } from "./merge.ts";
+import type { ManagedVpsInventory } from "../vps-computer.ts";
 import type { TraceList } from "../../../packages/shared/usage-trace.ts";
 
 export interface DeviceAnswer { status: number; type: string; bytes: Buffer }
@@ -16,6 +17,7 @@ type Handler = (ctx: RouteContext, holders: Holders) => Promise<typeof PASS | vo
 type Json = Record<string, unknown>;
 
 const TRACES_PER_READ = 100;
+const DESKTOPS_MS = 10_000;
 const LAST_PARTS = 200;
 const LAST_PART_MS = 24 * 60 * 60_000;
 const NOBODY: Holders = new Map();
@@ -53,6 +55,7 @@ export function createAnswers(deps: {
   forward(deviceId: string, ctx: RouteContext): Promise<void>;
 }) {
   const moveAskedOf = new Map<string, string>();
+  const desktopOwners = new Map<string, string>();
   const lastParts = new Map<string, { answer: unknown; at: number }>();
   const holderOrSelf = (botId: string) => deps.botHolder(botId) ?? deps.self().id;
   const deviceFollowingMove = (botId: string, starts: boolean) => {
@@ -67,12 +70,12 @@ export function createAnswers(deps: {
     if (lastParts.size > LAST_PARTS) lastParts.delete(lastParts.keys().next().value!);
   }
 
-  async function fromOthers<T>(ctx: RouteContext, read: (deviceId: string) => Promise<T | null>, partOf = pathOf(ctx)): Promise<{ answers: Array<From<T>> } & Required<Pick<MissingDevices, "missingDevices">> & MissingDevices> {
+  async function fromOthers<T>(ctx: RouteContext, read: (deviceId: string) => Promise<T | null>, partOf = pathOf(ctx), waitMs = READ_MS): Promise<{ answers: Array<From<T>> } & Required<Pick<MissingDevices, "missingDevices">> & MissingDevices> {
     const how = ctx.url.searchParams.get(READ_PARAM);
     const answers: Array<From<T>> = [], missingDevices: UnheardDevice[] = [], notAskedYet: UnheardDevice[] = [];
     const asked = await Promise.all(deps.others().map(async ({ id, name, online }) => {
       const later = online && how === "known";
-      return { device: { id, name }, later, answer: online && !later ? await within(read(id).catch(() => null), READ_MS) : null };
+      return { device: { id, name }, later, answer: online && !later ? await within(read(id).catch(() => null), waitMs) : null };
     }));
     for (const { device, later, answer } of asked) {
       const key = `${device.id} ${partOf}`;
@@ -97,9 +100,9 @@ export function createAnswers(deps: {
     res.end(answer.bytes);
   };
 
-  const merged = <T>(merge: (all: Array<From<T>>, ctx: RouteContext) => object): Handler => async (ctx) => {
+  const merged = <T>(merge: (all: Array<From<T>>, ctx: RouteContext) => object, waitMs?: number): Handler => async (ctx) => {
     if (!deps.others().length) return PASS;
-    const { answers, ...unheard } = await fromOthers(ctx, readJson<T>(pathOf(ctx, ctx.url.searchParams.has(READ_PARAM) ? { read: "known" } : {})));
+    const { answers, ...unheard } = await fromOthers(ctx, readJson<T>(pathOf(ctx, ctx.url.searchParams.has(READ_PARAM) ? { read: "known" } : {})), undefined, waitMs);
     onJsonBody(ctx.res, (body) => ("error" in (body as object) ? body : { ...merge([{ device: deps.self(), answer: body as T }, ...answers], ctx), ...unheard }));
     return PASS;
   };
@@ -129,6 +132,16 @@ export function createAnswers(deps: {
     battery: merged(mergeBattery),
     daily: merged(mergeDaily),
     "bot-files": merged(mergeBotFiles),
+    "bot-desktops": merged<ManagedVpsInventory>((all) => {
+      const list = mergeBotDesktops(all);
+      desktopOwners.clear();
+      for (const desktop of list.instances) if (desktop.device) desktopOwners.set(desktop.name, desktop.device.id);
+      return list;
+    }, DESKTOPS_MS),
+    "bot-desktop": async (ctx) => {
+      const owner = desktopOwners.get(ctx.path.split("/").at(-2)!);
+      return owner ? deps.forward(owner, ctx) : PASS;
+    },
     "account-choices": accountChoices,
 
     "account-choice": async (ctx, holders) => {

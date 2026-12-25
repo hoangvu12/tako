@@ -7,7 +7,7 @@ import { skillCurator } from "./skill-curator.ts";
 import { DESCRIPTIONS_MAX_BYTES } from "./skill-index.ts";
 import { botsWithSkills, skillInApp, skillMd } from "./testing/app-skills.ts";
 
-const claude = { instanceId: "claude", driverKind: "claudeAgent" };
+const cursor = { instanceId: "cursor", driverKind: "cursorAgent" };
 const listedNames = (prompt: string) => [...prompt.matchAll(/^- ([a-z0-9-]+):/gm)].map((match) => match[1]);
 const lineOf = (prompt: string, name: string) => prompt.split("\n").find((line) => line.startsWith(`- ${name}:`)) ?? "";
 const describedAs = (prompt: string, name: string) => lineOf(prompt, name).slice(`- ${name}: `.length).replace(/ ?Read "[^"]*"\.$/, "");
@@ -16,7 +16,7 @@ function promptWith(descriptions: Record<string, string>, used: string[] = []): 
   for (const [name, description] of Object.entries(descriptions)) skillInApp(name, { skillMd: skillMd(name, description), everyBot: true });
   const { skills, newBot } = botsWithSkills(), bot = newBot();
   for (const name of used) skillCurator.used(bot.id, [name]);
-  return skills.skillsIndex(bot, "main", claude);
+  return skills.skillsIndex(bot, "main", cursor);
 }
 
 describe("the list of skills in a bot's prompt", () => {
