@@ -13,6 +13,8 @@ import { trimWindowsPackage } from "./windows-package-trim.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+const LINUX_LEFT_OUT = ["chrome_crashpad_handler", "libvk_swiftshader.so", "vk_swiftshader_icd.json", "libvulkan.so.1"];
+
 async function requireRealDirectory(directory, mode = 0o755) {
   const details = await lstat(directory);
   if (!details.isDirectory() || details.isSymbolicLink()) {
@@ -134,5 +136,6 @@ export default async function afterPack(context) {
 
   if (context.electronPlatformName !== "linux") return;
 
+  for (const file of LINUX_LEFT_OUT) await rm(path.join(context.appOutDir, file));
   for (const directory of [context.appOutDir, resources]) await requireRealDirectory(directory);
 }
