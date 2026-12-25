@@ -215,6 +215,8 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // substrate can drive without a key. Never a real address.
   const elevenApi = parentEnv.TAKO_ELEVENLABS_API?.trim() ?? "";
   if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(elevenApi)) childEnv.TAKO_ELEVENLABS_API = elevenApi;
+  const xAnswers = parentEnv.TAKO_TEST_X_ANSWERS?.trim() ?? "";
+  if (isAbsolute(xAnswers) && !relative(tmpdir(), xAnswers).startsWith("..")) childEnv.TAKO_TEST_X_ANSWERS = xAnswers;
   // Live calls need Pro; without it the fixture refuses a call with 402 needsPro.
   if (parentEnv.TAKO_PRO_PLAN?.trim() === "1") childEnv.TAKO_PRO_PLAN = "1";
   // The Claude broker's approval deadline fires on a marker file, not after 15 minutes.
