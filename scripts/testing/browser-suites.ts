@@ -4,7 +4,10 @@ import { planShards } from "./duration-sequencer.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-const NEEDS_THE_BUILT_APP = "scripts/testing/web-app-ui.e2e.test.ts";
+const RUN_BY_THEMSELVES = [
+  "scripts/testing/dead-clicks.e2e.test.ts",
+  "scripts/testing/web-app-ui.e2e.test.ts",
+];
 
 const SECONDS: Record<string, number> = {
   "apps/web/src/components/designs/renderer.e2e.test.ts": 224,
@@ -14,7 +17,6 @@ const SECONDS: Record<string, number> = {
   "scripts/testing/chat-gallery.e2e.test.ts": 278,
   "scripts/testing/column-glide.e2e.test.ts": 30,
   "scripts/testing/control-tako-ui.e2e.test.ts": 76,
-  "scripts/testing/dead-clicks.e2e.test.ts": 660,
   "scripts/testing/design-canvas.e2e.test.ts": 97,
   "scripts/testing/design-export.e2e.test.ts": 41,
   "scripts/testing/design-live-card.e2e.test.ts": 92,
@@ -27,6 +29,6 @@ const SECONDS: Record<string, number> = {
 };
 
 const [part, parts] = process.argv[2]!.split("/").map(Number) as [number, number];
-const files = execFileSync("git", ["grep", "-l", "TAKO_UI_E2E", "--", "*.e2e.test.ts"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n").filter((file) => file !== NEEDS_THE_BUILT_APP);
+const files = execFileSync("git", ["grep", "-l", "TAKO_UI_E2E", "--", "*.e2e.test.ts"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n").filter((file) => !RUN_BY_THEMSELVES.includes(file));
 const { shardOf } = planShards(files, SECONDS, parts);
 console.log(files.filter((_, index) => shardOf[index] === part - 1).join("\n"));
