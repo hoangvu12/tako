@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { listChanged } from "../list-changes.ts";
 import { MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform } from "../../../packages/shared/messengers.ts";
-import { writeFileAtomic } from "../atomic.ts";
+import { readFileIfPresent, writeFileAtomic } from "../atomic.ts";
 
 export const MESSENGER_STATE_FILE = "messenger-state.json";
 
@@ -56,8 +56,8 @@ export class MessengerState {
 
   private load(): Data {
     const empty: Data = { version: 1, conversations: {}, offsets: {}, knocks: [], offers: [], listening: [] };
-    if (!existsSync(this.path)) return empty;
-    const text = readFileSync(this.path, "utf8");
+    const text = readFileIfPresent(this.path)?.toString("utf8");
+    if (text === undefined) return empty;
     try {
       return schema.parse(currentRows(JSON.parse(text)));
     } catch {

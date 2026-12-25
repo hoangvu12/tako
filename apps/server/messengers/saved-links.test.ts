@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -44,8 +44,9 @@ describe("chat apps connected before", () => {
 describe("a disk that fails to read a file for a moment", () => {
   function refuseReading(file: string): () => void {
     renameSync(file, `${file}.kept`);
-    mkdirSync(file);
-    return () => { rmdirSync(file); renameSync(`${file}.kept`, file); };
+    if (process.platform === "win32") mkdirSync(file);
+    else symlinkSync(file, file);
+    return () => { rmSync(file, { recursive: true }); renameSync(`${file}.kept`, file); };
   }
 
   it("keeps the saved tokens, and saves nothing over them meanwhile", () => {

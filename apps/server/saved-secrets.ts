@@ -12,7 +12,7 @@ import { z } from "zod";
 
 import { listChanged } from "./list-changes.ts";
 import { vaultLabelKey, type SavedSecretSummary } from "../../packages/shared/saved-secrets.ts";
-import { writeFileAtomic } from "./atomic.ts";
+import { readFileIfPresent, writeFileAtomic } from "./atomic.ts";
 import { grantedBy, grantTimes, grantTimesSchema } from "./bot-grants.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
 
@@ -192,8 +192,8 @@ export class SavedSecretStore {
     const key = this.key.get();
     if (!key) throw new SavedSecretsUnavailable();
     let data: SavedFile = { version: 1, secrets: [] };
-    if (existsSync(this.file)) {
-      const sealed = readFileSync(this.file);
+    const sealed = readFileIfPresent(this.file);
+    if (sealed) {
       try {
         data = fileSchema.parse(JSON.parse(decryptBrowserState(sealed, key)));
       } catch {

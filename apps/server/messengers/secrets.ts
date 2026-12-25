@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { mkdirSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { listChanged } from "../list-changes.ts";
 import { MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform } from "../../../packages/shared/messengers.ts";
-import { writeFileAtomic } from "../atomic.ts";
+import { readFileIfPresent, writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
 import type { SavedSecretsKey } from "../saved-secrets.ts";
 
@@ -64,9 +64,9 @@ export class MessengerSecretStore {
     const key = this.keyValue();
     if (key === null) return empty();
     let data = empty();
-    if (existsSync(this.file)) {
-      let sealed: Buffer;
-      try { sealed = readFileSync(this.file); } catch { throw new MessengerSecretsUnavailable(); }
+    let sealed: Buffer | null;
+    try { sealed = readFileIfPresent(this.file); } catch { throw new MessengerSecretsUnavailable(); }
+    if (sealed) {
       try {
         data = fileSchema.parse(withKnownPlatforms(JSON.parse(decryptBrowserState(sealed, key))));
       } catch {

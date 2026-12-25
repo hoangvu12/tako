@@ -1,10 +1,10 @@
 // A preset is an allowlist (persona, looks, playbooks, skills, notes): nothing it says can widen what a bot may do.
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { mkdirSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 
-import { writeFileAtomic } from "./atomic.ts";
+import { readFileIfPresent, writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import type { OrgImportContext } from "./package-import.ts";
 import { pair } from "./package-parts.ts";
@@ -140,8 +140,8 @@ export interface PresetStore extends PresetRegistry {
 export function createPresetStore(file: string = PRESETS_FILE): PresetStore {
   const load = (): PresetFile => {
     const empty: PresetFile = { version: 1, presets: [], content: Object.create(null) };
-    if (!existsSync(file)) return empty;
-    const text = readFileSync(file, "utf8");
+    const text = readFileIfPresent(file)?.toString("utf8");
+    if (text === undefined) return empty;
     try {
       const parsed = fileSchema.parse(JSON.parse(text));
       const presets = parsed.presets.flatMap((value) => {
