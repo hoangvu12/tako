@@ -48,9 +48,6 @@ const holdConfigWrite = () => evaluate(`(() => {
   return true;
 })()`);
 
-// The standard fixture suppresses onboarding. This opt-in entry skips that
-// suppression; only this fixture browser's localStorage is cleared. The name
-// is the one the person already gave (the welcome no longer asks for it).
 await evaluate("fetch('/api/config', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({profile:{name:'Onboarding fixture'}})}).then(r => r.ok)");
 // The standard fixture has Tako met already (no first-launch card); a new install's has met nobody yet.
 await evaluate("fetch('/api/bots').then(r => r.json()).then(data => Promise.all(data.bots.filter(bot => bot.defaultBot).map(bot => fetch('/api/bots/' + bot.id, {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({welcomed:false})}).then(r => r.ok)))).then(oks => oks.length > 0 && oks.every(Boolean))");

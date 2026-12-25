@@ -18,8 +18,6 @@ import { encodePng } from "./testing/png.ts";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PASSWORD = "fixture-backup-password-only";
 
-/** Same temporary home and exact port, but a new process. The launcher's
- * close() still owns cleanup; stop this replacement before calling it. */
 async function restartFixture(fixture: VerificationServer): Promise<ChildProcess> {
   await waitForExit(fixture.child, { signal: "SIGTERM" });
   const dataDir = fixture.info.dataDir;
@@ -111,8 +109,6 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     assert.equal((await api(source, "PATCH", `/api/bots/${bot.id}/profile`, { soul })).status, 200);
     const settings = await api(source, "PUT", "/api/config", { profile: { name: "Workspace backup fixture" } });
     assert.equal(settings.status, 200, JSON.stringify(settings.body));
-    // A synthetic saved key, not a provider sign-in/probe. Config API key
-    // saves deliberately contact the provider, so seed only this owned file.
     const configPath = join(source.info.dataDir, "config.json");
     const savedConfig = JSON.parse(readFileSync(configPath, "utf8"));
     savedConfig.tts = { ...savedConfig.tts, key: "fixture-voice-key" };

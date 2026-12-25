@@ -82,8 +82,6 @@ try {
     console.log(JSON.stringify({approvalMode,readSucceeded,resumed:true}));
   }
 
-  // Use the real provider's ACP error path, then retry explicitly in the same
-  // conversation. No hidden replay: a failed turn must finish before recovery.
   failNextRequest = true;
   const failed = await instance.adapter.sendTurn({threadId:"fixture",text:"Read the receipt again.",cwd:workspace,model:"fixture/fixture",approvalMode:"full",resumeCursor});
   const failure = await recorder.until(e => e.turnId === failed.turnId && e.type === "turn.completed", 30000);

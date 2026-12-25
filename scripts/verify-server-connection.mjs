@@ -32,7 +32,6 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
       onConnect: () => event.sender.send("workspaces:open-settings"),
       onForget: () => {},
     }));
-    // Select the production native MenuItem; no fixture-only renderer dropdown.
     menu.getMenuItemById(menuChoice).click();
   });
   // Electron 43 leaves a sendSync with no listener unanswered, which freezes the page.
@@ -86,9 +85,6 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
       await until(() => saved.activeId === id, `native menu switched to ${id}`);
     }
 
-    // Real app shell, Settings navigation and onboarding against a disposable
-    // fake-engine server. Opening the page must not require local AI setup.
-    // Connecting a server opens the guided setup; only sharing this computer with one lands on Settings.
     const serversSettings = `document.querySelector('[role=dialog] [data-settings-block="remote"]')`;
     win.setSize(1180, 850);
     await win.loadURL(`${url}?app=1&desktop-settings=workspaces&share-computer=1`);
@@ -107,8 +103,6 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
     assert.deepEqual(await remote.webContents.executeJavaScript("({ server: typeof window.takoDesktop?.environments, node: typeof window.require, switcher: ['state', 'menu'].every((name) => typeof window.takoDesktop?.workspaces?.[name] === 'function') })"),
       { server: "undefined", node: "undefined", switcher: true });
     assert.deepEqual(blockedRequests, [], "unexpected external request attempted");
-    // Exercise Chromium's actual HttpOnly cookie jar and main-process fetch.
-    // The server is the isolated fake-engine fixture, never the user's app.
     const opened = await fetch(`${serverUrl}/api/auth/pairing`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: "Electron fixture", scopes: ["client"] }) }).then(response => response.json());
     const paired = await session.defaultSession.fetch(`${serverUrl}/api/auth/pair`, { method: "POST", credentials: "include", headers: { "content-type": "application/json", origin: serverUrl }, body: JSON.stringify({ code: opened.code, cookie: true }) });
     assert.equal(paired.status, 200);

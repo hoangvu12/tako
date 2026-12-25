@@ -1,5 +1,3 @@
-// Real engine screens with synthetic statuses and a disposable app server.
-// No install/auth request can reach a provider or the user's configuration.
 import { fileURLToPath } from "node:url";
 import { createServer as createHttpServer, type IncomingMessage } from "node:http";
 import { createServer } from "vite";

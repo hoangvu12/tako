@@ -21,7 +21,6 @@ const BOTS: Record<string, string> = { Research: "pink", Inbox: "teal", Writer: 
 const NAMES = Object.keys(BOTS);
 
 type Setup = "plain" | "departments" | "full";
-/** Each view: the server's state, the mode, a script run in the page once a bot row shows, and what must show after. */
 const VIEWS: Array<{ name: string; setup: Setup; mode: "simple" | "advanced"; act?: string; ready?: string; skins?: string[]; wide?: true }> = [
   { name: "rest-simple", setup: "plain", mode: "simple", skins: ["daylight", "midnight"] },
   { name: "departments-simple", setup: "departments", mode: "simple", skins: ["daylight", "midnight"] },
@@ -33,7 +32,6 @@ const VIEWS: Array<{ name: string; setup: Setup; mode: "simple" | "advanced"; ac
   { name: "delete-simple", setup: "departments", mode: "simple", act: "teamMenu('Work'); await pause(300); item('Delete department').click()", ready: "[role='dialog'], [role='alertdialog']", wide: true },
 ];
 
-/** Page helpers the acts above call; bot ids come from the fixture. */
 const helpers = (ids: Record<string, string>) => `
   const ids = ${JSON.stringify(ids)};
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));

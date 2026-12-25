@@ -93,7 +93,6 @@ function evalValue(result: unknown): unknown {
   return value && typeof value === "object" && "result" in value ? (value as { result: unknown }).result : value;
 }
 
-/** What a failed tool call told the bot, in the engine's words; null when it succeeded. */
 function refused(result: unknown): string | null {
   const answer = result as { content?: Array<{ type?: string; text?: string }>; isError?: boolean } | null;
   if (answer && !answer.isError) return null;
@@ -156,12 +155,8 @@ export interface BotBrowserOptions {
   sidecars?: IdentitySidecars;
 }
 
-/** A browser tool call, as the bot makes it. */
 export type BotCall = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 
-/** A bot's browser as the server starts it, on a throwaway profile, for as long as `work` runs: agent-browser drives the
- * Chrome named here through the same launcher, identity connection and egress gate. `work` gets the bot's tool calls and
- * the ports the gate let through. */
 export async function withBotBrowser<T>(options: BotBrowserOptions, work: (call: BotCall, gated: ReadonlySet<number>, launcher: ChromeLauncher) => Promise<T>): Promise<T> {
   const log = options.log ?? (() => {});
   mkdirSync(options.out, { recursive: true });
