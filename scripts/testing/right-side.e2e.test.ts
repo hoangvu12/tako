@@ -320,7 +320,9 @@ describe.skipIf(!enabled)("the right side", () => {
     await send("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
     await send("PATCH", `/api/bots/${app.botId}`, { computer: "cloud" });
     await using("mcp__computer__screenshot", "use your computer");
+    await app.resize(1440, 600);
     await pressAsTheChatMoves("[data-turn-opens]");
+    await app.resize(1440, 900);
     expect(await tabs()).toEqual({ all: ["bot", "browser", "computer"], front: "computer" });
     await shot("computer-from-the-line-1440-light");
     await finish();
