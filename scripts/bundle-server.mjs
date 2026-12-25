@@ -44,21 +44,17 @@ const ENTRY_POINTS = [
   "message-search.worker.ts",
   // the `tako` command
   "tako.ts",
-  "pair-cli.ts",
   "workspace-backup.worker.ts",
   "pdf-text.worker.ts",
   "office-text.worker.ts",
   "designs/block.worker.ts",
   "designs/picture.worker.ts",
   "computers/code-mode/script.worker.ts",
-  // the container image's entry point
-  "server-launcher.ts",
   "proxy-paths.ts",
   // the hook helper Claude Code runs at PostToolUse/PreCompact/SessionStart/Stop
   "hooks/tako-hook.ts",
   "hooks/own-hook.ts",
   "secret-run.ts",
-  "tako-cli.ts",
   "e2b-ssh-bridge.ts",
   "mcp-gate.ts",
   "dry-run-mcp.ts",

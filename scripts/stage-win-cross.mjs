@@ -4,10 +4,8 @@
 // without root); the exe and zip need nothing more. the result is unsigned, so SmartScreen warns.
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { prepareCloudflared } from "./prepare-cloudflared.mjs";
 import { stageDuckdb } from "./prepare-duckdb.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-await prepareCloudflared({ root, platform: "win32", arch: "x64" });
 await stageDuckdb({ root, targets: [{ platform: "win32", arch: "x64" }], sign: false });

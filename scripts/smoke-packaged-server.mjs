@@ -127,7 +127,6 @@ while (Date.now() < deadline) {
   await new Promise((resolve) => setTimeout(resolve, 300));
 }
 
-// The image ships dist-server without the repo's package.json (Dockerfile): the version must come from the bundle.
 let versionReport = null;
 if (listening) {
   try {
@@ -321,54 +320,6 @@ if (listening) {
   } catch (error) { backupReport = { error: String(error) }; }
 }
 
-// The container image runs the server through server-launcher.js: it must start
-// the server as its own child, through the bootstrap that keeps Node's compile
-// cache on the data volume, and SIGTERM must end both with a clean exit.
-let launcherReport = null;
-if (listening && process.platform !== "win32") {
-  const launcherHome = mkdtempSync(join(tmpdir(), "tako-smoke-launcher-"));
-  const [launcherPort, launcherWebhookPort] = await freePorts(2);
-  const launcher = spawn(process.execPath, [join(staging, "server", "server-launcher.js")], {
-    cwd: staging,
-    env: { ...fixtureEnv, HOME: launcherHome, USERPROFILE: launcherHome, TAKO_DATA_DIR: join(launcherHome, ".tako"), TAKO_PORT: String(launcherPort), TAKO_WEBHOOK_PORT: String(launcherWebhookPort) },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let launcherOutput = "";
-  launcher.stdout.on("data", (chunk) => (launcherOutput += chunk));
-  launcher.stderr.on("data", (chunk) => (launcherOutput += chunk));
-  const exited = new Promise((resolve) => launcher.once("exit", (code, signal) => resolve({ code, signal })));
-  try {
-    let serverPid = null;
-    const until = Date.now() + 45_000;
-    while (Date.now() < until && launcher.exitCode === null && serverPid === null) {
-      try {
-        const health = await (await fetch(`http://127.0.0.1:${launcherPort}/api/health`, { signal: AbortSignal.timeout(2_000) })).json();
-        if (Number.isSafeInteger(health.pid)) serverPid = health.pid;
-      } catch { /* not up yet */ }
-      if (serverPid === null) await new Promise((resolve) => setTimeout(resolve, 300));
-    }
-    // The bootstrap writes the cache about 10 s after the server starts.
-    const launcherCache = join(launcherHome, ".tako", "cache", "node-compile");
-    let cached = false;
-    for (const written = Date.now() + 30_000; serverPid !== null && !cached && Date.now() < written && launcher.exitCode === null;) {
-      try { cached = readdirSync(launcherCache).some((name) => /^v\d+\.\d+\.\d+-/.test(name)); } catch { /* not yet */ }
-      if (!cached) await new Promise((resolve) => setTimeout(resolve, 300));
-    }
-    launcher.kill("SIGTERM");
-    let timer;
-    const exit = await Promise.race([exited, new Promise((resolve) => { timer = setTimeout(() => resolve({ timeout: true }), 20_000); })]);
-    clearTimeout(timer);
-    let stillServing = false;
-    try { await fetch(`http://127.0.0.1:${launcherPort}/api/health`, { signal: AbortSignal.timeout(2_000) }); stillServing = true; } catch { /* stopped */ }
-    launcherReport = { serverPid, launcherPid: launcher.pid, cached, exit, stillServing, output: launcherOutput.slice(-2_000) };
-  } catch (error) {
-    launcherReport = { error: String(error), output: launcherOutput.slice(-2_000) };
-  } finally {
-    if (launcher.exitCode === null) launcher.kill("SIGKILL");
-    try { rmSync(launcherHome, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* the OS will reap it */ }
-  }
-}
-
 // The packaged desktop forks desktop-entry.mjs, which turns on Node's compile
 // cache. Started twice on one cache directory: the first must write the cache
 // while it runs (Windows has no SIGTERM, so a kill skips the exit-time write).
@@ -423,13 +374,6 @@ if (listening) {
 }
 
 cleanup();
-
-if (launcherReport && (launcherReport.error || !launcherReport.serverPid || launcherReport.serverPid === launcherReport.launcherPid ||
-  !launcherReport.cached || launcherReport.exit?.code !== 0 || launcherReport.stillServing)) {
-  console.error("the packaged container launcher did not run the server as its child on its compile cache and stop it cleanly:");
-  console.error(JSON.stringify(launcherReport, null, 2));
-  process.exit(1);
-}
 
 if (desktopEntryReport && (desktopEntryReport.error || desktopEntryReport.starts.length !== 2 ||
   !desktopEntryReport.starts.every((start) => start.served) || desktopEntryReport.starts[0].cached.length === 0)) {
@@ -519,6 +463,5 @@ console.log(`all ${count} spawned proxy paths resolve inside the packaged server
 console.log("packaged MCP stdio server reached the API and flushed its final frames ✓");
 console.log("packaged tako doctor, bots and VPS help answered from the bundle ✓");
 console.log("packaged backup worker exported an encrypted archive ✓");
-if (launcherReport) console.log("packaged container launcher ran the server as its child and stopped it cleanly ✓");
 if (desktopEntryReport) console.log(`packaged desktop entry started the server twice on its compile cache (${desktopEntryReport.starts[0].cached.length} entries) ✓`);
 if (browserBundle) console.log(`packaged browser discovered without installation; access on by default ✓ ${JSON.stringify(browserReport)}`);
