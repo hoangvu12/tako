@@ -8,8 +8,6 @@ export type Trouble = Extract<DictationEvent, { type: "failed" }>["why"];
 
 export const troubleOf = (why: CallRefused["why"]): Trouble => why === "expired" ? "service" : why;
 
-export const languageOf = (language: string): string | undefined => language === "auto" ? undefined : language.toLowerCase().split("-")[0];
-
 const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\u3001\u3002\uff01\uff0c\uff1f]$/u;
 
 export const joined = (pieces: readonly string[]): string => pieces.map((piece) => piece.trim()).filter(Boolean)

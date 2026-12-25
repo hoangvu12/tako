@@ -7,6 +7,7 @@ import { WebSocket } from "ws";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { DictationFrame } from "../../../../packages/shared/voice-dictation.ts";
+import { VOICE_LANGUAGE_CODES } from "../../../../packages/shared/voice-chat.ts";
 import type { DictationServiceId } from "../../../../packages/shared/voice-services.ts";
 import { json, readBody } from "../../harness/http.ts";
 import { ModelStore } from "../../local-voice/models.ts";
@@ -14,6 +15,7 @@ import type { RequestAuth } from "../../request-auth.ts";
 import { dispatchRoutes } from "../../routes/table.ts";
 import { createUpgrades } from "../../routes/upgrades.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
+import { ASSEMBLYAI_LANGUAGES, baseLanguage, ISO_639_1, NOVA_3_LANGUAGES, SARVAM_LANGUAGES, SCRIBE_LANGUAGES, SONIOX_LANGUAGES } from "../languages.ts";
 import { STAND_IN_KEYS } from "../stand-in/call.ts";
 import { createDictationServices } from "./registry.ts";
 import { createDictationRoute, type DictationRouteDeps } from "./route.ts";
@@ -22,6 +24,16 @@ import { startDictationStandIn, type DictationStandIn } from "../stand-in/dictat
 const LIVE = ["deepgram", "elevenlabs", "openai", "assemblyai"] as const satisfies readonly DictationServiceId[];
 const AT_PAUSES = ["groq", "sarvam", "soniox", "own-server", "local"] as const satisfies readonly DictationServiceId[];
 const ALL_WITH_KEYS = [...LIVE, "groq", "sarvam", "soniox", "own-server"] as const;
+const LANGUAGE_SENT: Record<(typeof ALL_WITH_KEYS)[number], { published: readonly string[]; auto?: string; in(asked: Record<string, any>): string | undefined }> = {
+  deepgram: { published: NOVA_3_LANGUAGES, auto: "multi", in: ({ query }) => query.get("language") },
+  elevenlabs: { published: SCRIBE_LANGUAGES, in: ({ query }) => query.get("language_code") ?? undefined },
+  openai: { published: ISO_639_1, in: ({ session }) => session.audio.input.transcription.languages?.[0] },
+  assemblyai: { published: ASSEMBLYAI_LANGUAGES, in: ({ query }) => JSON.parse(query.get("language_codes") ?? "[]")[0] },
+  groq: { published: ISO_639_1, in: ({ language }) => language },
+  sarvam: { published: SARVAM_LANGUAGES, auto: "unknown", in: ({ language_code }) => language_code },
+  soniox: { published: SONIOX_LANGUAGES, in: ({ language_hints }) => language_hints?.[0] },
+  "own-server": { published: ISO_639_1, in: ({ language }) => language },
+};
 const PIECE_MS = 100;
 const WITHOUT_GIVING_UP_MS = 6_000;
 
@@ -63,13 +75,17 @@ async function take(url: string) {
   };
 }
 
-function dictate(id: DictationServiceId, { key = STAND_IN_KEYS.good as string, language = "auto", vocabulary = [] as string[] } = {}) {
+function serviceNamed(id: DictationServiceId) {
   const dir = mkdtempSync(join(tmpdir(), "tako-dictation-")), models = new ModelStore({ dir, files: [] });
   stops.push(() => removeTempDir(dir));
-  const service = createDictationServices({
+  return createDictationServices({
     ownServer: () => ({ url: `${standIn.url}/own/`, model: "" }), env: { TAKO_DICTATION_API: standIn.url },
     hearing: { models, parakeet: models, engine: { transcribe: async () => standIn.script.shift() ?? "" } },
   }).find((one) => one.id === id)!;
+}
+
+function dictate(id: DictationServiceId, { key = STAND_IN_KEYS.good as string, language = "auto", vocabulary = [] as string[] } = {}) {
+  const service = serviceNamed(id);
   return pageAt(() => ({ service, key, language, vocabulary })).then(take);
 }
 
@@ -148,7 +164,7 @@ describe("dictation", () => {
     ["elevenlabs", (asked: Record<string, any>) => [asked.query.get("language_code"), asked.query.get("keyterms")], ["pt", "Nova"]],
     ["openai", (asked: Record<string, any>) => [asked.session.audio.input.transcription.languages, asked.session.audio.input.transcription.keywords], [["pt"], ["Nova"]]],
     ["deepgram", (asked: Record<string, any>) => asked.query.get("language"), "pt-BR"],
-    ["assemblyai", (asked: Record<string, any>) => asked.query.get("keyterms_prompt"), "[\"Nova\"]"],
+    ["assemblyai", (asked: Record<string, any>) => [asked.query.get("language_codes"), asked.query.get("keyterms_prompt")], ["[\"pt\"]", "[\"Nova\"]"]],
     ["groq", ({ language, prompt }: Record<string, any>) => [language, prompt], ["pt", "Nova."]],
     ["sarvam", (asked: Record<string, any>) => asked.language_code, "unknown"],
   ] as const)("tells %s the language and the names it can use", async (id, told, expected) => {
@@ -158,6 +174,32 @@ describe("dictation", () => {
     page.finish();
     await page.sees(() => page.frames.at(-1)).toEqual({ type: "done", text: "Hello there." });
     expect(told(standIn.asked[0]!)).toEqual(expected);
+  });
+
+  it.each(ALL_WITH_KEYS)("sends %s every language Tako offers as its own list writes it", async (id) => {
+    const service = serviceNamed(id), { published, auto, in: sentIn } = LANGUAGE_SENT[id], wrong: string[] = [];
+    for (const language of VOICE_LANGUAGE_CODES) {
+      standIn.script.push("Hello there.");
+      const text = await new Promise<string>((resolve, reject) => {
+        service.open({ key: STAND_IN_KEYS.good, language, vocabulary: [] }, (event) => {
+          if (event.type === "done") resolve(event.text);
+          if (event.type === "failed") reject(new Error(`${language}: ${event.why}`));
+        }, AbortSignal.timeout(5_000)).then((line) => {
+          line.sound(new Uint8Array(Int16Array.from({ length: 9_600 }, (_, at) => Math.sin(at / 8) * 9_000).buffer));
+          line.finish();
+        }, (error) => reject(new Error(`${language}: ${error.message}`)));
+      }).catch((error: Error) => error.message);
+      const sent = sentIn(standIn.asked.at(-1)!), base = baseLanguage(language);
+      const right = language === "auto" || !published.some((code) => baseLanguage(code) === base) ? sent === auto : sent !== undefined && published.includes(sent) && baseLanguage(sent) === base;
+      if (!right || text !== "Hello there.") wrong.push(`${language} went as ${sent}: ${text}`);
+    }
+    expect(wrong).toEqual([]);
+  }, 30_000);
+
+  it.each([["es-MX", "es-419"], ["es-ES", "es"], ["zh-CN", "zh-CN"]])("asks Deepgram for %s as %s", async (language, form) => {
+    const page = await dictate("deepgram", { language });
+    await page.sees(() => page.frames).toEqual([{ type: "open" }]);
+    expect(standIn.asked[0]!.query.get("language")).toBe(form);
   });
 
   it("puts no space between Chinese sentences", async () => {

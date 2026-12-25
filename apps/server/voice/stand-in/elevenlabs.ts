@@ -83,6 +83,8 @@ export class ElevenLabsStandInCall extends StandInCall {
     const wants = message.conversation_config_override ?? {}, allows = this.agent.platform_settings?.overrides?.conversation_config_override ?? {};
     const refused = Object.entries(wants).flatMap(([part, fields]) => Object.keys(fields as object).filter((field) => !allows[part]?.[field]));
     if (refused.length) return this.ws.close(1008, `Override for field '${refused[0]}' is not allowed by config.`);
+    const { language: first = "en" } = this.agent.conversation_config?.agent ?? {}, { language = first } = wants.agent ?? {};
+    if (language !== first && !this.agent.conversation_config?.language_presets?.[language]) return this.ws.close(1008, `Language '${language}' is not supported by this agent.`);
     this.opening = message;
     this.openingInstructions = wants.agent?.prompt?.prompt ?? "";
     this.tell({ type: "conversation_initiation_metadata", conversation_initiation_metadata_event: {
@@ -158,7 +160,8 @@ export function addOwnAgent({ agents, tools }: StandInAccount, name: string, wit
   agents.set(id, {
     name,
     conversation_config: {
-      agent: { prompt: { prompt: "Be helpful.", tool_ids: [tool] } },
+      agent: { language: "en", prompt: { prompt: "Be helpful.", tool_ids: [tool] } },
+      language_presets: { de: { overrides: {} }, "pt-br": { overrides: {} } },
       tts: { model_id: "eleven_flash_v2_5", agent_output_audio_format: without === "sound" ? "ulaw_8000" : "pcm_16000" },
       asr: { user_input_audio_format: "pcm_16000" },
     },

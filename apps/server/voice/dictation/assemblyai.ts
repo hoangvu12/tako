@@ -1,4 +1,5 @@
 import { CallRefused } from "../contract.ts";
+import { ASSEMBLYAI_LANGUAGES, publishedCode } from "../languages.ts";
 import { jsonIn, openSocket } from "../service-socket.ts";
 import type { DictationService } from "./contract.ts";
 import { LiveLine, type Trouble } from "./live-line.ts";
@@ -44,9 +45,11 @@ class AssemblyAiLine extends LiveLine<Message> {
 export const createAssemblyAiDictation = (url: string): DictationService => ({
   id: "assemblyai",
   words: "live",
-  open: ({ key, vocabulary }, on, signal) => {
+  open: ({ key, language, vocabulary }, on, signal) => {
+    const spoken = publishedCode(ASSEMBLYAI_LANGUAGES, language);
     const query = new URLSearchParams({
       sample_rate: "16000", encoding: "pcm_s16le", speech_model: "assemblyai-stt-3-7-realtime",
+      ...(spoken ? { language_codes: JSON.stringify([spoken]) } : {}),
       ...(vocabulary.length ? { keyterms_prompt: JSON.stringify(vocabulary) } : {}),
     });
     return openSocket({

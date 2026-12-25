@@ -1,5 +1,6 @@
 import type { WebSocket } from "ws";
 
+import { FLUX_LANGUAGES } from "../languages.ts";
 import { MIC_RATE, ON_IT, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type ScriptedTurn, type StandIn } from "./call.ts";
 
 const LATENCY_REPORT_MS = 240;
@@ -70,6 +71,7 @@ export class DeepgramStandInCall extends StandInCall {
     switch (message.type) {
       case "Settings":
         if (this.settings || message.audio?.input?.sample_rate !== MIC_RATE || message.audio?.output?.sample_rate !== VOICE_RATE || !message.agent?.listen || !message.agent?.think || !message.agent?.speak) return this.fail("UNPARSABLE_CLIENT_MESSAGE");
+        if (!(message.agent.listen.provider.language_hints ?? []).every((code: string) => FLUX_LANGUAGES.includes(code))) return this.fail("INVALID_SETTINGS");
         this.settings = message;
         this.openingInstructions = `${message.agent.think.prompt}\n${JSON.stringify(message.agent.context ?? {})}`;
         this.tell({ type: "SettingsApplied" });

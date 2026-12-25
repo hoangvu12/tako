@@ -79,7 +79,7 @@ export class OpenAiStandInCall extends StandInCall {
   }
 }
 
-export async function startOpenAiStandIn(): Promise<StandIn<OpenAiStandInCall>> {
+export async function startOpenAiStandIn(): Promise<StandIn<OpenAiStandInCall> & { fake: FakeOpenAiLive }> {
   const calls: OpenAiStandInCall[] = [], waiting: Array<(call: OpenAiStandInCall) => void> = [];
   let refusal: number | null = null;
   const callOf = (session: FakeLiveSession) => calls.find((call) => call.session === session);
@@ -95,6 +95,7 @@ export async function startOpenAiStandIn(): Promise<StandIn<OpenAiStandInCall>> 
     onDetach: (session) => callOf(session)?.ended(),
   });
   return {
+    fake,
     env: { TAKO_OPENAI_LIVE_URL: fake.url },
     calls,
     answerGoodKeyWith: (status) => { refusal = status; },

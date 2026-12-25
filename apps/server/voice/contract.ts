@@ -86,3 +86,12 @@ export class CallRefused extends Error {
     this.why = why;
   }
 }
+
+/** The service, or the agent picked for it, holds no call in the chosen language. Nothing was opened. */
+export class LanguageRefused extends CallRefused {
+  readonly language: string;
+  constructor(language: string) {
+    super("service", `no call in ${language}`);
+    this.language = language;
+  }
+}

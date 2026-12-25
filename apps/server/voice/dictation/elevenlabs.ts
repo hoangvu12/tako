@@ -1,7 +1,8 @@
 import { CallRefused } from "../contract.ts";
+import { publishedCode, SCRIBE_LANGUAGES } from "../languages.ts";
 import { jsonIn, openSocket } from "../service-socket.ts";
 import type { DictationService } from "./contract.ts";
-import { languageOf, LiveLine, type Trouble } from "./live-line.ts";
+import { LiveLine, type Trouble } from "./live-line.ts";
 
 const RATE = 16_000;
 
@@ -54,7 +55,7 @@ export const createElevenLabsDictation = (url: string): DictationService => ({
   words: "live",
   open: ({ key, language, vocabulary }, on, signal) => {
     const query = new URLSearchParams({ model_id: "scribe_v2_realtime", audio_format: "pcm_16000", commit_strategy: "vad" });
-    const spoken = languageOf(language);
+    const spoken = publishedCode(SCRIBE_LANGUAGES, language);
     if (spoken) query.set("language_code", spoken);
     for (const name of vocabulary) query.append("keyterms", name);
     return openSocket({

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { VoiceConfig } from "./config.ts";
 import { agentInUse, createElevenLabsAgents, type ElevenLabsAgents } from "./elevenlabs-agents.ts";
-import { STAND_IN_KEYS } from "./stand-in/call.ts";
+import { STAND_IN_KEYS, type Message } from "./stand-in/call.ts";
 import { addOwnAgent, startElevenLabsStandIn } from "./stand-in/elevenlabs.ts";
 
 let standIn: Awaited<ReturnType<typeof startElevenLabsStandIn>>;
@@ -55,6 +55,17 @@ describe("Tako's own ElevenLabs agent", () => {
     expect(again.check).toEqual({ ok: true });
     expect(standIn.account.agents.size).toBe(1);
     expect(standIn.account.tools.size).toBe(2);
+  });
+
+  it.each([
+    ["a language", (made: Message) => { delete made.conversation_config.language_presets.ca; }],
+    ["leave to pick the model", (made: Message) => { delete made.platform_settings.overrides.conversation_config_override.tts.model_id; }],
+  ])("is made again when the one from before lacks %s", async (_what, lose) => {
+    const { agent } = await agents.use({ whose: "tako" });
+    lose(standIn.account.agents.get(agent!.id)!);
+    const again = await agents.use({ whose: "tako" });
+    expect(again.agent!.id).not.toBe(agent!.id);
+    expect([...standIn.account.agents.keys()]).toEqual([again.agent!.id]);
   });
 
   it("stays in the account while calls are off, and is used again", async () => {

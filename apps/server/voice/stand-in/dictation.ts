@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { WebSocketServer, type WebSocket } from "ws";
 
 import type { DictationServiceId } from "../../../../packages/shared/voice-services.ts";
+import { ASSEMBLYAI_LANGUAGES, ISO_639_1, NOVA_3_LANGUAGES, SARVAM_LANGUAGES, SCRIBE_LANGUAGES, SONIOX_LANGUAGES } from "../languages.ts";
 import { answer, STAND_IN_KEYS } from "./call.ts";
 
 const LOUD = 0.02 * 32_768;
@@ -20,6 +21,9 @@ export interface DictationStandIn {
   elevenLabsEndsWith: string;
   stop(): Promise<void>;
 }
+
+const takes = (published: readonly string[], sent: readonly string[] | string | null | undefined): boolean => [sent ?? []].flat().every((code) => published.includes(code));
+const RECORDING_LANGUAGES: Partial<Record<string, readonly string[]>> = { groq: ISO_639_1, own: ISO_639_1, sarvam: [...SARVAM_LANGUAGES, "unknown"] };
 
 const loud = (pcm: Buffer): boolean => {
   let sum = 0;
@@ -66,7 +70,12 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
         ws.close(1000);
       };
     },
-    elevenlabs: (_ws, tell) => {
+    elevenlabs: (ws, tell) => {
+      if (!takes(SCRIBE_LANGUAGES, asked.at(-1)!.query.get("language_code"))) {
+        tell({ message_type: "invalid_request", error: "unknown language_code" });
+        ws.close(1008);
+        return () => {};
+      }
       const ear = new Ear(next, (text, settled) => tell({ message_type: settled ? "committed_transcript" : "partial_transcript", text }));
       tell({ message_type: "session_started", session_id: "s1", config: {} });
       return (data) => {
@@ -78,6 +87,11 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
     },
     assemblyai: (ws, tell) => {
       let turn_order = 0;
+      if (!takes(ASSEMBLYAI_LANGUAGES, JSON.parse(asked.at(-1)!.query.get("language_codes") ?? "[]"))) {
+        tell({ type: "Error", error_code: 3006, error: "Invalid language_codes" });
+        ws.close(3006);
+        return () => {};
+      }
       const ear = new Ear(next, (transcript, end_of_turn) => tell({ type: "Turn", turn_order: end_of_turn ? turn_order++ : turn_order, transcript, end_of_turn }));
       tell({ type: "Begin", id: "s1" });
       return (data, binary) => {
@@ -101,7 +115,7 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
       return (data) => {
         const message = JSON.parse(String(data));
         if (message.type === "session.update") {
-          const open = message.session.type === "transcription" && message.session.audio.input.format.rate === 24_000 && message.session.audio.input.turn_detection === null;
+          const open = message.session.type === "transcription" && message.session.audio.input.format.rate === 24_000 && message.session.audio.input.turn_detection === null && takes(ISO_639_1, message.session.audio.input.transcription.languages);
           asked.at(-1)!.session = message.session;
           return tell(open ? { type: "session.updated" } : { type: "error", error: { code: "invalid_value" } });
         }
@@ -121,12 +135,12 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
   const keyIn = ({ headers }: IncomingMessage) => String(headers["xi-api-key"] ?? headers["api-subscription-key"] ?? headers.authorization ?? "").replace(/^(Bearer|Token) /, "");
   const statusFor = (key: string) => key === STAND_IN_KEYS.good ? 200 : key === STAND_IN_KEYS.empty ? 402 : 401;
 
-  const wordsOfWav16kMono = async (request: IncomingMessage): Promise<string | null> => {
+  const wordsOfWav16kMono = async (request: IncomingMessage, languages: readonly string[] = []): Promise<string | null> => {
     const form = await new Response(request as never, { headers: { "content-type": String(request.headers["content-type"]) } }).formData();
     const { file, ...fields } = Object.fromEntries(form) as { file: File } & Record<string, string>;
     const wav = Buffer.from(await file.arrayBuffer());
     asked.push(fields);
-    return wav.toString("ascii", 0, 4) === "RIFF" && wav.readUInt32LE(24) === 16_000 && loud(wav.subarray(44)) ? next() : null;
+    return takes(languages, fields.language ?? fields.language_code) && wav.toString("ascii", 0, 4) === "RIFF" && wav.readUInt32LE(24) === 16_000 && loud(wav.subarray(44)) ? next() : null;
   };
   const recordings = new Map<string, string>();
   const server = createServer((request, response) => {
@@ -135,7 +149,7 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
     if (status !== 200) return answer(response, status);
     void (async () => {
       if (path === "/audio/transcriptions" || (service === "sarvam" && path === "/speech-to-text")) {
-        const words = await wordsOfWav16kMono(request);
+        const words = await wordsOfWav16kMono(request, RECORDING_LANGUAGES[service!]);
         return words === null ? answer(response, 400) : answer(response, 200, service === "sarvam" ? { transcript: words } : { text: words });
       }
       if (service !== "soniox") return answer(response, 404);
@@ -150,7 +164,9 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
       if (request.method === "POST" && shelf === "transcriptions") {
         const chunks: Buffer[] = [];
         for await (const chunk of request) chunks.push(chunk as Buffer);
-        const { file_id } = JSON.parse(Buffer.concat(chunks).toString("utf8")), made = file_id.replace("file", "words");
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8")), { file_id } = body, made = file_id.replace("file", "words");
+        asked.push(body);
+        if (!takes(SONIOX_LANGUAGES, body.language_hints)) return answer(response, 400);
         recordings.set(made, recordings.get(file_id)!);
         kept.add(made);
         return answer(response, 201, { id: made, status: "queued" });
@@ -173,7 +189,8 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
   };
   server.on("upgrade", (request, socket, head) => {
     const url = new URL(request.url ?? "/", "http://stand-in"), service = url.pathname.slice(1) as DictationServiceId, speak = live[service];
-    const status = speak ? statusFor(keyIn(request)) : 404;
+    const known = service !== "deepgram" || takes([...NOVA_3_LANGUAGES, "multi"], url.searchParams.get("language"));
+    const status = !speak ? 404 : known ? statusFor(keyIn(request)) : 400;
     if (status !== 200 && service !== "assemblyai") {
       socket.end(`HTTP/1.1 ${status} Refused\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`);
       return;

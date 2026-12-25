@@ -1,16 +1,15 @@
 import type { ElevenLabsAgent, ElevenLabsAgentNeed, ElevenLabsAgentRefusal, ElevenLabsAgentState } from "../../../packages/shared/voice-services.ts";
 import type { VoiceConfig } from "./config.ts";
 import { DELEGATE, END_CALL } from "./job-tools.ts";
+import { ELEVENLABS_LANGUAGES } from "./languages.ts";
 
 const AGENT_NAME = "Tako";
-const FLASH = /^eleven_flash_/;
+const TAKES_SPEED = /^eleven_flash_/;
+export const MODEL_WITH_SPEED = "eleven_flash_v2_5";
 const ANSWER_MS = 10_000;
 const LONGEST_CALL_S = 7_200;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 10;
-
-/** Flash v2.5's languages (elevenlabs.io/docs/overview/models, read 2026-12-25). */
-export const ELEVENLABS_LANGUAGES = "en ja zh de hi fr ko pt it es id nl tr fil pl sv bg ro ar cs el fi hr ms sk da ta uk ru hu no vi".split(" ");
 
 type Trouble = Exclude<ElevenLabsAgentRefusal["reason"], "not-ready">;
 
@@ -33,13 +32,14 @@ const troubleOf = (status: number, body: string): Trouble =>
 interface AgentAnswer {
   name?: string;
   conversation_config?: {
-    agent?: { prompt?: { tool_ids?: string[] } };
+    agent?: { language?: string; prompt?: { tool_ids?: string[] } };
+    language_presets?: Record<string, object>;
     tts?: { model_id?: string; agent_output_audio_format?: string };
     asr?: { user_input_audio_format?: string };
   };
   platform_settings?: {
     auth?: { enable_auth?: boolean };
-    overrides?: { conversation_config_override?: { agent?: { language?: boolean; prompt?: { prompt?: boolean } }; tts?: { voice_id?: boolean; speed?: boolean } } };
+    overrides?: { conversation_config_override?: { agent?: { language?: boolean; prompt?: { prompt?: boolean } }; tts?: { voice_id?: boolean; speed?: boolean; model_id?: boolean } } };
   };
 }
 
@@ -47,7 +47,9 @@ export interface AgentFacts {
   name: string;
   needs: ElevenLabsAgentNeed[];
   setsSpeed: boolean;
+  setsModel: boolean;
   setsLanguage: boolean;
+  callLanguages: readonly string[];
 }
 
 type Saved = Pick<VoiceConfig, "elevenLabsUses" | "elevenLabsTako" | "elevenLabsOwn">;
@@ -101,11 +103,14 @@ export async function factsOf(apiUrl: string, key: string, agentId: string, sign
     !await hasJobTool(apiUrl, key, config?.agent?.prompt?.tool_ids ?? [], signal) && "job-tool",
     formats.some((format) => format?.startsWith("ulaw")) && "sound",
   ];
+  const setsLanguage = allows?.agent?.language === true;
   return {
     name,
     needs: needs.filter((need) => need !== false),
-    setsSpeed: allows?.tts?.speed === true && FLASH.test(config?.tts?.model_id ?? ""),
-    setsLanguage: allows?.agent?.language === true,
+    setsSpeed: allows?.tts?.speed === true && TAKES_SPEED.test(config?.tts?.model_id ?? ""),
+    setsModel: allows?.tts?.model_id === true,
+    setsLanguage,
+    callLanguages: [config?.agent?.language ?? "en", ...(setsLanguage ? Object.keys(config?.language_presets ?? {}) : [])],
   };
 }
 
@@ -131,7 +136,7 @@ const takoAgent = (toolIds: readonly string[]) => ({
       },
     },
     language_presets: Object.fromEntries(ELEVENLABS_LANGUAGES.filter((code) => code !== "en").map((code) => [code, { overrides: {} }])),
-    tts: { model_id: "eleven_flash_v2_5", agent_output_audio_format: "pcm_24000" },
+    tts: { model_id: "eleven_v4_turbo", agent_output_audio_format: "pcm_24000" },
     asr: { user_input_audio_format: "pcm_16000" },
     conversation: {
       max_duration_seconds: LONGEST_CALL_S,
@@ -140,7 +145,7 @@ const takoAgent = (toolIds: readonly string[]) => ({
   },
   platform_settings: {
     auth: { enable_auth: true },
-    overrides: { conversation_config_override: { agent: { first_message: true, language: true, prompt: { prompt: true } }, tts: { voice_id: true, speed: true } } },
+    overrides: { conversation_config_override: { agent: { first_message: true, language: true, prompt: { prompt: true } }, tts: { voice_id: true, speed: true, model_id: true } } },
     privacy: { record_voice: false, retention_days: 1 },
   },
 });
@@ -192,7 +197,10 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
   };
 
   const takoIsFine = async (agentId: string): Promise<boolean> => {
-    try { return !(await facts(agentId)).needs.length; }
+    try {
+      const { needs, callLanguages, setsModel } = await facts(agentId);
+      return !needs.length && setsModel && ELEVENLABS_LANGUAGES.every((code) => callLanguages.includes(code));
+    }
     catch (error) {
       if (error instanceof AgentTrouble && error.why === "gone") return false;
       throw error;

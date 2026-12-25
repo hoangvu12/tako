@@ -1,5 +1,6 @@
 import type { WebSocket } from "ws";
 
+import { GEMINI_LANGUAGES } from "../languages.ts";
 import { answer, ON_IT, serveCalls, StandInCall, wireOf, type Message, type StandIn } from "./call.ts";
 
 const MODEL = "models/gemini-live-1";
@@ -54,7 +55,7 @@ export class GeminiStandInCall extends StandInCall {
   protected take({ setup, realtimeInput, clientContent, toolResponse }: Message): void {
     if (setup) {
       const roles = new Set((clientContent?.turns ?? []).map(({ role }: Message) => role));
-      if (this.setup || setup.model !== MODEL || setup.historyConfig || roles.has("model") || setup.generationConfig?.responseModalities?.[0] !== "AUDIO") return this.ws.close(1007, "Request contains an invalid argument.");
+      if (this.setup || setup.model !== MODEL || setup.historyConfig || roles.has("model") || setup.generationConfig?.responseModalities?.[0] !== "AUDIO" || !GEMINI_LANGUAGES.includes(setup.generationConfig.speechConfig?.languageCode ?? "en")) return this.ws.close(1007, "Request contains an invalid argument.");
       this.setup = setup;
       this.openingInstructions = setup.systemInstruction.parts[0].text;
       return this.tell({ setupComplete: {} });

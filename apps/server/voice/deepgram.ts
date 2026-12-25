@@ -3,6 +3,7 @@ import { WebSocket, type RawData } from "ws";
 import { CallRefused, type CallLine, type CallService, type CloseReason, type OpenCall, type ServiceEvent, type Speed, type Voice } from "./contract.ts";
 import { DEEPGRAM_VOICES } from "./deepgram-voices.ts";
 import { DELEGATE, END_CALL, ENDING, HOW_TO_DELEGATE, RECEIPT, requestIn } from "./job-tools.ts";
+import { baseLanguage, publishedCode } from "./languages.ts";
 import { askWithKey, closeSocket, jsonIn, openSocket, traceSince } from "./service-socket.ts";
 
 const AGENT_URL = "wss://agent.deepgram.com/v1/agent/converse";
@@ -33,8 +34,7 @@ type ServerMessage = {
   functions?: Array<{ id?: string; name?: string; arguments?: string; client_side?: boolean }>;
 };
 
-const baseLanguage = (language: string): string => language.toLowerCase().split("-")[0]!;
-const spoken = (language: string): string => (Object.hasOwn(DEEPGRAM_VOICES, baseLanguage(language)) ? baseLanguage(language) : "en");
+const spoken = (language: string): string => publishedCode(Object.keys(DEEPGRAM_VOICES), language) ?? "en";
 
 const VOICES: readonly Voice[] = Object.entries(DEEPGRAM_VOICES).flatMap(([language, list]) => list.split(";").map((entry) => {
   const [name, line] = entry.split("|") as [string, string];

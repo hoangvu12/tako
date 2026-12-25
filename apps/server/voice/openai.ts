@@ -41,7 +41,7 @@ const said = ({ who, text }: OpenCall["history"][number]) => who === "person"
   ? { type: "message", role: "user", content: [{ type: "input_text", text }] }
   : { type: "message", role: "assistant", content: [{ type: "output_text", text }] };
 
-async function createSession(apiUrl: string, input: OpenCall, signal: AbortSignal): Promise<{ id: string; answer: string }> {
+async function createSession(apiUrl: string, input: OpenCall): Promise<{ id: string; answer?: string }> {
   let response: Response;
   try {
     response = await fetch(`${apiUrl}/v1/live/sessions`, {
@@ -59,7 +59,7 @@ async function createSession(apiUrl: string, input: OpenCall, signal: AbortSigna
         transport: { type: "webrtc", sdp: input.offer },
       }),
       redirect: "error",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(OPEN_TIMEOUT_MS)]),
+      signal: AbortSignal.timeout(OPEN_TIMEOUT_MS),
     });
   } catch {
     throw new CallRefused("network", "no session");
@@ -69,9 +69,35 @@ async function createSession(apiUrl: string, input: OpenCall, signal: AbortSigna
     throw new CallRefused(refusedBy(response.status), `HTTP ${response.status}`);
   }
   const { session, transport } = await response.json().catch(() => ({})) as { session?: { id?: string }; transport?: { sdp?: string } };
-  if (!session?.id || !transport?.sdp) throw new CallRefused("service", "unexpected answer");
-  return { id: session.id, answer: transport.sdp };
+  if (!session?.id) throw new CallRefused("service", "no session in the answer");
+  return { id: session.id, answer: transport?.sdp };
 }
+
+const sidebandOf = (apiUrl: string, id: string) => `${apiUrl.replace(/^http/, "ws")}/v1/live/sessions/${encodeURIComponent(id)}/attach`;
+
+const closeOverSideband = (apiUrl: string, key: string, id: string): Promise<void> => openSocket({
+  url: sidebandOf(apiUrl, id),
+  headers: { authorization: `Bearer ${key}` },
+  signal: AbortSignal.timeout(OPEN_TIMEOUT_MS),
+  log: () => {},
+  line: {
+    greet: (ws) => ws.send(JSON.stringify({ type: "session.close" })),
+    onMessage: (data, _binary, ws) => jsonIn<ServerMessage>(data)?.type === "session.closed" ? () => {
+      ws.on("error", () => ws.terminate());
+      closeSocket(ws);
+    } : undefined,
+  },
+});
+
+async function hangUp(apiUrl: string, key: string, id: string): Promise<void> {
+  const response = await fetch(`${apiUrl}/v1/live/sessions/${encodeURIComponent(id)}/hangup`, {
+    method: "POST", headers: { authorization: `Bearer ${key}` }, redirect: "error", signal: AbortSignal.timeout(OPEN_TIMEOUT_MS),
+  });
+  await response.body?.cancel();
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+}
+
+const closeSession = (apiUrl: string, key: string, id: string): Promise<void> => closeOverSideband(apiUrl, key, id).catch(() => hangUp(apiUrl, key, id));
 
 interface Side { readonly who: "person" | "voice"; id: string; text: string; startMs: number; endMs: number; open: boolean; quiet: ReturnType<typeof setTimeout> | null }
 const newSide = (who: Side["who"]): Side => ({ who, id: "", text: "", startMs: 0, endMs: -Infinity, open: false, quiet: null });
@@ -228,18 +254,25 @@ export function createOpenAi({ apiUrl = API_URL, trace }: OpenAiOptions = {}): C
     },
     open: async (input, on, signal) => {
       const log = traceSince(trace);
-      const { id, answer } = await createSession(apiUrl, input, signal);
-      return openSocket<CallLine>({
-        url: `${apiUrl.replace(/^http/, "ws")}/v1/live/sessions/${encodeURIComponent(id)}/attach`,
-        headers: { authorization: `Bearer ${input.key}` },
-        signal,
-        log,
-        line: { onOpen: (ws) => {
-          const line = new OpenAiLine(ws, answer, { on, log });
-          on({ type: "open" });
-          return line;
-        } },
-      });
+      const { id, answer } = await createSession(apiUrl, input);
+      try {
+        if (!answer) throw new CallRefused("service", "no answer to the page's offer");
+        if (signal.aborted) throw new CallRefused("network", "cancelled");
+        return await openSocket<CallLine>({
+          url: sidebandOf(apiUrl, id),
+          headers: { authorization: `Bearer ${input.key}` },
+          signal,
+          log,
+          line: { onOpen: (ws) => {
+            const line = new OpenAiLine(ws, answer, { on, log });
+            on({ type: "open" });
+            return line;
+          } },
+        });
+      } catch (error) {
+        void closeSession(apiUrl, input.key, id).catch(() => log("could not close the session"));
+        throw error;
+      }
     },
   };
 }

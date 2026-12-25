@@ -5,7 +5,7 @@ import type { CallFrame } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { Message, StoreChange } from "../store.ts";
-import { CallRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
+import { CallRefused, LanguageRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import {
   CallBusyError, CallController, CallSignedOutError, CallTroubleError, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, IDLE_CHECK_MS, TRAILING_WORDS_MS, PROGRESS_INTERVAL_MS,
   type CallActivity, type CallDeps, type VoiceChoice,
@@ -178,6 +178,11 @@ describe("a call's start and end", () => {
     expect(t.states.at(-1)).toMatchObject({ status: "ended", trouble });
     expect(t.controller.current()).toBeNull();
     expect(t.recordCall).not.toHaveBeenCalled();
+  });
+
+  it("names the chosen language when that is why the service took no call", async () => {
+    const t = setup({}, { open: async () => { throw new LanguageRefused("ca"); } });
+    await expect(t.start()).rejects.toMatchObject({ trouble: "service", service: "deepgram", language: "ca" });
   });
 
   it.each([["refused", "key", "error"], ["allowance", "allowance", "error"], ["network", "network", "connection-lost"], ["service", "service", "error"], ["expired", undefined, "expired"], ["done", undefined, "hung-up"]] as const)(

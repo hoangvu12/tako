@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import type { VoiceServiceId } from "../../../packages/shared/voice-services.ts";
 import type { CallService, OpenCall, ServiceEvent } from "./contract.ts";
 import { createElevenLabsAgents, type AgentInUse } from "./elevenlabs-agents.ts";
+import { baseLanguage, ELEVENLABS_LANGUAGES, FLUX_LANGUAGES, GEMINI_LANGUAGES, XAI_LANGUAGES } from "./languages.ts";
 import { createCallServices } from "./registry.ts";
 import { STAND_IN_KEYS, type Message, type StandIn } from "./stand-in/call.ts";
 import { startDeepgramStandIn } from "./stand-in/deepgram.ts";
@@ -42,6 +44,14 @@ const kits: Record<VoiceServiceId, () => Promise<{ standIn: StandIn; service: Ca
   openai: async () => { const standIn = await using(startOpenAiStandIn()); return { standIn, service: serviceAt("openai", standIn) }; },
   xai: async () => { const standIn = await using(startXaiStandIn()); return { standIn, service: serviceAt("xai", standIn) }; },
 };
+
+const LANGUAGE_SENT: Record<Exclude<VoiceServiceId, "openai">, { published: readonly string[]; in(received: Message): string | undefined }> = {
+  deepgram: { published: FLUX_LANGUAGES, in: ({ agent }) => agent.listen.provider.model === "flux-general-en" ? "en" : agent.listen.provider.language_hints?.[0] },
+  gemini: { published: GEMINI_LANGUAGES, in: ({ setup }) => setup.generationConfig.speechConfig.languageCode },
+  elevenlabs: { published: ELEVENLABS_LANGUAGES, in: ({ conversation_config_override: { agent } }) => agent.language },
+  xai: { published: XAI_LANGUAGES, in: ({ session }) => session.audio.input.transcription.language_hint },
+};
+const DEEPGRAM_HAS_NO_VOICE_FOR = ["ar", "zh", "th"];
 
 const CHATTER: Record<VoiceServiceId, Message> = {
   deepgram: { type: "LatencyReport" },
@@ -208,6 +218,64 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
   });
 });
 
+describe("the language of a call", () => {
+  it.each(Object.entries(LANGUAGE_SENT) as Array<[keyof typeof LANGUAGE_SENT, (typeof LANGUAGE_SENT)[keyof typeof LANGUAGE_SENT]]>)("goes to %s as its own list writes it, for every language Tako offers", async (id, { published, in: sentIn }) => {
+    const { standIn, service } = await kits[id]();
+    const wrong: string[] = [];
+    for (const language of VOICE_LANGUAGE_CODES) {
+      const { remote, line } = await call({ standIn, service }, { language });
+      const sent = sentIn(remote.received[0]!), base = baseLanguage(language);
+      const expected = id === "deepgram" && DEEPGRAM_HAS_NO_VOICE_FOR.includes(base) ? "en" : base;
+      const listed = published.some((code) => baseLanguage(code) === expected);
+      if (language === "auto" || !listed ? sent !== undefined : !sent || !published.includes(sent) || baseLanguage(sent) !== expected) wrong.push(`${language} went as ${sent}`);
+      line.close();
+    }
+    expect(wrong).toEqual([]);
+  }, 30_000);
+
+  it.each([["gemini", "pt-PT", "pt-PT"], ["gemini", "zh-CN", "zh-Hans"], ["xai", "zh-CN", "zh"], ["xai", "es-MX", "es-MX"], ["xai", "ca", undefined], ["elevenlabs", "pt-BR", "pt"]] as const)("reaches %s chosen as %s in the form %s", async (id, language, form) => {
+    const { remote } = await call(await kits[id](), { language });
+    expect(LANGUAGE_SENT[id].in(remote.received[0]!)).toBe(form);
+  });
+
+  it.each([["ca", "eleven_v4_turbo", undefined], ["de", "eleven_flash_v2_5", 1.1]] as const)("has Tako's ElevenLabs agent speak %s with the model that knows it, %s", async (language, model, speed) => {
+    const { standIn, service } = await elevenLabsWithItsAgent();
+    expect(service.speeds({ language, voice: "" }).kind).toBe(speed ? "range" : "words");
+    const { remote } = await call({ standIn, service }, { language, speed: speed ?? "faster" });
+    const made = standIn.account.agents.get(remote.agentId)!, asksFor = remote.opening!.conversation_config_override;
+    expect([asksFor.tts?.model_id ?? made.conversation_config.tts.model_id, asksFor.tts?.speed]).toEqual([model, speed]);
+  });
+
+  it.each([["pt-PT", "pt-br"], ["de", "de"], ["en", "en"]])("goes to an own ElevenLabs agent as its owner set it up: %s as %s", async (language, form) => {
+    const standIn = await using(startElevenLabsStandIn());
+    const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception"), setsSpeed: true });
+    const { remote } = await call({ standIn, service }, { language });
+    expect(remote.opening!.conversation_config_override.agent.language).toBe(form);
+  });
+
+  it.each([["the agent lacks it", "ca", undefined], ["calls may not switch to it", "de", "language"]] as const)("is named as the reason when an own ElevenLabs agent can't take the call: %s", async (_why, language, closed) => {
+    const standIn = await using(startElevenLabsStandIn());
+    const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception", closed), setsSpeed: true });
+    await expect(service.open(asked(service, { language }), () => {}, AbortSignal.timeout(20_000))).rejects.toMatchObject({ name: "CallRefused", language });
+    expect(standIn.calls).toEqual([]);
+  });
+});
+
+describe("an OpenAI session whose call could not start", () => {
+  const starts = async (prepare: (fake: Awaited<ReturnType<typeof startOpenAiStandIn>>["fake"], hangUp: AbortController) => void) => {
+    const standIn = await using(startOpenAiStandIn()), service = serviceAt("openai", standIn), hangUp = new AbortController();
+    prepare(standIn.fake, hangUp);
+    await expect(service.open(asked(service), () => {}, hangUp.signal)).rejects.toMatchObject({ name: "CallRefused" });
+    await expect.poll(() => standIn.fake.sessions.map(({ closed }) => closed), { timeout: 3_000 }).toEqual([true]);
+  };
+
+  it("is closed when the control connection is refused", () => starts((fake) => fake.refuseNextAttach(500)));
+  it("is closed when the answer has nothing for the page", () => starts((fake) => fake.answerNextCreateWithoutSdp()));
+  it("is closed when the person hangs up before it is made", () => starts((_fake, hangUp) => hangUp.abort()));
+  it("is closed when the person hangs up while the control connection opens", () => starts((fake, hangUp) => void fake.leaveNextAttachUnanswered().then(() => hangUp.abort())));
+  it("is hung up when no control connection ever opens", () => starts((fake) => fake.refuseEveryAttach(500)));
+});
+
 describe("what one service does on its own", () => {
   it("Gemini's end of a turn that was cut is not taken for the person's", async () => {
     const standIn = await using(startGeminiStandIn());
@@ -258,6 +326,7 @@ describe("what one service does on its own", () => {
   it.each([["speed"], ["language"]] as const)("ElevenLabs asks an own agent for nothing its owner keeps closed: %s", async (closed) => {
     const standIn = await using(startElevenLabsStandIn());
     const id = addOwnAgent(standIn.account, "Reception", closed);
+    standIn.account.agents.get(id)!.conversation_config.agent.language = "de";
     const service = serviceAt("elevenlabs", standIn, { whose: "own", id, setsSpeed: closed !== "speed" });
     const { remote, sees, talk } = await call({ standIn, service }, { voice: "rachel", speed: 1.1, language: "de" });
     const { agent, tts } = remote.opening!.conversation_config_override;

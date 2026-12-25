@@ -1,8 +1,9 @@
 import { CallRefused } from "../contract.ts";
+import { publishedCode, ISO_639_1 } from "../languages.ts";
 import { createResampler } from "../resample.ts";
 import { jsonIn, openSocket } from "../service-socket.ts";
 import type { DictationService, OpenDictation } from "./contract.ts";
-import { languageOf, LiveLine, type Trouble } from "./live-line.ts";
+import { LiveLine, type Trouble } from "./live-line.ts";
 import { createPauseCutter } from "./pauses.ts";
 
 const INPUT_RATE = 16_000;
@@ -14,7 +15,7 @@ const troubleIn = ({ code = "", type = "", message = "" }: NonNullable<Message["
   /quota|billing/i.test(`${code} ${type}`) ? "allowance" : /api_key|authentication|permission/i.test(`${code} ${type}`) || /api key/i.test(message) ? "refused" : "service";
 
 const sessionFor = ({ language, vocabulary }: OpenDictation) => {
-  const spoken = languageOf(language), names = vocabulary.filter((name) => !/[<>\r\n]/.test(name));
+  const spoken = publishedCode(ISO_639_1, language), names = vocabulary.filter((name) => !/[<>\r\n]/.test(name));
   return {
     type: "transcription",
     audio: { input: {

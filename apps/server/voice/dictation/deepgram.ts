@@ -1,3 +1,4 @@
+import { publishedCode, NOVA_3_LANGUAGES } from "../languages.ts";
 import { openSocket, refusedBy } from "../service-socket.ts";
 import type { DictationService } from "./contract.ts";
 import { LiveLine, type Trouble } from "./live-line.ts";
@@ -32,7 +33,7 @@ export const createDeepgramDictation = (url: string): DictationService => ({
   words: "live",
   open: ({ key, language }, on, signal) => {
     const query = new URLSearchParams({
-      model: "nova-3", language: language === "auto" ? "multi" : language,
+      model: "nova-3", language: publishedCode(NOVA_3_LANGUAGES, language) ?? "multi",
       encoding: "linear16", sample_rate: "16000", channels: "1",
       interim_results: "true", smart_format: "true", endpointing: "300", mip_opt_out: "true",
     });

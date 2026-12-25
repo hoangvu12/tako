@@ -97,6 +97,10 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     expect((await request("GET", "/api/voice/elevenlabs/agents")).body).toEqual({ agents: [{ id: ready, name: "Reception" }, { id: open, name: "Front door" }] });
     expect((await request("PUT", "/api/voice/elevenlabs/agent", { whose: "own", id: open })).body).toEqual({ agent: null, takoAgent: false, refused: { ok: false, reason: "not-ready", needs: ["private"] } });
     expect((await request("PUT", "/api/voice/elevenlabs/agent", { whose: "own", id: ready })).body).toMatchObject({ agent: { whose: "own", name: "Reception" }, check: { ok: true } });
+    await request("PATCH", "/api/voice/settings", { language: "ca" });
+    const { bot } = (await request("POST", "/api/bots", {})).body;
+    expect(await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop" })).toMatchObject({ status: 502, body: { trouble: "service", service: "elevenlabs", language: "ca" } });
+    await request("PATCH", "/api/voice/settings", { language: "auto" });
     expect((await request("PUT", "/api/voice/elevenlabs/agent", { whose: "someone" })).status).toBe(400);
     expect((await request("PUT", "/api/voice/elevenlabs/agent", { whose: "tako" })).body).toMatchObject({ agent: { whose: "tako", name: "Tako" }, takoAgent: true });
     expect((await request("DELETE", "/api/voice/elevenlabs/agent")).body).toEqual({ agent: null, takoAgent: true });

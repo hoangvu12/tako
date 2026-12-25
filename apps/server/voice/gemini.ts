@@ -3,6 +3,7 @@ import type { RawData, WebSocket } from "ws";
 import { listVoices } from "../tts/gemini.ts";
 import type { CallService, CloseReason, OpenCall, SayUpdate } from "./contract.ts";
 import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
+import { publishedCode, GEMINI_LANGUAGES } from "./languages.ts";
 import { RelayLine, type LineEars } from "./relay-line.ts";
 import { askWithKey, jsonIn, openSocket, traceSince } from "./service-socket.ts";
 
@@ -13,10 +14,6 @@ const OUTPUT_RATE = 24_000;
 const FIRST_VOICE = "Zephyr";
 const SILENCE_AFTER_MS = 30_000;
 const SILENCE = Buffer.alloc(3_200).toString("base64");
-
-/** https://ai.google.dev/gemini-api/docs/live-api/capabilities#supported-languages, read 2026-12-25. */
-const LANGUAGES = "af ak am ar as az be bg bn bs ca ceb cs cy da de el en es et eu fa fi fil fo fr fy ga gl gu ha he hi hr hu hy id is it ja ka kk km kn ko ku ky lo lt lv mi mk ml mn mr ms mt my nb ne nl no om or pa pl ps pt qu rm ro ru rw sd si sk sl so sq sr st sv sw ta te tg th tk tn tr uk ur uz vi wo yo zh zu".split(" ");
-const DEFAULT_REGION: Readonly<Record<string, string>> = { en: "en-US", pt: "pt-BR", zh: "zh-Hans" };
 
 export interface GeminiOptions {
   liveUrl?: string;
@@ -35,18 +32,12 @@ type ServerMessage = {
     turnComplete?: boolean;
   };
   toolCall?: { functionCalls?: Array<{ id?: string; name?: string; args?: unknown }> };
-  toolCallCancellation?: { ids?: string[] };
   voiceActivity?: { type?: string };
   goAway?: object;
 };
 
-const languageCode = (language: string): string | undefined => {
-  const base = language.toLowerCase().split("-")[0]!;
-  return LANGUAGES.includes(base) ? DEFAULT_REGION[base] ?? base : undefined;
-};
-
 function setupFor(input: OpenCall) {
-  const spoken = languageCode(input.language);
+  const spoken = publishedCode(GEMINI_LANGUAGES, input.language);
   return { setup: {
     model: MODEL,
     generationConfig: {
@@ -110,7 +101,7 @@ class GeminiLine extends RelayLine {
   protected receive(data: RawData): void {
     const message = jsonIn<ServerMessage>(data);
     if (!message) return;
-    const { serverContent: content, toolCall, toolCallCancellation, voiceActivity, goAway } = message;
+    const { serverContent: content, toolCall, voiceActivity, goAway } = message;
     if (goAway) this.leaving = true;
     if (voiceActivity?.type === "ACTIVITY_START") this.personInterrupts();
     if (voiceActivity?.type === "ACTIVITY_END") this.personStops();
@@ -128,7 +119,6 @@ class GeminiLine extends RelayLine {
       const request = requestIn(args);
       this.on({ type: "job", jobId: id, ...(request ? { request } : {}) });
     }
-    for (const id of toolCallCancellation?.ids ?? []) if (this.jobs.delete(id)) this.on({ type: "job-dropped", jobId: id });
   }
 
   protected closedBy(code: number, reason: string): CloseReason {
@@ -179,7 +169,7 @@ export function createGemini({ liveUrl = LIVE_URL, apiUrl = API_URL, trace }: Ge
     sound: "relay",
     saysResults: "own-words",
     outputRate: OUTPUT_RATE,
-    languages: () => LANGUAGES,
+    languages: () => GEMINI_LANGUAGES,
     speeds: () => ({ kind: "words" }),
     voices: async () => listVoices().map(({ id, label }) => ({ id, name: label })),
     checkKey: (key, signal) => askWithKey(`${apiUrl}/${MODEL}`, { "x-goog-api-key": key }, signal, (status, body) => ({

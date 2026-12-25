@@ -1,9 +1,10 @@
 import type { RawData, WebSocket } from "ws";
 
 import { listVoices } from "../tts/elevenlabs.ts";
-import { CallRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type SayUpdate, type Voice } from "./contract.ts";
-import { AgentTrouble, ELEVENLABS_LANGUAGES, factsOf, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
+import { CallRefused, LanguageRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type SayUpdate, type Voice } from "./contract.ts";
+import { AgentTrouble, factsOf, MODEL_WITH_SPEED, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
 import { briefOf, END_CALL, ENDING, isReport, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
+import { publishedCode, ELEVENLABS_FLASH_LANGUAGES, ELEVENLABS_LANGUAGES } from "./languages.ts";
 import { RelayLine, type LineEars } from "./relay-line.ts";
 import { createResampler } from "./resample.ts";
 import { askWithKey, jsonIn, openSocket, traceSince } from "./service-socket.ts";
@@ -47,13 +48,22 @@ const troubleIn = (text: string): Exclude<CloseReason, "done"> | null =>
 
 const closedBy = (code: number, reason: string): Exclude<CloseReason, "done"> => troubleIn(reason) ?? (code === 1006 ? "network" : "service");
 
+const flashSpeaks = (language: string): boolean => language === "auto" || publishedCode(ELEVENLABS_FLASH_LANGUAGES, language) !== undefined;
+
 /** An agent refuses a call that sets what its owner did not open to calls. */
-const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage }: AgentFacts) => {
-  const tts = { ...(input.voice ? { voice_id: input.voice } : {}), ...(setsSpeed && typeof input.speed === "number" ? { speed: input.speed } : {}) };
+const firstMessage = (input: OpenCall, whose: AgentInUse["whose"], { setsSpeed, setsModel, setsLanguage, callLanguages }: AgentFacts) => {
+  const spoken = publishedCode(callLanguages, input.language);
+  if (!spoken && input.language !== "auto") throw new LanguageRefused(input.language);
+  const usesFlash = whose === "tako" && setsModel && flashSpeaks(input.language);
+  const tts = {
+    ...(input.voice ? { voice_id: input.voice } : {}),
+    ...(usesFlash ? { model_id: MODEL_WITH_SPEED } : {}),
+    ...((usesFlash || setsSpeed) && typeof input.speed === "number" ? { speed: input.speed } : {}),
+  };
   return {
     type: "conversation_initiation_client_data",
     conversation_config_override: {
-      agent: { prompt: { prompt: briefOf(input) }, ...(setsLanguage && input.language !== "auto" ? { language: input.language } : {}) },
+      agent: { prompt: { prompt: briefOf(input) }, ...(setsLanguage && spoken ? { language: spoken } : {}) },
       ...(Object.keys(tts).length ? { tts } : {}),
     },
   };
@@ -235,7 +245,10 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
     saysResults: "own-words",
     outputRate: OUTPUT_RATE,
     languages: () => ELEVENLABS_LANGUAGES,
-    speeds: () => agent()?.setsSpeed === false ? WORDS : SPEEDS,
+    speeds: ({ language }) => {
+      const used = agent();
+      return used?.setsSpeed === false || (used?.whose === "tako" && !flashSpeaks(language)) ? WORDS : SPEEDS;
+    },
     voices: (key, signal) => voicesOf(apiUrl, key, signal),
     checkKey: (key, signal) => checkKey(apiUrl, key, signal),
     open: async (input, on, signal) => {
@@ -246,6 +259,7 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
         throw error instanceof AgentTrouble ? new CallRefused(REFUSALS[error.why], `agent ${error.why}`) : error;
       });
       if (facts.needs.length) throw new CallRefused("service", `agent lacks ${facts.needs.join(", ")}`);
+      const first = JSON.stringify(firstMessage(input, used.whose, facts));
       return openSocket({
         // Security: the address is signed and lets anyone who has it into this call, so it never reaches a log.
         url: address,
@@ -253,7 +267,7 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
         log,
         closedBy,
         line: {
-          greet: (ws) => ws.send(JSON.stringify(firstMessage(input, facts))),
+          greet: (ws) => ws.send(first),
           onMessage: (data, _binary, ws) => {
             const message = jsonIn<ServerMessage>(data);
             if (message?.type === "client_error") throw new CallRefused(troubleIn(`${message.error_event?.error_name} ${message.error_event?.message}`) ?? "service", "client_error");
