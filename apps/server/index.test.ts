@@ -2,7 +2,7 @@ import { SERVER_DIR, ROOT, FAKE_CLAUDE_CLI, TEST_CAPABILITY_KEY, mintTestCapabil
 import { openMcpOAuthFile } from "./mcp-oauth-store.ts";
 import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 // The config pins one deliberately unknown driver, so the suite is deterministic with or without agent CLIs installed.
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer, request, type Server } from "node:http";
@@ -228,7 +228,7 @@ beforeAll(async () => {
   oneShotTextDump = join(home, "fake-claude-one-shot-dump.json");
   setupAnswersFile = join(home, "fake-claude-setup-answers.txt");
   setupAnswersDump = join(home, "fake-claude-setup-answers-dump.json");
-  sharedVps = await createTeamVpsFixture();
+  sharedVps = await createTeamVpsFixture({ missingInitially: true });
   fakeDockerDir = join(home, "fake-docker-bin");
   const fakeDockerProgram = join(fakeDockerDir, "docker-empty.mjs");
   fakeDockerFixture = join(home, ".duskbot", "fake-unmanaged-container");
@@ -829,7 +829,7 @@ describe("harness HTTP API", () => {
     rmSync(fakeSharedVpsFixture, { force: true });
     const records = join(dirname(sharedVps.localVm.binDir), "computers");
     for (const name of readdirSync(records)) rmSync(join(records, name));
-    if (config.vps?.configured) await api("PUT", "/api/config", { vps: { sshAlias: "" } }).catch(() => undefined);
+    if (config.vps?.configured) await api("PUT", "/api/config", { vps: { sshAlias: "", mode: "shared" } }).catch(() => undefined);
   });
 
   it("reconciles durable working goal cards with scheduler truth after a restart", async () => {
@@ -1716,7 +1716,7 @@ describe("harness HTTP API", () => {
       expect((await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id)).not.toHaveProperty("computer");
       const passiveOffset = existsSync(fakeDockerLog) ? readFileSync(fakeDockerLog, "utf8").length : 0;
       const passive = await api("GET", `/api/bots/${bot.id}/computer`);
-      expect(passive).toMatchObject({ status: 200, body: { backend: "vps", configured: true, ready: true } });
+      expect(passive).toMatchObject({ status: 200, body: { backend: "vps", configured: true, ready: false } });
       expect(readFileSync(fakeDockerLog, "utf8").slice(passiveOffset)).not.toMatch(/ (?:run|start|create|build|pull)(?: |$)/m);
       const provision = await api("POST", `/api/bots/${bot.id}/computer/provision`, {});
       expect(provision).toMatchObject({ status: 200, body: { ready: true, resourceKey: passive.body.resourceKey } });
@@ -4916,6 +4916,7 @@ describe("harness HTTP API", () => {
       expect((await api("POST", `/api/bots/${bot.id}/computer/join?threadId=${bot.threadId}`, {})).status).toBe(409);
       await api("PATCH", `/api/bots/${bot.id}`, { computer: "vm" });
       await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
+      execFileSync(process.execPath, [join(sharedVps.localVm.binDir, "docker"), "run", "--name", managedVpsNameForFixture(bot.id)]);
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chrome on the VPS" })).status).toBe(202);
       const pinnedCloud = await readJsonFileWhenReady<Dump>(fakeClaudeDump, 10_000);
