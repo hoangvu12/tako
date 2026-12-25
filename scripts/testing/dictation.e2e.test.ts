@@ -14,7 +14,7 @@ describe("dictation in the isolated real browser", () => {
   let child: ChildProcess | undefined;
   afterAll(async () => { await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 }); });
 
-  (enabled ? it : it.skip)("keeps each utterance on the live line and sends them, ending capture, on Enter", async () => {
+  (enabled ? it : it.skip)("writes the words into the message, faint until they settle, and sends them on Enter once the last ones are in", async () => {
     let output = "";
     let errors = "";
     let info: { ui: string; url: string; botId: string };
@@ -31,30 +31,26 @@ describe("dictation in the isolated real browser", () => {
     const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
     const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
     const input = () => evaluate('document.querySelector("textarea")?.value');
+    const faint = () => evaluate('document.querySelector("[data-dictation-loose]")?.textContent ?? null');
     const button = (label: string) => evaluate(`Boolean(document.querySelector('button[aria-label="${label}"]'))`);
-    const click = (label: string) => ui("click", "--name", label);
-    await expect.poll(() => button("Start dictation"), { timeout: 20_000 }).toBe(true);
-    await click("Start dictation");
-    // since 92025211a the words show on one live line while talking and nothing touches the draft until they land
-    const heard = () => evaluate('document.querySelector("[data-voice-preview]")?.textContent ?? null');
-    await evaluate('window.dictationFixture.hear({text:"架空の一文目。",partial:true,utteranceFinal:true,speechStart:0}); true');
-    await expect.poll(heard).toBe("架空の一文目。");
-    await evaluate('window.dictationFixture.hear({text:"架空の二文目。",partial:true,utteranceFinal:true,speechStart:5}); true');
-    await expect.poll(heard).toBe("架空の一文目。 架空の二文目。");
-    await evaluate('window.dictationFixture.hear({text:"",partial:true}); true');
-    expect(await heard()).toBe("架空の一文目。 架空の二文目。");
-    expect(await input()).toBe("");
-    expect(await button("Stop dictation")).toBe(true);
-    // while talking the bar shows Discard and Stop, no send arrow: Enter sends what was heard (92025211a)
+    const sent = async () => (await runControlTako(["messages", "--url", info.url, "--bot", info.botId]) as { messages: Array<{ role: string; text?: string }> }).messages.filter(message => message.role === "user").map(message => message.text);
+    await expect.poll(() => button("Dictate"), { timeout: 20_000 }).toBe(true);
+    await fetch(`${info.url}/api/voice/settings`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ dictationService: "deepgram" }) });
+    await expect.poll(async () => { await ui("click", "--name", "Dictate"); return evaluate("Boolean(window.dictation.take())"); }).toBe(true);
+    await evaluate("window.dictation.take().microphoneLive(); true");
+    await expect.poll(() => button("Stop dictating")).toBe(true);
+    await evaluate('window.dictation.take().words("架空の一文目。", "架空の"); true');
+    await expect.poll(input).toBe("架空の一文目。 架空の");
+    expect(await faint()).toBe("架空の");
+    await evaluate('window.dictation.take().words("架空の一文目。 架空の二文目。", ""); true');
+    await expect.poll(input).toBe("架空の一文目。 架空の二文目。");
+    expect(await faint()).toBeNull();
     await evaluate('document.querySelector("textarea")?.focus(); true');
     await ui("press", "--keys", "Enter");
+    await expect.poll(() => evaluate("window.dictation.take().lastAsked()")).toBe("finish");
+    expect(await sent()).toEqual([]);
+    await evaluate('window.dictation.take().done("架空の一文目。 架空の二文目。"); true');
     await expect.poll(input).toBe("");
-    expect((await evaluate("window.dictationFixture.stats()")).capturing).toBe(false);
-    await evaluate('window.dictationFixture.late("架空の一文目。 架空の二文目。"); window.dictationFixture.hear({text:"送信後の独り言。",partial:true}); true');
-    expect(await input()).toBe("");
-    await expect.poll(async () => {
-      const result = await runControlTako(["messages", "--url", info.url, "--bot", info.botId]) as { messages: Array<{ role: string; text?: string }> };
-      return result.messages.filter(message => message.role === "user").map(message => message.text);
-    }, { timeout: 20_000 }).toEqual(["架空の一文目。 架空の二文目。"]);
+    await expect.poll(sent, { timeout: 20_000 }).toEqual(["架空の一文目。 架空の二文目。"]);
   }, 240_000);
 });
