@@ -131,12 +131,6 @@ function Attention({ shown: { automation, routine }, warning, slower, slowerErro
 }
 
 function Words({ draft, error, onSave, onCancel }: { draft: RoutineDraft; error?: string; onSave: () => Promise<void>; onCancel: () => void }) {
-  const [saving, setSaving] = useState(false);
-  const save = () => {
-    if (saving) return;
-    setSaving(true);
-    void onSave().finally(() => setSaving(false));
-  };
   return (
     <Surface data-routine-card="words" className={cn("py-0 focus-within:inset-ring focus-within:inset-ring-ink/25", draft.isChanged && "inset-ring inset-ring-ink/25")}>
       <div className="content-center px-3.5 py-3">
@@ -146,14 +140,14 @@ function Words({ draft, error, onSave, onCancel }: { draft: RoutineDraft; error?
           placeholder={t("routines.inline.whatPlaceholder")}
           value={draft.prompt}
           onChange={(event) => draft.change({ prompt: event.target.value })}
-          onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && draft.isChanged) save(); }}
+          onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && draft.isChanged && !draft.isSaving) void onSave(); }}
           className="m-0 block w-full resize-none border-0 bg-transparent p-0 text-[14px] leading-[21px] text-ink outline-none [field-sizing:content] placeholder:text-ink/40 in-[.tako-mobile]:text-[16px] in-[.tako-mobile]:leading-[22px]"
         />
         {draft.isChanged && (
           <div className="mt-2.5 flex items-center justify-end gap-2">
             {error && <p role="alert" className="m-0 min-w-0 flex-1 text-[12px] leading-4 text-danger">{error}</p>}
-            <button type="button" onClick={onCancel} disabled={saving} className={pillCls}>{t("common.cancel")}</button>
-            <button type="button" data-routine-action="save" onClick={save} disabled={saving} className={primaryPillCls}>{t("common.save")}</button>
+            <button type="button" onClick={onCancel} disabled={draft.isSaving} className={pillCls}>{t("common.cancel")}</button>
+            <button type="button" data-routine-action="save" onClick={() => void onSave()} disabled={draft.isSaving} className={primaryPillCls}>{t("common.save")}</button>
           </div>
         )}
       </div>

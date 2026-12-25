@@ -260,23 +260,33 @@ describe("a routine's tab", () => {
     expect(alerts()).toEqual(["Kopieren fehlgeschlagen"]);
   });
 
-  it.each([
-    ["longer", "Summarize my inbox and calendar. Skip newsletters."],
-    ["back to what they were", "Summarize my inbox."],
-  ])("keeps the words typed while a save is on its way, %s", async (_how, typed) => {
+  it.each<[string, string, boolean]>([
+    ["longer", "Summarize my inbox and calendar. Skip newsletters.", false],
+    ["back to what they were", "Summarize my inbox.", false],
+    ["back to what they were after switching tabs", "Summarize my inbox.", true],
+  ])("keeps the words typed while a save is on its way, %s, and saves them next", async (_how, typed, switchesTabs) => {
     await open();
-    let answer: (saved: unknown) => void = () => {};
-    answers["PATCH /api/routines/r1"] = () => new Promise((resolve) => { answer = resolve; });
+    const save = answers["PATCH /api/routines/r1"]!;
+    let answer = () => {};
+    answers["PATCH /api/routines/r1"] = (change) => new Promise((resolve) => { answer = () => resolve(save(change)); });
     await type("What to do", "Summarize my inbox and calendar.");
     await press("Save");
+    if (switchesTabs) {
+      await act(async () => update({ type: "frontTab", id: "bot" }));
+      await act(async () => update({ type: "openRoutine", routineId: "r1" }));
+    }
     await type("What to do", typed);
-    await act(async () => answer({ routine: { ...routine, prompt: "Summarize my inbox and calendar.", updatedAt: 2 } }));
-    await vi.waitFor(async () => {
-      await act(async () => {});
-      expect(state.routines[0]!.prompt).toBe("Summarize my inbox and calendar.");
-    });
+    await act(async () => answer());
+    const see = (check: () => void) => vi.waitFor(async () => { await act(async () => {}); check(); });
+    await see(() => expect(named("Save").disabled).toBe(false));
     expect(named("What to do").value).toBe(typed);
+
+    answers["PATCH /api/routines/r1"] = save;
     await press("Save");
-    expect(writes.at(-1)).toEqual(["PATCH /api/routines/r1", expect.objectContaining({ prompt: typed })]);
+    await see(() => expect(() => named("Save")).toThrow());
+    expect(named("What to do").value).toBe(typed);
+    await act(async () => update({ type: "frontTab", id: "bot" }));
+    await act(async () => update({ type: "openRoutine", routineId: "r1" }));
+    expect(named("What to do").value).toBe(typed);
   });
 });
