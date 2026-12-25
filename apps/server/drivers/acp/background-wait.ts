@@ -84,6 +84,7 @@ export function waitForWake(turn: WaitingTurn, say: (progress: TurnProgressField
   turn.stopQuietWatch = null;
   const startedAt = Date.now();
   const finish = (why: string) => {
+    if (turn.asks.size > 0) return endWithin(backgroundWaitCapMs());
     trail("acp.background_wait.ended", { why, ms: Date.now() - startedAt });
     end();
   };

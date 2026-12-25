@@ -60,6 +60,17 @@ describe("a turn waiting on a timer", () => {
     expect(end).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps an approval the wake opened until the person answers it", () => {
+    const { turn, end, fire } = waiting();
+    fire();
+    turn.asks.size = 1;
+    vi.advanceTimersByTime(25 * 60_000);
+    expect(end).not.toHaveBeenCalled();
+    turn.asks.size = 0;
+    vi.advanceTimersByTime(15 * 60_000);
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
   it("still ends two minutes past the timer when only the timer reports and the agent never wakes", () => {
     const { turn, end } = waiting();
     vi.advanceTimersByTime(30_000);
