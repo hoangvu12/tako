@@ -86,7 +86,7 @@ describe("ModelStore", () => {
     expect(store.has(file.path)).toBe(false);
   }, 20_000);
 
-  it("keeps the multilingual hearing model out of the built-in set and its background prefetch", () => {
+  it("keeps the multilingual hearing model out of the built-in set", () => {
     const builtIn = new Set(MODEL_FILES.map((entry) => entry.path));
     for (const entry of PARAKEET_FILES) {
       expect(builtIn.has(entry.path)).toBe(false);
