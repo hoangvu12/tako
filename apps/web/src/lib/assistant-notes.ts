@@ -458,7 +458,9 @@ export function notesOutcomeLine(outcome: NotesOutcome): string {
     ...(outcome.routines ? [count(outcome.routines, "bring.routinesOne", "bring.routines")] : []),
     ...(outcome.skills ? [count(outcome.skills, "onboarding.import.addedSkillsOne", "onboarding.import.addedSkills")] : []),
   ];
-  const lines = [parts.length ? t("composer.notes.added", { from: outcome.from, list: list(parts) }) : t("composer.notes.nothingNew", { from: outcome.from })];
+  const lines: string[] = [];
+  if (parts.length) lines.push(t("composer.notes.added", { from: outcome.from, list: list(parts) }));
+  else if (!outcome.lost?.length && !outcome.failed.length) lines.push(t("composer.notes.nothingNew", { from: outcome.from }));
   if (outcome.lost?.includes("about")) lines.push(t("composer.notes.lostAbout"));
   if (outcome.lost?.includes("memory")) lines.push(t("composer.notes.lostMemory"));
   if (outcome.failed.length) lines.push(t("composer.notes.failed", { names: list(outcome.failed) }));
