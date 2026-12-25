@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { XRouter } from "./router.ts";
 import { createSessionProvider, graphqlOp, X_ACCOUNT_CARD, X_ACCOUNT_TELL, XAccountStore, type XSessionBrowser } from "./session.ts";
 import { XSkip, type XCall } from "./types.ts";
 
@@ -76,6 +77,20 @@ describe("X sign-in route", () => {
     store.update(TARGET.key, (record) => ({ ...record, day: "2026-11-21", count: 150 }));
     await expect(provider.search!({ query: "a", sort: "latest", limit: 5 }, call)).rejects.toMatchObject({ reason: "daily_cap" });
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it("does not read, or count, a search that was given up on while it waited its turn", async () => {
+    const { provider, store, read } = setup({ use: "on" });
+    let finishFirst = () => {};
+    read.mockImplementationOnce((_target, request) => new Promise((resolve) => {
+      finishFirst = () => resolve({ url: request.url, responses: [{ name: "SearchTimeline", status: 200, body: SEARCH }] });
+    }));
+    const client = new XRouter({ providers: [], session: provider, timeoutMs: { session: 20 } }).client(call);
+    await Promise.all(["first", "waiting"].map((query) => expect(client.search({ query, sort: "latest", limit: 5 })).rejects.toMatchObject({ code: "unavailable" })));
+    finishFirst();
+    await provider.search!({ query: "next", sort: "latest", limit: 5 }, call);
+    expect(read.mock.calls.map(([, request]) => new URL(request.url).searchParams.get("q"))).toEqual(["first", "next"]);
+    expect(store.get(TARGET.key).count).toBe(2);
   });
 
   it("stops for a day on a check or a limit, telling the person once, and keeps that over a restart", async () => {
