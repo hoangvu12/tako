@@ -142,8 +142,7 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
       if (path === "/api/connectors/apps" && method === "GET") return json(res, 200, catalog.apps.map(listing));
       const id = method === "GET" ? ACTIONS_OF.exec(path)?.[1] : undefined;
       if (!id) return PASS;
-      const actions = catalog.actions[id];
-      return actions ? json(res, 200, actions) : json(res, 404, { error: "There is no such app." });
+      return byId.has(id) ? json(res, 200, catalog.actions[id]) : json(res, 404, { error: "There is no such app." });
     },
   };
 }
