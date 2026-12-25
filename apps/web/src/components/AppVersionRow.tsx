@@ -19,15 +19,13 @@ export function UpdateRow({ title, hint, action, disabled, onClick, ...rest }: {
   );
 }
 
-function ownBridge() {
-  return window.takoDesktop?.appUpdate;
-}
-
 export function showsOtherServer(): boolean {
   return window.takoDesktop?.app?.ownPage === false;
 }
 
-export function AppVersionRow({ fallback, bridge = ownBridge(), other = showsOtherServer() }: { fallback: ReactNode; bridge?: AppUpdateBridge; other?: boolean }) {
+export function AppVersionRow({ fallback }: { fallback: ReactNode }) {
+  const bridge = window.takoDesktop?.appUpdate;
+  const other = showsOtherServer();
   const [update, setUpdate] = useState<AppUpdateState | null>(bridge ? null : { ready: null, mode: "notice" });
   useEffect(() => {
     if (!bridge) return;
@@ -42,9 +40,7 @@ export function AppVersionRow({ fallback, bridge = ownBridge(), other = showsOth
     return <ItemRow data-settings-row="app-version" title={t("appUpdate.devTitle", { app: productName() })} hint={t("appUpdate.devHint")} />;
   }
   if (update.mode !== "self" || !bridge) return <>{fallback}</>;
-  // on another server's page the app's update is its own row, and that server's update stays beside it
-  if (other) return <><OwnAppRow bridge={bridge} update={update} other />{fallback}</>;
-  return <OwnAppRow bridge={bridge} update={update} other={false} />;
+  return <><OwnAppRow bridge={bridge} update={update} other={other} />{other && fallback}</>;
 }
 
 function OwnAppRow({ bridge, update, other }: { bridge: AppUpdateBridge; update: AppUpdateState; other: boolean }) {

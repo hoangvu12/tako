@@ -15,7 +15,7 @@ const GROUPS: ReadonlyArray<{ id: AdvancedGroup; label: LocaleKey }> = [
   { id: "developer", label: "settings.advancedTab.group.developer" },
 ];
 
-const ROWS: Partial<Record<AdvancedFeatureKey, { icon: IconName; title: LocaleKey; hint: LocaleKey }>> = {
+const ROWS: Record<AdvancedFeatureKey, { icon: IconName; title: LocaleKey; hint: LocaleKey }> = {
   advancedSteps: { icon: "laptop", title: "settings.advancedTab.steps", hint: "settings.advancedTab.steps.hint" },
   threadSteps: { icon: "robot", title: "settings.advancedTab.threadSteps", hint: "settings.advancedTab.threadSteps.hint" },
   advancedModelName: { icon: "sparkle", title: "settings.advancedTab.model", hint: "settings.advancedTab.model.hint" },
@@ -49,7 +49,6 @@ export function useAdvancedSwitches() {
     label: t(group.label),
     rows: ADVANCED_FEATURES.filter((feature) => feature.group === group.id).flatMap((feature) => {
       const row = ROWS[feature.key];
-      if (!row) return [];
       const on = advancedFeature(config, feature.key);
       const needed = feature.needs && ROWS[feature.needs];
       return [{

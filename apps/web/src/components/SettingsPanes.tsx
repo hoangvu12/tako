@@ -141,7 +141,7 @@ export function GeneralPane({ has }: { has: Has }) {
           <ThemeRow />
           <DressUpRow />
           <AccentRow />
-          <LanguageRow simple />
+          <LanguageRow />
           <BotOrderRow />
           <NeedsYouTopRow />
           <AmbientRows />
@@ -158,8 +158,8 @@ export function GeneralPane({ has }: { has: Has }) {
         <SettingsRows>
           <TalkShortcutRow />
           <PointSettingsRows />
-          <SendKeyRow simple />
-          <FollowUpRow simple />
+          <SendKeyRow />
+          <FollowUpRow />
         </SettingsRows>
       </SettingsGroup>
       <SettingsGroup label={tPreferred("settings.docs.notifications", "notifications.title")} block="notifications">
