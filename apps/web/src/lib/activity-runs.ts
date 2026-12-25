@@ -36,7 +36,7 @@ export const isLineOfItsOwn = (message: Message): boolean => Boolean(message.bot
 export function isToolStep(message: Message): message is Message & { tool: NonNullable<Message["tool"]> } {
   const tool = message.tool;
   if (message.kind !== "activity" || !tool || isLineOfItsOwn(message)) return false;
-  if (message.threadRef || message.dataResult || message.peerResume || isStatusActivity(message)) return false;
+  if (message.threadRef || message.peerResume || isStatusActivity(message)) return false;
   return failedTurnCause(tool.name) === null;
 }
 

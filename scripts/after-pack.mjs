@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { verifyBrowserBundle } from "./prepare-browser.mjs";
 import { parsePartsManifest } from "../apps/server/app-parts.ts";
-import { pinnedDuckdbVersion, pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
+import { pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
 import { checkWindowsServer } from "./windows-package-trim.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,9 +29,6 @@ export async function validateBrowserPart(resources, target, required) {
   if (!browser || browser.target !== target) throw new Error(`parts.json pins no browser for ${target}`);
 }
 
-// The DuckDB binding the server requires at runtime (apps/server/data/engine.ts):
-// the pinned packages, the native binding beside its library, and on macOS
-// only this app's slice, so an Intel Mac never gets an arm64-only dylib.
 async function validateDuckdb(resources, platform, arch, required) {
   const duckdb = path.join(resources, "duckdb");
   const present = await lstat(duckdb).then(() => true, (error) => {
@@ -41,9 +38,9 @@ async function validateDuckdb(resources, platform, arch, required) {
   // Unit fixtures carry only the resources they test; a real build fails
   // closed because electron-builder only warns about a missing `from`.
   if (!present && !required) return;
-  if (!arch) throw new Error(`Unsupported DuckDB package architecture: ${arch}`);
+  if (!arch) throw new Error(`Unsupported native module architecture: ${arch}`);
   await requireRealDirectory(duckdb, platform === "win32" ? undefined : 0o755);
-  await verifyDuckdbTree(duckdb, platform, arch, pinnedDuckdbVersion(root), pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
+  await verifyDuckdbTree(duckdb, platform, arch, pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
 }
 
 async function stripLinuxAddon(resources) {

@@ -192,7 +192,7 @@ describe("quota switch", () => {
 
     it("moves the request to the first AI that can take it, sends the same message again there, offers no card and says so once", async () => {
       const quoted = store.appendMessage(bot.threadId, { role: "bot", kind: "text", text: "It will rain on Friday." }).id;
-      const messageId = said("how's the weather", { dataContext: { cardId: "sales" }, replyToId: quoted });
+      const messageId = said("how's the weather", { replyToId: quoted });
       expect(await limited({ messageId })).toBeNull();
 
       expect(cards()).toHaveLength(0);
@@ -201,7 +201,7 @@ describe("quota switch", () => {
       expect(store.bot(bot.id)!.modelSelection, "the bot's own model and its other conversations stay").toEqual(defaultSelection());
       expect(resend).toHaveBeenCalledTimes(1);
       const [, , message, replyTo, spoken] = resend.mock.calls[0]!;
-      expect(message).toMatchObject({ id: messageId, text: "how's the weather", dataContext: { cardId: "sales" } });
+      expect(message).toMatchObject({ id: messageId, text: "how's the weather" });
       expect(replyTo).toMatchObject({ id: quoted });
       expect(spoken).toEqual({});
       expect(notices()).toContainEqual({ name: expect.stringMatching(/^notice: Claude hit its limit(?: until [^,]+)?, Codex is answering\.$/), ok: true });
@@ -650,7 +650,7 @@ describe("quota switch", () => {
   describe("answering a card an earlier version left open", () => {
     it("switches this conversation through the model-switch gate and resends the exact message that failed", async () => {
       const quoted = store.appendMessage(bot.threadId, { role: "bot", kind: "text", text: "It will rain on Friday." }).id;
-      const messageId = said("how's the weather", { dataContext: { cardId: "sales" }, replyToId: quoted });
+      const messageId = said("how's the weather", { replyToId: quoted });
       const card = (await failed(QUOTA, { messageId }))!;
 
       await answer(card, "Codex");
@@ -665,7 +665,7 @@ describe("quota switch", () => {
       expect(resend).toHaveBeenCalledTimes(1);
       const [botId, threadId, message, replyTo, spoken] = resend.mock.calls[0]!;
       expect([botId, threadId]).toEqual([bot.id, bot.threadId]);
-      expect(message).toMatchObject({ id: messageId, text: "how's the weather", dataContext: { cardId: "sales" } });
+      expect(message).toMatchObject({ id: messageId, text: "how's the weather" });
       expect(replyTo).toMatchObject({ id: quoted, text: "It will rain on Friday." });
       // typed, so sent again as typed
       expect(spoken).toEqual({});

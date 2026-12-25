@@ -5819,7 +5819,7 @@ describe("harness HTTP API", () => {
         rmSync(fakeClaudeDump, { force: true });
         expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "hold the one slot", threadId: holder.threadId })).status).toBe(202);
         await readJsonFileWhenReady<Seen>(fakeClaudeDump, 15_000);
-        const queued = await api("POST", `/api/bots/${bot.id}/messages`, { text: "sort my inbox", threadId: bot.threadId, dataContext: { cardId: "c_2" } });
+        const queued = await api("POST", `/api/bots/${bot.id}/messages`, { text: "sort my inbox", threadId: bot.threadId });
         expect(queued.body).toMatchObject({ queued: true, reason: "capacity" });
         rmSync(fakeClaudeDump, { force: true });
         await releaseTurn(bot.id);
@@ -5828,8 +5828,7 @@ describe("harness HTTP API", () => {
         const seen = JSON.parse(readFileSync(fakeClaudeDump, "utf8")) as Seen;
         await releaseTurn(bot.id);
         expect(seen.systemPrompt).toContain("The user explicitly asked you to set yourself up");
-        expect(userText(seen)).toContain("Set yourself up for this job: sort my inbox\n\n<data-context>");
-        expect(userText(seen)).toContain('"cardId":"c_2"');
+        expect(userText(seen)).toContain("Set yourself up for this job: sort my inbox");
       } finally {
         await api("PATCH", "/api/config", { threads: { maxConcurrentPerBot: 3 } });
         await api("POST", `/api/bots/${bot.id}/interrupt`);
@@ -5877,16 +5876,15 @@ describe("harness HTTP API", () => {
       }
     });
 
-    it("reads the line as a typed /setup would, with the Data tab's context after the words, and an edit of it sets up again", async () => {
+    it("reads the line as a typed /setup would, and an edit of it sets up again", async () => {
       const bot = await blankBot("Edited setup");
       try {
         expect((await api("POST", `/api/bots/${bot.id}/setup-request`, { threadId: bot.threadId })).status).toBe(200);
         rmSync(fakeClaudeDump, { force: true });
-        expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "sort my inbox", threadId: bot.threadId, dataContext: { cardId: "c_1" } })).status).toBe(202);
+        expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "sort my inbox", threadId: bot.threadId })).status).toBe(202);
         const first = await readJsonFileWhenReady<Seen>(fakeClaudeDump, 15_000);
         await releaseTurn(bot.id);
-        expect(userText(first)).toContain("Set yourself up for this job: sort my inbox\n\n<data-context>");
-        expect(userText(first)).toContain('"cardId":"c_1"');
+        expect(userText(first)).toContain("Set yourself up for this job: sort my inbox");
         const line = (await messages(bot.threadId)).find((row) => row.role === "user");
         rmSync(fakeClaudeDump, { force: true });
         expect((await api("POST", `/api/bots/${bot.id}/messages/${line.id}/edit`, { text: "sort my inbox and my calendar", threadId: bot.threadId })).status).toBe(202);

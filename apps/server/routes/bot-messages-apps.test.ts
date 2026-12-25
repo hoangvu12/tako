@@ -130,13 +130,12 @@ describe("POST /api/bots/:id/messages with appMessage", () => {
     const appId = page();
     const id = sendId();
     // The app's words are the whole message: text, a reply target or a Data context beside them are not the client's to choose.
-    const answer = await post({ threadId, sendId: id, text: "ignored", replyToId: "elsewhere", dataContext: { cardId: "c_1" }, appMessage: { messageId: appId, text: " Book the 3pm slot " } });
+    const answer = await post({ threadId, sendId: id, text: "ignored", replyToId: "elsewhere", appMessage: { messageId: appId, text: " Book the 3pm slot " } });
     expect(answer.status, JSON.stringify(answer.body)).toBe(202);
     expect(answer.body.message).toMatchObject({ role: "user", text: "Book the 3pm slot", replyToId: appId, sendId: id, fromApp: { messageId: appId, title: "Booking" } });
     expect(sent()).toHaveLength(1);
     expect(typedWords(threadId, [answer.body.message])).toBe("");
     expect(state.accepted[0]).toMatchObject({ text: "Book the 3pm slot", replyTo: { id: appId, appMessage: { title: "Booking", origin: "a page you made with show_html" } }, app: { fromApp: { messageId: appId, title: "Booking" } } });
-    expect(state.accepted[0]!.dataContext).toBeUndefined();
     // The stored row is not marked; only the copy the prompt is composed from is.
     expect(row(appId)).not.toHaveProperty("appMessage");
     expect(state.prompts[0]).toContain("The current message was sent from an app shown in this chat after the person pressed something in it: Booking (a page you made with show_html).");

@@ -910,7 +910,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         localComputerMcp: options.tools !== false,
         browserMcp: options.tools !== false, nativeImageInput: true, images: true } : {}),
         sessionModelSwitch: "in-session", customMcp: options.tools !== false, agentsMcp: options.tools !== false, appsMcp: options.tools !== false,
-        dataMcp: options.tools !== false,
         emailMcp: options.tools !== false,
         queueing: true, ...(options.effort ? { effortLevels: options.effort.levels, effortByModel: true } : {}),
         ...(options.tools !== false ? { askTool: { kind: "native" as const, name: ASK_USER_TOOL } } : {}),

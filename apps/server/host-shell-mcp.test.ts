@@ -127,7 +127,7 @@ describe("run_command", () => {
   it("keeps Tako's variables and API keys out of the command's environment", async () => {
     let seen: NodeJS.ProcessEnv = {};
     const run: Runner = async (_file, _args, options) => { seen = options.env; return { code: 0, stdout: "", stderr: "", output: "", timedOut: false }; };
-    await runCommand({ command: "env" }, { cwd, outputDir, env: { PATH: "/bin", TAKO_MCP_TOKEN_DATA: "x", OPENAI_COMPAT_API_KEY: "k", ELECTRON_RUN_AS_NODE: "1" }, run });
+    await runCommand({ command: "env" }, { cwd, outputDir, env: { PATH: "/bin", TAKO_MCP_TOKEN_EMAIL: "x", OPENAI_COMPAT_API_KEY: "k", ELECTRON_RUN_AS_NODE: "1" }, run });
     expect(seen).toEqual({ PATH: "/bin" });
     expect(commandEnvironment({ tako_cloud_x: "1", HOME: "/h" })).toEqual({ HOME: "/h" });
   });

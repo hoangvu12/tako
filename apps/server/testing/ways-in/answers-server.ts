@@ -143,9 +143,6 @@ export const API_ANSWERS = answers(
     POST /api/bots/([\w-]+)/computer-use/picture
     POST /api/threads/([\w-]+)/messages/([\w-]+)/app
     GET /api/team-map`)],
-  [no("reads a data card's rows; it changes nothing"), each(String.raw`
-    GET /api/bots/([\w-]+)/data(?:/(.+))?
-    POST /api/bots/([\w-]+)/data(?:/(.+))?`)],
   [action("backup.make"), each(String.raw`
     GET /api/chat-backup/([\w-]+)
     GET /api/workspace-backup/download/([\w-]+)

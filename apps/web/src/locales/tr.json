@@ -2595,8 +2595,6 @@
   "botAccess.browser.disabledInSettings": "Yerleşik tarayıcı, Ayarlar → Computer altında kapalı.",
   "screenLoad.failed": "Bu ekran yüklenemedi. Açmak için pencereyi yeniden yükleyin.",
   "screenLoad.reload": "Yeniden yükle",
-  "data.card.sql": "SQL",
-  "data.chart.loading": "Grafik çiziliyor…",
   "data.chart.failed": "Grafik çizilemedi: {reason}",
   "computer.files.homeFolder": "Ana klasör",
   "computer.files.changeDefaultFolder": "Varsayılanı değiştir",

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  Blocks, Brain, CalendarClock, Database, FileText, Globe, Image, LayoutDashboard, ListChecks, Monitor, Newspaper, Plug,
+  Blocks, Brain, CalendarClock, FileText, Globe, Image, LayoutDashboard, ListChecks, Monitor, Newspaper, Plug,
   Search, Smartphone, Sparkles, SquareTerminal, Users, Wrench, type GlyphIcon,
 } from "../../icons";
 import { cn } from "@/lib/cn";
@@ -13,7 +13,7 @@ import { ServiceTile, type AppCard } from "../ServiceIcon";
 const ICONS: Record<Exclude<TraceToolIcon, "app">, GlyphIcon> = {
   search: Search, web: Globe, browser: Globe, computer: Monitor, phone: Smartphone, files: FileText, terminal: SquareTerminal,
   memory: Brain, routine: CalendarClock, page: Newspaper, widget: LayoutDashboard, bots: Users, plan: ListChecks, image: Image,
-  data: Database, mcp: Plug, tool: Wrench,
+  mcp: Plug, tool: Wrench,
 };
 
 const BOX = "flex size-6 shrink-0 items-center justify-center rounded-md border border-transparent bg-raised";

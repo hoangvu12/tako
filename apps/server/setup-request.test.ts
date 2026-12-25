@@ -219,12 +219,9 @@ describe("the line after the press", () => {
 });
 
 describe("setupTurnText", () => {
-  it("is the person's words as a typed /setup, with what they were looking at in the Data tab after them", () => {
+  it("is the person's words as a typed /setup", () => {
     const line = { id: "l1", role: "user", kind: "text", at: 1, text: "sort my inbox" } as Message;
     expect(setupTurnText(line, false)).toBe("/setup sort my inbox");
-    const viewing = setupTurnText({ ...line, dataContext: { cardId: "c_7" } }, false);
-    expect(viewing.startsWith("/setup sort my inbox\n\n<data-context>")).toBe(true);
-    expect(viewing).toContain('"cardId":"c_7"');
   });
 });
 

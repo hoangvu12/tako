@@ -175,8 +175,6 @@ export interface SendTurnInput {
     /** This computer's shell (run_command, find_files) for an engine with none of its own, on the desktop app's own server.
      * `insteadOfVm`: the turn has no Local VM or VPS desktop, so a vm_exec call runs here as run_command, asked as it is. */
     shell?: { command: string; args: string[]; env: Record<string, string>; insteadOfVm?: true };
-    /** The Data tools' MCP proxy: DuckDB on this bot's own database. */
-    data?: { command: string; args: string[]; env: Record<string, string> };
     /** The Email tools' MCP proxy: the harness holds the passwords and the per-bot verdict. */
     email?: { command: string; args: string[]; env: Record<string, string> };
     /** dweb daemon tools; `url` is the dweb HTTP base. */
@@ -260,8 +258,6 @@ export interface ProviderAdapter {
     mcpToolsFoundByName?: boolean;
     /** The driver can mount the built-in browser MCP. */
     browserMcp?: boolean;
-    /** The driver can mount the Data tools MCP. */
-    dataMcp?: boolean;
     /** The driver can mount the Email tools MCP. */
     emailMcp?: boolean;
     /** The engine accepts images in the prompt (gates composer paste). */
