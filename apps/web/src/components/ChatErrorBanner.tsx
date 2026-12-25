@@ -35,7 +35,6 @@ export function ChatNotice({ notice }: { notice: AppState["notice"] }) {
   );
 }
 
-/** Opens the connect flow for a send no AI could take; the note clears once one is connected, and they send again. */
 function ConnectAiButton() {
   const { state, dispatch } = useStore();
   const [open, setOpen] = useState(false);

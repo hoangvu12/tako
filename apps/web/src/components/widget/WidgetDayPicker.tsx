@@ -6,11 +6,11 @@ import { useWidgetField } from "./WidgetControls";
 
 let names: { locale: string; narrow: string[]; short: string[]; long: string[] } | undefined;
 
-/** 1 January 2024 was a Monday. */
 export function widgetDayNames(): { narrow: string[]; short: string[]; long: string[] } {
   const locale = activeLocale();
   if (names?.locale === locale) return names;
-  const days = WIDGET_WEEKDAYS.map((_, index) => new Date(2024, 0, 1 + index));
+  const monday = new Date(2024, 0, 1);
+  const days = WIDGET_WEEKDAYS.map((_, index) => new Date(2024, 0, monday.getDate() + index));
   const name = (weekday: "narrow" | "short" | "long") => days.map((day) => new Intl.DateTimeFormat(locale, { weekday }).format(day));
   names = { locale, narrow: name("narrow"), short: name("short"), long: name("long") };
   return names;

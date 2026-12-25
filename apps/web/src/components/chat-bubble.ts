@@ -138,15 +138,13 @@ export function needsStamp(prev: Message | undefined, first: Message): boolean {
   return !prev || localDay(prev.at) !== localDay(first.at) || first.at - prev.at >= STAMP_GAP_MS;
 }
 
-/** How Simple mode lays out a transcript's rows: which bubbles join, which cards tuck under their bot's bubble, and the
- * last message drawn above each row, so hidden work between two rows still counts as time passed. */
 export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showToolCalls, drawsNothing, unreadIds, computerCardUnderId }: {
   botId: string; showToolCalls: boolean; drawsNothing: ReadonlySet<string>; unreadIds: ReadonlySet<string> | null;
   computerCardUnderId?: string;
-}): { joins: BubbleJoin[]; tucks: boolean[]; above: (Message | undefined)[] } {
+}): { joins: BubbleJoin[]; tucks: boolean[]; lastDrawnAbove: (Message | undefined)[] } {
   const rowsOf = (item: TranscriptItem) => item.kind === "message" ? [item.message] : item.messages;
   const dividerAt = unreadIds ? items.findIndex((item) => rowsOf(item).some((row) => unreadIds.has(row.id))) : -1;
-  const above: (Message | undefined)[] = [];
+  const lastDrawnAbove: (Message | undefined)[] = [];
   let drawn: Message | undefined;
   const slotOf = (item: TranscriptItem, i: number): TranscriptSlot => {
     const stamped = drawn !== undefined && needsStamp(drawn, rowsOf(item)[0]!) || i === dividerAt;
@@ -159,10 +157,10 @@ export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showT
     return { group, hidden, breakBefore: stamped || i === 0 || Boolean(m.automation), breakAfter: Boolean(m.setupOffer), stamped, sender };
   };
   const slots = items.map((item, i) => {
-    above.push(drawn);
+    lastDrawnAbove.push(drawn);
     const slot = slotOf(item, i);
     if (!slot.hidden) drawn = rowsOf(item).at(-1);
     return slot;
   });
-  return { joins: bubbleJoins(slots), tucks: cardTucks(slots), above };
+  return { joins: bubbleJoins(slots), tucks: cardTucks(slots), lastDrawnAbove };
 }

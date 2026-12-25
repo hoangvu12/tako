@@ -104,9 +104,8 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
     const id = message.from?.botId ?? ownBotId;
     const bot = state.bots.find((candidate) => candidate.id === id);
     const engineNow = botEngine(bot, state.instances);
-    // the free backup ran out, and this bot answers on another AI now: nothing left to fix
-    const freeGone = message.tool?.reason === "no_ai" && engineNow !== undefined && !freeFallback(engineNow);
-    if (freeGone || state.instances.length > 0 && aiChangedSince(shownUnder, message.id, bot?.modelSelection, ownAi)) { dismissed.add(message.id); return null; }
+    const answersOnOwnAiNow = message.tool?.reason === "no_ai" && engineNow !== undefined && !freeFallback(engineNow);
+    if (answersOnOwnAiNow || state.instances.length > 0 && aiChangedSince(shownUnder, message.id, bot?.modelSelection, ownAi)) { dismissed.add(message.id); return null; }
     const engine = botEngine(bot, state.instances);
     return { message, bot, engine, kind: failedReplyKind(message.tool!, engine, ownAi) };
   }).filter((item) => item !== null);
