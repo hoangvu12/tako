@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { chmod, lstat, readFile } from "node:fs/promises";
+import { chmod, lstat, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -9,6 +9,8 @@ import { pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "
 import { checkWindowsServer } from "./windows-package-trim.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+export const LINUX_LEFT_OUT = ["chrome_crashpad_handler", "libvk_swiftshader.so", "vk_swiftshader_icd.json", "libvulkan.so.1"];
 
 async function requireRealDirectory(directory, mode = 0o755) {
   const details = await lstat(directory);
@@ -81,5 +83,6 @@ export default async function afterPack(context) {
 
   if (context.electronPlatformName !== "linux") return;
 
+  for (const file of LINUX_LEFT_OUT) await rm(path.join(context.appOutDir, file));
   for (const directory of [context.appOutDir, resources]) await requireRealDirectory(directory);
 }
