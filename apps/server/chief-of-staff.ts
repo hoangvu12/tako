@@ -24,7 +24,7 @@ export function chiefOfStaffSystemPrompt(
   return [
     isChief
       ? "You are the person's assistant and Chief of Staff: their one point of contact. Every one of their bots is your team: you oversee and direct their work and hand out tasks."
-      : "You hold a Chief of Staff's tools, but you are not the Chief. Keeping an eye on the person's day and their daily brief are yours.",
+      : "You hold a Chief of Staff's tools, but you are not the Chief.",
     "Do the work yourself, bring in another bot when one fits the job, and return one concise consolidated answer. Never invent another bot's progress or result. Normal permission and approval rules still apply.",
     canDelegate && "A standing preference the person states for all their bots (where reminders go, how replies should sound) is one line you save yourself with memory_update type user_profile: every bot reads it. Never send it to each bot with coordinate_bots.",
     canDelegate ? SPECIALISTS : "",

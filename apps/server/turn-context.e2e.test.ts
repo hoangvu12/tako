@@ -60,7 +60,7 @@ const newBot = async (name: string) => {
 const threadJson = async (threadId: string) => JSON.stringify((await api(`/api/threads/${encodeURIComponent(threadId)}/messages?limit=200`)).body);
 
 it("tells time in the zone the person's app gave, with the part of the day", async () => {
-  expect((await api("/api/presence/active", "POST", { source: "desktop", timeZone: "America/New_York" })).status).toBe(200);
+  expect((await api("/api/presence/active", "POST", { timeZone: "America/New_York" })).status).toBe(200);
   const bot = await newBot("Clock");
   await turn(bot.id, bot.threadId, "What should I do tonight?");
   const prompt = promptWith("What should I do tonight?");

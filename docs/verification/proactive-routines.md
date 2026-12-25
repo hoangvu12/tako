@@ -1,4 +1,4 @@
-# Proactive routines and the brief
+# Proactive routines
 
 What [Proactive routines](../proactive-routines.md) promises, and how to see it
 without a real Google account, a model or the Electron app.
@@ -13,73 +13,26 @@ It launches the same isolated fixture as `control-tako launch`: a temporary home
 and data directory and the fake Claude CLI. `apps/server/testing/fake-apps.ts`
 gives the fixture stand-ins for the Gmail and Google Calendar packages, which it
 connects with an invented key, and `apps/server/testing/fake-google.ts` answers
-the paths they read. The fake CLI answers the watch with a scripted JSON
-result picked by a marker in its prompt (`FAKE_CLAUDE_MARKER_REPLIES`).
+the paths they read.
 
 Expected:
 
-- Tako, hidden from the sidebar for the whole scenario, gets the one routine
-  "Keep an eye on my day" by default as soon as Gmail or Google Calendar is
-  connected, with no card: daily at 08:00, with checks, `read-and-draft` and
-  `deliver: brief`.
-- The first open of the day, with nothing for the person yet, posts no brief,
-  opens nothing and starts no AI turn. The first brief, posted by the watch's
-  run, carries the intro line, and every later change edits it in place.
-- New mail and a meeting with other people become **one** run. Its prompt
-  holds the mail and the invite in records blocks, and forged markers are
-  defused. It runs at `--permission-mode default`, and its system prompt has no
-  recent work. Only `GET`s reach Gmail and Calendar.
-- The 10-minute reminder and the prep card appear in Tako's chat, and the
-  brief lands there as a plain bot message (no widget): the intro, "Quick
-  heads-up, one thing needs you:" with Ada's email linked to its Gmail thread,
-  and today's meeting line. Its notification names that chat. The brief is
-  edited in place, not posted twice.
+- Connecting Gmail and Google Calendar and opening the app makes no routine,
+  reads nothing, posts nothing and starts no AI turn.
+- New mail and a meeting with other people become **one** run of a routine that
+  checks them. Its prompt holds the mail and the invite in records blocks, and
+  forged markers are defused. It runs at `--permission-mode default`, and its
+  system prompt has no recent work. Only `GET`s reach Gmail and Calendar.
 - The same mail again is nothing new: there is no second turn.
-- A reply to the brief reaches Tako's turn with the brief quoted as
-  untrusted content, and the brief is still one message.
 - An ended Gmail sign-in is a failed check, never "nothing new": the routine
-  shows `checkTrouble` and the brief says to reconnect Gmail. Signing in again
-  clears both at the next check.
-- A routine of the person's own runs as before: at the bot's own level, as a
-  line in the chat.
+  shows `checkTrouble`. Signing in again clears it at the next check.
+- A routine with no checks runs at the bot's own level, as a line in the chat.
 - In a read-and-draft run, the fake CLI tries to send, post to another app,
   draft to a stranger, draft twice and read. Only one reply draft to the
   thread's sender and the read reach the service. No card is shown, and the
   refusals are in the decision log. The run mounts only `agents`, `apps`
   and Tako's answerer, and Gmail's answer reaches it as records. A later
   ordinary turn's conversation search does not find the run.
-
-## Tako as the owner
-
-```sh
-pnpm exec vp test run apps/server/host/proactive-tako.test.ts
-```
-
-Each step starts the store, the routines and the proactive side from the files
-on disk, as a restart does, with a stand-in for connected apps and no model.
-Expected:
-
-- A new install's Tako is its Chief and gets the one watch by default. On an
-  install where Tako came after the Chief, the watch is made on Tako.
-- An existing install's watch moves from the Chief to Tako once: same id,
-  paused if it was paused, the edited instructions, the checks' state file
-  unchanged, the day's run count kept. The brief's home becomes Tako's chat,
-  its intro shows again, and the Chief keeps its past card. Starting again
-  changes nothing, and a routine the person puts back on the Chief stays there.
-  A `watch.json` from before the handover still hands over once.
-- A restart after the routine moved but before the brief and `watch.json`
-  followed finishes the handover with no second watch.
-- With a watch already on Tako, the Chief's is kept and Tako's own is
-  paused; a paused watch stays paused and nothing else is left on. A queued run
-  holds the handover until it ends. A frozen computer hands nothing over.
-- Tako hidden from the sidebar gets the brief message, its notification and the
-  first-open answer; today's earlier brief stays in the
-  Chief's chat.
-- A move to My Cloud leaves an untouched Tako behind while its watch is
-  exactly as the server made it, and carries Tako with the watch once the
-  person changed it, even when nobody opened Tako. A send that carries no
-  routines is unchanged. On My Cloud the arrived watch is the only one on, and
-  My Cloud's own is paused.
 
 ## Unit tests
 
@@ -89,31 +42,11 @@ cap, busy bots, and Run now. The others:
 
 - `apps/server/host/routine-checks.test.ts`, `apps/server/host/check-plan.test.ts` and
   `apps/server/host/check-prompts.test.ts`: the checks, planner and prompts;
-- `apps/server/host/brief.test.ts`, `apps/server/host/proactive.test.ts` and
-  `apps/server/host/proactive-tako.test.ts`: the brief, the suggested routine (no
-  routine without Turn it on, one card, Not now kept, an install that made it
-  never asked, an earlier 15-minute watch left alone, owner-only answers) and
-  its owner;
-- `apps/web/src/components/WatchSuggestion.test.ts`: the card and its answers;
 - `apps/server/connected-reads.test.ts` and `apps/server/records-block.test.ts`: the
   readers and the sanitiser;
 - `apps/server/read-and-draft.test.ts`: the fence;
-- `apps/server/routes/bot-messages.test.ts` and `apps/server/routes/presence.test.ts`: the
-  press fences and presence;
+- `apps/server/routes/presence.test.ts`: presence;
 - `apps/web/src/lib/automations.test.ts`: the routine display helpers.
-
-## Looking at it in the real renderer
-
-1. Start the fixture from a script that calls `startFakeApps`, then
-   `launchVerificationServer` with `TAKO_APP_CATALOG_DIR` set to its
-   `catalogDir`, and connects Gmail and Google Calendar as the end-to-end test
-   does. Drive it as the end-to-end test does:
-   `POST /api/presence/active`, then `POST /api/routines/<watch>/run`.
-2. Serve the renderer against it:
-   `TAKO_PORT=<fixture port> pnpm exec vite --port 19872 --strictPort`.
-3. Open `http://127.0.0.1:19872/` in a headless Chromium. Finish the welcome,
-   then open Tako's chat and its bot panel's routine controls. In the chat,
-   the cards are `[data-widget]` elements.
 
 Not verified this way: a real Google account. The paths and answer shapes
 follow Google's documentation and the fixtures.

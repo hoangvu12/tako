@@ -87,14 +87,13 @@ describe("around this time", () => {
 });
 
 describe("a probe on a routine", () => {
-  it("is its own check: given turns it on, removed turns it off, and it never mixes with other checks or the brief", () => {
+  it("is its own check: given turns it on, removed turns it off, and it never mixes with other checks", () => {
     const h = harness();
     const schedule = { type: "interval" as const, everyMinutes: 60, anchorAt: h.now() + HOUR };
     const routine = h.manager.create({ name: "Blog", prompt: "Any new posts?", botId: "b", schedule, probe: { kind: "feed", url: "https://example.com/feed" } });
     expect(routine).toMatchObject({ checks: ["probe"], probe: { kind: "feed", url: "https://example.com/feed" } });
     expect(() => h.manager.create({ name: "x", prompt: "y", botId: "b", schedule, probe: { kind: "page", url: "file:///etc/passwd" } })).toThrow(/http or https/);
     expect(() => h.manager.create({ name: "x", prompt: "y", botId: "b", schedule, probe: { kind: "page", url: "https://a.example/" }, checks: ["mail"] })).toThrow(/on its own/);
-    expect(() => h.manager.create({ name: "x", prompt: "y", botId: "b", schedule, probe: { kind: "page", url: "https://a.example/" }, deliver: "brief" })).toThrow(/not the brief/);
     const off = h.manager.update(routine.id, { probe: null })!;
     expect(off.checks).toBeUndefined();
     expect(off.probe).toBeUndefined();

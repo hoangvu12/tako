@@ -494,7 +494,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * bots' work) rather than the bot: replayed to the bot only as labelled
    * data, never as its own words, and never edited by a bot. */
   serverCard?: true;
-  setupSuggestion?: { kind: "watch"; answer?: "on" | "notNow" };
   /** A person's line Set me up turned into a setup request: the bot reads it as `/setup <text>`; the chat shows `text`. */
   setupRequest?: true;
   /** user rows: the typed yes that allowed the request `replyToId` names. */

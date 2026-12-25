@@ -124,7 +124,7 @@ type Owed = "card" | "text" | "failed";
 const isShownInApp = (row: Message): boolean => row.kind === "widget" || row.kind === "ui" || row.kind === "app";
 const failure = (row: Message): boolean => row.kind === "activity" && Boolean(row.tool && failedTurnCause(row.tool.name) !== null && !row.tool.partial && !row.tool.limitHold);
 function owedAs(row: Message): Owed | null {
-  if (row.role !== "bot" || row.via || row.notSent || row.setupSuggestion) return null;
+  if (row.role !== "bot" || row.via || row.notSent) return null;
   if (cardChoices(row.card) || liveCardKind(row.card) === "question" || requestNeedsInput(row)) return "card";
   if (isShownInApp(row) || (row.kind === "text" && !row.handoff && !row.forModel && !row.autoSummary && !row.sideReply && (row.text?.trim() || row.attachments?.length))) return "text";
   return failure(row) ? "failed" : null;

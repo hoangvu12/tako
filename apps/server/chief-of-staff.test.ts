@@ -54,10 +54,8 @@ describe("chiefOfStaffSystemPrompt", () => {
     expect(prompt).toContain("For explicitly requested bot deletion");
   });
 
-  it("tells a place's Tako that is not the Chief that the person's day and brief are its own", () => {
-    const place = chiefOfStaffSystemPrompt("milo", [{ id: "milo", name: "Tako", defaultBot: {} }], true);
-    expect(place).toContain("but you are not the Chief. Keeping an eye");
-    expect(place).toContain("Keeping an eye on the person's day and their daily brief are yours.");
+  it("tells a place's Tako that is not the Chief so", () => {
+    expect(chiefOfStaffSystemPrompt("milo", [{ id: "milo", name: "Tako", defaultBot: {} }], true)).toContain("but you are not the Chief.");
   });
 });
 

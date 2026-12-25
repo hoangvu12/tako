@@ -168,7 +168,6 @@ export const ACTION_LABELS = {
   "msg.react": ["chat.react"],
   "thread.pin-message": ["chat.pinMessage", "chat.unpinMessage"],
   "proactive.stop": ["chat.stopSending"],
-  "watch-suggestion.answer": ["chat.watchSuggestion.turnOn"],
   "thread.create": ["botPanel.conversations.new"],
   "thread.create-with-cwd": { noControl: "the app starts every chat in the bot's own folder" },
   "thread.set-title": ["chat.conversations.rename", "task.renameAria"],

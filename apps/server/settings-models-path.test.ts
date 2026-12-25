@@ -6,7 +6,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import en from "../web/src/locales/en.json" with { type: "json" };
 import { CODEX_SIGN_IN_EXPIRED, codexNotSignedIn, codexUserError } from "./drivers/codex-errors.ts";
-import { ENGLISH_BRIEF } from "./host/brief-words.ts";
 import { signedOutNoticeText } from "./limit-notices.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -28,7 +27,6 @@ describe("messages that send people to sign in or set up an AI", () => {
     expect(codexUserError("provider_not_configured", "own")).toContain(MODELS);
     expect(codexUserError("provider_not_configured", "plan")).toContain(MODELS);
     expect(signedOutNoticeText({ engine: "Claude", bot: "Kai", where: "on this computer" })).toContain(MODELS);
-    expect(ENGLISH_BRIEF.signInAgain).toContain(MODELS);
   });
 
   it("never name a settings screen the app no longer has", () => {

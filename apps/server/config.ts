@@ -608,7 +608,7 @@ export function ensureDirs() {
 
 const RETIRED_SECTIONS = ["box", "decider", "memory"] as const;
 const RETIRED_FEATURES = ["suggestions", "suggestionsPerDay"] as const;
-const RETIRED_FILES = ["decider-log", "helper-suggestion.json", "offers.json", "suggestion-goals.md", "memory-upkeep.json", "waking-hours.json"] as const;
+const RETIRED_FILES = ["decider-log", "helper-suggestion.json", "offers.json", "suggestion-goals.md", "memory-upkeep.json", "waking-hours.json", "watch.json", "brief.json"] as const;
 
 function withoutRetiredSettings(disk: JsonObject): JsonObject {
   const kept: JsonObject = { ...disk };
