@@ -125,6 +125,17 @@ describe("link previews", () => {
     expect(readdirSync(join(dir, "images")).some((name) => name.endsWith(".img"))).toBe(true);
   });
 
+  it("still finds a picture's address in the next process when its file had been cleaned up before the page was read again", async () => {
+    const answers: Record<string, Partial<Answer>> = { [ARTICLE]: { body: fixture("article.html") } };
+    const { previews, make, dir, tick } = harness(answers);
+    await previews.get(ARTICLE);
+    rmSync(join(dir, "images"), { recursive: true });
+    tick(PREVIEW_TTL_MS + 1);
+    const id = (await previews.get(ARTICLE))!.image!.src.split("/").pop()!;
+    answers[COVER] = { type: "image/png", body: PNG };
+    expect(await make().image(id)).toEqual({ type: "image/png", body: PNG });
+  });
+
   it("previews a link straight to a picture as that picture", async () => {
     const { previews } = harness({ "https://pics.example/sunset%20pier.png": { type: "image/png", body: PNG } });
     expect(await previews.get("https://pics.example/sunset%20pier.png")).toMatchObject({ title: "sunset pier.png", image: { width: null } });

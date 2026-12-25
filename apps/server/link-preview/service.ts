@@ -127,11 +127,9 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
 
   function registerImage(url: string): string {
     const id = hash(`image:${url}`);
-    if (!imageSources.has(id)) {
-      imageSources.set(id, url);
-      if (imageSources.size > MEMORY_ENTRIES * 2) imageSources.delete(imageSources.keys().next().value!);
-      write(join(imagesDir, `${id}.src`), url);
-    }
+    imageSources.set(id, url);
+    if (imageSources.size > MEMORY_ENTRIES * 2) imageSources.delete(imageSources.keys().next().value!);
+    write(join(imagesDir, `${id}.src`), url);
     return id;
   }
 
