@@ -386,7 +386,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
   const imagesRefused = new WeakMap<SendTurnInput, Set<string>>();
   const seesImages = (turn: SendTurnInput) => {
     const model = turn.model || options.models().default;
-    return !imagesRefused.get(turn)?.has(model) && (options.imageInput?.(model) ?? true);
+    return imageTransportAllowed(options.apiUrl) && !imagesRefused.get(turn)?.has(model) && (options.imageInput?.(model) ?? true);
   };
   const messagesFor = (turn: SendTurnInput): OpenAIChatMessage[] => {
     const halves = promptHalves(turn);
@@ -770,7 +770,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                   }
                   if (result.images?.length) {
                     try {
-                      assertImageTransport(options.apiUrl);
                       retainImages(result.images);
                     } catch (error) {
                       throw new ChatToolSessionError(asError(error).message);
