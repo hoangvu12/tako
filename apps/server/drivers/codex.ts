@@ -1427,9 +1427,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           approvalParams = customApprovalParams(effectiveConfig);
         } else {
           const cwd = turn.cwd ?? homedir();
-          approvalParams = namedApprovalParams(approvalMode, approvalMode === "full" ? undefined : engineReadScope({
-            dataDir: DATA_DIR, home: homedir(), cwd, botId: turn.botId, threadId,
-          }), effectiveConfig);
+          approvalParams = namedApprovalParams(approvalMode, approvalMode === "full" ? undefined : {
+            cwd, scope: engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId: turn.botId, threadId }),
+          }, effectiveConfig);
         }
         const skillsOff = codexSkillsOff(env, turn);
         const threadConfig = () => ({ config: { ...selectionConfig.config, ...skillsOff, ...approvalParams.config } });

@@ -184,6 +184,7 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? `${id}-list` : undefined}
+        aria-owns={open ? `${id}-list` : undefined}
         tabIndex={system ? -1 : undefined}
         disabled={disabled}
         data-settings-select={rest["data-settings-select"] ?? ""}
