@@ -1,11 +1,10 @@
 export const VOICE_SPEEDS = ["0.5", "0.75", "1", "1.25", "1.5", "2"] as const;
 export const CALL_BAR_SPEEDS = { slower: "0.9", faster: "1.15" } as const;
 
-/** A saved speed: 0.5 to 2 in steps of 0.05, written as a number. */
 export const isVoiceSpeed = (value: unknown): value is string => {
   if (typeof value !== "string" || !/^\d(\.\d{1,2})?$/.test(value)) return false;
-  const steps = Math.round(Number(value) * 100);
-  return steps >= 50 && steps <= 200 && steps % 5 === 0;
+  const hundredths = Math.round(Number(value) * 100);
+  return hundredths >= 50 && hundredths <= 200 && hundredths % 5 === 0;
 };
 
 export const VOICE_LANGUAGES = [

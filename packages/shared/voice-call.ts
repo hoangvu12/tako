@@ -20,7 +20,6 @@ export type CallFrame =
  * `heard` says how much of a turn was played, once it has played to its end or was stopped. */
 export type CallPageFrame = { type: "heard"; turn: string; ms: number };
 
-/** How the page sends and hears sound, from the answer to a call's start. */
 export type CallSound =
   | { kind: "relay"; outputRate: number }
   | { kind: "direct"; answer: string };

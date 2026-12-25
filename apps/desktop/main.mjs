@@ -659,7 +659,6 @@ async function startServerOn(port) {
     TAKO_PORT: String(port),
     TAKO_APP_VERSION: app.getVersion(),
     TAKO_USER_DATA: app.getPath("userData"),
-    TAKO_PREINSTALL_FREE_BACKUP: "1",
     TAKO_CREDENTIAL_STORE: credentialFile.unavailable() ? "unavailable" : "ok",
     ...agentDesktopEnv,
   };

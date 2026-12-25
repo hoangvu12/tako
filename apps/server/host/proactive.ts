@@ -1,67 +1,29 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { z } from "zod";
-
-import type { NeedsYouItem } from "../../../packages/shared/today.ts";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
-import type { Notification } from "../../../packages/shared/notification.ts";
-import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
-import { writeFileAtomic } from "../atomic.ts";
-import type { AppConfig } from "../config.ts";
 import type { ConnectedReads, ReadSession } from "../connected-reads.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import type { ProviderAdapter } from "../contracts.ts";
 import { createReadAndDraft } from "../read-and-draft.ts";
-import type { Routine, RoutineChecks, RoutineManager, RoutineRun } from "../routines.ts";
-import type { BotRecord, Store } from "../store.ts";
-import { createBrief, type BriefDeps } from "./brief.ts";
-import { upgradedWatchPrompt, WATCH_INSTRUCTIONS, WATCH_NAME, watchSchedule } from "./default-watch.ts";
-import { mainChief, proactiveOwner } from "./proactive-owner.ts";
+import type { RoutineManager, RoutineRun } from "../routines.ts";
+import type { Store } from "../store.ts";
+import { proactiveOwner } from "./proactive-owner.ts";
 import { createRoutineChecks } from "./routine-checks.ts";
 import { recordMemoryChange } from "../memory-journal.ts";
 import { readMemoryTopic, writeMemoryTopic } from "../workspace.ts";
-import { createProactivePrefs, isQuiet, localMinute, PROACTIVE_TOPIC } from "./proactive-prefs.ts";
+import { createProactivePrefs, PROACTIVE_TOPIC } from "./proactive-prefs.ts";
 import { COMMITMENTS_TOPIC, createCommitments } from "./commitments.ts";
 import { localDate } from "./check-plan.ts";
 
-export { WATCH_INSTRUCTIONS, WATCH_NAME } from "./default-watch.ts";
-export const WATCH_FILE = "watch.json";
 /** The engines whose every tool use outside a run's allowlist reaches Tako's answerer and is refused there. */
 const FENCED_ENGINES = new Set(["claudeAgent"]);
-const ACTIVE = new Set(["queued", "running", "waiting"]);
-const MAX_HANDED = 50;
-const watchSchema = z.object({
-  version: z.literal(1),
-  routineId: z.string().max(512).optional(),
-  /** The default routine was made here, or one was already on the bot: it is never made or suggested again. */
-  createdAt: z.number().finite().nonnegative().optional(),
-  /** The one card that suggested the routine: it is never posted again. */
-  offered: z.object({ at: z.number().finite().nonnegative(), threadId: z.string().max(512), messageId: z.string().max(512) }).optional(),
-  /** Not now on that card: kept, and never asked again. */
-  notNowAt: z.number().finite().nonnegative().optional(),
-  /** Each briefing routine, by id, and the proactive bot it was placed on: it is handed to a bot once, so one the person
-   * moves off it later is left where they put it. */
-  handed: z.record(z.string().max(512), z.string().max(512)).optional(),
-});
-type WatchRecord = Omit<z.infer<typeof watchSchema>, "version">;
-const isWatch = (routine: Routine): boolean => routine.target === "bot" && routine.deliver === "brief" && Boolean(routine.checks?.length);
 
 type RequestOpened = Extract<RuntimeEvent, { type: "request.opened" }>;
 
 export interface ProactiveDeps {
   store: Store;
-  cfg: AppConfig;
   reads: ConnectedReads;
   registry: { get(instanceId: string): { driverKind: string; adapter: ProviderAdapter } | null | undefined };
   dataDir: string;
-  /** This computer's bots moved to My Cloud: nothing here is changed. */
-  frozen?: () => boolean;
   routines(): RoutineManager | null;
-  mainThread: BriefDeps["mainThread"];
-  threadBusy: BriefDeps["threadBusy"];
-  notify(notification: Notification | null): void;
-  engineName(instanceId: string): string;
-  needsYou(): NeedsYouItem[];
   timeZone(): string;
   decide(row: Omit<DecisionRow, "at">): void;
   stale(event: RequestOpened): boolean;
@@ -69,7 +31,7 @@ export interface ProactiveDeps {
 }
 
 export function createProactive(deps: ProactiveDeps) {
-  const { store, cfg, reads } = deps;
+  const { store, reads } = deps;
   const fenced = (botId: string): boolean => {
     const bot = store.bot(botId);
     return Boolean(bot && FENCED_ENGINES.has(deps.registry.get(bot.modelSelection.instanceId)?.driverKind ?? ""));
@@ -92,185 +54,14 @@ export function createProactive(deps: ProactiveDeps) {
       writeMemoryTopic(botId, COMMITMENTS_TOPIC, after);
       recordMemoryChange(botId, { path: `memory/${COMMITMENTS_TOPIC}`, actor, via: "proactive", before, after });
     },
-    today: () => localDate(Date.now(), brief.timeZone()),
+    today: () => localDate(Date.now(), deps.timeZone()),
   });
-  /** The owner's briefing routine is on: pausing or deleting it switches the brief off. */
-  const watching = (): boolean => {
-    const bot = owner();
-    return Boolean(bot && deps.routines()?.listRoutines().some((routine) => routine.botId === bot.id && routine.deliver === "brief" && routine.enabled));
-  };
-
-  const brief = createBrief({
-    store, dataDir: deps.dataDir, watching, mainThread: deps.mainThread, threadBusy: deps.threadBusy, runs,
-    needsYou: deps.needsYou, engineName: deps.engineName, timeZone: deps.timeZone, language: () => cfg.language,
-    notify: (bot, threadId, detail) => deps.notify(briefNotification(bot, threadId, detail)),
-    quietNow: () => isQuiet(prefs.get().quiet, localMinute(Date.now(), brief.timeZone())),
-    session: ownerReads,
-    failRun: (runId, why) => deps.routines()?.rejectResult(runId, why),
-    keep: (key) => checks.commit(key),
-    items: (key) => checks.items(key),
-  });
-  const checks = createRoutineChecks({
-    dataDir: deps.dataDir, reads, fenced, runs, timeZone: brief.timeZone, dismissedFrom: brief.dismissedFrom,
-    report: brief.report,
-    busy: (botId) => store.bot(botId)?.busy === true,
-    quietHours: () => prefs.get().quiet,
-  });
-  /** One brief, the main agent's: a briefing routine of any other bot finds nothing to do. */
-  const routineChecks: RoutineChecks = {
-    check: (routine, context) => (routine.deliver === "brief" && routine.botId !== owner()?.id ? Promise.resolve({}) : checks.check(routine, context)),
-    release: checks.release,
-    settled: (run) => {
-      checks.settled(run);
-      if (run.deliver === "brief" && run.status === "failed") void brief.refresh();
-    },
-  };
+  const checks = createRoutineChecks({ dataDir: deps.dataDir, reads, fenced, runs, timeZone: deps.timeZone });
   const fence = createReadAndDraft({
     runFor: (threadId) => deps.routines()?.runForThread(threadId) ?? null,
     adapter: (instanceId) => deps.registry.get(instanceId)?.adapter,
     stale: deps.stale, decide: deps.decide, release: deps.release,
     mayDraft: checks.mayDraft, drafted: checks.drafted,
   });
-
-  const watchFile = join(deps.dataDir, WATCH_FILE);
-  let record: WatchRecord | undefined;
-  const watchRecord = (): WatchRecord => {
-    if (!record) {
-      try {
-        const parsed = watchSchema.safeParse(JSON.parse(readFileSync(watchFile, "utf8")));
-        record = parsed.success ? { ...parsed.data } : {};
-      } catch {
-        record = {};
-      }
-    }
-    return record;
-  };
-  const remember = (next: WatchRecord): void => {
-    record = next;
-    try {
-      writeFileAtomic(watchFile, `${JSON.stringify({ version: 1, ...next })}\n`, { mode: 0o600 });
-    } catch (error) {
-      console.warn(`watch: could not save ${watchFile}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  };
-
-  /** The watch the main Chief holds becomes the proactive bot's, once: the same routine, so its switch, the instructions
-   * the person edited, its checks' cursors and seen ids and its daily cap stay as they are. Never while one of its runs
-   * is queued or working. A briefing routine newly on the bot, handed over or arrived with it, is the one: every other is
-   * paused, never deleted, and the brief moves to the bot's chat. A restart between the steps finishes them. */
-  function handOver(manager: RoutineManager, bot: BotRecord): void {
-    const kept = watchRecord();
-    const handed = { ...kept.handed };
-    const watches = manager.listRoutines().filter(isWatch);
-    const chief = mainChief(store);
-    const before = chief && chief.id !== bot.id ? watches.filter((routine) => routine.botId === chief.id && handed[routine.id] !== bot.id) : [];
-    const runs = before.length ? manager.listRuns() : [];
-    if (before.some((routine) => runs.some((run) => run.routineId === routine.id && ACTIVE.has(run.status)))) return;
-    const placed = watches.filter((routine) => routine.botId === bot.id && handed[routine.id] !== bot.id).sort((a, b) => a.updatedAt - b.updatedAt);
-    for (const routine of before) {
-      const moved = manager.update(routine.id, { botId: bot.id });
-      if (moved) placed.push(moved);
-    }
-    const watch = placed.at(-1);
-    if (!watch) return;
-    for (const other of manager.listRoutines()) if (isWatch(other) && other.id !== watch.id && other.enabled) manager.update(other.id, { enabled: false });
-    brief.moveTo(bot.id);
-    for (const routine of placed) handed[routine.id] = bot.id;
-    remember({ ...kept, handed: Object.fromEntries(Object.entries(handed).slice(-MAX_HANDED)) });
-  }
-
-  /** The watch on the proactive bot, made once; one already there counts as made. */
-  function makeWatch(manager: RoutineManager, bot: BotRecord, kept: WatchRecord): Routine {
-    const existing = manager.listRoutines().find((routine) => routine.botId === bot.id && isWatch(routine));
-    const routine = existing ?? manager.create({
-      name: WATCH_NAME, prompt: WATCH_INSTRUCTIONS, botId: bot.id, enabled: true, timeoutMinutes: 15, schedule: watchSchedule(),
-      checks: ["calendar", "mail", "runs"], access: "read-and-draft", deliver: "brief",
-    });
-    remember({ ...kept, routineId: routine.id, createdAt: Date.now(), handed: { ...kept.handed, [routine.id]: bot.id } });
-    return routine;
-  }
-
-  async function ensureWatch(): Promise<string | null> {
-    if (!handedOver() || watchMadeOrDeclined() || !(await reads.anyConnected().catch(() => false))) return null;
-    const manager = deps.routines(), bot = owner();
-    if (deps.frozen?.() || !manager || !bot || watchMadeOrDeclined()) return null;
-    const kept = watchRecord();
-    const made = manager.listRoutines().some((routine) => routine.botId === bot.id && isWatch(routine));
-    const routine = makeWatch(manager, bot, kept);
-    const card = kept.offered && store.messagesFor(kept.offered.threadId).find((one) => one.id === kept.offered!.messageId);
-    if (card && card.setupSuggestion?.kind === "watch" && !card.setupSuggestion.answer) store.patchMessage(kept.offered!.threadId, card.id, { setupSuggestion: { kind: "watch", answer: "on" } });
-    return made ? null : routine.id;
-  }
-
-  const watchMadeOrDeclined = (): boolean => Boolean(watchRecord().createdAt || watchRecord().notNowAt);
-
-  function handedOver(): boolean {
-    const manager = deps.routines();
-    const bot = owner();
-    if (deps.frozen?.() || !manager || !bot) return false;
-    try {
-      handOver(manager, bot);
-    } catch (error) {
-      console.warn(`watch: not handed over yet: ${error instanceof Error ? error.message : String(error)}`);
-      return false;
-    }
-    upgradePrompts(manager);
-    return true;
-  }
-
-  function upgradePrompts(manager: RoutineManager): void {
-    for (const routine of manager.listRoutines()) {
-      const prompt = isWatch(routine) && routine.name === WATCH_NAME ? upgradedWatchPrompt(routine.prompt) : null;
-      if (prompt) manager.update(routine.id, { prompt });
-    }
-  }
-
-  /** Turn it on or Not now on a suggestion card posted before the watch was on by default: only the owner or an admin,
-   * only on the card this posted. Turn it on makes the routine on the proactive bot, once; a second answer changes
-   * nothing. */
-  function answerWatch(threadId: string, messageId: string, answer: "on" | "notNow", auth: RequestAuth): "kept" | "refused" | "unknown" | "unavailable" {
-    const kept = watchRecord();
-    const offer = kept.offered;
-    const row = offer && offer.threadId === threadId && offer.messageId === messageId ? store.messagesFor(threadId).find((one) => one.id === messageId) : undefined;
-    if (!row || row.setupSuggestion?.kind !== "watch") return "unknown";
-    if (!ownerOrAdmin(auth)) return "refused";
-    if (row.setupSuggestion.answer || kept.createdAt || kept.notNowAt) return "kept";
-    if (answer === "notNow") {
-      remember({ ...kept, notNowAt: Date.now() });
-      store.patchMessage(threadId, messageId, { setupSuggestion: { kind: "watch", answer: "notNow" } });
-      return "kept";
-    }
-    const manager = deps.routines();
-    const bot = owner();
-    if (deps.frozen?.() || !manager || !bot) return "unavailable";
-    makeWatch(manager, bot, kept);
-    store.patchMessage(threadId, messageId, { setupSuggestion: { kind: "watch", answer: "on" } });
-    return "kept";
-  }
-
-  let timer: ReturnType<typeof setInterval> | null = null;
-  return {
-    checks: routineChecks, fence, brief, prefs, commitments, ownerReads,
-    ensureWatch,
-    answerWatch,
-    /** A routine run's turn ended: a briefing run's answer becomes the brief's rows. */
-    runSettled: (run: RoutineRun, turnId: string | undefined): void => void brief.consume(run, turnId).catch((error: unknown) => console.warn("brief: a run's answer was not kept", error)),
-    start(): void {
-      if (timer) return;
-      timer = setInterval(() => {
-        brief.tick();
-        ensureWatch().catch((error: unknown) => console.warn("watch: not made yet", error));
-      }, 60_000);
-      timer.unref?.();
-    },
-    stop(): void {
-      if (timer) clearInterval(timer);
-      timer = null;
-    },
-  };
-}
-
-function briefNotification(bot: BotRecord, threadId: string, detail: string): Notification | null {
-  if (bot.notifications === false) return null;
-  return { kind: "brief", botId: bot.id, botName: bot.name, threadId, title: bot.name, body: detail.slice(0, 200), ...(bot.avatarUrl ? { avatarUrl: bot.avatarUrl } : {}) };
+  return { checks, fence, prefs, commitments, ownerReads };
 }

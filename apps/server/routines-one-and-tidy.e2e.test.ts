@@ -56,7 +56,7 @@ it("keeps one job to one automation, and deletes a doubled one only when asked, 
       prompt: "Read https://example.com and send me a three-line brief.", schedule: { ...EVERY_DAY, time: "09:00" } });
     plan(brief.id, [{ key: "move", streamTools: true, match: ["change my morning brief to 10am"], steps: [
       { tool: "trigger_info", arguments: { action: "list" } },
-      { tool: "trigger", arguments: { action: "update", trigger_id: morning.id, schedule: { type: "daily", time: "10:00", weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"], exact: true } } },
+      { tool: "trigger", arguments: { action: "update", trigger_id: morning.id, schedule: { type: "daily", time: "10:00", weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] } } },
     ], reply: "Moved your morning brief to 10 AM." }]);
     await say(brief, "change my morning brief to 10am");
     const moved = await routinesOf(brief.id);

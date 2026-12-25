@@ -319,7 +319,6 @@
   "apps/web/src/components/VoiceSettings.list-error.dom.test.ts": {"fake": 1},
   "apps/web/src/components/VoiceSettings.test.ts": {"fake": 2},
   "apps/web/src/components/VoiceSetupDialog.test.ts": {"markup": 1, "fake": 5},
-  "apps/web/src/components/WatchSuggestion.test.ts": {"fake": 2},
   "apps/web/src/components/WorkspaceBackupSettings.test.ts": {"fake": 3},
   "apps/web/src/components/WorkspacesGroup.dom.test.ts": {"fake": 5},
   "apps/web/src/components/XCard.test.ts": {"fake": 3},

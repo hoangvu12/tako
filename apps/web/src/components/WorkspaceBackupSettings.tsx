@@ -67,6 +67,7 @@ export function WorkspaceBackupSettings() {
   const [busy, setBusy] = useState<"export" | "preview" | "restore" | null>(null);
   const lock = useRef(false);
   const alive = useRef(true);
+  const importRun = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [exportPassword, setExportPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -92,13 +93,13 @@ export function WorkspaceBackupSettings() {
     return () => { alive.current = false; };
   }, []);
 
-  const perform = async (operation: NonNullable<typeof busy>, work: () => Promise<void>) => {
+  const perform = async (operation: NonNullable<typeof busy>, work: () => Promise<void>, wanted = () => true) => {
     if (lock.current || !status || status.busy || status.pendingRestore) return;
     lock.current = true;
     setBusy(operation);
     setError(null);
     try { await work(); }
-    catch (cause) { if (alive.current) setError(friendlyError(cause)); }
+    catch (cause) { if (alive.current && wanted()) setError(friendlyError(cause)); }
     finally { lock.current = false; if (alive.current) setBusy(null); }
   };
 
@@ -120,7 +121,12 @@ export function WorkspaceBackupSettings() {
     link.remove();
   });
 
-  const previewBackup = () => perform("preview", async () => {
+  const previewBackup = () => {
+    const mine = importRun.current;
+    const open = () => alive.current && importRun.current === mine;
+    return perform("preview", () => checkImport(open), open);
+  };
+  const checkImport = async (open: () => boolean) => {
     if (!file || !importPassword) return;
     setPreview(null);
     setConfirmation("");
@@ -130,16 +136,17 @@ export function WorkspaceBackupSettings() {
         method: "POST", headers: { "content-type": "application/octet-stream" }, body: file,
       });
       id = result.id;
-      if (alive.current) setUploadedId(id);
+      if (!open()) return;
+      setUploadedId(id);
     }
     const result: { id: string; summary: WorkspaceBackupSummary } = await api("/api/workspace-backup/preview", {
       method: "POST", body: JSON.stringify({ id, password: importPassword }),
     }).catch((cause: unknown) => {
-      if (cause instanceof Error && "status" in cause && cause.status === 404 && alive.current) setUploadedId(null);
+      if (cause instanceof Error && "status" in cause && cause.status === 404 && open()) setUploadedId(null);
       throw cause;
     });
-    if (alive.current) { setPreview({ id: result.id, summary: result.summary }); setUploadedId(null); setImportPassword(""); }
-  });
+    if (open()) { setPreview({ id: result.id, summary: result.summary }); setUploadedId(null); setImportPassword(""); }
+  };
 
   const restoreBackup = () => perform("restore", async () => {
     if (!preview || confirmation !== "REPLACE") return;
@@ -162,7 +169,7 @@ export function WorkspaceBackupSettings() {
   const disabled = busy !== null || !status || status.busy || Boolean(status.pendingRestore);
   const exportReady = validPassword(exportPassword) && exportPassword === confirmPassword;
   // closing the import dialog drops the chosen file, its upload and any validated stage
-  const closeImport = () => { setFile(null); setUploadedId(null); setPreview(null); setConfirmation(""); setImportPassword(""); setError(null); };
+  const closeImport = () => { importRun.current += 1; setFile(null); setUploadedId(null); setPreview(null); setConfirmation(""); setImportPassword(""); setError(null); };
   return <>
     {status?.pendingRestore ? <RowsCard data-settings-block="workspace-backup"><div className="px-2 py-1.5 text-[13px] leading-[18px]"><WorkspaceBackupRestartNotice /></div></RowsCard> : <>
       <RowsCard data-settings-block="workspace-backup">

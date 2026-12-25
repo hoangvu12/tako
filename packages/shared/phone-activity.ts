@@ -18,7 +18,7 @@ export type PhoneCategory = (typeof PHONE_CATEGORY)[keyof typeof PHONE_CATEGORY]
 export const PHONE_ACTION = { approve: "tako.approve", deny: "tako.deny", reply: "tako.reply", answer: "tako.answer" } as const;
 export type PhoneActionId = (typeof PHONE_ACTION)[keyof typeof PHONE_ACTION];
 
-const REPLY_KINDS: ReadonlySet<string> = new Set(["done", "mention", "brief", "wait", "delegation-settled"]);
+const REPLY_KINDS: ReadonlySet<string> = new Set(["done", "mention", "wait", "delegation-settled"]);
 
 /** The actions a push offers: an approval with its ask id gets Approve and Deny, a question Answer, a bot's direct
  * message Reply. */
