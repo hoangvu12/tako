@@ -37,7 +37,7 @@ describe("what a duplicated bot is created with", () => {
       modelSelection: { instanceId: "codex", model: "default" }, messages: [],
       computer: "cloud", cloudBackend: "vps", autoStartVps: true, vpsAlias: "alpha-vps",
     } as Bot;
-    expect(duplicateBotProfile(source)).toMatchObject({ name: "Rio copy", computer: "cloud", cloudBackend: "vps", autoStartVps: true, vpsAlias: "alpha-vps" });
+    expect(duplicateBotProfile(source)).toMatchObject({ name: "Rio copy", cloudBackend: "vps", autoStartVps: true, vpsAlias: "alpha-vps" });
     const { vpsAlias: _alias, ...onDefault } = source;
     expect(duplicateBotProfile(onDefault as Bot).vpsAlias).toBeUndefined();
   });
@@ -49,6 +49,20 @@ describe("what a duplicated bot is created with", () => {
     expect(duplicateCreateRequest({ ...source, look: "crown" } as Bot)).toMatchObject({ look: "plain" });
     expect(duplicateBotProfile({ ...source, fallback: [{ instanceId: "claude", model: "claude-sonnet-5" }], voice: "ash" } as Bot))
       .toMatchObject({ color: "green", mascotBody: "heart", voice: "ash", fallback: [{ instanceId: "claude", model: "claude-sonnet-5" }] });
+  });
+});
+
+describe("duplicating a bot that may not use every computer", () => {
+  it.each([["no computer", "off"], ["a computer that was removed since", "28f9cef4bc4f"]])("keeps a copy to %s, though a later change to that is refused", async (_what, computer) => {
+    const rio = { id: "rio", threadId: "t", name: "Rio", messages: [], computer } as unknown as Bot;
+    let copy: Record<string, unknown> = {};
+    const server = async (_path: string, init: RequestInit) => {
+      const { settings, ...body } = JSON.parse(String(init.body));
+      if (init.method === "PATCH" && "computer" in body) throw new Error("That computer isn't connected any more. Choose another one.");
+      copy = { ...copy, ...body, ...settings };
+      return { bot: { id: "copy", messages: [], ...copy } };
+    };
+    expect(await duplicateBot(rio, server as typeof api)).toMatchObject({ id: "copy", name: "Rio copy", computer });
   });
 });
 

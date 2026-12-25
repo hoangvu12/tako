@@ -18,15 +18,17 @@ export const ComputerCardContext = createContext<ComputerAtWork | null>(null);
 
 const CARD_MOTION_MS = 240;
 
-export function useIsThisPc({ device }: ComputerAtWork): boolean {
-  const thisDevice = useThisDeviceId();
-  return canWatchScreens() && device !== null && device.deviceId === thisDevice;
+function workTitle({ device, surface }: ComputerAtWork, isThisPc: boolean): string {
+  if (!device) return t(surface === "browser" ? "computerCard.ownBrowser" : "computerCard.ownComputer");
+  return isThisPc ? t("computerCard.thisPc") : t("computerCard.device", { computer: device.name });
 }
 
-export function useWorkTitle(work: ComputerAtWork): string {
-  const isThisPc = useIsThisPc(work);
-  if (!work.device) return t(work.surface === "browser" ? "computerCard.ownBrowser" : "computerCard.ownComputer");
-  return isThisPc ? t("computerCard.thisPc") : t("computerCard.device", { computer: work.device.name });
+export function useWorkInView(work: ComputerAtWork): Pick<ComputerAtWork, "opens" | "liveIsShown"> & { title: string } {
+  const { device, opens, liveIsShown } = work;
+  const thisDevice = useThisDeviceId();
+  const isThisPc = canWatchScreens() && device !== null && device.deviceId === thisDevice;
+  const isScreenInFront = isThisPc && device.watch !== "tab";
+  return { title: workTitle(work, isThisPc), ...(isScreenInFront ? { opens: undefined, liveIsShown: false } : { opens, liveIsShown }) };
 }
 
 const STEP_LINE = {
@@ -67,13 +69,11 @@ function Still({ picture }: { picture: string | null }) {
 
 export function ComputerWorkCard({ work }: { work: ComputerAtWork }) {
   const { bot, state } = work;
-  const isThisPc = useIsThisPc(work);
-  const opens = isThisPc ? undefined : work.opens, liveIsShown = work.liveIsShown && !isThisPc;
+  const { title, opens, liveIsShown } = useWorkInView(work);
   const { card, seen } = useSeen();
   const pageShown = usePageVisible();
   const picture = useComputerStill(bot, { wanted: seen && pageShown && !liveIsShown && state === "working", change: work.change, running: work.stepRuns });
   const { slot, grow } = usePictureFlight(picture, liveIsShown);
-  const title = useWorkTitle(work);
   const line = state === "working" ? { words: work.step, tone: "text-ink-secondary" } : { words: t(STEP_LINE[state].words), tone: STEP_LINE[state].tone };
   const slotClass = "relative flex h-[99px] w-44 shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-(--card-fill) text-ink-tertiary @max-[440px]/computer:h-[63px] @max-[440px]/computer:w-28";
   return (
