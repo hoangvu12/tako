@@ -48,7 +48,7 @@ export function createSilenceRestart(deps: SilenceRestartDeps) {
       deps.log(`[turn] ${turn.threadId.slice(0, 8)}: engine silent for ${ranFor(silentMs)} with ${tools.join(", ")} open (last event ${new Date(now() - silentMs).toISOString()}, ${processState(deps.enginePid(turn))}); ${botId ? "restarting the turn" : "stopping it"}`);
       if (!botId) return false;
       restarting.set(turn.threadId, { botId, note: silenceNote(tools, silentMs) });
-      void deps.stop(turn.threadId, restartedLine(silentMs)).catch(() => {});
+      void deps.stop(turn.threadId, restartedLine(silentMs)).catch(() => { restarting.delete(turn.threadId); });
       return true;
     },
 
