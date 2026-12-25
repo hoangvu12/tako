@@ -149,8 +149,7 @@ const postFromTimeline: PostReader = async ({ id, handle }, get, readAt) => {
 };
 
 const postFromEmbedService: PostReader = async ({ id }, get, readAt) => {
-  const body = json(await get(`${SYNDICATION_URL}?id=${id}&token=${syndicationToken(id)}&lang=en`, "json"));
-  return at(body, "__typename") === "TweetTombstone" ? null : shownPost(body, readAt);
+  return shownPost(json(await get(`${SYNDICATION_URL}?id=${id}&token=${syndicationToken(id)}&lang=en`, "json")), readAt);
 };
 
 const postFromPage: PostReader = async ({ id, handle }, get, readAt) => {
