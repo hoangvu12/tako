@@ -55,7 +55,7 @@ import { supportsApprovalMode } from "../../../../packages/shared/approval-mode.
 import { MAX_QUESTION_TEXT, parseAskQuestions, parseChoices, questionAnswersByQuestion } from "../../../../packages/shared/ask-question.ts";
 
 import { appendNative } from "../native.ts";
-import { acpSessionOperationKey, acpShellRequest, answersAlone, permissionLaunchCwd } from "../permission-command.ts"; import { acpReadPaths } from "../../own-file-reads.ts";
+import { acpSessionOperationKey, acpShellRequest, answersAlone, permissionLaunchCwd } from "../permission-command.ts"; import { safetyFloorOn } from "../../safety-floor-gate.ts"; import { acpReadPaths } from "../../own-file-reads.ts";
 import { openQuestionRequest, questionRequestFor, type AcpQuestionRequest } from "./question-requests.ts";
 import { commandSummary, toolDetailPreview } from "../../tool-summary.ts";
 import { namesDesktopTool } from "../../computers/device-control/desktop-tools.ts";
@@ -787,6 +787,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             clearTimeout(timer);
             const want = behavior === "allow" ? "allow" : "reject";
             const forSession = want === "allow" && always === true && !isQuestion && !isDirectoryCall;
+            const agentRemembers = forSession && !safetyFloorOn() ? optionAlways : null;
             const picked = askQuestions
               ? questionAnswersByQuestion(message ?? "", askQuestions)[askQuestions[0]!.question] ?? message
               : message;
@@ -797,10 +798,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
               ? null
               : isQuestion
                 ? named.length === 1 && typeof named[0].optionId === "string" ? named[0].optionId : null
-                : forSession
-                  ? optionAlways ?? optionFor("allow")
-                  : optionFor(want);
-            if (forSession && !optionAlways && optionId && operationKey) {
+                : agentRemembers ?? optionFor(want);
+            if (forSession && !agentRemembers && optionId && operationKey) {
               const remembered = sessionAllows.get(threadId) ?? new Set<string>();
               remembered.add(operationKey);
               sessionAllows.set(threadId, remembered);

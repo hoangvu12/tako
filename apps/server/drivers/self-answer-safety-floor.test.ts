@@ -55,7 +55,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   bindSafetyFloor(() => ({}));
-  for (const name of ["FAKE_CODEX_MODE", "FAKE_CODEX_APPROVAL_REQUEST", "FAKE_CODEX_DUMP", "FAKE_ACP_MODE", "FAKE_ACP_PERMISSION_TOOL_CALL", "FAKE_ACP_PERMISSION_ANSWER"]) {
+  for (const name of ["FAKE_CODEX_MODE", "FAKE_CODEX_APPROVAL_REQUEST", "FAKE_CODEX_DUMP", "FAKE_ACP_MODE", "FAKE_ACP_PERMISSION_TOOL_CALL", "FAKE_ACP_PERMISSION_ANSWER", "FAKE_ACP_ALLOW_ALWAYS"]) {
     delete process.env[name];
   }
   recorder?.stop();
@@ -263,6 +263,24 @@ describe("an ACP agent", () => {
     await instance!.adapter.respondToRequest("t-acp-floored", again.requestId!, { behavior: "deny" });
     await recorder!.until((event) => event.type === "turn.completed" && event.turnId === turnId);
     expect(opened()).toHaveLength(2);
+  });
+
+  it("keeps an \"always\" itself when the agent offers to, so a later never-list command is still raised", async () => {
+    floorOn();
+    process.env.FAKE_ACP_ALLOW_ALWAYS = "1";
+    await create({ fullAuto: false }, "rm build.log");
+    process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify(["rm build.log", "rm build.log", WIPE].map((command) => ({ kind: "execute", rawInput: { command }, title: command })));
+    const repeated = await askTwice("t-acp-always");
+    await recorder!.until((event) => event.type === "turn.completed" && event.turnId === repeated);
+    expect(opened()).toHaveLength(1);
+    expect(answer()).toBe("allow-once");
+
+    const { turnId } = await instance!.adapter.sendTurn({ threadId: "t-acp-always", text: "clean up", approvalMode: "ask", resumeCursor: "fake-acp-session" });
+    const request = await nextRequest(turnId);
+    expect(request).toMatchObject({ requestType: "permission", command: { command: WIPE } });
+    await instance!.adapter.respondToRequest("t-acp-always", request.requestId!, { behavior: "deny" });
+    await recorder!.until((event) => event.type === "turn.completed" && event.turnId === turnId);
+    expect(answer()).toBe("reject");
   });
 
   it("hands the harness the command line of a request it cannot type as a shell command, and the harness denies it", async () => {
