@@ -29,6 +29,7 @@ import { uploadsOf } from "./device-uploads.ts";
 const CONNECT_MS = 5_000;
 const CLOSE_MS = 5_000;
 const NEW_ADDRESSES_MS = 1_000;
+const LIVE_PICTURE_LIMIT = { AGENT_BROWSER_STREAM_MAX_WIDTH: "1600", AGENT_BROWSER_STREAM_MAX_HEIGHT: "900" };
 const CLOSE_TOOL = "agent_browser_close";
 const SCRIPT_TOOL = "agent_browser_eval";
 const LAST_LINE_OF_BOTS_SCRIPT = "//tako: a bot's script";
@@ -152,10 +153,11 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
     const program = await agentBrowserProgram();
     if (program.kind !== "ready") throw new NothingRan(`Nothing ran: ${program.reason}`);
     const address = botAddress(browser, { id: work.chat, name: botName });
-    const spec = agentBrowserIntegration({
+    const integration = agentBrowserIntegration({
       binaryPath: program.binaryPath, session: work.session, encryptionKey: browserEngineEncryptionKey(),
       env: { ...process.env, PATH: augmentedPath() }, attach: { cdpUrl: address },
     });
+    const spec = { ...integration, env: { ...integration.env, ...LIVE_PICTURE_LIMIT } };
     await prepareBrowserSessionState(program.binaryPath, work.session, { env: spec.env, persistent: false });
     const tabs = await connectCdp(address, CONNECT_MS, {
       event: (event) => {
