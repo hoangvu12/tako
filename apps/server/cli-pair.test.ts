@@ -169,10 +169,8 @@ describe("tako pair without --phone", () => {
   });
 
   it("signs in a web browser and says how to pair the phone app instead", async () => {
-    mobilePairing = () => Response.json({ error: "A phone cannot reach this workspace yet", code: "unreachable" }, { status: 409 });
     expect(await runPair({ ...options, label: "Laptop" })).toBe(0);
     expect(transcript()).toContain(`pairing code:  ${code}`);
     expect(transcript()).toContain("tako pair --phone ios");
-    expect(transcript()).not.toContain("phone app:");
   });
 });

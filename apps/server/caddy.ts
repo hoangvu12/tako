@@ -122,7 +122,6 @@ export function caddyfileFor(input: { domain: string; appPort: number; webhookPo
 }
 
 export interface RunningCaddy {
-  configFile: string;
   exited: Promise<number | null>;
   stop(): Promise<void>;
 }
@@ -178,7 +177,6 @@ export async function startCaddy(options: {
     throw new Error(`Caddy stopped right after starting (exit ${settled.code}).\n${reason}`);
   }
   return {
-    configFile,
     exited,
     stop: async () => {
       if (child.exitCode !== null || child.signalCode !== null) return;

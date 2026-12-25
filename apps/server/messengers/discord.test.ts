@@ -45,17 +45,6 @@ describe("Discord chat channel", () => {
     expect(f.accepted).toHaveLength(1);
   });
 
-  it("starts the shared chat over on a second /new", async () => {
-    const f = await claimed();
-    f.fake.message({ author: OWNER, channelId: "301", content: "/new" });
-    await f.said(/^Reset\? This is the same chat as in the Tako app/);
-    expect(f.cleared).toEqual([]);
-    f.fake.message({ author: OWNER, channelId: "301", content: "/new" });
-    await f.said("Done: this conversation starts over.");
-    expect(f.cleared).toEqual([f.main]);
-    expect(f.accepted).toEqual([]);
-  });
-
   it("answers in a server channel only once it is let in and mentioned, replying to that message", async () => {
     const f = await claimed();
     const mention = (author: typeof OWNER, content: string) => f.fake.message({ author, channelId: "400", guildId: "500", content: `<@900000000000000001> ${content}`, mentionsBot: true });

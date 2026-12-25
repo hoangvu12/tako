@@ -214,7 +214,6 @@ describe("peer allow-list", () => {
       const systemPrompt = String(dump.systemPrompt);
       expect(systemPrompt).not.toContain(quill.id);
       expect(systemPrompt).not.toContain(patch.id);
-      expect(systemPrompt).not.toContain("Team availability");
       expect(systemPrompt).toContain("Bring one in with coordinate_bots");
       expect(systemPrompt).toContain("that needs no extra OK, even for several bots");
       expect(systemPrompt).toContain("Other bots are peers with their own permissions");
@@ -284,15 +283,11 @@ describe("peer allow-list", () => {
 
   it("re-checks the allow-list after the approval card, not just before it", async () => {
     await hideSeededBot();
-    const asker = await createBot("Iris", "asker");
+    const asker = await createBot("Iris", "plain");
     const helper = await createBot("Hedge", "plain");
 
     try {
-      rmSync(askerDump, { force: true });
       await warmUp(asker.id);
-      await expect.poll(() => readDump(askerDump)()?.mcpConfig, { timeout: 10_000 }).toBeTruthy();
-      const providerToken = String(agentsEnv(readDump(askerDump)()!.mcpConfig?.mcpServers?.agents)?.TAKO_COMMS_TOKEN ?? "");
-      expect(providerToken).toMatch(/^[a-f0-9]{48}$/);
       const token = await mintCapability(asker.id, asker.threadId);
       expect((await api("PATCH", `/api/bots/${asker.id}`, { approvePeerComms: true, approvalMode: "ask" })).status).toBe(200);
 
@@ -355,8 +350,6 @@ describe("peer allow-list", () => {
 
       expect(widened.status).toBe(200);
       expect(await botState(bound.id)).toMatchObject({ peers: [peer.id, other.id], approvePeerComms: false, alwaysAllow: ["Bash", "Bash:curl"] });
-      expect((await api("PATCH", `/api/bots/${bound.id}`, { peers: null, acknowledgePeerScope: true })).status).toBe(200);
-      expect(await botPeers(bound.id)).toBeUndefined();
       expect((await botState(held.id))?.busy).toBe(true);
     } finally {
       for (const bot of [held, bound, peer, other]) {

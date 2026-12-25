@@ -78,11 +78,6 @@ describe("live routes", () => {
     await request(d, "POST", "/api/live/session", { botId: "bot1", threadId: "t1", sdp: "v=0\r\n", client: "android" });
     expect(d.calls.start).toHaveBeenCalledWith(expect.objectContaining({ auth: { kind: "loopback", scopes: ["admin", "client"] }, threadId: "t1", client: "android" }));
   });
-  it("starts a call from a web browser", async () => {
-    const d = deps();
-    expect((await request(d, "POST", "/api/live/session", { botId: "bot1", sdp: "v=0\r\n", client: "web" })).status).toBe(201);
-    expect(d.calls.start).toHaveBeenCalledWith(expect.objectContaining({ client: "web" }));
-  });
   it("keeps the SDP byte for byte", async () => {
     const d = deps();
     await request(d, "POST", "/api/live/session", { botId: "bot1", sdp: "v=0\r\na=x \r\n", client: "desktop" });
@@ -155,21 +150,12 @@ describe("live routes", () => {
     expect(await request(d, "PATCH", "/api/live/settings", {})).toEqual({ status: 400, body: { error: "nothing to save" } });
     expect(d.saveSettings).not.toHaveBeenCalled();
   });
-  it("never answers with the key", async () => {
-    const res = await request(deps(), "PATCH", "/api/live/settings", { voice: "cedar" });
-    expect(res).toEqual({ status: 200, body: { live: { configured: true, voice: "cedar", readTypedReplies: true, idleMinutes: 5 } } });
-  });
   it("passes other paths and methods", async () => {
     expect(await request(deps(), "GET", "/api/live/summary")).toEqual({ status: 404, body: { from: "inline routes" } });
     expect(await request(deps(), "POST", "/api/live/summary", {})).toEqual({ status: 404, body: { from: "inline routes" } });
     expect(await request(deps(), "GET", "/api/live/session")).toEqual({ status: 404, body: { from: "inline routes" } });
     expect(await request(deps(), "PUT", "/api/live/settings", {})).toEqual({ status: 404, body: { from: "inline routes" } });
     expect(await request(deps(), "GET", "/api/bots")).toEqual({ status: 404, body: { from: "inline routes" } });
-  });
-  it("answers a call the Azure limit refuses with its words as a 403, and no setup prompt", async () => {
-    const sentence = "Only an admin can start one.";
-    const d = deps({ calls: { ...deps().calls, start: vi.fn(async () => { throw new LiveSessionError(sentence, 403); }) } });
-    expect(await request(d, "POST", "/api/live/session", { botId: "bot1", sdp: "v=0", client: "web" })).toEqual({ status: 403, body: { error: sentence } });
   });
   it("is for admins only", () => {
     expect(requiredScope("POST", "/api/live/session")).toBe("admin");

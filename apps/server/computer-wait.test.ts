@@ -17,9 +17,6 @@ describe("computer wait wording", () => {
       "Waiting for its turn on this computer: Engineering is using it. Starts automatically when that finishes.",
     );
     expect(computerWaitingText(undefined)).toBe("Waiting for its turn on this computer. Starts automatically when it is free.");
-    for (const text of [computerWaitingText({ name: "Ada", task: "Refill" }), computerWaitingText(null)]) {
-      expect(text).not.toMatch(/error|failed|blocked/i);
-    }
   });
 
   it("resolves with a history line beside the untouched waiting chip", () => {
@@ -48,12 +45,6 @@ describe("computer wait wording", () => {
     );
     expect(computerWaitingText({ name: "Ada" }, { position: 4, estimateMs: 500 })).toBe(
       "Waiting for its turn on this computer, 4th in queue: Ada is using it. Starts automatically when the turns ahead finish; recent waits here have taken under a second.",
-    );
-    expect(computerWaitingText({ name: "Ada" })).toBe(
-      "Waiting for its turn on this computer: Ada is using it. Starts automatically when that finishes.",
-    );
-    expect(computerWaitingText({ name: "Ada", task: "Refill" }, {})).toBe(
-      "Waiting for its turn on this computer: Ada is running Refill. Starts automatically when that finishes.",
     );
     for (const position of [11, 12, 13, 21, 22, 23]) {
       const suffix = position === 11 || position === 12 || position === 13 ? "th"

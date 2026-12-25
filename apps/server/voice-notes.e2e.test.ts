@@ -182,10 +182,14 @@ it("keeps a voice-only reply's words on the attachment as its transcript when th
   expect(f.mp3Files()).toHaveLength(1);
 }), 60_000);
 
-it("hides the tool and refuses the call when no voice is configured", async () => withVoiceFixture(async (f) => {
+it.each([
+  ["no voice is configured", "", null],
+  ["voice notes are turned off for the bot", "voice-a", { voiceNotes: false }],
+])("hides the tool and refuses the call when %s", async (_why, voice, patch) => withVoiceFixture(async (f) => {
   const baseUrl = await f.serveTts();
-  await f.api("/api/config", { tts: { provider: "chatterbox", baseUrl, voice: "" } }, "PUT");
+  await f.api("/api/config", { tts: { provider: "chatterbox", baseUrl, voice } }, "PUT");
   const bot = (await f.cli("new-bot", "--name", "Silent bot")).bot;
+  if (patch) expect((await f.api("/api/bots/" + bot.id, patch, "PATCH")).bot.voiceNotes).toBe(false);
   f.savePlan({
     [bot.id]: {
       steps: [{ tool: "send_voice_note", arguments: { text: "Should not synthesize." }, expectError: true }],
@@ -202,32 +206,6 @@ it("hides the tool and refuses the call when no voice is configured", async () =
   expect(Boolean(step.response.error || step.response.result?.isError)).toBe(true);
   const messages = await f.messages(bot.activeTaskId);
   expect(messages.some((m: any) => m.text === "Done without a note.")).toBe(true);
-  expect(messages.some((m: any) => (m.attachments ?? []).some((a: any) => a.kind === "audio"))).toBe(false);
-  expect(f.seen).toEqual([]);
-  expect(f.mp3Files()).toEqual([]);
-}), 60_000);
-
-it("hides the tool and refuses the call when voice notes are turned off for the bot", async () => withVoiceFixture(async (f) => {
-  const baseUrl = await f.serveTts();
-  await f.api("/api/config", { tts: { provider: "chatterbox", baseUrl, voice: "voice-a" } }, "PUT");
-  const bot = (await f.cli("new-bot", "--name", "Muted note bot")).bot;
-  const patched = await f.api("/api/bots/" + bot.id, { voiceNotes: false }, "PATCH");
-  expect(patched.bot.voiceNotes).toBe(false);
-  f.savePlan({
-    [bot.id]: {
-      steps: [{ tool: "send_voice_note", arguments: { text: "Should not synthesize." }, expectError: true }],
-      reply: "Done without a note.",
-    },
-  });
-  await f.cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Try a voice note.");
-  expect((await f.cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30")).status).toBe("settled");
-
-  const turn = f.evidence().find((entry: any) => entry.botId === bot.id);
-  const listed = turn.evidence[0].result.tools.map((tool: any) => tool.name);
-  expect(listed).not.toContain("send_voice_note");
-  const step = turn.evidence.find((entry: any) => entry.step);
-  expect(Boolean(step.response.error || step.response.result?.isError)).toBe(true);
-  const messages = await f.messages(bot.activeTaskId);
   expect(messages.some((m: any) => (m.attachments ?? []).some((a: any) => a.kind === "audio"))).toBe(false);
   expect(f.seen).toEqual([]);
   expect(f.mp3Files()).toEqual([]);
@@ -277,24 +255,6 @@ it("keeps a failed turn's voice note above its failure row, and still deletes a 
   await f.cli("wait", "--bot", stopped.id, "--task", stopped.activeTaskId, "--timeout", "30");
   expect((await f.messages(stopped.activeTaskId)).some((m: any) => (m.attachments ?? []).some((a: any) => a.kind === "audio"))).toBe(false);
 }), 120_000);
-
-it("deletes a parked voice note when the turn is cancelled mid-flight", async () => withVoiceFixture(async (f) => {
-  const baseUrl = await f.serveTts();
-  await f.api("/api/config", { tts: { provider: "chatterbox", baseUrl, voice: "voice-a" } }, "PUT");
-  const bot = (await f.cli("new-bot", "--name", "Cancelled note bot")).bot;
-  const gate = join(f.dataDir, "voice-note-gate");
-  f.savePlan({
-    [bot.id]: {
-      steps: [{ tool: "send_voice_note", arguments: { text: "This note will be cancelled." } }],
-      gateFile: gate,
-      reply: "Never reached.",
-    },
-  });
-  await f.cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Send a note, then hold.");
-  await expect.poll(() => f.mp3Files().length, { timeout: 20_000 }).toBe(1);
-  await f.api("/api/bots/" + bot.id + "/interrupt", { threadId: bot.activeTaskId });
-  await expect.poll(() => f.mp3Files(), { timeout: 20_000 }).toEqual([]);
-}), 90_000);
 
 it("leaves no file and no later-turn attachment when the turn dies mid-synthesis", async () => withVoiceFixture(async (f) => {
   const hold = join(f.dataDir, "tts-hold");

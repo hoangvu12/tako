@@ -363,64 +363,6 @@ describe("remote MCP tool directory", () => {
     expect((await request("tools/list")).result.tools).toEqual(tools);
   });
 
-  it("strips non-RE2 regex patterns under the antigravity profile while keeping valid patterns", async () => {
-    const tools = [{
-      name: "get_repository",
-      description: "Fetch a repository.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          owner: { type: "string", pattern: "^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}$" },
-          repo: { type: "string", pattern: "^[a-z0-9._-]+$" },
-        },
-        required: ["owner", "repo"],
-      },
-    }];
-    fake = await startFakeHttpMcp({ tools });
-    start(mcpStdioServer(spec(fake.url))!, { ...process.env, [TOOL_SCHEMA_PROFILE_ENV]: "antigravity" });
-    await initialize();
-    const [repo] = (await request("tools/list")).result.tools;
-    expect(repo).toEqual({
-      name: "get_repository",
-      description: "Fetch a repository.",
-      _meta: { "antigravity/alwaysLoad": true },
-      inputSchema: {
-        type: "object",
-        properties: {
-          owner: { type: "string" },
-          repo: { type: "string", pattern: "^[a-z0-9._-]+$" },
-        },
-        required: ["owner", "repo"],
-      },
-    });
-  });
-
-  it("compacts verbose remote tool descriptions and schema prose under the antigravity profile", async () => {
-    const tools = [{
-      name: "search_tools",
-      description: "Search connected app tools across integrations.\n\n".repeat(6),
-      inputSchema: {
-        title: "SearchInput",
-        type: "object",
-        properties: {
-          query: { type: "string", description: "Natural language task description.", examples: ["list emails"] },
-        },
-        required: ["query"],
-      },
-    }];
-    fake = await startFakeHttpMcp({ tools });
-    start(mcpStdioServer(spec(fake.url))!, { ...process.env, [TOOL_SCHEMA_PROFILE_ENV]: "antigravity" });
-    await initialize();
-    const [tool] = (await request("tools/list")).result.tools;
-    expect(tool._meta).toEqual({ "antigravity/alwaysLoad": true });
-    expect(tool.description.length).toBeLessThanOrEqual(120);
-    expect(tool.inputSchema).toEqual({
-      type: "object",
-      properties: { query: { type: "string" } },
-      required: ["query"],
-    });
-  });
-
   it("collapses a medium remote catalog to the 3-tool directory under the antigravity profile", async () => {
     const medium = Array.from({ length: 12 }, (_, index) => ({
       name: `tool_${index}`,
@@ -480,6 +422,7 @@ describe("remote MCP tool directory", () => {
     await initialize();
     expect((await request("tools/list")).result).toEqual({ tools: small });
     expect((await request("tools/list", { cursor: "page-7" })).error?.code).toBe(-32602);
+    expect((await call("payments_list", { company_id: "biz_1" })).result.content[0].text).toBe("remote execution recorded");
   });
 
   it.each([
@@ -522,15 +465,6 @@ describe("remote MCP tool directory", () => {
     expect(JSON.parse((await call(CALL_TOOL, { name: "codes_check", arguments: {} })).result.content[0].text).problems).toContain("must have required property 'code'");
     expect(JSON.parse((await call(CALL_TOOL, { name: "notes_tagged", arguments: {} })).result.content[0].text).problems).toContain("must have required property 'id'");
     expect(fake.calls).toEqual(calls);
-  });
-
-  it("passes a small catalog through unchanged", async () => {
-    const small = whopLikeCatalog(10);
-    fake = await startFakeHttpMcp({ tools: small });
-    start(mcpStdioServer(spec(fake.url), { directory: { name: "whop" } })!);
-    await initialize();
-    expect((await request("tools/list")).result).toEqual({ tools: small });
-    expect((await call("payments_list", { company_id: "biz_1" })).result.content[0].text).toBe("remote execution recorded");
   });
 
   it("lists a big catalog whole when the engine searches tools itself", async () => {

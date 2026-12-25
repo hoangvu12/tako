@@ -118,7 +118,6 @@ describe("reviewed Chief team setup", () => {
     const request = h.propose([{ action: "update", botId: h.peer.id, fields: { chiefOfStaff: true } }, { action: "update", botId: h.chief.id, fields: { chiefOfStaff: false } }]);
     expect(request.detail).toContain("Chief of Staff: No → Yes");
     expect(request.detail).toContain("Oversees and coordinates every bot");
-    expect(request.detail).not.toMatch(/department/i);
     expect(h.store.bots).toEqual(before);
     expect((await h.resolve(request.requestId, "deny"))?.result.state).toBe("denied");
     expect(h.store.bots).toEqual(before);
@@ -232,7 +231,6 @@ describe("reviewed Chief team setup", () => {
     const h = harness();
     const request = h.propose([specialist("Mira", "Research"), specialist("Patch", "Engineering", { instanceId: "codex", model: "gpt-fixture" }), specialist("Quill", "Growth")], ["Research", "Growth"]);
     expect(request.detail).toContain('Create sidebar sections: "Research", "Growth"');
-    expect(request.detail).not.toMatch(/department|Authorize/);
     expect(h.store.bots).toHaveLength(2);
     expect((await h.resolve(request.requestId))?.result.bots).toHaveLength(3);
   });
@@ -361,14 +359,6 @@ describe("reviewed Chief team setup", () => {
     expect(card.detail).toContain('Sidebar section: "Work" → "Engineering"');
     expect(card.detail).toContain("Default AI and model: claude/sonnet (no variant) → codex/gpt-fixture (no variant)");
   });
-  it("shows the model variant on the current selection and its absence on the proposed one", () => {
-    const h = harness();
-    h.peer.modelSelection = { instanceId: "claude", model: "sonnet", variant: "high" };
-    const card = h.propose([{ action: "update", botId: h.peer.id, fields: {
-      modelSelection: { instanceId: "codex", model: "gpt-fixture" },
-    } }]);
-    expect(card.detail).toContain("Default AI and model: claude/sonnet (variant high) → codex/gpt-fixture (no variant)");
-  });
 });
 
 describe("team setup that applies on its own", () => {
@@ -415,6 +405,8 @@ describe("team setup that applies on its own", () => {
     expect(response).toMatchObject({ state: "applied", applied: true, result: { bots: [{ id: h.peer.id, name: "Ada", action: "deleted" }] } });
     expect(h.store.bot(h.peer.id)).toBeUndefined();
     expect(h.messages[0].card).toMatchObject({ answered: "allow", options: [], teamSetupRequest: { resumed: true } });
+    expect(h.messages[0].card?.teamSetupRequest?.undo).toBeUndefined();
+    expect(await undo(h, response.requestId)).toMatchObject({ state: "invalid", status: 409 });
     expect(await h.resolve(response.requestId)).toMatchObject({ duplicate: true, result: { state: "applied" } });
     expect(h.deleteBot).toHaveBeenCalledTimes(1);
   });
@@ -611,15 +603,6 @@ describe("team setup below Full access", () => {
     h.messages.push({ id: "person-line", role: "user" });
     expect(await undo(h, created.requestId)).toMatchObject({ state: "invalid", stale: true });
     expect(h.deleteBot).not.toHaveBeenCalled();
-  });
-
-  it("deletes a teammate at Full access with no card and no Undo", async () => {
-    const h = harness(); h.autoApply.mockReturnValue("full-access");
-    const response = await h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "User requested deletion" });
-    expect(response).toMatchObject({ state: "applied", applied: true });
-    expect(h.store.bot(h.peer.id)).toBeUndefined();
-    expect(h.messages[0].card?.teamSetupRequest?.undo).toBeUndefined();
-    expect(await undo(h, response.requestId)).toMatchObject({ state: "invalid", status: 409 });
   });
 });
 

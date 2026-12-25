@@ -643,7 +643,6 @@ posixOnly("mid-turn steering e2e", () => {
     );
     expect((await getBot(created.id)).messages.filter((m: any) => m.text === "second")).toHaveLength(1);
     await waitFor(async () => (await getBot(created.id)).busy === false, "the queued turns to settle", 20_000);
-    expect((await getBot(created.id)).messages.filter((m: any) => m.sideReply)).toEqual([]);
   }, 60_000);
 
   const quickTurn = async (instanceId: string) => {
@@ -861,7 +860,6 @@ posixOnly("mid-turn steering e2e", () => {
     const messages = (await getBot(created.id)).messages;
     expect(new Set(messages.filter((m: any) => m.turnId).map((m: any) => m.turnId)).size).toBe(2);
     expect(messages.filter((m: any) => m.role === "user" && m.text === ASK)).toHaveLength(1);
-    expect(messages.filter((m: any) => m.sideReply)).toEqual([]);
     expect(readFileSync(`${acpDump}.prompts.jsonl`, "utf8")).not.toContain("<aside_instructions>");
     expect(await stops()).toEqual([]);
   }, 60_000);

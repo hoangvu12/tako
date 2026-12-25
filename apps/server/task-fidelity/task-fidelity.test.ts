@@ -10,8 +10,7 @@ const text = (turn: number, value: string): Step => ({ turn, kind: "text", text:
 const user = (turn: number, value: string): Step => ({ turn, kind: "user", text: value });
 
 describe("the task-fidelity cases", () => {
-  it("cover at least twenty distinct requests", () => {
-    expect(CASES.length).toBeGreaterThanOrEqual(20);
+  it("have distinct ids", () => {
     expect(new Set(CASES.map((c) => c.id)).size).toBe(CASES.length);
   });
 

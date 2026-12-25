@@ -91,12 +91,6 @@ describe("RepeatStreak", () => {
     expect(r.run("pnpm test", SAME)).toBe(1);
   });
 
-  it("never grows on a command that keeps succeeding with the same output", () => {
-    const r = rig();
-    const poll = Array.from({ length: 30 }, () => r.run("gh run view 1 --json status", failureDigest(true, '{"status":"in_progress"}')));
-    expect(poll).toEqual(Array.from({ length: 30 }, () => null));
-  });
-
   it("starts over when another command fails in between", () => {
     const r = rig();
     expect(r.run("pnpm test", SAME)).toBe(1);
@@ -167,6 +161,5 @@ describe("RepeatStreak", () => {
     expect(r.streak.completed("t1", "a", SAME)).toBeNull();
     expect(r.streak.completed("t1", "b", SAME)?.streak).toBe(1);
     expect(r.streak.completed("t1", "c", SAME)?.streak).toBe(1);
-    expect(() => new RepeatStreak({ maxPending: 0 })).toThrow(/positive integer/);
   });
 });

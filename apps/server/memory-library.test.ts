@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
 import { botScope, factsIn, forgetExact, insertFact, personForgets, recallFacts, restoreFact, userScope } from "./memory-library.ts";
-import { closeMessageDb, memoryStoreDb } from "./message-db.ts";
+import { closeMessageDb } from "./message-db.ts";
 
 beforeEach(() => {
   closeMessageDb();
@@ -77,12 +77,4 @@ it("puts a removed shared-profile line back with the assistant that saved it and
   restoreFact(removed);
   expect(factsIn([shared]).map((fact) => [fact.text, fact.writer, fact.writerName, fact.learnedAt])).toEqual([["Lives in Lisbon", "quill", "Quill", Date.UTC(2026, 4, 1)]]);
   expect(forgetExact(shared, "user_profile", {}, "Lives in Lisbon", "scout").status).toBe("foreign");
-});
-
-it("deletes the old nightly summaries when the store opens, and keeps every fact", () => {
-  insertFact(mine, { type: "behavior", meta: {}, text: "Answer in short lines", writer: scout });
-  memoryStoreDb().exec("CREATE TABLE library_digests (scope TEXT, spans TEXT); INSERT INTO library_digests VALUES ('bot:scout', '[]')");
-  closeMessageDb();
-  expect(factsIn([mine]).map((fact) => fact.text)).toEqual(["Answer in short lines"]);
-  expect(memoryStoreDb().prepare("SELECT name FROM sqlite_master WHERE name LIKE '%digest%'").all()).toEqual([]);
 });

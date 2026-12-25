@@ -127,8 +127,5 @@ describe("TurnStatus derived labels", () => {
     status.forget("th");
     vi.advanceTimersByTime(LABEL_HOLD_MS * 2);
     expect(labels()).toEqual(["Searching for a"]);
-    const silent = new TurnStatus();
-    silent.derive(started("WebSearch", { query: "c" }));
-    expect(silent.stamp({ type: "turn.progress", threadId: "th", turnId: "t1", activity: "web" } as ProgressEvent).label).toBeUndefined();
   });
 });

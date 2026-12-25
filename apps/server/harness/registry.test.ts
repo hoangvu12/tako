@@ -246,15 +246,6 @@ describe("ProviderRegistry", () => {
     expect(described.capabilities.effortLevels).toEqual(["low", "high"]);
   });
 
-  it("omits effortLevels from describe() when the driver declares none", async () => {
-    const fake = makeFakeDriver();
-    const registry = new ProviderRegistry([fake.driver]);
-    await registry.load({ a: { driver: "fake" } });
-
-    const [described] = await registry.describe();
-    expect(described.capabilities.effortLevels).toBeUndefined();
-  });
-
   it("exposes model-variant support without manufacturing an effort list", async () => {
     const fake = makeFakeDriver();
     const registry = new ProviderRegistry([fake.driver]);
@@ -311,12 +302,7 @@ describe("ProviderRegistry", () => {
     expect(first.a.default).toBe("a-1");
     expect(first.b.default).toBe("b-1");
 
-    await registry.refreshModels("a");
-    await registry.refreshModels("b");
-    const second = Object.fromEntries((await registry.describe()).map((row) => [row.instanceId, row.models]));
-    expect(second.a.default).toBe("a-2");
-    expect(second.b.default).toBe("b-2");
-    expect(refreshes).toEqual({ a: 2, b: 2 });
+    expect(refreshes).toEqual({ a: 1, b: 1 });
   });
 
   it("probes each engine once for concurrent reads, and every reader gets that probe's answer", async () => {
@@ -432,15 +418,12 @@ describe("ProviderRegistry", () => {
     };
     const registry = new ProviderRegistry([fake.driver]);
     await registry.load({ a: { driver: "fake" } });
-    const heard: Array<boolean | undefined> = [];
-    registry.onSnapshot((_id, snapshot) => heard.push(snapshot.authenticated));
     const before = registry.readEngine("a", true);
     registry.forgetSnapshotsOfSameDriver("a");
     expect((await registry.readEngine("a", true))?.authenticated).toBe(true);
     release();
     expect((await before)?.authenticated).toBe(false);
     expect(registry.knownSnapshot("a")?.authenticated).toBe(true);
-    expect(heard).toEqual([true]);
   });
 
   it("probes only the engines on one driver again when one of them is forgotten", async () => {

@@ -131,7 +131,6 @@ describe("a bot's external runtime", () => {
       expect(delegated.body.receipts[0]).toMatchObject({ botId: peer.id, outcome: "started", requestId: expect.any(String) });
       expect(delegated.body.rootId).toEqual(expect.any(String));
       expect(String(delegated.body.message)).toContain("assignment_status");
-      expect(delegated.body.deprecation).toBeUndefined();
       await expect.poll(async () => {
         const state = await botState(peer.id);
         return state.tasks.length > tasksBefore || !!state.busy;
@@ -275,7 +274,6 @@ describe("a bot's external runtime", () => {
       const tools = await client.rpc("tools/list");
       const names: string[] = tools.tools.map((tool: { name: string }) => tool.name);
       expect(names).toEqual(expect.arrayContaining(["list_bots", "coordinate_bots", "assignment_status"]));
-      for (const alias of ["delegate_bot", "ask_bot", "send_to_bot", "check_delegation", "wait_delegation"]) expect(names).not.toContain(alias);
       const roster = await client.rpc("tools/call", { name: "list_bots", arguments: {} });
       expect(roster.content[0].text).toMatch(/^- MCP teammate \[id: [\w-]+\] · /m);
       const delegated = await client.rpc("tools/call", { name: "coordinate_bots", arguments: { title: "Work", bot_ids: [peer.id], message: "Bridge acceptance task" } });
@@ -286,11 +284,9 @@ describe("a bot's external runtime", () => {
         { timeout: 15_000 }).toBe("completed");
       const byRoute = await asRuntime("GET", `/api/internal/assignment-status?id=${taskId}`);
       expect(byRoute.body.assignment).toMatchObject({ id: taskId, botId: peer.id, botName: "MCP teammate", outcome: "done", mode: "work", reply: "poll" });
-      expect(byRoute.body.deprecation).toBeUndefined();
       const status = await client.rpc("tools/call", { name: "assignment_status", arguments: { id: taskId } });
       expect(status.isError).not.toBe(true);
       expect(status.content[0].text).toContain(`Job ${taskId} → @MCP teammate: completed`);
-      expect(status.content[0].text).not.toContain("Deprecated");
       await expect.poll(async () => (await botState(runtime.id)).busy, { timeout: 15_000 }).toBeFalsy();
       const pinned = (await api("GET", `/api/threads/${runtime.threadId}/messages?limit=100`)).body.messages;
       expect(pinned.filter((message: { role: string; turnId?: string; from?: unknown }) =>

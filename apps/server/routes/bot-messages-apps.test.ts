@@ -178,7 +178,7 @@ describe("POST /api/bots/:id/messages with appMessage", () => {
     expect(sent()).toHaveLength(21);
   });
 
-  it("keeps fromApp when the words wait in the queue and when they are steered in", async () => {
+  it("keeps fromApp when the words wait in the queue", async () => {
     const { store, threadId, state, post, page, sent } = await fixture();
     const appId = page();
     state.mode = "queue";
@@ -189,9 +189,6 @@ describe("POST /api/bots/:id/messages with appMessage", () => {
     drainSteeredMessages(store, (_botId, _threadId, prompt) => { prompts.push(prompt); return Promise.resolve(); }, () => false);
     expect(prompts[0]).toContain("pressed something in it: Booking");
     expect(sent()[0]).toMatchObject({ text: "Queued from the app", replyToId: appId, fromApp: { messageId: appId, title: "Booking" } });
-    state.mode = "steer";
-    const steered = await post({ threadId, sendId: sendId(), appMessage: { messageId: appId, text: "Steered from the app" } });
-    expect(steered.body).toMatchObject({ steered: true, message: { steered: true, fromApp: { messageId: appId, title: "Booking" } } });
   });
 });
 

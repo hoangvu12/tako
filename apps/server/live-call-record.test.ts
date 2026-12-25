@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { LiveCallRecord } from "../../packages/shared/wire.ts";
@@ -15,7 +14,6 @@ describe("lineViaFields", () => {
   it("stamps a spoken line with its call, and only a spoken line", () => {
     expect(lineViaFields("call", "call-1")).toEqual({ via: "call", callId: "call-1" });
     expect(lineViaFields("call", undefined)).toEqual({ via: "call" });
-    expect(lineViaFields("call", "")).toEqual({ via: "call" });
     expect(lineViaFields(undefined, "call-1")).toEqual({});
   });
 });
@@ -92,25 +90,12 @@ describe("titleLiveCall", () => {
     expect(deps.patchMessage).not.toHaveBeenCalled();
   });
 
-  it("keeps the row untitled when the one-shot fails", async () => {
-    const row = callRow();
-    const deps = chat([spoken("m1", "what is the weather", "call-1"), row], () => Promise.reject(new Error("timed out")));
-    await expect(titleLiveCall(deps, { threadId: "t1", row })).resolves.toBeUndefined();
-    expect(deps.patchMessage).not.toHaveBeenCalled();
-  });
-
-  it("keeps the row untitled when the one-shot answers nothing usable", async () => {
-    const row = callRow();
-    const deps = chat([spoken("m1", "what is the weather", "call-1"), row], () => Promise.resolve(null));
-    await titleLiveCall(deps, { threadId: "t1", row });
-    expect(deps.patchMessage).not.toHaveBeenCalled();
-  });
-
   it("never rejects, whichever part fails: the one-shot, reading the chat or writing the patch", async () => {
     const row = callRow();
     const boom = () => { throw new Error("boom"); };
     const asked = [spoken("m1", "what is the weather", "call-1"), row];
     await expect(titleLiveCall(chat(asked, boom), { threadId: "t1", row })).resolves.toBeUndefined();
+    await expect(titleLiveCall(chat(asked, () => Promise.reject(new Error("timed out"))), { threadId: "t1", row })).resolves.toBeUndefined();
     const unreadable = { ...chat(asked, async () => "Weather"), messagesFor: boom };
     await expect(titleLiveCall(unreadable, { threadId: "t1", row })).resolves.toBeUndefined();
     const unwritable = { ...chat(asked, async () => "Weather"), patchMessage: vi.fn(boom) };
@@ -148,14 +133,5 @@ describe("titleLiveCall", () => {
     });
     await titleLiveCall(deps, { threadId: "t1", row });
     expect(deps.patchMessage).not.toHaveBeenCalled();
-  });
-});
-
-describe("live-call-record.ts", () => {
-  // apps/server/steer-queue.ts imports this module at runtime.
-  it("imports nothing but a pure shared leaf at runtime", () => {
-    const source = readFileSync(new URL("./live-call-record.ts", import.meta.url), "utf8");
-    const runtimeImports = [...source.matchAll(/^import\s+(?!type\b)(?:[^;"]*?\sfrom\s+)?"([^"]+)"/gm)].map((match) => match[1]);
-    expect(runtimeImports).toEqual(["../../packages/shared/live-call.ts"]);
   });
 });

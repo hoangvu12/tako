@@ -310,38 +310,6 @@ describe("PATCH /api/bots/:id mainThreadChoice", () => {
   });
 });
 
-describe("PATCH /api/bots/:id from a local caller with no session while another bot is working", () => {
-  function busyWorkspace() {
-    const made = fixture();
-    const worker = made.store.createBot({ name: "Worker" });
-    made.store.patchBot(worker.id, { busy: true });
-    return made;
-  }
-
-  it("moves a bot to another section", async () => {
-    const { store, bot, patch } = busyWorkspace();
-
-    const moved = await patch(bot.id, { section: "Helper" });
-
-    expect(moved.status).toBe(200);
-    expect(store.bot(bot.id)?.section).toBe("Helper");
-  });
-
-  it("widens its tool selection, MCP servers and always-allowed tools", async () => {
-    const { store, bot, patch } = busyWorkspace();
-    store.patchBot(bot.id, { toolScope: { allow: ["native:read"] }, mcpServers: [] });
-
-    const toolScope = await patch(bot.id, { toolScope: null });
-    const mcpServers = await patch(bot.id, { mcpServers: null });
-    const alwaysAllow = await patch(bot.id, { alwaysAllow: ["Bash"] });
-
-    expect([toolScope.status, mcpServers.status, alwaysAllow.status]).toEqual([200, 200, 200]);
-    expect(store.bot(bot.id)?.toolScope).toBeUndefined();
-    expect(store.bot(bot.id)?.mcpServers).toBeUndefined();
-    expect(store.bot(bot.id)?.alwaysAllow).toEqual(["Bash"]);
-  });
-});
-
 describe("PATCH /api/bots/:id how a bot sends", () => {
   const person = { auth: { kind: "session", via: "bearer", scopes: ["admin", "client"], session: { id: "s", label: "Phone", scopes: ["admin", "client"] } } as unknown as RequestAuth };
 

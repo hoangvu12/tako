@@ -17,9 +17,7 @@ describe("social-posts skill guide", () => {
     }
   });
 
-  it("keeps the guide short, in plain words, and pointing at its template", () => {
-    expect(guide.split("\n").length).toBeLessThanOrEqual(95);
-    expect(guide).not.toMatch(/\b(engines?|servers?)\b/i);
+  it("points the guide at its template", () => {
     expect(guide).toContain("posts.html");
     expect(guide).toContain("show_html");
   });

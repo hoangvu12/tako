@@ -65,7 +65,6 @@ describe("discoverMcpAuth", () => {
 
   it.each([
     ["the path-specific address", "https://mcp.example.com/.well-known/oauth-protected-resource/mcp"],
-    ["the root address", "https://mcp.example.com/.well-known/oauth-protected-resource"],
   ])("reports a protected-resource source when %s names the authorization server", async (_label, address) => {
     const { impl } = stubFetch({
       [address]: { authorization_servers: ["https://auth.example.com"] },

@@ -33,7 +33,6 @@ async function installation(options: { servers?: Record<string, unknown> } = {})
   });
   const skills = createAppSkillsHost({ device: "laptop", store });
   const mcp = { servers: { ...options.servers } as Record<string, unknown> };
-  const events: string[] = [];
   const deps = {
     store,
     routines,
@@ -44,13 +43,13 @@ async function installation(options: { servers?: Record<string, unknown> } = {})
       persist: (next: Record<string, unknown>) => { mcp.servers = next; },
     },
     images: { save: (bytes: Uint8Array, mime: string) => botAvatarUrlFromStoredPath(saveImage(Buffer.from(bytes), mime).path)! },
-    broadcast: (event: { kind: string }) => { events.push(event.kind); },
+    broadcast: () => {},
     defaultSelection: () => ({ instanceId: "claude", model: "default-model" }),
   };
   const snapshot = () => JSON.stringify({ bots: store.bots.map((bot) => bot.id), skills: list.appSkills().map((skill) => skill.name),
     routines: routines.listRoutines().map((routine) => routine.id), sections: store.sections, servers: mcp.servers });
   const skillsOf = (id: string) => skills.listBotSkills(store.bot(id)!);
-  return { store, routines, list, skills, skillsOf, workspace, importer, parsePackageDocument, deps, mcp, events, snapshot };
+  return { store, routines, list, skills, skillsOf, workspace, importer, parsePackageDocument, deps, mcp, snapshot };
 }
 
 afterEach(async () => {
@@ -103,8 +102,6 @@ describe("importing a whole team", () => {
     expect(app.workspace.readMemoryTopic(lead.id, "pricing.md")).toContain("49 per seat");
     expect(result.notes).toBe(2);
     expect(result.brief).toBe(false);
-    expect(result.skipped).toEqual([{ part: "presets[support]", reason: "presets_not_supported_yet" }]);
-    expect(app.events.filter((kind) => kind === "bot")).toHaveLength(3);
   });
 
   it("brings a new install's chrome Tako back in chrome from its own export", async () => {
@@ -190,14 +187,6 @@ describe("importing a whole team", () => {
     expect(app.snapshot()).toBe(before);
   });
 
-  it("refuses a library-only package with a pointer to the shelf, creating nothing", async () => {
-    const app = await installation();
-    const before = app.snapshot();
-    expect(() => app.importer.importPackageDocument(app.parsePackageDocument(fixture("library-only.v2.json")), { trust: "file", mode: "add" }, app.deps))
-      .toThrow(app.importer.NO_BOTS_MESSAGE);
-    expect(app.snapshot()).toBe(before);
-  });
-
   it("keeps a routine's catch-up window, including 0", async () => {
     const app = await installation();
     const input = fixture("full-team.v2.json");
@@ -247,32 +236,5 @@ describe("importing a whole team", () => {
     expect(result.renamedSkills).toEqual({ "pricing-policy": "pricing-policy-sales-desk" });
     expect(app.list.appSkillText("pricing-policy")?.skillMd).toBe(mine);
     expect(app.list.appSkillText("pricing-policy-sales-desk")?.skillMd).toContain("name: pricing-policy-sales-desk\n");
-  });
-
-  it("switches skills on and stamps provenance only for the organization channel, once", async () => {
-    const app = await installation();
-    const document = app.parsePackageDocument({ ...fixture("full-team.v2.json") }, { trust: "org" });
-    document.package.publisher = { organization: "acme", name: "Acme Partners" };
-    const org = {
-      adminOrigin: "https://admin.example.com", organizationId: "org-1", packageId: "pkg-1", ref: "acme/sales-desk", sha256: "a".repeat(64),
-      publisher: { organizationId: "org-acme", slug: "acme", name: "Acme Partners" },
-      installId: app.importer.orgInstallId("https://admin.example.com", "org-1", "pkg-1"),
-    };
-    const result = app.importer.importPackageDocument(document, { trust: "org", mode: "add", org }, app.deps);
-    if (result.alreadyAdded) throw new Error("unexpected");
-    const scout = result.bots.find((bot) => bot.installedPackage?.agentKey === "scout")!;
-    expect(app.skillsOf(scout.id)).toEqual([
-      expect.objectContaining({ name: "pricing-policy", enabled: true, source: "org:acme/sales-desk@1.3.0" }),
-      expect.objectContaining({ name: "research-brief", enabled: true }),
-    ]);
-    expect(scout.installedPackage).toMatchObject({ source: "org", installId: org.installId, ref: "acme/sales-desk", sha256: org.sha256, publisher: org.publisher });
-    expect(result.routines.every((routine) => !routine.enabled)).toBe(true);
-    const bots = app.store.bots.length;
-    expect(app.importer.importPackageDocument(document, { trust: "org", mode: "add", org }, app.deps)).toEqual({ alreadyAdded: true, installId: org.installId });
-    expect(app.store.bots).toHaveLength(bots);
-    expect(() => app.importer.importPackageDocument(document, { trust: "org", mode: "add", org: { ...org, installId: "f".repeat(32) } }, app.deps))
-      .toThrow("install id");
-    expect(() => app.importer.importPackageDocument(document, { trust: "org", mode: "add", org: { ...org, publisher: { ...org.publisher, slug: "other" } } }, app.deps))
-      .toThrow("not published by the organization");
   });
 });

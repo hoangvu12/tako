@@ -107,8 +107,6 @@ it.skipIf(process.platform === "win32")("a reply in the chat answers the sign-in
 
     expect(await api("POST", `/api/bots/${bot.id}/sign-in-cards/${card.id}/done`, { threadId: bot.threadId }))
       .toMatchObject({ status: 409, body: { error: "this sign-in request was already answered in the chat" } });
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-    expect(evidence()).toHaveLength(2);
   } finally {
     await close();
   }

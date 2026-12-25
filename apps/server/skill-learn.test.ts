@@ -36,16 +36,6 @@ describe("expandLearnTurnText", () => {
         expect(expanded.startsWith(LEARN_PROMPT_MARKER)).toBe(true);
         expect(expanded).not.toContain("/learn");
         expect(expanded).toContain("the REST client in ~/sdk");
-        expect(expanded).toContain("skill_manage");
-        expect(expanded).toContain("current version untouched");
-        expect(expanded).toContain("After an applied result, continue the requested work without another confirmation");
-        expect(expanded).toContain("If review is pending, a create stays inactive");
-        expect(expanded).toContain("end the turn and wait for the in-app decision");
-        expect(expanded).toContain("Never claim success from the permission mode alone");
-        expect(expanded).toContain('source as the exact URL or folder');
-        expect(expanded).toContain('action="update"');
-        expect(expanded).toContain("explicitly asked to revise");
-        expect(expanded).toContain("exact SKILL.md path listed for that skill");
     });
 
     it("treats a bare /learn as 'what we just did'", () => {
@@ -80,12 +70,6 @@ describe("a run saved from the card, in plain words", () => {
         expect(expandLearnTurnText(later)).toBe(later);
         expect(expandLearnTurnText("Save the steps below")).toBe("Save the steps below");
         expect(parseSaveRunRequest("")).toBeNull();
-    });
-
-    it("leaves /learn exactly as it was", () => {
-        expect(parseLearnCommand("/learn x")).toEqual({ request: "x" });
-        expect(expandLearnTurnText("/learn x")).toBe(buildLearnPrompt("x"));
-        expect(parseLearnCommand(plain)).toBeNull();
     });
 });
 

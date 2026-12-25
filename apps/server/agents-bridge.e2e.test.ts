@@ -2,9 +2,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import type { WireMessage } from "../../packages/shared/wire.ts";
-import { agentsProxyLaunch } from "./agents-bridge-switch.ts";
 import { createToolBridge, type BridgeTool } from "./drivers/agents-bridge.ts";
-import { gateServer } from "./mcp-gate-config.ts";
 import { AGENTS_TOOL_BRIDGE_PROMPT } from "./system-prompt.ts";
 import { turnEvidence } from "./turn-outcome.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
@@ -154,16 +152,6 @@ it("keeps a turn on the whole catalog until the switch is on, then mounts the br
       const refused = await use(ask, "propose_profile", other);
       expect(refusalOf(refused)).toContain("only a section's Chief of Staff can change another bot's profile");
       expect(refused.result).toEqual((await call(ask, "propose_profile", other)).result);
-    });
-    await withServer(gateServer({ name: "agents", server: { ...agentsProxyLaunch(), env: agentsEnv(bridged) }, threadId: bot.activeTaskId, budget: 0, toolScope: { deny: ["mcp:agents:vm_exec"] } })!, async (ask) => {
-      const names = namesOf(await ask("tools/list"));
-      for (const absent of ["find_tool", "use_tool", "vm_exec"]) expect(names, absent).not.toContain(absent);
-      expect(names).toEqual(whole.map((tool) => tool.name).filter((name) => name !== "vm_exec"));
-      expect((await call(ask, "vm_exec", { command: "true" })).error).toEqual({ code: -32602, message: "Tool selection excludes this tool. Check the bot's Access settings." });
-      expect((await use(ask, "vm_exec", { command: "true" })).error).toEqual({ code: -32602, message: "Tool selection excludes this tool. Check the bot's Access settings." });
-      expect((await use(ask, "list_triggers")).error).toEqual({ code: -32602, message: "Unknown tool: use_tool" });
-      // and what the selection allows still reaches the harness
-      expect(textOf(await call(ask, "list_triggers", {}))).toMatch(/^This bot has no triggers\. Current time: /);
     });
     // the prompt this turn was given is still true of that mount: it speaks of the bridge tools only if they are listed
     expect(after.systemPrompt).toContain(" If find_tool and use_tool are in your tool list, ");

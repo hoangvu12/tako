@@ -1,5 +1,3 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { addSentChats, type SentConversation } from "./cloud-chat-merge.ts";
 import { chatHeads, chatIds, chatPage, cloudSendChatsRoute, CHAT_PAGE_BYTES, CHAT_ROWS_PAGE, CHATS_BODY_MAX, inOrder, threadRowsAfter, verifyChats, VERIFY_IDS } from "./cloud-send-chats.ts";
@@ -295,33 +293,6 @@ describe("a conversation sent in pages", () => {
     const phone = say(cloud, ava.threadId, "From my phone", 500);
     take(cloud, [pages[1]!]);
     expect(ids(cloud.activePath(ava.threadId)).slice(-3)).toEqual([phone.id, e1.id, e2.id]);
-  });
-});
-
-describe("POST /api/cloud-send/chats", () => {
-  const post = async (body: unknown) => {
-    let answered: { status: number; body: any } | undefined;
-    const store = fresh();
-    const handled = await cloudSendChatsRoute({ store, dataDir: DATA_DIR }, {
-      req: {} as never, res: { setHeader() {} } as never, url: new URL("http://127.0.0.1/api/cloud-send/chats"), path: "/api/cloud-send/chats", method: "POST", auth: {} as never,
-      json: ((_res: unknown, status: number, value: unknown) => { answered = { status, body: value }; }) as never, readBody: (async () => body) as never,
-    });
-    expect(handled).toBe(true);
-    return { store, answered: answered! };
-  };
-
-  it("adds a conversation it never had though its rows are older than this server's last Copy from another computer", async () => {
-    const owner = fresh().createBot({ name: "Ledger" }, { seedMessages: false });
-    mkdirSync(join(DATA_DIR, ".backups"), { recursive: true });
-    writeFileSync(join(DATA_DIR, ".backups", "last-restore.json"), JSON.stringify({ restored: true, id: "3f0c2a8e-1b2c-4d3e-8f4a-5b6c7d8e9f00",
-      summary: { createdAt: "2026-10-01T09:00:00.000Z" } }), { mode: 0o600 });
-    const september = Date.parse("2026-09-15T10:00:00.000Z");
-    const { store, answered } = await post({ v: 1, dataDir: "/work-pc/.tako", conversations: [{ bot: owner.id, threadId: "t-sept", sent: false,
-      task: { threadId: "t-sept", title: "September close", createdAt: september },
-      rows: [{ id: "s1", at: september, parentId: null, role: "user", kind: "text", text: "Close September" }], leaf: "s1" }] });
-    expect(answered).toEqual({ status: 200, body: { conversations: 1, messages: 1, accepted: ["t-sept"], waiting: [], removed: [] } });
-    expect(store.bot(owner.id)!.tasks!.map((task) => task.threadId)).toContain("t-sept");
-    expect(ids(store.activePath("t-sept"))).toEqual(["s1"]);
   });
 });
 

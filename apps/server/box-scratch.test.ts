@@ -53,7 +53,6 @@ describe("clearBoxScratch", () => {
     const notes = new BoxDiskNotes();
     notes.record("bot-1", { usedPercent: 91, full: true });
     expect(notes.note("bot-1")).toMatch(/nearly out of disk space/);
-    expect(notes.note("bot-1")).not.toMatch(/—/);
     notes.record("bot-1", null);
     expect(notes.note("bot-1")).not.toBe("");
     notes.record("bot-1", { usedPercent: 60, full: false });

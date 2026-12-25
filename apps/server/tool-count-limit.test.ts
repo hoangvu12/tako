@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import {
-  capToolListResult, forgetToolCountLimits, learnedMcpToolBudget, learnedToolCountLimit, nextMcpToolBudget, retryUnderToolLimit, learnToolCountLimit, mcpToolBudget, shareToolBudget, toolCountLimitFromError,
+  capToolListResult, forgetToolCountLimits, learnedMcpToolBudget, nextMcpToolBudget, retryUnderToolLimit, mcpToolBudget, shareToolBudget, toolCountLimitFromError,
 } from "./tool-count-limit.ts";
 
 afterEach(() => forgetToolCountLimits());
@@ -70,12 +70,6 @@ describe("a capped tools/list result", () => {
 });
 
 describe("a learned limit", () => {
-  it("is remembered per key", () => {
-    learnToolCountLimit("a", 128);
-    expect(learnedToolCountLimit("a")).toBe(128);
-    expect(learnedToolCountLimit("b")).toBeUndefined();
-  });
-
   it("halves the MCP budget each time a trimmed turn is still refused, down to none, then gives up", () => {
     const refusal = "Invalid value for 'tools': maximum number of items is 128.";
     const offered: Array<number | undefined> = [];

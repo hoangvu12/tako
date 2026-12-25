@@ -37,19 +37,6 @@ describe("LocalVmLease", () => {
   });
 
   // The screen poller reads current() after the turn released the desktop, so "nobody owns it" must differ from "somebody else does".
-  it("reads as unowned once the turn settles, and as the new thread after a handoff", () => {
-    const lease = new LocalVmLease(100);
-    let busyBot: string | null = "bot-a";
-    const busy = (botId: string) => botId === busyBot;
-
-    lease.claim("thread-a", "bot-a", busy, 1_000);
-    busyBot = null;
-    expect(lease.current(busy, 1_010)).toBeNull();
-
-    busyBot = "bot-b";
-    lease.claim("thread-b", "bot-b", busy, 1_020);
-    expect(lease.current(busy, 1_030)).toMatchObject({ threadId: "thread-b" });
-  });
 
   it("does not revive an expired owner from a delayed event", () => {
     const lease = new LocalVmLease(100);
@@ -83,14 +70,6 @@ describe("LocalVmLeasePool", () => {
     expect(pool.forTarget("bot:b").claim("thread-b", "bot-b", busy, 1_000)).toBe(true);
     expect(pool.forTarget("bot:a").claim("thread-c", "bot-c", busy, 1_001)).toBe(false);
     expect(pool.forTarget("bot:b").current(busy, 1_002)).toMatchObject({ botId: "bot-b" });
-  });
-
-  it("keeps shared mode serialized because every bot resolves to the same target", () => {
-    const pool = new LocalVmLeasePool(100);
-    const busy = () => true;
-
-    expect(pool.forTarget("shared").claim("thread-a", "bot-a", busy, 1_000)).toBe(true);
-    expect(pool.forTarget("shared").claim("thread-b", "bot-b", busy, 1_001)).toBe(false);
   });
 
   it("forgets a deleted bot's target lane", () => {

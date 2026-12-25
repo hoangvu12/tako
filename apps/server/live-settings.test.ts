@@ -3,11 +3,10 @@ import type { AppConfig } from "./config.ts";
 import { nestedKeyStatus } from "./key-hint.ts";
 import { LIVE_NEEDS_AZURE, LIVE_NEEDS_KEY } from "./live-call.ts";
 import { LIVE_KEY_NEEDS_ENDPOINT, liveConfigWithEnv, liveKeyTarget, liveSavePatch, usableLiveKey, type LiveConfig } from "./live-config.ts";
-import { LIVE_IDLE_MINUTES_DEFAULT, liveCallEndpoint, liveCallKey, liveCallSettings, liveSettingsFor, liveSettingsForClient, liveSetupProblem } from "./live-settings.ts";
+import { liveCallEndpoint, liveCallKey, liveCallSettings, liveSettingsFor, liveSettingsForClient, liveSetupProblem } from "./live-settings.ts";
 
 describe("live settings", () => {
   it("defaults to a 5 minute idle hang-up and reading typed replies, with no key", () => {
-    expect(LIVE_IDLE_MINUTES_DEFAULT).toBe(5);
     expect(liveSettingsFor({} as AppConfig)).toEqual({ configured: false, voice: "", readTypedReplies: true, idleMinutes: 5 });
   });
 

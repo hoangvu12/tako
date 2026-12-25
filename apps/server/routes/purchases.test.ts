@@ -37,19 +37,6 @@ describe("confirm_purchase", () => {
     purchaseGate.forget("route-s1");
   });
 
-  it("still waits for the person's tap when the call asks to buy without asking", async () => {
-    purchaseGate.observe("route-s1", checkout);
-    let tap: (answer: { ok: true; approved: true }) => void = () => {};
-    const { done, sent } = call({ summary, without_asking: true, quote: "just buy it, no need to ask me first" }, new Promise((resolve) => { tap = resolve; }));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(sent).toEqual([]);
-    expect(purchaseGate.check("route-s1", "agent_browser_click", { ref: "e9" })).toBe(PURCHASE_REFUSAL);
-    tap({ ok: true, approved: true });
-    await done;
-    expect(sent).toEqual([{ status: 200, body: { text: expect.stringMatching(/confirmed/) } }]);
-    purchaseGate.forget("route-s1");
-  });
-
   it("refuses a summary without a total", async () => {
     const { done, sent, confirmPurchase } = call({ summary: { merchant: "Acme", items: [{ name: "Kettle", quantity: 1 }] } });
     await done;

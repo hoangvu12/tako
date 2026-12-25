@@ -42,7 +42,6 @@ function expectSignedOut(instance: Record<string, any>) {
     snapshot: { state: "available", authenticated: false, chatgptPlan: true, billing: "subscription" },
     models: { default: "", options: [] }, authentication: { method: "browser-pkce" },
   });
-  expect(instance).not.toHaveProperty("shadow");
   expect(JSON.stringify(instance)).not.toMatch(/access_token|refresh_token|id_token|code_verifier|credentials\.json/);
 }
 

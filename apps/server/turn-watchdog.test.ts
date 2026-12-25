@@ -124,7 +124,6 @@ describe("TurnWatchdog", () => {
     expect(stalls).toEqual([expect.objectContaining({ threadId: "t1", botId: "bot1" })]);
     dog.sweep();
     expect(stalls).toHaveLength(1);
-    expect(dog.watching("t1")).toBe(false);
   });
 
   it("any event on the thread resets the clock", () => {
@@ -243,16 +242,14 @@ describe("TurnWatchdog", () => {
     expect(limits).toEqual([TOOL_STALL]);
   });
 
-  it("stops a turn whose tool keeps printing forever once it has run TOOL_LIFE_CEILING tool limits, so answering() ends", () => {
+  it("stops a turn whose tool keeps printing forever once it has run TOOL_LIFE_CEILING tool limits", () => {
     const { dog, stalls, tick } = rig(() => 1_000);
     dog.watch("t1", "bot1");
     dog.observe(toolStarted("tail-f"));
     for (let i = 0; i < TOOL_LIFE_CEILING - 1; i++) { tick(TOOL_STALL); dog.sweep(); }
-    expect(dog.answering("bot1")).toBe(true);
     tick(TOOL_STALL);
     dog.sweep();
     expect(stalls).toEqual([expect.objectContaining({ threadId: "t1" })]);
-    expect(dog.answering("bot1")).toBe(false);
   });
 
   it("never lets a tool's sign of life keep a turn with no tool running", () => {
@@ -361,24 +358,6 @@ describe("TurnWatchdog", () => {
     expect(restarted).toHaveLength(0);
     expect(reasons).toEqual(["silent"]);
     expect(limits).toEqual([HOURS_2]);
-  });
-
-  it("says a bot is answering while one of its turns runs unparked, and not once it waits or ends", () => {
-    const { dog } = rig();
-    expect(dog.answering("bot1")).toBe(false);
-    dog.watch("t1", "bot1");
-    dog.watch("t2", "bot2");
-    expect(dog.answering("bot1")).toBe(true);
-    dog.setWaitingOnHuman("t1", true);
-    expect(dog.answering("bot1"), "paused on the person's approval").toBe(false);
-    dog.watch("t3", "bot1");
-    expect(dog.answering("bot1"), "its other conversation answers").toBe(true);
-    dog.setWaitingOnComputer("t3", true);
-    expect(dog.answering("bot1"), "waiting for a computer").toBe(false);
-    dog.setWaitingOnComputer("t3", false);
-    dog.settle("t3");
-    expect(dog.answering("bot1")).toBe(false);
-    expect(dog.answering("bot2")).toBe(true);
   });
 });
 
@@ -517,6 +496,8 @@ describe("a Stop that wins against a provider dispatch", () => {
     r.dog.sweep();
     expect(r.limits).toEqual([STALL]);
     r.dog.eventsDiscarded("t1");
-    expect(r.dog.watching("t1")).toBe(false);
+    r.tick(STALL * 2);
+    r.dog.sweep();
+    expect(r.stalls).toHaveLength(1);
   });
 });

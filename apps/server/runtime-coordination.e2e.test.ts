@@ -161,7 +161,6 @@ it("S1 assigns a teammate under the envelope, wakes the Chief once with a pointe
   expect(f.read(f.turn("C1"))).toContain(REPORT_FROM_MIRA);
   expect(f.read(f.turn("C1"))).toContain("S1-RESULT: exported 42 rows");
   expect(await f.jobStates(job)).toEqual(["replied"]);
-  expect(existsSync(join(f.dataDir, "runtime.db"))).toBe(true);
   const { assignments } = f.db();
   expect(assignments).toHaveLength(2);
   const root = f.roots()[0];
@@ -338,7 +337,6 @@ it("S4 cancels queued work and the Chief's record when the person stops the conv
     expect(f.turns(f.mira.id).map((record: any) => record.planKey)).toEqual(["M-HOLD"]);
     expect(f.turns(f.clive.id).map((record: any) => record.planKey)).toEqual(["C0"]);
     expect(await f.said(job, "S4-FINAL")).toBe(0);
-    expect((await f.messages(job)).filter((message: any) => message.tool?.name === "Mira replied")).toHaveLength(0);
     expect(f.children()[0]).toMatchObject({ status: "cancelled", outcome: "stopped", executions: 0 });
     expect(f.roots()[0]).toMatchObject({ status: "cancelled", outcome: "stopped" });
   } finally {

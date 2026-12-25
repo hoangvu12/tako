@@ -70,7 +70,6 @@ it("answers a real offer, opens the screen channel only for its fingerprint hold
   peer.close();
   app.close();
   expect(direct.stats().direct.open).toBe(0);
-  direct.closeAll();
 });
 
 function fakeChannel() {

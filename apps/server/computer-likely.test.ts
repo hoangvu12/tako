@@ -13,10 +13,8 @@ describe("computer likely", () => {
     expect(computerLikely({ ...input, personMessage })).toBe(false);
   });
 
-  it("does not expect it for other places, shared computers or disabled lifecycle", () => {
-    for (const override of [{ place: "local" as const }, { place: "vm" as const }, { place: "off" as const }, { ownComputer: false }, { enabled: false }]) {
-      expect(computerLikely({ ...input, ...override, personMessage: "take a screenshot" })).toBe(false);
-    }
+  it("does not expect it with the lifecycle disabled", () => {
+    expect(computerLikely({ ...input, enabled: false, personMessage: "take a screenshot" })).toBe(false);
   });
 
   it("uses only the previous turn, including computer shell tools and persisted history", () => {

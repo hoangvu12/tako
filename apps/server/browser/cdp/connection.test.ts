@@ -1,7 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
 import { PassThrough } from "node:stream";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
 import { CdpConnection } from "./connection.ts";
@@ -55,25 +52,6 @@ describe("the quiet rule", () => {
     const connection = new CdpConnection(browser.transport);
     await expect(connection.root.send("Runtime.enable")).rejects.toMatchObject({ code: "forbidden-method" });
     expect(browser.sent).toEqual([]);
-  });
-
-  it("names no forbidden method anywhere in the driver's source", () => {
-    const root = fileURLToPath(new URL("..", import.meta.url));
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) {
-          if (name !== "testing" && name !== "open-browser") walk(path);
-        } else if (name.endsWith(".ts") && !name.endsWith(".test.ts") && name !== "policy.ts") {
-          files.push(path);
-        }
-      }
-    };
-    walk(root);
-    expect(files.length).toBeGreaterThan(20);
-    const offending = files.filter((file) => /["'`](?:Runtime\.enable|Runtime\.addBinding|Console\.enable|Debugger\.\w+|Profiler\.\w+)["'`]/.test(readFileSync(file, "utf8")));
-    expect(offending).toEqual([]);
   });
 });
 

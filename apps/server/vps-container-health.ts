@@ -63,7 +63,6 @@ export interface ContainerMemory {
   usedBytes: number;
   limitBytes: number;
   fraction: number;
-  processes: number | null;
 }
 
 const UNITS: Record<string, number> = { b: 1, kib: 1024, mib: 1024 ** 2, gib: 1024 ** 3, tib: 1024 ** 4, kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12 };
@@ -74,19 +73,17 @@ function bytes(text: string): number | null {
   return match && unit ? Number(match[1]) * unit : null;
 }
 
-/** `docker stats` MemUsage and PIDs columns, e.g. "7.18GiB / 7.2GiB" and "355". */
+/** `docker stats` MemUsage, e.g. "7.18GiB / 7.2GiB". */
 export function parseContainerMemory(line: string): ContainerMemory | null {
-  const [usage, pids] = line.trim().split("\t");
-  const [used, limit] = (usage ?? "").split("/").map(part => bytes(part));
+  const [used, limit] = line.split("/").map(part => bytes(part));
   if (used == null || !limit) return null;
-  const processes = pids && PID.test(pids.trim()) ? Number(pids.trim()) : null;
-  return { usedBytes: used, limitBytes: limit, fraction: used / limit, processes };
+  return { usedBytes: used, limitBytes: limit, fraction: used / limit };
 }
 
 const STATS_TIMEOUT_MS = 15_000;
 
 export async function containerMemory(docker: DockerCall, containerId: string): Promise<ContainerMemory | null> {
-  const { stdout } = await docker(["stats", "--no-stream", "--format", "{{.MemUsage}}\t{{.PIDs}}", containerId], STATS_TIMEOUT_MS);
+  const { stdout } = await docker(["stats", "--no-stream", "--format", "{{.MemUsage}}", containerId], STATS_TIMEOUT_MS);
   return parseContainerMemory(stdout.split("\n")[0] ?? "");
 }
 

@@ -85,15 +85,6 @@ export function withRoom<T>(write: () => T): T {
   }
 }
 
-/** True while the app's disk is below the reserve's low line with no reserve left: optional writes (logs, screenshots,
- *  caches) should be skipped. */
-export function diskIsTight(): boolean {
-  const r = room;
-  if (!r) return false;
-  ensureRoom();
-  return lastFree < r.low && reserveSize(r) === 0;
-}
-
 let refilling: Promise<number> | null = null;
 /** Fills the reserve back up while the disk has plenty of room; never pushes the disk near full itself, and writes a
  *  piece at a time without holding up the server. */

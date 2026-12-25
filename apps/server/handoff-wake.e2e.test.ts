@@ -30,7 +30,6 @@ it("starts a hand-off at once on a Cloud that just woke, with a dozen teammates 
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     await cli("send", "--bot", chief.id, "--task", chief.activeTaskId, "--text", "Please ask your teammate for the setting.");
-    await expect.poll(() => readHandoffs(session.info.dataDir).find((node: any) => node.parentId)?.status, { timeout: 15_000 }).toBeDefined();
     await expect.poll(() => readHandoffs(session.info.dataDir).find((node: any) => node.parentId)?.status, { timeout: 15_000 }).toBe("completed");
     const handoff = readHandoffs(session.info.dataDir).find((node: any) => node.parentId)!;
     const db = new DatabaseSync(join(session.info.dataDir, "runtime.db"), { readOnly: true });

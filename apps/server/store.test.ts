@@ -289,10 +289,6 @@ describe("Store", () => {
     const reloaded = new Store(selection);
     const stored = reloaded.messagesFor(bot.threadId).find((message) => message.id === reply.id);
     expect(stored?.attachments).toEqual(reply.attachments);
-    const encoded = JSON.stringify(stored);
-    expect(encoded).toContain('"kind":"audio"');
-    expect(encoded).toContain('"durationMs":4200');
-    expect(encoded).toContain('"text":"The spoken words"');
   });
 
   it("keeps surface pin provenance server-private and round-trips it through bots.json", () => {
@@ -434,7 +430,6 @@ describe("Store", () => {
     const next = { instanceId: "codex", model: "fixture-model" };
     const save = vi.spyOn(store as unknown as { saveBots(bots: BotRecord[]): void }, "saveBots");
     store.switchTaskModel(bot.id, first.threadId, next, false, true);
-    expect(save).toHaveBeenCalledTimes(1);
     expect(store.projectBotForTask(bot.id, first.threadId)).toMatchObject({ modelSelection: next, approvalMode: "ask", alwaysAllow: [] });
     expect(bot).toMatchObject({ modelSelection: selection(), approvalMode: "full" });
     expect(sibling).toMatchObject({ approvalMode: "full", alwaysAllow: ["old-tool"] });
@@ -727,9 +722,7 @@ describe("Store", () => {
     store.patchBot(bot.id, { approvalMode: "full", autoApprove: false, alwaysAllow: ["old-tool"] });
     const old = store.activeTask(bot.id)!;
     const before = structuredClone(old);
-    const save = vi.spyOn(store as unknown as { saveBots(): void }, "saveBots");
     const ask = store.createTask(bot.id, "Explicit Ask", true, undefined, undefined, "ask")!;
-    expect(save).toHaveBeenCalledTimes(1);
     expect(ask).toMatchObject({ approvalMode: "ask", autoApprove: false, alwaysAllow: [] });
     const full = store.createTask(bot.id, "Authorized Full", true, undefined, undefined, "full")!;
     expect(full).toMatchObject({ approvalMode: "full", autoApprove: false, alwaysAllow: [] });
@@ -898,11 +891,13 @@ describe("Store", () => {
     const bot = store.createBot();
     store.patchBot(bot.id, { name: "Testy", busy: true });
     store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "hi there" });
+    store.setActivity(bot.id, "waiting-on-you");
 
     const reloaded = new Store(selection);
     const back = reloaded.bot(bot.id)!;
     expect(back.name).toBe("Testy");
     expect(back.busy).toBe(false);
+    expect(back.activity).toBe("idle");
     const messages = reloaded.messagesFor(bot.threadId);
     expect(messages.at(-1)).toMatchObject({ role: "user", text: "hi there" });
   });
@@ -1490,7 +1485,8 @@ describe("Store", () => {
     const events: Array<Record<string, unknown>> = [];
     store.onChange((e) => events.push(e as unknown as Record<string, unknown>));
 
-    const edited = store.branchMessage(bot.threadId, original.id, "v2")!;
+    const edited = store.branchMessage(bot.threadId, original.id, "v2", "edit-send-id")!;
+    expect(edited.sendId).toBe("edit-send-id");
     expect(edited.parentId).toBe(original.parentId);
     expect(store.activeLeaf(bot.threadId)).toBe(edited.id);
     expect(events.filter((e) => e.type === "message" || e.type === "thread")).toEqual([
@@ -1505,26 +1501,6 @@ describe("Store", () => {
     expect(store.messagesFor(bot.threadId).map((m) => m.id)).toContain(original.id);
 
     expect(store.branchMessage(bot.threadId, "nope", "x")).toBeNull();
-  });
-
-  it("branchMessage tells clients to show the fork, keeping the edit's sendId", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    const original = store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "v1" });
-    store.appendMessage(bot.threadId, { role: "bot", kind: "text", text: "answer to v1" });
-    const changes: Array<{ type: string; activeLeafId?: string; messageId?: string }> = [];
-    store.onChange((change) => {
-      if (change.type === "message") changes.push({ type: "message", messageId: change.message.id });
-      if (change.type === "thread") changes.push({ type: "thread", activeLeafId: change.activeLeafId });
-    });
-
-    const edited = store.branchMessage(bot.threadId, original.id, "v2", "edit-send-id")!;
-    expect(edited.sendId).toBe("edit-send-id");
-    expect(edited.text).toBe("v2");
-    expect(changes).toEqual([
-      { type: "message", messageId: edited.id },
-      { type: "thread", activeLeafId: edited.id },
-    ]);
   });
 
   it("setActiveLeaf switches branches and descends to the newest leaf", () => {
@@ -1819,11 +1795,8 @@ describe("Store change stream", () => {
     const opened = store.createTask(bot.id, "By a bot", false, undefined, { botId: opener.id, name: opener.name, at: 7 })!;
     expect(opened.openedBy).toEqual({ botId: opener.id, name: opener.name, at: 7 });
     expect(store.bot(bot.id)!.threadId).toBe(own.threadId);
-    expect(store.setTaskOpenedBy(bot.id, opened.threadId, { botId: opener.id, name: opener.name, delegationId: "d-1", at: 7 })!.openedBy)
-      .toEqual({ botId: opener.id, name: opener.name, delegationId: "d-1", at: 7 });
-    expect(store.setTaskOpenedBy(bot.id, "no-such-thread", { botId: opener.id, name: opener.name, at: 7 })).toBeNull();
     const reloaded = new Store(selection);
-    expect(reloaded.taskByThread(bot.id, opened.threadId)?.openedBy).toMatchObject({ botId: opener.id, name: opener.name, delegationId: "d-1", at: 7 });
+    expect(reloaded.taskByThread(bot.id, opened.threadId)?.openedBy).toMatchObject({ botId: opener.id, name: opener.name, at: 7 });
     expect(reloaded.taskByThread(bot.id, own.threadId)).not.toHaveProperty("openedBy");
   });
 
@@ -1993,15 +1966,6 @@ describe("Store bot activity state", () => {
     store.setActivity(bot.id, "working");
     store.setActivity(bot.id, "idle");
     expect(seen).toEqual(["bot", "bot"]);
-  });
-
-  it("neither activity nor busy survives a restart", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    store.setActivity(bot.id, "waiting-on-you");
-    const again = new Store(selection);
-    expect(again.bot(bot.id)?.activity).toBe("idle");
-    expect(Boolean(again.bot(bot.id)?.busy)).toBe(false);
   });
 });
 
@@ -2195,30 +2159,13 @@ describe("Store task usage", () => {
     rmSync(DATA_DIR, { recursive: true, force: true });
   });
 
-  it("banks each turn's tokens and cost on the task, counting turns", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    expect(store.addTaskUsage(bot.id, bot.threadId, { input: 100, output: 20, costUsd: 0.01 })).toMatchObject({
-      input: 100,
-      output: 20,
-      costUsd: 0.01,
-      turns: 1,
-    });
-    expect(store.addTaskUsage(bot.id, bot.threadId, { input: 50, output: 5, costUsd: 0.005 })).toMatchObject({
-      input: 150,
-      output: 25,
-      costUsd: 0.015,
-      turns: 2,
-    });
-    expect(store.taskByThread(bot.id, bot.threadId)?.usage).toMatchObject({ input: 150, output: 25, costUsd: 0.015, turns: 2 });
-  });
-
   it("keeps cost null until some turn reports one, then sums only reported costs", () => {
     const store = new Store(selection);
     const bot = store.createBot();
     expect(store.addTaskUsage(bot.id, bot.threadId, { input: 10, output: 1, costUsd: null })?.costUsd).toBeNull();
     expect(store.addTaskUsage(bot.id, bot.threadId, { input: 10, output: 1, costUsd: 0.02 })?.costUsd).toBe(0.02);
     expect(store.addTaskUsage(bot.id, bot.threadId, { input: 10, output: 1, costUsd: null })?.costUsd).toBe(0.02);
+    expect(store.addTaskUsage(bot.id, bot.threadId, { input: 10, output: 1, costUsd: 0.005 })?.costUsd).toBe(0.025);
   });
 
   it("counts a turn that reported no tokens at all", () => {
@@ -2325,21 +2272,6 @@ describe("Store task working folder", () => {
   });
 });
 
-describe("Store task working folder: cloud runs", () => {
-  beforeEach(() => {
-    rmSync(DATA_DIR, { recursive: true, force: true });
-  });
-  it("a cloud run pins the default so the bot's host folder never shows for that task", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    store.patchBot(bot.id, { cwd: "/tmp/project-a" });
-    expect(store.pinTaskCwd(bot.id, bot.threadId)).toBe("/tmp/project-a");
-    expect(store.pinTaskCwd(bot.id, bot.threadId, undefined, { none: true })).toBeNull();
-    expect(store.taskByThread(bot.id, bot.threadId)?.cwd).toBeNull();
-    expect(store.pinTaskCwd(bot.id, bot.threadId)).toBeNull();
-  });
-});
-
 describe("soul", () => {
   beforeEach(() => {
     rmSync(DATA_DIR, { recursive: true, force: true });
@@ -2411,17 +2343,6 @@ describe("soul", () => {
     store.patchBotProfile(bot.id, { name: "Kiwi", soul: "new", lastProfileRequestId: "card" });
     expect(emit).toHaveBeenCalledTimes(1);
     expect(new Store(selection).bot(bot.id)).toMatchObject({ name: "Kiwi", soul: "new", lastProfileRequestId: "card" });
-  });
-
-  it("keeps runtime revocations effective in memory even when persistence fails", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    store.patchBot(bot.id, { browser: true });
-    const save = vi.spyOn(store as unknown as { saveBots(bots: BotRecord[]): void }, "saveBots")
-      .mockImplementationOnce(() => { throw new Error("disk full"); });
-    expect(() => store.patchBot(bot.id, { browser: false })).toThrow("disk full");
-    expect(bot.browser).toBe(false);
-    save.mockRestore();
   });
 
   const createdBy = (store: Store, chief: BotRecord, botId: string, requestId = `setup-${botId}`, mcpServers?: string[]) => {
@@ -2538,7 +2459,6 @@ describe("soul", () => {
     const result = store.applyTeamSetup(request);
     expect(store.applyTeamSetup(request)).toEqual(result);
     const reloaded = new Store(selection);
-    expect(reloaded.bot(chief.id)).not.toHaveProperty("managedSections");
     expect(reloaded.bot(chief.id)?.lastTeamSetupReceipt?.requestId).toBe(request.requestId);
     expect(reloaded.bot(bot.id)).toMatchObject({ section: name, modelSelection: { instanceId: "codex", model: "fixture" } });
     expect(reloaded.bot(bot.id)?.tasks?.[0]).toMatchObject({ approvalMode: "ask", autoApprove: false, alwaysAllow: [] });

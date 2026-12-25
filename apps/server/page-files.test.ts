@@ -125,7 +125,7 @@ describe("a folder page's video", () => {
   }
 
   it("streams the asked-for bytes, with the type from its own table and the same headers as any page file", async () => {
-    const { get, dir } = setupVideo((at) => {
+    const { get } = setupVideo((at) => {
       writeFileSync(join(at, "page.webm"), "<script>alert(1)</script>");
       writeFileSync(join(at, "film.mov"), "moov");
       return { "clip.mp4": recorded(join(at, "clip.mp4")), "page.webm": recorded(join(at, "page.webm")), "film.mov": recorded(join(at, "film.mov")) };
@@ -145,7 +145,6 @@ describe("a folder page's video", () => {
     expect(await get("clip.mp4", { method: "HEAD", range: "bytes=0-1" })).toMatchObject({ status: 206, body: Buffer.alloc(0) });
     expect((await get("page.webm")).headers["content-type"]).toBe("video/webm");
     expect((await get("film.mov")).headers["content-type"]).toBe("video/quicktime");
-    expect(dir).toBeTruthy();
   });
 
   it("serves no path the document did not record, whatever is beside it on disk", async () => {
@@ -190,16 +189,6 @@ describe("a folder page's video", () => {
     renameSync(join(dir, "clip.mp4"), join(dir, "moved.mp4"));
     symlinkSync(join(dir, "moved.mp4"), join(dir, "clip.mp4"));
     expect((await get("clip.mp4")).status).toBe(404);
-  });
-
-  it("plays an older version only while its file is unchanged, and a copy at the same path is not the same file", async () => {
-    const { get, dir } = setupVideo();
-    expect((await get("clip.mp4", { range: "bytes=0-0" })).status).toBe(206);
-    const copy = join(dir, "copied.mp4");
-    writeFileSync(copy, MOVIE);
-    rmSync(join(dir, "clip.mp4"));
-    renameSync(copy, join(dir, "clip.mp4"));
-    expect((await get("clip.mp4", { range: "bytes=0-0" })).status).toBe(404);
   });
 
   it("closes the file when the client goes away", async () => {

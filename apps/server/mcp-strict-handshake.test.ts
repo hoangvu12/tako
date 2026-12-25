@@ -12,14 +12,6 @@ import { startFakeHttpMcp, type FakeHttpMcp } from "./testing/fake-http-mcp-serv
 
 /** codex-cli 0.160.1 (also 0.144.4, 0.149.0) mounting a URL server natively */
 const CODEX = { protocolVersion: "2025-06-18", capabilities: { elicitation: { form: {}, url: {} } }, clientInfo: { name: "codex-mcp-client", title: "Codex", version: "0.160.1" } };
-/** Claude Code 2.1.292, after its server/discover probe */
-const CLAUDE = {
-  protocolVersion: "2025-11-25",
-  capabilities: { roots: { listChanged: true }, elicitation: { form: {}, url: {} } },
-  clientInfo: { name: "claude-code", title: "Claude Code", version: "2.1.292", description: "Anthropic's agentic coding tool", websiteUrl: "https://claude.com/claude-code" },
-};
-/** grok 1.0.25 (`grok mcp doctor`; a session needs a grok.com sign-in) */
-const GROK = { protocolVersion: "2025-11-25", capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } }, clientInfo: { name: "grok-shell-voluum", version: "1.0.25" } };
 /** rmcp's FormElicitationCapability with schema validation on: the field a Voluum server named */
 const SCHEMA_VALIDATION = { ...CODEX, capabilities: { elicitation: { form: { schemaValidation: true }, url: {} } } };
 
@@ -71,12 +63,7 @@ describe("strict initialize fixture", () => {
     expect(fake.initializes).toEqual([{ protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "Tako", version: "1" } }]);
   });
 
-  it.each([
-    ["Codex", CODEX],
-    ["Claude Code", CLAUDE],
-    ["Grok", GROK],
-    ["schemaValidation", SCHEMA_VALIDATION],
-  ])("serves %s's handshake through Tako's stdio proxy, forwarding none of its fields", async (_name, handshake) => {
+  it("serves a handshake with extra fields through Tako's stdio proxy, forwarding none of them", async () => {
     fake = await startFakeHttpMcp({ strictInitialize: "http-400", tools: TOOLS });
     const descriptor = mcpStdioServer({ type: "http", url: fake.url, headers: {} })!;
     child = spawn(descriptor.command, ["--experimental-strip-types", "--no-warnings", ...descriptor.args!], { stdio: "pipe", env: { ...process.env, ...descriptor.env } });
@@ -85,7 +72,7 @@ describe("strict initialize fixture", () => {
       child!.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) })}\n`);
       return JSON.parse((await lines.next()).value as string) as { result?: any; error?: unknown };
     };
-    expect((await ask(1, "initialize", handshake)).result.serverInfo.name).toBe("fake-http-mcp");
+    expect((await ask(1, "initialize", SCHEMA_VALIDATION)).result.serverInfo.name).toBe("fake-http-mcp");
     child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
     expect((await ask(2, "tools/list")).result.tools.map((tool: { name: string }) => tool.name)).toEqual(["report", "campaigns"]);
     expect(fake.initializes).toEqual([{ protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "Tako tool proxy", version: "1" } }]);

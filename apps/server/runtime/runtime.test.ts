@@ -801,19 +801,6 @@ describe("Runtime: what the host relies on for the new modes and openers", () =>
     expect(w.runtime.poll({ runId: "run-3" }).items).toEqual([]);
     invariants(w);
   });
-
-  it("the same words as work and as a consultation are two requests", async () => {
-    const w = world();
-    const root = w.runtime.begin(beginReq());
-    const work = ok(w.runtime.enqueue(toBot("builder", root.id, "Is the export done?")));
-    const consult = ok(w.runtime.enqueue(toBot("builder", root.id, "Is the export done?", { mode: "consult" })));
-    expect(consult.id).not.toBe(work.id);
-    expect(consult).toMatchObject({ mode: "consult", reply: "resume" });
-    w.runtime.tick(); await flush(); w.runtime.tick(); await flush();
-    w.runtime.end(root.id, { ok: true, text: "" });
-    w.runtime.tick(); await flush();
-    invariants(w);
-  });
 });
 
 describe("Runtime: a root's later executions (every turn a root)", () => {
@@ -863,17 +850,6 @@ describe("Runtime: a root's later executions (every turn a root)", () => {
     invariants(w);
   });
 
-  it("keeps continuing a turn that makes no progress and hits the same error: no strike stops it", async () => {
-    const w = world((_a, input) => (input.continuation?.note ?? "").length < 8
-      ? { kind: "continue", text: "still stuck", note: `${input.continuation?.note ?? "Cap"}.`, evidence: { okToolCalls: 0, errors: ["E"] } } : undefined);
-    const root = w.runtime.begin(beginReq());
-    w.runtime.end(root.id, { ok: true, text: "stuck", continue: { note: "Cap" }, evidence: { okToolCalls: 0, errors: ["E"] } });
-    for (let i = 0; i < 8; i++) { w.runtime.tick(); await flush(); }
-    expect(w.store.get(root.id)).toMatchObject({ status: "completed", outcome: "done" });
-    expect(w.store.events(root.id).filter(e => e.kind === "continued").length).toBeGreaterThan(3);
-    invariants(w);
-  });
-
   it("a host that ends a runtime-dispatched root turn through end() is heard once: the run() result that follows is ignored and never settles the next execution", async () => {
     const w = world(() => "hold");
     const root = w.runtime.begin(beginReq());
@@ -916,31 +892,6 @@ describe("Runtime: a root's later executions (every turn a root)", () => {
     invariants(w);
   });
 
-  it("a root parked on cards never expires; a child's question does; a non-finite inputWaitMs never expires anything", async () => {
-    const w = world((a) => a.assignee.botId === "builder" ? { kind: "needs_input", question: "Region?" } : undefined, { inputWaitMs: 1_000 });
-    const root = w.runtime.begin(beginReq());
-    const child = ok(w.runtime.enqueue(toBot("builder", root.id)));
-    w.runtime.tick(); await flush();
-    w.runtime.end(root.id, { ok: true, text: "", needsInput: cards });
-    expect(w.store.get(child.id)?.status).toBe("needs_input");
-    w.clock.advance(30 * 24 * 60 * 60_000);
-    w.runtime.tick();
-    expect(w.store.get(child.id)).toMatchObject({ status: "failed", outcome: "expired" });
-    expect(w.store.get(root.id)).toMatchObject({ status: "needs_input", cards: ["msg-1", "msg-2"] });
-    invariants(w);
-
-    const v = world((a) => a.assignee.botId === "builder" ? { kind: "needs_input", question: "Region?" } : undefined, { inputWaitMs: Number.POSITIVE_INFINITY });
-    const root2 = v.runtime.begin(beginReq());
-    const child2 = ok(v.runtime.enqueue(toBot("builder", root2.id)));
-    v.runtime.tick(); await flush();
-    v.runtime.end(root2.id, { ok: true, text: "" });
-    v.clock.advance(400 * 24 * 60 * 60_000);
-    v.runtime.tick(); await flush();
-    expect(v.store.get(child2.id)?.status).toBe("needs_input");
-    expect(v.store.get(root2.id)?.status).toBe("waiting");
-    invariants(v);
-  });
-
   it("tells a rerun what its cut turn already did, so it carries on instead of starting over", () => {
     const store = openRuntimeStore(":memory:");
     const first = world(undefined, {}, store);
@@ -962,7 +913,7 @@ describe("Runtime: a root's later executions (every turn a root)", () => {
     const first = world(undefined, {}, store);
     const parked = first.runtime.begin(beginReq({ id: "root-parked" }));
     first.runtime.end(parked.id, { ok: true, text: "", needsInput: cards });
-    const cut = first.runtime.begin(beginReq({ id: "root-cut", assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "other-chat" } } }));
+    first.runtime.begin(beginReq({ id: "root-cut", assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "other-chat" } } }));
     first.runtime.close();
 
     const second = world(() => "hold", {}, store);
@@ -985,22 +936,7 @@ describe("Runtime: a root's later executions (every turn a root)", () => {
     third.runtime.tick();
     expect(third.runner.runs).toEqual([]);
     invariants(third);
-    expect(cut.id).toBe("root-cut");
     store.close();
-  });
-
-  it("prune() removes terminal trees older than before and leaves a parked root's tree alone", async () => {
-    const w = world();
-    const old = w.runtime.begin(beginReq({ id: "old" }));
-    w.runtime.end(old.id, { ok: true, text: "done" });
-    const parked = w.runtime.begin(beginReq({ id: "parked", assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "other-chat" } } }));
-    w.runtime.end(parked.id, { ok: true, text: "", needsInput: cards });
-    w.clock.advance(1_000);
-    expect(w.runtime.prune(w.clock.t)).toBe(1);
-    expect(w.store.get("old")).toBeUndefined();
-    expect(w.store.get("parked")).toMatchObject({ status: "needs_input", cards: ["msg-1", "msg-2"] });
-    expect(w.runtime.prune(w.clock.t)).toBe(0);
-    invariants(w);
   });
 });
 

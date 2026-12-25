@@ -15,7 +15,6 @@ describe("a bot's browser profile", () => {
     const dir = dataDir();
     const session = browserSessionId("bot1", "", dir);
     expect(session).toBe("bot-bot1");
-    expect(browserSessionId("bot1", "", dir)).toBe(session);
     expect(isTemporaryBrowserSession(session, dir)).toBe(false);
     const spec = agentBrowserIntegration({ binaryPath: "agent-browser", session, encryptionKey: "k", persistent: true, dataDir: dir, env: {} });
     expect(spec.env.AGENT_BROWSER_PROFILE).toBe(browserProfileDirectory(session, dir));

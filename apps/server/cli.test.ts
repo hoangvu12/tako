@@ -48,10 +48,8 @@ describe("tako command line", () => {
     expect(parseArgs(["serve", "--port", "70000"], {})).toEqual({ error: "--port must be 1-65535" });
     expect(parseArgs(["pair", "--public-url", "mini.example"], {})).toEqual({ error: "--public-url must start with http:// or https://" });
     expect(parseArgs(["serve", "--bogus"], {})).toEqual({ error: 'unknown argument "--bogus"' });
-    expect(parseArgs(["serve", "--tunnel"], {})).toEqual({ error: 'unknown argument "--tunnel"' });
     expect(parseArgs(["setup", "--data-dir", "/tmp/cli-setup"], {})).toMatchObject({ command: "setup", dataDir: resolve("/tmp/cli-setup") });
     expect(parseArgs(["start", "--port", "8125", "--no-pair"], {})).toMatchObject({ command: "start", port: 8125, pair: false });
-    expect(parseArgs(["login"], {})).toEqual({ error: 'unknown command "login"' });
     expect(parseArgs(["browser", "install", "--with-deps"], {})).toMatchObject({ command: "browser", browserAction: "install", withDeps: true });
     expect(parseArgs(["browser", "status"], {})).toMatchObject({ command: "browser", browserAction: "status" });
     expect(parseArgs(["browser", "setup"], {})).toMatchObject({ command: "browser", browserAction: "setup" });
@@ -388,7 +386,6 @@ describe.skipIf(process.platform === "win32")("serve --domain", () => {
       const caddyPid = existsSync(join(home, "caddy.pid")) ? Number(readFileSync(join(home, "caddy.pid"), "utf8").trim() || "0") : 0;
       child.kill("SIGTERM");
       await exited(child);
-      await new Promise((r) => setTimeout(r, 300));
       if (caddyPid) expect(() => process.kill(caddyPid, 0)).toThrow();
       await removeTempDir(home);
     }

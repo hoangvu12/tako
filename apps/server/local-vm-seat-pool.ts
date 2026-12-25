@@ -81,10 +81,6 @@ export class LocalVmSeatPool {
     this.affinity.set(threadId, { seat, expiresAt: this.now() + this.affinityTtlMs });
   }
 
-  forget(threadId: string): void {
-    this.affinity.delete(threadId);
-  }
-
   private selectSeat(threadId: string, holderOf: (seat: number) => LocalVmSeatHolder | null, now: number): number {
     const seats = this.count();
     const holders: Array<LocalVmSeatHolder | null> = [];

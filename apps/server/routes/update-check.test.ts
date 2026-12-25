@@ -56,7 +56,5 @@ describe("update check route", () => {
     const releases: Release[] = [{ version: "0.2.32", items: [{ text: "Check for updates on the phone", area: "phone" }] }];
     const withList = await serve(async () => ({ current: "0.2.31", install: "npm", available: false }), async () => releases);
     expect(await (await fetch(`${withList}/api/updates/changelog`)).json()).toEqual({ v: 1, releases });
-    const without = await serve(async () => ({ current: "0.2.31", install: "npm", available: false }));
-    expect(await (await fetch(`${without}/api/updates/changelog`)).json()).toEqual({ v: 1, releases: [] });
   });
 });

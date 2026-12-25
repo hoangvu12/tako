@@ -83,8 +83,4 @@ describe("RepeatDetector", () => {
     expect(d.record("t1", "Bash:a").count).toBe(3);
     expect(d.record("t1", "Bash:b").count).toBe(1);
   });
-
-  it("rejects an invalid memory bound", () => {
-    expect(() => new RepeatDetector({ thresholds: [2], maxKeysPerThread: 0 })).toThrow(/positive integer/);
-  });
 });

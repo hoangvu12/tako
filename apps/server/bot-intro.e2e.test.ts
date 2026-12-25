@@ -152,10 +152,9 @@ describe("a new bot's intro", { timeout: 60_000 }, () => {
     expect((await api("PATCH", `/api/bots/${bot.id}`, { browser: false, computer: "off" })).status).toBe(200);
     const started = await api("POST", `/api/bots/${bot.id}/intro`);
     expect([201, 202]).toContain(started.status);
-    const thread = await waitFor(() => messages(bot.threadId), (rows) => rows.some((message) => message.role === "bot" && message.kind === "text"));
+    await waitFor(() => messages(bot.threadId), (rows) => rows.some((message) => message.role === "bot" && message.kind === "text"));
     await idle(bot.id);
     const settled = await messages(bot.threadId);
-    expect(thread.length).toBeGreaterThan(0);
     // the turn's work receipt (kind digest) is a record the chat does not draw
     expect(settled.filter((message) => message.role === "bot" && message.kind !== "digest").map((message) => message.text)).toEqual([FALLBACK]);
   });

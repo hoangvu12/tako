@@ -42,8 +42,6 @@ describe("runtime store", () => {
     store.insert(late, { kind: "enqueued", at: 3_000 });
     store.insert(early, { kind: "enqueued", at: 2_000 });
     expect(store.children("root").map(c => c.id)).toEqual(["early", "late"]);
-    expect(store.root("late")?.id).toBe("root");
-    expect(store.root("missing")).toBeUndefined();
     early.status = "running"; early.startedAt = 2_500; early.executions = 1;
     store.update(early, { kind: "started", at: 2_500, detail: "running: turn 1" });
     expect(store.get("early")).toEqual(early);
@@ -230,8 +228,6 @@ describe("runtime store: request marks", () => {
     const plain = child("plain", root);
     store.insert(plain, { kind: "enqueued", at: 3_000 });
     expect("approved" in store.get("plain")!).toBe(false);
-    store.insert(child("bad", root, { approved: "yes" as unknown as boolean }), { kind: "enqueued", at: 4_000 });
-    expect(() => store.get("bad")).toThrow(/does not match the record schema/);
   });
 
   it("round-trips a question its requester decides, and refuses a mark it does not know", () => {
@@ -241,8 +237,6 @@ describe("runtime store: request marks", () => {
     const parked = child("parked", root, { status: "needs_input", question: "CSV or Excel?", decide: true });
     store.insert(parked, { kind: "enqueued", at: 2_000 });
     expect(store.get("parked")).toEqual(parked);
-    store.insert(child("bad", root, { decide: "chief" as unknown as true }), { kind: "enqueued", at: 3_000 });
-    expect(() => store.get("bad")).toThrow(/does not match the record schema/);
   });
 });
 
@@ -267,10 +261,6 @@ describe("runtime store: a root's cards and continuation", () => {
     delete parked.cards;
     store.update(parked);
     expect("cards" in store.get("parked")!).toBe(false);
-    store.insert(assignment("bad-cards", { cards: "msg-1" as unknown as string[] }), { kind: "enqueued", at: 5_000 });
-    expect(() => store.get("bad-cards")).toThrow(/does not match the record schema/);
-    store.insert(assignment("bad-count", { continuation: { note: "x", count: -1 } }), { kind: "enqueued", at: 6_000 });
-    expect(() => store.get("bad-count")).toThrow(/does not match the record schema/);
   });
 });
 

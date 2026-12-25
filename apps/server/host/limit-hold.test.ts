@@ -155,7 +155,6 @@ describe("holding a turn at a usage limit", () => {
     const time = fakeTime();
     const first = harness({ file, time });
     first.hold.hold({ botId: "kai", threadId: "t1", engine: "claude", engineName: "Claude", resetsAt: START + HOUR, request: "Finish the report" });
-    first.hold.stop();
     expect(JSON.parse(readFileSync(file, "utf8"))).toHaveLength(1);
 
     const second = harness({ file, time });

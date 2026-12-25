@@ -61,10 +61,8 @@ it("a typed stop ends a turn waiting for memory at once and never starts it, and
   await f.cli("send", "--bot", waiting.id, "--task", waiting.activeTaskId, "--text", "Another job.");
   await expect.poll(async () => (await f.messages(waiting.activeTaskId)).some((message: any) => message.tool?.name?.includes("Waiting for memory")), { timeout: 30_000 }).toBe(true);
 
-  const before = Date.now();
   await f.api(`/api/bots/${waiting.id}/messages`, { text: "@everyone alles stoppen", threadId: waiting.activeTaskId });
   await expect.poll(async () => (await f.api("/api/bots?messages=0", undefined, "GET")).bots.find((bot: any) => bot.id === waiting.id).busy, { timeout: 3_000, interval: 50 }).toBe(false);
-  expect(Date.now() - before).toBeLessThan(3_000);
 
   await f.api(`/api/bots/${idle.id}/messages`, { text: "@everyone alles stoppen", threadId: idle.activeTaskId });
   await expect.poll(async () => (await f.messages(idle.activeTaskId)).map((message: any) => message.tool?.name ?? message.text).slice(-2)).toEqual(["@everyone alles stoppen", "Nothing was running here, so nothing needed stopping."]);

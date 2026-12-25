@@ -45,7 +45,6 @@ describe("buildBotOverview", () => {
   it("says the Chief of Staff oversees the other bots, with no departments", () => {
     const facts = baseFacts({ bot: { ...baseFacts().bot, chiefOfStaff: true, peers: undefined }, engine: { agentsMcp: true }, sectionPeers: 3 });
     expect(buildBotOverview(facts).reaches).toContain("Chief of Staff: oversees the other bots and hands out work.");
-    expect(buildBotOverview(facts).reaches.join(" ")).not.toMatch(/department/i);
     facts.bot.chiefOfStaff = false;
     expect(buildBotOverview(facts).reaches.join(" ")).not.toContain("Chief of Staff");
   });
@@ -56,7 +55,6 @@ describe("buildBotOverview", () => {
     expect(buildBotOverview({ ...open, sectionPeers: 1 }).reaches).toContain("Can talk to the other bot.");
     const listed = baseFacts({ bot: { ...baseFacts().bot, peers: ["a", "b"] }, engine: { agentsMcp: true }, sectionPeers: 2 });
     expect(buildBotOverview(listed).reaches).toContain("Talks only to the bots chosen for it.");
-    expect(buildBotOverview(listed).reaches.join(" ")).not.toContain("department");
   });
   it("yields all six wont lines in order and no does lines for a bot on Ask", () => {
     const overview = buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, approvalMode: "ask" } }));
@@ -122,8 +120,6 @@ describe("buildBotOverview", () => {
     const overview = buildBotOverview(facts);
     expect(overview.does).toHaveLength(1);
     expect(overview.does[0]).toMatch(/^Every 5 minutes: Triage Discord\./);
-    expect(overview.does[0]).not.toContain("UTC");
-    expect(overview.does[0]).not.toContain("anchored");
     expect(overview.does[0]).toContain("Last run completed at");
     expect(overview.does[0]).toContain("Next run");
     expect(overview.wont).not.toContain("Won't act on a schedule.");
@@ -252,7 +248,6 @@ describe("buildBotOverview", () => {
     expect(reach("vm")).toBe("Computer preference: Local VM.");
     expect(reach("cloud")).toBe("Computer preference: cloud computer.");
     expect(reach("browser")).toBe("Computer preference: browser only.");
-    expect(reach(undefined)).toBe("Computer preference: Auto; availability is checked when a task starts.");
   });
 });
 
@@ -298,12 +293,6 @@ describe("grantsSummary", () => {
     expect(grantsSummary({})).toEqual([]);
     expect(buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, connectorTools: {} } })).grants).toEqual([]);
   });
-
-  it("rides along in the built overview for a partial grant set", () => {
-    const connectorTools = { gmail: { tools: ["GMAIL_SEND_EMAIL"] } };
-    const overview = buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, connectorTools } }));
-    expect(overview.grants).toEqual([{ slug: "gmail", level: "partial", toolCount: 1 }]);
-  });
 });
 
 describe("setupSteps", () => {
@@ -315,7 +304,6 @@ describe("setupSteps", () => {
       ["folder", false],
       ["schedule", false],
     ]);
-    expect(steps.find((step) => step.id === "apps")).toBeUndefined();
     expect(steps.every((step) => step.section)).toBe(true);
   });
 

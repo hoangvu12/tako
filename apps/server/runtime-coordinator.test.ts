@@ -190,7 +190,6 @@ describe("RuntimeCoordinator: the requesting turn and its tree", () => {
     expect(w.coordinator.children("gen-1").map(c => c.id)).toEqual([node.id]);
     expect(w.coordinator.all().map(n => n.id)).toEqual(["gen-1", node.id]);
     expect(w.host.validates.at(-1)).toMatchObject({ node: { id: node.id, status: "queued" }, parent: { id: "gen-1", status: "source" } });
-    expect(w.coordinator.node(node.id)).toBeDefined();
     w.coordinator.tick();
     expect(w.host.runs).toHaveLength(1);
     const first = w.host.runs[0]!;
@@ -356,16 +355,6 @@ describe("RuntimeCoordinator: refusals", () => {
     await w.host.release(node.id, { ok: true, text: "done" });
   });
 
-  it("takes new work to a teammate that completed one as a new request", async () => {
-    const w = world();
-    const { node } = send(w, chief, "gen-1", undefined, builder, "Build it");
-    w.coordinator.tick(); await flush();
-    expect(w.coordinator.node(node.id)?.status).toBe("completed");
-    const again = send(w, chief, "gen-1", undefined, builder, "Also add a header row");
-    expect(again.node).toMatchObject({ status: "queued", text: "Also add a header row" });
-    expect(again.node.id).not.toBe(node.id);
-  });
-
   it("lets one Chief turn brief 25 visitors and starts every one of them", async () => {
     const w = world((node) => node.botId.startsWith("visitor-") ? "hold" : undefined);
     const visitors = Array.from({ length: 25 }, (_, i) => ({ botId: `visitor-${i + 1}`, threadId: `visitor-${i + 1}-work` }));
@@ -393,14 +382,6 @@ describe("RuntimeCoordinator: refusals", () => {
     expect(() => send(w, chief, "gen-1", undefined, tester, "Test it")).toThrow(PARENT_NOT_ACTIVE);
     w.host.validateAnswer = "The recipient is not an allowed peer of the sender";
     expect(() => send(w, chief, "gen-2", undefined, tester, "Test it")).toThrow("The recipient is not an allowed peer of the sender");
-  });
-
-  it("takes the same brief twice as two requests", () => {
-    const w = world();
-    const first = send(w, chief, "gen-1", undefined, builder, "Build it");
-    const repeat = send(w, chief, "gen-1", undefined, builder, "Build it");
-    expect(repeat.node.id).not.toBe(first.node.id);
-    expect(w.coordinator.children("gen-1")).toHaveLength(2);
   });
 });
 
@@ -942,7 +923,6 @@ describe("RuntimeCoordinator: modes and openers", () => {
     const { node } = handoff(w, chief, "gen-1", undefined, ops, "FYI: shipping tonight", { mode: "notify", reply: "resume" });
     expect(node).toMatchObject({ mode: "notify", reply: "none", status: "queued" });
     expect(w.coordinator.outstandingFor("chief-chat")).toEqual([]);
-    expect(w.coordinator.outstandingFor("chief-chat")).toEqual([]);
     ended(w, "gen-1");
     expect(w.coordinator.node("gen-1")).toMatchObject({ status: "completed", outcome: "done", executions: 1 });
     w.coordinator.tick();
@@ -1023,7 +1003,6 @@ describe("RuntimeCoordinator: modes and openers", () => {
     const { node: b } = send(w, chief, "gen-1", undefined, builder, "Build it");
     const { node: r } = send(w, chief, "gen-1", undefined, scout, "Scout it");
     const { node: n } = handoff(w, chief, "gen-1", undefined, ops, "FYI", { mode: "notify" });
-    expect(w.coordinator.outstandingFor("chief-chat").map(x => x.id).sort()).toEqual([b.id, r.id].sort());
     expect(w.coordinator.outstandingFor("chief-chat").map(x => x.id).sort()).toEqual([b.id, r.id].sort());
     expect(w.coordinator.outstandingFor("builder-work")).toEqual([]);
     expect(w.coordinator.outstandingFor("ops-work")).toEqual([]);
@@ -1441,11 +1420,9 @@ describe("RuntimeCoordinator: outward restart policy, answerNode, continuation o
     expect(w.coordinator.parkedDirect("builder-work")).toBeUndefined();
     expect(w.coordinator.outstandingFor("chief-chat").map(n => n.id)).toEqual([node.id]);
     expect(w.coordinator.awaitingAnswer("builder-work")).toBe(true);
-    expect(w.coordinator.node(node.id)).toMatchObject({ status: "waiting", cards: ["msg-c1"] });
     expect(w.coordinator.answerNode("ghost", CONNECTED)).toBe(false);
     expect(w.coordinator.answerNode("gen-1", CONNECTED)).toBe(false);
     expect(w.coordinator.answerNode(node.id, CONNECTED)).toBe(true);
-    expect(w.coordinator.answerNode(node.id, CONNECTED)).toBe(false);
     expect(w.coordinator.answerNode(node.id, CONNECTED)).toBe(false);
     w.coordinator.tick();
     const run = w.host.runs[1]!;

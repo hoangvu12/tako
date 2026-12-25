@@ -152,6 +152,5 @@ describe("a cloud computer that can't start, against the real server", () => {
       (await apiOk("GET", "/api/routines")).runs.find((entry: any) => entry.id === run.id)?.threadId ?? "", Boolean, "routine thread");
     const row = await failedRow(threadId);
     expect(row.tool.name).toBe("error: Connect a VPS in Settings before scheduling work on its computer.");
-    expect(row.tool.name).not.toMatch(/Works on/);
   }, 90_000);
 });

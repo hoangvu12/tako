@@ -30,7 +30,6 @@ describe("control-tako command mapping", () => {
   it("keeps every ui verb off discovery: the launch handle is required, whatever the environment says", async () => {
     const env = { TAKO_URL: "http://127.0.0.1:19999", TAKO_PORT: "19999" };
     const verbs = [...UI_MUTATING, "snapshot", "screenshot", "console", "wait-settle"];
-    expect(UI_MUTATING).toEqual(new Set(["click", "type", "press", "flag", "eval"]));
     for (const verb of verbs) {
       await expect(runControlTako(["ui", verb], { env })).rejects.toMatchObject({
         message: `ui ${verb} requires --ui HANDLE`,

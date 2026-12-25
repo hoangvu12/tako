@@ -190,11 +190,10 @@ describe("scopes", () => {
       ["POST", "/api/cli-test"], ["GET", "/api/cli-candidates"], ["GET", "/api/instances"], ["PATCH", "/api/instances/claude"],
       ["POST", "/api/bots/x/computer/exec"], ["POST", "/api/bots/x/computer/join"], ["POST", "/api/local-computer/run"],
       ["POST", "/api/bots/x/local-computer/join"], ["POST", "/api/bots/x/local-computer/screenshot"],
-      ["GET", "/api/computers/boxes"], ["POST", "/api/computers/boxes/bx_23456789/delete"],
       ["POST", "/api/webhooks"], ["POST", "/api/webhooks/w/rotate"], ["POST", "/api/app-skills"], ["PATCH", "/api/bots/x/skills/s"],
       ["PATCH", "/api/bots/x/model"], ["POST", "/api/teams/import"], ["GET", "/api/teams/scout"],
       ["POST", "/api/team-library/github"], ["GET", "/api/setup-import/grok"],
-      ["GET", "/api/bots/x/library"], ["POST", "/api/bots/x/library/facts"], ["PUT", "/api/section-context"], ["GET", "/api/threads/t/events"],
+      ["GET", "/api/bots/x/library"], ["POST", "/api/bots/x/library/facts"], ["GET", "/api/threads/t/events"],
       ["GET", "/api/mcp/servers"], ["POST", "/api/mcp/servers"], ["GET", "/api/bots/x/mcp-servers"], ["POST", "/api/connectors/apps/slack/sign-in"],
       ["PUT", "/api/config"], ["POST", "/api/auth/pairing"], ["GET", "/api/auth/sessions"], ["DELETE", "/api/auth/sessions/abc"],
       ["POST", "/api/live/session"], ["POST", "/api/live/call/end"], ["GET", "/api/live/call"], ["PATCH", "/api/live/settings"],
@@ -209,6 +208,11 @@ describe("scopes", () => {
       ["PATCH", "/api/logins/1password/vaults/v1"], ["GET", "/api/bots/x/sign-in-cards/m/done"],
       ["GET", "/api/bots/x/queue/q/steer"], ["POST", "/api/bots/x/queue/q/steer/more"],
       ["POST", "/api/tts/voices/add"],
+      ["GET", "/api/settings/custom-domain"], ["POST", "/api/settings/custom-domain"], ["DELETE", "/api/settings/custom-domain"],
+      ["GET", "/api/instances/codex/auth/status"], ["POST", "/api/instances/codex/auth/start"], ["POST", "/api/instances/codex/auth/cancel"],
+      ["POST", "/api/instances/codex/auth/sign-out"], ["POST", "/api/instances/claude-work/auth/sign-out"], ["POST", "/api/instances/antigravity/auth/complete"],
+      ["GET", "/api/usage"], ["GET", "/api/usage.csv"], ["POST", "/api/keys/test"], ["GET", "/api/computers/usage"],
+      ["GET", "/api/storage"], ["POST", "/api/storage/clean"], ["GET", "/api/storage/bot-files"], ["DELETE", "/api/storage/bot-files/bot1/chat1"],
     ] as const) expect(requiredScope(method, path), `${method} ${path}`).toBe("admin");
   });
 
@@ -509,40 +513,6 @@ describe("resolveRequestAuth", () => {
     expect(mcpDenied.status).toBe(403);
     expect(mcpDenied.error).toContain("lacks the admin scope");
     expect(resolve({ host: "bots.example.com", authorization: `Bearer ${token}` }, "/api/bots").auth?.kind).toBe("session");
-  });
-
-  it.each([
-    ["GET", "/api/settings/custom-domain"],
-    ["POST", "/api/settings/custom-domain"],
-    ["DELETE", "/api/settings/custom-domain"],
-    ["GET", "/api/instances/codex/auth/status?flowId=private-device-flow"],
-    ["POST", "/api/instances/codex/auth/start"],
-    ["POST", "/api/instances/codex/auth/cancel"],
-    ["POST", "/api/instances/codex/auth/sign-out"],
-    ["POST", "/api/instances/claude-work/auth/sign-out"],
-    ["GET", "/api/usage?from=2026-09-01&to=2026-09-30"],
-    ["GET", "/api/usage.csv?from=2026-09-01&to=2026-09-30"],
-    ["POST", "/api/keys/test"],
-    ["POST", "/api/instances/antigravity/auth/complete"],
-    ["GET", "/api/computers/usage"],
-    ["GET", "/api/storage"],
-    ["POST", "/api/storage/clean"],
-    ["GET", "/api/storage/bot-files"],
-    ["DELETE", "/api/storage/bot-files/bot1/chat1"],
-  ])("requires admin for server Settings: %s %s", (method, path) => {
-    expect(requiredScope(method, path.split("?")[0]!)).toBe("admin");
-    const client = pairedToken(["client"]);
-    const admin = pairedToken(["admin"]);
-    const headers = { host: "bots.example.com", "x-forwarded-proto": "https", origin: "https://bots.example.com" };
-    const clientCredentials: Record<string, string>[] = [{ authorization: `Bearer ${client}` }, { cookie: `${cookieName}=${client}` }];
-    for (const credential of clientCredentials) {
-      const denied = resolve({ ...headers, ...credential }, path, method);
-      expect(denied.auth).toBeNull();
-      expect(denied.status).toBe(403);
-      expect(denied.error).toContain("lacks the admin scope");
-    }
-    expect(resolve({ ...headers, authorization: `Bearer ${admin}` }, path, method).auth?.kind).toBe("session");
-    expect(resolve(headers, path, method).auth).toBeNull();
   });
 
   it("explains a dead credential instead of silently falling back, even on loopback", () => {

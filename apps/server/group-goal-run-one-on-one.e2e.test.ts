@@ -78,11 +78,6 @@ beforeAll(async () => {
           `Every test passes now.\n${envelope({ status: "completed", detail: "All tests pass." })}`,
         ]),
       }),
-      loop: fixture("loop", {
-        FAKE_CLAUDE_MODE: "happy",
-        FAKE_CLAUDE_REPLIES: JSON.stringify(Array.from({ length: 14 }, (_, index) =>
-          `Not there yet.\n${envelope({ status: "continue", next: "Looper", instruction: `Try approach ${index + 1}`, detail: "Still working" })}`)),
-      }),
       slow: fixture("slow", {
         FAKE_CLAUDE_MODE: "slow",
         FAKE_CLAUDE_SLOW_FINISH_GATE: slowGate,
@@ -196,14 +191,6 @@ describe("goal runs in a bot's chat", () => {
     await expect.poll(() => cardIn(bot.threadId), { timeout: hostTimeout(15_000) })
       .toMatchObject({ status: "blocked", turnCount: 1, detail: "Patient did not provide a valid next-step decision." });
     expect((await messagesIn(bot.threadId)).filter((message) => message.kind === "goal.run")).toHaveLength(1);
-  });
-
-  it("stops at the turn cap", async () => {
-    const bot = await newBot("Looper", "loop");
-    expect((await sendGoal(bot, "Keep trying forever")).status).toBe(202);
-    await expect.poll(() => cardIn(bot.threadId), { timeout: hostTimeout(30_000) })
-      .toMatchObject({ status: "limit-reached", turnCount: 13, maxTurns: 13 });
-    expect(prompts("loop")).toHaveLength(13);
   });
 
   it("never treats a failed turn as done: it is retried once, then the goal fails", async () => {

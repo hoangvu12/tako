@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vite-plus/test";
 import { TOOL_BRIDGE_ENV } from "./drivers/agents-bridge.ts";
 import { agentsMcp } from "./drivers/agents-mcp.ts";
-import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, type AgentsConversation, type AgentsTurn } from "./agents-turn.ts";
+import { agentsServerEnv, directTurnKind, type AgentsConversation, type AgentsTurn } from "./agents-turn.ts";
 
 const HOST: AgentsConversation["host"] = { skillAuthoring: true, voiceNotes: true, x: true, research: true };
 const CHAT: AgentsConversation = { threadId: "thread-1", bot: { id: "bot-1", chiefOfStaff: true }, teamComputer: false, host: HOST };
@@ -77,14 +77,5 @@ describe("what a turn that may not use a listed tool is told", () => {
     expect(directTurnKind({ cardContinuation: true })).toBe("continuation");
     expect(directTurnKind({ computerSelectionContinuation: true })).toBe("continuation");
     expect(directTurnKind({ unattended: true })).toBe("continuation");
-  });
-
-  it("says why a computer cannot be picked on this turn, and what to do instead", () => {
-    expect(computerPickRefusal("routine")).toBe("Picking a computer works only on a person's own message. This turn is a routine run, so carry on with the computer already in use.");
-    expect(computerPickRefusal("webhook")).toBe("Picking a computer works only on a person's own message. This turn was started by a webhook, so carry on with the computer already in use.");
-    expect(computerPickRefusal("handoff")).toBe("Picking a computer works only on a person's own message. This turn is a teammate's hand-off, so carry on with the computer already in use.");
-    expect(computerPickRefusal("continuation")).toBe("Picking a computer works only on a person's own message. This turn continues earlier work, so carry on with the computer already in use.");
-    expect(computerPickRefusal(undefined)).toMatch(/^Picking a computer works only once per request, on a person's own message\. Carry on with/);
-    expect(COMPUTER_OFF_REFUSAL).toMatch(/Works on setting is Off/);
   });
 });

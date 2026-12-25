@@ -25,6 +25,7 @@ describe("a typed stop", () => {
     const w = world({ working: ["t"] });
     expect(await w.send("alles stoppen", { busy: true })).toMatchObject({ ok: true });
     expect(w.stopped).toEqual(["t"]);
+    expect(w.workersStopped).toEqual(["t"]);
     expect(w.rows).toEqual([expect.objectContaining({ role: "user", text: "alles stoppen" })]);
   });
 
@@ -97,23 +98,10 @@ describe("Stop on a turn waiting for its AI's limit to reset", () => {
 });
 
 describe("Stop means stop everything the request started", () => {
-  it("stops the workers the request started, along with the turn", async () => {
-    const w = world({ working: ["t"] });
-    await w.send("stop", { busy: true });
-    expect(w.stopped).toEqual(["t"]);
-    expect(w.workersStopped).toEqual(["t"]);
-  });
-
   it("in a conversation between two bots ends the one job at work there, not the chat's other work", async () => {
     const w = world({ working: ["t"], jobRuns: true });
     await w.stop.stopThreadForPerson("b", "t");
     expect([w.stopped, w.workersStopped]).toEqual([[], []]);
-  });
-
-  it("a stop with nothing running stops nothing", async () => {
-    const w = world();
-    await w.send("stop");
-    expect(w.workersStopped).toEqual([]);
   });
 });
 

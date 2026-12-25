@@ -88,7 +88,7 @@ describe("reconnect resume", () => {
     expect(late.carried).toEqual([]);
   });
 
-  it("does not start over a busy chat, and its own carry-on keeps no stale wait", () => {
+  it("does not start over a busy chat", () => {
     const h = harness();
     h.turn({ output: REFUSAL, text: "Notion needs reconnecting." });
     h.hold(true);

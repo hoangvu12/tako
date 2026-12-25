@@ -217,8 +217,6 @@ it("carries a consult-and-implement job over several teammate turns, through a s
   const review = f.prompt(f.turn("A1"));
   expect(review).toContain("IMPLEMENT-FINISHED");
   expect(review).not.toContain('"result":"error"');
-  expect((await f.tasks(f.eli.id)).map((task: any) => task.title).filter((title: string) => title.startsWith("Continue:"))).toEqual([]);
-  expect(f.model.requests.filter((sent: ModelRequest) => sent.lastUser.includes("[Auto-continuation]"))).toEqual([]);
   expect(f.model.requests.filter((sent: ModelRequest) => sent.lastUser.includes("IMPLEMENT-CAP") && !sent.lastUser.includes(STEP_CAP_CONTINUES))).toHaveLength(64);
   const continued = f.model.requests.filter((sent: ModelRequest) => sent.lastUser.includes(STEP_CAP_CONTINUES));
   expect(continued).toHaveLength(1);
@@ -397,7 +395,6 @@ it("tells the Chief a teammate's turn stalled, in the watchdog's words", () => c
   await expect.poll(() => f.child(job, f.mira.id, "LONG-SUITE")?.status, { timeout: 20_000 }).toBe("running");
   await expect.poll(() => f.root(job)?.status, { timeout: 20_000 }).toBe("waiting");
   await expect.poll(async () => (await f.messages(f.child(job, f.mira.id, "LONG-SUITE").threadId)).some((message: any) => message.text === "SUITE-STARTED"), { timeout: 20_000 }).toBe(true);
-  await new Promise((resolve) => setTimeout(resolve, 300));
   await f.stallSilentTurns(() => terminal(f.child(job, f.mira.id, "LONG-SUITE")?.status));
   await f.final(job, "STALL-FINAL");
 

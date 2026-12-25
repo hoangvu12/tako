@@ -36,12 +36,6 @@ describe("bot folder", () => {
     expect(readFileSync(soulFile("b2"), "utf8")).toBe("# Kiwi\nFile bugs, never noise.\n");
   });
 
-  it("hashes deterministically", () => {
-    expect(soulHash("a")).toBe(soulHash("a"));
-    expect(soulHash("a")).not.toBe(soulHash("b"));
-    expect(soulHash("")).toMatch(/^[0-9a-f]{64}$/);
-  });
-
   it("reports no drift when the mirror matches, and re-creates a missing mirror", () => {
     const soul = "Be brief.";
     const hash = soulHash(soul);
@@ -86,6 +80,5 @@ describe("bot folder", () => {
     expect(block.startsWith("\n\n")).toBe(true);
     expect(block).toContain("--- BEGIN STANDING INSTRUCTIONS (SOUL.md, 9 bytes) ---\nBe brief.\n--- END STANDING INSTRUCTIONS ---");
     expect(block).toContain("proposed changes apply only after the user confirms");
-    expect(block).not.toContain("propose_profile");
   });
 });

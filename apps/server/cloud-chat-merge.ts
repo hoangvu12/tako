@@ -12,8 +12,8 @@ export interface ChatsSide {
 }
 type Link = { id: string; parentId: string | null };
 export interface ThreadMerge { botId: string; threadId: string; task?: TaskRecord; added: Message[]; relinked: Link[]; leaf: string | null; outside?: true }
-/** `messages`: text lines (what a person reads as messages); `intoExisting`: of those, the ones added to conversations it already had. */
-export interface ChatMergeResult { conversations: number; messages: number; intoExisting: number; skippedBots: number; deleted: number }
+/** `messages`: text lines (what a person reads as messages). */
+export interface ChatMergeResult { conversations: number; messages: number }
 export interface ChatMergePlan extends ChatMergeResult { threads: ThreadMerge[] }
 export type ChatStore = Pick<Store, "bots" | "bot" | "messagesFor" | "activeLeaf" | "storedLeaf" | "importTranscript" | "patchBot">;
 
@@ -108,30 +108,28 @@ export function planChatMerge(from: ChatsSide, to: ChatsSide, options: MergeOpti
   const owners = new Set(to.bots.map((bot) => bot.id));
   const homes = new Map<string, string>();
   for (const conversation of conversations(to)) homes.set(conversation.threadId, conversation.botId);
-  const plan: ChatMergePlan = { threads: [], conversations: 0, messages: 0, intoExisting: 0, skippedBots: 0, deleted: 0 };
-  const missing = new Set<string>(), fresh: Array<{ botId: string; threadId: string; task: TaskRecord; rows: ThreadRows }> = [];
+  const plan: ChatMergePlan = { threads: [], conversations: 0, messages: 0 };
+  const fresh: Array<{ botId: string; threadId: string; task: TaskRecord; rows: ThreadRows }> = [];
   let synced = Number.NEGATIVE_INFINITY;
   for (const { botId, threadId, task } of conversations(from)) {
     const rows = from.thread(threadId);
     if (!rows.rows.length) continue;
-    if (!owners.has(botId)) { missing.add(botId); continue; }
+    if (!owners.has(botId)) continue;
     const home = homes.get(threadId);
     if (home === botId) {
       const merged = mergeThread(rows, to.thread(threadId), options);
       synced = Math.max(synced, merged.synced);
       if (!merged.added.length) continue;
       plan.threads.push({ botId, threadId, added: merged.added, relinked: merged.relinked, leaf: merged.leaf, ...(task && "outside" in task && task.outside ? { outside: true as const } : {}) });
-      plan.intoExisting += textLines(merged.added);
     } else if (home === undefined && task && !to.thread(threadId).rows.length) fresh.push({ botId, threadId, task, rows });
   }
   for (const { botId, threadId, task, rows } of fresh) {
-    if (rows.rows.some((row) => row.at <= synced)) { plan.deleted++; continue; }
+    if (rows.rows.some((row) => row.at <= synced)) continue;
     const projects = to.bots.find((bot) => bot.id === botId)?.projects;
     plan.threads.push({ botId, threadId, task: carriedTask(task, rows.rows, projects), added: rows.rows, relinked: [], leaf: rows.leaf });
     plan.conversations++;
   }
   plan.messages = plan.threads.reduce((sum, thread) => sum + textLines(thread.added), 0);
-  plan.skippedBots = missing.size;
   return plan;
 }
 

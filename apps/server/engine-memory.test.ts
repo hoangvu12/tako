@@ -3,10 +3,10 @@ import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vite-plus/test";
 import { TurnNotStartedError, type ProviderInstance, type RuntimeEvent, type RuntimeEventListener, type SendTurnInput } from "./contracts.ts";
 import {
-  BOT_TURN_GIVES_WAY_MS, BROWSER_BYTES, EngineMemory, memoryStallText, memoryStillWaitingText, memoryStopped, memoryStopText, memoryWaitText, PressureLedger, processGroupBytes, readHostMemory,
+  BOT_TURN_GIVES_WAY_MS, EngineMemory, memoryStallText, memoryStillWaitingText, memoryStopped, memoryStopText, memoryWaitText, PressureLedger, processGroupBytes, readHostMemory,
   withEngineMemory, type HostMemory,
 } from "./engine-memory.ts";
-import { OOM_SCORE, protectSupervisor, spawnBotWork, spawnWithOomScore } from "./oom-score.ts";
+import { OOM_SCORE, spawnBotWork, spawnWithOomScore } from "./oom-score.ts";
 
 const MB = 1024 * 1024, GB = 1024 * MB;
 
@@ -64,15 +64,6 @@ describe("reading the host", () => {
     // A bot's browser, helper engine or tool starts where its engine does: first in line when memory runs out.
     writes.length = 0;
     expect(spawnBotWork(() => own, file)).toBe(process.platform === "linux" ? "1000" : "-800");
-  });
-
-  it("keeps the supervisor from ever being picked when memory runs out, where root can say so", () => {
-    let own = "0";
-    const file = { read: () => `${own}\n`, write: (_path: string, data: string) => { own = data; } };
-    expect([protectSupervisor(file), own]).toEqual(process.platform === "linux" ? [true, "-1000"] : [false, "0"]);
-    // Not root: the kernel refuses a lower score, and the supervisor starts as before.
-    expect(protectSupervisor({ read: () => "0\n", write: () => { throw Object.assign(new Error("EACCES"), { code: "EACCES" }); } })).toBe(false);
-    expect([OOM_SCORE.supervisor, OOM_SCORE.edge, OOM_SCORE.server, OOM_SCORE.bot]).toEqual([-1000, -900, -800, 1000]);
   });
 });
 
@@ -247,16 +238,6 @@ describe("who goes first when memory holds several", () => {
     expect(order).toEqual(["person", "handoff-1"]);
     await finish(h, "handoff-1");
     expect(order).toEqual(["person", "handoff-1", "handoff-2"]);
-  });
-
-  it("never lets more start than fit: an order only, each still waits for its room", async () => {
-    const h = await full(["person"]);
-    const order: string[] = [];
-    void waiting(h, "handoff", order);
-    void waiting(h, "person", order);
-    await settle();
-    expect(order).toEqual([]);
-    expect(h.memory.busy()).toBe(1);
   });
 
   it("lets people's own turns go in the order they came", async () => {
@@ -482,7 +463,6 @@ describe("bots' browsers", () => {
     h.advance(30_000);
     await third;
     expect(admitted).toBe(true);
-    expect(BROWSER_BYTES).toBe(400 * MB);
   });
 
   it("closes the browser of a turn stopped for memory, and leaves an idle engine's alone", async () => {
@@ -699,10 +679,6 @@ describe("engines that run several threads' sessions", () => {
     await decorated.adapter.interruptTurn("t1");
     await expect(waiting).rejects.toBeInstanceOf(TurnNotStartedError);
   });
-});
-
-it("words a stall the same way the Cloud's health report classifies it", () => {
-  expect(memoryStallText("no activity for 20 minutes: the turn was stopped", 1)).toMatch(/ran out of memory while 1 task ran at once/);
 });
 
 describe("the day's memory pressure, for the Admin", () => {

@@ -130,13 +130,6 @@ describe("POST /api/bots/:botId/apps/:messageId/rpc", () => {
     expect(mcpRpc).not.toHaveBeenCalled();
   });
 
-  it("answers 404 for an MCP row until the MCP side is wired", async () => {
-    const { bot, post, mcpRow } = await fixture();
-    const id = mcpRow();
-    expect(await post(`/api/bots/${bot.id}/apps/${id}/rpc`, { threadId: bot.threadId, method: "tools/call", params: { name: "get-time" } }))
-      .toEqual({ status: 404, body: { error: "This app cannot reach its server on this computer yet." } });
-  });
-
   it("hands a well-formed call on an MCP row of this bot and thread to mcpRpc, with the row", async () => {
     const mcpRpc = vi.fn(async (request: McpRpcRequest) => ({ status: 200, body: { content: [{ type: "text", text: `ran ${String(request.params.name)}` }] } }));
     const { bot, other, post, mcpRow } = await fixture({ mcpRpc });

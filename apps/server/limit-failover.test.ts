@@ -81,7 +81,7 @@ describe("LimitFailovers", () => {
     expect(restarted.backupOf("t", to)).toEqual({ from, until: null, why: "provider" });
     expect(restarted.restore("scout", "t")).toBe(true);
     expect(f.notes).toEqual([]);
-    expect(restarted.list()).toEqual([]);
+    expect(restarted.backupOf("t", to)).toBeUndefined();
   });
 
   it("runs the turn a provider failure carried on the backup, and only the turn after it goes back", () => {
@@ -103,7 +103,7 @@ describe("LimitFailovers", () => {
     refused.failovers.record({ botId: "scout", threadId: "t", from, to, resetsAt: NOW + HOUR, at: NOW });
     refused.at(NOW + 2 * HOUR);
     expect(refused.failovers.restore("scout", "t")).toBe(false);
-    expect(refused.failovers.list()).toHaveLength(1);
+    expect(refused.failovers.backupOf("t", to)).toBeDefined();
   });
 
   it("with no known reset, waits an hour before trying the engine again", () => {
@@ -118,7 +118,7 @@ describe("LimitFailovers", () => {
   it("with a reset that had already passed when the limit refused, waits as for no known reset", () => {
     const f = fixture();
     f.failovers.record({ botId: "scout", threadId: "t", from, to, resetsAt: NOW - 60_000, at: NOW });
-    expect(f.failovers.list()).toEqual([expect.objectContaining({ resetsAt: null })]);
+    expect(f.failovers.backupOf("t", to)?.until).toBeNull();
     f.at(NOW + 10 * 60_000);
     expect(f.failovers.restore("scout", "t"), "not back at once on a time that told nothing").toBe(false);
     f.at(NOW + HOUR + 1);
@@ -134,7 +134,7 @@ describe("LimitFailovers", () => {
     out = false;
     expect(f.failovers.restore("scout", "t")).toBe(true);
     expect(f.notes.map((note) => note.english)).toEqual(["Claude is signed in again, so this conversation is back on Claude."]);
-    expect(new LimitFailovers(f.deps).list()).toEqual([]);
+    expect(new LimitFailovers(f.deps).backupOf("t", to)).toBeUndefined();
   });
 
   it("forgets a thread someone moved to another model, and remembers across a restart", () => {
@@ -142,16 +142,16 @@ describe("LimitFailovers", () => {
     moved.failovers.record({ botId: "scout", threadId: "t", from, to, resetsAt: NOW, at: NOW });
     moved.at(NOW + HOUR);
     expect(moved.failovers.restore("scout", "t")).toBe(false);
-    expect(moved.failovers.list()).toEqual([]);
+    expect(moved.failovers.backupOf("t", to)).toBeUndefined();
     const kept = fixture();
     kept.failovers.record({ botId: "scout", threadId: "t", from, to, resetsAt: NOW + HOUR, at: NOW });
-    expect(new LimitFailovers(kept.deps).list()).toEqual([expect.objectContaining({ threadId: "t", from, to })]);
+    expect(new LimitFailovers(kept.deps).backupOf("t", to)).toMatchObject({ from });
   });
 
   it("a second failover still goes back to the engine the conversation started on", () => {
     const f = fixture({ current: { instanceId: "grok", model: "grok-5" } });
     f.failovers.record({ botId: "scout", threadId: "t", from, to, resetsAt: NOW + HOUR, at: NOW });
     f.failovers.record({ botId: "scout", threadId: "t", from: to, to: { instanceId: "grok", model: "grok-5" }, resetsAt: NOW + 2 * HOUR, at: NOW });
-    expect(f.failovers.list()).toEqual([expect.objectContaining({ from, to: { instanceId: "grok", model: "grok-5" } })]);
+    expect(f.failovers.backupOf("t", { instanceId: "grok", model: "grok-5" })).toMatchObject({ from });
   });
 });

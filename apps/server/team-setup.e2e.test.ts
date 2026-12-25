@@ -67,11 +67,9 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
     const engineer = created.find((bot: any) => bot.name === "Patch");
     expect(engineer).toMatchObject({ title: "Implementation and verification engineer", section: "Engineering", modelSelection: selection(codex), approvalMode: "full", autoApprove: false });
     for (const bot of created) expect(bot.connectorTools, bot.name).toEqual({ slack: { tools: ["SLACK_SEND_MESSAGE"] } });
-    expect(saved.find((bot: any) => bot.id === chief.id).managedSections).toBeUndefined();
     const notice = saved.find((bot: any) => bot.id === chief.id).messages.find((message: any) => message.card?.requestId === applied.requestId).card;
     expect(notice).toMatchObject({ autoApplied: true, answered: "allow", options: [], teamSetupRequest: { undo: { created: expect.any(Array) } } });
     expect(notice.subtitle).toContain('Create sidebar sections: "Research", "Engineering", "Growth"');
-    expect(notice.subtitle).not.toMatch(/department|Authorize/);
     await finish();
     expect(await decisionReplies(applied.requestId)).toBe(0);
 

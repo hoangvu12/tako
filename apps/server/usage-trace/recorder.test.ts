@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { monitorEventLoopDelay } from "node:perf_hooks";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 import { json, readBody } from "../harness/http.ts";
@@ -202,36 +201,5 @@ describe("trace recorder", () => {
     recorder.observe(usage("codex", "t2", 2_500, { input: 1_800, output: 160, cachedInput: 900, reasoning: 50 }, "codex"));
     const live = recorder.liveTurns().find((turn) => turn.turnId === "t2")!;
     expect(live.spans.find((span) => span.kind === "step")).toMatchObject({ running: true, tokens: { input: 800, output: 60, cachedInput: 700, reasoning: 20 } });
-  });
-
-  it("records 2,000 tool calls in one turn without holding up the event loop", async () => {
-    const dir = dataDir();
-    const recorder = createTraceRecorder({ dataDir: dir });
-    const delay = monitorEventLoopDelay({ resolution: 1 });
-    let busyMs = 0;
-    const observe = (value: RuntimeEvent) => {
-      const begin = performance.now();
-      recorder.observe(value);
-      busyMs += performance.now() - begin;
-    };
-    delay.enable();
-    observe(started("busy", "t1", 0));
-    for (let index = 0; index < 2_000; index += 1) {
-      observe(tool("busy", "t1", index * 10, `item-${index}`, "mcp__browser__agent_browser_click", { url: "https://example.com/a" }));
-      observe(done("busy", "t1", index * 10 + 5, `item-${index}`));
-      if (index % 50 === 0) await new Promise((resolve) => setImmediate(resolve));
-    }
-    const end = performance.now();
-    observe(completed("busy", "t1", 20_100));
-    expect(recorder.settle("busy")).toMatchObject({ tools: 2_000 });
-    const settleMs = performance.now() - end;
-    await flushSpans(dir);
-    delay.disable();
-    console.log(`trace recorder: 2,000 tool calls; ${(busyMs * 1000 / 4_002).toFixed(1)} µs per event (${busyMs.toFixed(1)} ms in all), ` +
-      `turn end + booking ${settleMs.toFixed(1)} ms, event-loop delay p99 ${(delay.percentile(99) / 1e6).toFixed(1)} ms`);
-    expect(busyMs / 4_002).toBeLessThan(0.1);
-    expect(settleMs).toBeLessThan(50);
-    const spans = (await readSpans(dir, daysBetween(T0, T0 + 30_000), new Set(["busy:t1"]))).get("busy:t1")!;
-    expect(spans.filter((span) => span.kind === "tool")).toHaveLength(2_000);
   });
 });

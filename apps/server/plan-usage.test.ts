@@ -401,7 +401,6 @@ describe("plan usage fetcher", () => {
         },
       }),
     });
-    expect(services[0]).toBe(suffixed);
     expect(services).toEqual([suffixed]);
     expect(fetchImpl.mock.calls[0]?.[1].headers.Authorization).toBe(`Bearer ${token}`);
     expect(JSON.stringify(report)).not.toContain(token);

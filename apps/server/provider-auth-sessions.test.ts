@@ -170,13 +170,6 @@ describe("provider login ownership", () => {
     await sessions.start(instance, "other");
     await sessions.start(instance, "owner");
   });
-
-  it("rejects stale polling after fleet disposal", async () => {
-    const { sessions, instance } = fixture();
-    await sessions.start(instance, "owner");
-    sessions.clear();
-    await expect(sessions.status("codex", "owner", "random-flow")).rejects.toMatchObject({ status: 404 });
-  });
 });
 
 describe("provider sign-out", () => {

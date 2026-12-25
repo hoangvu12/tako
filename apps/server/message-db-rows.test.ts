@@ -37,11 +37,6 @@ describe("bounded sidebar database rows", () => {
     for (const reason of AUTO_APPROVAL_REASONS) {
       const chip = `${autoApprovalChip("Bash", reason)}: ls -la`;
       expect(isAutoApprovalChip(chip), reason).toBe(true);
-      const preview = fixture([
-        { id: "person", role: "user", text: "List the files" }, { id: "reply", text: "Here they are." },
-        { id: "chip", kind: "activity", tool: { name: chip, ok: true } },
-      ]);
-      expect(preview().map((message) => message.id), reason).toEqual(["person", "reply"]);
     }
     const step = fixture([
       { id: "person", role: "user", text: "List the files" }, { id: "reply", text: "Here they are." },

@@ -177,7 +177,6 @@ it.each(["openaiCompat", "groq", "meta"] as const)("%s runs structured MCP calls
       const messages = await control(["messages", "--bot", bot.id, "--task", bot.activeTaskId, "--limit", "20"]);
       const first = delivered(requests[before]!);
       expectTurnEndsWith(requests[before]!, "Write the verification artifact if a structured tool is requested.");
-      expect(first.all).not.toContain("update it with your file tools");
       expect(first.all).not.toContain("File locations for this bot");
       expect(first.all).not.toContain("read its exact SKILL.md path above with your file tools");
       if (["allow", "deny", "selected"].includes(mode)) {
@@ -221,10 +220,7 @@ it.each(["openaiCompat", "groq", "meta"] as const)("%s runs structured MCP calls
       if (mode === "ordinary" || mode === "tools-off") {
         const preview = await api("GET", `/api/bots/${bot.id}/system-prompt`);
         const previewText = JSON.stringify(preview.sections);
-        expect(previewText).not.toContain("update it with your file tools");
         if (mode === "tools-off") {
-          expect(requests.at(-1)).not.toHaveProperty("tools");
-          expect(existsSync(startupMarker)).toBe(false);
           expect(previewText).not.toContain("Save a fact worth keeping with memory_update");
         }
       }

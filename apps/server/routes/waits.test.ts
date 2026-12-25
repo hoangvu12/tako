@@ -60,7 +60,6 @@ describe("the waits route", () => {
     for (const body of [{ ...FILE_WAIT, follow_up: "Deploy it." }, { label: "Lurka promo recheck", kind: "time", at, follow_up: "Recheck the promo and push it." }]) {
       const text = (await call("POST", "/api/internal/waits", body)).payload.text!;
       expect(text).toMatch(/come back in this chat/);
-      expect(text).not.toMatch(/results chat|separate|own chat|minutes late|tell the person that too|My Cloud/i);
     }
     expect((await call("POST", "/api/internal/waits", { label: "l", kind: "time", at })).payload.text).toContain("Then a reminder lands in this chat.");
   });
@@ -70,7 +69,6 @@ describe("the waits route", () => {
     expect(page).toContain("lands in this chat, and a run of yours then does what you wrote in follow_up.");
     const time = (await call("POST", "/api/internal/waits", { label: "l", kind: "time", minutes: 5, follow_up: "Deploy it." }, apart)).payload.text!;
     expect(time).toContain("Then a run of yours does what you wrote in follow_up.");
-    for (const text of [page, time]) expect(text).not.toMatch(/results chat|separate|come back in this chat/i);
   });
   it("answers 200 for a condition already true and the manager's status for a refusal, and appends a note", async () => {
     waits.create.mockResolvedValueOnce({ state: "already", text: "It exists already." } as never);

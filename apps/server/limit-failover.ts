@@ -160,10 +160,6 @@ export class LimitFailovers {
     return { from: { ...row.from }, until, ...(row.why ? { why: row.why } : {}) };
   }
 
-  list(): LimitFailover[] {
-    return this.rows.map((row) => ({ ...row }));
-  }
-
   private save(): void {
     try {
       writeFileAtomic(this.deps.file, JSON.stringify(this.rows, null, 2), { mode: 0o600 });

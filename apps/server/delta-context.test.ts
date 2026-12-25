@@ -489,16 +489,11 @@ describe("isContextMessage", () => {
     expect(isContextMessage({ kind: "digest", text: "[digest] · tools: Write ×1" })).toBe(false);
   });
 
-  it("keeps a widget row by its text fallback, so a replay still shows what was asked", () => {
+  it("keeps a widget or app row by its text fallback, so a replay still shows what was asked", () => {
     expect(isContextMessage({ kind: "widget", text: "**Pull requests** · 3 open\n[Merge the two ready]" })).toBe(true);
     expect(isContextMessage({ kind: "widget", text: "" })).toBe(false);
     expect(isContextMessage({ kind: "widget" })).toBe(false);
     expect(isContextMessage({ kind: "options", text: "Pick one" })).toBe(false);
-  });
-
-  it("keeps an app row by its text fallback", () => {
     expect(isContextMessage({ kind: "app", text: "[App] Sales by month\nRevenue up 12%" })).toBe(true);
-    expect(isContextMessage({ kind: "app", text: "" })).toBe(false);
-    expect(isContextMessage({ kind: "app" })).toBe(false);
   });
 });

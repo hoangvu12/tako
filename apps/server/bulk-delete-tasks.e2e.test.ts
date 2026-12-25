@@ -148,12 +148,4 @@ posixOnly("bulk delete tasks e2e", () => {
     expect((await api("POST", "/api/bots/no-such-bot/tasks/delete", { threadIds: ["a"] })).status).toBe(404);
     expect(await taskIds(bot.id)).toEqual([bot.threadId]);
   });
-
-  it("keeps the single-task DELETE working on the same helper", async () => {
-    const bot = await newBot("Bulk E");
-    const extra = await newTask(bot.id);
-    expect((await api("DELETE", `/api/bots/${bot.id}/tasks/${extra}`)).status).toBe(200);
-    expect(await taskIds(bot.id)).toEqual([bot.threadId]);
-    expect((await api("DELETE", `/api/bots/${bot.id}/tasks/${extra}`)).status).toBe(404);
-  });
 });

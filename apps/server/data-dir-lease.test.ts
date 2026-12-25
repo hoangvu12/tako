@@ -71,9 +71,6 @@ describe("Tako data-directory lease", () => {
     });
     expect(boot === null || (typeof boot === "string" && boot.length > 0)).toBe(true);
     expect(process.platform === "linux" ? /^[1-9]\d*$/.test(ns) && Number.isSafeInteger(start) : ns === null && start === null).toBe(true);
-    expect(Object.keys(stored).sort()).toEqual(
-      ["boot", "createdAt", "host", "ns", "pid", "start", "token", "uptime", "version"],
-    );
     expect(() => acquireDataDirLease(dir)).toThrow(/already using this data directory/i);
 
     expect(lease.release()).toBe(true);

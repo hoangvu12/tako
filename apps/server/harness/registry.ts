@@ -113,7 +113,6 @@ export class ProviderRegistry {
   private seedObjects = new WeakSet<ProviderSnapshot>();
   private unread: Set<InstanceId> | null = null;
   private startupProgress: (() => void) | null = null;
-  private snapshotListeners: Array<(instanceId: InstanceId, snapshot: ProviderSnapshot) => void> = [];
   private snapshotGenerations = new Map<InstanceId, number>();
   private readsOf = new WeakMap<ProviderInstance, { snapshot: ProviderSnapshot; at: number; generation: number }>();
   private driversByKind: Map<string, AnyProviderDriver>;
@@ -370,11 +369,6 @@ export class ProviderRegistry {
     return this.unread !== null || Boolean(described?.some((instance) => this.seedObjects.has(instance.snapshot)));
   }
 
-  /** Hears every engine status read on the live instance, after it is kept. */
-  onSnapshot(listener: (instanceId: InstanceId, snapshot: ProviderSnapshot) => void): void {
-    this.snapshotListeners.push(listener);
-  }
-
   knownSnapshot(instanceId: InstanceId): ProviderSnapshot | undefined {
     return this.lastSnapshot(instanceId) ?? (this.byId.get(instanceId)?.live ? this.seeds.get(instanceId) : undefined);
   }
@@ -537,7 +531,6 @@ export class ProviderRegistry {
       if (generation >= (this.lastGenerations.get(instance.instanceId) ?? -1)) {
         this.lastSnapshots.set(instance.instanceId, snapshot);
         this.lastGenerations.set(instance.instanceId, generation);
-        for (const listener of this.snapshotListeners) try { listener(instance.instanceId, snapshot); } catch {}
         this.saveStatus();
       }
       if (this.unread?.delete(instance.instanceId)) this.startupProgress?.();

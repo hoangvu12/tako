@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { OUTSIDE, workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
 import { personKey } from "../person-key.ts";
-import { createActingPeople, HandedPeople, onlyTheirs, withPerson, type ActingLine, type DirectRequest } from "./acting-person.ts";
+import { createActingPeople, HandedPeople, withPerson, type ActingLine, type DirectRequest } from "./acting-person.ts";
 
 const ADA = personKey({ id: "ada" });
 const BEN = personKey({ id: "ben" });
@@ -139,11 +139,5 @@ describe("the person on a handed-on origin", () => {
   it("is kept when a queued handed-on message is read back, and dropped when it is not a person's key", () => {
     expect(workOriginSchema.parse(userOrigin(ADA))).toEqual(userOrigin(ADA));
     expect(workOriginSchema.safeParse({ ...userOrigin(), person: "../ada" }).success).toBe(false);
-  });
-
-  it("counts only words that came after the request", () => {
-    const thread = [said("m0", 5, BEN), said("m1", 10, ADA), said("m2", 15, BEN)];
-    expect(onlyTheirs(thread, ADA, 10)).toBe(false);
-    expect(onlyTheirs(thread.slice(0, 2), ADA, 10)).toBe(true);
   });
 });

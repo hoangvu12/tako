@@ -317,13 +317,6 @@ describe("a send that ends its turn", () => {
 });
 
 describe("the resume after a reply that stayed private", () => {
-  it("tells the engine to send only what it owes and its last send did not say", () => {
-    const notes: string[] = [];
-    resumed(fixture().sends, async (note) => { notes.push(note); });
-    expect(notes).toHaveLength(1);
-    expect(notes[0]).toContain("If they are owed it and your last send did not say it, send it now with send_message; otherwise send nothing.");
-  });
-
   it("that could not start leaves the next turn's private reply owed its own resume", async () => {
     vi.useFakeTimers();
     const { sends } = fixture();

@@ -86,15 +86,6 @@ describe("settling a page before it is read", () => {
     expect(settleNote(report)).toBe("Bot check: cleared (Cloudflare). The site ran a Cloudflare bot check first; it cleared by itself after 4 s.");
   });
 
-  it("reads a normal page that loads Cloudflare's script at once, every time", async () => {
-    const dms = page({ title: "Messages / X", textLength: 900, controls: 40, scripts: ["https://x.com/cdn-cgi/challenge-platform/scripts/jsd/main.js"] });
-    for (let read = 0; read < 3; read++) {
-      const target = fakePage([dms]);
-      expect(await settle(target)).toEqual({});
-      expect(target.reads).toBe(1);
-    }
-  });
-
   it("waits only briefly on a site whose check already cleared in this browser", async () => {
     const check = page({ title: "Just a moment...", textLength: 60, controls: 0, host: "shop.example" });
     const cleared = new Set<string>();

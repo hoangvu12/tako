@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { DATA_DIR, loadConfig, mergeVpsConfig, normalizeVpsConfig, parseConfigPatch, parseStoredConfig, saveConfig } from "./config.ts";
+import { DATA_DIR, loadConfig, parseConfigPatch, parseStoredConfig, saveConfig } from "./config.ts";
 import type { JsonValue } from "./schema.ts";
 import { initialVpsMode, sharedVpsDefaults, vpsIdleTimeoutMinutes } from "./shared-vps-defaults.ts";
 
@@ -37,12 +37,6 @@ describe("VPS preferences and existing host configuration", () => {
     { idleTimeoutMinutes: -1 }, { idleTimeoutMinutes: 1 }, { idleTimeoutMinutes: 60 }, { idleTimeoutMinutes: "10" },
   ])("rejects malformed power or sharing preferences: %o", (vps) => {
     expect(() => parseConfigPatch({ vps } as unknown as JsonValue)).toThrow();
-  });
-  it("does not erase a saved host when only computer preferences change", () => {
-    expect(mergeVpsConfig({ sshAlias: "existing-vps", mode: "per-bot", idleTimeoutMinutes: 30 }, { mode: "shared" })).toEqual({ sshAlias: "existing-vps", mode: "shared", idleTimeoutMinutes: 30 });
-    expect(mergeVpsConfig({ sshAlias: "existing-vps", mode: "per-bot", autoStart: false }, { sshAlias: "next-vps" })).toEqual({ sshAlias: "next-vps", mode: "per-bot", autoStart: false });
-    expect(mergeVpsConfig({ sshAlias: "existing-vps", mode: "per-bot" }, { sshAlias: "" })).toEqual({ mode: "per-bot" });
-    expect(normalizeVpsConfig({ sshAlias: "existing-vps" })).toEqual({ sshAlias: "existing-vps" });
   });
   it("preserves alias and preferences through actual saves and reloads", () => {
     mkdirSync(DATA_DIR, { recursive: true });

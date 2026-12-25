@@ -107,7 +107,6 @@ it("a restart, or turning a server off and on, shows in what the next turn start
   entry.enabled = true;
   host.health.changed("notes");
   expect(JSON.stringify(host.mounted(PAUL).notes), "off and on in one turn leaves the config the same").not.toBe(restarted);
-  expect(JSON.stringify(host.mounted(PAUL).blender)).toBe(JSON.stringify(host.mounted(PAUL).blender));
 });
 
 it("leaves servers reached by URL alone", async () => {

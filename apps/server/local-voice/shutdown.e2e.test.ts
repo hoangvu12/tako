@@ -19,7 +19,6 @@ describe.skipIf(!ready)("a harness with the built-in voice loaded", () => {
       const { code, signal } = await exited;
       await speaking;
       expect(signal === "SIGTERM" || code === 0 || code === 143, `exit code ${code} signal ${signal}`).toBe(true);
-      expect(signal).not.toBe("SIGABRT");
       const log = readFileSync(fixture.info.logPath, "utf8");
       expect(log).not.toMatch(/libc\+\+abi|mutex lock failed|terminating due to uncaught/);
     } finally {

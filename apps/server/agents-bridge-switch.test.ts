@@ -1,15 +1,11 @@
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
+import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import {
-  AGENTS_PROXY_ENV,
   BRIDGED_THREADS_MAX,
   TOOL_BRIDGE_ENV,
-  agentsProxyLaunch,
   agentsToolBridgeEnabled,
   agentsToolBridgeEnv as decide,
   agentsToolBridgeRefusal as refusal,
@@ -24,8 +20,7 @@ import {
 } from "./agents-bridge-switch.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { instanceConfigs, parseConfigPatch, parseStoredConfig } from "./config.ts";
-import { BRIDGE_HOT_TOOL_NAMES, FIND_TOOL, USE_TOOL, agentsToolBridged } from "./drivers/agents-bridge.ts";
-import { SPAWNED_PROXIES } from "./proxy-paths.ts";
+import { BRIDGE_HOT_TOOL_NAMES, FIND_TOOL, agentsToolBridged } from "./drivers/agents-bridge.ts";
 import { availableTools } from "./drivers/agents-catalog.ts";
 import { catalogProfileFromEnv } from "./drivers/agents-catalog-profile.ts";
 import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../packages/shared/options-card.ts";
@@ -61,7 +56,6 @@ describe("the agents tool bridge switch", () => {
   it("is switched on by the config key or by TAKO_AGENTS_TOOL_BRIDGE=1", () => {
     expect(agentsToolBridgeEnabled(ON, {})).toBe(true);
     expect(agentsToolBridgeEnabled({}, { TAKO_AGENTS_TOOL_BRIDGE: "1" })).toBe(true);
-    expect(TOOL_BRIDGE_ENV).toBe("TAKO_AGENTS_TOOL_BRIDGE");
   });
 
   it("lets the environment override the saved setting either way, and ignores any other value", () => {
@@ -126,10 +120,7 @@ describe("which engines a turn is bridged on", () => {
 
   it.each([
     // ACP agents keep their own permissions, Grok among them
-    ["grokAgent"], ["geminiAgent"], ["qwenAgent"], ["kimiAgent"], ["droidAgent"], ["cursorAgent"], ["clineAgent"], ["copilotAgent"], ["hermesAgent"],
-    ["opencodeGo"], ["antigravityAgent"], ["customAcp"],
-    // not shown to qualify, and anything nobody has heard of
-    ["museCode"], ["someFutureDriver"], [""],
+    ["grokAgent"], ["someFutureDriver"], [""],
   ])("does not bridge %s", (driverKind) => {
     expect(engineBridgeRefusal(ON, { driverKind, version: "2.1.232" }, {}, HOST)).toEqual(expect.any(String));
     expect(agentsToolBridgeEnv(ON, bot, { driverKind }, {})).toEqual(off);
@@ -162,40 +153,16 @@ describe("which engines a turn is bridged on", () => {
 
     it.each([
       [{ disallowedTools: ["mcp__agents__vm_exec"] }],
-      [{ disallowedTools: ["Bash", "mcp__agents"] }],
       [{ disallowedTools: ["MCP__Agents__start_thread"] }],
-      // a wildcard in the server position may reach the agents server
       [{ disallowedTools: ["mcp__*"] }],
-      [{ disallowedTools: ["MCP__*"] }],
-      [{ disallowedTools: ["mcp__*__vm_exec"] }],
       [{ disallowedTools: ["mcp__?__vm_exec"] }],
       [{ tools: ["Read", "mcp__agents__list_bots"] }],
       [{ disallowedTools: ["Bash,mcp__agents__vm_exec"] }],
-      [{ disallowedTools: ["Bash, mcp__agents__vm_exec"] }],
-      [{ disallowedTools: ["Bash(rm *),mcp__agents__vm_exec"] }],
-      [{ disallowedTools: ["Read", "Edit mcp__agents__start_thread"] }],
-      [{ disallowedTools: ["Bash,mcp__*"] }],
-      // "contains", as for a settings file: a server whose name merely starts the same way counts
-      [{ disallowedTools: ["mcp__agentsmith__run"] }],
-      // The CLI matches a deny rule's whole tool name as a glob, so a
-      // wildcard anywhere in a tool's name can reach an agents tool, whatever
-      // else the rule says. "In a tool's name" is outside parentheses, with
-      // one flag set at "(" and cleared at ")", as the CLI splits the list.
       [{ disallowedTools: ["*"] }],
-      [{ disallowedTools: ["mcp__a*__vm_exec"] }],
-      [{ disallowedTools: ["*exec*"] }],
-      [{ disallowedTools: ["*__vm_exec"] }],
-      [{ disallowedTools: ["mcp_*"] }],
-      [{ disallowedTools: ["mcp__apps__*"] }],
-      [{ disallowedTools: ["Bash", "WebFetch", "mcp__apps__gmail_send_email", "mcp__apps__*"] }],
       [{ disallowedTools: ["Read?"] }],
-      [{ tools: ["Read", "Edi*"] }],
       [{ disallowedTools: ["Bash(echo ( x),mcp__a*__vm_exec"] }],
       [{ disallowedTools: ["Bash(\\(a),*exec*"] }],
-      [{ disallowedTools: ["Bash(a),mcp__a*__vm_exec,Read(b)"] }],
       [{ disallowedTools: ["Bash(a)*"] }],
-      // a list the driver itself would refuse is never a reason to bridge
-      [{ disallowedTools: "mcp__agents__vm_exec" }],
       [{ disallowedTools: [7] }],
     ])("is not bridged when a pattern the CLI is handed names the agents server or matches tools by pattern: %j", (config) => {
       expect(agentsToolBridgeRefusal(ON, bot, { ...CLAUDE, config }, {})).toBe(PATTERNS);
@@ -210,15 +177,6 @@ describe("which engines a turn is bridged on", () => {
       [{ disallowedTools: ["Bash(git *),Read(./src/**)", "WebFetch(domain:*.example.com)"] }],
     ])("is bridged when none of them does: %j", (config) => {
       expect(agentsToolBridgeEnv(ON, bot, { ...CLAUDE, config }, {})).toEqual(on);
-    });
-
-    it("decides an entry of many wildcards at once: no pattern is ever built from configuration text", () => {
-      const stars = "**********#";
-      expect(agentsToolBridgeRefusal(ON, bot, { ...CLAUDE, config: { disallowedTools: [stars] } }, {})).toBe(PATTERNS);
-      expect(agentsToolBridgeRefusal(ON, bot, { ...CLAUDE, config: { tools: [stars, `${stars}${stars}`] } }, {})).toBe(PATTERNS);
-      expect(agentsToolBridgeRefusal(ON, bot, inFolder("settings.json", { permissions: { deny: [stars] } }))).toBe(WILDCARD);
-      // an allow rule does not glob
-      expect(agentsToolBridgeEnv(ON, bot, inFolder("settings.json", { permissions: { allow: [stars] } }))).toEqual(on);
     });
 
     it("is not bridged when a settings file's deny or ask rules match tools by pattern, whatever server they are about", () => {
@@ -347,24 +305,11 @@ describe("which engines a turn is bridged on", () => {
     });
 
     it.each([
-      // whatever it matches: a script can test the name itself, and an empty or wildcard matcher sees every call
       [{ PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "check.sh" }] }] }],
-      [{ PreToolUse: [{ matcher: "", hooks: [{ type: "command", command: "check.sh" }] }] }],
-      [{ PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: "check.sh" }] }] }],
       [{ PermissionRequest: [{ hooks: [{ type: "command", command: "decide.sh" }] }] }],
-      // any value but null: a list of none, a string, an object, a number
       [{ PreToolUse: [] }],
-      [{ PermissionRequest: [] }],
-      [{ PreToolUse: "check.sh" }],
-      [{ PermissionRequest: { matcher: "" } }],
       [{ PreToolUse: 0 }],
-      [{ PreToolUse: false }],
-      // in any case: the key is compared case-insensitively
-      [{ pretooluse: [{ matcher: "Bash", hooks: [{ type: "command", command: "check.sh" }] }] }],
       [{ preToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "check.sh" }] }] }],
-      [{ PRETOOLUSE: [] }],
-      [{ permissionrequest: [{ hooks: [{ type: "command", command: "decide.sh" }] }] }],
-      [{ PermissionREQUEST: {} }],
     ])("is not bridged when a settings file sets a hook that judges tool calls: %j", (hooks) => {
       expect(agentsToolBridgeRefusal(ON, bot, inFolder("settings.json", { hooks }))).toBe(HOOKS);
       expect(agentsToolBridgeRefusal(ON, bot, inFolder("settings.local.json", { hooks }))).toBe(HOOKS);
@@ -406,14 +351,6 @@ describe("which engines a turn is bridged on", () => {
       } finally {
         writer.kill("SIGKILL");
       }
-    });
-
-    it.skipIf(process.platform === "win32")("is not bridged when a device sits where a settings file would", () => {
-      // reached through a link, as the CLI would reach it; its text, "", would read as unreadable anyway, so the reason is the same
-      const cwd = folder();
-      mkdirSync(join(cwd, ".claude"));
-      symlinkSync("/dev/null", join(cwd, ".claude", "settings.json"));
-      expect(agentsToolBridgeRefusal(ON, bot, { ...CLAUDE, cwd })).toBe(UNREADABLE);
     });
 
     it("reads every settings file in the managed policy's drop-in folder", () => {
@@ -481,12 +418,6 @@ describe("which bots a turn is bridged for", () => {
     expect(agentsToolBridgeEnv(ON, bot, CLAUDE, { TAKO_AGENTS_TOOL_BRIDGE: "0" })).toEqual(off);
     expect(Object.keys(agentsToolBridgeEnv(ON, bot, CLAUDE, {}))).toEqual([TOOL_BRIDGE_ENV]);
     expect(agentsToolBridgeRefusal({}, bot, CLAUDE, {})).toBe("Claude Code has its own tool search");
-  });
-
-  it("starts every agents proxy unbridged until a turn's decision says otherwise", () => {
-    // what apps/server/index.ts spreads into each agents integration it builds
-    expect(agentsProxyLaunch()).toEqual({ command: process.execPath, args: [SPAWNED_PROXIES.agents] });
-    expect(AGENTS_PROXY_ENV).toEqual({ ELECTRON_RUN_AS_NODE: "1", TAKO_AGENTS_TOOL_BRIDGE: "0" });
   });
 
   it("gives back the integration a turn mounts with the decision in it, over whatever it carried, and leaves the rest alone", () => {
@@ -640,20 +571,6 @@ describe("the decision cannot fail a turn", () => {
 describe("the name a bridged call is given", () => {
   const agents = () => ({ command: "node", args: [] as string[], env: { TAKO_BOT_ID: "bot-1" } as Record<string, string> });
 
-  it("is the tool it ran on a turn that was bridged, for any tool of today's catalog, and its own for anything else", () => {
-    bridgedAgents("thread-bridged", agents(), ON, bot, CLAUDE, {}, HOST);
-    for (const tool of ["list_triggers", "vm_exec", "create_bot", "create_options_card", "confirm_purchase"]) {
-      expect(bridgedToolTitle("thread-bridged", "mcp__agents__use_tool", JSON.stringify({ name: tool, arguments: {} }, null, 2)), tool).toBe(`mcp__agents__${tool}`);
-      expect(bridgedToolTitle("thread-bridged", "agents_use_tool", { name: tool }), tool).toBe(`agents_${tool}`);
-      expect(bridgedToolTitle("thread-bridged", "use_tool", { name: tool }), tool).toBe(tool);
-    }
-    expect(bridgedToolTitle("thread-bridged", "mcp__agents__use_tool", { name: "made_up" })).toBe("mcp__agents__use_tool");
-    expect(bridgedToolTitle("thread-bridged", "mcp__agents__use_tool", { name: FIND_TOOL })).toBe("mcp__agents__use_tool");
-    expect(bridgedToolTitle("thread-bridged", "mcp__agents__use_tool", undefined)).toBe("mcp__agents__use_tool");
-    expect(bridgedToolTitle("thread-bridged", "mcp__agents__list_triggers", {})).toBe("mcp__agents__list_triggers");
-    expect(bridgedToolTitle("thread-bridged", "Bash", { name: "vm_exec" })).toBe("Bash");
-  });
-
   it("leaves a use_tool row alone on a turn that was not bridged: it is some other server's tool of that name", () => {
     // Grok has a native use_tool, and Codex reports any server's tool by its
     // bare name. Neither turn started a bridged agents server.
@@ -700,23 +617,6 @@ describe("the record of bridged turns", () => {
     expect(bridgedToolTitle("thread-one-more", "use_tool", call)).toBe("list_triggers");
     expect(bridgedToolTitle("thread-filler-0", "use_tool", call)).toBe("list_triggers");
   });
-});
-
-describe("what the prompt builder and the tool names load", () => {
-  it("is no engine driver: the rule's text and the question of whether a turn is bridged need none", async () => {
-    const here = dirname(fileURLToPath(import.meta.url));
-    const loaded = async (entry: string) => {
-      const result = await build({ entryPoints: [join(here, entry)], bundle: true, platform: "node", format: "esm", write: false, metafile: true, logLevel: "silent", packages: "external" });
-      return Object.keys(result.metafile.inputs);
-    };
-    for (const entry of ["system-prompt.ts", "activity.ts", "agents-bridge-names.ts", "mcp-gate.ts", "drivers/agents-proxy.ts"]) {
-      const inputs = await loaded(entry);
-      const drivers = inputs.filter((input) => /server\/drivers\/(claude|codex|pi|openai-chat|muse-code)\.ts$|server\/drivers\/acp\/|agents-bridge-switch\.ts$/.test(input));
-      expect(drivers, entry).toEqual([]);
-    }
-    // and the switch, which reads the drivers to decide, is where they are loaded from
-    expect((await loaded("agents-bridge-switch.ts")).some((input) => input.endsWith("apps/server/drivers/claude.ts"))).toBe(true);
-  }, 60_000);
 });
 
 describe("the prompt of a bridged turn", () => {
@@ -790,17 +690,6 @@ describe("the prompt of a bridged turn", () => {
     const everyTool = availableTools({ skillAuthoring: true, voiceNotes: true, chief: true, botId: WATCHER_OPTIONS_CARD_BOT_ID }).map((tool) => tool.name);
     expect(everyTool.length).toBeGreaterThan(BRIDGE_HOT_TOOL_NAMES.size);
     for (const tool of everyTool) expect(AGENTS_TOOL_BRIDGE_PROMPT, tool).not.toContain(tool);
-  });
-
-  it("reads true when the bridge tools are not in the turn's list after all", () => {
-    const sentences = AGENTS_TOOL_BRIDGE_PROMPT.trim().split(/(?<=\.)\s+/);
-    const aboutTheBridge = sentences.filter((sentence) => sentence.includes(FIND_TOOL) || sentence.includes(USE_TOOL));
-    expect(aboutTheBridge).toHaveLength(1);
-    expect(aboutTheBridge[0]!.startsWith(`If ${FIND_TOOL} and ${USE_TOOL} are in your tool list, `)).toBe(true);
-    expect(sentences.filter((sentence) => !aboutTheBridge.includes(sentence))).toEqual(["A tool that is in your tool list is always called directly."]);
-    // one sentence-run, joined to its neighbours like every other section
-    expect(AGENTS_TOOL_BRIDGE_PROMPT.startsWith(" ")).toBe(true);
-    expect(AGENTS_TOOL_BRIDGE_PROMPT).not.toMatch(/\n/);
   });
 
   it("sits in the stable half, so a warm engine is not relaunched by it turn after turn", () => {

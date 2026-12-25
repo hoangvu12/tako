@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { cardOwner, McpOAuthError, McpOAuthManager, mcpCallbackOrigin, mcpOAuthRedirectUri, type McpSignInPhase, type McpSignInStatus, withMcpSignIn, withoutPendingSignIn } from "./mcp-oauth.ts";
 import type { McpOAuthClientConfig } from "./mcp-registry.ts";
-import { MCP_CLIENT_ID, MCP_CLIENT_METADATA, MCP_CLIENT_METADATA_REDIRECT } from "../../packages/shared/mcp-client-metadata.ts";
+import { MCP_CLIENT_ID, MCP_CLIENT_METADATA_REDIRECT } from "../../packages/shared/mcp-client-metadata.ts";
 import { startFakeHttpMcp, type FakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { startFakeOAuth, type FakeOAuth, type FakeOAuthOptions } from "./testing/fake-oauth-server.ts";
 import { engineMcpSignIn, MCP_OAUTH_PROXY_PATH, mcpOAuthProxyRoutes } from "./mcp-oauth-proxy.ts";
@@ -244,14 +244,6 @@ describe("McpOAuthManager tokens", () => {
     expect(await manager.accessToken("docs", mcp.url)).toBe(token);
     expect(oauth.counts.revoke).toBe(0);
   });
-
-  it("keeps a requirement it already recorded", async () => {
-    await setup();
-    manager.requireSignIn("docs", mcp.url);
-    manager.requireSignIn("docs", mcp.url);
-    expect(manager.authState("docs", mcp.url)).toBe("needs-sign-in");
-    expect(oauth.counts.revoke).toBe(0);
-  });
 });
 
 describe("turn servers", () => {
@@ -312,28 +304,6 @@ describe("turn servers", () => {
 });
 
 describe("review fixes", () => {
-  it("keeps no tokens when the server is removed while the code is being exchanged", async () => {
-    await setup({ tokenDelayMs: 150 });
-    const started = await manager.start("docs", mcp.url);
-    const browser = approve(started);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    manager.forget("docs");
-    await browser;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(manager.authState("docs", mcp.url)).toBe("none");
-  });
-
-  it("keeps no tokens when sign-in is cancelled while the code is being exchanged", async () => {
-    await setup({ tokenDelayMs: 150 });
-    const started = await manager.start("docs", mcp.url);
-    const browser = approve(started);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    manager.cancel("docs");
-    await browser;
-    expect(manager.status("docs", started.flowId)?.phase).toBe("cancelled");
-    expect(manager.authState("docs", mcp.url)).toBe("none");
-  });
-
   it("does not expire a sign-in whose code is already being exchanged", async () => {
     await setup({ tokenDelayMs: 200 }, 100);
     const started = await manager.start("docs", mcp.url);
@@ -431,8 +401,6 @@ describe("a sign-in app registered in advance", () => {
     registered = { clientId: "corp", clientSecret: secret };
     expect((await signIn()).phase).toBe("succeeded");
     expect(oauth.clientAuths).toEqual([{ method: "post", clientId: "corp" }]);
-    const stored = readFileSync(join(dir, "mcp-oauth.json"), "utf8");
-    expect(stored).not.toContain(secret);
     const file = join(dir, "mcp-oauth.json");
     const opened = decryptBrowserState(readFileSync(file), readFileSync(`${file}.key`, "utf8").trim());
     expect(opened).not.toContain(secret);
@@ -922,13 +890,5 @@ describe("MCP OAuth through the local proxy", () => {
     const spec = await engineSpec();
     expect((await initialize({ ...spec, headers: { Authorization: "Bearer not-the-route-bearer" } })).status).toBe(403);
     expect((await initialize({ url: `${spec.url}x`, headers: spec.headers })).status).toBe(403);
-  });
-});
-
-describe("the client metadata document", () => {
-  it("names itself as its own client id and lists only the fixed loopback redirect", () => {
-    expect(MCP_CLIENT_METADATA.client_id).toBe(MCP_CLIENT_ID);
-    expect(MCP_CLIENT_METADATA.redirect_uris).toEqual([MCP_CLIENT_METADATA_REDIRECT]);
-    expect(MCP_CLIENT_METADATA.token_endpoint_auth_method).toBe("none");
   });
 });

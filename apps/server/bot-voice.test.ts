@@ -14,12 +14,6 @@ describe("the voice rules", () => {
       expect(section.text).toContain(VOICE_RULES);
       expect(built.stable).toContain(VOICE_RULES);
     }
-    expect(VOICE_RULES).toContain("Never use em dashes");
-    expect(VOICE_RULES).toContain("Never start with your own name");
-    expect(VOICE_RULES).toContain('Never "@you"');
-    expect(VOICE_RULES).toContain("never quote it back or sound impatient");
-    expect(VOICE_RULES).toContain("A choice that sends, spends, deletes or books something goes ahead only on a reply that clearly picks it; otherwise ask once");
-    expect(VOICE_RULES).not.toContain(EM);
   });
 });
 

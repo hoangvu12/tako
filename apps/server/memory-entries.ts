@@ -78,16 +78,6 @@ export function factIdentity(text: string): string {
     .trim();
 }
 
-export function lineFactIdentity(line: string): string {
-  const entry = parseMemoryEntries(line)[0];
-  if (entry) return entry.struck ? "" : factIdentity(entry.body);
-  return factIdentity(line.replace(/~~/g, ""));
-}
-
-export function notebookIdentities(text: string): Set<string> {
-  return new Set(text.split("\n").map(lineFactIdentity).filter(Boolean));
-}
-
 export function withoutSuperseded(text: string): string {
   const dropped = new Set<number>();
   for (const entry of parseMemoryEntries(text)) {

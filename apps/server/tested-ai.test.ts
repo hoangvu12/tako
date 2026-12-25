@@ -140,10 +140,10 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
   it("picks by ranking at once, tests the pick in the background, and keeps it when it answers", async () => {
     refresh();
     expect(pick).toEqual(on("claude"));
-    expect(tested.state(instances[1]!)).toBe("testing");
+    expect(tested.info(instances[1]!).aiTest).toBe("testing");
     tested.seed();
     await settled();
-    expect(tested.state(instances[1]!)).toBe("passed");
+    expect(tested.info(instances[1]!).aiTest).toBe("passed");
     expect(sent("claude")).toBe(1);
     expect(sent("grok")).toBe(0);
     expect(pick).toEqual(on("claude"));
@@ -153,14 +153,14 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
   it("doesn't demote an AI for one missed test: it tries again in two minutes and keeps its place", async () => {
     answers.claude = silent;
     await boot();
-    expect(tested.state(instances[1]!)).toBe("failed");
+    expect(tested.info(instances[1]!).aiTest).toBe("failed");
     expect(tested.answered(instances[1]!)).toBeUndefined();
     expect(pick).toEqual(on("claude"));
     expect(sent("grok")).toBe(0);
     answers.claude = async () => "OK";
     await wait(2 * MINUTE);
     expect(sent("claude")).toBe(2);
-    expect(tested.state(instances[1]!)).toBe("passed");
+    expect(tested.info(instances[1]!).aiTest).toBe("passed");
     expect(pick).toEqual(on("claude"));
     expect(chief().modelSelection).toEqual(on("claude"));
     expect(store.applyModelDefault).not.toHaveBeenCalled();
@@ -174,8 +174,8 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     clock += 2 * MINUTE;
     for (const timer of timers.splice(0)) timer.run();
     await vi.waitFor(() => expect(tested.answered(instances[1]!)).toBe(false));
-    expect(tested.state(instances[1]!)).toBe("failed");
-    await vi.waitFor(() => expect(tested.state(instances[0]!)).toBe("testing"));
+    expect(tested.info(instances[1]!).aiTest).toBe("failed");
+    await vi.waitFor(() => expect(tested.info(instances[0]!).aiTest).toBe("testing"));
     expect(pick).toEqual(on("grok"));
     expect(chief().modelSelection).toEqual(on("claude"));
     grokAnswers("OK");
@@ -193,7 +193,7 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     answers.claude = () => new Promise<string>((resolve) => { claudeAnswers = resolve; });
     clock += 10 * MINUTE;
     for (const timer of timers.splice(0)) timer.run();
-    await vi.waitFor(() => expect(tested.state(instances[0]!)).toBe("testing"));
+    await vi.waitFor(() => expect(tested.info(instances[0]!).aiTest).toBe("testing"));
     expect(refresh()).toEqual(on("opencodeGo"));
     claudeAnswers("OK");
     await settled();
@@ -308,7 +308,7 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     refresh();
     await settled();
     expect(sent("claude")).toBe(0);
-    expect(tested.state(instances[1]!)).toBe("passed");
+    expect(tested.info(instances[1]!).aiTest).toBe("passed");
     clock += 24 * 60 * MINUTE;
     engines = new Map();
     tested = make();
@@ -497,9 +497,9 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     tested = make({ timeoutMs: 30_000, after: undefined });
     answers.claude = () => new Promise<string>(() => {});
     refresh();
-    expect(tested.state(instances[1]!)).toBe("testing");
+    expect(tested.info(instances[1]!).aiTest).toBe("testing");
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(tested.state(instances[1]!)).toBe("failed");
+    expect(tested.info(instances[1]!).aiTest).toBe("failed");
     expect(tested.testing()).toBe(false);
     expect(vi.getTimerCount()).toBe(1);
   });

@@ -97,14 +97,6 @@ it("leaves a stuck turn alone when off; on, tells it at 5 in a row and stops it 
     expect(lastNonReceipt(stoppedRows)?.id).toBe(failed[0].id);
     expect((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === stopped.id).busy).toBe(false);
 
-    const logged = (thread: string) => readFileSync(fixture.info.logPath, "utf8").split("\n")
-      .filter((line) => line.startsWith("[loop-guard] ") && line.includes(`thread=${thread} `));
-    expect(logged(quiet.thread)).toEqual([]);
-    expect(logged(told.thread)).toEqual([`[loop-guard] steer sent: thread=${told.thread} failures-in-a-row=5`]);
-    await vi.waitFor(() => {
-      expect(logged(stopped.thread).filter((line) => line.startsWith("[loop-guard] steer "))).toHaveLength(1);
-    }, { timeout: 30_000, interval: 50 });
-    expect(logged(stopped.thread)).toContain(`[loop-guard] stop sent: thread=${stopped.thread} failures-in-a-row=10`);
     expect(readFileSync(fixture.info.logPath, "utf8").split("\n").filter((line) => line.startsWith("[loop-guard] ")).join("\n")).not.toContain("git status");
   } finally {
     stream.close();

@@ -52,25 +52,24 @@ describe("forceStopContainer", () => {
 });
 
 describe("container memory", () => {
-  it("reads docker stats usage, limit and processes", () => {
-    const memory = parseContainerMemory("7.18GiB / 7.2GiB\t355");
-    expect(memory?.processes).toBe(355);
+  it("reads docker stats usage and limit", () => {
+    const memory = parseContainerMemory("7.18GiB / 7.2GiB");
     expect(memory?.fraction).toBeCloseTo(7.18 / 7.2, 5);
-    expect(parseContainerMemory("0B / 0B\t0")).toBeNull();
+    expect(parseContainerMemory("0B / 0B")).toBeNull();
     expect(parseContainerMemory("garbage")).toBeNull();
   });
 
   it("asks docker stats once, bounded, for one container", async () => {
-    const docker = vi.fn<DockerCall>().mockResolvedValue({ stdout: "512MiB / 2GiB\t12\n" });
+    const docker = vi.fn<DockerCall>().mockResolvedValue({ stdout: "512MiB / 2GiB\n" });
     const memory = await containerMemory(docker, ID);
     expect(memory?.fraction).toBeCloseTo(0.25, 5);
-    expect(docker).toHaveBeenCalledWith(["stats", "--no-stream", "--format", "{{.MemUsage}}\t{{.PIDs}}", ID], 15_000);
+    expect(docker).toHaveBeenCalledWith(["stats", "--no-stream", "--format", "{{.MemUsage}}", ID], 15_000);
   });
 
   it("flags only pressure above 85%, caches briefly and reads a failed probe as unknown", async () => {
     let clock = 0;
     const gate = createMemoryGate(15_000, () => clock);
-    const full = vi.fn(async () => parseContainerMemory("7.18GiB / 7.2GiB\t355"));
+    const full = vi.fn(async () => parseContainerMemory("7.18GiB / 7.2GiB"));
     expect(await gate.pressure(ID, full)).not.toBeNull();
     expect(await gate.pressure(ID, full)).not.toBeNull();
     expect(full).toHaveBeenCalledTimes(1);
@@ -81,6 +80,6 @@ describe("container memory", () => {
   });
 
   it("explains the state in plain words", () => {
-    expect(outOfMemoryText(parseContainerMemory("7.18GiB / 7.2GiB\t355")!)).toMatch(/^The shared computer is out of memory \(7\.2 of 7\.2 GB.*restart the shared computer in Settings > Computer\.$/);
+    expect(outOfMemoryText(parseContainerMemory("7.18GiB / 7.2GiB")!)).toMatch(/^The shared computer is out of memory \(7\.2 of 7\.2 GB.*restart the shared computer in Settings > Computer\.$/);
   });
 });

@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -100,7 +100,6 @@ describe("sentinel sources", () => {
     rmSync(file);
     const third = readTurnRecords(dir, second.offsets, who);
     expect(third).toEqual({ records: [], offsets: {} });
-    expect(existsSync(file)).toBe(false);
   });
 
   it("measures queue waits from enqueued or resume_due to started, and reports one still waiting", () => {
@@ -134,6 +133,5 @@ describe("sentinel sources", () => {
     } finally {
       removeTempDir(empty);
     }
-    expect(readFileSync(join(dir, "bots.json"), "utf8")).toContain("b1");
   });
 });

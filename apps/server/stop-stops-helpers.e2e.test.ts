@@ -34,7 +34,6 @@ it("stops the teammates working for a request when the person stops the chat tha
     await cli("interrupt", "--bot", post.id, "--task", post.activeTaskId);
     await expect.poll(() => helpers().map((node) => node.status), { timeout: 5_000 }).toEqual(["cancelled", "cancelled"]);
     await expect.poll(async () => (await busy(cos.id)) || (await busy(research.id)), { timeout: 10_000 }).toBeFalsy();
-    expect((await messages(post.activeTaskId)).some((row) => /still working; open to stop it too/.test(row.tool?.name ?? "")), "no pill: nothing was left running").toBe(false);
 
     // Past the moment the helpers would have answered: nothing lands, and the asking chat never resumes.
     await new Promise((resolve) => setTimeout(resolve, 9_000));

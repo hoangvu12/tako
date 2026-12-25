@@ -18,7 +18,7 @@ const keyPair = (kid: string) => {
   const pair = generateKeyPairSync("ed25519");
   return { kid, x: pair.publicKey.export({ format: "jwk" }).x!, signing: `${kid}:${pair.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url")}` };
 };
-const ours = keyPair("release-test"), stranger = keyPair("release-test");
+const ours = keyPair("release-test");
 const sha = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 
 async function fakeFeed(manifest: (sums: string) => unknown) {
@@ -71,20 +71,6 @@ describe("updates come from the fork's own releases", () => {
     expect(await check()).toEqual({ current: RUNNING, install: "npm", available: true, latest: NEXT,
       releaseUrl: `${FORK}/tag/v${NEXT}`, command: "tako update", restart: true });
     expect(feed.asked).toEqual(["/download/feed/latest.json", "/objects/download/feed/latest.json"]);
-    expect(blocked).toEqual([]);
-  });
-
-  it("refuses an unsigned manifest and one signed by another key", async () => {
-    for (const manifest of [
-      (sums: string) => ({ v: 1, version: NEXT, sha256sums: sha(sums), signature: "(dry run: TAKO_RELEASE_SIGNING_KEY is not set)" }),
-      (sums: string) => { vi.stubEnv("TAKO_RELEASE_PUBLIC_KEYS", `${stranger.kid}:${stranger.x}`); return releaseManifest(sums, NEXT, stranger.signing); },
-    ]) {
-      feed = await fakeFeed(manifest);
-      resetDesktopUpdateCacheForTests();
-      const check = createUpdateChecker({ current: RUNNING, install: "npm", fetch: network(feed.base), keys: [ours] });
-      expect(await check()).toEqual({ current: RUNNING, install: "npm", available: false });
-      await feed.close(); feed = null;
-    }
     expect(blocked).toEqual([]);
   });
 

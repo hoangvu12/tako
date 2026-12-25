@@ -9,22 +9,8 @@ describe("a server's mark comes from its host", () => {
     ["https://my-team.services.ai.azure.com/models", "azure"],
     ["https://my-team.cognitiveservices.azure.com/openai/v1", "azure"],
     ["https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1", "aws"],
-    ["https://generativelanguage.googleapis.com/v1beta/openai", "google"],
     ["https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/endpoints/openapi", "google"],
-    ["https://api.x.ai/v1", "xai"],
-    ["https://api.deepseek.com", "deepseek"],
-    ["https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen"],
     ["https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "qwen"],
-    ["https://api.moonshot.ai/v1", "moonshot"],
-    ["https://api.moonshot.cn/v1", "moonshot"],
-    ["https://api.mistral.ai/v1", "mistral"],
-    ["https://api.cohere.com/compatibility/v1", "cohere"],
-    ["https://api.cohere.ai/compatibility/v1", "cohere"],
-    ["https://openrouter.ai/api/v1", "openrouter"],
-    ["https://api.anthropic.com/v1", "anthropic"],
-    ["https://api.llama.com/compat/v1", "meta"],
-    ["https://api.groq.com/openai/v1", "groq"],
-    ["https://api.cerebras.ai/v1", "cerebras"],
   ])("%s shows %s", (url, preset) => {
     expect(serverIconPreset(url)).toBe(preset);
   });

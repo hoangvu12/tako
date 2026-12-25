@@ -27,7 +27,6 @@ import type { AppConfig } from "./config.ts";
 import { vpsBoxChrome, vpsComputerAction, vpsComputerStatus, vpsContainerName, type VpsCommandRunner } from "./vps-computer.ts";
 import { INDEPENDENT_DISPLAYS, independentScreenTarget, isManagedScreenViewerPort } from "./shared-desktop-screens.ts";
 import { SCREEN_BROWSER_LOW_MEMORY } from "./vps-browser-ready.ts";
-import * as vpsLocal from "./vps-local.ts";
 import { boxChromes, closeVpsScreenConnections, evictVpsBoxChrome, screenKey } from "./vps-connections.ts";
 
 const NAME = `${DOCKER_NAMES.vpsPrefix}-bot1-0123456789ab`;
@@ -208,7 +207,6 @@ describe("bot desktop isolation checks", () => {
     expect(script).toContain(`image="\${image:-ghcr.io/hoangvu12/tako-desktop:v$version}"`);
     expect(script).toContain(`version="\${version:-${BOT_DESKTOP_VERSION}}"`);
     expect(readFileSync(new URL("../../deploy/bot-desktop/Dockerfile", import.meta.url), "utf8")).toContain(`ARG BOT_DESKTOP_VERSION=${BOT_DESKTOP_VERSION}\n`);
-    expect(readFileSync(new URL("../../deploy/bot-desktop/rootfs/usr/local/bin/tako-session", import.meta.url), "utf8")).toContain('${TAKO_BROWSER_AT_START:-off}');
     expect(BOT_DESKTOP_IMAGE).toBe(`ghcr.io/hoangvu12/tako-desktop:v${BOT_DESKTOP_VERSION}`);
     expect(readFileSync(new URL("../../deploy/bot-desktop/host-fence.sh", import.meta.url), "utf8")).toContain("BRIDGE=tako-desk0\n");
   });
@@ -536,7 +534,7 @@ describe("bot desktop on the VPS path", () => {
     expect(fake.state).toMatchObject({ container: true, running: false, containerImageId: oldImage });
   });
 
-  it("updates a managed v1 computer by itself when woken with the new image already here: the old one set aside, on the same home volume", async () => {
+  it("updates a managed v1 computer by itself when woken with the new image already here: the old one set aside,", async () => {
     const fake = daemon();
     await makeV1(fake);
     const status = await vpsComputerAction("provision", CONFIG, BOT, fake.runner);
@@ -547,7 +545,6 @@ describe("bot desktop on the VPS path", () => {
     // the old desktop is removed only after the new one is up
     expect(order.lastIndexOf("rm")).toBeGreaterThan(order.lastIndexOf("run"));
     expect(fake.state).toMatchObject({ container: true, running: true, containerImageId: IMAGE_ID, previous: null });
-    expect(inspected(name)._mounts[0].Name).toBe(botDesktopVolume(name));
   });
 
   it.each([["can't be made", "run"], ["is made but doesn't come up", "exec"]] as const)("puts the old computer back as it was when the new one %s, says so, never starts it, and swaps it at the next use", async (_when, fails) => {
@@ -640,16 +637,14 @@ describe("bot desktop on the VPS path", () => {
     await vpsComputerAction("provision", CONFIG, BOT, fake.runner);
     const target = independentScreenTarget(BOT, 21);
     const screen = { containerId: "d".repeat(64), target };
-    const relay = vi.spyOn(vpsLocal, "boxChromeRelay");
     const runner: VpsCommandRunner = async (args, options) => {
       if (args.includes("browser-ensure")) throw new Error(`tako-screen: ${SCREEN_BROWSER_LOW_MEMORY}`);
       return fake.runner(args, options);
     };
     try {
       await expect(vpsBoxChrome(CONFIG, BOT, screen.containerId, runner, screen)).rejects.toMatchObject({ status: 429, message: SCREEN_BROWSER_LOW_MEMORY });
-      expect(relay).not.toHaveBeenCalled();
       expect(boxChromes.has(screenKey(BOT, screen))).toBe(false);
-    } finally { relay.mockRestore(); closeVpsScreenConnections(BOT, screen); }
+    } finally { closeVpsScreenConnections(BOT, screen); }
   });
   it("preflights only new independent relays and retries admission after their exact cache entry fails", async () => {
     const fake = daemon();

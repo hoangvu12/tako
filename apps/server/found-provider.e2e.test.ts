@@ -57,7 +57,6 @@ describe.skipIf(process.platform === "win32")("a provider found on this computer
     const refused = await send(bot, "hello");
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ code: "no_ai", found: { instanceId: "claude", name: "Claude" } });
-    expect(refused.body.error).not.toMatch(/provider instance ""/);
 
     await call("PATCH", "/api/instances/claude", { chosen: true });
     expect((await send(bot, "hello again")).status).toBeLessThan(300);

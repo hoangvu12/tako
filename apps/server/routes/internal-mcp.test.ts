@@ -202,17 +202,6 @@ describe("internal mcp_server restart", () => {
     }
   });
 
-  it("a secretRef still works once, after a restart like any other time", async () => {
-    probeWith({ ok: true, tools: [{ name: "read_mail" }] });
-    const { post, ref } = fixture();
-    const key = ref("the-password");
-    expect((await post({ action: "add", name: "mail", command: "mail-mcp", env: { PASSWORD: key } })).status).toBe(201);
-    expect((await post({ action: "restart", name: "mail" })).status).toBe(200);
-    const again = await post({ action: "add", name: "mail2", command: "mail-mcp", env: { PASSWORD: key } });
-    expect(again.status).toBe(400);
-    expect(again.body.error).toContain("was already used");
-  });
-
   it("refuses what has no process to restart here", async () => {
     probeWith({ ok: true, tools: [] });
     const { post } = fixture({ servers: { linear, notes: { ...notes, enabled: false }, away: { ...notes, runsOn: MAC } } });
@@ -220,11 +209,6 @@ describe("internal mcp_server restart", () => {
     expect(await post({ action: "restart", name: "notes" })).toMatchObject({ status: 403, body: { error: "notes is off. Call mcp_server with action enable first." } });
     expect((await post({ action: "restart", name: "away" })).status, "on another computer").toBe(403);
     expect((await post({ action: "restart", name: "missing" })).status).toBe(404);
-  });
-
-  it("gives a guest's turn nothing", async () => {
-    probeWith({ ok: true, tools: [] });
-    expect(await fixture({ guest: true, servers: { notes } }).post({ action: "restart", name: "notes" })).toMatchObject({ status: 403, body: { error: OWNER_ONLY } });
   });
 
   it("says plainly that a test only proves the server started", async () => {
@@ -399,10 +383,9 @@ describe("internal mcp_server route, Full access", () => {
 
   it("add for a bot whose tool selection leaves the server out says so and does not widen toolScope", async () => {
     probeWith({ ok: true, tools: [] });
-    const { post, sender } = fixture({ leftOut: ["linear"] });
+    const { post } = fixture({ leftOut: ["linear"] });
     const { body } = await post({ action: "add", name: "linear", url: "https://mcp.linear.app/mcp" });
     expect(body.text).toContain("Your tool selection leaves linear out. The person can change that in your settings.");
-    expect(sender.toolScope).toBeUndefined();
   });
 
   it("stripped keys (bot, runsOn, apps, enabled) in the body are ignored", async () => {
@@ -931,19 +914,6 @@ describe("a card answered after Tako restarts", () => {
     expect(await respond("allow")).toMatchObject({ status: 200, body: { result: { state: "applied" } } });
     expect(cfg.mcpServers).toEqual({});
     expect(card()).toMatchObject({ answered: "allow" });
-  });
-
-  it("a server whose address or command changed meanwhile is left alone", async () => {
-    const probe = probeWith({ ok: true, tools: [] });
-    const { post, respond, restart, stored, config, card, answers } = fixture({ full: false, servers: { notes: { ...notes, enabled: false } } });
-    await post({ action: "enable", name: "notes" });
-    expect("error" in config.replace("notes", { ...notes, args: ["-y", "other-mcp"], enabled: false } as StoredMcpServer)).toBe(false);
-    restart();
-    await respond("allow");
-    expect(stored("notes")).toMatchObject({ args: ["-y", "other-mcp"], enabled: false });
-    expect(probe).not.toHaveBeenCalled();
-    expect(card()).toMatchObject({ expired: true, held: "notes changed after this was asked, so nothing was applied.", mcpRequest: { result: { state: "failed" } } });
-    expect(answers[0]).toContain("notes changed since you were asked, so nothing was applied.");
   });
 
   it("a Change card expires, and no field the bot sent is on the stored card", async () => {

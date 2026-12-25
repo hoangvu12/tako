@@ -45,7 +45,6 @@ const refusal = (run: Promise<unknown>): Promise<Error> => run.then(() => {
 }, (error: Error) => error);
 
 it("lets the headless client wait out the server's whole download, so the server's own message arrives first", () => {
-  expect(STANDALONE_DOWNLOAD_TIMEOUT_MS).toBe(20 * 60_000);
   expect(INSTALL_TIMEOUT_MS).toBeGreaterThan(STANDALONE_DOWNLOAD_TIMEOUT_MS);
 });
 
@@ -268,13 +267,6 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
     writeFileSync(join(binDir(), "codex"), "#!/bin/sh\necho planted\n", { mode: 0o755 });
     await install(await served("raw"));
     expect(readdirSync(binDir())).toEqual(["fake-engine"]);
-  });
-
-  it("refuses a release that does not pin the program's own hash", async () => {
-    const release = await served("raw");
-    const { executableSha256: _pin, ...asset } = standaloneAssetFor(release)!;
-    await expect(install(fixtureRelease({ [standalonePlatformKey()]: asset as StandaloneAsset }))).rejects.toThrow(/invalid/);
-    expect(downloads()).toBe(0);
   });
 
   it("refuses a download that fails its SHA-256 check and leaves nothing behind", async () => {

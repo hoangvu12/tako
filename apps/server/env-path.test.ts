@@ -197,40 +197,6 @@ describe("augmentedPath", () => {
     expect(parts).not.toContain(join(homedir(), ".volta", "bin"));
   });
 
-  it.skipIf(process.platform !== "win32")("finds Antigravity installed after launch", () => {
-    const previous = process.env.LOCALAPPDATA;
-    const localAppData = mkdtempSync(join(tmpdir(), "tako-localappdata-"));
-    try {
-      process.env.LOCALAPPDATA = localAppData;
-      const agyBin = join(localAppData, "agy", "bin");
-      mkdirSync(agyBin, { recursive: true });
-      resetPathCacheForTests();
-      expect(augmentedPath().split(delimiter)).toContain(agyBin);
-    } finally {
-      if (previous === undefined) delete process.env.LOCALAPPDATA;
-      else process.env.LOCALAPPDATA = previous;
-      resetPathCacheForTests();
-      rmSync(localAppData, { recursive: true, force: true });
-    }
-  });
-
-  it.skipIf(process.platform !== "win32")("finds Docker Desktop's bin dir (#2117)", () => {
-    const previous = process.env.ProgramFiles;
-    const programFiles = mkdtempSync(join(tmpdir(), "tako-programfiles-"));
-    try {
-      process.env.ProgramFiles = programFiles;
-      const dockerBin = join(programFiles, "Docker", "Docker", "resources", "bin");
-      mkdirSync(dockerBin, { recursive: true });
-      resetPathCacheForTests();
-      expect(augmentedPath().split(delimiter)).toContain(dockerBin);
-    } finally {
-      if (previous === undefined) delete process.env.ProgramFiles;
-      else process.env.ProgramFiles = previous;
-      resetPathCacheForTests();
-      rmSync(programFiles, { recursive: true, force: true });
-    }
-  });
-
   it("finds a Kimi install after launch with an unchanged Windows process PATH", () => {
     const platform = process.platform;
     const previousExt = process.env.PATHEXT;
@@ -255,21 +221,26 @@ describe("augmentedPath", () => {
 
   // Cursor's Windows install script puts cursor-agent.* (and `agent` copies) in %LOCALAPPDATA%\cursor-agent and adds it to the
   // user PATH, which a running app never sees. Simulated so it runs on every platform.
-  it("finds Cursor installed after launch on Windows", () => {
+  it.each([
+    ["Antigravity", "LOCALAPPDATA", ["agy", "bin"], null, []],
+    ["Docker Desktop (#2117)", "ProgramFiles", ["Docker", "Docker", "resources", "bin"], null, []],
+    ["Cursor", "LOCALAPPDATA", ["cursor-agent"], "cursor-agent", ["cursor-agent.cmd", "cursor-agent.ps1", "agent.cmd", "agent.ps1"]],
+    ["Podman", "ProgramFiles", ["RedHat", "Podman"], "podman", ["podman.exe"]],
+  ] as const)("finds %s installed after launch on Windows", (_name, variable, parts, cli, files) => {
     const realPlatform = process.platform;
-    const previous = { LOCALAPPDATA: process.env.LOCALAPPDATA, PATHEXT: process.env.PATHEXT };
-    const localAppData = mkdtempSync(join(tmpdir(), "tako-localappdata-"));
+    const previous = { [variable]: process.env[variable], PATHEXT: process.env.PATHEXT };
+    const root = mkdtempSync(join(tmpdir(), "tako-windows-install-"));
     try {
       Object.defineProperty(process, "platform", { value: "win32" });
-      process.env.LOCALAPPDATA = localAppData;
+      process.env[variable] = root;
       // The simulated Windows platform still has the host's case-sensitive filesystem.
       process.env.PATHEXT = ".com;.exe;.bat;.cmd";
-      const cursorDir = join(localAppData, "cursor-agent");
-      mkdirSync(join(cursorDir, "versions", "2026.09.28-64d2043"), { recursive: true });
-      for (const name of ["cursor-agent.cmd", "cursor-agent.ps1", "agent.cmd", "agent.ps1"]) writeFileSync(join(cursorDir, name), "@echo off\n");
+      const installDir = join(root, ...parts);
+      mkdirSync(installDir, { recursive: true });
+      for (const name of files) writeFileSync(join(installDir, name), "@echo off\n");
       resetPathCacheForTests();
-      expect(augmentedPath().split(delimiter)).toContain(cursorDir);
-      expect(findCliCandidates("cursor-agent").map((path) => path.toLowerCase())).toContain(join(cursorDir, "cursor-agent.cmd").toLowerCase());
+      expect(augmentedPath().split(delimiter)).toContain(installDir);
+      if (cli) expect(findCliCandidates(cli).map((path) => path.toLowerCase())).toContain(join(installDir, files[0]!).toLowerCase());
     } finally {
       Object.defineProperty(process, "platform", { value: realPlatform });
       for (const [name, value] of Object.entries(previous)) {
@@ -277,32 +248,7 @@ describe("augmentedPath", () => {
         else process.env[name] = value;
       }
       resetPathCacheForTests();
-      rmSync(localAppData, { recursive: true, force: true });
-    }
-  });
-
-  it("finds Podman installed after launch on Windows", () => {
-    const realPlatform = process.platform;
-    const previous = { ProgramFiles: process.env.ProgramFiles, PATHEXT: process.env.PATHEXT };
-    const programFiles = mkdtempSync(join(tmpdir(), "tako-programfiles-"));
-    try {
-      Object.defineProperty(process, "platform", { value: "win32" });
-      process.env.ProgramFiles = programFiles;
-      process.env.PATHEXT = ".com;.exe;.bat;.cmd";
-      const podmanDir = join(programFiles, "RedHat", "Podman");
-      mkdirSync(podmanDir, { recursive: true });
-      writeFileSync(join(podmanDir, "podman.exe"), "");
-      resetPathCacheForTests();
-      expect(augmentedPath().split(delimiter)).toContain(podmanDir);
-      expect(findCliCandidates("podman").map((path) => path.toLowerCase())).toContain(join(podmanDir, "podman.exe").toLowerCase());
-    } finally {
-      Object.defineProperty(process, "platform", { value: realPlatform });
-      for (const [name, value] of Object.entries(previous)) {
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
-      }
-      resetPathCacheForTests();
-      rmSync(programFiles, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

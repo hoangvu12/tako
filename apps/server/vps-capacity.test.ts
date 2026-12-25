@@ -142,7 +142,6 @@ describe("waking a bot's own desktop at turn start", () => {
   it("leaves it to the first computer call, whatever started the turn and whoever chose the computer", () => {
     expect(vpsTurnStartPlan({ ...base, wants: undefined })).toBe("wakes-on-call");
     expect(vpsTurnStartPlan({ ...base, wants: "cloud" })).toBe("wakes-on-call");
-    expect(vpsTurnStartPlan({ ...base, wants: "cloud", automationSource: "schedule" })).toBe("wakes-on-call");
   });
   it("starts it for the turn that continues a pick of it", () => {
     expect(vpsTurnStartPlan({ ...base, wants: "cloud", computerSelectionContinuation: true })).toBe("start-now");

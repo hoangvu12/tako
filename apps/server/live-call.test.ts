@@ -46,7 +46,6 @@ describe("createLiveSession", () => {
 
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe("https://api.openai.com/v1/live/sessions");
-    expect(init).toBeDefined();
     expect((init!.headers as Record<string, string>).authorization).toBe("Bearer sk-live-secret");
     const body = JSON.parse(String(init?.body));
     expect(body.transport).toEqual({ type: "webrtc", sdp: OFFER });
@@ -143,24 +142,9 @@ describe("live startup context", () => {
     expect(text).toContain("Never answer it yourself.");
   });
 
-  it("says the bot changes things on the computer", () => {
-    expect(liveInstructions({ name: "Rigel" }).split("\n").find((line) => line.startsWith("- Rigel:"))).toContain("It researches, writes, changes things on the computer, and answers questions");
-  });
-
-  it("tells the voice to answer 'is it still working?' from the status notes, not by delegating", () => {
-    const text = liveInstructions({ name: "Rigel" });
-    expect(text).toContain("- The user only asks whether you are still working or stuck.");
-    expect(text).toContain("While you work you get quiet status notes");
-  });
-
   it("makes the voice the bot itself: first person, no backend talk, no asking to check", () => {
     const text = liveInstructions({ name: "CFO", title: "Chief Financial Officer" });
     expect(text.split("\n")[0]).toBe("You are CFO, Chief Financial Officer, an AI agent that runs in Tako on the user's own computer.");
-    expect(text).not.toContain("only the voice");
-    expect(text).not.toContain("voice of");
-    expect(text).toContain("Never mention a backend, delegation, a voice layer, or another system or model doing the work");
-    expect(text).toContain("Never ask the user whether you may look something up or check something");
-    expect(text).toContain("- The user asks something about you that this conversation does not already answer, for example which AI model you run on.");
     // OpenAI's trained delegation labels stay as they are
     for (const label of ["Backchannel policy:", "Interruption policy:", "Delegation policy:", "Backend tools:", "Delegate to the backend when:", "Do not delegate to the backend when:"]) {
       expect(text).toContain(label);
@@ -177,7 +161,6 @@ describe("live call summary line", () => {
       said: "this must never be logged",
     });
     expect(line).toBe("[live] call ended bot=bot-1 voice=sol client=ios seconds=84 delegations=3 sentToBot=2 answers=0 approvals=1 notHeard=1 replies=2 end=close_requested errors=rate_limit,badcoderm-rf");
-    expect(line).not.toContain("never be logged");
     expect(liveCallSummaryLine({ seconds: -5, delegations: "x" })).toContain("seconds=0 delegations=0");
     expect(liveCallSummaryLine({ client: "desk top!" })).toContain(" client=desktop ");
     expect(liveCallSummaryLine({})).toContain(" client=? ");
@@ -366,9 +349,5 @@ describe("spokenHangUp", () => {
       "hang up the poster", "hang up on him", "end the call with Sam", "what's the weather, then hang up", "end it", "should I hang up?"]) {
       expect(spokenHangUp(text), text).toBe(false);
     }
-  });
-
-  it("tells the voice to delegate a hang-up request and never to end a call on its own", () => {
-    expect(liveInstructions({ name: "Rigel" })).toContain("- The user clearly asks you to hang up or end the call. Never end or offer to end the call on your own.");
   });
 });

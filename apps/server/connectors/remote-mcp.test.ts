@@ -11,6 +11,5 @@ it("the makers' own servers are valid server names on their https endpoints, onc
     expect(url.protocol).toBe("https:");
     expect(url.search + url.hash + url.username).toBe("");
     expect(entry.domain).toMatch(/^[a-z0-9.-]+\.[a-z]+$/);
-    expect(["oauth", "none"]).toContain(entry.auth);
   }
 });

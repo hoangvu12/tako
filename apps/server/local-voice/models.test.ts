@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { defaultModelDir, groupOf, isHearModel, MODEL_FILES, ModelStore, PARAKEET_FILES, RUNTIME_FILES, TOTAL_BYTES, type ModelFile } from "./models.ts";
+import { defaultModelDir, groupOf, isHearModel, MODEL_FILES, ModelStore, PARAKEET_FILES, RUNTIME_FILES, type ModelFile } from "./models.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -43,7 +43,7 @@ describe("ModelStore", () => {
       expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(entry.bytes).toBeGreaterThan(0);
     }
-    expect(TOTAL_BYTES).toBeLessThan(200 * 1024 * 1024);
+    expect(MODEL_FILES.reduce((sum, entry) => sum + entry.bytes, 0)).toBeLessThan(200 * 1024 * 1024);
   });
 
   it("downloads, verifies and reports ready", async () => {
@@ -85,7 +85,7 @@ describe("ModelStore", () => {
     const store = new ModelStore({ dir, fetchImpl, files: [file] });
     await expect(store.ensure()).rejects.toThrow(/did not match/);
     expect(store.status()).toMatchObject({ phase: "failed", offline: false });
-    expect(store.has(file.path)).toBe(false);
+    expect(existsSync(store.file(file.path))).toBe(false);
   }, 20_000);
 
   it("keeps the multilingual hearing model out of the built-in set", () => {
@@ -98,8 +98,6 @@ describe("ModelStore", () => {
       expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
     }
     expect(own.map((entry) => path.basename(entry.path)).sort()).toEqual(["decoder_joint-model.int8.onnx", "encoder-model.int8.onnx", "nemo128.onnx", "vocab.txt"]);
-    expect(TOTAL_BYTES).toBe(MODEL_FILES.reduce((sum, entry) => sum + entry.bytes, 0));
-    expect(isHearModel("parakeet-v3")).toBe(true);
     expect(isHearModel("whisper")).toBe(false);
   });
 
@@ -161,7 +159,7 @@ describe("ModelStore", () => {
     writeFileSync(path.join(dir, `${hearing.path}.part`), "x");
     store.removeModelsKeepingRuntime();
     expect(store.ready("hear")).toBe(false);
-    expect(store.has(`${hearing.path}.part`)).toBe(false);
+    expect(existsSync(store.file(`${hearing.path}.part`))).toBe(false);
     expect(store.status()).toEqual({ phase: "missing", hear: false, speak: true });
     let release: (value: Response) => void = () => {};
     const slow = new ModelStore({ dir, files: [hearing], fetchImpl: () => new Promise<Response>((resolve) => { release = resolve; }) });

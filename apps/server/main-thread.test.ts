@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { mainThread, oldestThread, wasOldestThread } from "./main-thread.ts";
+import { mainThread, wasOldestThread } from "./main-thread.ts";
 
 const first = { threadId: "first", createdAt: 1 };
 const later = { threadId: "later", createdAt: 2 };
@@ -49,14 +49,6 @@ describe("a bot's main thread", () => {
     expect(mainThread([{ ...latest, archivedAt: 9, askedAt: 9 }, { ...later, archivedAt: 8 }], "latest")).toBe("later");
     expect(mainThread([{ ...first, routineRunId: "run" }])).toBeUndefined();
     expect(mainThread([])).toBeUndefined();
-  });
-});
-
-describe("the oldest thread", () => {
-  it("is the oldest open conversation, else the oldest archived one, never a routine run", () => {
-    expect(oldestThread([latest, later, { ...first, routineRunId: "run" }])).toBe("later");
-    expect(oldestThread([latest, { ...first, archivedAt: 4 }])).toBe("latest");
-    expect(oldestThread([{ ...latest, archivedAt: 6 }, { ...later, archivedAt: 5 }])).toBe("later");
   });
 });
 

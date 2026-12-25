@@ -294,16 +294,6 @@ describe("a typed line answers a question card", () => {
     expect(w.answers[0]!.engineMessage).toBe(`The user answered your questions.\n\nQ: Should I?\nA: Not until tomorrow ${TYPED_WHILE_ASKED_NOTE}`);
   });
 
-  it("tells the engine a line typed while its question waited may be about something else, and shows the card only the words", async () => {
-    const w = world({ live: ["req-1"] });
-    question(w, "chat", { questionRequest: { version: 1, questions: [{ question: "Ship today?", options: [{ label: "Yes" }, { label: "No" }] }] } });
-    await w.cards.typed(AUTH, "chat", "Actually, what is the weather in Leeds tomorrow?", undefined, {});
-    expect(TYPED_WHILE_ASKED_NOTE).toMatch(/may not answer it.*new message.*ask your question again/);
-    expect(w.answers).toEqual([{ threadId: "chat", requestId: "req-1",
-      message: "The user answered your questions.\n\nQ: Ship today?\nA: Actually, what is the weather in Leeds tomorrow?",
-      engineMessage: `The user answered your questions.\n\nQ: Ship today?\nA: Actually, what is the weather in Leeds tomorrow? ${TYPED_WHILE_ASKED_NOTE}` }]);
-  });
-
   it("sends a reply made on the card itself as a plain answer", async () => {
     const w = world({ live: ["req-1"] });
     const asked = question(w, "chat");

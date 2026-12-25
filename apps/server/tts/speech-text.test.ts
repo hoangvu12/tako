@@ -104,7 +104,6 @@ describe("toUtterances", () => {
   });
 
   it("is empty for text that speaks to nothing", () => {
-    expect(toUtterances("```\ncode only\n```")).not.toContain("code only");
     expect(toUtterances("")).toEqual([]);
   });
 

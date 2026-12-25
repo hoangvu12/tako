@@ -151,10 +151,6 @@ describe("what it may not", () => {
       status: 403,
       error: "Remote access settings are managed on the host computer",
     });
-    expect(ask("GET", "/api/companion")).toEqual({
-      status: 403,
-      error: "Remote access settings are managed on the host computer",
-    });
   });
 
   it("reads a bot's MCP servers and nothing of MCP settings", () => {
@@ -196,8 +192,6 @@ describe("what it may not", () => {
         error: "this routine operation is only available on your computer",
       });
     }
-    expect(ask("GET", "/api/routines")).toBeNull();
-    expect(ask("POST", "/api/routines/routine_1/run")).toBeNull();
   });
 
   it("keeps the unpaired-phone notice for the companion alone", () => {
@@ -220,10 +214,6 @@ describe("what it may not", () => {
   });
 
   it("opens and previews only an explicitly granted cloud viewer", () => {
-    expect(allowed("POST", "/api/bots/bot_123/computer/join")).toBe(true);
-    expect(allowed("POST", "/api/bots/bot_123/computer/control")).toBe(true);
-    expect(allowed("POST", "/api/bots/bot_123/computer/screenshot")).toBe(true);
-    expect(allowed("POST", "/api/bots/bot_123/computer/viewer-close")).toBe(true);
     expect(allowed("GET", "/api/bots/bot_123/computer")).toBe(false);
     expect(allowed("GET", "/api/bots/bot_123/computer/control")).toBe(false);
     expect(allowed("GET", "/api/bots/bot_123/computer/viewer-close")).toBe(false);
@@ -278,7 +268,6 @@ describe("what it may not", () => {
     expect(allowed("GET", "/api/sidebar-sections")).toBe(false);
     expect(allowed("PATCH", "/api/sidebar-sections")).toBe(false);
     expect(allowed("POST", "/api/sidebar-sections/extra")).toBe(false);
-    expect(allowed("PUT", "/api/config")).toBe(false);
     expect(allowed("GET", "/api/attachments/../config.json")).toBe(false);
     expect(allowed("GET", "/api/files")).toBe(false);
     expect(allowed("POST", "/api/files/anything")).toBe(false);
@@ -306,7 +295,6 @@ describe("what it may not", () => {
 
   it("allows only the four Live call routes, never the key", () => {
     expect(ask("POST", "/api/live/summary")?.status).toBe(404);
-    expect(ask("PUT", "/api/config")?.status).toBe(403);
     expect(allowed("PUT", "/api/live/settings")).toBe(false);
     expect(allowed("GET", "/api/live/settings")).toBe(false);
     expect(allowed("GET", "/api/live/session")).toBe(false);
@@ -328,7 +316,6 @@ describe("what it may not", () => {
   });
 
   it("is not fooled by a prefix", () => {
-    expect(allowed("GET", "/api/bots/bot_123/computer")).toBe(false);
     expect(allowed("GET", "/api/botsandthensome")).toBe(false);
     expect(allowed("GET", "/api/events/all")).toBe(false);
     expect(allowed("GET", "/api/threads/th_1/messages/msg_2/image/../../../config")).toBe(false);

@@ -7,13 +7,6 @@ export function startsSideConversation(store: Pick<Store, "tasks">, botId: strin
   return store.tasks(botId).some((task) => task.threadId !== exceptThreadId && !apartThread(task) && task.archivedAt === undefined && !task.openedBy);
 }
 
-/** Marks a conversation the person just started as a side one when they already have another open conversation here. */
-export function markSideConversation(store: Pick<Store, "tasks" | "patchTask">, botId: string, threadId: string): boolean {
-  if (!startsSideConversation(store, botId, threadId)) return false;
-  store.patchTask(botId, threadId, { side: true });
-  return true;
-}
-
 export function archiveEmptySideConversations(store: SideStore, botId: string, openThreadId: string, busy: (threadId: string) => boolean = () => false, now = Date.now()): string[] {
   const archived: string[] = [];
   for (const task of store.tasks(botId)) {

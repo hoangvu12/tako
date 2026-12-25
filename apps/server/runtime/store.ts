@@ -97,11 +97,9 @@ export const awayStateSchema: z.ZodType<AwayState> = assignmentSchema.pick({ sta
   result: true, answerFiles: true, output: true, question: true, decide: true, cards: true }).extend({ threadId: z.string().min(1) });
 
 export interface RuntimeStore {
-  readonly path: string;
   get(id: string): Assignment | undefined;
   /** Direct children, createdAt order. */
   children(id: string): Assignment[];
-  root(id: string): Assignment | undefined;
   /** `openSince`: only rows not finished before that time. */
   all(filter?: { rootId?: string; nonTerminal?: boolean; ownerThreadId?: string; assignee?: { botId: string; threadId: string };
     roots?: boolean; openSince?: number }): Assignment[];
@@ -286,21 +284,12 @@ export function openRuntimeStore(path: string): RuntimeStore {
   };
 
   return {
-    path,
     get(id) {
       const row = statements.get.get(id) as Row | undefined;
       return row ? readAssignment(row) : undefined;
     },
     children(id) {
       return (statements.children.all(id) as Row[]).map(readAssignment);
-    },
-    root(id) {
-      const row = statements.get.get(id) as Row | undefined;
-      if (!row) return undefined;
-      const a = readAssignment(row);
-      if (a.rootId === a.id) return a;
-      const rootRow = statements.get.get(a.rootId) as Row | undefined;
-      return rootRow ? readAssignment(rootRow) : undefined;
     },
     all(filter = {}) {
       const where: string[] = [];

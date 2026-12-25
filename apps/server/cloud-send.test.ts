@@ -56,15 +56,6 @@ describe("what a server reports for Send to My Cloud", () => {
     expect(cloudSendSummary(sources({ ...base, remembers }), { move: true }).items.some((item) => item.kind === "bot" && item.id === starter.id)).toBe(true);
     expect(cloudSendSummary(sources({ ...base, remembers: () => false }), { move: true }).items.some((item) => item.kind === "bot")).toBe(false);
   });
-
-  it("marks a move's bot the person wrote to, so only those make the move ask first", () => {
-    const nova = bot({ soul: "Be brief." });
-    const talked = (one: { id: string }) => one.id === nova.id;
-    const bots = (summary: ReturnType<typeof cloudSendSummary>) => summary.items.filter((item) => item.kind === "bot");
-    expect(bots(cloudSendSummary(sources({ bots: () => [nova], talked }), { move: true }))[0]).toMatchObject({ talked: true });
-    expect(bots(cloudSendSummary(sources({ bots: () => [nova], talked: () => false }), { move: true }))[0]?.talked).toBeUndefined();
-    expect(bots(cloudSendSummary(sources({ bots: () => [nova], talked })))[0]?.talked, "a send's summary says nothing of it").toBeUndefined();
-  });
 });
 
 describe("a bot sent from the person's other computer keeps its id", () => {

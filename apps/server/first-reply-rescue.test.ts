@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { RuntimeEvent } from "./contracts.ts";
-import { DEFAULT_QUIET_NOTICE_MS } from "./drivers/acp/quiet-status.ts";
-import { createFirstReplyRescue, DEFAULT_FIRST_REPLY_NOTICE_MS } from "./first-reply-rescue.ts";
+import { createFirstReplyRescue } from "./first-reply-rescue.ts";
 import type { Message } from "./store.ts";
 
 const THREAD = "thread-1";
@@ -176,9 +175,6 @@ describe("first-reply rescue", () => {
     rescue.onEvent(event({ type: "item.started", turnId: "turn-1", itemType: "tool", title: "Read" }));
     vi.advanceTimersByTime(30 * 60_000);
     expect(rows()).toEqual([]);
-    // The ACP quiet watch still speaks first at 60 s, well after this 20 s rescue.
-    expect(DEFAULT_QUIET_NOTICE_MS).toBe(60_000);
-    expect(DEFAULT_FIRST_REPLY_NOTICE_MS).toBe(20_000);
   });
 
   it("takes its delay from TAKO_FIRST_REPLY_NOTICE_MS", () => {

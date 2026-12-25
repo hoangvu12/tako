@@ -62,7 +62,6 @@ describe("surface pin provenance against the real server", () => {
   const threadState = (botId: string, threadId: string) =>
     api("GET", "/api/bots?messages=0").then(({ body }) =>
       body.bots.find((bot: any) => bot.id === botId)?.tasks.find((task: any) => task.threadId === threadId));
-  const busy = (botId: string, threadId: string) => until(() => threadState(botId, threadId), Boolean);
   const idle = (botId: string, threadId: string) => until(() => threadState(botId, threadId), task => !task?.busy);
   const savedTask = (botId: string, threadId: string) =>
     (JSON.parse(readFileSync(join(data, "bots.json"), "utf8")) as any[])
@@ -156,7 +155,6 @@ describe("surface pin provenance against the real server", () => {
     await boxRunningFor(bot.id);
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Work slowly.", threadId: task.threadId });
-    await busy(bot.id, task.threadId);
     expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }] });
     await until(() => savedTask(bot.id, task.threadId)?.surface === "cloud", Boolean);
     const refused = await api("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
@@ -287,22 +285,6 @@ describe("surface pin provenance against the real server", () => {
     await idle(bot.id, task.threadId);
     await apiOk("DELETE", `/api/bots/${bot.id}`);
     await noBox();
-    await stop();
-  });
-
-  it("keeps a person's pin when Works on changes under it", async () => {
-    await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Person Pin Bot" });
-    const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
-    await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
-    await stop();
-    editSavedBot(bot.id, saved => { saved.computer = "vm"; });
-    await start();
-    expect(output).not.toContain("auto-pinned thread");
-    expect(savedTask(bot.id, task.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
-    const place = await apiOk("GET", `/api/bots/${bot.id}/computer?threadId=${task.threadId}`);
-    expect(place.surface).toBe("local");
-    await apiOk("DELETE", `/api/bots/${bot.id}`);
     await stop();
   });
 

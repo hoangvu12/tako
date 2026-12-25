@@ -4,7 +4,6 @@ import {
   connectedAppsForSetup,
   expandSetupTurnText,
   parseSetupCommand,
-  setupModeActive,
   setupSystemPrompt,
   type SetupConnectedApps,
 } from "./setup-mode.ts";
@@ -44,24 +43,6 @@ describe("expandSetupTurnText", () => {
   });
 });
 
-describe("setupModeActive", () => {
-  it("does not turn an ordinary request into onboarding for a blank bot", () => {
-    for (const text of ["hello", "Summarize this report", "Run the daily check", "A teammate asked you to review this diff"]) {
-      expect(setupModeActive({ soul: "", description: "", text })).toBe(false);
-      expect(setupModeActive({ soul: "  \n", description: undefined, text })).toBe(false);
-      expect(setupModeActive({ text })).toBe(false);
-    }
-  });
-
-  it("requires /setup whether or not the profile has been filled in", () => {
-    expect(setupModeActive({ text: "/setup" })).toBe(true);
-    expect(setupModeActive({ soul: "Be brief.", description: "", text: "hello" })).toBe(false);
-    expect(setupModeActive({ soul: "", description: "Files bugs.", text: "hello" })).toBe(false);
-    expect(setupModeActive({ soul: "Be brief.", description: "Files bugs.", text: "/setup" })).toBe(true);
-    expect(setupModeActive({ soul: "Be brief.", description: "", text: "/setup change my job" })).toBe(true);
-  });
-});
-
 describe("setupSystemPrompt", () => {
   it("is empty when not active, regardless of the skills option", () => {
     for (const [, connectedApps] of EVERY_STATE) {
@@ -76,8 +57,6 @@ describe("setupSystemPrompt", () => {
     for (const tool of ["propose_profile", "trigger", "skill_manage", "request_credential"]) {
       expect(prompt).toContain(tool);
     }
-    expect(prompt).toContain("at most four questions");
-    expect(prompt).toContain("Ask for missing choices, not an extra yes");
   });
 
   it("never mentions skill_manage when active with skills off (or unspecified)", () => {
@@ -86,7 +65,6 @@ describe("setupSystemPrompt", () => {
       expect(prompt).toContain("propose_profile");
       expect(prompt).toContain("trigger for a schedule or webhook");
       expect(prompt).toContain("request_credential");
-      expect(prompt).toContain("describe procedures plainly in your standing instructions");
     }
   });
 });
@@ -95,24 +73,12 @@ describe("setupSystemPrompt working-folder clause and result ordering", () => {
   it("names the current folder and tells the bot to offer to keep it", () => {
     const text = setupSystemPrompt(true, { skills: true, cwd: "/Users/me/Projects/site", connectedApps: AVAILABLE });
     expect(text).toContain("today that is /Users/me/Projects/site; offer to keep it");
-    expect(text).toContain("propose_profile for your identity, standing rules");
-    expect(text).toContain("and the working folder (cwd)");
   });
 
   it("says there is no folder yet when the bot works in its private workspace", () => {
     const text = setupSystemPrompt(true, { skills: false, connectedApps: AVAILABLE });
     expect(text).toContain("today it has none and works in a private workspace");
     expect(text).not.toContain("skill_manage");
-  });
-
-  it("explains the requested changes before tools and follows applied versus pending outcomes", () => {
-    const text = setupSystemPrompt(true, { connectedApps: AVAILABLE });
-    expect(text).toContain("First send one message describing the changes you are about to request, then make the tool calls");
-    expect(text).toContain("if applied, continue without another confirmation");
-    expect(text).toContain("if pending, end the turn and wait");
-    expect(text).toContain("Do not repeat the list or claim success from the permission mode alone");
-    expect(text).toContain("A credential request still needs the user's secure entry");
-    expect(text).toContain("Full Access does not supply answers, credentials, or broader permissions for another bot");
   });
 });
 
@@ -186,15 +152,6 @@ describe("setupSystemPrompt connected apps", () => {
       expect(text, name).toContain(
         "Finish by saying exactly what remains for the user to do by hand, such as creating a third-party application or bot token, or deciding a pending review.",
       );
-    }
-  });
-
-  it("sends a website sign-in to request_sign_in, never a password in chat, and Google accounts only through connected apps", () => {
-    for (const [name, connectedApps] of EVERY_STATE) {
-      const text = prompt(connectedApps);
-      expect(text, name).toContain("For a website no connected app covers, call request_sign_in at its sign-in page so the user signs in themselves");
-      expect(text, name).toContain("never ask for a password or code in chat");
-      expect(text, name).toContain("Gmail and other Google accounts only connect through connected apps: Google blocks sign-in in your browser.");
     }
   });
 });

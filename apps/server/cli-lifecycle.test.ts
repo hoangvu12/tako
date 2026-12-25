@@ -180,7 +180,7 @@ describe("CLI startup lifecycle", () => {
     expect(output.includes("pairing code:")).toBe(!guided);
   });
 
-  it.each(["mismatched", "unreachable"])("never mints a phone code for a %s public endpoint", async () => {
+  it("never mints a phone code for a mismatched public endpoint", async () => {
     let healthRequests = 0;
     const requests: Array<{ url: string; body?: unknown }> = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {

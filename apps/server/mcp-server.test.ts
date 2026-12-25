@@ -10,7 +10,6 @@ import {
   processMcpMessage,
   request,
   resolveBaseUrl,
-  TOOLS,
   validateBaseUrl,
   withoutLocalPaths,
 } from "../../scripts/mcp-server.ts";
@@ -60,12 +59,9 @@ describe("MCP JSON-RPC protocol", () => {
   it("lists a closed, annotated orchestration surface", async () => {
     const response = JSON.parse((await processMcpMessage(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })))!);
     const names = response.result.tools.map((tool: any) => tool.name);
-    expect(names).toEqual(TOOLS.map((tool) => tool.name));
     expect(names).toContain("create_bot");
     expect(names).toContain("wait_for_conversation");
     expect(names).toContain("interrupt_conversation");
-    expect(names).not.toContain("wait_for_bot");
-    expect(names).not.toContain("interrupt_bot");
     expect(names).not.toContain("approve_request");
     expect(names).not.toContain("delete_bot");
     expect(response.result.tools.every((tool: any) => tool.inputSchema.additionalProperties === false)).toBe(true);
@@ -559,13 +555,6 @@ describe("waiting on a conversation's job", () => {
     expect(waited.status).toBe("needs-user");
     expect(waited.messages[0].card).not.toHaveProperty("requestId");
     expect(waited.messages[0].card).not.toHaveProperty("allowKey");
-    const failure = [
-      { id: "u1", at: 1, role: "user", kind: "text", text: "Start" },
-      { id: "e1", at: 2, role: "bot", kind: "activity", tool: { name: "error: provider failed to start", ok: false } },
-    ];
-    const failed = server({ fleet: bot(), tail: failure, jobs: [{ state: "completed", version: "v1" }] });
-    expect(await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 }, failed.fetcher))
-      .toMatchObject({ status: "failed" });
     for (const [terminal, status] of [[undefined, "settled"], [true, "failed"]] as const) {
       const tail = [{ id: "u1", at: 1, role: "user", kind: "text", text: "Create the file" },
         { id: "m1", at: 2, role: "bot", kind: "text", text: "The operation was denied." },

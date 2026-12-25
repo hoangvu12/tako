@@ -1460,7 +1460,7 @@ export class Store {
     return true;
   }
 
-  pinTaskCwd(botId: string, threadId: string, fallbackCwd?: string, opts: { none?: boolean; privateOnly?: boolean } = {}): string | null {
+  pinTaskCwd(botId: string, threadId: string, fallbackCwd?: string, opts: { privateOnly?: boolean } = {}): string | null {
     const bot = this.bot(botId);
     const task = bot ? this.taskByThread(botId, threadId) : undefined;
     if (!bot || !task) return null;
@@ -1469,13 +1469,6 @@ export class Store {
       this.commitBotChange(bot, "the thread's folder", () => { task.cwd = cwd; });
       this.emit({ type: "bot", botId });
       return cwd;
-    }
-    if (opts.none) {
-      if (task.cwd !== null) {
-        this.commitBotChange(bot, "the thread's folder", () => { task.cwd = null; });
-        this.emit({ type: "bot", botId });
-      }
-      return null;
     }
     if (task.cwd !== undefined) return task.cwd;
     const cwd = Object.keys(task.resumeCursors).length === 0 ? (bot.cwd ?? fallbackCwd ?? null) : null;
@@ -1756,15 +1749,6 @@ export class Store {
       activity: "idle",
       busy: false,
     };
-  }
-
-  setTaskOpenedBy(botId: string, threadId: string, openedBy: TaskOpenedBy): TaskRecord | null {
-    const bot = this.bot(botId);
-    const task = this.taskByThread(botId, threadId);
-    if (!bot || !task) return null;
-    this.commitBotChange(bot, "who opened the thread", () => { task.openedBy = structuredClone(openedBy); });
-    this.emit({ type: "bot", botId });
-    return task;
   }
 
   setTaskAskedAt(botId: string, threadId: string, at: number): TaskRecord | null {

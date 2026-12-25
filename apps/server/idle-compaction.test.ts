@@ -196,8 +196,4 @@ describe("keep-warm beside idle compaction", () => {
       oneHourAfterItsOwnCompaction: { idleCompacted: false, keepWarmPinged: true },
     });
   });
-
-  it("keeps a chat warm when the first request after a restart only read the cache, so no expiry is known yet", async () => {
-    expect(await firstHourAfter({ cacheTtlSeconds: undefined })).toEqual({ idleCompacted: false, keepWarmPinged: true });
-  });
 });

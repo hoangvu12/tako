@@ -48,7 +48,6 @@ describe("free re-runs after an update was rolled back", () => {
 
     const [rerun] = h.host.rerunFree([failed.id, failed.id, "unknown"]);
     expect(rerun).toBeDefined();
-    expect(h.host.rerunFree([])).toEqual([]);
     await h.manager.tick();
     await h.settle();
     const started = h.manager.listRuns().find((run) => run.id === rerun);

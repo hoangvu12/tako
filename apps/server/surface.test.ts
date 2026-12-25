@@ -244,12 +244,6 @@ describe("surfacePrompt", () => {
     expect(surfacePrompt({ computer: null, browser: false }, { note: " NOTE." })).toBe(" NOTE.");
   });
 
-  it.each(["local", "vm", "cloud", "browser"] as const)("keeps screen work on the actual %s tools", (place) => {
-    const text = surfacePrompt({ computer: place === "browser" ? null : place, browser: place === "browser" });
-    expect(text).toContain("For screen and web work use these tools, not your engine's own desktop or browser tools");
-    expect(text).toContain("Never act on one computer in place of another or call it by another's name.");
-  });
-
   it("has a bot with nothing mounted pick its computer through chat instead of requiring menu nudges", () => {
     const text = surfacePrompt({ computer: null, browser: false }, { canSelect: true });
     expect(text).toContain("select_computer connects them");

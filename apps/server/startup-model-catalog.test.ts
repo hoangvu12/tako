@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
-import type { ModelCatalog, ProviderDriver, ProviderInstance, SendTurnInput } from "./contracts.ts";
+import type { ModelCatalog, ProviderDriver, ProviderInstance } from "./contracts.ts";
 import { createAcpDriver, type AcpSupport } from "./drivers/acp/core.ts";
 import { ProviderRegistry } from "./harness/registry.ts";
 import * as procs from "./procs.ts";
@@ -34,11 +34,7 @@ function deferredCatalog(): { promise: Promise<ModelCatalog>; release: (catalog:
   return { promise, release };
 }
 
-function slowDriver(gate: Promise<ModelCatalog>): {
-  driver: ProviderDriver<Record<string, unknown>>;
-  seenByTurn: () => ModelCatalog | null;
-} {
-  let seen: ModelCatalog | null = null;
+function slowDriver(gate: Promise<ModelCatalog>): ProviderDriver<Record<string, unknown>> {
   const driver: ProviderDriver<Record<string, unknown>> = {
     driverKind: "slow-catalog",
     metadata: { displayName: "Slow catalog" },
@@ -67,7 +63,6 @@ function slowDriver(gate: Promise<ModelCatalog>): {
           capabilities: { sessionModelSwitch: "unsupported" },
           sendTurn: async () => {
             if (startupModelRefresh) await startupModelRefresh;
-            seen = models;
             return { turnId: "turn-1" };
           },
           interruptTurn: async () => {},
@@ -80,7 +75,7 @@ function slowDriver(gate: Promise<ModelCatalog>): {
       };
     },
   };
-  return { driver, seenByTurn: () => seen };
+  return driver;
 }
 
 const acpSupport = (resolveModels: () => Promise<ModelCatalog>): AcpSupport => ({
@@ -120,7 +115,7 @@ describe("startup model catalogs", () => {
     seedBots();
     writeStartupModelCache("slow", CACHED, STALE);
     const gate = deferredCatalog();
-    const { driver } = slowDriver(gate.promise);
+    const driver = slowDriver(gate.promise);
     const registry = new ProviderRegistry([driver]);
     const loading = registry.load({ slow: { driver: "slow-catalog" } });
     expect(await settledSoon(loading)).toBe(true);
@@ -233,7 +228,7 @@ describe("startup model catalogs", () => {
 
   it("still waits for discovery on the first run, when nothing is cached", async () => {
     const gate = deferredCatalog();
-    const { driver } = slowDriver(gate.promise);
+    const driver = slowDriver(gate.promise);
     const registry = new ProviderRegistry([driver]);
     const loading = registry.load({ slow: { driver: "slow-catalog" } });
     expect(await settledSoon(loading)).toBe(false);
@@ -241,25 +236,6 @@ describe("startup model catalogs", () => {
     await loading;
     expect(registry.get("slow")!.models).toEqual(FRESH);
     expect(registry.get("slow")!.startupModelRefresh).toBeUndefined();
-  });
-
-  it("a turn waits for the in-flight refresh instead of the saved catalog", async () => {
-    seedBots();
-    writeStartupModelCache("slow", CACHED, STALE);
-    const gate = deferredCatalog();
-    const { driver, seenByTurn } = slowDriver(gate.promise);
-    const registry = new ProviderRegistry([driver]);
-    await registry.load({ slow: { driver: "slow-catalog" } });
-    const instance = registry.get("slow")!;
-    let finished = false;
-    const turn = instance.adapter.sendTurn({ threadId: "thread-1", text: "hello" } satisfies SendTurnInput)
-      .then(() => { finished = true; });
-    expect(await settledSoon(turn)).toBe(false);
-    expect(seenByTurn()).toBeNull();
-    gate.release(FRESH);
-    await turn;
-    expect(finished).toBe(true);
-    expect(seenByTurn()).toEqual(FRESH);
   });
 
   it("an ACP engine serves a saved catalog and lets the turn wait for the refresh", async () => {

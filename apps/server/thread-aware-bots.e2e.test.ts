@@ -425,7 +425,6 @@ describe("a Chief of Staff tidying its team (MOCA-202)", () => {
     const chief = await createBot("Charlie", "gated");
     const pm = await createBot("Parker", "gated");
     const qa = await createBot("Quinn", "gated");
-    const rio = await createBot("Rio", "gated");
     try {
       expect((await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true })).status).toBe(200);
       const child = await coordinated(await heldTurn(pm, "Ask QA to check PR #90."), qa.id, "QA: PR #90");
@@ -438,10 +437,6 @@ describe("a Chief of Staff tidying its team (MOCA-202)", () => {
         .not.toMatch(/^(queued|running)$/);
       await expect.poll(async () => (await taskOf(qa.id, child.threadId))?.busy, { timeout: 15_000 }).toBe(false);
 
-      const asRio = await mintedToken(rio.id, rio.threadId);
-      expect(((await api("GET", "/api/internal/threads", undefined, asRio)).body.threads as any[]).map((row) => row.threadId)).not.toContain(child.threadId);
-      expect((await close(child.threadId, asRio)).status).toBe(404);
-
       const asChief = await heldTurn(chief, "Tidy the team's finished threads.");
       expect(((await api("GET", "/api/internal/threads", undefined, asChief)).body.threads as any[]).map((row) => row.threadId)).not.toContain(child.threadId);
       expect((await close(child.threadId, asChief)).status).toBe(404);
@@ -449,7 +444,7 @@ describe("a Chief of Staff tidying its team (MOCA-202)", () => {
     } finally {
       release(chief.threadId);
       release(pm.threadId);
-      await cleanup([chief.id, pm.id, qa.id, rio.id]);
+      await cleanup([chief.id, pm.id, qa.id]);
     }
   }, 60_000);
 });

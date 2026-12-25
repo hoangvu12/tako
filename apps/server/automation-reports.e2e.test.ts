@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
@@ -215,7 +215,6 @@ it("reports an outside event's run into the main chat too, from a conversation o
   const saved = await s.savedBot();
   expect(saved.threadId).toBe(s.main);
   expect(saved.tasks.find((task: any) => task.threadId === done.threadId)).toMatchObject({ routineRunId: runId });
-  expect(existsSync(join(s.dataDir, "room-plan.json"))).toBe(true);
 }, 120_000);
 
 it("lets an outside event's run open a thread, keeps that thread outside work, and reports its result into the main chat", async () => {

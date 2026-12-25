@@ -40,20 +40,9 @@ it("starts a thread a Chief opens with a teammate at the Chief's level, and a Ch
   try {
     const chief = (await cli("new-bot", "--name", "Clive", "--section", "Operations")).bot;
     await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true });
-    const ada = (await cli("new-bot", "--name", "Ada", "--section", "Operations")).bot;
     const bea = (await cli("new-bot", "--name", "Bea", "--section", "Operations")).bot;
-    // Both teammates were set to Ask, below the Full access default.
-    for (const teammate of [ada, bea]) await api("PATCH", `/api/bots/${teammate.id}`, { approvalMode: "ask" });
-
-    // The person put this Chief conversation on Decide for me.
-    await api("PATCH", `/api/bots/${chief.id}/tasks/${chief.activeTaskId}`, { approvalMode: "auto", acknowledgeLocalAuto: true });
-    const adaTurn = await bringIn(chief, chief.activeTaskId, ada, "check-auto");
-    expect(adaTurn.permissionMode).toBe("auto");
-    // her own chat keeps her own level: the Chief's rides only the hand-off's turn
-    expect(persistedTask(ada.id, adaTurn.threadId)?.approvalMode ?? "ask").toBe("ask");
-    expect((await messages(adaTurn.threadId)).some(message => message.kind === "activity"
-      && message.tool?.name === "Decide for me: handed on by Clive, a Chief of Staff on Decide for me")).toBe(true);
-    expect((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === ada.id).approvalMode ?? "ask").toBe("ask");
+    // The teammate was set to Ask, below the Full access default.
+    await api("PATCH", `/api/bots/${bea.id}`, { approvalMode: "ask" });
 
     const askThread = (await api("POST", `/api/bots/${chief.id}/tasks`, { title: "Plain Ask work", approvalMode: "ask" }, 201)).task;
     const beaTurn = await bringIn(chief, askThread.threadId, bea, "check-ask");

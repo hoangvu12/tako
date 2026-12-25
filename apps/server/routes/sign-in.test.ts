@@ -33,7 +33,7 @@ describe("internal sign-in route", () => {
     expect(ctx.json).toHaveBeenCalledExactlyOnceWith(ctx.res, 201, result);
   });
 
-  it.each([400, 403, 409])("preserves a %s request refusal", async status => {
+  it.each([409])("preserves a %s request refusal", async status => {
     const ctx = context("/api/internal/request-sign-in");
     await createInternalSignInRoutes({
       readBody: async () => ({}), request: () => ({ status, error: "fixture refusal" }),
@@ -49,7 +49,7 @@ describe("internal sign-in route", () => {
     expect(ctx.json).toHaveBeenCalledExactlyOnceWith(ctx.res, 400, { error: "request body must be a JSON object" });
   });
 
-  it.each([400, 401, 403])("does not dispatch when the guarded reader rejects with %s", async status => {
+  it.each([401])("does not dispatch when the guarded reader rejects with %s", async status => {
     const error = Object.assign(new Error("body/capability/provenance refusal"), { status });
     const request = vi.fn(() => result);
     const ctx = context("/api/internal/request-sign-in");

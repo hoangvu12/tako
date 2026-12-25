@@ -68,12 +68,4 @@ describe("withTurnClock", () => {
     expect(withTurnClock(takesTurnClock("/compact") ? clock : "", replayed)).toBe(replayed);
     expect(withTurnClock(takesTurnClock("") ? clock : "", "Earlier in this conversation:\nuser: hi")).toBe("Earlier in this conversation:\nuser: hi");
   });
-
-  it("stamps each turn of a long conversation with its own time", () => {
-    const first = withTurnClock(turnClockLine(at("2026-10-08T20:59:00Z"), "Asia/Baghdad"), "remind me tomorrow");
-    const second = withTurnClock(turnClockLine(at("2026-10-08T21:01:00Z"), "Asia/Baghdad"), "and what day is it now?");
-    expect(first).toContain("Thursday night, 2026-10-08 23:59 Asia/Baghdad");
-    expect(second).toContain("Friday night, 2026-10-09 00:01 Asia/Baghdad");
-    expect(second).not.toContain("2026-10-08");
-  });
 });

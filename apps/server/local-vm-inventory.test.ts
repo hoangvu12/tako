@@ -56,7 +56,6 @@ describe("Local VM inventory", () => {
       problem: null,
       inUse: true,
     });
-    expect(JSON.stringify(entry)).not.toMatch(/secret|workspace|command|target/i);
     expect(localVmInventoryEntry(
       { id: "bot-2", name: "Missing" },
       { ...status, container: "missing" } as ContainerComputerStatus,

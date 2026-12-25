@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { TurnResources, type TurnOwner } from "./turn-resources.ts";
+import { TurnResources } from "./turn-resources.ts";
 
 const a = { threadId: "a", generation: "1" };
 const b = { threadId: "b", generation: "2" };
@@ -53,21 +53,6 @@ describe("thread resource ownership", () => {
     leases.releaseOne("computer:vm:shared", { ...b, generation: "stale" });
     expect(leases.owns("computer:vm:shared", b)).toBe(true);
   });
-
-  it("onClaim fires when a turn becomes a resource's holder, not when it claims again", () => {
-    const leases = new TurnResources();
-    const seen: Array<[string, TurnOwner]> = [];
-    const stop = leases.onClaim((resource, owner) => { seen.push([resource, owner]); });
-    expect(leases.claim("browser:one", a)).toBe(true);
-    expect(leases.claim("browser:one", a)).toBe(true);
-    expect(leases.claim("browser:one", b)).toBe(false);
-    leases.release(a);
-    expect(leases.claim("browser:one", b)).toBe(true);
-    stop();
-    leases.release(b);
-    expect(leases.claim("browser:one", a)).toBe(true);
-    expect(seen).toEqual([["browser:one", a], ["browser:one", b]]);
-  });
 });
 
 describe("computer wait queue", () => {
@@ -83,14 +68,11 @@ describe("computer wait queue", () => {
     expect(leases.startWaiting("computer:host", second)).toBe(2);
     expect(leases.claim("computer:host", third)).toBe(false);
     expect(leases.startWaiting("computer:host", third)).toBe(3);
-    expect(leases.waitPosition("computer:host", second)).toBe(2);
     expect(leases.startWaiting("computer:host", second)).toBe(2);
     leases.release(a);
     expect(leases.claim("computer:host", second)).toBe(false);
     expect(leases.claim("computer:host", third)).toBe(false);
     expect(leases.claim("computer:host", first)).toBe(true);
-    expect(leases.waitPosition("computer:host", first)).toBeUndefined();
-    expect(leases.waitPosition("computer:host", second)).toBe(1);
     leases.release(first);
     expect(leases.claim("computer:host", third)).toBe(false);
     leases.stopWaiting("computer:host", second);
@@ -122,7 +104,6 @@ describe("computer wait queue", () => {
     expect(leases.startWaiting("computer:host", waiter)).toBe(1);
     expect(leases.claim("computer:host", a)).toBe(true);
     expect(leases.owns("computer:host", a)).toBe(true);
-    expect(leases.waitPosition("computer:host", waiter)).toBe(1);
     leases.release(a);
     expect(leases.claim("computer:host", waiter)).toBe(true);
   });

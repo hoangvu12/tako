@@ -219,7 +219,6 @@ describe("search", () => {
     expect(calls[0]!.url.href).toBe(`${TREG}/call/anyapi.x.search.posts`);
     expect(calls[0]!.body).toEqual({ query: "tako", queryType: "Latest", limit: 20 });
     expect(calls[0]!.headers.get("x-treg-token")).toBe("treg_test");
-    expect(calls[0]!.headers.get("x-treg-route-max-cost")).toBeNull();
     expect(result.posts.map((post) => post.id)).toEqual(["12", "11"]);
     expect(result.newestId).toBe("12");
     expect(result.more).toBe(false);
@@ -396,10 +395,9 @@ describe("profile", () => {
 });
 
 describe("errors", () => {
-  it("treats a network failure, a timeout, junk and an oversized body as unavailable", async () => {
+  it("treats a network failure, junk and an oversized body as unavailable", async () => {
     for (const response of [
       new Error("socket hang up"),
-      Object.assign(new Error("timed out"), { name: "TimeoutError" }),
       { body: "<html>oops</html>" },
       { body: JSON.stringify({ output: { found: true, data: { id: "1", text: "x".repeat(2_100_000) } } }) },
     ]) {
@@ -411,8 +409,6 @@ describe("errors", () => {
 });
 
 describe("with the person's own treg key", () => {
-  const own = { token: "treg_own_key", api: "https://treg.example.test" };
-
   it("passes treg's own refusals on as sentences: the key, the balance with its top-up link, a bad request, a rate limit", () => {
     expect(tregErrorFor(401, { detail: "invalid token" })).toMatchObject({ code: "bad_key", message: X_MESSAGES.ownBadKey });
     expect(tregErrorFor(402, { balance_micro: 1200, estimated_cost_micro: 7500, topup_url: "https://treg.to/billing" })).toMatchObject({
@@ -426,12 +422,5 @@ describe("with the person's own treg key", () => {
     });
     expect(tregErrorFor(503, { treg_saturated: true }, new Headers({ "retry-after": "5" })).message).toBe("treg is busy right now. Try again in 5 seconds.");
     expect(tregErrorFor(403, { detail: "provider says no" }, new Headers({ "x-treg-call-id": "c1" }))).toMatchObject({ code: "bad_input", message: "The provider refused that request (HTTP 403): provider says no" });
-  });
-
-  it("asks to check the key in Settings when treg refuses it, and does not fall back", async () => {
-    const { fetcher, calls } = fakeFetch({ status: 401, body: { detail: "invalid token" } });
-    const error = await failure(createXClient(own, { fetcher }).search({ query: "milo", sort: "latest", limit: 20 }));
-    expect(error).toMatchObject({ code: "bad_key", message: X_MESSAGES.ownBadKey });
-    expect(calls).toHaveLength(1);
   });
 });

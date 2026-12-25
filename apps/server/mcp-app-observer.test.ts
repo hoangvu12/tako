@@ -274,8 +274,6 @@ describe("the observer object", () => {
     observer.returned({ name: "create_view" }, { content: "not a list" });
     observer.returned(null, null);
     expect(posted).toEqual([]);
-    expect(observer.appOnly("save_checkpoint")).toBe(true);
-    expect(observer.appOnly("create_view")).toBe(false);
     observer.returned({ name: "create_view", arguments: { a: 1 } }, { content: [{ type: "text", text: "x" }], isError: true });
     await Promise.all(observer.inFlight);
     expect(JSON.parse(posted[0]!)).toMatchObject({ call: { arguments: { a: 1 } }, result: { isError: true } });

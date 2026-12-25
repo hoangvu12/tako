@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, openSync, readFileSync, rmSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, verificationServerEnvironment } from "../../scripts/control-tako.ts";
@@ -133,12 +132,6 @@ it("remembers real permission requests, scopes and revokes grants, and preserves
     const shared = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Same project folder" }, 201)).task;
     const sharedSocket = await start(bot, shared.threadId);
     const sharedRequest = await ask(sharedSocket, command);
-    // Receiving can lag a correct broker reply on a busy runner. Preserve
-    // that gap beyond expect.poll's default 1s without changing the grant.
-    sharedRequest.socket.pause();
-    await delay(1_100);
-    expect(sharedRequest.answer()).toBeUndefined();
-    sharedRequest.socket.resume();
     expect(await sharedRequest.reply).toMatchObject({ id: sharedRequest.id, behavior: "allow" });
     expect(await card(shared.threadId, sharedRequest.id)).toBeUndefined();
     await stop(bot, shared.threadId);

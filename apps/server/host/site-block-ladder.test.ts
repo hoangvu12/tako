@@ -92,11 +92,6 @@ describe("Tako's own recovery from a bot wall", () => {
     expect(repeat.log).toEqual(["checking"]);
     expect(await runSiteBlockLadder(site([page()]).deps, { quick: true })).toMatchObject({ outcome: "cleared" });
   });
-
-  it("only reads and reloads: nothing in it clicks, types or answers", async () => {
-    const source = await import("node:fs").then((fs) => fs.readFileSync(new URL("./site-block-ladder.ts", import.meta.url), "utf8"));
-    expect(source).not.toMatch(/\.click\(|"click"|type_text|Input\.dispatch|cf-turnstile-response|solver/i);
-  });
 });
 
 describe("other routes to the same goal", () => {

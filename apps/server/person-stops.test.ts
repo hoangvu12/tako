@@ -105,7 +105,6 @@ describe("stoppedTurnRow", () => {
   it("says the person stopped it when they did, and Stopped otherwise", () => {
     expect(stoppedTurnRow([], "turn-1", true)).toEqual({ role: "bot", kind: "activity", tool: { name: PERSON_STOPPED_TURN_NAME, ok: true }, turnId: "turn-1" });
     expect(stoppedTurnRow([], "turn-1", false)?.tool?.name).toBe(STOPPED_TURN_NAME);
-    expect(PERSON_STOPPED_TURN_NAME).toBe("stopped: You stopped this.");
   });
 
   it("gives a turn one stopped row, even with rows after it", () => {

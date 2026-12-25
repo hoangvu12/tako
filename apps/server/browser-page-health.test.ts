@@ -222,11 +222,6 @@ describe("reading a session's page health", () => {
     expect((await health.read("s", read, "t"))!.console.map((line) => line.text)).toEqual(["the bot's own"]);
   });
 
-  it("says nothing it does not know: a failed read is unknown, not empty", async () => {
-    const health = new PageHealthReader();
-    expect(await health.read("s", async () => null, "t")).toBeNull();
-  });
-
   it("reads a browser that was not running before the call as holding only that call's news", async () => {
     const health = new PageHealthReader();
     const { lists, read } = engine();

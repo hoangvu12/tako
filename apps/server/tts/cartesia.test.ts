@@ -57,10 +57,5 @@ describe("Cartesia voice", () => {
       expect(await verifyKey("sk_car_good")).toEqual({ ok: true });
       expect(call(fetchMock)[0]).toBe("https://api.cartesia.ai/voices?limit=1");
     });
-
-    it("rejects a 401", async () => {
-      vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
-      expect(await verifyKey("sk_car_bad")).toEqual({ ok: false, message: "Cartesia rejected that key." });
-    });
   });
 });

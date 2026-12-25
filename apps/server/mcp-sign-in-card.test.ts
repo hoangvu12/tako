@@ -358,13 +358,6 @@ describe("the Sign in card", () => {
     expect(f.mcpOAuth.authState("linear", f.url)).not.toBe("signed-in");
   });
 
-  it("someone without the admin scope cannot authorize a server's card, and no sign-in starts at the provider", async () => {
-    const f = await setup();
-    const { card } = await f.signIn();
-    expect(await f.authorize(card, session("ada@acme.test"))).toEqual({ status: 409, body: { error: "Only an admin of this installation can sign in to Linear." } });
-    expect(f.provider.counts.register).toBe(0);
-  });
-
   it("the next turn after sign-in has the server's tools", async () => {
     const f = await setup();
     const kiwi = { id: "kiwi", name: "Kiwi" };

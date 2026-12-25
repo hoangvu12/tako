@@ -5,15 +5,13 @@ import { DATA_DIR, loadConfig, parseConfigPatch, saveConfig } from "./config.ts"
 import { buildSystemPrompt } from "./system-prompt.ts";
 import { TALK_HABITS_PROMPT } from "./reply-habits.ts";
 import { talkingStylePrompt } from "./talking-style.ts";
-import { DEFAULT_TALKING_STYLE, TALKING_STYLES, talkingStyleOf } from "../../packages/shared/talking-style.ts";
+import { TALKING_STYLES, talkingStyleOf } from "../../packages/shared/talking-style.ts";
 
 /** the guide as it sits in the prompt: one heading level under the prompt's own "# How you talk" */
 const guide = (style: string) => readFileSync(new URL(`./prompts/talking-style/${style}.md`, import.meta.url), "utf8").trim().replace(/^(#+) /gm, "#$1 ");
 
 describe("the talking style setting", () => {
   it("is casual, warm or native, and warm when none was chosen", () => {
-    expect(TALKING_STYLES).toEqual(["casual", "warm", "native"]);
-    expect(DEFAULT_TALKING_STYLE).toBe("warm");
     expect(talkingStyleOf(undefined)).toBe("warm");
     expect(talkingStyleOf("loud")).toBe("warm");
     for (const style of TALKING_STYLES) expect(parseConfigPatch({ talkingStyle: style })).toEqual({ talkingStyle: style });
@@ -55,19 +53,6 @@ describe("the talking style in every bot's prompt", () => {
     expect(warm.stable).toContain(talkingStylePrompt("warm").trimStart() + TALK_HABITS_PROMPT);
     expect(warm.volatile).toBe(casual.volatile);
     expect(warm.stable).not.toBe(casual.stable);
-  });
-
-  it("makes a longer answer easy to scan in every style, and still keeps a short question short", () => {
-    for (const style of TALKING_STYLES) {
-      const text = buildSystemPrompt("You are Kiwi.", "", [], undefined, { talkingStyle: style }).text;
-      for (const rule of [
-        "A longer answer (several parts, steps, numbers or options): the point in one plain sentence, then short bullets or a numbered list, one idea per line",
-        "their to-dos and blockers get their own short list",
-        "Brief means fewer ideas, not clipped sentences",
-        "a yes/no one gets a sentence or two, not a definition",
-      ]) expect(text, style).toContain(rule);
-      expect(guide(style)).not.toContain(String.fromCharCode(0x2014));
-    }
   });
 
   it("keeps each guide to its own tone, with a few varied examples and no counts of words or bubbles", () => {

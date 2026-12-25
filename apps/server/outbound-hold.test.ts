@@ -245,9 +245,10 @@ describe("purchases and emails on their own cards", () => {
     const order = [{ slug: "SHOPIFY_CREATE_ORDER", arguments: { line_items: [{ title: "Mug", quantity: 2 }] } }];
     const summary = { merchant: "Acme", items: [{ name: "Mug", quantity: 2, price: "$9.00" }], total: "$23.00" };
     const confirming = held.hold.confirmPurchase({ bot: bot(undefined), threadId: "t1", summary, active: () => true });
-    expect(held.appended[0]?.message.card).toMatchObject({ title: "Confirm purchase", options: ["Confirm purchase", "Cancel"], purchase: summary });
+    expect(held.appended[0]?.message.card).toMatchObject({ title: "Confirm purchase", options: ["Confirm purchase", "Cancel"], purchase: summary, tool: "confirm_purchase" });
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow" });
-    await confirming;
+    await expect(confirming).resolves.toMatchObject({ ok: true, approved: true });
+    expect(held.outboundRequests.pending("t1")).toEqual([]);
     const buy = { ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: order, fullAccess: false };
     await expect(held.hold.hold({ ...buy, threadId: "t2", active: () => true }), "another conversation").resolves.toMatchObject({ ok: false });
     await expect(held.hold.hold({ ...buy, active: () => true })).resolves.toEqual({ ok: true, approved: true });
@@ -413,16 +414,6 @@ describe("purchases and emails on their own cards", () => {
     const send = [appCall("gmail/gmail_send_email", EMAIL)];
     await expect(held.hold.hold({ ...held.input, calls: send, fullAccess: true, active: () => true })).resolves.toEqual({ ok: true, approved: false });
     expect(held.appended).toEqual([]);
-  });
-
-  it("confirm_purchase waits on its summary card", async () => {
-    const held = setup(bot(undefined));
-    const summary = { merchant: "Acme", items: [{ name: "Kettle", quantity: 1, price: "$40.00" }], total: "$45.00", shipping: "$5.00", paymentMethod: "Visa •••• 4242", address: "1 Main St" };
-    const pending = held.hold.confirmPurchase({ bot: bot(undefined), threadId: "t1", summary, active: () => true });
-    expect(held.appended[0]?.message.card).toMatchObject({ title: "Confirm purchase", purchase: summary, tool: "confirm_purchase" });
-    held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow" });
-    await expect(pending).resolves.toMatchObject({ ok: true, approved: true });
-    expect(held.outboundRequests.pending("t1")).toEqual([]);
   });
 });
 

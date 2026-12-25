@@ -125,13 +125,13 @@ describe("reading a Chrome's own identity", () => {
     writeFileSync(join(app, "Info.plist"), "<plist>153</plist>");
     const calibrate = vi.fn(async () => ({ ...READ }));
     const options = { executablePath: chrome, host: "desktop" as const };
-    expect((await loadOrCalibrateIdentity(dir, options, calibrate)).calibrated).toBe(true);
-    expect((await loadOrCalibrateIdentity(dir, options, calibrate)).calibrated).toBe(false);
+    await loadOrCalibrateIdentity(dir, options, calibrate);
+    await loadOrCalibrateIdentity(dir, options, calibrate);
     expect(calibrate).toHaveBeenCalledOnce();
     const stored = JSON.parse(readFileSync(identityFile(dir, chrome), "utf8")) as CalibratedIdentity;
     expect(stored.product).toBe("Chrome/153.0.8010.47");
     writeFileSync(join(app, "Info.plist"), "<plist>154 with a longer version</plist>");
-    expect((await loadOrCalibrateIdentity(dir, options, calibrate)).calibrated).toBe(true);
+    await loadOrCalibrateIdentity(dir, options, calibrate);
     expect(calibrate).toHaveBeenCalledTimes(2);
   });
 });

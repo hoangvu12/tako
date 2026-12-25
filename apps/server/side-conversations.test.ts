@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { mainThread } from "./main-thread.ts";
-import { archiveEmptySideConversations, markSideConversation } from "./side-conversations.ts";
+import { archiveEmptySideConversations, startsSideConversation } from "./side-conversations.ts";
 
 type Task = { threadId: string; createdAt: number; askedAt?: number; archivedAt?: number; side?: true; pinned?: true; openedBy?: unknown; routineRunId?: string };
 
@@ -33,15 +33,13 @@ describe("a bot with side conversations", () => {
     expect(mainThread([{ ...main, archivedAt: 5 }, side], "side")).toBe("side");
   });
 
-  it("marks a new conversation as a side one only when another open conversation of the person exists", () => {
+  it("counts a new conversation as a side one only when another open conversation of the person exists", () => {
     const alone = fakeStore([{ threadId: "new", createdAt: 1 }]);
-    expect(markSideConversation(asStore(alone), "b", "new")).toBe(false);
-    expect(alone.list[0]!.side).toBeUndefined();
+    expect(startsSideConversation(asStore(alone), "b", "new")).toBe(false);
     const beside = fakeStore([{ threadId: "main", createdAt: 1 }, { threadId: "new", createdAt: 2 }]);
-    expect(markSideConversation(asStore(beside), "b", "new")).toBe(true);
-    expect(beside.list[1]!.side).toBe(true);
+    expect(startsSideConversation(asStore(beside), "b", "new")).toBe(true);
     const job = fakeStore([{ threadId: "job", createdAt: 1, openedBy: { botId: "x" } }, { threadId: "new", createdAt: 2 }]);
-    expect(markSideConversation(asStore(job), "b", "new")).toBe(false);
+    expect(startsSideConversation(asStore(job), "b", "new")).toBe(false);
   });
 });
 

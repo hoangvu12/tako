@@ -47,7 +47,7 @@ describe("approval modes", () => {
 
   it.each([
     "kimiAgent", "droidAgent", "hermesAgent", "customAcp",
-    "piAgent", "unknown",
+    "piAgent", "unknown", "grok", "openai-compat", "minimax", "groq", "meta",
   ])("runs Full on %s without claiming native Auto or Edits", (driver) => {
     expect(supportsApprovalMode(driver, "ask")).toBe(true);
     expect(supportsApprovalMode(driver, "auto")).toBe(true);
@@ -57,16 +57,6 @@ describe("approval modes", () => {
     expect(hasNativeAutoReview(driver)).toBe(false);
   });
 
-  // The chat-completions family has no provider reviewer, so Auto behaves like Ask, but Full is implemented in the harness
-  // (createOpenAIChatRuntime answers its own gate), so it is offered.
-  it.each(["grok", "openai-compat", "minimax", "groq", "meta"])("offers harness-implemented Full on %s, but never native Auto", (driver) => {
-    expect(supportsApprovalMode(driver, "ask")).toBe(true);
-    expect(supportsApprovalMode(driver, "auto")).toBe(true);
-    expect(supportsApprovalMode(driver, "full")).toBe(true);
-    expect(supportsApprovalMode(driver, "edits")).toBe(false);
-    expect(supportsApprovalMode(driver, "custom")).toBe(false);
-    expect(hasNativeAutoReview(driver)).toBe(false);
-  });
   it("recognizes only the five durable values", () => {
     expect(APPROVAL_MODES).toEqual(["ask", "edits", "auto", "full", "custom"]);
     for (const mode of APPROVAL_MODES) expect(isApprovalMode(mode)).toBe(true);

@@ -58,7 +58,6 @@ describe("importing from the Grok Bot marketplace", () => {
     const { calls, fetcher } = marketplace();
     expect(await code(grokMarketplaceImport("grokbot://app/v1/bot-template?id=NotARealShareId000000", { timeZone: "UTC", write: null, fetcher }))).toBe("not_listed");
     expect(calls.map((call) => call.url)).toEqual([`${API}ListPublicGrokBotMarketplaceListings`]);
-    expect(new GrokMarketplaceError("not_listed").message).toBe("No public marketplace recipe found. This bot needs a Grok account.");
   });
 
   it("refuses a recipe address on another host, and a recipe of another shape", async () => {

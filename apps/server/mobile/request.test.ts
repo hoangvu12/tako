@@ -1,4 +1,4 @@
-import { createServer, IncomingMessage, ServerResponse } from "node:http";
+import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +7,6 @@ import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 import { resolveHttpRequestAuth, resolveRequestAuth } from "../request-auth.ts";
 import { SessionRegistry } from "../sessions.ts";
 import { answerMobilePreflight } from "./request.ts";
-import { openEventStream } from "../harness/sse-gzip.ts";
 
 let dir: string;
 let sessions: SessionRegistry;
@@ -128,32 +127,4 @@ it("refuses browser-only sessions as viewer query tokens", () => {
   const { req, options } = request({ origin: origins[0], upgrade: "websocket" }, "GET", `${viewer}?access_token=${browser.token}`);
   expect(resolveRequestAuth(req, options)).toMatchObject({ auth: null, status: 401,
     error: "unauthorized: this session belongs to a browser; sign in with a pairing code" });
-});
-
-it("keeps CORS on an authenticated SSE response over a local socket", async () => {
-  const server = createServer((req, res) => {
-    const url = new URL(req.url!, "http://localhost");
-    if (answerMobilePreflight(req, res, url)) return;
-    const gate = resolveHttpRequestAuth(req, res, { sessions, cookieName, url, streamPath: "/api/events" });
-    if (!gate.auth) { res.writeHead(gate.status).end(); return; }
-    const stream = openEventStream(res, { "content-type": "text/event-stream", "cache-control": "no-cache" });
-    stream.write('data: {"kind":"hello"}\n\n');
-  });
-  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
-  try {
-    const port = (server.address() as { port: number }).port;
-    const response = await fetch(`http://127.0.0.1:${port}/api/events`, {
-      headers: { origin: origins[0], authorization: `Bearer ${phone.token}`, "last-event-id": "fixture:1" },
-      signal: AbortSignal.timeout(5_000),
-    });
-    expect(response.status).toBe(200);
-    expect(response.headers.get("access-control-allow-origin")).toBe(origins[0]);
-    expect(response.headers.get("access-control-allow-credentials")).toBeNull();
-    expect(response.headers.get("content-type")).toBe("text/event-stream");
-    const reader = response.body!.getReader();
-    expect(new TextDecoder().decode((await reader.read()).value)).toContain('"kind":"hello"');
-    await reader.cancel();
-  } finally {
-    await new Promise<void>(resolve => { server.close(() => resolve()); server.closeAllConnections(); });
-  }
 });

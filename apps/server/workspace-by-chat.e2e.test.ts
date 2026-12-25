@@ -48,7 +48,6 @@ it("a bot makes a bot from a template, gives it an automation, the new bot says 
     await expect.poll(async () => (await rows(tako.threadId)).some((row) => row.text === "Made Scout and told it you like short reports."), { timeout: 60_000 }).toBe(true);
     await expect.poll(async () => ((await get("/api/routines")).routines as any[]).find((routine) => routine.name === "Competitor watch")?.botId, { timeout: 30_000 }).toBe(scout.id);
 
-    await expect.poll(async () => (await rows(tako.threadId)).some((row) => row.text === "Made Scout and told it you like short reports."), { timeout: 60_000 }).toBe(true);
     const results = (await rows(tako.threadId)).filter((row) => row.tool).map((row) => [row.tool!.name, row.tool!.ok]);
     expect(results).toEqual([["list_team_library", true], ["create_bot", true], ["trigger", true], ["session_search", true]]);
 

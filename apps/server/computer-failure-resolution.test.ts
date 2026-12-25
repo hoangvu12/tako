@@ -21,11 +21,6 @@ describe("computer failures a ready computer resolves", () => {
     expect(computerFailuresToResolve(rows).map((m) => m.id)).toEqual(["vps", "start"]);
   });
 
-  it("reads only the thread's tail", () => {
-    const rows = [row("old", { place: place("place-failed") }), ...Array.from({ length: 3 }, (_, i) => row(`x${i}`, {}))];
-    expect(computerFailuresToResolve(rows, 3)).toEqual([]);
-  });
-
   it("keeps a sign-in or key problem, which a ready computer does not fix", () => {
     expect(computerFixesPlace("cc-needs-key")).toBe(false);
     expect(computerFixesPlace("vps")).toBe(true);

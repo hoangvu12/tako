@@ -191,11 +191,6 @@ export class AppObserver {
     }
   }
 
-  appOnly(name: unknown): boolean {
-    const tool = typeof name === "string" ? this.tools.get(name) : undefined;
-    return tool !== undefined && !modelVisible(tool);
-  }
-
   returned(params: unknown, result: unknown): void {
     try {
       if (!isRecord(params) || typeof params.name !== "string" || !isRecord(result) || !Array.isArray(result.content)) return;

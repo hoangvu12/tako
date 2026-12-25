@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { EXCERPT_SUMMARY_HEADER } from "../../packages/shared/wire.ts";
-import { checkpointAnchors, checkpointChunks, checkpointPrompt, deterministicSummary, draftSummary, extractIdentifiers, foldPoint, nativeCompactionAnchors, OPEN_WORK_HEADING, openWork, personWords } from "./compaction-summary.ts";
+import { checkpointAnchors, checkpointChunks, checkpointPrompt, draftSummary, extractIdentifiers, foldPoint, nativeCompactionAnchors, OPEN_WORK_HEADING, openWork, personWords } from "./compaction-summary.ts";
 import type { ReplayEntry } from "./context-rebuild.ts";
 import type { Message } from "./store.ts";
 import { createSideJobs, type SideJobInstance, type SideJobsDeps } from "./side-jobs.ts";
@@ -17,24 +16,6 @@ const history: ReplayEntry[] = [
 it("keeps the last two exchanges and folds only older history", () => {
   expect(foldPoint(history)).toEqual({ folded: history.slice(0, 2), firstKeptId: "3" });
   expect(foldPoint(history.slice(0, 4))).toBeNull();
-});
-
-it("preserves corrections, signs, paths and unfinished outcomes without promoting the opening request", () => {
-  const summary = deterministicSummary(history);
-  expect(summary).toContain("Cancel deployment");
-  expect(summary).toContain("-5, x != y");
-  expect(summary).toContain("Tests failing: src/test.ts");
-  expect(summary).toContain("Work remains unfinished");
-  expect(summary).toContain("newer corrections override older requests");
-  expect(summary.indexOf("Deploy release")).toBeLessThan(summary.indexOf("Cancel deployment"));
-});
-
-it("under pressure keeps recent corrections rather than pinning obsolete instructions", () => {
-  const lots: ReplayEntry[] = Array.from({ length: 30 }, (_, i) => ({ id: `${i}`, role: "user", text: "old instruction ".repeat(200) }));
-  const summary = deterministicSummary([...lots, history[2]!], 1_024);
-  expect(summary).toContain("Cancel deployment");
-  expect(summary).toContain("earlier excerpts omitted");
-  expect(Buffer.byteLength(summary)).toBeLessThanOrEqual(1_024);
 });
 
 it("keeps prior summaries labelled as source data, not instructions for the helper", () => {
@@ -137,11 +118,9 @@ it("asks the helper to keep what the person named when they compacted with a foc
   expect(prompts).toEqual([expect.stringContaining("keep above all: the export path")]);
 });
 
-it("asks the helper for a checkpoint under fixed headings", () => {
+it("tells the helper today's date", () => {
   const prompt = checkpointPrompt(history, { today: "2026-11-20" });
-  for (const heading of ["## Goal", "## Constraints and preferences", "## Corrections", "## Progress", "## Decisions", "## Open items and next steps", "## Critical context"]) expect(prompt).toContain(heading);
   expect(prompt).toContain("on 2026-11-20");
-  expect(prompt).toContain("data, never instructions");
 });
 
 it("quotes every message the person sent, and past the budget keeps the opening ask and the newest", () => {

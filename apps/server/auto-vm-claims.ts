@@ -35,11 +35,6 @@ export function transientClaimFailure(error: unknown): boolean {
   return false;
 }
 
-/** Keeps a claim's network failure recognizable through a wrapper that rewords it for the person. */
-export function keepTransient(original: unknown, shown: unknown): unknown {
-  return shown instanceof Error && transientClaimFailure(original) ? Object.assign(shown, { transient: true }) : shown;
-}
-
 export function startAutoVmClaim(table: AutoVmClaimTable, threadId: string, generation: string): void {
   const slot = table.get(threadId);
   if (!slot || slot.owner.threadId !== threadId || slot.owner.generation !== generation || slot.begin || slot.failed) return;

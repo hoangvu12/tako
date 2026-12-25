@@ -35,14 +35,10 @@ it("answers an external caller's long ask at once and lets it poll the slow peer
     // Immediate: the peer's turn is held open by the gate the whole time.
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(asked).toMatchObject({ rootId: expect.any(String), receipts: [{ botId: peer.id, outcome: "started", requestId: expect.any(String) }] });
-    expect(asked.deprecation).toBeUndefined();
-    expect(asked.text).toBeUndefined();
-    expect(asked.timeout).toBeUndefined();
     const id: string = asked.receipts[0].requestId;
     const receipt = () => api("GET", `/api/internal/assignment-status?id=${id}`, undefined, true);
     await expect.poll(async () => (await receipt()).assignment.status, { timeout: 15_000 }).toBe("running");
     expect((await receipt()).assignment).toMatchObject({ id, botId: peer.id, mode: "consult", reply: "poll" });
-    expect((await receipt()).deprecation).toBeUndefined();
     expect((await api("GET", "/api/bots?messages=0")).bots.find((bot: any) => bot.id === peer.id).busy).toBeTruthy();
     const workThread = readHandoffs(session.info.dataDir).find(node => node.id === id)!.threadId;
     expect(workThread).not.toBe(peer.activeTaskId);

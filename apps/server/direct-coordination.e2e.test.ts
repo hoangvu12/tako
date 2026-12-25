@@ -58,7 +58,6 @@ it("lets a bot ask a bot in another sidebar section directly, with nothing set u
   expect((await f.cli("wait", "--bot", f.lead.id, "--task", f.lead.activeTaskId, "--timeout", "30")).status).toBe("settled");
   const asked = f.evidence().find((turn: any) => turn.botId === f.lead.id);
   expect(asked.system).toContain("Bring one in with coordinate_bots");
-  expect(asked.system).not.toMatch(/department/i);
   const response = asked.evidence.find((entry: any) => entry.step).response;
   expect(response.result.isError).toBeFalsy();
   const child = f.nodes().find((node: any) => node.parentId);
@@ -108,7 +107,6 @@ it("coordinates a lead and its specialist from ordinary chat, each in its chat w
   const tools = leadTools.map((tool: any) => tool.name);
   expect(tools).toContain("coordinate_bots");
   expect(tools).toContain("assignment_status");
-  for (const alias of ["delegate_bot", "ask_bot", "send_to_bot", "check_delegation", "wait_delegation"]) expect(tools).not.toContain(alias);
   expect(turn.system).toContain("only an actual coordinate_bots result proves it took part");
 }), 45_000);
 

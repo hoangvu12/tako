@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { CLOUD_OUTSIDE_KEY } from "../cloud-sharing.ts";
 import type { HandoffView } from "../coordinator.ts";
 import type { RoutineRun } from "../routines.ts";
 import { createOutsideLineage, type OutsideLineageDeps } from "./outside-lineage.ts";
@@ -37,26 +36,9 @@ describe("work from outside stays with that work", () => {
     expect(w.tasks.get("person-work")?.outside).toBeUndefined();
   });
 
-  it("counts a routine outside work wrote as confined, and a person's only on a shared personal Cloud when it is not the owner's", () => {
-    const shared = world({ writer: (id) => (id === "made" ? CLOUD_OUTSIDE_KEY : id === "owners" ? "owner" : "guest"), ownerPerson: (key) => key === "owner" });
-    expect(shared.lineage.routineRunsConfined("made")).toBe(true);
-    expect(shared.lineage.routineRunsConfined("owners")).toBe(false);
-    expect(shared.lineage.routineRunsConfined("guests")).toBe(true);
-  });
-
-  it("keeps a personal Cloud's webhook run at its bot's level, as the owner's", () => {
-    const solo = world({ solo: () => true });
-    solo.lineage.mark("hook-run");
-    expect(solo.lineage.outsideDrivenThread("hook-run")).toBe(true);
-    expect(solo.lineage.cloudGuestDriven("hook-run")).toBe(false);
-    expect(solo.lineage.handsNoLevel("hook-run")).toBe(true);
-  });
-
   it("off a Cloud nothing is confined, and the record only stops a level travelling", () => {
     const desktop = world({ home: false });
     desktop.lineage.mark("hook-run");
-    expect(desktop.lineage.cloudGuestDriven("hook-run")).toBe(false);
-    expect(desktop.lineage.mayReach("hook-run", "person-work")).toBe(true);
     expect(desktop.lineage.handsNoLevel("hook-run")).toBe(true);
     expect(desktop.lineage.handsNoLevel("chat")).toBe(false);
   });
@@ -75,8 +57,5 @@ describe("work from outside stays with that work", () => {
     const desktop = world({ home: false });
     desktop.lineage.settle([webhookRun("chat", { eventSource: "wait" })]);
     expect(desktop.tasks.get("chat")?.outside).toBeUndefined();
-    const cloud = world();
-    cloud.lineage.settle([webhookRun("hook-run", { eventSource: "wait" })]);
-    expect(cloud.tasks.get("hook-run")?.outside).toBe(true);
   });
 });

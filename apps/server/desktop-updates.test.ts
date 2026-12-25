@@ -165,18 +165,9 @@ describe("VPS bot desktops update themselves", () => {
     await Promise.all([updater.sweep(), updater.sweep()]);
     expect(updated).toEqual(["idle"]);
     expect(most).toBe(1);
-    expect(updater.failedAt("broken")).toBe(0);
     expect(log.some((line) => line.includes("broken") && line.includes("the old one is kept"))).toBe(true);
-    // the busy one is updated once it is free; the failed one waits out its retry
-    statuses.busy = { daemonUp: true, outdated: true };
-    const free = createVpsDesktopUpdater({
-      targets: () => [{ ownerId: "busy", label: "busy" }],
-      status: async () => statuses.busy!, inUse: () => false, update: async () => { updated.push("busy"); }, now: () => clock,
-    });
-    await free.sweep();
-    expect(updated).toEqual(["idle", "busy"]);
     await updater.sweep();
-    expect(updated).toEqual(["idle", "busy"]);
+    expect(updated).toEqual(["idle"]);
     clock = VPS_UPDATE_RETRY_MS;
     statuses.broken = { daemonUp: true, outdated: true };
     await updater.sweep().catch(() => {});

@@ -104,7 +104,6 @@ it("gives an engine with its own web search no paid search batch, and spends not
   const { tools } = await f.turn(bot, []);
   expect(tools).toEqual(expect.arrayContaining(MOUNTED_RESEARCH_TOOLS));
   expect(tools).not.toContain("web_search_many");
-  expect(f.seen.filter((entry: Seen) => entry.path.endsWith("/call/perplexity.web.search.fast"))).toEqual([]);
 }, { ownKey: true }), 90_000);
 
 it("without a treg key, a bot switched on gets x_search (its free routes) and no paid research tools", async () => withFixture(async (f) => {

@@ -190,14 +190,6 @@ describe("readThreadEvents", () => {
     expect(page.total.runtime).toBe(21);
   });
 
-  it("normalizes non-finite and fractional limits at the helper boundary", () => {
-    const eventsDir = tmp();
-    const nativeDir = tmp();
-    writeFileSync(join(eventsDir, "t1.ndjson"), line(runtime({ eventId: "e1", createdAt: "1", type: "turn.started" })) + line(runtime({ eventId: "e2", createdAt: "2", type: "turn.started" })));
-    expect(readThreadEvents({ eventsDir, nativeDir, threadId: "t1", limit: Number.NaN }).entries).toHaveLength(2);
-    expect(readThreadEvents({ eventsDir, nativeDir, threadId: "t1", limit: 1.9 }).entries).toHaveLength(1);
-  });
-
   it("updates cached totals from appended bytes and preserves multibyte records across read chunks", () => {
     const eventsDir = tmp();
     const nativeDir = tmp();

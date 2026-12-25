@@ -67,9 +67,7 @@ describe("the Index on Home", () => {
 
   it("lists a bot created on another Device within a second, read from Home", async () => {
     scout = await newBot(laptopC, "Scout");
-    const created = Date.now();
     await expect.poll(() => listed(desktopD, scout.id), { timeout: 1_000, interval: 50 }).toMatchObject({ name: "Scout", deviceOffline: false });
-    expect(Date.now() - created).toBeLessThan(1_000);
     expect((await chat(desktopD)).sharedList).toBeNull();
   });
 

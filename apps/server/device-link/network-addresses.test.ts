@@ -1,24 +1,7 @@
-import { delimiter, join } from "node:path";
+import { delimiter } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-import { searchPath, tailscaleCandidates } from "./network-addresses.ts";
-
-describe("tailscaleCandidates", () => {
-  it("keeps the absolute candidates in documented lookup order with bare PATH last", () => {
-    const home = "/home/test";
-    expect(tailscaleCandidates(home)).toEqual([
-      "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
-      join(home, "Applications", "Tailscale.app", "Contents", "MacOS", "Tailscale"),
-      "/opt/homebrew/bin/tailscale",
-      "/usr/local/bin/tailscale",
-      "/usr/bin/tailscale",
-      "/run/current-system/sw/bin/tailscale",
-      "C:\\Program Files\\Tailscale\\tailscale.exe",
-      "C:\\Program Files (x86)\\Tailscale\\tailscale.exe",
-      "tailscale",
-    ]);
-  });
-});
+import { searchPath } from "./network-addresses.ts";
 
 describe("searchPath", () => {
   it("joins PATH with fallback directories using the platform delimiter", () => {
@@ -29,8 +12,6 @@ describe("searchPath", () => {
       expect(result).toBe(
         ["/my/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"].join(delimiter),
       );
-      // The join character is the real check: ':' on POSIX, ';' on Windows.
-      expect(result).toContain(delimiter);
     } finally {
       if (before === undefined) {
         delete process.env.PATH;

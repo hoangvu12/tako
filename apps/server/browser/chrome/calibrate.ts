@@ -147,15 +147,15 @@ export async function loadOrCalibrateIdentity(
   dataDir: string,
   options: CalibrateOptions,
   calibrate: (options: CalibrateOptions) => Promise<CalibratedIdentity> = calibrateIdentity,
-): Promise<{ identity: CalibratedIdentity; file: string; calibrated: boolean }> {
+): Promise<{ identity: CalibratedIdentity }> {
   const fingerprint = chromeFingerprint(options.executablePath);
   const file = identityFile(dataDir, options.executablePath);
   const stored = readCalibration(file, fingerprint);
-  if (stored) return { identity: stored, file, calibrated: false };
+  if (stored) return { identity: stored };
   const identity = { ...await calibrate(options), fingerprint };
   mkdirSync(identityFolder(dataDir), { recursive: true, mode: 0o700 });
   const temporary = `${file}.${process.pid}.tmp`;
   writeFileSync(temporary, `${JSON.stringify(identity, null, 2)}\n`, { mode: 0o600 });
   renameSync(temporary, file);
-  return { identity, file, calibrated: true };
+  return { identity };
 }

@@ -22,8 +22,6 @@ describe("titleConversationExcerpt", () => {
       "User: every login hangs after the session expires",
       "Bot: The refresh token outlives the session cookie. I moved the refresh earlier.",
     ].join("\n"));
-    expect(excerpt).not.toContain("pnpm test");
-    expect(excerpt).not.toContain("12 passed");
   });
 
   it("prefers the newest lines and stays under the input cap", () => {
@@ -56,7 +54,6 @@ describe("threadTitlePrompt", () => {
   it("names from the person's words as typed; nothing in the text is stripped", () => {
     const sent = message("user", "Compare monthly sales");
     expect(titleConversationExcerpt([sent, message("bot", "Sales increased.")])).toBe("User: Compare monthly sales\nBot: Sales increased.");
-    expect(threadTitlePrompt(sent.text!)).toBe(threadTitlePrompt("Compare monthly sales"));
     const typed = '<note>{"id":"c_1"}</note>\nCompare monthly sales';
     expect(threadTitlePrompt(typed)).toContain(typed);
     expect(titleConversationExcerpt([message("user", typed)])).toBe(`User: ${typed.replace("\n", " ")}`);

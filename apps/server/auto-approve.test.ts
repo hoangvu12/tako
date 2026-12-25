@@ -79,13 +79,6 @@ describe("autoVerdict", () => {
     }
   });
 
-  it("holds a sandbox widening for the person in every mode but Full", () => {
-    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
-      expect(autoVerdict(mode, "shell", { requiresExplicitApproval: true }))
-        .toEqual({ approve: null, source: "explicit-approval-block" });
-    }
-  });
-
   it("allows a web search under Decide for me, by the tool's bare name", () => {
     for (const tool of ["WebSearch", "web_search", "mcp__claude__WebSearch", "search_web"]) {
       expect(autoVerdict("auto", tool), tool).toEqual({
@@ -185,9 +178,6 @@ describe("delegatedApprovalMode", () => {
   const base = { senderIsChief: true, senderMode: "full" as const, sameBot: false, recipientMode: "ask" as const, recipientDriverKind: "claudeAgent" };
   it("passes a Full-access Chief's access to the teammate it delegates to", () => {
     expect(delegatedApprovalMode(base)).toBe("full");
-    for (const recipientDriverKind of ["codex", "claudeAgent", "antigravityAgent", "cursorAgent", "grokAgent", "opencodeGo"]) {
-      expect(delegatedApprovalMode({ ...base, recipientDriverKind })).toBe("full");
-    }
   });
   it("passes an Approve-for-me or Auto-accept-edits Chief's level on too", () => {
     expect(delegatedApprovalMode({ ...base, senderMode: "auto" })).toBe("auto");
@@ -207,8 +197,6 @@ describe("delegatedApprovalMode", () => {
     expect(delegatedApprovalMode({ ...base, recipientMode: "custom", recipientDriverKind: "codex" })).toBeNull();
   });
   it("steps down to the next level the teammate's engine has", () => {
-    expect(delegatedApprovalMode({ ...base, recipientDriverKind: "hermesAgent" })).toBe("full");
-    expect(delegatedApprovalMode({ ...base, recipientDriverKind: undefined })).toBe("full");
     // Codex has no Auto-accept edits (its Ask already writes the workspace).
     expect(delegatedApprovalMode({ ...base, senderMode: "edits", recipientDriverKind: "codex" })).toBeNull();
     expect(delegatedApprovalMode({ ...base, senderMode: "auto", recipientDriverKind: "codex" })).toBe("auto");

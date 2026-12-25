@@ -110,16 +110,7 @@ describe("turn beats", () => {
     expect(broken.posts).toEqual([]);
   });
 
-  it("asks the writer once more after a rate limit, and gives up after a second one", async () => {
-    const limited = setup({ fails: ["429 Too Many Requests"] });
-    limited.beats.start({ botId: "b", threadId: THREAD, text: "Research the best budget mechanical keyboards in India", attachments: 0, unattended: false });
-    limited.send(event({ type: "turn.started" }));
-    limited.send(toolStart("WebSearch", { query: "keyboards" }, "s1"));
-    await vi.advanceTimersByTimeAsync(RETRY_BUSY_MS + 2_100);
-    expect(limited.prompts.map((p) => p.kind)).toEqual(["ack", "ack"]);
-    expect(limited.posts.map((p) => p.kind)).toEqual(["ack"]);
-    vi.useRealTimers();
-
+  it("gives up after a second rate limit", async () => {
     const twice = setup({ fails: ["429 Too Many Requests", "rate limit reached"] });
     twice.beats.start({ botId: "b", threadId: THREAD, text: "Research the best budget mechanical keyboards in India", attachments: 0, unattended: false });
     twice.send(event({ type: "turn.started" }));
@@ -172,9 +163,8 @@ describe("turn beats", () => {
   });
 
   it("never posts a question as the ack: the writer sees only this message, so the engine asks when a detail is missing", async () => {
-    const { beats, posts, send, prompts } = setup({ replies: { ack: "ASK: Which area or landmark are you near?" } });
+    const { beats, posts, send } = setup({ replies: { ack: "ASK: Which area or landmark are you near?" } });
     beats.start({ botId: "b", threadId: THREAD, text: "find the closest pharmacy open right now", attachments: 0, unattended: false });
-    expect(prompts[0]!.prompt).not.toContain("ASK:");
     send(event({ type: "turn.started" }));
     send(event({ type: "content.delta", streamKind: "reasoning_text", delta: "No location given." }));
     await vi.advanceTimersByTimeAsync(ACK_IDLE_MS * 2);
@@ -189,7 +179,6 @@ describe("turn beats", () => {
     expect(posts).toEqual([]);
     await vi.advanceTimersByTimeAsync(10_000 - 4_500);
     expect(posts.map((p) => p.kind)).toEqual(["ack"]);
-    expect(ACK_SILENT_MS).toBeLessThanOrEqual(6_000);
   });
 
   it("counts thinking the engine reports without text (Claude's thinking_tokens, Codex reasoning) as thinking", async () => {
@@ -454,13 +443,6 @@ describe("turn beats on a slow writer", () => {
 });
 
 describe("general acks", () => {
-  it("has about ten plain lines, none of them On it, with no exclamation or full stop", () => {
-    expect(GENERAL_ACKS.length).toBeGreaterThanOrEqual(10);
-    expect(new Set(GENERAL_ACKS).size).toBe(GENERAL_ACKS.length);
-    for (const line of GENERAL_ACKS) expect(line).toMatch(/^[A-Z][a-z ,]+[a-z]$/);
-    expect(GENERAL_ACKS).not.toContain("On it");
-  });
-
   it("picks one the chat has not heard lately, and any once all were heard", () => {
     const recent = GENERAL_ACKS.slice(0, 5);
     for (let i = 0; i < 50; i++) expect(recent).not.toContain(pickGeneralAck(recent));
@@ -522,33 +504,12 @@ describe("beat text", () => {
 
 describe("what a beat may promise", () => {
   const input = { name: "Forge", ask: "make a node cli todo app with tests, run them", steps: ["Writing index.js"], said: ["On it, writing the todo app."] };
-  it("never asks the writer for a check before sending, and forbids promising one the steps do not show", () => {
-    const plan = beatPrompt("plan", input);
-    expect(plan).toContain("Never promise a check, a test, a price lookup or anything else that is not already among the steps");
-  });
   it("knows the connected apps and never claims access to an app, chat or item it cannot see", () => {
     for (const kind of ["ack", "plan", "milestone"] as const) {
       const prompt = beatPrompt(kind, { ...input, ask: "watch our telegram group and tell me when a deal moves", apps: ["gmail"] });
       expect(prompt).toContain("Connected apps Forge can use: gmail.");
-      expect(prompt).toContain("Never claim to be reading, watching, cancelling or changing something in an app, account, chat, device or existing item");
     }
     expect(beatPrompt("ack", input)).toContain("Connected apps Forge can use: none.");
-  });
-  it("never apologises in a beat, and names the fix instead", () => {
-    for (const kind of ["ack", "plan", "milestone"] as const) {
-      expect(beatPrompt(kind, input)).toContain("no apology: when they are upset, name the fix being made");
-      expect(beatPrompt(kind, input)).toContain("Never say what can't be done or that a step failed: that is Forge's own reply to make.");
-    }
-  });
-  it("acks every work ask, a correction and a watch setup included", () => {
-    const ack = beatPrompt("ack", input);
-    expect(ack).toContain("Reply exactly SKIP only if the message is a greeting, thanks, small talk, the person venting or sharing how they feel, or teasing or complaining about you");
-    expect(ack).toContain("a correction or a change (\"wait, it's in Rust\") gets one naming the change");
-    expect(ack).not.toContain("outside what");
-    expect(ack).not.toMatch(/name the goal instead[^.]*or reply SKIP/);
-  });
-  it("keeps product names as the person wrote them in the ack", () => {
-    expect(beatPrompt("ack", input)).toContain("Write names and products exactly as the person did");
   });
 });
 

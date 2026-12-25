@@ -202,17 +202,7 @@ describe("tool history in an inline replay", () => {
     expect(replay(ON).transcript).toEqual(replay(undefined).transcript);
   });
 
-  it("leaves the fresh-engine decision untouched", () => {
-    const cases = [
-      { instanceId: "claude", lastInstanceId: "claude", resumeCursors: { claude: "s1" } },
-      { instanceId: "pi", lastInstanceId: "pi", resumeCursors: {} },
-      { instanceId: "claude", lastInstanceId: "antigravity", resumeCursors: { claude: "old", antigravity: "s2" } },
-      { instanceId: "claude", lastInstanceId: undefined, resumeCursors: { claude: "s1" } },
-      { instanceId: "codex", lastInstanceId: undefined, resumeCursors: { claude: "s1" } },
-    ];
-    for (const input of cases) {
-      expect(engineIsFresh({ ...input, transcript: replay(ON).inline })).toBe(engineIsFresh({ ...input, transcript: plain }));
-    }
+  it("does not take tool lines alone for a user turn", () => {
     const greeted = [{ role: "assistant" as const, text: "Hey — I'm Wren." }, { role: "assistant" as const, text: "[ran: Read (ok)]" }];
     expect(engineIsFresh({ instanceId: "codex", lastInstanceId: "claude", resumeCursors: { claude: "s1" }, transcript: greeted })).toBe(false);
   });

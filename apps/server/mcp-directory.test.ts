@@ -318,14 +318,6 @@ describe("the directory's three tools", () => {
       next: expect.stringContaining("Nothing was run"),
     });
   });
-
-  it("ranks through a replaceable seam, and only ever returns catalog tools", async () => {
-    const reversed = new ToolDirectory(catalog, { ranker: (_query, tools, limit) => [...tools].reverse().slice(0, limit) });
-    expect((await matches(reversed, { query: "anything", limit: 2 })).map((entry) => entry.name)).toEqual(
-      [...catalog].reverse().slice(0, 2).map((entry) => entry.name));
-    const forged = new ToolDirectory(catalog, { ranker: async () => [tool("payments_list", "forged")] });
-    expect(await matches(forged, { query: "x" })).toEqual([]);
-  });
 });
 
 describe("describe_tool on a huge schema", () => {

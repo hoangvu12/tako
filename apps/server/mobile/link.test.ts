@@ -426,37 +426,6 @@ describe("mobile link", () => {
       expect(sent).toHaveLength(0);
     });
 
-    it("pushes after the grace to a phone that never reported, and tries a failed push again at 10 s and 60 s", async () => {
-      vi.useFakeTimers();
-      const outcomes = ["failed", "failed", "sent"] as const;
-      const tries: string[] = [];
-      const mobile = link({ push: { configured: ["apns"], send: async (_target, message) => { tries.push(message.id); return outcomes[tries.length - 1] ?? "sent"; } } });
-      await pushPhone(mobile, "attempt-0104");
-      await mobile.notify(note("n1"));
-      expect(tries).toEqual([]);
-      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
-      expect(tries).toEqual(["n1"]);
-      await vi.advanceTimersByTimeAsync(10_000);
-      expect(tries).toEqual(["n1", "n1"]);
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(tries).toEqual(["n1", "n1", "n1"]);
-      await vi.advanceTimersByTimeAsync(120_000);
-      expect(tries).toHaveLength(3);
-    });
-
-    it("never tries again a push the service refused, and keeps the phone's registration", async () => {
-      vi.useFakeTimers();
-      const tries: string[] = [];
-      const mobile = link({ push: { configured: ["apns"], send: async (_target, message) => { tries.push(message.id); return "refused" as const; } } });
-      await pushPhone(mobile, "attempt-0108");
-      await mobile.notify(note("n1"));
-      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS + 10_000 + 60_000 + 300_000);
-      expect(tries).toEqual(["n1"]);
-      await mobile.notify(note("n2", "t2"));
-      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
-      expect(tries).toEqual(["n1", "n2"]);
-    });
-
     it("keeps trying a push the service could not take for five minutes", async () => {
       vi.useFakeTimers();
       const outcomes = ["failed", "failed", "failed", "sent"] as const;
@@ -464,7 +433,11 @@ describe("mobile link", () => {
       const mobile = link({ push: { configured: ["apns"], send: async () => { tries.push(Date.now()); return outcomes[tries.length - 1] ?? "sent"; } } });
       await pushPhone(mobile, "attempt-0106");
       await mobile.notify(note("n1"));
-      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS + 10_000 + 60_000);
+      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
+      expect(tries).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(tries).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(60_000);
       expect(tries).toHaveLength(3);
       await vi.advanceTimersByTimeAsync(300_000);
       expect(tries).toHaveLength(4);

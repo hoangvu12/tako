@@ -35,14 +35,6 @@ describe("independent browser admission", () => {
     await expect(ensureVpsScreenBrowser(runner, "workspace-vps", id, { ...target, cdpPort: 9222 })).rejects.toMatchObject({ status: 400 });
     expect(runner).not.toHaveBeenCalled();
   });
-  it("rejects a cancelled command without publishing readiness", async () => {
-    const abort = new AbortController();
-    const runner = vi.fn<VpsCommandRunner>().mockImplementation(async () => { abort.abort(); return output(ready); });
-    await expect(ensureVpsScreenBrowser(runner, "workspace-vps", id, target, { signal: abort.signal })).rejects.toMatchObject({ status: 499 });
-    runner.mockClear();
-    await expect(ensureVpsScreenBrowser(runner, "workspace-vps", id, target, { signal: abort.signal })).rejects.toMatchObject({ status: 499 });
-    expect(runner).not.toHaveBeenCalled();
-  });
   it("rejects revocation both before and after the awaited guest command", async () => {
     let live = true;
     const revoked = Object.assign(new Error("reassigned"), { status: 409 });

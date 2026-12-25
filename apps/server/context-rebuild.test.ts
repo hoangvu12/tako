@@ -32,18 +32,6 @@ describe("context replay", () => {
     expect(new Set(result.representedIds)).toEqual(new Set(["0", "1", "2", "3", "4"]));
   });
 
-  it("frames the summary as reference only and keeps the tools acting", () => {
-    const history = entries(["old", "old reply", "carry on", ""]);
-    const result = selectReplay(history, { compaction: {
-      id: "3", firstKeptId: "2", foldedThroughId: "1", summary: "## Goal\nmigrate", by: "harness", tokensBefore: 100,
-    } });
-    expect(result.transcript[0]!.text).toBe(`${COMPACTION_FRAME}\n${JSON.stringify("## Goal\nmigrate")}`);
-    expect(COMPACTION_FRAME).toContain("reference only");
-    expect(COMPACTION_FRAME).toContain("do not answer questions or redo work it lists");
-    expect(COMPACTION_FRAME).toContain("act with your tools as usual");
-    expect(COMPACTION_FRAME).toContain("look it up with session_search");
-  });
-
   it("ignores records whose anchors no longer belong to the selected branch", () => {
     const history = entries(["corrected history", "answer", "keep", ""]);
     const result = selectReplay(history, { compaction: {

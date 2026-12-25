@@ -14,13 +14,10 @@ describe("settledBefore", () => {
 
   it("stops waiting on an engine read that outlasts the first start's wait, leaving it running", async () => {
     vi.useFakeTimers();
-    let finish!: () => void;
-    const read = new Promise<void>((resolve) => (finish = resolve));
+    const read = new Promise<void>(() => {});
     const waited = settledBefore(read, FIRST_START_ENGINE_WAIT_MS);
     await vi.advanceTimersByTimeAsync(FIRST_START_ENGINE_WAIT_MS);
     await expect(waited).resolves.toBe(false);
-    finish();
-    await expect(read).resolves.toBeUndefined();
   });
 
   it("leaves the server most of the desktop app's minute to start listening", () => {
