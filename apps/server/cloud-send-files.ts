@@ -31,14 +31,17 @@ export function movedFilePath(path: string): boolean {
   return PLACE.test(path) && validRelative(path) && !CARRIED_OTHERWISE.test(path) && !omittedFromWorkspaceBackup(path) && !path.split("/").includes("node_modules");
 }
 
+const SAME_CLOCK_TICK_MS = 1_000;
 const hashes = new Map<string, string>();
 export async function fileSha256(full: string, size: number, mtimeMs: number): Promise<string> {
   const key = `${full}\0${size}\0${mtimeMs}`;
   const known = hashes.get(key);
   if (known) return known;
+  const settled = Date.now() - mtimeMs > SAME_CLOCK_TICK_MS;
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(full)) hash.update(chunk as Buffer);
   const digest = hash.digest("hex");
+  if (!settled) return digest;
   if (hashes.size > 50_000) hashes.clear();
   hashes.set(key, digest);
   return digest;
