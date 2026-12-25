@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node --experimental-strip-types
 import { execFileSync, spawn } from "node:child_process";
-import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -150,11 +150,13 @@ function describe(mark: CallMark): string {
 function cuts(marks: CallMark[]) {
   return marks.flatMap((heard) => {
     if (heard.what !== "heard") return [];
-    const stop = marks.findLast((mark) => mark.what === "frame" && mark.type === "stop" && mark.at <= heard.at)!;
-    const voice = marks.find((mark) => mark.what === "voice" && mark.at < heard.at && mark.until > stop.at - 1_000);
+    const frame = (type: string) => marks.find((mark) => mark.what === "frame" && mark.type === type && mark.turn === heard.turn)!;
+    const began = frame("voice"), stop = frame("stop");
+    const audible = marks.filter((mark) => mark.what === "voice").filter((mark) => mark.at >= began.at && mark.at < heard.at);
     const person = marks.findLast((mark) => mark.what === "person" && mark.loud && mark.at <= stop.at);
-    if (voice?.what !== "voice" || !person) return [];
-    return [{ afterPerson: Math.round(voice.until - person.at), afterStop: Math.round(voice.until - stop.at), told: heard.ms, audible: Math.round(voice.until - voice.at) }];
+    if (!audible.length || !person) return [];
+    const { until } = audible.at(-1)!;
+    return [{ afterPerson: Math.round(until - person.at), afterStop: Math.round(until - stop.at), told: heard.ms, audible: Math.round(until - audible[0]!.at) }];
   });
 }
 
@@ -168,9 +170,7 @@ try {
   const { marks, chat } = await holdCall(url);
   marks.sort((a, b) => a.at - b.at);
   const opened = marks.find(({ what }) => what === "microphone-open")!.at;
-  console.log("\nThe service's messages");
-  console.log(readFileSync(trace, "utf8"));
-  console.log("The page, from the microphone opening");
+  console.log("\nThe page, from the microphone opening");
   for (const mark of marks) console.log(`+${Math.round(mark.at - opened)} ms ${describe(mark)}`);
 
   const cutOff = cuts(marks);
@@ -188,6 +188,7 @@ try {
   for (const [what, ok] of checks) console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
   failed = checks.some(([, ok]) => !ok);
 } finally {
+  if (existsSync(trace)) console.log(`\nThe service's messages\n${readFileSync(trace, "utf8")}`);
   for (const cleanup of cleanups) await cleanup().catch((error: unknown) => console.error(String(error)));
 }
 process.exit(failed ? 1 : 0);
