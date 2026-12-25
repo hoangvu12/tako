@@ -224,7 +224,7 @@ export function UsageSection() {
       <RowsCard>
         <div className={cn(rowCls, "flex-wrap")}>
           <RowText title={t("usage.history.period")} />
-          <SettingsSelect data-settings-select="usage-period" value={period} onChange={(event) => { setPeriod(event.target.value as UsagePeriod); setOpen(null); }} aria-label={t("usage.history.period")}>
+          <SettingsSelect data-settings-select="usage-period" value={period} onChange={(event) => { setPeriod(event.target.value as UsagePeriod); setOpen(null); setMoreError(null); }} aria-label={t("usage.history.period")}>
             {USAGE_PERIODS.map((option) => <option key={option} value={option}>{t(PERIOD_LABEL_KEYS[option])}</option>)}
           </SettingsSelect>
           <a href={usageExportHref(range)} download className="ui-button">{t("usage.history.export")}</a>
