@@ -443,9 +443,14 @@ render(await api("/state"));
 // Self-scheduling rather than setInterval: a slow reply cannot stack up
 // another poll behind it.
 const poll = async () => {
-  const s = await api("/state");
-  render(s);
-  setTimeout(poll, s.pairing ? 1000 : 10000);
+  let wait = 1000;
+  try {
+    const s = await api("/state");
+    render(s);
+    if (!s.pairing) wait = 10000;
+  } finally {
+    setTimeout(poll, wait);
+  }
 };
 setTimeout(poll, 1000);
 </script>
