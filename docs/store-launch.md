@@ -151,7 +151,7 @@ archived `App.app`).
 - Required-reason APIs: `UserDefaults`, reason `CA92.1`, from `@capacitor/preferences`, which ships no manifest of its
   own. Checked every plugin's iOS source in the Swift package graph for UserDefaults, file timestamps, system boot time,
   disk space and active keyboards: Preferences is the only user. The Capacitor and Cordova frameworks and keychain-swift
-  ship their own manifests. ML Kit is Android-only (not in the iOS package).
+  ship their own manifests.
 - Collected data types: exactly the four rows of the nutrition label below. Keep the two in step.
 
 After the first signed archive: Xcode Organizer, right-click the archive, Generate Privacy Report, and compare it with
@@ -388,9 +388,8 @@ requires: https://dusk.bot/delete-account, which works without the app installed
 |---|---|---|---|---|
 | Personal info: Email address | yes, when signed in | no | App functionality, Account management | yes |
 | Personal info: User IDs | yes, when signed in | no | App functionality, Account management | yes |
-| Device or other IDs | yes (push token; ML Kit, see below) | no | App functionality; Analytics (ML Kit) | no |
+| Device or other IDs | yes (push token) | no | App functionality | no |
 | Messages: Other in-app messages | yes, when the bot runs on our servers | no | App functionality | yes |
-| App info and performance: Diagnostics | yes (ML Kit, see below) | no | Analytics | no |
 | Audio: Voice or sound recordings | yes, during a voice call with a bot on our servers; processed ephemerally | no | App functionality | yes |
 
 Microphone: asked for the first time the person taps the microphone in the composer or starts a call, never at
@@ -404,10 +403,8 @@ when that computer is a Tako cloud one, hence the Audio row, which can be marked
 provider's own retention (for example OpenAI's API abuse-monitoring logs) is its policy, not ours. A voice service the
 person sets up on the phone (their own key) goes straight to that service.
 
-The Android QR scanner is Google's ML Kit (bundled `com.google.mlkit:barcode-scanning` plus
-`play-services-code-scanner`), which sends usage and diagnostics to Google. Check its current disclosure at
-https://developers.google.com/ml-kit/android-data-disclosure and copy its rows. Push on Android uses FCM
-(Firebase project `tako-514309`, `docs/phone-push.md`): the FCM registration token is the push token above.
+The app reads the pairing code's picture itself, on the phone. Push on Android uses FCM (Firebase project
+`tako-514309`, `docs/phone-push.md`): the FCM registration token is the push token above.
 
 ### Content rating (IARC questionnaire)
 
