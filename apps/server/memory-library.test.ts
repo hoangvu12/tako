@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { beforeEach, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
-import { botScope, factsIn, forgetExact, insertFact, personForgets, recallFacts, restoreFact, userScope } from "./memory-library.ts";
+import { botScope, factsIn, forgetExact, insertFact, keepQuarantined, personForgets, recallFacts, restoreFact, userScope } from "./memory-library.ts";
 import { closeMessageDb, memoryStoreDb } from "./message-db.ts";
 
 beforeEach(() => {
@@ -51,6 +51,15 @@ it("opens a whole file past the query limit, keeps the limit for queries, and fi
   expect("facts" in people && people.facts.map((fact) => fact.text)).toEqual(["Acme Smith is a cousin"]);
   expect(recallFacts([mine], { query: "acme", limit: 51 })).toHaveProperty("error");
   expect(recallFacts([mine], { query: "acme", path: "/bot/organization/acme" })).toHaveProperty("error");
+});
+
+it("keeps a held fact it already knows only once, so forgetting it leaves nothing", () => {
+  const fact = { type: "world" as const, meta: { kind: "person" as const, name: "Sally Kim" }, text: "Sally Kim is the owner's dentist", writer: scout };
+  insertFact(mine, fact);
+  const held = insertFact(mine, { ...fact, state: "quarantine" });
+  expect(keepQuarantined([mine], held.id)).toMatchObject({ state: "live" });
+  expect(forgetExact(mine, fact.type, fact.meta, fact.text, null).status).toBe("forgotten");
+  expect(factsIn([mine], ["live", "quarantine"])).toEqual([]);
 });
 
 it("saves the same words once, and forgets only the exact recorded text", () => {

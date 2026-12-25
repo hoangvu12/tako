@@ -133,6 +133,12 @@ describe("APNs push", () => {
     });
   });
 
+  it("shows a test push as one, not as a new message", async () => {
+    expect(await sender().send(target, { ...message, kind: "test", title: "Test notification" })).toBe("sent");
+    expect(JSON.parse(received[0].body).aps.alert).toEqual({ title: "Milo", body: "Test notification" });
+    expect(fcmMessage({ service: "fcm", token: "fcm-token" }, { ...message, kind: "test", title: "Test notification" })).toMatchObject({ notification: { title: "Milo", body: "Test notification" } });
+  });
+
   it("sends an iPhone a read as a background push that shows nothing, names what it takes away, and carries no count", async () => {
     expect(await sender().send(target, { ...message, kind: "read", badge: 2, ids: ["n0", message.id] })).toBe("sent");
     const { headers, body } = received[0];

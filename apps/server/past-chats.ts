@@ -1,6 +1,7 @@
 // session_search over whole conversations: the list of a bot's chats, and one chat read a stretch at a time. Which
 // threads a call may see is decided by the caller (recallThreads, crossReadTarget); nothing here widens it.
 import { conversationsDb, type RecallHit } from "./message-db.ts";
+import { afterLatestReset } from "./message-search-query.ts";
 import type { Message } from "./store.ts";
 
 export const CHAT_PAGE_CHARS = 12_000;
@@ -163,8 +164,9 @@ export function threadSummaries(threadIds: readonly string[]): Map<string, Threa
   for (let i = 0; i < ids.length; i += 400) {
     const slice = ids.slice(i, i + 400);
     const rows = conversationsDb().prepare("SELECT s.*, (SELECT substr(o.text, 1, 161) FROM messages o WHERE o.thread_id = s.thread_id AND o.kind = 'text' AND o.role = 'user' AND o.text IS NOT NULL " +
-      "AND json_extract(o.json, '$.peerAsk') IS NULL ORDER BY o.at, o.rowid LIMIT 1) AS opening FROM (SELECT thread_id, MIN(at) AS first_at, MAX(at) AS last_at, COUNT(*) AS messages FROM messages " +
-      `WHERE thread_id IN (${slice.map(() => "?").join(", ")}) AND kind = 'text' AND text IS NOT NULL AND trim(text) != '' GROUP BY thread_id) s`).all(...slice) as Array<{ thread_id: string; first_at: number; last_at: number; messages: number; opening: string | null }>;
+      `AND ${afterLatestReset("o")} ` +
+      "AND json_extract(o.json, '$.peerAsk') IS NULL ORDER BY o.at, o.rowid LIMIT 1) AS opening FROM (SELECT thread_id, MIN(at) AS first_at, MAX(at) AS last_at, COUNT(*) AS messages FROM messages m " +
+      `WHERE thread_id IN (${slice.map(() => "?").join(", ")}) AND ${afterLatestReset("m")} AND kind = 'text' AND text IS NOT NULL AND trim(text) != '' GROUP BY thread_id) s`).all(...slice) as Array<{ thread_id: string; first_at: number; last_at: number; messages: number; opening: string | null }>;
     for (const row of rows) { const opening = opened(row.opening); out.set(row.thread_id, { firstAt: Number(row.first_at), lastAt: Number(row.last_at), messages: Number(row.messages), ...(opening ? { opening } : {}) }); }
   }
   return out;

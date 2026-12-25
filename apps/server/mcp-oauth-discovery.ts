@@ -1,5 +1,7 @@
 // Never follows a redirect or accepts a plain-http endpoint off this machine: a token endpoint is where a sign-in code is spent.
 
+import { readCapped } from "./x-research.ts";
+
 export interface McpAuthMetadata {
   issuer: string;
   authorizationEndpoint: string;
@@ -57,9 +59,7 @@ async function getJson(url: string, options: DiscoverOptions): Promise<Record<st
       void response.body?.cancel().catch(() => {});
       return null;
     }
-    const text = await response.text();
-    if (text.length > MAX_METADATA_BYTES) return null;
-    const parsed: unknown = JSON.parse(text);
+    const parsed: unknown = JSON.parse(await readCapped(response, MAX_METADATA_BYTES));
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
   } catch {
     return null;

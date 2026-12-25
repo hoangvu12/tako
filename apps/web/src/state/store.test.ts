@@ -36,7 +36,6 @@ import { configStatusFromFrame } from "./config-status";
 import { LAST_CONVERSATION_KEY } from "@/lib/last-conversation";
 import { cacheDesktopCapabilities, desktopCapabilitiesNow } from "@/lib/desktop";
 import { LAST_BOT_SECTION_KEY } from "@/lib/last-bot-section";
-import { transcriptLookups } from "@/lib/transcript-derivations";
 import { openLiveEvents, type LiveEventSourceLike, type LiveEventsPlatform } from "../lib/live-events";
 import type { ModelVariantState, RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import type { ConnectorToolGrant } from "../../../../packages/shared/wire";
@@ -1281,7 +1280,6 @@ describe("optimistic sent messages", () => {
       const visible = visibleMessages(edited.bots[0]!);
       expect(visible.map((message) => message.text)).toEqual(["Ready", "second try"]);
       expect(edited.bots[0]?.activeLeafId).toBe("optimistic-edit-1");
-      expect(transcriptLookups(edited.bots[0]!.messages, visible).editVersions(question)?.map((message) => message.id)).toEqual([question.id, "optimistic-edit-1"]);
     });
 
     it("hands the swap to the server fork and keeps its reply visible", () => {
@@ -2346,7 +2344,6 @@ describe("live config frames", () => {
     expect(state.config?.voice).toEqual(voice);
   });
 });
-
 
 describe("conversation model variant discoveries", () => {
   const selection = { instanceId: "opencode", model: "provider/model", variant: "minimal" };

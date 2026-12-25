@@ -34,4 +34,12 @@ describe("hearing speech on the server", () => {
     expect(url).toBe("https://api.groq.com/openai/v1/audio/transcriptions");
     expect(init.headers).toEqual({ authorization: "Bearer gsk_k" });
   });
+
+  it("tells Cartesia the language spoken, which it would take for English otherwise", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ text: "guten Tag" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await transcribe({ provider: "cartesia", key: "sk_car_k" }, new Uint8Array([1]), "audio/wav", "de-DE")).toBe("guten Tag");
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.body as FormData).get("language")).toBe("de");
+  });
 });

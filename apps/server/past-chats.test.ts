@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Message } from "./store.ts";
-import { CHAT_LINE_CHARS, chatCursor, chatLines, chatPage, listChats } from "./past-chats.ts";
+import { appendMessage } from "./message-db.ts";
+import { CHAT_LINE_CHARS, chatCursor, chatLines, chatPage, listChats, threadSummaries } from "./past-chats.ts";
 
 const said = (id: string, role: "user" | "bot", text: string, at: number): Message => ({ id, role, kind: "text", text, at } as Message);
 
@@ -17,6 +18,13 @@ describe("chatLines", () => {
     expect(lines[1]).toMatchObject({ cut: true });
     expect(lines[1]!.text.length).toBe(CHAT_LINE_CHARS + 1);
   });
+});
+
+it("sums up a chat from after its last Reset only", () => {
+  appendMessage("reset-chat", said("before", "user", "My old secret plan", 1));
+  appendMessage("reset-chat", { id: "reset", role: "bot", kind: "compaction", at: 2, compaction: { cleared: true } } as Message);
+  appendMessage("reset-chat", said("after", "user", "Plan the picnic", 3));
+  expect(threadSummaries(["reset-chat"]).get("reset-chat")).toEqual({ firstAt: 3, lastAt: 3, messages: 1, opening: "Plan the picnic" });
 });
 
 describe("chatPage", () => {

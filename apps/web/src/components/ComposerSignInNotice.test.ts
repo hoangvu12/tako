@@ -27,7 +27,7 @@ const engine = (instanceId: string, displayName: string, authenticated: boolean)
   authentication: { method: "paste-code" },
   models: { default: "sonnet", options: [] },
 }) as unknown as InstanceInfo;
-const bot = (patch: Partial<Bot> = {}) => ({ id: "echo", name: "Echo", threadId: "main", modelSelection: { instanceId: "claude", model: "sonnet" }, ...patch }) as Bot;
+const bot = (patch: Partial<Bot> = {}) => ({ id: "echo", name: "Echo", threadId: "main", modelSelection: { instanceId: "claude", model: "sonnet" }, messages: [], ...patch }) as Bot;
 const show = (b: Bot) => renderToStaticMarkup(createElement(ComposerSignInNotice, { bot: b }));
 
 beforeEach(() => {

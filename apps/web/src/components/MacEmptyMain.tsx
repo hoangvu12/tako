@@ -12,7 +12,6 @@ const watchers = new Set<() => void>();
 function seenPlaces(): string {
   try { return savedHere().getItem(SEEN) ?? "[]"; } catch { return "[]"; }
 }
-/** A damaged saved list reads as none seen: it is read while rendering, so a throw here would crash every launch. */
 export function seenIds(raw: string): string[] {
   try {
     const list: unknown = JSON.parse(raw);
@@ -27,7 +26,6 @@ function markSeen(id: string): void {
   for (const watch of watchers) watch();
 }
 
-/** Whether the dialog for this place is up: once per place, until the person closes it or takes one of its ways on. */
 export function useMacEmptyPrompt(from: ElsewherePlace | null): [boolean, () => void] {
   const seen = useSyncExternalStore((watch) => { watchers.add(watch); return () => { watchers.delete(watch); }; }, seenPlaces, () => "[]");
   const id = from?.id ?? null;

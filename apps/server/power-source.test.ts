@@ -2,12 +2,26 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { batteryFromPmset, batteryFromSysfs } from "./power-source.ts";
+import { batteryFromPmset, batteryFromSysfs, onBatteryPower } from "./power-source.ts";
 
 describe("power source", () => {
   it("reads macOS pmset", () => {
     expect(batteryFromPmset("Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t80%; discharging")).toBe(true);
     expect(batteryFromPmset("Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged")).toBe(false);
+  });
+
+  it.runIf(process.platform !== "win32")("asks a Mac each time, so the first answer and one after unplugging are right", async () => {
+    const root = mkdtempSync(join(tmpdir(), "power-"));
+    try {
+      const pmset = join(root, "pmset");
+      const drawingFrom = (source: string) => writeFileSync(pmset, `#!/bin/sh\necho "Now drawing from '${source}'"\n`, { mode: 0o755 });
+      drawingFrom("Battery Power");
+      expect(await onBatteryPower("darwin", pmset)).toBe(true);
+      drawingFrom("AC Power");
+      expect(await onBatteryPower("darwin", pmset)).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("reads Linux power supplies, and a machine with no mains supply reads as mains", () => {

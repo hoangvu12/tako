@@ -55,7 +55,6 @@ describe("caption chrome", () => {
     "%s headers drag: %s",
     (chrome, drags) => {
       const value = captionChrome(chrome);
-      expect(value.draggable).toBe(drags);
       expect(value.dragProps["data-window-drag"] === "").toBe(drags);
       const appRegion = (style: CSSProperties | undefined) => (style as Record<string, unknown> | undefined)?.WebkitAppRegion;
       expect(appRegion(value.dragProps.style)).toBe(drags ? "drag" : undefined);

@@ -1407,6 +1407,7 @@ describe("§2/§5 every turn a root", () => {
     const stopped = get(w, root.id);
     expect(stopped).toMatchObject({ status: "cancelled", outcome: "stopped" });
     expect(stopped.question).toBeUndefined();
+    expect(stopped.cards).toBeUndefined();
     expect(w.rt.answer(root.id, CONNECTED)).toBe(false);
     await drain(w);
     expect(w.runner.runs(root.id)).toHaveLength(0);

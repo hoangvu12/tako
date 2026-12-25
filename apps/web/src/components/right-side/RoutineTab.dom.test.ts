@@ -115,7 +115,6 @@ describe("a routine's tab", () => {
     ["the hours it may run in", hourly, () => pick("Only between", "7:00 AM"), { schedule: { type: "interval", everyMinutes: 60, anchorAt: 1, window: { start: "07:00", end: "23:00" } } }],
     ["running at any time again", { ...hourly, schedule: { ...hourly.schedule, window: { start: "07:00", end: "23:00" } } as Routine["schedule"] }, () => pick("Start time", "Any time"), { schedule: { type: "interval", everyMinutes: 60, anchorAt: 1, window: null } }],
     ["how late it may start", routine, async () => { await press("MoreAI, weekly cap, late start, address"); await type("Start late up to (minutes)", "45"); await leave(); }, { catchUpMinutes: 45 }],
-    ["the exact time", routine, async () => { await press("MoreAI, weekly cap, late start, address"); await pick("How exact", "Around this time"); }, { timing: "around" }],
   ])("saves %s at once, on its own", async (_what, given, change, saved) => {
     await open({ routines: [given] });
     await change();

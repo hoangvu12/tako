@@ -6,7 +6,6 @@ import { sendsMessage, useSendKey } from "@/lib/send-key";
 import type { userBubbleStyle } from "@/lib/user-bubble-tone";
 import { SIMPLE_BUBBLE_MAX, SIMPLE_USER_BUBBLE } from "./chat-bubble";
 
-/** Edits one of your sent messages in place, in the bubble's own shape; the send key resubmits and Escape cancels. */
 export function BubbleEditor({
   initial,
   onCancel,

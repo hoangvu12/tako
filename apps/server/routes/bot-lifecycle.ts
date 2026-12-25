@@ -22,11 +22,12 @@ export function createBotLifecycleRoutes(deps: BotLifecycleRouteDeps): RouteHand
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
-      await Promise.allSettled(
-        store.bots
-          .filter((bot) => bot.computer === "local")
-          .map(async (bot) => {
+      const bots = store.bots.filter((bot) => bot.computer === "local");
+      const stops = await Promise.allSettled(
+        bots.map(async (bot) => {
+          try {
             await interruptAllDirectThreads(bot.id);
+          } finally {
             const routineRun = routines!.activeBotRunForBot(bot.id);
             if (routineRun) {
               cancelDirectTurnDispatch(bot.id, routineRun.threadId);
@@ -35,9 +36,11 @@ export function createBotLifecycleRoutes(deps: BotLifecycleRouteDeps): RouteHand
               }
               await routines!.cancelRun(routineRun.id);
             }
-          }),
+          }
+        }),
       );
-      return json(res, 200, { ok: true });
+      const running = bots.filter((_, index) => stops[index]!.status === "rejected").map((bot) => bot.name);
+      return running.length ? json(res, 500, { error: `Could not stop ${running.join(", ")}.` }) : json(res, 200, { ok: true });
     }
     m = path.match(/^\/api\/bots\/([\w-]+)$/);
     if (m && method === "DELETE") {

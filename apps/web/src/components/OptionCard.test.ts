@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import { OptionCard, canDismissOptionCard, shouldHideOnboardingCard } from "./OptionCard";
+import { OptionCard, shouldHideOnboardingCard } from "./OptionCard";
 import { t } from "@/lib/i18n";
 import { StoreProvider, type Message } from "@/state/store";
 
@@ -114,26 +114,5 @@ describe("OptionCard", () => {
     const markup = render({ title: "Pick a region", subtitle: "Where?", options: ["us-east-1"], requestId: "r1", answered: "unavailable" });
     expect(markup).toContain(t("question.status.closed"));
     expect(markup).not.toContain(t("question.status.answered"));
-  });
-});
-
-describe("canDismissOptionCard", () => {
-  it("does not let an unresolved live question be silently dismissed", () => {
-    expect(canDismissOptionCard({
-      title: "Your bot has a question",
-      subtitle: "which file?",
-      options: [],
-      requestId: "req-1",
-      requestType: "question",
-    })).toBe(false);
-  });
-
-  it("keeps approval and settled-card dismissal behavior", () => {
-    expect(canDismissOptionCard({
-      title: "Approval needed", subtitle: "run command", options: ["allow", "deny"], requestId: "req-2", tool: "Bash",
-    })).toBe(true);
-    expect(canDismissOptionCard({
-      title: "question", subtitle: "answered", options: [], requestId: "req-3", requestType: "question", answered: "answer",
-    })).toBe(true);
   });
 });

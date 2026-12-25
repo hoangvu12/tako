@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { RoutinePause } from "../../../packages/shared/routines.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { endsOnReport, watchExpired, WATCH_MAX_DAYS } from "../routine-bot-guard.ts";
-import { outcomesNewestFirst } from "../routine-outcomes.ts";
+import { outcomesNewestFirst, type RunHold } from "../routine-outcomes.ts";
 import type { Routine, RoutineRun } from "../routines.ts";
 import { serverLine } from "../server-lines.ts";
 import type { CapHit, SpikeHit } from "../spend.ts";
@@ -26,7 +26,7 @@ export interface RoutineGuardDeps {
   language(threadId: string | undefined): string | undefined;
   spendOver(botId: string, routineId: string): CapHit | null;
   /** Why no run may start while the account's weekly allowance is used up (apps/server/allowance.ts), or null. */
-  allowanceHeld?(run: RoutineRun, language: string | undefined): string | null;
+  allowanceHeld?(run: RoutineRun, language: string | undefined): RunHold | null;
   /** The connected apps (by slug) a finished run found signed out. */
   signedOut?(run: RoutineRun): string[];
   /** One card in the routine's chat that reconnects the app; connecting it calls `reconnected(RECONNECT_KEY + id)`. */
@@ -105,7 +105,7 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
 
   return {
     /** Why a run may not start now, or null. Past a cap, a run someone started, or a test, still may. */
-    held(run: RoutineRun): string | null {
+    held(run: RoutineRun): RunHold | string | null {
       // a used-up allowance holds every new run, a person's included: they wait for the reset or a top-up
       const waiting = deps.allowanceHeld?.(run, deps.language(run.resultsThreadId ?? run.sourceThreadId));
       if (waiting) return waiting;
