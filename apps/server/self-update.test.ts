@@ -4,6 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+const heldFolder = vi.hoisted(() => ({ path: "" }));
+vi.mock("node:fs", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:fs")>();
+  return { ...real, renameSync: (from: string, to: string) => {
+    if (from === heldFolder.path) throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
+    real.renameSync(from, to);
+  } };
+});
+
 import { signRelease } from "./release-signing.ts";
 import { installedVersion, type UpdateProbes } from "./cli-update.ts";
 import { readSelfUpdate, updateSelfUpdate } from "./self-update-state.ts";
@@ -26,7 +35,7 @@ const files: Record<string, string | Buffer> = {
 };
 
 const dirs: string[] = [];
-afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { heldFolder.path = ""; for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 const temp = (name: string) => { const dir = mkdtempSync(join(tmpdir(), name)); dirs.push(dir); return dir; };
 
 function install() {
@@ -172,6 +181,15 @@ describe("the server updating itself", () => {
     expect(createSelfUpdater({ ...t.deps, current: "0.2.47", restart }).settle(false)).toBeNull();
     expect(readSelfUpdate(t.at.dataDir)).toMatchObject({ pending: null, refused: ["0.2.47"] });
     expect(restart).not.toHaveBeenCalled();
+  });
+
+  it("keeps an installed Tako when the previous version cannot be moved back in", async () => {
+    const t = setup();
+    await createSelfUpdater(t.deps).tick();
+    heldFolder.path = join(t.at.modules, ".tako-previous");
+    expect(createSelfUpdater({ ...t.deps, current: "0.2.47" }).settle(false)).toBeNull();
+    expect(installedVersion(t.at.packageDir)).toBe("0.2.47");
+    expect(readSelfUpdate(t.at.dataDir)).toMatchObject({ pending: null, refused: ["0.2.47"] });
   });
 
   it("a failed self-test puts the previous version back, never tries that release again, and restarts", async () => {
