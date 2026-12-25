@@ -378,7 +378,7 @@ export function usePhoneSetupController(): PhoneSetupController {
   const useLocalNow = useCallback(() => {
     const baseline = phoneSetupBaseline(state?.devices ?? null);
     if (!baseline) return;
-    if (!flow.active) {
+    if (!flow.active || flow.pairedDeviceName) {
       dispatchFlow({ type: "start", deviceIds: baseline });
     }
     const generation = ++setupGeneration.current;
@@ -386,12 +386,12 @@ export function usePhoneSetupController(): PhoneSetupController {
     setProvisioning(true);
     setSetupTimedOut(false);
     void openPairing("local", generation);
-  }, [flow.active, openPairing, state?.devices]);
+  }, [flow.active, flow.pairedDeviceName, openPairing, state?.devices]);
 
   const useTailscaleNow = useCallback(() => {
     const baseline = phoneSetupBaseline(state?.devices ?? null);
     if (!baseline) return;
-    if (!flow.active) {
+    if (!flow.active || flow.pairedDeviceName) {
       dispatchFlow({ type: "start", deviceIds: baseline });
     }
     const generation = ++setupGeneration.current;
@@ -399,7 +399,7 @@ export function usePhoneSetupController(): PhoneSetupController {
     setProvisioning(true);
     setSetupTimedOut(false);
     void openPairing("tailscale", generation);
-  }, [flow.active, openPairing, state?.devices]);
+  }, [flow.active, flow.pairedDeviceName, openPairing, state?.devices]);
 
   // One OS check per pairing flow: it starts the flow, and Cancel or Done ends it, so the next flow asks again.
   const presence = useRef<"none" | "asking" | "granted">("none");

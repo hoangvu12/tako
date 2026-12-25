@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { plainSignIn } from "@/lib/onboarding";
 import { useOtherDevice } from "@/lib/other-device";
+import { friendlyError } from "@/lib/plain-error";
 import { api, useStore, type InstanceInfo } from "@/state/store";
 import { AI_TILES, aiName, aiTiles, tileMatches, type AiTile, type AiTileId } from "./funnel";
 import { TILE } from "./FunnelSteps";
@@ -55,13 +56,14 @@ function MissingCard({ tile, busy, onPick }: { tile: { id: AiTileId; label: stri
 
 /** One of the eight cards whose AI this server doesn't list: one switched off in Settings comes back (and its card then
  * connects as usual, installing first where it needs to); anything else opens every other provider, where it can be added. */
-export async function bringBackAi(id: AiTileId, refresh: (() => Promise<unknown>) | undefined, openMore: () => void, request: typeof api = api): Promise<void> {
+export async function bringBackAi(id: AiTileId, refresh: (() => Promise<unknown>) | undefined, openMore: () => void, request: typeof api = api): Promise<boolean> {
   const hidden = await request<{ instances?: Array<{ instanceId: string; driverKind: string }> }>("/api/instances/hidden", { signal: AbortSignal.timeout(10_000) })
     .catch(() => ({ instances: [] as Array<{ instanceId: string; driverKind: string }> }));
   const entry = hidden.instances?.find((one) => tileMatches(id, one));
-  if (!entry) { openMore(); throw new Error("not listed here"); }
+  if (!entry) { openMore(); return false; }
   await request(`/api/instances/${encodeURIComponent(entry.instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: false }), signal: AbortSignal.timeout(10_000) });
   await Promise.resolve(refresh?.()).catch(() => {});
+  return true;
 }
 
 /** A local endpoint or a step finished in Terminal keeps its own words; a website sign-in says the plain line. */
@@ -180,7 +182,7 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
   /** the first run: the cards already connected when the grid opened lead it, tinted (the order holds while it is open) */
   foundFirst?: boolean;
   /** the first run and the Connect an AI dialog: all eight cards always show; one this server doesn't list calls this (it resolves once handled) */
-  onMissing?: (tile: AiTileId) => Promise<void> }) {
+  onMissing?: (tile: AiTileId) => Promise<boolean> }) {
   const { state, refreshInstances } = useStore();
   const [picked, setPicked] = useState<AiTileId | null>(null);
   const connectedBefore = useConnectedBefore();
@@ -213,10 +215,12 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
     if (!ready(tile.instance)) pick(tile);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted, tiles.map((tile) => tile.id).join(",")]);
+  const [restoreProblem, setRestoreProblem] = useState<string | null>(null);
   const restore = (id: AiTileId) => {
     if (!onMissing || restoring) return;
     setRestoring(id);
-    void onMissing(id).then(() => setWanted(id), () => {}).finally(() => setRestoring(null));
+    setRestoreProblem(null);
+    void onMissing(id).then((back) => { if (back) setWanted(id); }, (cause: unknown) => setRestoreProblem(friendlyError(cause))).finally(() => setRestoring(null));
   };
   const pick = (tile: AiTile<InstanceInfo>) => {
     flow.cancel();
@@ -250,6 +254,7 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
             onManage={onManage && (() => onManage(tile.instance))} />
         ) : <MissingCard key={tile.id} tile={tile} busy={restoring === tile.id} onPick={() => restore(tile.id)} />)}
       </div>
+      {restoreProblem && <p role="alert" className="m-0 pt-3 text-center text-[13px] leading-[18px] text-danger">{restoreProblem}</p>}
       <Reveal className="pt-5">
         {chosen && (
           <StageSwap stage={chosen.id}>
