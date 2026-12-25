@@ -57,6 +57,14 @@ describe("vm_exec on a VPS desktop", () => {
     const failure: unknown = await vpsContainerExec("workspace-vps", id, "ls", { runner }).catch((error: unknown) => error);
     expect(String((failure as Error).message)).not.toContain("secret-host");
   });
+  it("never says a command did not run when the connection broke or timed out", async () => {
+    for (const broken of ["Docker-over-SSH command timed out", "client_loop: send disconnect: Broken pipe"]) {
+      const runner = vi.fn<VpsCommandRunner>().mockRejectedValue(new Error(broken));
+      const failure = await vpsContainerExec("workspace-vps", id, "./deploy.sh", { runner }).catch((error: Error) => error) as Error;
+      expect(failure.message, broken).toMatch(/may or may not have run.*Check its effect/);
+      expect(failure.message, broken).not.toMatch(/did not run|Retry/);
+    }
+  });
   it("never claims a result whose marker was lost", async () => {
     const runner = vi.fn<VpsCommandRunner>().mockResolvedValue({ stdout: "", stderr: "" });
     await expect(vpsContainerExec("workspace-vps", id, "ls", { runner })).rejects.toMatchObject({ status: 502 });
