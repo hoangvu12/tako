@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it } from "vite-plus/test";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { CARD_LEAVE_MS, DWELL_MS, Dock, HIDE_MS } from "./Dock";
 import { REVEAL } from "./edge-intent";
 import { HISTORY } from "./MiniChat";
@@ -50,7 +50,7 @@ async function mount(bots: AmbientBot[]) {
       document.dispatchEvent(new MouseEvent("mousemove", { clientX: 400, clientY: 360 }));
     });
   };
-  return { host, acts, seen, opened, settledCount: () => settled, cell, hover, unmount: () => act(async () => root.unmount()) };
+  return { host, acts, seen, opened, feed: (next: AmbientBot[]) => act(async () => feed({ lang: "en", labels: LABELS, bots: next })), settledCount: () => settled, cell, hover, unmount: () => act(async () => root.unmount()) };
 }
 
 afterEach(() => { document.body.innerHTML = ""; });
@@ -194,9 +194,21 @@ it("on the way out the card goes almost at once, and the column only a good whil
 });
 
 it("shows nothing at all with no bots, and every bot once they come", async () => {
-  const { host, unmount } = await mount([]);
+  const { host, feed, unmount } = await mount([]);
   expect(host.querySelector(".amb-stage")?.hasAttribute("data-empty")).toBe(true);
   expect(host.querySelectorAll("[data-row]")).toHaveLength(0);
+  await feed([bot("Ada", {}), bot("Nova", {})]);
+  expect(host.querySelector(".amb-stage")?.hasAttribute("data-empty")).toBe(false);
+  expect([...host.querySelectorAll("[data-row]")].map((row) => row.getAttribute("data-row"))).toEqual(["Ada", "Nova"]);
+  await unmount();
+});
+
+it("draws a bot's new body shape when only that changed", async () => {
+  const { cell, feed, unmount } = await mount([bot("Ada", { body: "regular" })]);
+  const drawn = () => cell("Ada").querySelector("[data-body]")?.getAttribute("data-body");
+  expect(drawn()).toBe("regular");
+  await feed([bot("Ada", { body: "tall" })]);
+  expect(drawn()).toBe("tall");
   await unmount();
 });
 
@@ -364,4 +376,17 @@ it("takes clicks only where it is drawn: the edge zone and the grace around the 
   await move(400, 360);
   expect(solid()).toBe(true);
   await act(async () => root.unmount());
+});
+
+it("closes the chat card on Escape typed in its reply field", async () => {
+  const { host, hover, unmount } = await mount([bot("Ada", { chat: [{ id: "m1", from: "bot", text: "Hi", at: 1 }] })]);
+  await hover("Ada");
+  const card = host.querySelector<HTMLElement>('[role="dialog"]')!;
+  const until = (inert: boolean) => vi.waitFor(async () => { await wait(20); expect(card.inert).toBe(inert); }, 5_000);
+  await until(false);
+  expect(card.getAttribute("aria-label")).toBe("Ada");
+  const field = card.querySelector<HTMLInputElement>("input, textarea")!;
+  await act(async () => { field.focus(); field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  await until(true);
+  await unmount();
 });

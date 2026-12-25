@@ -286,7 +286,7 @@ export function trayFor(
 }
 
 export function TextField({ label, send, focus = true, onPin, onCancel, onSend }: {
-  label: string; send: string; focus?: boolean; onPin: (pinned: boolean) => void; onCancel: () => void; onSend: (text: string) => void;
+  label: string; send: string; focus?: boolean; onPin: (pinned: boolean) => void; onCancel?: () => void; onSend: (text: string) => void;
 }) {
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
@@ -306,7 +306,7 @@ export function TextField({ label, send, focus = true, onPin, onCancel, onSend }
     setText("");
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || !onCancel) return;
     event.stopPropagation();
     onCancel();
   };
