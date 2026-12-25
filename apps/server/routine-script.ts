@@ -34,7 +34,7 @@ export function wakeAsked(output: string): boolean | undefined {
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
 const PRIVATE_PATHS_UNDER_HOME = [
-  ".ssh", ".gnupg", ".aws", ".config/tako", ".tako", ".netrc", ".npmrc", "Library/Keychains", "Library/Cookies",
+  ".ssh", ".gnupg", ".aws", ".config/tako", ".tako", ".netrc", ".npmrc", ".kube", ".docker", ".config/tako-link", "Library/Keychains", "Library/Cookies",
   ".claude/.credentials.json", ".codex/auth.json", ".gemini/oauth_creds.json", ".grok/auth.json", ".cursor/auth.json", ".config/cursor/auth.json",
   ".config/muse/auth.json", ".local/share/opencode/auth.json",
 ];
