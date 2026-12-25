@@ -309,7 +309,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
         )}
       </span>
       <div data-row-words className={cn("min-w-0 flex-1", iconOnly && "hidden", simpleRow && "flex flex-col gap-px")}>
-        <div className={cn("flex items-baseline justify-between gap-2", simpleRow && (slot ? "pr-11" : "group-has-[:focus-visible]:pr-7 touch:pr-7 max-md:pr-7"))}>
+        <div className={cn("flex items-baseline justify-between gap-2", simpleRow && (slot ? "pr-11" : "group-focus-seen:pr-7 touch:pr-7 max-md:pr-7"))}>
           <span className={cn("flex min-w-0 grow items-center gap-1.5 truncate text-ink", simpleRow ? `text-[14px] ${bold ? "font-semibold" : "font-medium"} leading-5 tracking-[0.01em]` : "text-[15px] font-semibold leading-5")}>
             {!simpleRow && bot.pinned && <Pin size={12} className="shrink-0 text-ink-secondary" />}
             {simpleRow && !nameField ? <span dir="auto" data-tip-clipped={bot.name} className="self-baseline truncate">{bot.name}</span> : <RenameTitle
@@ -422,7 +422,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
       {!renaming && !deleting && !iconOnly && <>
         <button type="button" data-bot-actions={bot.id} aria-label={t("sidebar.bot.actions", { name: bot.name })} title={t("sidebar.bot.actions", { name: bot.name })} aria-haspopup="menu" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); onMenu({ botId: bot.id, x: rect.left, y: rect.bottom }); }}
           className={cn("absolute right-1 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded text-ink-secondary transition-[opacity,background-color,color] duration-[180ms] ease-out hover:bg-raised hover:text-ink max-md:size-10 max-md:rounded-full", simpleRow && "right-2 top-1 translate-y-0 rounded-lg max-md:right-1 max-md:top-0",
-            simpleRow ? "pointer-events-none opacity-0 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100 max-md:pointer-events-auto max-md:opacity-70 touch:pointer-events-auto touch:opacity-70"
+            simpleRow ? "pointer-events-none opacity-0 group-focus-seen:pointer-events-auto group-focus-seen:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100 max-md:pointer-events-auto max-md:opacity-70 touch:pointer-events-auto touch:opacity-70"
               : selected ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-70 touch:pointer-events-auto touch:opacity-70")}><MoreHorizontal size={15} /></button>
       </>}
       {deleting && iconOnly && (
