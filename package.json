@@ -6,11 +6,11 @@
   "homepage": "https://github.com/hoangvu12/tako",
   "repository": {
     "type": "git",
-    "url": "https://github.com/DuskBotAI/duskbot.git"
+    "url": "https://github.com/hoangvu12/tako.git"
   },
   "author": {
-    "name": "dusk bot",
-    "email": "hello@dusk.bot"
+    "name": "Tako",
+    "email": "hoangvu12@users.noreply.github.com"
   },
   "license": "SEE LICENSE IN LICENSE",
   "desktopName": "bot.dusk.app.desktop",

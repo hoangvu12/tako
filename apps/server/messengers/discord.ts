@@ -55,7 +55,7 @@ export function createDiscordApi(options: { env?: NodeJS.ProcessEnv; fetch?: typ
     let response: Response;
     try {
       response = await fetcher(`${base}${path}`, { ...init, method, redirect: "error", signal: AbortSignal.timeout(60_000),
-        headers: { ...(init.headers as Record<string, string> | undefined), authorization: `Bot ${token}`, "user-agent": "DiscordBot (https://dusk.bot, 1)" } });
+        headers: { ...(init.headers as Record<string, string> | undefined), authorization: `Bot ${token}`, "user-agent": "DiscordBot (https://github.com/hoangvu12/tako, 1)" } });
     } catch { throw new DiscordError(0, "Discord could not be reached."); }
     if (response.status === 204) return undefined as T;
     let body: Record<string, unknown> = {};

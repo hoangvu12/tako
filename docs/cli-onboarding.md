@@ -4,7 +4,7 @@ Install [Node.js](https://nodejs.org/) 24 or newer, then install dusk bot from t
 (it is not on the npm registry, so installing it by name with npm or npx does not work):
 
 ```sh
-npm install --global --prefix "$HOME/.local" https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz
 export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
 tako
 ```

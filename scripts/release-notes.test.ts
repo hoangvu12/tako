@@ -47,10 +47,10 @@ describe("release notes", () => {
   it("writes a body with what's new by area, every download including the CLI and APK, and how each install updates", () => {
     const entry = { version: "0.2.32", date: "2026-11-27", items: [{ text: "A.", area: "cli" as const }, { text: "B.", area: "phone" as const, issue: 353 }] };
     const body = releaseBody({ entry, drafts: [], g: { commits: [], prs: [], issues: [] }, since: "v0.2.31" });
-    expect(body).toContain("### Phone app\n\n- B. ([#353](https://github.com/DuskBotAI/duskbot/issues/353))");
+    expect(body).toContain("### Phone app\n\n- B. ([#353](https://github.com/hoangvu12/tako/issues/353))");
     expect(body.indexOf("### Phone app")).toBeLessThan(body.indexOf("### CLI"));
     expect(body).toContain("| Android phone | [Tako.apk]");
-    expect(body).toContain("[duskbot.tgz](https://github.com/DuskBotAI/duskbot-releases/releases/download/v0.2.32/duskbot.tgz)");
+    expect(body).toContain("[duskbot.tgz](https://github.com/hoangvu12/tako/releases/download/v0.2.32/duskbot.tgz)");
     expect(body).toContain("docker pull ghcr.io/hoangvu12/tako:v0.2.32");
     expect(body).toContain("`tako update`");
     expect(body).not.toContain("—");

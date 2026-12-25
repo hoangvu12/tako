@@ -23,7 +23,7 @@ async function show(answers: { old: boolean; apk: boolean }) {
     fetched.push(url);
     if (url === "/.well-known/duskbot/environment") return Response.json({ capabilities: { api: 1, minMobile: answers.old ? 99 : 1 } });
     if (url === "https://github.com/hoangvu12/tako/releases/download/feed/latest.json") return Response.json({ v: 1, version: newer, ...(answers.apk ? { android: { version: newer, code: 507004, url: ourApk } } : {}) });
-    return Response.json({ v: 1, version: "9.9.9", android: { version: "9.9.9", code: 999999, url: "https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/DuskBot.apk" } });
+    return Response.json({ v: 1, version: "9.9.9", android: { version: "9.9.9", code: 999999, url: "https://github.com/someone/else/releases/latest/download/DuskBot.apk" } });
   }));
   const host = document.createElement("div");
   host.setAttribute("data-home-list", "");

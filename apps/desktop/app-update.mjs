@@ -139,9 +139,8 @@ export const zipIn = (sums, version, arch) => releaseAsset(sums, `${version}-${a
 /** the windows installer in a SHA256SUMS text: `{ name, sha256 }`, or null */
 export const setupIn = (sums, version) => releaseAsset(sums, `${version}-setup.exe`);
 
-const RELEASE_FILE_PREFIXES_NEWEST_FIRST = ["Tako", "Takodachi", "DuskBot"];
-export const releaseFileNames = (afterPrefix) => RELEASE_FILE_PREFIXES_NEWEST_FIRST.map((prefix) => `${prefix}-${afterPrefix}`);
-export const releaseAsset = (sums, afterPrefix) => releaseFileNames(afterPrefix).map((name) => assetIn(sums, name)).find(Boolean) ?? null;
+export const releaseFileName = (afterPrefix) => `Tako-${afterPrefix}`;
+export const releaseAsset = (sums, afterPrefix) => assetIn(sums, releaseFileName(afterPrefix));
 
 /** `name` in a SHA256SUMS text: `{ name, sha256 }`, or null */
 export function assetIn(sums, name) {

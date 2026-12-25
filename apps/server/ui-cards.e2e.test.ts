@@ -37,7 +37,7 @@ const GUESTS = [
 ];
 const DINNER = { title: "Seats for Friday", guests: [{ name: "Ana", pick: "Seat Ana" }, { name: "Bea", pick: "Seat Bea" }] };
 
-const DUSK = "https://dusk.bot/a2ui/v1_0/catalog.json";
+const DUSK = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
 const FORM = [
   { id: "root", component: "Column", children: ["note", "texts", "seating", "budget", "when", "party", "book"] },
   { id: "note", component: "TextField", label: "Note for the restaurant", value: { "@path": "/form/note" } },

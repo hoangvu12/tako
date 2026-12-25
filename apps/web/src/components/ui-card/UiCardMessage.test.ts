@@ -16,7 +16,7 @@ vi.mock("vega-embed", async (importOriginal) => {
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const BASIC = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
-const DUSK = "https://dusk.bot/a2ui/v1_0/catalog.json";
+const DUSK = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
 
 function stored(components: unknown[], version = 1, dataModel?: Record<string, unknown>, done = false, catalogId = BASIC): Message {
   const parsed = parseShowUi([
@@ -271,7 +271,7 @@ describe("a UI card in the chat", () => {
 });
 
 describe("inputs on a UI card", () => {
-  const DUSK = "https://dusk.bot/a2ui/v1_0/catalog.json";
+  const DUSK = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
   const FORM = [
     { id: "root", component: "Column", children: ["note", "texts", "seating", "extras", "budget", "when", "party", "seen", "book"] },
     { id: "note", component: "TextField", label: "Note for the restaurant", value: { "@path": "/form/note" }, variant: "longText" },

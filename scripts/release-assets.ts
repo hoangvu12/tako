@@ -8,8 +8,8 @@ import { parseArgs } from "node:util";
 import { blockMap, blocksName } from "../apps/desktop/app-update-blocks.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const SOURCE_REPO = "DuskBotAI/duskbot";
-export const DOWNLOADS_REPO = "DuskBotAI/duskbot-releases";
+export const SOURCE_REPO = "hoangvu12/tako";
+export const DOWNLOADS_REPO = "hoangvu12/tako";
 export const SERVER_IMAGE = "ghcr.io/hoangvu12/tako";
 
 export type AssetKind = "mac" | "windows" | "linux" | "android" | "cli" | "checksums" | "manifest" | "blocks";
