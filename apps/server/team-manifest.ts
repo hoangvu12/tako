@@ -8,9 +8,8 @@ import { takeImportName } from "../../packages/shared/import-name.ts";
 import { MAUS_COLOR_NAMES } from "../../packages/shared/wire.ts";
 import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
 import { optionalText, requiredText } from "../../packages/shared/package-format.ts";
-import { withCurrentFormat } from "../desktop/legacy-names.mjs";
 
-export const TEAM_MANIFEST_FORMAT = "dusk.team" as const;
+export const TEAM_MANIFEST_FORMAT = "tako.team" as const;
 export const TEAM_MANIFEST_VERSION = 2 as const;
 export const LEGACY_TEAM_MANIFEST_VERSION = 1 as const;
 export const MAX_TEAM_MEMBERS = 200;
@@ -107,7 +106,7 @@ interface ExportableTeam {
 export function parseTeamManifest(value: TeamManifestV2): TeamManifestV2;
 export function parseTeamManifest(value: TeamManifestInput): ParsedTeamManifest;
 export function parseTeamManifest(value: TeamManifestInput): ParsedTeamManifest {
-  const parsed = manifestSchema.safeParse(withCurrentFormat(value));
+  const parsed = manifestSchema.safeParse(value);
   if (!parsed.success) {
     const formatIssue = parsed.error.issues.find((issue) => issue.path[0] === "format");
     if (formatIssue) throw new Error(formatIssue.message);

@@ -167,9 +167,9 @@ async function newWorld(): Promise<World> {
   };
 }
 
-const TEAM = { format: "dusk.team", version: 2, team: { name: "Sample", members: [{ key: "lead", name: "Lead", title: "Lead", description: "Leads.", appearance: { color: "purple" } }] } };
+const TEAM = { format: "tako.team", version: 2, team: { name: "Sample", members: [{ key: "lead", name: "Lead", title: "Lead", description: "Leads.", appearance: { color: "purple" } }] } };
 const TEAM_FILE = "teams/sample/team.mausteam.json";
-const TEAM_CATALOG = { format: "dusk.catalog", version: 1, teams: [
+const TEAM_CATALOG = { format: "tako.catalog", version: 1, teams: [
   { slug: "sample", name: "Sample", summary: "A sample team.", category: "Sample", manifest: TEAM_FILE, readme: "teams/sample/README.md", members: 1, skills: [], requires: { apps: [] } },
 ] };
 

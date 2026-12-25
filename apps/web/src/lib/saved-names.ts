@@ -77,7 +77,7 @@ export const SAVED_NAMES = {
   "dusk-resend-notice-dismissed": { own: "notes about a long chat already closed" },
   "dusk-server-behind:<id>": { own: "a note about an older server already closed" },
   "dusk-apk-line:<id>": { own: "a note about a new phone app already closed" },
-  "dusk.team-private-chats.<id>": { own: "a team's sentence already said" },
+  "tako.team-private-chats.<id>": { own: "a team's sentence already said" },
   "dusk:chatgpt-plan-welcome:<id>": { own: "a welcome already closed" },
   "dusk-whats-new:<id>": { own: "which update's news was shown" },
   "whats-new-2026-11": { own: "a notice already seen" },

@@ -29,7 +29,7 @@ it("sends full history only for the selected conversation and preserves on-deman
   };
   try {
     const backup: TeamBackup = {
-      format: "dusk.backup", version: 1, name: "Startup fixture", exportedAt: 1, warnings: [], routines: [],
+      format: "tako.backup", version: 1, name: "Startup fixture", exportedAt: 1, warnings: [], routines: [],
       bots: Array.from({ length: 13 }, (_, index) => ({
         key: `bot-${index}`, name: `Fixture ${index}`, title: "", description: "", color: "green", chiefOfStaff: false,
         hidden: false, playbooks: [], activeTask: `bot-${index}-main`, tasks: [history(`bot-${index}-main`), history(`bot-${index}-sibling`)],

@@ -42,7 +42,7 @@ describe("Preset bots in the real renderer", () => {
     const snapshot = async () => (await ui("snapshot")).snapshot as string;
     const api = (path: string, method = "GET", body?: unknown) => request(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, info.url);
 
-    const presetText = JSON.stringify({ format: "openmaus.package", version: 2, package: {
+    const presetText = JSON.stringify({ format: "tako.package", version: 2, package: {
       id: "sky", release: "1.0.0", name: "Sky", tagline: "A support bot.", summary: "Adds a preset bot to New bot.",
       category: "Community", author: { name: "Mira" }, license: "Unspecified", outcomes: ["Start new bots from a preset."], setupMinutes: 2,
       requirements: { apps: [], capabilities: [] }, agents: [],

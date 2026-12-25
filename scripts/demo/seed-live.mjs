@@ -45,7 +45,7 @@ const day = (now, daysAgo) => new Date(now - daysAgo * D).toISOString().slice(0,
 const inSection = (record) => (record.section ?? "").trim() === SECTION;
 const lower = (value) => value.trim().toLowerCase();
 
-/** A dusk.backup with the given bots. */
+/** A tako.backup with the given bots. */
 export function teamBackup(now, bots = BOTS) {
   const conversations = threads();
   const backupBots = bots.map((bot) => {
@@ -62,7 +62,7 @@ export function teamBackup(now, bots = BOTS) {
       ...(memory ? { memory: { file: memory.file, topics: memory.topics, logs: memory.logs.map((log) => ({ name: `${day(now, log.day)}.md`, text: log.text })) } } : {}),
     };
   });
-  return { format: "dusk.backup", version: 1, name: "dusk bot test bots", exportedAt: now, warnings: [], bots: backupBots, routines: [] };
+  return { format: "tako.backup", version: 1, name: "dusk bot test bots", exportedAt: now, warnings: [], bots: backupBots, routines: [] };
 }
 
 /**

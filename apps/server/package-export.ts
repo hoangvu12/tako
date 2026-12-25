@@ -194,7 +194,7 @@ export function createBotPackageExport(input: {
     };
   }
   return parseBotPackage({
-    format: "openmaus.package",
+    format: "tako.package",
     version: 1,
     package: definition,
   });

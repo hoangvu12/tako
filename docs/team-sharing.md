@@ -70,7 +70,7 @@ popup for it, so Settings and the command palette's **Import** are the way in.
 
 | In Grok Bot | Here |
 | --- | --- |
-| Name, title, instructions | A new bot in its own section, through the `openmaus.package` import |
+| Name, title, instructions | A new bot in its own section, through the `tako.package` import |
 | Skills | That bot's skills, switched on. One the skill scan flags stays off |
 | Memories and facts about you | That bot's `MEMORY.md`, repeats dropped |
 | Routine on a schedule | A routine named `<Bot>: <routine>`, paused, with its schedule and time zone and the skills it uses named in its prompt |
@@ -106,7 +106,7 @@ row in `apps/web/src/components/ImportSettings.tsx`.
 
 ## The file format
 
-`openmaus.package` version 2, defined in `packages/shared/package-format.ts`, the one
+`tako.package` version 2, defined in `packages/shared/package-format.ts`, the one
 module the app, the import preview and Admin all validate with. It still
 reads version 1 files (JSON and the BotMRR Markdown playbook). Older apps
 refuse version 2 files with their existing "not supported" message; Admin can

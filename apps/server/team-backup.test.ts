@@ -49,7 +49,7 @@ const saved = (key: string, name: string, fields: Partial<SavedBot> = {}): Saved
 /** What an older version saved: Mira with three conversations, Scout, Ava the Chief, and an archived bot. */
 function file(): TeamBackup {
   return {
-    format: "dusk.backup", version: 1, name: "My team", exportedAt: 1, warnings: [],
+    format: "tako.backup", version: 1, name: "My team", exportedAt: 1, warnings: [],
     bots: [
       saved("mira", "Mira", {
         section: "Engineering", description: "Full instructions\n".repeat(400), soul: SOUL, playbooks: [PLAYBOOK], activeTask: "second",

@@ -76,7 +76,7 @@ check that separately in a fixture renderer.
 
 ## Team backups from older versions
 
-`POST /api/teams/import` still takes a `dusk.backup` file, which the demo seed
+`POST /api/teams/import` still takes a `tako.backup` file, which the demo seed
 and several server tests use to start with a filled chat. No page or Action
 offers it, and nothing writes such a file any more: full backups are under
 **Settings → Backups** ([workspace-backups.md](workspace-backups.md)).
