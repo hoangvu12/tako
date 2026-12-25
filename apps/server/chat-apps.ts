@@ -332,6 +332,7 @@ export class AppMessageRate {
   private readonly sent = new Map<string, Array<{ at: number; sendId?: string }>>();
   private readonly limit: number;
   private readonly windowMs: number;
+  private sweptAt = 0;
 
   constructor(limit: number = APP_LIMITS.messagesPerHour, windowMs = 60 * 60_000) {
     this.limit = limit;
@@ -352,7 +353,10 @@ export class AppMessageRate {
     const entry = { at: now, ...(sendId ? { sendId } : {}) };
     recent.push(entry);
     this.sent.set(key, recent);
-    if (this.sent.size > 2_000) for (const [other, list] of this.sent) if (!list.some(({ at }) => now - at < this.windowMs)) this.sent.delete(other);
+    if (now - this.sweptAt >= this.windowMs) {
+      this.sweptAt = now;
+      for (const [other, list] of this.sent) if (!list.some(({ at }) => now - at < this.windowMs)) this.sent.delete(other);
+    }
     return {
       release: () => {
         const list = this.sent.get(key);
@@ -365,6 +369,7 @@ export class AppMessageRate {
 
 export function rowRate(limit: number, windowMs: number): { take(key: string, now?: number): boolean } {
   const stamps = new Map<string, number[]>();
+  let sweptAt = 0;
   return {
     take(key, now = Date.now()) {
       const recent = (stamps.get(key) ?? []).filter((at) => now - at < windowMs);
@@ -374,7 +379,10 @@ export function rowRate(limit: number, windowMs: number): { take(key: string, no
       }
       recent.push(now);
       stamps.set(key, recent);
-      if (stamps.size > 2_000) for (const [other, list] of stamps) if (!list.some((at) => now - at < windowMs)) stamps.delete(other);
+      if (now - sweptAt >= windowMs) {
+        sweptAt = now;
+        for (const [other, list] of stamps) if (!list.some((at) => now - at < windowMs)) stamps.delete(other);
+      }
       return true;
     },
   };
