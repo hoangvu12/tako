@@ -180,6 +180,8 @@ describe("browser tool shaping", () => {
     expect(sanitizeUrl("https://app.example.com/#/callback?access_token=fake")).toBe("https://app.example.com/");
     // A bare host, as agent-browser opens it, is read as https.
     expect(sanitizeUrl("example.com/reset?token=abc")).toBe("https://example.com/reset?token=…");
+    expect(sanitizeUrl("localhost:3000/orders?token=abc")).toBe("https://localhost:3000/orders?token=…");
+    expect(sanitizeUrl("example.com:8443/a")).toBe("https://example.com:8443/a");
     expect(sanitizeUrl("javascript:alert(1)")).toBe("javascript:…");
     expect(sanitizeUrl("about:blank")).toBe("about:blank");
     expect(sanitizeUrl("not a url")).toBe("");

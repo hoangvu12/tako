@@ -147,13 +147,14 @@ function listLines(lines: string[]): string {
 }
 
 const SENSITIVE_PARAM = /token|code|key|secret|pass|pwd|auth|session|sig|otp|state|nonce|credential|ticket|email/iu;
+const HOST_AND_PORT = /^(?:localhost|[\w-]+(?:\.[\w-]+)+):\d{1,5}(?:[/?#]|$)/iu;
 /** A hash route names a page; any other fragment may carry a token, as OAuth's `#access_token=…` does. */
 const HASH_ROUTE = /^#!?\/[\w\-./~%]*$/u;
 
 /** Origin, path and query with sensitive values (and any email) replaced by `…`; no credentials, no fragment beyond a hash route. */
 export function sanitizeUrl(href: string): string {
   let url: URL;
-  try { url = new URL(href); } catch {
+  try { url = new URL(HOST_AND_PORT.test(href) ? `https://${href}` : href); } catch {
     try { url = new URL(`https://${href}`); } catch { return ""; }
     if (!url.hostname.includes(".")) return "";
   }
