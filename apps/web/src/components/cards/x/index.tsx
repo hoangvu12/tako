@@ -211,7 +211,7 @@ function ProfileCard({ profile, layout }: { profile: XProfile; layout: XLayout }
   const [bannerFailed, setBannerFailed] = useState(false);
   const joined = joinedAt === undefined ? undefined : t("cards.x.joined", { date: new Date(joinedAt).toLocaleDateString(activeLocale(), { month: "long", year: "numeric" }) });
   return (
-    <Box className="@container relative h-full">
+    <Box className="relative h-full">
       <div style={{ height: layout.bannerHeight }} className="bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]">
         {banner && !bannerFailed && <img {...PICTURE} src={banner} alt="" onError={() => setBannerFailed(true)} className="size-full object-cover" />}
       </div>
@@ -238,8 +238,8 @@ function ProfileCard({ profile, layout }: { profile: XProfile; layout: XLayout }
         )}
         {counts && <ProfileLine><span className="flex gap-4"><Following count={counts.following} words={t("cards.x.following", { count: COUNT_PLACE })} /><Following count={counts.followers} words={t("cards.x.followers", { count: COUNT_PLACE })} /></span></ProfileLine>}
       </div>
-      <div className="grid grid-cols-2 gap-2 px-4 pb-4 pt-2.5">
-        <button type="button" onClick={() => open(url)} className="ui-button ui-button-pill ui-button-lg col-span-2 whitespace-nowrap font-medium @[300px]:col-span-1">{t("cards.x.goToProfile")}</button>
+      <div className="px-4 pb-4 pt-2.5">
+        <button type="button" onClick={() => open(url)} className="ui-button ui-button-pill ui-button-lg w-full whitespace-nowrap font-medium">{t("cards.x.goToProfile")}</button>
       </div>
     </Box>
   );
