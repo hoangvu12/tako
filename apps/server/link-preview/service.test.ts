@@ -23,8 +23,8 @@ function harness(answers: Record<string, Partial<Answer>>, dir = mkdtempSync(joi
   const request: PinnedRequest = async (url) => {
     asked.push(url.href);
     const answer = answers[url.href];
-    if (!answer) return { status: 404, location: null, type: "", body: Buffer.alloc(0), truncated: false };
-    return { status: 200, location: null, type: "text/html", body: Buffer.alloc(0), truncated: false, ...answer };
+    if (!answer) return { status: 404, location: null, type: "", body: Buffer.alloc(0) };
+    return { status: 200, location: null, type: "text/html", body: Buffer.alloc(0), ...answer };
   };
   const resolve = async (host: string): Promise<LookupAddress[]> => [
     { address: isIP(host) ? host : host.startsWith("inside") ? "10.0.0.2" : "93.184.215.14", family: isIP(host) === 6 ? 6 : 4 },
@@ -143,7 +143,7 @@ describe("link previews", () => {
     const gates: Array<() => void> = [];
     const request: PinnedRequest = async (_url) => {
       await new Promise<void>((release) => gates.push(release));
-      return { status: 200, location: null, type: "text/html", body: fixture("article.html"), truncated: false };
+      return { status: 200, location: null, type: "text/html", body: fixture("article.html") };
     };
     const resolve = async (_host: string): Promise<LookupAddress[]> => [{ address: "93.184.215.14", family: 4 }];
     const dir = mkdtempSync(join(tmpdir(), "tako-link-preview-"));
