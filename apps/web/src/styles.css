@@ -2328,6 +2328,15 @@ body {
 .reply-bubble-in {
   animation: bubble-in 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
 }
+/* mascot arrives at the tail */
+@keyframes turn-mascot-in {
+  from { opacity: 0; transform: scale(0.82); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes turn-mascot-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.88); }
+}
 /* the reply grows up from the mascot, staying on the left edge */
 @keyframes turn-answer-in {
   from {
@@ -2338,6 +2347,14 @@ body {
     opacity: 1;
     transform: none;
   }
+}
+.turn-mascot-in {
+  transform-origin: 18px 18px;
+  animation: turn-mascot-in 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.turn-mascot-out {
+  transform-origin: 18px 18px;
+  animation: turn-mascot-out 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .turn-answer {
   transform-origin: 18px 100%;
@@ -2445,6 +2462,18 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
 @starting-style {
   .progress-fill[data-filled] { clip-path: inset(0 100% 0 0 round 999px); }
 }
+/* "Thinking…" label sheen while the model reasons. The band crosses the phrase while the brighter copy inside it
+   crosses back, so the letters hold still and only the light moves. It moves by transform, in a dozen steps, and
+   rests between sweeps: a smooth sweep (or a background-position one) draws the whole page every display frame for
+   as long as a turn runs. */
+@keyframes sheen-band {
+  from { transform: translateX(-70%); animation-timing-function: steps(12, jump-none); }
+  35%, to { transform: translateX(70%); }
+}
+@keyframes sheen-letters {
+  from { transform: translateX(70%); animation-timing-function: steps(12, jump-none); }
+  35%, to { transform: translateX(-70%); }
+}
 @keyframes reduced-loader-pulse {
   0%, 100% { opacity: 0.45; }
   50% { opacity: 1; }
@@ -2457,6 +2486,42 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   30% { opacity: 1; }
   60% { opacity: 0.25; }
 }
+.thinking-shimmer {
+  position: relative;
+  color: var(--color-ink-secondary);
+  /* A truncated phrase clips to its box, and a tight line box (leading-none)
+     is shorter than ascenders, descenders and arabic marks. Pad the box past
+     the glyphs and pull the margins back so the layout doesn't move. */
+  padding: 0.35em 0.12em;
+  margin: -0.35em -0.12em;
+}
+.thinking-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.thinking-sheen > span {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 50%, transparent 70%);
+  mask-image: linear-gradient(90deg, transparent 30%, #000 50%, transparent 70%);
+  animation: sheen-band var(--sheen-period) linear var(--sheen-delay) infinite;
+}
+.thinking-sheen > span::before {
+  content: attr(data-text) / "";
+  position: absolute;
+  inset: 0;
+  padding: 0.35em 0.12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-ink);
+  animation: sheen-letters var(--sheen-period) linear var(--sheen-delay) infinite;
+}
+/* Simple mode's typing row is quieter: the sheen runs from tertiary ink up to secondary. */
+.turn-phrase-quiet .thinking-shimmer { color: var(--color-ink-tertiary); }
+.turn-phrase-quiet .thinking-sheen > span::before { color: var(--color-ink-secondary); }
 /* rotating presence phrase: the new phrase fades in where the old one was;
    only one is ever drawn */
 @keyframes turn-phrase-in {
@@ -2487,12 +2552,27 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   color: var(--color-ink-tertiary);
   transition: transform 160ms ease-out;
 }
+@keyframes turn-now-in {
+  from { opacity: 0; transform: translateY(-2px); }
+}
+.turn-now-card {
+  margin-top: 8px;
+  margin-inline-start: 44px;
+  width: min(560px, calc(100% - 44px));
+  border-radius: 14px;
+  background: var(--color-composer);
+  box-shadow: none;
+  padding: 10px 12px;
+  animation: turn-now-in 160ms ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
+  .turn-now-card { animation: none; }
   .turn-now-chevron { transition: none; }
   .animate-caret, .animate-msg-in, .animate-pop-in, .animate-pop-out { animation: none; }
   .animate-status-pulse { animation: none; opacity: 0.6; }
+  .thinking-sheen { display: none; }
   .turn-phrase-in { animation: none; }
-  .turn-answer { animation: none; }
+  .turn-mascot-in, .turn-mascot-out, .turn-answer { animation: none; }
   .reply-bubble-in { animation: none; }
   .animate-rise { animation: none; }
   .animate-ripple, .animate-bolt { animation: none; }
