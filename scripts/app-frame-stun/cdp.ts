@@ -144,7 +144,6 @@ export class Page {
     await send("Runtime.runIfWaitingForDebugger").catch(() => {});
   }
 
-  /** Children (out-of-process frames, workers) attach paused; each is instrumented, then let go. */
   watchChildren(): void {
     this.browser.on((event: CdpEvent) => {
       if (event.method !== "Target.attachedToTarget" || !event.sessionId || !this.sessions.has(event.sessionId)) return;
@@ -163,7 +162,6 @@ export class Page {
     return result.result.value;
   }
 
-  /** Console text from this page and every frame and worker in it. */
   consoleLines(): string[] {
     const lines: string[] = [];
     for (const event of this.browser.events) {

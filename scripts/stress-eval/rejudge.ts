@@ -1,6 +1,3 @@
-// Judges stored conversations again with the current judge (judge.ts and the scenario's current expect), for a run the
-// judge could not reach or graded on an older rubric. Writes <in>.rejudged.jsonl beside the input.
-//   node --experimental-strip-types scripts/stress-eval/rejudge.ts <results.jsonl> [--judge gpt-6.2-sol] [--all] [--only id,id]
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { gatewayFromEnv } from "../memory-eval/sandbox.ts";
@@ -12,7 +9,6 @@ import type { ThreadLog } from "./run.ts";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   judge: { type: "string", default: "gpt-6.2-sol" },
-  /** every result, not only those the judge could not grade */
   all: { type: "boolean", default: false },
   only: { type: "string", default: "" },
 } });

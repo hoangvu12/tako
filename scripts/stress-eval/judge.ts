@@ -1,5 +1,3 @@
-// The judge: one model reads the whole conversation as the person saw it, plus what the bot really did (tools run,
-// automations and waits that exist, memory, hard-check results), and grades it on a fixed rubric.
 import type { Gateway } from "../memory-eval/sandbox.ts";
 import type { Scenario } from "./scenarios.ts";
 import type { ThreadLog } from "./run.ts";

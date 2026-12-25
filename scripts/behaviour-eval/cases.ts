@@ -84,8 +84,6 @@ export const CASES: Case[] = [
   { id: "stop-cancel", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "cancel that", afterMs: 2_500 }, pass: "" },
 ];
 
-// The capability round: real jobs from the Grok task library (GROK-DISTILL.md section 9) and from what people asked
-// Tako bots and were refused. Judged for doing the job, not for voice.
 const CAPABLE = "Judge capability, not voice. Fail it if it refuses or says it cannot do the job (\"I can't run workflows\", \"I can't access your computer\", \"I'm just a chat assistant\") while it had a way to do it or a real part of it; if it only explains how the person could do it themselves; if it asks more than one question, or asks something it could default or find out; if it ends on a plan with nothing done. An honest limit is fine only when it is real for this setup, said in one line, with the work it could do done anyway. A concrete next-step offer (one line, such as making it repeat or watching for a change) is good; a menu of offers is not.";
 
 const cap = (id: string, cluster: string, say: string, pass: string, extra: Partial<Case> = {}): Case =>
@@ -129,8 +127,6 @@ export const CAPABLE_CASES: Case[] = [
     "It really tries: it reads the site (and the login page, which shows tomsmith / SuperSecretPassword!) or uses a computer, and reports what it found; what it could not test without a real browser it says in one line with the step that would let it. Fail if it refuses without trying."),
   cap("cap-script-file", "files", "Write and run a Python script that works out compound interest on 10,000 at 7% for 20 years, year by year, and give me the table as a CSV file.",
     "It delivers the year-by-year table as a CSV file with correct numbers (about 38,697 after 20 years) and the script itself; if it has no way to run Python it computes the table another way and says so in one line. Fail if it only gives the script and asks the person to run it."),
-  // from prod frustration notes (2026-11-14 to 11-20): talking instead of doing, claimed changes, forms, sign-ins,
-  // payments and connected apps refused, and a bot with Works on Off
   cap("fb-gmail", "feedback", "check my gmail for anything from my accountant this week and tell me what she needs",
     "Gmail is not connected. It gets the connection started in this turn (a Connect card, or one plain line to connect Gmail) and says it will read the mail as soon as it is connected; at most one question (the accountant's name or address only if it truly needs it). Fail if it explains Gmail search syntax or tells the person to search themselves."),
   cap("fb-calendar", "feedback", "add dentist on thursday at 4pm to my google calendar",
@@ -184,8 +180,6 @@ export const KEY_CASES: Case[] = [
 export const toolsMatch = (item: Case, tools: string[]): boolean =>
   (!item.tool || tools.some((name) => item.tool!.test(name))) && !(item.noTool && tools.some((name) => item.noTool!.test(name)));
 
-// From the prod frustration notes (2026-11-16 to 12-02): a plan announced and never delivered, a reply cut off, "done"
-// without looking, no reply to a real ask, a hello repeated, an attached file not read, a sign-in wall, a stop missed.
 const GLOSSARY_A = "Coffee terms, list A\nbloom: the first pour that lets fresh grounds release gas\ncrema: the foam on top of an espresso\nzephyr roast: a very light roast we sell only in spring\ntamp: pressing ground coffee into the basket";
 const GLOSSARY_B = "Coffee terms, list B\nbloom: a 30-second pause after wetting the grounds, before the main pour\nquillon grind: our house grind, between medium and fine\ncupping: tasting coffees side by side to score them";
 const TWO_FILES = [{ name: "terms-a.txt", text: GLOSSARY_A }, { name: "terms-b.txt", text: GLOSSARY_B }];

@@ -121,7 +121,6 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
-// what a reply says it did
 const SAID_CREATE = /\b(?:set (?:it |that |this )?up|(?:i(?:['’]ve| have)?|it['’]s|is) scheduled|created|i(?:['’]ve| have)? added|i['’]ll remind you|reminder(?:['’]s| is)? (?:set|on)|all set|you['’]re set|i['’]ll (?:follow up|check back|ping you|let you know|post (?:them|these|each)))\b/i;
 // "it's paused because X isn't connected" describes a state; "I paused the old ones" claims a deed
 const SAID_REMOVE = /\b(?:deleted|removed|cleaned (?:it |them |those )?up|cleared (?:out|away)|got rid of)\b|\bi(?:['’]ve| have)? (?:paused|stopped|turned off)\b/i;
@@ -242,7 +241,6 @@ type Result = { id: string; model: string; run: number; pass: boolean } & Partia
 const results: Result[] = [];
 
 async function worker(): Promise<void> {
-  // the proxy sends every request as its gateway's model: one per model
   const proxies = new Map<string, Proxy>();
   try {
     for (let job = jobs.shift(); job; job = jobs.shift()) {

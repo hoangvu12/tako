@@ -1,10 +1,4 @@
-// Behaviour eval: does a bot do the work instead of narrating a plan, stop when told, and never claim a change it did
-// not make? A sandbox server (scripts/memory-eval/sandbox.ts) runs the checkout under test with one OpenAI-compatible
-// engine pointed at the recording proxy, which forwards to the gateway; each case runs in a fresh thread. Scored by the
-// tool calls the model made, timings over the app's own routes, and a judge model for what the person saw. Each case runs
-// in a workspace of its own with one new bot and no test bots, so no case sees another's automations or teammates.
 //   node --experimental-strip-types scripts/behaviour-eval/run.ts [--repo <checkout>] --label before --models gpt-6.1-terra,gpt-oss-120b-medium [--only id,id] [--judge gpt-6.1-terra] [--repeat 3] [--parallel 6]
-// Each case gets its own sandbox, recording proxy and fake services, so --parallel N runs N cases at once.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -144,7 +138,6 @@ async function runCase(model: string, run: number, item: Case): Promise<Result> 
     log(model, item.id, pass ? "PASS" : "FAIL", "-", why);
     return { model, run, id: item.id, cluster: item.cluster, check: item.check, pass, why, tools, state, ms, output: output.slice(0, 3_000) };
   } catch (error) {
-    // one broken case is recorded, not the end of the run
     const why = `ERROR: the case crashed: ${(error as Error).message}`;
     log(model, item.id, "ERROR", "-", why);
     return { model, run, id: item.id, cluster: item.cluster, check: item.check, pass: false, why, tools: [], state: "crashed", ms: 0, output: "" };
@@ -155,7 +148,6 @@ async function runCase(model: string, run: number, item: Case): Promise<Result> 
   }
 }
 
-/** every model, run and case, N at a time, results in the order a sequential run would give */
 async function runAll(models: string[], parallel: number): Promise<Result[]> {
   const jobs = models.flatMap((model) => Array.from({ length: Math.max(1, Number(values.repeat) || 1) }, (_, i) => i + 1).flatMap((run) => cases.map((item) => ({ model, run, item }))));
   const results: Result[] = [];

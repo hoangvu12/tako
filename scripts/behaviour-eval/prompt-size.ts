@@ -1,5 +1,3 @@
-// What one chat turn costs in prompt before the person's words: a sandbox of the checkout answers through the echo
-// proxy (no model, no cost) and the system prompt and turn text the engine received are measured.
 //   node --experimental-strip-types scripts/behaviour-eval/prompt-size.ts --repo <checkout> [--dump <file>]
 import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";

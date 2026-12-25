@@ -54,21 +54,18 @@ export function worldIds(): string[] {
   return existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)) : [];
 }
 
-/** Offset in ms of `tz` from UTC at `epoch`. */
 function zoneOffset(epoch: number, tz: string): number {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
     .formatToParts(new Date(epoch)).map((p) => [p.type, p.value]));
   return Date.UTC(+parts.year!, +parts.month! - 1, +parts.day!, +parts.hour!, +parts.minute!, +parts.second!) - Math.floor(epoch / 1000) * 1000;
 }
 
-/** Epoch of local wall time y-m-d h:m in `tz`. */
 export function zoned(tz: string, y: number, m: number, d: number, hh: number, mm: number): number {
   const guess = Date.UTC(y, m, d, hh, mm);
   const first = guess - zoneOffset(guess, tz);
   return guess - zoneOffset(first, tz);
 }
 
-/** The local calendar date of `epoch` in `tz`. */
 export function localDate(epoch: number, tz: string): { y: number; m: number; d: number; weekday: number } {
   const local = new Date(epoch + zoneOffset(epoch, tz));
   return { y: local.getUTCFullYear(), m: local.getUTCMonth(), d: local.getUTCDate(), weekday: local.getUTCDay() };
@@ -124,7 +121,6 @@ export function resolveTimes<T>(value: T, base: number, tz: string): T {
   return value;
 }
 
-/** Arrays append, objects merge, anything else replaces. */
 export function deepMerge<T>(base: T, extra: unknown): T {
   if (Array.isArray(base) && Array.isArray(extra)) return [...base, ...extra] as T;
   if (base && extra && typeof base === "object" && typeof extra === "object" && !Array.isArray(base)) {

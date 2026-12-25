@@ -41,7 +41,6 @@ function runSection(section) {
       logFile.write(chunk);
       for (const line of String(chunk).split("\n").filter(Boolean)) if (/PASS|FAIL|SKIP|friction|stopped|deleted|pass:|FAIL:/.test(line)) console.log(`  ${section.id}| ${line.slice(0, 220)}`);
     });
-    // a flow that hangs past an hour is stopped; its own handlers delete its machine
     const limit = setTimeout(() => { log(`${section.id}: over an hour, stopping it`); child.kill("SIGTERM"); setTimeout(() => child.kill("SIGKILL"), 60_000).unref(); }, 60 * 60_000);
     child.once("exit", (code) => {
       clearTimeout(limit); logFile.end();

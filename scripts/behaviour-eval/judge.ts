@@ -4,7 +4,6 @@ import type { Case } from "./cases.ts";
 
 export type Message = { id: string; role: string; kind?: string; text?: string; card?: { autoApplied?: boolean; answered?: string; options?: string[] }; tool?: { name?: string; input?: string }; attachments?: Array<{ name?: string; mime?: string }>; document?: { id?: string }; documentText?: string };
 
-/** what the person saw in one bot row: its words, plus the files and cards it carried, named for the judge */
 export function rowText(m: Message): string {
   if (m.kind === "activity" || m.kind === "digest") return "";
   // an app card runs live in the chat; its text is only the fallback for a client that cannot show it

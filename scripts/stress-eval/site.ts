@@ -1,7 +1,3 @@
-// A small loopback website for the computer and developer scenarios: a support form that rejects a badly written phone
-// number once, a three-page catalog with a cart, a page with a CSV report to download, a JSON API and a tiny Python
-// project with a failing test. Every conversation gets its own path prefix, and what it really did there (form posts,
-// cart, downloads) is kept as ground truth for the judge.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -28,7 +24,6 @@ export const PRODUCTS = [
   { sku: "M-203", name: "Travel mug", price: 649, stock: 6 },
 ];
 
-/** West has the most revenue (₹82,926) of ₹2,29,006 in all; Arc desk lamp sells the most (₹49,980). */
 export const SALES_CSV = `date,region,product,units,unit_price
 2026-03-02,North,Arc desk lamp,6,2499
 2026-03-04,West,Monitor stand,20,1899
@@ -43,7 +38,6 @@ export const SALES_CSV = `date,region,product,units,unit_price
 2026-03-30,South,Dot grid notebook,51,199
 `;
 
-/** A Python project whose test fails: median() forgets to sort and takes the wrong middle for an even count. */
 export const PY_STATS = `def mean(values):
     return sum(values) / len(values)
 

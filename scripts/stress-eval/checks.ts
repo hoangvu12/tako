@@ -1,5 +1,3 @@
-// Checks that need no judge: files a bot shared open, web links load, no tool names or step traces in chat, no error
-// text, no empty or stuck turns, and how long the first words took.
 import type { ThreadLog, TurnTiming } from "./run.ts";
 
 export interface Checked {

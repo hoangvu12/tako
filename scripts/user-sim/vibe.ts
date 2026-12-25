@@ -46,7 +46,6 @@ export function readStories(dir: string): Story[] {
   });
 }
 
-/** The story's messages in order, as who wrote them and what they said. */
 export function storyLines(s: Story): Array<{ who: "bot" | "person"; text: string }> {
   const out: Array<{ who: "bot" | "person"; text: string }> = [];
   const head = /^\w{3}, \w{3} \d+, \d+:\d+ [AP]M (\S+)(?: \[on its own\])? \([^)]*\): /;
@@ -203,7 +202,6 @@ Answer with JSON only: {${[...FIT_DIMS, "overall"].map((d) => `"${d}": "1"|"2"|"
   return askJson(gateway, prompt);
 }
 
-/** Blind comparison in both orders; a side wins a dimension only when both orders pick it. */
 export async function comparePair(gateway: Gateway, a: Story, b: Story, rubricName: "vibe" | "fit" = "vibe") {
   const once = rubricName === "fit" ? compareFitOnce : compareOnce;
   const [ab, ba] = await Promise.all([once(gateway, a, b), once(gateway, b, a)]);

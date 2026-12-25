@@ -88,22 +88,6 @@ function chosenFrames(out, frames, wanted) {
   return wanted.map((name) => byName.get(name));
 }
 
-/**
- * The framed files a folder of raw captures yields:
- * - `<slug>.<state>.raw.png` gives `<slug>.<state>.png`;
- * - a slug with both `before` and `after` also gives `<slug>.before-after.png`;
- * - a slug's `f<NN>[-<label>]` states, in number order, give `<slug>.gif`;
- * - `pr-<n>-<before|after>[-<variant>].png` gives `pr-<n>-<state>[-<variant>]-framed.png`,
- *   and a before with its after `pr-<n>-before-after[-<variant>].png`.
- *
- * `options` is the folder's `frame.json`: framed file name to
- * `{ crop, arrange, labels }` (a GIF also takes `frames`, the numbered raw
- * files it shows in the order given, and `hold` and `fade` in milliseconds),
- * where `crop` is one "x,y,width,height" in
- * points for every shot of that file or a list with one per shot (null leaves
- * a shot whole). An entry with `shots`, a list of raw files in the folder, is
- * one more still made from them, such as a second, closer crop of a pair.
- */
 export function planReframe(dir, names, options = {}) {
   const groups = new Map();
   for (const name of [...names].sort()) {

@@ -1,10 +1,3 @@
-// Workflow eval: a business owner asks a bot, in plain words, to take over a piece of their business (cases.ts). Each
-// case gets its own Tako server (stress-eval's launcher) with fake connected apps (apps-mcp.mjs, seeded per case)
-// and a bot at Full access with no computer (as a headless server runs it). A simulated owner (person.ts) answers the bot until the setup is done; then,
-// in a new chat, asks what is running and asks for one change. The judge (judge.ts) grades ten dimensions against
-// ground truth: automations and their runs, jobs, waits, documents, bots, and every write the fake apps saw.
-//   node --experimental-strip-types scripts/workflow-eval/run.ts --tmp <dir> --out <dir> [--only id,id] [--parallel 4]
-//     [--model gpt-6.2-sol] [--judge gpt-6.2-sol] [--repeat 1]
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createServer } from "node:http";

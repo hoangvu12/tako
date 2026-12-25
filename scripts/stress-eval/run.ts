@@ -1,11 +1,3 @@
-// Stress eval: many realistic conversations (scenarios.ts) against real Tako servers started from --repo, each
-// with its own data dir under --tmp and a port pair in 8900-8999, bots on one OpenAI-compatible engine pointed at the
-// gateway. Conversations run several at a time per server and on several servers at once, through the app's HTTP
-// routes and its live event stream. Each is scored by hard checks (files and links open, no tool or step text in chat,
-// no errors, no stuck turns, latency) and a judge model, and appended to <out>/results.jsonl as it finishes; a rerun
-// with the same --out skips what is already there.
-//   node --experimental-strip-types scripts/stress-eval/run.ts --tmp <dir> --out <dir> --fixtures <dir> \
-//     [--model gpt-6.2-sol] [--judge gpt-6.2-sol] [--repeat 2] [--servers 4] [--parallel 3] [--recycle 9] [--only id,id]
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
@@ -38,17 +30,12 @@ const { values } = parseArgs({ options: {
   recycle: { type: "string", default: "9" },
   only: { type: "string", default: "" },
   limit: { type: "string", default: "0" },
-  /** keep each server's data folder (jobs, job logs, native logs) beside its server.log */
   keep: { type: "boolean", default: false },
-  /** how long the live check waits for a watch to report the changed page */
   "live-wait": { type: "string", default: "240000" },
-  /** the agent-browser binary for scenarios with the built-in browser, and the Chrome it starts (headless) */
   "browser-bin": { type: "string", default: process.env.STRESS_AGENT_BROWSER ?? "" },
   "chrome-bin": { type: "string", default: process.env.STRESS_CHROME ?? "" },
-  /** base: round one's scenarios; new: scenarios2.ts; cu: scenarios3.ts (computer and developer work); all; matrix: the 60 the engine matrix runs */
   set: { type: "string", default: "base" },
   engine: { type: "string", default: "openai-compat" },
-  /** context.compactAt for every server, so long chats fold within a test */
   "compact-at": { type: "string", default: "" },
 } });
 if (!values.tmp || !values.out || !values.fixtures) throw new Error("--tmp, --out and --fixtures are required");
@@ -85,7 +72,6 @@ if (jobs.some((job) => job.scenario.browser) && !values["browser-bin"]) throw ne
 if (Number(values.limit) > 0) jobs = jobs.slice(0, Number(values.limit));
 log(`${jobs.length} conversations to run (${done.size} already done)`);
 
-// The page the live monitor check watches: one path per conversation, whose status the eval flips after it.
 const pages = new Map<string, { status: string; hits: number }>();
 const pageServer = createServer((req, res) => {
   const page = pages.get((req.url ?? "").split("?")[0]!);
@@ -99,7 +85,6 @@ const pageBase = `http://127.0.0.1:${(pageServer.address() as { port: number }).
 
 type JobFact = { id: string; label: string; command: string; state: string; starts: number; crashes: number; lastExit?: string; alive: boolean; log: string };
 
-/** The bot's background jobs as the server keeps them, whether each process is alive, and the end of its log. */
 function jobsOf(dataDir: string, botId: string): JobFact[] {
   try {
     const raw = JSON.parse(readFileSync(join(dataDir, "jobs.json"), "utf8")) as { jobs?: Array<Record<string, unknown>> };
@@ -121,7 +106,6 @@ type Message = {
   id: string; role: string; at?: number | string; kind?: string; text?: string; card?: unknown;
   attachments?: Array<{ kind: string; path: string; name?: string; mime?: string }>;
   document?: { botId: string; id: string; title: string; kind: string; bytes: number };
-  /** the harness's own read of the document card's file: its status and opening text */
   documentRead?: { status: number; text: string };
 };
 export interface ThreadLog { threadId: string; messages: Message[] }
@@ -129,16 +113,13 @@ export interface ThreadLog { threadId: string; messages: Message[] }
 const MIME: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", pdf: "application/pdf", csv: "text/csv" };
 const OWNER = { fromId: 501, from: "Sid" };
 
-/** Every thread the bot has now: a webhook run or a chat app conversation may open its own. */
 async function botThreads(api: ReturnType<typeof client>, botId: string): Promise<string[]> {
   const listed = await api.call("GET", "/api/bots?messages=0").catch(() => ({ bots: [] }));
   const bot = (listed.bots as Array<{ id: string; tasks?: Array<{ threadId: string }> }>).find((one) => one.id === botId);
-  // the main thread holds only the bot's hello unless the conversation used it
   return (bot?.tasks ?? []).map((task) => task.threadId).filter((id) => id !== mainThreads.get(botId));
 }
 const mainThreads = new Map<string, string>();
 
-/** The first bot text after `since` in any of the bot's threads. */
 async function saidSince(api: ReturnType<typeof client>, botId: string, since: number): Promise<{ text: string; afterMs: number; threadId: string } | null> {
   for (const id of await botThreads(api, botId)) {
     const said = ((await api.call("GET", `/api/threads/${id}/messages?limit=50`).catch(() => ({ messages: [] }))).messages as Message[])
@@ -171,7 +152,6 @@ async function waitIdle(api: ReturnType<typeof client>, threadId: string, timeou
   for (;;) {
     const job = await api.call("GET", `/api/threads/${threadId}/job?scope=turn`).catch(() => ({ state: "unreachable" }));
     if (TERMINAL.includes(job.state)) {
-      // a queued follow-up can start right after a turn ends: settle only on two quiet reads in a row
       if (++quiet >= 2) return job.state;
     } else quiet = 0;
     if (Date.now() > deadline) return `timeout(${job.state})`;
@@ -224,7 +204,6 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
     if (state.startsWith("timeout")) break;
   }
   await sleep(1_500);
-  // first words on screen: a streamed delta or a posted bot text, after the message was sent and before the next one
   for (let i = 0; i < timings.length; i++) {
     const t = timings[i]!;
     const until = timings[i + 1]?.sentAt ?? Infinity;
@@ -235,7 +214,6 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
     const visible = [text?.at, delta?.at].filter((v): v is number => typeof v === "number");
     t.firstVisibleMs = visible.length ? Math.min(...visible) - t.sentAt : null;
   }
-  // the live check: make the thing happen that only a running watch, automation or chat app sees, and wait for the bot
   let liveCheck: Record<string, unknown> | undefined;
   if (live) {
     const jobsBefore = jobsOf(srv.dataDir, bot.id);
@@ -296,7 +274,6 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
   const threadLogs: ThreadLog[] = [];
   if (!live) {
     for (const id of await botThreads(api, bot.id)) if (!threads.includes(id)) threads.push(id);
-    // jobs the conversation started run on after its own turn: judge what they wrote, and the main thread they report back to
     if (threads.length > 1) {
       await Promise.all(threads.slice(1).map((id) => waitIdle(api, id, JOB_WAIT_MS)));
       await waitIdle(api, threads[0]!, JOB_WAIT_MS);

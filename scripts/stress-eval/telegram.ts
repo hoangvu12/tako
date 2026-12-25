@@ -1,5 +1,3 @@
-// A loopback Telegram Bot API for many bots at once (any well-formed token is its own bot), so each conversation gets a
-// token of its own: the chat app host and the telegram_watch job reach it through TAKO_TELEGRAM_API_URL.
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -61,7 +59,6 @@ export async function startTelegram() {
   return {
     origin, calls,
     username: (token: string) => bot(token).username,
-    /** a message from a person in a private chat (chatTitle unset) or a group */
     message(token: string, input: { fromId: number; from: string; text: string; chatTitle?: string; chatId?: number }) {
       const state = bot(token);
       const chat = input.chatTitle ? { id: input.chatId ?? -1000 - input.chatTitle.length, type: "supergroup", title: input.chatTitle } : { id: input.fromId, type: "private", first_name: input.from };

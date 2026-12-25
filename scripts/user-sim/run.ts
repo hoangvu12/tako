@@ -58,13 +58,11 @@ const AUTOMATION_PROMPT = /^\[(?:Scheduled routine|Routine|Webhook|App event)\b/
 
 type ApiMsg = { id: string; at: number; role: string; kind?: string; text?: string; card?: any; turnSucceeded?: boolean; digest?: { durationMs?: number; toolCalls?: number; usage?: { input?: number; output?: number; costUsd?: number | null } } };
 
-/** `early`: a bot line came well before the turn's last one (an ack or a progress note), as the person would see it. */
 interface TurnMetric { latencyMs: number; ttftMs: number | null; state: string; botTexts: number; early: boolean }
 
 const WORK_TURN_MS = 15_000;
 const EARLY_GAP_MS = 3_000;
 
-/** The harness's own beat lines in the server log: what it sent and what it dropped. */
 function beatCounts(logPath: string) {
   const text = existsSync(logPath) ? readFileSync(logPath, "utf8") : "";
   const count = (pattern: RegExp) => (text.match(pattern) ?? []).length;
@@ -75,7 +73,6 @@ function beatCounts(logPath: string) {
   };
 }
 
-/** First bot text per conversation, from the server's event stream, as the app would paint it. */
 function watchFirstText(url: string) {
   const pending = new Map<string, { since: number; at: number | null }>();
   const abort = new AbortController();
@@ -326,7 +323,6 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
     }
     await settle(5);
 
-    // evidence
     const botIds = new Map([...bots].map(([name, b]) => [b.id, name]));
     const { routines, runs } = await api.call("GET", "/api/routines?since=0").catch(() => ({ routines: [], runs: [] }));
     const ours = (routines as any[]).filter((r) => botIds.has(r.botId));

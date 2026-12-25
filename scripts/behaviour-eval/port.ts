@@ -1,6 +1,3 @@
-// Port eval: one scenario per behaviour taken from Hermes Agent and OpenClaw, each against a fresh sandbox server
-// (../memory-eval/sandbox.ts) whose one engine talks to the gateway through the recording proxy. A scenario drives the
-// app's own routes, then a judge model rules on what the person would see, and plain checks read the recorded requests.
 //   node --experimental-strip-types scripts/behaviour-eval/port.ts [--repo <checkout>] [--model gpt-6.2-sol] [--judge gpt-6.2-sol] [--only id,id] [--label run]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
