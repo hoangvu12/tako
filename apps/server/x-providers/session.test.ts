@@ -105,6 +105,14 @@ describe("X sign-in route", () => {
     await expect(check.provider.search!({ query: "a", sort: "latest", limit: 5 }, call)).rejects.toMatchObject({ reason: "cooling_down" });
   });
 
+  it("fails, never answers empty, when X's answer holds no timeline, and still reads an empty one as no posts", async () => {
+    const answering = (name: string, data: unknown) => setup({ use: "on", page: (url) => ({ url, responses: [{ name, status: 200, body: JSON.stringify({ data }) }] }) }).provider;
+    const search = { query: "a", sort: "latest" as const, limit: 5 }, posts = { handle: "milo", includeReplies: false, limit: 5 };
+    await expect(answering("SearchTimeline", { search_v2: { rows: [] } }).search!(search, call)).rejects.toMatchObject({ code: "unavailable" });
+    await expect(answering("UserTweets", { user_v2: { rows: [] } }).userPosts!(posts, call)).rejects.toMatchObject({ code: "unavailable" });
+    expect(await answering("SearchTimeline", { search_by_raw_query: { search_timeline: { timeline: { instructions: [] } } } }).search!(search, call)).toMatchObject({ posts: [] });
+  });
+
   it("skips (and says once) when the person is signed out of x.com", async () => {
     const { provider } = setup({ use: "on", page: () => ({ url: "https://x.com/i/flow/login?redirect_after_login=%2Fsearch", responses: [] }) });
     await expect(provider.search!({ query: "a", sort: "latest", limit: 5 }, call)).rejects.toMatchObject({ reason: "signed_out", tell: X_ACCOUNT_TELL.signedOut });
