@@ -1103,7 +1103,7 @@ export class RoutineRequestService {
             ...runMinutesOf(before),
             ...(before.continuity ? { continuity: true } : {}),
             ...(before.overlap === "queue" ? { overlap: "queue" as const } : {}),
-            ...(before.runOnStartup ? { runOnStartup: true } : {}), ...(before.chain ? { chain: before.chain } : {}),
+            ...(before.runOnStartup ? { runOnStartup: true } : {}), ...(before.probe ? { probe: before.probe } : {}), ...(before.chain ? { chain: before.chain } : {}),
             ...(before.resultsThreadId ? { resultsThreadId: before.resultsThreadId } : {}),
           }).id;
           break;

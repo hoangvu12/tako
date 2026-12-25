@@ -2078,6 +2078,15 @@ describe("a bot's own routine changes", () => {
     expect(routines.listRoutines().find((routine) => routine.prompt === "Start with the app.")?.runOnStartup).toBe(true);
   });
 
+  it("brings a deleted routine back with its check, so it still runs only when the check finds something", async () => {
+    const { service, routines } = own();
+    const probe = { kind: "page" as const, url: "https://shop.example/mugs", selector: ".stock" };
+    const watch = routines.create({ botId: "bot-a", name: "Mugs", prompt: "Say what changed.", schedule: { type: "interval", everyMinutes: 60 }, probe });
+    const deleted = await service.submit({ botId: "bot-a", threadId: "ask-thread", proposal: { action: "delete", routineId: watch.id } });
+    expect(undo(service, deleted.requestId)).toMatchObject({ state: "undone" });
+    expect(routines.listRoutines()).toEqual([expect.objectContaining({ name: "Mugs", probe, checks: ["probe"] })]);
+  });
+
   it("undoes each kind of change once, and refuses a run or a stale change", async () => {
     const { service, routines, store, clock } = own();
     const submit = (proposal: RoutineProposalInput) => service.submit({ botId: "bot-a", threadId: "ask-thread", proposal });
