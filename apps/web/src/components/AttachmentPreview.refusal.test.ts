@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { compile } from "tailwindcss";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -39,8 +40,34 @@ const refused = () => new Response(JSON.stringify({ error: "the linked file is o
   headers: { "content-type": "application/json" },
 });
 
+async function styleAsTheAppDoes() {
+  const { build } = await compile("@theme { --spacing: 0.25rem; } @tailwind utilities;");
+  const style = document.createElement("style");
+  style.textContent = build([...host.querySelectorAll("*")].flatMap((one) => [...one.classList]));
+  host.append(style);
+}
+
 describe("a file card whose file is outside the chat's folder", () => {
   afterEach(() => { delete window.takoDesktop; });
+
+  it("never cuts off why it can't be saved, in German too", async () => {
+    setLocale("de");
+    vi.stubGlobal("fetch", vi.fn(async () => refused()));
+    flushSync(() => root.render(createElement(AttachedFileChip, {
+      file: { name: "build.zip", path: "/home/milo/out/build.zip" }, linked: true, card: true, message: { threadId: "t", messageId: "m" },
+    })));
+    flushSync(() => host.querySelector("button")!.click());
+    await vi.waitFor(() => expect(host.querySelector('[role="alert"]')).not.toBeNull());
+    const reason = host.querySelector('[role="alert"]')!;
+    expect(reason.textContent).toBe("Diese Datei liegt außerhalb des Arbeitsordners dieses Chats und kann daher nicht von hier gespeichert werden");
+    await styleAsTheAppDoes();
+    const card = reason.closest("[data-file-card]")!;
+    expect(getComputedStyle(card).height).not.toBe("72px");
+    for (let box: Element = reason; box !== card; box = box.parentElement!) {
+      expect(getComputedStyle(box)).not.toMatchObject({ overflow: "hidden" });
+      expect(getComputedStyle(box).whiteSpace).not.toBe("nowrap");
+    }
+  });
 
   it("offers to show the file in its folder", async () => {
     const revealInFolder = vi.fn(async () => "shown" as const);
