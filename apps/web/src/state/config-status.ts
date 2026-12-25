@@ -126,8 +126,6 @@ export interface BrowserEngineSummary {
   chrome?: string;
   installing?: boolean;
   installError?: string;
-  /** browserEngine.engine: "chrome" when the bots' browsers run on dusk bot's own Chrome driver. */
-  engine?: "agent-browser" | "chrome";
   /** Self-hosted servers only: whether bots' browsers may open this server's own sites and its local network
    * (browserEngine.egress.localNetwork, off by default). Absent on the desktop and on dusk cloud. */
   serverSites?: boolean;

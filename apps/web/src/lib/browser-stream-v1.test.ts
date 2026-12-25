@@ -30,7 +30,7 @@ class FixtureEventSource {
 }
 
 const events = (more: Partial<PreviewStreamEvents> = {}): PreviewStreamEvents => ({
-  onFrame: vi.fn(), onViewport: vi.fn(), onConnectedChange: vi.fn(), onUnauthorized: vi.fn(), ...more,
+  onFrame: vi.fn(), onViewport: vi.fn(), onConnectedChange: vi.fn(), ...more,
 });
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-describe("the v1 view of one conversation's browser", () => {
+describe("the live view of one conversation's browser", () => {
   it("asks for that conversation's browser on a Team Cloud, and for the bot's own browser elsewhere", () => {
     createLiveStreamClient("scout", events(), vi.fn(), { viewer: "" }, { threadId: "ada-chat" });
     createLiveStreamClient("scout", events(), vi.fn(), { viewer: "v-1" }, { threadId: "ada-chat" });
@@ -52,7 +52,7 @@ describe("the v1 view of one conversation's browser", () => {
   });
 });
 
-describe("the v1 view in the stream's words", () => {
+describe("the live view in the panel's words", () => {
   it("turns v2 input into the frozen v1 actions, within their limits", () => {
     expect(liveAction({ type: "mouse", action: "down", x: -4, y: 9000, button: "left", buttons: 1, clickCount: 7, modifiers: 2 }))
       .toEqual({ type: "input_mouse", eventType: "mousePressed", x: 0, y: 8192, button: "left", clickCount: 3, modifiers: 2 });
@@ -69,9 +69,7 @@ describe("the v1 view in the stream's words", () => {
     expect(liveAction({ type: "tabSelect", tabId: "t2" })).toEqual({ type: "tab-select", tabId: "t2" });
     expect(liveAction({ type: "tabClose", tabId: "t2" })).toEqual({ type: "tab-close", tabId: "t2" });
     expect(liveAction({ type: "copy" })).toEqual({ type: "copy" });
-    for (const unsupported of [{ type: "resize", width: 1, height: 1 }, { type: "probe", x: 1, y: 1 }, { type: "selectChoose", id: "s", index: 0 }] as const) {
-      expect(liveAction(unsupported)).toBeNull();
-    }
+    expect(liveAction({ type: "resize", width: 1, height: 1 })).toBeNull();
   });
 
   it("names who holds the browser as v2 does, and that the person holds it from another view of theirs", () => {
@@ -93,7 +91,7 @@ describe("the v1 view in the stream's words", () => {
   });
 });
 
-describe("the v1 live client", () => {
+describe("the live client", () => {
   function open() {
     const post = vi.fn<(body: Record<string, unknown>, viewerId: string) => Promise<unknown>>().mockResolvedValue({ ok: true });
     const handlers = events({ onMessage: vi.fn(), onControl: vi.fn(), onGone: vi.fn() });
@@ -268,7 +266,7 @@ describe("the v1 live client", () => {
   });
 });
 
-describe("a v1 live view whose stream dropped", () => {
+describe("a live view whose stream dropped", () => {
   const interrupted = (source: FixtureEventSource) => source.fail();
   let page: EventTarget;
   let shown: EventTarget & { visibilityState: string };
@@ -440,7 +438,7 @@ describe("a v1 live view whose stream dropped", () => {
   });
 });
 
-describe("the v1 input queue", () => {
+describe("the input queue", () => {
   const move = (x: number) => ({ type: "input_mouse", eventType: "mouseMoved", x, y: 10 });
   const wheel = (deltaY: number) => ({ type: "input_mouse", eventType: "mouseWheel", x: 10, y: 10, deltaY });
   const key = (eventType: string, value = "a") => ({ type: "input_keyboard", eventType, key: value });

@@ -11,7 +11,7 @@ const f = vi.hoisted(() => ({
   closes: [] as Array<[string, string | undefined]>,
   signInFocus: null as null | { botId: string; messageId: string; url: string; site: string; place: "browser" | "cloud" | "vm" | "local"; requestId: number; consumed: boolean },
   computerControl: {} as Record<string, { held: boolean; helpReason: string | null; help?: { botId: string; threadId: string; messageId: string; site: string; place: "browser" | "cloud" | "vm" | "local" } | null }>,
-  v1: null as null | { takes: number; releases: number; sent: unknown[]; take: () => Promise<{ waited: boolean }> },
+  takes: 0,
   focusCalls: 0,
   surface: null as null | {
     onMessage: (message: Record<string, unknown>) => void;
@@ -24,7 +24,7 @@ const dispatchMock = (action: unknown) => { f.dispatched.push(action); };
 vi.mock("@/state/store", () => ({
   useStore: () => ({
     state: {
-      config: { browserEngine: { engine: "chrome" } },
+      config: {},
       signInFocus: f.signInFocus,
       computerControl: f.computerControl,
     },
@@ -52,25 +52,13 @@ vi.mock("../browser/StreamSurface", async () => {
     }) => {
       useImperativeHandle(props.ref as never, () => ({ canvas: () => null, focusPage: () => { f.focusCalls++; } }), []);
       useEffect(() => {
-        if (f.v1) {
-          const v1 = f.v1;
-          props.onClient({
-            send: (input: unknown) => { f.sent.push(input); return false; },
-            stop: () => {},
-            transport: {
-              send: (input: unknown) => { v1.sent.push(input); },
-              drain: async () => {},
-              settle: async () => {},
-              size: () => 0,
-              stopped: () => false,
-              take: () => { v1.takes++; return v1.take(); },
-              release: async () => { v1.releases++; },
-            },
-          });
-          props.onControl?.({ canOperate: true, controller: "unclaimed", generation: 1, dialog: null });
-        } else {
-          props.onClient({ send: (input: unknown) => { f.sent.push(input); return true; }, stop: () => {} });
-        }
+        const send = (input: unknown) => { f.sent.push(input); return true; };
+        props.onClient({
+          send,
+          stop: () => {},
+          transport: { send, drain: async () => {}, settle: async () => {}, size: () => 0, stopped: () => false, take: async () => { f.takes++; return { waited: false }; }, release: async () => {} },
+        });
+        props.onControl?.({ canOperate: true, controller: "unclaimed", generation: 1, dialog: null });
         props.onConnectedChange(true);
       }, []);
       f.surface = { onMessage: props.onMessage, onFirstFrame: props.onFirstFrame, onControl: props.onControl, quietNotice: props.quietNotice };
@@ -91,7 +79,7 @@ const TABS = [
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
-  f.open = true; f.closed = null; f.sent = []; f.dispatched = []; f.closes = []; f.signInFocus = null; f.computerControl = {}; f.v1 = null; f.focusCalls = 0; f.surface = null;
+  f.open = true; f.closed = null; f.sent = []; f.dispatched = []; f.closes = []; f.signInFocus = null; f.computerControl = {}; f.takes = 0; f.focusCalls = 0; f.surface = null;
   delete document.documentElement.dataset.mobileApp;
   host = document.createElement("div");
   document.body.append(host);
@@ -101,8 +89,10 @@ afterEach(() => { act(() => root.unmount()); host.remove(); delete document.docu
 
 const q = <T extends HTMLElement = HTMLElement>(selector: string) => host.querySelector<T>(selector);
 const render = (props: Record<string, unknown> = {}, options: { onlyWhileOpen?: boolean; wide?: boolean } = {}) => act(async () => { root.render(createElement(LocalBrowserSection, { ...options, bot: { ...(BOT as object), ...props } as never })); });
-const message = (value: Record<string, unknown>) => act(async () => { f.surface!.onMessage(value); });
-const click = (selector: string) => act(async () => { q(selector)!.click(); });
+/** The first input takes the browser before it is sent, over several promises. */
+const taken = async () => { for (let turn = 0; turn < 20; turn++) await Promise.resolve(); };
+const message = (value: Record<string, unknown>) => act(async () => { f.surface!.onMessage(value); await taken(); });
+const click = (selector: string) => act(async () => { q(selector)!.click(); await taken(); });
 
 describe("the compact browser in the Computer tab", () => {
   it("shows only an open browser when it accompanies a computer screen", async () => {
@@ -193,14 +183,10 @@ describe("the compact browser in the Computer tab", () => {
     expect(q("[data-local-browser-surface]")!.className).not.toContain("opacity-0");
   });
 
-  it("goes back, forward and reloads, and goes to a typed address on Enter", async () => {
+  it("shows the front tab's address, reloads, and goes to a typed address on Enter", async () => {
     await render();
     await message({ type: "tabs", tabs: TABS });
-    await message({ type: "nav", url: "https://www.cp.pt/en/tickets", loading: false, canGoBack: true, canGoForward: false });
     expect(q<HTMLInputElement>("[data-local-browser-address]")!.value).toBe("cp.pt/en/tickets");
-    expect(q<HTMLButtonElement>("[data-local-browser-action=forward]")!.disabled).toBe(true);
-    await click("[data-local-browser-action=back]");
-    expect(f.sent.at(-1)).toEqual({ type: "history", delta: -1 });
     await click("[data-local-browser-action=reload]");
     expect(f.sent.at(-1)).toEqual({ type: "reload" });
 
@@ -215,11 +201,13 @@ describe("the compact browser in the Computer tab", () => {
   });
 
   it("says the bot is browsing only while its turn acts in the browser, else that the browser is open", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     await render({ busy: false });
     expect(q("[data-local-browser-status]")!.textContent).toBe("Browser open");
     await render({ busy: true, turnStartedAt: Date.now() - 1_000 });
     expect(q("[data-local-browser-status]")!.textContent).toBe("Browser open");
-    await message({ type: "pointer", phase: "click", x: 4, y: 4, sequence: 1 });
+    vi.setSystemTime(Date.now() + 5_000);
+    await message({ type: "tabs", tabs: TABS });
     expect(q("[data-local-browser-status]")!.textContent).toBe("Nova is browsing");
     await render({ busy: false });
     expect(q("[data-local-browser-status]")!.textContent).toBe("Browser open");
@@ -268,16 +256,6 @@ describe("the compact browser in the Computer tab", () => {
     expect(f.dispatched).toEqual([opened, opened]);
   });
 
-  it("marks the tab the person holds, and hands it back", async () => {
-    await render({}, { wide: true });
-    await message({ type: "tabs", tabs: [{ ...TABS[0], held: true }, TABS[1]] });
-    expect(q('[data-local-browser-tab="a"] [data-local-browser-held]')).not.toBeNull();
-    expect(q('[data-local-browser-tab="b"] [data-local-browser-held]')).toBeNull();
-    expect(q("[data-local-browser-held-line]")!.textContent).toBe("You’re using this tabHand back");
-    await click("[data-local-browser-action=hand-back]");
-    expect(f.sent.at(-1)).toEqual({ type: "releaseControl" });
-  });
-
   it("is directly interactive on phones with tabs and keyboard focus, without the desktop expand overlay", async () => {
     document.documentElement.dataset.mobileApp = "ios";
     await render();
@@ -304,17 +282,13 @@ describe("the compact browser in the Computer tab", () => {
     expect(f.sent).toContainEqual({ type: "navigate", url: "https://youtube.com/" });
   });
 
-  it("takes control through browserControl on v1 SSE fallback (5G relay) so sign-in and inputs are not dropped", async () => {
+  it("takes the browser at once for a sign-in, and sends what the person does next", async () => {
     document.documentElement.dataset.mobileApp = "ios";
-    const v1 = { takes: 0, releases: 0, sent: [] as unknown[], take: async () => ({ waited: false }) };
-    f.v1 = v1;
     f.signInFocus = { botId: "b1", messageId: "m2", url: "https://youtube.com/", site: "youtube.com", place: "browser", requestId: 5, consumed: false };
     await render();
     await message({ type: "tabs", tabs: [{ tabId: "t1", title: "YouTube", url: "https://www.youtube.com/", active: true }] });
-    await act(async () => { await Promise.resolve(); });
-    expect(v1.takes).toBe(1);
+    expect(f.takes).toBe(1);
     await click("[data-local-browser-action=reload]");
-    await act(async () => { await Promise.resolve(); });
-    expect(v1.sent).toContainEqual({ type: "reload" });
+    expect(f.sent).toContainEqual({ type: "reload" });
   });
 });

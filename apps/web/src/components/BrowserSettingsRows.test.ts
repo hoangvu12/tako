@@ -25,7 +25,7 @@ let root: Root;
 beforeEach(() => {
   vi.clearAllMocks();
   setLocale("en");
-  fixture.config = { browserEngine: { kind: "engine", engine: "agent-browser" } };
+  fixture.config = { browserEngine: { kind: "engine" } };
   fixture.dispatch.mockImplementation((action: { type: string; config?: Record<string, unknown> }) => {
     if (action.type === "configStatus") fixture.config = action.config;
   });

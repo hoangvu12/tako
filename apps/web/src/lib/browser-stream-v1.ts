@@ -1,14 +1,16 @@
-// The v1 live view (server-sent events, one POST per action) behind the v2 stream client's interface, so one panel
-// speaks both: v1 is what agent-browser serves, and what an older server or companion still offers.
+// The live view of a bot's browser: server-sent events for what it shows, one POST per action.
 import type { ControlTransport } from "./browser-control";
 import { t } from "./i18n";
 import { withBrowserScope } from "./team-browser";
-import type { PreviewStreamClient, PreviewStreamControl, PreviewStreamEvents, PreviewStreamInput } from "./browser-stream-client";
+import type { PreviewStreamControl, PreviewStreamEvents, PreviewStreamInput } from "./browser-stream-client";
 
 type Body = Record<string, unknown>;
 export type LivePost = (body: Body, viewerId: string) => Promise<unknown>;
 
-export interface LiveStreamClient extends PreviewStreamClient {
+export interface LiveStreamClient {
+  /** False when the view is not open and the message was dropped. */
+  readonly send: (input: PreviewStreamInput) => boolean;
+  readonly stop: () => void;
   readonly transport: ControlTransport;
 }
 
@@ -43,7 +45,7 @@ export function jpegSize(bytes: Uint8Array): { width: number; height: number } |
   return null;
 }
 
-/** A v2 message as the v1 action it stands for; null for what v1 has no action for. */
+/** A view's input as the action the server takes; null for what it has no action for. */
 export function liveAction(input: PreviewStreamInput): Body | Body[] | null {
   switch (input.type) {
     case "mouse":
@@ -162,7 +164,7 @@ export function createLiveInputQueue(send: (body: Body) => Promise<unknown>, onE
   };
 }
 
-/** v1's {held, owned, controlling, dialog} in v2's words. */
+/** The server's {held, owned, controlling, dialog} in the view's words. */
 export function liveControl(value: { held?: unknown; owned?: unknown; controlling?: unknown; dialog?: unknown }, generation: number): PreviewStreamControl {
   const controller = value.owned === true ? (value.controlling === true ? "you" : "agent") : value.held === true ? "another-viewer" : "unclaimed";
   const dialog = value.dialog as { type?: unknown; message?: unknown; defaultValue?: unknown } | null | undefined;
@@ -172,7 +174,7 @@ export function liveControl(value: { held?: unknown; owned?: unknown; controllin
 }
 
 /**
- * Opens the v1 view of a bot's browser. Frames come as base64 JPEG and wait for an acknowledgement each; the view
+ * Opens the live view of a bot's browser. Frames come as base64 JPEG and wait for an acknowledgement each; the view
  * reconnects a few times after a dropped connection, never replaying input, and asks the server for the hold its last
  * view had. It reconnects at once when the window is focused, shown or back online, also after its retries ran out.
  * The panel's size (`initialSize`, then each resize) goes with every connection and to the open view, so the page fills
@@ -350,7 +352,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
       return true;
     }
     if (!viewerId || !control?.canOperate) return false;
-    if (input.type !== "takeControl" && control.controller !== "you") return false;
+    if (control.controller !== "you") return false;
     const action = liveAction(input);
     if (!action) return false;
     // The page's question holds the input queued behind it, so its answer goes straight to the server.
