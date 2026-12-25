@@ -1,51 +1,7 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { InstanceInfo } from "@/state/store";
-
-// Hook-by-call-order harness: useState is held by call order (the picker's own hooks first, children after), effects
-// never run, and handlers are read off the element tree.
-const fixture = vi.hoisted(() => {
-  vi.stubGlobal("window", {});
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
-  return {
-    values: [] as unknown[],
-    index: 0,
-    own: 0,
-    instances: [] as InstanceInfo[],
-    dispatch: (() => {}) as (...args: unknown[]) => void,
-    refreshInstances: (() => Promise.resolve()) as () => Promise<void>,
-    refreshModels: ((_id: string) => Promise.resolve()) as (instanceId: string) => Promise<void>,
-  };
-});
-vi.mock("react", async (original) => ({
-  ...await original<typeof import("react")>(),
-  useState: (initial: unknown) => {
-    const index = fixture.index++;
-    if (!(index in fixture.values)) fixture.values[index] = typeof initial === "function" ? initial() : initial;
-    return [fixture.values[index], (next: unknown) => {
-      fixture.values[index] = typeof next === "function" ? next(fixture.values[index]) : next;
-    }];
-  },
-  useEffect: () => {},
-}));
-// This hook fixture does not emulate React's render-time state retries.
-vi.mock("./MenuMotion", () => ({ useMenuMotion: (open: boolean) => ({ shown: open, closing: false, className: "" }) }));
-vi.mock("@/state/store", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/state/store")>()),
-  useStore: () => ({
-    state: { instances: fixture.instances, bots: [], modelVariantSessions: {} },
-    dispatch: fixture.dispatch,
-    refreshInstances: fixture.refreshInstances,
-    refreshModels: fixture.refreshModels,
-  }),
-}));
-
-// These cases cover the full picker; Simple mode has its own file.
-
-const { LOCAL_PROBE_TIMEOUT_MS, offersLocalModels, probeLocalModels } = await import("./local-model-probe");
-
-afterAll(() => vi.unstubAllGlobals());
-
+import { LOCAL_PROBE_TIMEOUT_MS, offersLocalModels, probeLocalModels } from "./local-model-probe";
 
 const official = [{ id: "claude-opus-5-5", label: "Opus 5.5" }, { id: "claude-sonnet-5", label: "Sonnet 5" }];
 const claudeInstall = {
@@ -66,23 +22,7 @@ const codex: InstanceInfo = {
   models: { default: "gpt-5.6", options: [{ id: "gpt-5.6", label: "GPT-5.6" }] },
 };
 
-
-
-
-
-
-
-beforeEach(() => {
-  fixture.values = [];
-  fixture.index = 0;
-  fixture.own = 0;
-  fixture.dispatch = vi.fn();
-  fixture.refreshInstances = vi.fn(() => Promise.resolve());
-  fixture.refreshModels = vi.fn(() => Promise.resolve());
-});
 afterEach(() => vi.useRealTimers());
-
-
 
 describe("the way into local models", () => {
   it("is offered by Claude whenever its CLI is present, and by other engines once they list a local model", () => {

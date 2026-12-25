@@ -59,21 +59,11 @@ export function FilePreviewContent({ path, name, message }: { path: string; name
   }
 }
 
-export function HtmlFileButton({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {
-  const preview = useFilePreview(path, name, message);
-  return <>
-    <button type="button" className="table-action" title={t("html.preview", { name })} aria-label={t("html.preview", { name })} onClick={preview.show}><Eye size={14} /></button>
-    {preview.dialog}
-  </>;
-}
-
-/** A file chip's name button: a file that opens in a preview opens it, any other file's name saves it. */
 export function chipNameAction(preview: ReturnType<typeof useFilePreview>, save: ReturnType<typeof useLocalFileSave>, name: string, retryable: boolean) {
   if (preview.opens) return { onClick: preview.show, disabled: false, "aria-label": preview.label };
   return { onClick: () => void save.save(), disabled: save.state === "saving", "aria-label": retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name }) };
 }
 
-/** Saves a file whose name opens its preview instead. */
 export function SaveIconButton({ name, save, retryable }: { name: string; save: ReturnType<typeof useLocalFileSave>; retryable: boolean }) {
   const label = retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name });
   return (
@@ -158,7 +148,6 @@ function HtmlFileContent({ path, name, message }: { path: string; name: string; 
   </div>;
 }
 
-/** A Markdown file reads as the chat's own Markdown, with its source a press away; any other text file is shown as it is. */
 export function TextFileContent({ path, name, message, markdown }: { path: string; name: string; message: MessageAttachmentContext; markdown: boolean }) {
   const { source, error, reload } = useFileText(path, message);
   const [showSource, setShowSource] = useState(false);

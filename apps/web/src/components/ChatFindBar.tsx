@@ -47,7 +47,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
       void api(`/api/search?q=${encodeURIComponent(trimmed)}&limit=100&threadId=${encodeURIComponent(threadId)}`)
         .then((body) => {
           if (request !== requestRef.current) return;
-          setHits(Array.isArray(body?.hits) ? body.hits : []);
+          setHits(body.hits);
           setIndex(0);
         })
         .catch((error) => {

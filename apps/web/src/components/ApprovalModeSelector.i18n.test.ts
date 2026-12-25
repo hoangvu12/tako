@@ -2,7 +2,7 @@ import { describe, expect, it, afterEach } from "vite-plus/test";
 
 import { setLocale, t } from "@/lib/i18n";
 import { locales } from "@/locales";
-import { approvalModeOptions } from "./ApprovalModeSelector";
+import { approvalModeOptions } from "@/lib/approval-mode-options";
 
 const PACKS = Object.keys(locales).filter((code) => code !== "pt");
 

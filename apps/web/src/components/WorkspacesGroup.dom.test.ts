@@ -10,8 +10,7 @@ vi.mock("@/state/store", async (original) => ({
 }));
 vi.mock("@/lib/places", async (original) => ({ ...await original<typeof import("@/lib/places")>(), usePlaces: () => ({ places: [] }) }));
 const shown = vi.hoisted(() => ({ current: null as null | { local: boolean; name: string; origin?: string } }));
-vi.mock("./DesktopWorkspaceSwitcher", () => ({ useWorkspacePlace: () => ({ current: shown.current, error: "" }),
-  openServerMenu: (bridge: { menu: () => Promise<void> }) => bridge.menu() }));
+vi.mock("./DesktopWorkspaceSwitcher", () => ({ useWorkspacePlace: () => ({ current: shown.current, error: "" }) }));
 import { WorkspacesGroup } from "./WorkspacesSettings";
 
 afterEach(() => { shown.current = null; vi.unstubAllGlobals(); delete (window as { takoDesktop?: unknown }).takoDesktop; document.body.replaceChildren(); });

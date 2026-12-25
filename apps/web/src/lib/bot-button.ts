@@ -51,9 +51,4 @@ export function botButtonStyle(color: TakoColor): CSSProperties {
 
 export type BotButton = { className: string; style?: CSSProperties };
 
-/** A primary action that belongs to one bot. `shape` sizes it either way; `plain` is its look when no single bot owns
- * it, as for a teammate's line. */
-export function botButton(color: TakoColor | undefined, shape: string, plain: string): BotButton {
-  const classes = (look: string) => [shape, look].filter(Boolean).join(" ");
-  return color ? { className: classes(BOT_BUTTON), style: botButtonStyle(color) } : { className: classes(plain) };
-}
+

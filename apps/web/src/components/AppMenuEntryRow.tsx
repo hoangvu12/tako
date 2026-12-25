@@ -4,7 +4,6 @@ import { SettingRow, Switch } from "./SettingsPrimitives";
 
 type AppMenuEntry = { available: boolean; on: boolean };
 
-/** An AppImage's entry in this computer's app menu, which the app adds on its first run; off removes it for good. */
 export function AppMenuEntryRow() {
   const bridge = window.takoDesktop?.appMenuEntry;
   const [state, setState] = useState<AppMenuEntry | null>(null);

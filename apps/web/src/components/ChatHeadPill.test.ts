@@ -6,7 +6,7 @@ import { initialState, StoreContext, type AppState, type Bot } from "@/state/sto
 import { ChatHeadPill } from "./ChatHeadPill";
 
 const bot = (threadId: string, title = "New thread"): Bot => ({
-  id: "rooms", threadId, mainThreadId: "main", name: "Rooms", title: "", description: "", notifications: true, color: "Green", unread: false,
+  id: "rooms", threadId, mainThreadId: "main", name: "Rooms", title: "", description: "", notifications: true, color: "green", unread: false,
   modelSelection: { instanceId: "claude", model: "test" }, messages: [],
   tasks: [{ threadId: "main", title: "Shared chat", createdAt: 1 }, { threadId: "own", title, createdAt: 2 }],
 } as unknown as Bot);
