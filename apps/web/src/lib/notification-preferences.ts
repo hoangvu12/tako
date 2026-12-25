@@ -1,84 +1,16 @@
-import { useSyncExternalStore } from "react";
-import { savedHereIfAllowed } from "@/lib/saved";
+import { savedChoice } from "./saved-choice";
 
 export const NOTIFICATION_SOUNDS_KEY = "tako-notification-sounds";
 export const FINISHED_NOTIFICATIONS_KEY = "tako-finished-notifications";
 
-let sessionChoice: boolean | undefined;
-let finishedSessionChoice: boolean | undefined;
-const listeners = new Set<() => void>();
+const isOn = (saved: string | null | undefined) => saved !== "0";
+const written = (enabled: boolean) => (enabled ? "1" : "0");
+const sounds = savedChoice(NOTIFICATION_SOUNDS_KEY, isOn, written);
+const finished = savedChoice(FINISHED_NOTIFICATIONS_KEY, isOn, written);
 
-export function notificationSoundsEnabled(): boolean {
-  if (sessionChoice !== undefined) return sessionChoice;
-  try {
-    return savedHereIfAllowed()?.getItem(NOTIFICATION_SOUNDS_KEY) !== "0";
-  } catch {
-    return true;
-  }
-}
-
-function notify() {
-  for (const listener of listeners) listener();
-}
-
-function onStorage(event: StorageEvent) {
-  if (event.key !== NOTIFICATION_SOUNDS_KEY && event.key !== FINISHED_NOTIFICATIONS_KEY && event.key !== null) return;
-  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
-  sessionChoice = undefined;
-  finishedSessionChoice = undefined;
-  notify();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  if (listeners.size === 1 && typeof window !== "undefined") {
-    window.addEventListener("storage", onStorage);
-  }
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0 && typeof window !== "undefined") {
-      window.removeEventListener("storage", onStorage);
-    }
-  };
-}
-
-export function setNotificationSounds(enabled: boolean): void {
-  sessionChoice = enabled;
-  try {
-    const local = savedHereIfAllowed();
-    const value = enabled ? "1" : "0";
-    local?.setItem(NOTIFICATION_SOUNDS_KEY, value);
-    if (local?.getItem(NOTIFICATION_SOUNDS_KEY) === value) sessionChoice = undefined;
-  } catch {
-  }
-  notify();
-}
-
-export function useNotificationSounds(): boolean {
-  return useSyncExternalStore(subscribe, notificationSoundsEnabled, () => true);
-}
-
-export function finishedNotificationsEnabled(): boolean {
-  if (finishedSessionChoice !== undefined) return finishedSessionChoice;
-  try {
-    return savedHereIfAllowed()?.getItem(FINISHED_NOTIFICATIONS_KEY) !== "0";
-  } catch {
-    return true;
-  }
-}
-
-export function setFinishedNotifications(enabled: boolean): void {
-  finishedSessionChoice = enabled;
-  try {
-    const local = savedHereIfAllowed();
-    const value = enabled ? "1" : "0";
-    local?.setItem(FINISHED_NOTIFICATIONS_KEY, value);
-    if (local?.getItem(FINISHED_NOTIFICATIONS_KEY) === value) finishedSessionChoice = undefined;
-  } catch {
-  }
-  notify();
-}
-
-export function useFinishedNotifications(): boolean {
-  return useSyncExternalStore(subscribe, finishedNotificationsEnabled, () => true);
-}
+export const notificationSoundsEnabled = sounds.read;
+export const setNotificationSounds = sounds.save;
+export const useNotificationSounds = (): boolean => sounds.useChoice(() => true);
+export const finishedNotificationsEnabled = finished.read;
+export const setFinishedNotifications = finished.save;
+export const useFinishedNotifications = (): boolean => finished.useChoice(() => true);

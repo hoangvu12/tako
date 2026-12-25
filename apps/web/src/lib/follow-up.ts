@@ -1,9 +1,7 @@
-import { useSyncExternalStore } from "react";
-
 import { DEFAULT_FOLLOW_UP, type FollowUpDefault } from "../../../../packages/shared/follow-up";
 import { isMacPlatform } from "./keyboard-shortcuts";
 import type { SendKey } from "./send-key";
-import { savedHereIfAllowed } from "@/lib/saved";
+import { savedChoice } from "./saved-choice";
 
 export const FOLLOW_UP_KEY = "tako-follow-up-v2";
 
@@ -27,39 +25,7 @@ export function followUpKeyGlyphs(mode: SendKey, mac: boolean = isMacPlatform())
   return mode === "mod-enter" ? { send: `${mod}↵`, alternate: `${mod}${shift}↵` } : { send: "↵", alternate: `${mod}↵` };
 }
 
-let sessionChoice: FollowUpDefault | undefined;
-const listeners = new Set<() => void>();
+const followUp = savedChoice(FOLLOW_UP_KEY, parseFollowUpDefault, (choice) => choice);
 
-export function readFollowUpDefault(): FollowUpDefault {
-  if (sessionChoice !== undefined) return sessionChoice;
-  return parseFollowUpDefault(savedHereIfAllowed()?.getItem(FOLLOW_UP_KEY));
-}
-
-function onStorage(event: StorageEvent) {
-  if (event.key !== FOLLOW_UP_KEY && event.key !== null) return;
-  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
-  sessionChoice = undefined;
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  if (listeners.size === 1) window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
-  };
-}
-
-export function setFollowUpDefault(choice: FollowUpDefault): void {
-  sessionChoice = choice;
-  try {
-    savedHereIfAllowed()?.setItem(FOLLOW_UP_KEY, choice);
-  } catch {
-  }
-  for (const listener of listeners) listener();
-}
-
-export function useFollowUpDefault(): FollowUpDefault {
-  return useSyncExternalStore(subscribe, readFollowUpDefault, () => DEFAULT_FOLLOW_UP);
-}
+export const setFollowUpDefault = followUp.save;
+export const useFollowUpDefault = (): FollowUpDefault => followUp.useChoice(() => DEFAULT_FOLLOW_UP);

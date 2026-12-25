@@ -64,14 +64,14 @@ describe("the follow-up setting", () => {
     expect(setting.useFollowUpDefault()).toBe("queue");
     vi.resetModules();
     setting = await import("./follow-up");
-    expect(setting.readFollowUpDefault()).toBe("queue");
+    expect(setting.useFollowUpDefault()).toBe("queue");
     setting.setFollowUpDefault("steer");
-    expect(setting.readFollowUpDefault()).toBe("steer");
+    expect(setting.useFollowUpDefault()).toBe("steer");
   });
 
   it("falls back to steering on a stored value it does not know", async () => {
     local.setItem("tako-follow-up-v2", "restart");
     const setting = await import("./follow-up");
-    expect(setting.readFollowUpDefault()).toBe("steer");
+    expect(setting.useFollowUpDefault()).toBe("steer");
   });
 });

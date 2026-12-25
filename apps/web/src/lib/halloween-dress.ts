@@ -1,73 +1,24 @@
 import { useSyncExternalStore } from "react";
 import { COSTUME_FOR_COLOR, isHalloweenBody, type StoredBodyId } from "../../../../packages/shared/bot-body";
 import type { TakoColor } from "@/lib/mascot";
-import { savedHereIfAllowed } from "@/lib/saved";
+import { savedChoice } from "./saved-choice";
 
 export const HALLOWEEN_DRESS_KEY = "tako-halloween-dress";
 
-let sessionChoice: boolean | undefined;
-const listeners = new Set<() => void>();
-let skinObserver: MutationObserver | undefined;
+const dressUp = savedChoice(HALLOWEEN_DRESS_KEY, (saved) => saved !== "0", (enabled) => (enabled ? "1" : "0"), (changed) => {
+  const skinObserver = new MutationObserver(changed);
+  skinObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-skin"] });
+  return () => skinObserver.disconnect();
+});
 
-export function readDressUp(): boolean {
-  if (sessionChoice !== undefined) return sessionChoice;
-  try {
-    return savedHereIfAllowed()?.getItem(HALLOWEEN_DRESS_KEY) !== "0";
-  } catch {
-    return true;
-  }
-}
+export const readDressUp = dressUp.read;
+export const setDressUp = dressUp.save;
+export const useDressUp = (): boolean => dressUp.useChoice();
 
-function readDressed(): boolean {
-  if (typeof document === "undefined") return false;
-  return document.documentElement.dataset.skin === "halloween" && readDressUp();
-}
-
-function notify() {
-  for (const listener of listeners) listener();
-}
-
-function onStorage(event: StorageEvent) {
-  if (event.key !== HALLOWEEN_DRESS_KEY && event.key !== null) return;
-  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
-  sessionChoice = undefined;
-  notify();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  if (listeners.size === 1 && typeof window !== "undefined") {
-    window.addEventListener("storage", onStorage);
-    if (typeof MutationObserver !== "undefined") {
-      skinObserver = new MutationObserver(notify);
-      skinObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-skin"] });
-    }
-  }
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0 && typeof window !== "undefined") {
-      window.removeEventListener("storage", onStorage);
-      skinObserver?.disconnect();
-      skinObserver = undefined;
-    }
-  };
-}
-
-export function setDressUp(enabled: boolean): void {
-  sessionChoice = enabled;
-  try {
-    savedHereIfAllowed()?.setItem(HALLOWEEN_DRESS_KEY, enabled ? "1" : "0");
-  } catch {
-  }
-  notify();
-}
-
-export function useDressUp(): boolean {
-  return useSyncExternalStore(subscribe, readDressUp, readDressUp);
-}
+const readDressed = (): boolean => document.documentElement.dataset.skin === "halloween" && readDressUp();
 
 export function useHalloweenDressed(): boolean {
-  return useSyncExternalStore(subscribe, readDressed, () => false);
+  return useSyncExternalStore(dressUp.subscribe, readDressed, () => false);
 }
 
 export function wornBody(body: StoredBodyId | null | undefined, color: TakoColor, dressed: boolean): StoredBodyId | undefined {
