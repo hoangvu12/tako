@@ -37,4 +37,15 @@ describe("the desktop's unsent messages", () => {
     await expect(prefs.set("tako.mobile.outbox.k", "v")).resolves.toBeUndefined();
     await expect(prefs.get("tako.mobile.outbox.k")).resolves.toBeNull();
   });
+
+  it("stay in memory when the browser refuses to hand out storage at all", async () => {
+    const real = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new DOMException("denied", "SecurityError"); } });
+    try {
+      await expect(storagePrefs().get("tako.mobile.outbox.k")).resolves.toBeNull();
+    } finally {
+      if (real) Object.defineProperty(globalThis, "localStorage", real);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  });
 });
