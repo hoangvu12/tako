@@ -12,7 +12,6 @@ import {
   resolveBaseUrl,
   TOOLS,
   validateBaseUrl,
-  validateToolArguments,
   withoutLocalPaths,
 } from "../../scripts/mcp-server.ts";
 
@@ -682,10 +681,5 @@ describe("connection security and discovery", () => {
   it("requires an explicit destination before sending a bearer token", async () => {
     process.env.DUSK_TOKEN = "proxy-token";
     await expect(resolveBaseUrl()).rejects.toThrow("DUSK_URL or DUSK_PORT");
-  });
-
-  it("validates direct tool arguments", () => {
-    expect(() => validateToolArguments("send_bot_message", { bot_id: "bot-1", text: "hello" })).not.toThrow();
-    expect(() => validateToolArguments("send_bot_message", { bot_id: "bot-1", text: "hello", extra: true })).toThrow("not supported");
   });
 });

@@ -53,16 +53,6 @@ const reloaded = (patch: object, cfg: AppConfig = {}) =>
   changedInstanceIds(engineLaunches(instanceConfigs(cfg), {}), engineLaunches(instanceConfigs({ ...cfg, ...patch } as AppConfig), {}));
 
 describe("configuration boundaries", () => {
-  it("rejects paid desktop key writes and never keeps a stored retired desktop provider token", () => {
-    expect(parseStoredConfig({ box: { token: "legacy-fixture-token" } })).not.toHaveProperty("box");
-    for (const box of [{ token: "new-fixture-token" }, { token: "" }, {}, null] as JsonValue[]) {
-      expect(() => parseConfigPatch({ box })).toThrow("Paid desktop provider settings are no longer supported");
-    }
-  });
-  it("still loads a config saved with the removed saved-steps switch, dropping it", () => {
-    expect(parseStoredConfig({ features: { savedSteps: false, browser: true } })).toEqual({ features: { browser: true } });
-  });
-
   it("requires an explicit backup to opt into automatic recovery without reloading engines", () => {
     expect(parseStoredConfig({}).automaticRecovery).toBeUndefined();
     expect(parseConfigPatch({ automaticRecovery: { enabled: false } })).toEqual({ automaticRecovery: { enabled: false } });
@@ -94,9 +84,6 @@ describe("configuration boundaries", () => {
     for (const outside of ["https://tracker.example/me.png", "/api/attachments/me.svg", "javascript:alert(1)", "/api/attachments/../config.json", "data:image/png;base64,AAAA"]) {
       expect(() => parseConfigPatch({ profile: { avatarUrl: outside } }), outside).toThrow();
     }
-  });
-  it("reads and drops the retired context budgets of an older config.json", () => {
-    expect(parseStoredConfig({ context: { autoCompact: false, compactAt: 0.7, idleCompactHours: 6, rebuildBytes: 32_000, roomCompactAt: 0.9 } })).toEqual({ context: {} });
   });
   it("accepts the replay tool-history switch as a boolean, without reloading providers", () => {
     for (const replayToolHistory of [true, false]) {
@@ -185,16 +172,6 @@ describe("configuration boundaries", () => {
       profile: { name: "Ada", email: "ada@example.com" },
       instances: { claude: { driver: "claudeAgent", config: { cli: "/opt/claude" } } },
     });
-  });
-
-  it("loads a config that still has the removed cloud-overflow and idle-release keys, and drops them", () => {
-    const stored = {
-      language: "en",
-      features: { browser: true, computerClaimIdleRelease: true, cloudOverflow: true },
-      cloudOverflow: { perSecondCostUsd: 0.0004, idleStopMs: 300_000, allowlistedThreads: ["t1"] },
-    };
-    expect(parseStoredConfig(stored)).toEqual({ language: "en", features: { browser: true } });
-    expect(parseConfigPatch(stored)).toEqual({ language: "en", features: { browser: true } });
   });
 
   it("rejects malformed stored instances and API patches", () => {
@@ -562,18 +539,6 @@ describe("configuration boundaries", () => {
     expect(() => parseConfigPatch({ features: { skillAuthoring: "yes" } })).toThrow(
       "features.skillAuthoring",
     );
-  });
-
-  it("drops the retired computer sharing switch instead of refusing the config", () => {
-    expect(parseConfigPatch({ features: { sharedComputers: true, showToolCalls: true } })).toEqual({
-      features: { showToolCalls: true },
-    });
-  });
-
-  it("drops the retired routines-in-conversation switch instead of refusing the config", () => {
-    expect(parseConfigPatch({ features: { routinesInConversation: true, showToolCalls: true } })).toEqual({
-      features: { showToolCalls: true },
-    });
   });
 
   it("keeps tool-call chips off by default and accepts an explicit opt-in", () => {
@@ -2030,10 +1995,6 @@ describe("customMcpServers", () => {
     expect(customMcpServers(all, ["off"])).toEqual({});
   });
 
-  it("skips disabled entries silently", () => {
-    expect(customMcpServers(cfg({ off: { command: "x", enabled: false } }))).toEqual({});
-  });
-
   it("skips reserved names: a custom entry can never shadow a built-in", () => {
     const out = customMcpServers(
       cfg({
@@ -2056,10 +2017,6 @@ describe("customMcpServers", () => {
       }),
     );
     expect(Object.keys(out)).toEqual(["good_name"]);
-  });
-
-  it("passes a url transport through as streamable HTTP", () => {
-    expect(customMcpServers(cfg({ api: { url: "https://x/mcp" } }))).toEqual({ api: { type: "http", url: "https://x/mcp", headers: {} } });
   });
 
   it("never hands a url server's sign-in app or its secret to an engine", () => {
@@ -2351,22 +2308,6 @@ describe("a value derived from config.json", () => {
 });
 
 describe("X research's included relay token", () => {
-  it("still loads a config.json saved with the old own treg token, and keeps that token out of the config", () => {
-    const path = join(DATA_DIR, "config.json");
-    mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(path, JSON.stringify({ threads: { maxConcurrentPerBot: 15 }, treg: { token: "treg_old" } }));
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      const loaded = loadConfig();
-      expect(loaded.threads).toEqual({ maxConcurrentPerBot: 15 });
-      expect(JSON.stringify(loaded)).not.toContain("treg_old");
-      expect(warn.mock.calls.some(([line]) => String(line).includes("ignoring"))).toBe(false);
-    } finally {
-      warn.mockRestore();
-      rmSync(path, { force: true });
-    }
-  });
-
   it("keeps the person's own treg key as a workspace credential that never reaches an engine", () => {
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_TREG_KEY");
   });

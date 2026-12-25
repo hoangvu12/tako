@@ -32,7 +32,7 @@ export async function linkDevices(names: readonly string[], home: (dataDir: stri
     const cliDir = join(root, `${node.host}-cli`);
     copyFileSync(FAKE, join(cliDir, "fake-tailscale.ts"));
     const cli = join(cliDir, "tailscale.mjs");
-    writeFileSync(cli, `process.env.DUSK_DATA_DIR = ${JSON.stringify(node.dataDirRoot)};\nawait import("./fake-tailscale.ts");\n`);
+    writeFileSync(cli, `process.env.DUSK_DATA_DIR = ${JSON.stringify(node.dataDirRoot)};\nawait (await import("./fake-tailscale.ts")).runCli();\n`);
     process.env.DUSK_TAILSCALE_CLI = cli;
     const dataDir = node.dataDirRoot!;
     mkdirSync(dataDir, { recursive: true });

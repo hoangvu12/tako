@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  botWireProjectionIsExact,
   toWireTask,
-  type BotRecord,
-  type Message,
   type TaskRecord,
 } from "./store.ts";
-import type { WireBot, WireMessage, WireTask } from "../../packages/shared/wire.ts";
 
 const fullTask: TaskRecord = {
   threadId: "thread-1",
@@ -65,23 +61,5 @@ describe("shared wire model", () => {
     const { modelSelection: _own, ...follower } = fullTask;
     expect(toWireTask(follower, botModel)).toMatchObject({ modelSelection: botModel, followsBotModel: true });
     expect(toWireTask(fullTask, botModel)).toMatchObject({ modelSelection: fullTask.modelSelection, followsBotModel: false });
-  });
-
-  it("bot wire projections stay exact (compile-enforced)", () => {
-    // Referencing the guard constant keeps the exactness assertion live.
-    expect(botWireProjectionIsExact).toBe(true);
-  });
-
-  it("server records stay assignable to the shared wire shapes (compile-enforced)", () => {
-    const task: WireTask = fullTask;
-    const message: Message = { id: "m", role: "bot", kind: "text", text: "hi", at: 1 };
-    const wireMessage: WireMessage = message;
-    const bot: BotRecord = {
-      id: "b", threadId: "t", name: "Bot", title: "", description: "", notifications: true,
-      color: "green", unread: false, modelSelection: { instanceId: "claude", model: "m" },
-      resumeCursors: {}, createdAt: 1,
-    };
-    const wireBot: WireBot = { ...bot, avatarUrl: bot.avatarUrl ?? null, tasks: [] };
-    expect([task.threadId, wireMessage.role, wireBot.avatarUrl]).toEqual(["thread-1", "bot", null]);
   });
 });

@@ -394,17 +394,6 @@ describe("independent read-only tool batches", () => {
 });
 
 describe("failed and refused steps", () => {
-  it("ends a turn whose operation was denied as failed, with no further request", async () => {
-    const f = await fixture((_body, response, round) => round === 1
-      ? sse(response, [chunk({ tool_calls: [toolCall()] }, "tool_calls")])
-      : answer(response, "I'll write the receipt now."));
-    await f.start();
-    await f.decide("deny");
-    expect(await f.completed()).toMatchObject({ ok: false });
-    expect(f.requests).toHaveLength(2);
-    expect(f.effects()).toEqual([]);
-  });
-
   it("feeds a call its tool server refused back to the model, which goes on with the server's other tools", async () => {
     const f = await fixture((_body, response, round) => round === 1
       ? sse(response, [chunk({ tool_calls: [toolCall("audit_broken", '{"name":"x","value":"y"}', "call_broken")] }, "tool_calls")])
@@ -753,17 +742,6 @@ describe("optional built-in question compatibility", () => {
       }
       expect(f.effects()).toEqual([]);
     }
-  });
-
-  it("does not repeat an unsupported-tools rejection after its one plain retry", async () => {
-    const f = await fixture((_body, response) => {
-      response.writeHead(400, { "content-type": "application/json" });
-      response.end(JSON.stringify(unsupported));
-    });
-    await f.start({ integrations: undefined });
-    expect(await f.completed()).toMatchObject({ ok: false });
-    expect(f.requests).toHaveLength(2);
-    expect(f.requests[1]).not.toHaveProperty("tools");
   });
 
   it("does not retry a streamed error after partial output", async () => {

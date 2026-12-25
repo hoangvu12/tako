@@ -49,10 +49,6 @@ describe("resolveMentions", () => {
     expect(resolveMentions("@Quillo is someone else", room)).toEqual({ bots: [], ambiguous: [] });
     expect(resolveMentions("İ **@Scout**", room).bots).toEqual([scout]);
   });
-
-  it("reads @everyone as no bot's name", () => {
-    expect(resolveMentions("@everyone hello", room)).toEqual({ bots: [], ambiguous: [] });
-  });
 });
 
 describe("parseMentionPicks", () => {

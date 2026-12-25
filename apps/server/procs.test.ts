@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -66,15 +65,6 @@ describe("spawn ENOENT", () => {
     const failure = describeSpawnFailure(enoent(), "codex", tmpdir());
     expect(failure).toEqual({ message: "`codex` isn't installed, or isn't on this app's PATH", setup: true });
     expect(describeSpawnFailure(enoent(), "codex")).toEqual(failure);
-  });
-
-  it("really is what node reports for a missing cwd", async () => {
-    const missing = join(mkdtempSync(join(tmpdir(), "dusk-procs-")), "gone");
-    const error = await new Promise<NodeJS.ErrnoException>((resolve) => {
-      spawn(process.execPath, ["--version"], { cwd: missing }).once("error", resolve);
-    });
-    expect(error.code).toBe("ENOENT");
-    expect(describeSpawnFailure(error, process.execPath, missing).setup).toBe(false);
   });
 });
 

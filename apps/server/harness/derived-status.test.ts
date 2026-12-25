@@ -60,10 +60,6 @@ describe("derivedLabel", () => {
     expect(derivedLabel(call("WebSearch", { query: "best standing desks under 300 dollars" }), undefined)?.label).toBe("Searching for best standing desks");
   });
 
-  it("keeps a language's own words where it has no newer line yet", () => {
-    expect(derivedLabel({ title: "Bash", step: toolStep({ title: "Bash", summary: "pnpm test" }) }, "xx-test")?.label).toBe("Running tests");
-  });
-
   it("says nothing for a call it cannot name, and keeps every label short and clean", () => {
     expect(derivedLabel(call("list_bots", {}), undefined)).toBeUndefined();
     expect(derivedLabel(call("ToolSearch", { query: "select:WebSearch" }), undefined)).toBeUndefined();

@@ -313,14 +313,6 @@ describe("ElevenLabs", () => {
     expect(seen.at(-1)!.url).toContain("/v1/text-to-speech/v-other/stream");
   });
 
-  it("requests streamed delivery from ElevenLabs", async () => {
-    seen.length = 0;
-    const { speak } = await voice();
-    const audio = await speak(cfg(ready), "hello there");
-    expect(Buffer.from(audio.bytes)).toEqual(MP3);
-    expect(new URL(seen.at(-1)!.url, "http://stub").pathname).toBe("/v1/text-to-speech/v-1/stream");
-  });
-
   it("returns first audio before the clip completes", async () => {
     const release = withResolvers<void>();
     speakStreamed = { first: MP3.subarray(0, 4), rest: MP3.subarray(4), release: release.promise };

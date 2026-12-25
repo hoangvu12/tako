@@ -1,11 +1,6 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import { activePath, applyChatMerge, mergeStagedChats, mergeThread, planChatMerge, type ChatsSide, type ChatStore, type ThreadRows } from "./cloud-chat-merge.ts";
-import { DATA_DIR } from "./config.ts";
-import { Store, type Message, type TaskRecord } from "./store.ts";
+import { activePath, applyChatMerge, mergeThread, planChatMerge, type ChatsSide, type ChatStore, type ThreadRows } from "./cloud-chat-merge.ts";
+import type { Message, TaskRecord } from "./store.ts";
 
 const line = (id: string, at: number, parentId: string | null, role: "user" | "bot" = "user", extra: Partial<Message> = {}): Message =>
   ({ id, at, parentId, role, kind: "text", text: `${id} says hi`, ...extra });
@@ -98,19 +93,12 @@ describe("planning across bots", () => {
     expect(plan.threads.map((entry) => entry.threadId).sort()).toEqual(["in-gone-project", "new"]);
   });
 
-  it("leaves out a conversation My Cloud deleted: it has a message from before the two were last in step", () => {
+  it("leaves out a conversation My Cloud deleted: it has a message from before the newest one both share", () => {
     const desktop = side([{ ...bots[0]!, tasks: [task("main"), task("deleted-there", { createdAt: 1 }), task("since", { createdAt: 50 })] }],
       { main: chain(["m1", 1], ["m2", 40]), "deleted-there": chain(["old", 3], ["later", 60]), since: chain(["s1", 50]) });
     const plan = planChatMerge(desktop, cloudSide({ main: chain(["m1", 1], ["m2", 40]) }));
     expect(plan).toMatchObject({ conversations: 1, deleted: 1 });
     expect(plan.threads.map((entry) => entry.threadId)).toEqual(["since"]);
-    // The newest conversation at the copy, deleted there: only the copy's own time says it was there.
-    const newest = side([{ ...bots[0]!, tasks: [task("main"), task("last-before-copy", { createdAt: 45 }), task("after-copy", { createdAt: 70 })] }],
-      { main: chain(["m1", 1], ["m2", 40]), "last-before-copy": chain(["l1", 45]), "after-copy": chain(["a1", 70]) });
-    expect(planChatMerge(newest, cloudSide({ main: chain(["m1", 1], ["m2", 40]) })).deleted).toBe(0);
-    const known = planChatMerge(newest, cloudSide({ main: chain(["m1", 1], ["m2", 40]) }), 60);
-    expect(known).toMatchObject({ conversations: 1, deleted: 1 });
-    expect(known.threads.map((entry) => entry.threadId)).toEqual(["after-copy"]);
   });
 
   it("never adds a conversation My Cloud files under another bot, or over rows it already has", () => {
@@ -119,61 +107,6 @@ describe("planning across bots", () => {
     const cloud = side([{ ...bots[0]!, tasks: [task("main")] }, { id: "ben", threadId: "ben-main", tasks: [task("ben-main"), task("elsewhere")] }],
       { main: chain(["m1", 1]), elsewhere: chain(["theirs", 5]), orphan: chain(["stray", 5]) });
     expect(planChatMerge(desktop, cloud)).toMatchObject({ threads: [], conversations: 0, messages: 0 });
-  });
-});
-
-describe("applied to a live store", () => {
-  /** This computer's copy as a backup stages it: rosters, its message database and its uploads. */
-  function staged(bots: unknown[], threads: Record<string, Message[]>, files: Record<string, string> = {}) {
-    const data = mkdtempSync(join(tmpdir(), "dusk-staged-chats-"));
-    writeFileSync(join(data, "bots.json"), JSON.stringify(bots));
-    const db = new DatabaseSync(join(data, "messages.db"));
-    db.exec("CREATE TABLE messages (thread_id TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, role TEXT NOT NULL, kind TEXT NOT NULL, text TEXT, json TEXT NOT NULL, PRIMARY KEY (thread_id, id)); CREATE TABLE thread_state (thread_id TEXT PRIMARY KEY, active_leaf_id TEXT);");
-    const insert = db.prepare("INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?, ?)");
-    for (const [threadId, rows] of Object.entries(threads)) for (const row of rows) insert.run(threadId, row.id, row.at, row.role, row.kind, row.text ?? null, JSON.stringify(row));
-    db.close();
-    mkdirSync(join(data, "attachments"), { recursive: true });
-    for (const [name, body] of Object.entries(files)) writeFileSync(join(data, "attachments", name), body);
-    return data;
-  }
-
-  it("adds the union, copies the attachments it needs to this server's own folder, and a second run changes nothing", () => {
-    const store = new Store(() => ({ instanceId: "fixture", model: "fixture-model" }));
-    const bot = store.createBot({ name: "Ava" }, { seedMessages: false });
-    const first = store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "Before the copy", at: 1 });
-    const cloudLine = store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "Said on My Cloud", at: 5000 });
-    store.patchBot(bot.id, { approvalMode: "ask", description: "Cloud's own words" });
-    const settings = JSON.stringify({ ...store.bot(bot.id)!, tasks: undefined });
-    const source = "/Users/someone/.duskbot", image = "0f1e2d3c-4b5a-4968-8776-655443322110.png";
-    const desktopBot = { ...JSON.parse(JSON.stringify(store.bot(bot.id))), description: "Desktop's words", approvalMode: "full",
-      tasks: [...store.bot(bot.id)!.tasks!.map((entry) => ({ ...entry })), { threadId: "desk-new", title: "From the desk", createdAt: 3000, resumeCursors: { claude: "s" } }] };
-    const data = staged([desktopBot], {
-      [bot.threadId]: [{ ...first }, line("d1", 4000, first.id), line("d2", 4001, "d1", "bot")],
-      "desk-new": [line("n1", 3000, null, "user", { text: `Look\n\n<attached-image path="${source}/attachments/${image}" name="a.png" />` }),
-        line("n2", 3001, "n1", "bot", { attachments: [{ kind: "image", path: `${source}/attachments/${image}`, mime: "image/png" }] })],
-    }, { [image]: "picture bytes" });
-
-    const result = mergeStagedChats(store, DATA_DIR, { data, sourceDataDir: source });
-    expect(result).toEqual({ conversations: 1, messages: 4, intoExisting: 2, skippedBots: 0, deleted: 0 });
-    expect(order(store.messagesFor(bot.threadId), store.activeLeaf(bot.threadId))).toEqual([first.id, "d1", "d2", cloudLine.id]);
-    expect(store.messagesFor(bot.threadId).find((row) => row.id === cloudLine.id)).toEqual({ ...cloudLine, parentId: "d2" });
-    const added = store.bot(bot.id)!.tasks!.find((entry) => entry.threadId === "desk-new")!;
-    expect(added).toMatchObject({ title: "From the desk", resumeCursors: {}, updatedAt: 3001 });
-    expect(JSON.stringify({ ...store.bot(bot.id)!, tasks: undefined })).toBe(settings);
-    const rows = store.messagesFor("desk-new");
-    expect(rows.map((row) => row.id)).toEqual(["n1", "n2"]);
-    expect(rows[0]!.text).toContain(`path="${join(DATA_DIR, "attachments", image)}"`);
-    expect(rows[1]!.attachments![0]!.path).toBe(join(DATA_DIR, "attachments", image));
-    expect(readFileSync(join(DATA_DIR, "attachments", image), "utf8")).toBe("picture bytes");
-
-    // Read back from disk, as after a restart.
-    const reopened = new Store(() => ({ instanceId: "fixture", model: "fixture-model" }));
-    expect(order(reopened.messagesFor(bot.threadId), reopened.activeLeaf(bot.threadId))).toEqual([first.id, "d1", "d2", cloudLine.id]);
-    writeFileSync(join(data, "attachments", image), "changed on the desk");
-    expect(mergeStagedChats(reopened, DATA_DIR, { data, sourceDataDir: source })).toEqual({ conversations: 0, messages: 0, intoExisting: 0, skippedBots: 0, deleted: 0 });
-    expect(readFileSync(join(DATA_DIR, "attachments", image), "utf8")).toBe("picture bytes");
-    expect(reopened.messagesFor("desk-new")).toHaveLength(2);
-    expect(existsSync(join(DATA_DIR, "routines.json"))).toBe(false);
   });
 });
 

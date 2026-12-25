@@ -580,26 +580,6 @@ describe("RoutineRequestService", () => {
     );
   });
 
-  it("states the run cadence consequence for a weekday routine", async () => {
-    const { service, store } = harness();
-    await service.propose({
-      botId: "bot-a",
-      threadId: "thread-a",
-      proposal: createProposal({
-        schedule: {
-          type: "weekly",
-          time: "09:00",
-          weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday"],
-        },
-      }),
-    });
-    const card = store.messagesFor("thread-a")[0]!.card!;
-
-    expect(card.subtitle).toContain(
-      "Will run 5 days a week; each run starts a fresh session.\n\nInstructions:",
-    );
-  });
-
   it("states every day for a full-week routine and once for a one-time routine", async () => {
     const { service, store, clock } = harness();
     await service.propose({

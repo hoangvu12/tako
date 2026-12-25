@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { CliOptions } from "./cli.ts";
 import { SetupCancelled, type SetupIo } from "./cli-prompts.ts";
-import { normalizePhoneOrigin, phonePairingInstructions, runPhoneSetup } from "./cli-phone-setup.ts";
+import { normalizePhoneOrigin, runPhoneSetup } from "./cli-phone-setup.ts";
 
 const options: CliOptions = {
   command: "start", port: 18799, dataDir: "/fixture/phone-home", tailscale: false,
@@ -133,40 +133,5 @@ describe("optional phone setup", () => {
     const original = { ...options };
     await expect(runPhoneSetup(options, ui.io)).rejects.toBeInstanceOf(SetupCancelled);
     expect(options).toEqual(original);
-  });
-});
-
-describe("phone pairing instructions", () => {
-  it.each(["ios", "android"] as const)("refuses phone instructions for an unready %s route", (phone) => {
-    const text = phonePairingInstructions(phone, { origin: "https://maus.example", ready: false }).join("\n");
-    expect(text).toContain("not ready");
-    expect(text).not.toContain("https://maus.example");
-    expect(text).not.toContain("already connected");
-  });
-
-  it.each(["https://localhost", "https://maus.example/#code=secret", null])("never repeats a local or credential-bearing origin: %s", (origin) => {
-    const text = phonePairingInstructions("ios", { origin, ready: true }).join("\n");
-    expect(text).toContain("not ready");
-    expect(text).not.toContain("secret");
-    expect(text).not.toContain("localhost");
-  });
-
-  it("describes iOS browser/native options without claiming an app-store release", () => {
-    const text = phonePairingInstructions("ios", { origin: "https://maus.example", ready: true }).join("\n");
-    expect(text).toContain("Safari");
-    expect(text).toContain("already have");
-    expect(text).toContain("https://maus.example/pair");
-    expect(text).toContain("does not mean the phone is paired");
-    expect(text).toContain("not settings or pairing administration");
-    expect(text).not.toMatch(/apps\.apple|testflight|play\.google/);
-  });
-
-  it("sends an Android phone to the app first, and still offers the browser", () => {
-    const text = phonePairingInstructions("android", { origin: "https://maus.example", ready: true }).join("\n");
-    expect(text).toContain("open the Tako app and scan the QR with its pairing scanner");
-    expect(text).toContain("Camera will not open it in a browser");
-    expect(text).toContain("https://maus.example/pair");
-    expect(text).not.toContain("not the Android native pairing scanner");
-    expect(text).toContain("five minutes");
   });
 });

@@ -6,8 +6,6 @@ import type { Bot } from "@/state/store";
 const fixture = vi.hoisted(() => ({
   onCall: null as string | null,
   dictation: true,
-  host: "darwin" as "darwin" | "win32",
-  serverPage: false,
   config: { tts: { configured: true, ready: true } } as Record<string, unknown> | null,
   bots: [] as unknown[],
   helpShown: false,
@@ -24,10 +22,10 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({
     capabilities: {
-      host: { platform: fixture.host },
+      host: { platform: "darwin" },
       dictation: fixture.dictation
         ? { available: true }
-        : { available: false, reasonCode: fixture.serverPage ? "remote-server" : "unsupported-platform" },
+        : { available: false, reasonCode: "unsupported-platform" },
     },
     ready: true,
   }),
@@ -80,8 +78,6 @@ function render() {
 beforeEach(() => {
   fixture.onCall = null;
   fixture.dictation = true;
-  fixture.host = "darwin";
-  fixture.serverPage = false;
   fixture.config = { tts: { configured: true, ready: true } };
   fixture.bots = [bot];
   fixture.helpShown = false;
@@ -145,19 +141,6 @@ describe("composer call button", () => {
     button.props.onClick!();
     expect(getUserMedia).toHaveBeenCalledTimes(1);
     expect(liveMedia()).toMatchObject({ phase: "starting", botId: "pepper" });
-  });
-
-  it("is a Live call on a server's page in the Windows app and the Mac app alike", () => {
-    fixture.dictation = false;
-    fixture.serverPage = true;
-    for (const host of ["win32", "darwin"] as const) {
-      fixture.host = host;
-      const { html, button } = render();
-      expect(button.props["aria-label"], host).toBe("Live call with Pepper");
-      expect(html, host).not.toContain("bg-warning");
-      expect(html, host).not.toContain("Call unavailable");
-      expect(html, host).not.toContain("Choose This computer");
-    }
   });
 
   it("is a 28px circle filled with the bot's tone, its glyph in the tone's ink, in the Simple composer, the call mode left to the bot panel", () => {

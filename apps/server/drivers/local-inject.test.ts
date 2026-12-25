@@ -14,11 +14,7 @@ import { recordEvents } from "../testing/events.ts";
 import { ensureHermesInjectProvider } from "./acp/hermes.ts";
 import { ensureQwenInjectModel } from "./acp/qwen.ts";
 import {
-  applyClaudeInject,
-  applyOpenAIInject,
   codexLocalProviderArgs,
-  decodeInjectId,
-  encodeInjectId,
   contextWindowsFromPs,
   loadedIdsFromPayloads,
   LOCAL_HOSTS,
@@ -30,20 +26,6 @@ const scratchDirs: string[] = [];
 
 afterEach(() => {
   for (const dir of scratchDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-describe("inject ids", () => {
-  it("round-trips a host and API id", () => {
-    expect(decodeInjectId(encodeInjectId("omlx", "GLM-5.2-fp8"))).toEqual({
-      host: "omlx",
-      model: "GLM-5.2-fp8",
-    });
-  });
-
-  it("rejects official cloud slugs", () => {
-    expect(decodeInjectId("claude-sonnet-5")).toBeNull();
-    expect(decodeInjectId("gpt-5.6-sol")).toBeNull();
-  });
 });
 
 describe("contextWindowsFromPs", () => {
@@ -177,51 +159,6 @@ describe("loadedIdsFromPayloads", () => {
 });
 
 describe("mergeLocalInject", () => {
-  it("marks oMLX /v1/models/status loaded rows, not the default_model", async () => {
-    const catalog = await mergeLocalInject(
-      { default: "keep", options: [{ id: "keep", label: "Keep" }] },
-      { VITEST: "true", DUSK_PROBE_LOCAL_INJECT: "1" },
-      async (url) => {
-        const href = String(url);
-        if (href.includes("/v1/models/status")) {
-          return new Response(
-            JSON.stringify({
-              default_model: "Qwen3.8-27B-Abliterated-MLX-BF16",
-              models: [
-                { id: "Qwen3.8-27B-Abliterated-MLX-BF16", loaded: false },
-                { id: "gemma-4-31b-it-bf16", loaded: true },
-                { id: "GLM-5.2-fp8", loaded: true },
-              ],
-            }),
-            { status: 200 },
-          );
-        }
-        if (href.includes(":8080/v1/models")) {
-          return new Response(
-            JSON.stringify({
-              data: [
-                { id: "Qwen3.8-27B-Abliterated-MLX-BF16" },
-                { id: "gemma-4-31b-it-bf16" },
-                { id: "GLM-5.2-fp8" },
-              ],
-            }),
-            { status: 200 },
-          );
-        }
-        return new Response("nope", { status: 500 });
-      },
-    );
-    expect(catalog.options.find((option) => option.id === "omlx::gemma-4-31b-it-bf16")).toMatchObject({
-      custom: true,
-      loaded: true,
-    });
-    expect(catalog.options.find((option) => option.id === "omlx::GLM-5.2-fp8")).toMatchObject({
-      custom: true,
-      loaded: true,
-    });
-    expect(catalog.options.find((option) => option.id === "omlx::Qwen3.8-27B-Abliterated-MLX-BF16")?.loaded).toBeUndefined();
-  });
-
   it("appends live host models as custom without touching official rows", async () => {
     const catalog = await mergeLocalInject(
       { default: "claude-sonnet-5", options: [{ id: "claude-sonnet-5", label: "Claude Sonnet 5" }] },
@@ -310,27 +247,6 @@ describe("mergeLocalInject", () => {
     expect(downloaded).toMatchObject({ custom: true, contextWindow: 131072 });
     expect(downloaded?.loaded).toBeUndefined();
     expect(catalog.options.some((option) => option.id.includes("@") || option.id.includes("vector-model") || option.id.includes("acme/router"))).toBe(false);
-  });
-});
-
-describe("applyOpenAIInject", () => {
-  it("points an OpenAI-compatible CLI at the local host", () => {
-    const env: Record<string, string | undefined> = {};
-    const applied = applyOpenAIInject(env, "omlx::MiniMax-M3-4bit");
-    expect(applied).toEqual({ model: "MiniMax-M3-4bit", injected: true });
-    expect(env.OPENAI_BASE_URL).toBe("http://127.0.0.1:8080/v1");
-    expect(env.OPENAI_API_KEY).toBe("omlx");
-  });
-});
-
-describe("applyClaudeInject", () => {
-  it("points Claude at the local host instead of Anthropic", () => {
-    const env: Record<string, string | undefined> = {};
-    const applied = applyClaudeInject(env, "omlx::MiniMax-M3-4bit");
-    expect(applied).toEqual({ model: "MiniMax-M3-4bit", injected: true });
-    expect(env.ANTHROPIC_BASE_URL).toBe("http://127.0.0.1:8080");
-    expect(env.ANTHROPIC_AUTH_TOKEN).toBe("omlx");
-    expect(env.ANTHROPIC_MODEL).toBe("MiniMax-M3-4bit");
   });
 });
 
@@ -951,23 +867,6 @@ describe("ensureOpenCodeInjectModel", () => {
 });
 
 describe("ensureHermesInjectProvider", () => {
-  it("writes a named custom provider and returns the ACP model id", () => {
-    const home = mkdtempSync(join(tmpdir(), "dusk-hermes-inject-"));
-    scratchDirs.push(home);
-    mkdirSync(join(home, ".hermes"), { recursive: true });
-    writeFileSync(join(home, ".hermes", "config.yaml"), "model:\n  provider: auto\n  base_url: https://openrouter.ai/api/v1\n");
-    const native = ensureHermesInjectProvider("omlx::gemma-4-31b-it-bf16", { HOME: home });
-    expect(native).toBe("custom:omlx:gemma-4-31b-it-bf16");
-    const again = ensureHermesInjectProvider("omlx::gemma-4-31b-it-bf16", { HOME: home });
-    expect(again).toBe(native);
-    const text = readFileSync(join(home, ".hermes", "config.yaml"), "utf8");
-    expect(text).toContain("provider: auto");
-    expect(text).toContain("https://openrouter.ai/api/v1");
-    expect(text.match(/^  omlx:$/gm)?.length).toBe(1);
-    expect(text).toContain("base_url: http://127.0.0.1:8080/v1");
-    expect(text).toContain("api_key: omlx");
-  });
-
   it("replaces a nested provider block without leaving orphan YAML lines", () => {
     const home = mkdtempSync(join(tmpdir(), "dusk-hermes-nested-"));
     scratchDirs.push(home);

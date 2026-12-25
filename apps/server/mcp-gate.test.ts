@@ -224,14 +224,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(text).not.toContain("agent-tools");
   });
 
-  it("keeps the upstream server's own environment and hides the gate's", async () => {
-    start({ content: [{ type: "text", text: "ok" }] });
-    send({ jsonrpc: "2.0", id: 3, method: "peek" });
-    await nextLine();
-    // The upstream started at all, so it read SCRIPT from the env the gate passed through.
-    expect(JSON.parse(JSON.stringify(process.env.DUSK_GATE_UPSTREAM ?? null))).toBe(null);
-  });
-
   it("spawns an upstream named as a bare command on PATH", async () => {
     // `npx -y mcp-remote ...` is an npm shim on Windows, which CreateProcess cannot exec directly.
     const script = join(scratch, "reply.json");

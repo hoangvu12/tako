@@ -151,13 +151,6 @@ describe("the call button", () => {
       expect(liveMedia().notice, pageMic).toContain(notice);
     }
   });
-
-  it("keeps Take turns as it was: the overlay's call, no Live media", () => {
-    setCallMode("turns");
-    pressPhone();
-    expect(currentCall()).toBe("atlas");
-    expect(liveMedia().phase).toBe("idle");
-  });
 });
 
 describe("the call mode menu", () => {

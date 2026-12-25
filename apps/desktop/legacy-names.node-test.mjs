@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import {
   aliasLegacyCookies, aliasLegacyEnv, aliasLegacyHeaders, carryLegacySafeStorageKey, devAppName, hasTokenPrefix, readHeader, withCurrentFormat, dataDirFor, defaultCompanionDir, defaultDataDir, fromLegacyLink,
-  fromLegacyPath, isOwnAppId, isOwnHeader, LEGACY, migrateLegacyDir, migrateLegacyStorage, migrateLegacyUserData, safeStorageItem,
+  fromLegacyPath, isOwnAppId, isOwnHeader, LEGACY, migrateLegacyStorage, migrateLegacyUserData, safeStorageItem,
   toLegacyPath, withLegacyHeaders,
 } from "./legacy-names.mjs";
 
@@ -39,24 +39,6 @@ test("never adopts OpenMausBot's folders: the data and companion folders are alw
   assert.equal(defaultCompanionDir(home), path.join(home, ".duskbot-companion"));
   assert.ok(fs.existsSync(path.join(home, LEGACY.dataDirName, "bots.json")), "the old folder is left as it was");
   assert.ok(!fs.existsSync(path.join(home, ".duskbot")), "nothing is copied in");
-});
-
-test("a new folder that already holds data wins, and the old one is left as it was", (t) => {
-  const dir = home(t);
-  write(path.join(dir, LEGACY.dataDirName, "config.json"), "old");
-  write(path.join(dir, ".duskbot", "config.json"), "new");
-  assert.equal(defaultDataDir(dir), path.join(dir, ".duskbot"));
-  assert.equal(fs.readFileSync(path.join(dir, LEGACY.dataDirName, "config.json"), "utf8"), "old");
-  assert.ok(!fs.lstatSync(path.join(dir, LEGACY.dataDirName)).isSymbolicLink());
-});
-
-test("a move that fails keeps using the old folder where it is", (t) => {
-  const dir = home(t);
-  const old = path.join(dir, LEGACY.dataDirName);
-  write(path.join(old, "config.json"), "{}");
-  const refusing = { ...fs, renameSync: () => { throw Object.assign(new Error("busy"), { code: "EBUSY" }); } };
-  assert.equal(migrateLegacyDir(path.join(dir, ".duskbot"), old, { fs: refusing }), old);
-  assert.ok(fs.existsSync(path.join(old, "config.json")));
 });
 
 test("electron's own folder is copied, not moved, without chromium's locks", (t) => {

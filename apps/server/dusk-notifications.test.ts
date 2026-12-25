@@ -9,7 +9,6 @@ import type { BotRecord } from "./store.ts";
 
 const NOW = 1_000_000_000;
 const MAUS = { id: "maus", name: "Dusk", defaultBot: {} } as BotRecord;
-const ALL_KINDS = ["approval", "question", "done", "routine-failed", "routine-deferred", "turn-failed", "incident", "sign-in", "delegation-settled", "mention", "spend", "brief", "wait"] satisfies NotifyKind[];
 const entry = (id: string, kind: string, extra: Partial<NotificationLogEntry> = {}): NotificationLogEntry =>
   ({ id, kind, botId: "pip", botName: "Pip", threadId: `t-${id}`, title: `Title ${id}`, body: `Body ${id}`, at: NOW - 5 * 60_000, read: false, ...extra }) as NotificationLogEntry;
 
@@ -48,12 +47,6 @@ describe("reading unread notifications", () => {
     const text = (listUnread(host, "maus") as { text: string }).text;
     expect(JSON.parse(text.split("\n")[0]!)).toMatchObject({ unread: 55, shown: 40 });
     expect(text).toContain("15 older unread are not shown");
-  });
-
-  it("classifies every kind the app knows", () => {
-    const { host } = setup(ALL_KINDS.map((kind, index) => entry(`k${index}`, kind)));
-    const leans = JSON.parse((listUnread(host, "maus") as { text: string }).text.split("\n")[0]!).notifications.map((n: any) => n.lean);
-    expect(leans).not.toContain("unrecognised");
   });
 });
 

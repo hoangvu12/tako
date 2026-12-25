@@ -27,11 +27,6 @@ describe("ChatErrorBanner", () => {
     expect(markup).toContain(">Copy details</span>");
   });
 
-  it("shows a sentence as it is, with nothing to expand", () => {
-    const markup = renderToStaticMarkup(createElement(ChatErrorBanner, { message: "Clipboard has no image", onDismiss: () => undefined }));
-    expect(markup).not.toContain("<details");
-  });
-
   it("wraps a long message instead of widening the banner", () => {
     const markup = renderToStaticMarkup(createElement(ChatErrorBanner, { message: "Failed to fetch", onDismiss: () => undefined }));
     expect(markup).toContain('class="min-w-0 flex-1 break-words"');

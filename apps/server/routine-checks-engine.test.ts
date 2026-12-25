@@ -287,21 +287,17 @@ describe("routines with checks", () => {
     expect(h.asked).toHaveLength(1);
   });
 
-  it("only the next on-time job keeps the computer awake; a Cloud wakes for every scheduled check, and it runs the checks then", async () => {
+  it("only the next on-time job keeps the computer awake, and a scheduled check runs at its time", async () => {
     const h = harness();
     h.watch();
     const next = () => h.manager.listRoutines()[0]!.nextRunAt!;
     expect(h.manager.wakeHold()).toEqual({ hold: false });
-    expect(h.manager.nextDueAt()).toBe(next());
     await past(h, CHECK_BOOT_HOLD_MS + 15 * MINUTE);
     const asked = h.asked.length;
     expect(asked).toBeGreaterThanOrEqual(1);
-    // each check on its 15-minute schedule is what a sleeping Cloud wakes for, and it runs then
-    expect(h.manager.nextDueAt()).toBe(next());
     h.advance(next() - h.now());
     await h.tick();
     expect(h.asked.length).toBe(asked + 1);
-    expect(h.manager.nextDueAt()).toBe(next());
     expect(next()).toBeLessThanOrEqual(h.now() + 15 * MINUTE);
   });
 

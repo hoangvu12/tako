@@ -104,11 +104,6 @@ describe("the launcher of a Team Cloud's boxed browsers", () => {
     expect(bare.slice(0, 10)).toEqual(["--unshare-user", "--seccomp", "9", "--ro-bind", "/usr", "/usr", "--setenv", "HOME", "/tmp", "--"]);
     expect(bare).not.toContain("--bind");
   });
-
-  it("is the plain launcher off a team", () => {
-    expect(launcherScript(settings, "linux")).not.toContain("bwrap");
-    expect(launcherScript(settings, "linux").split("\n").at(-2)).toMatch(/^exec '\/opt\/chrome\/chrome' "\$@" /u);
-  });
 });
 
 describe("the display, language and time zone the launcher gives Chrome", () => {

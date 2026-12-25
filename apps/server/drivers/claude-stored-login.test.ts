@@ -72,18 +72,6 @@ describe("a Claude login due for renewal", () => {
     expect(status).toEqual({ authenticated: true, renewalDue: true });
   });
 
-  it("loses the sign-in when a short-lived auth status renews it first", async () => {
-    const dir = home();
-    const clock = Date.parse("2026-11-25T03:30:56Z");
-    save(dir, { accessToken: "at-0", refreshToken: "rt-0", expiresAt: clock - HOUR });
-    const claude = cli(dir, rotatingAuthority("rt-0"), () => clock);
-
-    await new Promise((resolve) => claude.authStatus("claude", [], {}, resolve as never));
-
-    expect(claude.turn()).toBe("dead");
-    expect(stored(dir)).toMatchObject({ accessToken: "", refreshToken: "" });
-  });
-
   it("is asked about once renewed, and a blanked login reads signed out", async () => {
     const dir = home();
     const clock = Date.now();

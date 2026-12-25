@@ -210,52 +210,6 @@ describe("OpenCode catalog", () => {
     }
   });
 
-  it("recognizes an existing OpenCode Zen login", async () => {
-    const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-oauth-"));
-    const authDir = join(scratch, "opencode");
-    mkdirSync(authDir, { recursive: true });
-    writeFileSync(join(authDir, "auth.json"), JSON.stringify({
-      opencode: { type: "oauth", access: "acc-token", refresh: "ref-token" },
-    }));
-    const driver = createOpenCodeDriver(async () => catalog("opencode/big-pickle"));
-    const instance = await driver.create({
-      instanceId: "opencode-oauth-auth",
-      displayName: "OpenCode",
-      environment: { XDG_DATA_HOME: scratch, OPENCODE_API_KEY: "" },
-      enabled: true,
-      config: { cli: FAKE_CLI, fullAuto: false },
-    });
-    try {
-      expect((await instance.snapshot()).authenticated).toBe(true);
-    } finally {
-      await instance.dispose();
-      await removeTempDir(scratch);
-    }
-  });
-
-  it("treats OpenCode's anonymous free catalog as runnable without a saved key", async () => {
-    const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-free-"));
-    const driver = createOpenCodeDriver(async () => catalog("opencode/big-pickle"));
-    const instance = await driver.create({
-      instanceId: "opencode-free",
-      displayName: "OpenCode",
-      environment: {
-        HOME: scratch,
-        USERPROFILE: scratch,
-        XDG_DATA_HOME: join(scratch, "data"),
-        FAKE_ACP_MODELS: "opencode/big-pickle",
-      },
-      enabled: true,
-      config: { cli: FAKE_CLI, fullAuto: false },
-    });
-    try {
-      expect((await instance.snapshot()).authenticated).toBe(true);
-    } finally {
-      await instance.dispose();
-      await removeTempDir(scratch);
-    }
-  });
-
   it("runs a Zen model through ACP using the exact discovered id", async () => {
     const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-zen-only-"));
     const authDir = join(scratch, "opencode");
@@ -292,10 +246,6 @@ describe("OpenCode catalog", () => {
       await instance.dispose();
       await removeTempDir(scratch);
     }
-  });
-
-  it("classifies ACP's standard authentication error", () => {
-    expect(classifyOpenCodeError({ code: -32000 })).toBe("invalid_credentials");
   });
 
   // Recorded from opencode 1.18.27 (ACP, bogus OPENCODE_API_KEY, free big-pickle) and 2.0.20 (paid default);

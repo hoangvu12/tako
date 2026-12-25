@@ -21,8 +21,6 @@ export interface VoiceRouteDeps {
   fallbacks(): readonly string[];
   /** Small models each engine refused before. */
   refusedSmall?(instanceId: string): ReadonlySet<string>;
-  /** Hosted workspaces only. */
-  modelAllowed?(selection: { instanceId: string; model: string }): boolean;
 }
 
 export function cleanupPrompt(text: string): string {
@@ -54,15 +52,14 @@ export function pickCleanupEngine(deps: VoiceRouteDeps, asked: { instanceId?: st
     const instance = id ? deps.instance(id) : null;
     return instance && instance.enabled && typeof instance.generateText === "function" ? instance : null;
   };
-  const allowed = (instance: VoiceCleanInstance, model: string | undefined) =>
-    model && MODEL_ID.test(model) && (!deps.modelAllowed || deps.modelAllowed({ instanceId: instance.instanceId, model })) ? model : undefined;
+  const allowed = (model: string | undefined) => model && MODEL_ID.test(model) ? model : undefined;
   /** The engine's quick model, as side jobs choose it. Claude's one-off call already runs its own small model. */
   const quick = (instance: VoiceCleanInstance) => {
     if (instance.driverKind === "claudeAgent" || instance.quickModelsUsable?.() === false) return undefined;
-    return allowed(instance, fastModelFor(instance.models, instance.models.default, deps.refusedSmall?.(instance.instanceId)));
+    return allowed(fastModelFor(instance.models, instance.models.default, deps.refusedSmall?.(instance.instanceId)));
   };
   const chosen = (instance: VoiceCleanInstance, model: string | undefined): CleanupEngine => {
-    const pick = allowed(instance, model) ?? quick(instance);
+    const pick = allowed(model) ?? quick(instance);
     return pick ? { instance, model: pick } : { instance };
   };
 

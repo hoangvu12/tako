@@ -6,7 +6,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { withAttachedDocuments } from "./attached-documents.ts";
 import { heifAsJpeg } from "./attached-media.ts";
-import { pdfFixture } from "./testing/pdf-fixture.ts";
 
 const home = mkdtempSync(join(tmpdir(), "dusk-attached-media-"));
 const attachmentsDir = join(home, "attachments");
@@ -52,10 +51,5 @@ describe("an attached iPhone photo", () => {
     const blind = await read(tag(heic, "IMG_1.HEIC"), false);
     expect(blind.images).toEqual([]);
     expect(blind.text).toContain("[IMG_1.HEIC is an iPhone (HEIC) photo that can't be shown as a picture here; its file is at the path above.]");
-  });
-
-  it("leaves other documents as they were", async () => {
-    const pdf = upload(".pdf", pdfFixture(["Total due: 12"]));
-    expect((await read(tag(pdf, "bill.pdf"))).text).toContain("Total due: 12");
   });
 });

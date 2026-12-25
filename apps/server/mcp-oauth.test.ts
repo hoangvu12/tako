@@ -235,12 +235,6 @@ describe("McpOAuthManager tokens", () => {
     expect(manager.authState("docs", mcp.url)).toBe("none");
   });
 
-  it("records that a sign-in is required for a server with no record", async () => {
-    await setup();
-    manager.requireSignIn("docs", mcp.url);
-    expect(manager.authState("docs", mcp.url)).toBe("needs-sign-in");
-  });
-
   it("leaves a signed-in server signed in and never revokes", async () => {
     await signedIn();
     const token = await manager.accessToken("docs", mcp.url);

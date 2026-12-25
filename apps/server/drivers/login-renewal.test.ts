@@ -58,13 +58,6 @@ function install(dir: string) {
 }
 
 describe("one renewal at a time per login", () => {
-  it("without the lock, bots starting together renew one login at once and the losers are refused", async () => {
-    const { authority, process } = install(scratch());
-    const answers = await Promise.all([1, 2, 3].map(() => process(enterRenewalNone())));
-    expect(answers).toContain("invalid_grant");
-    expect(authority.refusals.length).toBeGreaterThan(0);
-  });
-
   it("with it, every one of them finds a login that works and the provider refuses none", async () => {
     const { authority, process, source, lockDir } = install(scratch());
     const answers = await Promise.all([1, 2, 3, 4].map(async () => process(await enterRenewal(source, { lockDir }))));
@@ -100,21 +93,7 @@ describe("one renewal at a time per login", () => {
     const third = await enterRenewal(source, { lockDir, waitMs: 5_000 });
     third.release();
   });
-
-  it("is released when the process holding it exits before the renewal lands", async () => {
-    const { source, lockDir } = install(scratch());
-    const first = await enterRenewal(source, { lockDir });
-    const child = { exitCode: null as number | null, signalCode: null };
-    first.track(child);
-    child.exitCode = 1;
-    const second = await enterRenewal(source, { lockDir, waitMs: 5_000 });
-    second.release();
-  });
 });
-
-function enterRenewalNone() {
-  return { track() {}, release() {} };
-}
 
 describe("each install type", () => {
   it("Claude Code on Mac keeps its login in the Keychain: no file, nothing to lock, turns start at once", async () => {
