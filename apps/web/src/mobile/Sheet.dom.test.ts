@@ -42,6 +42,32 @@ it("gives the focus back to what opened it once it has gone", async () => {
   expect(document.activeElement).toBe(opener);
 });
 
+async function flickAway() {
+  const finger = (type: string, y: number) => act(() => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    dialog()!.dispatchEvent(Object.assign(event, { touches: type === "touchend" ? [] : [{ clientX: 100, clientY: y }] }));
+  });
+  finger("touchstart", 50);
+  finger("touchmove", 80);
+  finger("touchmove", 50 + HEIGHT * 0.8);
+  finger("touchend", 0);
+  act(() => slides.at(-1)!.land());
+  await settle();
+}
+
+it("comes back when the page refuses to close, and can be flicked away again", async () => {
+  let busy = true, closed = 0;
+  const onClose = () => { if (!busy) closed++; };
+  await show(true, onClose);
+  act(() => slides.at(-1)!.land());
+  await flickAway();
+  expect(slides.at(-1)!.to).toBe("translateY(0px)");
+  act(() => slides.at(-1)!.land());
+  busy = false;
+  await flickAway();
+  expect(closed).toBe(1);
+});
+
 it("leaves the focus where the person put it while the sheet was going", async () => {
   const field = document.body.appendChild(document.createElement("input"));
   opener.focus();

@@ -356,6 +356,8 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
   const flungAway = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const openRef = useRef(open);
+  openRef.current = open;
   const reduced = useReducedMotion();
   const page = useRef<HTMLElement | null>(null);
   useMotionValueEvent(scrim, "change", (progress) => {
@@ -466,7 +468,14 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
       if (y.get() > 0 && (landing > height.current * 0.5 || s.vy > 700)) {
         haptic("sheet");
         flungAway.current = true;
-        slide(height.current + 24, Math.max(s.vy, 0), () => closeRef.current());
+        slide(height.current + 24, Math.max(s.vy, 0), () => {
+          closeRef.current();
+          requestAnimationFrame(() => {
+            if (!openRef.current) return;
+            flungAway.current = false;
+            slide(0, 0, () => {});
+          });
+        });
       } else {
         go(0, s.vy);
       }
