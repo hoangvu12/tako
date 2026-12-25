@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { Bot } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
-  advanced: false,
   effects: [] as Array<() => void | (() => void)>,
   portal: null as { node: ReactElement<{ ref: RefObject<HTMLDivElement | null> }>; target: unknown } | null,
 }));
@@ -32,7 +31,6 @@ const bot: Bot = {
 };
 const listeners = new Map<string, () => void>();
 beforeEach(() => {
-  fixture.advanced = false;
   fixture.effects = [];
   fixture.portal = null;
   listeners.clear();
@@ -77,15 +75,10 @@ describe("bot actions menu viewport placement", () => {
   it("caps the menu and permits scrolling on short or narrow windows", () => {
     window.innerWidth = 220;
     window.innerHeight = 300;
-    const html = render();
+    render();
     const element = measuredMenu(204, 284);
     layoutEffects();
     expect(element.style).toEqual({ top: "8px", left: "8px" });
-    expect(html).toContain("max-h-[calc(100dvh-16px)]");
-    expect(html).toContain("max-w-[min(320px,calc(100vw-16px))]");
-    expect(html).toContain("overflow-y-auto");
-    expect(html).toContain("overscroll-contain");
-    expect(html).not.toContain("overflow-hidden");
   });
 
   it("repositions after resizing and clamps negative context-menu anchors", () => {

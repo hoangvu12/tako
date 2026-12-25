@@ -96,8 +96,8 @@ export function BotsElsewhere() {
   );
 }
 
-export function PlacesHub({ places, counts, lit, opening = null, failed = null, onOpen, onAdd }: {
-  places: RailPlace[]; counts: Record<string, number>; lit: string; opening?: string | null; failed?: string | null;
+export function PlacesHub({ places, counts, lit, opening, failed, onOpen, onAdd }: {
+  places: RailPlace[]; counts: Record<string, number>; lit: string; opening: string | null; failed: string | null;
   onOpen: (id: string) => void; onAdd: () => void;
 }) {
   const busy = opening !== null;

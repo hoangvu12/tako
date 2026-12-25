@@ -94,7 +94,7 @@ function NewBotModelRow() {
     <>
       <BotEditorStore value={scoped}>
         <div className={cn(rowCls, MODEL_AS_SELECT)}>
-          <ModelPicker bot={bot} threadId={bot.threadId} contained size="sm" label={<RowText title={t("settings.newBotModel.title")} />} />
+          <ModelPicker bot={bot} threadId={bot.threadId} contained label={<RowText title={t("settings.newBotModel.title")} />} />
         </div>
       </BotEditorStore>
       {error && <p role="alert" className="px-2 pb-1.5 text-[13px] leading-[18px] text-danger">{error}</p>}

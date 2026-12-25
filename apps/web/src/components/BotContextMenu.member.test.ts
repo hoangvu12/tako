@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
 
-const fixture = vi.hoisted(() => ({ advanced: true, admin: false as boolean | null }));
+const fixture = vi.hoisted(() => ({ admin: false as boolean | null }));
 vi.mock("react", async (importOriginal) => ({ ...await importOriginal<typeof import("react")>(), useLayoutEffect: () => {} }));
 vi.mock("react-dom", async (importOriginal) => ({ ...await importOriginal<typeof import("react-dom")>(), createPortal: (node: ReactNode) => node }));
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
@@ -19,7 +19,6 @@ const scout = { ...base, id: "scout", name: "Scout", tasks: [{ threadId: "thread
 const chief = { ...base, id: "luna", name: "Luna", chiefOfStaff: true } as unknown as Bot;
 
 beforeEach(() => {
-  fixture.advanced = true;
   fixture.admin = false;
   vi.stubGlobal("document", { body: {} });
   vi.stubGlobal("window", { innerWidth: 1_000, innerHeight: 800, addEventListener: () => {}, removeEventListener: () => {} });
@@ -33,7 +32,6 @@ const render = (bot: Bot) => renderToStaticMarkup(createElement(BotContextMenu, 
 describe("a team bot's actions for a session without the admin scope", () => {
 
   it("leaves Archive, Delete and Move to department out of the simple menu", () => {
-    fixture.advanced = false;
     const html = render(scout);
     for (const refused of [">Archive</button>", ">Delete</span></button>", "Move to</button>"]) expect(html).not.toContain(refused);
   });

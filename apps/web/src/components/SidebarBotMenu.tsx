@@ -24,7 +24,7 @@ import { useAskDialog } from "./AskConfirm";
 import { moveBotToDevice, useMoveTargets } from "./BotDeviceMove";
 import { friendlyError } from "../lib/plain-error";
 
-type Flyout = "more" | "move" | "device";
+type Flyout = "move" | "device";
 
 export function GrokMenuIcon({ name, danger = false }: { name: IconName; danger?: boolean }) {
   return (
@@ -51,18 +51,16 @@ export function BotContextMenu({
 }) {
   const motion = useHeldMenuMotion(menu);
   const menuRef = useRef<HTMLDivElement>(null);
-  const moreRef = useRef<HTMLButtonElement>(null);
   const moveRef = useRef<HTMLButtonElement>(null);
   const deviceRef = useRef<HTMLButtonElement>(null);
   const flyoutRef = useRef<HTMLDivElement>(null);
   const bridgeRef = useRef<HTMLDivElement>(null);
   const hoveredRow = useRef<Element | null>(null);
   const [flyout, setFlyout] = useState<Flyout | null>(null);
-  const [, setMoreEngaged] = useState(false);
   const moreIntent = useRef<SubmenuIntent | null>(null);
   moreIntent.current ??= submenuIntent({
     open: (key) => setFlyout(key as Flyout),
-    close: () => { setFlyout(null); setMoreEngaged(false); },
+    close: () => setFlyout(null),
     submenuBox: () => flyoutRef.current?.getBoundingClientRect() ?? null,
     onAimingChange: attachSubmenuAim(() => moreIntent.current, {
       menu: () => menuRef.current,
@@ -70,8 +68,8 @@ export function BotContextMenu({
       bridge: () => bridgeRef.current,
     }),
   });
-  const flyoutRow = (key: Flyout | null) => (key === "more" ? moreRef.current : key === "move" ? moveRef.current : key === "device" ? deviceRef.current : null);
-  const rowFlyout = (row: Element | null): Flyout | null => (!row ? null : row === moreRef.current ? "more" : row === moveRef.current ? "move" : row === deviceRef.current ? "device" : null);
+  const flyoutRow = (key: Flyout | null) => (key === "move" ? moveRef.current : key === "device" ? deviceRef.current : null);
+  const rowFlyout = (row: Element | null): Flyout | null => (!row ? null : row === moveRef.current ? "move" : row === deviceRef.current ? "device" : null);
   const more = moreIntent.current;
   const shown = motion.value;
   const { state, dispatch } = useStore();
@@ -143,7 +141,6 @@ export function BotContextMenu({
     moreIntent.current?.reset();
     hoveredRow.current = null;
     setFlyout(null);
-    setMoreEngaged(false);
   }, [menu]);
   useEffect(() => () => moreIntent.current?.reset(), []);
   useLayoutEffect(() => {
@@ -153,7 +150,7 @@ export function BotContextMenu({
       const sheetRect = sheet.getBoundingClientRect();
       const rowRect = row.getBoundingClientRect();
       const subSize = { width: sheetOut.offsetWidth, height: sheetOut.offsetHeight };
-      const rtl = typeof getComputedStyle === "function" && getComputedStyle(sheet).direction === "rtl";
+      const rtl = getComputedStyle(sheet).direction === "rtl";
       const pos = submenuPosition(sheetRect, rowRect, subSize, { width: window.innerWidth, height: window.innerHeight }, rtl);
       sheetOut.style.left = `${pos.left}px`;
       sheetOut.style.top = `${pos.top}px`;
@@ -194,7 +191,7 @@ export function BotContextMenu({
     more.openNow(key, point);
     if (focus) requestAnimationFrame(() => flyoutRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
   };
-  const grokItem = (icon: IconName, label: string, onClick?: () => void, opts?: { danger?: boolean; disabled?: boolean; hint?: string; keepOpen?: boolean; checked?: boolean }) => (
+  const grokItem = (icon: IconName, label: string, onClick?: () => void, opts?: { disabled?: boolean; hint?: string; keepOpen?: boolean; checked?: boolean }) => (
     <button
       key={label}
       type="button"
@@ -210,8 +207,8 @@ export function BotContextMenu({
       title={opts?.hint}
       className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "text-ink", opts?.disabled && "cursor-default opacity-40 hover:before:bg-transparent")}
     >
-      <GrokMenuIcon name={icon} danger={opts?.danger} />
-      <span className={cn(GROK_LABEL, opts?.danger && GROK_DANGER)}>{label}</span>
+      <GrokMenuIcon name={icon} />
+      <span className={GROK_LABEL}>{label}</span>
     </button>
   );
   const current = bot.section?.trim() ?? "";
@@ -234,9 +231,7 @@ export function BotContextMenu({
       aria-expanded={flyout === key}
       onClick={(event) => {
         if (flyout === key) { more.closeNow(); return; }
-        const point = event.detail !== 0 && typeof event.clientX === "number" && typeof event.clientY === "number"
-          ? { x: event.clientX, y: event.clientY }
-          : undefined;
+        const point = event.detail !== 0 ? { x: event.clientX, y: event.clientY } : undefined;
         showFlyout(key, event.detail === 0, point);
       }}
       onKeyDown={(event) => {
@@ -336,10 +331,7 @@ export function BotContextMenu({
         data-sidebar
         role="menu"
         aria-label={t(flyout === "move" ? "sidebar.grok.moveTo" : "sidebar.grok.moveToDevice")}
-        onPointerEnter={() => { more.enterSubmenu(); setMoreEngaged(true); }}
-        onPointerLeave={() => setMoreEngaged(false)}
-        onFocus={() => setMoreEngaged(true)}
-        onBlur={(event) => { if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setMoreEngaged(false); }}
+        onPointerEnter={() => more.enterSubmenu()}
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft" || event.key === "Escape") {
             event.preventDefault();

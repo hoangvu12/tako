@@ -77,7 +77,6 @@ export const SAVED_NAMES = {
   "tako-resend-notice-dismissed": { own: "notes about a long chat already closed" },
   "tako-server-behind:<id>": { own: "a note about an older server already closed" },
   "tako-apk-line:<id>": { own: "a note about a new phone app already closed" },
-  "tako:chatgpt-plan-welcome:<id>": { own: "a welcome already closed" },
   "tako-whats-new:<id>": { own: "which update's news was shown" },
   "whats-new-2026-11": { own: "a notice already seen" },
   "grok-move-2026-11": { own: "a notice already seen" },

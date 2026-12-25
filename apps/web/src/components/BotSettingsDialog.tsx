@@ -29,12 +29,6 @@ function BotSettingsPanel({ bot }: { bot: Bot }) {
   const linkedSection = !collapsed && !state.botSettingsExpandRemembered ? section : null;
 
   useEffect(() => {
-    if (collapsed) return;
-    dialogRef.current?.querySelector(`[data-bot-settings-section="${section}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [collapsed, section]);
-
-  useEffect(() => {
     const inherited = focusHandoff;
     focusHandoff = null;
     const previousFocus = inherited ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);

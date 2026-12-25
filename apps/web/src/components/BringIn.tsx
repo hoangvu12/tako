@@ -101,8 +101,7 @@ function StatusLine({ state, line, ...rest }: { state: "working" | "done" | "fai
   );
 }
 
-function RunLine({ run }: { run: BringRun }) {
-  if (run.kind === "idle") return null;
+function RunLine({ run }: { run: Exclude<BringRun, { kind: "idle" }> }) {
   return <StatusLine data-bring-run={run.kind} state={run.kind === "working" ? "working" : run.failed ? "failed" : "done"} line={run.kind === "working" ? t("bring.working") : run.line} />;
 }
 
@@ -126,7 +125,7 @@ function How({ n, children }: { n: number; children: ReactNode }) {
   );
 }
 
-export function BringPrompt({ grokWaiting, folded = false, titled = false }: { grokWaiting: readonly string[]; folded?: boolean; titled?: boolean }) {
+export function BringPrompt({ grokWaiting, folded }: { grokWaiting: readonly string[]; folded: boolean }) {
   const promptId = useId();
   const notes = useNotesHere();
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
@@ -176,7 +175,7 @@ export function BringPrompt({ grokWaiting, folded = false, titled = false }: { g
   );
 
   return (
-    <section data-bring-prompt="" data-bring-drop={notes.over ? "over" : undefined} aria-labelledby={`${promptId}-label`} className={cn("w-full text-start", (folded || titled) && "mt-5")}>
+    <section data-bring-prompt="" data-bring-drop={notes.over ? "over" : undefined} aria-labelledby={`${promptId}-label`} className={cn("w-full text-start", folded && "mt-5")}>
       {folded ? (
         <h2 className="m-0">
           <button type="button" id={`${promptId}-label`} data-bring-online="" aria-expanded={unfolded} aria-controls={`${promptId}-steps`} onClick={() => setUnfolded((was) => !was)}
@@ -185,7 +184,7 @@ export function BringPrompt({ grokWaiting, folded = false, titled = false }: { g
             <ChevronDown size={14} aria-hidden="true" className={cn("shrink-0 transition-transform duration-200 ease-[var(--tako-ease-out)] motion-reduce:transition-none", unfolded && "rotate-180")} />
           </button>
         </h2>
-      ) : <h2 id={`${promptId}-label`} className={titled ? "m-0 mb-2 px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-[12px] font-normal leading-4 text-ink-tertiary" : "sr-only"}>{t("bring.onlineLabel")}</h2>}
+      ) : <h2 id={`${promptId}-label`} className="sr-only">{t("bring.onlineLabel")}</h2>}
       <div id={`${promptId}-steps`} inert={!shown} className={cn("grid transition-[grid-template-rows,opacity] duration-[240ms] ease-[var(--tako-ease-out)] motion-reduce:transition-none", shown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
         <div className={cn("min-h-0 overflow-hidden", folded && "pt-1")}>{steps}</div>
       </div>
@@ -237,30 +236,17 @@ function useNotesHere(): { said: { line: string; state: "working" | "done" | "fa
   return { said, over };
 }
 
-const STEP_SHOWN = 3;
-
-/** Up front in the first run: the finds used lately and holding enough, else (with no app that knows the person) the
- * first few; the rest wait behind Show more. */
-function upFront(others: readonly LocalFind[], source: LocalFind | null): LocalFind[] {
-  const strong = others.filter((find) => find.strong).slice(0, STEP_SHOWN);
-  return strong.length || source ? strong : others.slice(0, STEP_SHOWN);
-}
-
-export function BringIn({ finds, choice, grokWaiting, run, onImport, step = false }: {
+export function BringIn({ finds, choice, grokWaiting, run, onImport }: {
   finds: readonly LocalFind[] | null;
   choice: BringChoice;
   grokWaiting: readonly string[];
   run: BringRun;
   onImport?: (find: LocalFind) => void;
-  step?: boolean;
 }) {
   const brought = broughtIds(run);
   const busy = run.kind === "working";
   const rowState = (find: LocalFind): RowState => brought.includes(find.id) ? "done" : busy && run.ids.includes(find.id) ? "working" : "idle";
   const { source, others, found } = choice;
-  const [all, setAll] = useState(!step);
-  const front = all ? others : upFront(others, source);
-  const hidden = others.length - front.length;
   const [sourceLast, setSourceLast] = useState(false);
   const said = run.kind === "done" && sourceLast
     ? (run.known ? (run.known === 1 ? t("bring.knowDoneOne") : t("bring.knowDone", { count: run.known })) : run.line)
@@ -277,19 +263,12 @@ export function BringIn({ finds, choice, grokWaiting, run, onImport, step = fals
         <section aria-labelledby="bring-others" className="mt-5 w-full text-start">
           <h2 id="bring-others" className="m-0 mb-1 px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-[12px] font-normal leading-4 text-ink-tertiary">{source ? t("bring.alsoHere") : t("bring.onThis")}</h2>
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-            {front.map((find) => <FindRow key={find.id} find={find} state={rowState(find)} busy={busy} onImport={() => { setSourceLast(false); onImport?.(find); }} />)}
+            {others.map((find) => <FindRow key={find.id} find={find} state={rowState(find)} busy={busy} onImport={() => { setSourceLast(false); onImport?.(find); }} />)}
           </ul>
-          {hidden > 0 && (
-            <button type="button" data-bring-more="" onClick={() => setAll(true)}
-              className="ms-2 mt-1 flex min-h-9 items-center gap-1 rounded-full px-2 text-[13px] leading-[18px] text-ink-tertiary transition-colors duration-150 ease-[ease] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
-              <span>{t("bring.showMore", { count: hidden })}</span>
-              <ChevronDown size={14} aria-hidden="true" />
-            </button>
-          )}
           {!sourceLast && run.kind !== "idle" && <RunLine run={run} />}
         </section>
       )}
-      {(finds !== null || step) && <BringPrompt grokWaiting={grokWaiting} folded={found && !step} titled={found && step} />}
+      {finds !== null && <BringPrompt grokWaiting={grokWaiting} folded={found} />}
     </div>
   );
 }
