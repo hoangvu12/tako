@@ -1847,7 +1847,7 @@ describe("harness HTTP API", () => {
     let holderThread = "";
     const waiterThreads: string[] = [];
     try {
-      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } })).status).toBe(200);
+      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot", independentScreens: false } })).status).toBe(200);
       // Four live threads on one bot: on a small machine's default of 3 the fourth would park in the send queue instead.
       expect((await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 6 } })).status).toBe(200);
       const bot = (await api("POST", "/api/bots", { name: "Queue probe",
@@ -1909,7 +1909,7 @@ describe("harness HTTP API", () => {
       for (const threadId of waiterThreads) await api("POST", `/api/bots/${botId}/interrupt`, { threadId }).catch(() => undefined);
       await api("POST", `/api/bots/${botId}/interrupt`, {}).catch(() => undefined);
       if (botId) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
-      await api("PUT", "/api/config", { vps: { sshAlias: "", independentScreens: true } }).catch(() => undefined);
+      await api("PUT", "/api/config", { vps: { sshAlias: "", mode: "shared", independentScreens: true } }).catch(() => undefined);
       await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 3 } }).catch(() => undefined);
       rmSync(fakeClaudeDump, { force: true });
     }
@@ -4758,7 +4758,7 @@ describe("harness HTTP API", () => {
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}); await idle();
       const saved = (await api("GET", "/api/bots?messages=0")).body.bots.find((b: { id: string }) => b.id === bot.id);
       expect(saved.tasks.find((task: { threadId: string }) => task.threadId === bot.threadId).surface).toBe("browser");
-      expect((await api("GET", `/api/bots/${bot.id}/computer?threadId=${bot.threadId}`)).body.surface).toBe("browser");
+      expect((await api("GET", `/api/bots/${bot.id}/computer?threadId=${bot.threadId}`)).body.surface, "the suite runs with the built-in browser switched off").toBe("off");
       expect((await api("POST", `/api/bots/${bot.id}/computer/join?threadId=${bot.threadId}`, {})).status).toBe(409);
       await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser" });
       await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
@@ -4783,7 +4783,7 @@ describe("harness HTTP API", () => {
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => {});
       await idle();
       await api("DELETE", `/api/bots/${bot.id}`).catch(() => {});
-      await api("PUT", "/api/config", { vps: { sshAlias: "" } }).catch(() => {});
+      await api("PUT", "/api/config", { vps: { sshAlias: "", mode: "shared" } }).catch(() => {});
       rmSync(fakeClaudeDump, { force: true });
     }
   }, 45_000);
