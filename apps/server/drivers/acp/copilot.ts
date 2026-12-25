@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 import type { ModelCatalog, ProviderErrorCode } from "../../contracts.ts";
 import { createAcpDriver, type AccountErrorCode, type AcpConfig, type AcpSupport } from "./core.ts";
 import { AcpDiscoveryRpcError, discoverAcpModels, DISCOVERY_CLIENT_NAME, type AcpDiscoveryOptions } from "./custom-model-catalog.ts";
-import { offeredModels } from "./config-options.ts";
+import { offeredModels, record } from "./config-options.ts";
 import { writeFileAtomicIfChanged } from "../../atomic.ts";
 import type { DeviceSignIn } from "../device-auth.ts";
 
@@ -30,11 +30,6 @@ const UNPROVEN_FOR_MS = 15_000;
 /** A `copilot` on PATH that never speaks ACP (VS Code's shim) would otherwise block the sign-in check for the
  * probe's request timeouts. */
 const SIGN_IN_WAIT_MS = 3_000;
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown> : undefined;
-}
 
 /** "Claude Haiku 4.5 · 0.33x": the multiplier is what a prompt costs in premium requests. */
 export function copilotModelLabel(model: { id: string; label: string }, sessionNew: unknown): string {
@@ -279,7 +274,6 @@ const SUPPORT: AcpSupport = {
   noteSignedIn: (env, config) => copilotSignInFinished(env, config),
   classifyError: classifyCopilotError,
   describeAccountError: describeCopilotAccountError,
-  buildPromptText: (turn) => (turn.system ? `${turn.system}\n\n${turn.text}` : turn.text),
 };
 
 /** Copilot sends an OpenAI model each MCP server's tools under a namespace named after the server, and OpenAI refuses

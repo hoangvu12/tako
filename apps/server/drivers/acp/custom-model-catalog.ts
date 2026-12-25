@@ -6,7 +6,7 @@ import { StringDecoder } from "node:string_decoder";
 import type { ModelCatalog } from "../../contracts.ts";
 import type { AcpConfig } from "./core.ts";
 import { killCliTree, spawnCli } from "../../procs.ts";
-import { acpModelOption, acpVariantOption } from "./config-options.ts";
+import { acpModelOption, acpVariantOption, record } from "./config-options.ts";
 
 const REQUEST_TIMEOUT_MS = 8_000;
 const DISCOVERY_TIMEOUT_MS = 60_000;
@@ -47,11 +47,6 @@ export class AcpDiscoveryRpcError extends Error {
   }
 }
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown> : undefined;
-}
-
 async function stopDiscovery(child: ReturnType<typeof spawnCli> | undefined, graceMs: number | undefined): Promise<boolean> {
   if (!child) return true;
   if (graceMs !== undefined && child.exitCode === null && child.signalCode === null) {
@@ -64,12 +59,11 @@ async function stopDiscovery(child: ReturnType<typeof spawnCli> | undefined, gra
   return killCliTree(child, process.platform === "win32" ? 5_000 : 500);
 }
 
-const AGENT_DEFAULT = { id: "agent-default", label: "Agent default" };
+export const AGENT_DEFAULT = { id: "agent-default", label: "Agent default" };
 
 export function resolveCustomAcpModels(
   env: Record<string, string | undefined>,
   config: Pick<AcpConfig, "cli">,
-  _instanceId?: string,
 ): Promise<ModelCatalog> {
   return discoverAcpModels(env, config.cli, [], { passthrough: AGENT_DEFAULT, custom: true });
 }
