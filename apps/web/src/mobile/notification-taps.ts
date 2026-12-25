@@ -1,7 +1,6 @@
 import type { MobileOpenTarget } from "../../../../packages/shared/mobile-link";
 import { phoneActionFrom, type NativeAction } from "./phone-actions";
 
-/** A push the bot host sent: its ids in a `dusk` block (APNs), or flat in FCM's data with the kind beside them. */
 export function fromBotHost(data: Record<string, unknown>): boolean {
   if (data.dusk && typeof data.dusk === "object") return true;
   return typeof data.kind === "string" && typeof data.threadId === "string" && typeof data.botId === "string";

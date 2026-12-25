@@ -103,7 +103,6 @@ RUN chmod 0755 /usr/local/bin/omb-* && chmod 0644 /etc/chromium.d/omb \
  && printf '%s\n' '[Icon Theme]' 'Inherits=omb-hidden' > /usr/share/icons/default/index.theme
 
 ARG BOT_DESKTOP_VERSION=7
-# servers and apps find this image by this label (DOCKER_NAMES, apps/desktop/app-names.mjs)
 LABEL com.duskbot.bot-desktop="${BOT_DESKTOP_VERSION}" \
       org.opencontainers.image.title="dusk-desktop" \
       org.opencontainers.image.description="dusk bot computer: a sandboxed dark Linux desktop" \

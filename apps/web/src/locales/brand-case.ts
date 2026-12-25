@@ -103,7 +103,6 @@ export const LOWERCASE_STARTS: readonly string[] = ["npm", "pnpm", "npx", "noVNC
 
 const ABBREVIATION_BEFORE = /\b(?:e\.g|i\.e|etc|vs|approx)\.\s*$/i;
 
-/** capitalises the first letter of each sentence, and the pronoun I; names, placeholders, code, links stay as they are */
 export function sentenceCase(text: string): string {
   const spans = [...text.matchAll(PROTECT)].map((m) => [m.index as number, (m.index as number) + m[0].length] as const);
   const protectedAt = (index: number) => spans.some(([from, to]) => index >= from && index < to);

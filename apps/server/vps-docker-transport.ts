@@ -50,7 +50,6 @@ export function dockerUnreachableProblem(
   return `Docker on ${box} can't be reached over SSH right now. Check that ${box} is online and Docker is running on it, then try again.`;
 }
 
-/** Whether DOCKER_HOST is a docker gate's socket. */
 export function isGateSocket(host: string | undefined): boolean {
   return Boolean(host?.trim().endsWith("/duskbot-docker/docker.sock"));
 }

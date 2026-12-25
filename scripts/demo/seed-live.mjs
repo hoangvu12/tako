@@ -45,7 +45,6 @@ const day = (now, daysAgo) => new Date(now - daysAgo * D).toISOString().slice(0,
 const inSection = (record) => (record.section ?? "").trim() === SECTION;
 const lower = (value) => value.trim().toLowerCase();
 
-/** A tako.backup with the given bots. */
 export function teamBackup(now, bots = BOTS) {
   const conversations = threads();
   const backupBots = bots.map((bot) => {
