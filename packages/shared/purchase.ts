@@ -51,8 +51,9 @@ export function parsePurchaseSummary(value: unknown): { ok: true; value: Purchas
   if (!total) return { ok: false, error: "summary.total: give the total charged, shipping and tax included, as the shop shows it." };
   const rawItems = Array.isArray(value.items) ? value.items : [];
   if (!rawItems.length) return { ok: false, error: "summary.items: list what is bought, each with name and quantity." };
+  if (rawItems.length > MAX_ITEMS) return { ok: false, error: `summary.items: at most ${MAX_ITEMS}; group similar things into one item so that everything bought is listed.` };
   const items: PurchaseItem[] = [];
-  for (const raw of rawItems.slice(0, MAX_ITEMS)) {
+  for (const raw of rawItems) {
     if (!isRecord(raw)) return { ok: false, error: "summary.items: each item is {name, quantity, price?}." };
     const name = text(raw.name, 200);
     const quantity = raw.quantity === undefined ? 1 : raw.quantity;

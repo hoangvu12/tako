@@ -95,6 +95,14 @@ describe("the email review", () => {
   });
 });
 
+describe("a long order", () => {
+  it("is never shown for approval with items missing", () => {
+    const items = Array.from({ length: 31 }, (_, i) => ({ name: `Part ${i}`, quantity: 1 }));
+    expect(parsePurchaseSummary({ merchant: "Acme", total: "$90.00", items })).toEqual({ ok: false, error: expect.stringContaining("at most 30") });
+    expect(parsePurchaseSummary({ merchant: "Acme", total: "$90.00", items: items.slice(1) })).toMatchObject({ ok: true, value: { items: items.slice(1) } });
+  });
+});
+
 describe("a voice call never confirms a purchase", () => {
   it("reads every purchase card as one to review on screen", () => {
     const card = { title: "Confirm purchase", subtitle: "", options: [], requestId: "r1", tool: "confirm_purchase" };
