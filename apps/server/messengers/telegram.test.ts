@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -10,6 +10,7 @@ import { applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWork
 import { createTelegramApi, createTelegramPoller, readTelegramUpdate, type TelegramApi } from "./telegram.ts";
 import { readDiscordReaction, readDiscordMessage } from "./discord.ts";
 import { GroupContext, GROUP_CONTEXT_LINES, withGroupContext } from "./group-context.ts";
+import { MESSENGER_SECRETS_FILE } from "./secrets.ts";
 import { markdownToTelegramHtml } from "./text.ts";
 
 const TOKEN = "7000001:AAH" + "x".repeat(32);
@@ -80,6 +81,22 @@ describe("connecting a Telegram bot", () => {
     expect(rig.status("telegram")).toMatchObject({ state: "not_connected" });
     await rig.host.connect(rig.bot.id, "telegram", TOKEN);
     await expect.poll(() => rig.status("telegram").state).toBe("online");
+  });
+
+  it("leaves the bot with the app that has it until the connection is saved here", async () => {
+    const fake = await startFakeTelegram({ token: TOKEN });
+    cleanups.push(() => fake.close());
+    const rig = chatAppRig({ env: { TAKO_TELEGRAM_API_URL: fake.origin, TAKO_TELEGRAM_POLL_SECONDS: "0.05" } });
+    cleanups.push(() => rig.close());
+    await fetch(`${fake.origin}/bot${TOKEN}/setWebhook?url=https://other.example/hook`);
+    const file = join(rig.dataDir, MESSENGER_SECRETS_FILE);
+    mkdirSync(file);
+    await expect(rig.host.connect(rig.bot.id, "telegram", TOKEN)).rejects.toThrow();
+    expect(fake.webhook().url).toBe("https://other.example/hook");
+    rmdirSync(file);
+    await rig.host.connect(rig.bot.id, "telegram", TOKEN);
+    await expect.poll(() => rig.status("telegram").state).toBe("online");
+    expect(fake.webhook().url).toBe("");
   });
 
   it("pairs the owner through the start link, and a stranger who writes directly reaches nothing", async () => {

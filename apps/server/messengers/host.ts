@@ -193,12 +193,6 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     for (const platform of MESSENGER_PLATFORMS) if (link(botId, platform)) void start(botId, platform).catch(() => {});
   }
 
-  /** Telegram answers getUpdates with 409 while a webhook is set. */
-  async function takeOverTelegram(token: string): Promise<void> {
-    const info = await telegram.call<{ url?: string }>(token, "getWebhookInfo");
-    if (info.url) await telegram.call(token, "deleteWebhook", { drop_pending_updates: false });
-  }
-
   async function startTelegram(botId: string): Promise<void> {
     stopRunner(botId, "telegram");
     const one = link(botId, "telegram");
@@ -282,8 +276,9 @@ export function createMessengerHost(deps: MessengerHostDeps) {
       return found;
     };
     linkElsewhere();
+    let otherAppReceives = false;
     if (platform === "telegram") {
-      try { await takeOverTelegram(value); } catch (error) { throw platformError(platform, error); }
+      try { otherAppReceives = Boolean((await telegram.call<{ url?: string }>(value, "getWebhookInfo")).url); } catch (error) { throw platformError(platform, error); }
     }
     const taken = linkElsewhere();
     const old = link(botId, platform);
@@ -292,14 +287,15 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     const carriedPeople = (carried.allowed ?? []).filter((one) => one.kind === "person");
     const soleCarried = carriedPeople.length === 1 ? carriedPeople[0] : undefined;
     const allowed = [...(same ? groupsIn(old!) : []), ...(carried.allowed ?? []).filter((one) => one.kind === "chat")].filter((one, index, all) => all.findIndex((other) => other.id === one.id) === index).slice(0, 200);
-    stopRunner(botId, platform);
-    if (old && !same) bridge.forgetBot(botId, platform);
-    if (taken) secrets.remove(taken.botId, platform);
     secrets.put({
       botId, platform, token: value, account, allowed, connectedAt: Date.now(),
       ...(same && old!.owner ? { owner: old!.owner } : soleCarried ? { owner: soleCarried } : { pairCode: pairCode() }),
     });
+    stopRunner(botId, platform);
+    if (old && !same) bridge.forgetBot(botId, platform);
+    if (taken) secrets.remove(taken.botId, platform);
     setRuntime(botId, platform, { state: "connecting" });
+    if (otherAppReceives) await telegram.call(value, "deleteWebhook", { drop_pending_updates: false }).catch(() => {});
     await start(botId, platform);
     return status(botId, platform);
   }
