@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { cn } from "@/lib/cn";
@@ -11,6 +11,7 @@ import {
 } from "../../../../packages/shared/vault-contacts";
 import { useRereadOn } from "@/lib/list-changes";
 import { askConfirm } from "./ConfirmDialog";
+import { KeptVersions } from "./KeptRows";
 import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow } from "./ListRows";
 import { fieldLabelCls, mdSecondaryCls, RowIconButton, textFieldCls } from "./ui/GrokDialog";
 
@@ -183,8 +184,11 @@ export function VaultContacts() {
         {state === "failed" ? (
           <NoteRow tone="warn">{t("settings.vault.contacts.loadError")}</NoteRow>
         ) : contacts.length ? contacts.map((contact) => (
-          <NavRow key={contact.id} data-settings-open={`contact:${contact.id}`} title={contact.name} hint={contact.relation || undefined}
-            value={contactCounts(contact) || undefined} onClick={() => edit(contact)} />
+          <Fragment key={contact.id}>
+            <NavRow data-settings-open={`contact:${contact.id}`} title={contact.name} hint={contact.relation || undefined}
+              value={contactCounts(contact) || undefined} onClick={() => edit(contact)} />
+            <KeptVersions of="contact" entry={contact.id} />
+          </Fragment>
         )) : (
           <NoteRow>{t("settings.vault.contacts.empty")}</NoteRow>
         )}

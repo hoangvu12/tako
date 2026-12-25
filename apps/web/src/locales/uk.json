@@ -2886,5 +2886,11 @@
   "chatApps.sentTo": "Надіслано в {app}",
   "chatApps.notSentTo": "Не надіслано в {app}",
   "settings.bots.hint.chatApps": "Спілкуйтеся з ним із Telegram або Discord",
-  "appSkills.instructions": "Інструкції"
+  "appSkills.instructions": "Інструкції",
+  "kept.value": "З {device}, {date}: {value}",
+  "kept.value.undated": "З {device}: {value}",
+  "kept.version": "Інша версія з {device}, збережена {date}",
+  "kept.version.undated": "Інша версія з {device}",
+  "kept.use": "Використати це",
+  "kept.remove": "Видалити"
 }

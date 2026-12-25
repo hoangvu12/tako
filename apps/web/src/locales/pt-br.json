@@ -4315,5 +4315,11 @@
   "chatApps.sentTo": "Enviado para o {app}",
   "chatApps.notSentTo": "Não enviado para o {app}",
   "settings.bots.hint.chatApps": "Converse pelo Telegram ou Discord",
-  "appSkills.instructions": "Instruções"
+  "appSkills.instructions": "Instruções",
+  "kept.value": "De {device}, {date}: {value}",
+  "kept.value.undated": "De {device}: {value}",
+  "kept.version": "Outra versão de {device}, salva {date}",
+  "kept.version.undated": "Outra versão de {device}",
+  "kept.use": "Usar esta",
+  "kept.remove": "Remover"
 }

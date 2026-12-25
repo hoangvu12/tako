@@ -25,24 +25,31 @@ export interface SharedDoc {
   handToHome?: { heldHere(): boolean; clearHere(): void };
 }
 
-const digest = (text: string | Buffer) => createHash("sha256").update(text).digest("hex");
-const fileStamp = (file: string) => (existsSync(file) ? digest(readFileSync(file)) : "");
+export const digest = (text: string | Buffer) => createHash("sha256").update(text).digest("hex");
+export const fileStamp = (file: string) => (existsSync(file) ? digest(readFileSync(file)) : "");
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-type Entries<T> = Array<[string, T]>;
-interface Versions<T> { version(record: T): string; at?(record: T): number }
+export type Entries<T> = Array<[string, T]>;
+interface Versions<T> {
+  version(record: T): string;
+  at?(record: T): number;
+  lost?(key: string, record: T, winner: T): void;
+}
 
-const seenOf = <T>(entries: Entries<T>, versions: Versions<T>): AgreedVersions =>
+export const seenOf = <T>(entries: Entries<T>, versions: Versions<T>): AgreedVersions =>
   Object.fromEntries(entries.map(([key, record]) => [digest(key), digest(versions.version(record))]));
 
-function mergeEntries<T>(home: Entries<T>, theirs: Entries<T>, seen: AgreedVersions | undefined, versions: Versions<T>): Entries<T> {
+export function mergeEntries<T>(home: Entries<T>, theirs: Entries<T>, seen: AgreedVersions | undefined, versions: Versions<T>): Entries<T> {
   const mark = (record: T) => digest(versions.version(record));
   const kept = new Map(home.map(([key, record]) => [digest(key), [key, record] as [string, T]]));
   for (const [key, record] of theirs) {
     const id = digest(key);
     const there = kept.get(id)?.[1];
-    if (seen?.[id] === mark(record)) continue;
-    if (there === undefined || seen?.[id] === mark(there) || (versions.at ? versions.at(record) > versions.at(there) : seen !== undefined)) kept.set(id, [key, record]);
+    if (seen?.[id] === mark(record) || (there !== undefined && mark(there) === mark(record))) continue;
+    const onlyTheirs = there === undefined || seen?.[id] === mark(there);
+    const takes = onlyTheirs || (versions.at ? versions.at(record) > versions.at(there) : seen !== undefined);
+    if (!onlyTheirs) versions.lost?.(key, takes ? there : record, takes ? record : there);
+    if (takes) kept.set(id, [key, record]);
   }
   const theirIds = new Set(theirs.map(([key]) => digest(key)));
   for (const [id, version] of Object.entries(seen ?? {})) {

@@ -4405,5 +4405,11 @@
   "chatApps.sentTo": "{app} に送信済み",
   "chatApps.notSentTo": "{app} に未送信",
   "settings.bots.hint.chatApps": "Telegram や Discord から話しかける",
-  "appSkills.instructions": "指示"
+  "appSkills.instructions": "指示",
+  "kept.value": "{device}、{date}：{value}",
+  "kept.value.undated": "{device}：{value}",
+  "kept.version": "{device}の別のバージョン、{date}に保存",
+  "kept.version.undated": "{device}の別のバージョン",
+  "kept.use": "これを使う",
+  "kept.remove": "削除"
 }

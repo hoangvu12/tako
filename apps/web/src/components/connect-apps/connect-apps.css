@@ -249,6 +249,7 @@
   padding: 7px 14px;
   text-align: start;
 }
+.ca-card > [data-kept-value] { padding-block: 7px; padding-inline: 58px 14px; }
 .ca-row[data-one] { min-height: var(--ca-row-one); }
 .ca-row[data-account-row] { padding-block: 0; }
 .ca-row[data-account-row] > .ca-pill[data-tone="danger"] { min-width: 0; padding-inline: 8px; }

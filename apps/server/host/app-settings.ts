@@ -6,10 +6,10 @@ import type { SettingsChange } from "../../../packages/shared/settings-change.ts
 import { APP_SETTINGS_PATH } from "../drivers/agents-app-settings-tool.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { PASS } from "../routes/table.ts";
-import type { SettingsSync } from "../settings-sync.ts";
+import type { SharedSettings } from "../home/settings.ts";
 
 export interface AppSettingsDeps {
-  sync: () => Pick<SettingsSync, "ui" | "setUi"> | null;
+  sync: () => Pick<SharedSettings, "ui" | "setUi"> | null;
   /** Why this turn may not change the person's preferences (a Team Cloud, a guest, a routine), or null. */
   refusal(botId: string, threadId: string): string | null;
   changed(): void;
@@ -24,7 +24,7 @@ const bodySchema = z.union([
 
 export function createAppSettings(deps: AppSettingsDeps) {
   const now = deps.now ?? Date.now;
-  const listing = (sync: Pick<SettingsSync, "ui">) => {
+  const listing = (sync: Pick<SharedSettings, "ui">) => {
     const kept = sync.ui();
     return APP_PREF_NAMES.map((name) => `${name}: ${kept[APP_PREF_SETTINGS[name].pref]?.value ?? "the app's default"} (one of ${APP_PREF_SETTINGS[name].values.join(", ")})`).join("\n");
   };

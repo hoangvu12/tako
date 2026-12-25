@@ -5,9 +5,9 @@ import { botMoveRefusal } from "../bot-moves.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
 import { FILE_SECTIONS, SECTION_CONTEXTS_FILE } from "../section-context.ts";
-import type { SettingsSync } from "../settings-sync.ts";
 import type { Store } from "../store.ts";
 import type { TeamComputers } from "../team-computers.ts";
+import type { SharedSettings } from "./settings.ts";
 import type { HomeState, HomeVault } from "./vault.ts";
 
 export const SIDEBAR_PREFS = ["duskbot.sidebarSectionOrder.v1", "duskbot.sidebarSectionOrder.simple.v1"] as const;
@@ -40,7 +40,7 @@ export function startSidebarOnHome(deps: {
   state(): HomeState;
   store: Pick<Store, "bots" | "sections" | "keepSectionsIn" | "rememberSections" | "renameSection" | "deleteSection" | "changeEmptySection" | "followSection">;
   teamComputers: TeamComputers;
-  settings: Pick<SettingsSync, "ui" | "setUi" | "touch">;
+  settings: Pick<SharedSettings, "ui" | "setUi" | "touch">;
   indexedSections(): string[] | null;
 }): SidebarOnHome {
   const { link, store } = deps;

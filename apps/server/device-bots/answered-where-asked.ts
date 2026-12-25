@@ -316,6 +316,12 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
+    because: "the same on every device",
+    routes: [
+      "GET /api/kept-values", "POST /api/kept-values/([\\w-]{1,64})(/use)?", "DELETE /api/kept-values/([\\w-]{1,64})(/use)?",
+    ],
+  },
+  {
     because: "carries settings between places",
     routes: [
       "GET /api/settings-sync", "POST /api/settings-sync/stamp", "GET /api/settings-sync/ui", "PUT /api/settings-sync/ui", "POST /api/settings-sync/values",

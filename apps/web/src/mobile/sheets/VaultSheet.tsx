@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { ChevronRight, KeyRound, Plus } from "../../icons";
 import { useRereadOn } from "@/lib/list-changes";
@@ -12,6 +12,7 @@ import { Sheet } from "../Sheet";
 import { SheetPush } from "../SheetPush";
 import { EmptyState } from "../Illustration";
 import { AddLoginDialog } from "@/components/AddLoginDialog";
+import { KeptVersions } from "@/components/KeptRows";
 import { contactCounts, useVaultContacts } from "@/components/VaultContacts";
 import { SettingsRow, SettingsSection } from "./SettingsRow";
 import { haptic } from "../haptics";
@@ -42,7 +43,10 @@ function VaultContactsSection({ active }: { active: boolean }) {
           <SettingsRow label={t("common.tryAgain")} chevron={false} onClick={() => void load()} />
         </> : <>
           {contacts.map((contact) => (
-            <SettingsRow key={contact.id} label={contact.name} detail={contact.relation || undefined} value={contactCounts(contact) || undefined} onClick={() => edit(contact)} />
+            <Fragment key={contact.id}>
+              <SettingsRow label={contact.name} detail={contact.relation || undefined} value={contactCounts(contact) || undefined} onClick={() => edit(contact)} />
+              <KeptVersions of="contact" entry={contact.id} />
+            </Fragment>
           ))}
           {!contacts.length && <p className="px-4 py-3 text-[14px] leading-5 text-ink-secondary">{t("settings.vault.contacts.empty")}</p>}
           <SettingsRow label={t("settings.vault.contacts.add")} chevron={false} onClick={() => edit("new")} />

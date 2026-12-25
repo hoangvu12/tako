@@ -2652,5 +2652,11 @@
   "chatApps.sentTo": "{app} पर भेजा गया",
   "chatApps.notSentTo": "{app} पर नहीं भेजा गया",
   "settings.bots.hint.chatApps": "Telegram या Discord से इससे बात करें",
-  "appSkills.instructions": "निर्देश"
+  "appSkills.instructions": "निर्देश",
+  "kept.value": "{device} से, {date}: {value}",
+  "kept.value.undated": "{device} से: {value}",
+  "kept.version": "{device} का दूसरा संस्करण, {date} को सहेजा गया",
+  "kept.version.undated": "{device} का दूसरा संस्करण",
+  "kept.use": "इसे इस्तेमाल करें",
+  "kept.remove": "हटाएँ"
 }
