@@ -57,8 +57,11 @@ function digits(text: string): string {
   return [...text].map((d) => ONES[Number(d)]).join(" ");
 }
 
-function money(symbol: string, amount: string): string {
+const SCALE_LETTERS: Record<string, string> = { k: "thousand", m: "million", b: "billion", bn: "billion" };
+
+function money(symbol: string, amount: string, scale?: string): string {
   const [unit, units, sub, subs] = CURRENCY[symbol]!;
+  if (scale) return `${plainNumber(amount)} ${SCALE_LETTERS[scale.toLowerCase()] ?? scale} ${units}`;
   const [whole = "0", fraction = ""] = amount.replace(/,/g, "").split(".");
   const major = Number(whole);
   const minor = fraction ? Number(fraction.padEnd(2, "0").slice(0, 2)) : 0;
@@ -75,23 +78,31 @@ function plainNumber(raw: string): string {
     return `${cardinal(Number(whole || "0"))} point ${digits(fraction)}`;
   }
   if (/^0\d+/.test(clean)) return digits(clean);
+  if (clean.length > 15) return digits(clean);
   const n = Number(clean);
   if (!raw.includes(",") && clean.length === 4 && n >= 1100 && n < 2100) return year(n);
   return cardinal(n);
 }
 
+const WHOLE = "(?:\\d{1,3}(?:,\\d{3})+(?!\\d)|\\d+)";
+const MONEY = new RegExp(`([$£€])\\s?(${WHOLE}(?:\\.\\d+)?)(?:\\s?(thousand|million|billion|trillion)\\b|(k|m|bn?)\\b)?`, "gi");
+const ORDINAL = new RegExp(`\\b(${WHOLE})(?:st|nd|rd|th)\\b`, "gi");
+const PERCENT = new RegExp(`(${WHOLE}(?:\\.\\d+)?)\\s?%`, "g");
+const NUMBER = new RegExp(`${WHOLE}(?:\\.\\d+)?`, "g");
+
 /** Numbers, money, times and a few symbols written out as words, so the pronunciation lexicon can read them. */
 export function wordsForNumbers(text: string): string {
   return text
-    .replace(/([$£€])\s?(\d[\d,]*(?:\.\d+)?)/g, (_, symbol: string, amount: string) => money(symbol, amount))
+    .replace(/(?<![\w)\]-])[-−](?=[$£€]?\d)/g, "minus ")
+    .replace(MONEY, (_, symbol: string, amount: string, word?: string, letter?: string) => money(symbol, amount, word ?? letter))
     .replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h: string, m: string) => {
       const minutes = Number(m);
       if (minutes === 0) return `${cardinal(Number(h))} o'clock`;
       return `${cardinal(Number(h))} ${minutes < 10 ? `oh ${ONES[minutes]}` : cardinal(minutes)}`;
     })
-    .replace(/\b(\d+)(st|nd|rd|th)\b/gi, (_, n: string) => ordinal(Number(n)))
-    .replace(/(\d[\d,]*(?:\.\d+)?)\s?%/g, (_, n: string) => `${plainNumber(n)} percent`)
-    .replace(/\d[\d,]*(?:\.\d+)?/g, (n) => plainNumber(n.replace(/,(?!\d{3})/g, " ")))
+    .replace(ORDINAL, (_, n: string) => ordinal(Number(n.replace(/,/g, ""))))
+    .replace(PERCENT, (_, n: string) => `${plainNumber(n)} percent`)
+    .replace(NUMBER, plainNumber)
     .replace(/\s&\s/g, " and ")
     .replace(/\s\+\s/g, " plus ")
     .replace(/(\S)@(\S)/g, "$1 at $2");
