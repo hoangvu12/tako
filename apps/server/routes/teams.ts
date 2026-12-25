@@ -19,7 +19,7 @@ import { scoutProject, suggestTeam } from "../project-scout.ts";
 import type { RoutineManager } from "../routines.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { importTeamBackup } from "../team-backup.ts";
-import { fetchGithubTeam, fetchLibraryTeam, fetchTeamCatalog } from "../team-library.ts";
+import { fetchGithubTeam } from "../team-library.ts";
 import { GrokMarketplaceError, grokMarketplaceImport, type ScheduleWriter } from "../grok-marketplace.ts";
 import type { GrokImportReply } from "../../../packages/shared/grok-marketplace.ts";
 import { createTeamManifest, parseTeamManifest } from "../team-manifest.ts";
@@ -45,7 +45,6 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
     packageImportDeps, checkedExportSkillNames, collectExportSkills,
   } = deps;
   return async ({ req, res, url, path, method, json, readBody }) => {
-    let m: RegExpMatchArray | null = null;
     const routines = deps.routines();
     if (method === "POST" && path === "/api/teams/export") {
       const body = await readBody(req, 8 * 1024 * 1024);
@@ -94,22 +93,6 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
         );
       } catch (error) {
         return json(res, 400, { error: error instanceof Error ? error.message : "Team could not be exported" });
-      }
-    }
-    if (method === "GET" && path === "/api/team-library/catalog") {
-      try {
-        return json(res, 200, await fetchTeamCatalog());
-      } catch (error) {
-        return json(res, 502, { error: error instanceof Error ? error.message : "The team library is unavailable" });
-      }
-    }
-    m = path.match(/^\/api\/team-library\/teams\/([a-z0-9][a-z0-9-]*)$/);
-    if (m && method === "GET") {
-      try {
-        return json(res, 200, await fetchLibraryTeam(m[1]));
-      } catch (error) {
-        const status = (error as { status?: number }).status === 404 ? 404 : 502;
-        return json(res, status, { error: error instanceof Error ? error.message : "The team could not be loaded" });
       }
     }
     if (method === "POST" && path === "/api/team-library/github") {
@@ -175,8 +158,7 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
           projectCwd = validated.cwd;
         }
       }
-      const library = url.searchParams.get("library");
-      const body = library ? await fetchLibraryTeam(library) : await readBody(req, MAX_TEAM_FILE_BYTES);
+      const body = await readBody(req, MAX_TEAM_FILE_BYTES);
       if (body?.format === "tako.backup") {
         if (importMode !== "add") return json(res, 400, { error: "Import backups alongside your existing bots; project mode is only for templates" });
         try {

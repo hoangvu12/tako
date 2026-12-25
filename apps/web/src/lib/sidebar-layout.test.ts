@@ -7,6 +7,7 @@ import {
   activeBotsFirst,
   BOTS_SECTION_ID,
   PINNED_SECTION_ID,
+  mainBotLeads,
   mergeSectionOrder,
   moveSection,
   orderedSidebarSections,
@@ -246,6 +247,14 @@ describe("Simple-mode section order", () => {
     expect(open).toEqual(moved);
     expect(collapsedSidebarSections([PINNED_SECTION_ID, ...created], [], moved)).toEqual([PINNED_SECTION_ID, ...open]);
     expect(collapsedSidebarSections(created, [], moved)).toEqual(open);
+  });
+
+  it("puts a main bot outside every group under the pinned bots of the collapsed list, where the open list has it", () => {
+    const moved = [home, work];
+    const open = mainBotLeads(simpleOrderedSections(orderedSidebarSections([BOTS_SECTION_ID, work, home], []), moved), { belowPinned: false });
+    expect(open).toEqual([BOTS_SECTION_ID, home, work]);
+    const collapsed = mainBotLeads(collapsedSidebarSections([PINNED_SECTION_ID, BOTS_SECTION_ID, work, home], [], moved), { belowPinned: true });
+    expect(collapsed).toEqual([PINNED_SECTION_ID, ...open]);
   });
 
   it("slots a department added after a Simple move in beside its neighbours from the default", () => {

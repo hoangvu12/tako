@@ -26,7 +26,6 @@ it("takes the old add-a-key message out of a conversation and leaves every other
   say("user", "Good morning");
   suggest();
   say("user", "What is on today?");
-  say("bot", "Want me to watch your day?", { setupSuggestion: { kind: "watch" } });
   const kept = store.activePath(threadId).map((row) => row.text).filter((text) => !text?.includes("Jev"));
   suggest();
 

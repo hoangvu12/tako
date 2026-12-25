@@ -3,7 +3,10 @@
 - `ready.yml` runs on a push to `ready/<name>`: guards, languages, lint, types, the rule tests and the tests that import
   what the branch changed. A test that starts the whole server as its own program imports nothing, so for each changed
   server file the five end-to-end tests that most often changed together with it run too
-  (`scripts/testing/changed-together.mjs`). `main.yml` covers the rest. To run every check and every test on another
+  (`scripts/testing/changed-together.mjs`). The `static and rules` job picks the tests and cuts them into one, two, four or eight
+  parts by their recorded seconds (`scripts/testing/ready-parts.ts`), so a small change takes one machine for its tests
+  and a change with nothing to test takes none. When a guard, language, lint, type or rule check is red, the tests are not
+  started and the `ready` job says so. `main.yml` covers the rest and runs its tests either way. To run every check and every test on another
   branch, without a build: `gh workflow run ready.yml --ref <branch>`.
 - `main.yml` runs the same checks and every test, in eight parts, on every push to `main`. Pushes that arrive during a
   run wait, and only the newest of them is checked next.
@@ -119,12 +122,18 @@ the throwaway profiles.
 ## App-in-a-browser suites
 
 The suites that read `TAKO_UI_E2E`, such as `scripts/testing/right-side.e2e.test.ts`, open the real app in a browser.
-No workflow sets it, so a green `ready.yml` or `main.yml` says nothing about them: they skip, unless a suite
-finds a browser already installed. Run the ones around a change by hand, on GitHub:
+`main.yml` runs them after a push to `main` that changes the app, once the other tests are green, one suite at a time on
+each machine:
+`scripts/testing/browser-suites.ts` finds them and divides them over five machines by their time, and
+`dead-clicks.e2e.test.ts`, which presses every button, has two more. `ready.yml` skips them, so a green one says nothing
+about them. Run the ones around a change by hand, on GitHub:
 
 ```sh
 gh workflow run check.yml -f ref=<branch> -f command='TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/right-side.e2e.test.ts'
 ```
+
+A suite that drives the app through agent-browser starts a Chrome that Ubuntu keeps from its sandbox; put
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0;` in front of its command.
 
 ## Flaky tests and Windows timeouts
 

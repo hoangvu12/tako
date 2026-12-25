@@ -1,6 +1,6 @@
 <div align="center">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="build/icon-1024.png"><img src="docs/readme/logo-light.png" alt="Tako logo: a white tako on a plum tile" width="96"></picture>
+<img src="build/icon-1024.png" alt="Tako logo: a purple tako on a gold tile" width="96">
 
 <h1>Tako</h1>
 

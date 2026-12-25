@@ -1,4 +1,5 @@
 import type { Message } from "@/state/store";
+import { titledFileName } from "../../../../packages/shared/file-name";
 import { splitTranscriptAttachments } from "./composer-attachments";
 
 export interface ExportTranscriptOptions {
@@ -118,20 +119,12 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
   return lines.join("\n");
 }
 
-export function slugifyTranscriptFilename(title: string, date = new Date()): string {
-  const base =
-    title
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .slice(0, 120)
-      .replace(/^-|-$/g, "") || "conversation";
-
+export function transcriptFilename(title: string, date = new Date()): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
 
-  return `${base}-transcript-${year}-${month}-${day}.md`;
+  return titledFileName(title, ` transcript ${year}-${month}-${day}.md`, "conversation");
 }
 
 export function downloadMarkdownTranscript(filename: string, content: string): void {

@@ -2,7 +2,7 @@ import { StartFreshHost } from "./bot-panel/StartFresh";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import { motion, type MotionStyle } from "motion/react";
 import { createPortal } from "react-dom";
-import { Bot as BotIcon, Crown, Library, Loader2, MoreHorizontal, Phone, Pin, Plus } from "../icons";
+import { Crown, Loader2, MoreHorizontal, Phone, Pin, Plus } from "../icons";
 import { api, useStore, formatTime, visibleMessages, openBot, openThread, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import { SidebarWorkingStep, SidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
 import { awayFromMainThread } from "@/state/thread-navigation";
@@ -18,7 +18,7 @@ import { useBotMarkState } from "./mascot-presence";
 import { markMoves } from "@/tako/director";
 import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
 import { cn } from "@/lib/cn";
-import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
+import { useHeldMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
 import { botMatches, botPreview, lastLine, waitingLine, withNewerPreview } from "./sidebar-preview";
 import { activeLocale, t } from "@/lib/i18n";
@@ -28,7 +28,6 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { MIN_QUERY, SearchResults } from "./SearchResults";
 import { TeamLibraryPanel } from "./lazy-screens";
-import { warmTeamCatalog } from "@/lib/team-catalog-cache";
 import { openCommandPalette } from "./CommandPalette";
 import { RenameTitle } from "./RenameTitle";
 import { navigateThreadMenu } from "./BotProjects";
@@ -37,7 +36,7 @@ import { setSidebarDensity, useSidebarBotOrder, useSidebarDensity, useSidebarNee
 import { busyOnRow } from "@/lib/bot-row";
 import { showsOwnPicture } from "../../../../packages/shared/bot-avatar";
 import { botShowsUnread } from "@/lib/bot-unread";
-import { BOTS_SECTION_ID, PINNED_SECTION_ID, activeBotsFirst, botActivityAt, byRecentActivity, partitionSidebarBots, pinnedCircleThreadListVisible, sidebarSectionLabel, userSectionId, userSectionName } from "@/lib/sidebar-layout";
+import { BOTS_SECTION_ID, PINNED_SECTION_ID, activeBotsFirst, botActivityAt, byRecentActivity, mainBotLeads, partitionSidebarBots, pinnedCircleThreadListVisible, sidebarSectionLabel, userSectionId, userSectionName } from "@/lib/sidebar-layout";
 import { stepKey } from "@/lib/sidebar-bot-drop";
 import { botRowDropClass, useSidebarBotDrag, type BotRowDrag } from "./SidebarBotDrag";
 import { useSidebarSections } from "./SidebarSections";
@@ -53,7 +52,7 @@ import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SectionRows } from "./SidebarSectionRows";
 import { Icon } from "./Icon";
-import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
+import { MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
 import { SidebarMoreUnreads } from "./SidebarMoreUnreads";
 import { onOpenTemplates } from "./SidebarTemplates";
@@ -77,7 +76,6 @@ import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
 import { useLiveMedia } from "@/lib/live-call-media";
 import { MASCOT_INK } from "@/lib/mascot";
 import { LiveCallPill, liveBadgeFor } from "./LiveCallPill";
-import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { myDefaultBot } from "@/lib/default-bot";
 import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThreads";
 import { archiveBotWithNotice } from "./bot-archive";
@@ -470,8 +468,6 @@ export function Sidebar({ open, onClose, beside }: {
   const [deletingTeam, setDeletingTeam] = useState<string | null>(null);
   const [teamDeletePending, setTeamDeletePending] = useState(false);
   const teamDeleteRunning = useRef(false);
-  const [plusOpen, setPlusOpen] = useState(false);
-  const plusMotion = useMenuMotion(plusOpen);
   const [teamLibraryOpen, setTeamLibraryOpen] = useState(false);
   const [teamInstallUrl, setTeamInstallUrl] = useState<string | null>(null);
   const [archivedBotsOpen, setArchivedBotsOpen] = useState(false);
@@ -511,9 +507,6 @@ export function Sidebar({ open, onClose, beside }: {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [open, onClose, confirm]);
 
-  const plusMenuRef = useRef<HTMLDivElement>(null);
-  usePopoverDismiss(plusOpen, plusMenuRef, () => setPlusOpen(false));
-
   useEffect(() => {
     return window.takoDesktop?.onPackageInstall?.((url) => {
       setTeamInstallUrl(url);
@@ -522,11 +515,6 @@ export function Sidebar({ open, onClose, beside }: {
   }, []);
 
   useEffect(() => onOpenTemplates(() => setTeamLibraryOpen(true)), []);
-  useEffect(() => {
-    if (!plusOpen) return;
-    void TeamLibraryPanel.preload().catch(() => {});
-    warmTeamCatalog();
-  }, [plusOpen]);
 
   useEffect(() => {
     if (!teamFeedback) return;
@@ -588,8 +576,7 @@ export function Sidebar({ open, onClose, beside }: {
     .filter((b) => !q || botMatches(b, visibleMessages(b), state.instances, q));
   const parts = partitionSidebarBots(botDrag.preview(matchingBots));
   const mainBotId = myDefaultBot(state.bots)?.id ?? parts.unsectionedChief?.id ?? parts.sectionChiefs[0]?.id;
-  // grok keeps its main bot a row like any other, in its own section, marked with a star
-  const placed = simpleDesk
+  const placed = simpleDesk || rail
     ? { ...parts, primary: null, unsectionedChief: null, unsectionedBots: parts.unsectionedChief ? [parts.unsectionedChief, ...parts.unsectionedBots] : parts.unsectionedBots }
     : { ...parts, primary: null };
   // By recent activity, a bot with something new comes first in its list, pinned ones still above the rest. In the
@@ -628,9 +615,8 @@ export function Sidebar({ open, onClose, beside }: {
     ...sectionNames.map(userSectionId),
   ];
   const layout = sections.arrange(naturalSectionIds);
-  // the main bot alone outside every department leads the list with no "Unassigned" header over it
-  const loneMain = simple && unsectionedBots.length === 1 && unsectionedBots[0]!.id === mainBotId;
-  const sectionIds = loneMain ? [BOTS_SECTION_ID, ...layout.sectionIds.filter((id) => id !== BOTS_SECTION_ID)] : layout.sectionIds;
+  const loneMain = unsectionedBots.length === 1 && unsectionedBots[0]!.id === mainBotId;
+  const sectionIds = loneMain ? mainBotLeads(layout.sectionIds, { belowPinned: rail }) : layout.sectionIds;
   const showPinnedCircleThreads = !simpleDesk && pinnedCircleThreadListVisible(pinnedCircles, density, pinnedBots.length);
   const tiles = simpleDesk && pinnedBots.length > 0;
   const primaryHeadless = primary !== null && simple && sectionIds[0] === BOTS_SECTION_ID;
@@ -664,48 +650,18 @@ export function Sidebar({ open, onClose, beside }: {
     event.preventDefault();
     rows[next]?.focus();
   };
-  const plusItem = cn(MENU_ITEM, "text-ink hover:bg-menu-hover");
   const plusControl = teamSettingsAllowed !== false && (
-    <div ref={plusMenuRef} className="relative">
     <button
       ref={importReturnRef}
       type="button"
       data-morph="sidebar-new"
-      aria-expanded={plusOpen}
-      onClick={() => setPlusOpen((o) => !o)}
-      aria-label={t("sidebar.newOrShare")}
+      onClick={() => dispatch({ type: "newBot" })}
+      aria-label={t("sidebar.newBotSimple")}
       className={phone ? PHONE_TOP_BUTTON : SIMPLE_TOP_BUTTON}
-      title={t("sidebar.newOrShare")}
+      title={t("sidebar.newBotSimple")}
     >
       {phone ? <Plus size={20} strokeWidth={2} /> : <Icon name="plus" size={16} />}
     </button>
-    {plusMotion.shown && (
-      <>
-        <div role="menu" aria-label={t("sidebar.newOrShare")} onKeyDown={navigateThreadMenu} className={cn(
-          "absolute z-40 w-max min-w-[200px] overflow-hidden", MENU_SHEET,
-          rail ? "left-full top-0 ml-3" : "right-0 top-full mt-1.5",
-          plusMotion.className,
-        )} {...plusMotion.exitProps}>
-          <button
-            onClick={() => { setPlusOpen(false); dispatch({ type: "newBot" }); }}
-            role="menuitem"
-            className={plusItem}
-          >
-            <BotIcon size={16} className="text-ink-secondary" />
-            <span className="flex-1">{t("sidebar.newBotSimple")}</span>
-          </button>
-          <button
-            onClick={() => { setPlusOpen(false); setTeamLibraryOpen(true); }}
-            role="menuitem"
-            className={plusItem}
-          >
-            <Library size={16} className="text-ink-secondary" />
-            {t("sidebar.teamLibrary")}
-          </button>
-        </div>
-      </>
-    )}
-    </div>
   );
 
   return (
@@ -806,13 +762,7 @@ export function Sidebar({ open, onClose, beside }: {
           {simpleDesk && <SidebarMoreUnreads edge="top" />}
           {!q && !rail && state.sharedList && <p data-sidebar-shared-list={state.sharedList} role="status" className="m-0 px-3 py-1 text-[12px] leading-4 text-ink-secondary">{t(`sidebar.sharedList.${state.sharedList}`)}</p>}
           {primary && !primaryHeadless && <BotListItem {...botRow(primary)} />}
-          {unsectionedChief && (phone ? (
-            <PhoneHero bot={unsectionedChief} selected={botRow(unsectionedChief).selected} onOpen={() => openListedBot(dispatch, unsectionedChief, botRow(unsectionedChief).selected)} onMenu={setMenu} />
-          ) : (
-            <div className="mb-1.5">
-              <BotListItem {...botRow(unsectionedChief)} />
-            </div>
-          ))}
+          {unsectionedChief && <PhoneHero bot={unsectionedChief} selected={botRow(unsectionedChief).selected} onOpen={() => openListedBot(dispatch, unsectionedChief, botRow(unsectionedChief).selected)} onMenu={setMenu} />}
           {sectionIds.map((id, index) => {
             const sectionName = userSectionName(id);
             const listedChiefs = sectionName

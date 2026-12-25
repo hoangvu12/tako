@@ -8,7 +8,7 @@ import { parseWidgetInput, widgetToText } from "../../../../packages/shared/widg
 import {
   downloadMarkdownTranscript,
   formatTranscriptMarkdown,
-  slugifyTranscriptFilename,
+  transcriptFilename,
 } from "./export-transcript";
 
 describe("export-transcript", () => {
@@ -137,16 +137,19 @@ describe("export-transcript", () => {
     expect(markdown.match(/### \*\*Ada\*\*/g)).toHaveLength(1);
   });
 
-  it("slugifies filenames accurately", () => {
+  it("names the file after the chat, in any script, with the day", () => {
     const date = new Date(2026, 8, 8);
-    expect(slugifyTranscriptFilename("Coder Bot", date)).toBe(
-      "coder-bot-transcript-2026-09-08.md",
+    expect(transcriptFilename("Coder Bot", date)).toBe(
+      "Coder Bot transcript 2026-09-08.md",
     );
-    expect(slugifyTranscriptFilename("  Project #1 (Alpha)!  ", date)).toBe(
-      "project-1-alpha-transcript-2026-09-08.md",
+    expect(transcriptFilename("  Project #1 (Alpha)!  ", date)).toBe(
+      "Project #1 (Alpha)! transcript 2026-09-08.md",
     );
-    expect(slugifyTranscriptFilename("   ", date)).toBe(
-      "conversation-transcript-2026-09-08.md",
+    expect(transcriptFilename("Trợ lý đặt hàng", date)).toBe(
+      "Trợ lý đặt hàng transcript 2026-09-08.md",
+    );
+    expect(transcriptFilename("   ", date)).toBe(
+      "conversation transcript 2026-09-08.md",
     );
   });
 
@@ -232,7 +235,7 @@ describe("export-transcript", () => {
   });
 
   it("bounds a filename and cannot produce a path", () => {
-    const filename = slugifyTranscriptFilename("../" + "A".repeat(1_000));
+    const filename = transcriptFilename("../" + "A".repeat(1_000));
     expect(filename.length).toBeLessThan(200);
     expect(filename).not.toMatch(/[\\/]/);
   });

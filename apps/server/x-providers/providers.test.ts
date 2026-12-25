@@ -109,6 +109,11 @@ describe("x.com signed-out pages", () => {
     expect(nothingNew).toMatchObject({ more: false, posts: [] });
   });
 
+  it("fails, never answers a watch with nothing new, when the page's posts come in a shape it cannot read", async () => {
+    const changed = pages("OpenAI", 200, fixture("xpage-profile-openai.html").replaceAll("tweet_results", "post_results"));
+    await expect(changed.userPosts!({ handle: "OpenAI", limit: 20, includeReplies: false, sinceId: "2123899406550528422" }, call)).rejects.toMatchObject({ code: "unavailable" });
+  });
+
   it("leaves replies-included timelines to routes that read them", async () => {
     await expect(pages("OpenAI", 200, fixture("xpage-profile-openai.html")).userPosts!({ handle: "OpenAI", limit: 5, includeReplies: true }, call)).rejects.toBeInstanceOf(XSkip);
   });

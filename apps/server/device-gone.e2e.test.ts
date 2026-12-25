@@ -112,7 +112,6 @@ describe("a device missing from the tailnet", () => {
       ["POST", "limit-resets/after-reset", { routineId: routine.id, engine: "claude" }],
       ["POST", "browser-sites/sign-out", { bot: scout.id }],
       ["POST", "proactive/stop", message],
-      ["POST", "watch/suggestion", { ...message, answer: "on" }],
       ["POST", "sidebar-sections", { name: "Half", botIds: [writer.id, scout.id] }],
       ["POST", "teams/export", { botIds: [scout.id] }],
       ["POST", `device-moves/${scout.id}`, { deviceId: home.id }],
