@@ -208,6 +208,10 @@ export function phraseAt(phrases: readonly string[], seed: string, step: number)
   return cycle[(step - 1) % cycle.length];
 }
 
+export function phraseHoldMs(seed: string, step: number): number {
+  return 4000 + (hash(`${seed}#${step}`) % 2001);
+}
+
 function shuffled(pool: readonly string[], seed: string): string[] {
   return pool
     .map((phrase, index) => ({ phrase, rank: hash(`${seed}|${index}`) }))
