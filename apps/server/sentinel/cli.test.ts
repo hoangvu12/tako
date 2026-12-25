@@ -101,7 +101,7 @@ describe("tako sentinel", () => {
   it("rereads a tool row whose outcome landed after the previous scan", () => {
     const out = join(dir, "sentinel");
     const now = Date.now();
-    const started = now - 3 * 60 * 60_000;
+    const started = now - 3 * 24 * 60 * 60_000;
     fixture.activity({ threadId: "t1", id: "m1", at: started, name: "Bash" });
     expect(runScan({ dataDir: fixture.dataDir, out, now }).added).toBe(0);
     fixture.activity({ threadId: "t1", id: "m1", at: started, name: "Bash", ok: false, output: "exit 1" });

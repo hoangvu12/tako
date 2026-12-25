@@ -9,7 +9,7 @@ import type { DetectorConfig, Issue, Observation, SentinelRecord } from "./types
 
 export const DEFAULT_QUEUE_WAIT_MS = 300_000;
 export const DEFAULT_COST_USD = 5;
-/** Activity rows are rewritten when their tool finishes; reread this much. */
+/** One turn's repeated failures still add up when a scan fell between them, this far back. */
 export const RESCAN_WINDOW_MS = 24 * 60 * 60_000;
 export const FIRST_SCAN_LOOKBACK_MS = 7 * 24 * 60 * 60_000;
 
@@ -46,10 +46,10 @@ export function runScan(options: ScanOptions): ScanSummary {
   }
   const sinceAt = state.lastScanAt === null ? now - FIRST_SCAN_LOOKBACK_MS : state.lastScanAt - RESCAN_WINDOW_MS;
   const who = readThreadOwners(options.dataDir);
-  const tools = readToolRecords(options.dataDir, sinceAt, who);
+  const tools = readToolRecords(options.dataDir, sinceAt, who, state.running);
   const turns = readTurnRecords(options.dataDir, state.logs, who);
   const queue = readQueueRecords(options.dataDir, sinceAt, now, who);
-  const records: SentinelRecord[] = [...tools, ...turns.records, ...queue];
+  const records: SentinelRecord[] = [...tools.records, ...turns.records, ...queue];
   const issues = readIssues(options.out);
   // A fresh state beside existing issues restarts its cursors: only what follows the newest counted occurrence is new.
   const counted = state.lastScanAt === null && issues.size ? Math.max(...[...issues.values()].map((issue) => issue.lastAt)) : -Infinity;
@@ -57,6 +57,7 @@ export function runScan(options: ScanOptions): ScanSummary {
   markCounted(state, detected.filter((o) => o.at <= counted));
   const { touched, added } = upsertIssues(issues, state, detected.filter((o) => o.at > counted));
   state.logs = turns.offsets;
+  state.running = tools.running;
   state.lastScanAt = now;
   state.fingerprint = fingerprint;
   state.queueDueAt = nextQueueDue(queue, config.queueWaitMs);
@@ -65,7 +66,7 @@ export function runScan(options: ScanOptions): ScanSummary {
   return {
     scanned: true,
     at: now,
-    records: { tool: tools.length, turn: turns.records.length, queue: queue.length },
+    records: { tool: tools.records.length, turn: turns.records.length, queue: queue.length },
     added,
     touched: [...touched].map((sig) => issues.get(sig)!).sort((a, b) => b.lastAt - a.lastAt),
     totalIssues: issues.size,
