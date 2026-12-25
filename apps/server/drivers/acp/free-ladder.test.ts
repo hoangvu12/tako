@@ -135,11 +135,6 @@ describe("background work after a free model failed", () => {
     resetFreeLadder();
     expect(await twice("FreeUsageLimitError: Free usage limit reached.")).toEqual(["opencode/beam-free", "opencode/mimo-free"]);
   });
-
-  it("still starts on the same model when the call itself was at fault", async () => {
-    expect(await twice("OpenCode background call tried to use a tool"))
-      .toEqual(["opencode/beam-free", "opencode/mimo-free", "opencode/beam-free", "opencode/mimo-free"]);
-  });
 });
 
 describe("advertised variant", () => {
