@@ -178,7 +178,11 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
         const supersededApproval = controller.signal.aborted &&
           hasOwn(entry.pending, "approvalMode") &&
           isAbortError(caught);
-        if (supersededApproval) return;
+        if (supersededApproval) {
+          const { approvalMode: _mode, acknowledgeLocalAuto: _ack, applyToAllThreads: _all, ...unsaved } = patch;
+          entry.pending = { ...unsaved, ...entry.pending };
+          return;
+        }
         // A lost HTTP response may still have committed and broadcast: re-read before rolling back.
         entry.inFlight = {};
         let bot: BotAnnouncement | null = entry.fallback;

@@ -129,6 +129,28 @@ describe("bot patch queue", () => {
     ]);
   });
 
+  it("still saves a name changed in the same moment as an approval level that was replaced", async () => {
+    const sent: BotUpdatePatch[] = [];
+    const queue = createBotPatchQueue({
+      send: async (_botId, patch, signal) => {
+        sent.push(patch);
+        if (sent.length === 1) await new Promise<never>((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(new DOMException("superseded", "AbortError")), { once: true });
+        });
+        return bot(patch as Partial<Bot>);
+      },
+      reconcile: async () => bot(),
+      onAuthoritative: vi.fn(),
+      onError: vi.fn(),
+    });
+    queue.enqueue("bot-1", { name: "Nova" }, bot());
+    queue.enqueue("bot-1", { approvalMode: "full" }, bot());
+    await vi.runAllTicks();
+    queue.enqueue("bot-1", { approvalMode: "ask" }, bot());
+    await queue.flush("bot-1");
+    expect(sent).toEqual([{ name: "Nova", approvalMode: "full" }, { name: "Nova", approvalMode: "ask" }]);
+  });
+
   it("flush waits for the PATCH and returns the server-authoritative computer selection", async () => {
     const request = deferredBot();
     const send = vi.fn(async () => request.promise);
