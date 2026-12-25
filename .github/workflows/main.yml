@@ -36,7 +36,7 @@ jobs:
 
   browser:
     name: browser (${{ matrix.name }})
-    needs: since
+    needs: [since, checks]
     strategy:
       fail-fast: false
       matrix:
