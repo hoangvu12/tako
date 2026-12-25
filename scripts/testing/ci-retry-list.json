@@ -200,6 +200,14 @@
       "reason": "Its late-refused turn did not run within 60 s in release run 51658864774 (Dec 24); green on the rerun and 36 of 36 alone (runs 51661181738, 51661185286, 51661188823); cause not known.",
       "since": "2026-12-24",
       "expires": "2027-01-07"
+    },
+    {
+      "file": "apps/server/browser-runtime.test.ts",
+      "test": "around each bot call (browser-steps.ts) > never closes a browser while a call's page reads over the relay are in flight, and starts its idle time once they end",
+      "owner": "hoangvu12",
+      "reason": "Red once in main run 51815043034 (Dec 25) with 'expected true to be false' at line 1415, green on the same commit in the same run and in run 51815065240; the check after the call has to come within the test's 10 ms idle window.",
+      "since": "2026-12-25",
+      "expires": "2027-01-08"
     }
   ]
 }
