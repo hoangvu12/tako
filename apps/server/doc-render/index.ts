@@ -17,9 +17,3 @@ export function renderDocument(doc: { title: string; kind: DocumentKind; content
   if (format === "csv") return { bytes: Buffer.from(table.map((row) => row.map((cell) => /[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell).join(",")).join("\r\n"), "utf8"), extension: "csv" };
   return { bytes: xlsx(table, doc.title), extension: "xlsx" };
 }
-
-/** A file name from a document's title that every system accepts. */
-export function exportFileName(title: string, extension: string): string {
-  const base = title.normalize("NFKD").replace(/[^\w .-]+/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "document";
-  return `${base}.${extension}`;
-}
