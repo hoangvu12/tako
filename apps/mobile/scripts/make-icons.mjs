@@ -80,9 +80,8 @@ writeFileSync(join(ios, "Splash.imageset/Contents.json"), `${JSON.stringify({
 
 const android = join(root, "apps/mobile/android/app/src/main/res");
 const legacy = svg(1024, 1024, logoTile({ radius: 180 }));
-/** a launcher may cut its icon to a circle: the tako's frame is drawn this much of the circle wide, so its ears stay inside */
-const FRAME_IN_CIRCLE = 0.86;
-const takoInCircle = (circle) => logoTako({ size: circle * FRAME_IN_CIRCLE, x: (1024 - circle * FRAME_IN_CIRCLE) / 2, y: (1024 - circle * FRAME_IN_CIRCLE) / 2 });
+const FRAME_SHARE_KEEPING_EARS_IN_CIRCLE = 0.86;
+const takoInCircle = (circle) => logoTako({ size: circle * FRAME_SHARE_KEEPING_EARS_IN_CIRCLE, x: (1024 - circle * FRAME_SHARE_KEEPING_EARS_IN_CIRCLE) / 2, y: (1024 - circle * FRAME_SHARE_KEEPING_EARS_IN_CIRCLE) / 2 });
 const round = svg(1024, 1024, `<clipPath id="round"><circle cx="512" cy="512" r="512"/></clipPath><g clip-path="url(#round)"><rect width="1024" height="1024" fill="${GOLD}"/>${takoInCircle(1024)}</g>`);
 // an adaptive icon shows the middle 72 of its 108 dp
 const foreground = svg(1024, 1024, takoInCircle((1024 * 72) / 108));
