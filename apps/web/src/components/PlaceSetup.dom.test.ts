@@ -41,11 +41,11 @@ afterEach(async () => { await confirmsClosed(); await act(async () => root.unmou
 
 it("a server of one's own is installed from this app's release, kept running on the tailnet, paired, and connected by the link it prints", async () => {
   const workspaces = { add: vi.fn(async () => true) };
-  vi.stubGlobal("takoDesktop", { workspaces, app: { version: "0.2.49-nightly.1", ownPage: true } });
+  vi.stubGlobal("takoDesktop", { workspaces, app: { version: "1.0.1", ownPage: true } });
   const onClose = vi.fn();
   await act(async () => { root.render(createElement(PlaceSetup, { onClose })); });
   expect([...document.querySelectorAll("[data-setup-command]")].map((line) => line.textContent)).toEqual([
-    `npm install -g ${RELEASES_PAGE}/download/v0.2.49-nightly.1/tako-0.2.49-nightly.1.tgz`,
+    `npm install -g ${RELEASES_PAGE}/download/v1.0.1/tako-1.0.1.tgz`,
     "tako service install --tailscale",
     "tako pair --label desktop",
   ]);

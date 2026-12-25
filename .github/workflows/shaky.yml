@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: src
-      - uses: ./src/.github/actions/nightly-tree
+      - uses: ./src/.github/actions/install
       - working-directory: src
         env:
           TAKO_CDP_E2E: "1"

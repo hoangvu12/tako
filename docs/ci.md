@@ -3,8 +3,10 @@
 - `ready.yml` runs on a push to `ready/<name>`: guards, languages, lint, types, the rule tests and the tests that import
   what the branch changed. A test that starts the whole server as its own program imports nothing, so only the full
   suite runs it.
+- `main.yml` runs the same checks on every push to `main`, on what changed since the last green commit of `main`. Pushes
+  that arrive during a run wait, and only the newest of them is checked next.
 - `check.yml` runs one command on one branch or commit, started by hand.
-- `nightly.yml` runs every check, builds every package and, when asked to, publishes the release.
+- `release.yml` runs every check, builds every package and, when asked to, publishes the release.
 
 ## Checking main locally: `pnpm test:main`
 
@@ -19,7 +21,7 @@ own caches, but vitest's cache still lives there).
 
 ## Vitest shards
 
-The slowest shard sets how long a release waits. `nightly.yml` runs the suite
+The slowest shard sets how long a release waits. `release.yml` runs the suite
 on Linux in sixteen shards.
 
 **Files at once.** A Linux shard runs four files at a time
@@ -58,7 +60,7 @@ counts one second, or the median e2e time if it is an e2e file. Every file
 still runs exactly once, and each shard job logs a `duration-sequencer:` line
 with its share.
 
-Refresh the Linux times from a few recent nightly runs whose vitest shards all
+Refresh the Linux times from a few recent release runs whose vitest shards all
 passed when shards drift apart:
 
 ```sh

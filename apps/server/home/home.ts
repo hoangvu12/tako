@@ -51,6 +51,13 @@ const load = (file: string): State => readSavedStateOrEmpty(file, stateSchema, s
 
 export const savedHome = (dataDir: string): string | null => load(join(dataDir, "home.json")).home;
 
+/** After a restore, so Home does not take what the backup left out for deleted: this device's things are added to Home's instead. */
+export function joinHomeAfresh(dataDir: string, thisDevice: string | undefined): void {
+  const file = join(dataDir, "home.json");
+  const { home, at, approval } = load(file);
+  if (home !== thisDevice) writeFileAtomicIfChanged(file, `${JSON.stringify(stateSchema.parse({ home, at, approval }), null, 2)}\n`);
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function startHome(deps: { dataDir: string; link: DeviceLink; docs: SharedDoc[]; planFor(home: string): Promise<PlannedHome>; synced?(): void; now?(): number }): { routes: RouteHandler; state(): HomeState; reachable(): boolean; versionOnHome(name: string): number | undefined; home(): string | null; chosenAt(): number; approval(): Approval; holdsForHome(): boolean; soon(): void } {

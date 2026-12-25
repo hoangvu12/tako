@@ -45,16 +45,16 @@ describe("changelog.json", () => {
 describe("GitHub release notes", () => {
   it("reads each release's bullet lines as its changes, newest first, and drops the feed and empty releases", () => {
     const releases = parseGitHubReleases([
-      { tag_name: "v0.2.49-nightly.202612180204", name: "Tako nightly", published_at: "2026-12-18T02:20:16Z", body: "Intro.\n\n### Changes\n- Zip attachments\n* Enter queues a message\n\n<!-- fingerprint: ab -->" },
+      { tag_name: "v1.0.1", name: "Tako 1.0.1", published_at: "2026-12-18T02:20:16Z", body: "Intro.\n\n### Changes\n- Zip attachments\n* Enter queues a message\n\n<!-- fingerprint: ab -->" },
       { tag_name: "feed", body: "- The signed latest.json" },
-      { tag_name: "v0.2.49-nightly.202612190342", body: "- Phone pairing by QR\r\n- Faster  start" },
+      { tag_name: "v1.0.2", body: "- Phone pairing by QR\r\n- Faster  start" },
       { tag_name: "v0.2.48", body: "No list here." },
     ]);
     expect(releases).toEqual([
-      { version: "0.2.49-nightly.202612190342", items: [{ text: "Phone pairing by QR", area: "all" }, { text: "Faster start", area: "all" }] },
-      { version: "0.2.49-nightly.202612180204", date: "2026-12-18", title: "Tako nightly", items: [{ text: "Zip attachments", area: "all" }, { text: "Enter queues a message", area: "all" }] },
+      { version: "1.0.2", items: [{ text: "Phone pairing by QR", area: "all" }, { text: "Faster start", area: "all" }] },
+      { version: "1.0.1", date: "2026-12-18", title: "Tako 1.0.1", items: [{ text: "Zip attachments", area: "all" }, { text: "Enter queues a message", area: "all" }] },
     ]);
-    expect(releasesBetween(releases, "0.2.49-nightly.202612180204", "0.2.49-nightly.202612190342").map((release) => release.version)).toEqual(["0.2.49-nightly.202612190342"]);
+    expect(releasesBetween(releases, "1.0.1", "1.0.2").map((release) => release.version)).toEqual(["1.0.2"]);
   });
 
   it("reads nothing from an answer that is not a list", () => {
@@ -74,20 +74,20 @@ describe("latest.json for Android", () => {
 
   it("links only our own downloads, and our releases page for any other", () => {
     for (const repo of ["tako", "takodachi"]) {
-      const ours = `https://github.com/hoangvu12/${repo}/releases/download/v0.2.48-nightly.202612190204/Tako-Nightly-0.2.48-nightly.202612190204.apk`;
-      expect(feed({ version: "0.2.48-nightly.202612190204", code: 507004, url: ours }).android)
-        .toEqual({ version: "0.2.48-nightly.202612190204", code: 507004, url: ours });
+      const ours = `https://github.com/hoangvu12/${repo}/releases/download/v1.0.1/Tako-1.0.1.apk`;
+      expect(feed({ version: "1.0.1", code: 507004, url: ours }).android)
+        .toEqual({ version: "1.0.1", code: 507004, url: ours });
     }
     for (const url of ["https://github.com/hoangvu12/takoyaki/releases/download/v0.2.31/Tako.apk", "https://github.com/someone/else/releases/download/v0.2.31/Tako.apk", "https://tako.example/download", "https://evil.example/Tako.apk"]) {
       expect(feed({ version: "1.2.12", url }).android?.url, url).toBe(RELEASES_PAGE);
     }
   });
 
-  it("knows a newer nightly from this one", () => {
-    const newer = feed({ version: "0.2.48-nightly.202612190204", code: 507004 });
-    expect(apkBehind(newer, { version: "0.2.48-nightly.202612180204" })).toBe(true);
-    expect(apkBehind(newer, { version: "0.2.48-nightly.202612190204" })).toBe(false);
-    expect(apkBehind(newer, { version: "0.2.49-nightly.202612010000" })).toBe(false);
+  it("knows a newer release from this one", () => {
+    const newer = feed({ version: "1.0.1", code: 507004 });
+    expect(apkBehind(newer, { version: "1.0.0" })).toBe(true);
+    expect(apkBehind(newer, { version: "1.0.1" })).toBe(false);
+    expect(apkBehind(newer, { version: "1.1.0" })).toBe(false);
   });
 
   it("compares the build number when both say one, else the version", () => {

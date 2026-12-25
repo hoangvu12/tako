@@ -149,7 +149,7 @@
       "file": "apps/server/vps-routing.test.ts",
       "test": "VPS turn routing e2e (fake ACP fleet + fake docker over SSH) > keeps each bot on its own SSH alias: per-bot routing, a merged inventory, and the move guards",
       "owner": "hoangvu12",
-      "reason": "takodachi: a move guard answered 409 in nightly run 49700757499; locally it failed only while other test jobs shared the machine and passed 10 of 10 runs alone.",
+      "reason": "takodachi: a move guard answered 409 in release run 49700757499; locally it failed only while other test jobs shared the machine and passed 10 of 10 runs alone.",
       "since": "2026-12-16",
       "expires": "2027-03-16"
     },
@@ -157,7 +157,7 @@
       "file": "apps/server/index.test.ts",
       "test": "harness HTTP API > refuses a second live server that shares the same data directory",
       "owner": "hoangvu12",
-      "reason": "takodachi: the competing server did not exit in time in nightly run 49700757499; passes locally.",
+      "reason": "takodachi: the competing server did not exit in time in release run 49700757499; passes locally.",
       "since": "2026-12-16",
       "expires": "2027-03-16"
     },
@@ -165,7 +165,7 @@
       "file": "apps/server/vps-concurrency.e2e.test.ts",
       "test": "runs a routine with no browser when the shared computer can't be prepared, instead of failing it for want of one",
       "owner": "hoangvu12",
-      "reason": "takodachi: the data folder still held bot and hook-token files after close in nightly run 50430516042; the same folder check failed on Dec 17 (413ad7ccb added its listing).",
+      "reason": "takodachi: the data folder still held bot and hook-token files after close in release run 50430516042; the same folder check failed on Dec 17 (413ad7ccb added its listing).",
       "since": "2026-12-19",
       "expires": "2027-02-17"
     },
@@ -173,7 +173,7 @@
       "file": "apps/server/vps-concurrency.e2e.test.ts",
       "test": "never wakes a bot's own VPS computer for a plain reply or a selection, only at its first computer call",
       "owner": "hoangvu12",
-      "reason": "takodachi: failed in nightly runs 50171131910 and 50420464659 with the file unchanged; passed alone on E2B.",
+      "reason": "takodachi: failed in release runs 50171131910 and 50420464659 with the file unchanged; passed alone on E2B.",
       "since": "2026-12-19",
       "expires": "2027-02-17"
     },
