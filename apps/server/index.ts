@@ -4640,7 +4640,7 @@ const computersToPick = (bot: BotRecord, place: Surface | null): string => {
   return names.length ? pickPrompt(names, { place, hasOwnCloud: Boolean(vpsSshAliasForBot(cfg, bot)) }) : "";
 };
 
-function mountedComputerIs(turn: InternalCapability, place: Surface): boolean {
+function isOwnCloudMounted(turn: InternalCapability): boolean {
   const host = virtualComputers.host(turn), bot = turnBot(turn.botId, turn.threadId)!;
   return host !== null && host === (sharedComputerOf(bot) ? "team" : vpsSshAliasForBot(cfg, bot));
 }
@@ -4653,7 +4653,7 @@ async function moveTurn(turn: InternalCapability, place: Surface): Promise<strin
     if (device !== deviceComputers.deviceOf(turn)) computerTools.endScripts(threadId);
     deviceComputers.open(turn, device);
   } else {
-    const isMounted = mountedComputerIs(turn, place);
+    const isMounted = isOwnCloudMounted(turn);
     if (isMounted && turnPlaces.get(threadId)?.place === place) return tools.guide(place);
     if (!isMounted && !(place === "cloud" && await tools.mountOwnCloud())) return null;
     computerTools.endScripts(threadId);
