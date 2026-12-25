@@ -12,7 +12,7 @@ export type CallFrame =
   | { type: "voice"; turn: string }
   /** No more sound comes for this turn; what was sent still plays. */
   | { type: "voice-end"; turn: string }
-  /** Stop playing now and answer with `heard`; not answered for a turn already told as heard to its end. */
+  /** Stop playing now, this turn and those before it, and answer with `heard` for each that has not played to its end. */
   | { type: "stop"; turn: string }
   | { type: "ended"; trouble?: CallTrouble };
 
