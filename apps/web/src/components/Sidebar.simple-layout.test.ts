@@ -266,24 +266,15 @@ describe("Simple-mode sidebar layout", () => {
     expect(edge(tree)?.avatarsWidth).toBe(80);
   });
 
-  it("keeps the same + menu on the rail, opening beside it, and dragging its edge out opens it again", () => {
+  it("opens again when the rail's edge is dragged out", () => {
     setSidebarDensity("icons");
-    const top = () => render().tree;
-    const plus = () => top().find((node) => node.type === "button" && node.props["aria-label"] === "New or share")!;
-    (plus().props.onClick as () => void)();
-    const item = (label: string) => top().find((node) => node.type === "button" && nodes(node.props.children).concat(node).some((part) => Children.toArray(part.props.children).includes(label)));
-    expect(item("Create department"), "Simple makes a department from its bots, by dragging one onto another or from a bot's menu").toBeUndefined();
-    expect(item("New chat"), "a new conversation starts from the bot panel").toBeUndefined();
-    expect(item("New bot")).toBeDefined();
-    expect(item("Templates")).toBeDefined();
     edge(render().tree)!.onAvatars(false);
     expect(fixture.storage.get(SIDEBAR_DENSITY_KEY)).toBe("comfortable");
   });
 
-  it("New bot in the + menu makes a bot at once", () => {
-    const button = (label: string) => render().tree.find((node) => node.type === "button" && (node.props["aria-label"] === label || nodes(node.props.children).concat(node).some((part) => Children.toArray(part.props.children).includes(label))))!;
-    (button("New or share").props.onClick as () => void)();
-    (button("New bot").props.onClick as () => void)();
+  it("makes a bot at once from the + button", () => {
+    const plus = render().tree.find((node) => node.type === "button" && node.props["aria-label"] === "New bot")!;
+    (plus.props.onClick as () => void)();
     expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([{ type: "newBot" }]);
   });
 });

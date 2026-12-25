@@ -8,7 +8,6 @@ export const BORDERLINE: Readonly<Record<string, { risk: Risk; why: string }>> =
   "computer.provision": { risk: "approval", why: "Waking a VPS or E2B desktop costs money" },
   "computer.sleep": { risk: "approval", why: "On a shared team computer it locks every bot on that team out" },
   "thread.undo": { risk: "approval", why: "Can reverse a permission or sharing change" },
-  "watch-suggestion.answer": { risk: "approval", why: "\"On\" starts recurring runs that cost money" },
   "thread.set-surface": { risk: "approval", why: "Moves a thread's work to another computer, like the bot's default computer" },
   "folder.delete": { risk: "everyday", why: "Its threads are only ungrouped, nothing is lost" },
   "browser-engine.install": { risk: "everyday", why: "A download that loses nothing and changes no access" },
