@@ -414,6 +414,7 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
     if (!sheet) return;
     height.current = sheet.getBoundingClientRect().height;
     if (open) {
+      if (!closing.current) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       sheet.focus({ preventScroll: true });
       haptic("sheet");
       flungAway.current = false;
@@ -422,7 +423,6 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
         slide(0, -system.push * height.current, () => {});
         return;
       }
-      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       y.set(height.current);
       fade.set(reduced ? 0 : 1);
       // the rise starts on the first frame drawn with the sheet in place below the screen: started here, the spring's
@@ -435,8 +435,9 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
       closing.current = true;
       slide(height.current + 24, system.push * height.current, () => {
         closing.current = false;
+        const focusLeftSheet = document.activeElement !== document.body && !sheet.contains(document.activeElement);
         setMounted(false);
-        opener.current?.focus({ preventScroll: true });
+        if (!focusLeftSheet) opener.current?.focus({ preventScroll: true });
       });
     }
   }, [open, mounted]); // eslint-disable-line react-hooks/exhaustive-deps
