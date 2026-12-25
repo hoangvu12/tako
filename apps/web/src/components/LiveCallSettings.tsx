@@ -48,9 +48,7 @@ export function LiveCallSettings({ onClose }: { onClose: () => void }) {
     setSaving(true);
     setError(null);
     try {
-      const status: ConfigStatus = window.duskDesktop?.setCredential
-        ? await window.duskDesktop.setCredential("openaiLiveKey", "")
-        : await api("/api/config", { method: "PUT", body: JSON.stringify({ live: { key: "" } }) });
+      const status: ConfigStatus = await api("/api/config", { method: "PUT", body: JSON.stringify({ live: { key: "" } }) });
       dispatch({ type: "configStatus", config: status });
     } catch (removeError) {
       setError(friendlyError(removeError));

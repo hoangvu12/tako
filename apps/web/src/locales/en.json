@@ -7854,5 +7854,10 @@
   "kept.version": "Another version from {device}, saved {date}",
   "kept.version.undated": "Another version from {device}",
   "kept.use": "Use this",
-  "kept.remove": "Remove"
+  "kept.remove": "Remove",
+  "server.queued.homeOffline": "Home is offline and has this bot's API key. This sends by itself when it's back.",
+  "keys.onlyHere": "This device only",
+  "keys.homeOffline": "Home is offline. API keys can't be added or changed until it's back.",
+  "kept.key": "Another key from {device}, saved {date}",
+  "kept.key.undated": "Another key from {device}"
 }

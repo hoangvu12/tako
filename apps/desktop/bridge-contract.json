@@ -93,7 +93,6 @@
   "routines.keepAwakePluggedIn",
   "routines.wakeState",
   "saveFile",
-  "setCredential",
   "setUnreadCount",
   "speechFinish",
   "speechStart",

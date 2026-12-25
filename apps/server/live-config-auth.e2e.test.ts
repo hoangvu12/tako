@@ -17,12 +17,13 @@ describe("Live credential config authorization", () => {
         signal: AbortSignal.timeout(10_000),
       });
       return { status: response.status, body: await response.json() as {
-        code?: string; token?: string; error?: string; scopes?: string[]; live?: LiveSettings;
+        code?: string; token?: string; error?: string; scopes?: string[]; live?: LiveSettings; savedKeys?: Record<string, { last4?: string }>;
       } };
     };
     const persistedLive = () => (JSON.parse(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8")) as {
-      live?: { key?: string; voice?: string; idleMinutes?: number };
+      live?: { voice?: string; idleMinutes?: number };
     }).live;
+    const savedKey = async () => (await api("GET", "/api/config")).body.savedKeys?.openaiLiveKey?.last4;
     const pair = async (scopes: string[]) => {
       const opened = await api("POST", "/api/auth/pairing", { scopes });
       expect(opened.status).toBe(200);
@@ -40,15 +41,14 @@ describe("Live credential config authorization", () => {
       expect((await api("PATCH", "/api/config", { live: { key: "fixture-live-owner" } })).status).toBe(200);
       expect(await api("PUT", "/api/config", { live: { key: "fixture-live-admin" } }, admin)).toMatchObject({ status: 400, body: { code: "seal_required" } });
       expect((await api("PUT", "/api/config", await sealedConfigBody(fixture.info.url, { live: { key: "fixture-live-admin" } }, admin), admin)).status).toBe(200);
-      expect(persistedLive()?.key).toBe("fixture-live-admin");
+      expect(await savedKey()).toBe("dmin");
       const before = readFileSync(join(fixture.info.dataDir, "config.json"), "utf8");
       for (const method of ["PUT", "PATCH"]) {
-        for (const path of ["/api/config", "/api/config?secretStorage=external"]) {
-          for (const key of ["fixture-live-client", ""]) {
-            const refused = await api(method, path, { live: { key } }, client);
-            expect(refused).toMatchObject({ status: 403, body: { error: expect.stringContaining("lacks the admin scope") } });
-            expect(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8")).toBe(before);
-          }
+        for (const key of ["fixture-live-client", ""]) {
+          const refused = await api(method, "/api/config", { live: { key } }, client);
+          expect(refused).toMatchObject({ status: 403, body: { error: expect.stringContaining("lacks the admin scope") } });
+          expect(await savedKey()).toBe("dmin");
+          expect(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8")).toBe(before);
         }
       }
       const readable = await api("GET", "/api/config", undefined, client);
@@ -58,15 +58,14 @@ describe("Live credential config authorization", () => {
 
       expect((await api("PATCH", "/api/config", { live: { voice: "alloy", idleMinutes: 7 } })).status).toBe(200);
       expect((await api("PATCH", "/api/live/settings", { voice: "ash", idleMinutes: 9 }, admin)).status).toBe(200);
-      expect(persistedLive()).toMatchObject({ key: "fixture-live-admin", voice: "ash", idleMinutes: 9 });
+      expect(persistedLive()).toMatchObject({ voice: "ash", idleMinutes: 9 });
       expect((await api("PATCH", "/api/live/settings", { key: "fixture-live-client" }, admin)).status).toBe(400);
-      expect(persistedLive()?.key).toBe("fixture-live-admin");
+      expect(await savedKey()).toBe("dmin");
 
       expect((await api("PATCH", "/api/config", { live: { key: "" } }, admin)).status).toBe(200);
-      expect(persistedLive()?.key).toBe("");
       expect((await api("GET", "/api/config")).body.live?.configured).toBe(false);
       expect((await api("PUT", "/api/config", { live: { key: "fixture-live-restored" } })).status).toBe(200);
-      expect(persistedLive()?.key).toBe("fixture-live-restored");
+      expect(await savedKey()).toBe("ored");
       console.info(JSON.stringify(fixture.info));
     } finally {
       await fixture.close();

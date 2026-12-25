@@ -324,8 +324,8 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "carries settings between places",
     routes: [
-      "GET /api/settings-sync", "POST /api/settings-sync/stamp", "GET /api/settings-sync/ui", "PUT /api/settings-sync/ui", "POST /api/settings-sync/values",
-      "PUT /api/settings-sync/values", "GET /api/settings/custom-domain", "POST /api/settings/custom-domain", "DELETE /api/settings/custom-domain",
+      "GET /api/settings-sync/ui", "PUT /api/settings-sync/ui",
+      "GET /api/settings/custom-domain", "POST /api/settings/custom-domain", "DELETE /api/settings/custom-domain",
     ],
   },
   {

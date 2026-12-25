@@ -21,7 +21,7 @@ export function createWaitWords(deps: WaitWordsDeps): EngineWaits & { queued(thr
     changed: deps.changed,
     queued(threadId, reason) {
       if (!reason) return undefined;
-      return serverLine(deps.language(threadId), "server.queued.capacity");
+      return serverLine(deps.language(threadId), reason === "home-offline" ? "server.queued.homeOffline" : "server.queued.capacity");
     },
   };
 }

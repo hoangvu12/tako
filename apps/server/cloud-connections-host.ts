@@ -3,7 +3,6 @@ import type { AppConfig } from "./config.ts";
 import type { ConnectionHandoffAnswer, ConnectionHandoffWhat } from "./login-handoff.ts";
 import type { McpOAuthManager } from "./mcp-oauth.ts";
 import { answerConnectorHandoff, type ConnectorSync } from "./connector-sync.ts";
-import { answerSettingsHandoff, type SettingsSync } from "./settings-sync.ts";
 import { SavedSecretsUnavailable } from "./saved-secrets.ts";
 import type { HandedVaultSecret } from "./vault-copy.ts";
 
@@ -13,8 +12,6 @@ export interface CloudConnectionsHostDeps {
   connectedApps(): Promise<string[]>;
   /** Connector sync, once it is made: what the desktop asks for it over the private port. */
   connectorSync?(): ConnectorSync | null;
-  /** Settings sync, once it is made: the person's settings, secrets with them, over the private port only. */
-  settingsSync?(): SettingsSync | null;
   vaultSecrets(): HandedVaultSecret[];
 }
 
@@ -27,10 +24,6 @@ export function createCloudConnectionsHost(deps: CloudConnectionsHostDeps) {
       if (what.kind === "connector") {
         const sync = deps.connectorSync?.();
         return sync ? answerConnectorHandoff(sync, what) : { ok: false, error: "Connectors are not ready on this computer yet." };
-      }
-      if (what.kind === "settings") {
-        const sync = deps.settingsSync?.();
-        return sync ? answerSettingsHandoff(sync, what) : { ok: false, error: "Settings are not ready on this computer yet." };
       }
       try {
         return { ok: true, vault: { secrets: deps.vaultSecrets() } };

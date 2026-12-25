@@ -1,4 +1,5 @@
 import type { AppConfig } from "../config.ts";
+import { KEY_IS_AWAY, anyKeyMustComeFromHome } from "../keys-away.ts";
 import { voiceCredential } from "../service-credentials.ts";
 import * as cartesia from "./cartesia.ts";
 import * as assemblyai from "./assemblyai.ts";
@@ -28,6 +29,8 @@ const KEYED_VOICES = {
   deepgram: { module: deepgram, name: "Deepgram", hint: "Add a Deepgram key in Settings to use Deepgram voice." },
   cartesia: { module: cartesia, name: "Cartesia", hint: "Add a Cartesia key in Settings to use Cartesia voice." },
 } as const;
+
+const KEY_ID_WHERE_VOICE_NAME_DIFFERS: Partial<Record<VoiceProvider, string>> = { fish: "fishAudio", gemini: "geminiTts" };
 
 const isKeyedVoice = (provider: VoiceProvider): provider is keyof typeof KEYED_VOICES => Object.hasOwn(KEYED_VOICES, provider);
 
@@ -168,6 +171,7 @@ export function speak(cfg: AppConfig, text: string, voiceId?: string, run?: syst
   // the voice ids are the picked provider's, never the computer's
   if (systemStandsIn(cfg)) return speakSystem(cfg, text, undefined, run);
   const provider = voiceProvider(cfg);
+  if (!configuredFor(cfg, provider) && anyKeyMustComeFromHome(KEY_ID_WHERE_VOICE_NAME_DIFFERS[provider] ?? provider)) throw new NoVoiceConfigured("key", KEY_IS_AWAY);
   if (isKeyedVoice(provider)) {
     const key = keyFor(cfg, provider);
     if (!key) throw new NoVoiceConfigured("key", KEYED_VOICES[provider].hint);

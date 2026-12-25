@@ -102,16 +102,6 @@ describe("the X card in Apps", () => {
     expect(field()).toBeNull();
   });
 
-  it("saves a pasted key into the desktop's encrypted store when the app has one", async () => {
-    const setCredential = vi.fn(async (_name: string, value: string) => { server.own = Boolean(value); return configStatus(); });
-    (window as unknown as { duskDesktop: unknown }).duskDesktop = { setCredential };
-    await mount({});
-    await type(KEY);
-    await submit();
-    expect(setCredential).toHaveBeenCalledWith("tregApiKey", KEY);
-    expect(server.calls.some(([method, path]) => method === "PUT" && path === "/api/config")).toBe(false);
-  });
-
   it("refuses something that is not a key without saving it", async () => {
     await mount({});
     await type("my treg key");

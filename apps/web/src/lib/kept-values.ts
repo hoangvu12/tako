@@ -38,7 +38,7 @@ export const answerKept = async (ids: readonly string[], use: boolean): Promise<
 
 const useKept = (): readonly KeptValue[] => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => kept, () => kept);
 
-export const useKeptVersions = (of: "contact" | "mailbox", entry: string) => {
+export const useKeptVersions = (of: "contact" | "mailbox" | "key", entry: string) => {
   const same = entry.toLowerCase();
   return useKept().filter((one) => one.of === of && one.entry.toLowerCase() === same);
 };

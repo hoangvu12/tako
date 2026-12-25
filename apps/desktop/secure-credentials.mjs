@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { writeFileDurably } from "./desktop-prefs.mjs";
-import { migrateWorkspaceCredentials } from "./workspace-credentials.mjs";
 
 // "unavailable" (could not read) must never look like "empty": a caller would register a fresh installation over the real one.
 // macOS says "temporarily unavailable. Please try again." for a keychain that is busy at launch, so retry briefly first.
@@ -101,12 +100,6 @@ export function createCredentialFile({ file, safeStorage, log }) {
   return { load, save, unavailable: () => unavailable };
 }
 
-function writeConfig(configPath, config) {
-  const temporary = `${configPath}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(config, null, 2), { mode: 0o600 });
-  fs.renameSync(temporary, configPath);
-}
-
 const RETIRED_CREDENTIALS = ["assemblyAiApiKey", "composioApiKey", "jevApiKey", "openrouterDeciderKey", "gatewayDeciderKey", "workersAiToken"];
 
 export async function dropRetiredCredentials({ credentials, save, log }) {
@@ -119,20 +112,4 @@ export async function dropRetiredCredentials({ credentials, save, log }) {
     log(`retired keys not removed: ${error?.message ?? error}`);
     return credentials;
   }
-}
-
-/** Moves plaintext workspace secrets out of config.json; returns the credentials to keep using. */
-export async function secureWorkspaceConfig({ configPath, credentials, save, log }) {
-  try {
-    const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-    const migrated = migrateWorkspaceCredentials(config, credentials);
-    // credentials.bin first, so a failed save never loses the only copy of a secret.
-    if (migrated.credentialsChanged) await save(migrated.credentials);
-    credentials = migrated.credentials;
-    if (!migrated.configChanged) return credentials;
-    writeConfig(configPath, migrated.config);
-  } catch (error) {
-    if (error?.code !== "ENOENT") log(`credential migration failed: ${error?.message ?? error}`);
-  }
-  return credentials;
 }

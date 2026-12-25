@@ -30,7 +30,7 @@ function Settings() {
   dispatch = useStore().dispatch;
   return state.appSettingsOpen ? createElement(SettingsModal) : null;
 }
-function LinkFromBotThere({ section }: { section: "connections" }) {
+function LinkFromBotThere({ section }: { section: "engines" }) {
   const { dispatch: fromBot } = useStore();
   return createElement("button", { id: "link", onClick: () => fromBot({ type: "toggleAppSettings", open: true, section }) });
 }
@@ -50,7 +50,7 @@ beforeEach(async () => {
     return Response.json({});
   }));
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  const there = createElement(OnBotDevice, { of: { id: "juniper", device: laptop }, children: createElement(LinkFromBotThere, { section: "connections" }) });
+  const there = createElement(OnBotDevice, { of: { id: "juniper", device: laptop }, children: createElement(LinkFromBotThere, { section: "engines" }) });
   await act(async () => root.render(createElement(StoreProvider, null, createElement(Settings), there)));
   await act(async () => { dispatch({ type: "instances", instances: [engine("here", "Desk AI")] }); });
 });

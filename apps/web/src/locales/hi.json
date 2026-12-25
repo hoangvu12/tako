@@ -2658,5 +2658,10 @@
   "kept.version": "{device} का दूसरा संस्करण, {date} को सहेजा गया",
   "kept.version.undated": "{device} का दूसरा संस्करण",
   "kept.use": "इसे इस्तेमाल करें",
-  "kept.remove": "हटाएँ"
+  "kept.remove": "हटाएँ",
+  "server.queued.homeOffline": "Home ऑफ़लाइन है और इस बॉट की API कुंजी उसी के पास है। Home के वापस आते ही यह अपने आप भेज दिया जाएगा।",
+  "keys.onlyHere": "केवल यह डिवाइस",
+  "keys.homeOffline": "Home ऑफ़लाइन है। उसके वापस आने तक API कुंजियाँ जोड़ी या बदली नहीं जा सकतीं।",
+  "kept.key": "{device} की दूसरी कुंजी, {date} को सहेजी गई",
+  "kept.key.undated": "{device} की दूसरी कुंजी"
 }
