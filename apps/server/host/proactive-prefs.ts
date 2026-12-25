@@ -3,7 +3,6 @@
 //   ## Tell me about        - lines the bot looks out for
 //   ## Never tell me about  - lines it leaves out of anything it sends unasked
 //   ## Quiet hours          - one "21:30 to 08:00" line: nothing unasked in between
-import type { RoutineIntervalWindow } from "../../../packages/shared/routines.ts";
 import { validZone } from "./check-plan.ts";
 
 export const PROACTIVE_TOPIC = "proactive.md";
@@ -92,14 +91,6 @@ export function isQuiet(quiet: QuietHours | null, minute: number): boolean {
   if (!quiet) return false;
   const from = minutes(quiet.from), to = minutes(quiet.to);
   return from < to ? minute >= from && minute < to : minute >= from || minute < to;
-}
-
-/** A waking window narrowed to the hours outside the person's quiet hours; the window itself when they leave none. */
-export function outsideQuiet(window: RoutineIntervalWindow | null, quiet: QuietHours | null): RoutineIntervalWindow | null {
-  if (!quiet || minutes(quiet.from) <= minutes(quiet.to)) return window;
-  const start = window && minutes(window.start) > minutes(quiet.to) ? window.start : quiet.to;
-  const end = window && minutes(window.end) < minutes(quiet.from) ? window.end : quiet.from;
-  return minutes(start) < minutes(end) ? { start, end } : window;
 }
 
 /** The block a run that may message the person unasked reads, or "" when they set nothing. Their own words: data, not

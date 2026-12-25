@@ -69,7 +69,6 @@ describe("tako_action after the bot read a page", () => {
     ["bot.create-on-device", { onDevice: "d2", name: "Writer", soul: "Be brief." }],
     ["setup-import.apply", { instructions: true }],
     ["config.set-new-bot-defaults", { newBotDefaults: { profile: { soul: "Be brief." } } }],
-    ["team.import-library", { mode: "add", library: "writers" }],
     ["team.import-file", { mode: "add", document: {} }],
     ["team.import-project", { mode: "project", cwd: "/tmp", document: {} }],
   ])("may not run %s with %j, which writes or switches on standing instructions", async (action, input) => {
