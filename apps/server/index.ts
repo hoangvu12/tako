@@ -407,7 +407,7 @@ import { OutboundCounts } from "./outbound-counts.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
 import { createEmailCards } from "./email/cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchases } from "./computer-purchase.ts"; import { purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
 import { bindThreadLogCapProvider } from "./thread-log-rotation.ts";
-import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { GROUP_ENGINE_REFUSAL, GROUP_PARTS, GROUP_REFUSAL, GROUP_TOOLS, groupRouteRefused } from "./group-fence.ts"; import type { MessengerPlatform } from "../../packages/shared/messengers.ts";
+import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { GROUP_ENGINE_REFUSAL, GROUP_ALLOWED_PARTS, GROUP_REFUSAL, GROUP_ALLOWED_TOOLS, groupRouteRefused } from "./group-fence.ts"; import type { MessengerPlatform } from "../../packages/shared/messengers.ts";
 import { addressFor } from "./webhook-address.ts";
 import { assertModelVariantSupported } from "./member-turn.ts";
 import { WebhookManager } from "./webhooks.ts";
@@ -7598,7 +7598,7 @@ async function beginTurn(
       } delegatedLevel.handOffTurn(bot, threadId, dispatchClaimId, coordinationNode?.job ? delegatedLevel.askingHop(coordinationNode) : undefined, coordinationNode?.id);
       // The tool bridge is decided here: the folder the turn is launched in is known, and the prompt is not built yet.
       applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd));
-      const confined = proactive.fence.confines(threadId), groupFenced = lockedThread(threadId); if (confined || groupFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(groupFenced ? GROUP_TOOLS : READ_AND_DRAFT_TOOLS).has(key)) delete integrations[key];
+      const confined = proactive.fence.confines(threadId), groupFenced = lockedThread(threadId); if (confined || groupFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(groupFenced ? GROUP_ALLOWED_TOOLS : READ_AND_DRAFT_TOOLS).has(key)) delete integrations[key];
       const heldTurnMemory = memoryParts(bot, threadId, { tools: Boolean(integrations.agents), compacting: Boolean(opts?.compact) });
       const vaultSays = await vaultLines(bot.id);
       const prompt = buildSystemPrompt(persona, carried?.soul ?? liveBot?.soul ?? bot.soul ?? "", [
@@ -7641,7 +7641,7 @@ async function beginTurn(
         { id: "webhook", label: "Webhook provenance", text: opts?.automationSource === "webhook" || activeMessages.some((line) => line.routineStart?.fromEvent) ? WEBHOOK_PROMPT : "" }, { id: "channel", label: "Chat app", text: groupPrompt(groupOf(threadId)?.app) }, { id: "execution", label: "Checking facts", text: supportsWorkspaceFiles(instance.driverKind) ? "" : EXECUTION_PROMPT },
         { id: "automation-reply", label: "Automation reply", text: !opts?.automationSource ? "" : automationReports.reportsElsewhere(threadId) ? AUTOMATION_REPLY_PROMPT : automationReports.answersHere(threadId) && !limitResetRoutineOf(routines, activeRoutineRunForThread(threadId)?.routineId) ? AUTOMATION_IN_CHAT_PROMPT : "" },
         { id: "mentions", label: "Mentions", text: (tagged.length ? `The user named these existing bots: ${tagged.map(b => `${peerName(b.name)} (${b.id})`).join(", ")}. Use coordinate_bots when their contribution is needed; do not substitute native helper agents for these bots.` : "") },
-      ].filter((part) => (groupFenced ? GROUP_PARTS.has(part.id) : !confined || READ_AND_DRAFT_PARTS.has(part.id))), integrations.agents, { opened: openedThread(threadId), replyStyle: liveBot?.replyStyle ?? bot.replyStyle, talkingStyle: cfg.talkingStyle, quickUpdates: quickUpdatesEnabled(cfg) && sideJobs.text("turn-beat", bot.id, { instance }) !== null });
+      ].filter((part) => (groupFenced ? GROUP_ALLOWED_PARTS.has(part.id) : !confined || READ_AND_DRAFT_PARTS.has(part.id))), integrations.agents, { opened: openedThread(threadId), replyStyle: liveBot?.replyStyle ?? bot.replyStyle, talkingStyle: cfg.talkingStyle, quickUpdates: quickUpdatesEnabled(cfg) && sideJobs.text("turn-beat", bot.id, { instance }) !== null });
       turnPromptBytes.set(threadId, { stable: Buffer.byteLength(prompt.stable), volatile: Buffer.byteLength(prompt.volatile) });
       if (!directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId)) {
         throw new DirectTurnSetupCancelled("turn stopped before dispatch");

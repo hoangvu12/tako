@@ -142,7 +142,6 @@ export function ChatMoreMenu({ bot, phoneHeader = false }: { bot: Bot; phoneHead
 
 const EXPORT_ITEMS = ["copy", "download"];
 
-/** The bot panel's round Share button: copying or downloading this conversation. */
 export function ChatShareMenu({ bot, className }: { bot: Bot; className: string }): JSX.Element {
   return <ShareMenu key={bot.threadId} bot={bot} className={className} />;
 }

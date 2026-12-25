@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
-import { GROUP_PARTS, GROUP_TOOLS, groupRouteRefused } from "./group-fence.ts";
+import { GROUP_ALLOWED_PARTS, GROUP_ALLOWED_TOOLS, groupRouteRefused } from "./group-fence.ts";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -30,7 +30,7 @@ describe("what a chat-app group's turn may reach", () => {
   });
 
   it("mounts only the engine's hooks and keeps only the bot's memory, where the message came from, how to read that and what a group is", () => {
-    expect([...GROUP_TOOLS]).toEqual(["hooks"]);
-    expect([...GROUP_PARTS].sort()).toEqual(["channel", "coordination", "memory", "memory-changes", "webhook"]);
+    expect([...GROUP_ALLOWED_TOOLS]).toEqual(["hooks"]);
+    expect([...GROUP_ALLOWED_PARTS].sort()).toEqual(["channel", "coordination", "memory", "memory-changes", "webhook"]);
   });
 });

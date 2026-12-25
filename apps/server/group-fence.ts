@@ -9,9 +9,9 @@
 //   and nothing about the person or their work;
 // - what it says never reaches the person's other conversations, and its problems are no report to a Chief, whose turn has
 //   tools and would read its words.
-export const GROUP_TOOLS: ReadonlySet<string> = new Set(["hooks"]);
-export const GROUP_PARTS: ReadonlySet<string> = new Set(["memory", "memory-changes", "webhook", "coordination", "channel"]);
-const ROUTES: ReadonlySet<string> = new Set([
+export const GROUP_ALLOWED_TOOLS: ReadonlySet<string> = new Set(["hooks"]);
+export const GROUP_ALLOWED_PARTS: ReadonlySet<string> = new Set(["memory", "memory-changes", "webhook", "coordination", "channel"]);
+const GROUP_ALLOWED_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/internal/read-file",
   "POST /api/internal/tool-output",
   "POST /api/internal/hook",
@@ -21,5 +21,5 @@ export const GROUP_REFUSAL = "Everybody in this group can write here, so it can 
 export const GROUP_ENGINE_REFUSAL = "I can't answer in a group with the AI I run on now: it can't be kept away from my owner's things. My owner can pick Claude or Codex for me in Tako.";
 
 export function groupRouteRefused(method: string, path: string): boolean {
-  return !ROUTES.has(`${method.toUpperCase()} ${path}`);
+  return !GROUP_ALLOWED_ROUTES.has(`${method.toUpperCase()} ${path}`);
 }

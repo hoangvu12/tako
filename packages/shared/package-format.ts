@@ -22,9 +22,10 @@ export const PACKAGE_MAX_BYTES = 4 * 1024 * 1024;
 export const MAX_TEAM_FILE_BYTES = 50 * 1024 * 1024;
 export const PACKAGE_MAX_SKILLS = 128, AGENT_MAX_SKILLS = 100, PACKAGE_MAX_PRESETS = 20, PACKAGE_MAX_CONNECTIONS = 20;
 /** Decoded picture bytes. */
-export const AVATAR_MAX_BYTES = 64 * 1024;
+const AVATAR_MAX_BYTES = 64 * 1024;
 export const SEED_FILE_MAX_BYTES = 256 * 1024, SEED_MAX_FILES = 100, SEED_MAX_BYTES = 1024 * 1024;
-export const TEAM_BRIEF_MAX_BYTES = 24_000, RELEASE_NOTES_MAX = 4_000;
+export const TEAM_BRIEF_MAX_BYTES = 24_000;
+const RELEASE_NOTES_MAX = 4_000;
 
 /** v1 limits, kept exactly as the v1 reader always enforced them. */
 export const PACKAGE_V1_VERSION = 1;
@@ -258,7 +259,7 @@ export function decodeBase64(value: string): Uint8Array | null {
 }
 
 /** The image really is the type it claims: no SVG or HTML behind an image mime. */
-export function pictureMatchesMime(bytes: Uint8Array, mime: string): boolean {
+function pictureMatchesMime(bytes: Uint8Array, mime: string): boolean {
   const starts = (...values: number[]) => values.every((value, index) => bytes[index] === value);
   if (mime === "image/png") return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
   if (mime === "image/jpeg") return starts(0xff, 0xd8, 0xff);
@@ -784,7 +785,7 @@ export function downgradeToV1(document: PackageDocument):
 type TextVisitor = (part: string, value: string) => void;
 
 /** Every string leaf of the document, with its part path, except picture
- * bytes. A visitor that returns a string replaces the leaf in place. */
+ * bytes. */
 function visitText(document: PackageDocument, visit: TextVisitor): void {
   const walk = (holder: Record<string, unknown> | unknown[], slot: string | number, part: string) => {
     const value = (holder as Record<string | number, unknown>)[slot];

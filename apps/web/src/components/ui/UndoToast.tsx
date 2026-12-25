@@ -3,7 +3,6 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { Toast } from "./Toast";
 
-/** Grok's undo toast: what just happened, and Undo to put it back. */
 export function UndoToast({ text, onUndo, onDone, failedText, timeoutMs }: {
   text: string; onUndo: () => Promise<unknown>; onDone: () => void;
   failedText: string;

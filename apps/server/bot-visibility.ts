@@ -120,7 +120,6 @@ export function sameAudience(a: unknown, b: unknown): boolean {
 
 export const AUDIENCE_ONLY_NARROWS = { error: "A bot can't be opened to more people. Nothing was changed.", code: "audience_only_narrows" };
 
-/** Whether `next` lets anyone do more with the bot than `before` did; taking access away never counts. */
 export function widensAccess(before: BotAccess, next: BotAccess): boolean {
   if (levelRank(next.everyone) > levelRank(before.everyone)) return true;
   return Object.entries(next.people).some(([entry, level]) => levelRank(level) > levelRank(before.people[entry]));
