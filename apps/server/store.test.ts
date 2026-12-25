@@ -1484,6 +1484,19 @@ describe("Store", () => {
     expect(store.activePath(bot.threadId).map((m) => m.id)).toEqual(messages.map((m) => m.id));
   });
 
+  it("branchMessage leaves the conversation as it was when the edit can't be saved", () => {
+    const store = new Store(selection);
+    const bot = store.createBot({ name: "Editor" }, { seedMessages: false });
+    const original = store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "v1" });
+    mdb.conversationsDb().exec("CREATE TEMP TRIGGER disk_full BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    try {
+      expect(() => store.branchMessage(bot.threadId, original.id, "v2")).toThrow("disk full");
+    } finally {
+      mdb.conversationsDb().exec("DROP TRIGGER disk_full");
+    }
+    expect(store.activePath(bot.threadId).map((message) => message.text)).toEqual(["v1"]);
+  });
+
   it("branchMessage forks at the edited message and hides the old tail", () => {
     const store = new Store(selection);
     const bot = store.createBot();

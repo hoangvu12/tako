@@ -825,8 +825,8 @@ export class Store {
     if (!anchorExists || t.activeLeafId === anchorId) return this.appendMessage(threadId, message);
     const full: Message = withMediaSizes({ id: newId(), at: Date.now(), ...redactBotAuthored(message), parentId: anchorId });
     const children = t.messages.filter((m) => m.parentId === anchorId);
-    t.messages.push(full);
     mdb.insertMessage(threadId, full);
+    t.messages.push(full);
     if (full.kind === "screen") {
       for (const pruned of pruneScreenFrames(t.messages)) {
         mdb.updateMessage(threadId, pruned);
@@ -867,9 +867,9 @@ export class Store {
       ...(refs?.length ? { refs } : {}),
     };
     Object.assign(full, withMediaSizes(full));
+    mdb.appendMessage(threadId, full);
     t.messages.push(full);
     t.activeLeafId = full.id;
-    mdb.appendMessage(threadId, full);
     this.noteThreadActivity(threadId, full.at, true);
     this.emit({ type: "message", threadId, message: full });
     // A client adopts a new message as its leaf only when it chains onto its leaf; a sibling needs this pointer.
@@ -886,8 +886,8 @@ export class Store {
       if (!children.length) break;
       cur = children.reduce((a, b) => (b.at >= a.at ? b : a)).id;
     }
-    t.activeLeafId = cur;
     mdb.setActiveLeaf(threadId, cur);
+    t.activeLeafId = cur;
     this.emit({ type: "thread", threadId, activeLeafId: cur });
     return cur;
   }
@@ -896,8 +896,8 @@ export class Store {
   truncateFrom(threadId: string, messageId: string): { activeLeafId: string } | null {
     const cut = truncateLeaf(this.activePath(threadId), messageId);
     if (!cut) return null;
-    this.thread(threadId).activeLeafId = cut.activeLeafId;
     mdb.setActiveLeaf(threadId, cut.activeLeafId);
+    this.thread(threadId).activeLeafId = cut.activeLeafId;
     this.emit({ type: "thread", threadId, activeLeafId: cut.activeLeafId });
     const bot = this.botByThread(threadId);
     const pin = bot ? this.taskByThread(bot.id, threadId)?.pinnedMessageId : undefined;
