@@ -217,8 +217,10 @@ export function createTestedAi(deps: TestedAiDeps) {
     running.set(subject.instanceId, entry);
     pending++;
     void run.then(async (check) => {
-      if (running.get(subject.instanceId) === entry) running.delete(subject.instanceId);
-      record(subject.instanceId, key, check);
+      if (running.get(subject.instanceId) === entry) {
+        running.delete(subject.instanceId);
+        record(subject.instanceId, key, check);
+      }
       try {
         await deps.changed();
         follow();
