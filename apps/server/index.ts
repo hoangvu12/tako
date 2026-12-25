@@ -3376,7 +3376,7 @@ store.onChange((change) => {
       broadcast({ kind: "bot.queued", queues: publicBotQueuedMessages() });
       break;
     case "bot": {
-      const bot = store.bot(change.botId);
+      const bot = change.hostOnly ? null : store.bot(change.botId);
       if (bot) broadcast({ kind: "bot", bot: { ...wireBot(bot), ...pageIfThreadChanged(bot.id, bot.threadId) } });
       break;
     }

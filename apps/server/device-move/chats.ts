@@ -8,7 +8,8 @@ import { AppDocs } from "../app-docs.ts";
 import { PAGES_FOLDER } from "./places.ts";
 import { ATTACHMENTS_DIR } from "../attachments.ts";
 import { ATTACHMENT_NAME, attachmentNames } from "../cloud-chat-merge.ts";
-import { taskCountsAsBotUnread, type BotRecord, type Message, type Store, type TaskRecord } from "../store.ts";
+import { taskCountsAsBotUnread } from "../bot-unread.ts";
+import type { BotRecord, Message, Store, TaskRecord } from "../store.ts";
 import { restorePaths } from "../workspace-backup-paths.ts";
 
 type Where = "travels" | "this device only" | "worked out again";
