@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-const screens = await import("./lazy-screens");
+const screens = { ...await import("./lazy-screens"), ...await import("./desktop-screens") };
 const { kindOf } = await import("./right-side/tab-kinds");
 const { lazyScreen, preloadScreens } = screens;
 const allScreens = () => [...Object.values(screens), kindOf({ kind: "inbox" }).Draw]
@@ -243,7 +243,7 @@ describe("preloadScreens", () => {
     });
     window.history.replaceState(null, "", "/?desktop-settings=workspaces");
     try {
-      await import("./lazy-screens");
+      await import("./desktop-screens");
       await vi.dynamicImportSettled();
       expect(settingsFetched).toBe(true);
     } finally {
