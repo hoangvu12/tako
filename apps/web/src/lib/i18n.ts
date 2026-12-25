@@ -13,8 +13,6 @@ export function resolveLocale(tag: string | undefined, available: ReadonlySet<st
   return "en";
 }
 
-const RTL_LANGUAGES = new Set(["ar", "fa", "he", "ur"]);
-
 export function knownLocales(): Set<string> {
   return new Set([...Object.keys(localePacks), ...Object.keys(locales)]);
 }
@@ -34,11 +32,8 @@ function show(resolved: string): string {
   activePack = locales[resolved] ?? en;
   active = resolved;
   // Screen readers choose pronunciation from <html lang>, and index.html ships "en".
-  const root = typeof document === "undefined" ? undefined : document?.documentElement;
-  if (root) {
-    root.lang = documentLanguage(resolved);
-    root.dir = RTL_LANGUAGES.has(root.lang.split("-")[0]!) ? "rtl" : "ltr";
-  }
+  const root = typeof document === "undefined" ? undefined : document.documentElement;
+  if (root) root.lang = documentLanguage(resolved);
   return resolved;
 }
 

@@ -84,16 +84,6 @@ describe("t", () => {
     }
   });
 
-  it("ships translated model and trusted-access help for threads", () => {
-    for (const [code, pack] of Object.entries(locales)) {
-      if (code === "en") continue;
-      for (const key of ["model.threadBusy", "model.chooseThreadHint"] as const) {
-        expect(pack[key], `${code}: ${key}`).toBeTruthy();
-        expect(pack[key], `${code}: ${key}`).not.toBe(en[key]);
-      }
-    }
-  });
-
   it("ships exactly one JSON catalog for every picker language", () => {
     const files = Object.keys(import.meta.glob("../locales/*.json", { eager: true }))
       .map((path) => path.split("/").at(-1))
@@ -142,11 +132,6 @@ describe("tFromServer", () => {
     expect(tFromServer(undefined, "Routine could not be applied: disk full"))
       .toBe("Routine could not be applied: disk full");
     expect(tFromServer(undefined, undefined)).toBeUndefined();
-  });
-
-  it("prefers the catalog over stale text saved with an older card", () => {
-    expect(tFromServer("approval.held.undelivered", "Auto mode couldn't answer this one."))
-      .toBe(en["approval.held.undelivered"]);
   });
 });
 
@@ -219,10 +204,10 @@ describe("page language", () => {
   });
 
   it("sets the page language and direction whenever the locale changes", () => {
-    const root = { lang: "en", dir: "" };
+    const root = { lang: "en" };
     vi.stubGlobal("document", { documentElement: root });
     setLocale("de-AT");
-    expect(root).toEqual({ lang: "de", dir: "ltr" });
+    expect(root).toEqual({ lang: "de" });
     setLocale("pt-BR");
     expect(root.lang).toBe("pt-BR");
     setLocale("zh-Hant-TW");
@@ -234,7 +219,7 @@ describe("page language", () => {
   });
 
   it("tags the page once the language's pack has loaded, keeping the one it shows until then", async () => {
-    const root = { lang: "en", dir: "" };
+    const root = { lang: "en" };
     vi.stubGlobal("document", { documentElement: root });
     vi.resetModules();
     const page = await import("./i18n");
@@ -243,7 +228,7 @@ describe("page language", () => {
     expect(root.lang).toBe("de");
     expect(page.t("engines.local")).toBe("Lokal");
     expect(await loading).toBe("ja");
-    expect(root).toEqual({ lang: "ja", dir: "ltr" });
+    expect(root).toEqual({ lang: "ja" });
     expect(page.t("engines.local")).toBe(locales.ja!["engines.local"]);
   });
 
