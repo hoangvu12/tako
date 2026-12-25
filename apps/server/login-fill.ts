@@ -500,6 +500,9 @@ class LoginRun {
           ? this.outcome(false, `No login fields found on ${this.host}.${this.loadedAnew ? LOADED_ANEW : ""} Open its sign-in page (the one with the username, password or code box), then call fill_login again.`)
           : this.outcome(false, `Could not fill the login fields on ${this.host}: the page did not take the typing. Click the field once, then call fill_login again, or call request_sign_in.`);
       }
+      if (fields.password && !typed.fields.includes("password")) {
+        return this.failed(`The page on ${this.host} did not take the password, so nothing was submitted. Click the password field once, then call fill_login again, or call request_sign_in.`);
+      }
       const codeMissing = fields.code > 0 && !this.secretsHaveTotp();
       const codeNote = codeMissing ? ` The page also asks for a one-time code, and the saved login has no 2FA key: if it still needs one after the form is sent, ${CODE_FROM_INBOX[0]!.toLowerCase()}${CODE_FROM_INBOX.slice(1)}` : "";
       if (!this.submit) return this.leave(`Submit the form now (its sign-in button, or Enter).${codeNote}`);
