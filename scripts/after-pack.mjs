@@ -4,8 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { parsePartsManifest } from "../apps/server/app-parts.ts";
-import { pinnedDuckdbVersion, pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
-import { trimWindowsPackage } from "./windows-package-trim.mjs";
+import { pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
+import { checkWindowsServer } from "./windows-package-trim.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -27,9 +27,6 @@ export async function validateBrowserPart(resources, target, required) {
   if (!browser || browser.target !== target) throw new Error(`parts.json pins no browser for ${target}`);
 }
 
-// The DuckDB binding the server requires at runtime (apps/server/data/engine.ts):
-// the pinned packages, the native binding beside its library, and on macOS
-// only this app's slice, so an Intel Mac never gets an arm64-only dylib.
 async function validateDuckdb(resources, platform, arch, required) {
   const duckdb = path.join(resources, "duckdb");
   const present = await lstat(duckdb).then(() => true, (error) => {
@@ -39,17 +36,16 @@ async function validateDuckdb(resources, platform, arch, required) {
   // Unit fixtures carry only the resources they test; a real build fails
   // closed because electron-builder only warns about a missing `from`.
   if (!present && !required) return;
-  if (!arch) throw new Error(`Unsupported DuckDB package architecture: ${arch}`);
+  if (!arch) throw new Error(`Unsupported native module architecture: ${arch}`);
   await requireRealDirectory(duckdb, platform === "win32" ? undefined : 0o755);
-  await verifyDuckdbTree(duckdb, platform, arch, pinnedDuckdbVersion(root), pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
+  await verifyDuckdbTree(duckdb, platform, arch, pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
 }
 
-async function stripLinuxAddons(resources) {
+async function stripLinuxAddon(resources) {
   const modules = path.join(resources, "duckdb", "node_modules");
   await promisify(execFile)("strip", [
     "--strip-unneeded",
     path.join(modules, "@node-datachannel", "linux-x64-gnu", "node_datachannel.node"),
-    path.join(modules, "onnxruntime-node", "bin", "napi-v6", "linux", "x64", "onnxruntime_binding.node"),
   ]);
 }
 
@@ -63,11 +59,11 @@ export default async function afterPack(context) {
       ? path.join(context.appOutDir, "Tako.app", "Contents", "Resources")
       : path.join(context.appOutDir, "resources")
   );
-  if (context.electronPlatformName === "win32") await trimWindowsPackage(resources, Boolean(context.packager));
+  if (context.electronPlatformName === "win32") await checkWindowsServer(resources, Boolean(context.packager));
   const arch = { 1: "x64", 3: "arm64" }[context.arch];
   // electron-builder only warns about a missing extraResources file.
   if (context.electronPlatformName === "darwin") await validateBrowserPart(resources, `darwin-${arch}`, Boolean(context.packager));
-  if (context.packager && context.electronPlatformName === "linux") await stripLinuxAddons(resources);
+  if (context.packager && context.electronPlatformName === "linux") await stripLinuxAddon(resources);
   await validateDuckdb(resources, context.electronPlatformName, arch, Boolean(context.packager));
 
   if (context.electronPlatformName !== "linux") return;

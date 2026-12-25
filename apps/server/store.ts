@@ -844,7 +844,7 @@ export class Store {
     return this.patchMessage(threadId, card.id, { card: { ...card.card, dismissed: true } });
   }
 
-  branchMessage(threadId: string, sourceId: string, text: string, sendId?: string, sender?: Message["sender"], dataContext?: Message["dataContext"], refs?: Message["refs"]): Message | null {
+  branchMessage(threadId: string, sourceId: string, text: string, sendId?: string, sender?: Message["sender"], refs?: Message["refs"]): Message | null {
     const t = this.thread(threadId);
     const source = t.messages.find((m) => m.id === sourceId);
     if (!source) return null;
@@ -859,7 +859,7 @@ export class Store {
       ...(source.reaction && source.text === text ? { reaction: source.reaction } : {}),
       ...(sendId ? { sendId } : {}),
       ...(sender ? { sender } : {}),
-      ...(dataContext ? { dataContext } : {}), ...(refs?.length ? { refs } : {}),
+      ...(refs?.length ? { refs } : {}),
     };
     Object.assign(full, withMediaSizes(full));
     t.messages.push(full);

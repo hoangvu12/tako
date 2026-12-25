@@ -1,6 +1,3 @@
-// A widget's chart is a Vega-Lite spec drawn with the shared config. These
-// render it headless, as the server renders the Data panel's charts, and read
-// what Vega drew.
 import { None, logger, parse, View } from "vega";
 import { compile, type Config, type TopLevelSpec } from "vega-lite";
 import { describe, expect, it } from "vite-plus/test";

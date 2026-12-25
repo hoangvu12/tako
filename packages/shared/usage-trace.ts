@@ -28,7 +28,7 @@ export interface TraceTokens {
 
 export type TraceToolIcon =
   | "search" | "web" | "browser" | "computer" | "phone" | "files" | "terminal" | "memory" | "routine"
-  | "page" | "widget" | "bots" | "plan" | "image" | "data" | "app" | "mcp" | "tool";
+  | "page" | "widget" | "bots" | "plan" | "image" | "app" | "mcp" | "tool";
 
 export interface TraceTool {
   kind: "tool";
@@ -151,7 +151,7 @@ export function traceRootId(threadId: string, turnId: string): string {
   return `${encodeURIComponent(threadId)}~${encodeURIComponent(turnId)}`;
 }
 
-const SERVER_ICONS: Readonly<Record<string, TraceToolIcon>> = { phone: "phone", data: "data", dweb: "web", browser: "browser", computer: "computer" };
+const SERVER_ICONS: Readonly<Record<string, TraceToolIcon>> = { phone: "phone", dweb: "web", browser: "browser", computer: "computer" };
 const OWN_SERVERS = new Set(["agents", "tako", APPS_SERVER, ...Object.keys(SERVER_ICONS)]);
 const APP_ACTION = /^([A-Z][A-Z0-9]+)_[A-Z0-9_]+$/;
 const BUILT_IN_ICONS: ReadonlyArray<[RegExp, TraceToolIcon]> = [

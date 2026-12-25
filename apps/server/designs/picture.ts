@@ -1,5 +1,5 @@
 import type { Design } from "../../../packages/shared/design/design.ts";
-import { nativeRequire } from "../data/engine.ts";
+import { nativeRequire } from "../native-require.ts";
 import { createPainter } from "./painter.ts";
 
 export interface DesignPicture { bytes: Buffer; mime: "image/png"; w: number; h: number }

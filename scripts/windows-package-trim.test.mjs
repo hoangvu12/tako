@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import afterPack from "./after-pack.mjs";
-import { trimWindowsPackage } from "./windows-package-trim.mjs";
+import { checkWindowsServer } from "./windows-package-trim.mjs";
 
 const temporaryDirectories = [];
 afterEach(() => {
@@ -15,9 +15,7 @@ function windowsApp() {
   temporaryDirectories.push(appOutDir);
   const resources = path.join(appOutDir, "resources");
   const files = [
-    "duckdb/node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll",
-    "duckdb/node_modules/onnxruntime-common/package.json",
-    "duckdb/node_modules/@duckdb/node-api/package.json",
+    "duckdb/node_modules/@resvg/resvg-js/package.json",
     "server/index.js",
     "server/drivers/agents-proxy.js",
   ];
@@ -34,16 +32,6 @@ const tree = (directory) => fs.readdirSync(directory, { recursive: true, withFil
   .sort();
 
 describe("Windows package trim", () => {
-  it("leaves out the voice runtime", async () => {
-    const { resources } = windowsApp();
-    await trimWindowsPackage(resources, true);
-    expect(tree(resources)).toEqual([
-      "duckdb/node_modules/@duckdb/node-api/package.json",
-      "server/drivers/agents-proxy.js",
-      "server/index.js",
-    ]);
-  });
-
   it("runs as the Windows afterPack step", async () => {
     const { appOutDir, resources } = windowsApp();
     fs.rmSync(path.join(resources, "duckdb"), { recursive: true });
@@ -54,6 +42,6 @@ describe("Windows package trim", () => {
   it("refuses a server that carries tsc output beside its bundles", async () => {
     const { resources } = windowsApp();
     fs.mkdirSync(path.join(resources, "server", "shared"));
-    await expect(trimWindowsPackage(resources, true)).rejects.toThrow(/tsc output beside its bundles: shared/);
+    await expect(checkWindowsServer(resources, true)).rejects.toThrow(/tsc output beside its bundles: shared/);
   });
 });

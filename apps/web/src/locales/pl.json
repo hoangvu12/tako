@@ -3106,8 +3106,6 @@
   "botAccess.cloud.serverSave": "Zapisz",
   "screenLoad.failed": "Nie udało się wczytać tego ekranu. Przeładuj okno, aby go otworzyć.",
   "screenLoad.reload": "Przeładuj",
-  "data.card.sql": "SQL",
-  "data.chart.loading": "Rysowanie wykresu…",
   "data.chart.failed": "Nie udało się narysować wykresu: {reason}",
   "computer.files.homeFolder": "Folder domowy",
   "computer.files.changeDefaultFolder": "Zmień domyślny folder",

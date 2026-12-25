@@ -579,7 +579,7 @@ describe("the guard", () => {
       "server/b.ts": [
         `const language = lineLanguage(person);`,
         `store.appendMessage(id, { role: "bot", kind: "text", text: serverLine(language, "server.reports.sent", { report: id }) });`,
-        `store.appendMessage(id, { role: "bot", kind: "activity", tool: { name: "data_show", ok: true } });`,
+        `store.appendMessage(id, { role: "bot", kind: "activity", tool: { name: "web_search", ok: true } });`,
         `store.appendMessage(id, { role: "bot", kind: "text", text: reply.text });`,
         `const prompt = "Tell the person what you found, in their language.";`,
         `store.appendMessage(id, { role: "user", kind: "text", text: "A person's own words are theirs." });`,

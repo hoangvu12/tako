@@ -69,7 +69,7 @@ export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo
 
 function plainStep(message: Message): boolean {
   const tool = message.kind === "activity" ? message.tool : undefined;
-  if (!tool || message.dataResult || isLineOfItsOwn(message)) return false;
+  if (!tool || isLineOfItsOwn(message)) return false;
   // a partly done turn whose reply says what failed shows no card, so the preview quotes that reply too
   if (tool.partial && tool.owned) return true;
   return failedTurnCause(tool.name) === null && !isStoppedTurnName(tool.name) && !STATUS_MARKER.test(tool.name);
@@ -140,7 +140,7 @@ export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[]
     return (last.card.requestId && last.card.tool && !last.card.questionRequest && approvalCardOutcome(last.card)) || last.card.title;
   }
   if (isLineOfItsOwn(last)) return eventOf(last, { botId: bot.id })?.words ?? "";
-  if (last.kind === "activity" && last.tool) return activityPreview(last.tool, botEngine(bot, instances), last.dataResult);
+  if (last.kind === "activity" && last.tool) return activityPreview(last.tool, botEngine(bot, instances));
   if (last.kind === "connector" && last.connector) return sidebarConnectorPreview(last.connector, t);
   if (last.kind === "routine.run" && last.routineRun) return automationRunPreview(last.routineRun);
   const peer = peerLine(last);

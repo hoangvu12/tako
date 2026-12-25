@@ -10,7 +10,7 @@ import {
   SCREEN_CANDIDATE_TYPES, SCREEN_CHANNEL, SCREEN_DIRECT_CONNECT_MS, SCREEN_DIRECT_GATHER_MS, SCREEN_DIRECT_ICE_SERVERS,
   SCREEN_DIRECT_MESSAGE, SCREEN_FALLBACK_REASONS, SCREEN_SDP_MAX, type ScreenCandidateType, type ScreenFallbackReason, type ScreenPath,
 } from "../../packages/shared/screen-direct.ts";
-import { nativeRequire } from "./data/engine.ts";
+import { nativeRequire } from "./native-require.ts";
 import { readFrame, writeFrame } from "./routes/rfb-handshake.ts";
 import { trail } from "./trail.ts";
 
