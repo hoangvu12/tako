@@ -12,10 +12,8 @@ export type GithubRef = {
   url: string;
 };
 
-const OWNER = GITHUB_OWNER;
-const REPO = GITHUB_REPO;
 const URL_SHAPE = new RegExp(
-  `^https?://(?:www\\.)?github\\.com/(${OWNER})/(${REPO})/(pull|issues|commit)/([0-9]{1,7}|[0-9a-f]{7,40})(?:[/?#].*)?$`,
+  `^https?://(?:www\\.)?github\\.com/(${GITHUB_OWNER})/(${GITHUB_REPO})/(pull|issues|commit)/([0-9]{1,7}|[0-9a-f]{7,40})(?:[/?#].*)?$`,
   "i",
 );
 
@@ -53,7 +51,7 @@ export function parseGithubUrl(href: string | undefined): GithubRef | null {
   return { kind, owner, repo, number: Number(id), url: href.trim() };
 }
 
-const SHORT_REF = new RegExp(`(?<![\\w/.@-])(${OWNER})/(${REPO})#([0-9]{1,7})(?![\\w-])`, "g");
+const SHORT_REF = new RegExp(`(?<![\\w/.@-])(${GITHUB_OWNER})/(${GITHUB_REPO})#([0-9]{1,7})(?![\\w-])`, "g");
 
 export type TextSpan = { text: string; ref?: GithubRef };
 
@@ -63,7 +61,7 @@ export function splitShortRefs(text: string): TextSpan[] {
   let last = 0;
   for (const match of text.matchAll(SHORT_REF)) {
     const [whole, owner, repo, number] = match as unknown as [string, string, string, string];
-    const start = match.index ?? 0;
+    const start = match.index;
     if (repo.endsWith(".") || Number(number) < 1) continue;
     if (start > last) spans.push({ text: text.slice(last, start) });
     spans.push({
@@ -100,7 +98,6 @@ function refProperties(ref: GithubRef, label: string): Record<string, string> {
     "data-github-repo": ref.repo,
     ...(ref.number ? { "data-github-number": String(ref.number) } : {}),
     ...(ref.sha ? { "data-github-sha": ref.sha } : {}),
-    "data-github-label": label,
   };
 }
 

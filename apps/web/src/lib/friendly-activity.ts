@@ -123,7 +123,7 @@ const BY_TOOL: Array<[RegExp, PoolName]> = [
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|rb|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs|php|sh|sql|vue|svelte|css|scss|html?)$/i;
 
-const OWN_SERVERS = new Set(["tako", "agents", "tako", "computer", "browser", "harness"]);
+const OWN_SERVERS = new Set(["tako", "agents", "computer", "browser", "harness"]);
 
 export function toolService(name: string | undefined, input?: string): string | null {
   const inApp = appToolCall(name ?? "", input);

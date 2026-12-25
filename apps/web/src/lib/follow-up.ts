@@ -32,11 +32,7 @@ const listeners = new Set<() => void>();
 
 export function readFollowUpDefault(): FollowUpDefault {
   if (sessionChoice !== undefined) return sessionChoice;
-  try {
-    return parseFollowUpDefault(savedHereIfAllowed()?.getItem(FOLLOW_UP_KEY));
-  } catch {
-    return DEFAULT_FOLLOW_UP;
-  }
+  return parseFollowUpDefault(savedHereIfAllowed()?.getItem(FOLLOW_UP_KEY));
 }
 
 function onStorage(event: StorageEvent) {
@@ -48,10 +44,10 @@ function onStorage(event: StorageEvent) {
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  if (listeners.size === 1 && typeof window !== "undefined") window.addEventListener("storage", onStorage);
+  if (listeners.size === 1) window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0 && typeof window !== "undefined") window.removeEventListener("storage", onStorage);
+    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
   };
 }
 

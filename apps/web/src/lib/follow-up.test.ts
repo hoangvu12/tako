@@ -69,12 +69,9 @@ describe("the follow-up setting", () => {
     expect(setting.readFollowUpDefault()).toBe("steer");
   });
 
-  it("falls back to steering on a stored value it does not know, or storage it cannot read", async () => {
+  it("falls back to steering on a stored value it does not know", async () => {
     local.setItem("tako-follow-up-v2", "restart");
     const setting = await import("./follow-up");
     expect(setting.readFollowUpDefault()).toBe("steer");
-    vi.resetModules();
-    vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); }, setItem: () => {} });
-    expect((await import("./follow-up")).readFollowUpDefault()).toBe("steer");
   });
 });
