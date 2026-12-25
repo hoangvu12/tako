@@ -20,7 +20,7 @@ import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL } from "../../packages/shared/bot-
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLI = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
-const PORT = workerPort(18800, 10_000);
+const PORT = workerPort();
 const BASE = `http://127.0.0.1:${PORT}`;
 const CONTAINER_ID = "b".repeat(64);
 /** Shortened, but past the 2 s after which the bridges' old control client told the model a person had taken control. */
