@@ -91,7 +91,7 @@ const URL_USERINFO = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"]+:)([^\s/@'"«»]+)(@)/
 /** A pairing link's `m` payload is the workspace grant in base64 and its `c` or `code` is the typed code: the address may stay.
  * A server's own sign-in link (https://host/pair#code=…) carries a code that signs a device in. */
 const PAIR_LINK = /\b(?:tako:\/\/pair\?|https?:\/\/[^\s'"<>#]+\/pair#)[^\s'"<>]*/gi;
-const PAIR_LINK_VALUE = /([?&#](?:m|c|code)=)([A-Za-z0-9_-]{4,})/gi;
+const PAIR_LINK_VALUE = /([?&#](?:m|c|code)=)([^&#«]{4,})/gi;
 
 // A saved website password has no shape: it is known by value. The server
 // registers a scrubber for the values it holds, and every redaction below
