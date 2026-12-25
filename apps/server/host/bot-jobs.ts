@@ -144,7 +144,7 @@ export function createBotJobs(deps: BotJobsDeps) {
     if (coordinator.hasChange(job.id, sent.id)) return "sent";
     const change = { ...sent, text: withNote(sent.text, files.copyToBot(job.botId, jobTitle(job), along)) };
     const from = { botId: job.requester.botId!, name: nameOf(job.requester.botId!) };
-    const inTurn = await questions.intoTurn(job, from, change.text, (asked) => coordinator.changeNote(job.id, { ...change, ...(asked ? { asked } : {}) }));
+    const inTurn = await questions.intoTurn(job, from, change.text, (asked) => coordinator.changeNote(job.id, { ...change, ...(asked ? { asked } : {}) }), () => coordinator.changeNotRead(job.id, sent.id));
     if (!coordinator.change(job.id, change, inTurn)) return "ended";
     if (job.status === "waiting" && coordinator.node(job.id)!.status !== "waiting") questions.markCardAnswered(job, from, change.text);
     lines.said(job, "change", { ...sent, text: files.shown(sent.text, along), ...(inTurn ? { steered: true } : {}) });

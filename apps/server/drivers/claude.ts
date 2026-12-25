@@ -26,6 +26,7 @@ import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGEN
 import { cliExitCode } from "../../../packages/shared/usage-signals.ts";
 import { claudeElicitations } from "./claude-elicitation.ts";
 import { claudeQuickReplies } from "./claude-quick-replies.ts";
+import { handBackUnread, type ClaudeUnread } from "./claude-unread.ts";
 import { claudeSideQuestions } from "./claude-side-questions.ts";
 import { canUseToolResponse, sessionQuestionsMcp, type PersonAnswer, type PersonAsk } from "./claude-asks.ts";
 import { ownMcpOverHttp } from "./turn-mcp.ts";
@@ -660,7 +661,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if ("version" in probe) [cliVersion, cliVersionChecked] = [parseClaudeCliVersion(probe.version), true];
     };
     const listeners = new Set<RuntimeEventListener>();
-    const active = new Map<string, { stop: () => void; turnId: string; broker?: ReturnType<typeof createAskBroker> }>();
+    const active = new Map<string, { stop: (reason?: "reply-sent") => void; turnId: string; broker?: ReturnType<typeof createAskBroker> }>();
 
     // Under --input-format stream-json the CLI settles a turn with `result` while stdin stays open,
     // takes the next stdin message as a new turn, and folds one sent mid-turn into the running turn
@@ -684,7 +685,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       /** the mode `init` reports: the CLI accepts `--permission-mode auto` for any model but runs
        * "default" silently where auto is unavailable (Haiku 4.5, Sonnet 4.5, an org that disabled it) */
       nativePermissionMode: string | null;
-      replaysUserMessages: boolean;
+      echoesWhatItRead: boolean;
       shells: ClaudeShellTasks;
       commands: ReturnType<typeof claudeCommands>;
       /** Claude Code (2.1.354) watches its skill folders about 2 s behind; this request makes it look now. */
@@ -705,11 +706,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         limit?: ClaudeLimit | null;
         limitReached?: boolean;
         explained?: boolean;
-        stopRequested?: boolean;
+        stopRequested?: boolean | "reply-sent";
         compacted?: boolean;
-        /** Steer uuids no model call has taken in yet. Without --replay-user-messages the CLI never
-         * says whether a steer was folded in or runs next. */
-        pendingSteers: Set<string>;
+        pendingSteers: ClaudeUnread;
         deferred: NativeTurnResult | null;
         continuationGrace: ReturnType<typeof setTimeout> | null;
         armGrace?: () => void;
@@ -880,8 +879,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (turn.guestConfined && !claudeCliSupports(cliVersion, "--restricted")) {
         throw new Error(withWhy("This Claude Code is too old to run this turn without a shell. Update Claude Code.", turn.confinedWhy));
       }
-      const replaysUserMessages = cliVersion === null || versionAtLeast(cliVersion, CLAUDE_REPLAY_FLOOR);
-      if (replaysUserMessages) args.push("--replay-user-messages");
+      if (cliVersion === null || versionAtLeast(cliVersion, CLAUDE_REPLAY_FLOOR)) args.push("--replay-user-messages");
       const isolated = !inheritsUserConfig(turnEnvironment);
       // Never for a guest: a hook is a command.
       const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
@@ -1073,9 +1071,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const live = sessions.get(threadId);
       if (!turn.sessionReset && live && !live.turn && !live.closing && live.child.exitCode === null && live.argsKey === argsKey && (!sessionId || sessionId === live.sessionId)) {
         if (live.idleTimer) clearTimeout(live.idleTimer);
-        live.turn = { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, awaitingInit: true, pendingSteers: new Set(), deferred: null, continuationGrace: null, continuationSilence: null };
-        active.set(threadId, { stop: () => {
-          if (live.turn) live.turn.stopRequested = true;
+        live.turn = { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, awaitingInit: true, pendingSteers: new Map(), deferred: null, continuationGrace: null, continuationSilence: null };
+        active.set(threadId, { stop: (reason) => {
+          if (live.turn) live.turn.stopRequested = reason ?? true;
           closeSession(threadId, "interrupted");
           retry.cancelled = true;
           retryAbort.abort();
@@ -1237,7 +1235,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         sessionId: sessionId ?? newSessionId,
         sawInit: false,
         nativePermissionMode: null,
-        replaysUserMessages,
+        echoesWhatItRead: false,
         shells: claudeShellTasks(movesCommandsToBackground ? (toolUseId) => {
           const request = { type: "control_request", request_id: randomUUID(), request: { subtype: "background_tasks", tool_use_id: toolUseId } };
           appendNative(threadId, { dir: "out", source: "claude.session", msg: request });
@@ -1247,7 +1245,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         reloadSkills: () => void writeControl({ type: "control_request", request_id: randomUUID(), request: { subtype: "reload_skills" } }),
         subagents: new Map(),
         compaction: new ClaudeCompaction(),
-        turn: { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, pendingSteers: new Set(), deferred: null, continuationGrace: null, continuationSilence: null },
+        turn: { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, pendingSteers: new Map(), deferred: null, continuationGrace: null, continuationSilence: null },
         idleTimer: null,
         closing: false,
         stderr: "",
@@ -1264,6 +1262,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         const t = session.turn;
         if (!t || t.settled) return;
         t.settled = true;
+        const claudeStillHoldsMessage = handBackUnread(t, session);
         if (t.continuationGrace) {
           clearTimeout(t.continuationGrace);
           t.continuationGrace = null;
@@ -1291,6 +1290,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         // `claude update` cannot change code this child already loaded, and a signed-out child can keep holding the shared OAuth refresh lock: retire both before completing.
         if (stopReason === "update_required" || stopReason === "auth_required") closeSession(threadId, stopReason === "auth_required" ? "authentication required" : "update required");
         else if (session.teamToolsFailed) closeSession(threadId, "team tools did not connect");
+        else if (claudeStillHoldsMessage) {
+          closeSession(threadId, "a message it never started runs in the next turn");
+          stopSession(session);
+        }
         const cost = turnCostFromRunningTotal(total, session.costTotal ?? null);
         if (total !== null) session.costTotal = total;
         emit({ ...base(threadId, t.turnId), type: "turn.completed", ok, stopReason, cost, ...(usage ? { usage } : {}) });
@@ -1507,6 +1510,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           case "user": {
             // --replay-user-messages: a model call took this stdin message in.
             if (o.isReplay === true) {
+              session.echoesWhatItRead = true;
               if (typeof o.uuid === "string") {
                 session.turn?.pendingSteers.delete(o.uuid);
                 session.shells.read(o.uuid);
@@ -1601,7 +1605,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             if (t && !t.settled && (queuedTurns > 0 || t.pendingSteers.size > 0 || backgroundRunning())) {
                 // Hold the result: a turn.completed now would revoke the turn's capabilities under
                 // the continuation (its internal tools would answer 401).
-              if (!session.replaysUserMessages) t.pendingSteers.clear();
+              if (!session.echoesWhatItRead) t.pendingSteers.clear();
               t.deferred = sumNativeTurnResults(t.deferred, native);
               t.armGrace = () => {
                 if (t.continuationGrace) clearTimeout(t.continuationGrace);
@@ -1707,6 +1711,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               session.systemPromptPath = null;
             }
             sessions.delete(threadId);
+            handBackUnread(session.turn, session);
             session.turn = null;
             let delayMs = 0;
             if (!endedBeforeTurn) {
@@ -1832,8 +1837,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         void session.finishClose().finally(markClosed);
       });
 
-      const stop = () => {
-        if (session.turn) session.turn.stopRequested = true;
+      const stop = (reason?: "reply-sent") => {
+        if (session.turn) session.turn.stopRequested = reason ?? true;
         // taskkill is asynchronous on Windows: retire steering and approvals before the child submits more.
         closeSession(threadId, "interrupted");
         retry.cancelled = true;
@@ -1852,7 +1857,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       return { turnId };
     };
 
-    const steer = async (threadId: string, text: string, images?: readonly ClaudeImage[], aside?: SteerAside): Promise<SteerOutcome> => {
+    const steer = async (threadId: string, text: string, images?: readonly ClaudeImage[], aside?: SteerAside, unread?: () => void): Promise<SteerOutcome> => {
       const prompt = prompting.get(threadId);
       if (prompt) await prompt;
       const s = sessions.get(threadId);
@@ -1866,13 +1871,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
       // Counted before the write: a `result` read while the words are in flight must hold for them.
       const id = aside?.id ?? randomUUID();
-      turn.pendingSteers.add(id);
+      turn.pendingSteers.set(id, undefined);
       if (aside) s.quick.asides.set(id, aside);
       if (!(await writeUser(s, threadId, { ...message, uuid: id, ...(aside?.quickReply ? { quick_reply: true } : {}) }))) {
         turn.pendingSteers.delete(id);
         s.quick.asides.delete(id);
         return "refused";
       }
+      if (turn.settled && s.echoesWhatItRead && turn.pendingSteers.has(id)) return "refused";
+      if (turn.pendingSteers.has(id)) turn.pendingSteers.set(id, unread);
       if (!turn.settled && turn.continuationGrace) turn.armGrace?.();
       s.shells.steered(id);
       return "steered";
@@ -2043,7 +2050,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         steer,
         quickReplies: (threadId) => sessions.get(threadId)?.quick.supported ?? Promise.resolve(false),
         sideQuestion,
-        interruptTurn: async (threadId) => active.get(threadId)?.stop(),
+        interruptTurn: async (threadId, _turnId, reason) => active.get(threadId)?.stop(reason),
         backgroundRunning: (threadId) => { const session = sessions.get(threadId); return session !== undefined && sessionBackgroundRunning(session); },
         respondToRequest: async (threadId, requestId, decision) => {
           const elicited = await sessions.get(threadId)?.elicit.answer(requestId, decision.behavior);
