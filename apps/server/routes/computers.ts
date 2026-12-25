@@ -1,6 +1,6 @@
 import { z, type ZodString } from "zod";
 import type { ComputerControl } from "../computer-control.ts";
-import { isValidSshAlias, localVmMaxInstances, localVmMode, vpsSshAlias, type AppConfig } from "../config.ts";
+import { isValidSshAlias, localVmMaxInstances, localVmMode, type AppConfig } from "../config.ts";
 import {
   containerComputerAction,
   containerComputerExists,
@@ -15,15 +15,9 @@ import { viewerTargetId } from "../../../packages/shared/desktop-viewer.ts";
 import { localVmViewerStatus } from "../desktop-viewer-targets.ts";
 import type { ComputerIdleTimer } from "../computer-idle.ts";
 import type { LocalVmLease } from "../local-vm-lease.ts";
-import { redactSecretsInText } from "../redact.ts";
 import type { RequestAuth } from "../request-auth.ts";
-import type { RoutineManager } from "../routines.ts";
-import type { SessionRegistry } from "../sessions.ts";
-import { sectionKey, type BotRecord, type Store } from "../store.ts";
-import { teamComputerAssignment, teamComputerCreate, teamComputerOwner, type TeamComputerRecord, type TeamComputers } from "../team-computers.ts";
+import type { BotRecord, Store } from "../store.ts";
 import * as vps from "../vps-computer.ts";
-import { teamComputerVpsTarget } from "../team-computer-vps.ts";
-import { desktopViewerUrl } from "./desktop-viewer.ts";
 import { vpsAliasesInPlay } from "../vps-hosts.ts";
 import type { BusyFlag, RemoteComputerProvider } from "./config.ts";
 import { createComputerFramesRoutes } from "./computer-frames.ts";
@@ -31,12 +25,9 @@ import { createComputerUsageRoutes } from "./computer-usage.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface ComputerRouteDeps {
-  store: Pick<Store, "bot" | "bots" | "sections">;
+  store: Pick<Store, "bot" | "bots">;
   cfg: AppConfig;
-  sessions: Pick<SessionRegistry, "isLive">;
-  teamComputers: Pick<TeamComputers, "get" | "create" | "assign" | "setProblem" | "list">;
-  computerControl: Pick<ComputerControl, "snapshot" | "take" | "release" | "acquireLease" | "releaseLease" | "ownsLease">;
-  routines(): Pick<RoutineManager, "activeRunForBot"> | null;
+  computerControl: Pick<ComputerControl, "snapshot" | "ownsLease">;
   controlLeaseIdSchema: ZodString;
   remoteComputerLifecycleBusyOwners: Pick<Set<string>, "has">;
   computerProviderConfigTransitions: Pick<Set<RemoteComputerProvider>, "has">;
@@ -55,20 +46,12 @@ export interface ComputerRouteDeps {
   localVmPayload(target: LocalVmTarget, auth: RequestAuth): Promise<unknown>;
   localVmInventoryPayload(): Promise<unknown>;
   existingPerBotLocalVmCount(runtime: Runtime): Promise<number>;
-  teamComputersPayload(): Promise<unknown>;
-  teamComputerInUse(computer: TeamComputerRecord): boolean;
-  recheckDesktopViewers(): void;
   managedVpsOwners(): vps.ManagedVpsOwner[];
   providerTransitionMessage(provider: RemoteComputerProvider): string;
   botHasActiveTurn(botId: string): boolean;
   botComputerControlKey(bot: BotRecord): string;
-  botComputerControlSnapshot(botId: string): { held: boolean };
   computerPreviewBot(botId: string, url: URL): BotRecord | null;
   computerPreviewSurface(bot: BotRecord, threadId?: string): Promise<string | undefined>;
-  claimTeamComputerLifecycle(computer: TeamComputerRecord): () => void;
-  prepareTeamComputerAssignment?(computer: TeamComputerRecord): Promise<void>;
-  /** `allowPreview`: a desktop link only reads the screen, so a panel's preview in flight does not refuse it. */
-  claimBotComputerLifecycle(botId: string, allowPreview?: boolean): () => void;
   claimManagedVpsMutation(containerName: string): () => void;
   /** Allowed while bots use the computer: it is how a stuck or out-of-memory computer is recovered. */
   restartManagedVpsComputer(containerName: string): Promise<unknown>;
@@ -76,13 +59,12 @@ export interface ComputerRouteDeps {
 
 export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
   const {
-    store, cfg, sessions, teamComputers, computerControl, controlLeaseIdSchema, remoteComputerLifecycleBusyOwners,
+    store, cfg, computerControl, controlLeaseIdSchema, remoteComputerLifecycleBusyOwners,
     computerProviderConfigTransitions, localVmActiveThreads, localVmLifecycleBusy, localVmSeen, localVmImageBusy,
     localVmProvisionBusy, localVmModeChangeBusy, localVmOwnerBusy, localVmIdleMs, localVmLeaseFor, localVmIdleFor,
     localVmTargetForBot, localVmTargetForStatus, localVmPayload, localVmInventoryPayload, existingPerBotLocalVmCount,
-    teamComputersPayload, teamComputerInUse, managedVpsOwners, providerTransitionMessage, botHasActiveTurn,
-    botComputerControlKey, botComputerControlSnapshot, computerPreviewBot, computerPreviewSurface,
-    claimTeamComputerLifecycle, claimBotComputerLifecycle, claimManagedVpsMutation, restartManagedVpsComputer,
+    managedVpsOwners, providerTransitionMessage, botComputerControlKey, computerPreviewBot, computerPreviewSurface,
+    claimManagedVpsMutation, restartManagedVpsComputer,
   } = deps;
   const usage = createComputerUsageRoutes(deps);
   const frames = createComputerFramesRoutes(deps);
@@ -90,125 +72,7 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
     if (await usage(context) !== PASS) return;
     if (await frames(context) !== PASS) return;
     const { req, res, url, path, method, auth, json, readBody } = context;
-    const routines = deps.routines();
     let m: RegExpMatchArray | null = null;
-    if (path === "/api/team-computers" && method === "GET") {
-      res.setHeader("cache-control", "private, no-store");
-      return json(res, 200, await teamComputersPayload());
-    }
-    m = path.match(/^\/api\/team-computers(?:\/([\w-]+)(?:\/(provision|join|sleep|control))?)?$/);
-    if (m) {
-      const computerId = m[1];
-      const action = m[2];
-      let found = computerId ? teamComputers.get(computerId) : undefined;
-      if (computerId && !found) return json(res, 404, { error: "No such team computer" });
-      if (method === "GET" && action === "control" && found) {
-        return json(res, 200, computerControl.snapshot(teamComputerOwner(found.id)));
-      }
-      if (method === "GET" && action !== "control") {
-        return json(res, 404, { error: "unknown team computer action" });
-      }
-      if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) return json(res, 415, { error: "content-type must be application/json" });
-      const body = await readBody(req);
-      found = computerId ? teamComputers.get(computerId) : undefined;
-      const assertCurrentOwner = () => {
-        if (auth.kind === "session" && !sessions.isLive(auth.session.id)) throw Object.assign(new Error("Your session ended; sign in again"), { status: 401 });
-        if (computerProviderConfigTransitions.has("vps")) throw Object.assign(new Error(providerTransitionMessage("vps")), { status: 409 });
-      };
-      assertCurrentOwner();
-      if (action === "control" && method === "POST" && found) {
-        const parsed = z.object({ action: z.enum(["take", "release"]), controlLeaseId: controlLeaseIdSchema.optional() }).strict().safeParse(body);
-        if (!parsed.success) return json(res, 400, { error: "Choose take or release with a valid optional controlLeaseId" });
-        const key = teamComputerOwner(found.id);
-        if (parsed.data.action === "take" && remoteComputerLifecycleBusyOwners.has(key)) return json(res, 409, { error: "Wait for this computer's action to finish before taking control" });
-        if (parsed.data.controlLeaseId) {
-          const result = parsed.data.action === "take"
-            ? computerControl.acquireLease(key, parsed.data.controlLeaseId)
-            : computerControl.releaseLease(key, parsed.data.controlLeaseId);
-          return json(res, 200, { ...result.snapshot, ...result });
-        }
-        return json(res, 200, parsed.data.action === "take" ? computerControl.take(key) : computerControl.release(key));
-      }
-      if (method === "PATCH" && found && !action) {
-        const parsed = teamComputerAssignment.safeParse(body);
-        if (!parsed.success) return json(res, 400, { error: "Confirm shared desktop access with section and acknowledgeSharedAccess: true" });
-        const section = parsed.data.section;
-        const checkAssignment = () => {
-          assertCurrentOwner();
-          if (section !== null && section !== "" && !store.sections.includes(section)) throw Object.assign(new Error("Create the team before assigning a computer"), { status: 404 });
-          if (section !== null && store.bots.some(bot => sectionKey(bot.section) === section && (
-            botHasActiveTurn(bot.id) || routines?.activeRunForBot(bot.id) || botComputerControlSnapshot(bot.id).held || remoteComputerLifecycleBusyOwners.has(bot.id)
-          ))) throw Object.assign(new Error("Stop the target team's work and release computer control before assigning this computer"), { status: 409 });
-        };
-        checkAssignment();
-        const release = claimTeamComputerLifecycle(found);
-        try {
-          if (section !== null) {
-            const target = teamComputerVpsTarget(cfg, found);
-            const status = await vps.vpsComputerStatus(target.config, target.ownerId);
-            if (!status.managed || status.container === "missing" || status.security !== "hardened" || status.network !== "private" || status.mounts !== "none") {
-              return json(res, 409, { error: "Create or retry this computer before assigning it to a team" });
-            }
-          }
-          checkAssignment();
-          if (teamComputerInUse(found)) return json(res, 409, { error: "This team computer became busy; stop its work before assigning it" });
-          await deps.prepareTeamComputerAssignment?.(found);
-          checkAssignment();
-          teamComputers.assign(found.id, section);
-          deps.recheckDesktopViewers();
-          return json(res, 200, { ok: true });
-        } finally { release(); }
-      }
-      if (method === "POST" && !computerId) {
-        const parsed = teamComputerCreate.safeParse(body);
-        if (!parsed.success) return json(res, 400, { error: "Provide requestId (UUID), a name, and acknowledgeCost: true to create a VPS computer" });
-        if (!vpsSshAlias(cfg)) return json(res, 409, { error: "Connect your VPS before creating a computer" });
-        const computer = teamComputers.create(parsed.data.name, parsed.data.requestId);
-        const release = claimTeamComputerLifecycle(computer);
-        try {
-          const target = teamComputerVpsTarget(cfg, computer);
-          const status = await vps.vpsComputerAction("provision", target.config, target.ownerId);
-          if (!status.ready) throw Object.assign(new Error(status.problem ?? "The VPS computer is not ready; retry setup"), { status: 409 });
-          assertCurrentOwner();
-          teamComputers.setProblem(computer.id);
-          return json(res, 201, { id: computer.id });
-        } catch (error) {
-          teamComputers.setProblem(computer.id, redactSecretsInText(error instanceof Error ? error.message : String(error)));
-          throw error;
-        } finally { release(); }
-      }
-      if (method === "POST" && found && action && action !== "control") {
-        if (action === "provision" && body?.acknowledgeCost !== true) return json(res, 400, { error: "Confirm VPS resource usage with acknowledgeCost: true" });
-        // A ready-only join never wakes, provisions or steals an agent's turn: human control takes its own lease first.
-        if (action === "join") {
-          const key = teamComputerOwner(found.id);
-          if (remoteComputerLifecycleBusyOwners.has(key)) return json(res, 409, { error: "Wait for this computer's action to finish" });
-          if (!computerControl.snapshot(key).held) return json(res, 409, { error: "Take control before opening this shared desktop" });
-          const release = claimBotComputerLifecycle(key, true);
-          try {
-            const target = teamComputerVpsTarget(cfg, found);
-            const joined = await vps.vpsComputerJoin(target.config, target.ownerId, undefined, auth.kind !== "loopback");
-            assertCurrentOwner();
-            if (!computerControl.snapshot(key).held) return json(res, 409, { error: "Take control before opening this shared desktop" });
-            return json(res, 200, auth.kind === "loopback" ? joined : { ...joined, joinUrl: desktopViewerUrl(`vps/${key}`) });
-          } finally { release(); }
-        }
-        const release = claimTeamComputerLifecycle(found);
-        try {
-          const target = teamComputerVpsTarget(cfg, found);
-          const result = await vps.vpsComputerAction(action === "provision" ? "provision" : "stop", target.config, target.ownerId);
-          if (action === "provision" && !result.ready) throw Object.assign(new Error(result.problem ?? "The VPS computer is not ready; retry setup"), { status: 409 });
-          assertCurrentOwner();
-          teamComputers.setProblem(found.id);
-          return json(res, 200, result);
-        } catch (error) {
-          teamComputers.setProblem(found.id, redactSecretsInText(error instanceof Error ? error.message : String(error)));
-          throw error;
-        } finally { release(); }
-      }
-      return json(res, 405, { error: "method not allowed" });
-    }
-
     if (method === "GET" && path === "/api/computers/vps") {
       res.setHeader("cache-control", "private, no-store");
       // Computers live on the default server and on each bot's own: list them all, tagged by alias.

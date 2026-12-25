@@ -850,7 +850,7 @@ export interface SignInRequestCardData {
 /** The open sign-in request a bot's computer plea stands for, so whichever
  * panel shows the plea can settle that card. */
 export interface ComputerHelpRef {
-  /** The asking bot: a team computer's plea reaches every member's panel. */
+  /** The asking bot: the shared computer's plea reaches every bot's panel. */
   botId: string;
   threadId: string;
   messageId: string;

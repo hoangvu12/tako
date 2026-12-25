@@ -69,7 +69,6 @@ describe("VPS place facts", () => {
 
   it("retains Auto, Off, browser, host computer and local VM choices", () => {
     expect(placeState(facts({ place: "auto" })).state).toBe("auto");
-    expect(placeState(facts({ place: "auto", teamComputer: "Team desk" }))).toEqual({ state: "auto-team", params: { bot: "Scout", computer: "Team desk" } });
     expect(placeState(facts({ place: "off" })).state).toBe("off");
     expect(placeState(facts({ place: "browser" })).state).toBe("browser");
     expect(placeState(facts({ place: "browser", browserOn: false })).state).toBe("browser-off");

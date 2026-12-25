@@ -12,7 +12,6 @@ export const PLACES_WITHOUT_LINK = {
   "browser-take-control": "Browser bar: Take control",
   "computer-take-control": "Computer panel: Take control",
   "computer-live-desktop": "Computer panel: Open live desktop",
-  "team-computer-screen": "Team computer screen",
   "thread-refresh-permissions": "Thread row menu: Refresh permissions",
   "thread-approval-control": "Thread approval control",
   "message-to-the-bot": "The person's own message to the bot",

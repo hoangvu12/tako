@@ -7,7 +7,7 @@ import type { SecretHold } from "../browser-secret-hold.ts";
 import type { BotRecord } from "../store.ts";
 import { DESKTOP_TAKEN, type DesktopLogin } from "./fill-login-turn.ts";
 
-type Turn = { botId: string; threadId: string; generation: string; teamComputerId?: string };
+type Turn = { botId: string; threadId: string; generation: string; sharedComputerId?: string };
 
 export const DESKTOP_FILL_BUSY = "Tako is typing a saved login on this computer, so this call was not performed. Look at the screen again once fill_login has answered.";
 
@@ -20,7 +20,7 @@ export interface DesktopLoginDeps<T extends Turn> {
   gate(turn: T): Promise<ControlState>;
   /** The relay address of the Chromium on the turn's desktop; null or false when there is none. */
   boxChrome(botId: string, turn: { threadId: string; generation: string }): Promise<string | false | null>;
-  personHolds(botId: string, teamComputerId?: string): boolean;
+  personHolds(botId: string, sharedComputerId?: string): boolean;
   active(turn: T): boolean;
   touched(turn: T): void;
   holdInBrowserTools(turn: T, held: SecretHold): Promise<void>;
@@ -45,7 +45,7 @@ export function createDesktopLogin<T extends Turn>(deps: DesktopLoginDeps<T>) {
     let page: Awaited<ReturnType<typeof openBoxLoginPage>>;
     try {
       page = await open(url, { guard: () => {
-        if (deps.personHolds(bot.id, turn.teamComputerId) || !deps.active(turn)) throw new Error(DESKTOP_TAKEN);
+        if (deps.personHolds(bot.id, turn.sharedComputerId) || !deps.active(turn)) throw new Error(DESKTOP_TAKEN);
       } });
     } catch (error) {
       filling.delete(threadId);

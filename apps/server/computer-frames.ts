@@ -1,6 +1,6 @@
 import type { MapComputerState } from "../../packages/shared/map-computer.ts";
 
-/** A cloud computer this installation manages, keyed by its owner: a bot id, or a team computer's owner key. */
+/** A cloud computer this installation manages, keyed by the bot it belongs to. */
 export interface FrameMachine {
   owner: string;
   boxId: string;

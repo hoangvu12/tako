@@ -368,13 +368,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "computers this device runs",
-    routes: [
-      "GET /api/team-computers", "GET /api/team-computers(?:/([\\w-]+)(?:/(provision|join|sleep|control))?)?",
-      "POST /api/team-computers(?:/([\\w-]+)(?:/(provision|join|sleep|control))?)?", "PATCH /api/team-computers(?:/([\\w-]+)(?:/(provision|join|sleep|control))?)?",
-    ],
-  },
-  {
     because: "public setups from the internet",
     routes: [
       "POST /api/team-library/github", "POST /api/team-library/grok",

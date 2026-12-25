@@ -1382,7 +1382,6 @@
   "place.view.ccOn.short": "Activé",
   "place.view.ccNew.short": "Prêt",
   "place.view.localUnavailable.short": "Pas encore utilisable",
-  "place.view.autoTeam.short": "Partagé",
   "settings.sendKey.title": "Envoyer les messages avec",
   "settings.sendKey.subtitle": "Choisissez Shift+Enter ou {key} pour qu'Enter passe plutôt à la ligne, pratique si votre méthode de saisie valide le texte avec Enter, comme pour le japonais. {key} envoie quel que soit votre choix. Sur cet appareil uniquement.",
   "settings.deviceNotifications.title": "Me prévenir quand un bot a fini",

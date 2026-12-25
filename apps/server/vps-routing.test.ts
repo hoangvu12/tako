@@ -1,5 +1,4 @@
 // A fake `docker` on TAKO_EXTRA_PATH stands in for the VPS (the server runs in its own process): argv in, canned inspect JSON out, every call logged.
-import { randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +9,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/
 import { vpsContainerName } from "./vps-computer.ts";
 import { CONTROL_BUSY } from "./control-client.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
-import { teamComputerOwner } from "./team-computers.ts";
+import { sharedComputerOwner } from "./shared-computer.ts";
 import { workerPort } from "./testing/worker-port.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { FAKE_SSH_RUNS_DOCKER_ON_BOX } from "../../scripts/testing/fake-ssh-box.ts";
@@ -248,15 +247,14 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     try {
       const status = await api("GET", `/api/bots/${auto.id}/computer`);
       expect(status.status, JSON.stringify(status.body)).toBe(200);
-      const shared = status.body.teamComputer;
-      expect(shared).toMatchObject({ scope: "workspace" });
-      expect(status.body).toMatchObject({ backend: "vps", container_name: vpsContainerName(teamComputerOwner(shared.id)), container: "running",
+      const shared = status.body.sharedComputer;
+      expect(status.body).toMatchObject({ backend: "vps", container_name: vpsContainerName(sharedComputerOwner(shared.id)), container: "running",
         ready: false, state: "stopped", viewerKey: "unallocated" });
-      expect((await api("GET", `/api/bots/${cloud.id}/computer`)).body.teamComputer?.id).toBe(shared.id);
+      expect((await api("GET", `/api/bots/${cloud.id}/computer`)).body.sharedComputer?.id).toBe(shared.id);
       expect(readFileSync(dockerLog, "utf8").slice(offset)).not.toMatch(/ssh:\/\/production-vps (run|start|stop|rm|pull|build) /);
       expect((await api("PUT", "/api/config", { vps: { mode: "per-bot" } })).status).toBe(200);
       const own = await api("GET", `/api/bots/${auto.id}/computer`);
-      expect(own.body.teamComputer).toBeUndefined();
+      expect(own.body.sharedComputer).toBeUndefined();
       expect(own.body.container_name).toBe(vpsContainerName(auto.id));
     } finally {
       await api("PUT", "/api/config", { vps: { mode: "per-bot" } });
@@ -529,13 +527,11 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     45_000,
   );
 
-  it("shares one VPS desktop and lock across Auto teammates without granting an outsider access", async () => {
-    expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot", independentScreens: false } })).status).toBe(200);
+  it("shares one VPS desktop and lock across its bots, never with a bot on its own server", async () => {
+    expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "shared", independentScreens: false } })).status).toBe(200);
     const first = (await api("POST", "/api/bots")).body.bot;
     const second = (await api("POST", "/api/bots")).body.bot;
     const outsider = (await api("POST", "/api/bots")).body.bot;
-    const teamId = randomUUID();
-    const sharedName = vpsContainerName(teamComputerOwner(teamId));
     rmSync(gateFile, { force: true });
     rmSync(askerGate, { force: true });
     rmSync(`${acpDump}.mcp.${first.id}.json`, { force: true });
@@ -546,18 +542,15 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     };
     try {
       for (const [bot, instanceId] of [[first, "vps"], [second, "asker"]] as const) {
-        expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: null, cloudBackend: "vps", modelSelection: { instanceId, model: "fake-model" } })).status).toBe(200);
+        expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud", modelSelection: { instanceId, model: "fake-model" } })).status).toBe(200);
       }
-      expect((await api("POST", "/api/sidebar-sections", { name: "Shared VPS research", botIds: [first.id, second.id] })).status).toBe(200);
-      const created = await api("POST", "/api/team-computers", { name: "Research desktop", requestId: teamId, acknowledgeCost: true });
-      expect(created.status, JSON.stringify(created.body)).toBe(201);
-      expect((await api("PATCH", `/api/team-computers/${teamId}`, { section: "Shared VPS research", acknowledgeSharedAccess: true })).status).toBe(200);
-      for (const bot of [first, second]) {
-        const status = await api("GET", `/api/bots/${bot.id}/computer`);
-        expect(status.body, JSON.stringify(status)).toMatchObject({ backend: "vps", container_name: sharedName, teamComputer: { id: teamId } });
-      }
+      expect((await api("PATCH", `/api/bots/${outsider.id}`, { computer: "cloud", vpsAlias: "outsider-vps" })).status).toBe(200);
+      const status = await api("GET", `/api/bots/${first.id}/computer`);
+      const sharedName = vpsContainerName(sharedComputerOwner(status.body.sharedComputer.id));
+      expect(status.body, JSON.stringify(status)).toMatchObject({ backend: "vps", container_name: sharedName });
+      expect((await api("GET", `/api/bots/${second.id}/computer`)).body).toMatchObject({ container_name: sharedName, sharedComputer: status.body.sharedComputer });
       const outside = await api("GET", `/api/bots/${outsider.id}/computer`);
-      expect(outside.body.teamComputer).toBeUndefined();
+      expect(outside.body.sharedComputer).toBeUndefined();
       expect(outside.body.container_name).not.toBe(sharedName);
 
       expect((await api("POST", `/api/bots/${first.id}/messages`, { text: "Use our shared research desktop" })).status).toBe(202);
@@ -569,7 +562,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect(firstMount.env).not.toEqual(secondMount.env);
       expect((await askMountedComputer(firstMount, "tools/call", LOOK)).result.content[0].text).toContain("production-vps");
       expect((await askMountedComputer(secondMount, "tools/call", LOOK)).result).toMatchObject({ isError: true, content: [{ text: CONTROL_BUSY }] });
-      expect((await api("PATCH", `/api/team-computers/${teamId}`, { section: null, acknowledgeSharedAccess: true })).status).toBe(409);
+      expect((await api("PUT", "/api/config", { vps: { mode: "per-bot" } })).status).toBe(409);
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "other-vps" } })).status).toBe(409);
 
       const lease = "fixture-private-shared-lease";
@@ -577,9 +570,9 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect(take.status).toBe(200);
       expect(JSON.stringify(take.body)).not.toContain(lease);
       expect((await api("GET", `/api/bots/${second.id}/computer/control`)).body.held).toBe(true);
-      const wrong = await api("POST", `/api/team-computers/${teamId}/control`, { action: "release", controlLeaseId: "fixture-other-shared-lease" });
+      const wrong = await api("POST", `/api/bots/${second.id}/computer/control`, { action: "release", controlLeaseId: "fixture-other-shared-lease" });
       expect(wrong.body).toMatchObject({ held: true, released: false });
-      expect((await api("POST", `/api/team-computers/${teamId}/control`, { action: "release", controlLeaseId: lease })).body.released).toBe(true);
+      expect((await api("POST", `/api/bots/${first.id}/computer/control`, { action: "release", controlLeaseId: lease })).body.released).toBe(true);
       const offset = readFileSync(dockerLog, "utf8").length;
       expect((await api("POST", `/api/bots/${first.id}/computer/screenshot`, {})).status).toBe(200);
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -590,17 +583,14 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       await api("POST", `/api/bots/${first.id}/interrupt`, {});
       await api("POST", `/api/bots/${second.id}/interrupt`, {});
       await until(async () => !(await botById(first.id))?.busy && !(await botById(second.id))?.busy, "shared turn cleanup");
-      await api("POST", `/api/team-computers/${teamId}/control`, { action: "release" });
-      await api("PATCH", `/api/team-computers/${teamId}`, { section: null, acknowledgeSharedAccess: true });
-      await api("PUT", "/api/config", { vps: { independentScreens: true } });
+      await api("POST", `/api/bots/${first.id}/computer/control`, { action: "release" });
+      await api("PUT", "/api/config", { vps: { mode: "per-bot", independentScreens: true } });
     }
   }, hostTimeout(45_000));
 
   it.each(["missing", "stopped-and-cancelled"])("cleans up shared VPS setup when its computer is %s", async (state) => {
-    expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot", autoStart: false } })).status).toBe(200);
+    expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "shared", autoStart: false } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
-    const teamId = randomUUID();
-    const section = `Recovery ${teamId.slice(0, 8)}`;
     const fixtureDir = dirname(dockerLog);
     const template = join(fixtureDir, "container.json.tpl");
     const original = readFileSync(template, "utf8");
@@ -608,13 +598,9 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     const hold = join(fixtureDir, "hold");
     const inventoryEmpty = join(fixtureDir, "inventory-empty");
     try {
-      await api("PATCH", `/api/bots/${bot.id}`, { computer: null, modelSelection: { instanceId: "vps", model: "fake-model" } });
-      await api("POST", "/api/sidebar-sections", { name: section, botIds: [bot.id] });
-      expect((await api("POST", "/api/team-computers", { name: "Recovery desktop", requestId: teamId, acknowledgeCost: true })).status).toBe(201);
-      expect((await api("PATCH", `/api/team-computers/${teamId}`, { section, acknowledgeSharedAccess: true })).status).toBe(200);
+      await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud", modelSelection: { instanceId: "vps", model: "fake-model" } });
       if (state === "missing") writeFileSync(missing, "missing");
       else writeFileSync(template, original.replace('"Running":true', '"Running":false'));
-      expect((await api("POST", `/api/team-computers/${teamId}/sleep`, {})).status).toBe(409);
       writeFileSync(gateFile, "open");
       if (state === "stopped-and-cancelled") {
         writeFileSync(hold, "hold");
@@ -638,11 +624,10 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       writeFileSync(gateFile, "open");
       await api("POST", `/api/bots/${bot.id}/interrupt`, {});
       await until(async () => !(await botById(bot.id))?.busy, "recovery turn cleanup");
-      await api("PATCH", `/api/team-computers/${teamId}`, { section: null, acknowledgeSharedAccess: true });
       rmSync(missing, { force: true });
       rmSync(inventoryEmpty, { force: true });
       writeFileSync(template, original);
-      await api("PUT", "/api/config", { vps: { autoStart: true } });
+      await api("PUT", "/api/config", { vps: { mode: "per-bot", autoStart: true } });
     }
   }, hostTimeout(30_000));
 

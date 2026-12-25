@@ -63,7 +63,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
       fixture.looks++;
       return { surface: "cloud", backend: "vps", configured: fixture.configured, ready: fixture.container === "running" && fixture.imageMatches && !fixture.screenStopped,
         ...(fixture.screenStopped ? { state: "stopped", viewerKey: "unallocated" } : {}),
-        ...(fixture.shared ? { teamComputer: { id: "shared", name: "Shared desktop" } } : {}),
+        ...(fixture.shared ? { sharedComputer: { id: "shared", name: "Shared desktop" } } : {}),
         container: fixture.container, managed: fixture.container !== "missing", imageMatches: fixture.imageMatches, keepsFiles: fixture.keepsFiles, problem: "Fixture desktop is not running",
         ...(fixture.outdated ? { outdated: true } : {}), ...(fixture.updating ? { updating: true } : {}), ...(fixture.daemonUp ? { daemonUp: true } : {}) };
     }

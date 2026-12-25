@@ -4,26 +4,26 @@ Run the current VPS and resource-lock checks in disposable homes:
 
 ```sh
 pnpm exec vp test run apps/server/vps-routing.test.ts -t 'shares one VPS desktop and lock'
-pnpm exec vp test run apps/server/team-computer-vps.test.ts scripts/testing/team-computers-fixture.test.ts
+pnpm exec vp test run apps/server/shared-computer.test.ts scripts/testing/shared-computer-fixture.test.ts
 pnpm exec vp test run apps/server/turn-resources.test.ts
-pnpm exec vp test run apps/server/index.test.ts apps/server/index-isolated.test.ts -t "shares one team computer|queues computer waiters|parks the turn|routes a goal run"
+pnpm exec vp test run apps/server/index.test.ts apps/server/index-isolated.test.ts -t "shares one cloud computer|queues computer waiters|parks the turn|routes a goal run"
 ```
 
 The real-server VPS case uses fake Docker/SSH and fake ACP engines. It proves:
 
-- Auto teammates in one section receive the same workspace-owned container,
-  while an outsider receives a different target and no shared-computer record.
+- Bots on the shared computer receive the same workspace-owned container,
+  while a bot on its own server receives a different target and no shared-computer record.
 - Each turn receives its own capability; once one reaches for the desktop,
   another turn is told the computer is held.
-- Reassigning the computer or changing the workspace VPS alias is refused
-  while the turns are active.
-- A person's control lease is shared across the members but never exposed in
+- Giving every bot its own computer or changing the workspace VPS alias is
+  refused while the turns are active.
+- A person's control lease is shared across the bots but never exposed in
   responses. Another viewer cannot release it with a different lease id.
 - A screenshot while the computer is in use sends no stop, remove, kill or
   pause command.
 
-The target unit tests additionally check that explicit Off, Local, VM and Cloud
-choices do not inherit the Auto team's computer, and that a configuration
+The target unit tests additionally check that explicit Off, Local and VM
+choices do not use the shared computer, and that a configuration
 reload cannot redirect an operation already using its snapshotted VPS alias.
 The API fixture checks the same shared-container mapping with an owned Docker
 stand-in and no paid desktop configuration.

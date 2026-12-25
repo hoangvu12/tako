@@ -8,7 +8,6 @@ import { commitRegistryChange, keptRevocation, saveRegistryFor, touchesPermissio
 import { parseToolScope, toolScopeWidens } from "../../packages/shared/tool-scope.ts"; import { grantScopedApps } from "../../packages/shared/connector-scopes.ts";
 import { reorderStable } from "../../packages/shared/bot-order.ts"; 
 import { FILE_SECTIONS, type SectionList } from "./section-context.ts";
-import type { TeamComputers } from "./team-computers.ts";
 import { removeBotFolder, soulFile, soulHash, writeSoulMirror } from "./bot-folder.ts";
 import { deleteBotTrackedTasks } from "./tracked-tasks.ts";
 import type { BotProfilePatch } from "./bot-profile.ts";
@@ -523,28 +522,25 @@ export class Store {
     }
   }
 
-  renameSection(name: string, nextName: string, computers?: TeamComputers): string | undefined {
+  renameSection(name: string, nextName: string): string | undefined {
     if (!name || !this.sections.includes(name)) return "No such section";
     nextName = nextName.trim();
     if (!nextName || nextName.length > 60 || [...nextName].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return "Section name must be 1 to 60 characters without control characters";
     if (name === nextName) return undefined;
-    if (this.sections.includes(nextName) || computers?.forSection(nextName)) return "A section with that name already exists";
+    if (this.sections.includes(nextName)) return "A section with that name already exists";
     const members = this.bots.filter(bot => sectionKey(bot.section) === name);
     if (members.some(bot => bot.busy || bot.tasks?.some(task => task.busy))) {
       return "Stop this section's active work before renaming it";
     }
     // Removing an empty identity revokes its old grants, so recreating it cannot restore access.
-    if (!members.length && !computers?.forSection(name)) return this.changeEmptySection(name, nextName);
+    if (!members.length) return this.changeEmptySection(name, nextName);
     const nextBots = this.bots.map(bot => members.includes(bot) ? { ...bot, section: nextName } : bot);
-    let computerChanged = false;
     try {
       // Register the new name only after saving, or the registry's duplicate-name check rejects this rename.
       this.saveBots(nextBots, false);
-      computerChanged = computers?.renameSection(name, nextName) ?? false;
       this.sectionList.change(name, nextName);
     } catch (error) {
       this.saveBots(this.bots, false);
-      if (computerChanged) computers!.renameSection(nextName, name);
       throw error;
     }
     // Mutate in place: schedulers and other consumers hold these objects.

@@ -1620,7 +1620,6 @@
   "place.view.ccOn.short": "Увімк.",
   "place.view.ccNew.short": "Готово",
   "place.view.localUnavailable.short": "Поки не можна використати",
-  "place.view.autoTeam.short": "Спільний",
   "settings.sendKey.title": "Клавіша надсилання повідомлень",
   "settings.sendKey.subtitle": "Оберіть Shift+Enter або {key}, щоб Enter починав новий рядок, — зручно, коли метод введення підтверджує текст клавішею Enter, як-от під час введення японською. {key} надсилає за будь-якого вибору. Лише на цьому пристрої.",
   "call.capability.turnsOnThisComputer": "Дзвінки, де ви говорите по черзі, працюють із ботами на цьому Mac",

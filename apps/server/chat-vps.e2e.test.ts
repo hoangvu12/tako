@@ -1,5 +1,4 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -115,19 +114,18 @@ afterAll(async () => {
 });
 describe("a bot's VPS computer on the real isolated server", () => {
   it("does not stall an admitted turn waiting for another turn's shared VPS computer", async () => {
-    const section = `Watchdog fixture ${randomUUID()}`;
     const bots: any[] = [];
     try {
       vmState(); vpsState(); rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true });
-      // one desktop for the whole team, as the isolated fixture has no per-bot screens to give out
-      await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } });
+      // one desktop for all bots, as the isolated fixture has no per-bot screens to give out
+      await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: false } });
       for (const name of ["Computer holder", "Computer waiter"]) {
-        const { bot } = await api("POST", "/api/bots", { name, section, modelSelection: VPS_MODEL });
+        const { bot } = await api("POST", "/api/bots", { name, modelSelection: VPS_MODEL });
+        await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
         bots.push(bot);
       }
-      const requestId = randomUUID();
-      await api("POST", "/api/team-computers", { requestId, name: "Wait watchdog fixture", acknowledgeCost: true });
-      await api("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true });
+      await api("POST", `/api/bots/${bots[0].id}/computer/provision`, {});
+      const { sharedComputer } = await api("GET", `/api/bots/${bots[1].id}/computer`);
       await api("POST", `/api/bots/${bots[0].id}/messages`, { text: "Hold the shared computer" });
       const holder = computer(await dump());
       expect(await looks(holder)).toBe(true);
@@ -142,7 +140,7 @@ describe("a bot's VPS computer on the real isolated server", () => {
       vmState();
       writeFileSync(finishFile, "finish");
       await idle(bots[0].id); await idle(bots[1].id);
-      expect(readVpsState().actions).toEqual([{ action: "create", ownerId: `computer_${requestId}` }]);
+      expect(readVpsState().actions).toEqual([{ action: "create", ownerId: `computer_${sharedComputer.id}` }]);
       const settled = await transcript();
       expect(JSON.stringify(settled)).not.toContain("the turn was stopped");
       expect(JSON.stringify(settled)).toContain("reply to:");

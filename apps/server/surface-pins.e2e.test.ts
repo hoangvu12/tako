@@ -380,7 +380,7 @@ describe("surface pin provenance against the real server", () => {
     const { bot } = await apiOk("POST", "/api/bots", { name: "Shared place bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
     await apiOk("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared" } });
-    expect((await apiOk("GET", `/api/bots/${bot.id}/computer`)).teamComputer?.scope).toBe("workspace");
+    expect((await apiOk("GET", `/api/bots/${bot.id}/computer`)).sharedComputer).toBeDefined();
     const lastRow = async () => {
       const { messages } = await apiOk("GET", `/api/threads/${task.threadId}/messages?limit=30`);
       return messages.filter((message: any) => message.kind !== "digest").at(-1)?.tool ?? {};

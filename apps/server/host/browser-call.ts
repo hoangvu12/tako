@@ -23,7 +23,7 @@ import type { createBrowserSeats } from "./browser-seats.ts";
 import type { createBrowserHost } from "./browser.ts";
 import { maskHeld } from "./vault-placeholders.ts";
 
-export interface BrowserTurn extends TurnOwner { botId: string; depth: number; teamComputerId?: string; browserSession?: string }
+export interface BrowserTurn extends TurnOwner { botId: string; depth: number; sharedComputerId?: string; browserSession?: string }
 
 /** One request of the browser's tool server, as the engine's proxy sends it. */
 export interface BrowserFrame { method?: unknown; params?: { name?: unknown; arguments?: Record<string, unknown> } }
@@ -137,7 +137,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       }
       const resource = computerResource(turn, current);
       if (frame.method === "tools/call" && resource) {
-        const snapshot = botComputerControlSnapshot(bot.id, turn.teamComputerId);
+        const snapshot = botComputerControlSnapshot(bot.id, turn.sharedComputerId);
         if (snapshot.held || !claimTurnResource(turn, resource)) throw Object.assign(new Error("This computer is held by another person or turn; wait before browsing"), { status: 409 });
       }
       if (frame.method === "tools/call" && !claimTurnResource(turn, `browser:${browser.session}`)) {

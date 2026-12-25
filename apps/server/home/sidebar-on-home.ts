@@ -6,7 +6,6 @@ import type { DeviceLink } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
 import { FILE_SECTIONS, SECTION_CONTEXTS_FILE } from "../section-context.ts";
 import type { Store } from "../store.ts";
-import type { TeamComputers } from "../team-computers.ts";
 import type { SharedSettings } from "./settings.ts";
 import type { HomeState, HomeVault } from "./vault.ts";
 
@@ -39,7 +38,6 @@ export function startSidebarOnHome(deps: {
   home: HomeVault;
   state(): HomeState;
   store: Pick<Store, "bots" | "sections" | "keepSectionsIn" | "rememberSections" | "renameSection" | "deleteSection" | "changeEmptySection" | "followSection">;
-  teamComputers: TeamComputers;
   settings: Pick<SharedSettings, "ui" | "setUi" | "touch">;
   indexedSections(): string[] | null;
 }): SidebarOnHome {
@@ -59,7 +57,7 @@ export function startSidebarOnHome(deps: {
     const there = await Promise.all(others.map((device) => link.call(device.id, sectionMoving, { name: section }, { timeoutMs: FOLLOW_MS }).catch(() => null)));
     const refusal = movingFrom(section) ?? there.find((answer) => answer?.refusal)?.refusal;
     if (refusal) return outcomeOf(refusal);
-    const error = nextName === null ? store.deleteSection(section) : store.renameSection(section, nextName, deps.teamComputers);
+    const error = nextName === null ? store.deleteSection(section) : store.renameSection(section, nextName);
     if (error) return outcomeOf(error);
     await Promise.allSettled(others.map((device) => link.call(device.id, sectionsFollow, { name: section, nextName }, { timeoutMs: FOLLOW_MS })));
     return { sections: store.sections };

@@ -538,8 +538,8 @@ describe("team setup that applies on its own", () => {
 
   it("keeps shared-computer change guards and rechecks the grant before mutation", async () => {
     const h = harness(); h.autoApply.mockReturnValue("full-access");
-    h.validateChange.mockImplementation(() => { throw new TeamSetupError("Team computer is in use", 409); });
-    expect(await h.submit([{ action: "update", botId: h.peer.id, fields: { section: "Engineering" } }])).toMatchObject({ state: "cancelled", applied: false, result: { error: "Team computer is in use" } });
+    h.validateChange.mockImplementation(() => { throw new TeamSetupError("The shared computer is in use", 409); });
+    expect(await h.submit([{ action: "update", botId: h.peer.id, fields: { section: "Engineering" } }])).toMatchObject({ state: "cancelled", applied: false, result: { error: "The shared computer is in use" } });
     expect(h.validateChange).toHaveBeenCalledWith(h.peer, expect.objectContaining({ section: "Engineering" }), { botId: h.chief.id, threadId: h.chief.threadId });
     h.autoApply.mockReset().mockReturnValueOnce("level").mockReturnValue(null);
     expect(await h.submit([specialist("Mira", "Work")])).toMatchObject({ state: "cancelled", applied: false, result: { error: expect.stringContaining("on its own") } });

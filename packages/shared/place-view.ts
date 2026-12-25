@@ -8,7 +8,7 @@ export type Place = "cloud" | "vm" | "local" | "browser";
 
 /** Every state a place can be in. cc-* is the cloud computer. */
 export const PLACE_STATES = [
-  "auto", "auto-team",
+  "auto",
   "cc-cannot", "cc-tools-off", "cc-sign-in", "cc-new", "cc-starting", "cc-waking", "cc-on", "cc-asleep",
   "cc-no-hours", "cc-at-once", "cc-unavailable", "cc-ended", "cc-no-start", "cc-clearing", "cc-provider",
   "cc-on-my-cloud", "cc-needs-key", "vps",
@@ -19,15 +19,15 @@ export const PLACE_STATES = [
 export type PlaceState = (typeof PLACE_STATES)[number];
 
 /** Where a failed place came from: the one control a person changes when it
- * can't be used. A routine is its own source; Auto and
- * a team's shared computer name no place, so they never fail as one. */
+ * can't be used. A routine is its own source; Auto
+ * names no place, so it never fails as one. */
 export type PlaceSource = "works-on" | "pin" | "auto-pin" | "routine";
 
 /** The next actions a place offers. Each is one button in the app and, on a
  * stored row, one sentence a phone can read. */
 export const PLACE_ACTIONS = [
   "choose-model", "open-tools", "sign-in", "start", "wake", "watch", "manage-computers",
-  "try-again", "add-vps", "turn-on-browser", "open-team-map", "open-vm-settings",
+  "try-again", "add-vps", "turn-on-browser", "open-vm-settings",
   "clear-pin", "change-routine", "open-computer-panel",
 ] as const;
 export type PlaceActionId = (typeof PLACE_ACTIONS)[number];
@@ -101,8 +101,6 @@ export interface PlaceFacts {
   mode?: "simple" | "advanced";
   /** The cloud computer as last seen; unknown reads as not made yet. */
   computer?: "none" | "starting" | "waking" | "on" | "asleep";
-  /** Auto uses a team's shared cloud computer by this name. */
-  teamComputer?: string;
   /** This computer can be picked; `reason` says why not. */
   local?: { ready: boolean; reason?: string };
   /** A refusal already read from a failed start (cloudRefusal). */
@@ -114,8 +112,6 @@ export const PLACE_EN = {
   "place.view.auto.short": "Chooses for you",
   "place.view.auto.lineDesktop": "Uses the built-in browser, a private desktop on this computer, or this computer's screen, whichever the task needs.",
   "place.view.auto.lineLinux": "Uses the built-in browser, or a running private desktop when a task needs one.",
-  "place.view.autoTeam.short": "Shared",
-  "place.view.autoTeam.line": "Uses {computer}, the private desktop this team shares.",
   "place.view.ccCannot.short": "Not with this model",
   "place.view.ccCannot.line": "{model} can't use a desktop. Choose a model that can, such as Claude or ChatGPT.",
   "place.view.ccToolsOff.short": "Not allowed",
@@ -170,7 +166,6 @@ export const PLACE_EN = {
   "place.action.tryAgain": "Try again",
   "place.action.addVps": "Add your own machine",
   "place.action.turnOnBrowser": "Turn on the browser",
-  "place.action.openTeamMap": "Open team map",
   "place.action.openVmSettings": "Private desktop settings",
   "place.action.clearPin": "Clear this conversation's place",
   "place.action.usePlace": "Use {place}",
@@ -195,7 +190,6 @@ export const PLACE_WORDS: Record<PlaceActionId, string> = {
   "try-again": "Try again.",
   "add-vps": "Add your own machine in Settings → Computer.",
   "turn-on-browser": "Turn on the built-in browser in the bot's settings.",
-  "open-team-map": "Open Team map to manage it.",
   "open-vm-settings": "Check it in Settings → Computer.",
   "clear-pin": "Start a new conversation to continue.",
   "change-routine": "Change where this routine runs.",
@@ -215,7 +209,6 @@ export const english: PlaceTranslate = (key, params) => fill(PLACE_EN[key], para
 /** Each state's key segment, short and line keys, and own action. */
 const STATE: Record<PlaceState, { key: string; action: PlaceActionId | null }> = {
   auto: { key: "auto", action: null },
-  "auto-team": { key: "autoTeam", action: "open-team-map" },
   "cc-cannot": { key: "ccCannot", action: "choose-model" },
   "cc-tools-off": { key: "ccToolsOff", action: "open-tools" },
   "cc-sign-in": { key: "ccSignIn", action: "sign-in" },
@@ -251,7 +244,7 @@ const PASSING: ReadonlySet<PlaceState> = new Set(["cc-unavailable", "cc-no-start
 
 const ADMIN_ONLY: ReadonlySet<PlaceActionId> = new Set([
   "choose-model", "open-tools", "sign-in", "manage-computers",
-  "add-vps", "turn-on-browser", "open-team-map", "open-vm-settings", "change-routine",
+  "add-vps", "turn-on-browser", "open-vm-settings", "change-routine",
 ]);
 /** Starting or waking a computer early: a User's own message does it, so
  * there is nothing to ask anyone for. */
@@ -268,7 +261,6 @@ const ACTION_KEY: Record<PlaceActionId, PlaceKey> = {
   "try-again": "place.action.tryAgain",
   "add-vps": "place.action.addVps",
   "turn-on-browser": "place.action.turnOnBrowser",
-  "open-team-map": "place.action.openTeamMap",
   "open-vm-settings": "place.action.openVmSettings",
   "clear-pin": "place.action.clearPin",
   "change-routine": "place.action.changeRoutine",
@@ -279,11 +271,7 @@ export function placeState(facts: PlaceFacts): { state: PlaceState; params: Plac
   const bot = facts.bot;
   const model = facts.engine.model || facts.engine.name;
   if (facts.place === "off") return { state: "off", params: { bot } };
-  if (facts.place === "auto") {
-    return facts.teamComputer
-      ? { state: "auto-team", params: { bot, computer: facts.teamComputer } }
-      : { state: "auto", params: { bot } };
-  }
+  if (facts.place === "auto") return { state: "auto", params: { bot } };
   if (facts.place === "browser") {
     if (!facts.engine.browser) return { state: "browser-cannot", params: { bot, model } };
     return facts.browserOn ? { state: "browser", params: { bot } } : { state: "browser-off", params: { bot } };

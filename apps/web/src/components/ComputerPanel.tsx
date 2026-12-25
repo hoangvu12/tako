@@ -46,7 +46,7 @@ interface VpsComputerStatus {
   resourceKey?: string;
   viewerKey?: string;
   state?: "starting" | "ready" | "stopped";
-  teamComputer?: { id: string; name: string; section?: string; scope?: "workspace" };
+  sharedComputer?: { id: string; name: string; section?: string; scope?: "workspace" };
   /** an older desktop: it runs as it is until its update is ready, then updates itself in the background */
   outdated?: boolean;
   updating?: boolean;
@@ -525,7 +525,7 @@ export function ComputerPanel({
     });
     return snap;
   }, [bot.id, dispatch]);
-  const wakingHere = wakeViewer === viewerConnectionKey && pending === "provision" && bot.computer === "cloud" && !vpsStatus?.teamComputer;
+  const wakingHere = wakeViewer === viewerConnectionKey && pending === "provision" && bot.computer === "cloud" && !vpsStatus?.sharedComputer;
   const liveTarget = !computerStatusCurrent ? null
     : phase === "vm" && vmStatus?.viewer_url && vmStatus.target_key ? viewerTargetId({ key: vmStatus.target_key })
       : cloudPreviewReady || wakingHere ? `vps/${bot.id}` : null;

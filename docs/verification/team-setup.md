@@ -57,7 +57,7 @@ For deletion, ask separately:
 `propose_bot_deletion` produces a separate destructive review naming the exact
 bot. Lifecycle guards reject active work. Before removing the bot, the server
 discovers and deletes its exact managed VPS container and per-bot Local
-VM (including that VM's private workspace). Shared team computers are left
+VM (including that VM's private workspace). The shared computer is left
 alone. An unavailable container runtime, unresolved ownership, unmanaged name
 collision, or unconfirmed removal keeps the bot so deletion can be retried. Bot
 conversations, memory, instructions and skills are then removed; generated

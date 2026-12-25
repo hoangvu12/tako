@@ -91,7 +91,7 @@ function fixture(threadIds = ["first"]) {
     deviceComputers: { turnCutOff() {} },
     // the slice now carries the desktop scratch notes that sit between releaseTurnResources and bindTurnComputer
     BoxDiskNotes: class { record() {} note() { return ""; } },
-    turnResources: { release() {} }, cloudComputerPower: { released() {} }, settlingResourceOwners: new Map(), turnComputerResources: new Map(), teamComputerTurns: new Map(), turnVpsTargets: new Map(), computerRelay: { close() {} },
+    turnResources: { release() {} }, cloudComputerPower: { released() {} }, settlingResourceOwners: new Map(), turnComputerResources: new Map(), sharedComputerTurns: new Map(), turnVpsTargets: new Map(), computerRelay: { close() {} },
     coordinator: { stopAwaitingDirect: (threadId: string) => { stopAwaiting.push(threadId); } },
     stopParkedCards: (threadId: string) => stoppedCards.push(threadId),
     cancelDirectTurnDispatch: (_botId: string, threadId: string) => cancelled.push(threadId),

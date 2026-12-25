@@ -356,15 +356,13 @@ describe("harness HTTP API", () => {
       await waitForIsolatedServer(isolatedChild, isolatedPort, () => isolatedStderr);
       expect((await isolatedApi("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } })).status).toBe(200);
       const bot = (await isolatedApi("POST", "/api/bots", {
-        name: "Park holder", section,
+        name: "Park holder", computer: "cloud",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).body.bot;
       botId = bot.id;
       holderThreadId = bot.threadId;
-      expect((await isolatedApi("POST", "/api/team-computers", { requestId, name: "Park desktop", acknowledgeCost: true })).status).toBe(201);
-      expect((await isolatedApi("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true })).status).toBe(200);
       const peer = (await isolatedApi("POST", "/api/bots", {
-        name: "Park peer", section,
+        name: "Park peer", computer: "cloud",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).body.bot;
       peerId = peer.id;
