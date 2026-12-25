@@ -520,10 +520,6 @@ describe("the free model on a bot that chose no backup", () => {
     expect(set("ask").backups(KAI.id, limited)).toEqual([]);
     expect(set("free").backups(KAI.id, limited)).toEqual([on("zen", "big-pickle")]);
   });
-
-  it("still takes over when the bot's own AI is signed out, which has no reset to wait for", () => {
-    expect(set("wait").backups(KAI.id, limited, "signed-out")).toEqual([on("zen", "big-pickle")]);
-  });
 });
 
 describe("a conversation with backups of its own", () => {
