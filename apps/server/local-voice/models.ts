@@ -3,7 +3,7 @@
 // CC-BY-4.0 (NVIDIA), ONNX export by istupakov (onnx-asr). ONNX Runtime MIT (Microsoft).
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -131,6 +131,8 @@ export type DownloadState =
   | { phase: "ready"; hear: true; speak: true }
   | { phase: "failed"; error: string; offline: boolean; received: number; total: number; hear: boolean; speak: boolean };
 
+export type RuntimeNeed = "nothing" | "installed-files" | "whole-folder";
+
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 async function sha256Of(file: string): Promise<string> {
@@ -191,15 +193,14 @@ export class ModelStore {
     return installed(file).every(({ path: kept, bytes }) => sizeOf(this.file(kept)) === bytes);
   }
 
-  private rest(keepRuntime = false): DownloadState {
+  private rest(keepRuntime: RuntimeNeed = "nothing"): DownloadState {
     const hear = this.ready("hear");
     const speak = this.ready("speak");
     if (hear && speak) return { phase: "ready", hear, speak };
-    const unfinished = this.deletable(keepRuntime).some((file) => this.present(file) || this.has(`${file.path}.part`));
-    return unfinished ? { phase: "unfinished", received: this.received(), total: this.total(), hear, speak } : { phase: "missing", hear, speak };
+    return this.everythingBut(keepRuntime).length > 0 ? { phase: "unfinished", received: this.received(), total: this.total(), hear, speak } : { phase: "missing", hear, speak };
   }
 
-  status({ keepRuntime }: { keepRuntime?: boolean } = {}): DownloadState {
+  status({ keepRuntime }: { keepRuntime?: RuntimeNeed } = {}): DownloadState {
     if (this.state.phase === "downloading") return { ...this.state, received: this.received() };
     if (!this.running && this.state.phase !== "failed") this.state = this.rest(keepRuntime);
     return this.state;
@@ -314,31 +315,30 @@ export class ModelStore {
     rmSync(part, { force: true });
   }
 
-  async cancelAndDeleteDownloaded({ keepRuntime }: { keepRuntime: boolean }): Promise<void> {
+  async stopDownload(): Promise<void> {
     this.stopping.abort();
     await this.running?.catch(() => undefined);
-    this.delete(keepRuntime);
   }
 
-  remove({ keepRuntime }: { keepRuntime: boolean }): void {
+  remove({ keepRuntime }: { keepRuntime: RuntimeNeed }): void {
     if (this.running) throw new Error("the download is still running");
-    this.delete(keepRuntime);
-  }
-
-  needsSharedRuntime(): boolean {
-    return this.running !== null || this.files.some((file) => groupOf(file) !== "runtime" && this.present(file));
-  }
-
-  private deletable(keepRuntime: boolean): readonly ModelFile[] {
-    return keepRuntime ? this.files.filter((file) => groupOf(file) !== "runtime") : this.files;
-  }
-
-  private delete(keepRuntime: boolean): void {
-    for (const file of this.deletable(keepRuntime)) {
-      for (const { path: kept } of installed(file)) rmSync(this.file(kept), { force: true });
-      rmSync(`${this.file(file.path)}.part`, { force: true });
-    }
+    for (const file of this.everythingBut(keepRuntime)) rmSync(file, { force: true });
     this.state = this.rest(keepRuntime);
+  }
+
+  runtimeNeed(): RuntimeNeed {
+    if (this.running) return "whole-folder";
+    return this.files.some((file) => groupOf(file) !== "runtime" && this.present(file)) ? "installed-files" : "nothing";
+  }
+
+  private everythingBut(keepRuntime: RuntimeNeed): string[] {
+    const folders = new Set(this.files.map((file) => file.path.split("/")[0]!));
+    if (keepRuntime === "whole-folder") folders.delete("runtime");
+    const kept = keepRuntime === "installed-files" ? this.files.filter((file) => groupOf(file) === "runtime").flatMap<{ path: string }>(installed).map((file) => this.file(file.path)) : [];
+    return [...folders].map((folder) => this.file(folder)).filter(existsSync)
+      .flatMap((folder) => readdirSync(folder, { recursive: true, withFileTypes: true }))
+      .filter((entry) => !entry.isDirectory()).map((entry) => path.join(entry.parentPath, entry.name))
+      .filter((file) => !kept.includes(file));
   }
 
   has(relative: string): boolean {

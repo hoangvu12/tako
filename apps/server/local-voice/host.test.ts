@@ -23,7 +23,7 @@ afterEach(async () => {
 const weights = Buffer.from("multilingual weights ".repeat(30));
 const fakeFile = (name: string): ModelFile => ({ path: `parakeet/${name}`, url: `https://models.example/${name}`, bytes: weights.length, sha256: createHash("sha256").update(weights).digest("hex") });
 
-async function fixture(voiceFiles: readonly ModelFile[] = [], held?: Promise<void>) {
+async function fixture(voiceFiles: readonly ModelFile[] = [], held?: Promise<void>, otherModel: readonly ModelFile[] = [fakeFile("encoder.onnx"), fakeFile("vocab.txt")]) {
   const dir = mkdtempSync(path.join(tmpdir(), "tako-voice-host-"));
   dirs.push(dir);
   const calls: string[] = [];
@@ -47,7 +47,7 @@ async function fixture(voiceFiles: readonly ModelFile[] = [], held?: Promise<voi
     } }), { status: 200 });
   };
   const models = new ModelStore({ dir, files: voiceFiles, fetchImpl });
-  const parakeet = new ModelStore({ dir, files: [fakeFile("encoder.onnx"), fakeFile("vocab.txt")], fetchImpl });
+  const parakeet = new ModelStore({ dir, files: otherModel, fetchImpl });
   const routes = [localVoiceRoutes({ models, parakeet, engine, runtimeAvailable: true })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -151,6 +151,47 @@ describe("the voice's download", () => {
     await ask(base, "POST", "/api/voice/local/prepare");
     expect(await ask(base, "POST", "/api/voice/local/cancel")).toMatchObject({ body: { model: { phase: "missing" } } });
     expect(filesIn(dir)).toEqual(["encoder.onnx", "library.bin", "vocab.txt"]);
+  });
+
+  describe.each([
+    ["cancelled", "POST", "/api/voice/local/cancel"],
+    ["removed", "DELETE", "/api/voice/local"],
+  ])("when %s", (_what, method, address) => {
+    const LEFT = ["runtime/library.bin.unpacked", "runtime/unheard-of", "moonshine/deeper/unheard-of", "kokoro/unheard-of"];
+    const strangersIn = (dir: string) => {
+      for (const left of LEFT) {
+        mkdirSync(path.join(dir, path.dirname(left)), { recursive: true });
+        writeFileSync(path.join(dir, left), "left");
+      }
+    };
+
+    it("leaves no file in the voice's folders, not even one nobody knows about, and touches nothing beside them", async () => {
+      const { base, dir } = await fixture(VOICE);
+      strangersIn(dir);
+      writeFileSync(path.join(dir, "runtime-crashed.json"), "{}");
+      expect(await voiceOf(base)).toMatchObject({ phase: "unfinished" });
+      expect(await ask(base, method, address)).toMatchObject({ status: 200, body: { model: { phase: "missing" } } });
+      expect(filesIn(dir)).toEqual(["runtime-crashed.json"]);
+    });
+
+    it("keeps only what the other installed hearing model needs", async () => {
+      const { base, dir, parakeet } = await fixture(VOICE);
+      finishedEarlier(dir, VOICE.slice(0, 2));
+      strangersIn(dir);
+      await parakeet.ensure();
+      expect(await ask(base, method, address)).toMatchObject({ status: 200, body: { model: { phase: "missing" } } });
+      expect(filesIn(dir)).toEqual(["encoder.onnx", "library.bin", "vocab.txt"]);
+    });
+
+    it("leaves the shared folder alone while the other hearing model is downloading into it", async () => {
+      const late = file("parakeet/late.onnx");
+      const { base, dir, parakeet } = await fixture(VOICE, new Promise(() => {}), [late]);
+      strangersIn(dir);
+      void parakeet.ensure().catch(() => {});
+      await ask(base, method, address);
+      await vi.waitFor(() => expect(filesIn(dir)).toEqual(["late.onnx.part", "library.bin.unpacked", "unheard-of"]));
+      await parakeet.stopDownload();
+    });
   });
 
   it.each([

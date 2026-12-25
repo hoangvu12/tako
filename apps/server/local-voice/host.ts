@@ -28,7 +28,7 @@ export function localVoiceRoutes({ models = new ModelStore(), parakeet = new Mod
     { id: "moonshine-base", bytes: MOONSHINE_BYTES, languages: "en", state: hearStateOf(models.status(), models.ready("hear"), MOONSHINE_BYTES) },
     { id: "parakeet-v3", bytes: PARAKEET_BYTES, languages: PARAKEET_LANGUAGES, state: hearStateOf(parakeet.status(), parakeet.ready("hear"), PARAKEET_BYTES) },
   ];
-  const voiceStatus = () => models.status({ keepRuntime: parakeet.needsSharedRuntime() });
+  const voiceStatus = () => models.status({ keepRuntime: parakeet.runtimeNeed() });
   return createLocalVoiceRoutes({
     available: async () => runtimeAvailable && engine.neverCrashedOnThisVersion(),
     downloadBytes: TOTAL_BYTES,
@@ -40,11 +40,12 @@ export function localVoiceRoutes({ models = new ModelStore(), parakeet = new Mod
     cancelAndDeleteDownloaded: async () => {
       if (voiceStatus().phase === "ready") return;
       await engine.stop();
-      await models.cancelAndDeleteDownloaded({ keepRuntime: parakeet.needsSharedRuntime() });
+      await models.stopDownload();
+      models.remove({ keepRuntime: parakeet.runtimeNeed() });
     },
     remove: async () => {
       await engine.stop();
-      models.remove({ keepRuntime: parakeet.needsSharedRuntime() });
+      models.remove({ keepRuntime: parakeet.runtimeNeed() });
     },
     speak: (text, voice, speed) => engine.speak(text, isBuiltInVoice(voice) ? voice : DEFAULT_VOICE, speed),
     transcribe: (samples, model) => engine.transcribe(samples, model),
@@ -56,7 +57,7 @@ export function localVoiceRoutes({ models = new ModelStore(), parakeet = new Mod
     removeHear: async (model) => {
       if (model !== "parakeet-v3") return;
       await engine.unload(model);
-      parakeet.remove({ keepRuntime: true });
+      parakeet.remove({ keepRuntime: "whole-folder" });
     },
   });
 }
