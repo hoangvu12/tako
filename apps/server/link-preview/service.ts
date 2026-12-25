@@ -84,12 +84,13 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
   let building = 0;
   const waiting: Array<() => void> = [];
   const gated = async <T>(run: () => Promise<T>): Promise<T> => {
-    if (building >= MAX_BUILDING) await new Promise<void>((admit) => waiting.push(admit));
-    building += 1;
+    if (building >= MAX_BUILDING) await new Promise<void>((takeSlot) => waiting.push(takeSlot));
+    else building += 1;
     try { return await run(); }
     finally {
-      building -= 1;
-      waiting.shift()?.();
+      const takeSlot = waiting.shift();
+      if (takeSlot) takeSlot();
+      else building -= 1;
     }
   };
 
