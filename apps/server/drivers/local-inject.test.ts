@@ -852,17 +852,18 @@ describe("ensureOpenCodeInjectModel", () => {
     expect(config.provider.omlx.options.baseURL).toBe("http://127.0.0.1:8080/v1");
   });
 
-  it("injects into a default object when opencode.json is malformed", () => {
+  it.each([
+    ["has comments", '{\n  // my work account\n  "provider": { "acme": { "name": "Acme" } }\n}'],
+    ["is malformed", "{not-json"],
+  ])("refuses the model and leaves the person's file as it is when opencode.json %s", (_label, theirs) => {
     const home = mkdtempSync(join(tmpdir(), "tako-opencode-bad-json-"));
     scratchDirs.push(home);
     const dir = join(home, ".config", "opencode");
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "opencode.json"), "{not-json");
-    expect(ensureOpenCodeInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toBe("omlx/GLM-5.2-fp8");
-    const config = JSON.parse(readFileSync(join(dir, "opencode.json"), "utf8")) as {
-      provider: { omlx: { models: Record<string, unknown> } };
-    };
-    expect(config.provider.omlx.models["GLM-5.2-fp8"]).toBeTruthy();
+    const file = join(dir, "opencode.json");
+    writeFileSync(file, theirs);
+    expect(() => ensureOpenCodeInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toThrow(file);
+    expect(readFileSync(file, "utf8")).toBe(theirs);
   });
 });
 

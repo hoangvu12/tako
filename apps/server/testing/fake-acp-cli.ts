@@ -31,6 +31,8 @@
 //   FAKE_ACP_TEXT_ROUTES  path of {"marker": "reply"}: a prompt containing a marker gets that reply at once
 //   FAKE_ACP_MCP_TRANSPORTS  remote MCP transports advertised in initialize, e.g. "http,sse"
 //   FAKE_ACP_PERMISSION_OPTIONS  JSON options override in permission mode
+//   FAKE_ACP_PERMISSION_TOOL_CALL  JSON tool call to ask for in permission mode, or a list with one for each prompt; a
+//     program answered with allow_always is not asked for again
 //   FAKE_ACP_DUMP  path for {argv, env}; with FAKE_ACP_MODES, FAKE_ACP_MODELS or FAKE_ACP_DUMP_PROMPT=1 also
 //     <dump>.prompts.jsonl (each prompt's blocks too with FAKE_ACP_DUMP_PROMPT=1)
 //   FAKE_ACP_LAUNCH_COUNT_FILE  process counter incremented at startup
@@ -505,7 +507,10 @@ const recordMethod = (method: string, sessionId?: unknown) => {
 const configCalls: Array<{ method: string; params: unknown }> = [];
 
 let pendingPermissionId: number | null = null;
-let onPermissionAnswered: ((allowed: boolean) => void) | null = null;
+let onPermissionAnswered: ((allowed: boolean, optionId?: string) => void) | null = null;
+let permissionPrompts = 0;
+const alwaysAllowedPrograms = new Set<string>();
+const programOf = (toolCall: any) => String(toolCall.rawInput?.command ?? toolCall.rawInput?.CommandLine ?? toolCall.title).split(" ")[0]!;
 let lastPermissionCancelled = false;
 let pendingAskQuestionId: number | null = null;
 let onAskQuestionAnswered: (() => void) | null = null;
@@ -791,7 +796,7 @@ function handle(msg: any) {
     lastPermissionCancelled = msg.result?.outcome?.outcome === "cancelled";
     // FAKE_ACP_PERMISSION_ANSWER: the option the client picked.
     if (process.env.FAKE_ACP_PERMISSION_ANSWER) writeFileSync(process.env.FAKE_ACP_PERMISSION_ANSWER, String(chosen ?? "cancelled"));
-    onPermissionAnswered?.(typeof chosen === "string" && chosen.startsWith("allow"));
+    onPermissionAnswered?.(typeof chosen === "string" && chosen.startsWith("allow"), chosen);
     return;
   }
   if (!msg.method) return;
@@ -1596,8 +1601,17 @@ function handle(msg: any) {
         return;
       }
       if (mode === "permission") {
+        const asked = process.env.FAKE_ACP_PERMISSION_TOOL_CALL
+          ? JSON.parse(process.env.FAKE_ACP_PERMISSION_TOOL_CALL)
+          : { kind: "execute", rawInput: { command: "echo hi" }, title: "echo hi" };
+        const toolCall = Array.isArray(asked) ? asked[permissionPrompts++] : asked;
+        if (alwaysAllowedPrograms.has(programOf(toolCall))) {
+          complete();
+          return;
+        }
         pendingPermissionId = 9001;
-        onPermissionAnswered = () => {
+        onPermissionAnswered = (_allowed, optionId) => {
+          if (optionId === "allow-always") alwaysAllowedPrograms.add(programOf(toolCall));
           out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: "handled the permission decision" } } } });
           complete();
         };
@@ -1606,9 +1620,7 @@ function handle(msg: any) {
           id: pendingPermissionId,
           method: "session/request_permission",
           params: {
-            toolCall: process.env.FAKE_ACP_PERMISSION_TOOL_CALL
-              ? JSON.parse(process.env.FAKE_ACP_PERMISSION_TOOL_CALL)
-              : { kind: "execute", rawInput: { command: "echo hi" }, title: "echo hi" },
+            toolCall,
             options: process.env.FAKE_ACP_PERMISSION_OPTIONS ? JSON.parse(process.env.FAKE_ACP_PERMISSION_OPTIONS) : [
               { optionId: "allow-once", kind: "allow_once" },
               // Grok offers a session-wide allow on some requests and omits it on others.

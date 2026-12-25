@@ -498,9 +498,12 @@ export function ensureOpenCodeInjectModel(
   const path = join(dir, "opencode.json");
   let config: Record<string, unknown> = { $schema: "https://opencode.ai/config.json" };
   if (existsSync(path)) {
+    const saved = readFileSync(path, "utf8");
     try {
-      config = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-    } catch {}
+      config = JSON.parse(saved) as Record<string, unknown>;
+    } catch {
+      throw new Error(`OpenCode's settings file ${path} has comments or trailing commas, or is not valid JSON, so this model could not be added without losing what is in it. Take those out of the file, then try again.`);
+    }
   }
   const providers =
     config.provider && typeof config.provider === "object" && !Array.isArray(config.provider)
