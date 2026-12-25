@@ -1,39 +1,35 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { Resvg } from "@resvg/resvg-js";
-// @ts-expect-error plain Node ESM script with no .d.ts
-import { markPath, svg } from "../../build/logo.mjs";
 
 const ROOT = new URL("../../", import.meta.url);
 
 describe("Android Material You monochrome launcher icon", () => {
-  it("keeps the monochrome adaptive layer centered inside Android's 66dp safe zone", () => {
-    const pathData = markPath({ cx: 54, cy: 54, width: 49 });
+  it("draws the leaning tako with its face in the middle of the 108dp canvas and its body running off the lower right, as the colour icon does", () => {
     const drawable = readFileSync(new URL("apps/mobile/android/app/src/main/res/drawable/ic_launcher_monochrome.xml", ROOT), "utf8");
+    const attribute = (name: string) => drawable.match(new RegExp(`android:${name}="([^"]+)"`))![1]!;
     expect(drawable).toContain('android:width="108dp"');
     expect(drawable).toContain('android:height="108dp"');
     expect(drawable).toContain('android:viewportWidth="108"');
     expect(drawable).toContain('android:viewportHeight="108"');
     expect(drawable).toContain('android:fillColor="#FFFFFFFF"');
-    expect(drawable).toContain(`android:pathData="${pathData}"`);
 
-    const rendered = new Resvg(svg(108, 108, `<path fill="#ffffff" d="${pathData}"/>`)).render();
-    let minX = 108, maxX = -1, minY = 108, maxY = -1;
-    for (let y = 0; y < 108; y++) {
-      for (let x = 0; x < 108; x++) {
-        if (rendered.pixels[(y * 108 + x) * 4 + 3] > 0) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-        }
-      }
-    }
-    // 66dp safe zone in a 108dp adaptive icon spans [21, 87].
-    expect(minX).toBeGreaterThanOrEqual(21);
-    expect(maxX).toBeLessThanOrEqual(87);
-    expect(minY).toBeGreaterThanOrEqual(21);
-    expect(maxY).toBeLessThanOrEqual(87);
+    const scale = 4;
+    const { pixels, width } = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">`
+      + `<g transform="translate(${attribute("translateX")} ${attribute("translateY")}) scale(${attribute("scaleX")} ${attribute("scaleY")})">`
+      + `<path fill="#ffffff" fill-rule="evenodd" d="${attribute("pathData")}"/></g></svg>`, { fitTo: { mode: "width", value: 108 * scale } }).render();
+    const alphaAt = (x: number, y: number) => pixels[(Math.round(y * scale) * width + Math.round(x * scale)) * 4 + 3];
+    expect(alphaAt(54, 54), "body at the centre").toBe(255);
+    expect(alphaAt(56.9, 40.8), "upper eye").toBe(0);
+    expect(alphaAt(54.3, 65.8), "lower eye").toBe(0);
+    expect(alphaAt(64.5, 55.3), "mouth").toBe(0);
+    expect(alphaAt(60, 48), "between the upper eye and the mouth").toBe(255);
+    expect(alphaAt(25, 25), "upper left, inside the 66dp safe zone").toBe(0);
+    expect(alphaAt(24, 54), "left of the body").toBe(0);
+    expect(alphaAt(54, 24), "above the head").toBe(0);
+    expect(alphaAt(107, 80), "right edge").toBe(255);
+    expect(alphaAt(80, 107), "bottom edge").toBe(255);
+    expect(alphaAt(107, 107), "lower right corner").toBe(255);
   });
 
   it("wires <monochrome> in both adaptive launcher icon XMLs", () => {

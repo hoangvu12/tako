@@ -1,30 +1,35 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { Resvg } from "@resvg/resvg-js";
-// @ts-expect-error plain Node ESM script with no .d.ts
-import { markPath, svg } from "../../build/logo.mjs";
 
 const ROOT = new URL("../../", import.meta.url);
+const drawable = readFileSync(new URL("apps/mobile/android/app/src/main/res/drawable/ic_stat_tako.xml", ROOT), "utf8");
+const attribute = (name: string) => drawable.match(new RegExp(`android:${name}="([^"]+)"`))![1]!;
 
 describe("Android notification monochrome icon", () => {
-  it("draws the tako solid with its closed eyes and mouth cut out apart from each other, inside the 24dp viewport", () => {
-    const pathData = markPath({ cx: 9, cy: 9, width: 16, small: true });
-    const scale = 8;
-    const { pixels, width } = new Resvg(svg(18, 18, `<path fill="#ffffff" d="${pathData}"/>`), { fitTo: { mode: "width", value: 18 * scale } }).render();
-    const alphaAt = (x: number, y: number) => pixels[(Math.round(y * scale) * width + Math.round(x * scale)) * 4 + 3];
-    expect(alphaAt(9, 13), "body").toBe(255);
-    expect(alphaAt(4.8, 8.3), "left eye").toBe(0);
-    expect(alphaAt(13.2, 8.3), "right eye").toBe(0);
-    expect(alphaAt(8, 10.9), "left half of the mouth").toBe(0);
-    expect(alphaAt(10, 10.9), "right half of the mouth").toBe(0);
-    expect(alphaAt(8.1, 10.1), "left notch of the cat mouth").toBe(255);
-    expect(alphaAt(9.9, 10.1), "right notch of the cat mouth").toBe(255);
-    expect(alphaAt(9, 8.2), "between the eyes").toBe(255);
-    expect(alphaAt(6.6, 9.4), "between the left eye and the mouth").toBe(255);
-    expect(alphaAt(11.4, 9.4), "between the right eye and the mouth").toBe(255);
-    for (let i = 0; i < 18 * scale; i++) {
-      expect(alphaAt(i / scale, 0), "top edge").toBe(0);
-      expect(alphaAt(0, i / scale), "left edge").toBe(0);
+  it("draws the leaning tako solid with its two eyes and its mouth cut out, inside a rounded frame that leaves the icon's edges empty", () => {
+    const view = Number(attribute("viewportWidth")), margin = Number(attribute("translateX"));
+    const [frame, tako] = [...drawable.matchAll(/android:pathData="([^"]+)"/g)].map((found) => found[1]!);
+    const { pixels, width } = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${view} ${view}" width="${view}" height="${view}">`
+      + `<g transform="translate(${margin} ${attribute("translateY")})"><clipPath id="frame"><path d="${frame}"/></clipPath>`
+      + `<path clip-path="url(#frame)" fill="#ffffff" fill-rule="evenodd" d="${tako}"/></g></svg>`).render();
+    const alphaAt = (x: number, y: number) => pixels[(Math.round(y) * width + Math.round(x)) * 4 + 3];
+    const inFrame = (x: number, y: number) => alphaAt(x + margin, y + margin);
+    expect(inFrame(300, 300), "body").toBe(255);
+    expect(inFrame(300, 30), "top of the head").toBe(255);
+    expect(inFrame(328, 172), "upper eye").toBe(0);
+    expect(inFrame(303, 414), "lower eye").toBe(0);
+    expect(inFrame(402, 313), "mouth").toBe(0);
+    expect(inFrame(330, 250), "between the upper eye and the mouth").toBe(255);
+    expect(inFrame(40, 40), "beside the ear").toBe(0);
+    expect(inFrame(60, 300), "left of the body").toBe(0);
+    expect(inFrame(560, 560), "body just inside the frame's round corner").toBe(255);
+    expect(inFrame(595, 595), "outside the frame's round corner").toBe(0);
+    for (let i = 0; i < view; i++) {
+      expect(alphaAt(i, 0), "top edge").toBe(0);
+      expect(alphaAt(0, i), "left edge").toBe(0);
+      expect(alphaAt(i, view - 1), "bottom edge").toBe(0);
+      expect(alphaAt(view - 1, i), "right edge").toBe(0);
     }
   });
 
@@ -34,10 +39,8 @@ describe("Android notification monochrome icon", () => {
       /android:name="com\.google\.firebase\.messaging\.default_notification_icon"\s+android:resource="@drawable\/ic_stat_tako"/,
     );
 
-    const drawable = readFileSync(new URL("apps/mobile/android/app/src/main/res/drawable/ic_stat_tako.xml", ROOT), "utf8");
     expect(drawable).toContain('android:width="24dp"');
     expect(drawable).toContain('android:height="24dp"');
     expect(drawable).toContain('android:fillColor="#FFFFFFFF"');
-    expect(drawable).toContain(`android:pathData="${markPath({ cx: 9, cy: 9, width: 16, small: true })}"`);
   });
 });
