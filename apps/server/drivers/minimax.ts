@@ -95,13 +95,9 @@ export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
 
   async create(input) {
     const local = loadLocalMiniMaxConfig();
-    const apiKey =
-      input.environment[API_KEY_ENV]?.trim() ||
-      process.env[API_KEY_ENV]?.trim() ||
-      local.apiKey;
-    const apiUrl = input.config.url === DEFAULT_URL && local.url !== DEFAULT_URL
-      ? local.url
-      : input.config.url;
+    const savedKey = input.environment[API_KEY_ENV]?.trim();
+    const apiKey = savedKey || process.env[API_KEY_ENV]?.trim() || local.apiKey;
+    const apiUrl = !savedKey && input.config.url === DEFAULT_URL ? local.url : input.config.url;
     const models = local.defaultModel && MODELS.options.some((model) => model.id === local.defaultModel)
       ? { ...MODELS, default: local.defaultModel }
       : MODELS;
