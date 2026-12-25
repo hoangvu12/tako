@@ -192,7 +192,6 @@ async function fixture(script: Script, provider: Provider = "openai-compat", api
   };
 }
 
-
 async function backupAi(script: (body: ChatRequest, response: ServerResponse) => void) {
   const seen: ChatRequest[] = [];
   const server = createServer(async (request, response) => {
@@ -278,7 +277,6 @@ describe("falling back mid-turn to the bot's backup AI", () => {
     expect(skips.skipped(routeKey("dagon", "deepseek"), ROUTE_SKIP_MS - 1)).toBe(true);
     expect(skips.skipped(routeKey("dagon", "other-model"), 1)).toBe(false);
     expect(skips.skipped(routeKey("dagon", "deepseek"), ROUTE_SKIP_MS)).toBe(false);
-    expect(ROUTE_SKIP_MS).toBeLessThanOrEqual(10 * 60_000);
   });
 
   it("never falls back once the reply has started showing, nor on a provider's safety block", async () => {

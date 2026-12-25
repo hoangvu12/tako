@@ -1,4 +1,4 @@
-import type { ChatContentPart } from "./chat-images.ts";
+import { SCREENSHOT_LEAD, type ChatContentPart } from "./chat-images.ts";
 import type { OpenAIChatMessage } from "./openai-chat.ts";
 
 const KEEP_SCREENSHOTS = 2;
@@ -9,7 +9,6 @@ export const PAGE_TEXT_MIN_CHARS = 2_000;
 export const SCREENSHOT_DROPPED = "[older screenshot dropped to keep this run small; take a new one if you need to see the page]";
 export const PAGE_TEXT_DROPPED = "[older page snapshot dropped to keep this run small; its refs are stale, so take a new snapshot if you need the page]";
 
-const SCREENSHOT_LEAD = "Screenshot result from tool call ";
 const PAGE_TOOL = /(?:^|[_.:-])(?:agent_browser_(?:snapshot|open|navigate|read|batch|scroll)|browser_snapshot)$/;
 
 const isScreenshotMessage = (message: OpenAIChatMessage): message is OpenAIChatMessage & { content: ChatContentPart[] } =>

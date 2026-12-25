@@ -97,7 +97,7 @@ export const MetaDriver: ProviderDriver<MetaConfig> = {
     return createOpenAIChatRuntime({
       input, driverKind: "meta", apiKey, apiUrl: config.url,
       tools: config.tools, models: () => catalog, refreshModels, reasoning: true,
-      computerUse: true, imageInput: model => /^muse-/i.test(model),
+      imageInput: model => /^muse-/i.test(model),
       requestBody: (model, messages, stream) => ({
         model, messages, stream,
         ...(stream ? { stream_options: { include_usage: true } } : {}),

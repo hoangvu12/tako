@@ -34,9 +34,10 @@ import { requestTooLargeMessage } from "../../../packages/shared/request-too-lar
 import { toolSchemaProfileFor } from "../tool-schema-profile.ts";
 import { adaptToolWire, answeredWithoutTools, messagesOnWire, refusedToolName, refusesToolSchema, refusesToolsInWords, STRICT_RESEND, ToolSchemaRefusedError, TOOLS_REFUSED, toolsOnWire, toolWiresFor, wantsStrictToolSchemas } from "./chat-tool-wire.ts";
 import { classifyContinuable, writeTurnHandoff } from "../turn-continuation.ts";
+import { TOOL_CANCELLED } from "../../../packages/shared/tool-cancel.ts";
 import { repairToolArguments } from "../tool-argument-repair.ts"; import { outboundSendKey } from "../../../packages/shared/declined-sends.ts";
 import { KEY_REJECTED_REASON, keyRejected, noteKeyAccepted, noteKeyRejected, rejectsKey } from "../key-rejections.ts";
-import { cancelChatTool, interruptChatTurn, TOOL_CANCELLED, TOOL_INTERRUPTED, type ActiveChatTurn } from "./openai-chat-tool-cancel.ts";
+import { cancelChatTool, interruptChatTurn, TOOL_INTERRUPTED, type ActiveChatTurn } from "./openai-chat-tool-cancel.ts";
 import { conversationSession, opencodeSessionHeaders } from "./opencode-session.ts";
 import { endsTurn, sendCall } from "../harness/status-calls.ts";
 
@@ -68,7 +69,6 @@ export interface Completion {
   /** Answered with no tools sent: the provider said this model takes none. */
   withoutTools?: true;
 }
-
 
 interface CompletionJson extends ProviderBody {
   model?: string;
@@ -233,16 +233,16 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         if (!message || !object(message) || !["content", "reasoning_content", "reasoning", "reasoning_details", "tool_calls", "function_call"].some((key) => key in message)) {
           throw new ChatProtocolError("provider returned no completion message", "no_completion");
         }
-        if (message?.function_call) throw new ChatProtocolError("legacy function_call is unsupported; use structured tool_calls", "legacy_function_call");
+        if (message.function_call) throw new ChatProtocolError("legacy function_call is unsupported; use structured tool_calls", "legacy_function_call");
         const calls = new ChatToolCalls();
-        calls.add(message?.tool_calls, false);
+        calls.add(message.tool_calls, false);
         const details = new ChatReasoningDetails();
         details.add(message.reasoning_details);
         const reasoning = message.reasoning_content ?? message.reasoning;
         const finishReason = json.choices?.[0]?.finish_reason ?? null;
         activeSignal.throwIfAborted();
         return {
-          text: options.contentText ? options.contentText(message?.content) : typeof message?.content === "string" ? message.content : "",
+          text: options.contentText ? options.contentText(message.content) : typeof message.content === "string" ? message.content : "",
           reasoning: options.reasoning && typeof reasoning === "string"
             ? reasoning
             : "",
@@ -255,7 +255,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       }
 
       if (!response.body) {
-        throw new ChatProtocolError(options.noBodyError ?? `${options.httpErrorLabel} returned no response body`, "no_body");
+        throw new ChatProtocolError(`${options.httpErrorLabel} returned no response body`, "no_body");
       }
       let text = "";
       let reasoning = "";
@@ -391,10 +391,10 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     const volatile = halves.volatile.trim();
     const note = halves.stable === null || (!turn.mentionTurn && replay.volatile === volatile) ? ""
       : volatileContextNote(volatile, Boolean(replay.volatile));
-    const textOnly = (text: string) => !options.computerUse || seesImages(turn) || !turn.images?.length ? text
+    const textOnly = (text: string) => seesImages(turn) || !turn.images?.length ? text
       : `${text}\n\n${TEXT_ONLY_ATTACHMENT_NOTE}`;
     const userTurn = note ? { ...turn, text: withContextNote(note, turn.text) } : turn;
-    const content = options.computerUse && seesImages(turn) ? chatUserContent(userTurn) : textOnly(userTurn.text);
+    const content = seesImages(turn) ? chatUserContent(userTurn) : textOnly(userTurn.text);
     const record = {
       text: turn.text,
       sent: textOnly(withContextNote(note, turn.text)),
@@ -415,10 +415,16 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     ];
   };
 
+  const stopAll = async () => {
+    const turns = [...active.values()];
+    for (const turn of turns) turn.abort.abort();
+    await Promise.all(turns.map((turn) => turn.done));
+  };
+
   const sendTurn = async (turn: SendTurnInput) => {
     if (!options.apiKey) throw new Error(options.missingKeyError);
     if (active.has(turn.threadId)) throw new Error("a turn is already running on this thread");
-    if (options.computerUse && (turn.images?.length || turn.integrations?.localComputer || turn.integrations?.browser)) assertImageTransport(options.apiUrl);
+    if (turn.images?.length || turn.integrations?.localComputer || turn.integrations?.browser) assertImageTransport(options.apiUrl);
 
     const turnId = newId();
     const abort = new AbortController();
@@ -441,7 +447,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     }
     const safeText = (text: string) => {
       let safe = text;
-      for (const secret of secrets) if (secret) safe = safe.split(secret).join("[redacted]");
+      for (const secret of secrets) safe = safe.split(secret).join("[redacted]");
       return redactSecretsInText(safe);
     };
     const preview = (value: unknown) => toolDetailPreview(JSON.parse(JSON.stringify(value, (_key, part) =>
@@ -510,6 +516,10 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       const denials: string[] = [], failedCalls: string[] = [];
       let failedChange = false, okCalls = 0;
       const seenCalls = new Set<string>();
+      const handOff = (why: string | undefined, reason: "cap") => {
+        const handoffPath = writeTurnHandoff({ threadId: turn.threadId, turnId, model, usage, hasUsage, failure: why, toolCalls: seenCalls.size, messages });
+        if (handoffPath) emit({ ...base(turn.threadId, turnId), type: "cap.exhausted", handoffPath, reason });
+      };
       let effectful = 0, toolsRan = 0, toolFailedEver = false, lastReply = "", cutContinues = 0;
       const said: string[] = []; let unread: string[] = [];
       const steps: { title: string; ok: boolean }[] = []; let spent = `${MAX_CHAT_ROUNDS} steps`;
@@ -522,7 +532,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         const parsed = parseToolScope(turn.toolScope);
         if (!parsed.ok) throw new ChatToolMountError(parsed.error, "tool_scope_invalid");
         const scope = parsed.scope; mounting = true;
-        tools = await mountChatTools(options.tools === false ? undefined : turn.integrations, abort.signal, options.computerUse, scope, turn.mcpCallTimeoutMs,
+        tools = await mountChatTools(options.tools === false ? undefined : turn.integrations, abort.signal, true, scope, turn.mcpCallTimeoutMs,
           toolSchemaProfileFor({ url: options.apiUrl, model }), turn.botId ? { botId: turn.botId, threadId: turn.threadId } : undefined, safeText);
         noteToolBudget(turn.botId, tools.budget);
         for (const message of chatToolNotices(tools)) emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message: safeText(message) });
@@ -549,7 +559,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             const delta = (text: string, streamKind: keyof typeof pending, flush = false) => {
               let combined = pending[streamKind] + text;
               // Mask whole matches before holding a suffix, or "abab" could split at its own repeated prefix.
-              for (const secret of secrets) if (secret) combined = combined.split(secret).join("[redacted]");
+              for (const secret of secrets) combined = combined.split(secret).join("[redacted]");
               let hold = 0;
               // A configured credential can straddle chunks: hold any suffix that could be its prefix.
               if (!flush) for (const secret of secrets) {
@@ -643,7 +653,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               if (delayMs === null) throw serverModels && !carrier ? new ChatProtocolError(unavailableModelMessage(model, serverModels), "model_not_found") : error;
               attempt += 1;
               emit({ ...base(turn.threadId, turnId), type: "turn.retrying", attempt, delayMs, reason: verdict.reason, maxAttempts: retryAttempts(verdict.reason) });
-              await interruptibleDelay(delayMs * (options.retryScale ?? Number(process.env.FAKE_CHAT_RETRY_SCALE ?? "1")), abort.signal).promise;
+              await interruptibleDelay(delayMs * Number(process.env.FAKE_CHAT_RETRY_SCALE ?? "1"), abort.signal).promise;
               abort.signal.throwIfAborted();
             }
           }
@@ -682,7 +692,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               if (denials.length || !(ownsUp(reply) || onlyLookupsFailed(reply))) throw toolFailureStop(reply);
             }
             if (turnEntry.asides.length) {
-              if (turnEntry.ending) break;
               messages.push(assistantReply(carrier?.model ?? model, completion, reply));
               continue;
             }
@@ -719,7 +728,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               if (!object(args)) throw new ChatProtocolError("tool arguments must be a JSON object");
               const inputPreview = preview(args);
               if (call.function.name === ASK_USER_TOOL) {
-                if (!questionAllowed || !allowsTool(scope, { kind: "native", name: ASK_USER_TOOL })) throw new Error("Tool selection excludes this tool");
+                if (!questionAllowed) throw new Error("Tool selection excludes this tool");
                 const questions = parseAskQuestions(args);
                 abort.signal.throwIfAborted();
                 emit({ ...base(turn.threadId, turnId), type: "item.started", itemType: "tool", itemId: call.id,
@@ -835,8 +844,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           answer ||= stepLimitSummary(steps);
           messages.push({ role: "assistant", content: answer });
           emit({ ...base(turn.threadId, turnId), type: "item.completed", itemType: "assistant_text", text: safeText(answer), sent: true, endTurn: true });
-          const handoffPath = writeTurnHandoff({ threadId: turn.threadId, turnId, model, usage, hasUsage, failure: `Stopped after ${spent} without a final answer`, toolCalls: seenCalls.size, messages });
-          if (handoffPath) emit({ ...base(turn.threadId, turnId), type: "cap.exhausted", handoffPath, reason: "cap" });
+          handOff(`Stopped after ${spent} without a final answer`, "cap");
           ok = true; stopReason = "max_turns";
         }
       } catch (value) {
@@ -865,19 +873,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         }
         if (!ok && !abort.signal.aborted) {
           const continuable = classifyContinuable(stopReason, failure);
-          if (continuable) {
-            const handoffPath = writeTurnHandoff({
-              threadId: turn.threadId,
-              turnId,
-              model,
-              usage,
-              hasUsage,
-              failure,
-              toolCalls: seenCalls.size,
-              messages,
-            });
-            if (handoffPath) emit({ ...base(turn.threadId, turnId), type: "cap.exhausted", handoffPath, reason: continuable });
-          }
+          if (continuable) handOff(failure, continuable);
         }
         active.delete(turn.threadId);
         emit({ ...base(turn.threadId, turnId), type: "turn.completed", ok, stopReason, cost: null,
@@ -904,7 +900,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     },
     adapter: {
       provider: options.driverKind,
-      capabilities: { ...(options.computerUse && imageTransportAllowed(options.apiUrl) ? { computerMcp: options.tools !== false,
+      capabilities: { ...(imageTransportAllowed(options.apiUrl) ? { computerMcp: options.tools !== false,
         localComputerMcp: options.tools !== false,
         browserMcp: options.tools !== false, nativeImageInput: true, images: true } : {}),
         sessionModelSwitch: "in-session", customMcp: options.tools !== false, agentsMcp: options.tools !== false, appsMcp: options.tools !== false,
@@ -928,11 +924,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         return "steered";
       },
       hasSession: (threadId) => active.has(threadId),
-      stopAll: async () => {
-        const turns = [...active.values()];
-        for (const turn of turns) turn.abort.abort();
-        await Promise.all(turns.map((turn) => turn.done));
-      },
+      stopAll,
       onEvent: (listener) => {
         listeners.add(listener);
         return () => listeners.delete(listener);
@@ -945,9 +937,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       return text.trim() ? text : reasoning;
     },
     dispose: async () => {
-      const turns = [...active.values()];
-      for (const turn of turns) turn.abort.abort();
-      await Promise.all(turns.map((turn) => turn.done));
+      await stopAll();
       listeners.clear();
     },
   };

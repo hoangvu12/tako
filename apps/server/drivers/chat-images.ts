@@ -59,6 +59,8 @@ export function chatUserContent(turn: SendTurnInput): string | ChatContentPart[]
   })];
 }
 
+export const SCREENSHOT_LEAD = "Screenshot result from tool call ";
+
 export function chatToolImages(callId: string, images?: ChatImagePart[]): ChatContentPart[] {
-  return images?.length ? [{ type: "text", text: `Screenshot result from tool call ${callId}:` }, ...images] : [];
+  return images?.length ? [{ type: "text", text: `${SCREENSHOT_LEAD}${callId}:` }, ...images] : [];
 }

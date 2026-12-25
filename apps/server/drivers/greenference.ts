@@ -104,7 +104,7 @@ export const GreenferenceDriver: ProviderDriver<GreenferenceConfig> = {
     return createOpenAIChatRuntime({
       input, driverKind: "greenference", apiKey, apiUrl: config.url,
       tools: config.tools, models: () => catalog, refreshModels, reasoning: true,
-      computerUse: true, imageInput: (model) => imageModels.has(model),
+      imageInput: (model) => imageModels.has(model),
       requestBody: (model, messages, stream) => ({ model, messages, stream }),
       httpErrorLabel: "Greenference",
       missingKeyError: "Save a Greenference API key in Settings → Models → API keys, or set GREENFERENCE_API_KEY.",

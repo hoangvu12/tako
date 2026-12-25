@@ -390,7 +390,6 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       apiKey,
       apiUrl: config.url,
       tools: config.tools,
-      computerUse: true,
       imageInput: (model) => imageInputs.get(model) ?? compatSeesImages(model, onThisNetwork(config.url)),
       models: () => catalog,
       refreshModels: fetchModels,

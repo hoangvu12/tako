@@ -80,7 +80,7 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
       apiKey,
       apiUrl: config.url,
       tools: config.tools,
-      computerUse: true, imageInput: (model) => /^grok-(?:4|2-vision)/i.test(model) && !/code/i.test(model),
+      imageInput: (model) => /^grok-(?:4|2-vision)/i.test(model) && !/code/i.test(model),
       models: () => catalog,
       refreshModels,
       effort: { levels: ["low", "medium", "high", "xhigh"], forModel: xaiEffortLevels },
@@ -89,7 +89,6 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
       missingKeyError: `Save an xAI API key in Settings → Models → API keys, or set ${config.apiKeyEnv}.`,
       unavailableReason: "No xAI API key: open Settings → Models → API keys.",
       timeoutMs: 120_000,
-      retryScale: Number(process.env.FAKE_GROK_RETRY_SCALE ?? "1"),
       generateModel: () => "grok-3-mini",
       nativeLog: {
         source: "xai.chat.completions",

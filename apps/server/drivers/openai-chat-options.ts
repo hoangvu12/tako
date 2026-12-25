@@ -41,10 +41,7 @@ export interface RuntimeOptions<Config> {
   contentText?: (content: unknown) => string;
   billing?: "metered";
   includeUsageInCompleted?: boolean;
-  noBodyError?: string;
-  retryScale?: number;
   tools?: boolean;
-  computerUse?: boolean;
   imageInput?: (model: string) => boolean;
   /** The name to send for a model, when its server knows it by another. */
   servedModel?: (model: string) => Promise<string>;
