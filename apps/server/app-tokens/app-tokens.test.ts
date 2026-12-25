@@ -68,6 +68,23 @@ describe("vendor checks", () => {
     });
   }
 
+  describe("a Cloudflare token of an account, which the check for user tokens refuses", () => {
+    const API = "https://api.cloudflare.com/client/v4/";
+    const check = (accounts: { status?: number; body: unknown } | null) => VENDORS.cloudflare.check({ token: "cfat_1" }, fakeFetch({
+      [`${API}user/tokens/verify`]: () => ({ status: 401, body: { success: false, errors: [{ code: 1000, message: "Invalid API Token" }] } }),
+      ...(accounts ? { [`${API}accounts`]: () => accounts } : {}),
+    }).impl, signal());
+
+    it("is taken when it opens an account, and names it", async () => {
+      expect(await check({ body: { success: true, result: [{ id: "a1", name: "Acme account" }] } })).toBe("Acme account");
+    });
+
+    it("is refused when it opens none, and not called wrong when Cloudflare can't be reached", async () => {
+      for (const answer of [{ status: 403, body: { success: false } }, { body: { success: false } }, { body: { success: true, result: [] } }]) await expect(check(answer), JSON.stringify(answer)).rejects.toMatchObject({ kind: "refused" });
+      await expect(check(null)).rejects.toMatchObject({ kind: "network" });
+    });
+  });
+
   it("puts Trello's key and token in the query, never a header", async () => {
     const fake = fakeFetch({ "https://api.trello.com/": () => ({ body: { fullName: "T" } }) });
     await VENDORS.trello.check({ key: "k1", token: "t1" }, fake.impl, signal());

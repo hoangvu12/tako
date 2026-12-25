@@ -274,6 +274,12 @@ describe("the login card", () => {
       expect(JSON.stringify(answer.body)).not.toContain("correct horse battery");
     });
 
+    it("saves the login of this message, not one the person wrote for something else before it", async () => {
+      const { ask, stored } = pastedCards();
+      await ask("other.site\nOtherPass1", "playerone\ncorrect horse battery");
+      expect(stored()).toMatchObject({ username: "playerone", password: "correct horse battery" });
+    });
+
     it("replaces a saved password only from this turn's own ask", async () => {
       const changed = pastedCards({ username: "player.one", password: "the-old-one" });
       await changed.ask("player.one\nthe-new-one");

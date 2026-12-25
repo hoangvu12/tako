@@ -20,9 +20,9 @@ export class ExtensionLoader {
   readonly #browser: StableBrowser;
   readonly #folder: string;
   readonly #front: DesktopWindow | null;
-  readonly #connected: () => OpenBrowser | null;
+  readonly #connected: () => Promise<OpenBrowser | null>;
 
-  constructor(options: { desktop: Desktop; window: SetupWindow; browser: StableBrowser; folder: string; front: DesktopWindow | null; connected: () => OpenBrowser | null }) {
+  constructor(options: { desktop: Desktop; window: SetupWindow; browser: StableBrowser; folder: string; front: DesktopWindow | null; connected: () => Promise<OpenBrowser | null> }) {
     this.#desktop = options.desktop;
     this.#window = options.window;
     this.#browser = options.browser;
@@ -45,8 +45,8 @@ export class ExtensionLoader {
       if (!await this.#window.isOpen(this.#desktop)) throw new SetupProblem("window-closed", { cause: error });
       throw error instanceof DesktopRefusal ? new SetupProblem("unknown-page", { cause: error }) : error;
     }
-    await this.#window.close(this.#desktop);
-    await this.#desktop.giveFrontBack(this.#front, window);
+    await this.#window.close(this.#desktop).catch(ignoreRefusal);
+    await this.#desktop.giveFrontBack(this.#front, window).catch(ignoreRefusal);
     return connected;
   }
 

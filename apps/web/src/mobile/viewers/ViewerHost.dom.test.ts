@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { phoneBridge } from "@/lib/phone-bridge";
 import { PlatformContext, type MobilePlatform } from "../platform";
+import { movedBy } from "@/testing/moved-by";
 import { ViewerHost } from "./ViewerHost";
 
 let host: HTMLDivElement;
@@ -42,6 +43,28 @@ it("keeps a sheet opened in the same moment as an earlier view's owner dismisses
   });
   expect(document.body.textContent).toContain("unrelated body");
   expect(document.querySelector("[data-image-viewer]")).toBeNull();
+});
+
+it("puts a pulled down picture back and shows its controls when a second finger lands", async () => {
+  await act(async () => phoneBridge()!.view({ kind: "images", images: [{ src: "/a.png", name: "a.png" }, { src: "/b.png", name: "b.png" }], index: 0 }, () => {}));
+  const stage = document.querySelector<HTMLElement>("[data-image-viewer] .touch-none")!;
+  stage.setPointerCapture = () => {};
+  const finger = (type: string, pointerId: number, x: number, y: number) => act(async () => {
+    stage.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX: x, clientY: y }));
+  });
+  const hiddenControls = () => document.querySelector("[data-image-viewer] [inert]");
+  expect(hiddenControls()).toBeNull();
+  const picture = stage.firstElementChild as HTMLElement;
+  await finger("pointerdown", 1, 100, 100);
+  await finger("pointermove", 1, 100, 180);
+  expect(hiddenControls()).not.toBeNull();
+  await vi.waitFor(() => expect(movedBy(picture.style.transform).y).toBeGreaterThan(50));
+
+  await finger("pointerdown", 2, 200, 180);
+  await finger("pointerup", 2, 200, 180);
+  await finger("pointerup", 1, 100, 180);
+  expect(hiddenControls()).toBeNull();
+  await vi.waitFor(() => expect(Math.abs(movedBy(picture.style.transform).y)).toBeLessThan(1), { timeout: 3_000 });
 });
 
 it("tells the owner of a replaced view once, without updating it while drawing the new one", async () => {
