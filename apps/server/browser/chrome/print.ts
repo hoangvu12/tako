@@ -2,13 +2,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { CdpConnection } from "../../browser/cdp/connection.ts";
-import { sandboxDisabled } from "../../browser/chrome/host-setup.ts";
-import { needsNoSandbox } from "../../browser/chrome/identity.ts";
-import { FIRST_START_MS, launchChrome } from "../../browser/chrome/launch.ts";
-import { hasSnapChromium, type ChromeHost } from "../../browser/chrome/resolve.ts";
-import { openGate } from "../../browser/egress/gate.ts";
-import type { ExportProgress } from "./exporter.ts";
+import { CdpConnection } from "../cdp/connection.ts";
+import { openGate } from "../egress/gate.ts";
+import { sandboxDisabled } from "./host-setup.ts";
+import { needsNoSandbox } from "./identity.ts";
+import { FIRST_START_MS, launchChrome } from "./launch.ts";
+import { hasSnapChromium, type ChromeHost } from "./resolve.ts";
 
 const LOADING_MS = 60_000, PRINTING_MS = 10 * 60_000;
 const PART_BYTES = 1024 * 1024;
@@ -36,7 +35,7 @@ async function pdfOf(browser: CdpConnection, url: string): Promise<Buffer> {
   }
 }
 
-async function* withChancesToLeave<Result>(work: Promise<Result>, progress: ExportProgress): AsyncGenerator<ExportProgress, Result> {
+async function* withChancesToLeave<Result, Progress>(work: Promise<Result>, progress: Progress): AsyncGenerator<Progress, Result> {
   const finished = work.then((result) => ({ result }));
   finished.catch(() => undefined);
   for (;;) {
@@ -46,7 +45,7 @@ async function* withChancesToLeave<Result>(work: Promise<Result>, progress: Expo
   }
 }
 
-export async function* printed(executablePath: string, page: string, folder: string, progress: ExportProgress): AsyncGenerator<ExportProgress, Buffer> {
+export async function* printed<Progress>(executablePath: string, page: string, folder: string, progress: Progress): AsyncGenerator<Progress, Buffer> {
   const gate = await openGate({ refuseName: () => NOWHERE, decide: async () => NOWHERE });
   const launching = launchChrome({
     executablePath, userDataDir: join(folder, "browser"), forPaper: true, host: existsSync("/.dockerenv") ? "container" : "desktop",
