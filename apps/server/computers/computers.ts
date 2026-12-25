@@ -107,6 +107,18 @@ const FELL_BACK: Record<Trouble, ServerLineKey> = {
   unreachable: "server.computers.autoUnreachable", cooldown: "server.computers.autoCooldown", full: "server.computers.autoFull", e2bUnusable: "server.computers.autoE2bUnusable",
 };
 
+function createWarning() {
+  let lastSaid: string | null = null;
+  return {
+    warn(error: unknown): void {
+      const { message } = error as Error;
+      if (message !== lastSaid) console.warn(`computers: ${message}`);
+      lastSaid = message;
+    },
+    over(): void { lastSaid = null; },
+  };
+}
+
 export function startComputers(deps: ComputersDeps) {
   const file = join(deps.dataDir, "computers.json");
   const sshDir = join(deps.dataDir, VPS_SSH_DIR);
@@ -253,6 +265,8 @@ export function startComputers(deps: ComputersDeps) {
   }
 
   let settling: Promise<void> | null = null;
+  const listWarning = createWarning();
+  const sandboxWarning = createWarning();
   let offered = current().computers.length > 0;
   const sandboxPlan = (computerId: string, botId: string): SandboxPlan => {
     const bot = deps.store.bot(botId);
@@ -300,7 +314,7 @@ export function startComputers(deps: ComputersDeps) {
       deps.hasComputersChanged();
     }
     settling ??= e2b.settleBots(sandboxPlan, e2bIds(list))
-      .catch((error: unknown) => console.warn(`computers: ${(error as Error).message}`))
+      .then(sandboxWarning.over, sandboxWarning.warn)
       .finally(() => { settling = null; });
   }
   const apply = async () => follow(await readAfterOthers());
@@ -309,7 +323,7 @@ export function startComputers(deps: ComputersDeps) {
     if (known && version !== null && version === knownVersion) follow(known);
     else await apply();
   }
-  const orWarn = (round: Promise<void>) => round.catch((error: unknown) => console.warn(`computers: ${(error as Error).message}`));
+  const orWarn = (round: Promise<void>) => round.then(listWarning.over, listWarning.warn);
   const applied = () => orWarn(apply());
   const nextRound = () => { if (!reading) void orWarn(keepUp()); };
 
