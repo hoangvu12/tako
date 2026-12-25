@@ -9584,14 +9584,15 @@ async function describeInstances() {
 
 let companyShutdown = false;
 async function saveInstances(instances: NonNullable<AppConfig["instances"]>) {
-  await apiKeys.saveConnections(instances);
+  const connectionsChanged = await apiKeys.saveConnections(instances);
   apiKeys.use();
   saveConfig({ instances }, { replaceInstances: true });
   cfg.instances = instances;
+  return connectionsChanged;
 }
 
 async function persistProviderInstance(instanceId: string, instances: NonNullable<AppConfig["instances"]>) {
-  await saveInstances(instances);
+  const connectionsChanged = await saveInstances(instances);
   providerAuthSessions.clearInstance(instanceId);
   bus.detach(instanceId);
   if (Object.hasOwn(instances, instanceId)) {
@@ -9602,6 +9603,7 @@ async function persistProviderInstance(instanceId: string, instances: NonNullabl
     await registry.dispose(instanceId);
   }
   resetPathCache();
+  if (connectionsChanged) broadcast({ kind: "config", ...configStatus() });
 }
 
 /** The engine a bot's process in a conversation runs on: the running turn's, else the bot's selection there. */

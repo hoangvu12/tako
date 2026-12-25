@@ -84,7 +84,12 @@ describe("API keys kept once, on Home", () => {
   }, 60_000);
 
   it("add, change and remove a connection on every device", async () => {
+    const windows = await Promise.all([server, laptop].map((device) => openSse(`${device.url}/api/events`)));
     const added = await api<{ instanceId: string }>(server, "/api/instances/openai-compat", { method: "POST", body: { displayName: "New gateway", url: `${provider.origin}/v1`, key: "fixture-new-key-gggg" } });
+    for (const window of windows) {
+      await window.until((frame) => frame.kind === "config");
+      window.close();
+    }
     expect(added.status).toBe(201);
     await expect.poll(() => connections(laptop), SOON).toEqual(["Laptop gateway", "New gateway", "Shared gateway"]);
     for (const device of linked.servers) expect(filesHolding(device.dataDir, "fixture-new-key-gggg")).toEqual([]);

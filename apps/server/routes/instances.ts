@@ -46,7 +46,7 @@ export interface InstanceRouteDeps {
   providerInstancesChanging: Pick<Set<string>, "add" | "delete">;
   describeInstances(): Promise<ReadonlyArray<{ instanceId: string }>>;
   persistProviderInstance(instanceId: string, instances: InstanceConfigMap): Promise<void>;
-  saveInstances(instances: InstanceConfigMap): Promise<void>;
+  saveInstances(instances: InstanceConfigMap): Promise<unknown>;
   configStatus(): ConfigStatus;
   broadcast(payload: Record<string, unknown>): void;
   testCliBinary(cli: string, driver: (typeof BUILT_IN_DRIVERS)[number] | undefined): Promise<unknown>;

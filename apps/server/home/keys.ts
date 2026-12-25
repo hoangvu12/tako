@@ -225,13 +225,14 @@ export function createSharedKeys(deps: SharedKeysDeps) {
       return withoutKeys(patch);
     },
 
-    /** Saves the added connections in `instances` that are new or changed, and removes those no longer in it. Throws HomeOffline. */
-    async saveConnections(instances: InstanceConfigMap): Promise<void> {
+    /** Saves the added connections in `instances` that are new or changed, and removes those no longer in it; answers whether any did. Throws HomeOffline. */
+    async saveConnections(instances: InstanceConfigMap): Promise<boolean> {
       const before = new Map([...inUse(), ...withKeyAway()].filter(({ id }) => isConnection(id)).map(({ id, values }) => [id, values[id]]));
       const after = new Map(idsIn({ instances }).filter(isConnection).map((id) => [id, valuesIn({ instances }, id)[id]!]));
       const touched = [...new Set([...before.keys(), ...after.keys()])].filter((id) => !sameConnection(before.get(id), after.get(id)))
         .map((id) => ({ id, values: after.has(id) ? { [id]: after.get(id)! } : {} }));
       if (touched.length) await saveItems(touched);
+      return touched.length > 0;
     },
 
     async refresh(): Promise<void> {

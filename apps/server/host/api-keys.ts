@@ -49,15 +49,25 @@ export function createApiKeys(deps: ApiKeysDeps) {
   async function applyNow(): Promise<void> {
     while (deps.busy.get()) await new Promise((resolve) => setTimeout(resolve, 50));
     deps.busy.set(true);
+    let changed = false;
     try {
       const before = launches();
-      if (use()) deps.registry.forgetSnapshots();
+      changed = use();
+      if (changed) deps.registry.forgetSnapshots();
       if (changedInstanceIds(before, launches()).length) await deps.reloadProviders(before);
     } finally {
       deps.busy.set(false);
     }
-    deps.showConfig();
+    show(changed);
     deps.drainQueuedSends();
+  }
+
+  let shown = "";
+  function show(changed = false): void {
+    const now = JSON.stringify([api.status(), keys.kept.list()]);
+    if (!changed && now === shown) return;
+    shown = now;
+    deps.showConfig();
   }
 
   const inTheOpen = (): AppConfig => {
@@ -89,17 +99,14 @@ export function createApiKeys(deps: ApiKeysDeps) {
     return keys.onlyFromHome().filter((id) => !reachable || !inUse.has(id));
   };
 
-  let readVersion = "", shownStatus = "";
+  let readVersion = "";
   async function readAgain(): Promise<void> {
     const { home, reachable, version } = deps.home(), now = `${home}:${version}`;
     if (home !== null && reachable && now !== readVersion) {
       await keys.refresh();
       readVersion = now;
     }
-    const status = JSON.stringify(api.status());
-    if (status === shownStatus) return;
-    shownStatus = status;
-    deps.showConfig();
+    show();
     if (!away().length) deps.drainQueuedSends();
   }
 
