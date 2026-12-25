@@ -28,6 +28,7 @@ import { asksPerson, OffWhileOffline } from "./OfflineDevice"; import { useOther
 import { grokAccentText, userBubbleStyle } from "@/lib/user-bubble-tone";
 import { ToolActivity } from "./ToolActivity";
 import { DocumentCard } from "./documents/DocumentCard";
+import { LinkAlone, linkAlone } from "./cards/links/alone";
 import { withRefPeers } from "@/lib/mention-picks";
 import { ThreadRefText } from "./ThreadRefs";
 import { optionsCardRow, settledCardGoes } from "./OptionsCardRow";
@@ -603,6 +604,8 @@ export const MessagesList = memo(function MessagesList({
               return <ScreenFrame threadId={threadId} message={m} />;
             default: {
               if (m.document) return <DocumentCard message={m} threadId={threadId} />;
+              const alone = linkAlone(m);
+              if (alone) return <LinkAlone botId={botId} threadId={threadId} message={m} url={alone} />;
               return (
                 <Bubble
                   message={m}

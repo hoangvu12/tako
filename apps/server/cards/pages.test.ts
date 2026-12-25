@@ -84,22 +84,15 @@ describe("shopping from product pages", () => {
 
   it("reads the name, price, photo, rating and shop from a page given as its address, each fact with the page and the time", async () => {
     const before = Date.now();
-    const made = await shop()({ products: [PACK, { url: KIT, note: "Build it yourself" }] });
+    const made = await shop()({ products: [PACK, KIT] });
     expect(made).toMatchObject({ ok: true, text: `Packable Backpack 20L, $59.00 at Trailhead Supply: ${PACK}\nTide Clock Kit, £42.50: ${KIT}` });
     const { products } = (made as Extract<typeof made, { ok: true }>).card;
     const read = { name: "trailhead.example", url: PACK, readAt: expect.any(Number) };
     expect(products).toEqual([
       { id: "0", title: "Packable Backpack 20L", url: PACK, photo: "https://trailhead.example/img/pack.jpg", store: "Trailhead Supply", price: { amount: 59, currency: "USD", source: read }, rating: { value: 4.6, count: 128, source: read } },
-      { id: "1", title: "Tide Clock Kit", url: KIT, note: "Build it yourself", price: { amount: 42.5, currency: "GBP", source: { name: "clocks.example", url: KIT, readAt: expect.any(Number) } } },
+      { id: "1", title: "Tide Clock Kit", url: KIT, price: { amount: 42.5, currency: "GBP", source: { name: "clocks.example", url: KIT, readAt: expect.any(Number) } } },
     ]);
     expect(products[0]!.price!.source.readAt).toBeGreaterThanOrEqual(before);
-  });
-
-  it("keeps the price a bot read itself, with the bot's source, and takes only the name and photo from the page", async () => {
-    const source = { name: "Price Watch", url: "https://pricewatch.example/pack", read_at: "2026-12-24T08:00:00Z" };
-    const made = await shop()({ products: [{ url: PACK, price: { amount: 49, currency: "USD" }, source }] });
-    expect(made).toMatchObject({ ok: true, card: { products: [{ title: "Packable Backpack 20L", photo: "https://trailhead.example/img/pack.jpg", price: { amount: 49, source: { name: "Price Watch", readAt: Date.UTC(2026, 11, 24, 8) } } }] } });
-    expect((made as { card: { products: object[] } }).card.products[0]).not.toHaveProperty("rating");
   });
 
   it("shows nothing and names the address whose page gave no product, no price, or no answer", async () => {
@@ -109,8 +102,9 @@ describe("shopping from product pages", () => {
     expect((await refused("https://gone.example/")).error).toMatch(/^products\[1\]: https:\/\/gone\.example\/ did not give a product name and price\./);
   });
 
-  it("leaves a product the bot described alone, price or not", async () => {
-    const made = await shoppingMakerFrom(web({}))({ products: [{ title: "City Pack", url: "https://gone.example/city" }] });
-    expect(made).toMatchObject({ ok: true, card: { products: [{ id: "0", title: "City Pack", url: "https://gone.example/city" }] } });
+  it("leaves a product the bot described alone, price or not, beside one read from its page", async () => {
+    const made = await shop()({ products: [{ title: "City Pack", url: "https://gone.example/city" }, PACK] });
+    expect(made).toMatchObject({ ok: true, card: { products: [{ id: "0", title: "City Pack", url: "https://gone.example/city" }, { id: "1", title: "Packable Backpack 20L" }] } });
+    expect((made as { card: { products: object[] } }).card.products[0]).not.toHaveProperty("price");
   });
 });

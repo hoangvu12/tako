@@ -9,29 +9,24 @@ const PAGE_WAIT_MS = 8_000;
 
 class PageWithoutProduct extends Error {}
 
-/** A product given as its page's address alone, or without a title, is read from what the shop's page publishes. */
-async function readFromPage(given: unknown, index: number, previews: LinkPreviews): Promise<unknown> {
-  const product = isRecord(given) ? given : { url: given };
-  if (typeof product.url !== "string" || product.title !== undefined) return given;
+/** A product given as its page's address alone is read from what the shop's page publishes. */
+async function readFromPage(url: unknown, index: number, previews: LinkPreviews): Promise<unknown> {
+  if (typeof url !== "string") return url;
   let giveUp: ReturnType<typeof setTimeout> | undefined;
-  const preview = await Promise.race([previews.get(product.url), new Promise<null>((resolve) => { giveUp = setTimeout(resolve, PAGE_WAIT_MS, null); })]);
+  const preview = await Promise.race([previews.get(url), new Promise<null>((resolve) => { giveUp = setTimeout(resolve, PAGE_WAIT_MS, null); })]);
   clearTimeout(giveUp);
   const read = preview?.product;
-  const price = product.price ?? read?.price;
-  if (!preview || !read?.name || !price) {
-    throw new PageWithoutProduct(`products[${index}]: ${product.url} did not give ${read?.name ? "a price" : "a product name and price"}. Read the page yourself and give its title, price and source, or leave it out.`);
+  if (!preview || !read?.name || !read.price) {
+    throw new PageWithoutProduct(`products[${index}]: ${url} did not give ${read?.name ? "a price" : "a product name and price"}. Read the page yourself and give its title, price and source, or leave it out.`);
   }
-  const ownFacts = product.price !== undefined || product.rating !== undefined || product.source !== undefined;
   return {
     title: read.name,
+    url,
     ...(read.photo ? { photo: read.photo } : {}),
     ...(preview.siteName ? { store: preview.siteName } : {}),
-    ...(ownFacts ? {} : {
-      price,
-      ...(read.rating ? { rating: { value: read.rating.value, ...(read.rating.count === null ? {} : { count: read.rating.count }) } } : {}),
-      source: { name: siteOf(product.url), url: product.url, read_at: new Date().toISOString() },
-    }),
-    ...product,
+    price: read.price,
+    ...(read.rating ? { rating: { value: read.rating.value, ...(read.rating.count === null ? {} : { count: read.rating.count }) } } : {}),
+    source: { name: siteOf(url), url, read_at: new Date().toISOString() },
   };
 }
 
