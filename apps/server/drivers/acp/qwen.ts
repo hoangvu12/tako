@@ -110,7 +110,9 @@ export function ensureQwenInjectModel(
   if (existsSync(path)) {
     try {
       settings = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-    } catch {}
+    } catch {
+      throw new Error(`Qwen's settings file ${path} is not valid JSON, so this model could not be added to it. Fix the file (comments and trailing commas are not allowed), then try again.`);
+    }
   }
   const keyName = envKeyFor(inject.host);
   const key = hostApiKey(host, env);
