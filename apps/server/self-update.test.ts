@@ -164,6 +164,16 @@ describe("the server updating itself", () => {
     expect(booted.lines).toContain("update: updated from 0.2.46 to 0.2.47");
   });
 
+  it("refuses the release even when the previous version cannot be put back", async () => {
+    const t = setup();
+    await createSelfUpdater(t.deps).tick();
+    rmSync(t.at.packageDir, { recursive: true });
+    const restart = vi.fn();
+    expect(createSelfUpdater({ ...t.deps, current: "0.2.47", restart }).settle(false)).toBeNull();
+    expect(readSelfUpdate(t.at.dataDir)).toMatchObject({ pending: null, refused: ["0.2.47"] });
+    expect(restart).not.toHaveBeenCalled();
+  });
+
   it("a failed self-test puts the previous version back, never tries that release again, and restarts", async () => {
     const t = setup();
     await createSelfUpdater(t.deps).tick();
