@@ -204,6 +204,26 @@ describe("a sign-in with a code, while Tako waits for it", () => {
     expect(asked.first).toBe(1);
   });
 
+  it("asks for nothing more when the sign-in succeeds after Cancel", async () => {
+    let finish: ((poll: unknown) => void) | undefined;
+    let lists = 0;
+    fixture.api.mockImplementation(async (path: string) => {
+      if (path === "/api/app-tokens/googledrive/device") return start;
+      if (path.startsWith("/api/app-tokens/device/")) return new Promise((resolve) => { finish = resolve; });
+      lists += 1;
+      return status({ googledrive: true });
+    });
+    await mount("googledrive");
+    const listsBefore = lists;
+    await signInPressed();
+    await see(() => expect(finish).toBeDefined());
+    await act(async () => { button("Cancel").click(); });
+    await act(async () => { finish!({ status: "connected", account: drive }); });
+    await signInPressed();
+    await see(() => expect(code()).toBe("ABCD-EFGH"));
+    expect(lists).toBe(listsBefore);
+  });
+
   it("shows only the newer sign-in when an older one is refused late", async () => {
     const begun: Array<{ resolve: (started: unknown) => void; reject: (cause: Error) => void }> = [];
     fixture.api.mockImplementation(async (path: string) => {

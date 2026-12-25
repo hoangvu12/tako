@@ -95,6 +95,7 @@ export function useTokenApps(): TokenApps {
       let listProblem: string | undefined;
       try {
         if (!signedIn) answer = await request(`/api/app-tokens/device/${start.handle}`) as DevicePoll;
+        if (mine !== signIn.current) return;
         signedIn ||= answer.status === "connected";
         if (signedIn) listed = await request("/api/app-tokens") as TokenAppsStatus;
       } catch (cause) {
