@@ -131,7 +131,17 @@ describe("linking can always be left", () => {
 });
 
 describe("the camera question comes up in place", () => {
-  it("asks the system right away, opens the scanner on yes, and on no stays with one line and Open settings", async () => {
+  it("asks the system right away and opens the scanner on yes", async () => {
+    const start = vi.fn(async () => ({ stop: async () => {} }));
+    platform = { ...platform, camera: { permission: async () => "prompt", request: async () => "granted", start } as unknown as MobilePlatform["camera"] };
+    await mount(onboarding());
+    await press("[data-entry=scan]");
+    for (let i = 0; i < 300 && !start.mock.calls.length; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+    expect(start).toHaveBeenCalledOnce();
+    expect(host.textContent).not.toContain("Turn the camera on in settings");
+  });
+
+  it("stays with one line and Open settings on no", async () => {
     const request = vi.fn(async () => "denied" as const);
     const openSettings = vi.fn(async () => {});
     platform = { ...platform, camera: { permission: async () => "prompt", request, openSettings, start: async () => ({ stop: async () => {} }) } as unknown as MobilePlatform["camera"] };
