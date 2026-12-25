@@ -1,6 +1,5 @@
 // apps/server/index.ts may not gain request-path guards; new routes go in apps/server/routes (see its README).
-// Counted per occurrence. A count may not go above its number here; scripts/tighten-ratchets.mjs lowers the numbers
-// at each release, so a PR that moves a route out leaves them alone.
+// Counted per occurrence. A count may not go above its number here, so a PR that moves a route out leaves it alone.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 
