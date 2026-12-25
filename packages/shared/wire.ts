@@ -38,8 +38,9 @@ import type { ChangedList, LIST_CHANGED_FRAME } from "./list-changes.ts";
 import type { TRACKED_TASKS_FRAME } from "./tracked-task-view.ts";
 import type { SKILLS_FRAME } from "./app-skills.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
+import type { VoiceServiceId } from "./voice-services.ts";
 
-export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveEndReason, LiveKeySource, LiveProvider, LiveSettings } from "./live-call-wire.ts";
+export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveEndReason } from "./live-call-wire.ts";
 
 /** Reasoning-effort levels, ascending: a union of what any engine accepts;
  * each driver declares the subset its CLI will take. */
@@ -343,6 +344,8 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   replyStyle?: ReplyStyle;
   /** This bot's own voice id, so bots don't all sound like one person. */
   voice?: string;
+  /** Its voice on a call, per service, so switching the service and back keeps each choice. */
+  voices?: Partial<Record<VoiceServiceId, string>>;
   voiceSpeed?: string;
   voiceLanguage?: string;
   /** Whether this bot may send voice notes. Absent/true = allowed; false

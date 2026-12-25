@@ -486,8 +486,6 @@ export interface ResolveOptions {
   linkPersonToken?: string;
   /** resolveLoopbackTrust's `localBrowsers`: a development server lets this machine's browsers use loopback trust. */
   trustLocalBrowser?: boolean;
-  /** The sentence a person reads when their session lacks the scope for this request; null keeps the bare refusal. */
-  scopeRefusal?(method: string, path: string): string | null;
 }
 
 const CLI_OWNER_HEADER = "x-tako-cli-owner";
@@ -618,7 +616,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
     }
     const needed = requiredScope(method, path);
     if (!session.scopes.includes(needed)) {
-      return deny(403, options.scopeRefusal?.(method, path) ?? `forbidden: this session lacks the ${needed} scope`);
+      return deny(403, `forbidden: this session lacks the ${needed} scope`);
     }
     // Redeeming a stream ticket does not renew: an unattended open stream must not keep a session alive.
     if (via !== "ticket") options.sessions.renew(session.id);

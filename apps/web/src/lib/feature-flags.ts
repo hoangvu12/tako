@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { phoneApp } from "./store-app";
 import { ADVANCED_FEATURES, advancedFeatureOn, type AdvancedFeatureKey } from "../../../../packages/shared/advanced-features";
 
 export interface FeatureFlagConfig {
@@ -20,10 +21,10 @@ export function phoneAppPrompted(): boolean {
   return !phoneAppHiddenByBuild();
 }
 
-/** Live calls, off: the call button, its mode menu, the live bar and pill, the "live key needed" prompt and the
- * live key rows in Settings all follow this one switch. The engine stays; a build with `VITE_TAKO_LIVE_CALL=1` brings it back. */
+/** Calls through a voice service: on in a build made with `VITE_TAKO_LIVE_CALL=1`. The phone app's page cannot open a
+ * call's sound socket, so it keeps the built-in voice. */
 export function liveCallEnabled(): boolean {
-  return import.meta.env?.VITE_TAKO_LIVE_CALL === "1";
+  return import.meta.env?.VITE_TAKO_LIVE_CALL === "1" && !phoneApp();
 }
 
 /** Voice calls with the built-in voice: on unless a build sets `VITE_TAKO_VOICE_CALL=0`. */

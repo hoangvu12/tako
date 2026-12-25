@@ -177,12 +177,12 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "POST", path: /^\/api\/tts\/prepare$/ },
   { method: "POST", path: /^\/api\/tts\/speak$/ },
 
-  // The phone holds its own WebRTC audio; the Mac creates the session, so the
-  // key never leaves it.
-  { method: "POST", path: /^\/api\/live\/session$/ },
-  { method: "POST", path: /^\/api\/live\/call\/end$/ },
-  { method: "GET", path: /^\/api\/live\/call$/ },
-  { method: "PATCH", path: /^\/api\/live\/settings$/ },
+  { method: "POST", path: /^\/api\/voice\/call\/start$/ },
+  { method: "POST", path: /^\/api\/voice\/call\/end$/ },
+  { method: "GET", path: /^\/api\/voice\/call$/ },
+  { method: "GET", path: /^\/api\/voice\/services$/ },
+  { method: "GET", path: /^\/api\/voice\/services\/[a-z-]+\/voices$/ },
+  { method: "PATCH", path: /^\/api\/voice\/settings$/ },
 
   // The phone's own apps as bot tools: it registers, long-polls for jobs, leases and answers them.
   { method: "PUT", path: /^\/api\/phones\/self$/ },
@@ -226,9 +226,9 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
 
 /** Sent by the companion itself, never a device: not in ALLOWED, so a phone is
  * refused, and the harness accepts them only with the relay token or from
- * loopback. `device-revoked` ends the Live call an unpaired phone holds. */
+ * loopback. `device-revoked` ends the call an unpaired phone holds. */
 const COMPANION_NOTICES: ReadonlyArray<{ method: string; path: RegExp }> = [
-  { method: "POST", path: /^\/api\/live\/device-revoked$/ },
+  { method: "POST", path: /^\/api\/voice\/device-revoked$/ },
 ];
 
 export function isCompanionNotice(method: string, path: string): boolean {

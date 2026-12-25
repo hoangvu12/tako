@@ -33,10 +33,6 @@ export function settingsActionsChange<One extends Pick<Action, "input" | "path" 
 
 export const SETTING_ANSWERS = answers(
   [person({ place: "connections" }, "goes with a key the person types"), ["setting.anthropic.url"]],
-  [person({ place: "voice" }, "a key the person types"), each(`
-    setting.tts.assemblyAiKey
-    setting.tts.cartesiaKey
-    setting.tts.deepgramKey`)],
   [no("a list with Actions of its own"), ["setting.instances", "setting.mcpServers"]],
   [no("changed at an address of its own, /api/settings/custom-domain"), ["setting.customDomain"]],
   [no("the server's copy of what tako.voice-input.v1 holds, which has its own lines"), ["setting.voiceInput"]],
