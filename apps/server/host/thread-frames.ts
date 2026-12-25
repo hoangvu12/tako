@@ -34,10 +34,7 @@ export function createThreadFrames(botFrameNow: (botId: string) => Payload | nul
     }).join("");
   }
 
-  /** What a page that asked for changed threads only gets in place of `whole`, the payload's text on every other stream;
-   * undefined when it gets `whole` too. Each short frame builds on the bot frame before it, so all of them come through
-   * here in the order they are sent. When a turn ends, each bot sent short frames since its last whole one is sent whole. */
-  return function shortFrame(payload: Payload, whole: string): string | undefined {
+  return function noteSentAndShorten(payload: Payload, whole: string): string | undefined {
     if (payload.kind === "bot.deleted") forget(String(payload.botId));
     if (payload.kind !== "bot") return undefined;
     const bot = payload.bot as WireBot;

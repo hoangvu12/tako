@@ -3569,7 +3569,7 @@ function cursorSeq(raw: string | string[] | undefined): number | null {
 }
 
 let shapeFrame: (payload: Record<string, unknown>) => Record<string, unknown> | null = (payload) => payload;
-const shortFrame = createThreadFrames((botId) => {
+const noteSentAndShorten = createThreadFrames((botId) => {
   const bot = store.bot(botId);
   return bot && shapeFrame({ kind: "bot", bot: wireBot(bot) });
 });
@@ -3587,7 +3587,7 @@ function broadcast(sent: Record<string, unknown>, options: { adminOnly?: boolean
   // Members get config as configured-or-not and every bot without its server alias.
   const clientPayload = options.adminOnly ? null : kind === "config" ? configForAccess(payload as ReturnType<typeof configStatus>, false) : memberFramePayload(payload);
   const clientFrame = clientPayload === null ? null : clientPayload === payload ? frame : `id: ${STREAM_ID}:${seq}\ndata: ${JSON.stringify({ ...clientPayload, seq })}\n\n`;
-  const entry: ReplayFrame = { seq, kind, frame, clientFrame, payload, shortFrame: shortFrame(payload, frame), ...(options.person ? { person: options.person } : {}) };
+  const entry: ReplayFrame = { seq, kind, frame, clientFrame, payload, changedThreadsFrame: noteSentAndShorten(payload, frame), ...(options.person ? { person: options.person } : {}) };
   replayBuffer.push(entry);
   for (const client of Array.from(sseClients)) {
     if (!wants(client, kind) || !streamFor(client, options.person)) continue;
@@ -3602,8 +3602,8 @@ const streamFor = (client: SseClient, person: string | undefined) => !person || 
 
 const seesEveryThread = (client: SseClient) => client.viewer.kind === "all" && !visibleTo(client.viewer).filtersThreads;
 
-function frameFor(client: SseClient, { seq, payload, frame, clientFrame, shortFrame: short }: ReplayFrame): string | null {
-  if (short && client.changedThreads && client.admin && seesEveryThread(client)) return short;
+function frameFor(client: SseClient, { seq, payload, frame, clientFrame, changedThreadsFrame }: ReplayFrame): string | null {
+  if (changedThreadsFrame && client.changedThreads && client.admin && seesEveryThread(client)) return changedThreadsFrame;
   // Admin-only frames (clientFrame null) never reach members, and a member never falls back to the admin frame.
   const own = client.admin ? frame : clientFrame;
   return payload ? memberFrame(client, seq, payload, own) : own;

@@ -4,7 +4,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import type { WireBot } from "../../packages/shared/wire.ts";
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
-import { withChangedThreads } from "../web/src/state/changed-threads.ts";
+import { mergeChangedThreads } from "../web/src/state/changed-threads.ts";
 import { launchScriptedBots } from "./testing/scripted-bots.ts";
 import { openSse, type SseRecorder } from "./testing/sse.ts";
 
@@ -18,7 +18,7 @@ function heldBy({ frames }: SseRecorder, start: WireBot): WireBot {
     if (frame.bot?.id !== start.id) continue;
     const sent = withoutPage(frame.bot);
     if (frame.kind === "bot") bot = sent;
-    if (frame.kind === "bot.threads") bot = { ...sent, tasks: withChangedThreads(bot.tasks, sent.tasks!, frame.threadIds) };
+    if (frame.kind === "bot.threads") bot = { ...sent, tasks: mergeChangedThreads(bot.tasks, sent.tasks!, frame.threadIds) };
   }
   return bot;
 }

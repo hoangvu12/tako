@@ -24,7 +24,7 @@ let sent: number;
 let kinds: string[];
 let bots: ReturnType<typeof row>[];
 let slowAnswer: (body: object) => void;
-let shortFrame: ReturnType<typeof createThreadFrames>;
+let noteSentAndShorten: ReturnType<typeof createThreadFrames>;
 
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
 const receive = async (text: string) => {
@@ -40,7 +40,7 @@ const change = async (id: string, tasks: (now: Thread[]) => Thread[]) => {
   bots = bots.map((bot) => (bot.id === id ? { ...bot, tasks: tasks(bot.tasks) } : bot));
   const payload = { kind: "bot", bot: bots.find((bot) => bot.id === id)! };
   const whole = `id: run:${++sent}\ndata: ${JSON.stringify(payload)}\n\n`;
-  await receive(shortFrame(payload, whole) ?? whole);
+  await receive(noteSentAndShorten(payload, whole) ?? whole);
 };
 const patch = (id: string, threadId: string, extra: Partial<Thread>) => change(id, (now) => now.map((task) => (task.threadId === threadId ? { ...task, ...extra } : task)));
 
@@ -54,7 +54,7 @@ beforeEach(async () => {
   sent = 0;
   kinds = [];
   bots = [row("front", [thread("front-chat")]), row("ada", [thread("chat"), thread("report", { busy: true }), thread("count", { busy: true })]), row("bo", [thread("bo-chat"), thread("bo-job", { busy: true })])];
-  shortFrame = createThreadFrames((id) => ({ kind: "bot", bot: bots.find((bot) => bot.id === id)! }));
+  noteSentAndShorten = createThreadFrames((id) => ({ kind: "bot", bot: bots.find((bot) => bot.id === id)! }));
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => init?.method === "POST" && path.endsWith("/projects")
     ? new Promise<Response>((resolve) => { slowAnswer = (body) => resolve(new Response(JSON.stringify(body))); })

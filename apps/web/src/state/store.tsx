@@ -89,7 +89,7 @@ import { t } from "@/lib/i18n";
 import { createBotPatchQueue, flushWhenLeaving, keepaliveFits, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once";
 import { liveCallFromFrame, nextLiveCallLookup } from "./live-call";
 import { isNoAiRefusal, refusalConnects, refusalFoundAi, useChatErrorClear } from "./chat-error";
-import { openLiveEvents, publishLiveFrame, publishMissedFrames, withoutScreenPixels, type PageFrame } from "@/lib/live-events"; import { withChangedThreads } from "./changed-threads";
+import { openLiveEvents, publishLiveFrame, publishMissedFrames, withoutScreenPixels, type PageFrame } from "@/lib/live-events"; import { mergeChangedThreads } from "./changed-threads";
 import { readOnCurrentRoute } from "@/lib/route-change";
 import { unlessRefused } from "@/lib/admin-scope";
 import { olderRunsSince, ROUTINE_RUNS_WINDOW_MS, trimRoutineRuns, withOlderRoutineRuns } from "./routine-runs";
@@ -449,8 +449,7 @@ export interface AppState {
   liveCall: LiveCallState | null;
   liveCallVersion: number;
   liveCallLookupSeq: number;
-  /** Counts the frames that named a thread this page does not have: each one asks for the snapshot again. */
-  unknownThreads?: number;
+  snapshotRereads?: number;
   selectedId: string;
   activeView: "chat" | "files";
   routines: Routine[];
@@ -1032,8 +1031,8 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "markUnread":
       return updateBot(withMascotMotion(state, action.botId, "surprise"), action.botId, (b) => ({ ...b, unread: true }));
     case "botThreadsPatched": {
-      const tasks = withChangedThreads(state.bots.find((b) => b.id === action.bot.id)?.tasks, action.bot.tasks ?? [], action.threadIds);
-      return tasks ? reducer(state, { type: "botPatched", bot: { ...action.bot, tasks } }) : { ...state, unknownThreads: (state.unknownThreads ?? 0) + 1 };
+      const tasks = mergeChangedThreads(state.bots.find((b) => b.id === action.bot.id)?.tasks, action.bot.tasks ?? [], action.threadIds);
+      return tasks ? reducer(state, { type: "botPatched", bot: { ...action.bot, tasks } }) : { ...state, snapshotRereads: (state.snapshotRereads ?? 0) + 1 };
     }
     case "botPatched": {
       const before = state.bots.find((b) => b.id === action.bot.id);
@@ -1834,7 +1833,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     rawDispatch({ type: "error", message: null });
   }, []);
   useChatErrorClear(state.error, clearChatError);
-  useEffect(() => { if (state.unknownThreads) rereadWithoutStream(); }, [state.unknownThreads]);
+  useEffect(() => { if (state.snapshotRereads) rereadWithoutStream(); }, [state.snapshotRereads]);
   useEffect(() => {
     if (state.selectedId) rememberConversation(state.selectedId);
   }, [state.selectedId]);
@@ -2795,7 +2794,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (bot.id === stateRef.current.selectedId && stateRef.current.activeView === "chat" && chatInFront() &&
               (selectedTask?.unread || (!bot.tasks && bot.unread))) {
             if (selectedTask) selectedTask.unread = false;
-            bot.unread = botShowsUnread(frame.kind === "bot" ? bot : { ...bot, tasks: withChangedThreads(selected?.tasks, bot.tasks ?? [], frame.threadIds) });
+            bot.unread = botShowsUnread(frame.kind === "bot" ? bot : { ...bot, tasks: mergeChangedThreads(selected?.tasks, bot.tasks ?? [], frame.threadIds) });
             fetch(`/api/bots/${bot.id}/read`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threadId: shown }) }).catch(() => {});
           }
           const patched = withTaskWrites({ ...bot, ...botPatchQueue.overlayFor(bot.id) });

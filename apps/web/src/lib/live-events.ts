@@ -70,7 +70,6 @@ export interface LiveEventsHandlers {
   onSnapshotRequired: () => Promise<boolean>;
   onOpen?: () => void;
   onError?: () => void;
-  /** Take `bot.threads` frames, which carry a bot's changed threads only. */
   changedThreads?: boolean;
   /** Resume from this cursor (a snapshot already drawn) instead of asking for a snapshot first. */
   since?: string | null;
