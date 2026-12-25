@@ -47,6 +47,22 @@ describe("the storage routes", () => {
   });
 });
 
+describe("two cleans the person asks for at once", () => {
+  it("empty the bot computers once, and both wait for it", async () => {
+    const home = mkdtempSync(join(tmpdir(), "tako-storage-host-"));
+    roots.push(home);
+    const dataDir = join(home, ".tako");
+    mkdirSync(dataDir, { recursive: true });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    let emptied = 0;
+    const cleanComputers = async () => { await new Promise((resolve) => setImmediate(resolve)); emptied++; };
+    const host = createStorageHost({ plan: { dataDir, home, systemTemp: join(home, "tmp") }, cleanComputers });
+    const post = async () => ({ status: (await call(host.routes, "POST", "/api/storage/clean") as { status: number }).status, emptied });
+    expect(await Promise.all([post(), post()])).toEqual([{ status: 200, emptied: 1 }, { status: 200, emptied: 1 }]);
+    log.mockRestore();
+  });
+});
+
 describe("the automatic clean and the report", () => {
   it("cleans by itself only when the disk is really short, and keeps a report a few minutes until a clean", async () => {
     const home = mkdtempSync(join(tmpdir(), "tako-storage-host-"));
