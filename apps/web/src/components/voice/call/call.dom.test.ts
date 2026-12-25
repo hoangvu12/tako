@@ -142,6 +142,17 @@ describe("a running call", () => {
     await vi.waitFor(() => expect(named("Ada")).toBeDefined());
   });
 
+  it("says the bot is working while a call in turns waits for it, and not on a call where the voice goes on talking", () => {
+    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
+    chat(ada);
+    flushSync(() => call.show({ phase: "your-turn", startedAt: Date.now() }));
+    expect(host.querySelector("[role=status]")).toBeNull();
+    flushSync(() => call.show({ phase: "quiet" }));
+    expect(said().getAttribute("aria-label")).toBe("Working on it");
+    flushSync(() => call.show({ service: "deepgram" }));
+    expect(host.querySelector("[role=status]")).toBeNull();
+  });
+
   it("sits on the message box with the call's time while a tab is open beside the chat, and the name stays", () => {
     const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
     chat(ada);

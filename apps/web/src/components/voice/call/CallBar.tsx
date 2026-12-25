@@ -69,7 +69,8 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, className, st
   const lean = useRef({ bob: 0, tilt: 0, last: 0 });
   const clock = useCallClock(seat === "dock" ? call.startedAt : undefined);
   const isMac = isMacPlatform();
-  const waiting = call.phase === "connecting" || call.phase === "ending";
+  const botWorksInTurns = call.phase === "quiet" && !call.service;
+  const waiting = call.phase === "connecting" || call.phase === "ending" || botWorksInTurns;
   const muteLabel = call.muted ? t("call.live.unmute") : t("call.live.mute");
 
   useEffect(() => {
@@ -132,7 +133,7 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, className, st
         <CallFace bot={bot} size={40} mood={MOODS[call.phase as keyof typeof MOODS] ?? "idle"} faceRef={face} />
         <div data-call-line="" style={{ color: botColorOf(bot) }} className={cn("flex h-10 shrink-0 items-center px-2", seat === "dock" ? "min-w-[196px] justify-start" : "min-w-[166px] justify-center")}>
           {waiting
-            ? <span className="call-slide" role="status" aria-label={t("call.live.connecting")} />
+            ? <span className="call-slide" role="status" aria-label={t(botWorksInTurns ? "call.progress.working" : "call.live.connecting")} />
             : <span className="flex text-ink" title={call.phase === "your-turn" ? t("call.yourTurn") : undefined}><VoiceCallWave source={sound} height={28} botColor={botColorOf(bot)} onFrame={onFrame} /></span>}
         </div>
         {seat === "dock" && (
