@@ -11,6 +11,7 @@ const QUICK_ASKS = 3;
  * works on by itself is running. While there is none yet, it asks sooner for the first few times. */
 export function useComputerStill({ id, threadId }: Pick<Bot, "id" | "threadId">, { wanted, change, running, pageIsShown }: { wanted: boolean; change: string; running: boolean; pageIsShown: boolean }): string | null {
   const [still, setStill] = useState<string | null>(null);
+  const [missedLate, setMissedLate] = useState(0);
   const last = useRef<{ at: number; change?: string; missed?: boolean }>({ at: -Infinity });
   useEffect(() => {
     if (!wanted) return;
@@ -24,21 +25,23 @@ export function useComputerStill({ id, threadId }: Pick<Bot, "id" | "threadId">,
       timer = setTimeout(take, Math.max(0, at + every - Date.now()));
     };
     const take = async () => {
-      last.current = { at: Date.now(), change };
+      const mine = { at: Date.now(), change };
+      last.current = mine;
       const onRightSide = pageIsShown ? shownPagePicture() : null;
       const { picture } = onRightSide ? { picture: onRightSide } : await api(`/api/bots/${encodeURIComponent(id)}/computer-use/picture?threadId=${encodeURIComponent(threadId)}`, { method: "POST", background: true })
         .catch(() => ({ picture: null })) as { picture: string | null };
       if (picture) {
         setStill(picture);
         misses = 0;
-      } else {
+      } else if (last.current === mine) {
         last.current = { at: Date.now(), change, missed: true };
         misses += 1;
+        if (over) setMissedLate((count) => count + 1);
       }
       if (!over) next();
     };
     next();
     return () => { over = true; clearTimeout(timer); };
-  }, [id, threadId, wanted, change, running, pageIsShown]);
+  }, [id, threadId, wanted, change, running, pageIsShown, missedLate]);
   return still;
 }

@@ -34,6 +34,7 @@ beforeEach(() => {
     asked.push(`${init?.method ?? "GET"} ${String(input)}`);
     if (String(input) === "/api/instances?onDevice=laptop-c") return new Response(JSON.stringify({ instances: [engine("there", "Ledger AI", "ledger-model")] }));
     if (String(input) === "/api/computers?onDevice=laptop-c") return new Response('{"computers":[{"id":"0123456789ab","name":"Render box"}]}');
+    if (String(input) === "/api/auth/session") return new Response('{"kind":"loopback"}');
     return new Response(String(input) === "/api/devices" ? '{"devices":[]}' : "{}");
   }));
 });
@@ -97,7 +98,7 @@ describe("Connect apps from the settings of a bot on another device", () => {
   async function openFrom(surface: "apps" | "mcp") {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
       asked.push(`${init?.method ?? "GET"} ${String(input)}`);
-      return new Response(JSON.stringify(answers[String(input)] ?? {}));
+      return new Response(JSON.stringify(String(input) === "/api/auth/session" ? { kind: "loopback" } : answers[String(input)] ?? {}));
     }));
     const host = await show(juniper, createElement(Opener, { surface }), { bots: [juniper, { ...juniper, id: "atlas", name: "Atlas", device: undefined }] }, createElement(ConnectAppsHost));
     await act(async () => host.querySelector("button")!.click());

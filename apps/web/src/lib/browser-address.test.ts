@@ -16,6 +16,11 @@ describe("resolveAddressBarInput", () => {
     expect(resolveAddressBarInput("http://example.com")).toBe("http://example.com/");
   });
 
+  it("opens a web address typed with a slash or two missing", () => {
+    expect(resolveAddressBarInput("http:/example.com/a")).toBe("http://example.com/a");
+    expect(resolveAddressBarInput("https:example.com")).toBe("https://example.com/");
+  });
+
   it("searches for a single word and for anything that is not an address", () => {
     expect(resolveAddressBarInput("google")).toBe("https://duckduckgo.com/?q=google");
     expect(resolveAddressBarInput("weather")).toBe("https://duckduckgo.com/?q=weather");

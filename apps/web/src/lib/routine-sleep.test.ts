@@ -11,7 +11,7 @@ const late = (id: string, dueAgo: number) => ({
 }) as never;
 const missed = (id: string, dueAgo: number) => ({
   id, routineId: "r1", runOn: "here" as const, manual: false, status: "missed" as const,
-  scheduledFor: NOW - dueAgo, error: "This computer was offline for more than 12 hours after the scheduled time",
+  scheduledFor: NOW - dueAgo, failedFor: "missed",
 }) as never;
 const awake = { pluggedIn: false, sleptAt: null };
 

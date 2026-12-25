@@ -29,15 +29,16 @@ import type { RoutineRetry } from "@/lib/routine-retry";
 
 // a card someone closed stays closed for this run of the app; a newer failure is a new card
 const dismissed = new Set<string>();
-// the AI each failure was first shown under: a switch of model, or connecting an AI of one's own, closes it
-const shownUnder = new Map<string, string>();
+const aiWhenFirstShown = new Map<string, FirstShown>();
 
-/** True once the AI a failure was first shown under has changed since (another model or engine, or one's own AI). */
-export function aiChangedSince(seen: Map<string, string>, messageId: string, selection: ModelSelection | undefined, ownAi: boolean): boolean {
-  const now = `${selection?.instanceId ?? ""}/${selection?.model ?? ""}/${ownAi ? 1 : 0}`;
+interface FirstShown { model: string; ownAi?: boolean }
+
+export function aiChangedSince(seen: Map<string, FirstShown>, messageId: string, selection: ModelSelection | undefined, ownAi: boolean | undefined): boolean {
+  const model = `${selection?.instanceId ?? ""}/${selection?.model ?? ""}`;
   const first = seen.get(messageId);
-  if (first === undefined) { seen.set(messageId, now); return false; }
-  return first !== now;
+  if (!first) { seen.set(messageId, { model, ownAi }); return false; }
+  first.ownAi ??= ownAi;
+  return first.model !== model || ownAi !== undefined && first.ownAi !== ownAi;
 }
 
 /** The notice rows the card above the composer says, so the transcript leaves them out. */
@@ -98,16 +99,15 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   const [connecting, setConnecting] = useState<boolean | AiTileId>(false);
   // an AI the person connected is ready: the free backup's failure is then an ordinary one
   const ownAi = state.instances.some((instance) => !freeFallback(instance) && engineReady(instance));
+  const aisLoaded = state.instances.length > 0 || state.sync.peripherals === "idle";
   const failures = rows?.failures ?? [];
   const notices = (rows?.notices ?? []).filter((m) => !dismissed.has(m.id));
   const items = failures.filter((m) => !dismissed.has(m.id)).map((message) => {
     const id = message.from?.botId ?? ownBotId;
     const bot = state.bots.find((candidate) => candidate.id === id);
-    const engineNow = botEngine(bot, state.instances);
-    // the free backup ran out, and this bot answers on another AI now: nothing left to fix
-    const freeGone = message.tool?.reason === "no_ai" && engineNow !== undefined && !freeFallback(engineNow);
-    if (freeGone || aiChangedSince(shownUnder, message.id, bot?.modelSelection, ownAi)) { dismissed.add(message.id); return null; }
     const engine = botEngine(bot, state.instances);
+    const answersOnOwnAiNow = message.tool?.reason === "no_ai" && engine !== undefined && !freeFallback(engine);
+    if (answersOnOwnAiNow || aiChangedSince(aiWhenFirstShown, message.id, bot?.modelSelection, aisLoaded ? ownAi : undefined)) { dismissed.add(message.id); return null; }
     return { message, bot, engine, kind: failedReplyKind(message.tool!, engine, ownAi) };
   }).filter((item) => item !== null);
   const lead = mostActionable(items);

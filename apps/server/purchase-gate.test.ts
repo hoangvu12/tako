@@ -1,3 +1,4 @@
+import { Window } from "happy-dom";
 import { describe, expect, it } from "vite-plus/test";
 
 import { pointName, pointNameScript, PURCHASE_REFUSAL, PurchaseGate, purchaseGate, purchaseRefusal, withPointNames } from "./purchase-gate.ts";
@@ -119,6 +120,18 @@ describe("the browser's purchase gate", () => {
     const batch = await withPointNames("agent_browser_batch", { steps: [{ do: "click", x: 10, y: 20 }] }, answer("Place your order"));
     expect(onCheckout.check("s1", "agent_browser_batch", batch)).toBe(PURCHASE_REFUSAL);
     expect(await withPointNames("agent_browser_click", { ref: "e2" }, answer("Buy now"))).toEqual({ ref: "e2" });
+  });
+
+  it("holds a click by point on a control without words on a checkout page, and lets one into an empty field through", async () => {
+    const window = new Window({ url: "https://shop.example/checkout", settings: { disableJavaScriptEvaluation: false } });
+    window.document.body.innerHTML = '<button><svg></svg></button><input name="card">';
+    const [button, field] = [window.document.querySelector("svg"), window.document.querySelector("input")];
+    window.document.elementFromPoint = ((x: number) => (x === 1 ? button : field)) as never;
+    const nameAt = async (x: number, y: number) => pointName({ content: [{ type: "text", text: String(window.eval(pointNameScript(x, y))) }] });
+    const click = async (x: number) => at(checkout).gate.check("s1", "agent_browser_click", await withPointNames("agent_browser_click", { x, y: 5 }, nameAt));
+    expect(await click(1)).toBe(PURCHASE_REFUSAL);
+    expect(await click(2)).toBeNull();
+    await window.happyDOM.close();
   });
 
   it("reads the name the page script returned through an eval result", () => {

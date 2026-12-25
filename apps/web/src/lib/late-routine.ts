@@ -15,7 +15,7 @@ export interface LateRoutineRun {
 }
 
 type LateRoutine = Pick<Routine, "id" | "name" | "enabled" | "runOn" | "schedule">;
-type LateRun = Pick<RoutineRun, "id" | "routineId" | "runOn" | "manual" | "dryRun" | "triggerSource" | "status" | "error" | "scheduledFor" | "startedAt" | "retried">;
+type LateRun = Pick<RoutineRun, "id" | "routineId" | "runOn" | "manual" | "dryRun" | "triggerSource" | "status" | "scheduledFor" | "startedAt" | "retried"> & { failedFor?: string };
 
 /** Every scheduled run on this computer, due in the last `withinMs`, that ran late or never ran because the computer
  * was off. Manual, test, event and limit-reset runs never count, nor a routine that is off or held. */
@@ -26,7 +26,7 @@ export function lateRoutineRuns(routines: readonly LateRoutine[], runs: readonly
     if (run.scheduledFor > now || now - run.scheduledFor > withinMs) continue;
     const routine = routines.find((entry) => entry.id === run.routineId);
     if (!routine || !routine.enabled || routine.runOn !== "here" || routine.schedule.type === "limit_reset") continue;
-    const offline = run.status === "missed" && /offline/i.test(run.error ?? "");
+    const offline = run.status === "missed" && run.failedFor === "missed";
     const late = !["missed", "cancelled"].includes(run.status) && !run.retried && run.startedAt !== undefined && run.startedAt - run.scheduledFor >= LATE_MS;
     if (!offline && !late) continue;
     found.push({ runId: run.id, routineId: routine.id, name: routine.name, dueAt: run.scheduledFor, ranAt: offline ? null : run.startedAt ?? null });

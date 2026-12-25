@@ -22,6 +22,8 @@ describe("usage formatting", () => {
     expect(formatTokens(950)).toBe("950");
     expect(formatTokens(12_400)).toBe("12.4k");
     expect(formatTokens(120_000)).toBe("120k");
+    expect(formatTokens(999_499)).toBe("999k");
+    expect(formatTokens(999_500)).toBe("1M");
     expect(formatTokens(2_300_000)).toBe("2.3M");
   });
 
@@ -40,6 +42,7 @@ describe("usage formatting", () => {
   it("keeps small dollar amounts visible", () => {
     expect(formatUsd(0)).toBe("$0");
     expect(formatUsd(0.004)).toBe("$0.004");
+    expect(formatUsd(0.0002)).toBe("<$0.001");
     expect(formatUsd(0.31)).toBe("$0.31");
   });
 

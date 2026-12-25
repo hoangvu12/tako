@@ -121,7 +121,7 @@ export function releaseBody(o: { entry: Entry; drafts: readonly Item[]; g: Gathe
     ...(entry.items.length ? byArea(entry.items) : ["- Fixes and small improvements.", ""]),
     "## Downloads",
     "",
-    "Every file is also at [dusk.bot/download](https://dusk.bot/download). Checksums are in SHA256SUMS; latest.json is the signed manifest the apps update from.",
+    "Checksums are in SHA256SUMS; latest.json is the signed manifest the apps update from.",
     "",
     "| For | File |",
     "|---|---|",
@@ -144,7 +144,7 @@ export function releaseBody(o: { entry: Entry; drafts: readonly Item[]; g: Gathe
       "</details>",
       "",
     ] : []),
-    `**Full changelog**: https://github.com/${SOURCE_REPO}/compare/${since}...v${v} · [all releases](https://dusk.bot/changelog)`,
+    `**Full changelog**: https://github.com/${SOURCE_REPO}/compare/${since}...v${v} · [all releases](https://github.com/${SOURCE_REPO}/releases)`,
     "",
   ].join("\n");
 }

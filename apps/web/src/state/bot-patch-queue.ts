@@ -78,6 +78,7 @@ interface BotPatchQueueEntry {
   fallback: BotAnnouncement;
   pending: BotUpdatePatch;
   inFlight: BotUpdatePatch;
+  sentLeaving: BotUpdatePatch;
   timer: ReturnType<typeof setTimeout> | null;
   running: boolean;
   controller: AbortController | null;
@@ -151,13 +152,13 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
   let disposed = false;
 
   const settleIfIdle = (entry: BotPatchQueueEntry) => {
-    if (entry.running || entry.timer !== null || hasFields(entry.pending)) return;
+    if (entry.running || entry.timer !== null || hasFields(entry.pending) || hasFields(entry.sentLeaving)) return;
     entries.delete(entry.botId);
     for (const resolve of entry.idleWaiters.splice(0)) resolve(entry.fallback);
   };
 
   const drain = async (entry: BotPatchQueueEntry, leaving = false): Promise<void> => {
-    if (disposed || entry.running || entry.timer !== null || !hasFields(entry.pending)) return;
+    if (disposed || entry.running || entry.timer !== null || hasFields(entry.sentLeaving) || !hasFields(entry.pending)) return;
     entry.running = true;
     const patch = entry.pending;
     entry.pending = {};
@@ -169,13 +170,17 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
       const bot = await options.send(entry.botId, patch, controller.signal, entry.fallback, leaving);
       if (disposed || entry.cancelled) return;
       entry.fallback = bot;
-      options.onAuthoritative(bot, stateOverlay(entry.pending));
+      options.onAuthoritative(bot, stateOverlay({ ...entry.sentLeaving, ...entry.pending }));
     } catch (caught) {
       if (!disposed && !entry.cancelled) {
         const supersededApproval = controller.signal.aborted &&
           hasOwn(entry.pending, "approvalMode") &&
           isAbortError(caught);
-        if (supersededApproval) return;
+        if (supersededApproval) {
+          const { approvalMode: _mode, acknowledgeLocalAuto: _ack, applyToAllThreads: _all, ...unsaved } = patch;
+          entry.pending = { ...unsaved, ...entry.sentLeaving, ...entry.pending };
+          return;
+        }
         // A lost HTTP response may still have committed and broadcast: re-read before rolling back.
         entry.inFlight = {};
         let bot: BotAnnouncement | null = entry.fallback;
@@ -186,7 +191,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
         }
         // Deletion may cancel this lane mid-read; folding the result back would resurrect the bot.
         if (disposed || entry.cancelled) return;
-        if (bot) options.onAuthoritative(bot, stateOverlay(entry.pending));
+        if (bot) options.onAuthoritative(bot, stateOverlay({ ...entry.sentLeaving, ...entry.pending }));
         options.onError(caught instanceof Error ? caught : new Error(String(caught)));
       }
     } finally {
@@ -198,6 +203,23 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
         settleIfIdle(entry);
       }
     }
+  };
+
+  const sendLeaving = async (entry: BotPatchQueueEntry): Promise<void> => {
+    const patch = { ...entry.sentLeaving, ...entry.pending };
+    entry.pending = {};
+    entry.sentLeaving = patch;
+    const bot = await options.send(entry.botId, patch, new AbortController().signal, entry.fallback, true).catch(() => null);
+    if (disposed || entry.cancelled || entry.sentLeaving !== patch) return;
+    entry.sentLeaving = {};
+    const olderSaveMayLandLast = entry.running;
+    if (!bot || olderSaveMayLandLast) entry.pending = { ...patch, ...entry.pending };
+    else {
+      entry.fallback = bot;
+      options.onAuthoritative(bot, stateOverlay(entry.pending));
+    }
+    void drain(entry);
+    settleIfIdle(entry);
   };
 
   const schedule = (entry: BotPatchQueueEntry) => {
@@ -216,6 +238,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
         fallback,
         pending: {},
         inFlight: {},
+        sentLeaving: {},
         timer: null,
         running: false,
         controller: null,
@@ -263,16 +286,17 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
 
     flushAll() {
       for (const entry of entries.values()) {
-        if (entry.timer === null) continue;
-        clearTimeout(entry.timer);
+        if (entry.timer !== null) clearTimeout(entry.timer);
         entry.timer = null;
-        void drain(entry, true);
+        if (!hasFields(entry.pending)) continue;
+        if (entry.running || hasFields(entry.sentLeaving)) void sendLeaving(entry);
+        else void drain(entry, true);
       }
     },
 
     overlayFor(botId) {
       const entry = entries.get(botId);
-      return entry ? stateOverlay({ ...entry.inFlight, ...entry.pending }) : {};
+      return entry ? stateOverlay({ ...entry.inFlight, ...entry.sentLeaving, ...entry.pending }) : {};
     },
 
     cancel(botId) {

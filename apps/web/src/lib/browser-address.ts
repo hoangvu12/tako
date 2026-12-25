@@ -44,7 +44,7 @@ export function resolveAddressBarInput(input: string): string | null {
   if (!/\s/.test(text)) {
     const scheme = schemeOf(text);
     if (scheme !== undefined && (NON_WEB_SCHEMES.has(scheme) || !BARE_HOST_PORT.test(text))) {
-      return scheme === "http:" || scheme === "https:" ? webUrl(text) : null;
+      return scheme === "http:" || scheme === "https:" ? webUrl(`${scheme}//${text.slice(scheme.length).replace(/^\/+/, "")}`) : null;
     }
     const authority = (text.split(/[/?#]/, 1)[0] ?? "").replace(/^[^@]*@/, "");
     const host = authority.replace(/:\d+$/, "");

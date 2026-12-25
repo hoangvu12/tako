@@ -190,6 +190,7 @@ export function useHighlightedCode(code: string, lang: string): { __html: string
         setHtml(out);
       })
       .catch(() => {
+        if (alive) setHtml(null);
       });
     return () => {
       alive = false;

@@ -19,7 +19,7 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 const devices = [{ id: "d1", name: "Desk", online: true, alwaysOn: true, platform: "win32" }, { id: "d2", name: "Shelf", online: true, alwaysOn: false, platform: "linux" }];
 const answers: Record<string, unknown> = {
   "/api/session": { kind: "loopback", scopes: ["admin", "client"] },
-  "/api/auth/session": { authenticated: true, scopes: ["admin", "client"] },
+  "/api/auth/session": { kind: "loopback", scopes: ["admin", "client"] },
   "/api/devices": { thisDevice: "d1", devices },
   "/api/home": { home: "d1", devices },
   "/api/home/plan": {},
