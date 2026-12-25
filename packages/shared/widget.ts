@@ -382,7 +382,7 @@ const chartData: Reader = (raw, path) => {
   return raw.map((row, index) => {
     if (!isRecord(row)) return fail(`${path}[${index}]`, "must be an object");
     const out: Record<string, string | number | null> = {};
-    for (const [key, value] of Object.entries(row).slice(0, 12)) {
+    for (const [key, value] of Object.entries(row)) {
       if (UNSAFE_KEYS.has(key)) continue;
       if (typeof value === "number" ? Number.isFinite(value) : typeof value === "string" || value === null) {
         // a chart library lays out what it is given: keep numbers within what every one of them can
@@ -505,6 +505,12 @@ function typeOf(raw: Record<string, unknown>): string {
   return typeof raw.type === "string" ? TYPE_ALIASES[raw.type] ?? raw.type : "";
 }
 
+/** A chart's rows with only the columns it draws, so a wide table is carried no further than it is seen. */
+function drawnColumns(chart: WidgetNode): Array<Record<string, unknown>> {
+  const drawn = new Set([chart.xAxis as { dataKey: string }, ...chart.series as Array<{ dataKey: string }>].map(({ dataKey }) => dataKey));
+  return (chart.data as Array<Record<string, unknown>>).map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => drawn.has(key))));
+}
+
 function normalize(input: unknown, path: string, depth: number, slot: "root" | "any" | "items" | "rows" | "cells", context: Context): WidgetNode {
   if (!isRecord(input)) return fail(path, "must be an object with a type");
   let raw = input;
@@ -534,6 +540,7 @@ function normalize(input: unknown, path: string, depth: number, slot: "root" | "
     const value = read(source[key], `${path}.${key}`);
     if (value !== undefined) node[key] = value;
   }
+  if (type === "Chart") node.data = drawnColumns(node);
   if (type === "Button") node.style = buttonStyle(raw);
   if (type === "Icon") node.name ??= "dot";
   if (type === "Progress") {
