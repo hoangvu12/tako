@@ -37,7 +37,7 @@ function readableRegion(html: string): string {
   for (const name of ["main", "article"]) {
     const open = new RegExp(`<${name}[\\s>]`, "i").exec(html);
     const close = html.toLowerCase().lastIndexOf(`</${name}`);
-    if (open && close > open.index && html.slice(open.index, close).replace(/<[^>]*>/g, "").trim().length >= 200) {
+    if (open && close > open.index && html.slice(open.index, close).replace(/<[^<>]*>/g, "").trim().length >= 200) {
       return html.slice(open.index, close);
     }
   }
@@ -51,7 +51,7 @@ export interface ReadablePage { title: string; text: string }
  * paragraphs apart. One pass over the markup with no backtracking patterns, so a hostile page costs milliseconds.
  */
 export function readableText(html: string, base: URL): ReadablePage {
-  const titleMatch = /<title[^>]*>([^<]*)<\/title/i.exec(html);
+  const titleMatch = /<title[^<>]*>([^<]*)<\/title/i.exec(html);
   const title = decodeEntities(titleMatch?.[1] ?? "").replace(/\s+/g, " ").trim();
   const source = readableRegion(html);
   const out: string[] = [];
