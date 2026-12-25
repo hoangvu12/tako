@@ -7,7 +7,7 @@ import { addHeldSecretScrubber } from "../redact.ts";
 import { chatAppRig, until } from "../testing/chat-app-rig.ts";
 import { startFakeTelegram } from "../testing/fake-telegram.ts";
 import { applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWorkspaceBackup, stageWorkspaceBackup } from "../workspace-backup.ts";
-import { createTelegramApi, readTelegramUpdate, type TelegramApi } from "./telegram.ts";
+import { createTelegramApi, createTelegramPoller, readTelegramUpdate, type TelegramApi } from "./telegram.ts";
 import { readDiscordReaction, readDiscordMessage } from "./discord.ts";
 import { GroupContext, GROUP_CONTEXT_LINES, withGroupContext } from "./group-context.ts";
 import { markdownToTelegramHtml } from "./text.ts";
@@ -724,6 +724,29 @@ describe("reading Telegram for a bot that lives elsewhere", () => {
     expect(fake.webhook().url).toBe("https://other.example.test/hook");
     await f.host.connect(f.bot.id, "telegram", TOKEN);
     expect(fake.webhook().url).toBe("");
+  });
+});
+
+describe("stopping the wait for Telegram messages", () => {
+  const poller = (api: Partial<TelegramApi>, sleep?: () => Promise<void>) => createTelegramPoller({ api: api as TelegramApi, token: () => TOKEN, offset: () => 0, setOffset: () => {}, onUpdate: async () => {}, onState: () => {}, sleep });
+
+  it("ends an open request for messages", async () => {
+    let asked = false;
+    const reading = poller(createTelegramApi({ fetch: ((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      asked = true;
+      init.signal!.addEventListener("abort", () => reject(new Error("aborted")));
+    })) as unknown as typeof fetch }));
+    reading.start();
+    await until(() => asked);
+    await reading.stop();
+  });
+
+  it("ends the pause after a failed request", async () => {
+    let paused = false;
+    const reading = poller({ call: async () => { throw new Error("offline"); } }, () => { paused = true; return new Promise(() => {}); });
+    reading.start();
+    await until(() => paused);
+    await reading.stop();
   });
 });
 

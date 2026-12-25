@@ -27,7 +27,7 @@ export function telegramApiBase(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 export interface TelegramApi {
-  call<T = unknown>(token: string, method: string, params?: Record<string, unknown>, timeoutMs?: number): Promise<T>;
+  call<T = unknown>(token: string, method: string, params?: Record<string, unknown>, timeoutMs?: number, signal?: AbortSignal): Promise<T>;
   upload<T = unknown>(token: string, method: string, fields: Record<string, string>, file: { field: string; name: string; mime: string; bytes: Buffer }): Promise<T>;
   download(token: string, filePath: string, maxBytes: number): Promise<{ bytes: Buffer; mime: string }>;
 }
@@ -43,11 +43,11 @@ export function createTelegramApi(options: { env?: NodeJS.ProcessEnv; fetch?: ty
     throw new TelegramError(body.error_code ?? response.status, body.description ?? "Telegram refused the request.", typeof retry === "number" ? retry * 1000 : undefined);
   }
   return {
-    async call(token, method, params = {}, timeoutMs = 20_000) {
+    async call(token, method, params = {}, timeoutMs = 20_000, signal) {
       let response: Response;
       try {
         response = await fetcher(`${base}/bot${token}/${method}`, { method: "POST", redirect: "error", headers: { "content-type": "application/json" },
-          body: JSON.stringify(params), signal: AbortSignal.timeout(timeoutMs) });
+          body: JSON.stringify(params), signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]) });
       } catch { throw new TelegramError(0, "Telegram could not be reached."); }
       return answer(response);
     },
@@ -224,8 +224,9 @@ export interface TelegramPollerDeps {
 /** One getUpdates loop. An update's offset is confirmed only after the bridge accepted it, so a restart never loses one. */
 export function createTelegramPoller(deps: TelegramPollerDeps) {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref()));
-  let running = false, loop: Promise<void> | null = null;
-  async function run(): Promise<void> {
+  let running = false, loop: Promise<void> | null = null, stopping = new AbortController();
+  async function run({ signal }: AbortController): Promise<void> {
+    const stopped = new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
     let failures = 0;
     deps.onState("connecting");
     while (running) {
@@ -234,7 +235,7 @@ export function createTelegramPoller(deps: TelegramPollerDeps) {
       let updates: Array<Record<string, unknown>>;
       try {
         updates = await deps.api.call(token, "getUpdates", { offset: deps.offset() || undefined, timeout: deps.pollSeconds ?? 25, allowed_updates: TELEGRAM_UPDATES },
-          ((deps.pollSeconds ?? 25) + 15) * 1000);
+          ((deps.pollSeconds ?? 25) + 15) * 1000, signal);
       } catch (error) {
         if (!running) return;
         const code = error instanceof TelegramError ? error.code : 0;
@@ -243,7 +244,7 @@ export function createTelegramPoller(deps: TelegramPollerDeps) {
         deps.onState(failures >= 3 || code === 409 ? "error" : "connecting", code === 409
           ? "Another app is reading this Telegram bot's messages. Stop it there, or disconnect and connect again here."
           : failures >= 3 ? "Telegram can't be reached right now. Retrying." : undefined);
-        await sleep(error instanceof TelegramError && error.retryAfterMs ? error.retryAfterMs : Math.min(60_000, 2_000 * 2 ** Math.min(failures, 5)));
+        await Promise.race([stopped, sleep(error instanceof TelegramError && error.retryAfterMs ? error.retryAfterMs : Math.min(60_000, 2_000 * 2 ** Math.min(failures, 5)))]);
         continue;
       }
       failures = 0;
@@ -256,17 +257,19 @@ export function createTelegramPoller(deps: TelegramPollerDeps) {
         catch { deps.log?.("A Telegram update could not be handled."); failed = true; break; }
         if (Number.isSafeInteger(id)) deps.setOffset(id + 1);
       }
-      if (failed) await sleep(2_000);
+      if (failed) await Promise.race([stopped, sleep(2_000)]);
     }
   }
   return {
     start() {
       if (running) return;
       running = true;
-      loop = run().catch(() => deps.onState("error", "Telegram polling stopped."));
+      stopping = new AbortController();
+      loop = run(stopping).catch(() => deps.onState("error", "Telegram polling stopped."));
     },
     async stop() {
       running = false;
+      stopping.abort();
       await loop?.catch(() => {});
     },
   };
