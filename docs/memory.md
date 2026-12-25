@@ -44,12 +44,17 @@ when it ended ("Sally Kim moved from Lisbon to Porto in March 2026"), then
 forgets the old line by its exact words. A fact that was simply wrong is
 fixed without inventing a history. Saving the same words twice keeps one.
 
-**How it is used in a chat.** Every turn starts with:
+**How it is used in a chat.** Every conversation starts with:
 
 - every standing rule;
 - the newest lines of your shared profile, about 2,000 characters;
 - the bot's newest notes (people, places, organisations, projects), about
   5,000 characters, newest first.
+
+These stay as they were when the conversation started, so the AI provider's
+prompt cache keeps working. A fact saved meanwhile goes with the newest message;
+one that was removed or replaced leaves on the next turn. A compaction or a new
+conversation starts from the current list.
 
 Everything else is found when the bot calls `recall_memory`, by a few words or
 by opening one whole file. The bot uses a fact only when it changes what it
