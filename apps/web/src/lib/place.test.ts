@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { effectivePlace, isComputerPlace, PLACES, placeLabelKey, placeOffered, toolPlace } from "./place";
+import { type Place, effectivePlace, isComputerPlace, placeLabelKey, placeOffered, toolPlace } from "./place";
 import { toolSurfaceKind } from "../../../../packages/shared/tool-surface";
+
+const PLACES: Place[] = ["cloud", "vm", "local", "browser"];
 
 describe("where a conversation works", () => {
   it("lets the conversation's pin win over the bot's Works on, except Off", () => {

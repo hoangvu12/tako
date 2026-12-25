@@ -18,7 +18,6 @@ export const placeTranslate: PlaceTranslate = (key, params) => t(key as LocaleKe
 export interface PlaceSeat {
   server: ServerKind;
   role: "admin" | "user";
-  mode: "simple" | "advanced";
 }
 
 export function serverKind(platform: DesktopCapabilities["host"]["platform"]): ServerKind {
@@ -37,14 +36,13 @@ function engineFacts(instance: InstanceInfo | undefined, model: string | undefin
 }
 
 export function placeFacts(input: {
-  bot: Pick<Bot, "name" | "modelSelection" | "toolScope" | "cloudBackend" | "vpsAlias">;
+  bot: Pick<Bot, "name" | "modelSelection" | "toolScope" | "vpsAlias">;
   place: PlaceFacts["place"];
   seat: PlaceSeat;
   config: (FeatureFlagConfig & Pick<ConfigStatus, "vps">) | null | undefined;
   instances: InstanceInfo[];
   local?: PlaceFacts["local"];
   computer?: PlaceFacts["computer"];
-  teamComputer?: string;
 }): PlaceFacts {
   const { bot, config, seat } = input;
   const instance = input.instances.find((candidate) => candidate.instanceId === bot.modelSelection.instanceId);
@@ -58,10 +56,9 @@ export function placeFacts(input: {
     toolsAllowComputer: canUseMcpServer(bot.toolScope, "computer"),
     browserOn: builtInBrowserEnabled(config) && browserAvailable(config),
     role: seat.role,
-    mode: seat.mode,
+    mode: "simple",
     ...(input.local ? { local: input.local } : {}),
     ...(input.computer ? { computer: input.computer } : {}),
-    ...(input.teamComputer ? { teamComputer: input.teamComputer } : {}),
   };
 }
 
@@ -70,7 +67,7 @@ export function placeViewFor(facts: PlaceFacts): PlaceView {
 }
 
 export function placeRowViewFor(row: PlaceRow, seat: PlaceSeat, worksOnLabel?: string): PlaceView {
-  return placeRowView(row, { server: seat.server, role: seat.role, mode: seat.mode, worksOnLabel, translate: placeTranslate, locale: activeLocale() });
+  return placeRowView(row, { server: seat.server, role: seat.role, mode: "simple", worksOnLabel, translate: placeTranslate, locale: activeLocale() });
 }
 
 export function placeBlocked(view: PlaceView): boolean {
@@ -85,39 +82,33 @@ export function placeHasIssue(view: PlaceView): boolean {
 
 export function usePlaceSeat(platform: DesktopCapabilities["host"]["platform"]): PlaceSeat {
   const ownerOrAdmin = useOwnerOrAdmin();
-  return { server: serverKind(platform), role: ownerOrAdmin === false ? "user" : "admin", mode: "simple" };
+  return { server: serverKind(platform), role: ownerOrAdmin === false ? "user" : "admin" };
 }
 
 export const ACTIONS_IN_COMPUTER_SETTINGS: ReadonlySet<PlaceActionId> = new Set(["sign-in", "manage-computers", "add-vps", "open-vm-settings"]);
 
 export function openPlaceAction(
   id: PlaceActionId,
-  target: { botId: string; threadId?: string; place?: Place },
+  target: { botId: string; threadId?: string; },
   dispatch: (action: Action) => void,
-): boolean {
+): void {
   const appSettings = (section: "engines" | "computer") =>
     dispatch({ type: "toggleAppSettings", open: true, section });
   switch (id) {
-    case "choose-model": openBotSettings(dispatch, "model", { botId: target.botId }); return true;
-    case "open-tools": openBotSettings(dispatch, "access", { botId: target.botId, page: "tools" }); return true;
-    case "change-routine": openBotSettings(dispatch, "routines", { botId: target.botId }); return true;
-    case "sign-in": appSettings("engines"); return true;
-    case "manage-computers": appSettings("computer"); return true;
-    case "add-vps": appSettings("computer"); return true;
-    case "open-vm-settings":
-      appSettings("computer");
-      return true;
+    case "choose-model": openBotSettings(dispatch, "model", { botId: target.botId }); break;
+    case "open-tools": openBotSettings(dispatch, "access", { botId: target.botId, page: "tools" }); break;
+    case "change-routine": openBotSettings(dispatch, "routines", { botId: target.botId }); break;
+    case "sign-in": appSettings("engines"); break;
+    case "manage-computers":
+    case "add-vps":
+    case "open-vm-settings": appSettings("computer"); break;
     case "clear-pin":
-      if (!target.threadId) return false;
-      dispatch({ type: "updateTask", botId: target.botId, threadId: target.threadId, patch: { surface: null } });
-      return true;
+      if (target.threadId) dispatch({ type: "updateTask", botId: target.botId, threadId: target.threadId, patch: { surface: null } });
+      break;
     case "watch":
     case "open-computer-panel":
     case "turn-on-browser":
       dispatch({ type: "toggleComputer", open: true, botId: target.botId });
-      return true;
-    default:
-      return false;
   }
 }
 

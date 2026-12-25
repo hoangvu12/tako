@@ -58,7 +58,7 @@ export function WhereModal({ bot, derived, onClose }: {
             title={setup.label}
             onClick={() => {
               onClose();
-              openPlaceAction(setup.id, { botId: bot.id, threadId: bot.threadId, place: "cloud" }, dispatch);
+              openPlaceAction(setup.id, { botId: bot.id, threadId: bot.threadId }, dispatch);
             }}
           />
         )}

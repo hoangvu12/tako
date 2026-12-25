@@ -6,11 +6,7 @@ let opened: boolean | undefined;
 export function openedBySwitch(): boolean {
   if (opened !== undefined) return opened;
   if (typeof window === "undefined") return false;
-  try {
-    opened = window.takoDesktop?.workspaces?.arrived?.() === true || Boolean((window as unknown as Record<string, unknown>)[HANDED_KEY]);
-  } catch {
-    opened = false;
-  }
+  opened = window.takoDesktop?.workspaces?.arrived?.() === true || Boolean((window as unknown as Record<string, unknown>)[HANDED_KEY]);
   return opened;
 }
 

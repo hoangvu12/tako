@@ -5,7 +5,6 @@ import type { Bot, Task } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 
 export type Place = "cloud" | "vm" | "local" | "browser";
-export const PLACES: readonly Place[] = ["cloud", "vm", "local", "browser"];
 export type EffectivePlace = Place | "auto" | "off";
 
 export function placeOffered(place: Place, config: { offersThisComputer?: boolean } & FeatureFlagConfig | null | undefined): boolean {

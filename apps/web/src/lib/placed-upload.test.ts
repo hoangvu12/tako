@@ -92,7 +92,6 @@ describe("an upload placed in the draft", () => {
     expect(routes.pending).toHaveLength(1);
     expect(draft("bot:d:t")).toEqual([]);
     expect(uploadSource(tile.id)).toBeUndefined();
-    const { uploadFailure } = await import("./intake-files");
     expect(uploadFailure("scan.pdf", error)).toBe("scan.pdf wasn't attached: it's damaged, or it isn't the kind of file its name says.");
     expect(uploadFailure("notes.pdf", new TypeError("Failed to fetch"))).toBe("notes.pdf didn't upload. Check your connection, then retry it or remove it.");
   });
@@ -100,7 +99,6 @@ describe("an upload placed in the draft", () => {
   it("turns away a picture no browser can draw before uploading it, however it came in, and takes its tile off", async () => {
     const routes = routeUploads();
     stop = routes.stop;
-    const { optimisticImageAttachment } = await import("./composer-attachments");
     const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])], "cut.png", { type: "image/png" });
     globalThis.URL.createObjectURL ??= () => "blob:x";
     const tile = optimisticImageAttachment(file)!;
