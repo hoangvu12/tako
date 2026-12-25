@@ -11,16 +11,15 @@ describe("Tako in the sidebar", () => {
     const bots = [bot("writer"), bot("milo", { defaultBot: {} })];
     expect(myDefaultBot(bots)?.id).toBe("milo");
     expect(myDefaultBot([bot("writer")])).toBeUndefined();
-    expect(partitionSidebarBots([bots[0]!, bot("milo", { defaultBot: {}, sidebarHidden: true })], {}).unsectionedBots.map((entry) => entry.id)).toEqual(["writer"]);
+    expect(partitionSidebarBots([bots[0]!, bot("milo", { defaultBot: {}, sidebarHidden: true })]).unsectionedBots.map((entry) => entry.id)).toEqual(["writer"]);
   });
 });
 
 describe("Tako's identity is its mark, never its name", () => {
-  it("keeps finding a renamed Tako for the Settings switch and the sidebar, and keeps it out of the list while its welcome is open", () => {
+  it("keeps finding a renamed Tako for the Settings switch and the sidebar", () => {
     const bots = [bot("writer"), { ...bot("milo", { defaultBot: {} }), name: "Jarvis" }];
     expect(myDefaultBot(bots)?.id).toBe("milo");
-    expect(partitionSidebarBots(bots, {}).unsectionedBots.map((entry) => entry.id)).toEqual(["writer", "milo"]);
-    expect(partitionSidebarBots(bots, { welcoming: "milo" }).unsectionedBots.map((entry) => entry.id)).toEqual(["writer"]);
+    expect(partitionSidebarBots(bots).unsectionedBots.map((entry) => entry.id)).toEqual(["writer", "milo"]);
   });
 });
 

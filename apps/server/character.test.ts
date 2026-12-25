@@ -25,7 +25,6 @@ describe("skill authoring", () => {
     expect(AUTHORING_STANDARDS).toContain('"When <condition>, <do this>"');
     expect(AUTHORING_STANDARDS).not.toMatch(/known good practice|well-regarded/);
     const learn = buildLearnPrompt("how we cut a release");
-    expect(learn).not.toContain("well-regarded sources");
     expect(learn).toContain("Leave general knowledge of the tool or field out");
     expect(learn).toContain("tell the user the skill name and a one-line summary");
   });

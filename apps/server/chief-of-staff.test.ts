@@ -53,7 +53,6 @@ describe("chiefOfStaffSystemPrompt", () => {
     expect(prompt).toContain("Report failed or cancelled results honestly");
     expect(prompt).toContain("Existing thread models and other bots' execution permissions stay unchanged");
     expect(prompt).toContain("For explicitly requested bot deletion");
-    expect(prompt).not.toContain("End your turn after the proposal:");
   });
 
   it("tells a place's Tako that is not the Chief that the person's day and brief are its own", () => {

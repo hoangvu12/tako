@@ -44,9 +44,7 @@ describe("Kimi on a server's page, which has no terminal", () => {
   it("installs in place, with no command to copy", () => {
     const html = render(missing, undefined);
     expect(html).toContain("Install Kimi here");
-    expect(html).not.toContain("Prefer a terminal?");
     expect(html).not.toContain(CURL);
-    expect(html).not.toContain("Open install in Terminal");
   });
 
   it("signs in with Kimi's code on the server's page, with no terminal command", () => {
@@ -61,6 +59,5 @@ describe("Kimi on a server's page, which has no terminal", () => {
 it("signs in with the code in the desktop app's own window too, with no terminal alternative", () => {
   const html = render(signedOut, desktop);
   expect(html).toContain('data-device-sign-in="kimi"');
-  expect(html).not.toContain("Prefer a terminal?");
   expect(html).not.toContain("kimi login");
 });

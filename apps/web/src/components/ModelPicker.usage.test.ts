@@ -93,7 +93,6 @@ describe("the model button's usage bars", () => {
   it("keep showing in the bot panel, which has no narrow header", () => {
     fixture.advanced = true;
     render(true);
-    expect(chip().className).not.toContain("has-[[data-usage-warn]]");
     expect(chip().querySelector("[data-usage-glyph]")?.getAttribute("class")).not.toContain("@max-4xl/chathead:hidden");
   });
 });

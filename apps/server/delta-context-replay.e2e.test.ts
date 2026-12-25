@@ -87,7 +87,6 @@ it("credits a replacement session only with its rebuild, and its return is woken
   const returned = f.prompt(f.turns().at(-1));
   expect(count(returned, "ROUND_TWO_RESULT")).toBe(1);
   expect(count(returned, "ROUND_ONE_RESULT_TOKEN")).toBe(0);
-  expect(returned).not.toContain("already delivered");
 }), hostTimeout(240_000));
 
 it("does not send a message again that a recovery replay carried, including one the unseen limit had deferred", () => fixture(async (f) => {

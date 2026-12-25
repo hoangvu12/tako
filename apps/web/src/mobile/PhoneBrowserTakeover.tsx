@@ -13,7 +13,6 @@ import { answerSignIn } from "@/lib/sign-in";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { systemDialogs } from "@/lib/system-dialog";
 import { ownsCloudDesktop } from "@/lib/place";
-import { browserScope, withBrowserScope } from "@/lib/team-browser";
 import { api, useStore, type Bot } from "@/state/store";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "@/components/browser/StreamSurface";
 import { START_PAGE } from "@/components/bot-panel/LocalBrowser";
@@ -85,7 +84,6 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
   const { state } = useStore();
   const platform = usePlatform();
   const landscape = useSyncExternalStore(subscribeLandscape, isLandscape, () => false);
-  const scopedThread = browserScope(state.config?.team, bot.threadId).threadId;
   const [attempt, setAttempt] = useState(0);
   const [connected, setConnected] = useState(false);
   const [painted, setPainted] = useState(false);
@@ -135,14 +133,12 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
   }, []);
 
   const connect = useCallback<SurfaceConnect>((size, events) => {
-    const scope: Record<string, string> = scopedThread ? { threadId: scopedThread } : {};
-    const together = { ...scope, together: "1" };
-    const resumeKey = `${bot.id}\n${bot.browserProfile ?? ""}${scopedThread ? `\n${scopedThread}` : ""}`;
+    const resumeKey = `${bot.id}\n${bot.browserProfile ?? ""}`;
     if (resume.current.key !== resumeKey) resume.current = { key: resumeKey, viewer: "" };
-    return createLiveStreamClient(bot.id, events, (body, viewerId) => api(withBrowserScope(`/api/bots/${encodeURIComponent(bot.id)}/browser/action`, scope), {
+    return createLiveStreamClient(bot.id, events, (body, viewerId) => api(`/api/bots/${encodeURIComponent(bot.id)}/browser/action`, {
       method: "POST", body: JSON.stringify({ ...body, viewerId }), timeoutMs: 120_000,
-    }), resume.current, together, size);
-  }, [bot.id, bot.browserProfile, scopedThread]);
+    }), resume.current, { together: "1" }, size);
+  }, [bot.id, bot.browserProfile]);
 
   const send = useCallback((input: PreviewStreamInput) => {
     if (!browserControl.current) return false;
