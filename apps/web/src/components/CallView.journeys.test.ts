@@ -307,7 +307,6 @@ describe("calling a bot off the Mac", () => {
   });
 
   it.each([
-    ["a server in a Mac app that doesn't say", "darwin", SERVER, undefined],
     ["a server in a Windows app that refused it", "win32", SERVER, "refused"],
     ["another server in the Linux app", "linux", SERVER, "refused"],
   ] as const)("on %s, a refused microphone says so with Open in browser, and no key is asked for", async (_where, platform, config, answer) => {

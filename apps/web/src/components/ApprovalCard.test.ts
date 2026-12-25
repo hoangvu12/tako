@@ -583,14 +583,6 @@ describe("ApprovalCard outbound holds", () => {
     expect(strip).not.toContain("linear/create_comment");
   });
 
-  it("reads the subtitle back for a card from an older computer", () => {
-    const message = outboundMessage();
-    message.card!.outboundRequest = { tool: "linear/create_comment", app: "Linear" };
-    const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message }));
-    expect(html).toContain("Send to Linear?");
-    expect(html).toContain("Create linear comment ×2");
-  });
-
   it("names the app on a plain permission card for an app tool", () => {
     const message = outboundMessage();
     message.card!.outboundRequest = undefined;

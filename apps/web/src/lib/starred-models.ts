@@ -44,8 +44,10 @@ export function savedList<T extends Iterable<string>>(key: SavedName, changed: s
   return {
     snapshot,
     save(next: Iterable<string>): void {
-      try { savedHere().setItem(key, JSON.stringify([...next])); } catch { return; }
-      window.dispatchEvent(new Event(changed));
+      try {
+        savedHere().setItem(key, JSON.stringify([...next]));
+        window.dispatchEvent(new Event(changed));
+      } catch {}
     },
     useList: (): T => useSyncExternalStore(subscribe, snapshot, () => none),
   };
