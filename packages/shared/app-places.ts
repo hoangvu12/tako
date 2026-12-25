@@ -20,8 +20,8 @@ export const SETTINGS_PANES = [
 
 export const PAGE_OPENED_BY_SECTION = {
   import: { id: "import", title: "settings.import.rowTitle" },
-  remote: { id: "elsewhere", title: "settings.simple.computer.elsewhere", fold: "settings.docs.advanced" },
-  desktopWorkspaces: { id: "elsewhere", title: "settings.simple.computer.elsewhere", fold: "settings.docs.advanced" },
+  remote: { id: "elsewhere", title: "settings.simple.computer.browser", fold: "settings.docs.advanced" },
+  desktopWorkspaces: { id: "elsewhere", title: "settings.simple.computer.browser", fold: "settings.docs.advanced" },
   connections: { id: "keys", title: "settings.section.connections" },
   companies: { id: "companies", title: "models.directory.title" },
   ownServer: { id: "own-server", title: "settings.simple.ai.custom" },

@@ -36,7 +36,7 @@ export function pairTitle(environment: EnvironmentDescriptor | null): string {
   return `Connect to ${environment?.label ?? `this ${productName()}`}`;
 }
 
-export const PAIRING_CODE_NEEDED = "Enter the 12-character pairing code. Get one from Settings → Remote access on the computer the server runs on.";
+export const PAIRING_CODE_NEEDED = "Enter the 12-character pairing code. Get one from Settings → Computer → Advanced → Use in a browser on the computer the server runs on.";
 
 export function pairingCodeComplete(code: string): boolean {
   return code.replace(/[^a-z0-9]/gi, "").length >= 12;
