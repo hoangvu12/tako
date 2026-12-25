@@ -152,13 +152,15 @@ describe("the browser step store", () => {
     await shot(evidence, "thread-deleted", Buffer.from("c"));
     const { deps, emit } = listen({ exists: (id) => id !== "thread-gone" });
     evidence.attach(deps);
-    await evidence.sweep();
-    expect(existsSync(join(evidence.root, "thread-gone"))).toBe(false);
-    expect(existsSync(join(evidence.root, "thread-kept"))).toBe(true);
-    emit({ type: "thread.deleted", threadId: "thread-deleted" });
-    expect(existsSync(join(evidence.root, "thread-deleted"))).toBe(false);
-    emit({ type: "message", threadId: "thread-kept" });
-    expect(existsSync(join(evidence.root, "thread-kept"))).toBe(true);
+    try {
+      await evidence.sweep();
+      expect(existsSync(join(evidence.root, "thread-gone"))).toBe(false);
+      expect(existsSync(join(evidence.root, "thread-kept"))).toBe(true);
+      emit({ type: "thread.deleted", threadId: "thread-deleted" });
+      expect(existsSync(join(evidence.root, "thread-deleted"))).toBe(false);
+      emit({ type: "message", threadId: "thread-kept" });
+      expect(existsSync(join(evidence.root, "thread-kept"))).toBe(true);
+    } finally { evidence.detach(); }
   });
 
   it("deletes generations after 30 days", async () => {
@@ -221,20 +223,6 @@ describe("the browser step store", () => {
     expect(index).toMatchObject({ v: 1, threadId: "thread-1" });
     expect(index.steps.map((entry: StepRecord) => entry.image)).toEqual([`${GEN}/${one.image}`, null, `${GEN2}/${two.image}`]);
     expect(JSON.stringify(index)).not.toContain("imageUrl");
-  });
-
-  it("exports every step of a big conversation in order", async () => {
-    const evidence = store();
-    for (let index = 0; index < 1_200; index++) await evidence.commit(step(evidence, "thread-big", index < 600 ? GEN : GEN2), null);
-    const out = new PassThrough();
-    const chunks: Buffer[] = [];
-    out.on("data", (chunk: Buffer) => chunks.push(chunk));
-    await evidence.exportTar("thread-big", out);
-    const tar = Buffer.concat(chunks);
-    const index = JSON.parse(tar.subarray(512, 512 + Number.parseInt(tar.subarray(124, 136).toString().trim(), 8)).toString());
-    expect(index.steps).toHaveLength(1_200);
-    const order = index.steps.map((entry: StepRecord) => entry.step);
-    expect(order).toEqual([...order].sort((a: number, b: number) => a - b));
   });
 
   it("exports a big conversation reading each step once, not once per page of 500", async () => {

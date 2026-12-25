@@ -52,6 +52,14 @@ describe("a bot's main thread", () => {
   });
 });
 
+describe("the oldest thread", () => {
+  it("is the oldest open conversation, else the oldest archived one, never a routine run", () => {
+    expect(oldestThread([latest, later, { ...first, routineRunId: "run" }])).toBe("later");
+    expect(oldestThread([latest, { ...first, archivedAt: 4 }])).toBe("latest");
+    expect(oldestThread([{ ...latest, archivedAt: 6 }, { ...later, archivedAt: 5 }])).toBe("later");
+  });
+});
+
 describe("a thread saved on a routine as the oldest one", () => {
   it("is a conversation no open thread is older than, open still or archived since", () => {
     expect(wasOldestThread([latest, later, first], "first")).toBe(true);
@@ -76,13 +84,5 @@ describe("a bot's main thread beside the jobs it opened (#336)", () => {
   it("is a job only when the person chose it, or when no chat of their own is open", () => {
     expect(mainThread([{ ...first, askedAt: 10 }, { ...job, askedAt: 20 }], "job", "job")).toBe("job");
     expect(mainThread([{ ...first, archivedAt: 3 }, { ...job, askedAt: 20 }], "job")).toBe("job");
-  });
-});
-
-describe("the oldest thread", () => {
-  it("is the oldest open conversation, else the oldest archived one, never a routine run", () => {
-    expect(oldestThread([latest, later, { ...first, routineRunId: "run" }])).toBe("later");
-    expect(oldestThread([latest, { ...first, archivedAt: 4 }])).toBe("latest");
-    expect(oldestThread([{ ...latest, archivedAt: 6 }, { ...later, archivedAt: 5 }])).toBe("later");
   });
 });

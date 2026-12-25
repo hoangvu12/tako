@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
-import type { ModelCatalog, ProviderDriver, ProviderInstance } from "./contracts.ts";
+import type { ModelCatalog, ProviderDriver, ProviderInstance, SendTurnInput } from "./contracts.ts";
 import { createAcpDriver, type AcpSupport } from "./drivers/acp/core.ts";
 import { ProviderRegistry } from "./harness/registry.ts";
 import * as procs from "./procs.ts";
@@ -15,6 +15,7 @@ const CACHED: ModelCatalog = {
   default: "cached-model",
   options: [{ id: "cached-model", label: "Cached" }],
 };
+/** Saved by a run long enough ago that a later start reads the list again. */
 const STALE = { checkedAt: Date.now() - STARTUP_MODEL_CACHE_FRESH_MS };
 const FRESH: ModelCatalog = {
   default: "fresh-model",
@@ -34,7 +35,11 @@ function deferredCatalog(): { promise: Promise<ModelCatalog>; release: (catalog:
   return { promise, release };
 }
 
-function slowDriver(gate: Promise<ModelCatalog>): ProviderDriver<Record<string, unknown>> {
+function slowDriver(gate: Promise<ModelCatalog>): {
+  driver: ProviderDriver<Record<string, unknown>>;
+  seenByTurn: () => ModelCatalog | null;
+} {
+  let seen: ModelCatalog | null = null;
   const driver: ProviderDriver<Record<string, unknown>> = {
     driverKind: "slow-catalog",
     metadata: { displayName: "Slow catalog" },
@@ -63,6 +68,7 @@ function slowDriver(gate: Promise<ModelCatalog>): ProviderDriver<Record<string, 
           capabilities: { sessionModelSwitch: "unsupported" },
           sendTurn: async () => {
             if (startupModelRefresh) await startupModelRefresh;
+            seen = models;
             return { turnId: "turn-1" };
           },
           interruptTurn: async () => {},
@@ -75,7 +81,7 @@ function slowDriver(gate: Promise<ModelCatalog>): ProviderDriver<Record<string, 
       };
     },
   };
-  return driver;
+  return { driver, seenByTurn: () => seen };
 }
 
 const acpSupport = (resolveModels: () => Promise<ModelCatalog>): AcpSupport => ({
@@ -95,6 +101,7 @@ const acpSupport = (resolveModels: () => Promise<ModelCatalog>): AcpSupport => (
 async function settledSoon(promise: Promise<unknown>): Promise<boolean> {
   let settled = false;
   void promise.then(() => { settled = true; }, () => { settled = true; });
+  // create() and registry.load() queue a few already-resolved awaits; a refresh still on the gate never settles inside this drain.
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
   return settled;
 }
@@ -115,7 +122,7 @@ describe("startup model catalogs", () => {
     seedBots();
     writeStartupModelCache("slow", CACHED, STALE);
     const gate = deferredCatalog();
-    const driver = slowDriver(gate.promise);
+    const { driver } = slowDriver(gate.promise);
     const registry = new ProviderRegistry([driver]);
     const loading = registry.load({ slow: { driver: "slow-catalog" } });
     expect(await settledSoon(loading)).toBe(true);
@@ -170,6 +177,7 @@ describe("startup model catalogs", () => {
     expect(refreshes).toBe(0);
     await (open("timed-old", STARTUP_MODEL_CACHE_FRESH_MS).opened as { pending: Promise<void> }).pending;
     expect(refreshes).toBe(1);
+    // A clock set back is no proof the list is fresh, and another build's CLIs may list other models.
     await (open("timed-ahead", -60_000).opened as { pending: Promise<void> }).pending;
     expect(refreshes).toBe(2);
     await (open("timed-build", 0, "0.0.1 an older image").opened as { pending: Promise<void> }).pending;
@@ -187,6 +195,7 @@ describe("startup model catalogs", () => {
     await (open() as { pending: Promise<void> }).pending;
     expect(refreshes).toBe(1);
 
+    // A key saved in a server's first run: the bots exist by then, and the engine has opened once already.
     rmSync(join(DATA_DIR, "bots.json"), { force: true });
     const firstRun = () => openStartupModelCatalog({ instanceId: "first-run", use: () => {}, current: () => CACHED, refresh: async () => { refreshes += 1; } });
     await firstRun();
@@ -228,7 +237,7 @@ describe("startup model catalogs", () => {
 
   it("still waits for discovery on the first run, when nothing is cached", async () => {
     const gate = deferredCatalog();
-    const driver = slowDriver(gate.promise);
+    const { driver } = slowDriver(gate.promise);
     const registry = new ProviderRegistry([driver]);
     const loading = registry.load({ slow: { driver: "slow-catalog" } });
     expect(await settledSoon(loading)).toBe(false);
@@ -236,6 +245,25 @@ describe("startup model catalogs", () => {
     await loading;
     expect(registry.get("slow")!.models).toEqual(FRESH);
     expect(registry.get("slow")!.startupModelRefresh).toBeUndefined();
+  });
+
+  it("a turn waits for the in-flight refresh instead of the saved catalog", async () => {
+    seedBots();
+    writeStartupModelCache("slow", CACHED, STALE);
+    const gate = deferredCatalog();
+    const { driver, seenByTurn } = slowDriver(gate.promise);
+    const registry = new ProviderRegistry([driver]);
+    await registry.load({ slow: { driver: "slow-catalog" } });
+    const instance = registry.get("slow")!;
+    let finished = false;
+    const turn = instance.adapter.sendTurn({ threadId: "thread-1", text: "hello" } satisfies SendTurnInput)
+      .then(() => { finished = true; });
+    expect(await settledSoon(turn)).toBe(false);
+    expect(seenByTurn()).toBeNull();
+    gate.release(FRESH);
+    await turn;
+    expect(finished).toBe(true);
+    expect(seenByTurn()).toEqual(FRESH);
   });
 
   it("an ACP engine serves a saved catalog and lets the turn wait for the refresh", async () => {

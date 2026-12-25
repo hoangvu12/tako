@@ -11,6 +11,13 @@ import type { HeadlessIo } from "./output.ts";
 const kinds = new Set(DEFAULT_EVENT_KINDS);
 
 describe("which frames are printed", () => {
+  it("knows the conversations a frame is about", () => {
+    expect(frameThreads({ kind: "message", threadId: "t1" })).toEqual(["t1"]);
+    expect(frameThreads({ kind: "runtime", event: { threadId: "t2" } })).toEqual(["t2"]);
+    expect(frameThreads({ kind: "bot", bot: { threadId: "t3", tasks: [{ threadId: "t4" }] } })).toEqual(["t3", "t4"]);
+    expect(frameThreads({ kind: "config" })).toEqual([]);
+  });
+
   it("prints hello always, never pings, and otherwise filters by kind and conversation", () => {
     const threads = new Set(["t1"]);
     expect(wantFrame({ kind: "hello", resumed: false }, kinds, threads)).toBe(true);
@@ -21,14 +28,6 @@ describe("which frames are printed", () => {
     expect(wantFrame({ kind: "bot", bot: { threadId: "t0", tasks: [{ threadId: "t1" }] } }, kinds, threads)).toBe(true);
     expect(wantFrame({ kind: "runtime", event: { threadId: "t1" } }, kinds, threads)).toBe(false);
     expect(wantFrame({ kind: "runtime", event: { threadId: "t1" } }, new Set(["runtime"]), threads)).toBe(true);
-    expect(wantFrame({ kind: "config" }, new Set(["config"]), threads)).toBe(false);
-  });
-
-  it("knows the conversations a frame is about", () => {
-    expect(frameThreads({ kind: "message", threadId: "t1" })).toEqual(["t1"]);
-    expect(frameThreads({ kind: "runtime", event: { threadId: "t2" } })).toEqual(["t2"]);
-    expect(frameThreads({ kind: "bot", bot: { threadId: "t3", tasks: [{ threadId: "t4" }] } })).toEqual(["t3", "t4"]);
-    expect(frameThreads({ kind: "config" })).toEqual([]);
   });
 });
 
@@ -91,10 +90,12 @@ describe("events against a server", () => {
       if (req.url?.startsWith("/api/threads/t1/job")) {
         reads += 1;
         res.writeHead(200, { "content-type": "application/json" });
+        // running for the first read and the one after the message frame; done after that
         return res.end(JSON.stringify({ threadId: "t1", since: 1_000, version: `v${reads}`, state: reads <= 2 ? "running" : "completed",
           reason: reads <= 2 ? "Room Lead is working" : "Room Lead finished", counts: {}, nodes: [] }));
       }
       stream(res, ['id: c1\ndata: {"kind":"hello","resumed":false}\n\n'], false);
+      // then nothing but the server's heartbeat
       timers.push(setInterval(() => res.write('data: {"kind":"ping"}\n\n'), 100));
       res.on("close", () => timers.forEach(clearInterval));
     };

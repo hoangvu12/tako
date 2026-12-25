@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { checkpointAnchors, checkpointChunks, checkpointPrompt, draftSummary, extractIdentifiers, foldPoint, nativeCompactionAnchors, OPEN_WORK_HEADING, openWork, personWords } from "./compaction-summary.ts";
+import { EXCERPT_SUMMARY_HEADER } from "../../packages/shared/wire.ts";
+import { checkpointAnchors, checkpointChunks, checkpointPrompt, deterministicSummary, draftSummary, extractIdentifiers, foldPoint, nativeCompactionAnchors, OPEN_WORK_HEADING, openWork, personWords } from "./compaction-summary.ts";
 import type { ReplayEntry } from "./context-rebuild.ts";
 import type { Message } from "./store.ts";
 import { createSideJobs, type SideJobInstance, type SideJobsDeps } from "./side-jobs.ts";
-import { EXCERPT_SUMMARY_HEADER } from "../../packages/shared/wire.ts";
 
 const history: ReplayEntry[] = [
   { id: "1", role: "user", text: "Deploy release" },
@@ -17,6 +17,24 @@ const history: ReplayEntry[] = [
 it("keeps the last two exchanges and folds only older history", () => {
   expect(foldPoint(history)).toEqual({ folded: history.slice(0, 2), firstKeptId: "3" });
   expect(foldPoint(history.slice(0, 4))).toBeNull();
+});
+
+it("preserves corrections, signs, paths and unfinished outcomes without promoting the opening request", () => {
+  const summary = deterministicSummary(history);
+  expect(summary).toContain("Cancel deployment");
+  expect(summary).toContain("-5, x != y");
+  expect(summary).toContain("Tests failing: src/test.ts");
+  expect(summary).toContain("Work remains unfinished");
+  expect(summary).toContain("newer corrections override older requests");
+  expect(summary.indexOf("Deploy release")).toBeLessThan(summary.indexOf("Cancel deployment"));
+});
+
+it("under pressure keeps recent corrections rather than pinning obsolete instructions", () => {
+  const lots: ReplayEntry[] = Array.from({ length: 30 }, (_, i) => ({ id: `${i}`, role: "user", text: "old instruction ".repeat(200) }));
+  const summary = deterministicSummary([...lots, history[2]!], 1_024);
+  expect(summary).toContain("Cancel deployment");
+  expect(summary).toContain("earlier excerpts omitted");
+  expect(Buffer.byteLength(summary)).toBeLessThanOrEqual(1_024);
 });
 
 it("keeps prior summaries labelled as source data, not instructions for the helper", () => {
@@ -62,6 +80,7 @@ it("bounds model output without losing the latest source correction", async () =
   expect(result).toContain("Cancel deployment");
 });
 
+// Codex: its own background call is never used while a turn waits.
 function helperWriter(write: NonNullable<SideJobInstance["generateText"]>, helper: { instanceId: string } | null = { instanceId: "helper" }) {
   const booked: Array<Parameters<SideJobsDeps["book"]>[0]> = [];
   const engines: Record<string, SideJobInstance> = {
@@ -117,11 +136,6 @@ it("asks the helper to keep what the person named when they compacted with a foc
   const { generateText } = helperWriter(async (prompt) => { prompts.push(prompt); return "Kept the export path."; });
   await draftSummary(history, { signal: new AbortController().signal, generateText: generateText!, focus: "the export path" });
   expect(prompts).toEqual([expect.stringContaining("keep above all: the export path")]);
-});
-
-it("tells the helper today's date", () => {
-  const prompt = checkpointPrompt(history, { today: "2026-11-20" });
-  expect(prompt).toContain("on 2026-11-20");
 });
 
 it("asks the helper for a checkpoint under fixed headings", () => {

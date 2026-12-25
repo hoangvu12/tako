@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import {
-  appendDecision, decisionFileFor, decisionRetentionDays, flushDecisionLog,
+  appendDecision, decisionFileFor, decisionRetentionDays, DEFAULT_DECISION_RETENTION_DAYS, flushDecisionLog,
   pruneDecisions, readDecisions, withDecisionActor, type DecisionRow,
 } from "./decision-log.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
@@ -111,6 +111,7 @@ describe("appendDecision / readDecisions", () => {
   });
 
   it("takes the retention window from the environment, then config, then 180 days", () => {
+    expect(DEFAULT_DECISION_RETENTION_DAYS).toBe(180);
     expect(decisionRetentionDays(undefined, {})).toBe(180);
     expect(decisionRetentionDays(365, {})).toBe(365);
     expect(decisionRetentionDays(365, { TAKO_DECISION_RETENTION_DAYS: "30" })).toBe(30);

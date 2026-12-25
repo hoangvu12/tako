@@ -91,10 +91,6 @@ describe("voice clean-up route", () => {
     expect((await call(routes([engine("codex", async () => "  ")]), { text: "hello there" })).answers[0]![0]).toBe(502);
   });
 
-  it("reads an answer without its curly quotes", () => {
-    expect(cleanedText("“Hello, world.”")).toBe("Hello, world.");
-  });
-
   it("builds a prompt and reads an answer without its wrapper or quotes", () => {
     expect(cleanupPrompt("hi")).toMatch(/<dictation>\nhi\n<\/dictation>$/);
     expect(cleanedText("“Hello, world.”")).toBe("Hello, world.");

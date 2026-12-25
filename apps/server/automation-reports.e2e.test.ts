@@ -1,4 +1,6 @@
-import { readFileSync, writeFileSync } from "node:fs";
+// Automations in the bot's chat, end to end: the real server and Claude driver, the scripted fake engine
+// answering each turn by what it was sent, and the fake CLI's ask channel, which asks as the CLI does.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
@@ -27,6 +29,8 @@ type ScriptEntry = {
   steps?: Array<{ tool: string; arguments: Record<string, unknown> }>;
 };
 
+/** A fixed-offset zone where it is early afternoon now: a routine's plain report waits out the night's quiet hours, so a
+ * run at the CI runner's night would hold the very notification these tests read. */
 function afternoonZone(at = new Date()): string {
   const offset = ((13 - at.getUTCHours() + 36) % 24) - 11;
   return offset === 0 ? "Etc/GMT" : `Etc/GMT${offset > 0 ? "-" : "+"}${Math.abs(offset)}`;
@@ -66,6 +70,7 @@ async function server(env: NodeJS.ProcessEnv = {}) {
   const savedBot = async () => (await api("GET", "/api/bots")).bots.find((candidate: any) => candidate.id === bot.id);
   const notified = () => events!.frames.filter((frame) => frame.kind === "notify").map((frame) => frame.notification as { kind: string; threadId: string; body: string });
   const header = (name: string) => `Routine ${JSON.stringify(name)}, do this now:`;
+  /** Whether the turn the script answered with `key` was told that only its last reply leaves the run. */
   const told = (key: string, sentence: string) => {
     const turns = readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { planKey?: string; system?: string; prompt?: unknown });
     const turn = turns.find((candidate) => candidate.planKey === key);
@@ -215,6 +220,7 @@ it("reports an outside event's run into the main chat too, from a conversation o
   const saved = await s.savedBot();
   expect(saved.threadId).toBe(s.main);
   expect(saved.tasks.find((task: any) => task.threadId === done.threadId)).toMatchObject({ routineRunId: runId });
+  expect(existsSync(join(s.dataDir, "room-plan.json"))).toBe(true);
 }, 120_000);
 
 it("lets an outside event's run open a thread, keeps that thread outside work, and reports its result into the main chat", async () => {
@@ -269,6 +275,7 @@ it("still reports the person's own failed turn in a chat a run once continued", 
   expect(s.toldOnlyReplyLeaves("continue")).toBe(false);
   await s.cli("send", "--bot", s.bot.id, "--task", s.main, "--text", "Plan the launch.");
   await s.cli("wait", "--bot", s.bot.id, "--task", s.main, "--timeout", "20");
+  // The failure is told to the person.
   const filed = () => s.notified().some((notification) => notification.kind === "incident" && notification.threadId === s.main);
   await expect.poll(filed, { timeout: 20_000 }).toBe(true);
 }, 120_000);

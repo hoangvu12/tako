@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { configureDiskRoom, ensureRoom, guardDiskFullRejections, refillReserve, reserveBytesFromEnv, reserveStatus, resetDiskRoomForTests, turnTempDir, withRoom } from "./disk-room.ts";
+import { configureDiskRoom, diskIsTight, ensureRoom, guardDiskFullRejections, refillReserve, reserveBytesFromEnv, reserveStatus, resetDiskRoomForTests, turnTempDir, withRoom } from "./disk-room.ts";
 
 const MIB = 1024 * 1024;
 const dirs: string[] = [];
@@ -41,6 +41,7 @@ describe("the reserve", () => {
     expect(onPressure).toHaveBeenCalledTimes(1);
     for (let i = 0; i < 5; i++) ensureRoom();
     expect(reserveStatus()?.reserveBytes).toBe(0);
+    expect(diskIsTight()).toBe(true);
   });
 
   it("gives a write the disk refused one more try after letting a slice out, and only for a full disk", async () => {

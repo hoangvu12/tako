@@ -40,11 +40,13 @@ const realDirectoryNow = (path: string) => {
     return false;
   }
 };
+/** The error an install was refused with; an install that succeeds fails the test. */
 const refusal = (run: Promise<unknown>): Promise<Error> => run.then(() => {
   throw new Error("expected the install to be refused");
 }, (error: Error) => error);
 
 it("lets the headless client wait out the server's whole download, so the server's own message arrives first", () => {
+  expect(STANDALONE_DOWNLOAD_TIMEOUT_MS).toBe(20 * 60_000);
   expect(INSTALL_TIMEOUT_MS).toBeGreaterThan(STANDALONE_DOWNLOAD_TIMEOUT_MS);
 });
 
@@ -104,8 +106,10 @@ interface Route {
   headers?: Record<string, string>;
   body?: Buffer;
   chunked?: boolean;
+  /** Send this many bytes, then hold the connection open, or drop it. */
   stallAfter?: number;
   dropAfter?: number;
+  /** Send the body a few bytes at a time. */
   trickle?: { bytes: number; everyMs: number };
 }
 
@@ -207,6 +211,7 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
   const binPath = () => join(binDir(), "fake-engine");
   const leftovers = () => existsSync(engineDir()) ? readdirSync(engineDir()).sort() : [];
   const pathDirs = () => augmentedPath().split(delimiter);
+  // The program records each run; it fails, as a broken machine would, while the flag file exists.
   const script = (printed = `fake-engine ${VERSION}`, exit = 0) =>
     `#!/bin/sh\n[ -f '${failFlag}' ] && { echo 'cannot open its data folder' >&2; exit 7; }\necho "$* $FAKE_RUN_ENV \${OPENAI_API_KEY:-nokey}" >> '${log}'\necho '${printed}'\nexit ${exit}\n`;
 
@@ -258,6 +263,7 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
     });
     expect(pathDirs().at(-1)).toBe(binDir());
     expect(findCliCandidates("fake-engine")).toEqual([binPath()]);
+    // The version check ran once, with the app copy's run settings.
     expect(readFileSync(log, "utf8")).toBe("--version app-copy nokey\n");
     expect(leftovers()).toEqual([VERSION, "bin", "current.json"]);
   });
@@ -269,17 +275,17 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
     expect(readdirSync(binDir())).toEqual(["fake-engine"]);
   });
 
-  it("refuses a download that fails its SHA-256 check and leaves nothing behind", async () => {
-    await expect(install(await served("zip", { sha256: "0".repeat(64) }))).rejects.toThrow(/safety check/);
-    expect(leftovers()).toEqual([]);
-    expect(existsSync(log)).toBe(false);
-  });
-
   it("refuses a release that does not pin the program's own hash", async () => {
     const release = await served("raw");
     const { executableSha256: _pin, ...asset } = standaloneAssetFor(release)!;
     await expect(install(fixtureRelease({ [standalonePlatformKey()]: asset as StandaloneAsset }))).rejects.toThrow(/invalid/);
     expect(downloads()).toBe(0);
+  });
+
+  it("refuses a download that fails its SHA-256 check and leaves nothing behind", async () => {
+    await expect(install(await served("zip", { sha256: "0".repeat(64) }))).rejects.toThrow(/safety check/);
+    expect(leftovers()).toEqual([]);
+    expect(existsSync(log)).toBe(false);
   });
 
   it("refuses an archive whose program is not the pinned one, and never runs it", async () => {
@@ -412,6 +418,7 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
     await expect(install(release, { ...mac, codesign: signedBy("OTHER00001") })).rejects.toThrow(/not signed by its maker/);
     expect(leftovers()).toEqual([]);
     await expect(install(release, { ...mac, codesign: signedBy("PINNED0001") })).resolves.toMatchObject({ version: VERSION });
+    // The installed copy no longer passes: it is downloaded again, and the new one fails the same check, so the old stays.
     await expect(install(release, { ...mac, codesign: signedBy("OTHER00001") })).rejects.toThrow(/not signed by its maker/);
     expect(downloads()).toBe(3);
     expect(readFileSync(binPath(), "utf8")).toBe(script());
@@ -503,6 +510,7 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
   });
 
   describe("a person's files behind a link", () => {
+    /** A folder of the person's own, which no install may touch. */
     function personsFolder(): string {
       const folder = join(scratch, "person");
       mkdirSync(join(folder, "projects", "alpha"), { recursive: true });
@@ -569,6 +577,7 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
     it("refuses when bin/ becomes a link while the download runs, and deletes nothing it points to", async () => {
       const release = await served("raw");
       await install(release);
+      // A changed program makes the next install download again, which is when bin/ is swapped.
       writeFileSync(binPath(), "#!/bin/sh\necho changed\n");
       const folder = personsFolder();
       const swapping = ((input: string | URL, init?: RequestInit) => {
@@ -658,6 +667,7 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
       registerStandaloneBinDirs(base, [release]);
       await install(release);
       expect(leftovers()).toEqual(["1.0.0", "1.1.0", VERSION, "bin", "current.json"]);
+      // After a restart nothing runs 1.0.0 any more.
       resetStandaloneStateForTests();
       await install(release);
       expect(leftovers()).toEqual(["1.1.0", VERSION, "bin", "current.json"]);
@@ -667,6 +677,7 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
       const older = seedVersion("1.0.0", 1);
       makeCurrent("1.0.0", older);
       const release = await served("raw");
+      // Its own record vouches for itself, which is not enough.
       registerStandaloneBinDirs(base, [release]);
       expect(pathDirs()).not.toContain(binDir());
       const listed = { ...release, previousPrograms: { [standalonePlatformKey()]: [sha256(older)] } };
@@ -772,6 +783,7 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
     it("finishes an interrupted swap and clears the other leftovers", async () => {
       const release = await served("raw");
       await install(release);
+      // Stopped between moving the old folder aside and moving the new one in.
       renameSync(join(engineDir(), VERSION), join(engineDir(), ".old-interrupted"));
       mkdirSync(join(engineDir(), ".staging-old"));
       for (const leftover of [join(engineDir(), ".download-old.part"), join(engineDir(), "current.json.1.x.tmp"), join(binDir(), ".old-x")]) writeFileSync(leftover, "");

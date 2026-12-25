@@ -25,8 +25,13 @@ describe("Windows CLI argument safety", () => {
   it("rejects a prompt-sized argv before CreateProcess can fail opaquely", () => {
     const resolved = { command: "agy.exe", args: ["--print", "x".repeat(40_000)] };
     expect(() => assertSafeCliArgv(resolved, "win32")).toThrow(
-      expect.objectContaining({ code: "ENAMETOOLONG", message: expect.stringMatching(/pass large prompts through stdin or a file/) }),
+      /pass large prompts through stdin or a file/,
     );
+    try {
+      assertSafeCliArgv(resolved, "win32");
+    } catch (error) {
+      expect((error as NodeJS.ErrnoException).code).toBe("ENAMETOOLONG");
+    }
   });
 
   it("does not impose the Windows limit on other platforms", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { factIdentity, isExpired, parseMemoryEntries, withoutExpired } from "./memory-entries.ts";
+import { factIdentity, isExpired, lineFactIdentity, notebookIdentities, parseMemoryEntries, withoutExpired } from "./memory-entries.ts";
 import { parseTopicHeader } from "../../packages/shared/memory-topics.ts";
 
 describe("memory entry grammar", () => {
@@ -59,6 +59,14 @@ describe("fact identity keeps meaning", () => {
 
   it("treats whitespace, a bullet and a final full stop as the same fact", () => {
     expect(factIdentity("-  Prefers   short replies.")).toBe(factIdentity("Prefers short replies"));
+  });
+
+  it("reads a notebook's live facts, ignoring struck ones and entry prefixes", () => {
+    const notebook = "- 2026-09-10 · from chat \"A\" · Likes tea · until 2026-10-01\n- 2026-09-10 · ~~Lives in Pune~~ · superseded 2026-09-11\n";
+    const ids = notebookIdentities(notebook);
+    expect(ids.has("Likes tea")).toBe(true);
+    expect(ids.has("Lives in Pune")).toBe(false);
+    expect(lineFactIdentity("- 2026-09-10 · Balance is -10")).toBe("Balance is -10");
   });
 });
 

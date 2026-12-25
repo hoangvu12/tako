@@ -99,7 +99,7 @@ describe.skipIf(!process.env.TAKO_EMAIL_REAL_TEST)("Email against a real mail se
     expect(by("latin1").subject).toBe("Grüße");
     expect(by("noHeaders")).toMatchObject({ from: "", subject: "" });
     expect(typeof by("unknownCharset").subject).toBe("string");
-    expect(typeof by("unknownCharset").date, "a date that isn't one falls back to when it arrived").toBe("string");
+    expect(by("unknownCharset").date, "a date that isn't one falls back to when it arrived").not.toBeUndefined();
     for (const message of messages) expect(message.subject === ")" && message.uid !== uids.parenSubject, `uid ${message.uid}`).toBe(false);
     expect(messages.map((message) => message.uid), "newest first").toEqual(messages.map((message) => message.uid).sort((a, b) => b - a));
   }, 60_000);

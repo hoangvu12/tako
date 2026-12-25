@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { lazyClaimRetryText, MAX_CLAIM_ATTEMPTS, startAutoVmClaim, transientClaimFailure, type AutoVmClaimSlot, type AutoVmClaimTable } from "./auto-vm-claims.ts";
+import { keepTransient, lazyClaimRetryText, MAX_CLAIM_ATTEMPTS, startAutoVmClaim, transientClaimFailure, type AutoVmClaimSlot, type AutoVmClaimTable } from "./auto-vm-claims.ts";
 
 const slot = (claim: () => Promise<void>, generation = "gen-1"): AutoVmClaimSlot => ({
   owner: { threadId: "t1", generation },
@@ -166,6 +166,9 @@ describe("startAutoVmClaim", () => {
     expect(transientClaimFailure(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }))).toBe(true);
     expect(transientClaimFailure(Object.assign(new Error("desktop.example.test rejected your retired desktop provider API key"), { status: 401 }))).toBe(false);
     expect(transientClaimFailure(new Error("the cloud computer didn't start in time"))).toBe(false);
+    const shown = keepTransient(Object.assign(new Error("unreachable"), { transient: true }), new Error("Pepper's cloud computer isn't available right now."));
+    expect(transientClaimFailure(shown)).toBe(true);
+    expect(transientClaimFailure(keepTransient(new Error("refused"), new Error("reworded")))).toBe(false);
   });
 
   it("never fires the rejection hook for a claim that lands", async () => {

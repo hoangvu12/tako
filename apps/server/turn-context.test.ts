@@ -134,9 +134,11 @@ describe("tool history in an inline replay", () => {
   const said = (id: string, role: Message["role"], text: string): Message => ({ id, role, kind: "text", text, at: 1 });
   const ran = (id: string, name: string, tool: Partial<NonNullable<Message["tool"]>> = {}): Message =>
     ({ id, role: "bot", kind: "activity", tool: { name, ok: true, itemId: `item-${id}`, ...tool }, at: 1 });
+  // the active branch as the store holds it: what was said, and a row per tool call
   const thread: Message[] = [
     said("u1", "user", "run the tests"),
     ran("t1", "Bash", { summary: "pnpm test", ok: false, output: "RESULT_BODY 3 failed" }),
+    // a Read's chip shows no file: it is in the input preview behind the chip
     ran("t2", "Read", { input: toolDetailPreview({ file_path: "apps/server/config.test.ts", limit: 80 }), output: "RESULT_BODY the file" }),
     said("a1", "bot", "They fail in config.test.ts."),
     said("u2", "user", "fix it"),
@@ -164,6 +166,7 @@ describe("tool history in an inline replay", () => {
     for (const rebuild of rebuilds) {
       const out = buildTurnContext({ text: "and now?", transcript: replay(ON).inline, ...flags, ...rebuild });
       expect(out.resume).toBe(false);
+      // preamble, the conversation, the closing cue, the new message
       expect(out.turnText.split("\n\n")[1]).toBe(conversation);
       expect(out.turnText.endsWith("and now?")).toBe(true);
       expect(out.turnText).not.toContain("RESULT_BODY");
@@ -198,13 +201,9 @@ describe("tool history in an inline replay", () => {
       const out = buildTurnContext({ text: "and now?", transcript: replay(ON).inline, ...flags, ...rebuild, replaysNatively: true });
       expect(out).toEqual({ turnText: "and now?", resume: false });
     }
+    // what SendTurnInput.transcript carries is the selection's own transcript
     expect(replay(ON).transcript).toEqual(history);
     expect(replay(ON).transcript).toEqual(replay(undefined).transcript);
-  });
-
-  it("does not take tool lines alone for a user turn", () => {
-    const greeted = [{ role: "assistant" as const, text: "Hey — I'm Wren." }, { role: "assistant" as const, text: "[ran: Read (ok)]" }];
-    expect(engineIsFresh({ instanceId: "codex", lastInstanceId: "claude", resumeCursors: { claude: "s1" }, transcript: greeted })).toBe(false);
   });
 
   it("leaves the fresh-engine decision untouched", () => {

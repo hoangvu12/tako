@@ -1,3 +1,4 @@
+// How every bot talks: one app-level choice (warm by default), saved with the app config and put in every bot's prompt.
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -5,13 +6,15 @@ import { DATA_DIR, loadConfig, parseConfigPatch, saveConfig } from "./config.ts"
 import { buildSystemPrompt } from "./system-prompt.ts";
 import { TALK_HABITS_PROMPT } from "./reply-habits.ts";
 import { talkingStylePrompt } from "./talking-style.ts";
-import { TALKING_STYLES, talkingStyleOf } from "../../packages/shared/talking-style.ts";
+import { DEFAULT_TALKING_STYLE, TALKING_STYLES, talkingStyleOf } from "../../packages/shared/talking-style.ts";
 
 /** the guide as it sits in the prompt: one heading level under the prompt's own "# How you talk" */
 const guide = (style: string) => readFileSync(new URL(`./prompts/talking-style/${style}.md`, import.meta.url), "utf8").trim().replace(/^(#+) /gm, "#$1 ");
 
 describe("the talking style setting", () => {
   it("is casual, warm or native, and warm when none was chosen", () => {
+    expect(TALKING_STYLES).toEqual(["casual", "warm", "native"]);
+    expect(DEFAULT_TALKING_STYLE).toBe("warm");
     expect(talkingStyleOf(undefined)).toBe("warm");
     expect(talkingStyleOf("loud")).toBe("warm");
     for (const style of TALKING_STYLES) expect(parseConfigPatch({ talkingStyle: style })).toEqual({ talkingStyle: style });

@@ -5,7 +5,7 @@ import { DOORS, type Answer, type Door } from "../../../../packages/shared/ways-
 import { findAction } from "../../action-catalog/index.ts";
 import { fullInputSchema } from "../../drivers/agents-catalog.ts";
 import { botField } from "./answers-bot-fields.ts";
-import { countDoors } from "./doors.ts";
+import { countDoors, score, scoreTable } from "./doors.ts";
 import { addressesIn, otherAddressesIn } from "./read-addresses.ts";
 import { pageFunctionsIn, shellIn } from "./read-desktop.ts";
 import { liveIn, takenIn } from "./read-live.ts";
@@ -42,6 +42,17 @@ describe("every way a person can change the app", () => {
       return field && !(field in action.input.shape) ? [`${way}: ${answer.action} doesn't set it`] : [];
     });
     expect(wrong).toEqual([]);
+  });
+
+  it("adds up to a score", () => {
+    console.log(scoreTable(Object.fromEntries(doors.map((door) => [door, score(counted[door])]))));
+    const shelf = score({
+      ways: ["POST /fill", "POST /burn", "GET /shelf", "PUT /key", "POST /ping"],
+      answers: { "POST /fill": { tool: "run_command" }, "PUT /key": { person: { place: "vault" }, why: "a key" }, "POST /ping": { notAPersons: "the app" } },
+      byAnActionsOwnRoute: new Map([["PATCH /bot", [{ id: "bot.set-name" }]], ["POST /login", [{ id: "login.add" }]], ["GET /bot", [{ id: "bot.list" }]]]),
+    });
+    expect(shelf).toEqual({ byABot: 2, needsThePerson: 2, notAPersons: 1, open: 1 });
+    expect(scoreTable({ api: shelf }).split("\n").at(-1)).toMatch(/^all +2 +2 +1 +80\.0% +1$/);
   });
 });
 

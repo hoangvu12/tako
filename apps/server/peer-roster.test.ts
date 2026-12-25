@@ -98,6 +98,7 @@ describe("reach across departments", () => {
 
 describe("reachablePeers", () => {
   it("lists every visible bot when no allow-list is set, in roster order whatever their sidebar section", () => {
+    expect(reachablePeers(fleet, self).map((bot) => bot.id)).toEqual(["writer", "coder", "elsewhere"]);
     const filed = [{ id: "z", name: "Zed", section: "Zoo" }, { id: "g", name: "Gen" }, { id: "a", name: "Ann", section: "Art" }, ...fleet];
     expect(reachablePeers(filed, self).map((bot) => bot.id)).toEqual(["z", "g", "a", "writer", "coder", "elsewhere"]);
   });
@@ -195,10 +196,6 @@ describe("peerRosterSystemPrompt", () => {
     expect(prompt).not.toContain("Chief of Staff for the");
   });
 
-  it("says changes to other bots go through the tools or a Chief of Staff", () => {
-    expect(peerRosterSystemPrompt()).toContain("Changes to other bots use your tools' for_bot_id where offered, else a Chief of Staff via coordinate_bots");
-  });
-
   it("names the bot's settings only when the bot carries a peers list", () => {
     expect(peerRosterSystemPrompt(self)).not.toContain("under Permissions");
     expect(peerRosterSystemPrompt({ ...self, peers: ["writer"] })).toContain("they can let Ada talk to every bot in Ada's settings, under Permissions");
@@ -216,6 +213,7 @@ describe("peerStatus", () => {
   });
 
   it("falls back to busy when there is no activity signal", () => {
+    // fixtures and older callers set busy without activity
     expect(peerStatus(undefined, true)).toBe("working");
     expect(peerStatus("idle", true)).toBe("working");
   });

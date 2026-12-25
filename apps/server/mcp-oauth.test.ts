@@ -331,6 +331,28 @@ describe("turn servers", () => {
 });
 
 describe("review fixes", () => {
+  it("keeps no tokens when the server is removed while the code is being exchanged", async () => {
+    await setup({ tokenDelayMs: 150 });
+    const started = await manager.start("docs", mcp.url);
+    const browser = approve(started);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    manager.forget("docs");
+    await browser;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(manager.authState("docs", mcp.url)).toBe("none");
+  });
+
+  it("keeps no tokens when sign-in is cancelled while the code is being exchanged", async () => {
+    await setup({ tokenDelayMs: 150 });
+    const started = await manager.start("docs", mcp.url);
+    const browser = approve(started);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    manager.cancel("docs");
+    await browser;
+    expect(manager.status("docs", started.flowId)?.phase).toBe("cancelled");
+    expect(manager.authState("docs", mcp.url)).toBe("none");
+  });
+
   it("does not expire a sign-in whose code is already being exchanged", async () => {
     await setup({ tokenDelayMs: 200 }, 100);
     const started = await manager.start("docs", mcp.url);
@@ -371,28 +393,6 @@ describe("review fixes", () => {
   it("refuses metadata that claims another issuer", async () => {
     await setup({ claimIssuer: "https://someone-else.example.com" });
     await expect(manager.start("docs", mcp.url)).rejects.toMatchObject({ code: "not-oauth" });
-  });
-
-  it("keeps no tokens when the server is removed while the code is being exchanged", async () => {
-    await setup({ tokenDelayMs: 150 });
-    const started = await manager.start("docs", mcp.url);
-    const browser = approve(started);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    manager.forget("docs");
-    await browser;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(manager.authState("docs", mcp.url)).toBe("none");
-  });
-
-  it("keeps no tokens when sign-in is cancelled while the code is being exchanged", async () => {
-    await setup({ tokenDelayMs: 150 });
-    const started = await manager.start("docs", mcp.url);
-    const browser = approve(started);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    manager.cancel("docs");
-    await browser;
-    expect(manager.status("docs", started.flowId)?.phase).toBe("cancelled");
-    expect(manager.authState("docs", mcp.url)).toBe("none");
   });
 });
 

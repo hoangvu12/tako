@@ -45,9 +45,11 @@ describe("approval modes", () => {
     for (const { driverKind } of BUILT_IN_DRIVERS) expect(supportsApprovalMode(driverKind, "full"), driverKind).toBe(true);
   });
 
+  // No permissive mode of their own: the harness answers the permission
+  // requests they leave, so Full runs there too.
   it.each([
     "kimiAgent", "droidAgent", "hermesAgent", "customAcp",
-    "piAgent", "unknown", "grok", "openai-compat", "minimax", "groq", "meta",
+    "piAgent", "unknown",
   ])("runs Full on %s without claiming native Auto or Edits", (driver) => {
     expect(supportsApprovalMode(driver, "ask")).toBe(true);
     expect(supportsApprovalMode(driver, "auto")).toBe(true);
@@ -57,6 +59,16 @@ describe("approval modes", () => {
     expect(hasNativeAutoReview(driver)).toBe(false);
   });
 
+  // The chat-completions family has no provider reviewer, so Auto behaves like Ask, but Full is implemented in the harness
+  // (createOpenAIChatRuntime answers its own gate), so it is offered.
+  it.each(["grok", "openai-compat", "minimax", "groq", "meta"])("offers harness-implemented Full on %s, but never native Auto", (driver) => {
+    expect(supportsApprovalMode(driver, "ask")).toBe(true);
+    expect(supportsApprovalMode(driver, "auto")).toBe(true);
+    expect(supportsApprovalMode(driver, "full")).toBe(true);
+    expect(supportsApprovalMode(driver, "edits")).toBe(false);
+    expect(supportsApprovalMode(driver, "custom")).toBe(false);
+    expect(hasNativeAutoReview(driver)).toBe(false);
+  });
   it("recognizes only the five durable values", () => {
     expect(APPROVAL_MODES).toEqual(["ask", "edits", "auto", "full", "custom"]);
     for (const mode of APPROVAL_MODES) expect(isApprovalMode(mode)).toBe(true);
@@ -72,6 +84,7 @@ describe("approval modes", () => {
   it("starts a bot or conversation nobody has set a level on at Full access", () => {
     expect(DEFAULT_APPROVAL_MODE).toBe("full");
     expect(approvalModeFor({})).toBe("full");
+    // Every bot made over HTTP stores the legacy bit off beside no level.
     expect(approvalModeFor({ autoApprove: false })).toBe("full");
     expect(approvalModeFor({ approvalMode: "ask", autoApprove: false })).toBe("ask");
   });

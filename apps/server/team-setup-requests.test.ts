@@ -41,6 +41,7 @@ function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean 
     if (request) chief.lastTeamSetupReceipt = { requestId: request.requestId, result: { state: "applied", bots: [{ id, name: target.name, action: "deleted" }], newTeams: [] } };
     bots.splice(bots.indexOf(target), 1);
   });
+  // null: a Cloud turn its owner did not drive, the one place the owner still confirms team setup on a card.
   const autoApply = vi.fn((): DirectApply | null => null);
   const targetBusy = vi.fn((id: string, _sourceThreadId?: string) => Boolean(store.bot(id)?.busy));
   const validateChange = vi.fn();
@@ -85,6 +86,7 @@ describe("reviewed Chief team setup", () => {
     await expect(ask([specialist("One", "Work"), specialist("Two", "Work")])).rejects.toThrow(/Only an active Chief/);
     await expect(ask([{ ...specialist("Boss", "Work"), fields: { ...specialist("Boss", "Work").fields, chiefOfStaff: true } }])).rejects.toThrow(/Only an active Chief/);
     await expect(ask([{ action: "update", botId: h.chief.id, fields: { title: "Renamed" } }])).rejects.toThrow(/Only an active Chief/);
+    // without the person's ask it stays a Chief's
     await expect(h.service.submit({ botId: h.peer.id, threadId: h.peer.threadId, plan: { reason: "x", operations: [specialist("Three", "Work")] } })).rejects.toThrow(/Only an active Chief/);
   });
   it("gives a new bot the colour and body it was made with, and keeps a bot's look out of later changes", async () => {
@@ -391,6 +393,7 @@ describe("team setup that applies on its own", () => {
     expect(h.peer.title).toBe("Research lead");
     expect(h.apply).toHaveBeenCalledTimes(1);
     expect(h.messages).toHaveLength(1);
+    // Applied on its own: nobody's answer, so the Chief's conversation stays the owner's alone.
     expect(append.mock.calls[0][1].card).toMatchObject({ answered: "allow", autoApplied: true, options: [], teamSetupRequest: { resumed: true, result: { state: "applied" } } });
     expect(h.messages.some(({ card }) => card && !card.answered && !card.dismissed)).toBe(false);
     expect(await h.resolve(response.requestId)).toMatchObject({ duplicate: true, result: { state: "applied" } });
@@ -415,8 +418,6 @@ describe("team setup that applies on its own", () => {
     expect(response).toMatchObject({ state: "applied", applied: true, result: { bots: [{ id: h.peer.id, name: "Ada", action: "deleted" }] } });
     expect(h.store.bot(h.peer.id)).toBeUndefined();
     expect(h.messages[0].card).toMatchObject({ answered: "allow", options: [], teamSetupRequest: { resumed: true } });
-    expect(h.messages[0].card?.teamSetupRequest?.undo).toBeUndefined();
-    expect(await h.service.undo({ botId: h.chief.id, threadId: h.chief.threadId, requestId: response.requestId })).toMatchObject({ state: "invalid", status: 409 });
     expect(await h.resolve(response.requestId)).toMatchObject({ duplicate: true, result: { state: "applied" } });
     expect(h.deleteBot).toHaveBeenCalledTimes(1);
   });
@@ -631,6 +632,15 @@ describe("team setup below Full access", () => {
     h.messages.push({ id: "person-line", role: "user" });
     expect(await undo(h, created.requestId)).toMatchObject({ state: "invalid", stale: true });
     expect(h.deleteBot).not.toHaveBeenCalled();
+  });
+
+  it("deletes a teammate at Full access with no card and no Undo", async () => {
+    const h = harness(); h.autoApply.mockReturnValue("full-access");
+    const response = await h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "User requested deletion" });
+    expect(response).toMatchObject({ state: "applied", applied: true });
+    expect(h.store.bot(h.peer.id)).toBeUndefined();
+    expect(h.messages[0].card?.teamSetupRequest?.undo).toBeUndefined();
+    expect(await undo(h, response.requestId)).toMatchObject({ state: "invalid", status: 409 });
   });
 });
 

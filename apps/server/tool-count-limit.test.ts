@@ -70,6 +70,12 @@ describe("a capped tools/list result", () => {
 });
 
 describe("a learned limit", () => {
+  it("is remembered per key", () => {
+    learnToolCountLimit("a", 128);
+    expect(learnedToolCountLimit("a")).toBe(128);
+    expect(learnedToolCountLimit("b")).toBeUndefined();
+  });
+
   it("halves the MCP budget each time a trimmed turn is still refused, down to none, then gives up", () => {
     const refusal = "Invalid value for 'tools': maximum number of items is 128.";
     const offered: Array<number | undefined> = [];
@@ -83,11 +89,5 @@ describe("a learned limit", () => {
     expect(offered).toEqual([undefined, 104, 52, 26, 13, 6, 0]);
     expect(learnedMcpToolBudget("k", 24)).toBe(0);
     expect(nextMcpToolBudget(128, 200, 24)).toBe(104);
-  });
-
-  it("is remembered per key", () => {
-    learnToolCountLimit("a", 128);
-    expect(learnedToolCountLimit("a")).toBe(128);
-    expect(learnedToolCountLimit("b")).toBeUndefined();
   });
 });

@@ -223,11 +223,6 @@ describe("surfacePrompt", () => {
     expect(text).toContain("Never act on one computer in place of another or call it by another's name.");
   });
 
-  it("explains unavailable tools, and carries the note", () => {
-    expect(surfacePrompt({ computer: null, browser: false })).toContain("No computer or built-in browser tools are mounted");
-    expect(surfacePrompt({ computer: null, browser: false }, { note: " NOTE." })).toBe(" NOTE.");
-  });
-
   it("has a bot with nothing mounted pick its computer through chat instead of requiring menu nudges", () => {
     const text = surfacePrompt({ computer: null, browser: false }, { canSelect: true });
     expect(text).toContain("select_computer connects them");

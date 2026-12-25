@@ -67,13 +67,6 @@ describe("autoVerdict", () => {
     });
   });
 
-  it("holds a sandbox widening for the person in every mode but Full", () => {
-    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
-      expect(autoVerdict(mode, "shell", { requiresExplicitApproval: true }))
-        .toEqual({ approve: null, source: "explicit-approval-block" });
-    }
-  });
-
   it("leaves an Auto or Custom request with the person as the provider's own reviewer did", () => {
     expect(autoVerdict("auto", "Bash")).toEqual({ approve: null, source: "native-approval" });
     expect(autoVerdict("custom", "Bash")).toEqual({ approve: null, source: "native-approval" });
@@ -83,6 +76,13 @@ describe("autoVerdict", () => {
     for (const summary of ["wc -l notes.md", "rm -rf build", "cat ~/.ssh/id_rsa"]) {
       expect(autoVerdict("ask", summary)).toEqual({ approve: null, source: "no-grant" });
       expect(autoVerdict("edits", summary)).toEqual({ approve: null, source: "no-grant" });
+    }
+  });
+
+  it("holds a sandbox widening for the person in every mode but Full", () => {
+    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
+      expect(autoVerdict(mode, "shell", { requiresExplicitApproval: true }))
+        .toEqual({ approve: null, source: "explicit-approval-block" });
     }
   });
 
@@ -156,6 +156,7 @@ describe("held notes", () => {
       .toBe("The provider requires your approval for this action.");
   });
 
+  // Both ways: the client translates every note by key, and a catalog note the server no longer sends describes behaviour that has gone.
   it("the catalog's held notes are exactly the ones the server sends", () => {
     const catalog = Object.fromEntries(Object.entries(englishCatalog).filter(([key]) => key.startsWith("approval.held.")));
     expect(catalog).toEqual(HELD_NOTE);

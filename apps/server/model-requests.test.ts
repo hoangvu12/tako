@@ -82,7 +82,7 @@ describe("ModelRequestService", () => {
     const store = new MemoryStore();
     const mia = addBot(store, "Mia", { instanceId: "openai-compat-a", model: "MiniMax-M3.1-Flash" });
     const service = new ModelRequestService({ store, resolveInstance: (named, bot) => savedKeyNamed(configs, named, bot.modelSelection.instanceId) });
-    const proposal = service.submit({ botId: mia.id, threadId: mia.threadId, selection: { instanceId: "key 2", model: "MiniMax-M3.1-Flash" }, reason: "the person asked" });
+    const proposal = service.propose({ botId: mia.id, threadId: mia.threadId, selection: { instanceId: "key 2", model: "MiniMax-M3.1-Flash" }, reason: "the person asked" });
     service.resolve({ botId: mia.id, threadId: mia.threadId, requestId: proposal.requestId, behavior: "allow" });
     expect(mia.modelSelection).toEqual({ instanceId: "openai-compat-b", model: "MiniMax-M3.1-Flash" });
     expect(savedKeyNamed(configs, "minimax", "openai-compat-b")).toBe("openai-compat-a");
@@ -95,7 +95,7 @@ describe("ModelRequestService", () => {
     const store = new MemoryStore();
     const bot = addBot(store, "Scout");
     const service = new ModelRequestService({ store, driverCapabilities: caps });
-    const proposal = service.submit({
+    const proposal = service.propose({
       botId: bot.id, threadId: bot.threadId,
       selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked",
     });
@@ -115,7 +115,7 @@ describe("ModelRequestService", () => {
     const store = new MemoryStore();
     const bot = addBot(store, "Scout");
     const service = new ModelRequestService({ store, driverCapabilities: caps });
-    const proposal = service.submit({
+    const proposal = service.propose({
       botId: bot.id, threadId: bot.threadId,
       selection: { instanceId: "claude", model: "opus" }, reason: "asked",
     });
@@ -128,7 +128,7 @@ describe("ModelRequestService", () => {
     const store = new MemoryStore();
     const bot = addBot(store, "Scout");
     const service = new ModelRequestService({ store, driverCapabilities: caps });
-    const proposal = service.submit({
+    const proposal = service.propose({
       botId: bot.id, threadId: bot.threadId,
       selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked",
     });
@@ -147,7 +147,7 @@ describe("ModelRequestService", () => {
     let refuse: string | null = null;
     const validateTarget = vi.fn(() => refuse);
     const service = new ModelRequestService({ store, validateTarget });
-    const proposal = service.submit({
+    const proposal = service.propose({
       botId: chief.id, threadId: chief.threadId, targetBotId: peer.id,
       selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked",
     });
@@ -160,7 +160,7 @@ describe("ModelRequestService", () => {
     expect(store.applied).toHaveLength(0);
     refuse = "self proposals never consult the cross-bot rule";
     const self = new ModelRequestService({ store, validateTarget });
-    self.submit({ botId: chief.id, threadId: chief.threadId, selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked" });
+    self.propose({ botId: chief.id, threadId: chief.threadId, selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked" });
     expect(validateTarget).toHaveBeenCalledTimes(2);
   });
 
@@ -184,7 +184,7 @@ describe("ModelRequestService", () => {
     const store = new MemoryStore();
     const bot = addBot(store, "Scout");
     const service = new ModelRequestService({ store });
-    const proposal = service.submit({
+    const proposal = service.propose({
       botId: bot.id, threadId: bot.threadId,
       selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked",
     });
@@ -201,7 +201,7 @@ describe("ModelRequestService", () => {
     let refuse: string | null = null;
     const validateTarget = vi.fn(() => refuse);
     const service = new ModelRequestService({ store, validateTarget });
-    const proposal = service.submit({
+    const proposal = service.propose({
       botId: chief.id, threadId: chief.threadId, targetBotId: peer.id,
       selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked",
     });
@@ -218,7 +218,7 @@ describe("ModelRequestService", () => {
     const store = new MemoryStore();
     const bot = addBot(store, "Scout");
     const service = new ModelRequestService({ store });
-    const proposal = service.submit({
+    const proposal = service.propose({
       botId: bot.id, threadId: bot.threadId,
       selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked",
     });
@@ -233,13 +233,13 @@ describe("ModelRequestService", () => {
     const store = new MemoryStore();
     const bot = addBot(store, "Scout");
     const service = new ModelRequestService({ store });
-    expect(() => service.submit({ botId: bot.id, threadId: bot.threadId, selection: { instanceId: "claude", model: "sonnet" }, reason: "asked" }))
+    expect(() => service.propose({ botId: bot.id, threadId: bot.threadId, selection: { instanceId: "claude", model: "sonnet" }, reason: "asked" }))
       .toThrow("Nothing would change");
-    expect(() => service.submit({ botId: bot.id, threadId: bot.threadId, selection: { instanceId: "claude" }, reason: "asked" }))
+    expect(() => service.propose({ botId: bot.id, threadId: bot.threadId, selection: { instanceId: "claude" }, reason: "asked" }))
       .toThrow("model_selection.model is required");
-    expect(() => service.submit({ botId: bot.id, threadId: bot.threadId, selection: { instanceId: "claude", model: "opus" }, reason: "   " }))
+    expect(() => service.propose({ botId: bot.id, threadId: bot.threadId, selection: { instanceId: "claude", model: "opus" }, reason: "   " }))
       .toThrow("reason is required");
-    expect(() => service.submit({ botId: "ghost", threadId: bot.threadId, selection: { instanceId: "claude", model: "opus" }, reason: "asked" }))
+    expect(() => service.propose({ botId: "ghost", threadId: bot.threadId, selection: { instanceId: "claude", model: "opus" }, reason: "asked" }))
       .toThrow("That bot no longer exists");
     expect(store.threads.size).toBe(0);
   });

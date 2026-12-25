@@ -1,5 +1,4 @@
 import { DOCKER_NAMES } from "../desktop/app-names.mjs";
-import * as vpsLocal from "./vps-local.ts";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -28,6 +27,7 @@ import type { AppConfig } from "./config.ts";
 import { vpsBoxChrome, vpsComputerAction, vpsComputerStatus, vpsContainerName, type VpsCommandRunner } from "./vps-computer.ts";
 import { INDEPENDENT_DISPLAYS, independentScreenTarget, isManagedScreenViewerPort } from "./shared-desktop-screens.ts";
 import { SCREEN_BROWSER_LOW_MEMORY } from "./vps-browser-ready.ts";
+import * as vpsLocal from "./vps-local.ts";
 import { boxChromes, closeVpsScreenConnections, evictVpsBoxChrome, screenKey } from "./vps-connections.ts";
 
 const NAME = `${DOCKER_NAMES.vpsPrefix}-bot1-0123456789ab`;
@@ -536,7 +536,7 @@ describe("bot desktop on the VPS path", () => {
     expect(fake.state).toMatchObject({ container: true, running: false, containerImageId: oldImage });
   });
 
-  it("updates a managed v1 computer by itself when woken with the new image already here: the old one set aside,", async () => {
+  it("updates a managed v1 computer by itself when woken with the new image already here: the old one set aside, on the same home volume", async () => {
     const fake = daemon();
     await makeV1(fake);
     const status = await vpsComputerAction("provision", CONFIG, BOT, fake.runner);
