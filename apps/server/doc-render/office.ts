@@ -19,8 +19,8 @@ function column(index: number): string {
   return name;
 }
 
-/** A cell that is a plain number (commas between thousands allowed) is stored as one; everything else as text, also a code such as 00420. A
- * leading = is text too, so nothing in a document becomes a formula. */
+/** A cell that is a plain number (commas between thousands allowed) is stored as one; everything else as text, also a
+ * code such as 00420. A leading = is text too, so nothing in a document becomes a formula. */
 export function xlsx(rows: readonly (readonly string[])[], sheetName = "Sheet1"): Buffer {
   const data = rows.map((row, r) => `<row r="${r + 1}">${row.map((value, c) => {
     const ref = `${column(c)}${r + 1}`;
