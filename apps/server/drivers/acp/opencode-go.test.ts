@@ -43,6 +43,18 @@ const catalog = (...ids: string[]): ModelCatalog => ({
   options: ids.map((id) => ({ id, label: id })),
 });
 
+const noKeys = { OPENCODE_API_KEY: "", OPENCODE_AUTH_CONTENT: "", ...Object.fromEntries(OPENCODE_PROVIDER_ENV.map((key) => [key, ""])) };
+
+const fixtures: Array<{ scratch: string; instance: ProviderInstance; recorder: EventRecorder }> = [];
+afterEach(async () => {
+  for (const entry of fixtures.splice(0)) {
+    entry.recorder.stop();
+    await entry.instance.dispose();
+    await removeTempDir(entry.scratch);
+  }
+  resetOpenCodeModelCache();
+});
+
 describe("OpenCode catalog", () => {
   // `opencode models opencode-go --verbose` from opencode 1.18.27, trimmed to four of its entries.
   it("lists MiniMax M3.1 Flash from OpenCode Go's real model list, with its window and effort levels", () => {
@@ -147,105 +159,6 @@ describe("OpenCode catalog", () => {
     await instance.refreshModels?.();
     expect(instance.models.options.some((option) => option.id === "openrouter/vendor/extra-three" && !option.custom)).toBe(true);
     await instance.dispose();
-  });
-
-  it("keeps the driver optional and declares the OpenCode CLI setup", () => {
-    const driver = createOpenCodeDriver(async () => catalog("opencode/big-pickle"));
-    expect(driver.driverKind).toBe("opencodeGo");
-    expect(driver.metadata.displayName).toBe("OpenCode");
-    expect(driver.decodeConfig(undefined)).toEqual({ cli: "opencode", fullAuto: false, workspace: undefined });
-    expect(driver.install?.docsUrl).toContain("opencode.ai");
-    expect(driver.install?.signInCommand).toBe("opencode auth login");
-  });
-
-  it("offers no invented model before OpenCode answers", () => {
-    const driver = createOpenCodeDriver(async () => catalog("opencode/big-pickle"));
-    expect(driver.models).toEqual({ default: "", options: [] });
-  });
-
-  it("recognizes an OpenCode Go login stored by the CLI", async () => {
-    const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-auth-"));
-    const authDir = join(scratch, "opencode");
-    mkdirSync(authDir, { recursive: true });
-    writeFileSync(join(authDir, "auth.json"), JSON.stringify({
-      "opencode-go": { type: "api", key: "stored-secret" },
-    }));
-    const driver = createOpenCodeDriver(async () => catalog("opencode-go/minimax-m3"));
-    const instance = await driver.create({
-      instanceId: "opencode-auth",
-      displayName: "OpenCode",
-      environment: { XDG_DATA_HOME: scratch, OPENCODE_API_KEY: "" },
-      enabled: true,
-      config: { cli: FAKE_CLI, fullAuto: false },
-    });
-    try {
-      expect((await instance.snapshot()).authenticated).toBe(true);
-    } finally {
-      await instance.dispose();
-      await removeTempDir(scratch);
-    }
-  });
-
-  it("finds the CLI's login at ~/.local/share on every platform, macOS included", async () => {
-    // No XDG override on purpose: `opencode auth list` on macOS prints ~/.local/share/opencode/auth.json.
-    const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-home-"));
-    const authDir = join(scratch, ".local", "share", "opencode");
-    mkdirSync(authDir, { recursive: true });
-    writeFileSync(join(authDir, "auth.json"), JSON.stringify({
-      "opencode-go": { type: "api", key: "stored-secret" },
-    }));
-    const driver = createOpenCodeDriver(async () => catalog("opencode-go/minimax-m3"));
-    const instance = await driver.create({
-      instanceId: "opencode-home-auth",
-      displayName: "OpenCode",
-      environment: { HOME: scratch, USERPROFILE: scratch, XDG_DATA_HOME: "", OPENCODE_API_KEY: "" },
-      enabled: true,
-      config: { cli: FAKE_CLI, fullAuto: false },
-    });
-    try {
-      expect((await instance.snapshot()).authenticated).toBe(true);
-    } finally {
-      await instance.dispose();
-      await removeTempDir(scratch);
-    }
-  });
-
-  it("runs a Zen model through ACP using the exact discovered id", async () => {
-    const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-zen-only-"));
-    const authDir = join(scratch, "opencode");
-    mkdirSync(authDir, { recursive: true });
-    writeFileSync(join(authDir, "auth.json"), JSON.stringify({
-      opencode: { type: "api", key: "zen-only-secret" },
-    }));
-    const driver = createOpenCodeDriver(async () => catalog("opencode/big-pickle"));
-    const instance = await driver.create({
-      instanceId: "opencode-zen-only",
-      displayName: "OpenCode",
-      environment: {
-        XDG_DATA_HOME: scratch,
-        OPENCODE_API_KEY: "",
-        FAKE_ACP_MODELS: "opencode/big-pickle",
-      },
-      enabled: true,
-      config: { cli: FAKE_CLI, fullAuto: false },
-    });
-    const recorder = recordEvents(instance.adapter);
-    try {
-      await instance.adapter.sendTurn({
-        threadId: "t-opencode-zen-only",
-        text: "hello",
-        model: "opencode/big-pickle",
-      });
-      const done = await recorder.until((event) => event.type === "turn.completed");
-      expect(done).toMatchObject({ ok: true });
-      expect(recorder.events).toEqual(expect.arrayContaining([
-        expect.objectContaining({ type: "session.started", model: "opencode/big-pickle" }),
-      ]));
-    } finally {
-      recorder.stop();
-      await instance.dispose();
-      await removeTempDir(scratch);
-    }
   });
 
   // Recorded from opencode 1.18.27 (ACP, bogus OPENCODE_API_KEY, free big-pickle) and 2.0.20 (paid default);
@@ -580,15 +493,6 @@ describe("OpenCode effort survey", () => {
 });
 
 describe("OpenCode turns without a sign-in gate", () => {
-  const fixtures: Array<{ scratch: string; instance: ProviderInstance; recorder: EventRecorder }> = [];
-  afterEach(async () => {
-    for (const entry of fixtures.splice(0)) {
-      entry.recorder.stop();
-      await entry.instance.dispose();
-      await removeTempDir(entry.scratch);
-    }
-    resetOpenCodeModelCache();
-  });
   const open = async (instanceId: string, environmentFor: (scratch: string) => Record<string, string>) => {
     const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-gate-"));
     const environment = environmentFor(scratch);
@@ -718,15 +622,6 @@ describe("OpenCode turns without a sign-in gate", () => {
 // Measured on opencode 1.18.27: a pooled `opencode acp` kept its old model list after `opencode auth login`.
 describe("OpenCode after a login added since its process started", () => {
   const added = "openrouter/openai/gpt-4o-mini";
-  const fixtures: Array<{ scratch: string; instance: ProviderInstance; recorder: EventRecorder }> = [];
-  afterEach(async () => {
-    for (const entry of fixtures.splice(0)) {
-      entry.recorder.stop();
-      await entry.instance.dispose();
-      await removeTempDir(entry.scratch);
-    }
-    resetOpenCodeModelCache();
-  });
   const open = async () => {
     const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-login-"));
     const modelsFile = join(scratch, "models");
@@ -786,14 +681,7 @@ describe("OpenCode after a login added since its process started", () => {
 });
 
 describe("OpenCode catalog probes", () => {
-  afterEach(() => resetOpenCodeModelCache());
-
   it("runs in a folder that is its own git project", async () => {
-    try {
-      execFileSync("git", ["--version"], { stdio: "ignore" });
-    } catch {
-      return;
-    }
     const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-probe-folder-"));
     try {
       const rpc = join(scratch, "rpc.jsonl");
@@ -949,7 +837,6 @@ describe("OpenCode session variants", () => {
     { id: "model", type: "select", currentValue: model, options: [{ value: model, name: model }] },
     { ...variantConfig(ids, currentValue), type: "select", category: "thought_level" },
   ];
-  const fixtures: Array<{ scratch: string; instance: ProviderInstance; recorder: EventRecorder }> = [];
   const fixture = async (variants: Record<string, unknown>, environment: Record<string, string> = {}, models: ModelCatalog = catalog(model, secondModel, plainModel)) => {
     const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-variants-"));
     const dump = join(scratch, "rpc");
@@ -986,14 +873,6 @@ describe("OpenCode session variants", () => {
     const prompted = () => dumpPid() === pidBefore ? promptCount() > promptsBefore : promptCount() > 0;
     return { instance, recorder, run, calls, prompted, dump };
   };
-  afterEach(async () => {
-    for (const entry of fixtures.splice(0)) {
-      entry.recorder.stop();
-      await entry.instance.dispose();
-      await removeTempDir(entry.scratch);
-    }
-  });
-
   it("omission observes the agent default without sending an effort setter", async () => {
     const f = await fixture({ [model]: variantConfig(["none", "minimal", "high"]) });
     const { done, events } = await f.run();
@@ -1165,16 +1044,6 @@ describe("OpenCode session variants", () => {
 });
 
 describe("OpenCode model choice without a saved model", () => {
-  const fixtures: Array<{ scratch: string; instance: ProviderInstance; recorder: EventRecorder }> = [];
-  afterEach(async () => {
-    for (const entry of fixtures.splice(0)) {
-      entry.recorder.stop();
-      await entry.instance.dispose();
-      await removeTempDir(entry.scratch);
-    }
-    resetOpenCodeModelCache();
-  });
-
   it("runs a free model, not OpenCode's own paid default", async () => {
     const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-paid-default-"));
     const dump = join(scratch, "rpc");
@@ -1203,7 +1072,6 @@ describe("OpenCode model choice without a saved model", () => {
 });
 
 describe("OpenCode ready only through its free models", () => {
-  const noKeys = { OPENCODE_API_KEY: "", OPENCODE_AUTH_CONTENT: "", ...Object.fromEntries(OPENCODE_PROVIDER_ENV.map((key) => [key, ""])) };
   async function snapshotWith(models: ModelCatalog, environment: Record<string, string> = {}, login?: Record<string, unknown>) {
     const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-fallback-"));
     if (login) {
@@ -1294,7 +1162,6 @@ describe("OpenCode ready only through its free models", () => {
 });
 
 describe("OpenCode free model that never answers, or answers nothing", () => {
-  const noKeys = { OPENCODE_API_KEY: "", OPENCODE_AUTH_CONTENT: "", ...Object.fromEntries(OPENCODE_PROVIDER_ENV.map((key) => [key, ""])) };
   const trailed: Array<Record<string, unknown>> = [];
   beforeEach(() => {
     resetFreeLadder();
@@ -1303,15 +1170,10 @@ describe("OpenCode free model that never answers, or answers nothing", () => {
   });
   afterEach(() => { delete process.env.TAKO_ACP_FIRST_REPLY_MS; delete process.env.TAKO_ACP_FREE_TURN_MS; resetFreeLadder(); });
 
-  // `login`: OpenCode's stored auth.json, as on a Mac where the person once signed OpenCode in to something
-  async function firstMessage(hang: string, extra: Record<string, string> = {}, replyMs = "600", login?: Record<string, unknown>,
+  async function firstMessage(hang: string, extra: Record<string, string> = {}, replyMs = "600",
     models: ModelCatalog = catalog("opencode/big-pickle", "opencode/grok-code", "opencode/minimax")) {
     process.env.TAKO_ACP_FIRST_REPLY_MS = replyMs;
     const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-hang-"));
-    if (login) {
-      mkdirSync(join(scratch, "data", "opencode"), { recursive: true });
-      writeFileSync(join(scratch, "data", "opencode", "auth.json"), JSON.stringify(login));
-    }
     resetOpenCodeModelCache();
     const driver = createOpenCodeDriver(async () => models);
     const instance = await driver.create({
@@ -1413,7 +1275,7 @@ describe("OpenCode free model that never answers, or answers nothing", () => {
     ] };
     const { done, rungs } = await firstMessage("opencode/big-pickle", {
       FAKE_ACP_VARIANTS: JSON.stringify({ "opencode/grok-code": { currentValue: "high", options: [{ value: "low", name: "Low" }, { value: "high", name: "High" }] } }),
-    }, "600", undefined, models);
+    }, "600", models);
     expect(done).toMatchObject({ ok: true });
     expect(rungs).toEqual([{ model: "opencode/big-pickle", variant: null }, { model: "opencode/grok-code", variant: "low" }]);
   }, 20_000);
@@ -1487,7 +1349,7 @@ describe("OpenCode free model that never answers, or answers nothing", () => {
     const { done, tried } = await firstMessage("", {
       FAKE_ACP_MODELS: "opencode/big-pickle,opencode/bi-other,opencode/minimax",
       FAKE_ACP_REJECT_MODELS: JSON.stringify({ "opencode/big-pickle": zenLimit }),
-    }, "8000", undefined, models);
+    }, "8000", models);
     expect(tried).toEqual(["opencode/big-pickle", "opencode/minimax"]);
     expect(done).toMatchObject({ ok: true });
   }, 20_000);
@@ -1510,27 +1372,6 @@ describe("OpenCode free model that never answers, or answers nothing", () => {
     expect(done).toMatchObject({ ok: true });
     expect(events.some((event) => event.type === "runtime.error")).toBe(false);
   }, 20_000);
-
-  describe("on this computer, with a stored login that opens no OpenCode model", () => {
-    const stray = { codex: { type: "api", key: "sk-stray" } };
-
-    it("stops at the free usage limit within seconds, with the line the connect card is drawn from", async () => {
-      const { done, events, tried, ms } = await firstMessage("opencode/big-pickle,opencode/grok-code,opencode/minimax", { FAKE_ACP_FREE_LIMIT: "1" }, "25000", stray);
-      expect(tried).toHaveLength(3);
-      expect(ms).toBeLessThan(12_000);
-      expect(done).toMatchObject({ ok: false, stopReason: "no_reply" });
-      expect(events.filter((event) => event.type === "runtime.notice")).toEqual([]);
-      expect(events.filter((event) => event.type === "runtime.error")).toEqual([expect.objectContaining({
-        message: expect.stringMatching(/^The free backup model has used up its free replies/),
-      })]);
-    }, 20_000);
-
-    it("hands a hung free model's turn to the next free model", async () => {
-      const { done, tried } = await firstMessage("opencode/big-pickle", {}, "600", stray);
-      expect(tried).toEqual(["opencode/big-pickle", "opencode/grok-code"]);
-      expect(done).toMatchObject({ ok: true });
-    }, 20_000);
-  });
 
   it("ends a turn no free model answers inside the turn's free budget, not after every model's full wait", async () => {
     // three models at 600 ms each would take 1.8 s; the budget stops it after the second

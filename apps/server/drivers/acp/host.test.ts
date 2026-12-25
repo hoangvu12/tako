@@ -80,7 +80,7 @@ describe("one ACP process for several threads", () => {
     await expect(fromA).rejects.toThrow("session closed");
   });
 
-  it("keeps a single thread's process routing everything to it, as before sharing", async () => {
+  it("keeps a single thread's process routing everything to it", async () => {
     const h = hostWith(null);
     h.link("only", "s-1");
     h.say({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "agent-renamed", update: {} } });
