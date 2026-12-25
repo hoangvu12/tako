@@ -1,5 +1,5 @@
 // EventSource hides SSE comment keepalives, so liveness comes from the server's visible `ping` frame.
-import type { ServerFrame } from "../../../../packages/shared/wire";
+import type { BotThreadsFrame, ServerFrame } from "../../../../packages/shared/wire";
 import { asleepAnswer, BACKGROUND_HEADERS, cloudAsleep, markCloudAsleep, noteCloudAwake, onCloudPower, sleepingFrame } from "./cloud-power";
 import { recordBotTextMessage, recordRuntimeEvent } from "./voice-latency-probe";
 import { noteTurnEvent } from "@/state/turn-status"; import { noteContextEvent } from "@/state/live-context";
@@ -70,6 +70,7 @@ export interface LiveEventsHandlers {
   onSnapshotRequired: () => Promise<boolean>;
   onOpen?: () => void;
   onError?: () => void;
+  changedThreads?: boolean;
   /** Resume from this cursor (a snapshot already drawn) instead of asking for a snapshot first. */
   since?: string | null;
   staleMs?: number;
@@ -78,16 +79,19 @@ export interface LiveEventsHandlers {
 }
 
 /** `screens: false` asks the server to leave out live screen frames. */
-export function liveEventsUrl(options?: { since?: string | null; screens?: boolean }): string {
+export function liveEventsUrl(options?: { since?: string | null; screens?: boolean; changedThreads?: boolean }): string {
   const params = new URLSearchParams();
   if (options?.since) params.set("since", options.since);
   if (options?.screens === false) params.set("screens", "off");
+  if (options?.changedThreads) params.set("threads", "changed");
   const query = params.toString();
   return query ? `${LIVE_EVENTS_PATH}?${query}` : LIVE_EVENTS_PATH;
 }
 
+export type PageFrame = ServerFrame | BotThreadsFrame;
+
 export interface LiveFrameListener {
-  onFrame: (frame: ServerFrame) => void;
+  onFrame: (frame: PageFrame) => void;
   onMissedFrames?: () => void;
   /** Draws live screens: while a listener with this is registered the stream carries screen frames; with none it does not. */
   screens?: boolean;
@@ -129,13 +133,13 @@ export function listenLiveFrames(listener: LiveFrameListener): () => void {
 }
 
 /** A frame kept for later (before the first snapshot is drawn) needs no pixels: viewers saw them as it arrived. */
-export function withoutScreenPixels(frame: ServerFrame): ServerFrame {
+export function withoutScreenPixels(frame: PageFrame): PageFrame {
   if (frame.kind !== "screen") return frame;
   const { png: _png, ...rest } = frame;
   return { ...rest, png: "" };
 }
 
-export function publishLiveFrame(frame: ServerFrame): void {
+export function publishLiveFrame(frame: PageFrame): void {
   for (const listener of liveFrameListeners) listener.onFrame(frame);
 }
 
@@ -348,7 +352,7 @@ export function openLiveEvents(
     let current: LiveEventSourceLike;
     try {
       sourceScreens = screensWanted();
-      current = platform.createEventSource(liveEventsUrl({ since: cursor, screens: sourceScreens }));
+      current = platform.createEventSource(liveEventsUrl({ since: cursor, screens: sourceScreens, changedThreads: handlers.changedThreads }));
     } catch {
       handlers.onError?.();
       scheduleReconnect();
