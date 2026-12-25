@@ -12,7 +12,7 @@ import { clickByName, openBotSheet, refWithin, settled, sheetPage } from "./grok
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
-const GMAIL: AppListing = { id: "gmail", label: "Gmail", about: "Read, search and send mail", categories: ["Communication"], actions: 2, ways: [{ kind: "sign-in", fields: [] }] };
+const GMAIL: AppListing = { id: "gmail", label: "Gmail", about: "Read, search and send mail", categories: ["Communication"], logo: "", actions: 2, ways: [{ kind: "sign-in", fields: [] }] };
 const WORK: ConnectedAccount = { id: "acc_1", app: "gmail", label: "Work", way: "sign-in", connectedAt: 1 };
 const GMAIL_ACTIONS: AppActionListing[] = [
   { name: "gmail_search_mail", label: "Find email", about: "Finds email by words or sender.", effect: "read" },

@@ -2,9 +2,8 @@ import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vite-plus/test";
 
 import { decodePng } from "../../../../scripts/testing/png.ts";
-import { PNG_SIGNATURE, pngChunk } from "../../site-icons.ts";
 import type { DesktopAnswer } from "./desktop-session.ts";
-import { screenshotInWindowXy } from "./window-photo.ts";
+import { PNG_SIGNATURE, pngChunk, screenshotInWindowXy } from "./window-photo.ts";
 
 type Size = { width: number; height: number };
 const PHOTO = { width: 40, height: 30 };

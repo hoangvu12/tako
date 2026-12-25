@@ -9,10 +9,10 @@ import { newSecret, openBrowsers, saveAddress } from "../../browser/open-browser
 import { createDeviceBrowser } from "../../browser/open-browser/device-browser.ts";
 import { TAB_ADDRESSES_TOOL } from "../../browser/open-browser/tab-addresses.ts";
 import { createDesktopApp, type ParentPort } from "../../desktop-app.ts";
-import { rasterInfo } from "../../site-icons.ts";
 import { computerApp } from "./computer-app.ts";
 import { startDeviceControl, type DeviceBrowser } from "./device-control.ts";
 
+const pngSize = (png: Buffer) => ({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) });
 const FAKE_DESKTOP = fileURLToPath(new URL("../../testing/fake-agent-desktop.ts", import.meta.url));
 const BOT = { id: "ada", name: "Ada", color: "#c4a1ff" };
 const OPEN = { bot: BOT, chat: "letters", turn: "turn-1", tool: "agent_browser_open", arguments: { url: "https://example.com" } };
@@ -101,7 +101,7 @@ describe("the picture on the chat's card", () => {
     const ofTheWindow = { ...OPEN, tool: "desktop_observe", arguments: { command: "screenshot", window_id: "w-1" } };
     expect(await control.call("pc", ofTheWindow, signal)).toMatchObject({ content: [{ text: expect.stringContaining('"width":15,"height":8') }, { type: "image" }] });
     const taken = await control.picture("pc", OPEN), takenLater = await control.picture("pc", OPEN);
-    expect([taken, takenLater].map((small) => rasterInfo(Buffer.from(small!.replace("small ", ""), "base64")))).toMatchObject([{ width: 1, height: 1 }, { width: 1, height: 1 }]);
+    expect([taken, takenLater].map((small) => pngSize(Buffer.from(small!.replace("small ", ""), "base64")))).toEqual([{ width: 1, height: 1 }, { width: 1, height: 1 }]);
   });
 });
 
