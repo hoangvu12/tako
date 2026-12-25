@@ -111,6 +111,9 @@ function owner(value: unknown, field: string, context: LedgerContext, errors: st
   return undefined;
 }
 
+export const MAX_LINK = 4_000;
+export const MAX_MESSAGE_ID = 200;
+
 function links(value: unknown, field: string, errors: string[]): TrackedLink[] | undefined {
   if (value === undefined) return undefined;
   if (!Array.isArray(value)) return void errors.push(`${field} must be a list`);
@@ -119,6 +122,7 @@ function links(value: unknown, field: string, errors: string[]): TrackedLink[] |
     const raw = record(link) ? (typeof link.pr_url === "string" ? link.pr_url : record(link.url) && typeof link.url.url === "string" ? link.url.url : undefined) : undefined;
     const url = raw && URL.canParse(raw) ? new URL(raw) : undefined;
     if (!record(link) || !url || !/^https?:$/.test(url.protocol)) return failed(errors, `${at} must be { pr_url } or { url: { url, label? } } with an http(s) address`, []);
+    if (url.href.length > MAX_LINK) return failed(errors, `${at} must be at most ${MAX_LINK} characters`, []);
     const label = record(link.url) && typeof link.url.label === "string" && link.url.label.trim() ? link.url.label.trim().slice(0, 120) : undefined;
     return [{ kind: typeof link.pr_url === "string" ? "pr" as const : "url" as const, url: url.href, ...(label ? { label } : {}) }];
   });
@@ -129,6 +133,7 @@ function addresses(value: unknown, field: string, context: LedgerContext, errors
   if (!Array.isArray(value)) return void errors.push(`${field} must be a list of message ids`);
   return value.flatMap((entry, index) => {
     if (typeof entry !== "string" || !entry.trim()) return failed(errors, `${field}[${index}] must be a message id`, []);
+    if (entry.trim().length > MAX_MESSAGE_ID) return failed(errors, `${field}[${index}] must be at most ${MAX_MESSAGE_ID} characters`, []);
     return [{ threadId: context.threadId, messageId: entry.trim() }];
   });
 }
