@@ -44,6 +44,27 @@ it("keeps a sheet opened in the same moment as an earlier view's owner dismisses
   expect(document.querySelector("[data-image-viewer]")).toBeNull();
 });
 
+it("puts a pulled down picture back and shows its controls when a second finger lands", async () => {
+  await act(async () => phoneBridge()!.view({ kind: "images", images: [{ src: "/a.png", name: "a.png" }], index: 0 }, () => {}));
+  const stage = document.querySelector<HTMLElement>("[data-image-viewer] .touch-none")!;
+  stage.setPointerCapture = () => {};
+  const finger = (type: string, pointerId: number, x: number, y: number) => act(async () => {
+    stage.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX: x, clientY: y }));
+  });
+  const controls = document.querySelector("[data-viewer-controls]")!;
+  const picture = stage.firstElementChild as HTMLElement;
+  await finger("pointerdown", 1, 100, 100);
+  await finger("pointermove", 1, 100, 180);
+  expect(controls.classList.contains("opacity-0")).toBe(true);
+  await vi.waitFor(() => expect(picture.style.transform).toContain("80px"));
+
+  await finger("pointerdown", 2, 200, 180);
+  await finger("pointerup", 2, 200, 180);
+  await finger("pointerup", 1, 100, 180);
+  expect(controls.classList.contains("opacity-100")).toBe(true);
+  await vi.waitFor(() => expect(picture.style.transform).toMatch(/^translate3d\(0(px)?, 0(px)?, 0(px)?\)/), { timeout: 3_000 });
+});
+
 it("tells the owner of a replaced view once, without updating it while drawing the new one", async () => {
   const errors = vi.spyOn(console, "error");
   const bridge = phoneBridge()!;
