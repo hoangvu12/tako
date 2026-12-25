@@ -26,7 +26,7 @@ it("sends every conversation's newest page in one reply, and only the ones asked
   };
   try {
     const backup: TeamBackup = {
-      format: "dusk.backup", version: 1, name: "Bulk fixture", exportedAt: 1, warnings: [], routines: [],
+      format: "tako.backup", version: 1, name: "Bulk fixture", exportedAt: 1, warnings: [], routines: [],
       bots: Array.from({ length: 12 }, (_, index) => ({
         key: `bot-${index}`, name: `Fixture ${index}`, title: "", description: "", color: "green", chiefOfStaff: false,
         hidden: false, playbooks: [], activeTask: `bot-${index}-main`, tasks: [history(`bot-${index}-main`, index % 2 ? 120 : 8)],

@@ -26,7 +26,6 @@ import type { GrokImportReply } from "../../../packages/shared/grok-marketplace.
 import { createTeamManifest, parseTeamManifest } from "../team-manifest.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
-import { withCurrentFormat } from "../../desktop/legacy-names.mjs";
 
 export interface TeamRouteDeps {
   store: Store;
@@ -196,7 +195,7 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       }
       const library = url.searchParams.get("library");
       const body = library ? await fetchLibraryTeam(library) : await readBody(req, MAX_TEAM_FILE_BYTES);
-      if (withCurrentFormat(body)?.format === "dusk.backup") {
+      if (body?.format === "tako.backup") {
         if (importMode !== "add") return json(res, 400, { error: "Import backups alongside your existing bots; project mode is only for templates" });
         try {
           const imported = importTeamBackup(store, routines!, body, await defaultSelection(), { visibility: importVisibility });

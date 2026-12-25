@@ -51,7 +51,7 @@ describe("transcript pages on bot frames", () => {
     let imported!: Awaited<ReturnType<typeof api>>;
     await framesDuring(async () => {
       imported = await api("POST", "/api/teams/import", {
-        format: "dusk.backup", version: 1, name: "Fixture", exportedAt: 1, routines: [],
+        format: "tako.backup", version: 1, name: "Fixture", exportedAt: 1, routines: [],
         bots: [{
           key: "long", name: "Long", title: "", description: "", color: "green", chiefOfStaff: false, hidden: false, playbooks: [], activeTask: "main",
           tasks: [{ key: "main", title: "Long thread", createdAt: 1_700_000_000_000, activeLeafId: `m${LONG - 1}`, messages: longMessages() }],
@@ -180,7 +180,7 @@ describe("transcript pages on bot frames", () => {
     let imported: any;
     const frames = await framesDuring(async () => {
       const reply = await api("POST", "/api/teams/import?mode=project", {
-        format: "dusk.team", version: 2, team: { name: "Imported", members: [
+        format: "tako.team", version: 2, team: { name: "Imported", members: [
           { key: "first", name: "Imported One", appearance: { color: "purple" } },
           { key: "second", name: "Imported Two", appearance: { color: "blue" } },
         ] },

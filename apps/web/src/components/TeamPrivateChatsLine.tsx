@@ -2,7 +2,7 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
 
-const SEEN_KEY = (teamId: string) => `dusk.team-private-chats.${teamId}` as const;
+const SEEN_KEY = (teamId: string) => `tako.team-private-chats.${teamId}` as const;
 
 /** Whether this team's sentence is still to be said here; saying it marks it said, so it shows in one private chat only. */
 export function teamPrivateChatsLineDue(teamId: string, storage: Pick<SavedStorage, "getItem" | "setItem"> | null | undefined): boolean {

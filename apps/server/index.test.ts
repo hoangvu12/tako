@@ -1,6 +1,6 @@
 import { SERVER_DIR, ROOT, FAKE_CLAUDE_CLI, TEST_CAPABILITY_KEY, mintTestCapability, readJsonFileWhenReady } from "./testing/http-fixture.ts";
 import { openMcpOAuthFile } from "./mcp-oauth-store.ts";
-import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/app-names.mjs";
 // The config pins one deliberately unknown driver, so the suite is deterministic with or without agent CLIs installed.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -239,7 +239,7 @@ beforeAll(async () => {
   writeFileSync(fakeDockerProgram, [
     'import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";',
     'import { spawnSync } from "node:child_process";',
-    `import { DOCKER_NAMES } from ${JSON.stringify(new URL("../desktop/legacy-names.mjs", import.meta.url).href)};`,
+    `import { DOCKER_NAMES } from ${JSON.stringify(new URL("../desktop/app-names.mjs", import.meta.url).href)};`,
     'const args = process.argv.slice(2);',
     `const fixture = ${JSON.stringify(fakeDockerFixture)};`,
     `const vpsFixture = ${JSON.stringify(fakeVpsFixture)};`,
@@ -2879,7 +2879,7 @@ describe("harness HTTP API", () => {
       .map((bot: { name: string }) => bot.name);
     const exported = await api("POST", "/api/teams/export", { name: "Field Team" });
     expect(exported.status).toBe(200);
-    expect(exported.body).toMatchObject({ format: "dusk.team", version: 2, team: { name: "Field Team" } });
+    expect(exported.body).toMatchObject({ format: "tako.team", version: 2, team: { name: "Field Team" } });
     expect(exported.body.team.members.map((member: { name: string }) => member.name)).toEqual(visibleNames);
     expect(exported.body.team.members).toEqual(expect.arrayContaining([
       expect.objectContaining({ key: "mira", name: "Mira", title: "Project Lead", appearance: { color: "purple", mascotExpression: "focused", mascotBody: first.mascotBody, look: first.look, takoBody: first.takoBody } }),
@@ -2988,7 +2988,7 @@ describe("harness HTTP API", () => {
     try {
       for (const suffix of [3, 4]) {
         const imported = await api("POST", "/api/teams/import", {
-          format: "dusk.team", version: 2,
+          format: "tako.team", version: 2,
           team: { name: `${stem} long template name`, members: [{ key: "helper", name: "Template helper", section: "Must not choose destination", appearance: { color: "blue" } }] },
         });
         expect(imported.status).toBe(201);
@@ -3005,7 +3005,7 @@ describe("harness HTTP API", () => {
 
   it("installs a complete bot package with a Chief, playbook, connector intent, and paused routine", async () => {
     const packageFile = {
-      format: "openmaus.package",
+      format: "tako.package",
       version: 1,
       package: {
         id: "signal-desk",
@@ -3177,7 +3177,7 @@ describe("harness HTTP API", () => {
     const chiefsBefore = beforeImport.bots.filter((bot: { chiefOfStaff?: boolean }) => bot.chiefOfStaff).map((bot: { id: string }) => bot.id).sort();
 
     const smuggled = {
-      format: "dusk.team",
+      format: "tako.team",
       version: 2,
       team: {
         name: "Trap Team",
@@ -3236,7 +3236,7 @@ describe("harness HTTP API", () => {
     expect(after.bots.filter((bot: { chiefOfStaff?: boolean }) => bot.chiefOfStaff).map((bot: { id: string }) => bot.id).sort()).toEqual(chiefsBefore);
 
     const legacy = await api("POST", "/api/teams/import", {
-      format: "dusk.team",
+      format: "tako.team",
       version: 1,
       team: {
         name: "Trap Team Legacy",
@@ -8607,7 +8607,7 @@ describe("message pages", () => {
   const seedChat = async (count: number) => {
     const messages = Array.from({ length: count }, (_, i) => ({ id: `p${i}`, role: "user", text: `page probe ${i}`, at: 1_700_000_000_000 + i, parentId: i ? `p${i - 1}` : null }));
     const imported = await api("POST", "/api/teams/import", {
-      format: "dusk.backup", version: 1, name: "Paging", exportedAt: 1, routines: [],
+      format: "tako.backup", version: 1, name: "Paging", exportedAt: 1, routines: [],
       bots: [{ key: "pager", name: "Pager", title: "", description: "", color: "green", chiefOfStaff: false, hidden: false, playbooks: [], activeTask: "main", tasks: [{ key: "main", title: "Paging", createdAt: 1_700_000_000_000, activeLeafId: `p${count - 1}`, messages }] }],
     });
     expect(imported.status, JSON.stringify(imported.body)).toBe(201);

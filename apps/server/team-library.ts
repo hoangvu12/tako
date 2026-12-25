@@ -1,12 +1,10 @@
-import { UPSTREAM } from "../desktop/legacy-names.mjs";
 import { parseJson, type JsonValue } from "./schema.ts";
 import { isBotPackage, parseBotPackage, parsePackageDocument, upgradeV1, type PackageDocument, type ParsedBotPackage } from "./bot-package.ts";
 import { PACKAGE_V1_VERSION } from "../../packages/shared/package-format.ts";
 import { parseTeamManifest, type ParsedTeamManifest } from "./team-manifest.ts";
-import { withCurrentFormat } from "../desktop/legacy-names.mjs";
 
-export const TEAM_LIBRARY_REPOSITORY = UPSTREAM.teamLibrary.repository;
-export const TEAM_LIBRARY_RAW_ROOT = UPSTREAM.teamLibrary.raw;
+export const TEAM_LIBRARY_REPOSITORY = "https://github.com/milind-soni/openmausbot-teams";
+export const TEAM_LIBRARY_RAW_ROOT = "https://raw.githubusercontent.com/milind-soni/openmausbot-teams/main";
 export const TEAM_LIBRARY_CATALOG_URL = `${TEAM_LIBRARY_RAW_ROOT}/catalog.json`;
 
 const MAX_CATALOG_BYTES = 256_000;
@@ -29,7 +27,7 @@ export interface TeamCatalogEntry {
 }
 
 export interface TeamCatalog {
-  format: "dusk.catalog";
+  format: "tako.catalog";
   version: 1;
   repositoryUrl: typeof TEAM_LIBRARY_REPOSITORY;
   teams: TeamCatalogEntry[];
@@ -68,8 +66,7 @@ function stringList(value: unknown, field: string, maxItems: number): string[] {
 
 /** Validate the remotely maintained index before any of it reaches the renderer. */
 export function parseTeamCatalog(value: unknown): TeamCatalog {
-  value = withCurrentFormat(value);
-  if (!isRecord(value) || value.format !== "dusk.catalog" || value.version !== 1) {
+  if (!isRecord(value) || value.format !== "tako.catalog" || value.version !== 1) {
     throw new Error("The team library catalog is not supported");
   }
   if (!Array.isArray(value.teams) || value.teams.length > 100) {
@@ -114,11 +111,17 @@ export function parseTeamCatalog(value: unknown): TeamCatalog {
     };
   });
   return {
-    format: "dusk.catalog",
+    format: "tako.catalog",
     version: 1,
     repositoryUrl: TEAM_LIBRARY_REPOSITORY,
     teams,
   };
+}
+
+/** The library and the teams people publish for it belong to another project, whose files say `openmaus.team` and the like. */
+function fromLibraryFormat(value: JsonValue): JsonValue {
+  if (!isRecord(value) || typeof value.format !== "string") return value;
+  return { ...value, format: value.format.replace(/^openmaus\./, "tako.") };
 }
 
 async function fetchJson(url: string, maxBytes: number, fetcher: Fetcher): Promise<JsonValue> {
@@ -136,7 +139,7 @@ async function fetchJson(url: string, maxBytes: number, fetcher: Fetcher): Promi
   const raw = await response.text();
   if (Buffer.byteLength(raw) > maxBytes) throw new Error("The remote team file is too large");
   try {
-    return parseJson(raw);
+    return fromLibraryFormat(parseJson(raw));
   } catch {
     throw new Error("GitHub did not return valid JSON");
   }

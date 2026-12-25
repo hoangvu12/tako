@@ -9,7 +9,7 @@ import { ORG_PRESET_REMOVE_MESSAGE, PRESET_UNAVAILABLE_MESSAGE } from "./presets
 const FIXTURES = join(import.meta.dirname, "..", "..", "packages", "shared", "package-fixtures");
 const skill = (name: string) => `---\nname: ${name}\ndescription: ${name} steps.\n---\n\n# ${name}\n`;
 const PRESET_FILE = {
-  format: "openmaus.package", version: 2,
+  format: "tako.package", version: 2,
   package: {
     id: "support-agent", release: "1.0.0", name: "Support agent", tagline: "A support bot.", summary: "Adds a preset bot to New bot.",
     category: "Community", author: { name: "Mira" }, license: "Unspecified", outcomes: ["Start new bots from a preset."], setupMinutes: 2,

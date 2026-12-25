@@ -5,7 +5,6 @@ import { MESSENGER_PLATFORMS } from "./messengers.ts";
 import { MAX_CATCH_UP_MINUTES } from "./routines.ts";
 import { CONNECTOR_SLUG_PATTERN, CONNECTOR_TOOL_NAME_PATTERN, MAUS_COLOR_NAMES } from "./wire.ts";
 import { parseToolScope, type ToolScope } from "./tool-scope.ts";
-import { withCurrentFormat } from "../../apps/desktop/legacy-names.mjs";
 
 const key = z.string().min(1).max(200);
 const name = z.string().trim().min(1).max(200);
@@ -82,7 +81,7 @@ const connectorTools = z.record(
 );
 
 const backupSchema = z.object({
-  format: z.literal("dusk.backup"),
+  format: z.literal("tako.backup"),
   version: z.literal(1),
   name,
   exportedAt: timestamp,
@@ -130,7 +129,7 @@ export type BackupTask = z.infer<typeof task>;
 /** Validate the whole reference graph before an import can write anything.
  * All keys are file-local; none are ever used as destination record IDs. */
 export function parseTeamBackup(input: unknown): TeamBackup {
-  const parsed = backupSchema.safeParse(withCurrentFormat(input));
+  const parsed = backupSchema.safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     throw new Error(`Invalid backup: ${issue.path.join(".") || "file"}: ${issue.message}`);

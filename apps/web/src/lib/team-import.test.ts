@@ -23,7 +23,7 @@ describe("team import preview", () => {
 
   it.each([1, 2])("previews version %s team files", (version) => {
     const preview = teamImportPreview({
-      format: "dusk.team",
+      format: "tako.team",
       version,
       team: {
         name: " Engineering ",
@@ -43,15 +43,15 @@ describe("team import preview", () => {
   });
 
   it("rejects unsupported and empty files", () => {
-    expect(() => teamImportPreview({ format: "dusk.team", version: 3, team: {} })).toThrow("not supported");
+    expect(() => teamImportPreview({ format: "tako.team", version: 3, team: {} })).toThrow("not supported");
     expect(() =>
-      teamImportPreview({ format: "dusk.team", version: 2, team: { name: "Empty", members: [] } }),
+      teamImportPreview({ format: "tako.team", version: 2, team: { name: "Empty", members: [] } }),
     ).toThrow("no members");
   });
 
   it("previews the complete package setup before installation", () => {
     const preview = teamImportPreview({
-      format: "openmaus.package",
+      format: "tako.package",
       version: 1,
       package: {
         name: "Lead Desk",

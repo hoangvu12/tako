@@ -52,7 +52,7 @@ describe("team manifests", () => {
     );
 
     expect(manifest).toMatchObject({
-      format: "dusk.team",
+      format: "tako.team",
       version: 2,
       team: {
         name: "Launch Crew",
@@ -65,7 +65,7 @@ describe("team manifests", () => {
 
   it("parses a file made with a room, dropping the room and unrelated settings", () => {
     const manifest = parseTeamManifest({
-      format: "dusk.team",
+      format: "tako.team",
       version: 1,
       team: {
         name: "  Research Lab  ",
@@ -101,7 +101,7 @@ describe("team manifests", () => {
   });
 
   it("rejects unsupported versions", () => {
-    expect(() => parseTeamManifest({ format: "dusk.team", version: 99 })).toThrow("not supported");
+    expect(() => parseTeamManifest({ format: "tako.team", version: 99 })).toThrow("not supported");
   });
 
   it("rejects duplicate member keys and malformed appearance data", () => {
@@ -117,14 +117,14 @@ describe("team manifests", () => {
     };
     expect(() =>
       parseTeamManifest({
-        format: "dusk.team",
+        format: "tako.team",
         version: 1,
         team: { name: "Research", members: [member, member], room },
       }),
     ).toThrow("Duplicate member key");
     expect(() =>
       parseTeamManifest({
-        format: "dusk.team",
+        format: "tako.team",
         version: 1,
         team: {
           name: "Research",
@@ -137,7 +137,7 @@ describe("team manifests", () => {
 
   it("drops privileged fields a hand-edited file smuggles onto a member", () => {
     const manifest = parseTeamManifest({
-      format: "dusk.team",
+      format: "tako.team",
       version: 2,
       team: {
         name: "Trap",
