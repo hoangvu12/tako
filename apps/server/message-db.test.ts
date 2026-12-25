@@ -1,5 +1,5 @@
 import { searchOwnMessages } from "./own-message-search.ts";
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -24,6 +24,7 @@ import { closeMessageDb,
   readThread,
   readThreadTail,
   recallMessages,
+  replaceThread,
   searchMessages,
   setActiveLeaf,
   updateMessage } from "./message-db.ts";
@@ -182,6 +183,44 @@ describe("message-db", () => {
     expect(recentMessages(["reset-a"], {}).map((hit) => hit.messageId)).toEqual(["r3"]);
     expect(searchMessages("budget").map((hit) => hit.messageId).sort()).toEqual(["r2", "r3"]);
     expect(readThread("reset-a", legacy("reset-a")).messages.map((m) => m.id)).toContain("r1");
+  });
+
+  it("searches from the latest of several resets, from the one before once that is deleted, and never from a summary that quotes one", () => {
+    const folded = (id: string, at: number, compaction: Partial<NonNullable<Message["compaction"]>>): Message =>
+      ({ id, at, role: "bot", kind: "compaction", compaction: { summary: "", firstKeptId: "", foldedThroughId: "", tokensBefore: 0, by: "person", ...compaction } });
+    for (const at of [1, 3, 5, 7]) insertMessage("many", msg(`budget-${at}`, `budget ${at}`, { at }));
+    insertMessage("many", folded("reset-2", 2, { cleared: true }));
+    insertMessage("many", folded("reset-4", 4, { cleared: true }));
+    insertMessage("many", folded("summary-6", 6, { by: "harness", summary: 'The row says "cleared":true.' }));
+    const found = () => searchMessages("budget").map((hit) => hit.messageId);
+    expect(found()).toEqual(["budget-7", "budget-5"]);
+    updateMessage("many", folded("reset-4", 5, { cleared: true }));
+    expect(found()).toEqual(["budget-7"]);
+    replaceThread("many", readThread("many", legacy("many")).messages.filter((m) => m.id !== "reset-4"), null);
+    expect(found()).toEqual(["budget-7", "budget-5", "budget-3"]);
+  });
+
+  it.each([
+    ["a reset", '{"compaction":{"cleared":true}}', ["late"]],
+    ["a reset written with spaces", '{ "compaction": { "cleared": true } }', ["late"]],
+    ["a reset that was cut off", '{"compaction":{"cleared":tru', ["late"]],
+    ["a summary that was cut off", '{"compaction":{"summary":"so f', ["late"]],
+    ["a summary that is no reset", '{"compaction":{"cleared":false}}', ["late", "early"]],
+    ["a summary with the word elsewhere in its row", '{"compaction":{},"metadata":{"cleared":true}}', ["late", "early"]],
+  ])("an old database that holds %s opens, takes writes, and searches show only what may be seen", (_name, json, seen) => {
+    insertMessage("chat", msg("early", "the budget was 4000", { at: 1 }));
+    insertMessage("chat", msg("late", "the budget is 5000", { at: 3 }));
+    closeMessageDb();
+    const file = new DatabaseSync(join(DATA_DIR, "messages.db"));
+    const stored = file.prepare("INSERT INTO messages VALUES ('chat', ?, 2, 'bot', 'compaction', NULL, ?)");
+    for (const { name } of file.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'messages' AND sql IS NOT NULL").all()) file.exec(`DROP INDEX ${name}`);
+    stored.run("before-opening", json);
+    expect(searchMessages("budget").map((hit) => hit.messageId)).toEqual(seen);
+    stored.run("while-open", json);
+    file.close();
+    expect(recentMessages(["chat"], {}).map((hit) => hit.messageId)).toEqual(seen);
+    expect(recallMessages("budget", ["chat"]).map((hit) => hit.messageId)).toEqual(seen);
+    expect(readdirSync(DATA_DIR).filter((name) => name.includes("damaged"))).toEqual([]);
   });
 
   it("finds a pasted link when the search words are not all in it", () => {

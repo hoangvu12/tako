@@ -64,9 +64,11 @@ export function trigramMatchQuery(needle: string): string | null {
 const holdsNeedle = (column: string) =>
   `(lower(${column}) LIKE ? ESCAPE '\\' OR (length(CAST(${column} AS BLOB)) <> length(${column}) AND instr(dusk_lower(${column}), ?) > 0))`;
 
+/** SQLite runs an index's WHERE on every row it builds or writes, and json_extract() fails on damaged JSON. */
+export const CLEARED_OR_DAMAGED_ROW = "kind = 'compaction' AND CASE WHEN json_valid(json) THEN json_extract(json, '$.compaction.cleared') = 1 ELSE 1 END";
+
 export const afterLatestReset = (alias: string) =>
-  `${alias}.at > COALESCE((SELECT MAX(reset.at) FROM messages reset WHERE reset.thread_id = ${alias}.thread_id AND reset.kind = 'compaction' ` +
-  "AND json_extract(reset.json, '$.compaction.cleared') = 1), -1)";
+  `${alias}.at > COALESCE((SELECT MAX(at) FROM messages WHERE thread_id = ${alias}.thread_id AND ${CLEARED_OR_DAMAGED_ROW}), -1)`;
 
 const NOT_IN_TRIGRAM_INDEX = "kind = 'design'";
 
