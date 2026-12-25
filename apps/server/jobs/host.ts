@@ -18,7 +18,7 @@ import type { RoutineManager } from "../routines.ts";
 import { PASS } from "../routes/table.ts";
 import { JOB_TOOL } from "../drivers/agents-job-tools.ts";
 import type { BotRecord, Store } from "../store.ts";
-import { createJobLauncher, envNameRefusal, JOB_NOTIFY_PATH, nodeScriptCommand, TELEGRAM_WATCH_SCRIPT, type LaunchDeps } from "./launch.ts";
+import { bringStateAlong, createJobLauncher, envNameRefusal, JOB_NOTIFY_PATH, nodeScriptCommand, TELEGRAM_WATCH_SCRIPT, type LaunchDeps } from "./launch.ts";
 import { DEFAULT_ON_NOTIFY, jobBlock, jobRunPrompt, TELEGRAM_NOTE } from "./prompt.ts";
 import { JOB_TOKEN_PREFIX, JobRefusal, JobSupervisor, type JobLimits, type JobNote, type JobRecord, type JobSpec, type JobUsage } from "./supervisor.ts";
 import { newId } from "../contracts.ts";
@@ -378,7 +378,12 @@ export function createJobsHost(deps: JobsHostDeps) {
     internal,
     notifyRoute,
     ownCards,
-    start: () => { closeStaleCards(); void supervisor.restore(); },
+    start: () => {
+      closeStaleCards();
+      try { bringStateAlong(deps.dataDir, supervisor.list()); }
+      catch (error) { log(`jobs: saved state could not be brought along: ${error instanceof Error ? error.message : String(error)}`); }
+      void supervisor.restore();
+    },
     /** A Cloud stays awake while a job should be running. */
     busy: () => supervisor.running() > 0,
     tellsWaiting: (botId: string) => pendingTells.some(({ job }) => job.botId === botId),

@@ -1,4 +1,4 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -61,6 +61,23 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     expect(fixture.startedIds).toEqual([started.body.id]);
     expect(existsSync(fixture.workspace)).toBe(true);
     expect((await fixture.call({ action: "stop", id: started.body.id })).status).toBe(200);
+  }, 30_000);
+
+  it("starts saved jobs again with the state they kept, also where their labels shared one folder", async () => {
+    const fixture = await jobsFixture();
+    fixtures.push(fixture);
+    const shared = join(fixture.workspace, ".jobs", "state", "job");
+    mkdirSync(shared, { recursive: true });
+    writeFileSync(join(shared, "position"), "update 4711");
+    const saved = (id: string, label: string) => ({ id, botId: "bot-a", threadId: "t-1", label, command: 'cat "$TAKO_JOB_DIR/position"; sleep 30', cwd: fixture.workspace,
+      env: {}, secrets: {}, onNotify: "tell", createdAt: 1, state: "running", starts: 3, crashes: 0 });
+    writeFileSync(join(fixture.dataDir, "jobs.json"), JSON.stringify({ version: 1, jobs: [saved("one", "価格を見る"), saved("two", "天気を見る")] }));
+    const upgraded = await jobsFixture({ root: fixture.root, dataDir: fixture.dataDir });
+    fixtures.push(upgraded);
+    upgraded.host.start();
+    for (const id of ["one", "two"]) {
+      await expect.poll(async () => String((await upgraded.call({ action: "logs", id })).body.text), { timeout: 10_000 }).toContain("update 4711");
+    }
   }, 30_000);
 
   it("gives every label a state folder of its own, the same one for the same job", () => {
