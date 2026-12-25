@@ -24,6 +24,12 @@ describe("web_search_many on the agents server", () => {
   });
 });
 
+it("hands on a long X answer whole", async () => {
+  const context: ToolCallContext = { botId: "bot", threadId: "thread", depth: 0, externalRuntime: false,
+    client: { api: vi.fn(), apiResponse: async () => ({ ok: true, status: 200, body: { posts: ["x".repeat(60_000), "the last post"] } }) } };
+  expect((await callTool("x_search", { query: "tako" }, context)).text).toContain("the last post");
+});
+
 describe("web_search_many results as text", () => {
   it("lists each page once, numbered, inside a records block, with what each query cost or that it was reused outside it", async () => {
     const { searchResultsText } = await import("./agents-research-tools.ts");

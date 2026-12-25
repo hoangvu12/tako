@@ -45,7 +45,7 @@ function fencedAnswer(source: string, body: Json): string {
   const entries = Object.entries(body);
   const own = entries.filter(([key]) => OWN_FIELDS.has(key));
   const outside = JSON.stringify(Object.fromEntries(entries.filter(([key]) => !OWN_FIELDS.has(key))));
-  return [own.length ? JSON.stringify(Object.fromEntries(own)) : "", recordsText(source, outside)].filter(Boolean).join("\n");
+  return [own.length ? JSON.stringify(Object.fromEntries(own)) : "", recordsText(source, outside, Infinity)].filter(Boolean).join("\n");
 }
 
 const pageKey = (url: string) => url.replace(/^https?:\/\/(?:www\.)?/i, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
