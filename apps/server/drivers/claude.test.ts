@@ -1107,6 +1107,17 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
   });
 
+  it("has a running Claude Code look at its skill folders again before the next message", async () => {
+    const log = join(scratch, "skill-reloads.ndjson");
+    await create("echo", { FAKE_CLAUDE_CONTROL_LOG: log });
+    const reloads = () => (existsSync(log) ? readFileSync(log, "utf8") : "").split("\n").filter((line) => line.includes('"reload_skills"')).length;
+    for (const [text, seen] of [["one", 0], ["two", 1], ["three", 2]] as const) {
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-skill-reload", text });
+      await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+      expect(reloads(), text).toBe(seen);
+    }
+  });
+
   it("withdraws an MCP server's open question when the launch that asked it fails and is retried", async () => {
     process.env.FAKE_CLAUDE_TRANSIENTS = "1";
     process.env.FAKE_CLAUDE_STATE = join(scratch, "elicit-launches");

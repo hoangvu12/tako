@@ -50,6 +50,10 @@ beforeAll(async () => {
   for (const server of [desktopD, laptopC]) {
     await vi.waitFor(async () => { if ((await chat(server)).sharedList !== null) throw new Error(`${server.host} does not read the Index on the chosen Home yet`); }, { timeout: 3_000, interval: 100 });
   }
+  await vi.waitFor(async () => {
+    const lists = await Promise.all(linked.servers.map(async (server) => (await chat(server)).bots.map((bot) => bot.id)));
+    if (lists.flat().length !== lists.length || new Set(lists.flat()).size !== 1) throw new Error("the other devices' main bots have not joined Home's yet");
+  }, POLL);
 }, 120_000);
 
 afterAll(async () => {

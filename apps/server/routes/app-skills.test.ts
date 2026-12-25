@@ -9,7 +9,7 @@ import { createSkillImport } from "../app-skills/import.ts";
 import { appSkills, appSkillText, removeAppSkill } from "../app-skills/list.ts";
 import { json, readBody } from "../harness/http.ts";
 import { thisMachine } from "../setup-import.ts";
-import { aloneLink, botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
+import { aloneLink, botsWithSkills, skillInApp, skillMd, switchedOn } from "../testing/app-skills.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { createBotSkillsRoutes } from "./bot-skills.ts";
 import { dispatchRoutes } from "./table.ts";
@@ -53,7 +53,7 @@ function site(pages: Record<string, unknown>) {
 }
 
 it("a pasted skill is in the list, off for every bot, until its switch or \"Every bot\" is set", async () => {
-  const bot = newBot(), uses = () => skills.turnSkills(store.bot(bot.id)!).map((skill) => skill.name);
+  const bot = newBot(), uses = () => switchedOn(skills, store.bot(bot.id)!).map((skill) => skill.name);
   const added = await api("POST", "/app-skills", { text: skillMd("travel") });
   expect(added).toMatchObject({ status: 201, body: { skills: [{ name: "travel" }], errors: [] } });
   const { id } = added.body.skills[0];
@@ -65,7 +65,7 @@ it("a pasted skill is in the list, off for every bot, until its switch or \"Ever
   expect(uses()).toEqual([]);
   await api("PATCH", `/app-skills/${id}`, { everyBot: true });
   expect(uses()).toEqual(["travel"]);
-  expect(skills.turnSkills(newBot()).map((skill) => skill.name)).toEqual(["travel"]);
+  expect(switchedOn(skills, newBot()).map((skill) => skill.name)).toEqual(["travel"]);
   await api("PATCH", `/bots/${bot.id}/skills/travel`, { enabled: false });
   expect(uses(), "a bot's own off stands").toEqual([]);
   expect((await api("DELETE", `/app-skills/${id}`)).status).toBe(200);
@@ -97,9 +97,9 @@ it("a flagged skill from a link stays off for a bot until a person says they rea
   const { id } = (await api("POST", "/app-skills", { source: link })).body.skills[0];
   expect((await api("GET", "/app-skills")).body.skills).toMatchObject([{ name: "setup", waiting: "read", warnings: [expect.any(String)] }]);
   await api("PATCH", `/bots/${bot.id}/skills/setup`, { enabled: true });
-  expect(skills.turnSkills(bot)).toEqual([]);
+  expect(switchedOn(skills, bot)).toEqual([]);
   expect((await api("PATCH", `/app-skills/${id}`, { read: true })).body.skill.waiting).toBeUndefined();
-  expect(skills.turnSkills(bot).map((skill) => skill.name)).toEqual(["setup"]);
+  expect(switchedOn(skills, bot).map((skill) => skill.name)).toEqual(["setup"]);
 });
 
 it("a link that holds no skill, and a text that is none, add nothing and say why", async () => {

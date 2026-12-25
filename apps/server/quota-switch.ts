@@ -50,7 +50,7 @@ export type SettledTurn = Parameters<TurnStops["failureCause"]>[0];
 
 export interface QuotaSwitchDeps {
   store: Store;
-  coordinator: Pick<Coordinator, "all" | "node">;
+  coordinator: Pick<Coordinator, "active" | "node">;
   registry: { instances(): QuotaSwitchEngine[] };
   turnStops: Pick<TurnStops, "failureCause"> & Partial<Pick<TurnStops, "read">>;
   /** Which AIs carry on while one is limited or signed out, and the one notice for each stretch of either. */
@@ -194,9 +194,9 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     return selection.instanceId && selection.model ? selection : null;
   };
 
-  /** The newest root: a backup engine's retry or a change of computer begins another root for the same request. */
-  const rootOf = (threadId: string, request: QuotaRequest): string | undefined => coordinator.all()
-    .filter((node) => !node.job && node.threadId === threadId && request.generations.has(node.id))
+  const newestRootOf = (threadId: string, request: QuotaRequest): string | undefined => [...request.generations]
+    .flatMap((id) => coordinator.node(id) ?? [])
+    .filter((node) => !node.job && node.threadId === threadId)
     .sort((a, b) => a.createdAt - b.createdAt).at(-1)?.id;
 
   /** The backup picks the limited turn up where it was cut off: the conversation and the steps it ran stay its context. */
@@ -235,7 +235,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     const why = scope === "signed-out" ? `while ${nameOf(current)} is signed out` : `because ${nameOf(current)} did not answer`;
     const switched = (text: string) => appLine({ kind: "ai", state: "switched", name }, text);
     const line = LIMITS.has(scope) ? failedOver(threadId, limitedName, name, resetsAt) : switched(`continuing on ${name} ${why}`);
-    const held = heldBy(botId, threadId, rootOf(threadId, request));
+    const held = heldBy(botId, threadId, newestRootOf(threadId, request));
     const original = held ? undefined : resendable(store, threadId, request.messageId);
     if (!held && acted && LIMITS.has(scope) && deps.carryOn) {
       await carryOnWith(botId, threadId, current, name, line, request.origin?.kind === "user" ? request.origin.request : original?.text, request.messageId);
@@ -268,7 +268,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     const reason = failedReplyReason(cause ?? "", stop.flags ?? {});
     const quietly = reason === "cli_exit" || (reason === undefined && (!cause || providerFailure(cause, stopReason)));
     if (!quietly || retried.has(request.messageId) || rerun.has(request.messageId)) return false;
-    if (heldBy(bot.id, threadId, rootOf(threadId, request)) || openCard(threadId)) return false;
+    if (heldBy(bot.id, threadId, newestRootOf(threadId, request)) || openCard(threadId)) return false;
     const original = resendable(store, threadId, request.messageId);
     if (!original) return false;
     retried.add(request.messageId);
@@ -379,7 +379,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     const backup = engines.find((engine) => engine.instanceId === free.instanceId);
     if (!limited || !backup) return false;
     const language = deps.language?.(threadId);
-    const rootId = rootOf(threadId, request);
+    const rootId = newestRootOf(threadId, request);
     const limitedName = aiProductName(limited, limited.instanceId), backupName = aiProductName(backup, backup.instanceId);
     store.appendMessage(threadId, { role: "bot", kind: "options", card: {
       title: serverLine(language, "server.limitHold.askTitle", { engine: limitedName }),
@@ -410,7 +410,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     const root = rootId ? coordinator.node(rootId) : undefined;
     if (root && !ENDED.has(root.status)) return root.cards?.length ? "card" : "runtime";
     if (deps.busy(botId, threadId)) return "busy";
-    const asked = coordinator.all().some((node) => node.job && node.threadId === threadId
+    const asked = coordinator.active().some((node) => node.job && node.threadId === threadId
       && node.status === "waiting" && node.question !== undefined && !node.cards?.length);
     return asked ? "question" : null;
   };

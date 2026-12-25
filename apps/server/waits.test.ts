@@ -390,6 +390,20 @@ describe("WaitManager", () => {
     expect(changed).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ["fires", (h: ReturnType<typeof harness>) => { h.stamp = { mtimeMs: 1, size: 1 }; h.advance(5_000); }],
+    ["runs out", (h: ReturnType<typeof harness>) => h.advance(25 * 3_600_000)],
+    ["loses its chat", (h: ReturnType<typeof harness>) => { h.alive = false; h.advance(5_000); }],
+  ])("says its open waits change when one %s", async (_, end) => {
+    let open: string[] = [];
+    const h = harness({ changed: () => { open = h.manager.list("bot-1").map(({ label }) => label); } });
+    await h.create({ kind: "file_exists", path: "/report" });
+    expect(open).toEqual(["the report"]);
+    end(h);
+    await h.manager.tick();
+    expect(open).toEqual([]);
+  });
+
   it("removes a deleted bot's waits and nobody else's", async () => {
     const h = harness();
     await h.create({ kind: "file_exists", path: "/a" }); await h.create({ kind: "file_exists", path: "/b" });

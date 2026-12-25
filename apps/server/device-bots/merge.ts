@@ -4,6 +4,7 @@ import type { TraceList } from "../../../packages/shared/usage-trace.ts";
 import type { AccountChoices } from "../connector-account-choice.ts";
 import { DAILY_SERIES } from "../usage-daily.ts";
 import type { UsageGroup, UsageSummary } from "../usage-ledger.ts";
+import type { ManagedVpsInventory } from "../vps-computer.ts";
 import { addTotals, emptyTotals } from "../usage-trace/build.ts";
 
 export interface DeviceName { id: string; name: string }
@@ -89,6 +90,16 @@ export function mergeBotFiles([own, ...others]: Array<From<BotFilesReport>>) {
     ...own!.answer,
     bots: [own!, ...others].flatMap(({ device, answer, partFrom }) => answer.bots.map((bot) => ({ ...bot, device, ...(partFrom === undefined ? {} : { partFrom }) }))),
     measuring: [own!, ...others].some(({ answer, partFrom }) => answer.measuring && partFrom === undefined),
+  };
+}
+
+type ShownDesktop = ManagedVpsInventory["instances"][number] & { device?: DeviceName };
+
+export function mergeBotDesktops([own, ...others]: Array<From<ManagedVpsInventory>>): ManagedVpsInventory & { instances: ShownDesktop[] } {
+  return {
+    ...own!.answer,
+    problem: own!.answer.problem ?? others.find(({ answer }) => answer.problem)?.answer.problem ?? null,
+    instances: [...own!.answer.instances, ...others.flatMap(({ device, answer }) => answer.instances.map((desktop) => ({ ...desktop, device })))],
   };
 }
 

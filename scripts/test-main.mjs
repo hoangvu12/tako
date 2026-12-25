@@ -17,7 +17,7 @@ const workers = process.env.DUSK_VITEST_WORKERS || String(Math.max(1, Math.min(6
 const STEPS = [
   { name: "i18n", cmd: "pnpm", args: ["i18n:check"] },
   { name: "lint", cmd: "pnpm", args: ["lint"] },
-  { name: "typecheck", cmd: "pnpm", args: ["typecheck"] },
+  { name: "typecheck", cmd: "pnpm", args: ["typecheck:tsc"] },
   { name: "check-electron", cmd: "pnpm", args: ["check:electron"] },
   { name: "typecheck-mobile", cmd: "pnpm", args: ["--filter", "@duskbot/mobile", "typecheck"] },
   { name: "vitest", cmd: "pnpm", args: ["exec", "vp", "test", "run"], env: { DUSK_VITEST_WORKERS: workers } },

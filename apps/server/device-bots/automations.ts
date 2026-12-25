@@ -34,6 +34,7 @@ export function createRemoteAutomations(deps: {
   const known = new Map<string, Known>();
   const isHere = (kind: AutomationKind, id: string) => deps.here.ids(kind).includes(id);
   const queues = new Map<string, BotQueuedMessages>();
+  const controls = new Map<string, Record<string, unknown>>();
   const changedByFrame = new Map<string, Map<string, number>>();
   let clock = 0;
   const linked = <T>(kept: Map<string, T>): Array<[string, T]> => {
@@ -109,6 +110,7 @@ export function createRemoteAutomations(deps: {
 
   return {
     queued,
+    computerControl: (): Record<string, unknown> => Object.assign({}, ...linked(controls).map(([, held]) => held)),
     onlineOrHolding,
     async merged(path: string, query: URLSearchParams, atOnce: boolean): Promise<(body: unknown) => unknown> {
       const { lists, missing } = await readAll(path, query, atOnce);
@@ -126,9 +128,9 @@ export function createRemoteAutomations(deps: {
       };
     },
     forgetUnlinked(): string[] {
-      const kept = new Set([...linked(known), ...linked(queues)].map(([deviceId]) => deviceId));
-      const gone = [...new Set([...known.keys(), ...queues.keys()])].filter((deviceId) => !kept.has(deviceId));
-      for (const deviceId of gone) for (const remembered of [known, queues, changedByFrame]) remembered.delete(deviceId);
+      const kept = new Set([...linked(known), ...linked(queues), ...linked(controls)].map(([deviceId]) => deviceId));
+      const gone = [...new Set([...known.keys(), ...queues.keys(), ...controls.keys()])].filter((deviceId) => !kept.has(deviceId));
+      for (const deviceId of gone) for (const remembered of [known, queues, controls, changedByFrame]) remembered.delete(deviceId);
       return gone;
     },
     async holderOf(kind: AutomationKind, id: string): Promise<string | { notAsked: WireDevice[] }> {
@@ -140,9 +142,11 @@ export function createRemoteAutomations(deps: {
     },
     async sync(deviceId: string): Promise<void> {
       const learn = learnFrom(deviceId);
-      const part = (path: string) => deps.read<Lists & { botQueuedMessages?: BotQueuedMessages }>(deviceId, path).catch(() => ({} as Lists & { botQueuedMessages?: BotQueuedMessages }));
+      type Part = Lists & { botQueuedMessages?: BotQueuedMessages; computerControl?: Record<string, unknown> };
+      const part = (path: string) => deps.read<Part>(deviceId, path).catch((): Part => ({}));
       const [chat, ...lists] = await Promise.all([part("/api/bots?messages=0"), part(`/api/routines?since=${Date.now() - RUNS_WINDOW_MS}`), part("/api/waits"), part("/api/webhooks")]);
       if (chat!.botQueuedMessages) queues.set(deviceId, chat!.botQueuedMessages);
+      if (chat!.computerControl) controls.set(deviceId, chat!.computerControl);
       for (const list of lists) learn(list);
     },
     relayed(deviceId: string, payload: Record<string, unknown>): Record<string, unknown> | "drop" | "not-an-automation" {
@@ -170,6 +174,11 @@ export function createRemoteAutomations(deps: {
         case "bot.queued":
           queues.set(deviceId, payload.queues as BotQueuedMessages);
           return { ...payload, queues: queued() };
+        case "computer-control": {
+          const { botId, held, helpReason, help } = payload;
+          controls.set(deviceId, { ...controls.get(deviceId), [String(botId)]: { held, helpReason, ...(help ? { help } : {}) } });
+          return "not-an-automation";
+        }
         default: return "not-an-automation";
       }
     },

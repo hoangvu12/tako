@@ -8,6 +8,7 @@ type Context = NonNullable<TaskUsage["context"]>;
 
 export interface ThreadContextDeps {
   store: Pick<Store, "botByThread" | "taskByThread" | "patchTask">;
+  onCompacted(threadId: string): void;
   runningModel(threadId: string): { model?: string; catalog?: ModelCatalog };
 }
 
@@ -53,6 +54,7 @@ export function createThreadContexts(deps: ThreadContextDeps) {
     },
 
     compacted(threadId: string, tokensAfter?: number): void {
+      deps.onCompacted(threadId);
       reported.set(threadId, context(tokensAfter, reported.get(threadId)?.window));
       save(threadId, context(tokensAfter, windowOf(threadId)));
     },
