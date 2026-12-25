@@ -94,6 +94,8 @@ describe("withoutStaleGreeting", () => {
     expect(withoutStaleGreeting("Good morning, no, it has not shipped.", recent)).toBe("No, it has not shipped.");
     expect(withoutStaleGreeting("Good morning, correct, it shipped.", recent)).toBe("Correct, it shipped.");
     expect(withoutStaleGreeting("Good morning, never, it stays off.", recent)).toBe("Never, it stays off.");
+    expect(withoutStaleGreeting("Good morning, unfortunately, it failed.", recent)).toBe("Unfortunately, it failed.");
+    expect(withoutStaleGreeting("Good morning Sid, partly, two of three passed.", recent)).toBe("Partly, two of three passed.");
   });
 
   it("keeps it on a new chat, after a long gap, when they greeted first, or when it is the whole reply", () => {
