@@ -367,4 +367,4 @@
   color: var(--color-ink-tertiary);
   font-variant-numeric: tabular-nums;
 }
-.adv-reply-details > span + span::before { content: "\00b7"; margin-inline-end: 6px; }
+.adv-reply-details > span:not(:first-child)::before { content: "\00b7"; margin-inline-end: 6px; }
