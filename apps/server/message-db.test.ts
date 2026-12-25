@@ -23,6 +23,8 @@ import { closeMessageDb,
   removeMemoryFile,
   readThread,
   readThreadTail,
+  runningCompactionMessages,
+  workingGoalRunMessages,
   recallMessages,
   replaceThread,
   searchMessages,
@@ -76,6 +78,25 @@ describe("message-db", () => {
     insertMessage("t1", rescue("over", { over: true }));
     insertMessage("t1", msg("plain", "", { role: "bot", kind: "activity", tool: { name: "notice: something else", ok: true } }));
     expect(openRescueMessages().map((hit) => [hit.threadId, hit.message.id])).toEqual([["t1", "open"]]);
+  });
+
+  it("finds what a restart cut off in a database an older version made", () => {
+    const row = (id: string, extra: Partial<Message>) => insertMessage("t1", msg(id, "", { role: "bot", ...extra }));
+    const rescue = { botId: "b", threadId: "t1", turnId: "turn", instanceId: "claude", ai: "Claude" };
+    const goalRun = { runId: "run", goal: "Ship it", coordinatorBotId: "b", coordinatorName: "Scout", turnCount: 1, maxTurns: 12, startedAt: 1 };
+    row("compacting", { kind: "compacted", compacted: { state: "running" } });
+    row("compacted", { kind: "compacted", compacted: { state: "done" } });
+    row("goal", { kind: "goal.run", goalRun: { ...goalRun, status: "working" } });
+    row("reached", { kind: "goal.run", goalRun: { ...goalRun, status: "completed" } });
+    row("quiet", { kind: "activity", tool: { name: "notice: no reply yet", ok: true, rescue } });
+    closeMessageDb();
+    const old = new DatabaseSync(join(DATA_DIR, "messages.db"));
+    old.exec("DROP INDEX messages_start_sweep");
+    old.close();
+
+    const ids = (hits: Array<{ message: Message }>) => hits.map((hit) => hit.message.id);
+    expect([ids(runningCompactionMessages()), ids(workingGoalRunMessages()), ids(openRescueMessages())])
+      .toEqual([["compacting"], ["goal"], ["quiet"]]);
   });
 
   it("imports a legacy JSON thread file exactly once", () => {
