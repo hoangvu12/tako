@@ -228,15 +228,25 @@ it.skipIf(process.platform === "win32")("withdraws a cancelled shared setup befo
   } finally { await h.close(); }
 }, 60_000);
 
-it.skipIf(process.platform === "win32")("runs nothing more in the shell of a bot's cloud computer once the person switches its computers off", async () => {
+it.skipIf(process.platform === "win32")("neither wakes a bot's cloud computer nor runs more in its shell once the person switches its computers off", async () => {
   const h = await harness({ missingInitially: true });
   try {
     expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot", autoStart: true } })).status).toBe(200);
-    const bot = (await h.api("POST", "/api/bots", { name: "Shell" })).body.bot;
-    expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Use the cloud computer" })).status).toBe(202);
-    const { mcpConfig: { mcpServers: { agents, computer } } } = await h.launched(bot.threadId);
-    const token = agentsEnv(agents).TAKO_COMMS_TOKEN;
-    expect((await h.api("POST", "/api/internal/computer/select", { surface: "cloud" }, token)).body).toMatchObject({ status: "ready" });
+    const onItsCloudComputer = async (name: string) => {
+      const bot = (await h.api("POST", "/api/bots", { name })).body.bot;
+      expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Use the cloud computer" })).status).toBe(202);
+      const { mcpConfig: { mcpServers: { agents, computer } } } = await h.launched(bot.threadId);
+      const token = agentsEnv(agents).TAKO_COMMS_TOKEN;
+      expect((await h.api("POST", "/api/internal/computer/select", { surface: "cloud" }, token)).body).toMatchObject({ status: "ready" });
+      return { bot, computer, token };
+    };
+    const asleep = await onItsCloudComputer("Asleep");
+    expect((await h.api("PATCH", `/api/bots/${asleep.bot.id}`, { computer: "off" })).status).toBe(200);
+    expect(refused(await look(asleep.computer))).toBe(true);
+    expect(readFileSync(h.vps.calls, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as string[]).filter(isRun)).toEqual([]);
+    await h.stop(asleep.bot.id, asleep.bot.threadId);
+
+    const { bot, computer, token } = await onItsCloudComputer("Shell");
     expect(refused(await look(computer))).toBe(false);
     const shell = async (command: string) => ({ answer: await h.api("POST", "/api/internal/vm-exec", { command }, token), ran: readFileSync(h.vps.calls, "utf8").includes(command) });
     expect(await shell("echo before-off")).toMatchObject({ ran: true });

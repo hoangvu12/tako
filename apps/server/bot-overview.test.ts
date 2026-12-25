@@ -252,6 +252,7 @@ describe("buildBotOverview", () => {
     const reach = (computer: OverviewFacts["bot"]["computer"]) => buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, computer } })).reaches[0];
     expect(reach("0123456789ab")).toBe("Uses one computer only.");
     expect(reach(undefined)).toBe("May use all of the person's computers.");
+    expect(reach("off")).toBe("Works in its private workspace.");
   });
 });
 
