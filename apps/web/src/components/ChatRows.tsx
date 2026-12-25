@@ -520,7 +520,7 @@ export const MessagesList = memo(function MessagesList({
   const focusedId = focus && !focus.consumed ? focus.messageId : null;
   const unreadIds = useMemo(() => unreadMessageIds(messages, unreadDividerId), [messages, unreadDividerId]);
   let dividerPlaced = false;
-  const layout = useMemo(() => simpleRowLayout(items, { botId, showToolCalls, unreadIds, computerCardUnderId: cardStands ? computerCardUnderId : undefined }), [items, unreadIds, showToolCalls, botId, cardStands, computerCardUnderId]);
+  const layout = useMemo(() => simpleRowLayout(items, { botId, showToolCalls, drawsNothing: lines.drawsNothing, unreadIds, computerCardUnderId: cardStands ? computerCardUnderId : undefined }), [items, lines, unreadIds, showToolCalls, botId, cardStands, computerCardUnderId]);
   const joins = useMemo(() => {
     if (!workingLineAnchorId) return layout.joins;
     const at = items.findIndex((item) => item.kind === "message" && item.message.id === workingLineAnchorId);
@@ -555,8 +555,7 @@ export const MessagesList = memo(function MessagesList({
   return (
     <>
       {items.map((item, i) => {
-        const previous = items[i - 1];
-        const prev = previous && (previous.kind === "message" ? previous.message : previous.messages.at(-1));
+        const prev = layout.above[i];
         const first = item.kind === "message" ? item.message : item.messages[0];
         const stamp = needsStamp(prev, first) && <DaySeparator at={first.at} today={today} prev={prev} next={first} />;
         const dividerRow = dividerAbove(item.kind === "message" ? [item.message] : item.messages);

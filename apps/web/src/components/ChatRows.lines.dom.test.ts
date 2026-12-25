@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
 
 const { ChatView } = await import("./ChatView");
-const { BotEditorStore, initialState } = await import("@/state/store");
+const { BotEditorStore, formatTime, initialState } = await import("@/state/store");
 
 const OTTO = { botId: "otto", name: "Otto" };
 let seq = 0;
@@ -58,6 +58,23 @@ describe("a subagent's result in the chat that opened it", () => {
 
   it("keeps its own line in a chat that has no line of that subagent", () => {
     expect(linesOf([said("Started."), result("Label inboxes", "sub-1", "finished", "All 40 are labelled."), said("Done.")])).toEqual(["Label inboxes finished"]);
+  });
+});
+
+describe("a reply after a long stretch of hidden work", () => {
+  const start = Date.UTC(2026, 11, 23, 12);
+  const minutes = (n: number) => start + n * 60_000;
+  const step = (at: number) => row({ at, kind: "activity", tool: { name: "Bash: pnpm test", ok: true } });
+  const stampsAt = (at: number) => [...screen.querySelectorAll("div")].filter((one) => !one.children.length && one.textContent!.endsWith(formatTime(at))).length;
+
+  it("has its time above it, though the steps in between are not shown", () => {
+    linesOf([row({ at: start, text: "On it." }), step(minutes(10)), step(minutes(20)), row({ at: minutes(21), text: "Done.", turnTerminal: true })]);
+    expect(stampsAt(minutes(21))).toBe(1);
+  });
+
+  it("has none after a short one", () => {
+    linesOf([row({ at: start, text: "On it." }), step(minutes(2)), row({ at: minutes(4), text: "Done.", turnTerminal: true })]);
+    expect(stampsAt(minutes(4))).toBe(0);
   });
 });
 
