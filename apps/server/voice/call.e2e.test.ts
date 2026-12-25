@@ -21,6 +21,7 @@ const FAKE_CODEX = join(SERVER_DIR, "testing", "fake-codex-app-server.ts");
 const REFUSED_KEY = "stand-in-refused-key";
 const LONG_ANSWER = "The Falcon weighs nine hundred and eighty grams and costs one thousand four hundred dollars at two of the shops that I looked at today. The Heron weighs a little more than that and lasts for nineteen hours on one charge according to every review. The Wren is the cheapest one.";
 const SHORT_ANSWER = "The Falcon is the lightest and the Wren the cheapest.";
+const BACKGROUND_ANSWER = "The comparison is back and the Falcon wins.";
 const posixOnly = describe.skipIf(process.platform === "win32");
 
 type Card = { requestId?: string; answered?: string; answeredText?: string; answeredBy?: unknown };
@@ -36,6 +37,7 @@ posixOnly("a call through a voice service", () => {
   let release = "";
   let prompts = "";
   let refuseSteer = "";
+  let toolCalls = "";
   let trace = "";
 
   const request = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
@@ -65,7 +67,11 @@ posixOnly("a call through a voice service", () => {
 
   const joinSound = async (callId: string, { origin, session }: { origin: string; session?: string } = { origin: base }) => {
     const frames: CallFrame[] = [];
-    let soundBytes = 0, turnFrom = 0, playsUntil = 0;
+    let soundBytes = 0, playsUntil = 0, playing: Array<{ id: string; from: number }> = [];
+    const tellHeard = (heard: typeof playing) => {
+      playing = playing.filter((turn) => !heard.includes(turn));
+      for (const { id, from } of heard) socket.send(JSON.stringify({ type: "heard", turn: id, ms: Math.max(0, Date.now() - from) }));
+    };
     const socket = new WebSocket(`${base.replace("http", "ws")}/api/voice/call/${callId}/sound${session ? `?access_token=${session}` : ""}`, { origin });
     await new Promise<void>((resolve, reject) => { socket.once("open", resolve).once("error", reject); });
     socket.on("message", (data, binary) => {
@@ -77,9 +83,10 @@ posixOnly("a call through a voice service", () => {
       }
       const frame = JSON.parse(String(data)) as CallFrame;
       frames.push(frame);
-      if (frame.type === "voice") turnFrom = Math.max(playsUntil, Date.now());
+      if (frame.type === "voice") playing.push({ id: frame.turn, from: Math.max(playsUntil, Date.now()) });
+      if (frame.type === "voice-end") setTimeout(() => tellHeard(playing.filter(({ id }) => id === frame.turn)), playsUntil - Date.now());
       if (frame.type === "stop") {
-        socket.send(JSON.stringify({ type: "heard", turn: frame.turn, ms: Math.max(0, Date.now() - turnFrom) }));
+        tellHeard(playing);
         playsUntil = 0;
       }
     });
@@ -107,11 +114,14 @@ posixOnly("a call through a voice service", () => {
     release = join(home, "work.done");
     prompts = join(home, "prompts");
     refuseSteer = join(home, "refuse-steer");
+    toolCalls = join(home, "tool-calls.json");
     trace = join(home, "trace.log");
     mkdirSync(prompts);
     mkdirSync(join(home, ".tako"));
     const routes = join(home, "text-routes.json");
     writeFileSync(routes, JSON.stringify({ "Requests:\nwhat is six times seven": "Times table question", [LONG_ANSWER]: SHORT_ANSWER }));
+    const markers = join(home, "marker-replies.json");
+    writeFileSync(markers, JSON.stringify({ "finished [thread id": BACKGROUND_ANSWER, "finished job ": BACKGROUND_ANSWER, "WEIGH-THEM": "The Falcon is the lightest.", "compare the three laptops": "I have someone on it." }));
     const claude = { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } };
     writeFileSync(join(home, ".tako", "config.json"), JSON.stringify({
       tts: { deepgramKey: STAND_IN_KEYS.good },
@@ -122,6 +132,7 @@ posixOnly("a call through a voice service", () => {
           FAKE_CLAUDE_REPLIES: JSON.stringify([LONG_ANSWER]), FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_RELEASE: release,
           FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "compare" }, hold: true }]),
         } },
+        hands: { ...claude, environment: { FAKE_CLAUDE_MARKER_REPLIES: markers, FAKE_CLAUDE_TOOL_CALLS_FILE: toolCalls, FAKE_CLAUDE_REPLIES: JSON.stringify([BACKGROUND_ANSWER]) } },
         hangs: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "hang" }, config: { cli: FAKE_ACP, fullAuto: true } },
         parked: { driver: "codex", environment: { FAKE_CODEX_MODE: "question", FAKE_CODEX_ASK_HOLD: "1", FAKE_CODEX_STEER_ERROR_FILE: refuseSteer }, config: { cli: FAKE_CODEX } },
         asks: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_ACP, fullAuto: false } },
@@ -205,6 +216,18 @@ posixOnly("a call through a voice service", () => {
     });
     expect(landed.status).toBe(202);
     await line.asksToSay("The comparison is ready.");
+  }, 60_000);
+
+  it.each([
+    ["a thread it opened on itself", () => ({ name: "start_thread", input: { title: "Laptops", message: "WEIGH-THEM" } })],
+    ["another bot", (other: Bot) => ({ name: "coordinate_bots", input: { title: "Laptops", bot_ids: [other.id], message: "WEIGH-THEM" } })],
+  ])("says the result of what the bot handed to %s, after having said that it did", async (_whom, tool) => {
+    const bot = await createBot("hands"), other = await createBot("hands");
+    writeFileSync(toolCalls, JSON.stringify([{ server: "agents", ...tool(other), for: "compare the three laptops" }]));
+    const { line } = await startCall(bot);
+    line.person("compare the three laptops", { delegate: "Compare three laptops" });
+    await line.asksToSay("I have someone on it.");
+    await line.asksToSay(BACKGROUND_ANSWER);
   }, 60_000);
 
   it("approves a request by voice, and the card says it was decided on the call", async () => {
@@ -292,6 +315,18 @@ posixOnly("a call through a voice service", () => {
     expect((await kept())!.length).toBeLessThan(story.length);
     await hangUp();
   }, 40_000);
+
+  it("keeps nothing of a result that still waited behind the voice the person talked over", async () => {
+    const { call, line, page, hangUp } = await startCall(await createBot());
+    line.say("one two three four five six seven eight nine ten", 8);
+    line.say("The result is in.");
+    await expect.poll(() => page.of("voice-end").length, { timeout: 5_000 }).toBe(2);
+    line.person("stop");
+    await expect.poll(() => page.of("stop").length, { timeout: 2_000 }).toBe(1);
+    await hangUp();
+    const said = (await words(call.threadId, call.callId)).filter(({ who }) => who === "bot").map(({ text }) => text);
+    expect(said).toEqual([expect.stringMatching(/^one two(?!.* ten)/)]);
+  }, 30_000);
 
   it.each([[401, "key"], [402, "allowance"]] as const)("with a saved key the service answers with %i, says the trouble is %s, and leaves the line free and no row", async (status, trouble) => {
     const bot = await createBot();
@@ -447,6 +482,18 @@ posixOnly("a call through a voice service", () => {
       await titles(false);
     }
   }, 90_000);
+
+  it("leaves none of a call's words behind when its chat is deleted during it", async () => {
+    const bot = await createBot();
+    const { line, page } = await startCall(bot);
+    line.person("good morning", { say: "Good morning to you." });
+    await page.hearsToTheEnd("Good morning to you.");
+    const folder = join(home, ".tako", "call-words", bot.threadId);
+    expect(existsSync(folder)).toBe(true);
+    expect((await request("DELETE", `/api/bots/${bot.id}`)).status).toBeLessThan(300);
+    await expect.poll(current, { timeout: 5_000 }).toBeNull();
+    expect(existsSync(folder)).toBe(false);
+  }, 40_000);
 
   it("ends, with no row and no error, when the bot is deleted during it", async () => {
     const bot = await createBot();
