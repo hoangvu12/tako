@@ -190,7 +190,7 @@ class DeepgramLine implements CallLine {
     let message: ServerMessage;
     try { message = JSON.parse(String(data)) as ServerMessage; }
     catch { return; }
-    this.trace(`in ${message.type}${message.role ? ` ${message.role}` : ""}${message.code ? ` ${message.code}` : ""}`);
+    if (message.type !== "LatencyReport") this.trace(`in ${message.type}${message.role ? ` ${message.role}` : ""}${message.code ? ` ${message.code}` : ""}`);
     switch (message.type) {
       case "UserStartedSpeaking": {
         const cut = this.turn;

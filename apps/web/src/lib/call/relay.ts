@@ -55,8 +55,15 @@ export const openRelaySound: OpenSound = async (host, started, muted) => {
     throw error;
   }
   const line = socket;
-  const player = new VoicePlayer(started.sound.outputRate, () => host.phase(speaking ? "person" : "quiet"));
-  const say = (frame: CallPageFrame) => line.send(JSON.stringify(frame));
+  let playing: string | null = null;
+  const tellHeard = (ms: number) => {
+    if (playing) line.send(JSON.stringify({ type: "heard", turn: playing, ms } satisfies CallPageFrame));
+    playing = null;
+  };
+  const player = new VoicePlayer(started.sound.outputRate, (ms) => {
+    tellHeard(ms);
+    host.phase(speaking ? "person" : "quiet");
+  });
   const hear = (frame: CallFrame) => {
     switch (frame.type) {
       case "open": return;
@@ -65,10 +72,13 @@ export const openRelaySound: OpenSound = async (host, started, muted) => {
         return host.phase(speaking ? "person" : "quiet");
       case "words": return host.words({ id: frame.id, who: frame.who, text: frame.text, final: frame.final });
       case "voice":
+        playing = frame.turn;
         player.beginTurn();
         return host.phase("bot");
       case "voice-end": return player.end();
-      case "stop": return say({ type: "heard", turn: frame.turn, ms: player.stop() });
+      case "stop":
+        if (frame.turn === playing) tellHeard(player.stop());
+        return;
       case "ended": return host.ended(frame.trouble);
     }
   };

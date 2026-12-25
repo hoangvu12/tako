@@ -92,6 +92,7 @@ interface VoiceTurn {
   at: number;
   sentMs: number;
   over: boolean;
+  played: boolean;
 }
 
 interface Call {
@@ -460,7 +461,7 @@ export class CallController {
     if (call.voiceTurn?.id === id) return call.voiceTurn;
     this.settleCut(call);
     this.keepVoiceTurn(call);
-    call.voiceTurn = { id, text: "", at: this.now(), sentMs: 0, over: false };
+    call.voiceTurn = { id, text: "", at: this.now(), sentMs: 0, over: false, played: false };
     call.page?.tell({ type: "voice", turn: id });
     return call.voiceTurn;
   }
@@ -471,7 +472,7 @@ export class CallController {
 
   private cutVoice(call: Call, heardText?: string): void {
     const turn = call.voiceTurn;
-    if (!turn || (turn.over && !this.audible(call))) return;
+    if (!turn || turn.played || (turn.over && !this.audible(call))) return;
     call.voiceTurn = null;
     call.audibleUntil = this.now();
     call.page?.tell({ type: "stop", turn: turn.id });
@@ -480,13 +481,16 @@ export class CallController {
   }
 
   private onHeard(call: Call, turnId: string, ms: number): void {
-    call.line?.heard(turnId, ms);
     const cut = call.cut;
-    if (cut?.turn.id !== turnId) return;
+    if (cut?.turn.id !== turnId) {
+      if (call.voiceTurn?.id === turnId) call.voiceTurn.played = true;
+      return;
+    }
+    call.line?.heard(turnId, ms);
     this.clear(call, cut.timer);
     call.cut = null;
     const { text, sentMs } = cut.turn;
-    const share = Math.min(1, ms / sentMs);
+    const share = Math.min(1, ms / Math.floor(sentMs));
     this.keepCut(call, cut.turn, share === 1 ? text : text.slice(0, Math.round(text.length * share)).replace(/\s*\S*$/, ""));
   }
 
