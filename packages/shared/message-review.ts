@@ -94,7 +94,12 @@ const MAX_TEXT = 40_000;
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const present = (value: unknown) => value !== undefined && value !== null && value !== false && value !== "" && !(Array.isArray(value) && !value.length);
 const scalar = (value: unknown) => typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
-const plain = (html: string) => html.replace(/<br\s*\/?>/giu, "\n").replace(/<\/(?:p|div|li)>/giu, "\n").replace(/<[^>]+>/gu, "")
+const linkWithAddress = (_link: string, quoted: string | undefined, apostrophed: string | undefined, bare: string | undefined, label: string) => {
+  const address = quoted ?? apostrophed ?? bare ?? "";
+  return label.trim() === address.trim() ? label : `${label} (${address})`;
+};
+const plain = (html: string) => html.replace(/<a\s(?:[^>]*?\s)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/giu, linkWithAddress)
+  .replace(/<br\s*\/?>/giu, "\n").replace(/<\/(?:p|div|li)>/giu, "\n").replace(/<[/!a-z][^>]*>/giu, "")
   .replace(/&nbsp;/gu, " ").replace(/&lt;/gu, "<").replace(/&gt;/gu, ">").replace(/&quot;/gu, "\"").replace(/&#39;/gu, "'").replace(/&amp;/gu, "&").trim();
 
 /** Every slug the message card reads, for tests that check each one is held as a send. */
@@ -113,7 +118,7 @@ export function messageReviewOf(calls: readonly ConnectorCall[]): MessageReview 
   if (!fields || !isRecord(args) || fields.notShowable?.some((name) => present(args[name]))) return null;
   const key = textKey(fields, args);
   if (!key) return null;
-  const html = fields.html !== undefined && (String(args[fields.html] ?? "").toLowerCase() === "html" || /<\/?[a-z][^>]*>/iu.test(String(args[key])));
+  const html = fields.html !== undefined && String(args[fields.html] ?? "").toLowerCase() === "html";
   const text = html ? plain(String(args[key])) : String(args[key]);
   if (!text.trim()) return null;
   const raw = fields.to?.map((name) => scalar(args[name])).find(Boolean) ?? "";
