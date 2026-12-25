@@ -80,6 +80,13 @@ function fixture() {
   return { store, bot, activeVpsThreads, privateThreads, patch };
 }
 
+it("refuses hidden or unread as text, and leaves the bot in the list", async () => {
+  const { store, bot, patch } = fixture();
+  expect(await patch(bot.id, { hidden: "no" })).toEqual({ status: 400, body: { error: "hidden must be true or false" } });
+  expect(await patch(bot.id, { unread: "yes" })).toMatchObject({ status: 400 });
+  expect(store.bot(bot.id)!.hidden).toBeFalsy();
+});
+
 describe("PATCH /api/bots/:id vpsAlias relocation guard", () => {
   it("accepts legacy backend input as the user's VPS without moving its files", async () => {
     const { bot, patch } = fixture();
