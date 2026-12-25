@@ -10,7 +10,7 @@ import { workerPort } from "./testing/worker-port.ts";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const fake = join(root, "server", "testing", "fake-codex-app-server.ts");
-const port = workerPort(18800, 10_000);
+const port = workerPort();
 const base = `http://127.0.0.1:${port}`;
 let home: string;
 let child: ChildProcess;
