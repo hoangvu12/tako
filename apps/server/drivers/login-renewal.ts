@@ -6,7 +6,7 @@
 //
 // Security invariant: only fingerprints of tokens are compared here, never returned, logged or kept.
 import { createHash } from "node:crypto";
-import { closeSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -59,14 +59,6 @@ function stale(path: string, now: number, staleMs: number): boolean {
   }
 }
 
-function removeIfStillStale(path: string, now: number, staleMs: number): boolean {
-  const aside = `${path}.${process.pid}`;
-  try { renameSync(path, aside); } catch { return false; }
-  try { if (!stale(aside, now, staleMs)) linkSync(aside, path); } catch {}
-  try { rmSync(aside, { force: true }); } catch {}
-  return true;
-}
-
 function tryTake(path: string): boolean {
   try {
     const fd = openSync(path, "wx", 0o600);
@@ -75,6 +67,21 @@ function tryTake(path: string): boolean {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
     throw error;
+  }
+}
+
+function removeStale(path: string, now: number, staleMs: number): boolean {
+  const turnToRemove = `${path}.removing`;
+  if (!tryTake(turnToRemove)) {
+    if (stale(turnToRemove, now, staleMs)) rmSync(turnToRemove, { force: true });
+    return false;
+  }
+  try {
+    if (!stale(path, now, staleMs)) return false;
+    rmSync(path, { force: true });
+    return true;
+  } finally {
+    rmSync(turnToRemove, { force: true });
   }
 }
 
@@ -92,7 +99,7 @@ export async function enterRenewal(source: RenewalSource | null, clock: RenewalC
   try {
     while (!(held = tryTake(path))) {
       const staleMs = clock.staleMs ?? RENEWAL_LOCK_STALE_MS;
-      if (stale(path, now(), staleMs) && removeIfStillStale(path, now(), staleMs)) continue;
+      if (stale(path, now(), staleMs) && removeStale(path, now(), staleMs)) continue;
       if (now() >= end) return NONE;
       await sleep(POLL_MS);
       if (!source.due(now())) return NONE;
