@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { KeyRound, Loader2, MoreHorizontal, Plus } from "../icons";
-import { api, useStore, type InstanceInfo } from "@/state/store";
+import { useStore, type InstanceInfo } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import type { LocaleKey } from "@/locales";
@@ -62,6 +63,7 @@ export function accountsReady(accounts: InstanceInfo[]): boolean {
 }
 
 function AccountMenu({ group, instance, onRename }: { group: AccountGroup; instance: InstanceInfo; onRename: () => void }) {
+  const api = useDeviceApi();
   const { state, dispatch, refreshInstances } = useStore();
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState<"signOut" | "remove" | null>(null);
@@ -148,6 +150,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
 }
 
 function RenameForm({ instance, onDone }: { instance: InstanceInfo; onDone: () => void }) {
+  const api = useDeviceApi();
   const { dispatch } = useStore();
   const [name, setName] = useState(instance.displayName);
   const [saving, setSaving] = useState(false);
@@ -238,6 +241,7 @@ export function AddAccount({ label, endpoint, extra, folder: offerFolder = false
   folder?: boolean;
   onAdded: (instanceId: string, displayName: string) => void;
 }) {
+  const api = useDeviceApi();
   const { dispatch } = useStore();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");

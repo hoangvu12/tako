@@ -7,8 +7,10 @@ import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/store";
 import type { WireDevice } from "../../../../packages/shared/device-link";
 import type { ScreenSharing } from "../../../../packages/shared/screens";
+import { BrowserGroup } from "./BrowserSettingsRows";
 import { DeviceBots } from "./DeviceBots";
 import { FormDialog, FormField, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
+import { OnBotDevice } from "./OnBotDevice";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { textFieldCls } from "./ui/GrokDialog";
 import { Laptop } from "../icons";
@@ -53,6 +55,7 @@ export function DevicePage({ deviceId }: { deviceId: string }) {
     <>
       <DeviceSettings device={device} change={change} onRenamed={(name) => open(`${PAGE}${deviceId}`, name)} />
       <DeviceBots device={device} />
+      {!device.self && <OnBotDevice of={{ id: device.id, device }}><BrowserGroup /></OnBotDevice>}
     </>
   );
 }

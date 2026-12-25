@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { connectProvider, listModels, placeLine, type ProviderFields, type ProviderInfo } from "@/lib/model-providers";
+import { useDeviceApi } from "@/lib/other-device";
 import { keyCheckView, type KeyCheckView } from "../keys/key-check-view";
 import { KeyCheckNote } from "../keys/KeyCheckNote";
 import { cleanKey } from "../keys/key-save";
@@ -40,6 +41,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
   onConnected?: (instanceId: string, instances: InstanceInfo[]) => void;
 }) {
   const { state, dispatch, refreshInstances } = useStore();
+  const request = useDeviceApi();
   const flow = useConnectFlow();
   const signInTile = provider.signIn && SIGN_IN_TILE[provider.id]
     ? aiTiles(state.instances, engineReady, (instance) => connectsInApp(instance as unknown as ConnectInstance)).find((tile) => tile.id === SIGN_IN_TILE[provider.id])
@@ -72,7 +74,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
     setCheck("checking");
     setError(null);
     try {
-      const view = keyCheckView(await listModels(provider.id, withFields, withKey), provider.label);
+      const view = keyCheckView(await listModels(request, provider.id, withFields, withKey), provider.label);
       setCheck(view);
       return view;
     } catch (cause) {
@@ -91,7 +93,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
     setBusy(true);
     setError(null);
     try {
-      const answer = await connectProvider(provider.id, fields, key, [], name.trim() || undefined);
+      const answer = await connectProvider(request, provider.id, fields, key, [], name.trim() || undefined);
       if (Array.isArray(answer.instances)) dispatch({ type: "instances", instances: answer.instances as InstanceInfo[] });
       else await refreshInstances({ reportErrors: true });
       onConnected?.(answer.instanceId, Array.isArray(answer.instances) ? answer.instances as InstanceInfo[] : []);

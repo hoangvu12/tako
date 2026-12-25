@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import type { WorkspaceBackupSummary } from "../../../../packages/shared/workspace-backup";
 import { api } from "@/state/store";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
+import { pathOnDevice } from "@/lib/on-device";
 import { t } from "@/lib/i18n";
 import { applyWorkspaceClientState, collectWorkspaceClientState, WORKSPACE_RESTORE_MARKER } from "@/lib/workspace-backup-client";
 import { Card as RowsCard, CardLabel, FormDialog, FormField, ItemRow, NavRow, NoteRow } from "./ListRows";
@@ -21,7 +23,8 @@ export function WorkspaceBackupRestartNotice({ onRetry }: { onRetry?: () => void
   const [restarting, setRestarting] = useState(false);
   const [error, setError] = useState(false);
   const lock = useRef(false);
-  const relaunch = typeof window !== "undefined" && !window.duskDesktop?.remoteClient?.active ? window.duskDesktop?.relaunch : undefined;
+  const elsewhere = useOtherDevice() !== null;
+  const relaunch = typeof window !== "undefined" && !elsewhere && !window.duskDesktop?.remoteClient?.active ? window.duskDesktop?.relaunch : undefined;
   const restart = async () => {
     if (!relaunch || lock.current || restarting) return;
     lock.current = true; setRestarting(true); setError(false);
@@ -58,6 +61,8 @@ export function WorkspaceBackupSummaryView({ summary }: { summary: WorkspaceBack
 }
 
 export function WorkspaceBackupSettings() {
+  const api = useDeviceApi();
+  const elsewhere = useOtherDevice()?.id;
   const [status, setStatus] = useState<BackupStatus | null>(null);
   const [busy, setBusy] = useState<"export" | "preview" | "restore" | null>(null);
   const lock = useRef(false);
@@ -104,7 +109,8 @@ export function WorkspaceBackupSettings() {
     });
     if (alive.current) { setExportPassword(""); setConfirmPassword(""); setExportOpen(false); }
     if (!alive.current) return;
-    const url = `/api/workspace-backup/download/${encodeURIComponent(result.id)}`;
+    const path = `/api/workspace-backup/download/${encodeURIComponent(result.id)}`;
+    const url = elsewhere ? pathOnDevice(path, elsewhere) : path;
     setDownload({ url, filename: result.filename });
     const link = document.createElement("a");
     link.href = url;
@@ -139,7 +145,7 @@ export function WorkspaceBackupSettings() {
     if (!preview || confirmation !== "REPLACE") return;
     // The stage ID is the restore ID: persist it before the request so a lost response still lets this browser recover
     // its drafts at boot.
-    savedHere().setItem(WORKSPACE_RESTORE_MARKER, preview.id);
+    if (!elsewhere) savedHere().setItem(WORKSPACE_RESTORE_MARKER, preview.id);
     try {
       await api("/api/workspace-backup/restore", {
         method: "POST", body: JSON.stringify({ id: preview.id, confirmation: "REPLACE" }),

@@ -1,14 +1,17 @@
 import { useState } from "react";
 
-import { browserAvailable, browserUnavailableReason, builtInBrowserEnabled } from "@/lib/feature-flags";
+import { browserAvailable, browserUnavailableReason, builtInBrowserEnabled, builtInBrowserOffered } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { api, useStore, type ConfigStatus } from "@/state/store";
-import { SettingRow, Switch } from "./SettingsPrimitives";
+import { useStore, type ConfigStatus } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
+import { useDesktopCapabilities } from "./DesktopCapabilities";
+import { SettingRow, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
 import { friendlyError } from "@/lib/plain-error";
 
 /** Saves one config change through PATCH /api/config, one at a time, and shows the server's answer or its error. */
 function useConfigSave() {
+  const api = useDeviceApi();
   const { dispatch } = useStore();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -31,12 +34,13 @@ function useConfigSave() {
   return { saving, error, save };
 }
 
-export function BuiltInBrowserRow() {
+function BuiltInBrowserRow() {
   const { state } = useStore();
+  const { capabilities } = useDesktopCapabilities();
   const browser = builtInBrowserEnabled(state.config);
   const desktopBrowser = browserAvailable(state.config);
   const browserInstallable = state.config?.browserEngine?.installable === true;
-  const browserBlockedOnWindows = window.duskDesktop?.platform === "win32" && !desktopBrowser && !browserInstallable;
+  const browserBlockedOnWindows = capabilities.host.platform === "win32" && !desktopBrowser && !browserInstallable;
   const { saving, error, save } = useConfigSave();
 
   return (
@@ -88,3 +92,14 @@ export function ServerSitesRow() {
   );
 }
 
+export function BrowserGroup() {
+  if (!builtInBrowserOffered(useStore().state.config)) return null;
+  return (
+    <SettingsGroup label={t("settings.grok.group.browser")} block="browser">
+      <SettingsRows>
+        <BuiltInBrowserRow />
+        <ServerSitesRow />
+      </SettingsRows>
+    </SettingsGroup>
+  );
+}

@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import type { WaitsFor } from "../../packages/shared/waits.ts";
 import type { FileStamp, PageResult, ProcessEntry } from "./wait-probes.ts";
-import { describeCondition, WaitManager, waitList, waitView, type NewWaitCondition, type WaitManagerOptions, type WaitNotice, type WaitRecord } from "./waits.ts";
+import { describeCondition, WaitManager, waitList, waitView, type WaitManagerOptions, type WaitNotice, type WaitRecord } from "./waits.ts";
 
 const T0 = 1_800_000_000_000;
 const dirs: string[] = [];
@@ -44,7 +45,7 @@ function harness(options: Partial<WaitManagerOptions> = {}) {
     settleCard: vi.fn(),
     manager: undefined as unknown as WaitManager,
     reload: () => build(),
-    create(condition: NewWaitCondition, extra: { label?: string; followUp?: string; botId?: string; threadId?: string; hours?: number } = {}) {
+    create(condition: WaitsFor, extra: { label?: string; followUp?: string; botId?: string; threadId?: string; hours?: number } = {}) {
       return h.manager.create({ botId: extra.botId ?? "bot-1", threadId: extra.threadId ?? "t-1", label: extra.label ?? "the report", condition, followUp: extra.followUp, hours: extra.hours });
     },
     waitOf(id: string): WaitRecord {
@@ -383,7 +384,7 @@ describe("WaitManager", () => {
     const h = harness({ changed });
     const { wait } = await h.create({ kind: "time", at: T0 + 3_600_000 }, { label: "Likes on the launch post", followUp: "Count them." }) as { wait: WaitRecord };
     expect(changed).toHaveBeenCalledTimes(1);
-    expect(waitView(wait)).toEqual({ id: wait.id, botId: "bot-1", label: "Likes on the launch post", at: T0 + 3_600_000, until: wait.expiresAt });
+    expect(waitView(wait)).toEqual({ id: wait.id, botId: "bot-1", threadId: wait.threadId, label: "Likes on the launch post", waitsFor: { kind: "time", at: T0 + 3_600_000 }, followUp: "Count them.", until: wait.expiresAt });
     h.advance(5_000); await h.manager.tick();
     expect(changed).toHaveBeenCalledTimes(1);
     h.manager.cancel(wait.id, "bot-1");

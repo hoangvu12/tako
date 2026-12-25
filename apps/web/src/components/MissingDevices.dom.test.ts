@@ -12,6 +12,7 @@ import { CommandPalette, openCommandPalette } from "./CommandPalette";
 import { SearchResults } from "./SearchResults";
 import { UsageSection } from "./UsageSection";
 import { BotRoutines } from "./routines/BotRoutines";
+import { OnBotDevice } from "./OnBotDevice";
 import { StoragePane } from "./storage/StoragePane";
 import { BatteryCard } from "./usage/BatteryCard";
 
@@ -100,16 +101,25 @@ describe("the routines of a bot whose device can't be reached", () => {
     expect(text()).not.toContain(EMPTY.panel);
   });
 
-  it("in the phone's list of every bot, turns off the rows of the offline device only", async () => {
+  it("in the phone's list of every bot, lets the rows of an offline device be opened but not changed", async () => {
     const at = Date.now() + 3_600_000;
-    answers["GET /api/waits"] = { waits: [{ id: "w1", botId: juniper.id, label: "Friday report", at, until: at }, { id: "w2", botId: atlas.id, label: "Evening note", at, until: at }] };
+    answers["GET /api/waits"] = { waits: [{ id: "w1", botId: juniper.id, label: "Friday report", threadId: "thread", waitsFor: { kind: "time", at }, until: at }, { id: "w2", botId: atlas.id, label: "Evening note", threadId: "thread", waitsFor: { kind: "time", at }, until: at }] };
     await show(phoneRoutines(), { bots: [atlas, { ...juniper, deviceOffline: true }], routines: [routine, { ...routine, id: "r2", name: "Ledger check", botId: atlas.id }] });
     const usable = (name: string) => {
       const row = [...document.querySelectorAll("li")].find((one) => one.textContent!.includes(name))!;
-      return [...row.querySelectorAll<HTMLButtonElement>("button, input")].map((one) => !one.disabled && !one.closest("fieldset:disabled"));
+      return [...row.querySelectorAll<HTMLButtonElement>("button, input")].filter((one) => !one.disabled && !one.closest("fieldset:disabled")).map((one) => one.getAttribute("aria-label") ?? one.textContent!);
     };
-    for (const away of ["Morning summary", "Friday report"]) expect(usable(away)).not.toContain(true);
-    for (const here of ["Ledger check", "Evening note"]) { expect(usable(here).length).toBeGreaterThan(0); expect(usable(here)).not.toContain(false); }
+    for (const away of ["Morning summary", "Friday report"]) expect(usable(away)).toEqual([expect.stringContaining(away)]);
+    expect(usable("Ledger check")).toContain("Enable Ledger check");
+    expect(usable("Evening note")).toContain("Cancel Evening note");
+  });
+
+  it("in the panel, opens a routine of an offline device and leaves its switch off", async () => {
+    const away = { ...juniper, deviceOffline: true };
+    await show(createElement(OnBotDevice, { of: away, children: createElement(BotRoutines, { bot: away }) }), { bots: [away], routines: [routine] });
+    const inFieldset = (one: Element) => one.closest("fieldset:disabled") !== null;
+    expect(inFieldset(button(/Morning summary/))).toBe(false);
+    expect(inFieldset(document.querySelector('[data-panel-routine] [role="switch"]')!)).toBe(true);
   });
 
   it("says why a change did not go through, in the server's words", async () => {

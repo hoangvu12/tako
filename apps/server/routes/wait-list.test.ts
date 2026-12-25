@@ -23,7 +23,7 @@ describe("the waits a bot set itself", () => {
 
   it("lists only open waits of bots the caller sees, as the app reads them", async () => {
     const { sent } = await call(routes, "GET", "/api/waits");
-    expect(sent).toEqual([{ status: 200, body: { waits: [{ id: "w1", botId: "mine", label: "Wait w1", at: 5_000, until: 9_000 }] } }]);
+    expect(sent).toEqual([{ status: 200, body: { waits: [{ id: "w1", botId: "mine", threadId: "t", label: "Wait w1", waitsFor: { kind: "time", at: 5_000 }, until: 9_000 }] } }]);
   });
 
   it("cancels a visible open wait, and says no such wait for a hidden or ended one", async () => {
