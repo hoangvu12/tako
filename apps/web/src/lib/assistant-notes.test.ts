@@ -254,6 +254,11 @@ describe("bringing notes in", () => {
       .toBe("Nothing new from Gemini. It was all here already. The end was cut off. Ask for the rest and paste it here too.");
   });
 
+  it("does not call notes already here when they could not be saved", () => {
+    expect(notesOutcomeLine({ from: "Gemini", facts: 0, memories: 0, bots: 0, failed: [], lost: ["about"], partial: false })).not.toContain("here already");
+    expect(notesOutcomeLine({ from: "Gemini", facts: 0, memories: 0, bots: 0, failed: ["Milo"], partial: false })).not.toContain("here already");
+  });
+
   it("finds notes among dropped files, skipping other kinds and other text", async () => {
     const file = (name: string, text: string) => ({ name, size: text.length, text: async () => text });
     expect(await notesInFiles([file("photo.png", notes()), file("readme.md", "# hi {"), file("claude-notes.json", notes())]))

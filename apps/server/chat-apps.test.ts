@@ -476,6 +476,17 @@ describe("an app's message", () => {
     expect(fresh.reserve("k", "c", 0)).toBeNull();
   });
 
+  it("holds each of thousands of rows to its own hour, whatever is cleaned up between", () => {
+    const hour = 60 * 60_000, rate = new AppMessageRate(1), rows = Array.from({ length: 2_500 }, (_, at) => `t:m${at}`);
+    const taken = (now: number, from: string[]) => from.filter((row) => rate.reserve(row, undefined, now)).length;
+    expect(taken(hour, rows)).toBe(2_500);
+    expect(taken(hour * 1.5, ["late"])).toBe(1);
+    expect(taken(hour * 2 - 1, rows)).toBe(0);
+    expect(taken(hour * 2, rows)).toBe(2_500);
+    expect(taken(hour * 2, ["late", ...rows])).toBe(0);
+    expect(taken(hour * 2.5, ["late"])).toBe(1);
+  });
+
   it("rowRate allows `limit` per window per key", () => {
     const rate = rowRate(2, 1_000);
     expect([rate.take("a", 0), rate.take("a", 1), rate.take("a", 2), rate.take("b", 2), rate.take("a", 1_001)]).toEqual([true, true, false, true, true]);

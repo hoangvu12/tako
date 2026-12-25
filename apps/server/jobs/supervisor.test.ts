@@ -24,7 +24,7 @@ function harness(patch: Partial<SupervisorOptions> = {}, root = mkdtempSync(join
       tokens.push(token);
       return { process: spawn("sh", ["-c", job.command], { cwd: job.cwd, env: { PATH: process.env.PATH, ...job.env, SECRET: "s3cr3t-value" }, stdio: ["ignore", "pipe", "pipe"], detached: true }), secrets: ["s3cr3t-value"] };
     },
-    deliver: (job, note) => delivered.push({ job, note }),
+    deliver: (job, note) => { delivered.push({ job, note }); return undefined; },
     crashing: (job, tail) => crashing.push({ job, tail }),
     limits: { restartBaseMs: 20 },
     ...patch,
@@ -127,6 +127,20 @@ describe.skipIf(process.platform === "win32")("background job supervisor", () =>
     expect(readFileSync(join(root, "logs", `${job.id}.log`), "utf8")).not.toContain("s3cr3t-value");
   });
 
+  it("never shows a secret that came out in two pieces, also after the job ended, and loses no output", async () => {
+    const { supervisor } = harness();
+    const { job } = await supervisor.start(spec("printf 'key s3cr3t-'; sleep 0.3; printf 'value then s3cr'"));
+    await expect.poll(() => supervisor.get(job.id, "bot-a")?.state, { timeout: 5_000 }).toBe("done");
+    await expect.poll(() => supervisor.logs(job.id, "bot-a")).toBe("key [secret] then s3cr");
+  });
+
+  it("never shows a secret whose start came out as output and whose end as an error", async () => {
+    const { supervisor } = harness();
+    const { job } = await supervisor.start(spec("printf 'key s3cr3t-'; exec 1>&-; sleep 0.3; printf 'value end' >&2"));
+    await expect.poll(() => supervisor.get(job.id, "bot-a")?.state, { timeout: 5_000 }).toBe("done");
+    await expect.poll(() => supervisor.logs(job.id, "bot-a")).toBe("key [secret] end");
+  });
+
   it("hands a notify from the live run to the host, rate-limited, and refuses a stale token", async () => {
     const { supervisor, delivered, tokens } = harness({ limits: { notifiesPerHour: 2, restartBaseMs: 20 } });
     const { job } = await supervisor.start(spec("sleep 30"));
@@ -153,6 +167,26 @@ describe.skipIf(process.platform === "win32")("background job supervisor", () =>
     await expect.poll(() => supervisor.get(job.id, "bot-a")!.starts, { timeout: 5_000 }).toBe(2);
     expect(alive(job.pid)).toBe(false);
     expect(supervisor.logs(job.id, "bot-a")).toContain("stopped this run: memory");
+  });
+
+  it("keeps the running job and its log when its replacement cannot start", async () => {
+    const { supervisor, options } = harness();
+    const launch = options.launch;
+    options.launch = (job, token) => { if (job.command === "broken") throw new Error("The folder is gone."); return launch(job, token); };
+    const { job } = await supervisor.start(spec("echo hello; sleep 30"));
+    await expect.poll(() => supervisor.logs(job.id, "bot-a")).toContain("hello");
+    await expect(supervisor.start(spec("broken"))).rejects.toThrow("The folder is gone.");
+    expect(supervisor.list("bot-a")).toMatchObject([{ id: job.id, state: "running" }]);
+    expect(alive(job.pid)).toBe(true);
+    expect(supervisor.logs(job.id, "bot-a")).toContain("hello");
+  });
+
+  it("keeps the running job when the system refuses to start its replacement's process", async () => {
+    const { supervisor, root } = harness();
+    const { job } = await supervisor.start(spec("sleep 30"));
+    await expect(supervisor.start(spec("sleep 31", { cwd: join(root, "gone") }))).rejects.toThrow("ENOENT");
+    expect(supervisor.list("bot-a")).toMatchObject([{ id: job.id, state: "running" }]);
+    expect(alive(job.pid)).toBe(true);
   });
 
   it("caps jobs per bot, replaces one with the same label, and removes a deleted bot's jobs", async () => {

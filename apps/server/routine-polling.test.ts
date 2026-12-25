@@ -149,10 +149,10 @@ describe("check parts", () => {
 
 describe("the script sandbox on macOS", () => {
   it("allows writes only to its scratch folder and no reads of the person's keys", () => {
-    const profile = sandboxProfile("/private/tmp/scratch", "/Users/a");
+    const profile = sandboxProfile("/private/tmp/scratch", "/Users/a", "/Volumes/tako-data");
     expect(profile).toContain("(deny file-write*)");
     expect(profile).toContain('(allow file-write* (subpath "/private/tmp/scratch")');
-    expect(profile).toContain('(subpath "/Users/a/.ssh")');
+    for (const hidden of ["/Users/a/.ssh", "/Users/a/.codex/auth.json", "/Users/a/.kube", "/Users/a/.docker", "/Users/a/.config/tako-link", "/Volumes/tako-data"]) expect(profile).toContain(`(subpath "${hidden}")`);
     expect(profile).not.toContain("network");
   });
 
@@ -168,12 +168,14 @@ describe("the script sandbox on macOS", () => {
 
 describe("the script fence on Linux", () => {
   it("binds the filesystem read-only, scratch writable, hides key folders and files, and keeps the network", () => {
-    const kinds: Record<string, "dir" | "file"> = { "/home/a/.ssh": "dir", "/home/a/.netrc": "file" };
-    const args = bwrapArgs("/tmp/tako-script-checks", "/home/a", "echo hi", (path) => kinds[path] ?? null);
+    const kinds: Record<string, "dir" | "file"> = { "/home/a/.ssh": "dir", "/home/a/.netrc": "file", "/home/a/.codex/auth.json": "file", "/home/a/.kube": "dir", "/home/a/.docker": "dir", "/home/a/.config/tako-link": "dir", "/srv/tako-data": "dir" };
+    const args = bwrapArgs("/tmp/tako-script-checks", "/home/a", "/srv/tako-data", "echo hi", (path) => kinds[path] ?? null);
     expect(args.slice(0, 3)).toEqual(["--ro-bind", "/", "/"]);
     expect(args.join(" ")).toContain("--bind /tmp/tako-script-checks /tmp/tako-script-checks");
-    expect(args.join(" ")).toContain("--tmpfs /home/a/.ssh");
+    for (const hidden of [".ssh", ".kube", ".docker", ".config/tako-link"]) expect(args.join(" ")).toContain(`--tmpfs /home/a/${hidden}`);
     expect(args.join(" ")).toContain("--ro-bind /dev/null /home/a/.netrc");
+    expect(args.join(" ")).toContain("--ro-bind /dev/null /home/a/.codex/auth.json");
+    expect(args.join(" ")).toContain("--tmpfs /srv/tako-data");
     expect(args).toContain("--share-net");
     expect(args).not.toContain("--unshare-net");
     expect(args.slice(-3)).toEqual(["/bin/sh", "-c", "echo hi"]);

@@ -84,9 +84,9 @@ async function notifier(answer: () => number) {
   return { notes, asked: () => asked, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/notify` };
 }
 
-function watch(telegram: FakeTelegram, notifyUrl: string, dir: string): ChildProcess {
+function watch(telegram: FakeTelegram, notifyUrl: string, dir: string, env: Record<string, string> = {}): ChildProcess {
   const child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", WATCH], {
-    env: { PATH: process.env.PATH, TELEGRAM_BOT_TOKEN: TOKEN, TAKO_TELEGRAM_API_URL: telegram.origin, TAKO_JOB_DIR: dir, TAKO_JOB_NOTIFY_URL: notifyUrl, TAKO_JOB_TOKEN: "job-token" },
+    env: { PATH: process.env.PATH, TELEGRAM_BOT_TOKEN: TOKEN, TAKO_TELEGRAM_API_URL: telegram.origin, TAKO_JOB_DIR: dir, TAKO_JOB_NOTIFY_URL: notifyUrl, TAKO_JOB_TOKEN: "job-token", ...env },
     stdio: "ignore",
   });
   open.push(() => { child.kill("SIGKILL"); });
@@ -127,6 +127,26 @@ describe.skipIf(process.platform === "win32")("telegram_watch process", () => {
     expect(bodies(notify.notes)).toBe(long.join(""));
     expect(polledFrom(fake)).not.toContain(4);
     for (const note of notify.notes) expect(note.length).toBeLessThanOrEqual(3_800);
+  });
+
+  it("watches the chat whose name has a comma, and none that only shares a part of it", async () => {
+    const fake = await telegram(), notify = await notifier(() => 200);
+    const dir = mkdtempSync(join(tmpdir(), "tg-watch-")); open.push(() => rmSync(dir, { recursive: true, force: true }));
+    fake.message({ from: { id: 5, first_name: "Ana" }, chat: { id: -11, type: "supergroup", title: "Asia trips" }, text: "Flights are cheap" });
+    fake.message({ from: { id: 5, first_name: "Ana" }, chat: { id: -10, type: "supergroup", title: "Deals, Asia" }, text: "Acme signed" });
+    watch(fake, notify.url, dir, { TELEGRAM_WATCH_CHATS: JSON.stringify(["Deals, Asia"]) });
+    await expect.poll(() => offsetIn(dir), { timeout: 15_000 }).toBe(3);
+    expect(bodies(notify.notes)).toBe("Acme signed");
+  });
+
+  it.each(["Deals, Trips", "[Deals], Trips", "-10"])("goes on watching the chats a job saved before the update names: %s", async (chats) => {
+    const fake = await telegram(), notify = await notifier(() => 200);
+    const dir = mkdtempSync(join(tmpdir(), "tg-watch-")); open.push(() => rmSync(dir, { recursive: true, force: true }));
+    fake.message({ from: { id: 5, first_name: "Ana" }, chat: { id: -12, type: "supergroup", title: "Family" }, text: "Dinner at eight" });
+    fake.message({ from: { id: 5, first_name: "Ana" }, chat: { id: -10, type: "supergroup", title: "[Deals]" }, text: "Acme signed" });
+    watch(fake, notify.url, dir, { TELEGRAM_WATCH_CHATS: chats });
+    await expect.poll(() => offsetIn(dir), { timeout: 15_000 }).toBe(3);
+    expect(bodies(notify.notes)).toBe("Acme signed");
   });
 
   it("reads again what Tako did not take, and saves no offset past it", async () => {

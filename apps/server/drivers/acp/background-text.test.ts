@@ -16,7 +16,7 @@ import { GrokAgentDriver } from "./grok.ts";
 import { QwenAgentDriver } from "./qwen.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "testing", "fake-acp-cli.ts");
-const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY"];
+const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY", "FAKE_ACP_TEXT_REPLY_USAGE"];
 
 describe("ACP memory one-shot (generateMemoryText)", () => {
   let instance: ProviderInstance | undefined;
@@ -58,6 +58,17 @@ describe("ACP memory one-shot (generateMemoryText)", () => {
     expect(session.cwd).toMatch(/tako-acp-memory-/);
     expect(existsSync(session.cwd)).toBe(false);
     expect(usage).toEqual([expect.objectContaining({ input: 12, output: 4 })]);
+  });
+
+  it.each([
+    ["beside the input", { inputTokens: 100, outputTokens: 5, cachedReadTokens: 900, totalTokens: 1005 }, { input: 1000, output: 5, cachedInput: 900 }],
+    ["inside the input", { inputTokens: 1000, outputTokens: 5, cachedReadTokens: 900, totalTokens: 1005 }, { input: 1000, output: 5, cachedInput: 900 }],
+  ])("books cache reads the agent reports %s", async (_where, reported, booked) => {
+    process.env.FAKE_ACP_TEXT_REPLY = "[]";
+    process.env.FAKE_ACP_TEXT_REPLY_USAGE = JSON.stringify(reported);
+    const usage: TextGenerationUsage[] = [];
+    await (await create(GrokAgentDriver)).generateMemoryText!("prompt", { onUsage: (row) => usage.push(row) });
+    expect(usage).toEqual([expect.objectContaining(booked)]);
   });
 
   it("refuses a call that must have no tools on an engine that cannot prove it, and starts nothing", async () => {

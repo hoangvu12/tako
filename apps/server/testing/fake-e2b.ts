@@ -21,6 +21,7 @@ export interface FakeE2bOptions {
 export async function startFakeE2b(options: FakeE2bOptions) {
   const sandboxes = new Map<string, FakeSandbox>();
   const requests: Array<{ method: string; path: string }> = [];
+  let pauseAsked = () => {};
   let refuseCreate: { status: number; body: Record<string, unknown> } | null = null;
 
   const send = (response: ServerResponse, status: number, body?: unknown) => {
@@ -99,6 +100,7 @@ export async function startFakeE2b(options: FakeE2bOptions) {
       return send(response, resumed ? 201 : 200, view(sandbox));
     }
     if (request.method === "POST" && match[2] === "pause") {
+      pauseAsked();
       if (sandbox.state === "paused") return error(response, 409, "sandbox is already paused");
       sandbox.state = "paused";
       return send(response, 204);
@@ -156,6 +158,7 @@ export async function startFakeE2b(options: FakeE2bOptions) {
     sandboxes,
     requests,
     refuseCreates(status: number, body: Record<string, unknown>) { refuseCreate = { status, body }; },
+    nextPause: () => new Promise<void>((resolve) => { pauseAsked = resolve; }),
     sshdConnections: () => sshdConnections,
     close: () => new Promise<void>((resolve) => {
       closed = true;

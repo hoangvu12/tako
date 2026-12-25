@@ -220,13 +220,138 @@ const looseRepeat = (node: Node): boolean => {
   return inner.kind === "repeat" && inner.max === undefined;
 };
 
+const MAX_WAYS = 10_000;
+
+function ways(node: Node, follow: Ranges): number {
+  switch (node.kind) {
+    case "set": case "empty": case "look": return 1;
+    case "group": return ways(node.body, follow);
+    case "seq": {
+      let count = 1;
+      let next = follow;
+      for (const item of [...node.items].reverse()) {
+        count *= ways(item, next);
+        next = nullable(item) ? [...first(item), ...next] : first(item);
+      }
+      return count;
+    }
+    case "alt": {
+      const each = node.branches.map((branch) => ways(branch, follow));
+      const starts = node.branches.map((branch) => nullable(branch) ? [...first(branch), ...follow] : first(branch));
+      const ambiguous = starts.some((one, index) => starts.slice(index + 1).some((other) => overlap(one, other)));
+      return ambiguous ? each.reduce((sum, count) => sum + count, 0) : Math.max(...each);
+    }
+    case "repeat": {
+      const max = node.max ?? Infinity;
+      const lengths = overlap(first(node.body), follow) ? max - node.min + 1 : 1;
+      return waysRepeated(node.body, max, follow) * lengths;
+    }
+  }
+}
+
+function waysRepeated(body: Node, times: number, follow: Ranges = []): number {
+  const once = ways(body, times > 1 ? [...first(body), ...follow] : follow);
+  return once === 1 ? 1 : once ** times;
+}
+
+type Counts = Map<number, number>;
+interface Part { first: Counts; last: Counts; empty: number }
+
+const MAX_COPIES = 8;
+const MAX_POSITIONS = 150;
+
+class TooManyPositions extends Error {}
+
+class GlushkovAutomaton {
+  readonly sets: Ranges[] = [];
+  readonly next: Counts[] = [];
+
+  static #add(into: Counts, from: Counts, times = 1) {
+    if (times) for (const [position, count] of from) into.set(position, (into.get(position) ?? 0) + count * times);
+  }
+
+  link(last: Counts, following: Counts) {
+    for (const [position, count] of last) GlushkovAutomaton.#add(this.next[position]!, following, count);
+  }
+
+  #join(left: Part, right: Part): Part {
+    this.link(left.last, right.first);
+    const joined: Part = { first: new Map(left.first), last: new Map(right.last), empty: left.empty * right.empty };
+    GlushkovAutomaton.#add(joined.first, right.first, left.empty);
+    GlushkovAutomaton.#add(joined.last, left.last, right.empty);
+    return joined;
+  }
+
+  build(node: Node): Part {
+    switch (node.kind) {
+      case "empty": case "look": return { first: new Map(), last: new Map(), empty: 1 };
+      case "group": return this.build(node.body);
+      case "set": {
+        const position = this.sets.push(node.ranges) - 1;
+        if (position >= MAX_POSITIONS) throw new TooManyPositions();
+        this.next.push(new Map());
+        return { first: new Map([[position, 1]]), last: new Map([[position, 1]]), empty: 0 };
+      }
+      case "seq": return node.items.map((item) => this.build(item)).reduce((left, right) => this.#join(left, right), { first: new Map(), last: new Map(), empty: 1 });
+      case "alt": {
+        const either: Part = { first: new Map(), last: new Map(), empty: 0 };
+        for (const branch of node.branches.map((one) => this.build(one))) {
+          GlushkovAutomaton.#add(either.first, branch.first);
+          GlushkovAutomaton.#add(either.last, branch.last);
+          either.empty += branch.empty;
+        }
+        return either;
+      }
+      case "repeat": {
+        const copies = chars(node.body).length ? Math.min(node.max ?? Infinity, MAX_COPIES) : 0;
+        const required = node.min === node.max ? copies : Math.min(node.min, copies - 1);
+        let rest: Part = { first: new Map(), last: new Map(), empty: 1 };
+        for (let copy = copies; copy > 0; copy -= 1) {
+          const body = this.build(node.body);
+          rest = copy > required ? { ...this.#join({ ...body, empty: 0 }, rest), empty: 1 } : this.#join(body, rest);
+        }
+        return rest;
+      }
+    }
+  }
+}
+
+function splitsAmbiguously(body: Node): boolean {
+  if (nullable(body)) return true;
+  const automaton = new GlushkovAutomaton();
+  try {
+    const once = automaton.build(body);
+    automaton.link(once.last, once.first);
+  } catch (error) {
+    if (error instanceof TooManyPositions) return true;
+    throw error;
+  }
+  const { sets, next } = automaton;
+  if (next.some((following) => [...following.values()].some((count) => count > 1))) return true;
+  const seen = new Set<number>();
+  const pairs = sets.map((_, position) => [position, position] as const);
+  for (const [one, other] of pairs) {
+    for (const after of next[one]!.keys()) {
+      for (const otherAfter of next[other]!.keys()) {
+        if (after === otherAfter) {
+          if (one !== other) return true;
+          continue;
+        }
+        const pair = after * MAX_POSITIONS + otherAfter;
+        if (seen.has(pair) || !overlap(sets[after]!, sets[otherAfter]!)) continue;
+        seen.add(pair);
+        pairs.push([after, otherAfter]);
+      }
+    }
+  }
+  return false;
+}
+
 function backtracks(node: Node): string | undefined {
   if (node.kind === "repeat" && (node.max === undefined || node.max > 1) && unbounded(node.body)) return "it repeats a part that already repeats without limit";
-  if (node.kind === "repeat" && node.max === undefined) {
-    const body = unwrap(node.body);
-    if (body.kind === "alt" && body.branches.some((one, index) => body.branches.slice(index + 1).some((other) => overlap(first(one), first(other))))) {
-      return "it repeats a choice whose branches can start with the same character";
-    }
+  if (node.kind === "repeat" && (node.max === undefined || node.max > 1) && waysRepeated(node.body, node.max ?? Infinity) > MAX_WAYS &&
+    (unwrap(node.body).kind !== "seq" || splitsAmbiguously(node.body))) {
+    return "it repeats a choice that can match the same text in too many ways";
   }
   if (node.kind === "seq") {
     for (const [index, item] of node.items.entries()) {

@@ -107,6 +107,12 @@ describe("ChatRepeatGuard", () => {
     expect(guard.stopped).toBeNull();
   });
 
+  it("counts in English", () => {
+    const guard = new ChatRepeatGuard({ stops: false });
+    const notes = Array.from({ length: 23 }, () => guard.noteAfter("status", "{}", { ok: true, text: "same" }) ?? "");
+    expect([11, 12, 13, 21, 22, 23].map((count) => /the (\S+) identical/.exec(notes[count - 1]!)?.[1])).toEqual(["11th", "12th", "13th", "21st", "22nd", "23rd"]);
+  });
+
   it("points a long answer repeated word for word at the first call that got it", () => {
     const guard = new ChatRepeatGuard({ stops: false });
     const long = { ok: true, text: "x".repeat(STUB_MIN_CHARS) };

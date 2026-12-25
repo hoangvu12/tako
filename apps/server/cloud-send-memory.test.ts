@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { memoryLines, mergeMemoryText } from "./cloud-send-memory.ts";
+import { memoryLines, mergeMemoryText, moveMemoryRoute } from "./cloud-send-memory.ts";
 import { DATA_DIR } from "./config.ts";
 import { adoptMemoryJournal, flushMemoryJournal, journalFile, readMemoryJournal, recordMemoryChange, type MemoryJournalEntry } from "./memory-journal.ts";
 import { adoptLearned, learnedState } from "./profile-learned.ts";
@@ -47,6 +47,17 @@ describe("what bots learned about the person", () => {
     expect(again).toEqual({ aboutMe: "Runs a shop.\n- 2026-10-03 · learned by Nova · Has two dogs", added: 1 });
     expect(adoptLearned([fact("x".repeat(300))], [], "y".repeat(23_900)), "no room in About me").toBeNull();
   });
+});
+
+it("counts the facts it kept from both the profile library and About me", async () => {
+  let answered: { status: number; body: unknown } | undefined;
+  const row = { type: "user_profile", kind: null, name: null, text: "Allergic to peanuts", learnedAt: 1, writer: null, writerName: null, messageId: null, state: "live" };
+  const learned = { id: randomUUID(), text: "Plays the cello", line: "- 2026-10-03 · learned by Nova · Plays the cello", botId: "b1", botName: "Nova", at: 1 };
+  await moveMemoryRoute({ bot: () => undefined, aboutMe: () => "", saveAboutMe: () => {}, owner: () => ({ person: "p_owner", name: "Amit" }), profileScope: () => "user:p_owner" }, {
+    path: "/api/cloud-send/memory", method: "POST", url: new URL("http://127.0.0.1/api/cloud-send/memory"), auth: {} as never, req: {} as never, res: { setHeader() {} } as never,
+    json: ((_res: unknown, status: number, body: unknown) => { answered = { status, body }; }) as never, readBody: (async () => ({ v: 1, profile: [row], about: { learned: [learned], removed: [] } })) as never,
+  });
+  expect(answered).toMatchObject({ status: 200, body: { about: 2, failed: [] } });
 });
 
 describe("a bot's journal", () => {

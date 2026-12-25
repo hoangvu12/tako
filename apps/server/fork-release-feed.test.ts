@@ -117,7 +117,7 @@ describe("updates come from the fork's own releases", () => {
       expect(out).toContain(`Installed Tako ${NEXT}.`);
       expect(installed).toEqual([expect.stringMatching(new RegExp(`tako-${NEXT.replace(/\./g, "\\.")}\\.tgz$`))]);
       expect(new Set(feed.asked.filter((path) => !path.startsWith("/objects")))).toEqual(new Set([
-        "/download/feed/latest.json", "/download/feed/changelog.json", `/download/v${NEXT}/SHA256SUMS`, `/download/v${NEXT}/tako-${NEXT}.tgz`,
+        "/download/feed/latest.json", `/download/v${NEXT}/SHA256SUMS`, `/download/v${NEXT}/tako-${NEXT}.tgz`,
       ]));
       expect(blocked).toEqual([]);
     } finally {

@@ -6,6 +6,8 @@ type Found = Message | "gone" | "failed";
 
 const found = new Map<string, Found>();
 const reading = new Set<string>();
+const worthAskingAgain = new Set<string>();
+const RETRY_MS = 5_000;
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -18,6 +20,7 @@ const announce = () => { for (const listener of listeners) listener(); };
 async function read(threadId: string, messageId: string, key: string): Promise<void> {
   if (reading.has(key)) return;
   reading.add(key);
+  worthAskingAgain.delete(key);
   if (found.delete(key)) announce();
   try {
     const page = await api<{ messages?: Message[] }>(
@@ -25,7 +28,9 @@ async function read(threadId: string, messageId: string, key: string): Promise<v
     );
     found.set(key, page.messages?.find((message) => message.id === messageId) ?? "gone");
   } catch (error) {
-    found.set(key, (error as { status?: number })?.status === 404 ? "gone" : "failed");
+    const status = (error as { status?: number })?.status;
+    found.set(key, status === 404 ? "gone" : "failed");
+    if (!status || status >= 500 || status === 408 || status === 429) worthAskingAgain.add(key);
   } finally {
     reading.delete(key);
     announce();
@@ -44,6 +49,12 @@ export function useMessage(threadId: string, messageId: string | undefined, load
 }
 
 export function useQuotedMessage(threadId: string, replyToId: string | undefined, loaded: Message | undefined): Message | undefined {
-  const { message } = useMessage(threadId, replyToId, loaded);
+  const { message, readAgain } = useMessage(threadId, replyToId, loaded);
+  const key = replyToId && !loaded ? `${threadId}\n${replyToId}` : "";
+  useEffect(() => {
+    if (message !== "failed" || !worthAskingAgain.has(key)) return;
+    const retry = setTimeout(readAgain, RETRY_MS);
+    return () => clearTimeout(retry);
+  }, [message, key]);
   return typeof message === "string" ? undefined : message;
 }

@@ -62,6 +62,7 @@ function bot(raw) {
     name: text(raw.name, 60) || "Bot",
     color: COLORS.has(raw.color) ? raw.color : "green",
     ...(typeof raw.ink === "string" && INK.test(raw.ink) ? { ink: raw.ink } : {}),
+    look: typeof raw.look === "string" && BODY.test(raw.look) ? raw.look : null,
     body: typeof raw.body === "string" && BODY.test(raw.body) ? raw.body : null,
     face: raw.face === "white" || raw.face === "black" ? raw.face : null,
     avatar: avatar(raw.avatar),
@@ -165,6 +166,7 @@ export function parsePrefs(raw, platform = process.platform) {
     display: DISPLAY_CHOICES.includes(record.display) ? record.display : AMBIENT_DEFAULTS.display,
     order: Array.isArray(record.order) ? [...new Set(record.order.filter(entry => id(entry)))].slice(0, 200) : [],
     seen: seenKeys(record.seen),
+    ...(record.trace === true ? { trace: true } : {}),
   };
 }
 
