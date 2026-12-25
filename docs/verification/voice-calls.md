@@ -5,18 +5,23 @@ A call from a chat's composer with no key or account: the page's microphone
 detector in the page, Moonshine base hearing on the harness, the bot's normal
 turn (marked `via: "call"` with the call's id, and told its reply is spoken),
 and Kokoro-82M saying the reply once it is in the chat. The models and ONNX
-Runtime, which no package carries (185 MB together on Linux), are fetched when a
-person first starts a call or downloads the hearing model in Settings > Voice,
-never before; a download that stopped resumes where it was. They come from each
-one's pinned upstream revision, hash-checked.
+Runtime, which no package carries (208 MB together on Windows), are downloaded only
+when a person asks for them; a download that stopped resumes where it was. They come
+from each one's pinned upstream revision, hash-checked. On Windows they include
+Microsoft's C++ runtime, unpacked beside the voice, since a new PC may not have it.
 
 ## Sub-features
 
 - `GET /api/voice/local` says whether the runtime exists for this computer, the
-  download's progress (`failed` with `offline` when there is no connection), and the
-  voices; `POST /api/voice/local/prepare` downloads and warms, call or no call;
-  `POST /api/voice/local/speak` answers a WAV; `POST /api/voice/local/transcribe`
-  takes a WAV of one spoken turn.
+  download's `size` in bytes, its state, and the voices and speeds. The state is
+  `missing`, `downloading` with bytes `received` of `total`, `ready`, or `failed`
+  (with `offline` when there is no connection).
+- `POST /api/voice/local/prepare` downloads and warms; `POST /api/voice/local/cancel`
+  stops the download and deletes what it brought; `DELETE /api/voice/local` removes the
+  voice (409 while it downloads). The runtime stays while the hearing model from
+  Settings > Voice uses it.
+- `POST /api/voice/local/speak` answers a WAV; `POST /api/voice/local/transcribe` takes
+  a WAV of one spoken turn.
 - A line said on a call carries `voiceCall: { callId }`; the route turns it into
   `via: "call"` and puts the spoken-reply note before the prompt.
 - The call bar: the bot, a waveform (bars for whoever talks, dots in silence),
@@ -35,21 +40,13 @@ one's pinned upstream revision, hash-checked.
 - A call hears with Parakeet TDT 0.6B v3 when it is on this computer (picked in
   Settings > Voice), else Moonshine base. Heard names are mended against the
   person's bots, their name and common products (`apps/web/src/lib/voice-input/vocabulary.ts`).
-- Until the built-in voice has downloaded, a voice service set up in Settings
-  (ElevenLabs, Fish Audio…) speaks for the whole call; with none, the
-  computer's own voice does.
-- A call starts as soon as the microphone opens. Until a half of the models has
-  arrived, the computer's own voice speaks (the best Premium or Enhanced system
-  voice) and its own recognizer hears (the dictation helper; none on Linux
-  without a key, where the turn waits for the models); the call takes turns
-  while they stand in, and takes each half as it lands, sentence by sentence.
-  No download text is ever shown.
+- Without the voice on this computer a call does not start and downloads nothing: the
+  new call bar says nothing is set up, the older one is not offered (Take turns is).
 - A call's language is the bot's own (Voice chat → Language), else Settings → Voice's,
   else the app's, else the computer's. The built-in voice knows only English, so a call
   in another language never uses it: it hears through the speech service chosen in
-  Settings → Voice (`POST /api/tts/transcribe?language=<tag>`, full duplex) or else the
-  computer's recognizer in that language, and speaks with the voice set up in Settings
-  or else the computer's voice for that language. The bot is told to answer in the
+  Settings → Voice (`POST /api/tts/transcribe?language=<tag>`, full duplex) and speaks
+  with the voice set up in Settings, or is not offered. The bot is told to answer in the
   language it was spoken to in.
 - Voices come out near -16 LUFS: the built-in voice is normalised on the
   harness, and every played clip (read-aloud too) goes through a soft
@@ -82,6 +79,22 @@ TAKO_VOICE_MODELS_DIR=~/Library/Caches/io.github.hoangvu12.tako/voice FAKE_CLAUD
 Expected: the phase goes connecting, listening, hearing, thinking, speaking,
 listening; the chat shows the question "Via call" and the reply.
 
+The same call behind the new call bar, with the models in DIR:
+
+```sh
+node --experimental-strip-types scripts/voice-sound-check.ts --models DIR "on this computer"
+```
+
+In a packaged app, on any system (its own data and models folders, removed at the end):
+
+```sh
+node scripts/smoke-local-voice.mjs release/win-unpacked/Tako.exe --recording FILE.wav --words "what it says"
+```
+
+It checks that nothing downloads unasked, that Cancel leaves nothing on disk, that the
+voice says a sentence and understands both itself and the recording, and that Remove
+frees the space.
+
 ## Gotchas
 
 - The UI preview does not reload code from a worktree under `.claude/`
@@ -91,6 +104,10 @@ listening; the chat shows the question "Via call" and the reply.
 - Playwright's video has no sound; listen to the voice through the samples.
 
 ## Last exercised
+
+2026-12-25, a GitHub Windows machine, the packaged app, with Microsoft's C++ runtime on
+the machine and again with it taken away: 208 MB downloaded in 6 s, 3.3 s of speech made
+in 7 s, both recordings understood.
 
 2026-11-19, macOS on an M5 Pro, headless Chromium 151, fake engine, models
 already on the computer. From the person stopping to the bot's first sound:

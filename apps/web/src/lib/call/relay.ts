@@ -1,7 +1,6 @@
 import type { CallFrame, CallPageFrame } from "../../../../../packages/shared/voice-call";
-import { MicError } from "../voice-input/mic-capture";
-import { openCallMic, type CallMic } from "../voice-call/capture";
 import { CallFailed, type OpenSound } from "./link";
+import { openMicrophone } from "./microphone";
 import { loudness, VoicePlayer } from "./player";
 
 const OPEN_MS = 10_000;
@@ -30,25 +29,15 @@ function openSocket(callId: string): Promise<WebSocket> {
   });
 }
 
-async function openMic(onFrame: (frame: Float32Array) => void): Promise<CallMic> {
-  // A page that is not on a secure address has no microphone to ask for.
-  if (!navigator.mediaDevices) throw new CallFailed("mic-refused");
-  try { return await openCallMic(onFrame); }
-  catch (error) {
-    throw new CallFailed(error instanceof MicError && error.reason === "microphone-missing" ? "mic-missing" : "mic-refused");
-  }
-}
-
 export const openRelaySound: OpenSound = async (host, started, muted) => {
   if (!("sound" in started) || started.sound.kind !== "relay") throw new CallFailed("service");
   let person = 0;
   let speaking = false;
   let socket: WebSocket | null = null;
-  const mic = await openMic((frame) => {
+  const mic = await openMicrophone(host, muted, (frame) => {
     person = loudness(frame);
     if (socket?.readyState === WebSocket.OPEN) socket.send(pcm16(frame));
   });
-  mic.setMuted(muted);
   try { socket = await openSocket(started.call.callId); }
   catch (error) {
     mic.close();

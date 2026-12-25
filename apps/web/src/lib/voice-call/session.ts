@@ -4,17 +4,16 @@ import { t } from "../i18n";
 import { claimCallReplies } from "../spoken-reply-stream";
 import type { SpeechStream } from "../tts";
 import { MicError } from "../voice-input/mic-capture";
-import { deviceKnownWord, mendTranscript, vocabularyHints, type VocabTerm } from "../voice-input/vocabulary";
+import { deviceKnownWord, mendTranscript, type VocabTerm } from "../voice-input/vocabulary";
 import { CAPTURE_RATE, FRAME_MS, FrameRing, joinFrames, openCallMic, wavBytes, type CallMic } from "./capture";
 import { playChime, type ChimeKind } from "./chime";
-import { SYSTEM_ENDPOINT_MS, SystemListener, systemListenerAvailable, systemSpeak, systemVoiceAvailable } from "./fallback";
 import { builtInVoiceKnows } from "./language";
-import { CallPlayer, type PlayerEvents, type Prepare, type Render, type SystemVoice } from "./player";
+import { CallPlayer, type PlayerEvents, type Prepare, type Render } from "./player";
 import { turnQuietMs } from "./turn-end";
 import { crestOf, levelDb, Vad } from "./vad";
 
 export type CallPhase = "connecting" | "listening" | "hearing" | "thinking" | "speaking" | "error";
-export type CallErrorKind = "microphone-blocked" | "microphone-missing" | "microphone-failed" | "voice-failed" | "unsupported";
+export type CallErrorKind = "microphone-blocked" | "microphone-missing" | "microphone-failed" | "voice-failed" | "voice-missing" | "unreachable" | "unsupported";
 
 export interface CallSnapshot {
   phase: CallPhase;
@@ -56,45 +55,25 @@ export interface CallActions {
   answer(messageId: string, text: string): void;
 }
 
-/** The computer's own recognizer, used until the built-in one is on this computer. */
-export interface FallbackListener {
-  readonly active: boolean;
-  readonly failed: boolean;
-  start(): void;
-  stop(): void;
-}
-
 export interface CallIo {
   fetch: typeof fetch;
-  openMic: (onFrame: (frame: Float32Array) => void) => Promise<CallMic>;
-  player: (render: Render, prepare: Prepare, events: PlayerEvents, system: SystemVoice | null) => CallPlayer;
+  openMic: typeof openCallMic;
+  player: (render: Render, prepare: Prepare, events: PlayerEvents) => CallPlayer;
   now: () => number;
-  /** Null where the computer has no voice of its own. */
-  systemVoice: (speed: () => number, language?: string) => SystemVoice | null;
-  /** Null where the computer has no recognizer of its own. */
-  systemListener: (onSaid: (text: string) => void, language?: string, vocabulary?: string[]) => FallbackListener | null;
-  /** How often to look again while the models are still on their way. */
-  pollMs: number;
   chime: (kind: ChimeKind) => Promise<void>;
 }
-
-type ModelPhase = { phase: "missing" | "ready" | "downloading" | "failed"; hear?: boolean; speak?: boolean };
 
 const PRE_ROLL_FRAMES = 10;
 const PARTIAL_EVERY_MS = 700;
 const BARGE_CONFIRM_MS = 160;
 const STEP_GAP_MS = 6_000;
 const REPLY_WAIT_MS = 15_000;
-const FAILED_DOWNLOAD_RETRY_MS = 60_000;
 
 const defaultIo = (): CallIo => ({
   fetch: (...args) => globalThis.fetch(...args),
   openMic: openCallMic,
-  player: (render, prepare, events, system) => new CallPlayer(render, prepare, events, system),
+  player: (render, prepare, events) => new CallPlayer(render, prepare, events),
   now: () => performance.now(),
-  systemVoice: (speed, language) => (systemVoiceAvailable() ? { use: () => true, speak: (text, signal) => systemSpeak(text, { speed: speed(), signal, language }) } : null),
-  systemListener: (onSaid, language, vocabulary) => (systemListenerAvailable() ? new SystemListener(onSaid, language, vocabulary) : null),
-  pollMs: 1_500,
   chime: (kind) => playChime(kind),
 });
 
@@ -131,10 +110,6 @@ export class VoiceCallSession {
   private spokenSteps = new Set<string>();
   private pendingTiming: { stoppedAt: number; timing: TurnTiming } | null = null;
   readonly timings: TurnTiming[] = [];
-  /** Which halves of the built-in voice are on this computer; until then the computer's own stand in. */
-  private halves = { hear: false, speak: false };
-  private waiting: Array<() => void> = [];
-  private listener: FallbackListener | null = null;
   /** A reply whose first words have not played yet: talking now is the person's own turn, never a barge-in. */
   private replyUnheard = false;
   private floorWaiters: Array<() => void> = [];
@@ -147,15 +122,10 @@ export class VoiceCallSession {
   /** The bot's voice in the voice account set up in Settings, for the "account" choice. */
   accountVoiceId: string | undefined;
   private readonly language: string | undefined;
-  /** Who turns a turn's words into text: the built-in hearer, a key on the server, or the computer's recognizer. */
-  private readonly hearing: "built-in" | "server" | "system";
+  /** Who turns a turn's words into text: the built-in hearer, or a key on the server. */
+  private readonly hearing: "built-in" | "server" | null;
   private readonly builtInSpeaks: boolean;
   private readonly accountVoice: boolean;
-  private readonly accountService: boolean;
-  /** A voice service that stood in while the built-in voice downloaded keeps the call, so the voice never changes
-   * mid-call. */
-  private accountKept = false;
-  private voiceKnown = false;
   private readonly vocabulary: readonly VocabTerm[];
 
   constructor(
@@ -166,12 +136,8 @@ export class VoiceCallSession {
       language?: string;
       /** A key on the server can turn speech into text. */
       serverHears?: boolean;
-      /** This computer's own recognizer can turn speech into text. */
-      systemHears?: boolean;
       /** A voice is set up in Settings. */
       accountVoice?: boolean;
-      /** That voice is a voice service (ElevenLabs, Fish Audio…), not the computer's own. */
-      accountService?: boolean;
       /** Names the person is likely to say, mended in what is heard. */
       vocabulary?: readonly VocabTerm[] },
   ) {
@@ -179,15 +145,13 @@ export class VoiceCallSession {
     this.vocabulary = opts.vocabulary ?? [];
     this.language = opts.language;
     const knows = builtInVoiceKnows(opts.language);
-    this.hearing = knows ? "built-in" : opts.serverHears ? "server" : "system";
+    this.hearing = knows ? "built-in" : opts.serverHears ? "server" : null;
     this.builtInSpeaks = knows;
     this.accountVoice = opts.accountVoice === true;
-    this.accountService = this.accountVoice && opts.accountService === true;
     this.io = { ...defaultIo(), ...opts.io };
     this.voice = opts.voice;
     this.speed = opts.speed;
     this.callId = `vc-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
-    const system = this.io.systemVoice(() => this.speed, opts.language);
     this.player = this.io.player(
       (text, signal) => this.render(text, signal),
       (text, signal) => this.prepareText(text, signal),
@@ -196,9 +160,7 @@ export class VoiceCallSession {
         onIdle: () => this.refresh(),
         onError: () => {},
       },
-      system ? { use: () => !this.speaksWithAccount() && !this.halves.speak, speak: (text, signal) => system.speak(text, signal) } : null,
     );
-    this.listener = opts.systemHears ? this.io.systemListener((text) => this.heardBySystem(text), opts.language, vocabularyHints(this.vocabulary)) : null;
   }
 
   subscribe(fn: () => void): () => void {
@@ -221,14 +183,7 @@ export class VoiceCallSession {
   }
 
   private speaksWithAccount(): boolean {
-    if (this.voice === "account" || (!this.builtInSpeaks && this.accountVoice)) return true;
-    if (this.accountService && this.voiceKnown && !this.halves.speak) this.accountKept = true;
-    return this.accountKept;
-  }
-
-  /** Whether the page's own turns are turned into text, rather than the computer's recognizer hearing on its own. */
-  private pageHears(): boolean {
-    return this.hearing === "server" || this.halves.hear;
+    return this.voice === "account" || !this.builtInSpeaks;
   }
 
   /** The phase follows from who holds the floor. */
@@ -248,31 +203,10 @@ export class VoiceCallSession {
           ? "thinking"
           : "listening";
     if (phase !== this.snapshot.phase) this.set({ phase, ...(phase === "listening" ? { caption: "" } : {}) });
-    this.syncListener();
-  }
-
-  /** The computer's recognizer listens only while the built-in one is missing and nobody else holds the floor: it has no
-   * echo canceller, so it must never hear the bot. */
-  private syncListener(): void {
-    const listener = this.listener;
-    if (!listener) return;
-    const want = this.ready && !this.closed && !this.pageHears() && !listener.failed && !this.snapshot.muted && (!this.player.speaking || this.replyUnheard);
-    if (want && !listener.active) listener.start();
-    else if (!want && listener.active) listener.stop();
   }
 
   private mend(text: string): string {
     return mendTranscript(text, this.vocabulary, deviceKnownWord());
-  }
-
-  private heardBySystem(heard: string): void {
-    if (this.closed || this.pageHears()) return;
-    const text = this.mend(heard);
-    this.utterance = null;
-    this.vad.reset();
-    const now = this.io.now();
-    const stoppedAt = Math.max(this.vad.lastVoiceAt, now - SYSTEM_ENDPOINT_MS);
-    this.hold([this.heardPrefix, text].filter(Boolean).join(" ").trim(), { stoppedAt, endpointAt: now, transcribedAt: now });
   }
 
   /** Keeps what was heard until the person has been quiet for a real pause; words they add before then join it. */
@@ -302,37 +236,22 @@ export class VoiceCallSession {
     }, Math.max(0, lastWord + quiet - this.io.now()));
   }
 
-  /** Resolves once the named half has arrived. */
-  private whenReady(half: "hear" | "speak"): Promise<void> {
-    if (this.halves[half] || this.closed) return Promise.resolve();
-    return new Promise((resolve) => {
-      const check = () => {
-        if (this.halves[half] || this.closed) {
-          this.waiting = this.waiting.filter((fn) => fn !== check);
-          resolve();
-        }
-      };
-      this.waiting.push(check);
-    });
+  private fail(kind: CallErrorKind): void {
+    if (this.closed) return;
+    this.ready = false;
+    if (this.holdTimer) clearTimeout(this.holdTimer);
+    this.release?.();
+    this.mic?.close();
+    this.mic = null;
+    this.set({ phase: "error", error: { kind } });
+    this.player.stop();
   }
 
-  /** The call starts as soon as the microphone is open, whether or not the built-in voice has arrived yet. */
   async start(): Promise<void> {
-    void this.downloadVoiceModels().catch(() => undefined);
-    try {
-      const opened = await this.io.openMic((frame) => this.onFrame(frame));
-      if (this.closed) {
-        opened.close();
-        return;
-      }
-      this.mic = opened;
-      if (this.snapshot.muted) opened.setMuted(true);
-    } catch (error) {
-      const kind = error instanceof MicError ? error.reason : "microphone-failed";
-      this.set({ phase: "error", error: { kind } });
-      return;
-    }
-    if (this.closed || this.snapshot.error?.kind === "unsupported") return;
+    const missing = await this.whatIsMissing();
+    if (missing) return this.fail(missing);
+    await this.openMic();
+    if (this.closed || this.snapshot.error) return;
     this.release = claimCallReplies({ botId: this.bot.id, threadId: this.bot.threadId, sink: { begin: () => this.replyStream() } });
     this.ready = true;
     this.chimed = this.io.chime("start").catch(() => undefined);
@@ -340,46 +259,26 @@ export class VoiceCallSession {
     this.refresh();
   }
 
-  private async downloadVoiceModels(): Promise<void> {
-    const status = async (): Promise<{ available: boolean; model: ModelPhase }> => {
-      const res = await this.io.fetch("/api/voice/local");
-      if (!res.ok) throw new Error(`the voice service answered ${res.status}`);
-      return res.json();
-    };
-    const prepare = () => this.io.fetch("/api/voice/local/prepare", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
-    const first = await status();
-    if (!first.available) {
-      this.mic?.close();
-      this.mic = null;
-      this.set({ phase: "error", error: { kind: "unsupported" } });
-      return;
-    }
-    this.take(first.model);
-    const needed = () => (this.hearing === "built-in" && !this.halves.hear) || (this.builtInSpeaks && !this.halves.speak);
-    if (!needed()) return;
-    void prepare();
-    let askedAt = this.io.now();
-    while (!this.closed && needed()) {
-      await new Promise((resolve) => setTimeout(resolve, this.io.pollMs));
-      if (this.closed) return;
-      const now = await status().catch(() => null);
-      if (!now) continue;
-      this.take(now.model);
-      if (now.model.phase === "failed" && this.io.now() - askedAt > FAILED_DOWNLOAD_RETRY_MS) {
-        askedAt = this.io.now();
-        void prepare();
-      }
+  private async openMic(): Promise<void> {
+    try {
+      const opened = await this.io.openMic((frame) => this.onFrame(frame), (reason) => this.fail(reason));
+      if (this.closed) return opened.close();
+      this.mic = opened;
+      if (this.snapshot.muted) opened.setMuted(true);
+    } catch (error) {
+      this.fail(error instanceof MicError ? error.reason : "microphone-failed");
     }
   }
 
-  private take(model: ModelPhase): void {
-    const hear = this.hearing === "built-in" && (model.phase === "ready" || model.hear === true);
-    const speak = this.builtInSpeaks && (model.phase === "ready" || model.speak === true);
-    this.voiceKnown = true;
-    if (hear === this.halves.hear && speak === this.halves.speak) return;
-    this.halves = { hear, speak };
-    for (const fn of Array.from(this.waiting)) fn();
-    this.syncListener();
+  private async whatIsMissing(): Promise<CallErrorKind | null> {
+    if (!this.hearing || !(this.builtInSpeaks || this.accountVoice)) return "unsupported";
+    if (this.hearing !== "built-in" && !this.builtInSpeaks) return null;
+    try {
+      const { available, model } = await this.io.fetch("/api/voice/local").then((res) => res.json()) as { available: boolean; model: { phase: string } };
+      return !available ? "unsupported" : model.phase === "ready" ? null : "voice-missing";
+    } catch {
+      return "unreachable";
+    }
   }
 
   private async render(text: string, signal: AbortSignal): Promise<ArrayBuffer> {
@@ -393,8 +292,6 @@ export class VoiceCallSession {
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `the voice answered ${res.status}`);
       return res.arrayBuffer();
     }
-    if (!this.builtInSpeaks) throw new Error(`no voice here speaks ${this.language}`);
-    await this.whenReady("speak");
     const res = await this.io.fetch("/api/voice/local/speak", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -426,7 +323,6 @@ export class VoiceCallSession {
     await this.chimed;
     if (index === 0 && !this.floorFree()) await new Promise<void>((resolve) => this.floorWaiters.push(resolve));
     this.replyUnheard = false;
-    this.syncListener();
   }
 
   private replyStream(): SpeechStream {
@@ -460,8 +356,7 @@ export class VoiceCallSession {
     const botTalking = this.player.speaking && !this.replyUnheard;
     const event = this.vad.feed(level, FRAME_MS, now, botTalking, crestOf(frame));
     this.micLevel = this.vad.speaking ? this.vad.gated(level) : 0;
-    // The computer's own voice plays outside the echo canceller: while it talks the call takes turns.
-    if (!this.ready || (this.player.systemSpeaking && event === "start")) {
+    if (!this.ready) {
       if (event === "start") this.vad.reset();
       return;
     }
@@ -501,7 +396,7 @@ export class VoiceCallSession {
   }
 
   private async partial(): Promise<void> {
-    if (this.partialBusy || !this.utterance || this.hearing !== "built-in" || !this.halves.hear) return;
+    if (this.partialBusy || !this.utterance || this.hearing !== "built-in") return;
     this.partialBusy = true;
     const id = this.utteranceId;
     try {
@@ -535,22 +430,14 @@ export class VoiceCallSession {
     this.turn += 1;
     const turn = this.turn;
     this.refresh();
-    if (!this.pageHears()) {
-      // The computer's recognizer has this turn; with none, the words wait for the built-in one.
-      if (this.hearing === "system" || (this.listener && !this.listener.failed)) {
-        this.armHold();
-        return;
-      }
-      await this.whenReady("hear");
-      if (this.closed || turn !== this.turn) return;
-    }
     const voicedFrames = Math.max(1, frames.length - Math.floor((this.vad.endMs - 160) / FRAME_MS));
     const samples = joinFrames(frames.slice(0, voicedFrames));
     let text = "";
     try {
       text = await this.transcribe(samples);
-    } catch {
-      text = "";
+    } catch (error) {
+      if (this.closed) return;
+      return this.fail(error instanceof TypeError ? "unreachable" : "voice-failed");
     }
     if (this.closed || turn !== this.turn) return;
     const transcribedAt = this.io.now();
@@ -575,6 +462,7 @@ export class VoiceCallSession {
       } else {
         void this.say(t("call.confirmYesNo"));
       }
+      this.set({ heard: "" });
       this.refresh();
       return;
     }
@@ -675,8 +563,6 @@ export class VoiceCallSession {
     this.endChime();
     this.closed = true;
     for (const fn of this.floorWaiters.splice(0)) fn();
-    this.listener?.stop();
-    for (const fn of Array.from(this.waiting)) fn();
     this.snapshot = { ...this.snapshot, heard: "", caption: "" };
     if (this.holdTimer) clearTimeout(this.holdTimer);
     this.release?.();
