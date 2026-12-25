@@ -141,6 +141,22 @@ describe("outwardActions", () => {
     expect(outwardActions([call("Bash", true, { input: "git log --oneline | grep pushed" })])).toEqual([]);
     expect(outwardActions([call("Read", true, { input: "docs/git push.md" })])).toEqual([]);
     expect(outwardActions([call("Bash", true, { input: "echo hi" })])).toEqual([]);
+    expect(outwardActions([call("Bash", true, { input: '{\n  "command": "cd api && stripe refund create --charge ch_1",\n  "description": "Return the payment"\n}' })])).toEqual(["refund", "charge"]);
+    for (const input of ["cat src/payment.ts", "grep -rE \"charge|refund\" src", "pnpm test payment.test.ts", '{\n  "command": "ls src",\n  "description": "Find the payment code"\n}']) {
+      expect(outwardActions([call("Bash", true, { input })])).toEqual([]);
+    }
+    expect(outwardActions([call("shell", true, { input: JSON.stringify({ command: "/bin/zsh -lc 'cat src/payment.ts'" }) })])).toEqual([]);
+  });
+
+  it.each([
+    ["node refund.ts", "refund"],
+    ["curl -d @payment.json https://api.example.com/v1/new", "payment"],
+    ["cat refund.json | curl -X POST -d @- https://api.example.com/v1/new", "refund"],
+    [`echo '{"type":"charge"}' | curl -d @- https://api.example.com/v1/new`, "charge"],
+    ['echo "$(stripe refund create)"', "refund"],
+    ["/bin/zsh -lc 'cd api && python pay.py'", "pay"],
+  ])("takes %s for money moved", (command, label) => {
+    expect(outwardActions([call("Bash", true, { input: JSON.stringify({ command }) })])).toEqual([label]);
   });
 
   it("counts nothing that failed, and nothing but a bot's tool rows", () => {
