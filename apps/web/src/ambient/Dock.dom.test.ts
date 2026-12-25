@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it } from "vite-plus/test";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { CARD_LEAVE_MS, DWELL_MS, Dock, HIDE_MS } from "./Dock";
 import { REVEAL } from "./edge-intent";
 import { HISTORY } from "./MiniChat";
@@ -205,9 +205,10 @@ it("shows nothing at all with no bots, and every bot once they come", async () =
 
 it("draws a bot's new body shape when only that changed", async () => {
   const { cell, feed, unmount } = await mount([bot("Ada", { body: "regular" })]);
-  const before = cell("Ada").innerHTML;
+  const drawn = () => cell("Ada").querySelector("[data-body]")?.getAttribute("data-body");
+  expect(drawn()).toBe("regular");
   await feed([bot("Ada", { body: "tall" })]);
-  expect(cell("Ada").innerHTML).not.toBe(before);
+  expect(drawn()).toBe("tall");
   await unmount();
 });
 
@@ -380,12 +381,12 @@ it("takes clicks only where it is drawn: the edge zone and the grace around the 
 it("closes the chat card on Escape typed in its reply field", async () => {
   const { host, hover, unmount } = await mount([bot("Ada", { chat: [{ id: "m1", from: "bot", text: "Hi", at: 1 }] })]);
   await hover("Ada");
-  await wait(DWELL_MS + 60);
-  const card = host.querySelector(".amb-card")!;
-  expect(card.getAttribute("data-card")).toBe("Ada");
-  const field = card.querySelector<HTMLInputElement>(".amb-reply-input")!;
+  const card = host.querySelector<HTMLElement>('[role="dialog"]')!;
+  const until = (inert: boolean) => vi.waitFor(async () => { await wait(20); expect(card.inert).toBe(inert); }, 5_000);
+  await until(false);
+  expect(card.getAttribute("aria-label")).toBe("Ada");
+  const field = card.querySelector<HTMLInputElement>("input, textarea")!;
   await act(async () => { field.focus(); field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-  await wait(CARD_LEAVE_MS + 60);
-  expect(card.getAttribute("data-card")).toBeNull();
+  await until(true);
   await unmount();
 });
