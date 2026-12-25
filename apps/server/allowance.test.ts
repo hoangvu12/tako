@@ -139,6 +139,16 @@ describe("the weekly allowance", () => {
     expect(h.allowance.report().limitUsd).toBe(2);
   });
 
+  it("auto top-up still has its whole ceiling after money was added by hand", () => {
+    const h = harness();
+    h.allowance.setWeekly(1);
+    h.allowance.setAutoTopUp({ on: true, stepUsd: 1, monthlyCeilingUsd: 1 });
+    h.allowance.addForWeek(1);
+    h.spend(2);
+    expect(h.allowance.over()).toBe(false);
+    expect(h.allowance.report()).toMatchObject({ limitUsd: 3, autoTopUp: { monthUsd: 1 } });
+  });
+
   it("ranks a routine's spend apart from its bot's other work", () => {
     const entries = [
       { at: 1, botId: "chief", botName: "Chief", usd: 1, tokens: 0 },

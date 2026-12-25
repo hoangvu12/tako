@@ -144,7 +144,7 @@ export function createAllowance(deps: AllowanceDeps) {
   const charged = (at: number) => deps.since(at).filter((entry) => !(entry.runId && deps.free?.(entry.runId)));
   const spentTotal = () => state.weeklyUsd === undefined ? 0 : cents(charged(state.week).reduce((sum, entry) => sum + entry.usd, 0) - state.overrunUsd - state.saverUsd);
   const saverOn = () => state.saverUntil !== undefined && now() < state.saverUntil;
-  const monthUsd = () => { const month = monthOf(now()); return cents(state.topUps.filter((one) => monthOf(one.at) === month).reduce((sum, one) => sum + one.usd, 0)); };
+  const monthUsd = () => { const month = monthOf(now()); return cents(state.topUps.filter((one) => one.auto && monthOf(one.at) === month).reduce((sum, one) => sum + one.usd, 0)); };
 
   function levelOf(spent: number, cap: number | null): AllowanceReport["level"] {
     if (cap === null) return "off";
