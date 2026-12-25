@@ -5,6 +5,7 @@ import type { LocaleKey } from "@/locales";
 import { isRoutineProblemRun, type Routine, type RoutineRun, type RoutineSchedule } from "@/lib/routines";
 import type { WebhookAttempt, WebhookTrigger } from "@/lib/webhooks";
 import { limitResetWhen } from "@/lib/limit-resets";
+import { startOfDay } from "@/lib/routine-calendar";
 import { cadenceWhen } from "@/lib/schedule-label";
 import { isLimitSkip, partlyDone } from "@/lib/routine-display";
 import { plainFailureWords } from "@/lib/failed-reply";
@@ -81,30 +82,28 @@ export function cardAutomation(card: OptionCardData): { kind: AutomationKind; id
 }
 
 const DAY_MS = 24 * 60 * 60_000;
-const startOfDay = (at: number) => { const day = new Date(at); day.setHours(0, 0, 0, 0); return day.getTime(); };
-const locale = () => activeLocale();
 
 export function clock(at: number, dropZeroMinutes = false): string {
   const date = new Date(at);
   const hourCycle = deviceHourCycle();
   const hourAlone = dropZeroMinutes && date.getMinutes() === 0 && (hourCycle === "h12" || hourCycle === "h11");
-  return date.toLocaleTimeString(locale(), hourAlone ? { hour: "numeric", hourCycle } : { hour: "numeric", minute: "2-digit", hourCycle });
+  return date.toLocaleTimeString(activeLocale(), hourAlone ? { hour: "numeric", hourCycle } : { hour: "numeric", minute: "2-digit", hourCycle });
 }
 
 export function lastWhen(at: number, now = Date.now()): string {
   const days = Math.round((startOfDay(now) - startOfDay(at)) / DAY_MS);
   if (days <= 0) return t("automations.time.today", { time: clock(at) });
   if (days === 1) return t("automations.time.yesterday");
-  if (days < 7) return `${new Date(at).toLocaleDateString(locale(), { weekday: "short" })} ${clock(at)}`;
-  return new Date(at).toLocaleDateString(locale(), { month: "short", day: "numeric" });
+  if (days < 7) return `${new Date(at).toLocaleDateString(activeLocale(), { weekday: "short" })} ${clock(at)}`;
+  return new Date(at).toLocaleDateString(activeLocale(), { month: "short", day: "numeric" });
 }
 
 export function nextWhen(at: number, now = Date.now()): string {
   const days = Math.round((startOfDay(at) - startOfDay(now)) / DAY_MS);
   if (days <= 0) return t("automations.time.today", { time: clock(at) });
   if (days === 1) return t("automations.time.tomorrow", { time: clock(at) });
-  if (days < 7) return `${new Date(at).toLocaleDateString(locale(), { weekday: "long" })} ${clock(at)}`;
-  return new Date(at).toLocaleDateString(locale(), { month: "short", day: "numeric" });
+  if (days < 7) return `${new Date(at).toLocaleDateString(activeLocale(), { weekday: "long" })} ${clock(at)}`;
+  return new Date(at).toLocaleDateString(activeLocale(), { month: "short", day: "numeric" });
 }
 
 
@@ -143,12 +142,12 @@ export function sameZoneHere(zone: string, now = Date.now()): boolean {
   }
 }
 
-const dayName = (day: number, style: "long" | "short") => new Date(2026, 0, 4 + day).toLocaleDateString(locale(), { weekday: style });
+const dayName = (day: number, style: "long" | "short") => new Date(2026, 0, 4 + day).toLocaleDateString(activeLocale(), { weekday: style });
 
 export function plainWhen(schedule: RoutineSchedule): string {
   if (schedule.type === "limit_reset") return limitResetWhen(schedule);
   if (schedule.type === "once") {
-    return t("automations.when.once", { date: new Date(schedule.at).toLocaleDateString(locale(), { weekday: "long", month: "long", day: "numeric" }), time: clock(schedule.at, true) });
+    return t("automations.when.once", { date: new Date(schedule.at).toLocaleDateString(activeLocale(), { weekday: "long", month: "long", day: "numeric" }), time: clock(schedule.at, true) });
   }
   if (schedule.type === "cron") {
     const cadence = cronCadence(schedule.expression);
@@ -178,7 +177,7 @@ function dailyWhen(clockTime: string, days: number[]): string {
   if (days.length === 7) return t("automations.when.everyDay", { time });
   if (days.join(",") === "1,2,3,4,5") return t("automations.when.everyWeekday", { time });
   const names = days.map((day) => dayName(day, days.length === 1 ? "long" : "short"));
-  return t("automations.when.everyDays", { days: new Intl.ListFormat(locale(), { type: "conjunction" }).format(names), time });
+  return t("automations.when.everyDays", { days: new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format(names), time });
 }
 
 const IRREGULAR: Record<string, string> = { have: "has", do: "does", go: "goes", be: "is" };
@@ -208,7 +207,7 @@ export function doesPhrase(instructions: string, english = activeLocale().starts
       ? [thirdPerson(first), ...rest].join(" ").replace(new RegExp(`\\b(and|then) (${COMMON_VERBS})\\b`, "g"), (_match, joiner: string, verb: string) => `${joiner} ${thirdPerson(verb)}`)
       : clause.charAt(0).toLowerCase() + clause.slice(1);
   } else if (!keepsCase(clause.split(/\s/)[0] ?? "")) {
-    clause = clause.charAt(0).toLocaleLowerCase(locale()) + clause.slice(1);
+    clause = clause.charAt(0).toLocaleLowerCase(activeLocale()) + clause.slice(1);
   }
   if (clause.length <= PHRASE_CHARS) return clause;
   const cut = clause.slice(0, PHRASE_CHARS);
@@ -372,7 +371,7 @@ export function pastRunLine(run: RoutineRun, now = Date.now()): { when: string; 
   const { mark, text, detail } = runLine(run, now);
   return {
     at,
-    when: startOfDay(at) === startOfDay(now) ? clock(at) : new Date(at).toLocaleDateString(locale(), { month: "short", day: "numeric" }),
+    when: startOfDay(at) === startOfDay(now) ? clock(at) : new Date(at).toLocaleDateString(activeLocale(), { month: "short", day: "numeric" }),
     failed: mark === "✗" || mark === "!",
     text: run.status === "completed" && (run.report?.state === "quiet" || !firstLine(run.output)) ? t("routines.runs.ran") : run.status !== "failed" || mark === "!" ? text : run.error?.trim() ? t("routines.runs.failed", { reason: text }) : t("routines.strip.failed"),
     ...(detail ? { detail } : {}),

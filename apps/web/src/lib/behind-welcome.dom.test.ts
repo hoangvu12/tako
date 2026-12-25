@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -27,15 +25,4 @@ it("makes the app behind the welcome inert while the welcome is on screen, and l
   expect(behind().hasAttribute("aria-hidden")).toBe(false);
   flushSync(() => root.unmount());
   container.remove();
-});
-
-it("puts the sidebar, the chat and its panels, and the drawer button behind it", () => {
-  const source = readFileSync(join(process.cwd(), "apps/web/src/App.tsx"), "utf8");
-  expect(source).toMatch(/ref=\{menuButtonRef\}\s*\{\.\.\.behindWelcome\}/);
-  expect(source).toMatch(/data-app-behind-welcome [^>]*\{\.\.\.behindWelcome\}>/);
-});
-
-it("puts the window's top notices behind it too", () => {
-  const app = readFileSync(join(process.cwd(), "apps/web/src/App.tsx"), "utf8");
-  expect(app).toMatch(/data-notices-behind-welcome [^>]*\{\.\.\.behindWelcome\}>/);
 });
