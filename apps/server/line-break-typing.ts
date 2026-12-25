@@ -42,12 +42,10 @@ export function agentBrowserTypeInLines(name: string, args: unknown): { lines: s
   if (!lines) return null;
   const again = Object.fromEntries(Object.entries(given).filter(([key]) => key !== "clear"));
   const calls: EngineCall[] = [];
-  let typed = false;
   for (const [index, line] of lines.entries()) {
     if (index > 0) calls.push({ name: "agent_browser_press", arguments: { key: "Shift+Enter" }, line: index });
-    if (!line) continue;
-    calls.push({ name: "agent_browser_type", arguments: { ...(typed ? again : given), text: line }, line: index });
-    typed = true;
+    if (!line && index > 0) continue;
+    calls.push({ name: "agent_browser_type", arguments: { ...(index > 0 ? again : given), text: line }, line: index });
   }
   return { lines, calls };
 }
