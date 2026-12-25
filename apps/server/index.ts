@@ -341,7 +341,7 @@ import {
 } from "./system-prompt.ts";
 import { shellTimeoutHookResult } from "./shell-timeout-hint.ts";
 import { desktopPort, receiveDesktopMessages } from "./desktop-port.ts"; import { createDesktopApp } from "./desktop-app.ts"; import { startScreens } from "./screens/screens.ts";
-import { createDeviceComputers, type ChatOnDevice } from "./computers/device-computers.ts"; import { computerPage, type ComputerPromptKind } from "./computers/computer-page.ts"; import { hasOwnBrowser, onlyComputer } from "../../packages/shared/computers.ts"; import { createComputerTools, NO_COMPUTER, type ComputerTurn } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { deviceTabView } from "./browser/open-browser/device-tab-view.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
+import { createDeviceComputers } from "./computers/device-computers.ts"; import { createStopOnDevices } from "./host/stop-on-devices.ts"; import { computerPage, type ComputerPromptKind } from "./computers/computer-page.ts"; import { hasOwnBrowser, onlyComputer } from "../../packages/shared/computers.ts"; import { createComputerTools, NO_COMPUTER, type ComputerTurn } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { deviceTabView } from "./browser/open-browser/device-tab-view.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
 import { dismissRetiredCards, removeRetiredSuggestions } from "./retired-cards.ts";
 import { askToUseComputer, cancelYourComputerAsks, dismissStaleYourComputerCards, resolveYourComputerAsk } from "./your-computer-consent.ts"; import { askFirst, dismissStaleAskFirstCards, resolveAskFirst, type AskFirstRequest } from "./ask-first.ts"; import { serveDeviceCommands } from "./device-commands.ts"; import { createDeviceToolRoutes } from "./routes/device-tools.ts";
 import { discoverExistingPerBotLocalVms, localVmInventoryEntry } from "./local-vm-inventory.ts";
@@ -1652,13 +1652,7 @@ async function interruptAllDirectThreads(botId: string): Promise<void> {
   await Promise.all(threads.map((task) => interruptDirectThread(botId, task.threadId)));
 }
 
-async function stopOnDevices(which: (chat: ChatOnDevice) => boolean): Promise<void> {
-  await Promise.all(deviceComputers.chats().filter(which).map(async ({ botId, threadId }) => {
-    const run = routines?.activeBotRunForBot(botId);
-    await interruptDirectThread(botId, threadId);
-    if (run?.threadId === threadId) await routines!.cancelRun(run.id);
-  }));
-}
+const stopOnDevices = createStopOnDevices({ chats: () => deviceComputers.chats(), botName: (id) => store.bot(id)!.name, routines: () => routines, interruptDirectThread });
 const retiredProviderTurns = new RetiredTurnRegistry();
 const pendingCancelledProviderHandshakes = new PendingTurnCancellations();
 

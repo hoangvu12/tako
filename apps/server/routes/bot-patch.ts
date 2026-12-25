@@ -25,7 +25,7 @@ import { ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS } from "./bot-settings.ts";
 import { fromBrowser, madeByPerson, pressedByPerson, clientBotPatchViolation } from "../request-auth.ts"; import { defaultBotPatchRefusal } from "../default-bot.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import { parseConnectorTools } from "../connector-tools.ts";
-import type { ChatOnDevice } from "../computers/device-computers.ts";
+import type { StopOnDevices } from "../host/stop-on-devices.ts";
 import { sectionKey, type BotRecord, type Store, type TaskRecord } from "../store.ts";
 import * as vps from "../vps-computer.ts";
 import { vpsSshAliasForBot } from "../vps-hosts.ts";
@@ -56,7 +56,7 @@ export interface BotPatchRouteDeps {
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: ModelSelection): boolean;
   currentBrowserSession(botId: string, profile: string | undefined): string;
-  stopOnDevices(which: (chat: ChatOnDevice) => boolean): Promise<void>;
+  stopOnDevices: StopOnDevices;
   nameOfComputer(id: string): string | undefined;
   assertTeamComputerChangeIdle(before: BotRecord, after: BotRecord): void | Promise<void>;
   forgetTemporaryBrowser(botId: string): Promise<void>;
@@ -101,6 +101,9 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       }
       if (body.pinned !== undefined && typeof body.pinned !== "boolean") {
         return json(res, 400, { error: "pinned must be true or false" });
+      }
+      for (const key of ["hidden", "unread"] as const) {
+        if (body[key] !== undefined && typeof body[key] !== "boolean") return json(res, 400, { error: `${key} must be true or false` });
       }
       const existingBot = store.bot(m[1]); const defaultBotRefused = defaultBotPatchRefusal(existingBot, body, store.bots);
       if (defaultBotRefused) return json(res, 400, { error: defaultBotRefused });
@@ -540,7 +543,8 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       }
       if (existingBot && requestedComputer !== undefined && destinationOf(requestedComputer) !== undefined) {
         const askedInThread = auth.kind === "loopback" ? auth.askedInThread : undefined;
-        await stopOnDevices((chat) => chat.worksThere && chat.botId === existingBot.id && chat.deviceId !== requestedComputer && chat.threadId !== askedInThread);
+        await stopOnDevices((chat) => chat.worksThere && chat.botId === existingBot.id && chat.deviceId !== requestedComputer && chat.threadId !== askedInThread,
+          "Stopped because its bot may no longer use that computer");
       }
       const chiefMovedSections =
         Boolean(existingBot?.chiefOfStaff) &&

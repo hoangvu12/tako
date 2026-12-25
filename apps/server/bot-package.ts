@@ -44,7 +44,7 @@ export function parseBotPackage(value: JsonValue | ParsedBotPackage): ParsedBotP
 }
 
 const list = (values: string[]) => values.map((value) => `- ${value}`).join("\n");
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function intervalScheduleText(
   schedule: Extract<NonNullable<BotPackageDefinition["routines"]>[number]["schedule"], { type: "interval" }>,

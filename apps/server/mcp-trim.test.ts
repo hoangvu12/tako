@@ -23,6 +23,20 @@ describe("trimResultText", () => {
     expect(out.text).toBe(text);
   });
 
+  it("shows every record, without a cut-off note, when only the spacing is too long", () => {
+    const products = Array.from({ length: 60 }, (_, i) => ({ id: i, tags: ["a", "b", "c", "d"] }));
+    const text = JSON.stringify({ products }, null, 40);
+    expect(text.length).toBeGreaterThan(DEFAULT_RESULT_BUDGET);
+    const out = trimResultText({ text });
+    expect(out.trimmed).toBe(false);
+    expect(JSON.parse(out.text)).toEqual({ products });
+  });
+
+  it("keeps a number too long for JavaScript, and the spaces inside a text, when it drops the spacing", () => {
+    const text = `{${" ".repeat(DEFAULT_RESULT_BUDGET)}"id": 1234567890123456789, "name": "a  \\"b\\"  c" }`;
+    expect(trimResultText({ text }).text).toBe(String.raw`{"id":1234567890123456789,"name":"a  \"b\"  c"}`);
+  });
+
   it("keeps whole records from the bulk array and says what it dropped", () => {
     const text = JSON.stringify({ nextOffset: "1", products: Array.from({ length: 200 }, (_, i) => product(i)) });
     const out = trimResultText({ text });

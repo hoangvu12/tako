@@ -64,6 +64,12 @@ describe("a team from a GitHub link", () => {
     expect(fetcher).toHaveBeenCalledTimes(6);
   });
 
+  it("says a repository has no team file, and names GitHub's answer for a link to one file", async () => {
+    const nothing = (async () => response({}, 404)) as unknown as typeof fetch;
+    await expect(fetchGithubTeam("https://github.com/acme/team", nothing)).rejects.toMatchObject({ status: 404, message: expect.stringContaining("was found in that repository") });
+    await expect(fetchGithubTeam("https://github.com/acme/team/blob/main/team.md", nothing)).rejects.toThrow("GitHub returned HTTP 404");
+  });
+
   it("loads a shared team file (package v2) from GitHub as a file, without its claimed publisher", async () => {
     const shared = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "packages", "shared", "package-fixtures", "full-team.v2.json"), "utf8"));
     const fetcher = vi.fn(async () => response(shared)) as unknown as typeof fetch;

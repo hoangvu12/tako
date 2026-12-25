@@ -924,12 +924,17 @@ describe("cron routines use the existing persistent scheduler", () => {
       expect(h.manager.listRuns()[0]).toMatchObject({ scheduledFor: routine.nextRunAt, status: "running" });
     });
 
-    it("0 counts from the end of an around window, where a Cloud home wakes for it", async () => {
+    it("0 never starts late one that was saved to run around its time", async () => {
       const h = harness(start);
-      const routine = h.manager.create({ ...everyMinute(), timing: "around", catchUpMinutes: 0 });
+      const routine = h.manager.create({ ...everyMinute(), catchUpMinutes: 0 });
+      const saved = JSON.parse(readFileSync(h.options.file!, "utf8"));
+      saved.routines[0].timing = "around";
+      writeFileSync(h.options.file!, JSON.stringify(saved));
+      const reopened = new RoutineManager(h.options);
       h.setNow(routine.nextRunAt! + 29 * 60_000);
-      await h.manager.tick(); await h.manager.tick();
-      expect(h.manager.listRuns()[0]).toMatchObject({ scheduledFor: routine.nextRunAt, status: "running" });
+      await reopened.tick(); await reopened.tick();
+      expect(reopened.listRuns()).toHaveLength(1);
+      expect(reopened.listRuns()[0]).toMatchObject({ scheduledFor: routine.nextRunAt, status: "missed" });
     });
 
     it.each([

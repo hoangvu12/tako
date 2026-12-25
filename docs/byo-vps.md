@@ -73,8 +73,7 @@ Host my-vps
 ### One server per bot
 
 A bot's `vpsAlias` names its own server. Bots that share a Docker host each get the same alias. The desktop app
-has no field for an app-wide default alias (Settings → API keys only lists the VPS row and opens
-Settings → Computer), and **Add your own server** at the top of that page is the other, full-server
+has no field for an app-wide default alias, and **Add your own server** at the top of Settings → Computer is the other, full-server
 flow: it installs Tako on the VPS and moves bots there, so skip it for desktop-only use. If an app-wide
 default alias is set, a bot without its own uses it.
 The bot's own server then wins for everything
@@ -83,8 +82,8 @@ computer tools, and deletion cleanup. The Settings inventory spans every server 
 computer with the alias that holds it.
 
 A bot cannot be moved to another server while its computer still lives on the old one, and the default alias
-cannot change while any computer it manages still exists: remove the computer first from Settings → Local VM →
-Self-hosted VPS computers (or by hand: `ssh old-server docker rm -f <container>`). A server
+cannot change while any computer it manages still exists: remove the computer first from Settings → Computer
+(or by hand: `ssh old-server docker rm -f <container>`). A server
 that cannot be reached never traps a bot: moving the bot to another server, switching its computer, or deleting
 it goes ahead, and the app says what may be left on that server and the command that removes it once the server
 is back. (Changing the default alias still waits until its server can be listed.) Any alias from your

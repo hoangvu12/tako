@@ -1,6 +1,6 @@
 // agent-browser 0.45.1's agent_browser_type sends a bare Enter keydown per line break, and Enter sends the message in X and
 // Instagram DMs, WhatsApp, Slack, Telegram, Discord and iMessage: a multi-line message went out one line at a time. Its
-// press takes "Shift+Enter", and its type into the same selector again goes on at the caret.
+// press takes "Shift+Enter", and its type focuses the field first, even with no text, and goes on at the caret.
 
 type Args = Record<string, unknown>;
 type Result = Record<string, unknown>;
@@ -42,12 +42,10 @@ export function agentBrowserTypeInLines(name: string, args: unknown): { lines: s
   if (!lines) return null;
   const again = Object.fromEntries(Object.entries(given).filter(([key]) => key !== "clear"));
   const calls: EngineCall[] = [];
-  let typed = false;
   for (const [index, line] of lines.entries()) {
     if (index > 0) calls.push({ name: "agent_browser_press", arguments: { key: "Shift+Enter" }, line: index });
-    if (!line) continue;
-    calls.push({ name: "agent_browser_type", arguments: { ...(typed ? again : given), text: line }, line: index });
-    typed = true;
+    if (!line && index > 0) continue;
+    calls.push({ name: "agent_browser_type", arguments: { ...(index > 0 ? again : given), text: line }, line: index });
   }
   return { lines, calls };
 }

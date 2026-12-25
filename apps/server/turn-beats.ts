@@ -478,8 +478,9 @@ export function createTurnBeats(deps: TurnBeatsDeps) {
             watch.streaming = false;
             // Written before this message: once more, so it does not repeat it.
             if ((watch.plan.phase === "writing" || watch.plan.phase === "ready") && !watch.planRewritten) {
+              watch.plan.phase = "dropped";
               watch.plan.abort?.abort();
-              Object.assign(watch.plan, { phase: "idle", text: undefined, abort: undefined });
+              watch.plan = { phase: "idle" };
               watch.planRewritten = true;
             }
             watch.said.push(event.text.replace(/\s+/g, " ").trim().slice(0, SAID_CHARS));
