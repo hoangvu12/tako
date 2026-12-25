@@ -1073,6 +1073,11 @@ describe("mention roster comparison", () => {
     expect(samePeers(roster, [{ name: "Eve" }, { name: "Scout", color: "coral" as const }])).toBe(false);
   });
 
+  it("notices a peer's new look or picture", () => {
+    expect(samePeers(roster, [roster[0]!, { ...roster[1]!, look: "wizard" }])).toBe(false);
+    expect(samePeers(roster, [roster[0]!, { ...roster[1]!, avatarUrl: "/api/avatars/scout.png" }])).toBe(false);
+  });
+
   it("notices a peer joining or leaving", () => {
     expect(samePeers(roster, [...roster, { name: "Kim" }])).toBe(false);
     expect(samePeers(roster, [roster[0]!])).toBe(false);

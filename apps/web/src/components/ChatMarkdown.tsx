@@ -903,13 +903,12 @@ function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = 
   );
 }
 
+const PEER_FIELDS = ["id", "name", "hidden", "color", "avatarUrl", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY", "look", "takoBody", "mascotFaceColor"] as const satisfies readonly (keyof MentionPeer)[];
+
 export function samePeers(previous: readonly MentionPeer[], next: readonly MentionPeer[]): boolean {
   if (previous === next) return true;
   if (previous.length !== next.length) return false;
-  return previous.every((peer, index) => {
-    const other = next[index]!;
-    return peer.name === other.name && peer.hidden === other.hidden && peer.color === other.color;
-  });
+  return previous.every((peer, index) => PEER_FIELDS.every((field) => peer[field] === next[index]![field]));
 }
 
 export const ChatMarkdown = memo(ChatMarkdownComponent, (previous, next) => (
