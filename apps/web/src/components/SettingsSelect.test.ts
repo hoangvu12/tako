@@ -96,3 +96,26 @@ describe("SettingsSelect", () => {
     expect(listbox()).toBeNull();
   });
 });
+
+describe("pressing the pill", () => {
+  const press = () => act(async () => { trigger().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", button: 0 })); });
+
+  it("opens on the press and stays open when the button is let go on it", async () => {
+    await press();
+    await act(async () => { trigger().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+    expect(listbox()).not.toBeNull();
+  });
+
+  it("answers a screen reader's press and a tap after a press that was let go elsewhere", async () => {
+    await press();
+    await key(listbox()!, "Escape");
+    await act(async () => { trigger().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })); });
+    expect(listbox()).not.toBeNull();
+    await key(listbox()!, "Escape");
+    await press();
+    await key(listbox()!, "Escape");
+    await act(async () => { trigger().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", button: 0 })); });
+    await act(async () => { trigger().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+    expect(listbox()).not.toBeNull();
+  });
+});
