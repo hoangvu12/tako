@@ -4038,7 +4038,6 @@ function ingestEngineHook(capability: InternalCapability, body: unknown): { ok: 
     return { ok: true };
   }
   if (name === "SessionStart") {
-    if (payload.source !== "compact") return { ok: true, ignored: `SessionStart ${String(payload.source ?? "")}` };
     const bot = store.bot(capability.botId);
     const sinceReset = sinceCleared(store.activePath(threadId));
     const digests = sinceReset.filter((m) => m.kind === "digest" && m.digest).slice(-DIGESTS_AFTER_COMPACTION);
