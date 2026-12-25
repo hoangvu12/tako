@@ -4,7 +4,7 @@ import type { VoiceServiceId } from "../../../packages/shared/voice-services.ts"
 import type { CallService, OpenCall, ServiceEvent } from "./contract.ts";
 import { createElevenLabsAgents, type AgentInUse } from "./elevenlabs-agents.ts";
 import { createCallServices } from "./registry.ts";
-import { STAND_IN_KEYS, type StandIn } from "./stand-in/call.ts";
+import { STAND_IN_KEYS, type Message, type StandIn } from "./stand-in/call.ts";
 import { startDeepgramStandIn } from "./stand-in/deepgram.ts";
 import { addOwnAgent, startElevenLabsStandIn } from "./stand-in/elevenlabs.ts";
 import { startGeminiStandIn } from "./stand-in/gemini.ts";
@@ -41,6 +41,14 @@ const kits: Record<VoiceServiceId, () => Promise<{ standIn: StandIn; service: Ca
   elevenlabs: elevenLabsWithItsAgent,
   openai: async () => { const standIn = await using(startOpenAiStandIn()); return { standIn, service: serviceAt("openai", standIn) }; },
   xai: async () => { const standIn = await using(startXaiStandIn()); return { standIn, service: serviceAt("xai", standIn) }; },
+};
+
+const CHATTER: Record<VoiceServiceId, Message> = {
+  deepgram: { type: "LatencyReport" },
+  gemini: { usageMetadata: { totalTokenCount: 1 } },
+  elevenlabs: { type: "vad_score", vad_score_event: { vad_score: 0.02 } },
+  openai: { type: "session.usage.updated" },
+  xai: { type: "ping" },
 };
 
 const asked = (service: CallService, more: Partial<OpenCall> = {}): OpenCall => ({
@@ -92,6 +100,22 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     expect(events.slice(cut, said).filter(({ type }) => type === "sound")).toEqual([]);
     if (service.sound === "relay") expect(of("cut-off")).toEqual([{ type: "cut-off", turnId }]);
     expect(talk()).toContain("person: stop");
+  });
+
+  it("keeps one turn whole through repeated starts, words in pieces and constant chatter, and cuts nothing that had ended", async () => {
+    const { standIn, service } = await kit();
+    const { remote, of, sees, talk } = await call({ standIn, service });
+    remote.keepSending(CHATTER[id], 20);
+    remote.startTalking();
+    remote.startTalking();
+    remote.finishTalking("good morning", { say: "Good morning to you. How are you? It is sunny." });
+    await sees(talk).toEqual(["person: good morning", "voice: Good morning to you. How are you? It is sunny."]);
+    if (id !== "deepgram") expect(of("person-started").length).toBe(1);
+    await sees(() => of("voice-stopped").length).toBe(1);
+    remote.startTalking();
+    remote.finishTalking("thank you", { say: "Any time." });
+    await sees(talk).toEqual(["person: good morning", "voice: Good morning to you. How are you? It is sunny.", "person: thank you", "voice: Any time."]);
+    expect(of("cut-off")).toEqual([]);
   });
 
   it("hands a job over after the words that asked for it, and goes on talking", async () => {

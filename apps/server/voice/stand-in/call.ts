@@ -42,6 +42,7 @@ export abstract class StandInCall {
   private loudMs = 0;
   private quietMs = 0;
   private jobsAsked = 0;
+  private chatter: ReturnType<typeof setInterval> | undefined;
 
   constructor(wire: Wire, script: readonly ScriptedTurn[] = []) {
     this.wire = wire;
@@ -138,6 +139,10 @@ export abstract class StandInCall {
     }, CHUNK_MS / TIMES_REAL_TIME);
   }
 
+  keepSending(message: Message, everyMs: number): void {
+    this.chatter = setInterval(() => this.tell(message), everyMs);
+  }
+
   drop(): void {
     this.wire.drop();
   }
@@ -169,6 +174,7 @@ export abstract class StandInCall {
   }
 
   ended(): void {
+    clearInterval(this.chatter);
     this.hush();
     this.changed();
   }
