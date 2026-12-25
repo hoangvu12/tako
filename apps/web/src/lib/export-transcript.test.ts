@@ -109,6 +109,18 @@ describe("export-transcript", () => {
     expect(markdown).toContain("📎 _Attachment:_ `/tmp/screenshot.png`");
   });
 
+  it("writes what the person answered, and nothing for a question that was closed", () => {
+    const question = (id: string, card: NonNullable<Message["card"]>): Message => ({ id, role: "bot", kind: "options", card, at: 1 });
+    const markdown = formatTranscriptMarkdown({
+      title: "Assistant", botName: "Assistant", exportedAt: fixedDate,
+      messages: [
+        question("q1", { title: "Which seat?", subtitle: "", options: ["Aisle"], answered: "answer", answeredText: "Window please" }),
+        question("q2", { title: "Which meal?", subtitle: "", options: ["Soup"], answered: "unavailable" }),
+      ],
+    });
+    expect(markdown.match(/Selected: .*/g)).toEqual(["Selected: **Window please**"]);
+  });
+
   it("exports a widget row as its readable text, never as its tree", () => {
     const parsed = parseWidgetInput(WIDGET_SAMPLES.pullRequests);
     if (!parsed.ok) throw new Error(parsed.error);

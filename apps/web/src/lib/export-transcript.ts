@@ -102,9 +102,9 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
           `> Options: ${message.card.options.map(inlineCode).join(", ")}`,
         );
       }
-      if (message.card.answered) {
-        cardLines.push(`> Selected: **${markdownLabel(message.card.answered)}**`);
-      }
+      const { answered, answeredText } = message.card;
+      const picked = answeredText ?? (answered === "answer" || answered === "unavailable" ? undefined : answered);
+      if (picked) cardLines.push(`> Selected: **${markdownLabel(picked)}**`);
       messageLines.push(cardLines.join("\n"));
     }
 
