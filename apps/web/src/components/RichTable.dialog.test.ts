@@ -2,9 +2,9 @@
 import { createElement, StrictMode, useState } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { TableDialog } from "./RichTable";
+import { RichTable, TableDialog } from "./RichTable";
 
 function Opener() {
   const [open, setOpen] = useState(false);
@@ -66,5 +66,26 @@ describe("the preview dialog", () => {
     act(() => { again!.dispatchEvent(new Event("cancel")); });
     await settle();
     expect(document.querySelector("dialog")).toBeNull();
+  });
+
+  it("leaves the chat's table whole after a search and a sort in the large view", async () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const senders = () => [...host.querySelectorAll("tbody tr")].map((row) => row.textContent);
+    act(() => root.render(createElement(RichTable, { columns: [{ text: "Sender" }], rows: [[{ text: "Mira" }], [{ text: "Ada" }], [{ text: "Milo" }]] })));
+    act(() => host.querySelector<HTMLButtonElement>("[data-table-expand]")!.click());
+    await settle();
+    const dialog = document.querySelector("dialog")!;
+    act(() => dialog.querySelector<HTMLButtonElement>('button[aria-label="Sort by Sender"]')!.click());
+    const search = dialog.querySelector("input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "mi");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await settle();
+    expect([...dialog.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["Milo", "Mira"]);
+    act(() => { dialog.dispatchEvent(new Event("cancel")); });
+    await settle();
+    expect(senders()).toEqual(["Mira", "Ada", "Milo"]);
+    vi.unstubAllGlobals();
   });
 });
