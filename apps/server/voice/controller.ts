@@ -416,7 +416,7 @@ export class CallController {
       case "person-words": {
         const at = call.personTurns.get(event.turnId);
         if (at === undefined) call.personTurns.set(event.turnId, this.now());
-        call.heard.add(event.turnId, event.text, this.audible(call) || (at === undefined && call.personSpokeOverVoice));
+        call.heard.add(event.turnId, event.text, event.overVoice ?? (this.audible(call) || (at === undefined && call.personSpokeOverVoice)));
         if (event.final) {
           call.personSpokeOverVoice = false;
           this.keep(call, { id: event.turnId, who: "person", text: event.text, at: at ?? this.now() });
