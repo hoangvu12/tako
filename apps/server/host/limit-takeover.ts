@@ -104,8 +104,10 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
   const setupSaid = new Map<string, string>();
   /** Each model whose provider failed a turn before it acted, until when it is skipped; kept in memory only. */
   const providerHolds = new Map<string, number>();
-  const heldAt = new Map<string, number>();
-  const turnStarts = new Map<string, number>();
+  let eventOrder = 0;
+  const heldOrder = new Map<string, number>();
+  const signedOutOrder = new Map<string, number>();
+  const turnStartOrder = new Map<string, number>();
   const modelKey = (selection: ModelSelection) => `${selection.instanceId}\u0000${selection.model}`;
   const signedOutKey = (instanceId: string) => `signed-out\u0000${instanceId}`;
   const incidentKey = (botId: string) => `incident\u0000${botId}`;
@@ -148,7 +150,7 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
   const holdModel = (selection: ModelSelection, scope: "model" | "credits", resetsAt?: number): void => {
     const at = now(), named = resetsAt !== undefined && resetsAt > at ? resetsAt : undefined;
     heldModels.set(modelKey(selection), { until: Math.min(named ?? at + UNNAMED_LIMIT_MS, at + MODEL_HOLD_MS), ...(named ? { resetsAt: named } : {}), scope });
-    heldAt.set(modelKey(selection), at);
+    heldOrder.set(modelKey(selection), ++eventOrder);
     save();
   };
 
@@ -165,7 +167,7 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
   const holdProvider = (selection: ModelSelection): number => {
     const until = now() + PROVIDER_FAILURE_HOLD_MS;
     providerHolds.set(modelKey(selection), until);
-    heldAt.set(modelKey(selection), now());
+    heldOrder.set(modelKey(selection), ++eventOrder);
     return until;
   };
 
@@ -179,6 +181,7 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
   const noteSignedOut = (instanceId: string): void => {
     const first = !signedOut.has(instanceId);
     signedOut.set(instanceId, now());
+    signedOutOrder.set(instanceId, ++eventOrder);
     save();
     if (first) deps.signedOutNoticed?.(instanceId);
   };
@@ -277,18 +280,18 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
 
   /** A turn on `selection` worked for this bot: its engine's next limit is a new stretch, and it is plainly signed in.
    * What refused another turn after this one started still holds. */
-  const worked = (botId: string, selection: ModelSelection, startedAt = now()): void => {
-    const model = modelKey(selection), modelWorks = startedAt >= (heldAt.get(model) ?? 0);
+  const worked = (botId: string, selection: ModelSelection, startOrder = Infinity): void => {
+    const model = modelKey(selection), modelWorks = startOrder > (heldOrder.get(model) ?? 0);
     for (const who of [botId, incidentKey(botId)]) {
       notices.ended(who, selection.instanceId);
       if (modelWorks) notices.ended(who, model);
     }
     if (modelWorks) {
-      heldAt.delete(model);
+      heldOrder.delete(model);
       providerHolds.delete(model);
       if (heldModels.delete(model)) save();
     }
-    if (startedAt >= (signedOut.get(selection.instanceId) ?? 0)) signedIn(selection.instanceId);
+    if (startOrder > (signedOutOrder.get(selection.instanceId) ?? 0)) signedIn(selection.instanceId);
   };
 
   return {
@@ -328,12 +331,12 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
       if (event.type === "runtime.error" && event.setup) setupSaid.set(event.threadId, event.message);
       const said = event.type === "turn.completed" || event.type === "session.exited" ? setupSaid.get(event.threadId) : undefined;
       if (said !== undefined) setupSaid.delete(event.threadId);
-      if (event.type === "turn.started") turnStarts.set(event.threadId, now());
-      const startedAt = turnStarts.get(event.threadId);
-      if (event.type === "turn.completed" || event.type === "session.exited") turnStarts.delete(event.threadId);
+      if (event.type === "turn.started") turnStartOrder.set(event.threadId, ++eventOrder);
+      const startOrder = turnStartOrder.get(event.threadId);
+      if (event.type === "turn.completed" || event.type === "session.exited") turnStartOrder.delete(event.threadId);
       if (!selection) return;
       if (event.type === "runtime.error" && (event.limit === "model" || event.limit === "credits")) holdModel(selection, event.limit, event.limitResetsAt);
-      else if (event.type === "turn.completed" && event.ok) worked(botId, selection, startedAt);
+      else if (event.type === "turn.completed" && event.ok) { if (startOrder !== undefined) worked(botId, selection, startOrder); }
       else if (event.type === "turn.completed" && signedOutStop(event.stopReason, said)) noteSignedOut(selection.instanceId);
     },
     tell,

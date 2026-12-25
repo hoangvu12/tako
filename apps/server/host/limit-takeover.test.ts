@@ -394,6 +394,7 @@ describe("an AI that is signed out", () => {
     expect(instance.stillSignedOut("claude"), "a conversation that moved still waits for it").toBe(true);
     status = true;
     expect(instance.heldAtStart(KAI, CLAUDE_ON)).toEqual({ scope: "signed-out" });
+    instance.noteRuntimeEvent("rosa", CLAUDE_ON, event("turn.started"));
     instance.noteRuntimeEvent("rosa", CLAUDE_ON, event("turn.completed", { ok: true }));
     expect(instance.stillSignedOut("claude")).toBe(false);
   });
@@ -507,6 +508,16 @@ describe("a turn that began before another turn was refused", () => {
     instance.holdProvider(OPUS);
     finishes("longer");
     expect(instance.backups("kai", on("codex", "gpt-6")), "its provider failed after that turn began").toEqual([]);
+  });
+
+  it.each([["in the same millisecond", true], ["at a time nobody saw", false]])("ends no hold when it began %s", (_when, seenStarting) => {
+    const { instance } = takeover({ chosen: () => [OPUS] });
+    if (seenStarting) instance.noteRuntimeEvent("kai", OPUS, event("long", "turn.started"));
+    instance.noteRuntimeEvent("rosa", OPUS, event("t2", "runtime.error", { message: "limit", limit: "model", limitResetsAt: NOW + 2 * HOUR }));
+    instance.noteSignedOut("claude");
+    instance.noteRuntimeEvent("kai", OPUS, event("long", "turn.completed", { ok: true }));
+    expect(instance.modelHeld(OPUS)).not.toBeNull();
+    expect(instance.stillSignedOut("claude")).toBe(true);
   });
 });
 

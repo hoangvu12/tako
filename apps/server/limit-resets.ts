@@ -167,9 +167,11 @@ export class LimitResetClock {
   private readonly guessed = new Set<string>();
   /** When each hold began: a usage read from before it (a cached one) says nothing about whether it is over. */
   private readonly heldAt = new Map<string, number>();
+  private eventOrder = 0;
+  private readonly heldOrder = new Map<string, number>();
   /** Engines whose last usage read failed (an expired sign-in): their usage cannot end a hold, so only trying them can. */
   private readonly unreadable = new Set<string>();
-  private readonly turnEngines = new Map<string, { engine: string; startedAt: number }>();
+  private readonly turnEngines = new Map<string, { engine: string | undefined; startOrder: number }>();
   private checkedAt = 0;
   private checkedAccountsKey = "";
   private loading: Promise<void> | null = null;
@@ -218,7 +220,7 @@ export class LimitResetClock {
   /** Every runtime event, with the engine its turn runs on when known: a refusal holds the engine, and a turn that
    * works on it afterwards ends the hold, since the account plainly has room again (another model, plan or account). */
   noteRuntimeEvent(engine: string | undefined, event: RuntimeEvent): void {
-    if (event.type === "turn.started" && engine) this.turnEngines.set(event.threadId, { engine, startedAt: this.now() });
+    if (event.type === "turn.started") this.turnEngines.set(event.threadId, { engine, startOrder: ++this.eventOrder });
     else if (event.type === "runtime.error") {
       const refused = engine ?? this.turnEngines.get(event.threadId)?.engine;
       // One model's own limit leaves the engine's other models working: only that model is held (host/limit-takeover).
@@ -229,7 +231,7 @@ export class LimitResetClock {
       const turn = this.turnEngines.get(event.threadId);
       const ran = turn?.engine ?? engine;
       this.turnEngines.delete(event.threadId);
-      if (!ran || (turn && turn.startedAt < (this.heldAt.get(ran) ?? 0))) return;
+      if (!ran || !turn || turn.startOrder < (this.heldOrder.get(ran) ?? 0)) return;
       if (event.type === "turn.completed" && event.ok && this.refusals.delete(ran)) { this.guessed.delete(ran); this.saveHolds(); this.options.onChange?.(); }
     }
   }
@@ -278,15 +280,20 @@ export class LimitResetClock {
   noteRefusal(engine: string | undefined, resetsAt: number | undefined): void {
     if (!engine || resetsAt === undefined || !Number.isFinite(resetsAt) || resetsAt <= this.now()) return;
     // Without this refresh, a usage read between two refusals would end the hold.
-    if (this.refusals.get(engine) === resetsAt && !this.guessed.has(engine)) { this.heldAt.set(engine, this.now()); return; }
+    if (this.refusals.get(engine) === resetsAt && !this.guessed.has(engine)) { this.markHeld(engine); return; }
     this.hold(engine, resetsAt, false);
+  }
+
+  private markHeld(engine: string): void {
+    this.heldAt.set(engine, this.now());
+    this.heldOrder.set(engine, ++this.eventOrder);
   }
 
   private hold(engine: string, until: number, guessed: boolean): void {
     if (guessed) this.guessed.add(engine);
     else this.guessed.delete(engine);
     this.refusals.set(engine, until);
-    this.heldAt.set(engine, this.now());
+    this.markHeld(engine);
     this.saveHolds();
     this.options.onChange?.();
     if (this.soon) clearTimeout(this.soon);
