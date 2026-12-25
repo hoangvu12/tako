@@ -68,6 +68,8 @@ export interface Apps {
   mailboxes: Mailboxes;
   onePassword: OnePasswordStatus | null;
   setOnePassword: (status: OnePasswordStatus) => void;
+  onePasswordFailed: boolean;
+  retryOnePassword: () => void;
   setHosted: (connections: HostedConnections) => void;
   ownServerCount: number;
   replacing: { app: string; id: string } | null;
@@ -95,6 +97,8 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
   const mcpServers = useMcpServers().servers;
   const [hosted, setHosted] = useState<HostedConnections | null>(() => lastKnownByDevice.hosted.get(device) ?? null);
   const [onePassword, setOnePassword] = useState<OnePasswordStatus | null>(() => lastKnownByDevice.onePassword.get(device) ?? null);
+  const [onePasswordFailed, setOnePasswordFailed] = useState(false);
+  const [onePasswordTry, setOnePasswordTry] = useState(0);
   const [replacing, setReplacing] = useState<{ app: string; id: string } | null>(null);
   const [waited, setWaited] = useState(false);
 
@@ -108,9 +112,11 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
   }, [device, hosted, onePassword]);
   useEffect(() => {
     let alive = true;
-    listLogins(request).then((answer) => { if (alive) setOnePassword(answer.onePassword ?? { connected: false }); }).catch(() => { if (alive) setOnePassword(null); });
+    setOnePasswordFailed(false);
+    listLogins(request).then((answer) => { if (alive) setOnePassword(answer.onePassword ?? { connected: false }); })
+      .catch(() => { if (alive) { setOnePassword(null); setOnePasswordFailed(true); } });
     return () => { alive = false; };
-  }, [request]);
+  }, [request, onePasswordTry]);
 
   useRereadOn(["logins"], () => { listLogins(request).then((answer) => setOnePassword(answer.onePassword ?? { connected: false }), () => {}); });
 
@@ -286,7 +292,7 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
     && (connection(entry) === "connected" || againOf(entry) !== null || vendorAccounts(entry).length > 0);
 
   return {
-    entries, byId, ready, connections, remote, tokens, mailboxes, onePassword, setOnePassword, setHosted, replacing,
+    entries, byId, ready, connections, remote, tokens, mailboxes, onePassword, setOnePassword, onePasswordFailed, retryOnePassword: () => setOnePasswordTry((tries) => tries + 1), setHosted, replacing,
     ownServerCount: ownServers.length, connection, ownConnected, isMine, listingOf, vendorOf, signsInItself, waysOf, wayInUse, rowOf,
   };
 }

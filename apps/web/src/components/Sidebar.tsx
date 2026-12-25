@@ -2,7 +2,7 @@ import { StartFreshHost } from "./bot-panel/StartFresh";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import { motion, type MotionStyle } from "motion/react";
 import { createPortal } from "react-dom";
-import { Bot as BotIcon, Crown, Library, Loader2, MoreHorizontal, Phone, Pin, Plus } from "../icons";
+import { Crown, Loader2, MoreHorizontal, Phone, Pin, Plus } from "../icons";
 import { api, useStore, formatTime, visibleMessages, openBot, openThread, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import { SidebarWorkingStep, SidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
 import { awayFromMainThread } from "@/state/thread-navigation";
@@ -18,7 +18,7 @@ import { useBotMarkState } from "./mascot-presence";
 import { markMoves } from "@/tako/director";
 import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
 import { cn } from "@/lib/cn";
-import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
+import { useHeldMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
 import { botMatches, botPreview, lastLine, waitingLine, withNewerPreview } from "./sidebar-preview";
 import { activeLocale, t } from "@/lib/i18n";
@@ -28,7 +28,6 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { MIN_QUERY, SearchResults } from "./SearchResults";
 import { TeamLibraryPanel } from "./lazy-screens";
-import { warmTeamCatalog } from "@/lib/team-catalog-cache";
 import { openCommandPalette } from "./CommandPalette";
 import { RenameTitle } from "./RenameTitle";
 import { navigateThreadMenu } from "./BotProjects";
@@ -53,7 +52,7 @@ import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SectionRows } from "./SidebarSectionRows";
 import { Icon } from "./Icon";
-import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
+import { MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
 import { SidebarMoreUnreads } from "./SidebarMoreUnreads";
 import { onOpenTemplates } from "./SidebarTemplates";
@@ -77,7 +76,6 @@ import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
 import { useLiveMedia } from "@/lib/live-call-media";
 import { MASCOT_INK } from "@/lib/mascot";
 import { LiveCallPill, liveBadgeFor } from "./LiveCallPill";
-import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { myDefaultBot } from "@/lib/default-bot";
 import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThreads";
 import { archiveBotWithNotice } from "./bot-archive";
@@ -470,8 +468,6 @@ export function Sidebar({ open, onClose, beside }: {
   const [deletingTeam, setDeletingTeam] = useState<string | null>(null);
   const [teamDeletePending, setTeamDeletePending] = useState(false);
   const teamDeleteRunning = useRef(false);
-  const [plusOpen, setPlusOpen] = useState(false);
-  const plusMotion = useMenuMotion(plusOpen);
   const [teamLibraryOpen, setTeamLibraryOpen] = useState(false);
   const [teamInstallUrl, setTeamInstallUrl] = useState<string | null>(null);
   const [archivedBotsOpen, setArchivedBotsOpen] = useState(false);
@@ -511,9 +507,6 @@ export function Sidebar({ open, onClose, beside }: {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [open, onClose, confirm]);
 
-  const plusMenuRef = useRef<HTMLDivElement>(null);
-  usePopoverDismiss(plusOpen, plusMenuRef, () => setPlusOpen(false));
-
   useEffect(() => {
     return window.takoDesktop?.onPackageInstall?.((url) => {
       setTeamInstallUrl(url);
@@ -522,11 +515,6 @@ export function Sidebar({ open, onClose, beside }: {
   }, []);
 
   useEffect(() => onOpenTemplates(() => setTeamLibraryOpen(true)), []);
-  useEffect(() => {
-    if (!plusOpen) return;
-    void TeamLibraryPanel.preload().catch(() => {});
-    warmTeamCatalog();
-  }, [plusOpen]);
 
   useEffect(() => {
     if (!teamFeedback) return;
@@ -662,48 +650,18 @@ export function Sidebar({ open, onClose, beside }: {
     event.preventDefault();
     rows[next]?.focus();
   };
-  const plusItem = cn(MENU_ITEM, "text-ink hover:bg-menu-hover");
   const plusControl = teamSettingsAllowed !== false && (
-    <div ref={plusMenuRef} className="relative">
     <button
       ref={importReturnRef}
       type="button"
       data-morph="sidebar-new"
-      aria-expanded={plusOpen}
-      onClick={() => setPlusOpen((o) => !o)}
-      aria-label={t("sidebar.newOrShare")}
+      onClick={() => dispatch({ type: "newBot" })}
+      aria-label={t("sidebar.newBotSimple")}
       className={phone ? PHONE_TOP_BUTTON : SIMPLE_TOP_BUTTON}
-      title={t("sidebar.newOrShare")}
+      title={t("sidebar.newBotSimple")}
     >
       {phone ? <Plus size={20} strokeWidth={2} /> : <Icon name="plus" size={16} />}
     </button>
-    {plusMotion.shown && (
-      <>
-        <div role="menu" aria-label={t("sidebar.newOrShare")} onKeyDown={navigateThreadMenu} className={cn(
-          "absolute z-40 w-max min-w-[200px] overflow-hidden", MENU_SHEET,
-          rail ? "left-full top-0 ml-3" : "right-0 top-full mt-1.5",
-          plusMotion.className,
-        )} {...plusMotion.exitProps}>
-          <button
-            onClick={() => { setPlusOpen(false); dispatch({ type: "newBot" }); }}
-            role="menuitem"
-            className={plusItem}
-          >
-            <BotIcon size={16} className="text-ink-secondary" />
-            <span className="flex-1">{t("sidebar.newBotSimple")}</span>
-          </button>
-          <button
-            onClick={() => { setPlusOpen(false); setTeamLibraryOpen(true); }}
-            role="menuitem"
-            className={plusItem}
-          >
-            <Library size={16} className="text-ink-secondary" />
-            {t("sidebar.teamLibrary")}
-          </button>
-        </div>
-      </>
-    )}
-    </div>
   );
 
   return (

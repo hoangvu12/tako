@@ -19,13 +19,13 @@ ARM64 are not available; follow the progress in [issue #29](https://github.com/h
 
 ## Download packages
 
-Choose one Ubuntu 24.04 x86_64 package from the latest release:
+Open the [latest release](https://github.com/hoangvu12/tako/releases/latest) and download one Ubuntu 24.04 x86_64
+package from its files:
 
-- [Debian package (`Tako-amd64.deb`)](https://github.com/hoangvu12/tako/releases/latest/download/Tako-amd64.deb) — recommended; APT installs its desktop dependencies.
-- [Portable AppImage (`Tako.AppImage`)](https://github.com/hoangvu12/tako/releases/latest/download/Tako.AppImage) — does not install system files.
-- [SHA-256 checksums](https://github.com/hoangvu12/tako/releases/latest/download/SHA256SUMS-ubuntu-x64.txt)
+- `Tako-<version>-amd64.deb`, the Debian package: recommended; APT installs its desktop dependencies.
+- `Tako-<version>-x86_64.AppImage`, the portable AppImage: does not install system files.
 
-Versioned packages and previous releases remain available on the
+`SHA256SUMS` on the same page holds the SHA-256 checksum of each. Previous releases remain available on the
 [releases page](https://github.com/hoangvu12/tako/releases).
 
 ## Build packages
@@ -56,7 +56,7 @@ The AppImage uses a static runtime and does not require the legacy `libfuse2` pa
 Install a downloaded Debian package with APT so its desktop dependencies are resolved:
 
 ```sh
-sudo apt install ./Tako-amd64.deb
+sudo apt install ./Tako-*-amd64.deb
 ```
 
 Then open **Tako** from the GNOME application launcher. To remove it:
@@ -72,7 +72,7 @@ chmod +x release/Tako-*-x86_64.AppImage
 ./release/Tako-*-x86_64.AppImage
 ```
 
-For a downloaded release AppImage, use `Tako.AppImage` in place of the versioned path above.
+For a downloaded AppImage, run the same commands without `release/`, in the folder you downloaded it to.
 
 ### Arch Linux and EndeavourOS (AppImage)
 
@@ -81,8 +81,8 @@ install lacks the FUSE helper and some desktop libraries the AppImage needs, so 
 
 ```sh
 sudo pacman -S --needed fuse3 gtk3 nss alsa-lib libcups mesa
-chmod +x Tako.AppImage
-./Tako.AppImage
+chmod +x Tako-*-x86_64.AppImage
+./Tako-*-x86_64.AppImage
 ```
 
 A full desktop install (for example EndeavourOS with KDE or GNOME) usually has all of these already, and
