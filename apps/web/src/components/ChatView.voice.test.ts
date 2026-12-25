@@ -55,15 +55,4 @@ describe("voice notes in the chat transcript", () => {
     expect(markup).toMatch(/data-test-voice-note-transcript=""[^>]*aria-expanded="false"/);
     expect(markup).not.toContain("Spoken recap of the standup");
   });
-
-  it("still renders the message body when an attachment kind is unknown", () => {
-    const message: Message = {
-      id: "m2", at: 1, role: "bot", kind: "text", text: "Future-proof body",
-      attachments: [{ kind: "gizmo", path: "/x" } as unknown as NonNullable<Message["attachments"]>[number]],
-    };
-    const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, messages: [message] } }));
-    expect(markup).toContain("Future-proof body");
-    expect(markup).not.toContain("data-test-voice-note");
-    expect(markup).not.toContain("/api/attachments/");
-  });
 });

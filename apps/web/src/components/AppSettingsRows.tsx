@@ -1,15 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { useDeviceApi } from "@/lib/other-device";
 import { compactIdleChatsEnabled, quickUpdatesEnabled, skillAuthoringEnabled } from "@/lib/feature-flags";
 import { localeChoices } from "@/locales";
+import type { LocaleKey } from "@/locales";
 import { activeLocale, t, tOptional, tPreferred } from "@/lib/i18n";
 import { SIMPLE_CARD, SettingRow, Switch } from "./SettingsPrimitives";
-import { cn } from "@/lib/cn";
 import { effortLabel } from "./ModelPicker";
 import { EFFORT_LEVELS, isEffortLevel } from "../../../../packages/shared/wire";
 import { parseSendKey, SEND_KEYS, sendKeyLabel, setSendKey, useSendKey } from "@/lib/send-key";
-import { alternateSendLabel, parseFollowUpDefault, setFollowUpDefault, useFollowUpDefault } from "@/lib/follow-up";
+import { parseFollowUpDefault, setFollowUpDefault, useFollowUpDefault } from "@/lib/follow-up";
 import { effectiveLanguage, setLanguageChoice, useLanguageChoice } from "@/lib/language-preference";
 import { SettingsSelect } from "./SettingsSelect";
 import { TALKING_STYLES, talkingStyleOf } from "../../../../packages/shared/talking-style";
@@ -18,39 +18,41 @@ import {
   parseSidebarBotOrder, setSidebarBotOrder, setSidebarNeedsYou, useSidebarBotOrder, useSidebarNeedsYou,
 } from "@/lib/sidebar-preferences";
 
-export function NewBotEffortRow() {
-  const { state, dispatch } = useStore();
-  const current = state.config?.newBots?.effort ?? "";
+function useConfigSave(failed: LocaleKey, send = api) {
+  const { dispatch } = useStore();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
-  const save = async (value: string) => {
+  const save = async (patch: Record<string, unknown>) => {
     if (saving) return;
     setSaving(true);
     setError("");
     try {
-      const config: ConfigStatus = await api("/api/config", {
-        method: "PATCH",
-        body: JSON.stringify({ newBots: { effort: isEffortLevel(value) ? value : null } }),
-      });
+      const config: ConfigStatus = await send("/api/config", { method: "PATCH", body: JSON.stringify(patch) });
       dispatch({ type: "configStatus", config });
     } catch (cause) {
-      setError(friendlyError(cause, t("settings.newBotEffort.error")));
+      setError(friendlyError(cause, t(failed)));
     } finally {
       setSaving(false);
     }
   };
+  return { saving, save, message: error ? <p role="alert" className="text-danger">{error}</p> : null };
+}
+
+export function NewBotEffortRow() {
+  const { state } = useStore();
+  const current = state.config?.newBots?.effort ?? "";
+  const { saving, save, message } = useConfigSave("settings.newBotEffort.error");
 
   return (
     <SettingRow
       title={t("settings.newBotEffort.title")}
-      message={error ? <p role="alert" className="text-danger">{error}</p> : null}
+      message={message}
     >
       <SettingsSelect
         value={current}
         disabled={saving}
         aria-label={t("settings.newBotEffort.title")}
-        onChange={(event) => void save(event.target.value)}
+        onChange={(event) => void save({ newBots: { effort: isEffortLevel(event.target.value) ? event.target.value : null } })}
       >
         <option value="">{t("settings.newBotEffort.default")}</option>
         {EFFORT_LEVELS.map((level) => (
@@ -63,11 +65,9 @@ export function NewBotEffortRow() {
   );
 }
 
-/** How every bot talks, the choice the first run offers: casual, warm (the default) or native. */
 export function TalkingStyleRow() {
   const { state, dispatch } = useStore();
   const [saving, setSaving] = useState(false);
-  // the pick shows at once and holds while it saves; the control never dims, so a click is one pill slide with no blink
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
   const save = async (value: string) => {
@@ -85,7 +85,6 @@ export function TalkingStyleRow() {
       setSaving(false);
     }
   };
-  // the pick lets go once the saved config shows it, so the pill never steps back for a render in between
   const saved = talkingStyleOf(state.config?.talkingStyle);
   useEffect(() => { if (pending === saved) setPending(null); }, [pending, saved]);
   return (
@@ -103,82 +102,48 @@ export function TalkingStyleRow() {
 }
 
 export function QuickUpdatesRow() {
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
   const enabled = quickUpdatesEnabled(state.config);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const save = async (next: boolean) => {
-    if (saving) return;
-    setSaving(true);
-    setError("");
-    try {
-      const config: ConfigStatus = await api("/api/config", {
-        method: "PATCH",
-        body: JSON.stringify({ features: { quickUpdates: next } }),
-      });
-      dispatch({ type: "configStatus", config });
-    } catch (cause) {
-      setError(friendlyError(cause, t("settings.quickUpdates.error")));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const { saving, save, message } = useConfigSave("settings.quickUpdates.error");
   return (
     <SettingRow
       icon="lightning"
       title={t("settings.quickUpdates.title")}
       subtitle={tPreferred("settings.docs.quickUpdates.hint", "settings.quickUpdates.subtitle")}
-      message={error ? <p role="alert" className="text-danger">{error}</p> : null}
+      message={message}
     >
       <Switch
         checked={enabled}
         aria-label={t("settings.quickUpdates.title")}
         disabled={saving}
-        onClick={() => void save(!enabled)}
+        onClick={() => void save({ features: { quickUpdates: !enabled } })}
       />
     </SettingRow>
   );
 }
 
 export function CompactIdleChatsRow() {
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
   const enabled = compactIdleChatsEnabled(state.config);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const save = async (next: boolean) => {
-    if (saving) return;
-    setSaving(true);
-    setError("");
-    try {
-      const config: ConfigStatus = await api("/api/config", {
-        method: "PATCH",
-        body: JSON.stringify({ features: { compactIdleChats: next } }),
-      });
-      dispatch({ type: "configStatus", config });
-    } catch (cause) {
-      setError(friendlyError(cause, t("settings.compactIdleChats.error")));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const { saving, save, message } = useConfigSave("settings.compactIdleChats.error");
   return (
     <SettingRow
       icon="arrows-contract-simple"
       title={t("settings.compactIdleChats.title")}
       subtitle={t("settings.compactIdleChats.subtitle")}
-      message={error ? <p role="alert" className="text-danger">{error}</p> : null}
+      message={message}
     >
       <Switch
         checked={enabled}
         aria-label={t("settings.compactIdleChats.title")}
         disabled={saving}
-        onClick={() => void save(!enabled)}
+        onClick={() => void save({ features: { compactIdleChats: !enabled } })}
       />
     </SettingRow>
   );
 }
 
-export function LanguageRow({ simple = false }: { simple?: boolean }) {
+export function LanguageRow() {
   const { state } = useStore();
   const current = effectiveLanguage(useLanguageChoice(), state.config?.language);
 
@@ -186,14 +151,14 @@ export function LanguageRow({ simple = false }: { simple?: boolean }) {
     <SettingRow
       icon="globe"
       title={t("settings.language.title")}
-      subtitle={simple ? activeLocale() === "en" ? tOptional("settings.docs.language.hint") : t("settings.simple.language.partial") : t("settings.language.subtitle")}
+      subtitle={activeLocale() === "en" ? tOptional("settings.docs.language.hint") : t("settings.simple.language.partial")}
     >
       <SettingsSelect
         value={current}
-        aria-label={t(simple ? "settings.language.title" : "settings.language.aria")}
+        aria-label={t("settings.language.title")}
         onChange={(event) => setLanguageChoice(event.target.value)}
       >
-        <option value="">{t(simple ? "settings.simple.language.system" : "settings.language.system")}</option>
+        <option value="">{t("settings.simple.language.system")}</option>
         {localeChoices.map(({ code, label }) => (
           <option key={code} value={code}>
             {label}
@@ -204,10 +169,10 @@ export function LanguageRow({ simple = false }: { simple?: boolean }) {
   );
 }
 
-export function SendKeyRow({ simple = false }: { simple?: boolean }) {
+export function SendKeyRow() {
   const sendKey = useSendKey();
   return (
-    <SettingRow icon="keyboard" title={t("settings.sendKey.title")} subtitle={simple ? tOptional("settings.docs.sendKey.hint", { key: sendKeyLabel("mod-enter") }) : t("settings.sendKey.subtitle", { key: sendKeyLabel("mod-enter") })}>
+    <SettingRow icon="keyboard" title={t("settings.sendKey.title")} subtitle={tOptional("settings.docs.sendKey.hint", { key: sendKeyLabel("mod-enter") })}>
       <SettingsSelect
         variant="segmented"
         value={sendKey}
@@ -222,7 +187,6 @@ export function SendKeyRow({ simple = false }: { simple?: boolean }) {
   );
 }
 
-/** Bots by their newest activity, or in the order the person dragged them into. */
 export function BotOrderRow() {
   const order = useSidebarBotOrder();
   return (
@@ -245,12 +209,10 @@ export function NeedsYouTopRow() {
   );
 }
 
-/** What Enter does with a message sent while a bot works. A setting, not a smart default: both are right, for different people. */
-export function FollowUpRow({ simple = false }: { simple?: boolean }) {
+export function FollowUpRow() {
   const followUp = useFollowUpDefault();
-  const key = alternateSendLabel(useSendKey());
   return (
-    <SettingRow icon="layers" title={t("settings.followUp.title")} subtitle={simple ? tOptional("settings.docs.followUp.hint") : t("settings.followUp.subtitle", { key })}>
+    <SettingRow icon="layers" title={t("settings.followUp.title")} subtitle={tOptional("settings.docs.followUp.hint")}>
       <SettingsSelect
         value={followUp}
         aria-label={t("settings.followUp.title")}
@@ -263,40 +225,20 @@ export function FollowUpRow({ simple = false }: { simple?: boolean }) {
   );
 }
 
-export function ExperimentalFeaturesRow({ lead }: { lead?: ReactNode }) {
-  const { state, dispatch } = useStore();
+export function ExperimentalFeaturesRow() {
+  const { state } = useStore();
   const api = useDeviceApi();
   const skillAuthoring = skillAuthoringEnabled(state.config);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  const toggle = async (next: boolean) => {
-    if (saving) return;
-    setSaving(true);
-    setError("");
-    try {
-      const config: ConfigStatus = await api("/api/config", {
-        method: "PATCH",
-        body: JSON.stringify({ features: { skillAuthoring: next } }),
-      });
-      dispatch({ type: "configStatus", config });
-    } catch (cause) {
-      setError(friendlyError(cause, t("settings.experimental.error")));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const { saving, save, message } = useConfigSave("settings.experimental.error", api);
 
   return (
-    // the sections below are shared with older screens: here they sit as plain rows, without their own rule and gap
-    <div data-settings-rows="" className={cn(SIMPLE_CARD, "flex flex-col [&>[data-testid]]:mt-0 [&>[data-testid]]:border-t-0 [&>[data-testid]]:px-2 [&>[data-testid]]:py-1.5")}>
-      {lead}
-      <SettingRow title={t("settings.experimental.skillAuthoring")} message={error ? <span role="alert" className="text-danger">{error}</span> : null}>
+    <div data-settings-rows="" className={SIMPLE_CARD}>
+      <SettingRow title={t("settings.experimental.skillAuthoring")} message={message}>
         <Switch
           checked={skillAuthoring}
           aria-label={t("settings.experimental.skillAuthoringAria")}
           disabled={saving}
-          onClick={() => void toggle(!skillAuthoring)}
+          onClick={() => void save({ features: { skillAuthoring: !skillAuthoring } })}
         />
       </SettingRow>
     </div>

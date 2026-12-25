@@ -1,4 +1,4 @@
-import { ArrowRight, Loader2 } from "../icons";
+import { ArrowRight } from "../icons";
 
 import { cn } from "@/lib/cn";
 import { routineDateTime } from "@/lib/routine-display";
@@ -9,27 +9,14 @@ import { openThread, useStore, type Message } from "@/state/store";
 
 const DETAIL_LIMIT = 280;
 
-const COPY = {
-  queued: { label: "routineRun.status.queued", tone: "text-ink-secondary" },
-  running: { label: "routineRun.status.running", tone: "text-accent-text" },
-  waiting: { label: "routineRun.status.waiting", tone: "text-warning" },
-  completed: { label: "routineRun.status.completed", tone: "text-ink-secondary" },
-  failed: { label: "routineRun.status.failed", tone: "text-danger" },
-  cancelled: { label: "routineRun.status.cancelled", tone: "text-ink-secondary" },
-  missed: { label: "routineRun.status.missed", tone: "text-danger" },
-} satisfies Record<
-  RoutineRunCardData["status"],
-  { label: LocaleKey; tone: string }
->;
-
 const GOAL_COPY = {
-  completed: COPY.completed,
+  completed: { label: "routineRun.status.completed", tone: "text-ink-secondary" },
   "needs-input": { label: "routineRun.status.needsInput", tone: "text-warning" },
   blocked: { label: "routineRun.status.blocked", tone: "text-danger" },
   "limit-reached": { label: "routineRun.status.limitReached", tone: "text-warning" },
   paused: { label: "routineRun.status.paused", tone: "text-warning" },
   stopped: { label: "routineRun.status.stopped", tone: "text-ink-secondary" },
-  failed: COPY.failed,
+  failed: { label: "routineRun.status.failed", tone: "text-danger" },
 } satisfies Record<
   NonNullable<RoutineRunCardData["goalStatus"]>,
   { label: LocaleKey; tone: string }
@@ -57,20 +44,8 @@ export function RoutineRunCard({
   onOpen?: () => void;
 }) {
   const run = message.routineRun;
-  if (!run) {
-    const fallback = compactDetail(message.text);
-    return fallback ? (
-      <div className="w-fit max-w-[min(var(--chat-bubble-max),var(--chat-card-pct))] rounded-2xl bg-card px-4 py-2.5 text-[14px] leading-relaxed text-ink">
-        {fallback}
-      </div>
-    ) : null;
-  }
-
-  const copy = run.goalStatus
-    ? GOAL_COPY[run.goalStatus]
-    : run.status === "queued" && run.deferredAt != null
-      ? { label: "routineRun.status.deferred" as LocaleKey, tone: "text-warning" }
-      : COPY[run.status];
+  if (!run?.goalStatus) return null;
+  const copy = GOAL_COPY[run.goalStatus];
   const detail = compactDetail(
     run.status === "failed" || run.status === "missed"
       ? (run.error ?? run.summary)
@@ -89,7 +64,6 @@ export function RoutineRunCard({
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <h3 className="truncate text-[14px] font-semibold text-ink">{run.routineName}</h3>
             <span aria-live="polite" className={cn("inline-flex items-center gap-1 text-[12px] font-semibold", copy.tone)}>
-              {run.status === "running" && !run.goalStatus && <Loader2 aria-hidden="true" className="size-3 animate-spin" />}
               {statusLabel}
             </span>
           </div>
@@ -123,14 +97,8 @@ export function RoutineRunCard({
   );
 }
 
-/** A bot's chat says nothing of a routine running: its turns there read as any other. Only a goal's outcome stays a card. */
-export function shownInBotChat(message: Pick<Message, "routineRun">): boolean {
-  return Boolean(message.routineRun?.goalStatus);
-}
-
 export function RoutineRunRow({ message, botId }: { message: Message; botId: string }) {
   const { state, dispatch } = useStore();
-  if (!shownInBotChat(message)) return null;
   const executionThreadId = message.routineRun?.executionThreadId;
   const canOpen = executionThreadId && state.bots.some((candidate) =>
     candidate.threadId === executionThreadId || hasRoutineExecutionTask(candidate.tasks, executionThreadId)

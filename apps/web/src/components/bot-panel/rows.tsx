@@ -60,20 +60,6 @@ export function ColRow({ children, ...rest }: { children: ReactNode; "data-panel
   return <div {...rest} className={cn(rowCls, "flex-col items-stretch gap-[9px]")}>{children}</div>;
 }
 
-export function LinkRow({ children, onClick, icon: Icon = ChevronRight, ...rest }: {
-  children: ReactNode;
-  onClick: () => void;
-  icon?: GlyphIcon;
-  "data-panel-link"?: string;
-}) {
-  return (
-    <button type="button" {...rest} onClick={onClick} className="flex min-h-[30px] w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary outline-none hover:bg-ink/[0.035] hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
-      <span className="min-w-0 flex-1">{children}</span>
-      <Icon size={14} className="shrink-0" aria-hidden="true" />
-    </button>
-  );
-}
-
 /** Arrow keys move through a radiogroup's rows and pick the one they land on, as native radios do. */
 export function radioArrows(event: KeyboardEvent<HTMLElement>) {
   const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;

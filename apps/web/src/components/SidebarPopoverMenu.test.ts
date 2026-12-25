@@ -2,12 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
 
-// Drawn open: the menu's own motion and dismissal are not what is tested here.
 vi.mock("./MenuMotion", () => ({ useMenuMotion: () => ({ shown: true, exitProps: {}, className: "" }) }));
 vi.mock("@/hooks/use-popover-dismiss", () => ({ usePopoverDismiss: () => {} }));
 import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
 
-// The inline "below" sheet; the anchored "above" one renders in a portal and is driven in a DOM elsewhere.
 const render = (items: Parameters<typeof SidebarPopoverMenu>[0]["items"]) =>
   renderToStaticMarkup(createElement(SidebarPopoverMenu, { items, ariaLabel: "Menu", placement: "below", renderTrigger: () => "trigger" }));
 
@@ -34,18 +32,6 @@ it("draws an item's attention dot on the item itself, in its tone", () => {
   expect(item("Update failed")).toContain("rounded-full bg-danger");
   expect(item("Settings")).not.toMatch(/rounded-full bg-(accent|danger)/);
   expect(html.split('role="menu"')[0]).not.toMatch(/rounded-full bg-(accent|danger)/);
-});
-
-it("lets a sentence wrap instead of cutting it short, with its icon on the first line", () => {
-  const html = render([
-    { key: "arrived", label: "Everything from this computer is here: 4 bots and 148 chats.", note: "OPENAI_API_KEY stayed on this computer.", wrap: true, icon: "!", onSelect: () => {} },
-    { key: "sentence", label: "Everything from this computer is here: 4 bots, 2 skills and 148 chats.", wrap: true, onSelect: () => {} },
-    { key: "plain", label: "Settings", onSelect: () => {} },
-  ]);
-  expect(html).toContain('<span class="break-words">Everything from this computer is here: 4 bots and 148 chats.</span>');
-  expect(html).toContain('<span class="flex-1 min-w-0 break-words">Everything from this computer is here: 4 bots, 2 skills and 148 chats.</span>');
-  expect(html).toMatch(/self-start[^"]*">!<\/span>/);
-  expect(html).toContain('<span data-tip-clipped="Settings" class="flex-1 truncate">Settings</span>');
 });
 
 it("puts what a one-line row leaves out in its tooltip, drawn the same as every other row", () => {

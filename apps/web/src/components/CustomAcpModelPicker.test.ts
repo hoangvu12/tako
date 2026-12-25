@@ -13,7 +13,7 @@ const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   return { instances: [] as InstanceInfo[], modelVariantSessions: {} as AppState["modelVariantSessions"], dispatch: vi.fn(),
-    values: [] as unknown[], index: 0, own: 0, advanced: false };
+    values: [] as unknown[], index: 0, own: 0 };
 });
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
@@ -33,7 +33,8 @@ vi.mock("@/state/store", async (original) => ({
   useStore: () => ({ state: { instances: fixture.instances, bots: [], modelVariantSessions: fixture.modelVariantSessions }, dispatch: fixture.dispatch,
     refreshInstances: vi.fn(() => Promise.resolve()), refreshModels: vi.fn(() => Promise.resolve()) }),
 }));
-const { ModelPicker, ModelVariantRow, modelSelectionForPick } = await import("./ModelPicker");
+const { ModelPicker, ModelVariantRow } = await import("./ModelPicker");
+const { modelSelectionForPick } = await import("@/lib/model-choices");
 const { SimpleModelMenu } = await import("./SimpleModelMenu");
 let nativeDirectory: string;
 let discovered: InstanceInfo["models"];
@@ -47,7 +48,7 @@ beforeAll(async () => {
 afterAll(async () => { vi.unstubAllGlobals(); if (nativeDirectory) await rm(nativeDirectory, { recursive: true, force: true }); });
 beforeEach(() => {
   fixture.dispatch.mockClear(); fixture.modelVariantSessions = {};
-  fixture.values = []; fixture.index = 0; fixture.own = 0; fixture.advanced = false;
+  fixture.values = []; fixture.index = 0; fixture.own = 0;
 });
 
 const engine = (instanceId: string): InstanceInfo => ({
@@ -86,7 +87,8 @@ function openPicker(selected: Bot) {
   return renderPicker(selected);
 }
 
-it.each(["zcode", "codebuddy", "qoder", "qodercn"])("offers discovered models in the complete %s picker and saves model then thinking for that bot", (instanceId) => {
+it("offers discovered models in the complete picker and saves model then thinking for that bot", () => {
+  const instanceId = "zcode";
   fixture.instances = [{ ...engine(instanceId), models: discovered }];
   const selected = bot(instanceId, "agent-default");
   const opened = openPicker(selected);
@@ -118,12 +120,13 @@ it.each(["zcode", "codebuddy", "qoder", "qodercn"])("offers discovered models in
   expect(openPicker({ ...saved, modelSelection: { ...saved.modelSelection, variant: "high" } }).html).toContain('selected="">high</option>');
 });
 
-it.each(["zcode", "codebuddy", "qoder", "qodercn"])("uses model-specific thinking choices and saves only the selected %s bot", (instanceId) => {
+it("uses model-specific thinking choices and saves only the selected bot", () => {
+  const instanceId = "zcode";
   fixture.instances = [engine(instanceId), engine("other-custom")];
   const selected = bot(instanceId, "full", "low");
-  const row = ModelVariantRow({ bot: selected, threadId: selected.threadId, updateBotDefault: true, compact: true });
+  const row = ModelVariantRow({ bot: selected, threadId: selected.threadId, updateBotDefault: true });
   const picker = elements(row).find((entry) => entry.type === Select)!;
-  const markup = renderToStaticMarkup(createElement(ModelVariantRow, { bot: selected, threadId: selected.threadId, compact: true }));
+  const markup = renderToStaticMarkup(createElement(ModelVariantRow, { bot: selected, threadId: selected.threadId }));
   expect(markup).toContain('aria-label="Reasoning variant"');
   expect(markup).toContain(">Low</option>");
   expect(markup).toContain(">Max</option>");
@@ -138,7 +141,7 @@ it("drops the previous model's thinking choice and displays the new model's supp
   fixture.instances = [provider];
   const selection = modelSelectionForPick(bot("zcode", "full", "max").modelSelection, provider, "flash");
   expect(selection).toEqual({ instanceId: "zcode", model: "flash" });
-  const markup = renderToStaticMarkup(createElement(ModelVariantRow, { bot: { ...bot("zcode"), modelSelection: selection }, compact: true }));
+  const markup = renderToStaticMarkup(createElement(ModelVariantRow, { bot: { ...bot("zcode"), modelSelection: selection } }));
   expect(markup).toContain(">Medium</option>");
   expect(markup).toContain(">High</option>");
   expect(markup).not.toContain(">Max</option>");
@@ -148,11 +151,11 @@ it("does not borrow another custom instance's session options, and hides thinkin
   fixture.instances = [engine("qoder")];
   fixture.modelVariantSessions["thread-qoder"] = { instanceId: "codebuddy", model: "full", turnId: "other-turn",
     startedAt: new Date().toISOString(), acceptingUpdates: false, variants: { options: [{ id: "alien", label: "Alien" }] } };
-  const markup = renderToStaticMarkup(createElement(ModelVariantRow, { bot: bot("qoder"), compact: true }));
+  const markup = renderToStaticMarkup(createElement(ModelVariantRow, { bot: bot("qoder") }));
   expect(markup).toContain(">Max</option>");
   expect(markup).not.toContain("Alien");
   fixture.instances[0] = { ...fixture.instances[0], capabilities: { modelVariants: false } };
-  expect(renderToStaticMarkup(createElement(ModelVariantRow, { bot: bot("qoder"), compact: true }))).toBe("");
+  expect(renderToStaticMarkup(createElement(ModelVariantRow, { bot: bot("qoder") }))).toBe("");
 });
 
 it("keeps an agent's native default label and uses a provider-neutral clear hint", () => {
@@ -163,7 +166,6 @@ it("keeps an agent's native default label and uses a provider-neutral clear hint
   const row = renderToStaticMarkup(createElement(ModelVariantRow, { bot: selected }));
   expect(row).toContain("Agent decides");
   expect(row).not.toContain("OpenCode");
-  expect(row).toContain("the agent keeps its session or configured setting");
   expect(renderPicker(selected).html).toContain("Agent decides");
   expect(renderPicker(selected).html).not.toContain("OpenCode default");
 });

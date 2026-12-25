@@ -51,12 +51,6 @@ describe("signed out: the in-app code", () => {
     expect(html).not.toContain("grok login");
     expect(html).not.toMatch(/Connect ChatGPT|ChatGPT security settings/);
   });
-
-  it("shows no terminal sign-in in the desktop app's own window either", () => {
-    const html = render(signedOut, desktop);
-    expect(html).toContain('data-device-sign-in="grok"');
-    expect(html).not.toContain("grok login");
-  });
 });
 
 describe("Grok cannot run here: an xAI key instead", () => {

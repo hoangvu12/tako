@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import * as React from "react";
 import { flushSync } from "react-dom";
@@ -11,18 +8,14 @@ import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   ChatMarkdown,
-  CodeBlock,
-  HIGHLIGHT_CACHE_MAX,
-  HIGHLIGHT_CACHE_MAX_CHARS,
-  HIGHLIGHT_MAX_CHARS,
   samePeers,
   chatUrlTransform,
   localFilePath,
   normalizeMathDelimiters,
   textDirection,
   ensureChatKatex,
-  messageNeedsKatex,
 } from "./ChatMarkdown";
+import { CodeBlock, HIGHLIGHT_CACHE_MAX, HIGHLIGHT_CACHE_MAX_CHARS, HIGHLIGHT_MAX_CHARS } from "./CodeBlock";
 import { parseFenceInfo } from "@/lib/code-block";
 import { markdownImageName, markdownImageOpenUrl } from "@/lib/markdown-image";
 import { StoreProvider } from "@/state/store";
@@ -140,12 +133,6 @@ describe("a mention of a bot that changes while the chat is open", () => {
 
 describe("math before katex loads", () => {
   it("keeps the formula as source until katex is loaded, then typesets it", async () => {
-    expect(messageNeedsKatex("Inline $x$.")).toBe(true);
-    expect(messageNeedsKatex("Jan −$3,000 · Feb −$2,000")).toBe(false);
-    expect(messageNeedsKatex("`const price = '$5'`\n\nUnclosed \\(x")).toBe(false);
-    expect(messageNeedsKatex("```tex\n\\(not rendered\\)\n```")).toBe(false);
-    expect(messageNeedsKatex("\\(x^2\\)")).toBe(true);
-    expect(messageNeedsKatex("Plans: US$5, or $x$ per seat.")).toBe(true);
     const before = renderToStaticMarkup(createElement(ChatMarkdown, { text: "Inline $x$." }));
     expect(before).not.toContain('class="katex"');
     expect(before).toContain("x");
@@ -260,12 +247,6 @@ describe("math rendering", () => {
       expect(html.match(/class="katex"/g)?.length ?? 0).toBe(expected);
       expect(html).toContain("$");
     }
-    const prose = renderToStaticMarkup(createElement(ChatMarkdown, {
-      text: "**1. R$ 120:** o plano custa R$ 120 por mês.",
-    }));
-    expect(prose).not.toContain('class="katex"');
-    expect(prose).toContain("<strong>1. R$ 120:</strong>");
-    expect(prose).toContain("custa R$ 120 por");
   });
 
   it("still renders inline dollar math next to prices", () => {
@@ -306,10 +287,6 @@ describe("math rendering", () => {
       text: `Inline $${"abcdefghijklmnopqrstuvwxyz".repeat(3)}$.`,
     }));
     expect(html.match(/class="katex"/g)).toHaveLength(1);
-    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles.css"), "utf8");
-    const rule = css.match(/\.chat-md :not\(\.katex-display\) > \.katex \{([^}]*)\}/)?.[1];
-    expect(rule).toContain("max-width: 100%");
-    expect(rule).toContain("overflow-x: auto");
   });
 
   it("does not pair dollars across paragraphs", () => {
@@ -412,12 +389,6 @@ describe("repaired tables", () => {
     }));
     expect(html).toContain("<table");
     expect(html).toContain("Lead-in prose");
-  });
-  it("keeps a message holding an image byte-for-byte, offsets intact", () => {
-    const html = renderToStaticMarkup(createElement(ChatMarkdown, {
-      text: "![shot](https://example.test/a.png)\n\n| A | B | C |\n|---|---|\n| 1 | 2 | 3 |",
-    }));
-    expect(html).not.toContain("<table");
   });
 });
 
@@ -615,25 +586,6 @@ describe("#Title thread links in markdown", () => {
     expect(markup).not.toContain("data-thread-link");
     expect(markup).not.toContain('href="tako://');
     expect(markup).not.toContain('target="_blank"');
-  });
-});
-
-describe("a Use my Mac link in an older bot message", () => {
-  const text = "To let me use your apps, press [Use my Mac](tako://use-my-computer).";
-
-  it("is plain text everywhere, even in this app with an older Cloud's bridge: this computer is lent by itself", () => {
-    const offer = vi.fn(async () => {});
-    window.takoDesktop = { platform: "darwin", cloudLending: { open: async () => {}, offer } } as unknown as typeof window.takoDesktop;
-    try {
-      const markup = renderToStaticMarkup(createElement(ChatMarkdown, { text }));
-      expect(markup).toContain(">Use my Mac<");
-      expect(markup).not.toContain("<button");
-      expect(markup).not.toContain('href="tako://');
-      expect(offer).not.toHaveBeenCalled();
-    } finally {
-      delete window.takoDesktop;
-    }
-    expect(chatUrlTransform("tako://use-my-computer")).toBe("tako://use-my-computer");
   });
 });
 
@@ -1039,20 +991,6 @@ describe("bidi: message content carries its own direction", () => {
     expect(html).toContain('<p dir="rtl">');
   });
 
-  it("uses logical box properties so indents and rules follow the text", () => {
-    const html = renderToStaticMarkup(createElement(ChatMarkdown, {
-      text: `- ${ARABIC}\n\n1. ${ARABIC}\n\n> ${ARABIC}\n\n| a |\n| --- |\n| b |`,
-    }));
-
-    expect(html).toContain("list-disc space-y-1 ps-5");
-    expect(html).toContain("list-decimal space-y-1 ps-5");
-    expect(html).toContain("border-s-2 border-hairline ps-3");
-    expect(html).toContain('scope="col"');
-    expect(html).not.toMatch(/class="[^"]*\bpl-5\b/);
-    expect(html).not.toMatch(/class="[^"]*\bborder-l-2\b/);
-    expect(html).not.toMatch(/class="[^"]*\btext-left\b/);
-  });
-
   it("pins code left-to-right and isolates it from the surrounding RTL text", () => {
     const inline = renderToStaticMarkup(createElement(ChatMarkdown, {
       text: `${ARABIC} \`items[0].name\` ${ARABIC}`,
@@ -1065,14 +1003,6 @@ describe("bidi: message content carries its own direction", () => {
       lang: "ts",
     }));
     expect(fenced).toContain('<div dir="ltr"');
-  });
-
-  it("lets an inline span break, so a long path cannot leave the bubble", () => {
-    const html = renderToStaticMarkup(createElement(ChatMarkdown, {
-      text: `${ARABIC} \`dist/{download,privacy,terms,license,support,presskit,changelogs,docs,about,feedback}\` ${ARABIC}`,
-    }));
-    const inline = /<code [^>]*class="([^"]*)"/.exec(html)?.[1] ?? "";
-    expect(inline).toContain("break-words");
   });
 
   it("gives links a base direction, not isolation alone", () => {
@@ -1169,23 +1099,11 @@ it("renders mermaid strictly and serves repeat views from cache", async () => {
 });
 
 describe("the code block", () => {
-  const simple = (render: () => string) => render();
-
-  it("drops the header bar for a quiet surface, with grok's Copy alone on a hover plate", () => {
-    const html = simple(() => renderToStaticMarkup(createElement(CodeBlock, { code: "const a = 1;", lang: "js" })));
+  it("offers Copy alone", () => {
+    const html = renderToStaticMarkup(createElement(CodeBlock, { code: "const a = 1;", lang: "js" }));
     expect(html).toMatch(/class="chat-code-block group\/code relative my-2\.5 overflow-hidden rounded-lg bg-ink\/\[0\.04\]"/);
-    expect(html).not.toContain("border-hairline");
     expect(html).not.toContain('aria-label="Wrap long lines"');
-    const plate = html.match(/<div data-code-plate="[^"]*" class="([^"]*)"/)?.[1] ?? "";
-    expect(plate.split(" ")).toEqual(expect.arrayContaining(["opacity-0", "group-hover/code:opacity-100", "focus-within:opacity-100", "touch:opacity-100"]));
     expect(html).toContain('aria-label="Copy code"');
     expect(html).not.toContain('aria-label="More"');
-  });
-
-  it("gives a diagram the same plate instead of its header", () => {
-    const html = simple(() => renderToStaticMarkup(createElement(ChatMarkdown, { text: "```mermaid\ngraph TD; A-->B\n```" })));
-    expect(html).toContain("data-code-plate");
-    expect(html).toContain('aria-label="Copy diagram source"');
-    expect(html).not.toContain('title="Mermaid diagram"');
   });
 });

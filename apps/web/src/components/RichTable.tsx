@@ -21,7 +21,6 @@ export interface RichTableProps {
   expanded?: boolean;
   direction?: "rtl" | "ltr";
   headless?: boolean;
-  /** A reply's table draws as a card; a table inside a card of its own (a widget) opts out. */
   card?: boolean;
 }
 
@@ -61,8 +60,6 @@ function ModalTableDialog({ title, closeLabel = t("table.close"), onClose, child
 
 const TABLE_TOOL = "inline-flex size-7 items-center justify-center rounded-md text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:size-10";
 const PHONE_TOOL = "inline-flex size-10 items-center justify-center rounded-full text-ink-secondary active:bg-ink/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
-/** The table card sizes to its columns up to the message's width, its header band at the top and its last row closing
- * it. A desktop's tools wait in a gutter beside the card, so they never cover a column; a phone's sit in a footer. */
 const TABLE_CARD = "relative w-fit min-w-[min(100%,18rem)] max-w-full overflow-hidden rounded-2xl bg-(--chat-card) text-ink shadow-[0_2px_8px_var(--card-lift)]";
 
 export function RichTable({ columns, rows, name = t("table.title"), expanded = false, direction = "ltr", headless = false, card: asCard = true }: RichTableProps) {
@@ -178,12 +175,10 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
   return <><div hidden={open} className="chat-table">{surface(expanded)}</div>{open && <TableDialog title={name} returnFocus={trigger.current} onClose={closeLarge}>{surface(true)}</TableDialog>}</>;
 }
 
-/** "card" is the table in a reply, "quiet" the expanded one, which adds sort buttons to the header. Both draw a tinted
- * header band and split rows with hairlines. */
 type TableLook = "quiet" | "card";
 
-function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, direction, headless = false, look = "quiet" }: RichTableProps & {
-  order: number[]; wrap: boolean; large: boolean; sort: TableSort; onSort: (column: number) => void; look?: TableLook;
+function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, direction, headless, look }: RichTableProps & {
+  order: number[]; wrap: boolean; large: boolean; sort: TableSort; onSort: (column: number) => void; look: TableLook;
 }) {
   const card = look === "card";
   const scroll = useRef<HTMLDivElement>(null);
@@ -197,8 +192,6 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, 
   }, []);
   const virtual = order.length > 80;
   const minimums = useMemo(() => columnMinimums(columns.map((column) => column.text), rows.map((row) => row.map((cell) => cell.text))), [columns, rows]);
-  // the width is read every resize but redraws only when it flips whether the columns fit: a side panel sliding open
-  // resizes the chat every frame, and redrawing every table then cost a long frame at the slide's start
   const available = useRef<number | null>(null);
   const fitInput = useRef({ wrap, virtual, minimums });
   fitInput.current = { wrap, virtual, minimums };
@@ -229,7 +222,7 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, 
   const alignment = (column: TableColumn, index: number) => column.align ?? (numeric[index] || direction === "rtl" ? "right" : "left");
   const sortLabel = (column: TableColumn, index: number) => t("table.sort", { column: column.text || index + 1 });
   const header = (column: TableColumn, index: number) => column.content ?? (column.text || t("table.column", { number: index + 1 }));
-  const arrow = (index: number, className?: string) => sort?.column === index && sort.descending ? <ArrowDown size={12} className={className} /> : <ArrowUp size={12} className={cn(className, sort?.column !== index && !card && "opacity-35")} />;
+  const arrow = (index: number) => sort?.column === index && sort.descending ? <ArrowDown size={12} /> : <ArrowUp size={12} className={sort?.column !== index ? "opacity-35" : undefined} />;
   return <div ref={scroll} tabIndex={0} role="region" aria-label={name}
     className={cn("overflow-auto overscroll-x-contain focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent/60", card && !fit && "[mask-image:linear-gradient(90deg,#000_calc(100%-40px),transparent)]")}
     style={{ maxHeight: large ? "65dvh" : virtual || !wrap ? 400 : undefined }} data-fit={fit || undefined}>
@@ -239,13 +232,8 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, 
         {columns.map((column, index) => <th key={index} scope="col" aria-sort={sort?.column === index ? sort.descending ? "descending" : "ascending" : "none"}
           className="bg-(--table-head) px-3.5 py-2 align-bottom text-[13px] font-medium text-ink-secondary" style={{ textAlign: alignment(column, index) }}>
           <div className="break-words [overflow-wrap:anywhere]" style={fit ? { minWidth: minimums[index] } : undefined}>
-            {card ? (
-              // grok's table card names its columns and nothing more; sorting lives in the expanded table
-              <span dir="auto">{header(column, index)}</span>
-            ) : <>
-              <span dir="auto">{header(column, index)}</span>
-              <button type="button" className="table-action ms-1 inline-flex align-middle" aria-label={sortLabel(column, index)} title={sortLabel(column, index)} onClick={() => onSort(index)}>{arrow(index)}</button>
-            </>}
+            <span dir="auto">{header(column, index)}</span>
+            {!card && <button type="button" className="table-action ms-1 inline-flex align-middle" aria-label={sortLabel(column, index)} title={sortLabel(column, index)} onClick={() => onSort(index)}>{arrow(index)}</button>}
           </div>
         </th>)}
       </tr></thead>

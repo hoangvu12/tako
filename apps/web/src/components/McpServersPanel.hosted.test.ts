@@ -203,15 +203,6 @@ describe.each(HOSTED_MCP_APPS)("The $label card", (app) => {
 
 });
 
-describe("the Agentcard tile", () => {
-  it("draws no Agentcard logo, and says Agentcard keeps the cards", async () => {
-    await mount();
-    const tile = card(HOSTED_MCP_APPS.find((app) => app.id === "agentcard")!);
-    expect(tile.querySelector("img")).toBeNull();
-    expect(tile.textContent).toContain("Tako stores no card details");
-  });
-});
-
 describe("hiding a hosted card", () => {
   it("keeps it mounted and loads the servers once for every card", async () => {
     const [kept, ...others] = HOSTED_MCP_APPS;

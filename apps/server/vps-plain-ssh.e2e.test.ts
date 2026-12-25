@@ -57,7 +57,7 @@ if (args.includes('-N')) {
   };
   expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot", idleTimeoutMinutes: 10 } })).status).toBe(200);
   const bot = (await api("POST", "/api/bots", { name: "Plain SSH" })).body.bot as { id: string };
-  expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud", browser: false })).status).toBe(200);
+  expect((await api("PATCH", `/api/bots/${bot.id}`, { browser: false })).status).toBe(200);
   const row = () => readdirSync(box.records).filter((file) => file.endsWith(".json"))
     .map((file) => JSON.parse(readFileSync(join(box.records, file), "utf8")) as { Id: string; Name: string; State: { Running: boolean } })
     .find((entry) => entry.Name === `/${vpsContainerName(bot.id)}`) ?? null;

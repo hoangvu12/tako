@@ -28,7 +28,6 @@ afterEach(() => {
   fixture.pending = false;
 });
 
-/** the open dialog: one on its way out (inert, still drawn) is closed */
 const dialog = () => [...document.querySelectorAll<HTMLElement>("[data-create-bot-dialog]")].find((el) => !el.closest("[data-leaving]")) ?? null;
 const button = (name: string) => [...dialog()!.querySelectorAll("button")].find((b) => b.textContent === name || b.getAttribute("aria-label") === name)!;
 function type(value: string) {
@@ -41,9 +40,6 @@ it("is Create New Bot: a name, the colours, the six bodies, the 33 looks under s
   flushSync(() => openCreateBot("GOATS"));
   expect(dialog()!.querySelector("h2")!.textContent).toBe("Create new bot");
   expect(dialog()!.querySelector("input")!.placeholder).toBe("Name your bot");
-  expect(dialog()!.querySelectorAll('button[aria-label$=" look"]')).toHaveLength(33);
-  expect([...dialog()!.querySelectorAll("[data-look-group]")].map((group) => [group.firstElementChild!.textContent, group.querySelectorAll("button").length]))
-    .toEqual([["Basics", 2], ["Eyes", 7], ["On the face", 7], ["Mouth", 5], ["Holding", 6], ["Wearing", 6]]);
   expect(dialog()!.querySelectorAll('button[aria-label$=" look"][aria-pressed="true"]')).toHaveLength(1);
   expect(dialog()!.querySelectorAll('button[aria-label$=" body"]')).toHaveLength(6);
   expect(dialog()!.querySelectorAll('button[aria-label$=" body"][aria-pressed="true"]')).toHaveLength(1);

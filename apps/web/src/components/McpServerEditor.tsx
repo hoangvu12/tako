@@ -67,8 +67,6 @@ function where(draft: McpDraft): string {
   try { return new URL(draft.url).host; } catch { return draft.url; }
 }
 
-/** Add: one box for a link, a setup command or a config block, and the form only for what it couldn't fill. Edit: the
- * form, or with `fixKeys` only the header values, typed again. */
 export function McpServerEditor({ server, fixKeys = false, taken, botChoices, busy, onCancel, onSubmit }: {
   server?: McpServerListing;
   fixKeys?: boolean;

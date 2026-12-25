@@ -8,7 +8,7 @@ import type { NewBotDefaults } from "../../../../packages/shared/new-bot-default
 const defaults = (): NewBotDefaults => ({
   profile: {
     name: "Suggested", modelSelection: { instanceId: "claude", model: "opus" }, approvalMode: "ask",
-    computer: "local", cwd: "/work/site", composio: true, color: "green",
+    computer: "off", cwd: "/work/site", composio: true, color: "green",
   },
   memory: { "MEMORY.md": "- The person's own default note" },
   skills: [],
@@ -74,7 +74,7 @@ describe("readyBotTemplate", () => {
   it("never changes the person's model, approval level, computer, folder or apps", () => {
     const { profile } = readyBotTemplate(defaults(), books);
     expect(profile).toMatchObject({
-      modelSelection: { instanceId: "claude", model: "opus" }, approvalMode: "ask", computer: "local", cwd: "/work/site", composio: true,
+      modelSelection: { instanceId: "claude", model: "opus" }, approvalMode: "ask", computer: "off", cwd: "/work/site", composio: true,
     });
   });
 

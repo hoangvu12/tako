@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
-import { BotEditorStore, initialState, type Action, type Message } from "@/state/store";
+import { BotEditorStore, initialState, type Action, type Bot, type Message } from "@/state/store";
 import type { ComputerAnswer } from "../../../../packages/shared/computer-use";
 import { ApprovalCard } from "./ApprovalCard";
 import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel, spokenApprovalPrompt } from "./PendingApproval";
@@ -30,9 +30,21 @@ const show = (element: ReturnType<typeof createElement>) => act(async () => root
 })));
 const pending = () => pendingApprovals([question()])[0]!;
 const showQuestion = () => show(createElement(PendingApprovalPanel, {
-  pending: pending(), botName: "Nova", actions: createElement(PendingApprovalActions, { part: "primary", pending: pending(), threadId: "t1", onCancelTurn: () => {} }),
+  pending: pending(), botName: "Nova", actions: createElement(PendingApprovalActions, { part: "primary", pending: pending(), threadId: "t1" }),
 }));
 const buttons = () => [...document.querySelectorAll("button")];
+
+it.each([
+  ["with nothing beside it", undefined, ["Deny", "Allow"]],
+  ["beside an answer for every later change", "tako:settings", ["Always allow settings", "Deny", "Allow once"]],
+])("says yes to a changed setting, which stays changed, %s", async (_what, allowKey, answers) => {
+  const card = {
+    title: "Change Use computer", subtitle: "Use computer: Off to All computers", options: ["Allow once", "Deny"], requestId: "r2", requestType: "permission" as const, tool: "tako_action", allowKey,
+    settingsChange: { rows: [{ setting: "computer", from: "off", to: undefined }], byBotId: "nova" },
+  };
+  await show(createElement(PendingApprovalActions, { pending: pendingApprovals([{ ...question(), card }])[0]!, bot: { id: "nova", name: "Nova" } as Bot, threadId: "t1", part: "primary", onCancelTurn: () => {} }));
+  expect(buttons().map((button) => button.textContent)).toEqual(answers);
+});
 
 describe("the question whether a bot may use one of the person's computers", () => {
   it("says what the bot gets, then offers no, always and this chat", async () => {

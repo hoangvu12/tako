@@ -1,5 +1,5 @@
 import type { StoredBodyId } from "./bot-body.ts";
-import type { TakoColor, ModelSelection, Surface } from "./wire.ts";
+import type { TakoColor, ModelSelection } from "./wire.ts";
 
 export interface TeamSetupFields {
   name?: string;
@@ -16,7 +16,7 @@ export interface TeamSetupFields {
   /** Create only: the MCP servers its role needs; every other starts off for it. */
   mcpServers?: string[];
   /** Create only: where the new bot works, from the person's New bot defaults; never chosen by a bot. */
-  computer?: Surface | "off";
+  computer?: string;
   autoStartVps?: boolean;
   section?: string;
   modelSelection?: ModelSelection;

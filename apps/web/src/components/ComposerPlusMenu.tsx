@@ -17,9 +17,6 @@ import type { AttachChoices } from "./ComposerFilePickers";
 import { SIMPLE_CONTROL } from "./composer-simple";
 import { Icon } from "./Icon";
 
-/** Finish together: the bot keeps working until the goal is done. A quiet neutral pill, like
- * the approval chip beside it. `compact` is Simple mode's chip, shown only while the mode is on: its name and a × that
- * turns it off. */
 const GOAL_FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 export function GoalToggle({ on, onToggle, compact = false }: { on: boolean; onToggle: () => void; compact?: boolean }) {
@@ -61,7 +58,6 @@ export function GoalToggle({ on, onToggle, compact = false }: { on: boolean; onT
 
 const check = <Check size={15} className="shrink-0 text-accent" aria-hidden="true" />;
 
-/** The thread's approval level: the level shown and its menu. */
 function approvalMenu(choice: ApprovalChoice) {
   const trusted = choice.trustedModesAvailable ?? true;
   const mode = shownApprovalMode(choice.driverKind, approvalModeFor({ approvalMode: choice.approvalMode, autoApprove: choice.autoApprove }));
@@ -98,8 +94,6 @@ function approvalMenu(choice: ApprovalChoice) {
   };
 }
 
-/** The thread's approval level as a small pill that opens its choices, in the composer while it differs from
- * the bot's default. */
 export function ApprovalChip({ choice }: { choice: ApprovalChoice }) {
   const { current, note, items } = approvalMenu(choice);
   const CurrentIcon = current.Icon;
@@ -128,9 +122,7 @@ export function ApprovalChip({ choice }: { choice: ApprovalChoice }) {
 export function ComposerPlusMenu({ onAttach, attachChoices, onPoint, circle = false }: {
   onAttach: () => void;
   onPoint?: () => void;
-  /** A phone or touch screen: the photo library and the camera beside Files (ComposerFilePickers). */
   attachChoices?: AttachChoices;
-  /** The phone dock: a round button of its own beside the field, not a small chip inside it. */
   circle?: boolean;
 }) {
   const items: SidebarMenuItem[] = [
@@ -145,7 +137,6 @@ export function ComposerPlusMenu({ onAttach, attachChoices, onPoint, circle = fa
     <span
       data-composer-plus
       className={cn(
-        // inside the message pill, at its left edge: a plain glyph, the pill's first 32 px control
         "flex size-8 items-center justify-center rounded-full text-ink-secondary transition-colors duration-[120ms]",
         open ? "text-ink" : "hover:text-ink",
       )}
@@ -155,7 +146,6 @@ export function ComposerPlusMenu({ onAttach, attachChoices, onPoint, circle = fa
   ) : (
     <Icon name="plus" variant="filled" size={16} />
   );
-  // grok's + is the round control itself, not a button around one
   const plusClass = (open: boolean) => cn("flex shrink-0 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", SIMPLE_CONTROL, open && "bg-ink/10 text-ink");
   if (!circle && items.length === 1) {
     return (
@@ -216,8 +206,6 @@ function NativePlusButton({ items, native, children }: {
   );
 }
 
-/** The composer's own + menu: a short list just above the +, in the app's large menu style. Escape or a click
- * elsewhere closes it and hands focus back to the +. */
 function ComposerMenu({ items, renderTrigger, triggerClass }: { items: SidebarMenuItem[]; renderTrigger: (open: boolean) => ReactNode; triggerClass: (open: boolean) => string }) {
   const [open, setOpen] = useState(false);
   const motion = useMenuMotion(open);
@@ -265,7 +253,6 @@ function ComposerMenu({ items, renderTrigger, triggerClass }: { items: SidebarMe
         onClick={(event) => {
           const opening = !open;
           setOpen(opening);
-          // A keyboard press lands on the first row, as every menu here does.
           if (opening && event.detail === 0) requestAnimationFrame(() => rows()[0]?.focus());
         }}
         className={triggerClass(open)}
@@ -291,16 +278,14 @@ function ComposerMenu({ items, renderTrigger, triggerClass }: { items: SidebarMe
               type="button"
               role="menuitem"
               data-menu-key={item.key}
-              disabled={item.disabled}
               onClick={() => {
                 close(false);
                 item.onSelect();
               }}
-              className="flex h-8 w-full items-center gap-1.5 rounded-[10px] px-2 text-start text-[14px] leading-5 tracking-[0.01em] text-ink transition-colors hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:outline-none disabled:opacity-50"
+              className="flex h-8 w-full items-center gap-1.5 rounded-[10px] px-2 text-start text-[14px] leading-5 tracking-[0.01em] text-ink transition-colors hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:outline-none"
             >
-              <span className={cn("flex size-[18px] shrink-0 items-center justify-center [&_svg]:size-3.5 [&_svg]:stroke-[1.75]", item.active ? "text-accent" : "text-ink/[0.66]")} aria-hidden="true">{item.icon}</span>
+              <span className="flex size-[18px] shrink-0 items-center justify-center text-ink/[0.66] [&_svg]:size-3.5 [&_svg]:stroke-[1.75]" aria-hidden="true">{item.icon}</span>
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              {item.trailing}
             </button>
           ))}
         </div>

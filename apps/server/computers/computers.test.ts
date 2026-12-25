@@ -22,7 +22,7 @@ beforeAll(async () => {
       dataDir, home: vault, homeSync: () => devices.find(({ device }) => device.link === link)?.home,
       homeStore: new SavedSecretStore({ dataDir, key: { get: () => "a5".repeat(32), peek: () => "a5".repeat(32) } }),
       store: { bots: [], bot: () => undefined, tasks: () => [], patchBot: () => null, patchTask: () => null, appendMessage: () => null } as never,
-      devices: { list: link.devices, use: async () => { throw new Error("no computer use here"); } },
+      devices: { list: link.devices, use: async () => { throw new Error("no computer use here"); }, selfHasDesktop: () => false },
       movedAway: () => false, language: () => undefined, botChanged: () => {}, hasComputersChanged: () => toldPages.push(!toldPages.at(-1)),
     });
     return { docs: [computers.doc], computers, vault, toldPages };

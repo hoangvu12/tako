@@ -16,7 +16,11 @@ const RING_INK: Record<ContextTone, string> = { quiet: "text-ink/[0.56] hover:te
 const PERCENT_INK: Record<ContextTone, string> = { quiet: "text-ink", warning: "text-warning", danger: "text-danger" };
 const BAR_FILL: Record<ContextTone, string> = { quiet: "bg-ink/60", warning: "bg-warning", danger: "bg-danger" };
 
-export function ComposerContextRing({ threadId, usage }: { threadId: string; usage: TaskUsage | undefined }) {
+export function ComposerContextRing({ threadId, usage, hiddenUnderDictation = false }: {
+  threadId: string;
+  usage: TaskUsage | undefined;
+  hiddenUnderDictation?: boolean;
+}) {
   const live = useLiveContext(threadId);
   const { tokens, window: size, fraction, tone } = contextShare(live ? { ...usage?.context, ...live } : usage?.context);
   const [open, setOpen] = useState(false);
@@ -85,7 +89,7 @@ export function ComposerContextRing({ threadId, usage }: { threadId: string; usa
         onPointerLeave={(event) => { if (event.pointerType !== "touch") later(false, HOVER_CLOSE_GRACE_MS); }}
         onFocus={() => now(true)}
         onBlur={() => now(false)}
-        className={cn("-mx-[5px] flex size-7 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", RING_INK[tone])}
+        className={cn("-mx-[5px] flex size-7 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", RING_INK[tone], hiddenUnderDictation && "invisible")}
       >
         <svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`} fill="none" aria-hidden="true" className="-rotate-90">
           <circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS} stroke="currentColor" strokeWidth={RING_STROKE} opacity={0.25} />
@@ -100,7 +104,6 @@ export function ComposerContextRing({ threadId, usage }: { threadId: string; usa
           ref={cardRef}
           id={id}
           role="tooltip"
-          data-context-card=""
           data-state="open"
           className="link-preview popover-surface fixed z-50 flex w-64 origin-bottom flex-col rounded-[16px] border-[0.5px] border-ink/10 p-3 text-[13px] leading-5 text-ink shadow-(--shadow-popover)"
           style={{ left: 0, top: 0, visibility: "hidden" }}

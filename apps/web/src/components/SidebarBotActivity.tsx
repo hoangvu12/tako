@@ -30,19 +30,14 @@ export function sidebarBotStatus(bot: Bot, queued: Record<string, unknown[]>) {
 
 export type AttentionThread = { botId: string; botName: string; task: Task & { queued: boolean } };
 
-export function attentionJumpAction(entry: AttentionThread): { type: "switchTask"; botId: string; threadId: string } {
-  return { type: "switchTask", botId: entry.botId, threadId: entry.task.threadId };
-}
-
-export function attentionRowStatus(task: AttentionThread["task"]): { active: boolean; Icon: GlyphIcon; colorClass: string; label: string } {
+export function attentionRowStatus(task: AttentionThread["task"]): { Icon: GlyphIcon; colorClass: string; label: string } {
   const waiting = task.activity === "waiting-on-you";
   const teammateWait = !waiting && task.waitingForTeammates === true;
   const working = !waiting && !teammateWait && (task.busy || task.activity === "working");
-  const active = waiting || teammateWait || working || task.queued || task.unread === true;
   const label = waiting ? t("task.waiting") : working ? t("chat.activity.working") : teammateWait ? waitLabel(task, "task.waitingOnTeammate") : task.queued ? t("task.queued") : t("task.unread");
   const Icon = waiting ? CircleAlert : working ? Loader2 : teammateWait || task.queued ? Clock3 : BellDot;
   const colorClass = cn(working && "animate-spin text-success", (waiting || teammateWait) && "text-warning");
-  return { active, Icon, colorClass, label };
+  return { Icon, colorClass, label };
 }
 
 export function crossBotAttentionThreads(bots: Bot[], queued: Record<string, unknown[]>): AttentionThread[] {
@@ -53,7 +48,6 @@ export function crossBotAttentionThreads(bots: Bot[], queued: Record<string, unk
   return orderedSidebarThreads(flat, "").map(({ botId, botName, ...task }): AttentionThread => ({ botId, botName, task }));
 }
 
-/** One row per bot: entries arrive most urgent first, so each bot keeps its most urgent conversation. */
 export function attentionByOwner(entries: readonly AttentionThread[]): AttentionThread[] {
   const seen = new Set<string>();
   return entries.filter((entry) => !seen.has(entry.botId) && Boolean(seen.add(entry.botId)));

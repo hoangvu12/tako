@@ -23,6 +23,7 @@ const answers: Record<string, unknown> = {
   "/api/attachment-storage": { usedBytes: 3 * 1024 * 1024, maxBytes: 1024 * 1024 * 1024 },
   "/api/model-providers": { place: "computer", catalog: { origin: "snapshot", updatedAt: "2026-11-01T00:00:00Z", providers: 1, models: 1 }, more: [],
     providers: [{ id: "groq", label: "Groq", section: "fast", wire: "openai", baseUrl: "", listModels: "openai", offered: true, modelCount: 3, connected: [] }] },
+  "/api/instances/openai-compat-1": { instances: [] },
   "/api/instances/hidden": { instances: [{ instanceId: "hermes", displayName: "Hermes" }] },
 };
 const labServer = { instanceId: "openai-compat-1", driverKind: "openai-compat", displayName: "Lab box", snapshot: { state: "available" }, models: { default: "m", options: [] } } as unknown as InstanceInfo;
