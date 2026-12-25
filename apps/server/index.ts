@@ -2305,7 +2305,7 @@ const teamComputers = new TeamComputers(join(DATA_DIR, "team-computers.json"), E
 let followupsReady = false;
 const sendSequencer = new SendSequencer();
 // Before the new-bot default is read: a saved default may name the engine.
-await retryComputerEngineMove(); moveOffRemovedPlaces(store, builtInBrowserEnabled(cfg), appLanguage()); mcpServersHost.boot();
+moveOffRemovedPlaces(store, builtInBrowserEnabled(cfg), appLanguage()); await retryComputerEngineMove(); mcpServersHost.boot();
 const botsBeforeStart = new Set(store.bots.map((bot) => bot.id));
 if (store.needsSeed()) {
   firstEngineRead();

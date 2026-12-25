@@ -242,8 +242,6 @@ describe("removing the Computer engine", () => {
     expect(autoMovedTurn.mcpConfig.mcpServers.computer?.url, "the VPS desktop's tools are offered").toBeTruthy();
     expect(madeFor(auto.id)).toBe(1);
 
-    // back on Auto, a plain question makes no new desktop
-    await server.api("PATCH", `/api/bots/${starter.id}`, { computer: null });
     const before = desktops();
     await server.turn(starter.id, other, "what is 2+2?");
     expect(desktops()).toBe(before);
@@ -307,7 +305,7 @@ describe("removing the Computer engine", () => {
     rmSync(teams);
     await server.send(starter.id, starter.threadId, "hello");
     await expect.poll(async () => (await server.bot(starter.id)).modelSelection.instanceId, { timeout: 15_000 }).toBe("claude");
-    expect((await server.bot(starter.id)).computer).toBe("cloud");
+    expect((await server.bot(starter.id)).computer).toBeUndefined();
     expect(await server.moveLines(starter.threadId)).toEqual([
       `${starter.name} now uses ${ENGINE_NAME}. ${REMOVED} ${starter.name} still works on its cloud desktop.`,
     ]);

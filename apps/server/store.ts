@@ -1337,7 +1337,6 @@ export class Store {
       const keepsCloud = options.canWorkOnCloud && options.keepCloud(bot);
       let botAsk = false;
       if (botMoved) {
-        if (bot.computer === undefined && keepsCloud) patch.computer = "cloud";
         if (needsAsk(bot)) { Object.assign(patch, structuredClone(askNow)); botAsk = true; }
         patch.modelSelection = structuredClone(replacement);
         patch.modelChosen = undefined;
@@ -1347,10 +1346,8 @@ export class Store {
         patch.fallback = kept.length ? kept : undefined;
       }
       if (touches(bot.resumeCursors)) patch.resumeCursors = without(bot.resumeCursors);
-      const computer = patch.computer ?? bot.computer;
       const cloudAfterMove = (pin: TaskRecord["surface"], pinSource: TaskRecord["surfaceSource"]): Pick<ComputerEngineMove, "cloud" | "noComputer"> => {
-        const place = pin ?? bot.computer;
-        const wasCloud = place === "cloud" || (place === undefined && options.keepCloud(bot));
+        const wasCloud = pin === "cloud" || ((pin ?? bot.computer) === undefined && options.keepCloud(bot));
         if (!wasCloud || options.canWorkOnCloud) return { cloud: wasCloud, noComputer: false };
         return { cloud: false, noComputer: pin !== undefined && pinSource !== "auto" ? "pinned-to-cloud" : "goes-on-without" };
       };
@@ -1366,7 +1363,7 @@ export class Store {
         const moved = task.modelSelection ? retired(task.modelSelection) : botMoved;
         for (const [, kept] of backupsWithout([task], retired)) taskPatch.fallback = kept;
         if (moved) {
-          if (!botMoved && computer === undefined && task.surface === undefined && keepsCloud) {
+          if (bot.computer === undefined && task.surface === undefined && keepsCloud) {
             taskPatch.surface = "cloud";
             taskPatch.surfaceSource = "auto";
           }
