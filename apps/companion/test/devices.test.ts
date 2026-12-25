@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -281,6 +281,34 @@ describe("DeviceRegistry", () => {
     pair(registry);
     expect(registry.devicesUnreadable()).toBe(false);
     expect(new DeviceRegistry().devicesUnreadable()).toBe(false);
+  });
+});
+
+describe("a device list that cannot be read at start", () => {
+  const file = join(DATA_DIR, "devices.json");
+  beforeEach(() => {
+    rmSync(DATA_DIR, { recursive: true, force: true });
+  });
+
+  it("keeps the phones in it when it can be read again by the next pairing", () => {
+    const first = pair(new DeviceRegistry(), "iPhone");
+    const saved = readFileSync(file, "utf8");
+    rmSync(file);
+    mkdirSync(file);
+    const registry = new DeviceRegistry();
+    rmSync(file, { recursive: true });
+    writeFileSync(file, saved);
+
+    const second = pair(registry, "Pixel");
+    for (const phone of [first, second]) expect(new DeviceRegistry().authenticate(phone.token)?.id).toBe(phone.device.id);
+  });
+
+  it("sets a damaged one aside before the next pairing writes a new one", () => {
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(file, "{ damaged");
+    pair(new DeviceRegistry());
+    const aside = readdirSync(DATA_DIR).filter((name) => name.startsWith("devices.json.unreadable-"));
+    expect(aside.map((name) => readFileSync(join(DATA_DIR, name), "utf8"))).toEqual(["{ damaged"]);
   });
 });
 

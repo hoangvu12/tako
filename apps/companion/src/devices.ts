@@ -2,7 +2,7 @@
 // the credential. Only its SHA-256 is stored: a stolen devices.json is not a
 // stolen fleet.
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
 import { DATA_DIR, ensureDataDir, writeFileAtomic } from "./state.ts";
@@ -99,6 +99,18 @@ function normalizeDevice(record: Partial<DeviceRecord> & { id: string; tokenHash
   };
 }
 
+function readDevices(): DeviceRecord[] {
+  const parsed = JSON.parse(readFileSync(DEVICES_FILE, "utf8"));
+  if (!Array.isArray(parsed?.devices)) throw new Error("devices.json holds no device list");
+  return parsed.devices
+    .filter(
+      (d: unknown): d is Partial<DeviceRecord> & { id: string; tokenHash: string } =>
+        typeof (d as DeviceRecord)?.id === "string" &&
+        typeof (d as DeviceRecord)?.tokenHash === "string",
+    )
+    .map(normalizeDevice);
+}
+
 export class DeviceRegistry {
   private devices: DeviceRecord[] = [];
   private window: PairingWindow | null = null;
@@ -112,28 +124,26 @@ export class DeviceRegistry {
    * gets defaults. */
   constructor() {
     try {
-      const parsed = JSON.parse(readFileSync(DEVICES_FILE, "utf8"));
-      if (Array.isArray(parsed?.devices)) {
-        this.devices = parsed.devices
-          .filter(
-            (d: unknown): d is Partial<DeviceRecord> & { id: string; tokenHash: string } =>
-              typeof (d as DeviceRecord)?.id === "string" &&
-              typeof (d as DeviceRecord)?.tokenHash === "string",
-          )
-          .map(normalizeDevice);
-      } else {
-        this.unreadable = true;
-      }
+      this.devices = readDevices();
     } catch (error) {
       this.unreadable = (error as NodeJS.ErrnoException)?.code !== "ENOENT";
     }
   }
 
+  private recoverUnreadable() {
+    try {
+      this.devices = [...readDevices(), ...this.devices];
+    } catch {
+      renameSync(DEVICES_FILE, `${DEVICES_FILE}.unreadable-${Date.now()}`);
+    }
+    this.unreadable = false;
+  }
+
   /** Atomic: a torn file reads as empty and would sign every phone out. */
   private persist() {
     ensureDataDir();
+    if (this.unreadable) this.recoverUnreadable();
     writeFileAtomic(DEVICES_FILE, JSON.stringify({ devices: this.devices }, null, 2));
-    this.unreadable = false;
   }
 
   list(): PublicDevice[] {
