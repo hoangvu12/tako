@@ -1,5 +1,6 @@
 import { basename, join } from "node:path";
 
+import { titledFileName } from "../../../packages/shared/file-name.ts";
 import type { WireBot } from "../../../packages/shared/wire.ts";
 import { linksPullRequest, pullRequestAddress, type PullRequestAddress } from "../../../packages/shared/pull-request.ts";
 import type { Look } from "../pull-requests.ts";
@@ -572,13 +573,12 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         return json(res, 400, { error: "format must be markdown or json" });
       }
       const title = store.taskByThread(bot.id, threadId)?.title || bot.name;
-      const filename = (title.replace(/[^\w\- ]+/g, "").trim() || "conversation").slice(0, 60);
       const messages = store.activePath(threadId);
       if (format === "json") {
         const slim = messages.map(({ png: _png, mime: _mime, ...rest }) => rest);
         res.writeHead(200, {
           "content-type": "application/json",
-          "content-disposition": `attachment; filename="${filename}.json"`,
+          "content-disposition": messageFileDisposition(titledFileName(title, ".json", "conversation")),
         });
         return res.end(JSON.stringify({ name: title, threadId, messages: slim }, null, 2));
       }
@@ -598,7 +598,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       }
       res.writeHead(200, {
         "content-type": "text/markdown; charset=utf-8",
-        "content-disposition": `attachment; filename="${filename}.md"`,
+        "content-disposition": messageFileDisposition(titledFileName(title, ".md", "conversation")),
       });
       return res.end(lines.join("\n"));
     }

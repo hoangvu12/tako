@@ -31,12 +31,11 @@ describe("what a routine run remembers", () => {
     expect(memory.reports.map((one) => one.output)).toEqual(["Sam replied about the lease.", "Invoice 4411 from Acme is due Friday."]);
   });
 
-  it("leaves reports to continuity when the routine carries it, keeps notes either way, and gives webhook, brief and dry runs nothing", () => {
+  it("leaves reports to continuity when the routine carries it, keeps notes either way, and gives webhook and dry runs nothing", () => {
     const runs = [run("a", T0, { output: "Report." }), now];
     expect(routineMemory(now, [routine({ continuity: true })], runs)).toBeNull();
     expect(routineMemory(now, [routine({ continuity: true, notes: "Covered up to #812." })], runs)).toEqual({ reports: [], notes: "Covered up to #812." });
     expect(routineMemory({ ...now, triggerSource: "webhook" }, [routine()], runs)).toBeNull();
-    expect(routineMemory({ ...now, deliver: "brief" }, [routine()], runs)).toBeNull();
     expect(routineMemory({ ...now, dryRun: true }, [routine()], runs)).toBeNull();
   });
 

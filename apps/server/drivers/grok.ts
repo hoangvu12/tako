@@ -16,6 +16,8 @@ const MODELS = {
   ],
 };
 
+const WORKSPACE_KEY_ENV = "XAI_API_KEY";
+
 const NOT_CHAT = /image|imagine|video|embed|tts|voice|audio/;
 
 /** xAI's GET /models for this key, chat models only, in xAI's order; null when it lists none. */
@@ -46,7 +48,7 @@ function decodeConfig(raw: unknown): GrokConfig {
   return {
     ...(config.tools !== undefined ? { tools: config.tools as boolean } : {}),
     url,
-    apiKeyEnv: typeof config.apiKeyEnv === "string" ? config.apiKeyEnv : "XAI_API_KEY",
+    apiKeyEnv: typeof config.apiKeyEnv === "string" ? config.apiKeyEnv : WORKSPACE_KEY_ENV,
   };
 }
 
@@ -59,7 +61,8 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
 
   async create(input) {
     const { config } = input;
-    const apiKey = input.environment[config.apiKeyEnv] ?? process.env[config.apiKeyEnv] ?? "";
+    const mayUseServerKey = config.url === DEFAULT_URL || config.apiKeyEnv !== WORKSPACE_KEY_ENV;
+    const apiKey = input.environment[config.apiKeyEnv] ?? (mayUseServerKey ? process.env[config.apiKeyEnv] : undefined) ?? "";
     let catalog: ModelCatalog = MODELS;
     const refreshModels = async () => {
       if (!apiKey) return;

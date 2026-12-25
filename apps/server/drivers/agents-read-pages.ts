@@ -42,7 +42,7 @@ function pageText(page: PageRead, offset: number): string {
   if (!page.text) return `${head}\nThe page has no readable text. It may need a browser to run its scripts.`;
   if (offset >= page.text.length) return `${head}\nNothing past character ${offset}: the page has ${page.text.length} characters.`;
   const body = page.text.slice(offset);
-  const lines = [head, offset > 0 ? `(from character ${offset})` : "", recordsText("a web page", page.title ? `# ${page.title}\n${body}` : body)].filter(Boolean);
+  const lines = [head, offset > 0 ? `(from character ${offset})` : "", recordsText("a web page", page.title ? `# ${page.title}\n${body}` : body, Infinity)].filter(Boolean);
   if (page.cut) lines.push("[The page was larger than this reader takes; this is its first part.]");
   return lines.join("\n");
 }

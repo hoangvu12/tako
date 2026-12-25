@@ -266,6 +266,19 @@ describe("OpenAICompatDriver", () => {
     await inst.dispose();
   });
 
+  it.each([
+    ["http://192.168.1.5:11434/v1", false],
+    ["http://127.0.0.1:11434/v1", true],
+  ])("offers the browser, computers and pictures to a server at %s: %s", async (url, offered) => {
+    const inst = await OpenAICompatDriver.create({ instanceId: "lan", displayName: "LAN", enabled: true,
+      config: OpenAICompatDriver.decodeConfig({ url, key: "synthetic" }), environment: {} });
+    try {
+      const { browserMcp, computerMcp, localComputerMcp, nativeImageInput, images, customMcp } = inst.adapter.capabilities;
+      expect([browserMcp, computerMcp, localComputerMcp, nativeImageInput, images].map(Boolean)).toEqual(Array(5).fill(offered));
+      expect(customMcp).toBe(true);
+    } finally { await inst.dispose(); }
+  });
+
   it("rejects remote HTTP computer use before starting tools or a completion request", async () => {
     const request = vi.fn(async (_url: string | URL | Request) => new Response('{"data":[]}', { headers: { "content-type": "application/json" } }));
     vi.stubGlobal("fetch", request);

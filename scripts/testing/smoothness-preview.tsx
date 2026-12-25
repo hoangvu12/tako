@@ -1,6 +1,6 @@
 // The chat as the app draws it, for scripts/testing/smoothness.e2e.test.ts: the real ChatView with a few lines and two
 // links over its composer, a simulated recognizer (no microphone is ever opened) and a
-// layout-shift log on window.__shifts. ?firstRun shows the voice first-run sheet on the first mic press.
+// log, from window.__watch(selectors) to window.__watched(), of every place each was drawn and every layout shift. ?firstRun shows the voice first-run sheet on the first mic press.
 import { useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";
@@ -51,28 +51,27 @@ window.takoDesktop = {
   onSpeechLevel: (cb: (level: number) => void) => { levels.add(cb); return () => levels.delete(cb); },
 } as unknown as typeof window.takoDesktop;
 
-/** Every animation frame for `ms`: each selector's box and the styles that animate. */
-function track(spec: Record<string, string>, ms: number) {
-  return new Promise((resolve) => {
-    const rows: unknown[] = [];
-    const start = performance.now();
-    const tick = (now: number) => {
-      const row: Record<string, unknown> = { t: Math.round(now - start) };
-      for (const [key, selector] of Object.entries(spec)) {
-        const node = document.querySelector(selector);
-        if (!node) { row[key] = null; continue; }
-        const box = node.getBoundingClientRect();
-        const style = getComputedStyle(node);
-        const laid = node instanceof HTMLElement ? `${node.offsetLeft},${node.offsetTop}` : "";
-        row[key] = { laid, x: +box.x.toFixed(2), y: +box.y.toFixed(2), w: +box.width.toFixed(2), h: +box.height.toFixed(2), opacity: style.opacity, transform: style.transform, bg: style.backgroundColor };
-      }
-      rows.push(row);
-      if (now - start < ms) requestAnimationFrame(tick); else resolve(rows);
-    };
-    requestAnimationFrame(tick);
-  });
+let watching: { spec: Record<string, string>; places: Record<string, Set<string>> } | null = null;
+function look() {
+  if (!watching) return;
+  for (const [what, selector] of Object.entries(watching.spec)) {
+    const box = document.querySelector(selector)?.getBoundingClientRect();
+    watching.places[what]!.add(box ? [box.x, box.y, box.width, box.height].map((side) => side.toFixed(2)).join() : "gone");
+  }
+  requestAnimationFrame(look);
 }
-Object.assign(window, { __shifts: shifts, __track: track });
+Object.assign(window, {
+  __watch: (spec: Record<string, string>) => {
+    shifts.length = 0;
+    watching = { spec, places: Object.fromEntries(Object.keys(spec).map((what) => [what, new Set<string>()])) };
+    look();
+  },
+  __watched: () => {
+    const places = Object.fromEntries(Object.entries(watching!.places).map(([what, seen]) => [what, [...seen]]));
+    watching = null;
+    return { places, shifts: [...shifts] };
+  },
+});
 
 const SITE = "https://example.com/guide/getting-started";
 const OTHER = "https://docs.example.org/reference";

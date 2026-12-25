@@ -14,8 +14,3 @@ export function antigravityRuntimesRoot(dataDir: string): string {
 export function standaloneEnginesRoot(dataDir: string): string {
   return join(dataDir, "tools", "standalone");
 }
-
-/** Codex builds the app keeps side by side, one npm folder per version, and the bin/ that points at the one in use. */
-export function codexVersionsRoot(dataDir: string): string {
-  return join(dataDir, "tools", "codex");
-}

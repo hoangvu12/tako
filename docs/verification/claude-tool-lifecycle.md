@@ -20,9 +20,8 @@ and only finishes the parent after the test releases a file gate.
 
 The small `agents` and `tako` MCP servers use `alwaysLoad: true` so the first
 prompt includes coordination and approval tools; the browser does too when the
-turn plans to browse. Of `agents`, only the hot tools (`BRIDGE_HOT_TOOL_NAMES`:
-memory_update, attach_file, coordinate_bots, send_message, set_status,
-credentials and the like) load up front: a Claude turn sets
+turn plans to browse. Of `agents`, only the tools in `CLAUDE_UPFRONT_TOOL_NAMES`
+(send_message, react, set_status, credentials and the like) load up front: a Claude turn sets
 `TAKO_AGENTS_DEFER=1` and the server lists every other tool (trigger,
 show_widget, start_thread, skills and the rest) with
 `_meta["anthropic/alwaysLoad"]: false`, so it is found through tool search
