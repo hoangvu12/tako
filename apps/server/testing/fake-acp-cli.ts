@@ -68,7 +68,6 @@
 //   FAKE_ACP_EXIT_ON_MODEL  the process exits when set_config_option selects this model
 //   FAKE_ACP_VARIANTS  JSON map model -> {id?, currentValue?, options} of ACP select values
 //   FAKE_ACP_CONFIG_UPDATES  JSON [{after, sessionId?, configOptions, replay?}] emitted after the named response
-//   FAKE_ACP_USAGE_ROOT  usage at the prompt result's root, as opencode 1.18.18 sends it
 //   FAKE_ACP_USAGE_UPDATES_FILE  JSON numbers re-read per prompt, each sent as usage_update {used, size: 200000}
 //   FAKE_ACP_UPDATES_FILE  JSON array of session/update params ({update, _meta?}) re-read per prompt, sent as-is
 //   FAKE_ACP_MODE_ACK_FILE  while it exists a mode switch answers "empty" (no configOptions) or "error"
@@ -1201,12 +1200,7 @@ function handle(msg: any) {
       const complete = () => {
         emitSessionReports();
         recordMethod("session/prompt.result");
-        result(
-          msg.id,
-          process.env.FAKE_ACP_USAGE_ROOT
-            ? { stopReason: "end_turn", usage: { inputTokens: 10, outputTokens: 5 }, _meta: {} }
-            : { stopReason: "end_turn", _meta: { inputTokens: 10, outputTokens: 5 } },
-        );
+        result(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 10, outputTokens: 5 } });
       };
       const routes = process.env.FAKE_ACP_TEXT_ROUTES && existsSync(process.env.FAKE_ACP_TEXT_ROUTES)
         ? JSON.parse(readFileSync(process.env.FAKE_ACP_TEXT_ROUTES, "utf8")) as Record<string, string> : {};

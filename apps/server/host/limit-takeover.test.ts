@@ -9,7 +9,6 @@ import type { InstanceConfigMap } from "../contracts.ts";
 import { PROVIDER_FAILURE_HOLD_MS } from "../drivers/provider-failover.ts";
 import { LimitResetClock, UNNAMED_LIMIT_MS } from "../limit-resets.ts";
 import { automaticBackups } from "../automatic-recovery.ts";
-import { LimitFailovers, type LimitFailover } from "../limit-failover.ts";
 import { MODEL_HOLD_MS, SIGNED_OUT_RECHECK_MS, createLimitTakeover, signedOutStop, type LimitTakeoverDeps, type TakeoverEngine } from "./limit-takeover.ts";
 
 const NOW = Date.parse("2026-10-27T10:00:00Z");
@@ -84,23 +83,6 @@ describe("every kind of engine", () => {
     const takers = (limited: TakeoverEngine) => automatic(ALL).backups("kai", on(limited.instanceId, limited.models.default)).map((pick) => pick.instanceId);
     expect(takers(CHAT)).toEqual(expect.arrayContaining(["claude", "codex", "kimi"]));
     for (const limited of [CLAUDE, CODEX, ACP]) expect(takers(limited), limited.driverKind).not.toContain("groq");
-  });
-
-  it("goes back to its own AI once that limit resets, whichever engines took part", () => {
-    const dir = freshDir();
-    for (const [kind, limited] of Object.entries(kinds)) {
-      const backup = automatic(ALL).backups("kai", on(limited.instanceId, limited.models.default))[0]!;
-      const switched: LimitFailover[] = [];
-      let current = backup;
-      let now = NOW;
-      const failovers = new LimitFailovers({ file: join(dir, `failovers-${limited.instanceId}.json`), now: () => now, blockedUntil: () => null,
-        threadModel: () => current, switchBack: (row) => { switched.push(row); current = row.from; return true; }, note: () => {}, engineName: (id) => id });
-      failovers.record({ botId: "kai", threadId: "t", from: on(limited.instanceId, limited.models.default), to: backup, resetsAt: NOW + HOUR, at: NOW });
-      expect(failovers.restore("kai", "t"), `${kind}: before the reset`).toBe(false);
-      now = NOW + HOUR + 1;
-      expect(failovers.restore("kai", "t"), `${kind}: after the reset`).toBe(true);
-      expect(current, kind).toEqual(on(limited.instanceId, limited.models.default));
-    }
   });
 });
 

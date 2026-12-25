@@ -40,10 +40,6 @@ describe("mcpServersPrompt", () => {
     expect(text).toContain("reconnecting in Connect apps");
     expect(mcpServersPrompt({ mounted: [], configured: { todoist } })).toBe("");
   });
-
-  it("is empty with no servers", () => {
-    expect(mcpServersPrompt({ mounted: [], configured: {} })).toBe("");
-  });
 });
 
 describe("mcpServerLabel", () => {

@@ -98,7 +98,7 @@ export interface PublicPairing {
 
 export type ExchangeResult =
   | { ok: true; token: string; session: PublicSession }
-  | { ok: false; status: 401 | 403 | 429; error: string };
+  | { ok: false; status: 401 | 429; error: string };
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -187,7 +187,6 @@ export class SessionRegistry {
   private readonly options: SessionStoreOptions;
   private readonly openMarker: string;
   private closed = false;
-  private adminOnly: string | null = null;
   private membershipCheckedAt = -Infinity;
 
   // No parameter properties: Node's strip-only TypeScript mode only erases types.
@@ -278,26 +277,12 @@ export class SessionRegistry {
     for (const listener of this.onRevoked) listener(sessionId);
   }
 
-  /** From now on nothing without admin scope is opened, redeemed, issued or accepted; the caller revokes stored sessions. */
-  requireAdmin(refusal: string): void {
-    this.adminOnly = refusal;
-  }
-
-  private personal(scopes: readonly Scope[]): boolean {
-    return this.adminOnly !== null && !scopes.includes("admin");
-  }
-
-  private refusePersonal(scopes: readonly Scope[]): void {
-    if (this.personal(scopes)) throw Object.assign(new Error(this.adminOnly!), { status: 403, code: "cloud_personal" });
-  }
-
   openPairing(input: { scopes?: Scope[]; label?: string; ttlMs?: number; browser?: boolean; owner?: string } = {}): { id: string; code: string; credential: string; expiresAt: number } {
     this.prune();
     const now = this.now();
     const code = generatePairingCode();
     const credential = generatePairingCredential();
     const scopes = input.scopes?.length ? [...new Set(input.scopes)] : [...SCOPES];
-    this.refusePersonal(scopes);
     const pairing: PairingCode = {
       id: randomUUID(),
       codeHash: sha256(code),
@@ -385,7 +370,6 @@ export class SessionRegistry {
     }
     const [pairing] = this.pairings.splice(index, 1);
     this.failures.delete(input.source);
-    if (this.personal(pairing.scopes)) return { ok: false, status: 403, error: this.adminOnly! };
     const token = `dusk_sess_${randomBytes(32).toString("base64url")}`;
     const record: SessionRecord = {
       id: randomUUID(),
@@ -410,7 +394,6 @@ export class SessionRegistry {
   }
 
   private issueAccount(input: { label: string; scopes: Scope[]; userId?: string; email?: string }): { token: string; session: PublicSession } {
-    this.refusePersonal(input.scopes);
     this.prune();
     const now = this.now();
     const token = `dusk_sess_${randomBytes(32).toString("base64url")}`;
@@ -493,7 +476,7 @@ export class SessionRegistry {
     const hash = sha256(token);
     const now = this.now();
     const record = this.sessions.find((s) => sameDigest(s.tokenHash, hash));
-    if (!record || record.expiresAt <= now || this.personal(record.scopes)) return null;
+    if (!record || record.expiresAt <= now) return null;
     const lastWrite = this.lastSeenWrites.get(record.id) ?? 0;
     if (now - lastWrite >= LAST_SEEN_WRITE_INTERVAL_MS) {
       record.lastSeenAt = now;
@@ -543,7 +526,7 @@ export class SessionRegistry {
 
   isLive(sessionId: string): boolean {
     this.prune();
-    return this.sessions.some((s) => s.id === sessionId && !this.personal(s.scopes));
+    return this.sessions.some((s) => s.id === sessionId);
   }
 
   list(): PublicSession[] {
@@ -553,7 +536,7 @@ export class SessionRegistry {
 
   lastUsedBy(person: (session: SessionRecord) => boolean): SessionRecord | null {
     this.prune();
-    const theirs = this.sessions.filter((s) => !this.personal(s.scopes) && person(s));
+    const theirs = this.sessions.filter(person);
     return theirs.reduce<SessionRecord | null>((last, s) => (!last || s.lastSeenAt > last.lastSeenAt ? s : last), null);
   }
 
@@ -584,6 +567,6 @@ export class SessionRegistry {
     this.tickets.delete(hash);
     const now = this.now();
     const record = this.sessions.find((s) => s.id === entry.sessionId);
-    return record && record.expiresAt > now && !this.personal(record.scopes) ? record : null;
+    return record && record.expiresAt > now ? record : null;
   }
 }

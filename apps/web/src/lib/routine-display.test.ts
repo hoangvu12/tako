@@ -14,13 +14,6 @@ describe("where a routine runs", () => {
     });
     expect(routineRunsOn({ computer: "vm" }).label).toBe("The bot's private desktop");
   });
-
-  it("never names retired desktop provider or a cloud runner", () => {
-    for (const input of [{ runOn: "cloud" }, { computer: "cloud" }, {}]) {
-      const { label, hint } = routineRunsOn({ ...input });
-      expect(`${label} ${hint}`).not.toMatch(/\x62oat|runner|VM\b/i);
-    }
-  });
 });
 
 describe("a run's status", () => {

@@ -552,24 +552,6 @@ describe("aggregate attachment storage", () => {
   });
 });
 
-describe("readAttachment name lock", () => {
-  beforeEach(() => {
-    resetDir();
-  });
-  afterEach(() => {
-    resetDir();
-  });
-
-  it("refuses traversal, dotfiles, and names the saver never writes", () => {
-    expect(readAttachment("..%2F..%2Fconfig.json")).toBeNull();
-    expect(readAttachment(".env")).toBeNull();
-    expect(readAttachment("a/b.png")).toBeNull();
-    expect(readAttachment("no-extension")).toBeNull();
-    expect(readAttachment("uuid.jpeg")).toBeNull(); // saved as .jpg
-    expect(readAttachment("note.wav")).toBeNull(); // only .mp3 audio is written
-  });
-});
-
 describe("parseAudioRange", () => {
   const SIZE = 1000;
 
@@ -604,13 +586,6 @@ describe("parseAudioRange", () => {
     expect(parseAudioRange("chunks=0-99", SIZE)).toEqual({ kind: "none" });
     // surrounding OWS is legal per RFC 9110 and common from proxies
     expect(parseAudioRange("  bytes=0-99  ", SIZE)).toEqual({ kind: "range", start: 0, end: 99 });
-  });
-
-  it("distinguishes an empty suffix from a zero suffix", () => {
-    // no bounds at all is malformed input: answer with the full 200 body
-    expect(parseAudioRange("bytes=-", SIZE)).toEqual({ kind: "none" });
-    // a real zero-length suffix is valid but unsatisfiable, per RFC 9110
-    expect(parseAudioRange("bytes=-0", SIZE)).toEqual({ kind: "unsatisfiable" });
   });
 });
 

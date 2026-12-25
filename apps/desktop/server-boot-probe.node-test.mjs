@@ -20,16 +20,6 @@ function okFetch({ body = OUR_BODY(), status = 200 } = {}) {
   });
 }
 
-test("returns ready when our own child answers with its identity", async () => {
-  const outcome = await pollServerIdentity({
-    port: 8799,
-    pid: () => 4242,
-    bootTimeoutMs: 5_000,
-    fetchImpl: okFetch(),
-  });
-  assert.equal(outcome.outcome, "ready");
-});
-
 test("a never-completing /api/health cannot wedge the launcher past the boot budget", async () => {
   // Hangs until the probe aborts it, like a server that accepts the connection but never responds.
   const hangUntilAborted = async (_url, { signal }) =>

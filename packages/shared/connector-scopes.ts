@@ -20,7 +20,7 @@ export interface ConnectorScopes {
 
 const TOOLKIT_SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
-export function toolkitOf(slug: string): string {
+function toolkitOf(slug: string): string {
   const cut = slug.indexOf("_");
   return (cut > 0 ? slug.slice(0, cut) : slug).toLowerCase();
 }

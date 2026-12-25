@@ -14,7 +14,7 @@ vi.mock("@/state/store", async (importOriginal) => {
   return { ...original, useStore: () => ({ state: { ...original.initialState, ...fixture.state }, dispatch: fixture.dispatch }) };
 });
 
-import { BotContextMenu, BotListItem, botRowProps, PinnedBotCircle, type BotRowProps } from "./Sidebar";
+import { BotListItem, botRowProps, PinnedBotCircle, type BotRowProps } from "./Sidebar";
 import { sidebarBotActivityTasks } from "./SidebarBotActivity";
 import { noteTurnEvent, resetTurnLive } from "@/state/turn-status";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
@@ -37,8 +37,8 @@ const quiet: Bot = { ...bot, unread: false, tasks: bot.tasks!.filter((task) => !
 const densities: SidebarDensity[] = ["comfortable", "icons"];
 const botRow = (BotListItem as MemoExoticComponent<(props: BotRowProps) => ReactNode>).type;
 const pinnedCircle = (PinnedBotCircle as MemoExoticComponent<(props: BotRowProps) => ReactNode>).type;
-const rowProps = (density: SidebarDensity, candidate: Bot = bot, query = "") =>
-  botRowProps({ ...initialState, ...fixture.state }, fixture.dispatch, candidate, { density, query, onMenu: vi.fn() });
+const rowProps = (density: SidebarDensity, candidate: Bot = bot) =>
+  botRowProps({ ...initialState, ...fixture.state }, fixture.dispatch, candidate, { density, query: "", onMenu: vi.fn() });
 
 type ElementProps = { children?: ReactNode; onClick?: (event: MouseEvent) => void; onKeyDown?: (event: KeyboardEvent) => void; [key: string]: unknown };
 function findElement(tree: ReactNode, attribute: string, value: string): ReactElement<ElementProps> | undefined {
@@ -90,24 +90,22 @@ describe("bot-first sidebar", () => {
     }
   });
 
-  for (const enabled of [true, false]) {
-    it.each(densities)(`opens the last selected conversation on mouse or keyboard, %s density, threads ${enabled ? "on" : "off"}`, (density) => {
-      let tree: ReactNode;
-      function Capture() { tree = botRow(rowProps(density, quiet)); return tree; }
-      renderToStaticMarkup(createElement(Capture));
-      const row = findElement(tree, "data-sidebar-bot-row", bot.id)!;
-      row.props.onClick!({ type: "click", target: {} } as MouseEvent);
+  it.each(densities)("opens the last selected conversation on mouse or keyboard, %s density, threads off", (density) => {
+    let tree: ReactNode;
+    function Capture() { tree = botRow(rowProps(density, quiet)); return tree; }
+    renderToStaticMarkup(createElement(Capture));
+    const row = findElement(tree, "data-sidebar-bot-row", bot.id)!;
+    row.props.onClick!({ type: "click", target: {} } as MouseEvent);
+    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "select", id: bot.id });
+    expect(quiet.threadId).toBe("last-selected");
+    for (const key of ["Enter", " "]) {
+      fixture.dispatch.mockClear();
+      const preventDefault = vi.fn();
+      row.props.onKeyDown!({ key, preventDefault } as unknown as KeyboardEvent);
+      expect(preventDefault).toHaveBeenCalledOnce();
       expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "select", id: bot.id });
-      expect(quiet.threadId).toBe("last-selected");
-      for (const key of ["Enter", " "]) {
-        fixture.dispatch.mockClear();
-        const preventDefault = vi.fn();
-        row.props.onKeyDown!({ key, preventDefault } as unknown as KeyboardEvent);
-        expect(preventDefault).toHaveBeenCalledOnce();
-        expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "select", id: bot.id });
-      }
-    });
-  }
+    }
+  });
 
   it.each([false])("uses 14px medium names in read Simple comfortable rows and keeps 15px semibold otherwise (advanced %s)", (advanced) => {
     fixture.advanced = advanced;
@@ -149,13 +147,6 @@ describe("bot-first sidebar", () => {
     expect(nameClass(read)).toContain("font-medium");
     expect(nameClass(read)).not.toContain("font-semibold");
     expect(lineClass(read)).toContain("text-ink-secondary");
-  });
-
-  it("keeps Simple mode's collapsed rail to the avatar and fades the Advanced rail's engine badge", () => {
-    fixture.state = { ...fixture.state, instances: [{ instanceId: "fake", driverKind: "claudeAgent", displayName: "Claude", snapshot: { state: "available" }, models: { default: "", options: [] } }] as unknown as AppState["instances"] };
-    const candidate = { ...bot, tasks: [], projects: [] };
-    const rail = renderToStaticMarkup(createElement(BotListItem, rowProps("icons", candidate)));
-    expect(rail).not.toContain('data-testid="model-badge"');
   });
 
   it("shows a waiting Simple row as grok's amber dot and preview, and a working one with no dot at all, with no badge or live region", () => {
@@ -243,12 +234,6 @@ describe("bot-first sidebar", () => {
     expect(button).toContain("max-md:opacity-70");
   });
 
-  it("draws no engine mark for a bot with no AI yet, and a faded one in Advanced mode", () => {
-    fixture.state = { ...fixture.state, instances: [{ instanceId: "fake", driverKind: "claudeAgent", displayName: "Claude" }] as unknown as AppState["instances"] };
-    const candidate = { ...bot, tasks: [], projects: [] };
-    expect(renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...candidate, modelSelection: { instanceId: "none", model: "m" } })))).not.toContain("data-provider-mark");
-  });
-
   it("keeps a Simple row to its name and preview, with grok's main-bot star and no tooltip", () => {
     const instances = [{ instanceId: "fake", driverKind: "claude", displayName: "Claude", models: { options: [{ id: "test", label: "Sonnet" }] } }] as unknown as AppState["instances"];
     fixture.state = { ...fixture.state, instances, selectedId: bot.id };
@@ -303,49 +288,11 @@ describe("bot-first sidebar", () => {
       }
     }
   });
-
-  it("keeps the Simple bot menu to grok's items: no New thread, View threads or Set as main thread", () => {
-    let tree: ReactNode;
-    function Capture() {
-      tree = BotContextMenu({
-        menu: { botId: bot.id, x: 0, y: 0 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(),
-      });
-      return tree;
-    }
-    const labels: string[] = [];
-    const walk = (node: ReactNode) => {
-      for (const child of Children.toArray(node)) {
-        if (!isValidElement<ElementProps>(child)) continue;
-        if (child.props.role === "menuitem") labels.push(Children.toArray(child.props.children).map((part) => typeof part === "string" ? part : isValidElement<ElementProps>(part) && typeof part.props.children === "string" ? part.props.children : "").join(""));
-        walk(child.props.children);
-      }
-    };
-    fixture.state = { ...fixture.state, bots: [{ ...bot, mainThreadId: "idle-history" }], selectedId: bot.id };
-    renderToStaticMarkup(createElement(Capture));
-    walk(tree);
-    for (const gone of ["New thread", "View threads", "Set as main thread", "More", "Edit profile", "Duplicate"]) expect(labels).not.toContain(gone);
-    expect(labels).toContain("Copy conversation ID");
-  });
 });
 
 describe("activity-only escape hatch", () => {
   it("includes waiting approvals even with busy false and never treats aggregate activity as every sibling's status", () => {
     const tasks = sidebarBotActivityTasks({ ...bot, busy: true, activity: "waiting-on-you" }, fixture.state.pendingQueued!);
     expect(tasks.map((task) => task.threadId)).toEqual(["approval", "working", "queued", "unread"]);
-  });
-
-  it("never lists a routine's run under its bot, in both modes, also beside an open thread tree", () => {
-    const runner: Bot = { ...bot, unread: false, threadId: "main", tasks: [
-      { threadId: "main", title: "Main chat", createdAt: 1 },
-      { threadId: "run", title: "Morning report", createdAt: 2, routineRunId: "run-1", busy: true, activity: "working" },
-    ] };
-    const markup = (query = "") => renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", runner, query)));
-    for (const advanced of [false, true]) {
-      fixture.advanced = advanced;
-      for (const query of ["", "Main"]) {
-        expect(markup(query)).not.toContain("data-sidebar-activity-row");
-        expect(markup(query)).not.toContain("Morning report");
-      }
-    }
   });
 });

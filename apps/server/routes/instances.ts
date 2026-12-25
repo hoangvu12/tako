@@ -37,7 +37,7 @@ const PICKER_FRESHEN = { catalogMaxAgeMs: CATALOG_PICKER_MAX_AGE_MS, httpMaxAgeM
 export interface InstanceRouteDeps {
   store: Pick<Store, "bots" | "tasks">;
   cfg: AppConfig;
-  registry: Pick<ProviderRegistry, "get" | "refreshModels" | "installRuntime" | "cliTarget" | "forgetSnapshots"> & Partial<Pick<ProviderRegistry, "freshenModelLists">>;
+  registry: Pick<ProviderRegistry, "get" | "refreshModels" | "installRuntime" | "cliTarget" | "forgetSnapshots" | "forgetSnapshotsOfSameDriver"> & Partial<Pick<ProviderRegistry, "freshenModelLists">>;
   sessions: Pick<SessionRegistry, "isLive">;
   providerAuthSessions: Pick<ProviderAuthSessions, "status" | "start" | "revokeOwner" | "signOut" | "complete" | "cancel" | "abandon">;
   sealer: CardSealer;
@@ -119,7 +119,9 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
     if (method === "GET" && path === "/api/instances") {
       // Rescan PATH: Windows never pushes PATH changes into a live process, so a CLI installed since launch stays invisible.
       resetPathCache();
-      if (url.searchParams.get("fresh") === "1") registry.forgetSnapshots();
+      const fresh = url.searchParams.get("fresh");
+      if (fresh === "1") registry.forgetSnapshots();
+      else if (fresh) registry.forgetSnapshotsOfSameDriver(fresh);
       return json(res, 200, { instances: await describeInstances() });
     }
     if (method === "POST" && path === "/api/instances/refresh-models") {
@@ -228,7 +230,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       const state = await providerAuthSessions.status(authStatus[1], auth.kind === "session" ? auth.session.id : "loopback", url.searchParams.get("flowId") ?? "");
       // A finished device sign-in changed what the engine reports; the page reads the engines next.
       if (state.phase !== "waiting") {
-        registry.forgetSnapshots();
+        registry.forgetSnapshotsOfSameDriver(authStatus[1]);
         if (state.phase === "succeeded") deps.onAuthChanged?.();
       }
       return json(res, 200, { auth: state });
@@ -285,7 +287,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
           deps.chooseProvider?.(instanceId);
           const started = await providerAuthSessions.start(instance, owner, { browser: startBody?.browser === true });
           if (started.phase === "succeeded") {
-            registry.forgetSnapshots();
+            registry.forgetSnapshotsOfSameDriver(instanceId);
             deps.onAuthChanged?.();
           }
           // Revocation can arrive while the CLI is obtaining a device code.
@@ -300,7 +302,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
           const instance = registry.get(instanceId);
           if (!instance) return json(res, 404, { error: "unknown instance" });
           await providerAuthSessions.signOut(instance, owner);
-          registry.forgetSnapshots();
+          registry.forgetSnapshotsOfSameDriver(instanceId);
           deps.onAuthChanged?.();
           return json(res, 200, { instances: await describeInstances() });
         }
@@ -311,7 +313,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
           const callbackUrl = typeof body?.callbackUrl === "string" ? body.callbackUrl : typeof body?.code === "string" ? body.code : "";
           if (!flowId || !callbackUrl) return json(res, 400, { error: "flowId and a code or callbackUrl are required" });
           const done = await providerAuthSessions.complete(instanceId, owner, flowId, callbackUrl);
-          registry.forgetSnapshots();
+          registry.forgetSnapshotsOfSameDriver(instanceId);
           deps.onAuthChanged?.();
           return json(res, 200, { ok: true, ...done });
         }

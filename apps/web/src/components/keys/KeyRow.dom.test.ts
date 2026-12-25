@@ -54,7 +54,7 @@ it("installs the key's own engine in place, says plainly when that failed, and c
 
   flushSync(() => install().click());
   await settle();
-  expect(fx.refreshInstances).toHaveBeenCalledWith({ reportErrors: true });
+  expect(fx.refreshInstances).toHaveBeenCalledWith({ reportErrors: true, onlyEngine: "deepseek" });
   expect(host.querySelector("[data-key-engine-missing] [role=alert]")).toBeNull();
   vi.unstubAllGlobals();
 });

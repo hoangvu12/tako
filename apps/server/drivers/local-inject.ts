@@ -442,20 +442,6 @@ export async function mergeLocalInject(
   return { default: catalog.default, options };
 }
 
-export function applyOpenAIInject(
-  env: Record<string, string | undefined>,
-  modelId: string | null | undefined,
-): { model: string | null; injected: boolean } {
-  const inject = decodeInjectId(modelId);
-  if (!inject) return { model: modelId ?? null, injected: false };
-  const host = localHost(inject.host);
-  if (!host) return { model: modelId ?? null, injected: false };
-  const key = hostApiKey(host, env);
-  env.OPENAI_BASE_URL = host.baseUrl;
-  env.OPENAI_API_KEY = key;
-  return { model: inject.model, injected: true };
-}
-
 export function applyClaudeInject(
   env: Record<string, string | undefined>,
   modelId: string | null | undefined,

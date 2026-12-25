@@ -26,14 +26,6 @@ describe("routine editor timestamp precision", () => {
     expect(nextIntervalForSave(now, 5, { everyMinutes: 5, anchorAt }))
       .toBe(new Date(2026, 8, 10, 0, 2).getTime());
   });
-  it("keeps an agent-created interval anchor intact on a title-only edit", () => {
-    const anchorAt = 1_788_912_993_163;
-    const schedule = { type: "interval", everyMinutes: 5, anchorAt };
-    const edited = { ...schedule, anchorAt: fromLocalDateAndTime(toLocalDateInput(anchorAt), toLocalTimeInput(anchorAt), anchorAt) };
-    expect(edited).toEqual(schedule);
-    expect(edited.anchorAt % 60_000).toBe(33_163);
-  });
-
   it("preserves a one-time event's seconds and milliseconds through unchanged fields", () => {
     const at = new Date(2026, 8, 9, 9, 15, 42, 275).getTime();
     expect(fromLocalDateAndTime(toLocalDateInput(at), toLocalTimeInput(at), at)).toBe(at);
@@ -383,26 +375,5 @@ describe("routine calendar projection", () => {
     expect(items.filter((item) => item.run?.status === "queued")).toHaveLength(1);
     expect(items.filter((item) => item.run?.status === "running")).toHaveLength(1);
     expect(items.filter((item) => item.run?.status === "waiting")).toHaveLength(1);
-  });
-
-  it("keeps dense history bounded after its routine is deleted", () => {
-    const from = new Date(2026, 7, 31, 9).getTime();
-    const runs: RoutineRun[] = Array.from({ length: 100 }, (_, index) => ({
-      id: `orphaned-run-${index}`,
-      routineId: "deleted-interval-routine",
-      routineName: "Deleted pulse",
-      target: "bot",
-      botId: "b1",
-      runOn: "maus",
-      scheduledFor: from + index * 5 * 60_000,
-      status: "completed",
-      manual: false,
-      createdAt: from + index * 5 * 60_000,
-    }));
-
-    const items = projectedRoutineItems([], runs, from, from + 24 * 60 * 60_000);
-
-    expect(items).toHaveLength(12);
-    expect(items.at(-1)?.at).toBe(from + 99 * 5 * 60_000);
   });
 });

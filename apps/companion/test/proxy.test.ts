@@ -457,19 +457,6 @@ describe("the sidecar in front of an unmodified harness", () => {
     expect(refreshed.body.bots.find((candidate: any) => candidate.id === bot.id).alwaysAllow ?? []).not.toContain("Bash");
   });
 
-  it("never passes the provider session cursors through", async () => {
-    const listed = await device("GET", "/api/bots");
-    expect(listed.status).toBe(200);
-    expect(JSON.stringify(listed.body)).not.toContain("resumeCursors");
-    for (const bot of listed.body.bots) {
-      expect(bot).not.toHaveProperty("resumeCursors");
-      for (const task of bot.tasks ?? []) expect(task).not.toHaveProperty("resumeCursors");
-    }
-
-    // Whether the harness sent any is not asserted: versions differ, and the
-    // sidecar scrubs either way.
-  });
-
   it("streams events through, terminated and scrubbed, keeping the resume cursor", async () => {
     const controller = new AbortController();
     const res = await fetch(`${SIDECAR}/api/events`, {

@@ -318,10 +318,6 @@ describe("which engines a turn is bridged on", () => {
       expect(agentsToolBridgeEnv(ON, bot, inFolder("settings.json", '{"permissions":{"deny":["mcp\\u005f\\u005fapps"]}}'))).toEqual(on);
     });
 
-    it("is not bridged when the folder's local settings do", () => {
-      expect(agentsToolBridgeRefusal(ON, bot, inFolder("settings.local.json", { permissions: { deny: ["mcp__agents__vm_exec"] } }))).toBe(NAMES);
-    });
-
     it("is not bridged when the machine's managed policy does", () => {
       const policy = join(folder(), "managed-settings.json");
       settings(policy, { permissions: { deny: ["mcp__agents__vm_exec"] } });
@@ -496,33 +492,6 @@ describe("which engines a turn is bridged on", () => {
     });
     // nothing configured, never described, no folder of its own
     expect(turnEngine({ instanceId: "pi", driverKind: "piAgent" }, {}, undefined, undefined)).toEqual({ driverKind: "piAgent", instanceId: "pi" });
-  });
-});
-
-describe("a bot gets the bridge without the switch, on a local model or a hosted one", () => {
-  const onOllama = { modelSelection: { model: "ollama::qwen3.5:4b" } };
-  const onServer = (url: string) => ({ driverKind: "openai-compat", config: { url } });
-
-  it.each(["http://127.0.0.1:1234/v1", "http://192.168.1.20:8080/v1", "http://mac-studio.local:11434/v1"])("on a server at %s", (url) => {
-    expect(agentsToolBridgeRefusal({}, {}, onServer(url), {})).toBeNull();
-  });
-
-  it("picked from a local server, on the chat engine", () => {
-    expect(agentsToolBridgeRefusal({}, onOllama, onServer("https://openrouter.ai/api/v1"), {})).toBeNull();
-  });
-
-  it("on a hosted model", () => {
-    expect(agentsToolBridgeRefusal({}, { modelSelection: { model: "gpt-5" } }, onServer("https://openrouter.ai/api/v1"), {})).toBeNull();
-    expect(agentsToolBridgeRefusal({}, {}, { driverKind: "grok", config: { url: "http://127.0.0.1:1/v1" } }, {})).toBeNull();
-  });
-
-  it("not when the operator's variable says no", () => {
-    expect(agentsToolBridgeRefusal({}, onOllama, onServer("http://127.0.0.1:1234/v1"), { DUSK_AGENTS_TOOL_BRIDGE: "0" })).toBe("the switch is off");
-  });
-
-  it("not past the rules everyone else keeps: a tool selection, or an engine that judges tools by name", () => {
-    expect(agentsToolBridgeRefusal({}, { ...onOllama, toolScope: { allow: ["native:read"] } }, onServer("http://127.0.0.1:1234/v1"), {})).toBe("the bot has a tool selection");
-    expect(agentsToolBridgeRefusal({}, onOllama, { driverKind: "codex" }, {})).toContain("Codex");
   });
 });
 

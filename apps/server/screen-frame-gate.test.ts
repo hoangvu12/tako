@@ -78,10 +78,10 @@ describe("screenTouchingTool", () => {
   });
 
   const acting = [
-    "screenshot", "click", "type_text", "press_key", "key_press", "scroll", "computer_batch", "open_url", "browser_click", "browser_fill",
+    "screenshot", "type_text", "press_key", "key_press", "scroll", "computer_batch", "open_url", "browser_click", "browser_fill",
     "browser_navigate", "browser_type", "browser_press", "browser_scroll", "browser_hover", "browser_drag",
     "browser_select_option", "browser_back", "browser_forward", "browser_screenshot",
-    "desktop_act", "run_script",
+    "run_script",
   ];
   for (const tool of acting) {
     it(`counts: ${tool}`, () => expect(screenTouchingTool(tool)).toBe(true));
@@ -144,9 +144,5 @@ describe("screenSurfaceForTool", () => {
     expect(screenSurfaceForTool(`mcp__browser__${tool}`)).toBe("browser");
     expect(screenSurfaceForTool(`browser__${tool}`)).toBe("browser");
     expect(screenSurfaceForTool(`browser_agent_${tool}`)).toBe("browser");
-  });
-
-  it("keeps a browsed page from being illustrated with an idle desktop", () => {
-    expect(screenSurfaceForTool("agent_browser_open")).not.toBe(screenSurfaceForTool("desktop_act"));
   });
 });

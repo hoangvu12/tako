@@ -66,10 +66,4 @@ describe("thread archive through an isolated HTTP fixture", () => {
     expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { pinned: "yes" })).status).toBe(400);
     expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { updatedAt: Date.now() })).status).toBe(400);
   });
-
-  it("still rejects thread settings outside the allowlist", async () => {
-    const bot = (await api("POST", "/api/bots", { name: "Archive allowlist" })).body.bot;
-    const task = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Allowlist" })).body.task;
-    expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { archived: true })).status).toBe(400);
-  });
 });

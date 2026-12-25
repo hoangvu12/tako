@@ -19,7 +19,6 @@ const ROOT = join(SERVER_DIR, "..", "..");
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
 const FAKE_ACP = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
 const TEST_CAPABILITY_KEY = "notification-routing-fixture-capability";
-const TAGGED_REPLY = "Draft is up.\n\n@you three open questions are blocking Section 2 & 3.";
 
 let child: ChildProcess;
 let home = "";
@@ -93,15 +92,6 @@ beforeAll(async () => {
         driver: "claudeAgent",
         displayName: "Quick fixture",
         environment: { FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: dumpFile },
-        config: { cli: FAKE_CLAUDE },
-      },
-      tagger: {
-        driver: "claudeAgent",
-        displayName: "Tagger fixture",
-        environment: {
-          FAKE_CLAUDE_MODE: "happy",
-          FAKE_CLAUDE_REPLIES: JSON.stringify(Array.from({ length: 8 }, () => TAGGED_REPLY)),
-        },
         config: { cli: FAKE_CLAUDE },
       },
       // stops mid-turn to ask the person a question no rule may answer
@@ -178,32 +168,6 @@ describe("an ordinary turn still announces itself", () => {
       await cleanup([bot.id]);
     }
   }, 40_000);
-});
-
-describe("a reply that tags the person", () => {
-  it("stays an ordinary finished notice in a 1:1 thread", async () => {
-    const bot = await createBot("Solo Tagger", "tagger");
-    const stream = await openSse(`${base}/api/events`);
-    try {
-      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "where are we?" })).status).toBe(202);
-      const frame = await stream.until(
-        (candidate) =>
-          candidate.kind === "notify" &&
-          candidate.notification?.kind === "done" &&
-          candidate.notification?.botId === bot.id,
-        20_000,
-      );
-      expect(frame.notification.body).toContain("Three open questions");
-      await expect.poll(async () => (await botState(bot.id))?.busy, { timeout: 20_000 }).toBeFalsy();
-      const kinds = stream.frames
-        .filter((candidate) => candidate.kind === "notify" && candidate.notification?.botId === bot.id)
-        .map((candidate) => candidate.notification.kind);
-      expect(kinds).toEqual(["done"]);
-    } finally {
-      stream.close();
-      await cleanup([bot.id]);
-    }
-  }, 45_000);
 });
 
 describe("bot-to-bot coordination is recorded, not announced", () => {

@@ -114,7 +114,6 @@ function caseSensitiveTempFolder(): boolean {
 afterEach(() => { for (const root of scratch.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 describe("encrypted full workspace backups", () => {
-  it("leaves waits out of backups and Cloud sends", () => expect(omittedFromWorkspaceBackup("waits.json")).toBe(true));
   it("leaves safety copies out: the bot list's hold a team member's private bots, config's hold keys", () => {
     expect(omittedFromWorkspaceBackup("bots.json.last-good")).toBe(true);
     expect(omittedFromWorkspaceBackup("bots.json.unreadable-1799999999999")).toBe(true);

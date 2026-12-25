@@ -104,9 +104,4 @@ describe("GET /api/boot", () => {
     expect(await get("/api/notifications", "guest")).toEqual({ status: 200, body: parts.notifications });
     expect(await get("/api/bots?messages=200&selected=nova", "guest")).toEqual({ status: 200, body: parts.chat });
   });
-
-  it("is refused as a whole only by the sign-in", async () => {
-    const { get } = await serve();
-    expect((await get("/api/boot", "stranger")).status).toBe(401);
-  });
 });

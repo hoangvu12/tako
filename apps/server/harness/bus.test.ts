@@ -368,16 +368,6 @@ describe("EventBus", () => {
     await expect(bus.flushWithin(1_000)).resolves.toBe(true);
     expect(writes.join("")).toContain("event history is incomplete");
   });
-
-  it("flushes queued lines when an instance detaches", async () => {
-    const bus = new EventBus();
-    bus.publish(testEvent({ threadId: "detach-me", eventId: "d1" }));
-    bus.detach("missing");
-    await bus.flush();
-
-    const logged = readFileSync(join(EVENTS_DIR, "detach-me.ndjson"), "utf8");
-    expect(logged).toContain('"eventId":"d1"');
-  });
 });
 
 describe("EventBus streamed text", () => {

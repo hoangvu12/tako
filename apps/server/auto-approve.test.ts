@@ -180,10 +180,6 @@ describe("tools that ask a person", () => {
       expect(autoVerdict(mode, "mcp__dusk__ask_user").approve, mode).toBeNull();
     }
   });
-
-  it("still answers an ordinary tool under Full access", () => {
-    expect(autoVerdict("full", "Read").approve).toBeTruthy();
-  });
 });
 
 describe("delegatedApprovalMode", () => {

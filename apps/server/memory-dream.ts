@@ -69,8 +69,7 @@ const clean = (text: string, max: number) => text.replace(/<attached-image\b[^>]
  * The chats the person wrote in since `since`, newest first, each cut to its latest lines that fit. Only the owner's
  * own lines count as the person's; a teammate's ask, an aside, a webhook post or another sender is left out.
  */
-export function dreamConversations(source: DreamSource, botId: string, since: number, allow: (threadId: string) => boolean = () => true,
-  isOwner: IsOwner = (sender) => !sender): DreamConversation[] {
+export function dreamConversations(source: DreamSource, botId: string, since: number, allow: (threadId: string) => boolean = () => true): DreamConversation[] {
   const threads = source.tasks(botId)
     .filter((task) => !apartThread(task) && (task.askedAt ?? 0) > since && allow(task.threadId))
     .sort((a, b) => (b.askedAt ?? 0) - (a.askedAt ?? 0))
@@ -80,7 +79,7 @@ export function dreamConversations(source: DreamSource, botId: string, since: nu
   for (const task of threads) {
     const lines: DreamLine[] = [];
     let size = 0;
-    const path = ownersPath(source, task.threadId, isOwner);
+    const path = ownersPath(source, task.threadId, (sender) => !sender);
     for (let i = path.length - 1; i >= 0; i--) {
       const message = path[i]!;
       const line: DreamLine = message.role === "user"

@@ -320,9 +320,9 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
 
   useEffect(() => {
     if (!flow || instance.snapshot.authenticated) return;
-    const timer = window.setInterval(() => void refreshInstances(), 2_000);
+    const timer = window.setInterval(() => void refreshInstances({ onlyEngine: instance.instanceId }), 2_000);
     return () => window.clearInterval(timer);
-  }, [flow, instance.snapshot.authenticated, refreshInstances]);
+  }, [flow, instance.instanceId, instance.snapshot.authenticated, refreshInstances]);
 
   const run = async (kind: NonNullable<typeof busy>, action: () => Promise<void>) => {
     setBusy(kind);
@@ -336,15 +336,15 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
     try {
       await api(`/api/instances/${encodeURIComponent(instance.instanceId)}/install`, { method: "POST" });
     } finally {
-      await refreshInstances().catch(() => {});
+      await refreshInstances({ onlyEngine: instance.instanceId }).catch(() => {});
     }
   });
 
   const signIn = () => run("signin", async () => {
     const { auth } = await api(`/api/instances/${encodeURIComponent(instance.instanceId)}/auth/start`, { method: "POST" })
-      .catch(async (cause: unknown) => { await refreshInstances().catch(() => {}); throw cause; });
+      .catch(async (cause: unknown) => { await refreshInstances({ onlyEngine: instance.instanceId }).catch(() => {}); throw cause; });
     if (auth.phase === "succeeded") {
-      await refreshInstances();
+      await refreshInstances({ onlyEngine: instance.instanceId });
       await refreshModels(instance.instanceId);
       return;
     }
@@ -403,12 +403,12 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
     });
     setCallbackUrl("");
     setFlow(null);
-    await refreshInstances();
+    await refreshInstances({ onlyEngine: instance.instanceId });
     await refreshModels(instance.instanceId);
   });
 
   const check = () => run("check", async () => {
-    await refreshInstances();
+    await refreshInstances({ onlyEngine: instance.instanceId });
     await refreshModels(instance.instanceId);
   });
 
@@ -796,7 +796,7 @@ function EngineSetupRows({ instance, title, description, command, signInOnly }: 
   const check = async () => {
     setChecking(true);
     setCheckError(null);
-    try { await refreshInstances({ reportErrors: true }); setChecked(true); }
+    try { await refreshInstances({ reportErrors: true, onlyEngine: instance.instanceId }); setChecked(true); }
     catch (cause) { setCheckError(friendlyError(cause)); }
     finally { setChecking(false); }
   };

@@ -131,12 +131,6 @@ describe("connecting an AI on the first screen", () => {
     expect(document.body.querySelector("button[data-funnel-ai=chatgpt]")).not.toBeNull();
   });
 
-  it("says which AI is connected once one is", async () => {
-    f.instances = [engine("claude", "claudeAgent", "Claude", true), engine("codex", "codex", "Codex", false)];
-    await show();
-    expect(document.body.querySelector("[data-ai-connected]")?.textContent).toContain("Claude");
-  });
-
   it("says Connected only after the AI answered a test message, and plainly while it checks", async () => {
     let answer!: (value: object) => void;
     f.check = () => new Promise((resolve) => { answer = resolve; });

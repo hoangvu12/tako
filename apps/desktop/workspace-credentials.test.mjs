@@ -46,15 +46,6 @@ describe("workspace credential migration", () => {
     expect(second.config).toEqual(first.config);
   });
 
-  it("retains ignored legacy desktop credentials without updating the encrypted store", () => {
-    const result = migrateWorkspaceCredentials(
-      { box: { token: "box-NEW" } },
-      { boxToken: "box-OLD", xaiApiKey: "xai-keep" },
-    );
-    expect(result.credentials).toEqual({ boxToken: "box-OLD", xaiApiKey: "xai-keep" });
-    expect(result.config.box).toEqual({ token: "box-NEW" });
-  });
-
   it("treats an empty saved value as no information and keeps the stored secret", () => {
     // The packaged app tombstones every external-mode save as "" in config.json while the key goes to credentials.bin.
     const result = migrateWorkspaceCredentials(
@@ -65,18 +56,6 @@ describe("workspace credential migration", () => {
     expect(result.credentials).toEqual({ xaiApiKey: "xai-OLD", ttsKey: "tts-OLD", boxToken: "box-keep" });
     expect(result.config).toEqual({ xai: {}, tts: {} });
     expect(result.configChanged).toBe(true);
-  });
-
-  it("keeps the packaged save → restart cycle lossless end to end", () => {
-    const boot = migrateWorkspaceCredentials({ opencodeGo: { apiKey: "ocg-secret" } }, {});
-    expect(boot.credentials).toEqual({ opencodeGoApiKey: "ocg-secret" });
-
-    const afterTombstone = migrateWorkspaceCredentials(
-      { opencodeGo: { apiKey: "" }, profile: { name: "Ada" } },
-      { opencodeGoApiKey: "ocg-secret" },
-    );
-    expect(afterTombstone.credentials).toEqual({ opencodeGoApiKey: "ocg-secret" });
-    expect(afterTombstone.credentialsChanged).toBe(false);
   });
 
   it("keeps stored secrets when the field is absent (already migrated)", () => {
@@ -110,10 +89,6 @@ describe("workspace credential env", () => {
       DUSK_FISH_AUDIO_API_KEY: "fish-secret",
       OPENCODE_API_KEY: "ocg-secret",
     });
-  });
-
-  it("never injects an obsolete paid-desktop credential from a previous install", () => {
-    expect(workspaceCredentialEnv({ boxToken: "legacy-fixture-token" })).toEqual({});
   });
 
   it("emits nothing for absent or empty secrets", () => {

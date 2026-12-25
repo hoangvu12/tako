@@ -2,12 +2,9 @@
 // conversation or the messages (by id) of one both have. Invariant: nothing here deletes a row, writes a bot's settings,
 // a routine, a memory or a credential, or changes a message this server already has, except the parentId
 // that orders it after an added message.
-import { chmodSync, constants, copyFileSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { resolve } from "node:path";
 import { splitTranscriptAttachments } from "../web/src/lib/composer-attachments.ts";
 import { movesThreadToTop } from "../../packages/shared/wire.ts";
-import { cleanupStaleAttachmentPartials } from "./attachments.ts";
 import { stampOwner, type CloudOwner } from "./cloud-owner-lines.ts";
 import type { BotRecord, Message, Store, TaskRecord } from "./store.ts";
 import { restorePaths } from "./workspace-backup-paths.ts";
@@ -111,16 +108,16 @@ function carriedTask(task: TaskRecord, rows: readonly Message[], projects: Reado
 }
 
 /**
- * A conversation `to` lacks is added unless `to` once had it: one with a message from before `syncedAt` (when the two were
- * last in step: the copy, or an earlier bring) or no newer than the newest message both share was there, so `to` deleted it since.
+ * A conversation `to` lacks is added unless `to` once had it: one with a message no newer than the
+ * newest message both share was there, so `to` deleted it since.
  */
-export function planChatMerge(from: ChatsSide, to: ChatsSide, syncedAt = Number.NEGATIVE_INFINITY, options: MergeOptions = {}): ChatMergePlan {
+export function planChatMerge(from: ChatsSide, to: ChatsSide, options: MergeOptions = {}): ChatMergePlan {
   const owners = new Set(to.bots.map((bot) => bot.id));
   const homes = new Map<string, string>();
   for (const conversation of conversations(to)) homes.set(conversation.threadId, conversation.botId);
   const plan: ChatMergePlan = { threads: [], conversations: 0, messages: 0, intoExisting: 0, skippedBots: 0, deleted: 0 };
   const missing = new Set<string>(), fresh: Array<{ botId: string; threadId: string; task: TaskRecord; rows: ThreadRows }> = [];
-  let synced = syncedAt;
+  let synced = Number.NEGATIVE_INFINITY;
   for (const { botId, threadId, task } of conversations(from)) {
     const rows = from.thread(threadId);
     if (!rows.rows.length) continue;
@@ -145,40 +142,6 @@ export function planChatMerge(from: ChatsSide, to: ChatsSide, syncedAt = Number.
   return plan;
 }
 
-const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const named = (value: unknown): boolean => record(value) && typeof value.id === "string" && typeof value.threadId === "string" &&
-  (value.tasks === undefined || (Array.isArray(value.tasks) && value.tasks.every((task) => record(task) && typeof task.threadId === "string" && Number.isFinite(task.createdAt))));
-
-/** The copy staged on this server, read only. */
-export function stagedChats(data: string): ChatsSide & { close(): void } {
-  const roster = (name: string): unknown[] => {
-    try { const value: unknown = JSON.parse(readFileSync(join(data, name), "utf8")); return Array.isArray(value) ? value.filter(named) : []; } catch { return []; }
-  };
-  let db: DatabaseSync | null = null;
-  try { if (lstatSync(join(data, "messages.db")).isFile()) db = new DatabaseSync(join(data, "messages.db"), { readOnly: true }); } catch {}
-  const rowsOf = db?.prepare("SELECT json FROM messages WHERE thread_id = ? ORDER BY rowid");
-  const leafOf = db && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'thread_state'").get()
-    ? db.prepare("SELECT active_leaf_id AS leaf FROM thread_state WHERE thread_id = ?") : undefined;
-  return {
-    bots: roster("bots.json") as ChatsSide["bots"],
-    thread(threadId) {
-      const rows: Message[] = [];
-      let previous: string | null = null;
-      for (const row of rowsOf?.all(threadId) ?? []) {
-        let message: unknown;
-        try { message = JSON.parse(String(row.json)); } catch { continue; }
-        if (!record(message) || typeof message.id !== "string" || !Number.isFinite(message.at)) continue;
-        if (message.parentId === undefined) message.parentId = previous;
-        previous = message.id;
-        rows.push(message as unknown as Message);
-      }
-      const stored = leafOf?.get(threadId)?.leaf;
-      return { rows, leaf: typeof stored === "string" && rows.some((row) => row.id === stored) ? stored : rows.at(-1)?.id ?? null };
-    },
-    close: () => db?.close(),
-  };
-}
-
 export function liveChats(store: ChatStore, leaf: (threadId: string) => string | null = (threadId) => store.activeLeaf(threadId)): ChatsSide {
   return { bots: store.bots, thread: (threadId) => ({ rows: store.messagesFor(threadId), leaf: leaf(threadId) }) };
 }
@@ -197,21 +160,6 @@ export function attachmentNames(message: Message, source: string): string[] {
     const name = fold(value.slice(0, root.length)) === fold(root) ? value.slice(root.length) : "";
     return ATTACHMENT_NAME.test(name) ? [name] : [];
   });
-}
-
-/** Never replaces a file already here: names are random, so one that exists is the same upload. */
-function carryAttachment(data: string, dataDir: string, name: string): boolean {
-  const from = join(data, "attachments", name);
-  try { if (!lstatSync(from).isFile()) return false; } catch { return false; }
-  mkdirSync(join(dataDir, "attachments"), { recursive: true, mode: 0o700 });
-  try {
-    copyFileSync(from, join(dataDir, "attachments", name), constants.COPYFILE_EXCL);
-    chmodSync(join(dataDir, "attachments", name), 0o600);
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
-    throw error;
-  }
 }
 
 /** Owners first, so a conversation's rows never exist without its entry in the list. */
@@ -233,25 +181,10 @@ export function applyChatMerge(store: ChatStore, plan: ChatMergePlan): void {
 }
 
 /** Rebases the added rows' paths from the other computer's folder to this one's, then adds them. */
-function applyFrom(store: ChatStore, dataDir: string, plan: ChatMergePlan, sourceDataDir: string, carry?: (name: string) => boolean): void {
+function applyFrom(store: ChatStore, dataDir: string, plan: ChatMergePlan, sourceDataDir: string): void {
   const destination = resolve(dataDir), paths = restorePaths(sourceDataDir, destination);
-  let copied = false;
-  for (const thread of plan.threads) for (const message of thread.added) {
-    if (carry) for (const name of attachmentNames(message, sourceDataDir)) copied = carry(name) || copied;
-    if (sourceDataDir !== destination) paths.message(message);
-  }
-  if (copied) cleanupStaleAttachmentPartials();
+  if (sourceDataDir !== destination) for (const thread of plan.threads) for (const message of thread.added) paths.message(message);
   applyChatMerge(store, plan);
-}
-
-export function mergeStagedChats(store: ChatStore, dataDir: string, staged: { data: string; sourceDataDir: string }, syncedAt?: number): ChatMergeResult {
-  const from = stagedChats(staged.data);
-  try {
-    const plan = planChatMerge(from, liveChats(store), syncedAt);
-    applyFrom(store, dataDir, plan, staged.sourceDataDir, (name) => carryAttachment(staged.data, dataDir, name));
-    const { threads: _threads, ...result } = plan;
-    return result;
-  } finally { from.close(); }
 }
 
 /** One conversation's rows another computer stored since it last sent it (apps/server/cloud-send-chats.ts). */
@@ -307,7 +240,7 @@ export function addSentChats(store: ChatStore, dataDir: string, sourceDataDir: s
     const arriving = owner ? { ...conversation, rows: stampOwner(conversation.rows, owner) } : conversation;
     const from = botSide(store, arriving);
     if (from === "waiting" || from === "removed") { result[from].push(conversation.threadId); continue; }
-    const plan = planChatMerge(from, liveChats(store, (threadId) => store.storedLeaf(threadId)), Number.NEGATIVE_INFINITY, { keepSummaries: true });
+    const plan = planChatMerge(from, liveChats(store, (threadId) => store.storedLeaf(threadId)), { keepSummaries: true });
     applyFrom(store, dataDir, plan, sourceDataDir);
     result.conversations += plan.conversations;
     result.messages += plan.messages;

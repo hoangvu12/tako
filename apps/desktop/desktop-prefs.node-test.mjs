@@ -16,14 +16,6 @@ const POPUP = "whats-new-2026-11", GROK = "grok-move-2026-11";
 const NOON = new Date(2026, 9, 16, 12).getTime();
 const LOCAL = "http://127.0.0.1:18799", CLOUD = "https://dusk-u-1.fly.dev", VPS = "https://bots.example.test";
 
-test("discarded campaign ids never reappear in desktop notice state", () => {
-  let saved = { seen: [POPUP, GROK, "retired-credit-2026-11"] };
-  const prefs = createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); } });
-  assert.deepEqual(prefs.seen(), [POPUP, GROK]);
-  prefs.markSeen("retired-credit-2026-11");
-  assert.deepEqual(prefs.seen(), [POPUP, GROK]);
-});
-
 test("What's new and the Grok Bot move are the notices a page can record; seen survives a restart; a broken record never stops the app", () => {
   assert.deepEqual([...DESKTOP_NOTICES], [POPUP, GROK]);
   let saved = null;
@@ -273,13 +265,6 @@ test("production wiring: main answers this computer's page and the active saved 
   const early = vm.runInNewContext(`${navigate}; navigateMainWindow`, { servePlaceFrom: async () => {}, localPageNeedsServer: () => true,
     openLocalPageWhenServed: async url => { held.push(url); return true; }, mainWindow: { isDestroyed: () => false, loadURL: async () => { throw new Error("loaded before the server was confirmed"); } } });
   assert.equal(await early(`${LOCAL}/`), true); assert.deepEqual(held, [`${LOCAL}/`], "this computer's page waits until its server is confirmed, so it never opens unpaired");
-});
-
-test("what an older release kept about the window's rail and frame is dropped on the next save", () => {
-  let saved = { railHidden: true, windowFrame: false };
-  const prefs = createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); } });
-  prefs.setTalkShortcut(true);
-  assert.deepEqual(saved, { seen: [], talkShortcut: true });
 });
 
 test("the talk shortcut is off until turned on, with ⌃⌥Space as its key, and the choice survives a restart", () => {

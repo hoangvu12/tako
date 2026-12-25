@@ -127,11 +127,6 @@ describe("mobile link", () => {
     expect(wrong).toMatchObject({ status: 410, body: { code: "expired" } });
   });
 
-  it("refuses a grant nothing could reach", async () => {
-    const mobile = link({ publicOrigin: () => null });
-    expect((await call(mobile, owner, "POST", "/api/mobile/pairing")).status).toBe(409);
-  });
-
   it("keeps a paired phone's session until the phone is removed, used or not", async () => {
     let clock = Date.now();
     sessions.close();

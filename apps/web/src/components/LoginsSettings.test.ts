@@ -242,27 +242,6 @@ describe("Settings → Logins", () => {
   });
 });
 
-describe("Settings → Logins with My Cloud", () => {
-  afterEach(() => { delete (window as { duskDesktop?: unknown }).duskDesktop; });
-  const where = (site: string) => document.body.querySelector(`[data-login-row="${site}"] [data-login-where]`)?.textContent;
-
-  it("without My Cloud says nothing of sides; on My Cloud itself shows no line about logins and sends nothing", async () => {
-    (window as { duskDesktop?: unknown }).duskDesktop = { cloudLogins: { state: vi.fn().mockResolvedValue({ cloud: null }), send: vi.fn() } };
-    fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
-    await render();
-    expect(document.body.querySelector("[data-logins-sides]")).toBeNull();
-    expect(document.body.querySelector("[data-also-cloud]")).toBeNull();
-    expect(where("example.org")).toBeUndefined();
-    act(() => root.unmount());
-    root = createRoot(host);
-    delete (window as { duskDesktop?: unknown }).duskDesktop;
-    fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
-    await render();
-    expect(document.body.textContent).not.toContain("come along when you move your bots here");
-    expect(document.body.querySelector("[data-also-cloud]")).toBeNull();
-  });
-});
-
 describe("Settings → Vault copy", () => {
   afterEach(() => { delete (window as { duskDesktop?: unknown }).duskDesktop; });
   const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });

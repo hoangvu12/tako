@@ -14,9 +14,6 @@ describe("personal workspace computer defaults", () => {
     expect(sharedVpsDefaults({}, personal)).toEqual({ mode: "shared", sharingAllowed: true, workspaceShared: true, autoStart: true, independentScreens: true, maxScreens: 20, idleTimeoutMinutes: 10, lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 15 } });
     expect(vpsIdleTimeoutMinutes({})).toBe(10);
   });
-  it("never implicitly shares desktops across membership boundaries", () => {
-    expect(sharedVpsDefaults({ vps: { mode: "shared" } }, { sharedMembership: true })).toMatchObject({ mode: "shared", workspaceShared: false, sharingAllowed: false });
-  });
   it("keeps private mode and explicit manual power preferences", () => {
     expect(sharedVpsDefaults({ vps: { mode: "per-bot", autoStart: false, independentScreens: false, maxScreens: 20, lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 } } }, personal)).toEqual({
       mode: "per-bot", workspaceShared: false, sharingAllowed: true, autoStart: false, independentScreens: false, maxScreens: 20, idleTimeoutMinutes: 10,

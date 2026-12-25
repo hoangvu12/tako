@@ -955,63 +955,6 @@ describe("§8 ports", () => {
   });
 });
 
-describe("§1 storage", () => {
-  it("S24 prune removes old terminal trees only", async () => {
-    const w = world({ inputWaitMs: 1e12 });
-    const t0 = w.clock.now();
-
-    const old = beginChief(w);
-    const oldChild = ok(enqueueFrom(w, old, workFor("dev", "Old work")));
-    w.rt.end(old.id, { ok: true, text: "" });
-    await drain(w);
-    expect(get(w, old.id).status).toBe("completed");
-
-    const live = w.rt.begin({
-      origin: { kind: "person", source: "chat", ref: "thread-live", quote: "Keep going" },
-      requester: { kind: "person", threadId: "thread-live" },
-      assignee: { botId: "qa", destination: { kind: "standing_thread", threadId: "thread-live" } },
-      brief: "Keep going",
-      level: "ask",
-    });
-    const liveChild = ok(enqueueFrom(w, live, workFor("dev", "Live work")));
-    w.runner.script("dev", hang());
-    await drain(w);
-    expect(get(w, liveChild.id).status).toBe("running");
-
-    w.clock.advance(24 * 60 * 60_000);
-    const recent = w.rt.begin({
-      origin: { kind: "person", source: "chat", ref: "thread-recent", quote: "Recent" },
-      requester: { kind: "person", threadId: "thread-recent" },
-      assignee: { botId: "ops", destination: { kind: "standing_thread", threadId: "thread-recent" } },
-      brief: "Recent",
-      level: "ask",
-    });
-    w.rt.end(recent.id, { ok: true, text: "done alone" });
-    await drain(w);
-    expect(get(w, recent.id).status).toBe("completed");
-    expect(w.store.all()).toHaveLength(5);
-
-    const removed = w.store.prune(t0 + 60 * 60_000);
-    expect(removed).toBe(2);
-    expect(w.store.get(old.id)).toBeUndefined();
-    expect(w.store.get(oldChild.id)).toBeUndefined();
-    expect(w.store.events(old.id)).toEqual([]);
-    expect(w.store.events(oldChild.id)).toEqual([]);
-    expect(w.store.inbox(chiefOwner, false)).toEqual([]);
-    expect(w.store.get(live.id)?.status).toBe("running");
-    expect(w.store.get(liveChild.id)?.status).toBe("running");
-    expect(w.store.get(recent.id)?.status).toBe("completed");
-    expect(w.store.all()).toHaveLength(3);
-    invariants(w);
-
-    expect(w.store.prune(w.clock.now() + 1)).toBe(1);
-    expect(w.store.get(recent.id)).toBeUndefined();
-    expect(w.store.all()).toHaveLength(2);
-    expect(w.store.prune(w.clock.now() + 1)).toBe(0);
-    invariants(w);
-  });
-});
-
 describe("§3 one level rule", () => {
   it("S25 a Chief at full with a person origin lifts the child to full on every engine; outside lineage inherits nothing", async () => {
     const w = world();
@@ -1240,16 +1183,6 @@ describe("§2/§5 every turn a root", () => {
     expect(w.runner.parked.size).toBe(0);
     expect(w.store.inbox(chiefOwner, false)).toEqual([]);
     expect(kinds(w, root.id)).toEqual(["enqueued", "started", "parked", "answered", "admitted", "started", "settled", "reported"]);
-    invariants(w);
-  });
-
-  it("R-S1b a root parked on cards: park() shows the question once", async () => {
-    const w = world();
-    const root = beginChief(w);
-    w.rt.end(root.id, { ok: true, text: "", needsInput: { question: "Approve the key", cards: ["msg-1"] } });
-    expect(w.runner.parks(root.id).map((p) => p.question)).toEqual(["Approve the key"]);
-    await drain(w);
-    expect(w.runner.parks(root.id)).toHaveLength(1);
     invariants(w);
   });
 

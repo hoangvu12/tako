@@ -95,10 +95,6 @@ describe("Regenerate title", { timeout: 60_000 }, () => {
   let botId = "";
   let threadId = "";
 
-  it("offers itself through the config only while generated titles are on", async () => {
-    expect((await api("GET", "/api/config")).body.features.llmThreadTitles).toBe(true);
-  });
-
   it("names a renamed thread from its recent conversation, without tool output", async () => {
     const bot = (await api("POST", "/api/bots", {
       modelSelection: { instanceId: "titled", model: "claude-sonnet-5" }, requireAvailableModel: true,
