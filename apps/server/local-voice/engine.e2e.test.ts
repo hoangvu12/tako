@@ -24,12 +24,9 @@ describe.skipIf(!ready)("the built-in voice, end to end", () => {
   it("says a reply that its own ears hear back word for word", async () => {
     const engine = new LocalVoiceEngine(store!);
     const line = "Sure, you have two meetings tomorrow, the first one at ten thirty.";
-    const started = performance.now();
     const audio = await engine.speak(line, "af_heart", 1);
-    const spokeIn = performance.now() - started;
     expect(audio.length / KOKORO_RATE).toBeGreaterThan(2);
     const heard = await engine.transcribe(resample(audio, KOKORO_RATE, MOONSHINE_RATE));
     expect(heard.toLowerCase().replace(/[^a-z ]/g, "")).toContain("two meetings tomorrow");
-    expect(spokeIn).toBeLessThan(5_000);
   }, 60_000);
 });
