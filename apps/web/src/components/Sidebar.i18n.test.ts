@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -68,10 +69,11 @@ describe("archive / delete confirmation copy", () => {
 
 describe("a confirmation with a second way out", () => {
   it("offers a gentler way beside the destructive one when there is one, after Cancel", () => {
-    const markup = renderToStaticMarkup(createElement(ConfirmDialogCard, {
+    const dialog = document.createElement("div");
+    dialog.innerHTML = renderToStaticMarkup(createElement(ConfirmDialogCard, {
       open: true, title: "delete Chief?", body: "Its chats hold your setup.", confirmLabel: "Delete", tone: "danger",
       onCancel: vi.fn(), onConfirm: vi.fn(), alternative: { label: "archive instead", onClick: vi.fn() },
     }));
-    expect(markup.match(/(?<=>)(?:Cancel|archive instead|Delete)(?=<\/button>)/g)).toEqual(["Cancel", "archive instead", "Delete"]);
+    expect([...dialog.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Cancel", "archive instead", "Delete"]);
   });
 });
