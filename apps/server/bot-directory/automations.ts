@@ -3,9 +3,10 @@ import { z } from "zod";
 import type { WireDevice } from "../../../packages/shared/device-link.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute, type LinkRoute } from "../device-link/route.ts";
-import type { RosterMember } from "../peer-roster.ts";
+import { canManage, type RosterMember } from "../peer-roster.ts";
 import { appScriptIn, appScriptRefusal } from "../routine-app-script.ts";
 import { setsScript } from "../routine-script.ts";
+import type { UsageParts } from "../routine-usage-report.ts";
 import type { JsonValue } from "../schema.ts";
 import type { BotRecord } from "../store.ts";
 import { parseTriggerRequest, setsUpAutomations, triggerTarget, type AutomationsElsewhere, type ParsedTriggerRequest, type TriggerListing, type TriggerReach } from "../trigger-tools.ts";
@@ -24,7 +25,15 @@ export const automationChange = linkRoute("automation-change",
   z.object({ botId: z.string().min(1), from: asker, request: z.record(z.string(), z.unknown()) }),
   z.object({ status: z.number().int(), body: z.record(z.string(), z.unknown()) }));
 
+const period = z.object({ usd: z.number(), tokens: z.number(), runs: z.number() });
+export const automationsUsage = linkRoute("automations-usage", z.object({ botIds: z.array(z.string().min(1)).min(1).max(200) }), z.object({
+  rows: z.array(z.object({ routineId: z.string(), botId: z.string(), name: z.string(), week: period, month: period })),
+  automations: z.array(z.object({ id: z.string(), name: z.string(), kind: z.enum(["schedule", "webhook"]), everyMinutes: z.number().optional() })),
+  runsRoutine: z.array(z.tuple([z.string(), z.string()])),
+}));
+
 export interface AutomationsHere {
+  usage(botIds: ReadonlySet<string>): UsageParts;
   bot(id: string): BotRecord | undefined;
   listing(botId: string, triggerId?: string): TriggerListing;
   change(bot: BotRecord, from: Asker, request: Record<string, unknown>): Promise<Result>;
@@ -79,6 +88,11 @@ export function createAutomationsAcross(deps: AutomationsAcrossDeps) {
     return await here.change(bot, from, request);
   });
 
+  link.handle(automationsUsage, async ({ botIds }) => {
+    const { rows, automations, runsRoutine } = here.usage(new Set(botIds.filter((id) => here.bot(id))));
+    return { rows: [...rows], automations: [...automations], runsRoutine: [...runsRoutine] };
+  });
+
   const deviceOf = (owner: string, name: string): Pick<WireDevice, "id" | "name" | "online" | "lastSeenAt" | "unreachablePort"> =>
     link.devices().find((one) => one.id === owner) ?? { id: owner, name, online: false };
 
@@ -113,6 +127,18 @@ export function createAutomationsAcross(deps: AutomationsAcrossDeps) {
   }
 
   return {
+    async usageElsewhere(from: BotRecord) {
+      const members = (await deps.directory()).members.filter((one) => one.owner !== link.id && canManage(from, one));
+      const answers = await Promise.all([...new Set(members.map(({ owner }) => owner))].map((owner) => {
+        const placed = members.filter((one) => one.owner === owner);
+        return ask(owner, placed[0]!.device, automationsUsage, { botIds: placed.map(({ id }) => id) });
+      }));
+      return {
+        bots: members.map(({ id, name }) => ({ id, name })),
+        parts: answers.flatMap((answer) => (typeof answer === "string" ? [] : [{ ...answer, runsRoutine: new Map(answer.runsRoutine) }])),
+        unreachable: answers.filter((answer) => typeof answer === "string"),
+      };
+    },
     async target(from: BotRecord, raw: unknown, reach: TriggerReach): Promise<AutomationsElsewhere | { status: number; error: string } | null> {
       const members = (await deps.directory()).members.filter((one) => one.owner !== link.id);
       const found = triggerTarget<RosterMember>(from, raw, (id) => members.find((one) => one.id === id), members, reach);

@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { Loader2 } from "../../icons";
 import type { DataCard } from "../../../../../packages/shared/data-surface";
+import { useRereadOn } from "@/lib/list-changes";
 import { useStore } from "@/state/store";
 import { useColorScheme } from "@/lib/color-scheme";
 import { t } from "@/lib/i18n";
@@ -27,7 +28,8 @@ export function useDataCard(botId: string, cardId: string, enabled = true): Data
     if (!enabled || sheet || loads.has(botId)) return;
     settle(botId, "loading");
     dispatch({ type: "loadDataSheet", botId, onError: () => settle(botId, "failed") });
-  }, [enabled, botId, sheet, dispatch]);
+  }, [enabled, botId, sheet, load, dispatch]);
+  useRereadOn(!sheet && load === "failed" ? ["data"] : [], () => { loads.delete(botId); for (const listener of listeners) listener(); });
   if (!enabled) return null;
   if (!sheet) return load === "failed" ? null : undefined;
   return sheet.cards.find((card) => card.id === cardId) ?? null;

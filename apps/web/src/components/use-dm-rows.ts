@@ -46,6 +46,11 @@ export function useDmRows(threads: readonly DmThread[], place: DmPlace | undefin
     if (frame.kind !== "message" && frame.kind !== "message.patch") return;
     const { threadId } = frame, message = frame.message as Message;
     if (shared.current.some((thread) => thread.threadId === threadId)) setLoaded((now) => withFrame(now, threadId, message));
+  }, onMissedFrames: () => {
+    for (const { threadId } of shared.current) void api<Page>(`/api/threads/${encodeURIComponent(threadId)}/messages?limit=${PAGE}`, { background: true }).then((page) => {
+      const messages = visibleMessages({ messages: page.messages ?? [], activeLeafId: page.activeLeafId ?? undefined });
+      setLoaded((now) => messages.reduce((loaded, message) => withFrame(loaded, threadId, message), now));
+    }, () => {});
   } }), []);
 
   const retry = useCallback(() => {

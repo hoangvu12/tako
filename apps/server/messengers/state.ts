@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { listChanged } from "../list-changes.ts";
 import { MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform } from "../../../packages/shared/messengers.ts";
 import { writeFileAtomic } from "../atomic.ts";
 
@@ -129,5 +130,6 @@ export class MessengerState {
 
   private save(): void {
     writeFileAtomic(this.path, JSON.stringify(this.data), { mode: 0o600 });
+    listChanged("chat-apps");
   }
 }

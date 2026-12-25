@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
+import { listChanged } from "../list-changes.ts";
 import { MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform } from "../../../packages/shared/messengers.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
@@ -77,6 +78,7 @@ export class MessengerSecretStore {
     mkdirSync(dirname(this.file), { recursive: true });
     writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
     this.cache = parsed;
+    listChanged("chat-apps");
   }
 
   link(botId: string, platform: MessengerPlatform): MessengerLink | null {

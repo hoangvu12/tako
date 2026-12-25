@@ -5,6 +5,7 @@ interface PiModelEntry {
   provider: string;
   id: string;
   name?: string;
+  compat?: { supportsMidConvoSystemMessages?: boolean };
 }
 
 export function piModelId(model: unknown): string | null {
@@ -22,11 +23,11 @@ interface PiModelsResponse {
 export function piCatalogFromFrame(frame: unknown, fallbackDefault: string): ModelCatalog | null {
   const res = frame as PiModelsResponse;
   if (res?.type !== "response" || res.command !== "get_available_models" || !res.success) return null;
-  const options: Array<{ id: string; label: string; custom: true; provider: string }> = [];
+  const options: ModelCatalog["options"] = [];
   for (const m of res.data?.models ?? []) {
     if (!m?.provider || !m?.id) continue;
     const id = `${m.provider}/${m.id}`;
-    options.push({ id, label: m.name ?? m.id, custom: true, provider: m.provider });
+    options.push({ id, label: m.name ?? m.id, custom: true, provider: m.provider, ...(m.compat?.supportsMidConvoSystemMessages ? { systemMessagesMidConversation: true as const } : {}) });
   }
   return { default: fallbackDefault || (options[0]?.id ?? ""), options };
 }

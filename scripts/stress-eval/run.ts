@@ -314,8 +314,9 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
     message.documentRead = { status: res?.status ?? 0, text: String(doc?.content ?? "").slice(0, 4_000) };
   }
   const runtime = frames.filter((f) => threads.includes(f.threadId ?? "") && f.kind === "runtime").map((f) => f.data.event);
+  const toolInputs = new Map(frames.filter((f) => f.kind === "message" && f.data.message?.tool?.itemId).map((f) => [f.data.message.tool.itemId, f.data.message.tool.input]));
   const tools = runtime.filter((e) => e?.type === "item.started" && e.itemType === "tool").map((e) => {
-    const inner = /"name"\s*:\s*"([\w.-]+)"/.exec(String(e.input ?? ""))?.[1];
+    const inner = /"name"\s*:\s*"([\w.-]+)"/.exec(String(toolInputs.get(e.itemId) ?? ""))?.[1];
     return `${String(e.title ?? "?")}${String(e.title).endsWith("use_tool") && inner ? `:${inner}` : ""}`;
   });
   const runtimeErrors = runtime.filter((e) => e?.type === "runtime.error" || e?.type === "runtime.notice" || e?.type === "turn.retrying").map((e) => `${e.type}: ${String(e.message ?? e.reason ?? "").slice(0, 300)}`);

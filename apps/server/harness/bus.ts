@@ -54,6 +54,7 @@ export class EventBus {
   private unsubscribes = new Map<string, () => void>();
   private pendingLogWarnings = new Map<string, RuntimeEvent>();
   private pendingText = new Map<string, { event: TextDelta; timer: ReturnType<typeof setTimeout> }>();
+  private readonly unloggedReply = new Map<string, TextDelta>();
   private readonly appendLog: EventLogAppend;
   private queued: QueuedLog[] = [];
   private queuedBytes = 0;
@@ -156,6 +157,7 @@ export class EventBus {
 
   flush(): Promise<void> {
     for (const threadId of Array.from(this.pendingText.keys())) this.flushThread(threadId);
+    for (const threadId of Array.from(this.unloggedReply.keys())) this.logUnfinishedReply(threadId);
     return this.flushDisk();
   }
 
@@ -183,11 +185,35 @@ export class EventBus {
 
   private write(event: RuntimeEvent) {
     // Queue first, then deliver: a listener publishing during delivery queues after this, so the log keeps publication order.
-    this.enqueue(event);
+    this.log(event);
     this.deliver(event);
     if (!isTerminalEvent(event)) return;
     flushNativeLog(event.threadId);
     void this.flushDisk();
+  }
+
+  private log(event: RuntimeEvent) {
+    const { threadId } = event;
+    if (event.type === "content.delta" && event.streamKind === "assistant_text" && !event.synthetic) {
+      const held = this.unloggedReply.get(threadId);
+      const continues = held && sameStream(held, event);
+      if (held && !continues) this.logUnfinishedReply(threadId);
+      this.unloggedReply.set(threadId, continues ? { ...held, delta: held.delta + event.delta } : event);
+      return;
+    }
+    if (event.type === "item.completed" && event.itemType === "assistant_text") {
+      const streamed = this.unloggedReply.get(threadId)?.delta.trim();
+      if (streamed !== undefined && event.text.includes(streamed)) this.unloggedReply.delete(threadId);
+      else this.logUnfinishedReply(threadId);
+    } else if (isTerminalEvent(event)) this.logUnfinishedReply(threadId);
+    this.enqueue(event);
+  }
+
+  private logUnfinishedReply(threadId: string) {
+    const held = this.unloggedReply.get(threadId);
+    if (!held) return;
+    this.unloggedReply.delete(threadId);
+    this.enqueue(held);
   }
 
   private enqueue(event: RuntimeEvent) {

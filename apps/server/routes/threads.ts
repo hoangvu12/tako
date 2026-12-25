@@ -81,6 +81,7 @@ export interface ThreadRouteDeps {
   messageWindow(threadId: string, messageId: string, limit: number): { messages: Array<Message | Record<string, unknown>>; hasMore: boolean } | null;
   publicBotQueuedMessages(): ReturnType<typeof queuedSteerSnapshot>;
   wireBot(bot: BotRecord): WireBot;
+  wireBots(bots: BotRecord[]): WireBot[];
   botComputerControlSnapshot(botId: string): ReturnType<ComputerControl["snapshot"]>;
   messageFileRootsForThread(senderId: string, threadId: string): string[];
   /** The folders a message in `threadId` may point at files in with @, for the bots in it. */
@@ -97,7 +98,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
   const {
     store, userName: userNameFor, sessions,
     sessionCookie: SESSION_COOKIE, loopback: LOOPBACK, defaultPage: DEFAULT_PAGE,
-    pageSize, messagePage, olderPage, messageWindow, publicBotQueuedMessages, wireBot,
+    pageSize, messagePage, olderPage, messageWindow, publicBotQueuedMessages, wireBot, wireBots,
     botComputerControlSnapshot, messageFileRootsForThread, viewerFor, visibleTo,
   } = deps;
   const jobs = createJobRoutes({ store, coordinator: deps.coordinator, viewerFor, visibleTo, sessions });
@@ -118,8 +119,9 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const selected = shownBots.some((bot) => bot.id === requested)
         ? requested : shownBots[0]?.id;
       const loadedThreads: string[] = [];
-      const botViews = shownBots.map((bot) => {
-        const wired = wireBot(bot);
+      const wiredBots = wireBots(shownBots);
+      const botViews = shownBots.map((bot, index) => {
+        const wired = wiredBots[index]!;
         // Narrowed first: on a Team Cloud the selected conversation may be someone else's, and its words never go out.
         const shown = memberBot({ ...wired, tasks: wired.tasks ?? [] }, visible);
         const inGroup = wired.tasks?.some((task) => task.threadId === shown.threadId && task.chatGroup);
@@ -179,10 +181,9 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         const page = messagePage(threadId, limit);
         threads.push({ threadId, messages: page.messages, hasMore: page.hasMore, activeLeafId: page.activeLeafId });
       };
-      for (const bot of store.bots) {
-        if (!visible.bot(bot.id)) continue;
+      for (const wired of wireBots(store.bots.filter((bot) => visible.bot(bot.id)))) {
         // narrowed first, as for the list of bots: a conversation this person may not read never goes out
-        const shown = memberBot(wireBot(bot), visible) as { threadId?: unknown; mainThreadId?: unknown; tasks?: Array<{ threadId?: unknown }> };
+        const shown = memberBot(wired, visible) as { threadId?: unknown; mainThreadId?: unknown; tasks?: Array<{ threadId?: unknown }> };
         if (typeof shown.threadId === "string") add(shown.threadId);
         // the conversation the bot's chat opens to, when another of its threads is current
         const main = shown.mainThreadId;
