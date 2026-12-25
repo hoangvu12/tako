@@ -2,13 +2,13 @@ import { useEffect, useMemo } from "react";
 import { createOutbox, type OutboxPrefs } from "./outbox-queue";
 import { installSendOutbox } from "./send-outbox";
 import { useStore } from "./store";
-import { savedHere, type SavedStorage } from "@/lib/saved";
+import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
 
-/** localStorage as an outbox's prefs; a storage that refuses (private browsing, a full quota) keeps the list in memory. */
-export function storagePrefs(storage: Pick<SavedStorage, "getItem" | "setItem" | "removeItem"> | undefined = savedHere()): OutboxPrefs {
+/** localStorage as an outbox's prefs. A storage that refuses a write (private browsing, a full quota) fails it. */
+export function storagePrefs(storage: Pick<SavedStorage, "getItem" | "setItem" | "removeItem"> | undefined = savedHereIfAllowed()): OutboxPrefs {
   return {
     get: async (key) => { try { return storage?.getItem(key) ?? null; } catch { return null; } },
-    set: async (key, value) => { try { storage?.setItem(key, value); } catch {} },
+    set: async (key, value) => { if (!storage) throw new Error("This browser keeps no data."); storage.setItem(key, value); },
     remove: async (key) => { try { storage?.removeItem(key); } catch {} },
   };
 }

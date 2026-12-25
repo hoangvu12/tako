@@ -19,12 +19,15 @@ const question = (id: string): Message => ({
   id, role: "bot", kind: "options", at: 1,
   card: { title: "Which one?", subtitle: "", options: ["Left", "Right"], requestId: `request-${id}`, requestType: "question" },
 });
+const ownQuestion = (id: string): Message => ({
+  id, role: "bot", kind: "options", at: 1, card: { title: "Which one?", subtitle: "", options: ["Left", "Right"] },
+});
 const bot: BotAnnouncement = {
   id: "bot", threadId: "thread", name: "Fixture", title: "", description: "",
   notifications: true, unread: false, color: "green",
   modelSelection: { instanceId: "fake", model: "m" },
   tasks: [{ threadId: "thread", title: "Thread", createdAt: 1 }],
-  messages: [question("ask"), question("again")],
+  messages: [question("ask"), question("again"), question("closed"), ownQuestion("own"), ownQuestion("own-answer")],
 };
 
 const answers: Record<string, unknown> = {
@@ -57,7 +60,7 @@ beforeAll(async () => {
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", (path: string) => {
     if (path.startsWith("/api/bots?")) return json({ bots: [bot] });
-    if (path.endsWith("/respond")) return respond();
+    if (path.endsWith("/respond") || path.includes("/cards/")) return respond();
     return json(answers[path.replace(/\?since=[^&]*$/, "")] ?? {});
   });
   const container = document.createElement("div");
@@ -75,6 +78,20 @@ afterAll(() => {
 });
 
 describe("answering a waiting card", () => {
+  it.each(["closed", "own"])("brings a question back, with the error, when closing it was not saved (%s)", async (id) => {
+    flushSync(() => dispatch({ type: "error", message: null }));
+    flushSync(() => dispatch({ type: "dismissCard", botId: "bot", threadId: "thread", messageId: id }));
+    expect(botCard(id)?.dismissed).toBe(true);
+    await vi.waitFor(() => expect(botCard(id)?.dismissed).toBeFalsy());
+    expect(seen.error).toContain("the bot is busy");
+  });
+
+  it("says so when the answer to a question nothing waits on was not saved", async () => {
+    flushSync(() => dispatch({ type: "error", message: null }));
+    flushSync(() => dispatch({ type: "answerCard", botId: "bot", threadId: "thread", messageId: "own-answer", answer: "Left" }));
+    await vi.waitFor(() => expect(seen.error).toContain("the bot is busy"));
+  });
+
   it("brings the choices back when the answer could not be sent", async () => {
     expect(botCard("ask")?.answered).toBeUndefined();
     flushSync(() => dispatch({ type: "answerCard", botId: "bot", threadId: "thread", messageId: "ask", answer: "Left" }));
