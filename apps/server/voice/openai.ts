@@ -1,0 +1,228 @@
+import { WebSocket } from "ws";
+
+import { clampAppend, commentaryChunks } from "../../../packages/shared/live-call.ts";
+import { checkProviderKey } from "../provider-key-check.ts";
+import { CallRefused, type CallLine, type CallService, type CloseReason, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
+import { briefOf } from "./job-tools.ts";
+import { OPENAI_VOICES } from "./openai-voices.ts";
+import { closeSocket, jsonIn, OPEN_TIMEOUT_MS, openSocket, refusedBy, traceSince } from "./service-socket.ts";
+
+const API_URL = "https://api.openai.com";
+const MODEL = "gpt-live-1.2";
+/** Longer than a breath, so what follows is a new turn. */
+const TURN_GAP_MS = 1_500;
+/** For its "session.closed"; hanging up before that leaves the session open on their side. */
+const GOODBYE_MS = 2_000;
+
+/** Security: the page's data channel is untrusted. It may only hang up; every append goes over the server's own socket. */
+const DATA_CHANNEL = {
+  allowed_client_events: ["session.close"],
+  allowed_server_events: ["session.started", "session.input_transcript.delta", "session.output_transcript.delta", "session.closed", "error", "info"].map((type) => ({ type })),
+};
+
+const ENDS: Readonly<Record<string, CloseReason>> = { close_requested: "done", remote_hangup: "done", expired: "expired", connection_lost: "network" };
+
+export interface OpenAiOptions {
+  apiUrl?: string;
+  /** One line per message with its kind; never words, sound or the key. */
+  trace?(line: string): void;
+}
+
+type ServerMessage = {
+  type?: string;
+  delta?: string;
+  start_ms?: number;
+  end_ms?: number;
+  delegation?: { id?: string };
+  reason?: string;
+  usage?: { seconds?: number };
+};
+
+const said = ({ who, text }: OpenCall["history"][number]) => who === "person"
+  ? { type: "message", role: "user", content: [{ type: "input_text", text }] }
+  : { type: "message", role: "assistant", content: [{ type: "output_text", text }] };
+
+async function createSession(apiUrl: string, input: OpenCall, signal: AbortSignal): Promise<{ id: string; answer: string }> {
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl}/v1/live/sessions`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${input.key}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        session: {
+          model: MODEL,
+          instructions: briefOf({ ...input, history: [] }, { functions: false }),
+          delegation: { type: "client" },
+          audio: { output: { voice: input.voice || OPENAI_VOICES[0]!.id } },
+          client: { data_channel: DATA_CHANNEL },
+          ...(input.history.length ? { input: input.history.map(said) } : {}),
+        },
+        transport: { type: "webrtc", sdp: input.offer },
+      }),
+      redirect: "error",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(OPEN_TIMEOUT_MS)]),
+    });
+  } catch {
+    throw new CallRefused("network", "no session");
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new CallRefused(refusedBy(response.status), `HTTP ${response.status}`);
+  }
+  const { session, transport } = await response.json().catch(() => ({})) as { session?: { id?: string }; transport?: { sdp?: string } };
+  if (!session?.id || !transport?.sdp) throw new CallRefused("service", "unexpected answer");
+  return { id: session.id, answer: transport.sdp };
+}
+
+interface Side { readonly who: "person" | "voice"; id: string; text: string; startMs: number; endMs: number; open: boolean; quiet: ReturnType<typeof setTimeout> | null }
+const newSide = (who: Side["who"]): Side => ({ who, id: "", text: "", startMs: 0, endMs: -Infinity, open: false, quiet: null });
+
+class OpenAiLine implements CallLine {
+  readonly answer: string;
+  private readonly ws: WebSocket;
+  private readonly on: (event: ServiceEvent) => void;
+  private readonly log: (line: string) => void;
+  private readonly person = newSide("person");
+  private readonly voice = newSide("voice");
+  private readonly jobs = new Set<string>();
+  private turns = 0;
+  private closing = false;
+  private ending: { why: CloseReason; seconds?: number } | null = null;
+
+  constructor(ws: WebSocket, answer: string, { on, log }: { on(event: ServiceEvent): void; log(line: string): void }) {
+    this.ws = ws;
+    this.answer = answer;
+    this.on = on;
+    this.log = log;
+    ws.on("message", (data) => {
+      const message = jsonIn<ServerMessage>(data);
+      if (message) this.receive(message);
+    });
+    ws.on("error", () => ws.terminate());
+    ws.on("close", (code) => this.ended(code));
+  }
+
+  sound(): void {}
+  /** GPT-Live says by itself that it is on a job. */
+  took(): void {}
+  heard(): void {}
+
+  say({ full, jobId }: SayUpdate): void {
+    for (const content of commentaryChunks([full])) this.append("commentary", content, jobId);
+  }
+
+  note(text: string): void {
+    this.append("thinking", clampAppend(text));
+  }
+
+  change(): "next-call" {
+    return "next-call";
+  }
+
+  close(): void {
+    if (this.closing) return;
+    this.closing = true;
+    this.send({ type: "session.close" });
+    setTimeout(() => this.ws.terminate(), GOODBYE_MS).unref();
+  }
+
+  private append(kind: "commentary" | "thinking", content: string, jobId?: string): void {
+    this.send({ type: `session.${kind}.append`, delegation_id: jobId && this.jobs.has(jobId) ? jobId : null, content });
+  }
+
+  private send(message: { type: string } & Record<string, unknown>): void {
+    if (this.ws.readyState !== WebSocket.OPEN) return;
+    this.log(`out ${message.type}`);
+    this.ws.send(JSON.stringify(message));
+  }
+
+  private receive(message: ServerMessage): void {
+    switch (message.type) {
+      case "session.input_transcript.delta": return this.words(this.person, this.voice, message);
+      case "session.output_transcript.delta": return this.words(this.voice, this.person, message);
+      case "session.delegation.created": {
+        const jobId = message.delegation?.id;
+        this.log("in session.delegation.created");
+        if (!jobId || this.jobs.has(jobId)) return;
+        this.jobs.add(jobId);
+        this.on({ type: "job", jobId });
+        return;
+      }
+      case "session.closed":
+        this.log("in session.closed");
+        this.ending = { why: ENDS[message.reason ?? ""] ?? "service", ...(message.usage?.seconds === undefined ? {} : { seconds: message.usage.seconds }) };
+        closeSocket(this.ws);
+        return;
+      case "error": this.log("in error");
+    }
+  }
+
+  /** GPT-Live sends bits of words with their time and no turns, and both sides may talk at once. */
+  private words(side: Side, other: Side, { delta, start_ms: start = side.endMs, end_ms: end = start }: ServerMessage): void {
+    if (!delta) return;
+    const otherHadATurnBetween = other.startMs >= side.endMs && start >= other.endMs;
+    if (!side.open || start - side.endMs > TURN_GAP_MS || otherHadATurnBetween) {
+      this.finish(side);
+      Object.assign(side, { id: `${side.who}-${++this.turns}`, text: "", startMs: start, open: true });
+      if (side.who === "person") this.on({ type: "person-started" });
+    }
+    side.text += delta;
+    side.endMs = end;
+    this.tell(side, false);
+    if (side.quiet) clearTimeout(side.quiet);
+    side.quiet = setTimeout(() => this.finish(side), TURN_GAP_MS);
+    side.quiet.unref();
+  }
+
+  private tell({ who, id, text }: Side, final: boolean): void {
+    const words = text.replace(/\s+/g, " ").trim();
+    if (words) this.on({ type: who === "person" ? "person-words" : "voice-words", turnId: id, text: words, final });
+  }
+
+  private finish(side: Side): void {
+    if (!side.open) return;
+    side.open = false;
+    if (side.quiet) clearTimeout(side.quiet);
+    this.tell(side, true);
+    this.on(side.who === "person" ? { type: "person-stopped" } : { type: "voice-stopped", turnId: side.id });
+  }
+
+  private ended(code: number): void {
+    this.finish(this.person);
+    this.finish(this.voice);
+    const { why, ...rest } = this.ending ?? { why: "network" as const };
+    this.on({ type: "closed", why: this.closing ? "done" : why, ...rest, ...(this.closing || why === "done" ? {} : { detail: `closed ${code}` }) });
+  }
+}
+
+export function createOpenAi({ apiUrl = API_URL, trace }: OpenAiOptions = {}): CallService {
+  return {
+    id: "openai",
+    sound: "direct",
+    saysResults: "own-words",
+    outputRate: 24_000,
+    languages: () => "auto",
+    speeds: () => ({ kind: "words" }),
+    voices: async () => OPENAI_VOICES,
+    checkKey: async (key, signal) => {
+      const verdict = await checkProviderKey({ provider: "openai", key, url: `${apiUrl}/v1`, modelLimit: Infinity }, (url, init) => fetch(url, { ...init, signal }));
+      if (!verdict.ok) return { ok: false, reason: verdict.reason === "unreachable" ? "unreachable" : verdict.status === 401 ? "refused" : verdict.status === 403 ? "no-access" : verdict.status === 429 ? "allowance" : "unexpected", ...(verdict.status ? { status: verdict.status } : {}) };
+      return verdict.models.includes(MODEL) ? { ok: true } : { ok: false, reason: "no-access" };
+    },
+    open: async (input, on, signal) => {
+      const log = traceSince(trace);
+      const { id, answer } = await createSession(apiUrl, input, signal);
+      return openSocket<CallLine>({
+        url: `${apiUrl.replace(/^http/, "ws")}/v1/live/sessions/${encodeURIComponent(id)}/attach`,
+        headers: { authorization: `Bearer ${input.key}` },
+        signal,
+        log,
+        connected: (ws) => () => {
+          const line = new OpenAiLine(ws, answer, { on, log });
+          on({ type: "open" });
+          return line;
+        },
+      });
+    },
+  };
+}

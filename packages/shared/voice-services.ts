@@ -62,3 +62,35 @@ export interface VoiceServiceStatus {
 export type KeyVerdict =
   | { ok: true }
   | { ok: false; reason: "refused" | "no-access" | "allowance" | "unreachable" | "unexpected"; status?: number };
+
+/** What one of the person's own ElevenLabs agents still lacks before it can take calls. */
+export type ElevenLabsAgentNeed =
+  /** Anyone who knows its id can talk to it, at the person's cost. */
+  | "private"
+  /** Calls may not set the voice. */
+  | "voice"
+  /** Calls may not set the instructions. */
+  | "instructions"
+  /** It has no client tool named "delegate" that waits for an answer. */
+  | "job-tool"
+  /** It is set to telephone sound (u-law). */
+  | "sound";
+
+export type ElevenLabsAgentCheck = { ok: true } | ElevenLabsAgentRefusal;
+export type ElevenLabsAgentRefusal =
+  | { ok: false; reason: "not-ready"; needs: readonly ElevenLabsAgentNeed[] }
+  | { ok: false; reason: "gone" | "key" | "no-access" | "allowance" | "network" | "service" };
+
+export interface ElevenLabsAgent { id: string; name: string }
+
+/** What GET, PUT and DELETE /api/voice/elevenlabs/agent answer. */
+export interface ElevenLabsAgentState {
+  /** The agent calls go to; null while calls through ElevenLabs are off. */
+  agent: (ElevenLabsAgent & { whose: "tako" | "own" }) | null;
+  /** Whether that agent can take a call now. */
+  check?: ElevenLabsAgentCheck;
+  /** Whether Tako made an agent in the account, used or not: it can be removed. */
+  takoAgent: boolean;
+  /** Why the change just asked for did not happen. */
+  refused?: ElevenLabsAgentRefusal;
+}
