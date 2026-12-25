@@ -5,14 +5,17 @@ import { useStore } from "@/state/store";
 import { OfflineLine } from "../OfflineDevice";
 import { OnBotDevice } from "../OnBotDevice";
 import { FollowUpBody } from "../routines/FollowUpBody";
+import { LoadFailedRow } from "../usage/LoadFailedRow";
 import { Gone } from "./Gone";
 import type { TabOf } from "./tab-kinds";
 
 export function FollowUpTab({ tab }: { tab: TabOf<"followUp"> }) {
   const { state } = useStore();
   const bot = state.bots.find((one) => one.id === tab.botId);
-  const { wait, loaded } = useWait(tab.waitId);
-  if (!bot || !wait) return state.hydrated && loaded && <Gone>{t("followUp.over")}</Gone>;
+  const { wait, loaded, failed, retry } = useWait(tab.waitId);
+  if (!state.hydrated) return null;
+  if (!loaded && failed) return <div className="min-w-0 flex-1 pe-6 ps-3.5 pt-5 max-md:pe-3.5"><LoadFailedRow text={t("common.loadFailed")} onRetry={() => void retry()} /></div>;
+  if (!bot || !wait) return loaded && <Gone>{t("followUp.over")}</Gone>;
   return (
     <OnBotDevice of={bot}>
       <div {...botAccentScope(bot.color)} data-follow-up-page={wait.id} className="@container min-w-0 flex-1 overflow-y-auto pb-6 pe-6 ps-3.5 pt-5 max-md:pe-3.5">
