@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { APP_SAMPLES } from "../../../../../packages/shared/app-samples";
 import { botHtmlDocument } from "../../../../../packages/shared/app-frame/document";
-import { APP_FRAME_SANDBOX, createAppIframe, mountAppFrame, trackAppEngagement, type AppFrameAdapter } from "./app-frame-host";
+import { createAppIframe, mountAppFrame, trackAppEngagement, type AppFrameAdapter } from "./app-frame-host";
 
 const doc = botHtmlDocument({ messageId: "m1", rev: 0, html: APP_SAMPLES.counter!.html });
 
@@ -34,16 +34,12 @@ afterEach(() => {
 describe("the frame element", () => {
   it("is sandboxed with exactly allow-scripts allow-forms and has no allow attribute", () => {
     const iframe = createAppIframe(document, "Coffee counter", 200, "dark");
-    expect(APP_FRAME_SANDBOX).toBe("allow-scripts allow-forms");
     expect(iframe.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
     expect(iframe.hasAttribute("allow")).toBe(false);
     expect(iframe.getAttribute("referrerpolicy")).toBe("no-referrer");
     expect(iframe.getAttribute("title")).toBe("Coffee counter");
     expect(iframe.style.height).toBe("200px");
     expect(iframe.style.colorScheme).toBe("dark");
-    for (const token of ["allow-same-origin", "allow-popups", "allow-top-navigation", "allow-modals"]) {
-      expect(iframe.getAttribute("sandbox")).not.toContain(token);
-    }
   });
 
   it("gets the document's srcdoc verbatim, and only after the router listens", () => {
@@ -54,7 +50,7 @@ describe("the frame element", () => {
     expect(iframe.getAttribute("srcdoc")).toBe(doc.srcdoc);
     expect(iframe.srcdoc.startsWith('<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="')).toBe(true);
     expect(listening).toHaveBeenCalledWith("message", expect.any(Function));
-    host.destroy();
+    host.retire();
     expect(container.querySelector("iframe")).toBeNull();
   });
 
@@ -70,7 +66,7 @@ describe("the frame element", () => {
     expect(host.iframe.style.colorScheme).toBe("dark");
     host.contextChanged({ theme: "light" });
     expect(host.iframe.style.colorScheme).toBe("light");
-    host.destroy();
+    host.retire();
   });
 });
 
@@ -89,7 +85,7 @@ describe("the bridge on the desktop", () => {
     expect(answer).toMatchObject({ jsonrpc: "2.0", id: 1, result: { hostInfo: { name: "tako", version: "9.9.9" }, hostContext: { theme: "dark" } } });
     expect(answer.result.hostCapabilities.serverTools).toBeUndefined();
     expect(answer.result.hostCapabilities.sandbox).toEqual({ permissions: {}, csp: { connectDomains: doc.network.connect, resourceDomains: doc.network.resources } });
-    host.destroy();
+    host.retire();
   });
 
   it("sizes the frame from size-changed, and asks the View before tearing down", async () => {

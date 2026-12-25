@@ -2,12 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 
-const fixture = vi.hoisted(() => {
+vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
-  return {};
 });
-void fixture;
 
 const { VoiceNoteBubble } = await import("./VoiceNoteBubble");
 const { configureLiveMedia, resetLiveMedia, startLiveCall } = await import("@/lib/live-call-media");

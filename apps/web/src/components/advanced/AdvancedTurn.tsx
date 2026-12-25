@@ -10,7 +10,8 @@ import { LiveToolsContext } from "@/hooks/use-live-tool-ids";
 import { ChatBusyContext } from "../MessageActions";
 import { TraceDialog } from "../lazy-screens";
 import { Collapse } from "./Collapse";
-import { LineStats, ToolCallRow } from "./ToolCallRow";
+import { LineStats } from "./ToolCallBody";
+import { ToolCallRow } from "./ToolCallRow";
 import "./advanced.css";
 
 function useElapsed(since: number, on: boolean): number {

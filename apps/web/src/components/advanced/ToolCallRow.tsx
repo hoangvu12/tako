@@ -10,7 +10,7 @@ import { placeLabelKey, type Place } from "@/lib/place";
 import type { MessageAttachmentContext } from "../AttachmentPreview";
 import { PlaceIcon } from "../PlaceIcon";
 import { Collapse } from "./Collapse";
-import { ToolCallBody, useFullOutput, type SavedOutput } from "./ToolCallBody";
+import { LineStats, ToolCallBody, useFullOutput, type SavedOutput } from "./ToolCallBody";
 import { SiteIcon, SiteStack } from "./Sources";
 import "./advanced.css";
 
@@ -24,16 +24,6 @@ const KIND_ICON: Record<CallKind, IconComponent> = {
 export function KindIcon({ kind }: { kind: CallKind }) {
   const Glyph = KIND_ICON[kind];
   return <Glyph size={14} aria-hidden="true" className="adv-icon" />;
-}
-
-export function LineStats({ added, removed }: { added?: number; removed?: number }) {
-  if (!added && !removed) return <span className="adv-stats" />;
-  return (
-    <span className="adv-stats" aria-label={t("advanced.lineStats", { added: added ?? 0, removed: removed ?? 0 })}>
-      {added ? <span className="adv-add">+{added}</span> : null}
-      {removed ? <span className="adv-del">−{removed}</span> : null}
-    </span>
-  );
 }
 
 function StatusWord({ view }: { view: CallView }) {

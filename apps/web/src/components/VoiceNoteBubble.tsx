@@ -45,13 +45,7 @@ export function clock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-export function VoiceNoteBubble({
-  attachment,
-  className,
-}: {
-  attachment: VoiceNoteAttachment;
-  className?: string;
-}) {
+export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachment }) {
   const url = attachmentAudioUrl(attachment.path);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const releaseRef = useRef<(() => void) | null>(null);

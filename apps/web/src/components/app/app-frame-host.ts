@@ -28,12 +28,11 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   let tabAt = -Infinity;
   let entered = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const now = () => Date.now();
   const check = () => {
     timer = undefined;
     if (doc.activeElement !== iframe) return;
     if (entered) return;
-    entered = over || near() || now() - tabAt <= TAB_ENTRY_MS;
+    entered = over || near() || Date.now() - tabAt <= TAB_ENTRY_MS;
   };
   const near = () => {
     if (!last) return false;
@@ -47,7 +46,7 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   };
   const onEnter = () => { over = true; };
   const onLeave = () => { over = false; };
-  const onKey = (event: KeyboardEvent) => { if (event.key === "Tab") tabAt = now(); };
+  const onKey = (event: KeyboardEvent) => { if (event.key === "Tab") tabAt = Date.now(); };
   const onMove = (event: PointerEvent) => { last = { x: event.clientX, y: event.clientY }; };
   const onGone = () => { last = null; };
   const onLeft = () => { entered = false; };
@@ -103,8 +102,6 @@ export interface AppFrameHost {
   /** The frame moves, running, to a hidden place to be torn down; a browser that cannot move a frame without
    * reloading it removes it at once. */
   retire(): void;
-  /** Remove now, without asking the View. */
-  destroy(): void;
 }
 
 const PARKED_ID = "tako-app-frames-leaving";
@@ -214,16 +211,9 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
         destroy();
         return;
       }
-      try {
-        iframe.style.width = `${Math.round(iframe.getBoundingClientRect().width) || 0}px`;
-        place.moveBefore(iframe, null);
-      } catch {
-        void bridge.teardown();
-        destroy();
-        return;
-      }
+      iframe.style.width = `${Math.round(iframe.getBoundingClientRect().width) || 0}px`;
+      place.moveBefore(iframe, null);
       void bridge.teardown().finally(destroy);
     },
-    destroy,
   };
 }

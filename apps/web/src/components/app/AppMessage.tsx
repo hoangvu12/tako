@@ -28,12 +28,6 @@ function rememberDoc(key: string, doc: AppDocument) {
   while (docs.size > 8) docs.delete(docs.keys().next().value!);
 }
 
-function isAppPayload(value: unknown): value is AppPayload {
-  if (!value || typeof value !== "object") return false;
-  const payload = value as Partial<AppPayload>;
-  return typeof payload.title === "string" && (payload.source === "html" || payload.source === "mcp") && typeof payload.doc === "string";
-}
-
 function useAutoMount(botId: string, threadId: string | undefined, messageId: string): boolean {
   const { state } = useStore();
   const bot = state?.bots?.find((candidate) => candidate.id === botId);
@@ -54,7 +48,7 @@ export function AppMessage({ botId, botName, threadId, message, pool }: {
   pool?: AppPool;
 }) {
   const payload = message.app;
-  if (!isAppPayload(payload) || !threadId) {
+  if (!payload || !threadId) {
     return message.text
       ? <div className="chat-text w-fit max-w-[min(42rem,78%)] rounded-2xl bg-card px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-ink">{message.text}</div>
       : null;

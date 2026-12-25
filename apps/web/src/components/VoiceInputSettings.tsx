@@ -23,7 +23,7 @@ import { SteadyLabel } from "./ui/SteadyLabel";
 import { OpenSystemSettings } from "./OpenSystemSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsSelect, type SettingsSelectOption } from "./SettingsSelect";
-import { hearModelLabel, VoiceLocalModelRow } from "./VoiceLocalModelRow";
+import { hearModelLabel, languageLabel, VoiceLocalModelRow } from "./VoiceLocalModelRow";
 import { BotVoiceNotice, SpokenProgressRow } from "./VoiceServerRows";
 
 type Engine = VoicePrefs["engine"];
@@ -76,14 +76,6 @@ export function micStateFrom(raw: string | undefined): MicState {
   return "unknown";
 }
 
-function languageLabel(tag: string): string {
-  try {
-    return new Intl.DisplayNames([activeLocale()], { type: "language" }).of(tag) ?? tag;
-  } catch {
-    return tag;
-  }
-}
-
 function useVoiceDevice(): VoiceDevice {
   useDesktopCapabilities();
   useSyncExternalStore(onPhoneVoice, phoneVoice, () => null);
@@ -98,10 +90,10 @@ function useMicPermission(): { state: MicState | null; refresh: () => void } {
   useEffect(() => {
     let live = true;
     let status: PermissionStatus | null = null;
-    const desktop = typeof window === "undefined" ? undefined : window.takoDesktop;
-    if (!phoneVoice() && typeof desktop?.permStatus === "function") {
+    const desktop = window.takoDesktop;
+    if (!phoneVoice() && desktop) {
       desktop.permStatus().then((found) => { if (live) setState(micStateFrom(found.mic)); }, () => { if (live) setState("unknown"); });
-    } else if (typeof navigator !== "undefined" && navigator.permissions?.query) {
+    } else if (navigator.permissions?.query) {
       navigator.permissions.query({ name: "microphone" as PermissionName }).then((found) => {
         if (!live) return;
         status = found;
@@ -141,7 +133,7 @@ function TextField({ title, hint, value, placeholder, mono = false, inputMode, o
   value: string;
   placeholder?: string;
   mono?: boolean;
-  inputMode?: "url" | "text";
+  inputMode?: "url";
   onCommit: (value: string) => void;
   action?: ReactNode;
 }) {
@@ -198,14 +190,8 @@ export function VoiceKeyField({ provider, saved, optional = false, onDone }: {
   const id = useId();
   const info = VOICE_PROVIDER_INFO[provider];
   const [draft, setDraft] = useState("");
-  const [replacing, setReplacingState] = useState(Boolean(onDone));
-  const setReplacing = (next: boolean) => {
-    setReplacingState(next);
-    if (!next) onDone?.();
-  };
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const editing = !saved || replacing;
   const title = optional ? t("settings.voice.compatKey") : t("settings.voice.key", { service: info.name });
 
   const commit = async (value: string) => {
@@ -215,8 +201,7 @@ export function VoiceKeyField({ provider, saved, optional = false, onDone }: {
     try {
       await saveVoiceKey(provider, value);
       setDraft("");
-      setReplacing(false);
-      if (!value) onDone?.();
+      onDone?.();
     } catch (cause) {
       setProblem(t("settings.voice.keyFailed", { reason: friendlyError(cause) }));
     } finally {
@@ -227,9 +212,7 @@ export function VoiceKeyField({ provider, saved, optional = false, onDone }: {
   return (
     <div role="group" aria-labelledby={`${id}-title`} data-voice-key={provider} data-key-state={saved ? "saved" : "empty"} className={FIELD_ROW}>
       <div className="flex min-h-[18px] items-center gap-2">
-        {editing
-          ? <label id={`${id}-title`} htmlFor={`${id}-input`} className={`${TITLE} min-w-0 flex-1`}>{title}</label>
-          : <span id={`${id}-title`} className={`${TITLE} min-w-0 flex-1`}>{title}</span>}
+        <label id={`${id}-title`} htmlFor={`${id}-input`} className={`${TITLE} min-w-0 flex-1`}>{title}</label>
         {saved && (
           <span className="flex shrink-0 items-center gap-1 pe-2.5 text-[12px] leading-5 text-ink-secondary">
             <Check size={13} aria-hidden="true" className="text-success" />
@@ -238,43 +221,36 @@ export function VoiceKeyField({ provider, saved, optional = false, onDone }: {
         )}
       </div>
       <p id={`${id}-hint`} className={HINT}>{t("settings.voice.keyHint")}</p>
-      {editing ? (
-        <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (draft.trim()) void commit(draft); }}>
-          <input
-            id={`${id}-input`}
-            type="password"
-            dir="ltr"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            value={draft}
-            disabled={busy}
-            placeholder={info.placeholder || t("settings.voice.keyPlaceholder")}
-            aria-describedby={`${id}-hint`}
-            onChange={(event) => { setDraft(event.target.value); setProblem(null); }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && replacing) {
-                event.preventDefault();
-                event.stopPropagation();
-                setReplacing(false);
-                setDraft("");
-              }
-            }}
-            className={`${INPUT} min-w-[min(100%,12rem)] font-mono text-[12px] placeholder:font-sans`}
-          />
-          <span className="flex shrink-0 items-center gap-2">
-            <button type="submit" data-voice-key-save="" className="ui-button ui-button-primary" disabled={!draft.trim() || busy}>{t("settings.voice.save")}</button>
-            {replacing && <button type="button" className="ui-button" onClick={() => { setReplacing(false); setDraft(""); }}>{t("settings.voice.cancel")}</button>}
-            {replacing && onDone && <button type="button" data-voice-key-remove="" className="ui-button" disabled={busy} onClick={() => void commit("")}>{t("settings.voice.keyRemove")}</button>}
-          </span>
-        </form>
-      ) : (
-        <span className="flex items-center gap-2">
-          <button type="button" data-voice-key-replace="" className="ui-button" disabled={busy} onClick={() => setReplacing(true)}>{t("settings.voice.keyReplace")}</button>
-          <button type="button" data-voice-key-remove="" className="ui-button" disabled={busy} onClick={() => void commit("")}>{t("settings.voice.keyRemove")}</button>
+      <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (draft.trim()) void commit(draft); }}>
+        <input
+          id={`${id}-input`}
+          type="password"
+          dir="ltr"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          value={draft}
+          disabled={busy}
+          placeholder={info.placeholder || t("settings.voice.keyPlaceholder")}
+          aria-describedby={`${id}-hint`}
+          onChange={(event) => { setDraft(event.target.value); setProblem(null); }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && onDone) {
+              event.preventDefault();
+              event.stopPropagation();
+              onDone();
+              setDraft("");
+            }
+          }}
+          className={`${INPUT} min-w-[min(100%,12rem)] font-mono text-[12px] placeholder:font-sans`}
+        />
+        <span className="flex shrink-0 items-center gap-2">
+          <button type="submit" data-voice-key-save="" className="ui-button ui-button-primary" disabled={!draft.trim() || busy}>{t("settings.voice.save")}</button>
+          {onDone && <button type="button" className="ui-button" onClick={() => { onDone(); setDraft(""); }}>{t("settings.voice.cancel")}</button>}
+          {onDone && <button type="button" data-voice-key-remove="" className="ui-button" disabled={busy} onClick={() => void commit("")}>{t("settings.voice.keyRemove")}</button>}
         </span>
-      )}
-      {editing && info.keyUrl && (
+      </form>
+      {info.keyUrl && (
         <button type="button" className={LINK} onClick={() => void openExternalLink(info.keyUrl)}>
           {t("settings.voice.getKey")}
           <ExternalLink size={11} aria-hidden="true" />

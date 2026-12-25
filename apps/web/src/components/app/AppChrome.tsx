@@ -94,27 +94,25 @@ export function AppInfo({ id, network, bytes, bordered }: { id: string; network:
   );
 }
 
-export function AppStrip({ text, action, bordered, tone = "warning" }: {
+export function AppStrip({ text, action, bordered }: {
   text: string;
   action?: { label: string; onClick(): void };
   bordered: boolean;
-  tone?: "warning" | "quiet";
 }) {
   return (
     <div role="status" data-app-strip className={cn("flex items-center gap-2 border-t border-transparent py-2.5 text-[13px] leading-[18px] text-ink-secondary", bordered ? "mx-4" : "mt-2")}>
-      <CircleAlert aria-hidden="true" size={14} className={cn("shrink-0", tone === "warning" ? "text-warning" : "text-ink-tertiary")} />
+      <CircleAlert aria-hidden="true" size={14} className="shrink-0 text-warning" />
       <span dir="auto" className="min-w-0 flex-1 break-words">{text}</span>
       {action && <button type="button" onClick={action.onClick} className={ASK_QUIET_BUTTON}>{action.label}</button>}
     </div>
   );
 }
 
-export function AppPlaceholder({ height, loading, open, label, children }: {
+export function AppPlaceholder({ height, loading, open, label }: {
   height: number;
   loading?: boolean;
   open?: () => void;
   label?: string;
-  children?: ReactNode;
 }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -124,7 +122,6 @@ export function AppPlaceholder({ height, loading, open, label, children }: {
   }, [loading]);
   return (
     <div data-app-placeholder className="flex w-full flex-col items-center justify-center gap-2 px-4 text-center" style={{ height }}>
-      {children}
       {loading && slow && (
         <span role="status" className="flex items-center gap-1.5 text-[13px] text-ink-tertiary">
           <Loader2 aria-hidden="true" size={14} className="animate-spin motion-reduce:animate-none" />

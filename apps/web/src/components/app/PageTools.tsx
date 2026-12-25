@@ -66,9 +66,7 @@ export function usePagePoint(args: { frame(): HTMLIFrameElement | null | undefin
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !on.current) return;
       event.preventDefault();
-      on.current = false;
-      setPointing(false);
-      latest.current.frame()?.contentWindow?.postMessage(pointMessage(false), "*");
+      set(false);
     };
     window.addEventListener("message", onMessage);
     window.addEventListener("keydown", onKey);

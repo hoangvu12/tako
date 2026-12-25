@@ -90,7 +90,7 @@ export function submenuPosition(menu: Box, row: Box, submenu: Size, viewport: Si
   };
 }
 
-const isRtl = (element: Element | null) =>
+export const isRtl = (element: Element | null) =>
   typeof getComputedStyle === "function" && element ? getComputedStyle(element).direction === "rtl" : false;
 
 const menuItems = (menu: HTMLElement | null) =>

@@ -432,26 +432,14 @@ function CallSettings({ voice, speed, closing, narrow, account, onVoice, onSpeed
     >
       <div className="px-2.5 pb-1 pt-1.5 text-[12px] font-medium text-ink-secondary">{t("call.voice.voice")}</div>
       <div role="radiogroup" aria-label={t("call.voice.voice")} className="grid grid-cols-2 gap-0.5">
-        {account && (
-          <button
-            type="button"
-            role="radio"
-            aria-checked={voice === ACCOUNT_VOICE}
-            onClick={() => onVoice(ACCOUNT_VOICE)}
-            className={cn("voice-call-press col-span-2 flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] text-ink hover:bg-ink/[0.06]", voice === ACCOUNT_VOICE && "bg-ink/[0.08]")}
-          >
-            {t("call.voice.account", { provider: account })}
-            {voice === ACCOUNT_VOICE && <Check size={13} className="text-ink" aria-hidden="true" />}
-          </button>
-        )}
-        {CALL_VOICES.map((entry) => (
+        {[...(account ? [{ id: ACCOUNT_VOICE, label: t("call.voice.account", { provider: account }) }] : []), ...CALL_VOICES].map((entry) => (
           <button
             key={entry.id}
             type="button"
             role="radio"
             aria-checked={voice === entry.id}
             onClick={() => onVoice(entry.id)}
-            className={cn("voice-call-press flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] text-ink hover:bg-ink/[0.06]", voice === entry.id && "bg-ink/[0.08]")}
+            className={cn("voice-call-press flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] text-ink hover:bg-ink/[0.06]", entry.id === ACCOUNT_VOICE && "col-span-2", voice === entry.id && "bg-ink/[0.08]")}
           >
             {entry.label}
             {voice === entry.id && <Check size={13} className="text-ink" aria-hidden="true" />}
@@ -475,7 +463,6 @@ function CallSettings({ voice, speed, closing, narrow, account, onVoice, onSpeed
               type="button"
               role="radio"
               aria-checked={speed === entry.value}
-              aria-pressed={speed === entry.value}
               onClick={() => onSpeed(entry.value)}
               className={cn("voice-call-press flex-1 rounded-[10px] py-1.5 text-[12px] font-medium transition-colors", speed === entry.value ? "bg-app text-ink" : "text-ink-secondary hover:text-ink")}
             >

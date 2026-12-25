@@ -59,7 +59,7 @@ describe("Settings > Voice", () => {
     expect(micStateFrom("unsupported")).toBe("default");
   });
 
-  it("asks for a key in a labelled password field, and once saved shows only that it is saved", () => {
+  it("asks for a key in a labelled password field, and says when a saved one is being changed", () => {
     vi.stubGlobal("window", { takoDesktop: undefined });
     try {
       const empty = renderToStaticMarkup(createElement(VoiceKeyField, { provider: "openai", saved: false }));
@@ -67,14 +67,10 @@ describe("Settings > Voice", () => {
       expect(empty).toMatch(/<label id="[^"]+" for="([^"]+)"[^>]*>OpenAI key<\/label>/);
       expect(empty).toContain(t("settings.voice.getKey"));
       expect(empty).not.toContain(t("settings.voice.keySaved"));
-      const saved = renderToStaticMarkup(createElement(VoiceKeyField, { provider: "openai", saved: true }));
-      expect(saved).not.toContain("<input");
-      expect(saved).toContain(t("settings.voice.keySaved"));
-      expect(saved).toContain("data-voice-key-replace");
-      expect(saved).toContain("data-voice-key-remove");
       expect(renderToStaticMarkup(createElement(VoiceKeyField, { provider: "openai-compatible", saved: false, optional: true }))).toContain(t("settings.voice.compatKey"));
       const changing = renderToStaticMarkup(createElement(VoiceKeyField, { provider: "openai", saved: true, onDone: () => {} }));
       expect(changing).toContain('type="password"');
+      expect(changing).toContain(t("settings.voice.keySaved"));
       expect(changing).toContain("data-voice-key-remove");
     } finally {
       vi.unstubAllGlobals();

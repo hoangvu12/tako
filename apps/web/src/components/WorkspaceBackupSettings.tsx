@@ -18,7 +18,7 @@ type BackupStatus = { busy: boolean; pendingRestore?: boolean; lastRestoreId?: s
 const buttonClass = cn("cursor-pointer inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-[13px] font-medium text-accent-ink disabled:opacity-40", GROK_HOVER_TINT);
 const validPassword = (value: string) => value.length >= 12 && value.length <= 1024;
 
-export function WorkspaceBackupRestartNotice({ onRetry }: { onRetry?: () => void } = {}) {
+export function WorkspaceBackupRestartNotice({ onRetry }: { onRetry?: () => void }) {
   const [restarting, setRestarting] = useState(false);
   const [error, setError] = useState(false);
   const lock = useRef(false);
@@ -106,8 +106,8 @@ export function WorkspaceBackupSettings() {
     const result: { id: string; filename: string } = await api("/api/workspace-backup/export", {
       method: "POST", body: JSON.stringify({ password: exportPassword, clientState: collectWorkspaceClientState() }),
     });
-    if (alive.current) { setExportPassword(""); setConfirmPassword(""); setExportOpen(false); }
     if (!alive.current) return;
+    setExportPassword(""); setConfirmPassword(""); setExportOpen(false);
     const path = `/api/workspace-backup/download/${encodeURIComponent(result.id)}`;
     const url = elsewhere ? pathOnDevice(path, elsewhere) : path;
     setDownload({ url, filename: result.filename });
@@ -175,7 +175,7 @@ export function WorkspaceBackupSettings() {
           <label className={cn("ui-button cursor-pointer", disabled && "pointer-events-none opacity-45")}>
             {t("settings.s2.backup.chooseFile")}
             <input type="file" accept=".takobackup" disabled={disabled} className="sr-only"
-              onChange={(event) => { setFile(event.target.files?.[0] ?? null); setUploadedId(null); setPreview(null); setConfirmation(""); setImportPassword(""); setError(null); }} />
+              onChange={(event) => { closeImport(); setFile(event.target.files?.[0] ?? null); }} />
           </label>
         </ItemRow>
         {error && !exportOpen && !file && <NoteRow tone="danger">{error}</NoteRow>}

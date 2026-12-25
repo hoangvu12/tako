@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useMenuMotion } from "./MenuMotion";
+import { isRtl } from "./SidebarPopoverMenu";
 import { useCloseWhenOff } from "./OfflineDevice";
 
 export interface PickerVoice {
@@ -57,9 +58,6 @@ export function voiceRows(voices: PickerVoice[], defaultLabel: string, searching
     libraryStart: grouped ? mineStart + mine.length : -1,
   };
 }
-
-const isRtl = (element: Element | null) =>
-  typeof getComputedStyle === "function" && element ? getComputedStyle(element).direction === "rtl" : false;
 
 export function VoicePicker({
   value,
@@ -330,7 +328,7 @@ export function VoicePicker({
           <ChevronDown size={10} aria-hidden className={cn("shrink-0 text-ink/[0.66] transition-transform", open && "rotate-180")} />
         )}
       </button>
-      {sheet && typeof document !== "undefined" ? createPortal(sheet, document.body) : null}
+      {sheet ? createPortal(sheet, document.body) : null}
     </div>
   );
 }

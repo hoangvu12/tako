@@ -4,7 +4,7 @@ import { removePlace, usePlaces, type RailPlace } from "@/lib/places";
 import { canAddOwnServer, pageIsOnThisComputer } from "@/lib/place-setup";
 import { Plus } from "../icons";
 import { askConfirm } from "./ConfirmDialog";
-import { openServerMenu, useWorkspacePlace } from "./DesktopWorkspaceSwitcher";
+import { useWorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { NavRow, NoteRow } from "./ListRows";
 import { Icon, type IconName } from "./Icon";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
@@ -87,9 +87,7 @@ export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
     const bridge = window.takoDesktop?.workspaces;
     if (!bridge?.open || busy) return;
     setBusy(true); setError("");
-    // an app from before any page could open This computer: its Server menu, which always lists it, instead
-    const fallback = () => (place.id === LOCAL_PLACE ? openServerMenu(bridge) : Promise.reject(new Error("unavailable")));
-    void bridge.open(place.id).catch(fallback).catch(() => setError(t("connectedWorkspaces.switchError"))).finally(() => setBusy(false));
+    void bridge.open(place.id).catch(() => setError(t("connectedWorkspaces.switchError"))).finally(() => setBusy(false));
   };
   const remove = async (place: RailPlace) => {
     if (busy || !await askConfirm({ art: <Icon name={KIND_ICON[place.kind]} size={24} className="text-ink-secondary" />, title: t("settings.docs.ws.removeTitle", { name: place.name }), body: t("settings.docs.ws.removeBody"), confirmLabel: t("confirm.remove"), tone: "neutral" })) return;

@@ -1,7 +1,7 @@
 import { api, ApiError } from "@/state/store";
 import type { AppBlockedReason, AppDocument } from "../../../../../packages/shared/app";
 import { RPC_HOST_REFUSED, type AppContextUpdate, type AppRpcMethod, type JsonRpcError } from "../../../../../packages/shared/app-frame/bridge";
-import { randomUuid } from "@/lib/random-uuid";
+import { isRecord } from "../../../../../packages/shared/json";
 import { friendlyError } from "@/lib/plain-error";
 
 export function appDocumentPath(threadId: string, messageId: string): string {
@@ -12,11 +12,7 @@ function appActionPath(botId: string, messageId: string, action: "rpc" | "contex
   return `/api/bots/${encodeURIComponent(botId)}/apps/${encodeURIComponent(messageId)}/${action}`;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-export type AppFetchFailure = { offline: true } | { offline: false; status: number; error: string };
+export type AppFetchFailure = { offline: true } | { offline: false; error: string };
 
 export class AppDocumentError extends Error {
   readonly failure: AppFetchFailure;
@@ -28,7 +24,7 @@ export class AppDocumentError extends Error {
 }
 
 function failureOf(error: unknown): AppFetchFailure {
-  if (error instanceof ApiError) return { offline: false, status: error.status, error: friendlyError(error) };
+  if (error instanceof ApiError) return { offline: false, error: friendlyError(error) };
   return { offline: true };
 }
 
@@ -36,7 +32,7 @@ export async function fetchAppDocument(threadId: string, messageId: string, sign
   const query = new URLSearchParams({ origin: window.location.origin, ...(rev === undefined ? {} : { rev: String(rev) }) });
   try {
     const doc = await api<AppDocument>(`${appDocumentPath(threadId, messageId)}?${query}`, { signal });
-    if (!isRecord(doc) || typeof doc.srcdoc !== "string" || !isRecord(doc.can)) throw new AppDocumentError({ offline: false, status: 500, error: "the app's page did not arrive whole." });
+    if (!isRecord(doc) || typeof doc.srcdoc !== "string" || !isRecord(doc.can)) throw new AppDocumentError({ offline: false, error: "the app's page did not arrive whole." });
     return doc;
   } catch (error) {
     if (error instanceof AppDocumentError) throw error;
@@ -95,8 +91,6 @@ export async function postAppContext(args: { botId: string; threadId: string; me
     body: JSON.stringify({ threadId: args.threadId, ...args.update }),
   });
 }
-
-export const newAppSendId = (): string => randomUuid();
 
 export async function sendAppMessage(args: { botId: string; threadId: string; messageId: string; text: string; sendId: string }): Promise<void> {
   try {

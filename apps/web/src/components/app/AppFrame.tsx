@@ -3,7 +3,8 @@ import { appVersion, openExternalLink } from "@/lib/app-links";
 import { useStore } from "@/state/store";
 import type { AppBlockedReason, AppDocument } from "../../../../../packages/shared/app";
 import { RPC_HOST_REFUSED, type JsonRpcError } from "../../../../../packages/shared/app-frame/bridge";
-import { callAppRpc, newAppSendId, postAppContext, sendAppMessage } from "./app-api";
+import { randomUuid } from "@/lib/random-uuid";
+import { callAppRpc, postAppContext, sendAppMessage } from "./app-api";
 import { mountAppFrame } from "./app-frame-host";
 import { appHostContext, appMaxHeight, appThemeContext } from "./app-host-context";
 
@@ -70,7 +71,7 @@ export function AppFrame(props: AppFrameProps) {
         },
         async sendMessage(text) {
           await latest.current.flushBotPatches(botId);
-          await sendAppMessage({ botId, threadId, messageId, text, sendId: newAppSendId() });
+          await sendAppMessage({ botId, threadId, messageId, text, sendId: randomUuid() });
         },
         openLink: (url) => openExternalLink(url),
         setContext: (update) => postAppContext({ botId, threadId, messageId, update }),
@@ -80,8 +81,8 @@ export function AppFrame(props: AppFrameProps) {
     });
     latest.current.handle.current = { teardown: () => host.teardown(), iframe: host.iframe };
 
-    const skin = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => host.contextChanged(appThemeContext()));
-    skin?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-skin"] });
+    const skin = new MutationObserver(() => host.contextChanged(appThemeContext()));
+    skin.observe(document.documentElement, { attributes: true, attributeFilter: ["data-skin"] });
     let width = Math.round(container.clientWidth);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const measure = () => {
@@ -94,16 +95,16 @@ export function AppFrame(props: AppFrameProps) {
       host.contextChanged({ containerDimensions: { width, maxHeight } });
     };
     const later = () => { if (timer === undefined) timer = setTimeout(measure, 150); };
-    const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(later);
-    sized?.observe(container);
+    const sized = new ResizeObserver(later);
+    sized.observe(container);
     window.addEventListener("resize", later);
 
     return () => {
-      skin?.disconnect();
-      sized?.disconnect();
+      skin.disconnect();
+      sized.disconnect();
       window.removeEventListener("resize", later);
       if (timer !== undefined) clearTimeout(timer);
-      if (latest.current.handle.current) latest.current.handle.current = null;
+      latest.current.handle.current = null;
       host.retire();
     };
   }, [doc, botId, threadId, fill]);

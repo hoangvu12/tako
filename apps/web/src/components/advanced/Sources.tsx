@@ -6,12 +6,12 @@ import { faviconHost } from "../ChatLinks";
 import "./advanced.css";
 
 /** A site's own icon (asked of the site by the app's server, never an icon service), a globe when it has none. */
-export function SiteIcon({ url, size = 14 }: { url: string; size?: number }) {
+export function SiteIcon({ url }: { url: string }) {
   const icon = siteIconUrl(faviconHost(url));
   const [failed, setFailed] = useState(false);
   return (
-    <span className="adv-site-icon" style={{ width: size, height: size }} aria-hidden="true">
-      {icon && !failed ? <img src={icon} alt="" width={size} height={size} draggable={false} onError={() => setFailed(true)} /> : <Globe size={size} />}
+    <span className="adv-site-icon" style={{ width: 14, height: 14 }} aria-hidden="true">
+      {icon && !failed ? <img src={icon} alt="" width={14} height={14} draggable={false} onError={() => setFailed(true)} /> : <Globe size={14} />}
     </span>
   );
 }

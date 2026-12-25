@@ -14,13 +14,13 @@ export interface WaveFrame {
   person: number;
 }
 
-export function VoiceCallWave({ source, bars = 26, height = 30, botColor, onFrame, className }: {
+const height = 30;
+
+export function VoiceCallWave({ source, bars, botColor, onFrame }: {
   source: WaveSource;
-  bars?: number;
-  height?: number;
+  bars: number;
   botColor: string;
   onFrame?: (frame: WaveFrame) => void;
-  className?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const read = useRef(source);
@@ -81,7 +81,7 @@ export function VoiceCallWave({ source, bars = 26, height = 30, botColor, onFram
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [bars, height, width, botColor]);
+  }, [bars, width, botColor]);
 
-  return <canvas ref={canvas} aria-hidden="true" className={className} style={{ width, height, color: botColor }} />;
+  return <canvas ref={canvas} aria-hidden="true" style={{ width, height, color: botColor }} />;
 }
