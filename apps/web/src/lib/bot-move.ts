@@ -5,7 +5,6 @@ import { foundExports, previewGrokMove, runGrokMove, type GrokLook, type GrokPre
 
 export const BOTS_LOOK_TIME_BOX_MS = 2_500;
 
-/** What this computer holds: other apps' bots, and what Grok Bot left (exports in Downloads, its roster's names). */
 export interface BotMoveLook {
   bots: BotLook;
   grok: GrokLook;
@@ -36,18 +35,14 @@ export interface AppMove {
   from: MoveFrom;
   preview: GrokPreview;
   channels: string[];
-  /** Files there that could not be read. */
   unreadable: string[];
 }
 
 export interface BotMovePlan {
   apps: AppMove[];
-  /** Grok Bot's bots with no export yet: they need its own move, one message per bot. */
   grokWaiting: string[];
 }
 
-/** The same bot kept in two apps (one persona run in both Hermes Agent and OpenClaw, say) comes over once: the copy
- * with the most in it (its persona, skills, memory, routines). */
 function oneBotPerName(apps: BotMoveLook["bots"]["apps"]): Set<GrokBot> {
   const weight = (bot: GrokBot) => bot.instructions.length + 400 * bot.skills.length + 200 * (bot.memories.length + bot.userFacts.length)
     + 300 * bot.routines.length + Object.values(bot.memoryFiles ?? {}).reduce((sum, text) => sum + text.length, 0);
@@ -60,8 +55,6 @@ function oneBotPerName(apps: BotMoveLook["bots"]["apps"]): Set<GrokBot> {
   return new Set(best.values());
 }
 
-/** Everything that would come over, nothing written. Names are numbered against bots here and each other; a bot moved
- * before is named as already here. */
 export function planBotMove(look: BotMoveLook, facts: { bots: readonly Pick<Bot, "name" | "installedPackage">[]; servers: ReadonlySet<string>; timeZone: string }): BotMovePlan {
   const names = new Set(facts.bots.map((bot) => bot.name.trim().toLowerCase()));
   const servers = new Set(facts.servers);
@@ -96,8 +89,6 @@ export function planCounts(app: AppMove): MoveCounts {
   }), { bots: 0, skills: 0, routines: 0, memories: 0, facts: facts.size, apps: 0 });
 }
 
-/** One section named after the app for its bots, in place of the one each import made; a failure leaves them where
- * they landed. */
 async function groupUnder(name: string, bots: GrokReport["bots"], dispatch: (action: Action) => void): Promise<void> {
   if (!bots.length) return;
   try {
@@ -108,21 +99,17 @@ async function groupUnder(name: string, bots: GrokReport["bots"], dispatch: (act
       dispatch({ type: "sectionDeleted", section, sections: left.sections });
     }
   } catch {
-    // grouping is tidiness only
   }
 }
 
 export interface AppReport { app: AppMove; report: GrokReport }
 
-/** Facts about the person the bots that came over knew, each once however many of them knew it. */
 export function factsBrought(reports: readonly AppReport[]): number {
   return new Set(reports.flatMap(({ app, report }) => app.preview.plans
     .filter((plan) => !report.failed.includes(plan.name) && !report.moved.includes(plan.name))
     .flatMap((plan) => plan.facts.map(factKey)))).size;
 }
 
-/** Moves app by app, bot by bot; one that fails is named and the rest carry on. `onBot` hears each as it starts. Each
- * app's bots end up together in one sidebar section named after it. */
 export async function runBotMove(plan: BotMovePlan, dispatch: (action: Action) => void, onBot?: (done: number, name: string) => void,
   saveFacts?: SaveFacts): Promise<AppReport[]> {
   const out: AppReport[] = [];

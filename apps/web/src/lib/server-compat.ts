@@ -1,5 +1,3 @@
-// What the server this page talks to can answer. The desktop app shows its own build of this UI for every place, so a
-// place's server can be older than the page: a part it cannot answer is hidden, never shown broken.
 import { useEffect, useState } from "react";
 
 import { levelHas, SERVER_API_LEVEL, serverApiLevel, type ServerFeature } from "../../../../packages/shared/server-api";
@@ -31,7 +29,6 @@ export function currentServerCompat(): ServerCompat {
   return { level: described?.level ?? null, version: described?.version ?? null, missing: [...missing] };
 }
 
-/** Asked once per page. */
 export function readServerCompat(fetchImpl: typeof fetch = fetch): Promise<ServerCompat> {
   reading ??= describe(fetchImpl).then((next) => { described = next; changed(); return currentServerCompat(); });
   return reading;
@@ -60,7 +57,6 @@ export async function whenServerHas<T>(feature: ServerFeature, read: () => Promi
   }
 }
 
-/** Older than this page needs: it said a lower level, or it lacked a part this page asked for. */
 export function serverBehind(compat: ServerCompat): boolean {
   return compat.missing.length > 0 || (compat.level !== null && compat.level < SERVER_API_LEVEL);
 }

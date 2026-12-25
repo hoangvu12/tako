@@ -9,7 +9,6 @@ import type { LocaleKey } from "@/locales";
 export { TAKO_COLOR_NAMES, type TakoColor } from "../../../../packages/shared/wire";
 export { MASCOT_INK };
 
-/** The states a bot's face can be pinned to or streamed as. */
 export const TAKO_STATES = [
   "sleeping", "waking", "idle", "listening", "thinking", "searching", "working", "excited", "surprised", "suspicious",
   "angry", "drowsy", "happy", "curious", "confused", "bored", "proud", "shy", "sad", "laughing", "scared", "playful",
@@ -52,7 +51,6 @@ export function rowsOfFive<T>(items: readonly T[]): T[][] {
   return rows;
 }
 
-/** Polished steel, light to dark, for the chrome swatch. */
 export const CHROME_GRADIENT: [string, string, string] = ["#EAEEF2", "#B3BAC4", "#69727D"];
 
 export function colorSwatch(color: TakoColor): string {
@@ -108,8 +106,6 @@ export type MascotBotProfile = {
   messages?: MascotMessage[];
 };
 
-/** The state a bot's avatar shows: at work while a turn runs, failed after a failed step, a notice while a reply waits
- * unread, blocked while a card waits on the person, and otherwise the face the person pinned, or idle. */
 export function stateForBot(bot: MascotBotProfile): MarkState {
   if (bot.busy) return "working";
   const last = lastNonReceipt(bot.messages);

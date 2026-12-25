@@ -259,7 +259,6 @@ describe("bringing notes in", () => {
     expect(await notesInFiles([file("photo.png", notes()), file("readme.md", "# hi {"), file("claude-notes.json", notes())]))
       .toEqual({ names: ["claude-notes.json"], text: notes() });
     expect(await notesInFiles([file("readme.md", "plain")])).toBeNull();
-    // the file the prompt asks for now: markdown with front matter, dropped or picked into any chat
     const md = "---\nformat: tako-notes\nversion: 3\nfrom: Grok\n---\n\n# Memories\n- Likes tea\n\nEND OF TAKO NOTES\n";
     expect(looksLikeNotes(md)).toBe(true);
     expect(await notesInFiles([file("notes.md", "# my notes\n- nothing here"), file("tako-notes.md", md)])).toEqual({ names: ["tako-notes.md"], text: md });

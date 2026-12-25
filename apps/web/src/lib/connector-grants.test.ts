@@ -81,8 +81,6 @@ describe("saving a grant", () => {
   const apps = ["gmail", "slack", "notion"] as const;
 
   it("keeps the other connected apps at All tools when the record does not exist yet", () => {
-    // An absent record means every app keeps every tool. Restricting one app
-    // must not silently empty the rest.
     expect(withServiceGrant(undefined, "gmail", { tools: ["GMAIL_SEND_EMAIL"] }, apps)).toEqual({
       gmail: { tools: ["GMAIL_SEND_EMAIL"] },
       slack: { tools: "*" },

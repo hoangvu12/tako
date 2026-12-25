@@ -19,9 +19,7 @@ export type CallErrorKind = "microphone-blocked" | "microphone-missing" | "micro
 export interface CallSnapshot {
   phase: CallPhase;
   muted: boolean;
-  /** What the person is saying, as heard so far. */
   heard: string;
-  /** The sentence the bot is saying. */
   caption: string;
   error: { kind: CallErrorKind; message?: string } | null;
   startedAt: number | null;
@@ -42,9 +40,7 @@ export interface CallFacts {
   busy: boolean;
   approval: { requestId: string; prompt: string } | null;
   question: { requestId: string; messageId: string; prompt: string } | null;
-  /** A step the bot just started: its message and its tool's name. */
   step: { id: string; tool: string } | null;
-  /** What to say while the bot works; absent is human. */
   progress?: SpokenProgress;
 }
 
@@ -56,7 +52,6 @@ export interface CallActions {
   answer(messageId: string, text: string): void;
 }
 
-/** The computer's own recognizer, used until the built-in one is on this computer. */
 export interface FallbackListener {
   readonly active: boolean;
   readonly failed: boolean;
@@ -69,11 +64,8 @@ export interface CallIo {
   openMic: (onFrame: (frame: Float32Array) => void) => Promise<CallMic>;
   player: (render: Render, prepare: Prepare, events: PlayerEvents, system: SystemVoice | null) => CallPlayer;
   now: () => number;
-  /** Null where the computer has no voice of its own. */
   systemVoice: (speed: () => number, language?: string) => SystemVoice | null;
-  /** Null where the computer has no recognizer of its own. */
   systemListener: (onSaid: (text: string) => void, language?: string, vocabulary?: string[]) => FallbackListener | null;
-  /** How often to look again while the models are still on their way. */
   pollMs: number;
   chime: (kind: ChimeKind) => Promise<void>;
 }
@@ -112,14 +104,12 @@ export class VoiceCallSession {
   private ready = false;
   private utterance: Float32Array[] | null = null;
   private heardPrefix = "";
-  /** Which utterance the caption belongs to: a late partial for an earlier one is dropped. */
   private utteranceId = 0;
   private partialBusy = false;
   private lastPartialAt = 0;
   private bargeVoicedMs = 0;
   private barging = false;
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
-  /** When the words held in heardPrefix were said, for the turn's timings. */
   private heldAt: { stoppedAt: number; endpointAt: number; transcribedAt: number } | null = null;
   private turn = 0;
   private awaitingSince: number | null = null;
@@ -131,23 +121,18 @@ export class VoiceCallSession {
   private spokenSteps = new Set<string>();
   private pendingTiming: { stoppedAt: number; timing: TurnTiming } | null = null;
   readonly timings: TurnTiming[] = [];
-  /** Which halves of the built-in voice are on this computer; until then the computer's own stand in. */
   private halves = { hear: false, speak: false };
   private waiting: Array<() => void> = [];
   private listener: FallbackListener | null = null;
-  /** A reply whose first words have not played yet: talking now is the person's own turn, never a barge-in. */
   private replyUnheard = false;
   private floorWaiters: Array<() => void> = [];
-  /** The connect chime: the bot's first words wait for it. */
   private chimed: Promise<void> = Promise.resolve();
   private endChimed = false;
   micLevel = 0;
   voice: string;
   speed: number;
-  /** The bot's voice in the voice account set up in Settings, for the "account" choice. */
   accountVoiceId: string | undefined;
   private readonly language: string | undefined;
-  /** Who turns a turn's words into text: the built-in hearer, a key on the server, or the computer's recognizer. */
   private readonly hearing: "built-in" | "server" | "system";
   private readonly builtInSpeaks: boolean;
   private readonly accountVoice: boolean;
@@ -162,17 +147,12 @@ export class VoiceCallSession {
     private readonly bot: { id: string; threadId: string },
     private readonly actions: CallActions,
     opts: { voice: string; speed: number; accountVoiceId?: string; io?: Partial<CallIo>;
-      /** The call's language (BCP 47); undefined is English. */
       language?: string;
-      /** A key on the server can turn speech into text. */
       serverHears?: boolean;
       /** This computer's own recognizer can turn speech into text. */
       systemHears?: boolean;
-      /** A voice is set up in Settings. */
       accountVoice?: boolean;
-      /** That voice is a voice service (ElevenLabs, Fish Audio…), not the computer's own. */
       accountService?: boolean;
-      /** Names the person is likely to say, mended in what is heard. */
       vocabulary?: readonly VocabTerm[] },
   ) {
     this.accountVoiceId = opts.accountVoiceId;
@@ -226,12 +206,10 @@ export class VoiceCallSession {
     return this.accountKept;
   }
 
-  /** Whether the page's own turns are turned into text, rather than the computer's recognizer hearing on its own. */
   private pageHears(): boolean {
     return this.hearing === "server" || this.halves.hear;
   }
 
-  /** The phase follows from who holds the floor. */
   private refresh(): void {
     if (!this.player.speaking) this.replyUnheard = false;
     if (this.floorFree()) for (const fn of this.floorWaiters.splice(0)) fn();
@@ -292,7 +270,6 @@ export class VoiceCallSession {
     this.holdTimer = setTimeout(() => {
       this.holdTimer = null;
       if (this.utterance || this.closed || !this.heldAt) return;
-      // a voice just starting again counts from its own last sound
       if (this.vad.lastVoiceAt > lastWord) return this.armHold();
       const said = this.heardPrefix;
       const at = this.heldAt;
@@ -316,7 +293,6 @@ export class VoiceCallSession {
     });
   }
 
-  /** The call starts as soon as the microphone is open, whether or not the built-in voice has arrived yet. */
   async start(): Promise<void> {
     void this.downloadVoiceModels().catch(() => undefined);
     try {
@@ -416,12 +392,10 @@ export class VoiceCallSession {
     return body.utterances ?? [text];
   }
 
-  /** The person is not in the middle of a turn: nothing being said, nothing heard waiting to be sent. */
   private floorFree(): boolean {
     return this.closed || (!this.utterance && !this.heardPrefix);
   }
 
-  /** A reply's first words wait for the connect chime and for the person to finish what they are saying. */
   private async replyGate(index: number): Promise<void> {
     await this.chimed;
     if (index === 0 && !this.floorFree()) await new Promise<void>((resolve) => this.floorWaiters.push(resolve));
@@ -536,7 +510,6 @@ export class VoiceCallSession {
     const turn = this.turn;
     this.refresh();
     if (!this.pageHears()) {
-      // The computer's recognizer has this turn; with none, the words wait for the built-in one.
       if (this.hearing === "system" || (this.listener && !this.listener.failed)) {
         this.armHold();
         return;
@@ -600,7 +573,6 @@ export class VoiceCallSession {
     this.refresh();
   }
 
-  /** What the chat shows now: busy, an approval or question to read out, a step just started. */
   update(facts: CallFacts): void {
     this.facts = facts;
     if (facts.busy) this.sawBusy = true;
@@ -628,7 +600,6 @@ export class VoiceCallSession {
     this.refresh();
   }
 
-  /** Steps that were already in the chat before the call started are never read out. */
   skipSteps(ids: Iterable<string>): void {
     for (const id of ids) this.spokenSteps.add(id);
   }
@@ -652,7 +623,6 @@ export class VoiceCallSession {
     this.speed = speed;
   }
 
-  /** The person tapped the bot quiet. */
   interrupt(): void {
     this.player.stop();
     this.set({ caption: "", heard: "" });
@@ -663,7 +633,6 @@ export class VoiceCallSession {
     void this.say(text);
   }
 
-  /** The hang-up sound, once, and only for a call that connected. */
   endChime(): void {
     if (this.endChimed || !this.ready) return;
     this.endChimed = true;

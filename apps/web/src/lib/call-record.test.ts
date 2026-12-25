@@ -6,10 +6,8 @@ import { callConversation, callRecordIsPartial, callRecordLines } from "./call-r
 let at = 0;
 const msg = (id: string, fields: Partial<Message>): Message => ({ id, role: "bot", kind: "text", at: ++at, ...fields }) as Message;
 const spoken = (id: string, text: string, callId: string) => msg(id, { role: "user", text, via: "call", callId });
-// A step is a tool the provider ran, so it carries the provider's item id.
 const step = (id: string, request: string, name: string, extra: Partial<NonNullable<Message["tool"]>> = {}) =>
   msg(id, { kind: "activity", requestMessageId: request, tool: { name, ok: true, itemId: `item-${id}`, ...extra } });
-// A chip the harness writes itself inside a turn: nothing the provider ran is behind it.
 const chip = (id: string, request: string, name: string, extra: Partial<NonNullable<Message["tool"]>> = {}) =>
   msg(id, { kind: "activity", requestMessageId: request, tool: { name, ok: true, ...extra } });
 const approval = (id: string, request: string, extra: Partial<NonNullable<Message["card"]>> = {}) =>

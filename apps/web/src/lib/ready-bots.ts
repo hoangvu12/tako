@@ -14,7 +14,6 @@ export function readyBot(id: string): ReadyBot | undefined {
   return READY_BOTS.find((bot) => bot.id === id);
 }
 
-/** Only who the bot is changes: model, approval level, computer, folder, apps and permissions stay the person's own. */
 export function readyBotTemplate(defaults: NewBotDefaults, bot: ReadyBot): NewBotDefaults {
   const template = structuredClone(defaults);
   template.profile = {

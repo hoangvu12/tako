@@ -1,4 +1,3 @@
-// Pure helpers that hold English in module-scope tables can resolve a label once at import and never follow the language.
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { setLocale } from "./i18n";

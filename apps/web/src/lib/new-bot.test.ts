@@ -83,7 +83,6 @@ describe("new bot", () => {
     const kept = server();
     const sent = await newBot(kept.request, { section: "Sales", preserveSelection: true, onCreated });
     expect(sent).toEqual([expect.objectContaining({ type: "botAdded", preserveSelection: true })]);
-    // nobody is looking at its chat, so it does not say hello into it
     expect(kept.calls.some((call) => call.path.endsWith("/intro"))).toBe(false);
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: "created" }));
   });

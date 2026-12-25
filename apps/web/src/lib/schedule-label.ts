@@ -49,7 +49,6 @@ function intervalRestrictions(schedule: Extract<RoutineSchedule, { type: "interv
   return details;
 }
 
-/** "Every minute", "Every 5 minutes", "Every hour at :15", "Every 3 hours on weekdays". */
 export function cadenceWhen({ everyMinutes, atMinute, weekdays }: CronCadence): string {
   const when = everyMinutes === 1 ? t("automations.when.everyMinute")
     : everyMinutes < 60 ? t("automations.when.everyMinutes", { count: everyMinutes })

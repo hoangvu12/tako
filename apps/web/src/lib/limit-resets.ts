@@ -1,5 +1,3 @@
-// The engines' usage limits as the app shows them: "Claude: 92% used · resets 3:40 PM", the calendar's reset markers,
-// and the automations due before a reset. One shared poll of /api/limit-resets feeds every place that shows them.
 import { lowerFirst } from "./lower-first";
 import { useEffect, useState } from "react";
 
@@ -34,7 +32,6 @@ function limitsOf(deviceId: string): DeviceLimits {
 }
 const shownDevices = () => [...byDevice].filter(([, limits]) => limits.listeners.size > 0).map(([deviceId]) => deviceId);
 
-/** "Claude", "Codex", or the engine's own name; an engine the server has not named yet reads as its id, capitalised. */
 export function engineName(engine: string): string {
   return names.get(engine) ?? (engine.charAt(0).toUpperCase() + engine.slice(1));
 }
@@ -59,7 +56,6 @@ function readLimits(deviceId: string, request: () => Promise<EngineLimitsReport>
     .then((next) => { if (next) rememberLimits(next, deviceId); }, () => undefined);
 }
 
-/** A person's refresh always asks again; a background read joins the one already on its way. */
 export function loadLimits(refresh = false, deviceId = THIS_DEVICE): Promise<void> {
   const request = apiOf(deviceId);
   if (refresh) return readLimits(deviceId, () => request<EngineLimitsReport>("/api/limit-resets?refresh=1"));
@@ -97,14 +93,12 @@ export function useEngineLimits(): EngineLimit[] {
   return engines;
 }
 
-/** A clock time today, or a weekday and time further out. */
 export function resetTime(at: number, now = Date.now()): string {
   const date = new Date(at);
   const sameDay = date.toDateString() === new Date(now).toDateString();
   return date.toLocaleString([], sameDay ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
 }
 
-/** "Claude: 92% used · resets 3:40 PM" (or "8% left"), or "Claude: at its limit · resets 3:40 PM"; a screen reader's copy joins with a comma. */
 export function limitLine(limit: EngineLimit, now = Date.now(), separator = " · ", display: UsageDisplay = "used"): string {
   const share = limit.blocked ? t("limits.atLimit", { engine: limit.name })
     : t(display === "left" ? "limits.left" : "limits.used", { engine: limit.name, percent: shownShare(limit.usedPercent ?? 0, display) });
@@ -118,7 +112,6 @@ export type UsageTone = "fine" | "near" | "out";
 
 export const USAGE_BARS = 4;
 
-/** An engine that reports usage; API keys and local models report none, and show nothing. */
 export const reportsUsage = (limit: EngineLimit | undefined): limit is EngineLimit => Boolean(limit && (limit.blocked || limit.usedPercent !== null));
 
 export function usageTone(limit: Pick<EngineLimit, "usedPercent" | "blocked">): UsageTone {
@@ -126,8 +119,6 @@ export function usageTone(limit: Pick<EngineLimit, "usedPercent" | "blocked">): 
   return nearLimit(limit) ? "near" : "fine";
 }
 
-/** Filled bars for the share of the deciding window left: none at the limit, one through the near-limit band, so a
- * single bar is always the warning one, and the room above that band in equal thirds: 2, 3, then 4 above 70% left. */
 export function usageBars(limit: Pick<EngineLimit, "usedPercent" | "blocked">): number {
   const tone = usageTone(limit);
   if (tone !== "fine") return tone === "near" ? 1 : 0;
@@ -139,7 +130,6 @@ export function usageBars(limit: Pick<EngineLimit, "usedPercent" | "blocked">): 
 
 export interface UsageRow {
   window: LimitWindowName;
-  /** Whole percent left, 0–100. */
   left: number;
   resetsAt: number | null;
   tone: UsageTone;
@@ -160,7 +150,6 @@ export function usageRows(limit: EngineLimit): UsageRow[] {
     ? { window: entry.window, left: 0, resetsAt: limit.resetsAt, tone: "out" } : usageRow(entry));
 }
 
-/** The whole percent a window's figure shows: the share used, or the share left. */
 export const rowShare = (row: Pick<UsageRow, "left">, display: UsageDisplay): number => (display === "left" ? row.left : 100 - row.left);
 
 export function windowLabel(window: LimitWindowName): string {
@@ -185,7 +174,6 @@ export function dueBeforeReset(routines: readonly Routine[], botEngine: (botId: 
     routine.nextRunAt < limit.resetsAt! + AFTER_RESET_MS && botEngine(routine.botId) === limit.engine);
 }
 
-/** "When your Claude limit resets", or "Each time your Claude limit resets". */
 export function limitResetWhen(schedule: Pick<LimitResetSchedule, "engine" | "repeat">): string {
   return t(schedule.repeat === "every_reset" ? "automations.when.everyLimitReset" : "automations.when.limitReset", { engine: engineName(schedule.engine) });
 }

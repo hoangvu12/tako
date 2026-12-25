@@ -12,16 +12,13 @@ export interface LiveStreamClient {
   readonly transport: ControlTransport;
 }
 
-/** The view a panel had when its stream dropped. The server gives that view's hold back to the panel's next view only. */
 export interface LiveResume { viewer: string }
 
 const RECONNECT_DELAYS = [1_000, 2_000, 4_000, 8_000, 15_000];
-// The server sends a heartbeat every 10 s: a view that heard nothing for longer lost its stream without an error.
 const SILENT_MS = 25_000;
 const SILENCE_CHECK_MS = 5_000;
 export const QUEUE_LIMIT = 32;
 const CHAR_LIMIT = 4_096;
-/** Under the 32 KB the server reads of one action's body. */
 const BATCH_BYTES = 24_000;
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, Number.isFinite(value) ? value : 0));
 const delta = (value: number) => clamp(value, -10_000, 10_000);
@@ -80,22 +77,17 @@ export function liveAction(input: PreviewStreamInput): Body | Body[] | null {
 const movement = (body: Body) => body.type === "input_mouse" && (body.eventType === "mouseMoved" || body.eventType === "mouseWheel");
 const batchable = (body: Body) => body.type === "input_mouse" || body.type === "input_keyboard";
 const releases = (body: Body) => (body.type === "input_mouse" && body.eventType === "mouseReleased") || (body.type === "input_keyboard" && body.eventType === "keyUp");
-/** What still goes once input has halted: releases, so nothing stays held, and toolbar actions. */
 const afterHalt = (body: Body) => releases(body) || !batchable(body);
 
-/** One request at a time: key and button order is kept, movement coalesced, and a reconnect never replays old input. Where
- * the server takes batches (`batchLimit` above 1), every input queued behind a request goes in the next one. */
 export function createLiveInputQueue(send: (body: Body) => Promise<unknown>, onError: (cause: unknown) => void, batchLimit: () => number = () => 1) {
   let queue: Body[] = [];
   let active: Promise<void> | null = null;
   let generation = 0;
   let stopped = false;
-  /** The browser fell behind: presses stop until the view reconnects. */
   const halt = (cause: unknown) => {
     queue = queue.filter(afterHalt);
     if (!stopped) { stopped = true; onError(cause); }
   };
-  /** One action was refused or lost: the presses queued behind it aimed at a page that did not change, the next ones go. */
   const refused = (cause: unknown) => {
     queue = queue.filter(afterHalt);
     if (!stopped) onError(cause);
@@ -121,7 +113,6 @@ export function createLiveInputQueue(send: (body: Body) => Promise<unknown>, onE
         try { await send(taken.length === 1 ? taken[0]! : { type: "input_batch", events: taken }); }
         catch (cause) {
           if (current !== generation) continue;
-          // The server stops a batch at its first failure, so its later releases may never have been sent.
           if (taken.length > 1) queue.unshift(...taken.slice(1).filter(releases));
           refused(cause);
         }
@@ -171,7 +162,6 @@ export function liveControl(value: { held?: unknown; owned?: unknown; controllin
 
 export function createLiveStreamClient(botId: string, events: PreviewStreamEvents, post: LivePost, resume: LiveResume = { viewer: "" }, scope: Readonly<Record<string, string>> = {}, initialSize: { width: number; height: number } | null = null): LiveStreamClient {
   let stopped = false;
-  /** Stopped because its retries ran out, not refused for good: coming back to the window tries again. */
   let revivable = false;
   let closed = false;
   let source: EventSource | null = null;
@@ -182,10 +172,8 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
   let control: PreviewStreamControl | null = null;
   let viewport: { width: number; height: number } | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
-  /** Inputs one request may carry: what this view's server said, 1 for one that takes no batches. */
   let inputBatch = 1;
   let size = initialSize;
-  /** The size on its way to the open view; a newer one waits for its answer. */
   let sizing: { width: number; height: number } | null = null;
   let dropReason = "";
 
@@ -208,7 +196,6 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
     }
     retry = setTimeout(connect, delay);
   };
-  /** A 404 for this view's input: the server closed the view, so input must go to a new one rather than halt here. */
   const viewGone = (cause: unknown, sentTo: string) => {
     if ((cause as { status?: unknown } | null)?.status !== 404 || !source || !sentTo || viewerId !== sentTo) return false;
     dropped(source, true);
@@ -216,7 +203,6 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
   };
   const postTo = (body: Body, sentTo: string) => post(body, sentTo).catch((cause: unknown) => { viewGone(cause, sentTo); throw cause; });
   const notice = (message: string) => events.onMessage?.({ type: "notice", message });
-  /** A reply's notice: input the page did not take, which needs no reconnect. */
   const noticed = (reply: unknown) => {
     const message = (reply as { notice?: unknown } | null)?.notice;
     if (typeof message === "string" && message) notice(message);
@@ -225,7 +211,6 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
     notice(cause instanceof Error ? cause.message : String(cause));
   }, () => inputBatch);
 
-  /** One resize request at a time, the newest size last; a refusal changes nothing. */
   const sendSize = () => {
     const wanted = size;
     const to = viewerId;
@@ -366,7 +351,6 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
       if (retry !== null) clearTimeout(retry);
       source?.close();
       source = null;
-      // A reconnect of the same panel carries on with this view's hold, as one after a dropped stream does.
       if (viewerId) resume.viewer = viewerId;
       viewerId = "";
       queue.clear();

@@ -182,7 +182,6 @@ export interface PhonePairingAttemptQueue<TRequest extends PhonePairingQueuedReq
 
 export type PhonePairingQueueDecision = "start" | "queued" | "duplicate";
 
-/** A newer request replaces the pending one, never the active one, so a late POST cannot replace a newer QR. */
 export function queuePhonePairingAttempt<TRequest extends PhonePairingQueuedRequest>(
   queue: PhonePairingAttemptQueue<TRequest>,
   request: TRequest,
@@ -243,7 +242,6 @@ export function companionPairingOpenFailure(
   return null;
 }
 
-/** Ownership is checked again right before the close, so an older completion cannot cancel a newer QR. */
 export async function closePhonePairingIfOwned<TClosed>(
   opened: PhonePairingWindowSnapshot,
   current: () => Promise<PhonePairingWindowSnapshot>,

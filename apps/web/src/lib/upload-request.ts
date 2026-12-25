@@ -48,19 +48,14 @@ function nativeFunction(value: unknown): boolean {
   return typeof value === "function" && /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(value));
 }
 
-/** XHR only where fetch is the platform's own: a patched fetch (a phone transport, a preview, a test) carries the request elsewhere. */
 function pageXhr(): XhrConstructor | null {
   const scope = globalThis as { XMLHttpRequest?: unknown; fetch?: unknown };
   return nativeFunction(scope.XMLHttpRequest) && nativeFunction(scope.fetch) ? scope.XMLHttpRequest as XhrConstructor : null;
 }
 
-/** An upload with no bytes moving and no answer for this long has stalled: it fails as timed out, so the attachment
- * shows retry and remove instead of holding Send for ever. */
 export const UPLOAD_STALL_MS = 60_000;
-/** A path that reports no progress gets at least this rate before it counts as stalled. */
 const SLOWEST_BYTES_PER_MS = 16;
 
-/** fetch for an upload body, reporting bytes sent where the path can see them; one that cannot never calls onProgress. */
 export function sendUpload(url: string, init: UploadInit, onProgress: UploadProgress = () => {}): Promise<Response> {
   const stall = new AbortController();
   const outer = init.signal;

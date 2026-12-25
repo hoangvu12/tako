@@ -6,15 +6,12 @@ export type NotifyFrame = Notification & { id?: string };
 
 export type NotificationTarget = Pick<NotifyFrame, "botId" | "threadId">;
 
-/** Banners that wait on the person: the desktop closes them once the ask is answered anywhere. */
 const ASKS = new Set<NotifyFrame["kind"]>(["approval", "question", "sign-in", "secret"]);
 
-/** A notification about the chat in front is read as it lands, so a phone's push waiting out its grace never goes. */
 export function readOnArrival(frame: Pick<NotifyFrame, "kind">, inView: boolean): boolean {
   return frame.kind !== "spend" && inView;
 }
 
-/** A chat coming back in front reads these too: an ask in a chat already open leaves no unread task behind. */
 export function hasUnreadNotification(feed: readonly Pick<NotificationLogEntry, "threadId" | "read">[], threadId: string): boolean {
   return feed.some((entry) => entry.threadId === threadId && !entry.read);
 }
@@ -38,9 +35,6 @@ function buildNotificationOptions(bot: NotificationBotIdentity): NotificationOpt
   return { tag: `tako:${bot.id}`, icon: bot.avatarUrl ?? undefined };
 }
 
-/** When this computer shows a notification's banner, from where the person's phone app was as it went out: not at all
- * while the phone is on that chat, after the grace while the phone app is open elsewhere, at once otherwise. A spend
- * notice is about the workspace, not the chat it points at. */
 export function bannerTiming(frame: Pick<NotifyFrame, "kind">, phone: unknown): "skip" | "hold" | "now" {
   if (phone === "viewing") return frame.kind === "spend" ? "hold" : "skip";
   return phone === "open" ? "hold" : "now";
@@ -56,7 +50,6 @@ export interface BannerContext {
 const PAGE_BANNERS_KEPT = 50;
 const pageBanners = new Map<string, globalThis.Notification>();
 
-/** Closes the banners of notifications read anywhere: main's, and the ones this page drew itself. */
 export function withdrawNotifications(ids: readonly string[]): void {
   if (!ids.length) return;
   for (const id of ids) {

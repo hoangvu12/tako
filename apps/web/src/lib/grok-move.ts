@@ -5,13 +5,11 @@ import type { LocaleKey } from "@/locales";
 import { takeImportName } from "../../../../packages/shared/import-name";
 import { factsTopic, GrokImportError, grokMovePlan, mergeGrokBots, parseGrokExport, type GrokBot, type GrokMovePlan, type MoveFrom } from "../../../../packages/shared/grok-import";
 
-/** What the desktop app found on this computer. */
 export interface GrokLook {
   files: Array<{ name: string; modifiedAt: number; text: string }>;
   bots: string[];
 }
 
-/** A refusal or an unreadable reply, in the person's words. */
 export function grokErrorText(cause: unknown): string {
   if (!(cause instanceof GrokImportError)) return cause instanceof Error ? cause.message : String(cause);
   return t(`grokMove.error.${cause.code}` as LocaleKey, { keys: cause.keys.join(", ") });
@@ -22,8 +20,6 @@ export interface FoundExports {
   refused: Array<{ file: string; error: string }>;
 }
 
-/** Every file found, joined by Bot: a split export comes together and a saved-twice one counts once. A refused file says
- * why and costs the others nothing. Oldest first, so the newest copy wins. */
 export function foundExports(files: GrokLook["files"]): FoundExports {
   const refused: FoundExports["refused"] = [];
   const bots = [...files].sort((a, b) => a.modifiedAt - b.modifiedAt).flatMap((file) => {
@@ -38,8 +34,6 @@ export function foundExports(files: GrokLook["files"]): FoundExports {
 }
 
 export interface GrokPreview {
-  /** `addedAs`: the Bot's name here, numbered when it is taken. `channelRef`: its old app's chat-app bots, which the
-   * server connects again once it lands. */
   plans: Array<GrokMovePlan & { addedAs: string; channelRef?: string }>;
   moved: string[];
   unreadable: string[];
@@ -49,11 +43,9 @@ export interface GrokPreviewFacts {
   bots: readonly Pick<Bot, "name" | "installedPackage">[];
   servers: ReadonlySet<string>;
   timeZone: string;
-  /** Another app than Grok Bot. */
   from?: MoveFrom;
 }
 
-/** The whole plan, nothing written. A Bot already moved or that can't be read is named, and costs the others nothing. */
 export function previewGrokMove(bots: readonly GrokBot[], facts: GrokPreviewFacts, names = new Set(facts.bots.map((bot) => bot.name.trim().toLowerCase())),
   servers = new Set(facts.servers), planned = new Set<string>()): GrokPreview {
   const installed = new Set(facts.bots.flatMap((bot) => bot.installedPackage?.id ?? []));
@@ -79,20 +71,16 @@ export function previewGrokMove(bots: readonly GrokBot[], facts: GrokPreviewFact
 export interface GrokMovedBot {
   id: string;
   name: string;
-  /** The sidebar section the import made for it. */
   section?: string;
   skills: number;
-  /** Skills left off: the skill scan flagged them, or they could not be switched on. */
   skillsOff: string[];
   routines: number;
   notes: number;
   memories: number;
   apps: number;
-  /** Facts about the person it knew: in About me, or its own memory when About me couldn't take them. */
   facts: number;
 }
 
-/** Adds facts about the person to About me, each once; resolves false when it couldn't. */
 export type SaveFacts = (facts: readonly string[], from: string) => Promise<boolean>;
 
 export interface GrokReport {
@@ -102,7 +90,6 @@ export interface GrokReport {
   failed: string[];
 }
 
-/** Imports each plan through the package path, then switches on its skills. One Bot failing is named and the rest carry on. */
 export async function runGrokMove(preview: GrokPreview, dispatch: (action: Action) => void, onBot?: (plan: GrokPreview["plans"][number]) => void,
   saveFacts?: SaveFacts): Promise<GrokReport> {
   const report: GrokReport = { bots: [], moved: preview.moved, unreadable: preview.unreadable, failed: [] };
@@ -123,7 +110,6 @@ export async function runGrokMove(preview: GrokPreview, dispatch: (action: Actio
       }
       const from = plan.document.package.author.name;
       if (plan.facts.length && !(saveFacts && await saveFacts(plan.facts, from).catch(() => false))) {
-        // About me couldn't take them: the bot keeps them, so nothing it knew is lost
         await api(`/api/bots/${encodeURIComponent(bot.id)}/library/notes`, { method: "POST", body: JSON.stringify({ path: "memory/about-you.md", text: factsTopic(plan.facts, { name: from, key: "" }) }) }).catch(() => {});
       }
       if (plan.distill.length) {

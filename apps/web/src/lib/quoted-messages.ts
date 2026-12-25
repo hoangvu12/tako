@@ -26,8 +26,6 @@ async function read(threadId: string, messageId: string, key: string): Promise<v
   }
 }
 
-/** The message a reply quotes: the loaded one, or else read on its own from the server, so a quote shows however far
- * back the quoted message is from the rows a client holds. */
 export function useQuotedMessage(threadId: string, replyToId: string | undefined, loaded: Message | undefined): Message | undefined {
   const key = replyToId && !loaded ? `${threadId}\n${replyToId}` : "";
   const snapshot = () => (key ? found.get(key) : undefined);

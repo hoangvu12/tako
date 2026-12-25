@@ -1,5 +1,3 @@
-// Take turns and dictation where the Mac's speech helper does not exist: the page records the mic, trims silence, and
-// the harness sends each clip to Fish Audio. It speaks the same five-method contract as window.takoDesktop's speech bridge.
 import { api, ApiError } from "@/state/api";
 import { t } from "./i18n";
 
@@ -28,7 +26,6 @@ export function rms(frame: Float32Array): number {
 
 export type Heard = "waiting" | "speaking" | "done";
 
-/** `endpointMs` set: quiet that long after speech ends the turn. Unset: only the cap ends it. */
 export function createEndpointer(endpointMs: number | undefined, frameMs = FRAME_MS) {
   const cap = endpointMs === undefined ? MANUAL_MAX_MS : CALL_TURN_MAX_MS;
   let loud = 0;
@@ -50,7 +47,6 @@ export function createEndpointer(endpointMs: number | undefined, frameMs = FRAME
   };
 }
 
-/** Keeps the last LEAD_MS before speech starts and, once it does, everything up to a short tail after the last loud frame. */
 export function createClip(frameMs = FRAME_MS) {
   const lead = Math.ceil(LEAD_MS / frameMs) + SPEECH_FRAMES;
   const tail = Math.ceil(TAIL_MS / frameMs);
@@ -107,7 +103,6 @@ type Session =
 
 const transcriptListeners = new Set<(line: Line) => void>();
 const endListeners = new Set<(info: End) => void>();
-// Every start, stop and finish bumps this, so a late mic grant or upload can never speak for the next session.
 let generation = 0;
 let session: Session = { phase: "idle" };
 

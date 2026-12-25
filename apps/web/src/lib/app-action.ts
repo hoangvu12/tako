@@ -1,7 +1,6 @@
 import { t } from "./i18n";
 import type { OptionCardData } from "@/state/store";
 
-/** A connected app's tool call in plain words: "Create a page in Notion: Launch checklist". */
 export function appActionLine(card: Pick<OptionCardData, "appAction"> | undefined): string | undefined {
   const action = card?.appAction;
   if (!action) return undefined;

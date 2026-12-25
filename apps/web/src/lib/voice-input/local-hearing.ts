@@ -1,5 +1,3 @@
-// The desktop app's own speech-to-text models (apps/server/routes/local-voice.ts): listed, downloaded when the person picks
-// one, and asked to hear each piece of dictation. Nothing leaves the computer.
 import { VoiceProviderError } from "../../../../desktop/voice-providers.mjs";
 
 export type HearModelId = "parakeet-v3" | "moonshine-base";
@@ -13,7 +11,6 @@ export type HearState =
 export interface HearModel {
   id: HearModelId;
   bytes: number;
-  /** "en", or the ISO 639-1 codes the model hears. */
   languages: "en" | string[];
   state: HearState;
 }
@@ -69,14 +66,12 @@ export async function removeHearModel(model: HearModelId, fetchImpl: Fetch = glo
   }
 }
 
-/** Whether the model hears this language; unset follows the device and is taken as yes. */
 export function hearsLanguage(model: Pick<HearModel, "languages">, language: string | undefined): boolean {
   const primary = language?.split(/[-_]/)[0]?.toLowerCase();
   if (!primary) return true;
   return model.languages === "en" ? primary === "en" : model.languages.includes(primary);
 }
 
-/** One piece of dictation (16 kHz mono WAV) heard by the chosen model. */
 export function localTranscriber(model: HearModelId, language: string | undefined, fetchImpl: Fetch = globalThis.fetch) {
   const query = new URLSearchParams({ model });
   if (language) query.set("language", language);

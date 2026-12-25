@@ -12,7 +12,6 @@ export function forgetCancelToolPresses(): void {
 export type CancelToolRequest = { botId: string; threadId: string; itemId: string; onError?: () => void };
 type Api = (path: string, init?: RequestInit) => Promise<unknown>;
 
-/** Stops the named running call of the live turn; the turn goes on and the model reads that it was stopped. */
 export function sendCancelTool(api: Api, request: CancelToolRequest, showError: (error: unknown) => void): void {
   const key = `${request.threadId}:${request.itemId}`;
   const now = Date.now();

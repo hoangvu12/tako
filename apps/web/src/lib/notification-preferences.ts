@@ -58,7 +58,6 @@ export function useNotificationSounds(): boolean {
   return useSyncExternalStore(subscribe, notificationSoundsEnabled, () => true);
 }
 
-/** Per device: "done" notices only; approvals, questions and warnings always show. */
 export function finishedNotificationsEnabled(): boolean {
   if (finishedSessionChoice !== undefined) return finishedSessionChoice;
   try {

@@ -317,7 +317,6 @@ describe("prefetch window", () => {
         if (String(input).endsWith("/prepare")) {
           return Promise.resolve(json({ ready: true, utterances }));
         }
-        // The Speaker serializes { text, voiceId } itself; the cast reads back what it sent.
         const body = JSON.parse(String(init?.body)) as { text: string };
         synthOrder.push(body.text);
         synthesizing += 1;

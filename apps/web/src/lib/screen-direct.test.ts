@@ -1,4 +1,3 @@
-// The app's side of the direct screen: every failure is a reason for the relay, never an error the person sees.
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import { directScreenWanted, openDirectScreen, resetDirectScreen } from "./screen-direct";
 

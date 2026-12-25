@@ -1,20 +1,12 @@
 export interface VadTuning {
-  /** dB over the room's noise floor that counts as a voice. */
   marginDb: number;
-  /** Stricter while the bot talks, so what is left of its echo never cuts it off. */
   bargeMarginDb: number;
-  /** Voice must last this long to start a turn. */
   startMs: number;
   bargeStartMs: number;
-  /** Quiet this long ends the turn. */
   endMs: number;
-  /** Below this a sound is never a voice, however quiet the room. */
   minLevelDb: number;
-  /** The first moments only learn the room. */
   calibrateMs: number;
-  /** A frame whose peak stands this far over its average is a click or a tap, not a voice. */
   maxCrest: number;
-  /** What the waveform and the caption leave out: anything within this of the room's floor. */
   gateDb: number;
 }
 
@@ -30,7 +22,6 @@ export const DEFAULT_TUNING: VadTuning = {
   gateDb: 7,
 };
 
-/** The room's floor follows this low share of the quiet frames heard over the last few seconds. */
 const FLOOR_PERCENTILE = 0.2;
 const FLOOR_FRAMES = 96;
 
@@ -61,7 +52,6 @@ export class Vad {
   speaking = false;
   private voicedMs = 0;
   private quietMs = 0;
-  /** When the last voiced frame ended, in the caller's clock. */
   lastVoiceAt = 0;
   private readonly tuning: VadTuning;
   private heardMs = 0;
@@ -83,7 +73,6 @@ export class Vad {
     this.quietMs = 0;
   }
 
-  /** 0 to 1: how far a sound stands over the room, nothing for the room itself. */
   gated(level: number): number {
     return Math.max(0, Math.min(1, (level - this.floorDb - this.tuning.gateDb) / 30));
   }
@@ -144,7 +133,6 @@ const TRAILING = new RegExp(`(?:^|\\s)(?:${[
   "y", "pero", "entonces", "con", "el", "la", "del", "en", "eh+", "ah+",
 ].join("|")})[,.…]?$`, "iu");
 
-/** A turn that stops on one of these words is usually a pause for thought, not the end. */
 export function soundsUnfinished(text: string): boolean {
   return TRAILING.test(text.trim());
 }

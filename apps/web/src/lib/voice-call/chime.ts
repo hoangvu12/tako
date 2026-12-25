@@ -1,6 +1,3 @@
-// The call's two sounds, made here: a light rising pair of notes when it connects and a gentle falling pair when it
-// ends. Soft sines with a quiet octave below, about 360 ms, well under the bot's voice. They play where the app's
-// sounds are on (Settings > Notifications).
 import { notificationSoundsEnabled } from "../notification-preferences";
 
 export type ChimeKind = "start" | "end";
@@ -11,7 +8,6 @@ const NOTES: Record<ChimeKind, readonly [number, number]> = {
 };
 const NOTE_S = 0.2;
 const SECOND_AT_S = 0.11;
-/** Peak of each note: about -20 LUFS for the pair, a step under the voice's -16. */
 const PEAK = 0.13;
 
 let context: AudioContext | null = null;
@@ -32,7 +28,6 @@ function note(ctx: AudioContext, frequency: number, at: number, peak: number): v
   }
 }
 
-/** Plays the chime and resolves when it has finished; resolves at once where sounds are off or there is no audio. */
 export function playChime(kind: ChimeKind, { force = false }: { force?: boolean } = {}): Promise<void> {
   if ((!force && !notificationSoundsEnabled()) || typeof globalThis.AudioContext !== "function") return Promise.resolve();
   try {

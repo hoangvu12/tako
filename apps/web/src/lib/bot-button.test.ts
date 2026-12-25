@@ -20,7 +20,6 @@ const skin = (id: string) => ({
   ...declarations(css.match(new RegExp(`\\[data-skin="${id}"\\]\\s*\\{([^}]*)\\}`))?.[1] ?? ""),
 });
 
-/** A token with alpha, as the eye sees it over `background`. */
 function over(color: string, background: string): string {
   const alpha = /^#[0-9a-f]{8}$/i.test(color) ? parseInt(color.slice(7), 16) / 255 : 1;
   return mixSrgb(color.slice(0, 7), background, alpha);

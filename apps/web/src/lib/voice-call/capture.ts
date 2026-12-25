@@ -56,7 +56,6 @@ export async function openCallMic(onFrame: (frame: Float32Array) => void): Promi
   }
 }
 
-/** Frames kept from before the voice was recognized, so a turn never loses its first syllable. */
 export class FrameRing {
   private readonly frames: Float32Array[] = [];
   private readonly limit: number;

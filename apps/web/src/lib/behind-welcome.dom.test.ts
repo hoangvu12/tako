@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// While the welcome shows, the app behind it takes no focus and reads as hidden, so keyboards and screen readers stay in the welcome.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";

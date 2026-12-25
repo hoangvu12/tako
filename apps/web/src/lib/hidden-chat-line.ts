@@ -4,8 +4,6 @@ import { isCancelledTranscriptRow } from "../../../../packages/shared/client-can
 import { isPureLeakedBotText } from "../../../../packages/shared/system-message-guard";
 import { routineStartName } from "@/components/RoutineStartLine";
 
-/** A row the chat never shows, whatever the person's settings: a list's preview, unread line and last-active time skip
- * it too, so they never quote a line the chat itself hides. */
 export function hiddenChatLine(message: Message): boolean {
   if (message.forModel || message.reaction || isAutoSummaryRow(message) || isCancelledTranscriptRow(message) || message.tool?.newSession) return true;
   if (message.kind === "digest" || (message.kind === "activity" && message.peerResume)) return true;

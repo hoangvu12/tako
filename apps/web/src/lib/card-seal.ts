@@ -66,7 +66,6 @@ export async function sealCardSecret(
   return hpkeSeal(new TextEncoder().encode(value), key, CARD_SECRET_INFO, cardSecretAAD({ keyId: key.keyId, ...context }));
 }
 
-/** Named values sealed together for one purpose and target (packages/shared/saved-secrets.ts sealedValueAAD). */
 export async function sealValues(values: Record<string, string>, key: CardSealKey, purpose: SealPurpose, target: readonly string[]): Promise<SealedCardSecret> {
   return hpkeSeal(new TextEncoder().encode(JSON.stringify({ values })), key, SEALED_VALUE_INFO, sealedValueAAD(key.keyId, purpose, target));
 }

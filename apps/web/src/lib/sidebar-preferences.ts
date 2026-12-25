@@ -104,7 +104,6 @@ export function useSidebarFoldedByChoice(): boolean {
   return useSyncExternalStore(subscribeDensity, sidebarFolded, () => false);
 }
 
-/** The narrowest the open sidebar gets. */
 export const SIDEBAR_MIN_WIDTH = 240;
 
 export function clampSidebarWidth(width: number, viewportWidth: number, max = 480): number {

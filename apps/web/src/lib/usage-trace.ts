@@ -40,7 +40,6 @@ export function fetchTrace(id: string, at?: number): Promise<TraceDetail> {
 
 const JOB_TITLES = { "skill-review": "trace.job.skillReview", compaction: "trace.job.compaction" } as const;
 
-/** A run's title: what was asked, else the background job it was, else where it came from. */
 export function traceRootTitle(root: Pick<TraceRootSummary, "title" | "source" | "job" | "bots">): string {
   if (root.title) return root.title;
   const bot = root.bots[0]?.name ?? "";
@@ -48,7 +47,6 @@ export function traceRootTitle(root: Pick<TraceRootSummary, "title" | "source" |
   return job ? t(job, { bot }) : t(`trace.source.${root.source}`, { bot });
 }
 
-/** "450ms", "6.9s", "51s", "1m 40s", "2h 5m": rounded before the unit is picked. */
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return "";
   if (ms < 1_000) return `${Math.round(ms)}ms`;
@@ -64,7 +62,6 @@ export function formatDuration(ms: number): string {
 
 const STEPS_MS = [1_000, 2_000, 5_000, 10_000, 20_000, 30_000, 60_000, 120_000, 300_000, 600_000, 1_200_000, 1_800_000, 3_600_000, 7_200_000, 14_400_000];
 
-/** A time axis that ends on a round tick past `spanMs`, with three to five ticks. */
 export function timeAxis(spanMs: number): { max: number; ticks: number[] } {
   const span = Math.max(spanMs, 1_000);
   const step = STEPS_MS.find((candidate) => span / candidate <= 4) ?? Math.ceil(span / 4 / 3_600_000) * 3_600_000;
@@ -81,7 +78,6 @@ export function formatTick(ms: number): string {
   return ms % 3_600_000 ? `${Math.floor(ms / 3_600_000)}h ${Math.round((ms % 3_600_000) / 60_000)}m` : `${ms / 3_600_000}h`;
 }
 
-/** Where a node sits on the axis: a turn spans everything under it. */
 export function extentOf(node: TraceNode, now: number): { start: number; end: number } {
   const own = { start: node.startedAt, end: node.running ? now : node.endedAt ?? node.startedAt };
   if (node.kind !== "turn" && node.kind !== "group") return own;
@@ -93,7 +89,6 @@ export function extentOf(node: TraceNode, now: number): { start: number; end: nu
   return own;
 }
 
-/** A turn's cost includes every turn under it; a group or a tool has none of its own. */
 export function costOf(node: TraceNode): number | null {
   if (node.kind === "step") return node.costUsd ?? null;
   if (node.kind !== "turn") return null;
@@ -108,7 +103,6 @@ export function costOf(node: TraceNode): number | null {
 
 const ACTION_PREFIX = /^(?:mcp__.+?__|[a-z][a-z0-9_-]{0,31}__)?(?:agent_browser_|browser_|computer_)?/i;
 
-/** What a tool did, in words: a browser or computer step names its action, other tools their kind. */
 export function toolLabel(tool: Pick<TraceTool, "name" | "icon">): string {
   if (tool.icon === "browser" || tool.icon === "computer" || tool.icon === "phone") {
     const action = tool.name.replace(ACTION_PREFIX, "").replace(/[_-]+/g, " ").trim().toLowerCase();
@@ -144,7 +138,6 @@ export interface TraceRow {
   costUsd: number | null;
 }
 
-/** Turns start open and groups closed; `toggled` flips either. */
 export function traceRows(turns: readonly TraceTurn[], toggled: ReadonlySet<string>, now: number): TraceRow[] {
   const rows: TraceRow[] = [];
   const visit = (node: TraceNode, depth: number) => {
@@ -158,7 +151,6 @@ export function traceRows(turns: readonly TraceTurn[], toggled: ReadonlySet<stri
   return rows;
 }
 
-/** The slowest and the most expensive span below the root, once there are enough spans to compare. */
 export function traceBadges(turns: readonly TraceTurn[], now: number): { slowest?: string; costliest?: string } {
   const all: Array<{ node: TraceNode; ms: number; cost: number | null }> = [];
   const visit = (node: TraceNode, depth: number) => {

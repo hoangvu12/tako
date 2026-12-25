@@ -1,5 +1,3 @@
-// The voice input choices that follow the person travel in the bots' server config (`voiceInput`), which every client
-// of that server reads, phones included; the last change wins.
 import { api } from "@/state/api";
 import type { SyncedVoiceInput } from "../../../../../packages/shared/voice-input-sync";
 import { adoptSyncedVoicePrefs, DEFAULT_VOICE_PREFS, sameVoiceChoices, subscribe, syncedVoicePrefs, voicePrefs } from "./prefs";
@@ -12,7 +10,6 @@ let worn: SyncedVoiceInput | null = null;
 let listening = false;
 let soon: ReturnType<typeof setTimeout> | undefined;
 
-/** The server's shared choices, from each config status this client gets. */
 export function noteServerVoiceInput(value: SyncedVoiceInput | null | undefined): void {
   server = value;
   if (value !== undefined && !listening) {
@@ -35,7 +32,6 @@ function reconcile(): void {
     }
     if (here.at <= server.at) return;
   } else if (unchosen) return;
-  // a device's choices from before they were shared go up as they are, and a stamp of 0 never outranks a real change
   clearTimeout(soon);
   soon = setTimeout(() => void push(), PUSH_MS);
 }

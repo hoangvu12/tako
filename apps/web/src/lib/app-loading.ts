@@ -11,10 +11,8 @@ export function loadingLine({ connected, hydrated, developer, unreachable = fals
   return { text: "app.loading.waking", busy: true, command: developer && !connected, failed: false };
 }
 
-/** How long a returning device's loading cover waits for the bots before it hands over to the app's own waking state. */
 export const BOOT_COVER_GRACE_MS = 1200;
 
-/** True once `ms` have passed since the first render. */
 export function useElapsed(ms: number): boolean {
   const [over, setOver] = useState(false);
   useEffect(() => {
@@ -24,7 +22,6 @@ export function useElapsed(ms: number): boolean {
   return over;
 }
 
-/** True once the first chat read has failed (`AppState.loadFailed`) and the window has been open LOAD_GIVE_UP_MS. */
 export function useLoadGaveUp(failed: boolean): boolean {
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -49,10 +46,8 @@ export function useWakingLine(waking: boolean): LocaleKey | undefined {
   return waking ? (slow ? "cloudAsleep.wakingSlow" : "cloudAsleep.wakingUp") : undefined;
 }
 
-/** After this long on the saved list with no answer yet, the list says its bots are waking up. */
 export const WAKING_SAID_AFTER_MS = 800;
 
-/** Whether the saved list has been on screen, unanswered, long enough to say the bots are waking up. */
 export function useSavedListWaking(saved: boolean): boolean {
   const [late, setLate] = useState(false);
   useEffect(() => {

@@ -54,7 +54,6 @@ function deliveryKey(attempt: Pick<WebhookAttempt, "outcome" | "statusCode" | "r
   }
 }
 
-/** The webhook's newest deliveries, accepted and refused, newest first. */
 export function recentDeliveries(attempts: readonly WebhookAttempt[], webhookId: string, limit = RECENT_DELIVERIES): DeliveryLine[] {
   return attempts.filter((attempt) => attempt.webhookId === webhookId)
     .sort((a, b) => b.receivedAt - a.receivedAt)

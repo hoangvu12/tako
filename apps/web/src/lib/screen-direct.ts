@@ -1,6 +1,3 @@
-// The app's end of the direct screen path (packages/shared/screen-direct.ts): one WebRTC data channel to the server, signalled
-// over the signed-in link, handed to noVNC in place of the relay's WebSocket. Any failure returns a reason instead of
-// throwing, and the caller opens the relay as before; nothing is shown to the person.
 import {
   SCREEN_CHANNEL, SCREEN_DIRECT_CONNECT_MS, SCREEN_DIRECT_GATHER_MS, SCREEN_DIRECT_ICE_SERVERS, SCREEN_DIRECT_RETRY_MS,
   type ScreenFallbackReason, type ScreenPath,
@@ -8,21 +5,15 @@ import {
 
 export type DirectScreen = { channel: RTCDataChannel; close(): void; path?: ScreenPath } | { fallback: ScreenFallbackReason };
 
-/** After a failure the next screens go straight to the relay for a while, so a network that cannot punch pays once. */
 let blocked: { until: number } | null = null;
 
 /** Forgets an earlier failure (tests, and a changed network). */
 export function resetDirectScreen(): void { blocked = null; }
 
-/** A screen for a server on another machine: the app's own server never needs a direct path. */
 export function directScreenWanted(hostname: string): boolean {
   return !["localhost", "127.0.0.1", "[::1]", "::1", ""].includes(hostname);
 }
 
-/**
- * Opens the "screen" data channel to the server at `url` (`/api/desktop-viewer/<target>/direct?...`), or says why not.
- * Resolves once the channel is open, within about SCREEN_DIRECT_GATHER_MS + one request + SCREEN_DIRECT_CONNECT_MS.
- */
 export async function openDirectScreen(url: string, options: {
   signal: AbortSignal;
   fetch?: typeof fetch;
@@ -74,7 +65,6 @@ export async function openDirectScreen(url: string, options: {
     const outcome = await opened(pc, channel, options.connectMs ?? SCREEN_DIRECT_CONNECT_MS, options.signal);
     options.signal.throwIfAborted();
     if (outcome !== "open") return remember(outcome);
-    // a path that drops later ends the screen like a dropped socket; the reconnect goes over the relay
     const dropped = () => {
       if (pc.connectionState !== "failed" && pc.connectionState !== "closed") return;
       blocked = { until: now() + SCREEN_DIRECT_RETRY_MS };

@@ -1,6 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-// chats the person just opened whose bot is writing its first line; the server posts it within a few seconds
 const GREETING_WAIT_MS = 8_000;
 const pending = new Map<string, number>();
 const listeners = new Set<() => void>();
@@ -15,7 +14,6 @@ export function greetingPending(threadId: string | undefined, now = Date.now()):
   return Boolean(threadId) && (pending.get(threadId!) ?? 0) > now;
 }
 
-/** True while `threadId`'s greeting is on its way and nothing has landed there yet. */
 export function useGreetingPending(threadId: string | undefined, landed: boolean): boolean {
   const waiting = useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => greetingPending(threadId), () => false);
   const [, expire] = useState(0);

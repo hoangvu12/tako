@@ -64,7 +64,6 @@ describe("an upload placed in the draft", () => {
     await Promise.resolve();
     routes.pending[0]!.reject(new TypeError("Failed to fetch"));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    // one automatic retry before the tile fails
     routes.pending[1]!.reject(new TypeError("Failed to fetch"));
     await expect(sent).rejects.toThrow("Failed to fetch");
     const [failed] = draft("bot:b:t");

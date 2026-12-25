@@ -1,6 +1,3 @@
-// Notes from an AI this computer can't read (ChatGPT, Claude, Gemini, Grok): the prompt is copied in the first run and
-// the person goes straight on. The block that AI writes back can be pasted or dropped into any chat whenever it is
-// ready; meanwhile the first bot's chat shows one quiet "waiting" line, and one reminder comes 15 minutes later.
 import { useSyncExternalStore } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
@@ -67,13 +64,10 @@ export async function copyNotesPrompt(now = Date.now()): Promise<boolean> {
 }
 
 const WATCH_KEY = "tako.notesWatch";
-/** How long after a copy Downloads is checked for the notes file, and how much longer after each one that came. */
 export const WATCH_FOR_MS = 3 * 60 * 60_000;
 export const WATCH_AFTER_FILE_MS = 30 * 60_000;
 export const WATCH_EVERY_MS = 4_000;
 
-/** `since`: the first copy; files saved after it are read by themselves. `taken`: files already brought in or turned
- * down, by name and time. `lookedBack`: the files saved before the copy were looked for, to offer them. */
 export interface NotesWatch { since: number; until: number; taken: string[]; lookedBack?: boolean }
 
 export function notesWatch(): NotesWatch | null {
@@ -102,8 +96,6 @@ function markTaken(files: readonly NotesFile[], patch: Partial<NotesWatch> = {})
   if (latest) setWatch({ ...latest, ...patch, taken: [...latest.taken, ...files.map(fileKey)].slice(-50) });
 }
 
-/** A notes file that was in Downloads before the prompt was copied: offered in the first bot's chat, brought in only
- * when the person says so. The newest one names it; the parts of a split one come in together. */
 export interface NotesOffer { name: string; modifiedAt: number; files: NotesFile[] }
 
 let offer: NotesOffer | null = null;
@@ -120,7 +112,6 @@ export function useNotesOffer(): NotesOffer | null {
   return useSyncExternalStore((listener) => { offerListeners.add(listener); return () => offerListeners.delete(listener); }, notesOffer, () => null);
 }
 
-/** "Found tako-notes.md from Tuesday. Bring it in?": the day's name within a week, else its date. */
 export function notesOfferLine(found: Pick<NotesOffer, "name" | "modifiedAt">, now = Date.now()): string {
   const saved = new Date(found.modifiedAt);
   const today = new Date(now);
@@ -131,7 +122,6 @@ export function notesOfferLine(found: Pick<NotesOffer, "name" | "modifiedAt">, n
   return t("composer.notes.offer", { name: found.name, when });
 }
 
-/** Turned down: never offered again. */
 export function dismissNotesOffer() {
   if (!offer) return;
   markTaken(offer.files);
@@ -152,9 +142,6 @@ export async function bringOfferedNotesIn(context: NotesContext): Promise<NotesO
   }
 }
 
-/** The notes file another AI saved to Downloads since the prompt was copied, brought in once: each file (or the parts
- * of a split one, together) by its name and time. The first look also finds one saved before the copy, and offers it.
- * Null when nothing new came in, or the watch is over. */
 export async function takeNotesFromDownloads(context: NotesContext, now = Date.now()): Promise<NotesOutcome | null> {
   const watch = notesWatch();
   if (!watch || now > watch.until) return null;
@@ -184,8 +171,6 @@ export async function takeNotesFromDownloads(context: NotesContext, now = Date.n
   }
 }
 
-/** One reminder, REMIND_AFTER_MS after the prompt was copied, only while still waiting and only once. Missed while the
- * app was closed, it is not shown late: the waiting line in the chat says it. Returns the cancel. */
 export function scheduleNotesReminder(show: () => void, now = Date.now()): () => void {
   const waiting = notesWaiting();
   if (!waiting || waiting.reminded) return () => {};
@@ -203,37 +188,27 @@ export function scheduleNotesReminder(show: () => void, now = Date.now()): () =>
   return () => clearTimeout(timer);
 }
 
-/** One move's facts for About me, across all its bots, and what pasted notes may add at once. */
 export const ABOUT_ME_MOVE_CAP = 40;
 export const NOTES_ABOUT_CAP = 80;
 export const NOTES_MEMORY_CAP = 200;
 
-// a learned line is compared by its fact, not its date and source
 const aboutLines = (text: string) => text.split("\n").map((line) => line.replace(/^\s*-\s*\d{4}-\d{2}-\d{2} · learned by [^·\n]* · /, "").replace(/^\s*(?:[-*]|\d+[.)])\s+/, "").trim()).filter(Boolean);
 
 export interface NotesContext {
   bots: readonly Bot[];
   aboutMe: string;
-  /** The first bot, whose memory keeps what the other AI remembered. */
   firstBotId: string | null;
-  /** The bot whose chat the notes were pasted or dropped into: it says it got them, works through them on its working
-   * row and posts the summary. None (Downloads, a screen of its own): the first bot does. */
   chatBotId?: string | null;
   dispatch: (action: Action) => void;
 }
 
-/** `failed`: bots that couldn't be made; `lost`: parts that couldn't be saved. */
 export interface NotesOutcome {
   from: string; facts: number; memories: number; bots: number; failed: string[]; lost?: Array<"about" | "memory">; partial: boolean;
-  /** Facts about the person too long for About me, or past its share for one move, kept in the first bot's memory. */
   aboutInMemory?: number;
-  /** Open threads and recurring tasks kept in the first bot's memory. */
   threads?: number;
   botNames?: string[];
-  /** Bots an earlier part made that this part added to. */
   joined?: number;
   routines?: number;
-  /** The person's own skills, added to the first bot. */
   skills?: number;
 }
 
@@ -244,15 +219,12 @@ async function writeAboutMe(text: string, context: Pick<NotesContext, "dispatch"
   return saved;
 }
 
-/** About me as one place for facts about the person, whichever app or bot they came from: each fact once, under a
- * heading for the app. Keeps the text it saved, so several apps in a row add to each other rather than overwrite. */
 export function aboutMeSaver(context: Pick<NotesContext, "aboutMe" | "dispatch">): SaveFacts {
   let current = context.aboutMe;
   let room = ABOUT_ME_MOVE_CAP;
   let queue: Promise<unknown> = Promise.resolve();
   return (facts, from) => {
     const next = queue.then(async () => {
-      // each fact once, near-repeats of what About me says already left out, and only so many from one move
       const kept = distillLines(facts, { cap: Math.max(0, room), seen: aboutLines(current) }).keep;
       room -= kept.length;
       const about = aboutMeWithNotes(current, { from: { name: from, key: "" }, aboutMe: kept, instructions: "" });
@@ -288,9 +260,6 @@ async function saveMemories(notes: AssistantNotes, botId: string | null): Promis
   return addNotes(botId, notesMemoryFile(notes), headingsAndFacts(notesMemoryText(notes)));
 }
 
-/** The person's own routines (not one of the bots'), as real routines of the first bot: paused, as any routine that
- * moves in is, until they switch it on. One already there with the same name and words is not made again. Those with no
- * readable clock are left for the open threads note. */
 async function saveRoutines(notes: AssistantNotes, botId: string | null): Promise<{ made: number; kept: AssistantNotes["recurring"] }> {
   if (!botId || !notes.recurring.length) return { made: 0, kept: notes.recurring };
   const { notesRoutineSchedule } = await import("../../../../packages/shared/grok-import");
@@ -312,7 +281,6 @@ async function saveRoutines(notes: AssistantNotes, botId: string | null): Promis
   return { made, kept };
 }
 
-/** The person's own skills, on the first bot, switched off until they read them, like any skill that moves in. */
 async function saveSkills(notes: AssistantNotes, botId: string | null): Promise<number> {
   if (!botId || !notes.skills.length) return 0;
   const { notesSkillTemplate } = await import("../../../../packages/shared/grok-import");
@@ -320,7 +288,6 @@ async function saveSkills(notes: AssistantNotes, botId: string | null): Promise<
   const taken = new Set(there.map((skill) => skill.name));
   let added = 0;
   for (const skill of notes.skills) {
-    // the same skill brought in before is there under its own name: not added twice
     const base = notesSkillTemplate(skill, new Set())?.name;
     const entry = base && !taken.has(base) ? notesSkillTemplate(skill, taken) : null;
     if (!entry) continue;
@@ -340,7 +307,6 @@ async function saveThreads(notes: AssistantNotes, botId: string | null): Promise
   return await addNotes(botId, notesThreadsFile(notes), headingsAndFacts(notesThreadsText(notes))) ? count : 0;
 }
 
-/** A later part naming a bot an earlier part already made: what it remembers joins that bot rather than making another. */
 async function joinMovedBots(notes: AssistantNotes, bots: readonly Bot[], movedNames: readonly string[]): Promise<number> {
   if (!movedNames.length) return 0;
   const { grokMovePlan } = await import("../../../../packages/shared/grok-import");
@@ -360,16 +326,12 @@ async function joinMovedBots(notes: AssistantNotes, bots: readonly Bot[], movedN
 
 const importing = new Map<string, Promise<NotesOutcome>>();
 
-/** FNV-1a over the text, with its length: the same notes pasted, dropped and found in Downloads at once share a key. */
 function notesKey(text: string): string {
   let hash = 0x811c9dc5;
   for (let at = 0; at < text.length; at += 1) hash = Math.imul(hash ^ text.charCodeAt(at), 0x01000193);
   return `${text.length}:${(hash >>> 0).toString(16)}`;
 }
 
-/** Everything in the notes, each part on its own: About me, the first bot's memory, then a bot for each of the other
- * AI's own assistants. A part that fails leaves the others in; the waiting stops once anything came in. The same notes
- * again while they are still coming in join that import rather than start another. */
 export function importNotes(text: string, context: NotesContext, options: { via?: NotesVia } = {}): Promise<NotesOutcome> {
   const key = notesKey(text);
   const running = importing.get(key);
@@ -381,7 +343,6 @@ export function importNotes(text: string, context: NotesContext, options: { via?
 
 async function importOnce(text: string, context: NotesContext, options: { via?: NotesVia }): Promise<NotesOutcome> {
   const parsed = parseNotes(text);
-  // read: the first bot says it got them in its chat, and its working row shows each step until the summary
   const worker = context.chatBotId || context.firstBotId;
   const step = (label: string) => { if (worker) setNotesWork(worker, label); };
   step(t("composer.notes.row.reading", { from: parsed.from.name }));
@@ -394,7 +355,6 @@ async function importOnce(text: string, context: NotesContext, options: { via?: 
 }
 
 async function bringNotesIn(parsed: AssistantNotes, context: NotesContext, options: { via?: NotesVia }, step: (label: string) => void, worker: string | null): Promise<NotesOutcome> {
-  // the rules pass: noise and near-repeats out; another AI's own notes are already chosen, so the caps are wider
   const seen = aboutLines(context.aboutMe);
   const memories = distillLines(parsed.memories, { cap: NOTES_MEMORY_CAP, seen: [...seen] });
   const about = distillLines(parsed.aboutMe, { cap: NOTES_ABOUT_CAP, seen });
@@ -446,7 +406,6 @@ async function bringNotesIn(parsed: AssistantNotes, context: NotesContext, optio
 const list = (parts: string[]) => new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(parts);
 const count = (n: number, one: LocaleKey, many: LocaleKey) => (n === 1 ? t(one) : t(many, { count: n }));
 
-/** One sentence for what came in, and what didn't. */
 export function notesOutcomeLine(outcome: NotesOutcome): string {
   const parts = [
     ...(outcome.facts ? [count(outcome.facts, "composer.notes.factsOne", "composer.notes.facts")] : []),
@@ -471,8 +430,6 @@ export function notesErrorLine(cause: unknown): string {
   return t("composer.notes.error.failed");
 }
 
-/** Every `.json`, `.md` or `.txt` file among dropped or picked files that holds notes, read whole and joined, so the
- * parts of a split answer come in together; null for none. */
 export async function notesInFiles(files: readonly Pick<File, "name" | "size" | "text">[]): Promise<{ text: string; names: string[] } | null> {
   const found: Array<{ name: string; text: string }> = [];
   let size = 0;

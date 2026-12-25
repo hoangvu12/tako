@@ -5,8 +5,6 @@ import { supportsWorkspaceFiles } from "../../../../packages/shared/workspace-fi
 
 type Backup = NonNullable<Bot["fallback"]>[number];
 
-/** The backups a bot set to Automatic is carried on by, in the order the server tries them: the other AIs the person
- * has working that keep the bot's files, never another sign-in to the same plan. */
 export function automaticBackupList(bot: Pick<Bot, "modelSelection">, instances: readonly InstanceInfo[], max: number): Backup[] {
   const own = instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId);
   const working = instances.filter((instance) => instance.instanceId !== bot.modelSelection.instanceId && !instance.found

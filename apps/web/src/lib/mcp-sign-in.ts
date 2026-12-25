@@ -66,7 +66,6 @@ export async function runMcpSignIn(name: string, deps: Deps): Promise<McpSignInS
   try {
     deps.onStarted?.(started, complete);
     if (deps.signal?.aborted) return cancelledStatus;
-    // Cancellation must not wait for a popup or status request to settle.
     await Promise.race([Promise.resolve().then(() => deps.open(link)).catch(() => undefined), cancelled]);
     if (deps.signal?.aborted) return cancelledStatus;
     let status = started;

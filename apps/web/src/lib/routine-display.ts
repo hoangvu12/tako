@@ -9,7 +9,6 @@ export function routineRunTime(run: RoutineRun): number {
   return run.createdAt || run.startedAt || run.scheduledFor;
 }
 
-/** A run that failed only because a step did, after its reply came back. */
 export function partlyDone(run: RoutineRun): boolean {
   return run.status === "failed" && run.partial === true && !run.goalStatus;
 }
@@ -61,7 +60,6 @@ export const clockText = (time: string) => {
   return new Date(2026, 0, 1, hour ?? 0, minute ?? 0).toLocaleTimeString(activeLocale(), { hour: "numeric", minute: "2-digit", hourCycle: deviceHourCycle() });
 };
 
-/** "Changes to example.com", "New posts in example.com/feed", "The price on shop.example". */
 export function probeLine(probe: NonNullable<Routine["probe"]>): string {
   if (probe.kind === "apps") {
     const apps = appsInCode(probe.code ?? "").map(appLabel).join(", ");
@@ -93,8 +91,6 @@ export function liveStrip(routine: Routine, runs: readonly RoutineRun[]): Routin
 const templatePattern = (template: string) =>
   new RegExp(`^${template.split(/\{\w+\}/).map((part) => part.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&")).join("[\\s\\S]+")}$`);
 
-/** A run the account's weekly limit skipped (the server's line, in the app's language or English): no failure, nothing
- * to fix, only "skipped: weekly limit" on its strip. */
 export function isLimitSkip(run: Pick<RoutineRun, "status" | "error">): boolean {
   if (run.status !== "missed" || !run.error) return false;
   return [t("server.allowance.held"), en["server.allowance.held"]].some((template) => templatePattern(template).test(run.error!));

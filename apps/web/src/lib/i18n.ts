@@ -15,19 +15,15 @@ export function resolveLocale(tag: string | undefined, available: ReadonlySet<st
 
 const RTL_LANGUAGES = new Set(["ar", "fa", "he", "ur"]);
 
-/** Every tag a pack is shown for, loaded or not. */
 export function knownLocales(): Set<string> {
   return new Set([...Object.keys(localePacks), ...Object.keys(locales)]);
 }
 
-/** Shows `tag`'s language when its pack is loaded (loadLocale), English otherwise; returns the locale that took effect. */
 export function setLocale(tag: string | undefined): string {
   switches += 1;
   return show(resolveLocale(tag, new Set(Object.keys(locales))));
 }
 
-/** Loads `tag`'s pack and shows it, unless another language was asked for meanwhile; until then the page keeps the
- * language it shows. Resolves to the locale shown. */
 export async function loadLocale(tag: string | undefined): Promise<string> {
   const asked = ++switches;
   await loadLocalePack(resolveLocale(tag, knownLocales())).catch(() => undefined);
@@ -72,18 +68,14 @@ export function tFromServer(key: string | undefined, fallback: string | undefine
   return key && Object.hasOwn(en, key) ? t(key as LocaleKey) : fallback;
 }
 
-/** A newer English wording where the active language has it, else an older key it already translated: new copy never
- * turns a translated screen back into English. */
 export function tPreferred(key: LocaleKey, translated: LocaleKey, params?: Record<string, string | number>): string {
   return active === "en" || activePack[key] !== undefined || activePack[translated] === undefined ? t(key, params) : t(translated, params);
 }
 
-/** A line that is only worth showing in the active language: nothing where it has not been translated yet. */
 export function tOptional(key: LocaleKey, params?: Record<string, string | number>): string | undefined {
   return active === "en" || activePack[key] !== undefined ? t(key, params) : undefined;
 }
 
-/** What people call the computer this app runs on: "Mac", "PC" (Windows), else "computer". */
 export function deviceWord(platform: string | undefined = desktopPlatform()): string {
   return t(platform === "darwin" ? "vpsLink.device.mac" : platform === "win32" ? "vpsLink.device.pc" : "vpsLink.device.computer");
 }
@@ -94,8 +86,6 @@ function desktopPlatform(): string | undefined {
   return /Mac OS X|Macintosh/.test(agent) && !/iPhone|iPad/.test(agent) ? "darwin" : /Windows/.test(agent) ? "win32" : undefined;
 }
 
-/** `{app}` is the product's name as a person reads it (productName), `{device}` this computer's word (deviceWord), unless
- * `params` names them. */
 export function t(key: LocaleKey, params?: Record<string, string | number>): string {
   const template = activePack[key] ?? en[key];
   if (!params && !template.includes("{")) return template;

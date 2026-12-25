@@ -1,4 +1,3 @@
-// grok's failed-reply card: what stopped the newest replies, one card above the composer, never a row in the chat.
 import { offersSignIn } from "@/lib/engine-needs";
 import { statusActivity } from "@/lib/activity-runs";
 import { t } from "@/lib/i18n";
@@ -16,33 +15,26 @@ import { rawDetailIn } from "../../../../packages/shared/raw-detail";
 
 export type FailedReplyKind = FailureKind;
 
-/** A failed turn's row: a reply that never came, not one that came back with a step that failed. */
 export function isFailedReply(message: Message): boolean {
   const tool = message.tool;
   return message.kind === "activity" && Boolean(tool) && failedTurnCause(tool!.name) !== null && !tool!.partial && !isCancelledTranscriptRow(message);
 }
 
-/** A turn that ended without a word from its AI: no error row says it, so the card does. */
 export function isUnansweredTurn(message: Message): boolean {
   return Boolean(message.tool?.rescue?.over);
 }
 
-/** A notice line a bot's turn left (a sign-out, a limit, a switch to another AI); never a live rescue or a stop. */
 export function isFoldableNotice(message: Message): boolean {
   const status = statusActivity(message);
   return status !== null && status.kind !== "stopped" && !message.tool?.rescue;
 }
 
-/** A failure stops being news after a day: by then it says nothing about how the bot is now. */
 export const FAILED_REPLY_STALE_MS = 24 * 60 * 60 * 1000;
 
-/** A failed reply the card no longer shows: its cause was fixed since (the server marks it), or it is a day old. */
 export function isStaleFailure(message: Message, now = Date.now()): boolean {
   return Boolean(message.tool?.resolvedAt) || now - message.at > FAILED_REPLY_STALE_MS;
 }
 
-/** The rows nothing has followed, since the person last wrote: per bot, its newest failed reply, and the notices after
- * its newest other row. A reply, a new message or a stop clears them, and so does fixing the cause or a day passing. */
 export function trailingRows(messages: readonly Message[], scan = 200, now = Date.now()): { failures: Message[]; notices: Message[] } {
   const settled = new Set<string>();
   const failures: Message[] = [];
@@ -50,7 +42,6 @@ export function trailingRows(messages: readonly Message[], scan = 200, now = Dat
   for (let i = messages.length - 1; i >= 0 && i >= messages.length - scan; i -= 1) {
     const m = messages[i]!;
     if (m.role === "user" && !peerLine(m)) break;
-    // what the turn's end leaves around its outcome (receipts, a digest, a call's record) is no newer reply
     if (isReceipt(m) || m.kind === "digest" || m.kind === "compaction" || m.kind === "call") continue;
     const who = m.from?.botId ?? "";
     if (settled.has(who)) continue;
@@ -61,7 +52,6 @@ export function trailingRows(messages: readonly Message[], scan = 200, now = Dat
   return { failures: failures.reverse(), notices: notices.reverse() };
 }
 
-// the runtime's own words for a turn a restart cut, whose steps it lists (apps/server/runtime/tree.ts INTERRUPTED_OUTWARD)
 const RESTART_DID = /\bafter it already (.+?); not resumed\b/;
 
 const OLD_IMAGE = /^The VPS container uses an incompatible or untrusted Tako image\b/i;
@@ -71,20 +61,14 @@ export function currentFailureWords(text: string): string {
   return text;
 }
 
-/** What a turn a restart cut had already done outside, in the server's words: "sent an email (gmail_send)". */
 export function restartAlreadyDid(cause: string): string | null {
   return RESTART_DID.exec(cause)?.[1]?.trim() || null;
 }
 
-/** What the free backup running out, being rate limited or not answering reads as: with no AI of the person's own none
- * of these is a failure they can fix by trying harder, only by connecting one. */
 const FREE_BACKUP_DOWN: ReadonlySet<ErrorKind> = new Set(["out_of_credit", "usage_limit", "busy", "no_reply", "model", "ai_setup", "other"]);
 
-/** What stopped a failed row, read the one way the server reads it, then what this app knows now: an AI signed in again
- * since is no longer the fix, and `ownAi` (an AI the person connected is ready) means connecting one isn't either. */
 export function failedReplyKind(tool: NonNullable<Message["tool"]>, engine: InstanceInfo | undefined, ownAi = false): FailedReplyKind {
   let kind = rowFailureKind(tool);
-  // an AI that runs on a key the person pasted is fixed by a new key, never by signing in
   if (kind === "signed_out" && (engine?.access === "api" || engine?.access === "custom")) kind = "key_rejected";
   if (kind === "signed_out" && engine?.snapshot?.state === "available" && engine.snapshot.authenticated !== false) kind = "other";
   if (kind === "no_ai" && ownAi) kind = "other";
@@ -93,7 +77,6 @@ export function failedReplyKind(tool: NonNullable<Message["tool"]>, engine: Inst
 
 const ENGINE_EXITS: ReadonlySet<UsageReason> = new Set(["cli_exit_early", "crashed"]);
 
-/** What stopped a reply, in the card's plain words, when its engine words say a reason; null for any other failure. */
 export function plainFailureWords(cause: string): string | null {
   const kind = errorKind(rowFailureKind({ name: cause, reason: ENGINE_EXITS.has(failureOf(cause).reason) ? "cli_exit" : undefined }));
   return kind === "busy" || kind === "no_reply" ? t(WORDS[kind], { engine: t("failedReply.yourAi") }) : null;
@@ -117,7 +100,6 @@ export function engineRefusal(kind: FailedReplyKind, cause: string): EngineRefus
   return setting ? { words, setting } : { words };
 }
 
-/** Most actionable first: when bots fail for different reasons, the card says the one a person can fix. */
 const PRIORITY: ErrorKind[] = ["repeating", "no_ai", "signed_out", "account_check", "key_rejected", "ai_setup", "folder", "out_of_credit", "plan", "usage_limit", "refused", "model", "region", "chat_full", "computer",
   "interrupted", "busy", "no_reply", "other"];
 
@@ -125,7 +107,6 @@ export function mostActionable<T extends { kind: FailedReplyKind }>(items: reado
   return [...items].sort((a, b) => PRIORITY.indexOf(errorKind(a.kind)) - PRIORITY.indexOf(errorKind(b.kind)))[0];
 }
 
-/** Each kind's one sentence; a place, a stopped browser run and a Claude update bring their own words. */
 const WORDS: Record<Exclude<ErrorKind, "signed_out" | "computer" | "repeating">, LocaleKey> = {
   account_check: "failedReply.accountCheck",
   key_rejected: "failedReply.keyRejected",
@@ -145,8 +126,6 @@ const WORDS: Record<Exclude<ErrorKind, "signed_out" | "computer" | "repeating">,
   other: "failedReply.other",
 };
 
-/** The card's one plain sentence for a kind. Never the engine's or the server's own words: those stay in the server's
- * log under the row's reference code. */
 export function failedReplyDetail(kind: FailedReplyKind, engineName: string, onServer: boolean, ownKeys: string | null = null): string {
   const named = errorKind(kind);
   if (named === "key_rejected" && ownKeys) return t("failedReply.keyRejectedOwn", { engine: engineName, command: ownKeys });
@@ -156,8 +135,6 @@ export function failedReplyDetail(kind: FailedReplyKind, engineName: string, onS
   return t(WORDS[named], { engine: engineName });
 }
 
-/** Why Tako stopped a browser run itself, in one line. */
-/** A failed row as a list previews it: the plain line its failure card leads with, never the engine's raw words. */
 export function failurePreviewLine(tool: NonNullable<Message["tool"]>, engine: InstanceInfo | undefined): string {
   const kind = failedReplyKind(tool, engine, true);
   if (kind === "blocker" && tool.blocker) return blockerDetail(tool.blocker);
@@ -177,7 +154,6 @@ export function blockerDetail(blocker: BrowserBlocker): string {
   return t(blocker.kind === "credentials" ? "chat.blocker.credentials" : blocker.kind === "credit" ? "chat.blocker.credit" : "chat.blocker.blocked", { site: site || t("chat.blocker.theSite") });
 }
 
-/** "Bot failed to respond" in a direct chat; in a group, who: "Echo couldn't respond", "Echo, Quill and 2 more couldn't respond". */
 export function failedReplyTitle(names: readonly string[], group: boolean): string {
   const unique = [...new Set(names.filter(Boolean))];
   if (!group || unique.length === 0) return t("failedReply.title");
@@ -186,13 +162,10 @@ export function failedReplyTitle(names: readonly string[], group: boolean): stri
   return t("failedReply.titleMore", { first: unique[0]!, second: unique[1]!, count: unique.length - 2 });
 }
 
-/** A sign-in the app can open for this engine. */
 export function canOfferSignIn(kind: FailedReplyKind, engine: InstanceInfo | undefined): boolean {
   return kind === "signed_out" && offersSignIn(engine);
 }
 
-/** The AI of the person's own a bot stuck on the free backup should answer with: a saved API key first (it is paid for
- * and needs no sign-in), then any other ready one; undefined when they have none. */
 export function ownAiInstead(instances: readonly InstanceInfo[]): InstanceInfo | undefined {
   const ready = instances.filter((instance) => !freeFallback(instance) && instance.snapshot.state === "available"
     && instance.snapshot.authenticated !== false && Boolean(instance.models.default));

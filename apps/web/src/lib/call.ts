@@ -1,4 +1,3 @@
-// Read by the SSE fold too: auto-speak stands down for the bot on a call, or the two deadlock over the speaker.
 import { useSyncExternalStore } from "react";
 
 import { speechBridge } from "./speech";
@@ -24,7 +23,6 @@ export function startCall(targetId: string) {
   notify();
 }
 
-/** A targetId keeps an async teardown from call A from hanging up a newer call B. */
 export function endCall(targetId?: string): boolean {
   if (targetId && current !== targetId) return false;
   if (current === null) return false;
@@ -57,15 +55,12 @@ let asked: string | null = null;
 let askedAt = 0;
 const ASK_LASTS_MS = 15_000;
 
-/** A call asked for from outside the chat (a Siri shortcut): the target's call button starts it as a press would, if
- * it shows within a few seconds. */
 export function askForCall(targetId: string, now = Date.now()): void {
   asked = targetId;
   askedAt = now;
   notify();
 }
 
-/** True once, for the button that takes the asked call. */
 export function takeCallAsk(targetId: string, now = Date.now()): boolean {
   if (asked !== targetId) return false;
   asked = null;

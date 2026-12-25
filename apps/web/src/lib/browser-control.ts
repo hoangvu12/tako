@@ -5,12 +5,10 @@ export type BrowserTakeStatus = "" | "pending" | "slow" | "stale";
 
 export interface ControlTransport {
   send(input: PreviewStreamInput): void;
-  /** Drops queued movement and waits for the rest. */
   drain(): Promise<void>;
   settle(): Promise<void>;
   size(): number;
   stopped(): boolean;
-  /** Resolves once this viewer holds the browser; `waited` when bot work was running then. */
   take(): Promise<{ waited: boolean } | void>;
   release(): Promise<void>;
 }
@@ -42,15 +40,9 @@ function heldUntilReleased(input: PreviewStreamInput): boolean {
   return !input.modifiers || (input.modifiers === 8 && [...input.key].length === 1);
 }
 
-/**
- * A person's input takes the browser on its first press and hands it back after a few idle seconds, unless they keep
- * it. Never hands back while a key or button is held down: the server would then need a browser restart.
- */
 export function createBrowserControl(options: {
   transport: ControlTransport;
-  /** This view's input runs now. */
   owned: () => boolean;
-  /** The person holds the browser, from this view or another of theirs. */
   mine?: () => boolean;
   onTakeStatus: (status: BrowserTakeStatus) => void;
   onError: (message: string) => void;
@@ -95,7 +87,6 @@ export function createBrowserControl(options: {
     await transport.drain();
     if (seen === activity && quiet()) release();
   };
-  /** The bot was busy when the person asked: what they did meanwhile aimed at a page that may have changed. */
   const dropStale = () => {
     const keep = buffer.filter((input) => ABSOLUTE_COMMANDS.has(input.type));
     const lost = buffer.some((input) => !keep.includes(input) && startsInteraction(input));
@@ -183,7 +174,6 @@ export function createBrowserControl(options: {
     },
     handBack() {
       if (closed) return;
-      // Their hold is used from another view of theirs: this one has nothing of its own to send first.
       if (state === "bot" && !options.owned() && options.mine?.()) { release(); return; }
       soon = true;
       arm();

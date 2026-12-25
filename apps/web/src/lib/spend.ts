@@ -27,7 +27,6 @@ export function useLoaded<T>(load: () => Promise<T>, version: unknown): T | null
   return useLoadedState(load, version).value;
 }
 
-/** `useLoaded` that also says when the load failed, so a card can offer try again instead of checking forever */
 export function useLoadedState<T>(load: () => Promise<T>, version: unknown): { value: T | null; failed: boolean; retry: () => void } {
   const [value, setValue] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);

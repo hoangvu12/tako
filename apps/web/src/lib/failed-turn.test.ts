@@ -22,7 +22,6 @@ describe("failed turn text", () => {
   });
 
   it("says a signed-out engine is signed out instead of the CLI's /login instruction", () => {
-    // a list shows the failure card's own line (errors read as one plain sentence, the raw cause stays in the logs)
     expect(activityPreview(loginRow, engine())).toBe("Claude isn't signed in on this computer. Sign in to keep going.");
   });
 

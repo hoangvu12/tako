@@ -1,8 +1,6 @@
 import type { Routine, RoutineRun } from "./routines";
 
-/** A scheduled run that started this much after its time waited on this computer, most often for it to wake. */
 export const LATE_MS = 30 * 60_000;
-/** Only a run from the last few days is worth a word: an older one is news nobody needs. */
 export const RECENT_MS = 3 * 86_400_000;
 
 export interface LateRoutineRun {
@@ -10,15 +8,12 @@ export interface LateRoutineRun {
   routineId: string;
   name: string;
   dueAt: number;
-  /** When it ran; null when it never did (this computer was off past the catch-up window). */
   ranAt: number | null;
 }
 
 type LateRoutine = Pick<Routine, "id" | "name" | "enabled" | "runOn" | "schedule">;
 type LateRun = Pick<RoutineRun, "id" | "routineId" | "runOn" | "manual" | "dryRun" | "triggerSource" | "status" | "error" | "scheduledFor" | "startedAt" | "retried">;
 
-/** Every scheduled run on this computer, due in the last `withinMs`, that ran late or never ran because the computer
- * was off. Manual, test, event and limit-reset runs never count, nor a routine that is off or held. */
 export function lateRoutineRuns(routines: readonly LateRoutine[], runs: readonly LateRun[], now: number, withinMs = RECENT_MS): LateRoutineRun[] {
   const found: LateRoutineRun[] = [];
   for (const run of runs) {

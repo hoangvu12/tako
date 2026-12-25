@@ -1,6 +1,3 @@
-// Two processes: a server with the real desktop viewer route and node-datachannel (apps/server/testing/screen-direct-peer.ts)
-// and this one as the app, with node-datachannel's RTCPeerConnection standing in for Chromium's. The screen and its
-// input go peer to peer; with ICE unable to connect the screen opens over the relay socket and nothing throws.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { request } from "node:http";
@@ -35,7 +32,6 @@ afterAll(() => { child?.kill("SIGTERM"); });
 
 const headers = () => ({ host: "workspace.example", "x-forwarded-proto": "https", cookie: `test_session=${token}` });
 
-/** fetch over node:http, so the request carries the signed-in cookie and host like the app's link proxy does */
 function linkFetch(rewrite: (sdp: string) => string = (sdp) => sdp): typeof fetch {
   return (async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.stringify({ ...JSON.parse(String(init.body)), sdp: rewrite(JSON.parse(String(init.body)).sdp) }) : undefined;
@@ -117,10 +113,8 @@ it("falls back to the relay without an error when ICE cannot connect, and counts
   expect("fallback" in result && ["timeout", "ice-failed"].includes(result.fallback)).toBe(true);
   expect(Date.now() - started).toBeLessThan(6_000);
   const reason = (result as { fallback: string }).fallback;
-  // the next screen does not wait for ICE again
   expect(await openDirectScreen(`${base}/direct?rfb=server`, { signal: AbortSignal.timeout(5_000), fetch: linkFetch(), RTCPeerConnection: Peer, iceServers: [] })).toEqual({ fallback: "recent-failure" });
 
-  // the relay socket, as connectDesktop opens it after a fallback
   let received = 0;
   const payloads: Buffer[] = [];
   const socket = await new Promise<Duplex>((resolve, reject) => {
@@ -152,14 +146,12 @@ it("falls back to the relay without an error when ICE cannot connect, and counts
   };
   expect(stats.available).toBe(true);
   expect(stats.direct.sessions).toBe(1);
-  // the server drops the peer that never connected at its own deadline
   await expect.poll(async () => (await linkFetch()("/api/desktop-viewer/transport").then((response) => response.json()) as typeof stats).direct.failed, { timeout: 15_000, interval: 500 }).toBe(1);
   expect(stats.relay.reasons[reason]).toBe(1);
   expect(stats.paths).toEqual({ direct: 1, "cloudflare-turn": 0, "our-relay": 1 });
   await expect.poll(async () => (await linkFetch()("/api/desktop-viewer/transport").then((response) => response.json()) as typeof stats).relay.bytesSent).toBeGreaterThan(0);
   const after = await linkFetch()("/api/desktop-viewer/transport").then((response) => response.json()) as typeof stats;
   console.log(`wire bytes: direct ${after.direct.bytesSent}, relay ${after.relay.bytesSent}`);
-  // nothing about the person in the counters
   expect(JSON.stringify(after)).not.toMatch(/127\.0\.0\.1|test-bot|Mac/);
   expect(JSON.stringify(after)).not.toContain(token);
 }, 60_000);

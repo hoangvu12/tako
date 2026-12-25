@@ -69,8 +69,6 @@ export function pairedDestination(search: string): string {
 const pairsPhone = (action: unknown): boolean =>
   typeof action === "object" && action !== null && (action as { type?: unknown }).type === PHONE_PAIRING_WIDGET_ACTION;
 
-/** A bot's card without its phone-pairing buttons and rows, for while the phone app is hidden: nothing to press that
- * goes nowhere. */
 export function withoutPhonePairing(root: WidgetRoot): WidgetRoot {
   const prune = (node: WidgetNode): WidgetNode => {
     if (!Array.isArray(node.children)) return node;

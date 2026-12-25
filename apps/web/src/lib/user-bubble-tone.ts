@@ -121,7 +121,6 @@ export type UserBubbleTone = {
 /** Grok's faint top gloss over the fill. */
 export const BUBBLE_GLOSS = "linear-gradient(rgb(255 255 255 / 0.06), transparent)";
 
-/** `hue` eased toward white until it holds `min` on `on`. */
 function lightEnough(hue: string, on: string, min: number): string {
   if (contrastRatio(hue, on) >= min) return hue;
   let lo = 0;
@@ -138,7 +137,6 @@ function lightEnough(hue: string, on: string, min: number): string {
   return best;
 }
 
-/** The ink eased toward the fill until it holds just `min`; the ink itself when it cannot. */
 function quiet(ink: string, background: string, min: number): string {
   let lo = 0;
   let hi = 1;
@@ -163,7 +161,6 @@ function toneOn(color: TakoColor, { bubble: background, ink }: GrokFill): UserBu
   const secondary = quiet(ink, background, Math.min(6.2, Math.max(BUBBLE_TOKEN_MIN, body * 0.82)));
   let tertiary = quiet(ink, background, Math.min(4.5, Math.max(BUBBLE_TOKEN_MIN, body * 0.68)));
   if (contrastRatio(tertiary, background) > contrastRatio(secondary, background)) tertiary = secondary;
-  // surfaces inside the bubble step darker on a vivid fill and lighter on grok's near-black grey, so the ink only gains
   const dim = toOklch(background).l < 0.4;
   const step = dim ? WHITE : BLACK;
   const inset = mixSrgb(BLACK, background, 0.2);
@@ -196,7 +193,6 @@ function toneOn(color: TakoColor, { bubble: background, ink }: GrokFill): UserBu
   };
 }
 
-/** The bubble's tokens in one scheme as plain hex, or, with no scheme, as css values that follow the color-scheme. */
 export function userBubbleTone(color: TakoColor, scheme?: Scheme): UserBubbleTone {
   if (scheme) return toneOn(color, grokFill(color, scheme));
   const light = toneOn(color, grokFill(color, "light"));
@@ -248,8 +244,6 @@ export function userBubbleStyle(color: TakoColor, { flat = false }: { flat?: boo
   } as CSSProperties;
 }
 
-/** Grok's per-colour fills, as css values that follow the color-scheme. Here rather than in chat-bubble, so the home
- * page's composer can read them without pulling the chat (and the store) into its bundle. */
 export const GROK_BOT_FILLS: Partial<Record<TakoColor, GrokFill>> = Object.fromEntries(
   TAKO_COLOR_NAMES.map((color) => [color, grokFills(color)]),
 );

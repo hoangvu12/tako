@@ -4,8 +4,6 @@ import { useOtherDevice } from "@/lib/other-device";
 import type { InstanceInfo } from "@/state/store";
 import { savedHere } from "@/lib/saved";
 
-// The AIs this device has seen connected, by instance id: one that signs out or stops answering later keeps its place
-// in the lists and says it is disconnected, instead of reading like an AI that was never set up.
 export const AI_CONNECTED_BEFORE_KEY = "tako.aiConnectedBefore.v1";
 const CHANGED = "tako-ai-connected-before";
 const NONE: ReadonlySet<string> = new Set();
@@ -37,7 +35,6 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-/** Adds the AIs ready now to the ones seen connected; nothing is written when none is new. */
 export function noteConnectedAis(instances: readonly InstanceInfo[]): void {
   const known = snapshot();
   const fresh = instances.filter((instance) => engineReady(instance) && !instance.snapshot.freeFallback && !known.has(instance.instanceId));
@@ -46,7 +43,6 @@ export function noteConnectedAis(instances: readonly InstanceInfo[]): void {
   window.dispatchEvent(new Event(CHANGED));
 }
 
-/** An AI seen connected here that isn't now: signed out, or its app stopped answering. */
 export function disconnectedAi(instance: InstanceInfo, before: ReadonlySet<string>): boolean {
   return before.has(instance.instanceId) && !engineReady(instance) && !instance.unknownDriver;
 }
@@ -56,7 +52,6 @@ export function useConnectedBefore(): ReadonlySet<string> {
   return useOtherDevice() ? NONE : here;
 }
 
-/** Keeps the record of AIs seen connected current with the store's list. */
 export function useNoteConnectedAis(instances: readonly InstanceInfo[]): void {
   useEffect(() => { noteConnectedAis(instances); }, [instances]);
 }

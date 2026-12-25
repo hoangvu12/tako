@@ -29,7 +29,6 @@ export interface LiveMediaState {
   busyWith: LiveCallState | null;
   action: LiveCallAction | null;
   hangingUp: boolean;
-  /** The notice is the computer refusing the microphone: it comes with Open System Settings. */
   micSettings?: boolean;
 }
 
@@ -265,7 +264,6 @@ export async function hangUpLiveCall(): Promise<void> {
   if (phase === "idle" || phase === "ended" || phase === "failed") return dismissLiveNotice();
   const mine = ++generation;
   set({ phase: "ending", hangingUp: true });
-  // Stop capturing now; keep the channel alive until its close command and the end request leave.
   stopCapturing();
   sendClose();
   if (callId) await endOnServer(callId);

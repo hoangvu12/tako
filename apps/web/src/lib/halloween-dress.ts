@@ -66,12 +66,10 @@ export function useDressUp(): boolean {
   return useSyncExternalStore(subscribe, readDressUp, readDressUp);
 }
 
-/** True while the Halloween skin is on and the bots are dressed for it. */
 export function useHalloweenDressed(): boolean {
   return useSyncExternalStore(subscribe, readDressed, () => false);
 }
 
-/** The body a bot shows: its own, or its colour's costume while dressed up. A Halloween body it already wears is kept. */
 export function wornBody(body: StoredBodyId | null | undefined, color: TakoColor, dressed: boolean): StoredBodyId | undefined {
   if (!dressed || isHalloweenBody(body)) return body ?? undefined;
   return COSTUME_FOR_COLOR[color] ?? body ?? undefined;

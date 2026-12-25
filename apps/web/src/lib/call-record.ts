@@ -53,7 +53,6 @@ function callRequests(transcript: readonly Message[], callId: string): Set<strin
 function callRecordLine(message: Message): CallRecordLine | null {
   const { card } = message;
   if (isToolStep(message)) {
-    // Harness chips have no provider item id; listing them would show an auto-approved action twice.
     return message.tool.itemId !== undefined ? { kind: "step", id: message.id, tool: message.tool } : null;
   }
   if (message.kind === "options" && card?.requestId && card.tool && !card.questionRequest) {

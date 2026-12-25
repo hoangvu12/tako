@@ -1,5 +1,3 @@
-// The first run's "bring what you already use": what this Mac holds from other AI apps as one short list, app by app,
-// all chosen; one press brings the chosen in while the run goes on, and a single quiet line says how it went.
 import { useSyncExternalStore } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
@@ -15,30 +13,20 @@ import { setupImportApi, type SetupImportClient } from "./setup-import";
 export interface LocalFind {
   id: `bots:${string}` | `setup:${InstructionsSource}`;
   app: string;
-  /** What it holds in plain words: "18 notes about you, 12 skills and 2 bots". */
   summary: string;
   amount: SourceAmount;
   bots?: AppMove;
   source?: InstructionsSource;
-  /** When the app was last used (ms), from its files' change times; null when unknown. */
   lastUsed: number | null;
-  /** How worth bringing it is: how much it holds, weighed by how recently it was used. */
   score: number;
-  /** Used lately and holding enough to matter: shown up front; the rest wait behind Show more. */
   strong: boolean;
-  /** Distinct days with conversations in the last 30; null when this app's use can't be told. */
   activeDays: number | null;
-  /** What its memory is about, for an AI tool's own memory. */
   topics?: MemoryTopics;
 }
 
-/** Real, repeated use: conversations on at least this many of the last 30 days. */
 export const MIN_ACTIVE_DAYS = 5;
-/** Enough about the person to be worth bringing. */
 export const MIN_KNOWN = 3;
 
-/** The one app this person genuinely uses that knows them: used on MIN_ACTIVE_DAYS of the last 30 and holding notes
- * about them; the most used first, then the one that knows more. Null when none does: the chat AI prompt leads then. */
 export function memorySource(finds: readonly LocalFind[]): LocalFind | null {
   const known = (find: LocalFind) => find.amount.notes + find.amount.memories;
   return finds.filter((find) => (find.activeDays ?? 0) >= MIN_ACTIVE_DAYS && known(find) >= MIN_KNOWN)
@@ -49,13 +37,11 @@ const list = (parts: string[]) => new Intl.ListFormat(activeLocale(), { style: "
 const count = (n: number, one: LocaleKey, many: LocaleKey) => (n === 1 ? t(one) : t(many, { count: n }));
 
 const DAY_MS = 86_400_000;
-/** Used within this long counts as in use. */
 export const RECENT_DAYS = 30;
 export const MIN_AMOUNT = 8;
 
 export interface SourceAmount { notes: number; skills: number; bots: number; memories: number; routines: number }
 
-/** What it knows, in a person's words: "It's learned your preferences, how you like to work and 4 of your projects." */
 export function knowsLine(find: LocalFind): string {
   const topics = find.topics;
   const parts = topics ? [
@@ -67,13 +53,11 @@ export function knowsLine(find: LocalFind): string {
   return parts.length ? t("bring.learned", { topics: list(parts) }) : count(find.amount.notes + find.amount.memories, "bring.remembersOne", "bring.remembers");
 }
 
-/** One number for how much a source holds: a bot or a routine is worth more than a skill, a note far less. */
 export function amountOf(amount: Partial<SourceAmount>): number {
   return (amount.bots ?? 0) * 3 + (amount.routines ?? 0) + (amount.skills ?? 0)
     + Math.min(amount.notes ?? 0, 500) / 5 + Math.min(amount.memories ?? 0, 300) / 3;
 }
 
-/** Its score and whether it is up front: used in the last month and holding enough. */
 export function sourceScore(amount: Partial<SourceAmount>, lastUsed: number | null, now = Date.now()): { score: number; strong: boolean } {
   const units = amountOf(amount);
   const days = lastUsed === null ? Infinity : Math.max(0, (now - lastUsed) / DAY_MS);
@@ -81,7 +65,6 @@ export function sourceScore(amount: Partial<SourceAmount>, lastUsed: number | nu
   return { score: units * recency, strong: days <= RECENT_DAYS && units >= MIN_AMOUNT };
 }
 
-/** What a source holds in plain words, most personal first; `most` keeps a line short (the rest is left unsaid). */
 export function amountLine(amount: Partial<SourceAmount>, most = Infinity): string {
   const known = (amount.notes ?? 0) + (amount.memories ?? 0);
   return list(([
@@ -92,7 +75,6 @@ export function amountLine(amount: Partial<SourceAmount>, most = Infinity): stri
   ] as string[]).slice(0, most));
 }
 
-/** The activity a bot app's files are dated by: its home folder's own app. */
 function botActivity(app: AppMove): ActivitySource | null {
   const top = app.where.replace(/^~[\\/]/, "").split(/[\\/]/)[0]?.toLowerCase() ?? "";
   if (/^\.(?:openclaw|clawdbot|moltbot)$/.test(top)) return "openclaw";
@@ -102,10 +84,6 @@ function botActivity(app: AppMove): ActivitySource | null {
   return null;
 }
 
-/** What this computer holds, one find per app, best first: how much it holds weighed by how lately it was used. A tool
- * whose agents came in as bots (Claude Code's, Gemini CLI's) is one find with both. Grok bot's exports already saved in
- * Downloads are a find only with `grokExports` (Settings, which may read Downloads); otherwise they are left to its
- * prompt. */
 export function localFinds(plan: BotMovePlan | null, detection: SetupDetection | null, options: { grokExports?: boolean; now?: number } = {}): LocalFind[] {
   const now = options.now ?? Date.now();
   const activity = detection?.activity ?? {};
@@ -115,7 +93,6 @@ export function localFinds(plan: BotMovePlan | null, detection: SetupDetection |
     if (!app.preview.plans.length || (app.from.key === GROK_FROM.key && !options.grokExports)) continue;
     const counts = planCounts(app);
     const source = botActivity(app);
-    // a Grok bot export was saved on purpose, just now or lately
     const lastUsed = app.from.key === GROK_FROM.key ? now : source ? activity[source] ?? null : null;
     found.push({ find: { id: `bots:${app.from.key}`, app: app.app, bots: app, lastUsed, activeDays: source ? usage[source] ?? 0 : null },
       amount: { notes: 0, skills: counts.skills, bots: counts.bots, memories: counts.memories + (counts.facts ?? 0), routines: counts.routines } });
@@ -136,18 +113,15 @@ export function localFinds(plan: BotMovePlan | null, detection: SetupDetection |
 }
 
 let focus: string | null = null;
-/** The source the bring card named: Settings' import page leads with it, so the page answers the card. */
 export function focusBringFind(id: string | null) { focus = id; }
 export function bringFocus(): string | null { return focus; }
 
-/** `ids`: the finds being brought in now; `brought`: every find brought in so far, each its own Import pressed once. */
 export type BringRun =
   | { kind: "idle" }
   | { kind: "working"; ids: string[]; brought: string[] }
   | { kind: "done"; line: string; failed: boolean; brought: string[]; known?: number };
 
 let run: BringRun = { kind: "idle" };
-/** What has come in so far, by find id. */
 const NONE: readonly string[] = [];
 export const broughtIds = (now: BringRun): readonly string[] => (now.kind === "idle" ? NONE : now.brought);
 const listeners = new Set<() => void>();
@@ -162,11 +136,8 @@ export function useBringRun(): BringRun {
 
 export const bringRunNow = (): BringRun => run;
 export function resetBringRunForTests() { run = { kind: "idle" }; }
-/** A finished run is forgotten (Settings opening afresh); one still going is kept. */
 export function forgetBringRun() { if (run.kind === "done") set({ kind: "idle" }); }
 
-/** Someone who brought their tools in is not offered the import again on a later launch: what an import leaves behind
- * (notes past its limit) still shows on Settings' import page. The latest hints are read first, so none saved meanwhile is lost. */
 async function markBrought(dispatch: (action: Action) => void): Promise<void> {
   try {
     const current = await api<ConfigStatus>("/api/config");
@@ -178,7 +149,6 @@ async function markBrought(dispatch: (action: Action) => void): Promise<void> {
 
 export async function bringChosen(finds: readonly LocalFind[], context: {
   dispatch: (action: Action) => void; firstBotId: string | null; client?: SetupImportClient;
-  /** About me as it is now, and whether it is the team's profile: facts the bots knew about the person go there. */
   aboutMe?: string; team?: boolean;
 }): Promise<void> {
   if (run.kind === "working" || !finds.length) return;
@@ -222,7 +192,6 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
       failed = true;
     }
   }
-  // what the bots now know about the person leads; the rest follows in one line
   const known = notes + facts + memories;
   const also = [
     ...(bots ? [count(bots, "botMove.botsOne", "botMove.bots")] : []),
@@ -233,7 +202,6 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
     ? [count(known, "bring.knowNowOne", "bring.knowNow"), ...(also.length ? [t("bring.alsoCame", { list: list(also) })] : [])]
     : also.length ? [t("bring.done", { list: list(also) })] : failed ? [] : [t("bring.allHere")];
   const line = [...said, failed ? t("bring.failed") : ""].filter(Boolean).join(" ");
-  // a find that failed stays one to import again
   set({ kind: "done", line, failed, brought: failed ? [...before] : [...new Set([...before, ...ids])], known });
   if (known || bots || skills || routines) void markBrought(context.dispatch);
   if (context.firstBotId && (bots || skills || notes)) {

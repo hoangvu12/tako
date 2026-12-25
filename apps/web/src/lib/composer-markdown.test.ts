@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { markdownKeyEdit, markdownKeyOf, type MarkdownKey, type TextEdit } from "./composer-markdown";
 
-/** Runs a key with the caret where `|` is, and returns the text with the caret drawn back in, or null. */
 function press(marked: string, key: MarkdownKey): string | null {
   const at = marked.indexOf("|");
   const text = marked.replace("|", "");

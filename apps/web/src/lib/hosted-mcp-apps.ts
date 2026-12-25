@@ -5,23 +5,17 @@ import whopLogo from "@/assets/whop/logo.png";
 import type { LocaleKey } from "@/locales";
 
 export interface HostedMcpApp {
-  /** The card's id (`data-app-tile`) and the name the server is added under (then `-2`, `-3`…): a valid server name. */
   readonly id: string;
-  /** The service's own name, never translated. */
   readonly label: string;
   /** Its official hosted MCP endpoint, which signs in with browser OAuth instead of a pasted key. A server is this app only at exactly this address, over streamable HTTP. */
   readonly url: string;
   /** Its licensed logo, or a neutral glyph from our icon set when the service publishes none we may ship. */
   readonly icon: { readonly image: string } | { readonly glyph: GlyphIcon };
   readonly description: LocaleKey;
-  /** What signing in grants, and who owns the service's own approvals. Shown on the card and on the server's row. */
   readonly notice: LocaleKey;
-  /** Search words besides the label and the description. */
   readonly keywords: string;
 }
 
-/** The hosted MCP apps with a one-click card in Plugins. Adding one is adding a row: its card, Connect, Disconnect and
- * Bot access, its row in the MCP list, search, the Connected filter and the count all derive from this table. */
 export const HOSTED_MCP_APPS = [
   {
     id: "whop",
@@ -53,7 +47,6 @@ export const HOSTED_MCP_APPS = [
   },
 ] as const satisfies readonly HostedMcpApp[];
 
-/** A row of the table, with its own literal id. */
 export type HostedApp = (typeof HOSTED_MCP_APPS)[number];
 export type HostedMcpAppId = HostedApp["id"];
 
@@ -74,7 +67,6 @@ export function hostedMcpApp(server: ServerAddress): HostedApp | undefined {
   });
 }
 
-/** `whop`, then `whop-2`, `whop-3`…: never an existing server's name. */
 export function hostedServerName(app: HostedMcpApp, servers: ReadonlyArray<{ name: string }>): string {
   const names = new Set(servers.map((server) => server.name));
   let name: string = app.id;
@@ -82,7 +74,6 @@ export function hostedServerName(app: HostedMcpApp, servers: ReadonlyArray<{ nam
   return name;
 }
 
-/** The one rule for "connected", shared by the cards, the Connected filter and the count: the server is on and signed in. */
 export function hostedConnections(
   servers: ReadonlyArray<ServerAddress & { enabled: boolean; auth?: "signed-in" | "needs-sign-in" }>,
 ): HostedConnections {

@@ -11,7 +11,6 @@ export function instanceSupportsLocalComputer(
   return capabilities?.localComputerMcp === true || capabilities?.computerMcp === true;
 }
 
-/** Why a bot can't use this computer, in words for the person: what to do, never the parts underneath. */
 export function localComputerDisabledReason({
   capabilities,
   providerSupportsLocal,
@@ -54,7 +53,6 @@ export function shouldPollCloudPreview(
     && resolvedCloudBackend === cloudBackend;
 }
 
-/** Provider work only once the settled server bot confirms the destination and backend this render expects. */
 export function persistedComputerSelectionMatches({
   computer,
   cloudBackend,

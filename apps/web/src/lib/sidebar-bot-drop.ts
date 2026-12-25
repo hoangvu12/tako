@@ -1,10 +1,7 @@
 export const BOT_ROW_DRAG_TYPE = "application/x-tako-sidebar-bot";
 
-/** Where a dragged bot lands against the row under the pointer: above it, below it, or with it in a new department. */
 export type BotDropPlace = "before" | "after" | "group";
 
-/** The rows a bot can be dragged among, each in the order shown: the bots in no department under `""`, and each
- * department's under its name. */
 export type BotLists = ReadonlyMap<string, readonly string[]>;
 
 export type BotDrop =
@@ -12,7 +9,6 @@ export type BotDrop =
   | { kind: "end"; list: string };
 
 export type BotMove =
-  /** The bot goes to `section` (`""`: no department), and that list's rows take `order`. */
   | { kind: "move"; section: string; order: string[] }
   /** The first bot stays where the second was dropped on it; both start a department. */
   | { kind: "group"; botIds: [string, string] };
@@ -36,7 +32,6 @@ function placed(lists: BotLists, botId: string, from: string, to: string, at: (o
   return { kind: "move", section: to, order };
 }
 
-/** What dropping `botId` there does, or null when it changes nothing. Only a row outside any department starts one. */
 export function planBotDrop(lists: BotLists, botId: string, drop: BotDrop): BotMove | null {
   const from = botListOf(lists, botId);
   if (from === undefined) return null;

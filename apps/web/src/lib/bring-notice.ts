@@ -9,12 +9,10 @@ import { detectSetupWithin, localSetupImport, setupImportApi, type SetupImportCl
 
 const LOOK_MS = 4_000;
 
-/** The one source worth a card: the app this person genuinely uses that knows them (memorySource); none otherwise. */
 export function bringNoticeFind(detection: SetupDetection | null, now = Date.now()): LocalFind | null {
   return detection ? memorySource(localFinds(null, detection, { now })) : null;
 }
 
-/** `fact`: null while looking, then whether the card is due; `find`: the source it is about. */
 export function useBringNotice(client: SetupImportClient = setupImportApi): { fact: boolean | null; find: LocalFind | null } {
   const { state } = useStore();
   const record = state.config?.onboarding;

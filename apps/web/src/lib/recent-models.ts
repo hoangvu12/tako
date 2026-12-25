@@ -2,7 +2,6 @@ import { useSyncExternalStore } from "react";
 import { parseStarred } from "./starred-models";
 import { savedHere } from "@/lib/saved";
 
-/** The models picked last on this device, newest first, as starKeys. */
 export const RECENT_MODELS_KEY = "tako.recentModels.v1";
 export const RECENT_MODELS_KEPT = 6;
 const CHANGED = "tako-recent-models";
@@ -31,7 +30,6 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-/** Notes picks in order, so the last one given is the newest. */
 export function noteRecentModels(...keys: string[]): void {
   const next = keys.reduce<readonly string[]>((list, key) => withRecent(list, key), snapshot());
   try {

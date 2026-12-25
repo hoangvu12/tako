@@ -103,7 +103,6 @@ describe("app language preference", () => {
   });
 });
 
-// The preload and main together: one pick for every page this desktop's window shows.
 function desktopApp(saved: string | null = null) {
   const pages = new Set<(language: string) => void>();
   return {
@@ -126,7 +125,6 @@ function desktopApp(saved: string | null = null) {
   };
 }
 
-/** A page with its own storage, as each origin has: this computer's, a team's, My Cloud's. */
 async function openPage(app: ReturnType<typeof desktopApp>, stored: string | null = null) {
   vi.resetModules();
   local = memoryStorage();

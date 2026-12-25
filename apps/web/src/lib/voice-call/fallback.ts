@@ -9,7 +9,6 @@ export function systemVoiceAvailable(): boolean {
   return deviceVoiceAvailable();
 }
 
-/** Says one sentence with the device's voice; resolves when it is done or stopped. */
 export async function systemSpeak(text: string, { speed, signal, onStart, language }: { speed: number; signal: AbortSignal; onStart?: () => void; language?: string }): Promise<void> {
   const device = deviceSpeaker();
   if (!device || signal.aborted) return;
@@ -28,18 +27,14 @@ export async function systemSpeak(text: string, { speed, signal, onStart, langua
   }
 }
 
-/** Whether this computer has a recognizer of its own the call can lean on. */
 export function systemListenerAvailable(): boolean {
   return typeof speechBridge()?.speechStart === "function";
 }
 
-/** The computer's recognizer ends its own turn after this much quiet. */
 export const SYSTEM_ENDPOINT_MS = 800;
 
-/** The computer's recognizer, one turn at a time: it ends a turn after its own pause and hands over the words. */
 export class SystemListener {
   private running = false;
-  /** The recognizer could not run: the call waits for the built-in one. */
   failed = false;
   private offs: Array<() => void> = [];
   private readonly onSaid: (text: string) => void;
@@ -70,7 +65,6 @@ export class SystemListener {
         if (!this.running) return;
         this.running = false;
         this.release();
-        // A turn ended cleanly: listen for the next one. A failure (no permission, no recognizer) stays stopped.
         if (!code) this.start();
         else this.failed = true;
       }),

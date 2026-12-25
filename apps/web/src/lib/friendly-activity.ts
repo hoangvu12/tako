@@ -7,8 +7,6 @@ import { phraseCycle, turnNowPhrases, type LiveActivityPhrases } from "./live-ac
 import { tokenApp } from "../../../../packages/shared/app-tokens";
 import { stepPhrases } from "./live-step-words";
 
-// The working line's words, all in one place. A pool says its `words` wherever the active language has them, else its
-// `legacy` words, which every language has.
 const NORMAL: LocaleKey[] = [
   "chat.friendly.word.thinking", "chat.friendly.word.working", "chat.friendly.word.onIt", "chat.friendly.word.gettingItDone",
   "chat.friendly.word.figuringItOut", "chat.friendly.word.almostThere",
@@ -56,24 +54,20 @@ export const WORD_POOLS = {
 
 export type PoolName = keyof typeof WORD_POOLS;
 
-/** A pool's words in the active language, its first word first. */
 export function poolWords(name: PoolName): string[] {
   const pool: Pool = WORD_POOLS[name];
   const words = pool.words.flatMap((key) => tOptional(key) ?? []);
   return [...new Set(words.length > 0 ? words : pool.legacy.map((key) => t(key)))];
 }
 
-/** The playful words a long stretch of plain work sprinkles in; none in a language that has not got them yet. */
 export function funWords(): string[] {
   return FUN.flatMap((key) => tOptional(key) ?? []);
 }
 
-/** The line's plainest word for thinking or for working, in the active language. */
 export function plainWord(kind: "thinking" | "working"): string {
   return tOptional(kind === "thinking" ? "chat.friendly.word.thinking" : "chat.friendly.word.working") ?? poolWords(kind === "thinking" ? "thinking" : "generic")[0]!;
 }
 
-/** Fun words stay out of the first 15 s of a turn, then come in about 1 pick in 4, rising to 1 in 2 by a minute. */
 export const FUN_AFTER_MS = 15_000;
 export const FUN_FULL_MS = 60_000;
 
@@ -90,8 +84,6 @@ function unit(text: string): number {
   return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
 }
 
-/** The generic line's word at `step`, `elapsedMs` into the turn: "Thinking" first, then the plain words, with the fun
- * ones mixed in as the turn runs long. Each pool is its own shuffle bag, and no word follows itself. */
 export function workingWord(normal: readonly string[], fun: readonly string[], seed: string, step: number, elapsedMs: number, previous?: string | null): string {
   if (step <= 0 || normal.length === 0) return normal[0] ?? "";
   const playful = fun.length > 0 && unit(`${seed}|fun|${step}`) < funChance(elapsedMs);
@@ -101,7 +93,6 @@ export function workingWord(normal: readonly string[], fun: readonly string[], s
   return word === previous ? phraseCycle(pool, bag, step + 1) : word;
 }
 
-// a command, search or page is said by its kind, never by the command or address itself
 const STEP_POOLS: Record<string, PoolName> = { command: "commands", web: "web", fetch: "page" };
 
 const BY_PHASE: Array<[readonly string[], PoolName]> = [
@@ -119,7 +110,6 @@ const BY_PHASE: Array<[readonly string[], PoolName]> = [
   [["chat.activity.publishPage"], "publish"],
 ];
 
-// what a browser or computer tool does, by a word of its name ("browser_click", "fill_form"), before the general labels
 const named = (...words: string[]) => new RegExp(`(?:^|[_\\W])(?:${words.join("|")})(?:$|[_\\W])`, "i");
 const BY_TOOL: Array<[RegExp, PoolName]> = [
   [named("remember", "recall", "memory", "memories"), "memory"],
@@ -133,10 +123,8 @@ const BY_TOOL: Array<[RegExp, PoolName]> = [
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|rb|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs|php|sh|sql|vue|svelte|css|scss|html?)$/i;
 
-/** Servers of the app's own tools: their work reads as what it does, never as "Working in …". */
 const OWN_SERVERS = new Set(["tako", "agents", "tako", "computer", "browser", "harness"]);
 
-/** The outside service a tool call works in, by its MCP server or a connected-app tool's name, as a person names it. */
 export function toolService(name: string | undefined, input?: string): string | null {
   const inApp = appToolCall(name ?? "", input);
   if (inApp) return inApp.app ? appLabel(inApp.app) : null;
@@ -147,10 +135,8 @@ export function toolService(name: string | undefined, input?: string): string | 
   return tokenApp(id!.toLowerCase())?.label ?? id!.charAt(0).toUpperCase() + id!.slice(1).toLowerCase();
 }
 
-/** The typing pool's phase is the line's own "Writing" phase, which comes and goes at once. */
 export const TYPING_PHASE = "friendly:chat.typing";
 
-/** A pool with no lead phrase: its words start anywhere in the turn. Every other pool says what the step is first. */
 export function startsAnywhere(phase: string): boolean {
   return phase === "friendly:generic" || phase === "friendly:thinking";
 }
@@ -165,13 +151,9 @@ function toolPool(name: string | undefined): PoolName | null {
   return tool ? BY_TOOL.find(([pattern]) => pattern.test(tool))?.[1] ?? null : null;
 }
 
-/** Simple mode's line for what the bot is doing now. With the running ask's `calls` (the chat's own line) a step says what
- * it is ("Running tests", "Editing App.tsx"); without them, or when the step has nothing safe to name, plain words for its
- * kind (a tool's spoken narration is read by its name, as every other step is). */
 export function friendlyNowPhrases(status: LiveStatus | null, message?: Message, calls?: readonly Message[]): LiveActivityPhrases {
   const plain = message?.kind === "activity" && message.tool?.spoken ? { ...message, tool: { ...message.tool, spoken: undefined } } : message;
   const now = turnNowPhrases(status, plain);
-  // a wait on background work says so plainly: no playful words stand in for it
   if (now?.phase.startsWith("notice:") || now?.phase.startsWith("toolStep.")) return now;
   const specific = calls ? stepPhrases(status, message, calls) : null;
   if (specific) return specific;

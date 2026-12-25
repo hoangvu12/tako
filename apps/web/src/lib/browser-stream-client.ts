@@ -18,11 +18,9 @@ export interface PreviewStreamControl {
     readonly message: string;
     readonly defaultValue: string;
   };
-  /** The person watching holds the browser, from this view or another of theirs: they may hand it back from here. */
   readonly owned?: boolean;
 }
 
-/** Client-to-server messages. Coordinates are page CSS px. */
 export type PreviewStreamInput =
   | { readonly type: "dialog"; readonly accept: boolean; readonly promptText?: string }
   | {
@@ -81,12 +79,9 @@ export interface PreviewStreamEvents {
   readonly onFrame: (frame: ArrayBuffer) => void;
   readonly onViewport: (viewport: PreviewStreamViewport) => void;
   readonly onControl?: (control: PreviewStreamControl) => void;
-  /** Text the page just copied or cut while this viewer had control. */
   readonly onClipboard?: (text: string) => void;
   readonly onMessage?: (message: Readonly<Record<string, unknown>>) => void;
-  /** Input sent while disconnected is dropped. */
   readonly onConnectedChange: (connected: boolean) => void;
-  /** The browser this view showed is gone. The client has stopped. `reason`: the server's last word on why, when it gave one. */
   readonly onGone?: (reason?: string) => void;
 }
 
@@ -95,7 +90,6 @@ export interface PreviewFramePainter {
   readonly stop: () => void;
 }
 
-/** One decode at a time, keeping only the latest waiting frame for slow viewers. */
 export function createPreviewFramePainter(
   canvas: HTMLCanvasElement,
   onPainted?: () => void,
@@ -120,7 +114,6 @@ export function createPreviewFramePainter(
         onPainted?.();
         bitmap.close();
       })
-      // A frame that fails to decode is skipped; the next one repaints.
       .catch(() => undefined)
       .finally(() => {
         decoding = false;

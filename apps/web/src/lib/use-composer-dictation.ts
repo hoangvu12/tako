@@ -1,6 +1,3 @@
-// Voice input in the chat bar. While the person talks the composer shows a waveform and one line of what they are
-// saying; nothing touches the draft until they stop, then the words land at once, ready to edit. A late final from
-// the recognizer, and the optional clean-up, replace those words only while the draft is still exactly as left.
 import { createElement, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { withOpenSettings } from "@/components/OpenSystemSettings";
@@ -22,9 +19,7 @@ import { joinDictation } from "./voice-input/preview";
 import { currentEngine, voiceBridgeFor } from "./voice-input/select";
 import { deviceKnownWord, mendTranscript, vocabularyHints, voiceVocabulary } from "./voice-input/vocabulary";
 
-/** How long a stopped session waits for the recognizer's final words after the heard ones already landed. */
 export const FINAL_GRACE_MS = 2_500;
-/** How long a service may take to hear the last piece when nothing had come back before the stop. */
 export const TRANSCRIBE_WAIT_MS = 30_000;
 
 export type DictationPhase = "idle" | "listening" | "finishing";
@@ -36,12 +31,10 @@ type Session = {
   heard: string;
   bridge: VoiceBridge;
   offs: Array<() => void>;
-  /** The draft as voice left it once the words landed; null until then. */
   committed: string | null;
   timer: ReturnType<typeof setTimeout> | null;
 };
 
-/** A tiny broadcaster for input loudness, so the waveform draws without re-rendering the composer. */
 function createLevels() {
   const listeners = new Set<(level: number) => void>();
   return {
@@ -60,7 +53,6 @@ function serviceName(engine: ResolvedEngine): string {
   return engine.kind === "provider" ? VOICE_PROVIDER_INFO[engine.provider].name : "";
 }
 
-/** The body of the "nothing here can listen" card; the composer gives it a title and the way to pick a service. */
 export function NoRecognizerNote() {
   return t("composer.voice.noRecognizer");
 }
@@ -70,7 +62,6 @@ export function noRecognizer(): ReactNode {
   return createElement(NoRecognizerNote);
 }
 
-/** The calm line shown over the composer when voice input could not go on. */
 export function dictationError(info: VoiceEnd, engine: ResolvedEngine, where: ReturnType<typeof systemEngineWhere>): ReactNode {
   if (info.message) return info.message;
   const reason = info.reason ?? "";
@@ -105,7 +96,6 @@ export function useComposerDictation({ draftId, text, onText }: {
   text: string;
   onText: (text: string) => void;
 }) {
-  // capabilities load after the first paint: re-read the device when they do, and when the phone registers itself
   useDesktopCapabilities();
   useSyncExternalStore(onPhoneVoice, phoneVoice, () => null);
   const { state: { config, appSettingsOpen, appSettingsSection, bots } } = useStore();
@@ -139,7 +129,6 @@ export function useComposerDictation({ draftId, text, onText }: {
     if (session.current === s) session.current = null;
   }, []);
 
-  /** Puts the words heard so far into the draft they were said for. */
   const commit = useCallback((s: Session) => {
     if (!s.heard) return;
     const next = joinDictation(s.base, s.heard);
@@ -163,7 +152,6 @@ export function useComposerDictation({ draftId, text, onText }: {
     const heard = s.heard;
     void cleanTranscript(heard, now, undefined, abort.signal).then((clean) => {
       if (abort.signal.aborted || clean === heard) return;
-      // only over the words exactly as they landed: an edit, a send or another chat wins
       if (draft.current.id !== s.draftId || draft.current.text !== s.committed) return;
       const next = joinDictation(s.base, clean);
       draft.current.text = next;
@@ -193,7 +181,6 @@ export function useComposerDictation({ draftId, text, onText }: {
       setPreview(heard);
       return;
     }
-    // the final words after the stop: they replace the heard ones while the draft is untouched
     if (draft.current.id === s.draftId && draft.current.text === s.committed) {
       const next = joinDictation(s.base, heard);
       s.committed = next;
@@ -211,7 +198,6 @@ export function useComposerDictation({ draftId, text, onText }: {
     finalize(s);
   }, [finalize]);
 
-  /** Drops a session without its words. */
   const drop = useCallback((s: Session | null) => {
     if (!s) return;
     release(s);
@@ -244,7 +230,6 @@ export function useComposerDictation({ draftId, text, onText }: {
     });
   }, [bridge, draftId, drop, levels, onEnd, onLine]);
 
-  /** Stop listening and land the words now; the recognizer's final words follow if they differ. */
   const finish = useCallback(() => {
     const s = session.current;
     if (!s) return;
@@ -265,7 +250,6 @@ export function useComposerDictation({ draftId, text, onText }: {
         finalize(s);
       }, FINAL_GRACE_MS);
     } else {
-      // a service that hears whole pieces may not have answered yet: say so until it does
       setPhase("finishing");
       s.timer = setTimeout(() => {
         if (session.current !== s) return;
@@ -279,14 +263,12 @@ export function useComposerDictation({ draftId, text, onText }: {
     });
   }, [commit, finalize]);
 
-  /** Esc or the cancel button: listening ends and nothing lands. */
   const discard = useCallback(() => {
     const s = session.current;
     if (!s || s.committed !== null) return;
     drop(s);
   }, [drop]);
 
-  /** Send while talking: the words heard so far land now and the session ends. Returns whether any landed. */
   const takeForSend = useCallback((): boolean => {
     const s = session.current;
     if (!s) return false;
@@ -299,14 +281,12 @@ export function useComposerDictation({ draftId, text, onText }: {
     return landed;
   }, [commit, release]);
 
-  /** Silently end any session, its words kept if they already landed (a send, the composer going away). */
   const stop = useCallback(() => {
     tidy.current?.abort();
     const s = session.current;
     if (s) drop(s);
   }, [drop]);
 
-  // another chat: a live session's words go to the chat they were said in, and listening ends
   useEffect(() => {
     const s = session.current;
     if (!s || s.draftId === draftId) return;
@@ -323,7 +303,6 @@ export function useComposerDictation({ draftId, text, onText }: {
     void s.bridge.speechStop().catch(() => {});
   }, [commit, release]);
 
-  // the note goes once the person is in Settings > Voice; only a later failed press shows it again
   const inVoiceSettings = appSettingsOpen && appSettingsSection === "voice";
   useEffect(() => {
     if (inVoiceSettings) setSpeechError(null);
@@ -336,8 +315,6 @@ export function useComposerDictation({ draftId, text, onText }: {
       return;
     }
     if (session.current && phase !== "idle") return finish();
-    // the first tap on the device's own recognizer says which one listens and where to choose another; the phone app
-    // just listens
     if (engine.kind === "system" && !prefs.firstRunSeen && !phoneApp()) {
       setFirstRunOpen(true);
       return;
@@ -348,13 +325,11 @@ export function useComposerDictation({ draftId, text, onText }: {
   const firstRun = {
     open: firstRunOpen,
     where,
-    /** Continue: seen for good, and listening starts. */
     accept: () => {
       setVoicePrefs({ firstRunSeen: true });
       setFirstRunOpen(false);
       begin();
     },
-    /** The sheet closed some other way: still seen, nothing starts. */
     dismiss: () => {
       setVoicePrefs({ firstRunSeen: true });
       setFirstRunOpen(false);
@@ -362,7 +337,6 @@ export function useComposerDictation({ draftId, text, onText }: {
   };
 
   return {
-    /** The mic is live or its last words are on the way. */
     recording: phase !== "idle",
     phase,
     ready,

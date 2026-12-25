@@ -46,7 +46,6 @@ describe("settledUnderYes", () => {
   });
 });
 
-// The first question edited twice (three forks, out of time order), with replies quoting other branches.
 const root = msg("root", { text: "Ready", at: 1 });
 const q1 = msg("q1", { role: "user", text: "first", at: 10, parentId: "root" });
 const a1 = msg("a1", { text: "old answer", at: 11, parentId: "q1" });
@@ -134,7 +133,6 @@ describe("dayLabel", () => {
   });
 });
 
-// Zones a few hours and half a day from UTC, across 23- and 25-hour days, where rounding goes wrong.
 describe.each([
   { zone: "America/New_York", changes: [[2026, 2, 8], [2026, 10, 1]] },
   { zone: "Pacific/Auckland", changes: [[2026, 3, 5], [2026, 8, 27]] },

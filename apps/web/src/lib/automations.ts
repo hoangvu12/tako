@@ -1,5 +1,3 @@
-// Automations as a person reads them: one plain sentence, one status word, "last ran" and "next". Built from the
-// store's schedules (routines), webhooks and runs, so the Automations page, its panel and the chat card never disagree.
 import { cronCadence, cronScheduleLabel } from "../../../../packages/shared/cron-label";
 import { plainTimeZone } from "../../../../packages/shared/plain-time-zone";
 import { activeLocale, t } from "@/lib/i18n";
@@ -27,18 +25,13 @@ export interface Automation {
   startsWhen?: string;
   eventTypes?: string[];
   nextRunAt: number | null;
-  /** This automation's runs, newest first. */
   runs: RoutineRun[];
-  /** A routine with checks: when they last found nothing new, and why they cannot read an app. */
   checkedAt?: number;
   checkTrouble?: string;
-  /** Its runs read and draft only. */
   readsAndDrafts?: boolean;
-  /** kind "schedule": the webhook that runs it from outside (its address); its runs are this routine's. */
   addressId?: string;
 }
 
-/** A run of it, not a test, is queued or working, so Run now has nothing to start. */
 export function runUnderway(automation: Pick<Automation, "runs">): boolean {
   return automation.runs.some((run) => !run.dryRun && (run.status === "queued" || run.status === "running" || run.status === "waiting"));
 }
@@ -46,7 +39,6 @@ export function runUnderway(automation: Pick<Automation, "runs">): boolean {
 const runTime = (run: RoutineRun) => run.startedAt ?? run.scheduledFor ?? run.createdAt;
 const newestFirst = (left: RoutineRun, right: RoutineRun) => runTime(right) - runTime(left);
 
-/** With `bots`, an automation whose bot no longer exists is left out: it can never run, so it is never shown. */
 export function automationsFrom(sources: { routines: readonly Routine[]; webhooks: readonly WebhookTrigger[]; runs: readonly RoutineRun[]; bots?: readonly { id: string }[] }): Automation[] {
   const runsOf = (id: string, also?: string) => sources.runs.filter((run) => run.routineId === id || (also !== undefined && run.routineId === also)).sort(newestFirst);
   const botIds = sources.bots && new Set(sources.bots.map((bot) => bot.id));
@@ -66,8 +58,6 @@ export function automationsFrom(sources: { routines: readonly Routine[]; webhook
   ].filter((automation) => !botIds || botIds.has(automation.botId));
 }
 
-/** An unseen failed or missed run the person can clear: it belongs to an automation in `automations`, and opening that
- * automation marks it seen. A run whose automation or bot was deleted has nothing to open, so it never asks for attention. */
 export function hasUnseenProblemRun(automations: readonly Automation[]): boolean {
   return automations.some((automation) => automation.runs.some((run) => isRoutineProblemRun(run) && !run.seenAt));
 }
@@ -81,7 +71,6 @@ export function automationFor(ref: { kind: AutomationKind; id: string }, sources
   })[0] ?? null;
 }
 
-/** The automation a chat card made: a create that applied on its own. Its id never changes, so the card follows it. */
 export function cardAutomation(card: OptionCardData): { kind: AutomationKind; id: string } | null {
   if (!card.autoApplied || card.answered !== "allow" || card.held) return null;
   const routine = card.routineRequest;
@@ -91,13 +80,10 @@ export function cardAutomation(card: OptionCardData): { kind: AutomationKind; id
   return null;
 }
 
-// ---- Times: "today 9:02 AM", "yesterday", "Mon 9:00 AM", "next Monday 9:00 AM" ----
-
 const DAY_MS = 24 * 60 * 60_000;
 const startOfDay = (at: number) => { const day = new Date(at); day.setHours(0, 0, 0, 0); return day.getTime(); };
 const locale = () => activeLocale();
 
-/** 9 AM on the hour, 9:30 AM otherwise, in the person's language. */
 export function clock(at: number, dropZeroMinutes = false): string {
   const date = new Date(at);
   const hourCycle = deviceHourCycle();
@@ -105,7 +91,6 @@ export function clock(at: number, dropZeroMinutes = false): string {
   return date.toLocaleTimeString(locale(), hourAlone ? { hour: "numeric", hourCycle } : { hour: "numeric", minute: "2-digit", hourCycle });
 }
 
-/** When something last happened: "today 9:02 AM", "yesterday", "Mon 9:00 AM", or "Oct 3". */
 export function lastWhen(at: number, now = Date.now()): string {
   const days = Math.round((startOfDay(now) - startOfDay(at)) / DAY_MS);
   if (days <= 0) return t("automations.time.today", { time: clock(at) });
@@ -114,7 +99,6 @@ export function lastWhen(at: number, now = Date.now()): string {
   return new Date(at).toLocaleDateString(locale(), { month: "short", day: "numeric" });
 }
 
-/** When something happens next: "today 9:00 AM", "tomorrow 9:00 AM", "Monday 9:00 AM", or "Oct 23". */
 export function nextWhen(at: number, now = Date.now()): string {
   const days = Math.round((startOfDay(at) - startOfDay(now)) / DAY_MS);
   if (days <= 0) return t("automations.time.today", { time: clock(at) });
@@ -123,8 +107,6 @@ export function nextWhen(at: number, now = Date.now()): string {
   return new Date(at).toLocaleDateString(locale(), { month: "short", day: "numeric" });
 }
 
-
-// ---- The sentence ----
 
 const atClock = (time: string) => {
   const [hours, minutes] = time.split(":").map(Number);
@@ -163,14 +145,12 @@ export function sameZoneHere(zone: string, now = Date.now()): boolean {
 
 const dayName = (day: number, style: "long" | "short") => new Date(2026, 0, 4 + day).toLocaleDateString(locale(), { weekday: style });
 
-/** "Every weekday at 9 AM", "Every Monday at 5 PM", "Every 30 minutes", "On Monday, October 19 at 9 AM". */
 export function plainWhen(schedule: RoutineSchedule): string {
   if (schedule.type === "limit_reset") return limitResetWhen(schedule);
   if (schedule.type === "once") {
     return t("automations.when.once", { date: new Date(schedule.at).toLocaleDateString(locale(), { weekday: "long", month: "long", day: "numeric" }), time: clock(schedule.at, true) });
   }
   if (schedule.type === "cron") {
-    // "Every minute" is a cron step: an interval runs at most every 5 minutes, so a bot asked for less writes this.
     const cadence = cronCadence(schedule.expression);
     if (cadence) return cadenceWhen(cadence);
     const daily = cronAsDaily(schedule.expression);
@@ -218,8 +198,6 @@ function thirdPerson(verb: string): string {
  * it keeps its case ("e2E-…" and "smses the team" otherwise). */
 const keepsCase = (word: string) => /\p{Lu}/u.test(word.slice(1));
 
-/** What the bot does, as a short phrase: the first clause of its instructions, addressed to the person. */
-/** Words a bot may leave at the end of its instructions that a person never says: "…a reply to the email in the event data". */
 const TECHNICAL_TAIL = /\s+(?:in|from|of|inside)\s+(?:the\s+)?(?:(?:incoming|webhook|trigger|app)\s+)?(?:event(?:'s)?(?:\s+(?:data|payload|body))?|payload|webhook(?:\s+(?:data|body|payload|call))?|trigger(?:\s+(?:data|payload))?)$/i;
 
 export function doesPhrase(instructions: string, english = activeLocale().startsWith("en")): string {
@@ -229,7 +207,6 @@ export function doesPhrase(instructions: string, english = activeLocale().starts
     clause = clause.replace(/\bme\b/gi, "you").replace(/\bmy\b/gi, "your").replace(/\bmine\b/gi, "yours").replace(/\bI\b/g, "you");
     const [first = "", ...rest] = clause.split(/\s+/);
     clause = keepsCase(first) ? clause : /^[A-Za-z]+$/.test(first) && !NOT_A_VERB.has(first.toLowerCase())
-      // "Summarize the inbox and post the top three" → "summarizes the inbox and posts the top three".
       ? [thirdPerson(first), ...rest].join(" ").replace(new RegExp(`\\b(and|then) (${COMMON_VERBS})\\b`, "g"), (_match, joiner: string, verb: string) => `${joiner} ${thirdPerson(verb)}`)
       : clause.charAt(0).toLowerCase() + clause.slice(1);
   } else if (!keepsCase(clause.split(/\s/)[0] ?? "")) {
@@ -244,18 +221,15 @@ const GENERIC = new Set(["lead", "leads", "trigger", "triggers", "webhook", "web
 
 const SOURCE_WORD = /\b(form|forms|app|site|website|store|shop|crm|inbox|sheet|zapier|typeform|tally|jotform|stripe|github|gitlab|shopify|hubspot|salesforce|slack|gmail|calendar|notion|airtable|webflow|wordpress|n8n|ifttt|make)\b/i;
 
-/** Who sends: "your sales form" from a name like "Sales form leads", or "another app". */
 export function sourcePhrase(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   while (words.length && GENERIC.has(words.at(-1)!.toLowerCase())) words.pop();
   while (words.length && GENERIC.has(words[0]!.toLowerCase())) words.shift();
-  // Only a name that says where things come from ("sales form", "Shopify") reads well after "your".
   if (!words.length || words.length > 4 || words.some((word) => /\d/.test(word)) || !SOURCE_WORD.test(words.join(" "))) return t("automations.source.other");
   if (words.length > 1 && /^[A-Z][a-z]+$/.test(words[0]!)) words[0] = words[0]!.toLowerCase();
   return t("automations.source.named", { name: words.join(" ") });
 }
 
-/** "Every weekday at 9 AM, Scout sends you a summary of your inbox"; "When your sales form sends something, Scout drafts…". */
 export function automationSentence(automation: Pick<Automation, "kind" | "name" | "instructions" | "schedule" | "startsWhen">, botName: string): string {
   const does = doesPhrase(automation.instructions);
   if (automation.kind === "schedule" && automation.schedule) {
@@ -264,13 +238,9 @@ export function automationSentence(automation: Pick<Automation, "kind" | "name" 
   return t("automations.sentence.app", { source: sourcePhrase(automation.name), bot: botName, does });
 }
 
-// ---- Status: Working / Paused / Needs you ----
-
 export type AutomationFix = "answer" | "sign-in" | "usage" | "edit" | "run" | "reconnect";
 export interface AutomationStatus {
-  /** Done: a one-time automation whose time has passed. It has nothing left to turn on; Edit gives it a new time. */
   state: "working" | "paused" | "needs-you" | "done";
-  /** Needs you: one plain sentence, and the one button that fixes it. */
   reason?: string;
   fix?: AutomationFix;
 }
@@ -300,8 +270,6 @@ function ownerFix(run: RoutineRun): { reason: string; fix: AutomationFix } | nul
 const settledRuns = (automation: Pick<Automation, "runs">) =>
   automation.runs.filter((run) => run.status !== "cancelled" && run.status !== "queued" && !isLimitSkip(run));
 
-/** The last run, while it waits on the person: the server names what it waits on in `attention`. A wait with nothing named
- * is the bot's own (a busy chat), never the person's. */
 export function runWaitingOnYou(automation: Pick<Automation, "runs">): RoutineRun | null {
   const latest = settledRuns(automation)[0];
   return latest?.status === "waiting" && latest.attention?.trim() ? latest : null;
@@ -324,7 +292,6 @@ export function automationStatus(automation: Pick<Automation, "enabled" | "runs"
   return { state: "working" };
 }
 
-/** A one-time automation whose time has passed: turning it back on would have nothing to do. */
 export const isDone = (automation: Partial<Pick<Automation, "schedule">>, now = Date.now()) =>
   (automation.schedule?.type === "once" && automation.schedule.at <= now) ||
   (automation.schedule?.type === "limit_reset" && automation.schedule.repeat === "once" && automation.schedule.at !== null && automation.schedule.at <= now);
@@ -335,7 +302,6 @@ export const STATUS_WORD: Record<AutomationStatus["state"], LocaleKey> = {
 
 const RANK = { "needs-you": 0, working: 1, paused: 2, done: 3 } as const;
 
-/** Needs you first, then Working, then Paused, then Done; within each, the soonest next run, then by name. */
 export function orderAutomations<T extends Automation>(automations: readonly T[]): T[] {
   return automations
     .map((automation) => ({ automation, rank: RANK[automationStatus(automation).state] }))
@@ -345,14 +311,12 @@ export function orderAutomations<T extends Automation>(automations: readonly T[]
     .map(({ automation }) => automation);
 }
 
-/** Before an automation has ever run, what a person wants to know is when it first will: "First run Monday 9:00 AM". */
 export function firstRunLine(automation: Automation, now = Date.now()): string | null {
   if (automation.nextRunAt == null || automation.checkedAt !== undefined) return null;
   if (automationStatus(automation, now).state !== "working" || automation.runs.some((run) => run.status !== "queued")) return null;
   return t("automations.firstRun", { when: nextWhen(automation.nextRunAt, now) });
 }
 
-/** The grey line under a sentence: "On · last ran today 9:02 AM · next Monday 9:00 AM", or "First run Monday 9:00 AM". */
 export function statusLine(automation: Automation, now = Date.now()): string {
   const first = firstRunLine(automation, now);
   if (first) return automation.readsAndDrafts ? `${first} · ${t("automations.readsAndDrafts")}` : first;
@@ -372,7 +336,6 @@ export function statusLine(automation: Automation, now = Date.now()): string {
 const firstLine = (text: string | undefined) => (text ?? "").split("\n").map((line) => line.trim()).find(Boolean) ?? "";
 const short = (text: string) => (text.length > 110 ? `${text.slice(0, 109).trimEnd()}…` : text);
 
-/** A run's stored error as its line says it: the failed-reply card's plain words when the engine's own are technical. */
 function runReason(raw: string): string {
   return (raw && (plainFailureWords(raw) ?? plainErrorLine(raw))) || short(firstLine(raw));
 }
@@ -383,11 +346,9 @@ export interface RunLine {
   when: string;
   mark: "✓" | "✗" | "…" | "!" | "–";
   text: string;
-  /** The run's own error words, kept when `text` puts them plainly. */
   detail?: string;
 }
 
-/** One recent run in plain words: "Today 9:02 AM", a mark, and its one-line result or reason. */
 export function runLine(run: RoutineRun, now = Date.now()): RunLine {
   const when = lastWhen(runTime(run), now);
   if (run.status === "completed") return { when, mark: "✓", text: run.report?.state === "quiet" ? t("automations.run.nothingNew") : short(firstLine(run.output)) || t("automations.run.done") };
@@ -435,14 +396,11 @@ export const CALL_PREVIEW_CHARS = 240;
 export interface WebhookCall {
   id: string;
   at: number;
-  /** ✓ when it was taken in, ✗ when it was turned away or skipped. */
   ok: boolean;
   reason: string;
-  /** The payload's first characters; empty when nothing trustworthy was received (a wrong secret, say). */
   preview: string;
 }
 
-/** One incoming call in plain words: why it was taken in, turned away or skipped. */
 function callReason(attempt: WebhookAttempt): { ok: boolean; reason: string } {
   if (attempt.outcome === "accepted") return { ok: true, reason: t("automations.calls.received") };
   if (attempt.outcome === "captured") return { ok: true, reason: t("automations.calls.test") };
@@ -458,7 +416,6 @@ function callReason(attempt: WebhookAttempt): { ok: boolean; reason: string } {
   return { ok: false, reason: t("automations.calls.refused") };
 }
 
-/** The last calls another app made to this automation, newest first, including the ones turned away. */
 export function webhookCalls(webhookId: string, attempts: readonly WebhookAttempt[]): WebhookCall[] {
   return attempts.filter((attempt) => attempt.webhookId === webhookId)
     .sort((left, right) => right.receivedAt - left.receivedAt)
@@ -466,7 +423,6 @@ export function webhookCalls(webhookId: string, attempts: readonly WebhookAttemp
     .map((attempt) => ({ id: attempt.id, at: attempt.receivedAt, ...callReason(attempt), preview: (attempt.preview ?? "").slice(0, CALL_PREVIEW_CHARS) }));
 }
 
-/** The newest payload it accepted, so instructions can name its real fields. A turned-away call never counts. */
 export function lastReceived(webhook: Pick<WebhookTrigger, "id" | "verificationSample">, attempts: readonly WebhookAttempt[]): { at: number; preview: string } | null {
   const latest = attempts.filter((attempt) => attempt.webhookId === webhook.id && attempt.outcome !== "rejected" && attempt.preview)
     .reduce<WebhookAttempt | null>((newest, attempt) => (!newest || attempt.receivedAt > newest.receivedAt ? attempt : newest), null);

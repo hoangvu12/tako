@@ -16,7 +16,6 @@ export function safeSettingValue(value: unknown): string | number | boolean | nu
   return undefined;
 }
 
-/** the event an action becomes, or null for actions the trail does not follow */
 export function trailForAction(action: Action): { ev: string; fields: TrailFields } | null {
   switch (action.type) {
     case "send": return { ev: "chat.send", fields: { bot: str(action.botId), thread: str(action.threadId), sendId: str(action.sendId), len: len(action.text), mode: str(action.mode), followUp: action.followUp ? true : undefined } };

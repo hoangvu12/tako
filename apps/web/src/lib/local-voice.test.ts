@@ -26,7 +26,6 @@ describe("the computer's voice when the window's server has none", () => {
   it.each(["darwin", "win32"])("speaks with the %s desktop app's own voice when the server cannot", (platform) => {
     desktop(platform);
     expect(localSystemVoiceActive(silent)).toBe(true);
-    // what the speaker reads once the config has come in
     noteHostVoice(silent);
     expect(localSystemVoiceActive()).toBe(true);
   });
@@ -35,10 +34,8 @@ describe("the computer's voice when the window's server has none", () => {
     desktop("darwin");
     expect(localSystemVoiceActive({ configured: true, ready: true })).toBe(false);
     expect(localSystemVoiceActive({ configured: false, ready: false, standIn: "system" })).toBe(false);
-    // a voice picked for this bot is enough for a server with a key
     expect(localSystemVoiceActive({ configured: true, ready: false }, "voice-1")).toBe(false);
     expect(localSystemVoiceActive({ configured: true, ready: false })).toBe(true);
-    // nothing is assumed before the server has said
     expect(hostSpeaks(undefined)).toBe(true);
     expect(localSystemVoiceActive()).toBe(false);
   });

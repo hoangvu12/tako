@@ -46,18 +46,15 @@ function foldable(message: Message): boolean {
 
 type TurnFold = Extract<TranscriptItem, { kind: "turn" }>;
 
-/** A turn starts with the person's last message before its first row, or with that row when nobody wrote first. */
 function turnStartedAt(messages: readonly Message[], firstIndex: number, fallback: number): number {
   for (let i = firstIndex - 1; i >= 0; i -= 1) if (messages[i]!.role === "user") return messages[i]!.at;
   return messages[firstIndex]?.at ?? fallback;
 }
 
-/** "Worked for 29s", or plain "Worked" for a turn under a second. */
 export function workedLabel(elapsed: number): string {
   return elapsed >= 1_000 ? t("chat.run.workedFor", { elapsed: formatElapsed(elapsed) }) : t("chat.run.worked");
 }
 
-/** Once a turn has its answer, the rows `folded` picks go behind one "Worked for 29s" chip at the first of them. */
 function settledTurnFolds(messages: Message[], folded: (message: Message, turnId: string) => boolean): {
   byAnchorId: Map<string, TurnFold>;
   hiddenIds: Set<string>;
@@ -87,8 +84,6 @@ function settledTurnFolds(messages: Message[], folded: (message: Message, turnId
   return { byAnchorId, hiddenIds };
 }
 
-/** Advanced mode folds every tool step of a turn, failed and running ones too, the bot's lines from its first step on
- * (so a line that lands mid-turn never moves when the next step comes), and a turn no reply has ended yet. */
 function advancedTurnFolds(messages: Message[]) {
   const span = new Map<string, { first: number }>();
   messages.forEach((message, index) => {
@@ -119,7 +114,6 @@ function advancedTurnFolds(messages: Message[]) {
   return folds;
 }
 
-/** A conversation keeps the bot's own progress lines and folds only its finished tool steps. */
 function toolStepFolds(messages: Message[]) {
   return settledTurnFolds(messages, (message, turnId) => message.turnId === turnId && foldable(message));
 }

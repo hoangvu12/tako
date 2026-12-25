@@ -5,11 +5,9 @@ export const DRAG_SLOP = 5;
 /** A finger holds this long before the row lifts; moving further than TOUCH_SLOP first is a scroll. */
 export const TOUCH_HOLD_MS = 250;
 export const TOUCH_SLOP = 8;
-/** Rows make room on the row ease the sidebar already uses. */
 export const SLIDE_MS = 180;
 export const SLIDE_EASE = "cubic-bezier(.22,1,.36,1)";
 
-/** A bot row as it stood when the drag began, in the list's scroll coordinates. */
 export type ReorderRow = { id: string; list: string; top: number; height: number };
 /** A section's box. `list` null: bots cannot be dropped there (pins). */
 export type ReorderZone = { id: string; list: string | null; top: number; bottom: number };
@@ -21,7 +19,6 @@ export type ReorderShifts = { rows: Map<string, number>; zones: Map<string, numb
 export type PressKind = "mouse" | "touch";
 export type Press = { kind: PressKind; x: number; y: number; at: number };
 
-/** What a press that has not lifted yet does now: keep waiting, lift the row, or give up (a finger that scrolls). */
 export function pressStep(press: Press, x: number, y: number, now: number): "wait" | "drag" | "abandon" {
   const moved = Math.hypot(x - press.x, y - press.y);
   if (press.kind === "mouse") return moved >= DRAG_SLOP ? "drag" : "wait";
@@ -32,7 +29,6 @@ export function pressStep(press: Press, x: number, y: number, now: number): "wai
 const rowsOf = (snapshot: ReorderSnapshot, list: string, without: string) => snapshot.rows.filter((row) => row.list === list && row.id !== without);
 const zoneOf = (snapshot: ReorderSnapshot, list: string) => snapshot.zones.find((zone) => zone.list === list);
 
-/** The section under `y` (the dragged row's centre), or the nearest one when `y` falls between them. */
 function zoneAt(zones: readonly ReorderZone[], y: number): ReorderZone | undefined {
   let best: ReorderZone | undefined, distance = Infinity;
   for (const zone of zones) {
@@ -100,7 +96,6 @@ export function reorderShifts(snapshot: ReorderSnapshot, botId: string, target: 
   return shifts;
 }
 
-/** Where a row sits once the shifts apply, in the list's scroll coordinates. */
 export function shiftedTop(snapshot: ReorderSnapshot, shifts: ReorderShifts, row: ReorderRow): number {
   const zone = zoneOf(snapshot, row.list);
   return row.top + (shifts.rows.get(row.id) ?? 0) + (zone ? shifts.zones.get(zone.id) ?? 0 : 0);
@@ -121,7 +116,6 @@ export function landingTop(snapshot: ReorderSnapshot, botId: string, target: Reo
   return zone ? zone.bottom + (shifts.zones.get(zone.id) ?? 0) + snapshot.gap : null;
 }
 
-/** The drop the existing order rules plan from: before the row now at `index`, after the last, or into an empty list. */
 export function targetDrop(lists: BotLists, botId: string, target: ReorderTarget): BotDrop {
   const others = (lists.get(target.list) ?? []).filter((id) => id !== botId);
   if (target.folded || others.length === 0) return { kind: "end", list: target.list };
@@ -129,15 +123,12 @@ export function targetDrop(lists: BotLists, botId: string, target: ReorderTarget
   return { kind: "row", botId: others.at(-1)!, place: "after" };
 }
 
-/** What letting go does: nothing when the drag was called off, ended over a section that takes no bots, or left the
- * bot where it was. */
 export function releaseMove(lists: BotLists, botId: string, target: ReorderTarget | null, cancelled: boolean): BotMove | null {
   if (cancelled || !target) return null;
   const move = planBotDrop(lists, botId, targetDrop(lists, botId, target));
   return move?.kind === "move" ? move : null;
 }
 
-/** Pixels per frame to scroll the list while the pointer sits within `edge` of its top or bottom, faster nearer it. */
 export function autoScrollStep(y: number, top: number, bottom: number, edge = 48, max = 14): number {
   if (y < top + edge) return -Math.ceil(max * Math.min(1, (top + edge - y) / edge));
   if (y > bottom - edge) return Math.ceil(max * Math.min(1, (y - (bottom - edge)) / edge));

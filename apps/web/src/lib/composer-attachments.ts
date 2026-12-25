@@ -19,7 +19,6 @@ export type FileAttachment = {
   path: string;
   name: string;
   size: number;
-  /** Placed while its bytes are sent; path stays empty until the server answers. */
   uploading?: boolean;
   failed?: boolean;
 };
@@ -36,12 +35,10 @@ export type ImageAttachment = {
   failed?: boolean;
 };
 
-/** An upload the composer is still sending: an optimistic tile, or one whose send failed and can be retried. */
 export function attachmentUnsent(attachment: Attachment): boolean {
   return attachment.kind !== "paste" && Boolean(attachment.uploading || attachment.failed);
 }
 
-/** The last attachment, for a Backspace at the very start of the message box; a held Backspace stops at the text. */
 export function attachmentBackspaced(
   event: { key: string; repeat: boolean; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean },
   field: { selectionStart: number | null; selectionEnd: number | null },
@@ -106,10 +103,8 @@ function newId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `a${Math.random().toString(36).slice(2)}`;
 }
 
-/** Stable across the one retry, so a lost success response cannot create a second file. */
 const newUploadId = randomUuid;
 
-/** An upload refused before it is sent: the file is over `maxBytes`. */
 export class AttachmentTooLargeError extends Error {
   readonly status = 413;
   readonly fileName: string;
@@ -121,7 +116,6 @@ export class AttachmentTooLargeError extends Error {
   }
 }
 
-/** An upload refused before it is sent: the file has no bytes, which the server would refuse on every retry. */
 export class AttachmentEmptyError extends Error {
   readonly status = 400;
   readonly fileName: string;
@@ -131,11 +125,8 @@ export class AttachmentEmptyError extends Error {
   }
 }
 
-/** A file turned away before it was sent (too large or empty): its own plain sentence says why. */
-/** Statuses the server answers when it refuses these bytes for good (damaged, the wrong type, too large). */
 const TURNED_AWAY = new Set([400, 413, 415, 422]);
 
-/** The upload can never succeed as it is, so its tile goes and the notice says why, rather than a Retry that cannot work. */
 export function uploadTurnedAway(error: unknown): boolean {
   const status = typeof error === "object" && error !== null && "status" in error ? error.status : undefined;
   return typeof status === "number" && TURNED_AWAY.has(status);
@@ -157,12 +148,10 @@ export const TURN_IMAGE_MAX_COUNT = 10;
 /** Must match the server's TURN_IMAGE_MAX_BYTES: a message whose images total more is refused at send. */
 export const TURN_IMAGE_MAX_BYTES = 4 * IMAGE_MAX_BYTES;
 
-/** An image too large to send as a picture; it goes as a file, up to FILE_MAX_BYTES. */
 export function imageSentAsFile(file: { type: string; size: number }): boolean {
   return isImageFile(file) && file.size > IMAGE_MAX_BYTES;
 }
 
-/** Splits images by the slots and bytes left: an image over IMAGE_MAX_BYTES is kept, to go as a file, but takes no room. */
 export function fitImagesToSlots<T extends { size: number }>(images: readonly T[], slots: number, bytes = Infinity): { kept: T[]; leftOut: T[] } {
   const kept: T[] = [];
   const leftOut: T[] = [];
@@ -179,12 +168,10 @@ export function fitImagesToSlots<T extends { size: number }>(images: readonly T[
   return { kept, leftOut };
 }
 
-/** Images a draft holding these attachments can still take. */
 export function imageSlotsLeft(attachments: readonly Attachment[]): number {
   return Math.max(0, TURN_IMAGE_MAX_COUNT - attachments.filter((attachment) => attachment.kind === "image").length);
 }
 
-/** Image bytes a draft holding these attachments can still take. */
 export function imageBytesLeft(attachments: readonly Attachment[]): number {
   return Math.max(0, TURN_IMAGE_MAX_BYTES - attachments.reduce((total, attachment) => total + (attachment.kind === "image" ? attachment.size : 0), 0));
 }
@@ -231,10 +218,8 @@ const ACCEPTED_AUDIO_MIMES = new Set([
 
 const VIDEO_MIMES_BY_EXTENSION: Readonly<Record<string, string>> = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime" };
 const ACCEPTED_VIDEO_MIMES = new Set(["video/mp4", "video/quicktime", "video/webm"]);
-/** iPhone photos; the server turns them into a JPEG for an AI that sees pictures. */
 const HEIC_MIMES_BY_EXTENSION: Readonly<Record<string, string>> = { heic: "image/heic", heif: "image/heif" };
 
-/** Code, config and logs: sent as plain text under their own name. */
 const TEXT_EXTENSIONS: ReadonlySet<string> = new Set([
   "py", "sh", "bash", "zsh", "fish", "ps1", "js", "mjs", "cjs", "ts", "tsx", "jsx", "rb", "go", "rs", "java", "kt", "swift",
   "c", "h", "cpp", "cc", "hpp", "cs", "php", "pl", "lua", "r", "sql", "yaml", "yml", "toml", "ini", "log", "xml", "html", "htm",
@@ -246,7 +231,6 @@ const ROTATED_LOG = /\.log\.\d+$/i;
 const TEXT_NAMES = /^(?:dockerfile|containerfile|makefile|procfile|gemfile|rakefile|vagrantfile|brewfile|justfile|license|readme|changelog|notice|authors|codeowners)$/i;
 const TEXT_DECLARED = new Set(["application/xml", "application/javascript", "application/x-javascript", "application/x-sh", "application/x-yaml", "application/yaml", "application/toml", "application/sql", "application/x-python-code"]);
 
-/** text/plain for a code, config or log file, by its declared type or its name; null for anything else. */
 export function textFileMime(file: Pick<File, "name" | "type">): string | null {
   const declared = file.type.split(";", 1)[0]!.trim().toLowerCase();
   const name = file.name.trim();
@@ -256,7 +240,6 @@ export function textFileMime(file: Pick<File, "name" | "type">): string | null {
   return dot < 0 && TEXT_NAMES.test(name) ? "text/plain" : null;
 }
 
-/** A video or HEIC photo the composer uploads as a file. */
 function mediaFileMime(file: Pick<File, "name" | "type">): string | null {
   const declared = file.type.split(";", 1)[0]!.trim().toLowerCase();
   const extension = file.name.split(".").at(-1)?.toLowerCase() ?? "";
@@ -403,10 +386,7 @@ export function optimisticImageAttachment(file: File): ImageAttachment | null {
   };
 }
 
-/** Bytes that claim to be a picture but no browser can draw (cut short, or another file renamed): turned away before
- * upload, from every way in (picker, paste, drop, a phone's share), so none lands in the chat as an empty block. */
 export async function refuseUndrawableImage(file: Blob): Promise<void> {
-  // the server imports this module without the DOM's types
   const decode = (globalThis as { createImageBitmap?: (blob: Blob) => Promise<{ width: number; height: number; close?: () => void }> }).createImageBitmap;
   if (typeof decode !== "function") return;
   let bitmap: { width: number; height: number; close?: () => void };
@@ -465,7 +445,6 @@ function uploadableFileMime(file: Pick<File, "name" | "type" | "size">): string 
   return mime;
 }
 
-/** The tile a document or audio file shows while it uploads; null for a file the composer does not upload. */
 export function pendingFileAttachment(file: Pick<File, "name" | "type" | "size">): FileAttachment | null {
   if (!uploadableFileMime(file)) return null;
   return { kind: "file", id: newId(), path: "", name: file.name, size: file.size, uploading: true };
@@ -486,7 +465,6 @@ export async function fileAttachmentFromFile(file: File, transfer?: UploadTransf
     },
     transfer,
   );
-  // an iPhone (HEIC) photo the server turned into a JPEG comes back as a picture
   if (saved.mime && isImageFile({ type: saved.mime }) && !isImageFile({ type: mime })) {
     return { kind: "image", id: transfer?.id ?? newId(), path: saved.path, name: saved.name || file.name, size: saved.bytes, mime: saved.mime };
   }
@@ -499,18 +477,15 @@ export function pasteAttachment(text: string): PasteAttachment {
   return { kind: "paste", id, text, size: byteLength(text), lines: countLines(text) };
 }
 
-/** Under the server's 1,000,000-byte JSON body limit for a sent message, counted as the paste is encoded in it. */
 export const PASTE_INLINE_MAX_BYTES = 900_000;
 
 export const PASTED_TEXT_FILE = "pasted-text.txt";
 
-/** The text file a paste too large to send inline is uploaded as; null for a paste that stays inline. */
 export function pastedTextFile(text: string): File | null {
   const inline = byteLength(text) <= PASTE_INLINE_MAX_BYTES && byteLength(JSON.stringify(text)) <= PASTE_INLINE_MAX_BYTES;
   return inline ? null : new File([text], PASTED_TEXT_FILE, { type: "text/plain" });
 }
 
-/** The attachment already holding this pasted text, inline or uploaded as its text file. */
 export function attachedPaste(attachments: readonly Attachment[], pasted: string): Attachment | undefined {
   return attachments.find((a) => a.kind === "paste" ? a.text === pasted : a.kind === "file" && a.name === PASTED_TEXT_FILE && a.size === byteLength(pasted));
 }
@@ -828,7 +803,6 @@ export function splitTranscriptAttachments(
   return { display: trimDisplay ? display.trim() : display, images, files };
 }
 
-/** A file uploaded for a message and taken off it before sending: the server keeps it only while a message uses it. */
 export function discardUnsentUpload(attachment: Attachment, threadId?: string): void {
   if ((attachment.kind !== "image" && attachment.kind !== "file") || !attachment.path) return;
   const name = attachmentBasename(attachment.path);
@@ -910,7 +884,6 @@ export function replyTargetTakesFocus(previousId: string | null | undefined, nex
   return Boolean(nextId) && nextId !== previousId;
 }
 
-// Also compiled for the server, which has no DOM types.
 type FocusNode = object;
 interface OpenFocusNode {
   tagName?: string;

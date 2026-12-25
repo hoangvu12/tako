@@ -5,14 +5,12 @@ import { isMacPlatform } from "./keyboard-shortcuts";
 import type { SendKey } from "./send-key";
 import { savedHereIfAllowed } from "@/lib/saved";
 
-/** What Enter does while a bot works: steer the message into the running turn, or queue it. On this device only. */
 export const FOLLOW_UP_KEY = "tako-follow-up-v2";
 
 export function parseFollowUpDefault(value: string | null | undefined): FollowUpDefault {
   return value === "queue" || value === "steer" ? value : DEFAULT_FOLLOW_UP;
 }
 
-/** Ctrl/⌘ with the send key does the other one; when Ctrl/⌘+Enter is the send key, Shift joins it. */
 export function alternateSend(event: Pick<KeyboardEvent, "ctrlKey" | "metaKey" | "shiftKey">, mode: SendKey): boolean {
   const mod = event.ctrlKey || event.metaKey;
   return mode === "mod-enter" ? mod && event.shiftKey : mod;
@@ -23,7 +21,6 @@ export function alternateSendLabel(mode: SendKey, mac: boolean = isMacPlatform()
   return mode === "mod-enter" ? `${mod}+Shift+Enter` : `${mod}+Enter`;
 }
 
-/** The send key and the other follow-up's key as glyphs short enough for the hint beside Send. */
 export function followUpKeyGlyphs(mode: SendKey, mac: boolean = isMacPlatform()): { send: string; alternate: string } {
   const mod = mac ? "⌘" : "Ctrl ";
   const shift = mac ? "⇧" : "Shift ";

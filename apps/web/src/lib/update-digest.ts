@@ -1,5 +1,3 @@
-// The one quiet line a server install shows after it updated itself or rolled an update back (apps/server/update-state.ts):
-// only "Update rolled back, nothing lost" is shown; a plain update is marked seen quietly. Asked once per page, in the background.
 import { useEffect, useState } from "react";
 import { api } from "@/state/store";
 import { whenServerHas } from "./server-compat";
@@ -11,7 +9,6 @@ export function updateDigestLine(digest: UpdateDigest): string {
   return digest.kind === "updated" ? t("updates.updated", { version: digest.version }) : t("updates.rolledBack");
 }
 
-/** the unseen digest line, and the call that marks it seen; null when there is none */
 export function useUpdateDigest(): { line: string; seen: () => void } | null {
   const [digest, setDigest] = useState<UpdateDigest | null>(null);
   useEffect(() => {
@@ -19,7 +16,6 @@ export function useUpdateDigest(): { line: string; seen: () => void } | null {
     void whenServerHas("updateDigest", () => api<{ digest: UpdateDigest | null }>("/api/updates/digest", { background: true }))
       .then(answer => {
         if (!active || !answer?.digest) return;
-        // a plain update goes by quietly; only a rollback is worth a line
         if (answer.digest.kind === "updated") void api("/api/updates/digest/seen", { method: "POST", body: "{}" }).catch(() => {});
         else if (answer.digest.kind === "rolled_back") setDigest(answer.digest);
       }, () => {});

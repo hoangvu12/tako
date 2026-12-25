@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { savedHereIfAllowed } from "@/lib/saved";
 
-/** How a usage figure reads: the share already spent, or the share still available. */
 export type UsageDisplay = "used" | "left";
 
 export const USAGE_DISPLAY_KEY = "tako-usage-display";
@@ -55,7 +54,6 @@ export function useUsageDisplay(): UsageDisplay {
   return useSyncExternalStore(subscribe, readUsageDisplay, readUsageDisplay);
 }
 
-/** The whole percent a figure shows for a share used: that share, or what is left of it. */
 export function shownShare(usedPercent: number, display: UsageDisplay): number {
   const used = Math.min(100, Math.max(0, Math.round(usedPercent)));
   return display === "left" ? 100 - used : used;

@@ -58,7 +58,6 @@ function cleanHtml(rendered: Element): string {
   return copy.innerHTML;
 }
 
-/** A message's words twice: rendered HTML, and plain text with no markdown symbols left in it. */
 export function messageClipboard(markdown: string): { html: string; text: string } {
   const host = document.createElement("div");
   const root = createRoot(host);

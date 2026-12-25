@@ -5,7 +5,6 @@ import { activeLocale, t } from "./i18n";
 import type { LocaleKey } from "@/locales";
 import { progressSize, type LiveStep } from "../../../../packages/shared/turn-progress";
 
-// Keys, not labels: this array is built at import time, and t() reads the active pack when called.
 const FALLBACK_LABELS: Array<[RegExp, LocaleKey]> = [
   // Antigravity's timer that wakes the agent, and its check on a background task
   [/\bschedule\b/i, "toolStep.waitForBackgroundTask"],
@@ -69,11 +68,8 @@ const ALTERNATES: Partial<Record<LocaleKey, LocaleKey[]>> = {
 export type LiveActivityPhrases = {
   phase: string;
   phrases: string[];
-  /** How much of the file the call has written so far ("14 KB"), shown apart so a growing size never re-fades the phrase. */
   size?: string;
-  /** The whole command, query or page address behind a step's short words, for the phrase's tooltip. */
   hover?: string;
-  /** Playful words a long stretch of plain work may mix in among `phrases`. */
   fun?: string[];
 };
 
@@ -98,26 +94,19 @@ export function activityStepLabel(tool: ActivityTool): string {
 
 const STEP_KEYS = { command: "chat.activity.runningNamed", web: "chat.activity.searchingWebFor", fetch: "chat.activity.readingSite" } as const;
 
-/** A step as the status line reads it: a command, search or page by its words, a file by its name. */
 export function stepStatus(step: LiveStep): LiveStatus {
   return step.activity in STEP_KEYS ? { activity: step.activity, target: step.target, ...(step.detail ? { detail: step.detail } : {}) }
     : { activity: step.activity, file: step.target };
 }
 
-/** Longest notice sentence the status line says as is; a longer one would be cut off mid-sentence there. */
 export const NOTICE_LABEL_MAX = 48;
 
-/** A notice as the status line says it: its first sentence without the full stop, or a short label when that is long (the
- * whole notice stays in the chat). */
 export function noticeLabel(text: string): string | undefined {
   const first = /[^.!?。！？]+[.!?。！？]?/u.exec(text.trim())?.[0]?.trim();
   if (!first) return undefined;
   return first.length > NOTICE_LABEL_MAX ? t("chat.activity.noticeShort") : first.replace(/[.。]$/u, "");
 }
 
-/** The status line's "now": the engine's own report when it made one, else what the server just said about the turn (it
- * is waiting for memory, say), else the tool call still running in the chat, else nothing, and the line shows its timer alone.
- * A first reply's wait is never the "now": the chat holds that row back while the turn runs, so no line may name it. */
 export function turnNowPhrases(status: LiveStatus | null, message?: Message): LiveActivityPhrases | null {
   if (status) return liveStatusPhrases(status);
   if (message?.tool?.rescue) return null;
@@ -219,8 +208,6 @@ function shuffled(pool: readonly string[], seed: string): string[] {
     .map((entry) => entry.phrase);
 }
 
-/** A shuffle bag: every pass says each phrase once in its own seeded order, and no phrase follows itself, not even where
- * one pass meets the next. */
 export function phraseCycle(phrases: readonly string[], seed: string, step: number): string {
   const pool = [...new Set(phrases)];
   if (pool.length < 2) return pool[0] ?? "";
@@ -232,7 +219,6 @@ export function phraseCycle(phrases: readonly string[], seed: string, step: numb
   return order[at % pool.length]!;
 }
 
-/** How long the line keeps a pool's phrase readable before the next: 7 to 9 s. */
 export function rotationHoldMs(seed: string, step: number): number {
   return 7000 + (hash(`${seed}#${step}`) % 2001);
 }

@@ -48,7 +48,6 @@ describe("activityStepLabel", () => {
     expect(activityStepLabel({ name: "make_invoice: read the file" })).toBe("Working");
   });
 
-  // "Edit" and "Editing a file" read the same, so only these cases tell narration from a name-derived label.
   it("prefers the narration to the label the tool's name would give", () => {
     expect(activityStepLabel({ name: "Bash", spoken: "checking the build." })).toBe("checking the build");
   });

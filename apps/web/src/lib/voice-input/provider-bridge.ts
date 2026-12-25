@@ -15,7 +15,6 @@ export function failureReason(error: unknown): string {
   return typeof reason === "string" ? `service-${reason}` : "service-failed";
 }
 
-/** Desktop: audio over IPC to apps/desktop/voice-input-main.mjs. */
 function desktopProvider(bridge: VoiceInputBridge, provider: VoiceProvider, prefs: VoicePrefs): VoiceBridge {
   const events = createVoiceEvents();
   let generation = 0;
@@ -43,7 +42,6 @@ function desktopProvider(bridge: VoiceInputBridge, provider: VoiceProvider, pref
       const old = teardown();
       if (old) void bridge.stop(old).catch(() => {});
       const gen = generation;
-      // audio heard before the session answers waits here, so the first word is never lost
       const early: ArrayBuffer[] = [];
       offs.push(bridge.onTranscript((event) => {
         if (gen === generation && event.id === sessionId) events.transcript({ partial: event.partial, text: event.text });
@@ -116,14 +114,12 @@ function phoneProvider(provider: VoiceProvider, prefs: VoicePrefs, secrets: NonN
   });
 }
 
-/** This computer's own speech model, asked by the page through its server; one piece at a time, as it runs on the CPU. */
 function localProvider(prefs: VoicePrefs): VoiceBridge {
   const chosen = voiceProviderModel("local", prefs.models.local);
   const model = isHearModel(chosen) ? chosen : "parakeet-v3";
   return pageProvider(async (locale) => localTranscriber(model, locale || prefs.language || undefined), 1);
 }
 
-/** The page hears the microphone and sends each pause-separated piece itself. */
 function pageProvider(transcriber: (locale: string | undefined, vocabulary: string[] | undefined) => Promise<Transcribe>, concurrency?: number): VoiceBridge {
   const events = createVoiceEvents();
   let generation = 0;
@@ -191,7 +187,6 @@ function pageProvider(transcriber: (locale: string | undefined, vocabulary: stri
 
 const bridges = new Map<string, VoiceBridge>();
 
-/** One bridge per service and settings, so listeners and a running session survive re-renders. */
 export function providerBridge(provider: VoiceProvider, prefs: VoicePrefs): VoiceBridge | null {
   const phone = phoneVoice();
   const desktop = typeof window === "undefined" ? undefined : window.takoDesktop?.voiceInput;

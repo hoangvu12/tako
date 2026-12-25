@@ -13,8 +13,6 @@ export function pacedSeconds(seconds: number): number {
   return Math.round(seconds * MOTION.scale * 1000) / 1000;
 }
 
-/** The same spring played `scale` times slower at the same damping ratio, then damped by `damping`, never past critical
- * once softened. */
 export function pacedSpring<T extends Spring>(spring: T): T {
   const mass = spring.mass ?? 1;
   const stiffness = spring.stiffness / (MOTION.scale * MOTION.scale);
@@ -32,7 +30,6 @@ export function setMotionVars(root: HTMLElement): void {
 
 export interface SpringTiming { duration: number; easing: string }
 
-/** every spring springTiming has drawn, by its linear() easing, and the bezier closest to it once something asked */
 const springs = new Map<string, { at: (seconds: number) => number; end: number; bezier?: Bezier }>();
 let linearEasing: boolean | undefined;
 
@@ -48,7 +45,6 @@ export function springTiming(stiffness: number, damping: number, velocity = 0): 
   return { duration: Math.round(end * 1000), easing: supportsLinearEasing() ? linear : cssBezier(springBezier(linear)) };
 }
 
-/** Whether this engine parses linear() easings: looked at once. Where nothing can say (tests, no CSS object) it does. */
 export function supportsLinearEasing(): boolean {
   if (linearEasing === undefined) {
     const supports = typeof CSS === "undefined" ? undefined : CSS.supports?.bind(CSS);
@@ -62,8 +58,6 @@ export function setLinearEasingSupport(supported: boolean | undefined): void {
   linearEasing = supported;
 }
 
-/** An easing as four cubic-bezier numbers: a cubic-bezier() as written, a spring springTiming drew as the bezier closest
- * to it, anything else null. For a side that only takes a bezier (the native flight following the column). */
 export function bezierOf(easing: string): number[] | null {
   const written = /cubic-bezier\(([^)]+)\)/.exec(easing)?.[1]?.split(",").map(Number);
   if (written?.length === 4 && written.every(Number.isFinite)) return written;
@@ -76,8 +70,6 @@ function springBezier(linear: string): Bezier {
   return spring.bezier;
 }
 
-/** The cubic-bezier through (0,0) and (1,1) closest to `curve` (progress at share of the time), by a pattern search
- * from an ease-out: a few hundred evaluations, under a millisecond. x stays in [0, 1], y may pass 1 for an overshoot. */
 export function fitBezier(curve: (x: number) => number): Bezier {
   const xs = Array.from({ length: 17 }, (_, i) => i / 16);
   const want = xs.map(curve);
@@ -99,7 +91,6 @@ export function fitBezier(curve: (x: number) => number): Bezier {
   return best as unknown as Bezier;
 }
 
-/** y of the cubic-bezier (x1, y1, x2, y2) at x, found by bisection on its x. */
 export function bezierAt(b: readonly number[], x: number): number {
   const along = (p1: number, p2: number, t: number) => 3 * (1 - t) * (1 - t) * t * p1 + 3 * (1 - t) * t * t * p2 + t * t * t;
   let lo = 0, hi = 1, t = x;
@@ -110,8 +101,6 @@ export function bezierAt(b: readonly number[], x: number): number {
   return along(b[1]!, b[3]!, t);
 }
 
-/** The same spring as a function of time in seconds, and the time (s) its swing has died under 0.1% of the move.
- * `velocity` is how fast it already moves toward 1 as it starts, in moves per second. */
 export function springCurve(stiffness: number, damping: number, velocity = 0): { at: (seconds: number) => number; end: number } {
   const w = Math.sqrt(stiffness);
   const z = Math.min(1, damping / (2 * w));

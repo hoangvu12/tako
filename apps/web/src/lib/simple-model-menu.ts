@@ -34,7 +34,6 @@ export interface MenuModelRow {
   auto?: true;
 }
 
-/** A starred model, listed under the current model whichever provider it belongs to. */
 export interface MenuStarredRow {
   instance: InstanceInfo;
   provider: string;
@@ -84,11 +83,9 @@ export interface MenuCurrent {
 export interface SimpleMenu {
   current: MenuCurrent | null;
   follow: boolean;
-  /** The person's starred models that can be picked now, in the order they starred them. */
   starred: MenuStarredRow[];
   /** The models picked last that can be picked now, newest first: never the current one, never a starred one. */
   recent: MenuStarredRow[];
-  /** Providers with models to pick now. */
   groups: MenuGroup[];
   /** Providers listed here that still need a sign-in or a setup before they have models: a Connect row each. */
   connect: MenuGroup[];
@@ -142,8 +139,6 @@ const ownModelLabel = (label: string): string => {
 const freeModelNow = (instance: InstanceInfo): string => instance.models.default.trim()
   || instance.models.options.find((option) => !option.custom)?.id || "";
 
-/** The selection is the Free model row: Tako's default on OpenCode's free models, named by what it is, never by
- * the model behind it (3656bc25c). A free model picked by name goes by that name. */
 export const isAutoFreeModel = (instance: InstanceInfo | undefined, model: string): boolean =>
   Boolean(instance && isFreeModel(instance) && model === freeModelNow(instance));
 
@@ -192,7 +187,6 @@ export function answeringModelName(instances: readonly InstanceInfo[], selection
   return unansweredReason(instances, selection) ?? modelName(instance, selection.model, selection.variant);
 }
 
-/** What a provider whose model list didn't load needs, in one plain line. */
 export function modelsProblemLine(problem: ModelsProblem, name: string): string {
   return t(`model.simple.problem.${problem}`, { name });
 }
@@ -362,7 +356,6 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
   const waits = (group: MenuGroup) => group.body.kind === "signIn" || group.body.kind === "setUp";
   const groups = built.filter((group) => !waits(group));
 
-  // starred and recent models of providers that have models to pick now
   const pickable = (key: string): MenuStarredRow[] => {
     for (const instance of ordered) {
       if (needsCli(instance)) continue;

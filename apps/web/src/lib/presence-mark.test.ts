@@ -20,7 +20,6 @@ describe("what a running turn's mark shows", () => {
   it("stays at work in the gap between two tools", () => {
     expect(presenceKind({ writing: false, activity: "thinking", worked: true })).toBe("working");
     expect(presenceKind({ writing: false, activity: null, worked: true })).toBe("working");
-    // the mascot at work, never the dots (the mark's thinking state)
     expect(workingMark("thinking")).toBe("working");
     expect(workingMark(null)).toBe("working");
     expect(workingMark("thinking")).not.toBe(TYPING_MARK);
