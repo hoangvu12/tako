@@ -781,7 +781,7 @@ export function downgradeToV1(document: PackageDocument):
 }
 
 
-type TextVisitor = (part: string, value: string) => string | void;
+type TextVisitor = (part: string, value: string) => void;
 
 /** Every string leaf of the document, with its part path, except picture
  * bytes. A visitor that returns a string replaces the leaf in place. */
@@ -789,8 +789,7 @@ function visitText(document: PackageDocument, visit: TextVisitor): void {
   const walk = (holder: Record<string, unknown> | unknown[], slot: string | number, part: string) => {
     const value = (holder as Record<string | number, unknown>)[slot];
     if (typeof value === "string") {
-      const next = visit(part, value);
-      if (typeof next === "string" && next !== value) (holder as Record<string | number, unknown>)[slot] = next;
+      visit(part, value);
       return;
     }
     if (Array.isArray(value)) {
@@ -841,21 +840,6 @@ export function packageSecretFindings(document: PackageDocument): string[] {
   return parts;
 }
 
-/** Replace every key- or password-shaped value with the redaction marker.
- * Idempotent. The caller re-parses: a redaction can break a skill's
- * frontmatter, and then the export must refuse with the parser's sentence. */
-export function redactPackageSecrets(document: PackageDocument): { document: PackageDocument; redacted: string[] } {
-  const copy = structuredClone(document);
-  const redacted: string[] = [];
-  visitText(copy, (part, value) => {
-    const next = redactSecretsInText(value);
-    if (next === value) return;
-    redacted.push(part);
-    return next;
-  });
-  return { document: copy, redacted };
-}
-
 /** The skill scan (hidden blobs, curl|sh, invisible text) over every text part. */
 export function packageScanFindings(document: PackageDocument): Array<{ part: string; warning: string }> {
   const findings: Array<{ part: string; warning: string }> = [];
@@ -864,7 +848,6 @@ export function packageScanFindings(document: PackageDocument): Array<{ part: st
   });
   return findings;
 }
-
 
 /** Every item's stable identity: "agents:scout", "skills:x", … */
 export function packageKeys(document: PackageDocument): string[] {
@@ -877,38 +860,4 @@ export function packageKeys(document: PackageDocument): string[] {
     ...(pkg.connections ?? []).map((connection) => `connections:${connection.key}`),
     ...(pkg.playbooks ?? []).map((playbook) => `playbooks:${playbook.key}`),
   ];
-}
-
-export interface PackageSummary {
-  kind: "team" | "library";
-  name: string;
-  tagline: string;
-  counts: { bots: number; skills: number; presets: number; routines: number; connections: number; playbooks: number };
-  botNames: string[];
-  skillNames: string[];
-  presetNames: string[];
-  connectionLabels: string[];
-  apps: string[];
-}
-
-export function packageSummary(document: PackageDocument): PackageSummary {
-  const pkg = document.package;
-  return {
-    kind: pkg.agents.length ? "team" : "library",
-    name: pkg.name,
-    tagline: pkg.tagline,
-    counts: {
-      bots: pkg.agents.length,
-      skills: pkg.skills?.entries.length ?? 0,
-      presets: pkg.presets?.length ?? 0,
-      routines: pkg.routines?.length ?? 0,
-      connections: pkg.connections?.length ?? 0,
-      playbooks: pkg.playbooks?.length ?? 0,
-    },
-    botNames: pkg.agents.slice(0, 12).map((agent) => agent.name),
-    skillNames: (pkg.skills?.entries ?? []).slice(0, PACKAGE_MAX_SKILLS).map((skill) => skill.name),
-    presetNames: (pkg.presets ?? []).map((preset) => preset.name),
-    connectionLabels: (pkg.connections ?? []).map((connection) => connection.label),
-    apps: pkg.requirements.apps.map((app) => app.label),
-  };
 }

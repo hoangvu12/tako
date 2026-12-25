@@ -221,7 +221,6 @@
     "apps/server/bot-order.e2e.test.ts": 8,
     "apps/server/bot-restored-access.e2e.test.ts": 87,
     "apps/server/bot-setup.e2e.test.ts": 4,
-    "apps/server/bot-sharing.e2e.test.ts": 4,
     "apps/server/bot-skill-switches.e2e.test.ts": 7,
     "apps/server/bot-skills-devices.e2e.test.ts": 18,
     "apps/server/bot-skills-manage.e2e.test.ts": 3,

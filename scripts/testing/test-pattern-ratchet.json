@@ -347,8 +347,6 @@
   "apps/web/src/components/app/AppMessage.test.ts": {"markup": 4, "spy": 1},
   "apps/web/src/components/app/PageTools.test.ts": {"spy": 2},
   "apps/web/src/components/app/app-frame-host.test.ts": {"spy": 3},
-  "apps/web/src/components/bot-access/ShareBotDialog.dom.test.ts": {"fake": 2},
-  "apps/web/src/components/bot-access/sharing-off.dom.test.ts": {"fake": 2},
   "apps/web/src/components/bot-archive.test.ts": {"fake": 1},
   "apps/web/src/components/bot-buttons.test.ts": {"markup": 1, "fake": 2},
   "apps/web/src/components/bot-panel/BackupAis.dom.test.ts": {"fake": 2},

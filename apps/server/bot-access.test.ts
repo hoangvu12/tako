@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { accessFromVisibility, atLeast, sharedLevel, visibilityFromAccess } from "../../packages/shared/bot-access.ts";
-import { accessOf, memberBot, memberLevel, parseBotAccess, VisibleSet } from "./bot-visibility.ts";
+import { accessOf, memberBot, memberLevel, parseBotAccess, VisibleSet, widensAccess } from "./bot-visibility.ts";
 import { levelNeeded } from "./host/bot-access-gate.ts";
 import { memberBotPatchViolation } from "./request-auth.ts";
 import type { BotVisibility } from "../../packages/shared/wire.ts";
@@ -23,6 +23,15 @@ describe("moving visibility to levels", () => {
     expect(visibilityFromAccess({ everyone: "view", people: {} }, null)).toBe("everyone");
     expect(visibilityFromAccess({ everyone: "none", people: {} }, DAN)).toEqual({ people: [DAN] });
   });
+});
+
+it("counts a wider audience as widening and taking access away as not", () => {
+  const none = { everyone: "none" as const, people: {} };
+  expect(widensAccess(none, { everyone: "chat", people: {} })).toBe(true);
+  expect(widensAccess(none, { everyone: "none", people: { [BOB]: "view" } })).toBe(true);
+  expect(widensAccess({ everyone: "none", people: { [BOB]: "view" } }, { everyone: "none", people: { [BOB]: "edit" } })).toBe(true);
+  expect(widensAccess({ everyone: "chat", people: { [BOB]: "edit" } }, { everyone: "view", people: {} })).toBe(false);
+  expect(widensAccess(none, none)).toBe(false);
 });
 
 describe("a member's level", () => {

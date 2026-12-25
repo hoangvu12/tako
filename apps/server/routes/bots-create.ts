@@ -1,12 +1,10 @@
 import { accessFromVisibility } from "../../../packages/shared/bot-access.ts";
-import { BOT_SHARING_OFF_ERROR, widensAccess } from "../../../packages/shared/bot-sharing.ts";
 import type { WireBot } from "../../../packages/shared/wire.ts";
-import { botSharingOn } from "../bot-sharing.ts";
 import { freshLook } from "../bot-look.ts";
 import { takeImportName } from "../../../packages/shared/import-name.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
-import { parseVisibility } from "../bot-visibility.ts";
+import { AUDIENCE_ONLY_NARROWS, parseVisibility, widensAccess } from "../bot-visibility.ts";
 import type { AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { botMcpListError, MAX_MCP_SERVERS_OFF } from "../mcp-registry.ts";
@@ -155,8 +153,8 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       const created = body.visibility === undefined ? null : parseVisibility(body.visibility);
       if (created && !created.ok) return json(res, 400, { error: created.error });
       // a bot moving in from another computer keeps the audience it had; only a new bot asked to be shared is refused
-      if (created?.ok && !kept.id && !botSharingOn() && widensAccess({ everyone: "none", people: {} }, accessFromVisibility(created.visibility))) {
-        return json(res, 403, { error: BOT_SHARING_OFF_ERROR, code: "bot_sharing_off" });
+      if (created?.ok && !kept.id && widensAccess({ everyone: "none", people: {} }, accessFromVisibility(created.visibility))) {
+        return json(res, 403, AUDIENCE_ONLY_NARROWS);
       }
       // Checked again beside the synchronous write: an await above let another request take the same id.
       if (kept.id && "error" in keptBotIds(kept, store)) return json(res, 409, { error: "a bot with this id already exists here" });

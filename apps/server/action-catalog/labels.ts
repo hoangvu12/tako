@@ -363,7 +363,6 @@ export const ACTION_LABELS = {
   "team.import-file": ["templates.import", "templates.chooseFile"],
   "team.import-project": ["templates.suggestedTeam"],
   "team.export": { noControl: "no screen exports a team" },
-  "team.share-setup": { noControl: "the dialog that shares a setup is no longer opened" },
   "tts.add-voice": ["voice.library"],
   "config.set-tts-provider": ["voice.engine"],
   "config.set-tts-server": ["voice.chatterboxAddress"],
