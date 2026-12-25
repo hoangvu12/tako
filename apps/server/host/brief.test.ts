@@ -123,6 +123,7 @@ describe("the brief", () => {
     expect(none.text).toBe(ENGLISH_BRIEF.nothingNeedsYou);
     const many = briefMessage({ ...facts, routines: Array.from({ length: 8 }, (_, i) => ({ text: `Routine ${i}`, note: "Done." })) });
     expect(many.text).toContain("- and 4 more");
+    expect(many.summary).toContain("8 routine results");
   });
 
   it("is not there while it has nothing for the person, so an open never takes the screen for an empty message", async () => {
