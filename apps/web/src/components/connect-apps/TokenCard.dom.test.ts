@@ -176,6 +176,7 @@ it("disconnecting the account that was being signed in again doesn't say the app
 
 describe("a sign-in with a code, while Tako waits for it", () => {
   const start = { handle: "h".repeat(32), userCode: "ABCD-EFGH", verificationUrl: "https://www.google.com/device", expiresIn: 1800, interval: 0.01 };
+  const drive = { id: "d1d1d1d1d1d1d1d1", app: "googledrive", label: "ada@acme.test", server: "drive", via: "device", connectedAt: "2026-11-13T00:00:00Z" };
   const pause = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
 
   it("asks no more once cancelled, even when a check was already on its way", async () => {
@@ -194,5 +195,21 @@ describe("a sign-in with a code, while Tako waits for it", () => {
     await pause();
     expect(asked).toBe(1);
     expect(steps()).toEqual(["sign-in:current", "finish:next"]);
+  });
+
+  it("asks for the list again when it can't be read right after the sign-in", async () => {
+    let signedIn = false;
+    let failedOnce = false;
+    fixture.api.mockImplementation(async (path: string) => {
+      if (path === "/api/app-tokens/googledrive/device") return start;
+      if (path.startsWith("/api/app-tokens/device/")) { signedIn = true; return { status: "connected", account: drive }; }
+      if (signedIn && !failedOnce) { failedOnce = true; throw new Error("no answer"); }
+      return status({ googledrive: true }, signedIn ? [drive] : []);
+    });
+    await mount("googledrive");
+    await act(async () => { button("Sign in with Google Drive").click(); });
+    await pause();
+    expect(failedOnce).toBe(true);
+    expect(card().textContent).toContain("ada@acme.test");
   });
 });

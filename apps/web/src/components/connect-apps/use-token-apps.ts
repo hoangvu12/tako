@@ -88,18 +88,26 @@ export function useTokenApps(): TokenApps {
     // a browser sign-in has no code to read first: its page opens right away
     if (!start.userCode) void openExternalLink(start.verificationUrl);
     const deadline = Date.now() + start.expiresIn * 1000;
+    let signedIn = false;
     const poll = async () => {
-      let answer: DevicePoll;
-      try { answer = await request(`/api/app-tokens/device/${start.handle}`) as DevicePoll; }
-      catch { answer = { status: "waiting" }; }
+      let answer: DevicePoll = { status: "waiting" };
+      let listed: TokenAppsStatus | undefined;
+      let listProblem: string | undefined;
+      try {
+        if (!signedIn) answer = await request(`/api/app-tokens/device/${start.handle}`) as DevicePoll;
+        signedIn ||= answer.status === "connected";
+        if (signedIn) listed = await request("/api/app-tokens") as TokenAppsStatus;
+      } catch (cause) {
+        if (signedIn) listProblem = message(cause);
+      }
       if (mine !== signIn.current) return;
-      if (answer.status === "connected") {
+      if (listed) {
         setDevice(null);
-        save(await request("/api/app-tokens") as TokenAppsStatus);
+        save(listed);
         return;
       }
       if (answer.status === "failed" || Date.now() > deadline) {
-        setDevice({ app, start, state: "failed", ...(answer.status === "failed" ? { message: answer.message } : {}) });
+        setDevice({ app, start, state: "failed", message: answer.status === "failed" ? answer.message : listProblem });
         return;
       }
       timer.current = setTimeout(() => void poll(), start.interval * 1000);
