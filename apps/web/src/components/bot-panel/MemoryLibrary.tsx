@@ -56,7 +56,7 @@ function FactRow({ fact, writer, action }: { fact: LibraryFactView; writer?: boo
   return (
     <div data-memory-fact={fact.id} className={cn(rowCls, "group/row py-0.5")}>
       <div className="min-w-0 flex-1 py-1">
-        <div className="text-[13px] leading-[18px] tracking-[0.015em] text-pretty text-ink [overflow-wrap:anywhere]">{fact.text}</div>
+        <div data-selectable="" className="text-[13px] leading-[18px] tracking-[0.015em] text-pretty text-ink [overflow-wrap:anywhere]">{fact.text}</div>
         <div className="flex flex-wrap gap-x-3 text-[12px] leading-4 text-ink-secondary">
           <span>{learnedOn(fact.learnedAt)}</span>
           {writer && <span>{fact.writerName ? t("botPanel.memory.savedBy", { name: fact.writerName }) : t("botPanel.memory.savedByYou")}</span>}
