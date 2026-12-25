@@ -34,15 +34,11 @@ export function failReason(error) {
 
 function word(text) {
   const slug = String(text)
-    .replace(/[a-z]+:\/\/\S+/gi, " ")
-    .replace(/(?:~|\.{0,2})?\/.*$/s, " ")
-    .replace(/[A-Za-z]:\\.*$/s, " ")
-    .replace(/(["'`]).*?\1/g, " ")
     .toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+/, "").slice(0, 40).replace(/_+$/, "");
   return slug || "unknown";
 }
 
-const sizeOf = (file) => statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+export const sizeOf = (file) => statSync(file, { throwIfNoEntry: false })?.size ?? 0;
 
 export async function hashOf(file) {
   const hash = createHash("sha256");
@@ -94,10 +90,10 @@ async function attempt({ url, part, fetchImpl, stallMs, headersMs, onBytes, setK
   }
 }
 
-const fatal = (error) => error instanceof UpdateError ? false : DISK.has(error?.code) || ACCESS.has(error?.code);
+export const fatal = (error) => error instanceof UpdateError ? false : DISK.has(error?.code) || ACCESS.has(error?.code);
 
 export async function resumableDownload({ sources, file, sha256, fetchImpl = fetch, attempts = ATTEMPTS, stallMs = STALL_MS, headersMs = HEADERS_MS, backoffMs = BACKOFF_MS,
-  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), onProgress = () => {}, onRetry = () => {}, onSource = () => {}, setKick = () => {} }) {
+  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), onProgress = () => {}, onRetry = () => {}, setKick = () => {} }) {
   if (sizeOf(file) > 0) {
     try { if (await hashOf(file) === sha256) return file; } catch { /* read again below */ }
     rmSync(file, { force: true });
@@ -107,7 +103,6 @@ export async function resumableDownload({ sources, file, sha256, fetchImpl = fet
   for (let tried = 0; tried < attempts * PROGRESS_TRIES_PER_ATTEMPT; tried += 1) {
     const url = sources[source % sources.length];
     const before = sizeOf(part);
-    onSource(url);
     try {
       await attempt({ url, part, fetchImpl, stallMs, headersMs, setKick, onBytes: (got, total) => onProgress(total ? Math.min(got / total, 1) : null) });
       if (await hashOf(part) === sha256) { renameSync(part, file); return file; }

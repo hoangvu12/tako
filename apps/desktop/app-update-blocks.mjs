@@ -41,7 +41,6 @@ export function chunker(params = BLOCK_PARAMS) {
           const take = Math.min(min - pos, buf.length - at);
           hash.update(buf.subarray(at, at + take));
           pos += take; at += take;
-          if (pos === max) cut(out);
           continue;
         }
         const scanEnd = Math.min(buf.length, at + (max - pos));

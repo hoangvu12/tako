@@ -3,10 +3,10 @@
 // autostart entry and path keep working. the running copy is unaffected: the AppImage runtime (type 2) mounts the file
 // it opened, and a rename leaves that open inode alive until the app exits. "restart to update" relaunches $APPIMAGE.
 // a .deb is not touched here; it keeps the download link (dpkg owns its files).
-import { accessSync, chmodSync, closeSync, constants, copyFileSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, copyFileSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { newer, releaseAsset, zipUrl } from "./app-update.mjs";
+import { newer, releaseAsset, writableDir } from "./app-update.mjs";
 import { hashOf } from "./app-update-download.mjs";
 
 export const SWAPPED = "appimage-installed.json";
@@ -16,9 +16,7 @@ export function swappedVersion(dir) {
 }
 
 export const appImageIn = (sums, version) => releaseAsset(sums, `${version}-x86_64.AppImage`);
-export const appImageSources = (version, name) => [zipUrl(version, name)];
 
-const writableDir = (dir) => { try { accessSync(dir, constants.W_OK); return true; } catch { return false; } };
 const isFile = (file) => { try { return statSync(file).isFile(); } catch { return false; } };
 
 export function appImagePlace(file, { exists = isFile, writable = writableDir } = {}) {
@@ -72,7 +70,7 @@ export function appImageUpdates({ app, dir, env = process.env, argv = process.ar
   const target = env.APPIMAGE;
   return {
     platform: "linux", appImage: true, signed: async () => true, blocked: async () => appImagePlace(target),
-    asset: appImageIn, sources: appImageSources, keep: [SWAPPED], bases: () => [target],
+    asset: appImageIn, keep: [SWAPPED], bases: () => [target],
     installer: appImageInstaller({ target, dir, current: app.getVersion(), log, quit: () => app.quit(),
       relaunch: (file) => app.relaunch({ execPath: file, args: relaunchArgs(argv.slice(1)) }) }),
   };

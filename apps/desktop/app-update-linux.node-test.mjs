@@ -1,20 +1,12 @@
 import assert from "node:assert/strict";
-import { createHash, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
 import fs, { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
 import { createAppUpdater, DESKTOP_MANIFEST_URL, sumsUrl, zipUrl } from "./app-update.mjs";
-import { appImageIn, appImageInstaller, appImagePlace, appImageSources, appImageUpdates, relaunchArgs, SWAPPED, swappedMode, swappedVersion } from "./app-update-linux.mjs";
-
-const { privateKey } = generateKeyPairSync("ed25519");
-const keys = [{ kid: "test-desk", x: createPublicKey(privateKey).export({ format: "jwk" }).x }];
-const sha = (value) => createHash("sha256").update(value).digest("hex");
-function manifest(version, sums) {
-  const head = `r1.test-desk.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "Tako", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
-  return { v: 1, version, sha256sums: sha(sums), signature: `${head}.${sign(null, Buffer.from(head), privateKey).toString("base64url")}` };
-}
+import { appImageIn, appImageInstaller, appImagePlace, appImageUpdates, relaunchArgs, SWAPPED, swappedMode, swappedVersion } from "./app-update-linux.mjs";
+import { keys, manifest, sha } from "./fixtures/signed-manifest.mjs";
 
 // an AppImage swaps its own executable file in place, with POSIX modes: a Linux-only path, never taken on Windows
 const LINUX_SWAP = { skip: process.platform === "win32" && "an AppImage only runs on Linux" };
@@ -39,7 +31,7 @@ function world({ served = Buffer.from(NEW), routes: extra = {}, blocked, current
   const installer = appImageInstaller({ target, dir, current, relaunch: (file) => w.relaunched.push(file), quit: () => { w.quits += 1; }, ...(fsImpl ? { fs: fsImpl } : {}) });
   w.updater = createAppUpdater({
     current, arch: "x64", dir, keys, platform: "linux", appImage: true, signed: async () => true,
-    blocked: async () => blocked ?? appImagePlace(target), asset: appImageIn, sources: appImageSources, keep: [SWAPPED], installer,
+    blocked: async () => blocked ?? appImagePlace(target), asset: appImageIn, keep: [SWAPPED], installer,
     download: { wait: async () => {} },
     fetchImpl: async (url, init) => {
       w.fetched.push(init?.method === "HEAD" ? `HEAD ${url}` : url);

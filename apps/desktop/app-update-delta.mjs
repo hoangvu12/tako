@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { openSync, closeSync, ftruncateSync, readSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { openSync, closeSync, ftruncateSync, readSync, renameSync, rmSync, writeSync } from "node:fs";
 import { Readable } from "node:stream";
 
 import { blocksOf, MAP_LIMIT, parseMap } from "./app-update-blocks.mjs";
-import { BACKOFF_MS, failReason, hashOf, HEADERS_MS, resumableDownload, STALL_MS, UpdateError } from "./app-update-download.mjs";
+import { BACKOFF_MS, failReason, fatal, hashOf, HEADERS_MS, resumableDownload, sizeOf, STALL_MS, UpdateError } from "./app-update-download.mjs";
 
 export const DELTA_TRIES = 3;
 export const MOST_FETCHED = 0.8;
@@ -16,7 +16,6 @@ export class NoDelta extends Error {
   }
 }
 
-const sizeOf = (file) => statSync(file, { throwIfNoEntry: false })?.size ?? 0;
 const sha = (buf) => createHash("sha256").update(buf).digest();
 
 async function cappedText(response, limit) {
@@ -100,7 +99,7 @@ export async function deltaDownload({ sources, file, sha256, base, map: mapAt, f
         if (error instanceof NoDelta) throw error;
         if (error instanceof UpdateError && error.code === "no_range") noRange.add(url);
         if (error instanceof UpdateError && error.code === "bad_block") bad.add(url);
-        if (!(error instanceof UpdateError) && typeof error?.code === "string" && /^E(NOSPC|DQUOT|ACCES|PERM|ROFS)$/.test(error.code)) throw error;
+        if (fatal(error)) throw error;
         fruitless = done > before ? 0 : fruitless + 1;
         if (fruitless >= tries) throw new NoDelta("network", failReason(error));
         source += 1;

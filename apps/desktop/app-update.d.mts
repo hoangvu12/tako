@@ -26,46 +26,4 @@ export interface AppUpdateBridge {
   move?(): Promise<boolean>;
   onState(cb: (state: AppUpdateState) => void): () => void;
 }
-export declare const DESKTOP_MANIFEST_URL: string;
-export declare const RELEASE_KEYS: readonly { kid: string; x: string }[];
-export declare const QUIET_IDLE_MS: number;
-export declare const POLICY_SOURCES: readonly string[];
-export interface DesktopUpdatePolicy { serial: number; floor: string | null; blocked: string[]; paused: boolean; rollout: Record<string, number> }
-export declare function verifiedPolicy(doc: unknown, keys?: readonly { kid: string; x: string }[]): DesktopUpdatePolicy | null;
-export declare function policyHolds(policy: DesktopUpdatePolicy | null, version: string, bucket: () => number): "paused" | "blocked" | "below_floor" | "rollout" | null;
-export declare function storedBucket(file: string, random?: () => number): number;
-export interface PolicyGuard { refresh(): Promise<void>; holds(version: string): "paused" | "blocked" | "below_floor" | "rollout" | null; held(version: string): Promise<"paused" | "blocked" | "below_floor" | "rollout" | null> }
-export declare function createPolicyGuard(options: { fetchImpl?: typeof fetch; keys?: readonly { kid: string; x: string }[]; sources?: readonly string[]; bucket(): number; serverRuns?: () => string | null }): PolicyGuard;
-export declare function sumsUrl(version: string): string;
-export declare function zipUrl(version: string, name: string): string;
-export declare const DOWNLOAD_PAGE: string;
-export declare function releaseLinkOrDownloadPage(url: unknown): string;
-export declare function zipSources(version: string, name: string): string[];
-export declare function installerIn(sums: string, version: string, platform: string, options?: { appImage?: boolean }): string | null;
-export declare function installerUrl(version: string, name: string | null, fetchImpl?: typeof fetch): Promise<string>;
-export declare function updatePlace(bundle: string, writable?: (dir: string) => boolean): "move" | "readonly" | null;
-export declare function verifiedRelease(body: unknown, keys?: readonly { kid: string; x: string }[]): { version: string; sums: string } | null;
-export declare function newer(a: string, b: string): boolean;
-export declare function zipIn(sums: string, version: string, arch: string): { name: string; sha256: string } | null;
 export declare function assetIn(sums: string, name: string): { name: string; sha256: string } | null;
-export declare function setupIn(sums: string, version: string): { name: string; sha256: string } | null;
-export declare function setupSources(version: string, name: string): string[];
-export declare function developerIdSigned(bundle: string, run?: (file: string, args: string[]) => Promise<string>): Promise<boolean>;
-export interface AppInstaller { prepare(file: string, version: string): Promise<void>; install(): void; /** that version's installer ran and this app is still older */ failed?(version: string): boolean }
-export declare function squirrelInstaller(options: { autoUpdater: unknown; timeoutMs?: number; longestMs?: number; unpacked?(since: number): number | null; pollMs?: number; timers?: Pick<typeof globalThis, "setTimeout" | "clearTimeout" | "setInterval" | "clearInterval"> }): AppInstaller;
-export declare function macBundleId(bundle: string, read?: (file: string) => string): string;
-export declare function squirrelBytes(root: string, bundleId: string, since: number): number | null;
-export declare function quietNow(signals: { locked(): boolean; idleMs(): number; typedAt(): number; work(): Promise<string | null>; busy?(): string | null; focused?(): boolean }, now?: number, options?: { skewed?: boolean }): Promise<boolean>;
-export declare const SKEWED_IDLE_MS: number;
-export declare function justUpdated(memory: { read(): { version?: string } | null; write(value: { version: string }): void }, current: string, installedHere?: () => boolean): boolean;
-export interface AppUpdater { /** `again`: the person asked, so a version that did not install is tried once more */ check(options?: { again?: boolean }): Promise<string | null>; restart(): boolean; state(): AppUpdateState; start(): void; soon(delayMs?: number): void; stop(): void }
-export declare function createAppUpdater(options: {
-  current: string; arch: string; dir: string; fetchImpl?: typeof fetch; keys?: readonly { kid: string; x: string }[];
-  installs?: boolean; platform?: string; appImage?: boolean; blocked?(): Promise<"move" | "readonly" | "portable" | null>;
-  asset?(sums: string, version: string): { name: string; sha256: string } | null; sources?(version: string, name: string): string[]; /** files in `dir` the cleanup leaves */ keep?: string[];
-  signed?(): Promise<boolean>; installer?: AppInstaller; quiet?(options?: { skewed: boolean }): Promise<boolean>; fallback: { check(): Promise<unknown> };
-  onState?(state: AppUpdateState): void; /** a check or download failed: its message, the stage and a short reason word */ onFailed?(message: string, info: { stage: string | null; reason: string }): void;
-  download?: Partial<{ attempts: number; stallMs: number; headersMs: number; backoffMs: readonly number[]; wait(ms: number): Promise<void> }>; /** holds the app awake while it downloads and installs; returns the release */ awake?(): () => void; log?(line: string): void; firstDelayMs?: number; intervalMs?: number; jitterMs?: number; random?: () => number; quietEveryMs?: number;
-  /** where the signed update policy is read; `bucket`: this install's fixed 0 to 99 for staged rollouts */ policySources?: readonly string[]; bucket?: () => number;
-  timers?: Pick<typeof globalThis, "setTimeout" | "clearTimeout">;
-}): AppUpdater;

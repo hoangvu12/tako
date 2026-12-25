@@ -7,10 +7,10 @@
 // is started with CreateProcess (child_process.spawn), so no SmartScreen prompt shows. Smart App Control (Windows 11)
 // can still refuse an unsigned installer; the next launch then sees the version did not change (`failed`).
 import { spawn as spawnProcess } from "node:child_process";
-import { accessSync, constants, existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { newer } from "./app-update.mjs";
+import { newer, writableDir } from "./app-update.mjs";
 
 export const TRIED = "installing.json";
 export const INSTALL_MAX_AGE_MS = 15 * 60_000;
@@ -21,7 +21,6 @@ export const INSTALL_POLL_MS = 500;
 
 export const setupArgs = (relaunch) => ["/S", "--updated", ...(relaunch ? ["--force-run"] : [])];
 
-const writableDir = (dir) => { try { accessSync(dir, constants.W_OK); return true; } catch { return false; } };
 
 export function windowsPlace(exe, { list = readdirSync, writable = writableDir } = {}) {
   const dir = dirname(exe);
@@ -78,9 +77,7 @@ export async function waitForWindowsInstall({
   now = Date.now,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   pollMs = INSTALL_POLL_MS,
-  maxAgeMs = INSTALL_MAX_AGE_MS,
   installWaitMs = INSTALL_WAIT_MS,
-  resourcesWaitMs = RESOURCES_WAIT_MS,
   untrackedWaitMs = UNTRACKED_RESOURCES_WAIT_MS,
 }) {
   const tried = join(dir, TRIED);
@@ -92,7 +89,7 @@ export async function waitForWindowsInstall({
       && !pending.settled
       && age !== null
       && age >= -60_000
-      && age <= maxAgeMs
+      && age <= INSTALL_MAX_AGE_MS
       && alive(pending.pid),
     );
     const resourcesReady = packagedResourcesReady(resourcesPath, exists);
@@ -113,7 +110,7 @@ export async function waitForWindowsInstall({
   }
 
   const targetVersion = first.pending?.version === current ? current : first.freshPid ? (first.pending?.version ?? null) : null;
-  const deadline = now() + (first.freshPid ? installWaitMs : targetVersion ? resourcesWaitMs : untrackedWaitMs);
+  const deadline = now() + (first.freshPid ? installWaitMs : targetVersion ? RESOURCES_WAIT_MS : untrackedWaitMs);
   log(
     `app update: waiting for Windows install to finish unpacking`
     + `${targetVersion ? ` (${targetVersion})` : ""}`

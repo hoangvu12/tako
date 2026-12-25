@@ -5,22 +5,24 @@ export function demoUpdateFlag(userData) {
   return join(userData, "demo-update");
 }
 
-export function createDemoUpdater({ flag, onState, relaunch, version = "9.9.9", stepMs = 400, timers = globalThis }) {
+const VERSION = "9.9.9";
+
+export function createDemoUpdater({ flag, onState, relaunch }) {
   let available = null, progress = null, ready = null, ticking = null;
   const state = () => ({ ready, available, progress });
   const tell = () => onState(state());
   return {
-    start() { timers.setTimeout(() => { available = version; tell(); }, 3000); },
+    start() { setTimeout(() => { available = VERSION; tell(); }, 3000); },
     state,
     check() {
-      if (ready || ticking) return Promise.resolve(version);
+      if (ready || ticking) return Promise.resolve(VERSION);
       progress = 0; tell();
-      ticking = timers.setInterval(() => {
+      ticking = setInterval(() => {
         progress = Math.min(1, progress + 0.1);
-        if (progress >= 1) { timers.clearInterval(ticking); ticking = null; progress = null; ready = version; }
+        if (progress >= 1) { clearInterval(ticking); ticking = null; progress = null; ready = VERSION; }
         tell();
-      }, stepMs);
-      return Promise.resolve(version);
+      }, 400);
+      return Promise.resolve(VERSION);
     },
     restart() {
       if (!ready) return false;

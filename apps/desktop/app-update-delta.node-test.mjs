@@ -7,7 +7,7 @@ import test from "node:test";
 
 import { blockMap, blocksOf, chunker, MAP_LIMIT, parseMap } from "./app-update-blocks.mjs";
 import { deltaDownload, NoDelta, updateDownload } from "./app-update-delta.mjs";
-import { blocksSources, deltaBase } from "./app-update.mjs";
+import { deltaBase } from "./app-update.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 const noWait = { wait: async () => {} };
@@ -67,14 +67,13 @@ async function release(t, { base, target } = pair()) {
 
 test("the chunker cuts the same bytes the same way however they arrive, and an insert moves only the cuts around it", async (t) => {
   const { base } = pair();
-  const whole = chunker().push(base).concat(chunker().end());
   const cutter = chunker(), pieces = [];
   for (let at = 0; at < base.length; at += 7777) pieces.push(...cutter.push(base.subarray(at, at + 7777)));
   pieces.push(...cutter.end());
   const hex = (blocks) => blocks.map((b) => `${b.length}:${b.hash.toString("hex")}`);
   const once = chunker(), all = [...once.push(base), ...once.end()];
   assert.deepEqual(hex(pieces), hex(all));
-  assert.ok(whole.length > 30 && all.every((b, i) => i === all.length - 1 || (b.length >= 16 * 1024 && b.length <= 256 * 1024)));
+  assert.ok(all.length > 30 && all.every((b, i) => i === all.length - 1 || (b.length >= 16 * 1024 && b.length <= 256 * 1024)));
 
   const moved = Buffer.concat([base.subarray(0, 1_000_000), Buffer.from("a few new bytes"), base.subarray(1_000_000)]);
   const after = chunker(), cut = [...after.push(moved), ...after.end()];
@@ -239,7 +238,4 @@ test("the base is the newest other version of the asset in the folder, else a fi
   writeFileSync(join(dir, "running.AppImage"), "x");
   assert.equal(deltaBase(dir, "Tako-0.2.12-x86_64.AppImage", "0.2.12", ["/nowhere", join(dir, "running.AppImage")]), join(dir, "running.AppImage"));
   assert.equal(deltaBase(join(dir, "missing"), "Tako-0.2.12-setup.exe", "0.2.12"), null);
-  assert.deepEqual(blocksSources("0.2.12", "Tako-0.2.12-setup.exe.blocks"), [
-    "https://github.com/hoangvu12/tako/releases/download/v0.2.12/Tako-0.2.12-setup.exe.blocks",
-  ]);
 });

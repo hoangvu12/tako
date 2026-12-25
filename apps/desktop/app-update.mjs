@@ -13,8 +13,6 @@ const RELEASES = "https://github.com/hoangvu12/tako/releases";
 export const DESKTOP_MANIFEST_URL = `${RELEASES}/download/feed/latest.json`;
 export const zipUrl = (version, name) => `${RELEASES}/download/v${version}/${name}`;
 export const sumsUrl = (version) => zipUrl(version, "SHA256SUMS");
-export const MANIFEST_SOURCES = Object.freeze([DESKTOP_MANIFEST_URL]);
-export const sumsSources = (version) => [sumsUrl(version)];
 export const LOOKUP_BACKOFF_MS = Object.freeze([3_000, 15_000]);
 // failure codes that mean this computer reached no server at all (offline, DNS down, a dropped wifi)
 const UNREACHABLE = new Set(["enotfound", "eai_again", "eai_fail", "timeout", "etimedout", "und_err_connect_timeout", "und_err_headers_timeout", "und_err_socket",
@@ -22,7 +20,7 @@ const UNREACHABLE = new Set(["enotfound", "eai_again", "eai_fail", "timeout", "e
 export const unreachable = (reason) => UNREACHABLE.has(String(reason));
 export const OFFLINE_CHECKS_BEFORE_FAILED = 6;
 export const SLOW_UNPACKS_BEFORE_FAILED = 3;
-const slowUnpack = (error) => error instanceof UpdateError && error.stage === "install" && /did not unpack in time|squirrel never asked for the update in time|squirrel stopped taking the update in time/.test(error.message);
+const slowUnpack = (error) => error instanceof UpdateError && error.stage === "install" && [SQUIRREL_NEVER_ASKED, SQUIRREL_STOPPED, NOT_UNPACKED].some((text) => error.message.includes(text));
 export const RELEASE_KEYS = Object.freeze([{ kid: "nightly-2026-12", x: "YoWj-lmUhEIsImxR8izZQK3mQ2mMr6HvuloIYwmMprQ" }]);
 const CHECK_EVERY_MS = 30 * 60_000;
 const JITTER_MS = 10 * 60_000;
@@ -118,9 +116,7 @@ export function newer(a, b) {
   return false;
 }
 
-/** this arch's zip in a SHA256SUMS text: `{ name, sha256 }`, or null */
 export const zipIn = (sums, version, arch) => releaseAsset(sums, `${version}-${arch}.zip`);
-/** the windows installer in a SHA256SUMS text: `{ name, sha256 }`, or null */
 export const setupIn = (sums, version) => releaseAsset(sums, `${version}-setup.exe`);
 
 export const releaseFileName = (afterPrefix) => `Tako-${afterPrefix}`;
@@ -142,7 +138,7 @@ export function developerIdSigned(bundle, run = (file, args) => new Promise((res
   return run("/usr/bin/codesign", ["-dv", "--verbose=4", bundle]).then((out) => /^Authority=Developer ID Application: /m.test(out) && /^TeamIdentifier=[A-Z0-9]{10}$/m.test(out), () => false);
 }
 
-const writableDir = (dir) => { try { accessSync(dir, constants.W_OK); return true; } catch { return false; } };
+export const writableDir = (dir) => { try { accessSync(dir, constants.W_OK); return true; } catch { return false; } };
 
 /**
  * whether Squirrel.Mac can replace the app at `bundle`: "move" for a copy macOS translocated (opened straight from
@@ -273,7 +269,6 @@ export function justUpdated(memory, current, installedHere = () => false) {
 export const DOWNLOAD_PAGE = RELEASES;
 export const releaseLinkOrDownloadPage = (url) => (typeof url === "string" && url.startsWith("https://github.com/") ? url : DOWNLOAD_PAGE);
 export const zipSources = (version, name) => [zipUrl(version, name)];
-export const blocksSources = (version, name) => [zipUrl(version, name)];
 
 export function deltaBase(dir, name, version, others = [], list = readdirSync) {
   const at = name.indexOf(version);
@@ -336,16 +331,11 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
 
   const retryable = (error) => { const reason = failReason(error); return unreachable(reason) || /^http_(5\d\d|429)$/.test(reason); };
 
-  async function firstOf(urls, limit, accept) {
+  async function verified(url, accept) {
     for (let round = 0; ; round += 1) {
-      let first = null, telling = null;
-      for (const url of urls) {
-        try { return accept(await textFrom(url, limit)); } catch (error) {
-          first ??= error;
-          if (!retryable(error)) telling ??= error;
-        }
+      try { return accept(await textFrom(url, 64 * 1024)); } catch (error) {
+        if (!retryable(error) || round >= LOOKUP_BACKOFF_MS.length) throw error;
       }
-      if (telling || round >= LOOKUP_BACKOFF_MS.length) throw telling ?? first;
       await wait(LOOKUP_BACKOFF_MS[round]);
     }
   }
@@ -358,36 +348,15 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
     return release;
   };
 
-  /** the newer signed release from `urls`, fetched together. a source that fails or does not verify is skipped when
-   * another verifies; when none verifies, the rounds and the thrown failure are the same as firstOf */
-  async function newestRelease(urls, limit) {
-    for (let round = 0; ; round += 1) {
-      const outcomes = await Promise.all(urls.map(async (url) => {
-        try { return { release: signedRelease(await textFrom(url, limit)) }; } catch (error) { return { error }; }
-      }));
-      let best = null, first = null, telling = null;
-      for (const outcome of outcomes) {
-        if (outcome.release) {
-          if (!best || newer(outcome.release.version, best.version)) best = outcome.release;
-          continue;
-        }
-        first ??= outcome.error;
-        if (!retryable(outcome.error)) telling ??= outcome.error;
-      }
-      if (best) return best;
-      if (telling || round >= LOOKUP_BACKOFF_MS.length) throw telling ?? first;
-      await wait(LOOKUP_BACKOFF_MS[round]);
-    }
-  }
   const matchingSums = (release) => (text) => {
     if (createHash("sha256").update(text).digest("hex") !== release.sums) throw new UpdateError("checksum", "sums_mismatch", "SHA256SUMS does not match the signed manifest");
     return text;
   };
 
   async function lookup() {
-    const release = await newestRelease(MANIFEST_SOURCES, 64 * 1024);
+    const release = await verified(DESKTOP_MANIFEST_URL, signedRelease);
     if (!newer(release.version, current)) return null;
-    const sums = await firstOf(sumsSources(release.version), 64 * 1024, matchingSums(release));
+    const sums = await verified(sumsUrl(release.version), matchingSums(release));
     return { version: release.version, sums };
   }
 
@@ -429,7 +398,7 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
     const asleepAgain = awake();
     try {
       await updateDownload({ sources: sources(version, zip.name), file, sha256: zip.sha256, fetchImpl, ...download, log, dropBase,
-        base, map: blocks && { sha256: blocks.sha256, sources: blocksSources(version, blocks.name) },
+        base, map: blocks && { sha256: blocks.sha256, sources: zipSources(version, blocks.name) },
         setKick: (fn) => { kick = fn; },
         onProgress: (fraction) => {
           const now = fraction === null ? progress : Math.min(99, Math.floor(fraction * 100)) / 100;
