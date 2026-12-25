@@ -204,6 +204,10 @@ describe("find_files", () => {
     expect((await grep("")).text).toMatch(/^No files matched "zzz"\..*could not be read, so they were not searched\.$/);
     expect(await grep("grep: unknown option")).toMatchObject({ isError: true, text: expect.stringContaining("could not run") });
   });
+  it("says it could not run when another search ends without a word", async () => {
+    const quiet = await findFiles({ query: "zzz" }, { platform: "win32", home: "C:\\Users\\a", env: {}, run: async () => ({ code: 2, stdout: "", stderr: "", output: "", timedOut: false }) });
+    expect(quiet).toMatchObject({ isError: true, text: expect.stringContaining("could not run") });
+  });
   it("falls back to where.exe when Windows Search cannot run", async () => {
     const calls: string[] = [];
     const run: Runner = async (file) => {

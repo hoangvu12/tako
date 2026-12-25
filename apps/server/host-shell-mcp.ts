@@ -255,12 +255,13 @@ export async function findFiles(
     const paths = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && style.isAbsolute(line) && !hiddenBy(options.hidden ?? [], line, style.sep));
     // where.exe and grep answer 1 when nothing matched, find answers 1 when a folder could not be read, and grep -s
     // answers 2 without a word when a file could not be read
-    const exitMeansSearched = result.code === 1 || (result.code === 2 && !result.stderr.trim());
+    const filesUnread = step.file === "grep" && result.code === 2 && !result.stderr.trim();
+    const exitMeansSearched = result.code === 1 || filesUnread;
     const answered = result.code === 0 || (!step.index && exitMeansSearched && !result.timedOut) || paths.length > 0;
     if (!answered) { failure = (result.stderr || (result.timedOut ? "the search ran past its time limit" : "the search could not run")).trim(); continue; }
     // an index that only knows files outside the person's own folders (apps, other volumes) has not looked in theirs
     if (step.index && !folder && paths.length && !paths.some(inHome)) { elsewhere = paths; continue; }
-    if (result.code === 2 || (step.file === "find" && result.code === 1)) unread = true;
+    if (filesUnread || (step.file === "find" && result.code === 1)) unread = true;
     if (!paths.length) { empty = true; if (step.index) continue; if (!elsewhere.length) break; }
     const found = [...paths, ...elsewhere.filter((path) => !paths.includes(path))];
     const shown = found.slice(0, limit);
