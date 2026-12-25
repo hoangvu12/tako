@@ -112,6 +112,7 @@ export class VoiceCallSession {
   readonly timings: TurnTiming[] = [];
   /** A reply whose first words have not played yet: talking now is the person's own turn, never a barge-in. */
   private replyUnheard = false;
+  private soundStarted = false;
   private floorWaiters: Array<() => void> = [];
   /** The connect chime: the bot's first words wait for it. */
   private chimed: Promise<void> = Promise.resolve();
@@ -185,9 +186,8 @@ export class VoiceCallSession {
     return this.voice === "account" || !this.builtInSpeaks;
   }
 
-  /** The phase follows from who holds the floor. */
   private refresh(): void {
-    if (!this.player.speaking) this.replyUnheard = false;
+    if (!this.player.speaking) this.replyUnheard = this.soundStarted = false;
     if (this.floorFree()) for (const fn of this.floorWaiters.splice(0)) fn();
     if (this.closed || this.snapshot.phase === "error" || !this.ready) return;
     const now = this.io.now();
@@ -196,9 +196,9 @@ export class VoiceCallSession {
     }
     const phase: CallPhase = this.utterance && !this.barging
       ? "hearing"
-      : this.player.speaking
+      : this.soundStarted
         ? "speaking"
-        : this.awaitingSince !== null || (this.facts.busy && !this.asked)
+        : this.player.speaking || this.awaitingSince !== null || (this.facts.busy && !this.asked)
           ? "thinking"
           : "listening";
     if (phase !== this.snapshot.phase) this.set({ phase, ...(phase === "listening" ? { caption: "" } : {}) });
@@ -326,17 +326,19 @@ export class VoiceCallSession {
 
   private replyStream(): SpeechStream {
     this.replyUnheard = true;
+    this.soundStarted = false;
     const stream = this.player.begin((_text, index) => this.replyGate(index));
     this.refresh();
     return stream;
   }
 
   private say(text: string): Promise<void> {
-    this.replyUnheard = false;
+    this.replyUnheard = this.soundStarted = false;
     return this.player.say(text);
   }
 
   private blockStarted(text: string): void {
+    this.soundStarted = true;
     const pending = this.pendingTiming;
     if (pending) {
       pending.timing.firstAudio = Math.round(this.io.now() - pending.stoppedAt);

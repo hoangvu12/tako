@@ -160,7 +160,6 @@ export class ModelStore {
   private state: DownloadState;
   private running: Promise<void> | null = null;
   private stopping = new AbortController();
-  private hereBeforeDownload: readonly ModelFile[] = [];
   private readonly fetchImpl: Fetch;
   private readonly files: readonly ModelFile[];
   private readonly abortAfterSilentMs: number;
@@ -219,7 +218,6 @@ export class ModelStore {
     const total = this.files.reduce((sum, file) => sum + file.bytes, 0);
     const halves = () => ({ hear: this.ready("hear"), speak: this.ready("speak") });
     const { signal } = (this.stopping = new AbortController());
-    this.hereBeforeDownload = this.files.filter((file) => this.present(file));
     this.state = { phase: "downloading", received: this.received(), total, ...halves() };
     try {
       for (const file of this.files) {
@@ -313,20 +311,20 @@ export class ModelStore {
     if (!this.running) return;
     this.stopping.abort();
     await this.running.catch(() => undefined);
-    this.delete(this.files.filter((file) => !this.hereBeforeDownload.includes(file)), keepRuntime);
+    this.delete(keepRuntime);
   }
 
   remove({ keepRuntime }: { keepRuntime: boolean }): void {
     if (this.running) throw new Error("the download is still running");
-    this.delete(this.files, keepRuntime);
+    this.delete(keepRuntime);
   }
 
   needsSharedRuntime(): boolean {
     return this.running !== null || this.files.some((file) => groupOf(file) !== "runtime" && this.present(file));
   }
 
-  private delete(files: readonly ModelFile[], keepRuntime: boolean): void {
-    for (const file of files) {
+  private delete(keepRuntime: boolean): void {
+    for (const file of this.files) {
       if (keepRuntime && groupOf(file) === "runtime") continue;
       for (const { path: kept } of installed(file)) rmSync(this.file(kept), { force: true });
       rmSync(`${this.file(file.path)}.part`, { force: true });

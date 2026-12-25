@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -116,6 +116,13 @@ describe("the voice's download", () => {
     return { status: answer.status, body: await answer.json() };
   };
 
+  const finishedEarlier = (dir: string, files: readonly ModelFile[]) => {
+    for (const { path: finished } of files) {
+      mkdirSync(path.join(dir, path.dirname(finished)), { recursive: true });
+      writeFileSync(path.join(dir, finished), weights);
+    }
+  };
+
   it("starts only when asked, counts bytes, and leaves nothing behind when cancelled", async () => {
     const { base, dir, fetched, calls } = await fixture(VOICE, new Promise(() => {}));
     expect(await voiceOf(base)).toMatchObject({ phase: "missing" });
@@ -126,6 +133,23 @@ describe("the voice's download", () => {
     expect(await ask(base, "POST", "/api/voice/local/cancel")).toMatchObject({ status: 200, body: { model: { phase: "missing" } } });
     expect(filesIn(dir)).toEqual([]);
     expect(calls).not.toContain("warm");
+  });
+
+  it("leaves nothing behind when cancelled after an earlier download was cut short", async () => {
+    const { base, dir } = await fixture(VOICE, new Promise(() => {}));
+    finishedEarlier(dir, VOICE.slice(0, 2));
+    expect((await ask(base, "POST", "/api/voice/local/prepare")).body).toMatchObject({ model: { phase: "downloading" } });
+    expect(await ask(base, "POST", "/api/voice/local/cancel")).toMatchObject({ status: 200, body: { model: { phase: "missing" } } });
+    expect(filesIn(dir)).toEqual([]);
+  });
+
+  it("keeps what the other hearing model needs when cancelled", async () => {
+    const { base, dir, parakeet } = await fixture(VOICE, new Promise(() => {}));
+    finishedEarlier(dir, VOICE.slice(0, 1));
+    await parakeet.ensure();
+    await ask(base, "POST", "/api/voice/local/prepare");
+    await ask(base, "POST", "/api/voice/local/cancel");
+    expect(filesIn(dir)).toEqual(["encoder.onnx", "library.bin", "vocab.txt"]);
   });
 
   it("can be cancelled and asked for again", async () => {

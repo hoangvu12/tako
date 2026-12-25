@@ -1,14 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MicError } from "../voice-input/mic-capture";
-import { callReplyOwner } from "../spoken-reply-stream";
+import { callReplyOwner, callReplyStream } from "../spoken-reply-stream";
 import { VoiceCallSession, type CallActions, type CallIo } from "./session";
-import type { CallPlayer } from "./player";
+import { CallPlayer } from "./player";
 import { voiceVocabulary, type VocabTerm } from "../voice-input/vocabulary";
 
 const QUIET = 0.0005;
 const VOICE = 0.05;
 
-function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: MicError; model?: "ready" | "missing"; language?: string; serverHears?: boolean; accountVoice?: boolean } = {}) {
+const MAKING_MS = 1_500;
+const SOUND_MS = 2_000;
+
+class Loudspeaker {
+  destination = {};
+  get currentTime() { return Date.now() / 1_000; }
+  private node() {
+    const param = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} });
+    return { connect() {}, gain: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() };
+  }
+  createGain() { return this.node(); }
+  createDynamicsCompressor() { return this.node(); }
+  createAnalyser() { return { ...this.node(), fftSize: 0 }; }
+  createBufferSource() {
+    const source = { ...this.node(), onended: () => {}, stop() {}, start: (at: number) => { setTimeout(() => source.onended(), (at - this.currentTime) * 1_000 + SOUND_MS); } };
+    return source;
+  }
+  async decodeAudioData() { return { duration: SOUND_MS / 1_000 }; }
+  async resume() {}
+  async close() {}
+}
+
+function harness(opts: { realPlayer?: boolean; vocabulary?: VocabTerm[]; heard?: string[]; micError?: MicError; model?: "ready" | "missing"; language?: string; serverHears?: boolean; accountVoice?: boolean } = {}) {
   let clock = 0;
   let feed: ((frame: Float32Array) => void) | null = null;
   let loseMic: (reason: MicError["reason"]) => void = () => {};
@@ -35,7 +57,10 @@ function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: 
     if (url === "/api/voice/local/transcribe") return Response.json({ text: heard.shift() ?? "" });
     if (url.startsWith("/api/tts/transcribe")) return Response.json({ text: heard.shift() ?? "" });
     if (url === "/api/tts/speak") return new Response(new ArrayBuffer(8));
-    if (url === "/api/voice/local/speak") return new Response(new ArrayBuffer(8));
+    if (url === "/api/voice/local/speak") {
+      if (opts.realPlayer) await new Promise((made) => { setTimeout(made, MAKING_MS); });
+      return new Response(new ArrayBuffer(8));
+    }
     if (url === "/api/tts/prepare") return Response.json({ utterances: [JSON.parse(String(init?.body)).text] });
     return new Response("{}", { status: 404 });
   });
@@ -48,7 +73,8 @@ function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: 
       loseMic = onLost;
       return mic;
     },
-    player: (renderClip) => {
+    player: (renderClip, prepare, events) => {
+      if (opts.realPlayer) return new CallPlayer(renderClip, prepare, events);
       render = renderClip;
       return player as unknown as CallPlayer;
     },
@@ -76,7 +102,10 @@ function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: 
 }
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("VoiceCallSession", () => {
   it("sends what the person said once they stop, marked as said on this call", async () => {
@@ -190,6 +219,27 @@ describe("VoiceCallSession", () => {
     await settle();
     await advance(2_400);
     expect(actions.sent.map(([text]) => text)).toEqual(["book a table for two and"]);
+  });
+
+  it.each([
+    ["a reply", (_session: VoiceCallSession, id: string) => callReplyStream.completeBotText("thread-1", id, "You have two meetings.", callReplyOwner("thread-1"))],
+    ["a question", (session: VoiceCallSession, id: string) => session.update({ busy: true, approval: { requestId: id, prompt: "Can Scout run a command?" }, question: null, step: null })],
+  ])("shows the bot speaking only while %s can be heard, not while it is being made", async (_what, speak) => {
+    vi.stubGlobal("AudioContext", Loudspeaker);
+    const { session, advance } = harness({ realPlayer: true });
+    await session.start();
+    for (const id of ["first", "one that cuts the first off"]) {
+      speak(session, id);
+      await advance(MAKING_MS - 100);
+      expect(session.state.phase).toBe("thinking");
+      await advance(200);
+      expect(session.state.phase).toBe("speaking");
+    }
+    await advance(SOUND_MS - 200);
+    expect(session.state.phase).toBe("speaking");
+    await advance(300);
+    expect(session.state.phase).toBe("listening");
+    session.close();
   });
 
   it("cuts the bot off when the person keeps talking over it", async () => {

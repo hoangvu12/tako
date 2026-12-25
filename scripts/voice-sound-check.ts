@@ -13,6 +13,7 @@ import { freePortBlock } from "../apps/server/testing/ports.ts";
 import { STAND_IN_KEYS, startDeepgramStandIn } from "../apps/server/voice/stand-in/deepgram.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { directServiceStandIn } from "./testing/direct-service-stand-in.ts";
+import { callTap, type CallMark } from "./testing/voice-call-tap.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const { values: opts, positionals } = parseArgs({ allowPositionals: true, options: { models: { type: "string" }, ui: { type: "string" }, chrome: { type: "string" } } });
@@ -68,7 +69,7 @@ const WATCH = `
     const now = document.querySelector("[data-call-trouble]")?.dataset.callTrouble ?? bar?.dataset.callPhase ?? "none";
     const words = bar?.querySelector("bdi")?.textContent ?? "";
     const last = shown.at(-1);
-    if (last?.phase !== now || last?.words !== words) shown.push({ phase: now, words });
+    if (last?.phase !== now || last?.words !== words) shown.push({ phase: now, words, at: performance.timeOrigin + performance.now() });
   }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   window.sent = { frames: 0, loud: 0 };
   const send = WebSocket.prototype.send;
@@ -207,16 +208,22 @@ const SITUATIONS: Record<string, Situation> = {
   "the voice on this computer, turn by turn": {
     chromeArgs: fakeMic(recording("turns", { questionAtSecond: 5 })),
     onThisComputer: "downloaded",
+    beforeLoad: callTap,
     run: async ({ url, evaluate, until, phases }) => {
       await until("the answer read out", phase("bot"), 40);
       await until("the person's turn again", phase("your-turn"), 30);
+      await sleep(500);
       const all = await phases();
-      const shown = await evaluate<Array<{ words: string }>>("shown");
+      const shown = await evaluate<Array<{ phase: string; words: string; at: number }>>("shown");
+      const sentAt = shown.find(({ phase }, at) => phase === "quiet" && shown[at - 1]?.phase === "person")!.at;
+      const soundAt = (await evaluate<CallMark[]>("callMarks")).find(({ what, at }) => what === "voice" && at > sentAt)!.at;
+      const botAheadOfSoundMs = Math.round(soundAt - shown.find(({ phase }) => phase === "bot")!.at);
       const { bots: [bot] } = await (await fetch(`${url}/api/bots?messages=0`)).json() as { bots: Array<{ threadId: string }> };
       const { messages } = await (await fetch(`${url}/api/threads/${bot!.threadId}/messages`)).json() as { messages: Array<{ role: string; kind: string; text?: string }> };
       const said = messages.find(({ role }) => role === "user")?.text;
       return [
         [`phases: ${all.join(" ")}`, inOrder(all, ["connecting", "your-turn", "person", "quiet", "bot", "your-turn"])],
+        [`"bot" shown ${botAheadOfSoundMs} ms before its voice is heard`, Math.abs(botAheadOfSoundMs) < 250],
         [`in the chat: ${said}`, said === QUESTION],
         ["both turns shown", [QUESTION, ANSWER].every((words) => shown.some((moment) => moment.words === words))],
       ];
