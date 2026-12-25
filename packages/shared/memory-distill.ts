@@ -8,9 +8,8 @@ export const NOTEBOOK_CAP = 40;
 export const ABOUT_ME_CAP = 25;
 /** A line longer than this is a passage, not a note: the engine condenses it. */
 export const NOTE_MAX_CHARS = 280;
-/** What is set aside for the engine, per bot: chunks of at most DISTILL_CHUNK_CHARS, DISTILL_MAX_CHARS in all. */
+/** What is set aside, per bot, goes in chunks of at most this many characters. */
 export const DISTILL_CHUNK_CHARS = 4_000;
-export const DISTILL_MAX_CHARS = 40_000;
 /** A dated one-off (a reminder, a meeting) older than this is history, not memory. */
 export const STALE_DAYS = 60;
 
@@ -82,22 +81,31 @@ export function distillLines(lines: readonly string[], options: { cap: number; n
   return { keep: kept, later, dropped };
 }
 
-/** Text for the engine, in chunks it can read in one go, noise lines left out; what is past the total is not sent. */
+/** A line in pieces of at most `max` characters, cut between words where it can be. */
+function pieces(line: string, max: number): string[] {
+  const out: string[] = [];
+  let rest = line;
+  while (rest.length > max) {
+    const space = rest.lastIndexOf(" ", max);
+    const at = space > 0 ? space : max;
+    out.push(rest.slice(0, at));
+    rest = rest.slice(at).trimStart();
+  }
+  return [...out, rest];
+}
+
+/** Text to set aside, whole, in chunks one request can carry; only noise lines are left out. */
 export function distillChunks(parts: readonly string[], now = Date.now()): string[] {
   const chunks: string[] = [];
-  let total = 0;
   let current = "";
   const lines = parts.flatMap((part) => part.split(/\r?\n/)).map((line) => line.trimEnd())
     .filter((line) => line.trim() && (line.trim().startsWith("#") || !noiseReason(line.replace(/^\s*(?:[-*]|\d+[.)])\s+/, ""), now)));
-  for (const line of lines) {
-    const piece = line.length > DISTILL_CHUNK_CHARS ? line.slice(0, DISTILL_CHUNK_CHARS) : line;
-    if (total + piece.length > DISTILL_MAX_CHARS) break;
+  for (const piece of lines.flatMap((line) => pieces(line, DISTILL_CHUNK_CHARS))) {
     if (current.length + piece.length + 1 > DISTILL_CHUNK_CHARS) {
       chunks.push(current);
       current = "";
     }
     current += `${current ? "\n" : ""}${piece}`;
-    total += piece.length + 1;
   }
   if (current.trim() && /\p{L}/u.test(current.replace(/^#.*$/gm, ""))) chunks.push(current);
   return chunks.filter((chunk) => /\p{L}/u.test(chunk.replace(/^#.*$/gm, "")));

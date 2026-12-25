@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { NOISY_MEMORIES } from "../../apps/server/testing/agent-app-fixtures.ts";
-import { DISTILL_CHUNK_CHARS, DISTILL_MAX_CHARS, distillChunks, distillLines, NOTE_MAX_CHARS, noiseReason } from "./memory-distill.ts";
+import { DISTILL_CHUNK_CHARS, distillChunks, distillLines, NOTE_MAX_CHARS, noiseReason } from "./memory-distill.ts";
 import { redactSecretsInText } from "./redact.ts";
 
 const NOW = Date.UTC(2026, 10, 13);
@@ -55,8 +55,15 @@ describe("the rules pass over another app's memory", () => {
     const daily = Array.from({ length: 400 }, (_, i) => (i % 3 ? `- Decided the studio ${i} keeps Fridays for deep work` : "- ok")).join("\n");
     const chunks = distillChunks([`# Daily notes\n${daily}`]);
     expect(chunks.every((chunk) => chunk.length <= DISTILL_CHUNK_CHARS)).toBe(true);
-    expect(chunks.join("\n").length).toBeLessThanOrEqual(DISTILL_MAX_CHARS + chunks.length);
     expect(chunks.join("\n")).not.toMatch(/^- ok$/m);
     expect(distillChunks(["# Only a heading\n- ok\n- done"])).toEqual([]);
+  });
+
+  it("cuts nothing off a long passage or a long history", () => {
+    const passage = Array.from({ length: 2_000 }, (_, i) => `word${i}`).join(" ");
+    const history = Array.from({ length: 1_500 }, (_, i) => `- Decided the studio ${i} keeps Fridays for deep work`);
+    const chunks = distillChunks([passage, history.join("\n")]);
+    expect(chunks.every((chunk) => chunk.length <= DISTILL_CHUNK_CHARS)).toBe(true);
+    expect(chunks.join("\n").split(/\s+/)).toEqual([passage, ...history].join("\n").split(/\s+/));
   });
 });
