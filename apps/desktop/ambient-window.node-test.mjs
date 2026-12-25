@@ -44,7 +44,6 @@ test("on linux the dock page hears the pointer over its window, since Electron f
   point = { x: 1500, y: 300 };
   await sleep(30);
   assert.deepEqual(win.inputs.at(-1), { type: "mouseMove", x: 100, y: 260 });
-  // over the shape the page takes the pointer itself: the window hears it, so main stops feeding
   win.webContents.emit("ipc-message", {}, "ambient:pointer", true);
   const fed = win.inputs.length;
   await sleep(30);

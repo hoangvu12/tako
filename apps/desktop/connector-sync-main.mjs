@@ -8,16 +8,6 @@ export function ownRemotePlaces({ fetch: fetchImpl, environments, ownServers }) 
     .map((place) => ({ key: `server:${place.origin}`, kind: "server", label: place.name, call: serverRequests(place, fetchImpl).call }));
 }
 
-/**
- * @param {{
- *   localRequest(route: string, init?: RequestInit): Promise<Response>,
- *   handoff(what: object): Promise<any>,
- *   fetch: typeof fetch,
- *   environments(): any[],
- *   ownServers: { owns(place: any): boolean },
- *   log?(line: string): void,
- * }} deps
- */
 export function installConnectorSyncMain({ localRequest, handoff, fetch: fetchImpl, environments, ownServers, log = () => {} }) {
   const places = () => [
     { key: "local", kind: "local", label: "This computer", client: localPlace(localRequest, handoff) },

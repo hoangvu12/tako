@@ -33,11 +33,6 @@ export async function readBotCounts({ places, fetch, headers = BACKGROUND_HEADER
   return counts;
 }
 
-/**
- * Whether the person has picked where this app opens at least once: a place, or this computer itself. Until then this
- * computer's empty page offers the places; after, it never stands in the way again.
- * @param {{ read: () => any, write: (value: any) => void }} file
- */
 export function placesChosenStore(file) {
   let known = null;
   return {
@@ -60,9 +55,6 @@ export function placesChosenStore(file) {
  */
 export function installBotsElsewhere({ ipcMain, guard, places, open, counts, chosen, log = () => {} }) {
   ipcMain.handle("elsewhere:state", guard("elsewhere:state", () => ({ places: places(), chosen: chosen.chosen() })));
-  // answered once the switch is over: a page still there to hear it was not taken anywhere, so it shows itself again,
-  // and one that was never hears it, so this computer's own page never shows in between. false: the place didn't open
-  // (unknown, unreachable, or the switch said no), so the page can say so under its row.
   ipcMain.handle("elsewhere:open", guard("elsewhere:open", async (_event, id) => {
     if (typeof id !== "string" || !places().some((place) => place.id === id)) return false;
     try {
@@ -71,7 +63,6 @@ export function installBotsElsewhere({ ipcMain, guard, places, open, counts, cho
       return opened;
     } catch (error) { log(`bots elsewhere: ${error?.message ?? error}`); return false; }
   }));
-  // this computer, picked on the page itself: it opens here from now on and the page stops offering the places
   ipcMain.handle("elsewhere:stay", guard("elsewhere:stay", () => { chosen.choose(); return true; }));
   ipcMain.handle("elsewhere:counts", guard("elsewhere:counts", () => counts().catch(() => ({}))));
 }

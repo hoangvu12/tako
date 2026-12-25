@@ -1,5 +1,3 @@
-// The person's own login item, on once by default. Lending a computer to a Cloud once added a hidden one of its own,
-// which `settle()` removes at startup. A launch from either starts hidden.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -16,15 +14,6 @@ export function autostartEntry(exec, { lending = true } = {}) {
     "X-GNOME-Autostart-enabled=true", ...(lending ? [MARK] : []), ""].join("\n");
 }
 
-/**
- * `file`: where this app records that it added the login item (macOS, where a login item carries no arguments), that
- * the person turned Open at login off (never turned on again for them), and that it was turned on by default once.
- * `follow(on)` keeps the login item in step with lending; `startedHidden()` says this launch came from a login item.
- * `chosen()` and `choose(on)`: the person's own login item, which lending never removes; on Windows, whether Windows
- * starts the app at sign-in at all, as its Startup apps list shows.
- * `settle()` at startup: turns it on once for a packaged app the person never turned it off in, then drops lending's
- * item; true when it turned it on.
- */
 export function createOpenAtLogin({ app, file, platform = process.platform, env = process.env, home, argv = process.argv, execPath = process.execPath }) {
   const autostart = path.join(env.XDG_CONFIG_HOME || path.join(home, ".config"), "autostart", "tako.desktop");
   const saved = () => { try { return JSON.parse(fs.readFileSync(file, "utf8")) ?? {}; } catch { return {}; } };

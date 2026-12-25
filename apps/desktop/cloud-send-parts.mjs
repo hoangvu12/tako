@@ -1,4 +1,3 @@
-/** A bot, compared and sent part by part: each part is the fields PATCH /api/bots/:id takes for it. */
 export const BOT_PARTS = Object.freeze({
   name: ["name"],
   title: ["title"],
@@ -23,13 +22,10 @@ export const MOVE_BOT_PARTS = Object.freeze({
   playbooks: ["playbooks"],
   package: ["installedPackage"],
 });
-/** Each server stores a picture under its own name, so the picture is compared by its bytes. */
 export const PICTURE_PART = "picture";
-/** What only a move carries, each by its own id: automations go last, after the chats, and arrive switched off. */
 export const AUTOMATION_KINDS = Object.freeze(["routine", "call", "webhook", "app-event"]);
 export const MOVE_KINDS = Object.freeze([...AUTOMATION_KINDS, "tracked-tasks"]);
 export const KINDS = Object.freeze(["bot", ...MOVE_KINDS]);
-/** A part a server has no value for. */
 export const EMPTY = "-";
 
 export const itemKey = Object.freeze({
@@ -42,7 +38,6 @@ const KEY = /^(?:bot|routine|call|webhook|app-event|tracked-tasks):[\w-]{1,128}$
 const PART = /^[a-z]{1,20}$/u;
 const HASH = /^[\w:.-]{1,80}$/u;
 
-/** A server's answer, kept only in the shape main and the page rely on; anything else is dropped, never guessed. */
 export function parseSendSummary(value) {
   if (!record(value) || value.v !== 1 || !Array.isArray(value.items)) return null;
   const items = [];

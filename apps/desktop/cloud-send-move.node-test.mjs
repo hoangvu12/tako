@@ -283,7 +283,6 @@ test("a bot's fields only a move carries go over the other computer's move route
 });
 
 test("a check that finds things missing names, for what may stay behind, each short chat's bot and every bot by name", async () => {
-  // Seen on a customer's PC: the check found things missing pass after pass, and only this computer's log said what.
   const manifest = (side) => ({ v: 1, appVersion: "0.1.140", items: [bot("b1", { soul: "s" }), bot("b2", { soul: "s" })], memory: [], journal: [], learned: [], forgotten: [], teams: [],
     connections: [],
     conversations: [{ threadId: "t-b1", bot: "b1", rows: 1, newest: "t-b1-1", settings: {} }, { threadId: "t-b2", bot: "b2", rows: 1, newest: "t-b2-1", settings: {} }],

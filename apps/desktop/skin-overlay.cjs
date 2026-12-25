@@ -1,5 +1,3 @@
-// The native chrome CSS cannot reach (the Windows caption-button overlay accepts no alpha, so opaque hex).
-// Keep in step with apps/web/src/styles.css and apps/web/src/lib/skins.ts.
 "use strict";
 
 const SKIN_CHROME = Object.freeze({
@@ -28,7 +26,6 @@ function isKnownSkin(skin) {
   return Object.hasOwn(SKIN_CHROME, skin);
 }
 
-/** A light skin: its page colour is nearer white than black. */
 function skinIsLight(skin) {
   const hex = skinChrome(skin).color;
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));

@@ -169,7 +169,6 @@ function parseEnvironments(raw) {
   return { environments, activeId, ...(localColor ? { localColor } : {}) };
 }
 
-/** `localColor`: This computer's own colour, which has no entry in the list; absent for none. */
 function serializeEnvironments(state) {
   const localColor = cleanColor(state.localColor);
   return JSON.stringify({ version: 2, environments: state.environments, activeId: state.activeId, ...(localColor ? { localColor } : {}) }, null, 2) + "\n";
@@ -189,8 +188,6 @@ function withEnvironment(state, input, makeId) {
   return { ...state, environments };
 }
 
-/** One place's colour as the person chose it, or none (`color` null): a saved place's, or This computer's (LOCAL_ID).
- * A colour this app doesn't draw changes nothing. The same state when it is that colour already. */
 function withPlaceColor(state, id, color) {
   const existing = savedPlace(state, id);
   if (!existing || (color !== null && !cleanColor(color)) || (cleanColor(existing.color) ?? null) === color) return state;
@@ -203,7 +200,6 @@ function withPlaceColor(state, id, color) {
   return { ...state, environments: state.environments.map((entry) => (entry === existing ? next : entry)) };
 }
 
-/** The place `id` names (the one on screen by default): a saved entry, or This computer as one, named and coloured. */
 function savedPlace(state, id = state.activeId) {
   if (id === LOCAL_ID) return { id: LOCAL_ID, kind: "local", name: "This computer", ...(cleanColor(state.localColor) ? { color: state.localColor } : {}) };
   return state.environments.find((entry) => entry.id === id) ?? null;

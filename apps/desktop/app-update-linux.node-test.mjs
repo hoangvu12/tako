@@ -21,7 +21,6 @@ const LINUX_SWAP = { skip: process.platform === "win32" && "an AppImage only run
 const IMAGE = "Tako-1.1.0-x86_64.AppImage";
 const NEW = "new appimage bytes";
 
-/** a person's AppImage at ~/Applications/Tako.AppImage, version 1.0.0, and an updater that may replace it */
 function world({ served = Buffer.from(NEW), routes: extra = {}, blocked, current = "1.0.0", fsImpl } = {}) {
   const sums = `${sha("zip")}  Tako-1.1.0-x64.zip\n${sha(NEW)}  ${IMAGE}\n${sha("deb")}  Tako-1.1.0-amd64.deb\n`;
   const routes = new Map([

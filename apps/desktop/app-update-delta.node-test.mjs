@@ -13,7 +13,6 @@ const sha = (value) => createHash("sha256").update(value).digest("hex");
 const noWait = { wait: async () => {} };
 const MB = 1024 * 1024;
 
-/** the same bytes on every run: the block boundaries come from the content, so random data made the fetched share drift */
 function randomBytes(n, seed = "delta") {
   const out = Buffer.alloc(n);
   for (let i = 0, at = 0; at < n; i++, at += 32) createHash("sha256").update(`${seed}:${randomBytes.used++}:${i}`).digest().copy(out, at, 0, Math.min(32, n - at));
@@ -21,7 +20,6 @@ function randomBytes(n, seed = "delta") {
 }
 randomBytes.used = 0;
 
-/** a 4 MB base and a target that differs the way two releases do: bytes inserted, replaced and dropped in places */
 function pair() {
   const base = randomBytes(4 * MB);
   const target = Buffer.concat([base.subarray(0, MB), randomBytes(3000), base.subarray(MB, 2 * MB), randomBytes(40_000), base.subarray(2 * MB + 40_000, 3 * MB), base.subarray(3 * MB + 500)]);
@@ -55,7 +53,6 @@ function network(files, rule = () => null) {
   return { fetchImpl, log, sent: (match = () => true) => log.filter(match).reduce((n, e) => n + e.sent, 0) };
 }
 
-/** the release on the network: the target at two sources, its map at two, and where things go on disk */
 async function release(t, { base, target } = pair()) {
   const dir = folder(t);
   writeFileSync(join(dir, "target.bin"), target);

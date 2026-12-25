@@ -1,6 +1,3 @@
-// The ambient surfaces' wiring in main: the notch island and the bot dock, the person's choices for them, and the one
-// summary of the bots that the app's own page publishes (from the live stream it already has open, so the surfaces
-// never ask a server anything). Their asks (open a chat, reply, allow) go back to that page, which does them.
 import { pickDisplay } from "./ambient-geometry.mjs";
 import { watchStill } from "./ambient-still.mjs";
 import { createChatFiller } from "./ambient-chats.mjs";
@@ -12,29 +9,17 @@ import { createIslandWindow } from "./island-window.mjs";
 
 export { isAmbientWindow } from "./ambient-window.mjs";
 
-/** With two displays or more, how often main checks the surfaces are still on the display they belong on: the pointer's
- * one in "active", and in every mode the place macOS left them after a display came, went or became the main one. */
 export const FOLLOW_MS = 1000;
 /** After a display comes, goes or changes, macOS can still be moving windows: the surfaces are placed again then. */
 export const DISPLAY_SETTLE_MS = 750;
-/** Corrections in a row before main stops putting a surface back that the system keeps moving, until displays change. */
 const MAX_CORRECTIONS = 5;
 const PAGE = "/ambient.html";
 
-/**
- * @param {{ ipcMain: any, BrowserWindow: any, page: () => any, origin: () => string | null,
- *   file: { read(): unknown, write(value: unknown): void }, openChat: (botId: string, threadId: string, origin: string | null) => void,
- *   reveal: () => void, activity?: { app: any, powerMonitor: any, focused: () => boolean } | null, platform?: string,
- *   log?: (line: string) => void }} deps `page()`: the app window's webContents, the only page whose summary counts and
- * the one that carries out the surfaces' asks. `activity`: what tells the surfaces to hold still (ambient-still.mjs).
- * `openChat` gets the origin of the page whose bots the surfaces show: the chat opens in that place, not This computer.
- */
 export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, openChat, reveal, activity = null, platform = process.platform, log = () => {}, readPage = null, trace: given = undefined, placeable = dockPlaceable(platform) }) {
   let throttled = null;
   let prefs = null, snapshot = null, from = null, screen = null, started = false, follow = null, displayId = null, dockCount = -1, stillness = null;
   let target = null, corrections = 0, settleTimer = null;
   const stored = () => (prefs ??= (() => { try { return parsePrefs(file.read(), platform); } catch { return parsePrefs(null, platform); } })());
-  // a dock that cannot be placed stays off, whatever was chosen; the choice is kept for a session where it can
   const saved = () => (placeable ? stored() : { ...stored(), dock: false });
   const save = next => { prefs = next; try { file.write(next); } catch (error) { log(`ambient prefs not saved: ${error?.message ?? error}`); } };
   const address = surface => { const base = origin(); return base ? `${base}${PAGE}?surface=${surface}` : null; };
@@ -51,7 +36,6 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   const onMessage = surface => (channel, payload) => {
     if (channel === "ambient:ready") return tellAll();
     if (channel === "ambient:open") {
-      // the place the surfaces' bots came from; before the first summary, the place the app's window shows
       if (typeof payload?.botId === "string" && typeof payload?.threadId === "string") openChat(payload.botId, payload.threadId, from ?? pageOrigin());
       return;
     }
@@ -63,10 +47,8 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
       return;
     }
     if (channel === "ambient:viewing") {
-      // the chat a surface shows: the app's page puts a long stretch of it in that bot's summary
       const botId = typeof payload?.botId === "string" && /^[\w.:-]{1,128}$/.test(payload.botId) ? payload.botId : null;
       const limit = Number.isFinite(payload?.limit) ? Math.max(1, Math.min(120, Math.floor(payload.limit))) : 40;
-      // each surface's own: the island closing its chat never takes the dock's card's away, and the other way round
       views[surface] = botId ? { botId, limit, ...(payload.written === true ? { written: true } : {}) } : null;
       sendToApp("ambient:viewing", views[surface] ?? Object.values(views).find(Boolean) ?? null);
       return;
@@ -84,7 +66,6 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
       relayout("dock order");
     }
   };
-  // TAKO_AMBIENT_TRACE=1 or `trace: true` in the prefs file: a millisecond timeline of both surfaces (ambient-trace.mjs)
   let rawPrefs = null;
   try { rawPrefs = file.read(); } catch { /* no prefs yet */ }
   const trace = given !== undefined ? given : traceWanted(process.env, rawPrefs) ? createTrace({ folder: traceFolder(platform) }) : null;
@@ -97,7 +78,6 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
     return pickDisplay(screen.getAllDisplays(), saved().display, { primary: screen.getPrimaryDisplay(), cursor: saved().display === "active" ? screen.getCursorScreenPoint() : null });
   };
 
-  // the mini chat for bots the page sent without one (ambient-chats.mjs), read through the app window's own session
   const read = readPage ?? (async (url) => {
     const contents = appPage();
     if (!contents) throw new Error("no page");
@@ -116,8 +96,6 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
     island.send("ambient:seen", seen); dock.send("ambient:seen", seen);
   }
 
-  // the surfaces show bots or nothing: no empty dock or lone "+", no island before the page has said who is there, and
-  // none while the app's window is on its first run or the places hub
   const hasBots = () => Boolean(snapshot?.bots.length) && snapshot?.away !== true;
   const dockBots = () => forDockAndIsland(snapshot)?.bots.length ?? -1;
   function relayout(reason = "") {
@@ -184,8 +162,6 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   const wanted = () => started && (saved().island || saved().dock || pointWantsBots);
   const view = () => ({ available: platform === "darwin" || placeable, platform, ...saved(), seen: undefined, displays: screen ? screen.getAllDisplays().map(entry => ({ id: entry.id, internal: entry.internal === true, label: String(entry.label ?? "") })) : [] });
 
-  // the page that publishes going away (reloading, leaving for another place, closing) takes the surfaces with it until a
-  // page says who is there again
   const watched = new WeakSet();
   function watchPage(contents) {
     if (watched.has(contents) || typeof contents.on !== "function") return;
@@ -233,7 +209,6 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   ipcMain.handle("ambient:set", fromApp("ambient:set", setPrefs));
 
   const changed = (why = "display or server") => { try { relayout(typeof why === "string" ? why : "display or server"); } catch (error) { log(`ambient relayout failed: ${error?.message ?? error}`); } };
-  // a display came, went or changed: placed now, and again once macOS has finished moving windows around
   const displaysChanged = () => {
     corrections = 0;
     changed("display change");
@@ -266,7 +241,6 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
       for (const event of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(event, displaysChanged);
       changed();
     },
-    /** This app's server came up (the pages load from it) or its address changed. */
     refresh: changed,
     close() {
       started = false;

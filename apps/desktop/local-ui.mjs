@@ -5,13 +5,11 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
-/** Paths a server always answers itself: its API (WebSockets included) and its public descriptors. */
 const SERVER_PATH = /^\/(?:api|\.well-known)(?:\/|$)/;
 const PAUSED_ON_EVERY_PATH = Object.freeze(["Script", "Stylesheet", "Image", "Font", "Other"]);
 /** A page's fetch() is an XHR to CDP (Electron 43). */
 const PAUSED_ON_FETCHED_PATHS = Object.freeze(["Media", "XHR"]);
 const FETCHED_PATHS = Object.freeze(["/assets/*", "/src/*", "/@fs/*", "/node_modules/*"]);
-/** Pages with an entry of their own, as apps/server/static-files.ts serves them. */
 const PAGES = Object.freeze({ "/": "/index.html", "/rail": "/rail.html" });
 
 const MIME = Object.freeze({
@@ -20,12 +18,10 @@ const MIME = Object.freeze({
   ".ico": "image/x-icon", ".json": "application/json", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2", ".woff": "font/woff",
   ".ttf": "font/ttf", ".wasm": "application/wasm", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm",
 });
-/** Never framed and no Referer, as the server's own pages (apps/server/static-files.ts PAGE_HEADERS). */
 /** What CDP says of a paused request that no longer exists. */
 const GONE = /invalid interceptionid/i;
 const PAGE_HEADERS = Object.freeze({ "content-security-policy": "frame-ancestors 'none'", "x-frame-options": "DENY", "referrer-policy": "no-referrer" });
 
-/** The http(s) origin of `value`, or null. */
 export function originOf(value) {
   try {
     const url = new URL(String(value));
@@ -33,7 +29,6 @@ export function originOf(value) {
   } catch { return null; }
 }
 
-/** The places whose pages come from this app: each server origin once, never this computer's own page. */
 export function servedOrigins(candidates, local = []) {
   const own = new Set(local.map(originOf).filter(Boolean));
   const out = new Set();
@@ -54,13 +49,6 @@ export function uiPatterns(origins) {
   ]);
 }
 
-/**
- * What to do with one paused request: "page" (this app's page in place of the server's), "file" (this app's file when it
- * has one), or "network" (the server's own answer, untouched).
- * @param {{ url: string, resourceType: string, responseStatusCode?: number, responseErrorReason?: string,
- *   responseHeaders?: Array<{ name: string, value: string }> }} paused
- * @param {readonly string[]} origins
- */
 export function uiRoute(paused, origins) {
   let url;
   try { url = new URL(paused.url); } catch { return "network"; }
@@ -105,9 +93,7 @@ export function bundleSource(dir, { read = readFile, info = stat } = {}) {
   };
 }
 
-/** Requests to the dev server at once. A page asks for hundreds of modules together; one connection each, against a
- * Vite still busy optimizing, overflowed its listen backlog (128 on macOS) and the rest were reset, so those modules
- * went to the place's server, which has no /src, and the app's import failed. */
+/** macOS caps a listen backlog at 128 and resets the connections past it. */
 const DEV_CONNECTIONS = 24;
 const DEV_TRIES = 4;
 const HOP_HEADERS = new Set(["content-encoding", "content-length", "transfer-encoding", "connection", "keep-alive"]);
@@ -187,15 +173,12 @@ export function createLocalUi({ source, origins, log = () => {} }) {
     let answer = null;
     try { answer = route === "page" ? await source.page(paused.request.url) : await source.file(paused.request.url, paused.request.headers); }
     catch (error) { log(`local ui: ${error?.message ?? error}`); }
-    // nothing here by that name (a file only the server's own page asks for): the server answers, as it always did
     if (!answer) return pass(paused.requestId);
     await send("Fetch.fulfillRequest", {
       requestId: paused.requestId, responseCode: answer.status,
       responseHeaders: Object.entries(answer.headers).map(([name, value]) => ({ name, value: String(value) })),
       ...(answer.status === 304 ? {} : { body: Buffer.from(answer.body).toString("base64") }),
     }).catch((error) => {
-      // the page let go of it first (a reload or a navigation cancels every module still on its way): nobody is left to
-      // answer, and saying so was 3592 lines in two days that buried everything else in the log
       if (GONE.test(String(error?.message ?? error))) return;
       log(`local ui: could not answer ${route} (${error?.message ?? error})`);
       return pass(paused.requestId);
@@ -238,7 +221,6 @@ export function createLocalUi({ source, origins, log = () => {} }) {
   }
 
   return {
-    /** Takes over the window's pages; a second window replaces the first. */
     attach(webContents) {
       if (contents === webContents) return refresh();
       if (contents && !contents.isDestroyed()) {
@@ -254,7 +236,6 @@ export function createLocalUi({ source, origins, log = () => {} }) {
       contents.on("did-start-navigation", (details) => { if (details?.isMainFrame && !attached) void refresh(); });
       return refresh();
     },
-    /** The places changed: from now on their pages are this app's. */
     refresh,
     origins: () => served,
   };

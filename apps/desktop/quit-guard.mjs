@@ -1,8 +1,3 @@
-// ⌘Q while a bot works: one press only shows the page's pill naming the busy bots, holding the keys or a second quick
-// press quits. Quitting from the menu with the mouse, the Dock or the tray never asks. Hold needs the key-up, so it is
-// only timed for a press seen through a window's input (before-input-event); a press that only reached the menu can
-// still be repeated.
-
 export const HOLD_MS = 1_200;
 export const TWICE_MS = 500;
 

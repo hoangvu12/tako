@@ -14,7 +14,6 @@ function firstFreeRow(displayId) {
   return row;
 }
 
-/** A bar at the top of a screen. Bars on one screen are below each other, and each keeps its row until it closes. */
 export async function openBar(page, { signal, display, onStop, onGone, onPlaced, ...look }) {
   const win = await openPage(page, {
     signal, width: 200, height: HEIGHT, focusable: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, ...look,

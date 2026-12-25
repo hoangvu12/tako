@@ -106,7 +106,6 @@ const serialize = (work) => {
   return next;
 };
 
-/** Resolves with the panel's state; a failed start is a message, never a thrown error. */
 export function startCompanion(options) {
   return serialize(() => start(options));
 }
@@ -217,7 +216,6 @@ async function start({ resourcesPath, harnessPort, mutationToken, secretPublicKe
   return companionState();
 }
 
-/** stopCompanion's body, run inside the transition queue. */
 async function stop() {
   const child = proc;
   proc = null;
@@ -275,7 +273,6 @@ export async function companionState() {
 export async function companionRefreshTailscale() {
   if (!proc) return companionState();
   try {
-    // The sidecar's Tailscale CLI hunt is bounded to 5 s; allow more here.
     const state = await control("POST", "/tailscale/refresh", undefined, { timeoutMs: 6_000 });
     return {
       enabled: true,

@@ -51,8 +51,6 @@ export async function readSecureCredentials({
   return unreadable(lastError);
 }
 
-/** The encrypted credentials.bin behind Electron's safeStorage. `unavailable()` is true when the store could not be read,
- * which is not the same as nothing saved. */
 export function createCredentialFile({ file, safeStorage, log }) {
   let unavailable = false;
   async function load() {

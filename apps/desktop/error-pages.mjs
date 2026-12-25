@@ -9,15 +9,12 @@ function escapeHtml(value) {
   return value.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }
 
-/** Addresses the server-failure page's two buttons navigate to; main runs them and never lets the navigation through. */
 export const SERVER_PAGE_ACTIONS = Object.freeze({ retry: "https://tako.invalid/start-again", report: "https://tako.invalid/report" });
 
-/** The server-failure page's button behind `url`, or null. */
 export function serverPageAction(url) {
   return Object.entries(SERVER_PAGE_ACTIONS).find(([, at]) => at === String(url))?.[0] ?? null;
 }
 
-/** Why the background server isn't up, in the person's words. */
 export const SERVER_FAILURES = Object.freeze({
   ports: "Other apps are using every port Tako can open on.",
   timeout: "Its background server didn't answer within a minute.",

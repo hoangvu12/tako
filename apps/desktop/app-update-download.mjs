@@ -1,6 +1,3 @@
-// the update zip's download: resumes its .part with an HTTP Range request, tries the next source after a failure, waits
-// a little longer after each that got nothing, and gives up on a connection that sends nothing for STALL_MS (a mac that slept leaves a
-// socket that never errors on its own). the file only takes its real name once its sha256 matches.
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, renameSync, rmSync, statSync } from "node:fs";
 import { Readable, Transform } from "node:stream";
@@ -9,12 +6,9 @@ import { pipeline } from "node:stream/promises";
 export const STALL_MS = 60_000;
 export const HEADERS_MS = 30_000;
 export const BACKOFF_MS = Object.freeze([2_000, 5_000, 15_000, 30_000, 60_000]);
-/** tries in a row that add nothing to the .part before the download gives up; a try that adds bytes does not count,
- * up to this many times as many tries in all */
 export const ATTEMPTS = 6;
 const PROGRESS_TRIES_PER_ATTEMPT = 8;
 
-/** an update failure with the stage it happened at and a short code (a word, never a path or a url) */
 export class UpdateError extends Error {
   constructor(stage, code, message = code) {
     super(message);
@@ -26,7 +20,6 @@ export class UpdateError extends Error {
 const DISK = new Set(["ENOSPC", "EDQUOT"]);
 const ACCESS = new Set(["EACCES", "EPERM", "EROFS"]);
 
-/** a short word for any failure, safe for analytics: [a-z0-9_], at most 40 characters, no paths, urls or quoted text */
 export function failReason(error) {
   if (error instanceof UpdateError) return word(error.code);
   const code = typeof error?.code === "string" ? error.code : typeof error?.cause?.code === "string" ? error.cause.code : null;
@@ -42,7 +35,6 @@ export function failReason(error) {
 function word(text) {
   const slug = String(text)
     .replace(/[a-z]+:\/\/\S+/gi, " ")
-    // a path may hold spaces (a person's name), so everything after where one starts goes
     .replace(/(?:~|\.{0,2})?\/.*$/s, " ")
     .replace(/[A-Za-z]:\\.*$/s, " ")
     .replace(/(["'`]).*?\1/g, " ")
@@ -58,10 +50,6 @@ export async function hashOf(file) {
   return hash.digest("hex");
 }
 
-/**
- * one try at `url` from where `part` ends. `onBytes(have, total)` hears every chunk; `setKick(fn)` gets a way to end
- * this try at once (the mac woke). resolves when the source has sent everything.
- */
 async function attempt({ url, part, fetchImpl, stallMs, headersMs, onBytes, setKick }) {
   const have = sizeOf(part);
   const control = new AbortController();
@@ -108,10 +96,6 @@ async function attempt({ url, part, fetchImpl, stallMs, headersMs, onBytes, setK
 
 const fatal = (error) => error instanceof UpdateError ? false : DISK.has(error?.code) || ACCESS.has(error?.code);
 
-/**
- * `file` with the bytes whose sha256 is `sha256`, from `sources` (urls of the same file, tried in turn). keeps what an
- * earlier try left in `${file}.part`. `onProgress(fraction | null)`, `onRetry(error, attempt)` before each wait.
- */
 export async function resumableDownload({ sources, file, sha256, fetchImpl = fetch, attempts = ATTEMPTS, stallMs = STALL_MS, headersMs = HEADERS_MS, backoffMs = BACKOFF_MS,
   wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), onProgress = () => {}, onRetry = () => {}, onSource = () => {}, setKick = () => {} }) {
   if (sizeOf(file) > 0) {

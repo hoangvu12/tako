@@ -10,7 +10,6 @@ import { cloudSealer } from "./cloud-seal.mjs";
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const ID = /^[\w-]{1,128}$/u;
 
-/** What a copy reports: labels only, and for each item that did not arrive one plain sentence. */
 export async function copyVaultItems({ source, dest, items, localRequest, handoff, log = () => {} }) {
   if (!record(items) || (!items.logins?.length && !items.secrets?.length && !items.onePassword)) {
     throw new Error("Choose at least one Vault item to copy.");
@@ -126,7 +125,6 @@ async function readSource(source, items, handoff, log) {
   throw new Error(`${source.label} did not hand over the Vault items. Try again in a moment.`);
 }
 
-/** The destination's bots, by id and name: who a copy may be for there. */
 export async function listBots(dest, localRequest) {
   const answer = dest.kind === "local"
     ? await localWrite(localRequest, "GET", "/api/bots?messages=0")

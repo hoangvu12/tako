@@ -1,5 +1,3 @@
-// Where a dev or test run of the desktop app writes server.log, the trail and its crash log. The installed app keeps its
-// own logs folder; a dev run never writes there (hidden e2e runs mixed their lines into the person's own logs, 2026-11-29).
 import { basename, dirname, join } from "node:path";
 
 /**

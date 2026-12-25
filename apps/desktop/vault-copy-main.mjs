@@ -45,7 +45,6 @@ export function installVaultCopyMain({ ipcMain, isLocal, pageOrigin, localReques
   };
   const sharesHomeVault = (here, place) => Boolean(here.home) && place.home === here.home;
   const copiesTo = (here, place) => place.key !== here.key && !sharesHomeVault(here, place);
-  /** The place whose page asks, or null for any page that is not one of the person's own. */
   const asking = (event, all) => {
     if (isLocal(event)) return all.find((place) => place.key === "local");
     const origin = pageOrigin(event);

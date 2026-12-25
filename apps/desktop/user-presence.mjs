@@ -50,10 +50,6 @@ export function linuxPkexecCheck({ spawn = nodeSpawn, exists = fs.existsSync, en
   });
 }
 
-/**
- * `confirm(reason)`: the in-app dialog, parented to the app's window. `windowsHello({ reason, hwnd })` resolves the
- * helper's output (apps/desktop/windows-hello.mjs); `helloOutcome` maps it. `linuxCheck()` resolves pass|fail|unavailable.
- */
 export function createUserPresence({ platform = process.platform, systemPreferences, confirm, windowsHello = runWindowsHello, helloOutcome = windowsHelloOutcome, linuxCheck = linuxPkexecCheck, log = () => {}, timeoutMs = PRESENCE_TIMEOUT_MS }) {
   let inflight = null;
 
@@ -83,7 +79,6 @@ export function createUserPresence({ platform = process.platform, systemPreferen
     return ["polkit", outcome === "pass"];
   }
 
-  /** One check at a time: a second call while one is open shares its answer. */
   return function requireUserPresence(reason = DEFAULT_PRESENCE_REASON, { hwnd = "0" } = {}) {
     inflight ??= check(reason, hwnd)
       .then(([method, ok]) => { log(`user presence: ${method} ${ok ? "pass" : "fail"}`); return ok; })
@@ -93,8 +88,6 @@ export function createUserPresence({ platform = process.platform, systemPreferen
   };
 }
 
-/** `presence:require` for window.takoDesktop.requireUserPresence. `guard` decides which senders may ask; `trusted(event)`
- * whether the page may word the reason itself. */
 export function installUserPresence({ ipcMain, guard, dialog, systemPreferences, log, window, trusted, platform = process.platform }) {
   const parent = () => { const win = window(); return win && !win.isDestroyed() ? win : null; };
   const userPresence = createUserPresence({

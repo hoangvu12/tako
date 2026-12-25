@@ -41,7 +41,6 @@ export function createBrowsersFlush({ server, randomId, timeoutMs = BROWSERS_FLU
     });
   }
 
-  /** The app is going away: asked once, every later caller waits on the same answer. */
   function flush() {
     finalFlush ??= ask({ final: true });
     return finalFlush;

@@ -1,6 +1,3 @@
-// The island and the dock show the bots of whatever place the window shows (a linked server, a Cloud), so a click on one
-// opens its chat in that place. It used to go out as a chat link for This computer, which left the server for This
-// computer's empty workspace and its first run.
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import test from "node:test";

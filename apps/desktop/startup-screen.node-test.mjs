@@ -39,7 +39,6 @@ test("the card is dark for a dark system, unless the last skin went against the 
 const arrivals = (expectedMs, loadedAt = null) => crewArrivals({ expectedMs, loadedAt, pace: PACE, arriveAt: ARRIVE_AT, count: CREW.length });
 
 test("marks that land together then a long page load still bring the crew in one by one, spread over the wait", () => {
-  // the real trace: credentials, server and window within a few hundred ms, then the page takes seconds to load
   const expectedMs = expectedLoadMs([6_800, 7_400, 7_100]);
   assert.equal(expectedMs, 7_100);
   const before = arrivals(expectedMs);
@@ -51,7 +50,6 @@ test("marks that land together then a long page load still bring the crew in one
   const done = arrivals(expectedMs, 7_300);
   assert.deepEqual(done.slice(0, 4), landed);
   assert.equal(done.at(-1), 7_300);
-  // percent eases out, stays below 100 even when the load runs long, and never goes back
   let last = 0;
   for (let t = 0; t <= 60_000; t += 250) { const p = progressAt(t, expectedMs); assert.ok(p >= last && p < 99, `${t}ms ${p}`); last = p; }
   assert.ok(progressAt(expectedMs / 2, expectedMs) > 50, "ease-out: more than half by halfway");

@@ -96,7 +96,6 @@ test("hosted workspace input accepts addresses and keeps valid codes only in the
   assert.ok(parsed.url.includes("#code="));
   assert.ok(!parsed.origin.includes("ABCD"));
   assert.ok(env.parseHostedWorkspaceLink("http://127.0.0.1:19999"));
-  // an SSH tunnel typed without its scheme is plain http
   assert.equal(env.parseHostedWorkspaceLink("127.0.0.1:8790")?.origin, "http://127.0.0.1:8790");
   assert.equal(env.parseHostedWorkspaceLink("localhost:8790/pair#code=ABCD-EFGH-JKLM")?.url, "http://localhost:8790/pair#code=ABCD-EFGH-JKLM");
   assert.equal(env.parseHostedWorkspaceLink("box.tail1234.ts.net")?.origin, "https://box.tail1234.ts.net");

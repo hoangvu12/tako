@@ -27,7 +27,6 @@ test("nothing is reset until the confirm words are typed, whatever the page send
   assert.equal(CONFIRM_PHRASE, "start fresh");
   assert.equal(confirmed(CONFIRM_PHRASE), true);
   assert.equal(confirmed("  Start Fresh "), true);
-  // the old phrase no longer runs anything
   for (const typed of ["", "start", "delete everything", "start fresh now", null, undefined, 1]) assert.equal(confirmed(typed), false);
   const { fresh, calls } = harness();
   await assert.rejects(fresh.run("start"), { code: "not_confirmed" });

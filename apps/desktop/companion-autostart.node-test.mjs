@@ -54,7 +54,6 @@ test("after every retry fails, the last failure is returned and the log says it 
 test("a retry waiting while the companion stops being wanted does not start it", async () => {
   let wanted = true;
   const { promise, starts, lines } = run([timedOut, up], { wanted: () => wanted });
-  // The person turns the phone off during the first wait.
   wanted = false;
   assert.deepEqual(await promise, timedOut);
   assert.equal(starts.length, 1);

@@ -1,8 +1,6 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
-/** A source checkout only: a "demo-update" file in userData plays the update pill's whole flow with a pretend release
- * (found, downloading, ready, restart) and removes itself on restart. Nothing is downloaded or installed. */
 export function demoUpdateFlag(userData) {
   return join(userData, "demo-update");
 }

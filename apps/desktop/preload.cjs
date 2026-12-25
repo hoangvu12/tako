@@ -502,7 +502,6 @@ const bridge = {
     // when it was missing. Nothing asks main any more: never the first showing today, so that page reports nothing.
     shown: () => Promise.resolve(false),
   },
-  // A bot's notification, shown by main so its click outlives this page; older apps have no such key and the page shows its own.
   desktopNotifications: {
     show: (note) => ipcRenderer.invoke("desktop-notifications:show", note),
     asks: (report) => ipcRenderer.send("desktop-notifications:asks", {

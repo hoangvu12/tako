@@ -1,5 +1,3 @@
-// Which kind of address a browser connection would reach: the one list My Cloud's egress gate and a lent computer's
-// own check both use.
 //
 // The address ranges, the NAT64 and 6to4 unwrapping and this machine's own addresses are adapted from
 // pingdotgg/t3code@00cdceb1 apps/server/src/htmlRender/publicProxy.ts, MIT License, Copyright (c) 2026

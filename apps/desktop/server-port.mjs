@@ -24,13 +24,11 @@ function binds(port) {
   });
 }
 
-/** Something already answers on 127.0.0.1:port, or this process can't listen there. */
 export async function portTaken(port, { connect = connects, bind = binds } = {}) {
   if (await connect(port)) return true;
   return !(await bind(port));
 }
 
-/** A port the system says is free right now on 127.0.0.1. */
 export function freePort() {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
@@ -61,7 +59,6 @@ export function strandedServer({ command, parentCommand }, root) {
   return !parentCommand?.startsWith(root);
 }
 
-/** The process listening on the port when it is a stranded server of this install, else null. macOS and Linux only. */
 export async function strandedServerOn(port, { execPath, platform = process.platform, exec = run } = {}) {
   if (platform !== "darwin" && platform !== "linux") return null;
   const root = installRoot(execPath, platform);
@@ -76,7 +73,6 @@ export async function strandedServerOn(port, { execPath, platform = process.plat
   return null;
 }
 
-/** Stops a stranded server and waits for its port: true once the port is free again. */
 export async function reapServer(pid, port, { kill = process.kill.bind(process), taken = portTaken, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), waitMs = REAP_WAIT_MS } = {}) {
   for (const signal of ["SIGTERM", "SIGKILL"]) {
     try { kill(pid, signal); } catch { return !(await taken(port)); }
@@ -88,10 +84,6 @@ export async function reapServer(pid, port, { kill = process.kill.bind(process),
   return !(await taken(port));
 }
 
-/**
- * Where the server can start next: the first of `ports` that is free, freeing one held by a stranded server of this
- * install on the way; when every one is held by something else, a port the system picks. `busy` lists the ports skipped.
- */
 export async function pickServerPort(ports, { taken = portTaken, stranded = async () => null, reap = reapServer, free = freePort, log = () => {} } = {}) {
   const busy = [];
   for (const port of ports) {

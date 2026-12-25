@@ -2,8 +2,6 @@
 // hands its click to the page that made it, so a banner clicked after a reload, an update or a move to another place does
 // nothing, and `window.focus()` from a page never raises a window (shell/browser/api/electron_api_browser_window.cc,
 // OnActivateContents). Main knows which page asked, so the click comes back to that place whatever is on screen by then.
-// An ask's banner (an approval, a question) closes once the page sees that bot stop waiting on the person, wherever it
-// was answered: the phone, the island or another window.
 
 const ID = /^[\w-]{1,128}$/;
 const TEXT_LIMIT = 1024;
@@ -98,8 +96,6 @@ export function installDesktopNotifications({ ipcMain, Notification, nativeImage
     return true;
   });
 
-  // `waiting`: the bots this page shows waiting on the person; `settled`: the ones it has loaded that do not. A bot in
-  // neither (not loaded yet) keeps its banner.
   ipcMain.on("desktop-notifications:asks", (event, report) => {
     const origin = askingOrigin(event);
     if (!origin || !report || typeof report !== "object") return;
@@ -112,7 +108,6 @@ export function installDesktopNotifications({ ipcMain, Notification, nativeImage
     }
   });
 
-  // `ids`: notifications read anywhere; their banners from this page's place close.
   ipcMain.on("desktop-notifications:withdraw", (event, list) => {
     const origin = askingOrigin(event);
     if (!origin) return;

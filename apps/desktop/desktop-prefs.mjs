@@ -128,7 +128,6 @@ export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page,
     if (!pages.includes(asking)) throw new Error(`${channel} is only available in this app's window`);
     return handler(asking, ...args);
   };
-  // This computer's workspace record counts on every page, before This computer's page has loaded.
   const state = async () => {
     let hints = [];
     try { hints = onboardingHints(localConfig()); } catch {}

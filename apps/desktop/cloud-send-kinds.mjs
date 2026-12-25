@@ -53,16 +53,6 @@ export function planFiles(here, there, sent) {
 const parseFiles = (value) => list(value?.files).filter((file) => record(file) && typeof file.path === "string" && FILE_PATH.test(file.path)
   && Number.isSafeInteger(file.size) && file.size >= 0 && typeof file.sha256 === "string" && SHA.test(file.sha256));
 
-/**
- * @param {{
- *   localJson(route: string): Promise<any>,
- *   localBytes(route: string): Promise<Uint8Array | null>,
- *   entry(origin: string): { files: Record<string, string>, on: Record<string, boolean> },
- *   persist(): void,
- *   refusal(answer: { status: number, body: any }, fallback: string): string,
- *   scoped(route: string): string,
- * }} deps `scoped`: a route as a move of one bot asks it of either side.
- */
 export function createMoveKinds({ localJson, localBytes, entry, persist, refusal, scoped }) {
   const failed = (ctx, key, kind, label, error, final = false) => ctx.result.failed.push({ key, kind, label, error: sentence(error) ?? "It did not move.", ...(final ? { final: true } : {}) });
 
@@ -88,7 +78,6 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, refusal
     }
   }
 
-  /** A bot's fields only a move carries, for these parts: one absent here is cleared there. */
   async function sendBotFields(ctx, botId, parts) {
     const names = parts.flatMap((part) => MOVE_BOT_PARTS[part] ?? []);
     if (!names.length) return {};

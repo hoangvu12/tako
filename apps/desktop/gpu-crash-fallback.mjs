@@ -20,14 +20,12 @@ function read(file) {
   }
 }
 
-/** whether this launch runs without hardware acceleration, because the GPU process crashed again and again lately */
 export function gpuOffForCrashes({ file, now = Date.now(), env = process.env }) {
   if (env.TAKO_GPU === "on") return false;
   const { offSince } = read(file);
   return offSince !== null && now >= offSince && now - offSince < GPU_OFF_MS;
 }
 
-/** hears child-process-gone; `gone(details)` is true when this crash turned hardware acceleration off for next launch */
 export function createGpuCrashWatch({ file, now = () => Date.now(), log = () => {} }) {
   return {
     gone(details) {
@@ -48,7 +46,6 @@ export function createGpuCrashWatch({ file, now = () => Date.now(), log = () => 
   };
 }
 
-/** before the app is ready: hardware acceleration off when the GPU kept crashing, and every GPU crash from now counted */
 export function installGpuCrashFallback({ app, file, ending = () => false, log = () => {}, env = process.env }) {
   if (gpuOffForCrashes({ file, env })) {
     app.disableHardwareAcceleration();

@@ -42,12 +42,6 @@ function writeAtomic(file, data, mode) {
   try { fs.writeFileSync(temp, data, { mode }); fs.renameSync(temp, file); } catch (error) { fs.rmSync(temp, { force: true }); throw error; }
 }
 
-/**
- * `available()`: this launch is an AppImage on Linux without the .deb's entry. `sync()` (each launch) writes or refreshes
- * the entry and icon unless the person removed them, or one of their own entries already starts this AppImage; it
- * answers "added", "updated", "current" or why it did nothing. `on()` and `set(on)` back Settings' switch.
- * `file`: where the person's removal is remembered.
- */
 export function createAppImageMenuEntry({ platform = process.platform, env = process.env, home, file, iconSource, debEntry = DEB_ENTRY, log = () => {} }) {
   const appImage = env.APPIMAGE;
   const where = menuEntryPaths({ home, env });
@@ -55,7 +49,6 @@ export function createAppImageMenuEntry({ platform = process.platform, env = pro
   const remember = (fields) => { try { writeAtomic(file, JSON.stringify({ ...saved(), ...fields })); } catch {} };
   const ours = () => readOr(where.entry, "").includes(MARK);
   const available = () => platform === "linux" && typeof appImage === "string" && path.isAbsolute(appImage) && !fs.existsSync(debEntry);
-  /** another entry in the same folder that already starts this AppImage (one the person made by hand) */
   const theirs = () => {
     const folder = path.dirname(where.entry);
     let names = [];
@@ -107,7 +100,6 @@ export function createAppImageMenuEntry({ platform = process.platform, env = pro
   };
 }
 
-/** Settings' switch on this computer's own page (`guard`) */
 export function installAppImageMenuEntry({ ipcMain, guard, entry }) {
   const state = () => ({ available: entry.available(), on: entry.on() });
   const set = (on) => { if (on !== undefined) entry.set(on === true); return state(); };

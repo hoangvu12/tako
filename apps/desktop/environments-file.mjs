@@ -18,8 +18,6 @@ function readableEnvironments(raw) {
  */
 export function createEnvironmentsFile({ file, fs, path, log = () => {}, now = Date.now }) {
   let keptAside = null;
-  // an unreadable list (damaged, or written by a newer version) reads as no saved servers, and the next save writes
-  // over it: keep it beside itself first, once, so the person's servers can come back
   const keepAside = (raw) => {
     if (keptAside === raw) return;
     keptAside = raw;

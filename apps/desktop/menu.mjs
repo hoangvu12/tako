@@ -1,21 +1,6 @@
 // Electron has no role for the macOS Settings… item, so it is built explicitly.
 import { Menu, app, shell } from "electron";
 
-/**
- * @param {object} input
- * @param {{ id: string, name: string, origin: string }[]} input.environments
- * @param {string} input.activeId  "local" or a saved server's id
- * @param {(id: string) => void} input.onSwitch
- * @param {() => void} input.onAddFromClipboard
- * @param {() => void} input.onConnect
- * @param {(id: string) => void} input.onForget
- * @param {() => void} input.onOpenSettings
- * @param {{ checked: boolean, onToggle: (on: boolean) => void } | null} [input.openAtLogin] Open at Login, in the app
- *   menu on macOS and the File menu elsewhere; absent when this build cannot add a login item.
- * @param {(all: boolean) => void} [input.onStop] Stop Bot (⌘.) and Stop All Bots (⌥⌘.) in the File menu.
- * @param {(fromKeys: boolean) => void} [input.onQuit] Quit, told whether its accelerator (rather than a click) chose it,
- *   so ⌘Q can be held while a bot works; without it the item is Electron's own.
- */
 /** What the native About panel shows beside the app icon (Electron app.setAboutPanelOptions). */
 export function aboutPanelOptions(version) {
   return {

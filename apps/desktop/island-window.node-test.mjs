@@ -34,7 +34,6 @@ test("the island lays out on the menu bar's estimate at once, then on AppKit's m
   assert.equal(asked, 1);
   const last = shapes(sent).at(-1);
   assert.deepEqual([last.notch, last.notchHeight], [183, 31]);
-  // a display that changes scale is measured again
   island.layout({ ...builtIn, bounds: { ...builtIn.bounds, width: 1512, height: 982 } }, { size: "medium" });
   await sleep(10);
   assert.equal(asked, 2);

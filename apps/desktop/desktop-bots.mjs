@@ -1,6 +1,3 @@
-// The app window's bots as main needs them for its keys: which are working (so ⌘Q can wait for a hold, quit-guard.mjs)
-// and the menu's Stop commands, which the page carries out. Only this computer's own page reports busy bots: quitting
-// never stops a turn on a server or Cloud the window shows.
 import { createQuitGuard } from "./quit-guard.mjs";
 import { holdsKeys } from "./reload-keys.mjs";
 

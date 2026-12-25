@@ -27,9 +27,7 @@ test("a part goes when it changed here and not there; the other computer's own c
   assert.equal(by["webhook:w1"].state, "removed");
   assert.deepEqual(plan.removed, ["webhook:w1"]);
   assert.deepEqual(plan.baseline["bot:ember"], { name: ["n1", "n1"] });
-  // The person chooses this computer's: the differing part goes too.
   assert.deepEqual(planSend({ local: here, cloud: there, sent, force: ["bot:ember"] }).rows.find((row) => row.key === "bot:ember").parts, ["soul", "title"]);
-  // Unchanged here, changed there: nothing goes.
   const quiet = planSend({ local: summary([bot("ember", { soul: "s1" })]), cloud: summary([bot("ember", { soul: "s5" })]), sent: { "bot:ember": { soul: ["s1", "s1"] } } });
   assert.equal(quiet.rows[0].state, "on-both");
 });

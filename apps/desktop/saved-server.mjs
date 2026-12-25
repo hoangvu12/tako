@@ -1,7 +1,3 @@
-// A server connected by hand, before the window goes there: the window goes only to a server that answers; one that
-// doesn't (its name no longer resolves, nothing listens) is the person's choice: try again, remove it, or stay.
-
-/** How long a server has to answer before it counts as not answering. */
 export const SERVER_LOOK_MS = 3_000;
 const LOOK_AGAIN_MS = 1_000;
 
@@ -28,12 +24,6 @@ export async function serverAnswersWithin(origin, fetchImpl, { withinMs, timeout
   }
 }
 
-/**
- * True when the window may go to `entry` now. A server that doesn't answer asks the person, in one dialog: Try again
- * (looks once more), Remove from list (`forget(entry.id)`, then false), or Cancel (false: the window stays where it is).
- * @param {{ id: string, name: string, origin: string }} entry
- * @param {{ fetch: typeof fetch, dialog: { showMessageBox(options: object): Promise<{ response: number }> }, forget: (id: string) => unknown, timeoutMs?: number }} deps
- */
 export async function serverOpens(entry, { fetch: fetchImpl, dialog, forget, timeoutMs = SERVER_LOOK_MS }) {
   for (;;) {
     if (await serverAnswers(entry.origin, fetchImpl, timeoutMs)) return true;
@@ -47,14 +37,6 @@ export async function serverOpens(entry, { fetch: fetchImpl, dialog, forget, tim
   }
 }
 
-/**
- * A server being added, looked at before it is saved: "open" when it answers (save it and go there), else the person's
- * choice in one dialog: Try again (looks once more), Keep in list ("keep": saved, the window stays where it is), or
- * Cancel ("cancel": nothing is saved). The window never goes to a server that has never answered.
- * @param {{ origin: string }} link
- * @param {{ fetch: typeof fetch, dialog: { showMessageBox(options: object): Promise<{ response: number }> }, timeoutMs?: number }} deps
- * @returns {Promise<"open" | "keep" | "cancel">}
- */
 export async function newServerReach(link, { fetch: fetchImpl, dialog, timeoutMs = SERVER_LOOK_MS }) {
   const host = new URL(link.origin).host;
   for (;;) {

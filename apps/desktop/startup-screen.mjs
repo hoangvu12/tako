@@ -4,13 +4,11 @@ import { TAKO_BODY, TAKO_LINE, paintTako } from './tako-still.mjs';
 
 /** How long a page that shows its own waiting mascot keeps the splash up before it takes over. */
 export const BOOT_SHELL_HANDOFF_MS = 600;
-/** From the page's first draw, the splash is gone after this long: the whole handoff is this one crossfade. */
 export const CROSSFADE_MS = 240;
 export const STUCK_AFTER_MS = 45_000;
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-/** The app fades in over the splash while the splash fades out, eased out. */
 async function crossfade(win, splash) {
   const start = Date.now();
   for (;;) {
@@ -32,7 +30,6 @@ export const THEMES = Object.freeze({
   dark: Object.freeze({ bg: "#141418", ink: "#f2f3f5", soft: "#a3a6b0", track: "#ffffff14", ghost: "#ffffff12", shadow: "#00000059", hover: "#ffffff14", kitEyes: "#1b1b1f" }),
 });
 
-/** What each launch milestone (a startup trace mark) tells the person, in order. The first shows as the card opens. */
 export const STEPS = Object.freeze([
   ["opening", "Opening Tako"],
   ["credentials", "Unlocking your sign-ins"],
@@ -44,17 +41,10 @@ export const STEPS = Object.freeze([
 export const CREW = Object.freeze(["goo", "kit", "pip", "mochi", "boxo"]);
 const CREW_COLORS = { goo: "#f75e51", pip: "#286ef9", mochi: "#f12b93", boxo: "#fb7c01" };
 
-/**
- * The card paces itself by time, not by the launch marks (they land almost together, then the page load takes the rest).
- * `firstRunMs` is the guess with no history; loads are clamped so five arrivals always fit with room between them.
- */
 export const PACE = Object.freeze({ firstRunMs: 7_000, minMs: 4_500, maxMs: 20_000, gapMs: 1_000, burstGapMs: 240, waitLineMs: 3_200, remember: 5 });
-/** When the first four mascots turn up, as a share of the expected load; the fifth waits for the page to load. */
 export const ARRIVE_AT = Object.freeze([0, 0.22, 0.45, 0.7]);
-/** What the line says once the expected time has passed and the app still has not loaded, one after another. */
 export const WAIT_LINES = Object.freeze(["Waking your bots", "Loading your chats", "Almost there", "Taking a little longer\u2026"]);
 
-/** The load time to plan for: the median of the last few launches (splash shown to page loaded), else the first-run guess. */
 export function expectedLoadMs(history, pace = PACE) {
   const loads = (Array.isArray(history) ? history : []).filter(ms => Number.isFinite(ms) && ms > 0).slice(-pace.remember).sort((a, b) => a - b);
   if (!loads.length) return pace.firstRunMs;
@@ -62,17 +52,12 @@ export function expectedLoadMs(history, pace = PACE) {
   return Math.round(Math.min(pace.maxMs, Math.max(pace.minMs, median)));
 }
 
-/** The history with this launch added, keeping the last few. */
 export function rememberLoad(history, ms, pace = PACE) {
   const loads = (Array.isArray(history) ? history : []).filter(value => Number.isFinite(value) && value > 0);
   return Number.isFinite(ms) && ms > 0 && ms < 120_000 ? [...loads, Math.round(ms)].slice(-pace.remember) : loads.slice(-pace.remember);
 }
 
 // the two below also run inside the card, so they only use their arguments
-/**
- * When each mascot arrives, in ms since the card opened: the first four spread over the expected load at least `gapMs` apart,
- * the last only once the page has loaded. A load that beats the plan brings the rest in a short stagger. null is still waiting.
- */
 export function crewArrivals({ expectedMs, loadedAt = null, pace, arriveAt, count }) {
   const out = [];
   let last = -Infinity;
@@ -85,7 +70,6 @@ export function crewArrivals({ expectedMs, loadedAt = null, pace, arriveAt, coun
   return out;
 }
 
-/** The percent shown at `t` ms: eased out to 90 over the expected load, then creeping toward 99 and never reaching it. */
 export function progressAt(t, expectedMs) {
   if (t <= 0) return 0;
   if (t < expectedMs) return 90 * (1 - (1 - t / expectedMs) ** 1.6);
@@ -95,8 +79,6 @@ export function progressAt(t, expectedMs) {
 export const STARTUP_TRY_AGAIN = "Something got in the way. Try again: it starts fresh.";
 const PLAIN_STARTUP = /^[A-Z][^\n/\\{}[\]]{8,160}[.!]$/;
 
-/** What the startup card says went wrong: a plain sentence of ours as it is, else one line that says what to do (the
- * error itself is in the log). */
 export function startupFailureWords(error) {
   const text = String(error?.message ?? error ?? "").trim();
   return PLAIN_STARTUP.test(text) && !/\b[A-Z]{4,}\b|Error\b|\bcode\b/.test(text) ? text : STARTUP_TRY_AGAIN;
@@ -106,10 +88,6 @@ export function readStartupTheme(file) {
   try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; }
 }
 
-/**
- * Light or dark for the card. `saved` is the last skin the app wore and whether the system was dark then:
- * a skin that matched the system then follows the system now, one that went against it was picked on purpose.
- */
 export function startupDark({ systemDark, saved }) {
   if (!saved || typeof saved.light !== "boolean" || typeof saved.systemDark !== "boolean") return systemDark;
   return saved.light === saved.systemDark ? !saved.light : systemDark;
@@ -160,8 +138,6 @@ export function startupScreenHtml({ dark = false, expectedMs = PACE.firstRunMs }
   </main><script>${pageScript({ crew, ghost: t.ghost, shadow: t.shadow, track: t.track, expectedMs })}</script></body></html>`;
 }
 
-// the crew turns up on a schedule spread over how long launches usually take; the last one waits for the page to load.
-// the canvas redraws on animation frames only while someone is moving, otherwise a few times a second for the idle bob.
 const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
   const CREW = ${JSON.stringify(crew)}, GHOST = ${JSON.stringify(ghost)}, SHADOW = ${JSON.stringify(shadow)}, TRACK = ${JSON.stringify(track)};
   const W = ${W}, H = ${H}, FLOOR = 178, HOP_MS = 600, CHEER_HOP = 260, CHEER_GAP = 60, PACE_TICK = 200;
@@ -198,7 +174,6 @@ const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
     CREW.forEach((m, k) => {
       const x0 = slot(k);
       const f = arrivals[k] === null || now < arrivals[k] ? 0 : still.matches || mood === 'failed' ? 1 : Math.min(1, (now - arrivals[k]) / HOP_MS);
-      // the empty spot waits as a silhouette until its mascot lands in it
       if (f < 1) g.drawImage(tile(m, null, GHOST), x0, FLOOR - 64, 64, 64);
       if (arrivals[k] === null) return;
       if (now < arrivals[k]) { moving = true; return; }
@@ -252,7 +227,6 @@ const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
   };
   const quiet = () => over || pinned || body.classList.contains('stuck');
   const plan = () => crewArrivals({ expectedMs: EXPECTED, loadedAt, pace: PACE, arriveAt: ARRIVE_AT, count: total });
-  // places whoever is due, moves the percent along the eased curve and picks the line; nothing here follows the raw marks
   const pace = () => {
     if (over) return;
     const t = performance.now() - t0, due = plan();
@@ -263,7 +237,6 @@ const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
       if (arrivals[k] === null) { arrivals[k] = t0 + at; landed = true; }
     });
     if (landed) wake();
-    // once loaded, the percent closes in on 99 over the catch-up; it only reads 100 when the cheer starts
     const goal = loadedAt === null ? progressAt(t, EXPECTED) : 99;
     value = mood === 'cheer' ? 100 : Math.max(value, loadedAt === null ? goal : value + (goal - value) * .35);
     show();
@@ -299,10 +272,8 @@ const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
   window.card = {
     say: text => { pinned = text !== null; if (!over && text !== null) write(text); },
     hold: on => { holding = Boolean(on); armStuck(); },
-    // only the last mark (the page loaded) changes the plan; the earlier ones land together and would rush the crew
     step: n => { if (!over && n >= total) loaded(); },
     fail: why => { clearTimeout(stuck); trouble('failed', "Couldn't start", why || ''); },
-    // the app is on screen: everyone is simply there and cheers while the app fades in over them
     ready: () => {
       if (over || ready) return;
       ready = true; clearTimeout(stuck); loaded();
@@ -315,7 +286,6 @@ const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
     },
   };
   pace();
-  // a reload or a late script can land before the first paint
   draw(performance.now());
 })();`;
 
@@ -431,12 +401,10 @@ export function createStartupScreen({
     fallback = setTimeout(reveal, 10_000);
     fallback.unref?.();
   };
-  /** The line under the name, in place of the rotating ones. Passing null returns to the normal lines. */
   const status = (text) => {
     said = text === null || text === undefined ? null : String(text);
     void page(`window.card?.say(${JSON.stringify(said)})`);
   };
-  /** Pauses the stuck-startup fallback timer during an expected wait (such as a Windows installer finishing). */
   const hold = (on) => {
     const next = Boolean(on);
     if (holding === next) return;
@@ -444,15 +412,12 @@ export function createStartupScreen({
     if (!next && shown) shownAt = now();
     void page(`window.card?.hold(${next})`);
   };
-  /** A startup trace mark was reached: the bar and line move to its step. Marks without a step are ignored. */
   const progress = (mark) => {
     const at = STEPS.findIndex(([name]) => name === mark) + 1;
     if (at <= step) return;
     step = at; tell();
-    // how long this launch took from the card showing to the page loading, so the next one can pace itself
     if (mark === STEPS.at(-1)[0]) { try { onLoaded?.(now() - (shownAt ?? openedAt)); } catch {} }
   };
-  /** Startup gave up: the card says so and offers try again and quit instead of waiting forever. */
   const fail = (error) => {
     failure = startupFailureWords(error);
     showSplash();

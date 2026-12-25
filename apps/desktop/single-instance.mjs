@@ -1,7 +1,5 @@
 const alive = (win) => Boolean(win && !win.isDestroyed());
 
-/** What a Dock click, a second launch or a link brings forward: the startup card while it stands in for the window, else
- * the main window, else another of the app's windows (focused first). Null: there is none, so one is made. */
 export function windowToReveal({ splash = null, main = null, others = [] }) {
   if (alive(splash)) return splash;
   if (alive(main)) return main;

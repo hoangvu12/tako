@@ -1,8 +1,3 @@
-// a delta update: the release's block map (app-update-blocks.mjs, its sha256 in the signed SHA256SUMS) says which blocks
-// make the new file; blocks the installer already on disk (`base`) holds are copied from it, the rest are fetched with
-// single Range requests. blocks are appended to `${file}.part` in order, each only after its sha256 matched, so the .part
-// is always a true prefix of the new file: a delta that stops resumes from it, and the whole-file download that takes
-// over after any failure (resumableDownload) resumes from it too. the file takes its name only once its sha256 matches.
 import { createHash } from "node:crypto";
 import { openSync, closeSync, ftruncateSync, readSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -10,14 +5,10 @@ import { Readable } from "node:stream";
 import { blocksOf, MAP_LIMIT, parseMap } from "./app-update-blocks.mjs";
 import { BACKOFF_MS, failReason, hashOf, HEADERS_MS, resumableDownload, STALL_MS, UpdateError } from "./app-update-download.mjs";
 
-/** tries in a row that add no block before the delta gives way to the whole download */
 export const DELTA_TRIES = 3;
-/** a delta that would fetch more than this share of the file is not worth its extra requests */
 export const MOST_FETCHED = 0.8;
-/** base bytes between two missing spans shorter than this are fetched with them, one request instead of two */
 export const MERGE_GAP = 64 * 1024;
 
-/** why a delta could not be used; the whole download runs instead */
 export class NoDelta extends Error {
   constructor(code, message = code) {
     super(message);
@@ -40,7 +31,6 @@ async function cappedText(response, limit) {
   return Buffer.concat(parts, length).toString("utf8");
 }
 
-/** the first map from `sources` whose sha256 is `sha256`, parsed for the file whose sha256 is `fileSha256` */
 async function mapFrom({ sources, sha256, fileSha256, fetchImpl, headersMs }) {
   for (const url of sources) {
     try {
@@ -55,7 +45,6 @@ async function mapFrom({ sources, sha256, fileSha256, fetchImpl, headersMs }) {
   throw new NoDelta("no_map");
 }
 
-/** each block's offset in `base`, or -1 to fetch it; short runs of base blocks between fetched ones are fetched too */
 export function planBlocks(map, baseBlocks) {
   const have = new Map();
   for (const b of baseBlocks) have.set(b.hash.toString("hex"), b.offset);
@@ -70,11 +59,6 @@ export function planBlocks(map, baseBlocks) {
   return from;
 }
 
-/**
- * `file` (sha256 `sha256`) built from `base` and the blocks it lacks, fetched from `sources`; the map comes from
- * `map.sources` and must hash to `map.sha256`. resolves `{ fetched, copied }` in bytes; throws NoDelta (or any error)
- * when the delta can't be used, leaving `${file}.part` a true prefix of the file.
- */
 export async function deltaDownload({ sources, file, sha256, base, map: mapAt, fetchImpl = fetch, tries = DELTA_TRIES, stallMs = STALL_MS, headersMs = HEADERS_MS,
   backoffMs = BACKOFF_MS, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), onProgress = () => {}, onRetry = () => {}, setKick = () => {} }) {
   if (sizeOf(file) > 0 && await hashOf(file).catch(() => null) === sha256) return { fetched: 0, copied: 0 };
@@ -133,7 +117,6 @@ export async function deltaDownload({ sources, file, sha256, base, map: mapAt, f
   return { fetched, copied };
 }
 
-/** fetches the run of missing blocks that starts at `done()` from `url` with one Range request, appending each block once its sha256 matches */
 async function span({ url, map, from, fetchImpl, headersMs, stallMs, setKick, done, append, onBytes }) {
   const first = done();
   let last = first;
@@ -181,10 +164,6 @@ async function span({ url, map, from, fetchImpl, headersMs, stallMs, setKick, do
   }
 }
 
-/**
- * the update file by delta when `base` and `map` allow one, else (and after any delta failure) by resumableDownload,
- * which resumes from what the delta left. `dropBase()` is called when the delta failed for lack of disk space.
- */
 export async function updateDownload({ base = null, map = null, log = () => {}, dropBase = () => {}, ...options }) {
   if (base && map) {
     try {

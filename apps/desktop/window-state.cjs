@@ -1,5 +1,4 @@
 const DEFAULT_BOUNDS = Object.freeze({ width: 1040, height: 760 });
-// grok bot keeps its window 520 tall at least; the width stops at the md breakpoint, where the phone layout would begin.
 const MIN_BOUNDS = Object.freeze({ width: 768, height: 520 });
 
 const integer = (value) => Number.isFinite(value) && Number.isInteger(value);
@@ -37,8 +36,6 @@ function validWorkAreas(workAreas) {
   );
 }
 
-/** `bounds` kept whole on one of `workAreas` (the primary display first): on the display it overlaps most, shrunk to fit
- * it and slid inside its edges; a window on no display at all is centred on the primary. Null without a usable display. */
 function fitBounds(bounds, workAreas, minimum = MIN_BOUNDS) {
   const areas = validWorkAreas(workAreas);
   const primary = areas[0];
@@ -67,7 +64,6 @@ function centeredOn(area, width, height) {
   return { x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2), width, height };
 }
 
-/** workAreas must put the primary display first. A first launch opens centred on the primary display, sized to fit it. */
 function resolveWindowState(state, workAreas, defaults = DEFAULT_BOUNDS) {
   const areas = validWorkAreas(workAreas);
   const primary = areas[0];
@@ -79,7 +75,6 @@ function resolveWindowState(state, workAreas, defaults = DEFAULT_BOUNDS) {
   return { bounds: fitBounds(parsed.bounds, areas), maximized: parsed.maximized };
 }
 
-/** Whether two bounds are the same place and size. */
 function sameBounds(a, b) {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }

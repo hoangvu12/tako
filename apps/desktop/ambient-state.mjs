@@ -1,6 +1,3 @@
-// What the island and the dock are allowed to know, checked in main: the app's page publishes a small summary of its
-// bots, and the person's choices for the two surfaces live in ambient-prefs.json. Everything past these shapes is
-// dropped, so a page can never put more than a short line per bot on screen.
 import { DISPLAY_CHOICES, ISLAND_SIZE_IDS } from "./ambient-geometry.mjs";
 
 export const AMBIENT_STATUSES = Object.freeze(["idle", "thinking", "working", "talking", "needs-you", "done", "error"]);
@@ -12,18 +9,14 @@ const BODY = /^[a-z0-9-]{1,40}$/;
 const MAX_BOTS = 500;
 const MAX_BOTS_ON_DOCK_AND_ISLAND = 40;
 const MAX_CHOICES = 4;
-/** A bot's chat: the newest few messages of each, a long stretch of the one a surface shows, each cut short, and never
- * more than MAX_CHAT_TOTAL messages in one summary. */
 const MAX_CHAT = 120;
 const MAX_CHAT_TEXT = 2000;
 const MAX_WRITTEN = 12_000;
 const MAX_CHAT_TOTAL = 400;
 const MAX_STREAMING = 4000;
-/** Spaces collapse; a chat line keeps its line breaks. */
 const lines = (value, max) => (typeof value === "string" ? value.replace(/\r/g, "").replace(/[^\S\n]+/g, " ").replace(/ *\n[\n ]*/g, "\n").trim().slice(0, max) : "");
 const WAITS = ["question", "approval", "sign-in", "password", "connect", "review", "other"];
 const STEPS = ["thinking", "reply", "read", "fetch", "web", "search", "command", "write", "edit", "tool"];
-/** A typed answer to a question that takes one. */
 const MAX_ANSWER = 2000;
 const MAX_LABELS = 80;
 const LABEL = /^[a-z][\w.-]{0,40}$/i;
@@ -91,7 +84,6 @@ function botsWithinLimit({ bots, main }) {
   return bots.filter((each) => kept.has(each));
 }
 
-/** The page's summary as the surfaces get it, or null for anything that is not one. */
 export function parseSnapshot(raw, idsOnShow = []) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.bots)) return null;
   const seen = new Set();
@@ -107,7 +99,6 @@ export function parseSnapshot(raw, idsOnShow = []) {
     each.chat = budget > 0 ? each.chat.slice(-budget) : [];
     budget -= each.chat.length;
   }
-  // the page's own words for the surfaces, already in the person's language, so their pages carry no language packs
   const labels = {};
   if (raw.labels && typeof raw.labels === "object" && !Array.isArray(raw.labels)) {
     for (const [key, value] of Object.entries(raw.labels).slice(0, MAX_LABELS)) if (LABEL.test(key) && typeof value === "string") labels[key] = text(value, 160);
@@ -118,7 +109,6 @@ export function parseSnapshot(raw, idsOnShow = []) {
 
 export const forDockAndIsland = (snapshot) => snapshot && { ...snapshot, bots: snapshot.bots.slice(0, MAX_BOTS_ON_DOCK_AND_ISLAND) };
 
-/** The actions an island or dock may ask the app's page to take; anything else is dropped. */
 export function parseAct(raw) {
   if (!raw || typeof raw !== "object") return null;
   const botId = id(raw.botId), threadId = id(raw.threadId);
@@ -133,7 +123,6 @@ export function parseAct(raw) {
     return requestId ? { kind: raw.kind, botId, threadId, requestId } : null;
   }
   if (raw.kind === "answer") {
-    // a choice or, where the question takes one, a typed answer: the app's page checks which
     const requestId = id(raw.requestId), choice = text(raw.text, MAX_ANSWER);
     return requestId && choice ? { kind: "answer", botId, threadId, requestId, text: choice } : null;
   }
@@ -142,19 +131,15 @@ export function parseAct(raw) {
 }
 
 export const AMBIENT_DEFAULTS = Object.freeze({ island: true, dock: true, size: "medium", display: "active", order: [], seen: [] });
-/** Finished replies and failures the person has seen (apps/web/src/ambient/seen.ts keys): the newest this many are kept. */
 export const MAX_SEEN = 300;
 const SEEN_KEY = /^[\w.:-]{1,160}$/;
 
-/** Seen keys, newest last, without repeats or anything that is not one. */
 export function seenKeys(value) {
   if (!Array.isArray(value)) return [];
   const keys = [...new Set(value.filter(entry => typeof entry === "string" && SEEN_KEY.test(entry)))];
   return keys.slice(-MAX_SEEN);
 }
 
-/** The person's choices; both surfaces start on only on macOS, where the island hugs the notch. The island is a macOS
- * surface only: elsewhere it stays off and Settings does not offer it. */
 export function parsePrefs(raw, platform = process.platform) {
   const record = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const on = platform === "darwin";
@@ -178,9 +163,7 @@ export function dockPlaceable(platform = process.platform, env = process.env, ar
   return x11 || !wayland;
 }
 
-/** A change from Settings or the dock, applied over the saved choices; unknown fields and bad values are ignored. */
 export function applyPrefsChange(prefs, change, platform = process.platform) {
   if (!change || typeof change !== "object") return prefs;
-  // what was seen comes from the surfaces themselves (ambient-main.mjs), never from Settings
   return parsePrefs({ ...prefs, ...Object.fromEntries(Object.entries(change).filter(([key]) => key in AMBIENT_DEFAULTS && key !== "seen")) }, platform);
 }

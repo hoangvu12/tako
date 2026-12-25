@@ -48,12 +48,9 @@ describe("desktop window state", () => {
   });
 
   it("keeps a window whole after its display goes away or shrinks", () => {
-    // was on the left display, now unplugged: centred on what is left
     expect(fitBounds({ x: -1500, y: 40, width: 1200, height: 760 }, [primary])).toEqual({ x: 360, y: 160, width: 1200, height: 760 });
-    // the resolution dropped under the window: it shrinks to the work area, not under it
     const lower = { x: 0, y: 25, width: 1280, height: 775 };
     expect(fitBounds({ x: 600, y: 300, width: 1400, height: 900 }, [lower])).toEqual({ x: 0, y: 25, width: 1280, height: 775 });
-    // never smaller than the window's minimum while the display has room
     expect(fitBounds({ x: 0, y: 25, width: 300, height: 200 }, [lower])).toEqual({ x: 0, y: 25, width: 768, height: 520 });
   });
 

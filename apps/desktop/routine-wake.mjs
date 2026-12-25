@@ -7,7 +7,6 @@ export const ROUTINE_WAKE_POLL_MS = 60_000;
 /** After a wake, the network counts as back after this many online reads in a row, one per ONLINE_POLL_MS. */
 export const ONLINE_READS = 2;
 export const ONLINE_POLL_MS = 2_000;
-/** Routines go ahead after this even without the network, as they did before the hold. */
 export const ONLINE_WAIT_MS = 120_000;
 const NOTIFY_ATTEMPTS = 3;
 
@@ -45,7 +44,6 @@ export function routineWakePatch(patch) {
   return out;
 }
 
-/** `patch`: `{ keepAwake?, pluggedIn? }`, merged over what is saved. */
 export function rememberRoutineWake(userData, patch) {
   const next = { ...routineWakeSettings(userData), ...patch };
   const file = settingsFile(userData);
@@ -62,21 +60,6 @@ export function rememberRoutineWake(userData, patch) {
   }
 }
 
-/**
- * `deps`:
- * - fetchStatus(): Promise<{hold, reason?, at?} | null>, the server's answer, null when unreachable
- * - isOnBattery(): boolean
- * - blocker: { start(type): id, stop(id), isStarted(id): boolean }, Electron's powerSaveBlocker
- * - platform?: process.platform by default; it picks the blocker type (keepAwakeBlockerType)
- * - settings(): { keepAwake: boolean, pluggedIn: boolean }
- * - log(line)
- * - powerMonitor?: { on(event, listener) }, Electron's, once the app is ready
- * - now?(): number
- * - isOnline?(): boolean, Electron's net.isOnline
- * - notify?(event): Promise<unknown>, tells the server "suspend", "resume" or "online" (POST /api/routines/wake)
- * - systemAwake?: { start(), stop() }, the stronger assertion (system-awake.mjs), held while the server says something
- *   is due or running and the hold is on
- */
 export function createRoutineWakeHold(deps) {
   let blockerId = null;
   let timer = null;

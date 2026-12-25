@@ -16,7 +16,6 @@ function harness({ platform = "linux", windows = [] } = {}) {
 
 test("a drain that fired during startup still quits once startup settles", () => {
   const { app, quit, emit } = harness();
-  // The splash fallback destroyed the only window mid-boot: the gated event will not fire again.
   emit("window-all-closed");
   quit.settleStartup();
   assert.equal(app.quitCalls.length, 1);

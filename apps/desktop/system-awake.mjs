@@ -11,7 +11,6 @@ import { spawn as spawnChild } from "node:child_process";
 
 const ES_CONTINUOUS_SYSTEM_REQUIRED = "0x80000001";
 
-/** The command that holds the assertion until it is stopped or `parentPid` exits; null where there is none. */
 export function systemAwakeCommand(platform, parentPid) {
   if (platform === "darwin") return { file: "/usr/bin/caffeinate", args: ["-s", "-w", String(parentPid)] };
   if (platform === "win32") {
@@ -26,10 +25,6 @@ export function systemAwakeCommand(platform, parentPid) {
   return null;
 }
 
-/**
- * `deps`: platform, parentPid, spawn (node's), log(line). start() is idempotent, stop() ends the hold; a helper that
- * exits on its own is started again by the next start().
- */
 export function createSystemAwake({ platform = process.platform, parentPid = process.pid, spawn = spawnChild, log } = {}) {
   let child = null;
   return {

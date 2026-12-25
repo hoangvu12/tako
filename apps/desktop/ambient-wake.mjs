@@ -1,10 +1,5 @@
 const BUSY = new Set(["thinking", "working", "talking"]);
 
-/**
- * @param {() => number} [now]
- * @returns {(snapshot: { bots: Array<Record<string, any>> } | null) => typeof snapshot} stamps `ran` (ms) on each bot
- * resting on news whose turn it saw run; the first summary is how things stand, so nothing in it gets a `ran`.
- */
 export function createTurnClock(now = Date.now) {
   const started = new Map();
   const ran = new Map();

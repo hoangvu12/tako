@@ -133,7 +133,6 @@ function ownerPredatesThisBoot(owner) {
   return false;
 }
 
-/** The only liveness question this module should ever ask about a record. */
 function ownerIsAlive(owner) {
   return !ownerPredatesThisBoot(owner) && processIsAlive(owner.pid) && ownerIdentityMatches(owner);
 }

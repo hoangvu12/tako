@@ -18,15 +18,6 @@ const OWN_FOLDERS = /^(cloud-sync(-.+)?|vps-backups)$/;
 
 const errorText = (error) => String(error?.message ?? error ?? "failed").slice(0, 200);
 
-/**
- * @param {{
- *   removeAiKeys(): Promise<void>,
- *   markLocal(): void,
- *   relaunch(): void,
- *   changed?(view: any): void,
- *   log?(line: string): void,
- * }} deps
- */
 export function createStartFresh(deps) {
   const { changed = () => {}, log = () => {} } = deps;
   let steps = [];
@@ -75,7 +66,6 @@ export function createStartFresh(deps) {
 
   return {
     view,
-    /** the list the dialog shows before anything is deleted */
     preview: () => (phase === "idle" ? { phase, steps: plan().map(({ run: _run, ...step }) => ({ ...step, status: "pending" })) } : view()),
     /** runs every step once; `typed` must be the confirm phrase, whatever the page let through */
     run: (typed) => once(async () => {
@@ -86,12 +76,10 @@ export function createStartFresh(deps) {
       deps.markLocal();
       return pass(null);
     }),
-    /** runs again only what failed */
     retry: () => once(async () => {
       if (phase !== "partial") return view();
       return pass(new Set(steps.filter((step) => step.status === "failed").map((step) => step.id)));
     }),
-    /** this computer's data goes at the next start (marked when the run began): the app starts again into its first run */
     finish: () => once(async () => {
       if (phase !== "done" && phase !== "partial") return view();
       phase = "restarting";
