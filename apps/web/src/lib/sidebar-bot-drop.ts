@@ -17,13 +17,6 @@ export type BotMove =
   /** The first bot stays where the second was dropped on it; both start a department. */
   | { kind: "group"; botIds: [string, string] };
 
-/** The middle half of a row starts a department with it, where `canGroup`; the rest places the bot above or below. */
-export function botDropPlace(offset: number, height: number, canGroup: boolean): BotDropPlace {
-  const fraction = height > 0 ? offset / height : 0.5;
-  if (canGroup && fraction > 0.25 && fraction < 0.75) return "group";
-  return fraction < 0.5 ? "before" : "after";
-}
-
 export function botListOf(lists: BotLists, botId: string): string | undefined {
   for (const [list, ids] of lists) if (ids.includes(botId)) return list;
   return undefined;

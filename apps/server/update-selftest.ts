@@ -1,7 +1,3 @@
-// The self-test an install runs on the version it just started (packages/shared/update-guard.ts): the server answers, a page opens
-// in the bot's browser, and one cheap read-only call per connected connector goes through. A check that failed on the
-// version before as well is this machine's own trouble (no browser, a revoked token), not the update's: only a check
-// that passed before and fails now fails the test, so a broken connector never rolls a good update back.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,9 +28,13 @@ export async function runSelfTest(checks: SelfTestChecks, before: SelfTestResult
   const results: Record<string, CheckResult> = { health: health ? "ok" : "failed", browser: browser === null ? "skipped" : browser ? "ok" : "failed" };
   if (connectors === null) results.connectors = "failed";
   else for (const [app, ok] of Object.entries(connectors)) if (/^[a-z0-9_-]{1,40}$/.test(app)) results[`connector:${app}`] = ok ? "ok" : "failed";
-  // health always counts; any other check fails the test only when it worked on the version before
-  const regressed = Object.entries(results).some(([name, result]) => result === "failed" && (name === "health" || before?.checks[name] === "ok"));
+  const regressed = Object.entries(results).some(([name, result]) => regressedSince(before, name, result));
   return { ok: !regressed, at: now(), checks: results };
+}
+
+function regressedSince(before: SelfTestResult | null, name: string, result: CheckResult): boolean {
+  const workedBefore = before?.checks[name] === "ok";
+  return result === "failed" && (name === "health" || workedBefore);
 }
 
 export const SELFTEST_MARK = "tako-selftest-page";

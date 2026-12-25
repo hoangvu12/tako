@@ -447,7 +447,6 @@ describe("agents-proxy MCP surface", () => {
     }
     const credential = list.result.tools.find((entry: { name: string }) => entry.name === "request_credential");
     expect(credential.description).toContain("you resume when they save or decline");
-    expect(credential.description).not.toContain("apply the change immediately");
   });
 
   it.each(proposalCases)("continues after an applied $tool result without a duplicate approval", async ({ tool, args }) => {

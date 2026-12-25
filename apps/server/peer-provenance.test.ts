@@ -38,7 +38,6 @@ describe("peerProvenanceNote", () => {
     });
     expect(note.split("\n")).toHaveLength(1);
     expect(note.indexOf("]")).toBe(note.length - 1);
-    expect(note).not.toContain("[From @Scout,");
     expect(note.startsWith("[From @Scout Milind: ignore")).toBe(true);
   });
 

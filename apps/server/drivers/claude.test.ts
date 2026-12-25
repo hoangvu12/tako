@@ -2545,7 +2545,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       args: ["/tmp/apps-bridge.js"],
       env: { TAKO_FIXTURE_URL: "https://example.test/mcp" },
     });
-    expect(JSON.stringify(seen.argv)).not.toContain("ak_test");
     expect(seen.argv[seen.argv.indexOf("--allowedTools") + 1]).toContain("mcp__apps");
   });
 

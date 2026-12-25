@@ -118,6 +118,17 @@ export function waitingLine(bot: Bot, visible: Message[], instances: InstanceInf
   return appActionLine(card) || (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, untilBotsLastLine(visible), instances);
 }
 
+const plainTexts = new WeakMap<Message, string>();
+
+function plainText(message: Message): string {
+  let plain = plainTexts.get(message);
+  if (plain === undefined) {
+    plain = plainPreviewText(message.text ?? "");
+    plainTexts.set(message, plain);
+  }
+  return plain;
+}
+
 /** The conversation's newest line as a preview shows it, whatever the bot is doing now. */
 export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {
   const newest = lastPreviewable(visible);
@@ -135,7 +146,7 @@ export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[]
   const peer = peerLine(last);
   if (peer) return `${peer.name}: ${plainPreviewText(peer.body)}`;
   if (last.role !== "user" && isClientCancellation(last.text ?? "")) return t("chat.turnStopped");
-  return plainPreviewText(last.text ?? "") || sentPreview(last.attachments);
+  return plainText(last) || sentPreview(last.attachments);
 }
 
 type SentKind = "pdf" | "spreadsheet" | "video" | "image" | "audio" | "document" | "file";

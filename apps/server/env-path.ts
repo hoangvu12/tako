@@ -117,13 +117,6 @@ export function resetPathCache(): void {
   probed = false;
 }
 
-/** the system directories a process spawned with no PATH at all should still search: an MCP client that hands its server
- * only the config's env (the computer proxy gets a minimal one) left `docker` unfound on a cloud home (spawn docker ENOENT) */
-export const SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-export function withSystemPath(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
-  return env.PATH || platform === "win32" ? env : { ...env, PATH: SYSTEM_PATH };
-}
-
 export function augmentedPath(): string {
   if (cached === null) {
     const fallback = [...bundledAppDirs(), ...fallbackDirs].filter((d) => existsSync(d));

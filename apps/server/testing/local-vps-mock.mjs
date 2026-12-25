@@ -68,7 +68,6 @@ export async function defaultRunner(args) {
 }
 
 export const inspectVpsForAuto = vpsComputerStatus;
-export async function reuseVps(cfg, ownerId) { const status = await vpsComputerStatus(cfg, ownerId); return status.ready ? status : null; }
 export async function vpsBoxChrome() { return null; }
 export function vpsDesktop(alias, { containerId }) {
   const ownerId = Object.keys(read().containers ?? {}).find((owner) => containerIdOf(owner) === containerId);

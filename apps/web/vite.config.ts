@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { devApiProxy } from "../../scripts/testing/dev-api-proxy.ts";
 import { manualChunks, treeshake } from "../../scripts/manual-chunks.ts";
+import { localesWithoutKeys } from "../../scripts/locales-without-keys.ts";
 import { PAGES_WITHOUT_THE_APP } from "./src/lib/pages-without-the-app.ts";
 
 // The About dialog's version, inlined at build time: the preload bridge is
@@ -95,7 +96,7 @@ function preloadApp(): Plugin {
 export default defineConfig({
   root: page("."),
   envDir: root,
-  plugins: [react(), tailwindcss(), windowPages(), preloadApp(), thirdPartyNotices()],
+  plugins: [react(), tailwindcss(), localesWithoutKeys(), windowPages(), preloadApp(), thirdPartyNotices()],
   worker: { format: "es" },
   build: {
     outDir: fileURLToPath(new URL("../../dist", import.meta.url)),

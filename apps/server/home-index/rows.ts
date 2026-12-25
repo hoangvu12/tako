@@ -48,5 +48,5 @@ export function withoutOwners<View extends Pick<IndexView, "devices" | "bots" | 
 }
 
 export const indexWrite = linkRoute("index-write", writtenRows.extend({ device: deviceRow.omit({ id: true }) }), z.object({ version: z.number() }));
-export const indexRead = linkRoute("index-read", z.object({ after: z.number(), waitMs: z.number().int().min(0).max(20_000) }), indexView);
+export const indexRead = linkRoute("index-read", z.object({ after: z.number(), waitMs: z.number().int().min(0).max(20_000) }), z.union([indexView, z.object({ unchanged: z.literal(true) })]));
 export const indexOrder = linkRoute("index-order", z.object({ botIds: z.array(z.string().min(1)).min(1) }), z.object({ order: z.array(z.string()) }));

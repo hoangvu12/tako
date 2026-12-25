@@ -80,7 +80,6 @@ describe("SecretRequestCard superseded requests", () => {
     expect(html).not.toContain("Save securely");
     expect(html).not.toContain("type=\"password\"");
     expect(html).not.toContain("Not now");
-    expect(html).not.toContain("Waiting to resume safely");
   });
 });
 

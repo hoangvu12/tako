@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { BOT_BODY_IDS, COSTUME_FOR_COLOR, DEFAULT_BOT_BODY, bodyShapeFor, botBodyId, botBodySchema, isHalloweenBody, wearsBody } from "./bot-body.ts";
+import { BOT_BODY_IDS, COSTUME_FOR_COLOR, DEFAULT_BOT_BODY, bodyShapeFor, botBodyId, botBodySchema, isHalloweenBody } from "./bot-body.ts";
 import { COSTUME_BODY, MASCOT_BODY_IDS, HALLOWEEN_BODY_IDS, LEGACY_BODY_IDS, mascotBodyOf } from "./body-migration.ts";
 
 describe("bot bodies", () => {
@@ -26,16 +26,6 @@ describe("bot bodies", () => {
     expect(botBodyId("constructor")).toBe(DEFAULT_BOT_BODY);
     expect(botBodyId(undefined)).toBe(DEFAULT_BOT_BODY);
     expect(bodyShapeFor("gem")).toBe("boxo");
-  });
-
-  it("marks a picker option worn when the stored body draws as it", () => {
-    expect(wearsBody("cursor", "kit")).toBe(true);
-    expect(wearsBody("cursor", "pip")).toBe(false);
-    expect(wearsBody(undefined, DEFAULT_BOT_BODY)).toBe(true);
-    expect(wearsBody("pumpkin", "pumpkin")).toBe(true);
-    expect(wearsBody("pumpkin", "kit")).toBe(false);
-    expect(wearsBody("pumpkin", "pip")).toBe(true);
-    expect(wearsBody("cursor", "pumpkin")).toBe(false);
   });
 
   it("draws every costume as a pixel body", () => {
