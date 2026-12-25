@@ -21,5 +21,5 @@ export function playGhostExit(el: HTMLElement | null, host: HTMLElement | null, 
 }
 
 export function motionReduced(): boolean {
-  return document.documentElement.dataset.reducedMotion === "true" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+  return globalThis.document?.documentElement.dataset.reducedMotion === "true" || globalThis.window?.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 }
