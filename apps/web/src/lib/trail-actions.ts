@@ -32,7 +32,7 @@ export function trailForAction(action: Action): { ev: string; fields: TrailField
     case "select": return { ev: "ui.nav", fields: { page: "chat", bot: str(action.id) } };
     case "newTask": case "switchTask": return { ev: "ui.nav", fields: { page: "task", bot: str(action.botId), thread: str(action.threadId) } };
     case "newBot": case "duplicateBot": case "deleteBot": return { ev: `bot.${action.type.replace("Bot", "")}`, fields: { bot: str(action.botId) } };
-    case "setModel": return { ev: "settings.change", fields: { bot: str(action.botId), key: "model", value: safeSettingValue(action.model) } };
+    case "setModel": return { ev: "settings.change", fields: { bot: str(action.botId), key: "model", value: safeSettingValue((action.selection as { model?: unknown } | undefined)?.model) } };
     case "updateBot": {
       const patch = action.patch && typeof action.patch === "object" ? action.patch as Record<string, unknown> : {};
       const keys = Object.keys(patch).slice(0, 10);
