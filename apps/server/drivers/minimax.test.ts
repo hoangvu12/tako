@@ -112,6 +112,27 @@ describe("MinimaxDriver", () => {
     await instance.dispose();
   });
 
+  it.each([
+    ["a key saved in Tako to MiniMax's own address", { MINIMAX_API_KEY: "saved" }, undefined, "https://api.minimax.io/v1", "Bearer saved"],
+    ["a key the server was started with to MiniMax's own address", {}, "inherited", "https://api.minimax.io/v1", "Bearer inherited"],
+    ["the CLI file's key to that file's address", {}, undefined, "https://api.minimax.cn/v1", "Bearer from-the-file"],
+  ])("sends %s", async (_what, environment: Record<string, string>, inherited, address, authorization) => {
+    vi.stubEnv("MINIMAX_API_KEY", inherited);
+    mkdirSync(join(home, ".mmx"));
+    writeFileSync(join(home, ".mmx", "config.json"), JSON.stringify({ api_key: "from-the-file", region: "cn" }));
+    const sent: Array<{ url: string; authorization: string | null }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      sent.push({ url: String(input), authorization: new Headers(init?.headers).get("authorization") });
+      return new Response('data: {"choices":[{"delta":{"content":"hello"}}]}\ndata: [DONE]\n', { status: 200, headers: { "content-type": "text/event-stream" } });
+    }));
+    const instance = await MinimaxDriver.create({ instanceId: "minimax-address", displayName: "MiniMax", enabled: true, config: MinimaxDriver.defaultConfig(), environment });
+    const recorder = recordEvents(instance.adapter);
+    await instance.adapter.sendTurn({ threadId: "thread", text: "hi" });
+    await recorder.until((event) => event.type === "turn.completed");
+    expect(sent[0]).toEqual({ url: `${address}/chat/completions`, authorization });
+    await instance.dispose();
+  });
+
   it("streams content and usage with the MiniMax OpenAI contract", async () => {
     const anySignal = vi.spyOn(AbortSignal, "any");
     let request: RequestInit | undefined;
