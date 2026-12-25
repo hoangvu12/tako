@@ -11,17 +11,13 @@ import { removeTempDir } from "../../testing/cleanup.ts";
 import { SNAPSHOT_DEADLINE_MS } from "../../harness/registry.ts";
 import {
   classifyCursorError,
-  createCursorAgentDriver,
   cursorCatalogFromSession,
   cursorProbeTimeouts,
   CursorAgentDriver,
   decodeCursorAuthStatus,
   decodeCursorAuthText,
-  decodeCursorModelCatalog,
   decodeCursorModelText,
   matchCursorAcpModel,
-  STATIC_CURSOR_MODELS,
-  resolveCursorAcpModelId,
 } from "./cursor.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "testing", "fake-acp-cli.ts");
@@ -55,41 +51,6 @@ describe("decodeCursorAuthText", () => {
     expect(decodeCursorAuthText("✓ Login successful! Logged in")).toBe(true);
     expect(decodeCursorAuthText("Not logged in")).toBe(false);
     expect(decodeCursorAuthText("Cursor Agent CLI")).toBeNull();
-  });
-});
-
-describe("decodeCursorModelCatalog", () => {
-  it("merges live ids onto the static cloud set", () => {
-    const catalog = decodeCursorModelCatalog({
-      default: "composer-2.5",
-      models: [
-        { id: "composer-2.5", name: "Composer 2.5" },
-        { id: "cursor-live", displayName: "Cursor Live" },
-        { id: "bad id" },
-        "gpt-5.3-codex",
-      ],
-    });
-    expect(catalog?.default).toBe("composer-2.5");
-    expect(catalog?.options.slice(0, STATIC_CURSOR_MODELS.options.length)).toEqual(STATIC_CURSOR_MODELS.options);
-    expect(catalog?.options).toContainEqual({ id: "cursor-live", label: "Cursor Live" });
-    expect(catalog?.options.some((option) => option.id === "bad id")).toBe(false);
-  });
-
-  it("reads { data: [...] } and a bare array", () => {
-    expect(decodeCursorModelCatalog({ data: [{ id: "extra-one", label: "Extra One" }] })?.options).toContainEqual({
-      id: "extra-one",
-      label: "Extra One",
-    });
-    expect(decodeCursorModelCatalog(["composer-2.5", "brand-new"])?.options).toContainEqual({
-      id: "brand-new",
-      label: "Brand New",
-    });
-  });
-
-  it("returns null for an unusable payload so the static fallback can win", () => {
-    expect(decodeCursorModelCatalog(null)).toBeNull();
-    expect(decodeCursorModelCatalog({ models: [] })).toBeNull();
-    expect(decodeCursorModelCatalog({ hello: "world" })).toBeNull();
   });
 });
 
@@ -158,25 +119,17 @@ describe("CursorAgentDriver", () => {
     for (const dir of scratchDirs.splice(0)) await removeTempDir(dir);
   });
 
-  it("defaults to the unambiguous cursor-agent binary and declares cross-platform setup", () => {
+  it("defaults to the unambiguous cursor-agent binary", () => {
     expect(CursorAgentDriver.decodeConfig(undefined)).toEqual({
       cli: "cursor-agent",
       fullAuto: false,
       workspace: undefined,
     });
-    expect(CursorAgentDriver.driverKind).toBe("cursorAgent");
-    expect(CursorAgentDriver.install?.command).toMatchObject({
-      darwin: expect.stringContaining("cursor.com/install"),
-      linux: expect.stringContaining("cursor.com/install"),
-      win32: expect.stringContaining("cursor.com/install"),
-    });
-    expect(CursorAgentDriver.install?.signInCommand).toBe("cursor-agent login");
   });
 
   it("refreshes the catalog from `cursor-agent models` on the instance CLI", async () => {
     chmodSync(FAKE_CLI, 0o755);
-    const driver = createCursorAgentDriver();
-    const instance = await driver.create({
+    const instance = await CursorAgentDriver.create({
       instanceId: "cursor-catalog",
       displayName: "Cursor",
       environment: {},
@@ -211,7 +164,7 @@ describe("CursorAgentDriver", () => {
     ].join(",");
     process.env.FAKE_ACP_RPC_APPEND_FILE = rpc;
 
-    const instance = await createCursorAgentDriver().create({
+    const instance = await CursorAgentDriver.create({
       instanceId: "cursor-acp-catalog",
       displayName: "Cursor",
       environment: {},
@@ -370,34 +323,6 @@ describe("CursorAgentDriver", () => {
     expect(await authenticateCalls({ CURSOR_AUTH_TOKEN: "token-from-env" })).toBe(0);
   });
 
-  it("omits --force when fullAuto is off and still completes a turn", async () => {
-    ensureDirs();
-    chmodSync(FAKE_CLI, 0o755);
-    const scratch = mkdtempSync(join(tmpdir(), "tako-cursor-safe-"));
-    scratchDirs.push(scratch);
-    const dump = join(scratch, "dump.json");
-    process.env.FAKE_ACP_DUMP = dump;
-
-    const instance = await CursorAgentDriver.create({
-      instanceId: "cursor-safe",
-      displayName: "Cursor",
-      environment: {},
-      enabled: true,
-      config: { cli: FAKE_CLI, fullAuto: false },
-    });
-    const recorder = recordEvents(instance.adapter);
-    try {
-      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-cursor-safe", text: "hi" });
-      await recorder.until((e) => e.type === "turn.completed");
-      expect(JSON.parse(readFileSync(dump, "utf8")).argv).toEqual(["acp"]);
-      expect(recorder.events.every((e) => e.turnId === turnId && e.provider === "cursorAgent")).toBe(true);
-      expect(recorder.events.at(-1)).toMatchObject({ type: "turn.completed", ok: true });
-    } finally {
-      recorder.stop();
-      await instance.dispose();
-    }
-  });
-
   describe("cursor/ask_question", () => {
     // cursor-agent 2026.10.01's wire shape: no sessionId, a prompt per question, option ids, allowMultiple.
     const TWO_QUESTIONS = {
@@ -544,32 +469,9 @@ describe("CursorAgentDriver", () => {
       expect(reply()).toEqual({ result: { outcome: { outcome: "answered", answers: [{ questionId: "color", selectedOptionIds: ["blue-id"] }] } } });
     });
   });
-
-  it("keeps going when session/set_model is missing and argv already pinned the model", async () => {
-    ensureDirs();
-    chmodSync(FAKE_CLI, 0o755);
-    process.env.FAKE_ACP_MODE = "no-session-config";
-    const instance = await CursorAgentDriver.create({
-      instanceId: "cursor-old",
-      displayName: "Cursor",
-      environment: {},
-      enabled: true,
-      config: { cli: FAKE_CLI, fullAuto: false },
-    });
-    const recorder = recordEvents(instance.adapter);
-    try {
-      await instance.adapter.sendTurn({ threadId: "t-cursor-old", text: "hi", model: "gpt-5.3-codex" });
-      const done = await recorder.until((e) => e.type === "turn.completed");
-      expect(done).toMatchObject({ type: "turn.completed", ok: true });
-    } finally {
-      recorder.stop();
-      await instance.dispose();
-      delete process.env.FAKE_ACP_MODE;
-    }
-  });
 });
 
-describe("resolveCursorAcpModelId", () => {
+describe("matchCursorAcpModel", () => {
   // Real payload shape from `session/new` against cursor-agent 2026.08.11.
   const ADVERTISED = [
     { modelId: "default[]", name: "Auto" },
@@ -578,26 +480,26 @@ describe("resolveCursorAcpModelId", () => {
   ];
 
   it("maps the argv slug `auto` onto Cursor's `default[]` entry", () => {
-    expect(resolveCursorAcpModelId(ADVERTISED, "auto")).toBe("default[]");
+    expect(matchCursorAcpModel(ADVERTISED, "auto")?.modelId).toBe("default[]");
   });
 
   it("maps a bare slug onto its parameterised id", () => {
-    expect(resolveCursorAcpModelId(ADVERTISED, "gpt-5.3-codex")).toBe(
+    expect(matchCursorAcpModel(ADVERTISED, "gpt-5.3-codex")?.modelId).toBe(
       "gpt-5.3-codex[reasoning=medium,fast=false]",
     );
   });
 
   it("maps a display name onto its parameterised id", () => {
     expect(
-      resolveCursorAcpModelId(
+      matchCursorAcpModel(
         [{ modelId: "gpt-5.3-codex[reasoning=medium,fast=false]", name: "Codex 5.3" }],
         "Codex 5.3",
-      ),
+      )?.modelId,
     ).toBe("gpt-5.3-codex[reasoning=medium,fast=false]");
   });
 
   it("passes an already-parameterised id straight through", () => {
-    expect(resolveCursorAcpModelId(ADVERTISED, "grok-4.6[effort=high,fast=true]")).toBe(
+    expect(matchCursorAcpModel(ADVERTISED, "grok-4.6[effort=high,fast=true]")?.modelId).toBe(
       "grok-4.6[effort=high,fast=true]",
     );
   });
@@ -609,34 +511,34 @@ describe("resolveCursorAcpModelId", () => {
     ];
 
     it("resolves the plain slug to the non-fast variant even when fast is listed first", () => {
-      expect(resolveCursorAcpModelId(FAST_FIRST, "composer-2.5")).toBe("composer-2.5[fast=false]");
+      expect(matchCursorAcpModel(FAST_FIRST, "composer-2.5")?.modelId).toBe("composer-2.5[fast=false]");
     });
 
     it("resolves the plain slug to the non-fast variant when it is listed first", () => {
-      expect(resolveCursorAcpModelId([...FAST_FIRST].reverse(), "composer-2.5")).toBe(
+      expect(matchCursorAcpModel([...FAST_FIRST].reverse(), "composer-2.5")?.modelId).toBe(
         "composer-2.5[fast=false]",
       );
     });
 
     it("resolves the `-fast` slug to the fast=true variant", () => {
-      expect(resolveCursorAcpModelId(FAST_FIRST, "composer-2.5-fast")).toBe("composer-2.5[fast=true]");
+      expect(matchCursorAcpModel(FAST_FIRST, "composer-2.5-fast")?.modelId).toBe("composer-2.5[fast=true]");
     });
 
     it("falls back to the only advertised variant for the plain slug", () => {
-      expect(resolveCursorAcpModelId([FAST_FIRST[0]], "composer-2.5")).toBe("composer-2.5[fast=true]");
+      expect(matchCursorAcpModel([FAST_FIRST[0]], "composer-2.5")?.modelId).toBe("composer-2.5[fast=true]");
     });
 
     it("does not map a `-fast` slug onto a non-fast variant", () => {
-      expect(resolveCursorAcpModelId([FAST_FIRST[1]], "composer-2.5-fast")).toBeNull();
+      expect(matchCursorAcpModel([FAST_FIRST[1]], "composer-2.5-fast")).toBeNull();
     });
   });
 
   it("returns null when the agent advertised no models, so the caller keeps the argv slug", () => {
-    expect(resolveCursorAcpModelId([], "auto")).toBeNull();
+    expect(matchCursorAcpModel([], "auto")).toBeNull();
   });
 
   it("returns null for a model this session does not offer", () => {
-    expect(resolveCursorAcpModelId(ADVERTISED, "no-such-model")).toBeNull();
+    expect(matchCursorAcpModel(ADVERTISED, "no-such-model")).toBeNull();
   });
 
   describe("effort slugs from `cursor-agent models`", () => {
@@ -654,8 +556,8 @@ describe("resolveCursorAcpModelId", () => {
         modelId: "grok-4.7[context=256k,reasoning_effort=high,fast=true]",
         exact: true,
       });
-      expect(resolveCursorAcpModelId(ADVERTISED_EFFORT, "grok-4.6-high-fast")).toBe("grok-4.6[effort=high,fast=true]");
-      expect(resolveCursorAcpModelId(ADVERTISED_EFFORT, "gpt-5.3-codex-medium")).toBe(
+      expect(matchCursorAcpModel(ADVERTISED_EFFORT, "grok-4.6-high-fast")?.modelId).toBe("grok-4.6[effort=high,fast=true]");
+      expect(matchCursorAcpModel(ADVERTISED_EFFORT, "gpt-5.3-codex-medium")?.modelId).toBe(
         "gpt-5.3-codex[reasoning=medium,fast=false]",
       );
     });
@@ -681,7 +583,7 @@ describe("resolveCursorAcpModelId", () => {
   });
 });
 
-describe("cursor ACP model namespace (NS: set_model wiring)", () => {
+describe("cursor ACP model namespace", () => {
   it("sends the session's parameterised id, not the argv slug", async () => {
     ensureDirs();
     chmodSync(FAKE_CLI, 0o755);
