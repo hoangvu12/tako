@@ -2,7 +2,6 @@
 # builds the bot desktop image for this machine's architecture, tagged the way the app looks for it.
 #   deploy/bot-desktop/build.sh                 local build, tag from BOT_DESKTOP_IMAGE in packages/shared/bot-desktop.ts
 #   deploy/bot-desktop/build.sh --push          multi-arch (amd64 + arm64) build pushed to the registry (needs buildx)
-#   IMAGE=ghcr.io/me/tako-desktop:v8 deploy/bot-desktop/build.sh
 # runs anywhere this folder is: on a VPS copy deploy/bot-desktop/ over and run it there (only docker is needed).
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
