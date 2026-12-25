@@ -2,11 +2,11 @@ import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 
-import { WAIT_HOURS, WAIT_KINDS, type WaitKind } from "../../../packages/shared/waits.ts";
+import { WAIT_HOURS, WAIT_KINDS, type WaitKind, type WaitsFor } from "../../../packages/shared/waits.ts";
 import type { Surface } from "../../../packages/shared/wire.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { expandHome } from "../wait-probes.ts";
-import { waitList, type NewWaitCondition, type WaitManager } from "../waits.ts";
+import { waitList, type WaitManager } from "../waits.ts";
 import { PASS } from "./table.ts";
 
 const WAITS = "/api/internal/waits";
@@ -226,7 +226,7 @@ export function createWaitRoutes(deps: { waits: Pick<WaitManager, "create" | "li
       if (away) return void json(res, 403, { error: away });
     }
 
-    let condition: NewWaitCondition;
+    let condition: WaitsFor;
     if (request.kind === "bot_idle") {
       const peer = ctx.peer(request.bot!);
       if (peer === "self") return void json(res, 400, { error: WAIT_MESSAGES.self });

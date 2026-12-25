@@ -10,7 +10,6 @@ import { gatewayFromEnv, launchSandbox } from "./sandbox.ts";
 import { startProxy } from "./proxy.ts";
 import { BOTS, writeCorpus, type BotKey } from "./corpus.ts";
 import { aboutMeEntries, contactsText, duplicateFacts, factEntries, uniqueFacts } from "./entries.ts";
-import { OVERNIGHT } from "./scenario.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values } = parseArgs({ options: {
@@ -265,10 +264,8 @@ async function main() {
       minutes: Math.round((Date.now() - t0) / 6_000) / 10,
     };
     out.cost = { proxy: proxy.totals(), judge: { calls: judgeCalls, tokens: judgeTokens } };
-    out.overnight = OVERNIGHT;
     log("SCORE", JSON.stringify(out.score));
     log("COST", JSON.stringify(out.cost));
-    log(`overnight: ${OVERNIGHT}`);
   } finally {
     out.serverLog = box.logPath;
     const file = join(here, "results", `${values.label}.json`);

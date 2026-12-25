@@ -67,7 +67,6 @@
   "apps/server/login-fill.test.ts": {"markup": 1},
   "apps/server/mcp-probe.test.ts": {"fake": 1},
   "apps/server/memory-journal.test.ts": {"spy": 2},
-  "apps/server/memory-upkeep-writes.test.ts": {"fake": 1},
   "apps/server/peer-approval.test.ts": {"spy": 1},
   "apps/server/profile-requests.test.ts": {"spy": 9},
   "apps/server/quota-switch.test.ts": {"spy": 2},

@@ -1258,18 +1258,18 @@ describe("Store", () => {
     expect(reloaded.bot(second.id)?.chiefOfStaff).toBe(false);
   });
 
-  it("drops a saved departments list on load and never crashes on it", () => {
+  it("drops the saved fields of removed features on load and never crashes on them", () => {
     const store = new Store(selection);
     const chief = store.createBot({ section: "Work" });
     store.setChiefOfStaff(chief.id);
     const file = join(DATA_DIR, "bots.json");
     const saved = JSON.parse(readFileSync(file, "utf8"));
     const list = Array.isArray(saved) ? saved : saved.bots;
-    list.find((bot: { id: string }) => bot.id === chief.id).managedSections = ["Sales", 42];
+    Object.assign(list.find((bot: { id: string }) => bot.id === chief.id), { managedSections: ["Sales", 42], suggestions: false, memoryUpkeep: false });
     writeFileSync(file, JSON.stringify(saved));
     const reloaded = new Store(selection);
     expect(reloaded.bot(chief.id)).toMatchObject({ chiefOfStaff: true });
-    expect(reloaded.bot(chief.id)).not.toHaveProperty("managedSections");
+    for (const field of ["managedSections", "suggestions", "memoryUpkeep"]) expect(reloaded.bot(chief.id)).not.toHaveProperty(field);
   });
 
   it("adds and removes members together without replacing unrelated concurrent additions", () => {

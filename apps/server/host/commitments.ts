@@ -115,7 +115,7 @@ export function commitmentsBlock(list: Commitments, today: string): string {
 export interface CommitmentsDeps {
   owner(): { id: string } | null;
   read(botId: string): string | null;
-  write(botId: string, before: string | null, after: string, actor: "bot" | "person" | "upkeep"): void;
+  write(botId: string, before: string | null, after: string, actor: "bot" | "person"): void;
   today(): string;
 }
 
@@ -126,7 +126,7 @@ export function createCommitments(deps: CommitmentsDeps) {
   };
   return {
     get,
-    commit(input: { text: string; who?: string; due?: string; done?: boolean }, actor: "bot" | "person" | "upkeep" = "bot"): CommitResult | null {
+    commit(input: { text: string; who?: string; due?: string; done?: boolean }, actor: "bot" | "person" = "bot"): CommitResult | null {
       const owner = deps.owner();
       if (!owner) return null;
       const before = deps.read(owner.id);

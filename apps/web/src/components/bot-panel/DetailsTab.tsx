@@ -7,6 +7,7 @@ import { SelectPill } from "../ui/SelectPill";
 import type { SimplePageId } from "./page-registry";
 import { BotRoutines } from "../routines/BotRoutines";
 import { BotDmsCard } from "../BotDms";
+import { OffWhileOffline } from "../OfflineDevice";
 import { ConversationsCard } from "./ConversationsCard";
 import { Card, PanelSections, PillRow, rowCls, RowText } from "./rows";
 import { ModelSelectRow } from "../native/ModelSelectRow";
@@ -131,7 +132,7 @@ export function DetailsTab({ bot }: {
       <ConversationsCard bot={bot} />
       <BotDmsCard bot={bot} />
 
-      <ModelCard bot={bot} />
+      <OffWhileOffline><ModelCard bot={bot} /></OffWhileOffline>
     </PanelSections>
   );
 }

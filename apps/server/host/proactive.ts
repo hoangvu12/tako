@@ -66,8 +66,6 @@ export interface ProactiveDeps {
   decide(row: Omit<DecisionRow, "at">): void;
   stale(event: RequestOpened): boolean;
   release(threadId: string): void;
-  /** The owner's last nightly dream, for the brief's Ideas. */
-  ideas?: BriefDeps["ideas"];
 }
 
 export function createProactive(deps: ProactiveDeps) {
@@ -111,7 +109,6 @@ export function createProactive(deps: ProactiveDeps) {
     failRun: (runId, why) => deps.routines()?.rejectResult(runId, why),
     keep: (key) => checks.commit(key),
     items: (key) => checks.items(key),
-    ...(deps.ideas ? { ideas: deps.ideas } : {}),
   });
   const checks = createRoutineChecks({
     dataDir: deps.dataDir, reads, fenced, runs, timeZone: brief.timeZone, dismissedFrom: brief.dismissedFrom,
@@ -254,8 +251,6 @@ export function createProactive(deps: ProactiveDeps) {
   let timer: ReturnType<typeof setInterval> | null = null;
   return {
     checks: routineChecks, fence, brief, prefs, commitments, ownerReads,
-    /** Only the owner dreams, and only while its brief is on: at most one model call a night, with no switch of its own. */
-    dreamer: (): string | undefined => (watching() ? owner()?.id : undefined),
     ensureWatch,
     answerWatch,
     /** A routine run's turn ended: a briefing run's answer becomes the brief's rows. */

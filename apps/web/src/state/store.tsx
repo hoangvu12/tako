@@ -140,7 +140,7 @@ export type SecretRequestCardData = Omit<import("../../../../packages/shared/wir
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../../../packages/shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "design" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "allowedRequest" | "relay" | "inbox" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted" | "botJob" | "jobPart" | "opened" | "event" | "forModel" | "backup"> {
+export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "design" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "allowedRequest" | "relay" | "inbox" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted" | "botJob" | "jobPart" | "opened" | "event" | "forModel" | "backup"> {
   id: string;
   role: "bot" | "user";
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui" | "design";
@@ -291,7 +291,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   voice?: string;
   voiceSpeed?: string;
   voiceLanguage?: string;
-  voiceNotes?: boolean; xResearch?: boolean; suggestions?: boolean;
+  voiceNotes?: boolean; xResearch?: boolean;
   memoryEnabled?: boolean;
   pinned?: boolean;
   hidden?: boolean;
@@ -311,7 +311,6 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   browser?: boolean;
   recordBrowserSteps?: boolean;
   readsOtherChats?: boolean;
-  memoryUpkeep?: boolean;
   cacheKeepWarm?: boolean | null;
   helperModel?: boolean;
   mcpServers?: string[] | null;
@@ -469,6 +468,7 @@ export interface AppState {
   /** Counts requests to open Settings: Settings moves between its panes locally and still follows the next request. */
   appSettingsRequest: number;
   appSettingsMarkedLabel?: LocaleKey;
+  appSettingsOtherDevice?: Bot["device"];
   shortcutsOpen: boolean;
   welcomeOpen: boolean;
   botSettingsSection: BotSettingsSection;
@@ -667,7 +667,7 @@ export type Action =
   | { type: "focusMessageConsumed"; nonce: number }
   | { type: "unreadDividerDone"; threadId: string }
   | { type: "chatBackInFront"; threadId: string; away: boolean }
-  | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection; markedLabel?: LocaleKey }
+  | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection; markedLabel?: LocaleKey; device?: Bot["device"] }
   | { type: "toggleShortcuts"; open?: boolean }
   | { type: "toggleWelcome"; open?: boolean }
   | {
@@ -1332,6 +1332,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         appSettingsSection: action.section ?? (open && state.appSettingsSection === "bots" ? "general" : state.appSettingsSection),
         appSettingsRequest: open ? state.appSettingsRequest + 1 : state.appSettingsRequest,
         appSettingsMarkedLabel: action.markedLabel,
+        appSettingsOtherDevice: action.device,
         pluginsOpen: open ? false : state.pluginsOpen,
       };
     }

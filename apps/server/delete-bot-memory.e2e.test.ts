@@ -29,8 +29,6 @@ it("deletes the memory journal, memory index and library with the bot", async ()
   try {
     const { bot } = await api<{ bot: WireBot }>("/api/bots", "POST", { name: "Forgotten" }, 201);
     const { bot: kept } = await api<{ bot: WireBot }>("/api/bots", "POST", { name: "Kept" }, 201);
-    await api(`/api/bots/${bot.id}`, "PATCH", { memoryUpkeep: false });
-    await api(`/api/bots/${kept.id}`, "PATCH", { memoryUpkeep: false });
     const journalPath = join(fixture.info.dataDir, "memory-journal", `${bot.id}.ndjson`);
     const keptJournal = join(fixture.info.dataDir, "memory-journal", `${kept.id}.ndjson`);
     mkdirSync(join(fixture.info.dataDir, "memory-journal"), { recursive: true });

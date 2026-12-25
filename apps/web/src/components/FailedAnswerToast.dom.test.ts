@@ -11,7 +11,6 @@ import type { InboxRow } from "../../../../packages/shared/inbox";
 import { ConnectorCard } from "./ConnectorCard";
 import { FailedAnswerToast, type FailedAnswerPlace } from "./FailedAnswerToast";
 import { InboxPanel } from "./inbox/InboxPanel";
-import { OfferCard } from "./OfferCard";
 import { OnBotDevice } from "./OnBotDevice";
 import { OptionCard } from "./OptionCard";
 import { pendingApprovals, PendingApprovalActions } from "./PendingApproval";
@@ -50,7 +49,7 @@ const type = (value: string, at = 0) => act(async () => {
 });
 const submit = () => act(async () => { field().form!.requestSubmit(); });
 
-type Ask = Partial<InboxRow> & Pick<Message, "offer" | "ui">;
+type Ask = Partial<InboxRow> & Pick<Message, "ui">;
 type Kind = { ask: Ask; path: RegExp; answer(): Promise<void> };
 const KINDS: Record<string, Kind> = {
   "a key": { ask: { secret } as never, path: /secret-cards\/.*\/save$/, answer: async () => { await type(TYPED); await submit(); } },
@@ -66,7 +65,6 @@ const KINDS: Record<string, Kind> = {
 const CHAT_KINDS: Record<string, Kind> = {
   ...KINDS,
   "a first question": { ask: { card: { title: "What for?", subtitle: "", options: ["Work", "Home"] } } as never, path: /messages$/, answer: () => press("Work") },
-  "a suggestion": { ask: { text: "A find", offer: { id: "o", botName: "Atlas", action: "Prep a list" } } as never, path: /offers\/answer$/, answer: () => press("Do it") },
   "a bot's own form": { ask: { ui: { version: 1, dataModel: {}, components: [
     { id: "root", component: "Button", child: "label", action: { event: { name: "book" } } }, { id: "label", component: "Text", text: "Book it" },
   ] } } as never, path: /messages$/, answer: () => press("Book it") },
@@ -97,7 +95,7 @@ function Chat({ of, ask }: { of: string; ask: Ask }) {
       : ask.connector ? createElement(ConnectorCard, at)
         : pending ? createElement(PendingApprovalActions, { key: message.id, pending, threadId, bot: shown, onCancelTurn: () => {} })
           : ask.card?.requestId ? createElement(QuestionCard, { key: message.id, threadId, asker: shown, message })
-            : ask.offer ? createElement(OfferCard, at) : ask.ui ? createElement(UiCardMessage, at) : createElement(OptionCard, at);
+            : ask.ui ? createElement(UiCardMessage, at) : createElement(OptionCard, at);
   return createElement(OnBotDevice, { of: shown, children: card });
 }
 function Screen({ chat, onOpen }: { chat?: { of: string; ask: Ask }; onOpen?(place: FailedAnswerPlace): void }) {

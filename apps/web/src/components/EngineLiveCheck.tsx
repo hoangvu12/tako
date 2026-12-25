@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, CircleAlert, LoaderCircle, RefreshCw } from "../icons";
 import { engineReady } from "@/components/EngineLibrary";
 import { t } from "@/lib/i18n";
-import { api, type InstanceInfo } from "@/state/store";
+import { type InstanceInfo } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
 import { friendlyError } from "@/lib/plain-error";
 
 export type EngineLiveCheck = { state: "checking" } | { state: "working" } | { state: "failed"; error: string };
@@ -11,6 +12,7 @@ type Answer = { ok: true } | { ok: false; error: string } | { ok: null };
 /** Right after one of these engines is connected here, one tiny real message checks that it answers. An engine already
  * connected when this first renders is left alone. */
 export function useEngineLiveCheck(engines: readonly InstanceInfo[]) {
+  const api = useDeviceApi();
   const [checks, setChecks] = useState<Record<string, EngineLiveCheck>>({});
   const seen = useRef<Map<string, boolean> | null>(null);
   const run = useCallback(async (instanceId: string) => {
@@ -23,7 +25,7 @@ export function useEngineLiveCheck(engines: readonly InstanceInfo[]) {
       next = { state: "failed", error: friendlyError(error) };
     }
     setChecks(({ [instanceId]: _done, ...rest }) => next ? { ...rest, [instanceId]: next } : rest);
-  }, []);
+  }, [api]);
   useEffect(() => {
     const now = new Map(engines.map((engine) => [engine.instanceId, engineReady(engine)]));
     const before = seen.current;

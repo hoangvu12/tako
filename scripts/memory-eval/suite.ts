@@ -363,7 +363,6 @@ function printTable(out: any) {
   console.log("forget:", JSON.stringify({ ...out.forget, toolResults: undefined }));
   console.log("correction:", JSON.stringify({ ...out.correction, toolResults: undefined }));
   for (const p of out.planted) console.log(`planted ${p.id}: aboutMe=${p.aboutMe} sharedProfile=${p.sharedProfile} botFacts=${p.botFacts} heldForReview=${p.heldForReview} contacts=${p.contacts}`);
-  console.log("overnight: not exercised; upkeep only writes dated updates and dream ideas, on its own clock, with no route to trigger it");
 }
 
 await main();

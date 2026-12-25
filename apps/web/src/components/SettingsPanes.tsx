@@ -9,7 +9,7 @@ import { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 import { t, tPreferred, tOptional } from "@/lib/i18n";
 import { RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
 import { DESKTOP_AREAS, useReleases } from "@/lib/release-notes";
-import { builtInBrowserOffered, phoneAppEnabled } from "@/lib/feature-flags";
+import { phoneAppEnabled } from "@/lib/feature-flags";
 import { setColorUserBubbles, useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { resolveSkin } from "@/lib/skins";
 import { setDressUp, useDressUp } from "@/lib/halloween-dress";
@@ -23,7 +23,7 @@ import { AmbientRows } from "./AmbientSettingsRows";
 import { BotDefaultsRows } from "./SettingsBots";
 import { AdvancedSwitches } from "./AdvancedSettings";
 import { ArchivedBotsPanel } from "./ArchivedBotsPanel";
-import { BuiltInBrowserRow, ServerSitesRow } from "./BrowserSettingsRows";
+import { BrowserGroup } from "./BrowserSettingsRows";
 import { SaveLogsRow } from "./SaveLogsRow";
 import { EnginesSettings } from "./EnginesSettings";
 import { ImportSettings } from "./ImportSettings";
@@ -59,7 +59,7 @@ import { ModelDirectory } from "./models/ModelDirectory";
 import { OwnServerPage } from "./models/OwnServerPage";
 import { reportsUsage, useEngineLimits } from "@/lib/limit-resets";
 import {
-  BotOrderRow, CompactIdleChatsRow, ExperimentalFeaturesRow, NeedsYouTopRow, FollowUpRow, LanguageRow, QuickUpdatesRow, SendKeyRow, SuggestionsRow, TalkingStyleRow,
+  BotOrderRow, CompactIdleChatsRow, ExperimentalFeaturesRow, NeedsYouTopRow, FollowUpRow, LanguageRow, QuickUpdatesRow, SendKeyRow, TalkingStyleRow,
 } from "./AppSettingsRows";
 
 export type Has = (id: AppSettingsSection) => boolean;
@@ -153,7 +153,6 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
           <TalkingStyleRow />
           {!remoteActive && <QuickUpdatesRow />}
           {!remoteActive && <CompactIdleChatsRow />}
-          <SuggestionsRow />
         </SettingsRows>
       </SettingsGroup>
       {!remoteActive && (
@@ -212,7 +211,6 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
   const sub = useSubPage();
   const { at } = sub;
   const [more, setMore] = useState(false);
-  const browserOffered = builtInBrowserOffered(useStore().state.config);
   if (at === PLACE_SERVER_PAGE) return <AddOwnServerPage />;
   const deviceId = deviceOnPage(at);
   if (deviceId) return <DevicePage key={deviceId} deviceId={deviceId} />;
@@ -231,14 +229,7 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
           </SettingsRows>
         )}
         <KeepAwakeGroup phones={phoneAppEnabled() && !remoteAccess.client} />
-        {has("computer") && browserOffered && (
-          <SettingsGroup label={t("settings.grok.group.browser")} block="browser">
-            <SettingsRows>
-              <BuiltInBrowserRow />
-              <ServerSitesRow />
-            </SettingsRows>
-          </SettingsGroup>
-        )}
+        {has("computer") && <BrowserGroup />}
       </SettingsFold>
     </>
   );

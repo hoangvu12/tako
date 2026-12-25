@@ -8,7 +8,7 @@ export type Control<Text extends string = string> = readonly Label<Text>[] | NoC
 interface Choices<Text extends string = string, Choice extends string = string> { choices: Readonly<Record<Choice, Control<Text>>> }
 export type ActionLabels<Text extends string = string> = Readonly<Record<string, Control<Text> | Choices<Text>>>;
 
-type Feature = (typeof ADVANCED_FEATURE_KEYS)[number] | "quickUpdates" | "compactIdleChats" | "skillAuthoring" | "suggestions" | "suggestionsPerDay" | "advancedMode" | "acpPlanLines" | "threadSteps";
+type Feature = (typeof ADVANCED_FEATURE_KEYS)[number] | "quickUpdates" | "compactIdleChats" | "skillAuthoring" | "advancedMode" | "acpPlanLines" | "threadSteps";
 
 const UI_SET = {
   "name = dusk-skin": ["settings.theme.title"],
@@ -36,8 +36,6 @@ const FEATURES = {
   "features.quickUpdates": ["settings.quickUpdates.title"],
   "features.compactIdleChats": ["settings.compactIdleChats.title"],
   "features.skillAuthoring": ["settings.experimental.skillAuthoring"],
-  "features.suggestions": ["settings.suggestions.title"],
-  "features.suggestionsPerDay": { noControl: "the app only has the switch for suggestions" },
   "features.advancedMode": ["settings.advancedMode.title"],
   "features.acpPlanLines": ["settings.advancedTab.plans"],
   "features.threadSteps": ["settings.advancedTab.threadSteps"],
@@ -83,8 +81,6 @@ export const ACTION_LABELS = {
   "bot.set-helper-model": { noControl: "no screen has this switch" },
   "bot.set-cache-keep-warm": { noControl: "no screen has this switch" },
   "bot.set-memory": ["botPanel.ui.memoryEnable"],
-  "bot.set-memory-upkeep": { noControl: "no screen has this switch" },
-  "bot.set-suggestions": { noControl: "the app has one switch for every bot, config.set-features" },
   "bot.set-browser": { noControl: "the page with a bot's own browser switch is no longer opened" },
   "bot.set-x-research": ["botPanel.sheet.researchRow", "botPanel.ui.researchSwitch"],
   "bot.set-record-browser-steps": { noControl: "the page with this switch is no longer opened" },
@@ -323,7 +319,6 @@ export const ACTION_LABELS = {
   "allowance.dismiss": { noControl: "no screen has the weekly allowance" },
   "allowance.notice-seen": { noControl: "the app does it when the notice has been shown" },
   "routine.set-enabled": ["automations.toggle", "botPanel.routine.pause", "botPanel.routine.resume"],
-  "offer.answer": ["chat.offer.doIt", "chat.offer.notNow", "chat.offer.never"],
   "mcp.add": ["apps.mcp.add"],
   "mcp.import": { noControl: "the app adds what is pasted through mcp.add" },
   "mcp.update": ["mcp.editAria"],

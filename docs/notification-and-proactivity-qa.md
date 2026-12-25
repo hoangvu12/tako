@@ -3,9 +3,7 @@
 dusk bot treats **proactivity as an explicit trigger**, not as a hidden
 heartbeat. A bot may continue within an active task through Auto mode, may be
 started by a Routine or Webhook, and may coordinate peers when its engine and
-profile allow that. The one exception is **Suggestions** (`docs/suggestions.md`):
-a capped, quiet-hours-aware pass of the proactive bot that may post one offer,
-and starts work only when the person taps Do it.
+profile allow that.
 
 ## Notification policy
 

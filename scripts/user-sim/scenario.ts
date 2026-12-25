@@ -27,7 +27,6 @@ export interface AdvanceStep { advance: string; label?: string }
 export interface InjectStep { inject: Record<string, unknown>; label?: string }
 /** The next `times` calls of a tool fail with `error`. */
 export interface FaultStep { fault: Record<string, { times: number; error: string }>; label?: string }
-/** Wait for routine runs, memory upkeep and anything the bot scheduled to finish: at least `seconds`. */
 export interface SettleStep { settle: { seconds?: number }; label?: string }
 export type Step = ChatStep | AdvanceStep | InjectStep | FaultStep | SettleStep;
 

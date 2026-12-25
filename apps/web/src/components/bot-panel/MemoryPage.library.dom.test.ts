@@ -35,7 +35,6 @@ beforeEach(() => {
     const url = new URL(input, "http://x");
     const method = init?.method ?? "GET";
     if (method !== "GET") sent.push({ method, path: url.pathname, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-    if (url.pathname.endsWith("/library/digests")) return reply(200, { digests: [] });
     if (method === "DELETE") {
       const gone = view.facts.find((one) => url.pathname.endsWith(`/${one.id}`)) ?? view.review.find((one) => url.pathname.endsWith(`/${one.id}`));
       view = { ...view, facts: view.facts.filter((one) => one !== gone), review: view.review.filter((one) => one !== gone) };
@@ -109,7 +108,3 @@ it("keeps or removes a line waiting for review", async () => {
   expect(sent.at(-1)).toMatchObject({ method: "DELETE", path: "/api/bots/scout/library/facts/f4" });
 });
 
-it("says when there are no updates yet", async () => {
-  await render();
-  expect(host.textContent).toContain("Updates appear the morning after a day you worked together");
-});

@@ -8,7 +8,6 @@ import {
 import { importDistillBody, keepImported } from "../import-distill.ts";
 import { applyLibraryImport, backupSealer, importMemoryText, planLibraryImport, restoreLegacy } from "../memory-library-import.ts";
 import { memoryUpdate } from "../memory-library-tools.ts";
-import type { LibraryDigest } from "../memory-digests.ts";
 import type { ImportReport } from "../memory-library-import.ts";
 import type { LibraryFactView, LibraryView } from "../../../packages/shared/memory-library.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -18,7 +17,6 @@ export interface MemoryLibraryRouteDeps {
   bot(id: string): { id: string; name: string } | null | undefined;
   owner(): string | null;
   aboutMe: { read(): string; write(text: string): void };
-  digests(scope: Scope, period: LibraryDigest["period"]): LibraryDigest[];
   today(): string;
   changed(botId: string): void;
 }
@@ -40,7 +38,7 @@ export function createMemoryLibraryRoutes(deps: MemoryLibraryRouteDeps): RouteHa
   const sealer = backupSealer(deps.dataDir);
   const removed = new Map<string, { botId: string; fact: LibraryFact; until: number }>();
   return async ({ res, url, path, method, json, readBody, req }) => {
-    const m = /^\/api\/bots\/([\w-]+)\/library(?:\/(facts|search|rollback|import|digests|undo|notes|held)(?:\/([\w-]+)(?:\/(keep))?)?)?$/.exec(path);
+    const m = /^\/api\/bots\/([\w-]+)\/library(?:\/(facts|search|rollback|import|undo|notes|held)(?:\/([\w-]+)(?:\/(keep))?)?)?$/.exec(path);
     if (!m) {
       if (path === "/api/profile/library/rollback" && method === "POST") {
         const owner = deps.owner();
@@ -118,11 +116,6 @@ export function createMemoryLibraryRoutes(deps: MemoryLibraryRouteDeps): RouteHa
       const added = keepImported(bot.id, parsed.data.from, parsed.data.chunks);
       if (added) deps.changed(bot.id);
       return json(res, 200, { added });
-    }
-    if (section === "digests" && method === "GET") {
-      const period = url.searchParams.get("period") ?? "day";
-      if (period !== "day" && period !== "week" && period !== "month") return json(res, 400, { error: "period is day, week or month" });
-      return json(res, 200, { digests: deps.digests(mine, period) });
     }
     if (section === "rollback" && method === "POST") {
       const restored = restoreLegacy(mine, { dataDir: deps.dataDir, sealer });

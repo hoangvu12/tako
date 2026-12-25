@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { Check, KeyRound, Loader2, RefreshCw } from "../icons";
 
-import { ApiError, api, useStore, type InstanceInfo } from "@/state/store";
+import { ApiError, useStore, type InstanceInfo } from "@/state/store";
 import { EngineCard, engineReady } from "./EngineLibrary";
 import { disconnectedAi, useConnectedBefore } from "@/lib/ai-connected-before";
 import { cn } from "@/lib/cn";
@@ -23,7 +23,7 @@ import { useSteadyRows } from "@/lib/use-steady-rows";
 import { InstanceProviderMark } from "./ProviderIcons";
 import { friendlyError } from "@/lib/plain-error";
 import { LoadFailedRow } from "./usage/LoadFailedRow";
-import { useOtherDevice } from "@/lib/other-device";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { AiCards, aiCardTiles } from "./onboarding/AiCards";
 import { connectedCards, readConnectedCache } from "./onboarding/ai-connected-cache";
 import type { AiTileId } from "./onboarding/funnel";
@@ -42,6 +42,7 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  const api = useDeviceApi();
   const [candidates, setCandidates] = useState<string[] | null>(instance.cliCandidates ?? null);
   // Starts empty: a select whose value names a missing option shows the placeholder yet still holds that value.
   const [selected, setSelected] = useState<string>("");
@@ -159,6 +160,7 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
 
 /** The executable behind an engine: its path, Claude's self-update, and a reset to the default. */
 function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
+  const api = useDeviceApi();
   const { refreshInstances } = useStore();
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -236,6 +238,7 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
 
 /** Remove drops an added account; Sign out forgets a signed-in account's Google sign-in, the first one too. */
 function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo; action: "remove" | "signOut" }) {
+  const api = useDeviceApi();
   const { state, dispatch, refreshInstances } = useStore();
   const [confirming, setConfirming] = useState(false);
   const [running, setRunning] = useState(false);
@@ -274,6 +277,7 @@ function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo
 
 /** A provider dusk bot found here by itself: it is offered, never used, until the person says so. */
 export function FoundProvider({ instance }: { instance: InstanceInfo }) {
+  const api = useDeviceApi();
   const { refreshInstances } = useStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -301,6 +305,7 @@ export function FoundProvider({ instance }: { instance: InstanceInfo }) {
 /** Out of every list and every automatic choice until Reconnect; bots on it move to another AI. Where dusk bot can sign
  * out of it, Disconnect does that too, so a signed-in app on this computer cannot bring it back; Keep sign-in only hides it. */
 export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
+  const api = useDeviceApi();
   const { refreshInstances } = useStore();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -398,6 +403,7 @@ function modelIds(instances: readonly InstanceInfo[]): Set<string> {
 }
 
 function RefreshModels({ engines }: { engines: InstanceInfo[] }) {
+  const api = useDeviceApi();
   const { state, dispatch } = useStore();
   const [refresh, setRefresh] = useState<ModelsRefresh | null>(null);
   const run = async () => {
@@ -515,6 +521,7 @@ const NONE: ReadonlySet<string> = new Set();
 type HiddenEngine = { instanceId: string; displayName: string; removable?: boolean };
 
 export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: ReadonlySet<string>) => void }) {
+  const api = useDeviceApi();
   const { state, refreshInstances } = useStore();
   const [hidden, setHidden] = useState<HiddenEngine[]>([]);
   const [failed, setFailed] = useState(false);
