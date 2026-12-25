@@ -3,22 +3,23 @@ name: ready
 on:
   push:
     branches: ["ready/**"]
+  workflow_dispatch:
   workflow_call:
     inputs:
       base:
         description: Commit the change starts from
         type: string
         required: true
-      shards:
-        description: The test parts, as a JSON list
-        type: string
+      every-test:
+        description: Run every test file, not the ones around the change
+        type: boolean
         required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: ready-${{ github.ref }}
+  group: ready-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -72,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]') }}
+        shard: ${{ fromJSON((inputs.every-test || github.event_name == 'workflow_dispatch') && '[1, 2, 3, 4, 5, 6, 7, 8]' || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -82,23 +83,31 @@ jobs:
           fetch-depth: 0
           filter: blob:none
       - uses: ./src/.github/actions/install
-      - name: the tests around the change
+      - name: ${{ (inputs.every-test || github.event_name == 'workflow_dispatch') && 'every test' || 'the tests around the change' }}
         id: tests
         working-directory: src
         env:
           BASE: ${{ inputs.base || 'origin/main' }}
           TAKO_VITEST_E2E: all
           TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
-          TAKO_VITEST_SUBSET: changed
+          EVERY_TEST: ${{ inputs.every-test || github.event_name == 'workflow_dispatch' }}
+          TAKO_VITEST_SUBSET: ${{ !inputs.every-test && github.event_name != 'workflow_dispatch' && 'changed' || '' }}
           TAKO_VITEST_WORKERS: "4"
         run: |
+          reporters=(--reporter=default --reporter=github-actions)
+          if [ "$EVERY_TEST" = true ]; then
+            vp test run --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${reporters[@]}"
+            exit
+          fi
           git diff --name-only --no-renames --diff-filter=d "$BASE...HEAD" > "$RUNNER_TEMP/changed"
           mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
           if grep -qx apps/server/index.ts "$RUNNER_TEMP/changed"; then
             files+=(apps/server/turn-watchdog.test.ts apps/server/turn-cleanup.test.ts apps/server/routes/sign-in.test.ts)
           fi
           if [ ${#files[@]} -eq 0 ]; then echo "No code changed."; exit 0; fi
-          vp test related --run "${files[@]}" --shard=${{ matrix.shard }}/${{ strategy.job-total }} --passWithNoTests --reporter=default --reporter=github-actions
+          mapfile -t together < <(node scripts/testing/changed-together.mjs "$BASE" HEAD)
+          echo "End-to-end tests that often changed together with this: ${together[*]:-none}"
+          vp test related --run "${files[@]}" "${together[@]}" --shard=${{ matrix.shard }}/${{ strategy.job-total }} --passWithNoTests "${reporters[@]}"
       - name: once more, what was red (the job stays red)
         if: ${{ failure() && steps.tests.outcome == 'failure' }}
         continue-on-error: true

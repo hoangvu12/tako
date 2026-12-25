@@ -32,4 +32,4 @@ jobs:
     uses: ./.github/workflows/ready.yml
     with:
       base: ${{ needs.since.outputs.base }}
-      shards: "[1, 2, 3, 4, 5, 6, 7, 8]"
+      every-test: true
