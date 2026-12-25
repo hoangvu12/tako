@@ -1,4 +1,5 @@
 import { typedOpenCodeModel } from "../../../../packages/shared/opencode-model-id.ts";
+import { withoutJsonComments, withoutTrailingCommas } from "../../setup-import.ts";
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -13,7 +14,7 @@ export function declareTypedOpenCodeModel(env: Record<string, string | undefined
   let config: Record<string, unknown> = {};
   if (env.OPENCODE_CONFIG_CONTENT?.trim()) {
     try {
-      const parsed = JSON.parse(env.OPENCODE_CONFIG_CONTENT) as unknown;
+      const parsed = JSON.parse(withoutTrailingCommas(withoutJsonComments(env.OPENCODE_CONFIG_CONTENT))) as unknown;
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return model;
       config = parsed as Record<string, unknown>;
     } catch {

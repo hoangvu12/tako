@@ -111,7 +111,7 @@ export function createStartFresh(deps) {
 export function applyPendingDesktopStartFresh({ userData, dataDir, fs = nodeFs, log = () => {} }) {
   const marker = path.join(userData, DESKTOP_MARKER);
   if (!fs.existsSync(marker)) return false;
-  const rm = (target) => { try { fs.rmSync(target, { recursive: true, force: true }); } catch (error) { log(`start fresh: could not delete ${target} (${errorText(error)})`); } };
+  const rm = (target) => { try { fs.rmSync(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch (error) { log(`start fresh: could not delete ${target} (${errorText(error)})`); } };
   let names = [];
   try { names = fs.readdirSync(userData); } catch {}
   try { for (const name of fs.readdirSync(dataDir)) if (!keptInDataDir(name)) rm(path.join(dataDir, name)); } catch (error) { if (error?.code !== "ENOENT") log(`start fresh: ${errorText(error)}`); }
