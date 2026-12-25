@@ -1,3 +1,4 @@
+import type { ComputerControl } from "../computer-control.ts";
 import { isValidSshAlias, type AppConfig } from "../config.ts";
 import type { BotRecord, Store } from "../store.ts";
 import * as vps from "../vps-computer.ts";
@@ -10,6 +11,7 @@ import { PASS, type RouteHandler } from "./table.ts";
 export interface ComputerRouteDeps {
   store: Pick<Store, "bot" | "bots">;
   cfg: AppConfig;
+  computerControl: Pick<ComputerControl, "snapshot">;
   computerProviderConfigTransitions: Pick<Set<RemoteComputerProvider>, "has">;
   managedVpsOwners(): vps.ManagedVpsOwner[];
   providerTransitionMessage(provider: RemoteComputerProvider): string;

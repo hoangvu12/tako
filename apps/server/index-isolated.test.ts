@@ -297,9 +297,6 @@ describe("harness HTTP API", () => {
   }, 30_000);
 
   it("parks the turn at the wait ceiling and resumes when the computer frees", async () => {
-    const requestId = randomUUID();
-    const section = `Park machine ${requestId.slice(0, 8)}`;
-
     const isolatedHome = mkdtempSync(join(tmpdir(), "tako-computer-wait-park-"));
     const isolatedData = join(isolatedHome, ".tako");
     const isolatedStatic = join(isolatedHome, "static");
@@ -325,10 +322,9 @@ describe("harness HTTP API", () => {
         TAKO_PORT: String(isolatedPort),
         TAKO_WEBHOOK_PORT: String(isolatedPort + 1),
         TAKO_STATIC_DIR: isolatedStatic,
-          FAKE_CLAUDE_MODE: "hang",
+        FAKE_CLAUDE_MODE: "hang",
         FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1",
         FAKE_CLAUDE_PROMPTS: join(isolatedHome, "desktop-prompts.jsonl"),
-
         TAKO_EXTRA_PATH: vps.localVm.binDir,
         TAKO_COMPUTER_WAIT_MAX_MS: "2000",
         TAKO_COMPUTER_CALL_WAIT_MS: "500",
@@ -354,7 +350,7 @@ describe("harness HTTP API", () => {
     let peerId = "";
     try {
       await waitForIsolatedServer(isolatedChild, isolatedPort, () => isolatedStderr);
-      expect((await isolatedApi("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } })).status).toBe(200);
+      expect((await isolatedApi("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: false } })).status).toBe(200);
       const bot = (await isolatedApi("POST", "/api/bots", {
         name: "Park holder", computer: "cloud",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },

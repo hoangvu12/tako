@@ -29,8 +29,8 @@ const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
 
 const EVERYDAY_KEYS: Record<string, readonly string[]> = {
   "the Screen panel": [
-    "computer.capturingVm", "computer.autoChooseCloudOpen", "computer.err.emptyFrame", "computer.err.frameTimeout",
-    "computer.err.noDesktopLink", "computer.err.vmNotReady", "computer.err.vmEngine", "computer.err.vmOpenSettings", "vm.dest.vm",
+    "computer.autoChooseCloudOpen", "computer.err.emptyFrame", "computer.err.frameTimeout",
+    "computer.err.noDesktopLink",
   ],
   "the bot panel": [
     "voice.engine",

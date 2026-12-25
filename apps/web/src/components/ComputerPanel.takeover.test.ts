@@ -281,7 +281,7 @@ describe("taking control of a cloud computer", () => {
     expect(releases(), "it was not this panel's to give back").toEqual([]);
   });
 
-  it("a desktop that never comes up gives the computer back and says so", async () => {
+  it("a desktop that never comes up gives the computer back and goes on in pictures", async () => {
     await open(makeBot({ computer: "cloud" }));
     await enlarge();
     await press("Take control");
@@ -290,7 +290,6 @@ describe("taking control of a cloud computer", () => {
     await settle();
     expect(releases()).toHaveLength(1);
     expect(liveDesktop()).toBeNull();
-    expect(document.body.textContent).toContain("Scout's computer had a problem");
     expect(fixture.posts).toContain("/api/bots/scout/computer/screenshot");
   });
 });

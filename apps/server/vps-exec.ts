@@ -5,7 +5,7 @@ import { dirname, join, posix, relative, sep } from "node:path";
 import { guestWorkspaceToHost } from "./bot-attachment.ts";
 import type { RunOnComputer } from "./computers/virtual/page-uploads.ts";
 import { onScreen } from "./computers/virtual/virtual-screen.ts";
-import { EXEC_WRAPPER, execStop, parseExecMarker } from "./exec-outcome.ts";
+import { EXEC_WRAPPER, execStop, parseExecMarker, type ExecStop } from "./exec-outcome.ts";
 import type { IndependentScreenTarget } from "./shared-desktop-screens.ts";
 import { defaultRunner, vpsDockerArgs, type VpsCommandRunner } from "./vps-computer.ts";
 

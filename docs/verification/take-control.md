@@ -32,7 +32,7 @@ only the live desktop itself is a stand-in. They prove:
   bot's waiting computer call returns as it does after Hand back.
 - A hand-back from elsewhere returns the viewer to view-only mode once it has
   lasted a second and a half; an out-of-order event does not end control.
-- A desktop that never comes up gives the computer back and says so. Watching
+- A desktop that never comes up gives the computer back. Watching
   falls back to bounded screenshot polling when the live viewer cannot connect.
 - Handing back a VPS keeps the watched tunnel alive. Closing the viewer releases
   its connection; remote tunnels expire through the existing reconnect grace.

@@ -43,7 +43,7 @@ type Relay = "passed on" | "handled by relay()" | "stays on its device";
 const RELAY_OF: Record<ServerFrame["kind"], Relay> = {
   message: "passed on", "message.patch": "passed on", thread: "passed on", runtime: "passed on", "bot.deleted": "passed on",
   "notifications.read": "passed on", "design.changed": "passed on", "design.deleted": "passed on",
-  computer: "passed on", "computer-state": "passed on", "computer-control": "passed on", "computer-use": "passed on", "computer-pointer": "passed on", "browser-part": "passed on",
+  "computer-state": "passed on", "computer-control": "passed on", "computer-use": "passed on", "computer-pointer": "passed on", "browser-part": "passed on",
   "mcp.changed": "passed on", [TRACKED_TASKS_FRAME]: "passed on", [SKILLS_FRAME]: "passed on", [LIST_CHANGED_FRAME]: "passed on",
   bot: "handled by relay()", notify: "handled by relay()", config: "handled by relay()", "bot.queued": "handled by relay()", waits: "handled by relay()",
   routine: "handled by relay()", "routine.deleted": "handled by relay()", "routine.run": "handled by relay()",
