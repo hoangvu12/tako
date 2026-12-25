@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { CircleAlert } from "../icons";
 import { t } from "@/lib/i18n";
 import { formatBytes } from "@/lib/format-bytes";
-import { hearsLanguage, isHearModel, listHearModels, prepareHearModel, removeHearModel, type HearList, type HearModelId } from "@/lib/voice-input/local-hearing";
+import { NO_HEARING, hearsLanguage, isHearModel, listHearModels, prepareHearModel, removeHearModel, type HearList, type HearModelId } from "@/lib/voice-input/local-hearing";
 import { NoteRow } from "./ListRows";
 import { SettingRow } from "./SettingsPrimitives";
 
@@ -31,14 +31,23 @@ export function VoiceLocalModelRow({ model, language }: { model: HearModelId; la
 
   useEffect(() => {
     let live = true;
-    listHearModels().then((next) => { if (live) setList(next); }, () => { if (live) setList({ available: false, models: [] }); });
-    return () => { live = false; };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const checkAgain = () => { timer = setTimeout(check, POLL_MS); };
+    const check = () => void listHearModels().then((next) => {
+      if (!live) return;
+      setList(next);
+      if (next.models.some((entry) => entry.id === model && entry.state.phase === "downloading")) checkAgain();
+    }, () => {
+      if (!live) return;
+      setList((last) => last ?? NO_HEARING);
+      checkAgain();
+    });
+    check();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [tick, model]);
-  useEffect(() => {
-    if (state !== "downloading") return;
-    const timer = setTimeout(() => setTick((value) => value + 1), POLL_MS);
-    return () => clearTimeout(timer);
-  }, [state, list]);
 
   const act = async (run: () => Promise<unknown>) => {
     if (busy) return;
