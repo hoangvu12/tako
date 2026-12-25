@@ -37,14 +37,16 @@ function quoteYaml(value: string): string {
   return JSON.stringify(value);
 }
 
+const PROVIDERS_LINE = /^providers:[ \t]*(?:\{[ \t]*\})?[ \t]*(#.*)?$/m;
+
 function upsertHermesProvider(text: string, hostId: string, baseUrl: string, apiKey: string): string {
   const block = [`  ${hostId}:`, `    base_url: ${quoteYaml(baseUrl)}`, `    api_key: ${quoteYaml(apiKey)}`, ""].join(
     "\n",
   );
-  if (/^providers:\s*$/m.test(text)) {
+  if (PROVIDERS_LINE.test(text)) {
     const replaced = replaceHermesHostBlock(text, hostId, block);
     if (replaced !== null) return replaced;
-    return text.replace(/^providers:\s*$/m, `providers:\n${block.trimEnd()}`);
+    return text.replace(PROVIDERS_LINE, (_line, note?: string) => `providers:${note ? ` ${note}` : ""}\n${block.trimEnd()}`);
   }
   const prefix = text && !text.endsWith("\n") ? `${text}\n` : text;
   return `${prefix}\nproviders:\n${block}`;

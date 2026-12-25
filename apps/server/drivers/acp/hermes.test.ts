@@ -1,7 +1,8 @@
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import { parse as parseYaml } from "yaml";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
 import {
@@ -11,6 +12,7 @@ import {
   HERMES_TAKO_SCREENSHOT_COMPAT,
   HERMES_TAKO_SCREENSHOT_COMPAT_MODEL,
   bindHermesScreenshotCompat,
+  ensureHermesInjectProvider,
   fetchHermesAcpModels,
   hermesAcpModelId,
   hermesConfiguredModel,
@@ -125,6 +127,17 @@ describe("hermesConfiguredModel", () => {
       label: "z-ai/glm-5.2 (Hermes config)",
       custom: true,
     });
+  });
+
+  it.each([
+    ["an empty list", "providers: {}\n", ["ollama"]],
+    ["a comment on the line", "providers: # my own\n  work:\n    base_url: https://llm.example.test/v1\n", ["ollama", "work"]],
+  ])("adds a picked local model to the providers already there: %s", (_case, providers, expected) => {
+    const env = home("", `model:\n  default: z-ai/glm-5.2\n${providers}`);
+    ensureHermesInjectProvider("ollama::qwen3", env);
+    const config = parseYaml(readFileSync(join(env.HERMES_HOME, "config.yaml"), "utf8")) as { model: unknown; providers: object };
+    expect(Object.keys(config.providers).sort()).toEqual(expected);
+    expect(config.model).toEqual({ default: "z-ai/glm-5.2" });
   });
 
   it("does not treat an inject-only config.yaml as hosted configuration", () => {
