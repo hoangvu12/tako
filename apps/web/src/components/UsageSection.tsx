@@ -193,7 +193,7 @@ export function UsageSection() {
   const [version, setVersion] = useState(0);
   const { value: first, failed, retry } = useDeviceParts<TraceList>(tracesPath(range, 0), version);
   const [longer, setLonger] = useState<{ startsWith: TraceList; list: TraceList } | null>(null);
-  const [moreError, setMoreError] = useState<string | null>(null);
+  const [moreError, setMoreError] = useState<{ range: typeof range; text: string } | null>(null);
   const [open, setOpen] = useState<{ id: string; at: number } | null>(null);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const list = longer?.startsWith === first ? longer.list : first;
@@ -214,7 +214,7 @@ export function UsageSection() {
     setMoreError(null);
     void api<TraceList>(readPath(tracesPath(range, list.next), "now"))
       .then((page) => setLonger({ startsWith: first, list: { ...page, roots: [...list.roots, ...page.roots] } }))
-      .catch((cause) => setMoreError(friendlyError(cause)));
+      .catch((cause) => setMoreError({ range, text: friendlyError(cause) }));
   };
   const runsUnknown = list?.notAskedYet?.some(({ partFrom }) => partFrom === undefined);
   const untimed = list?.roots.some((root) => !root.timed);
@@ -224,7 +224,7 @@ export function UsageSection() {
       <RowsCard>
         <div className={cn(rowCls, "flex-wrap")}>
           <RowText title={t("usage.history.period")} />
-          <SettingsSelect data-settings-select="usage-period" value={period} onChange={(event) => { setPeriod(event.target.value as UsagePeriod); setOpen(null); setMoreError(null); }} aria-label={t("usage.history.period")}>
+          <SettingsSelect data-settings-select="usage-period" value={period} onChange={(event) => { setPeriod(event.target.value as UsagePeriod); setOpen(null); }} aria-label={t("usage.history.period")}>
             {USAGE_PERIODS.map((option) => <option key={option} value={option}>{t(PERIOD_LABEL_KEYS[option])}</option>)}
           </SettingsSelect>
           <a href={usageExportHref(range)} download className="ui-button">{t("usage.history.export")}</a>
@@ -257,7 +257,7 @@ export function UsageSection() {
                   </ul>
                 )}
               {!isAsking(list) && list.next !== undefined && <NavRow drill={false} title={t("usage.page.more")} onClick={more} />}
-              {moreError && <NoteRow tone="danger">{moreError}</NoteRow>}
+              {moreError?.range === range && <NoteRow tone="danger">{moreError.text}</NoteRow>}
             </RowsCard>
           </section>}
         </>
