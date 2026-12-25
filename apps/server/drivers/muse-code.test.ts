@@ -159,6 +159,20 @@ describe("Muse Code's process", () => {
     }
   }, 20_000);
 
+  it.skipIf(process.platform === "win32")("lets the turn go on after a question that has no text to show", async () => {
+    const { cli } = fakeMuse();
+    vi.stubEnv("FAKE_MUSE_TURN", "unreadable-question");
+    const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
+      environment: { HOME: root }, config: MuseCodeDriver.decodeConfig({ cli }) });
+    try {
+      const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => { if (event.type === "turn.completed") resolve(event); }));
+      await instance.adapter.sendTurn({ threadId: "t-ask", text: "Ask me", cwd: root });
+      expect(await completed).toMatchObject({ ok: true });
+    } finally {
+      await instance.dispose();
+    }
+  }, 10_000);
+
   it("refuses a call that must have no tools, since Muse Code cannot prove it, and starts no host", async () => {
     const { cli, log } = fakeMuse();
     const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
