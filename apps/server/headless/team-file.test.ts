@@ -38,7 +38,7 @@ defaults:
   team: Launch Room
   model: claude/claude-haiku-5-5
   approval: full
-  computer: browser
+  computer: auto
   browser: { enabled: true, profile: guest }
   cwd: /work/visitors/
   tools: { deny: ["native:Bash"] }
@@ -50,7 +50,7 @@ bots:
     manages: [Support]
     model: claude/claude-sonnet-5-5
     effort: medium
-    computer: local
+    computer: 0a1b2c3d4e5f
     browser: false
     tools: { deny: [] }
     soul: { file: souls/lead.md }
@@ -60,7 +60,7 @@ bots:
 `));
     expect(team.bots[0]).toEqual({
       name: "Room Lead", team: "Launch Room", chief: true, manages: ["Support"], soul: "Lead the rehearsal.\n",
-      model: { instanceId: "claude", model: "claude-sonnet-5-5" }, effort: "medium", approval: "full", computer: "local",
+      model: { instanceId: "claude", model: "claude-sonnet-5-5" }, effort: "medium", approval: "full", computer: "0a1b2c3d4e5f",
       cwd: "/work/visitors", browser: { enabled: false }, tools: null,
       skills: [{ name: "launch-report", description: "Write the report.", text: expect.stringContaining("Body."), enabled: true, file: "skills/launch-report/SKILL.md" }],
     });

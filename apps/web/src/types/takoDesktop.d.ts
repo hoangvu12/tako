@@ -212,7 +212,7 @@ const __APP_VERSION__: string;
         setMode(
           botId: string,
           mode: import("../../../../packages/shared/approval-mode").ApprovalMode,
-          options?: { acknowledgeLocalAuto?: boolean; threadId?: string; threadOnly?: boolean; allThreads?: boolean;
+          options?: { threadId?: string; threadOnly?: boolean; allThreads?: boolean;
             refreshPermissions?: boolean;
             modelSelection?: import("../state/store").ModelSelection; updateBotDefault?: boolean },
         ): Promise<import("../state/store").Bot>;

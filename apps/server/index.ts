@@ -342,7 +342,7 @@ import {
 } from "./system-prompt.ts";
 import { shellTimeoutHookResult } from "./shell-timeout-hint.ts";
 import { desktopPort, receiveDesktopMessages } from "./desktop-port.ts"; import { createDesktopApp } from "./desktop-app.ts"; import { startScreens } from "./screens/screens.ts";
-import { createDeviceComputers, type ChatOnDevice } from "./computers/device-computers.ts"; import { computerPage, type ComputerPromptKind } from "./computers/computer-page.ts"; import { hasOwnBrowser, onlyComputer } from "../../packages/shared/computers.ts"; import { createComputerTools, NO_COMPUTER, sayWhere } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { deviceTabView } from "./browser/open-browser/device-tab-view.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
+import { createDeviceComputers, type ChatOnDevice } from "./computers/device-computers.ts"; import { computerPage, type ComputerPromptKind } from "./computers/computer-page.ts"; import { hasOwnBrowser, onlyComputer } from "../../packages/shared/computers.ts"; import { createComputerTools, NO_COMPUTER, type ComputerTurn } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { deviceTabView } from "./browser/open-browser/device-tab-view.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
 import { dismissRetiredCards, removeRetiredSuggestions } from "./retired-cards.ts";
 import { askToUseComputer, cancelYourComputerAsks, dismissStaleYourComputerCards, resolveYourComputerAsk } from "./your-computer-consent.ts"; import { askFirst, dismissStaleAskFirstCards, resolveAskFirst, type AskFirstRequest } from "./ask-first.ts"; import { serveDeviceCommands } from "./device-commands.ts"; import { createDeviceToolRoutes } from "./routes/device-tools.ts";
 import { discoverExistingPerBotLocalVms, localVmInventoryEntry } from "./local-vm-inventory.ts";
@@ -421,7 +421,7 @@ import { startStoppedPodmanMachine } from "./podman-machine.ts";
 import { lazyClaimRetryText, settledWithin, startAutoVmClaim, type AutoVmClaimTable } from "./auto-vm-claims.ts";
 import { CONTROL_ACT_WITHIN_MS, CONTROL_BUSY, CONTROL_HANDED_BACK, CONTROL_WAIT_MS, CONTROL_WAITED, controlRefusal, type ControlState } from "./control-client.ts";
 import { computerParkedText, computerPersonAwayText, type ComputerHolder } from "./computer-wait.ts";
-import { browserIsThePlace, chosenPin, cloudPlaceRefusal, continuesWithoutComputer, followedPin, computerSkippedNote, computerToolsRefusal, destinationOf, hasItsOwnBrowser, mountsBrowser, parseSurface, pinSource, PlaceUnavailableError, pickPrompt, placeUnavailable, resolveSurface, surfaceLabel, surfaceOfComputerKind, surfacePrompt, computerKindForResource, type ComputerKind, type ComputerWant, type PlaceSource, type Surface } from "./surface.ts"; import { instancesOffering, offeredModel } from "./model-offers.ts";
+import { browserIsThePlace, chosenPin, cloudPlaceRefusal, continuesWithoutComputer, followedPin, computerSkippedNote, computerToolsRefusal, destinationOf, hasItsOwnBrowser, mountsBrowser, offNote, parseSurface, pinSource, PlaceUnavailableError, pickPrompt, placeUnavailable, resolveSurface, surfaceLabel, surfaceOfComputerKind, surfacePrompt, computerKindForResource, type ComputerKind, type ComputerWant, type PlaceSource, type Surface } from "./surface.ts"; import { instancesOffering, offeredModel } from "./model-offers.ts";
 import {
   PendingTurnCancellations,
   ProviderTurnGenerationRegistry,
@@ -2431,8 +2431,7 @@ async function previewSystemPrompt(bot: BotRecord) {
   const coordination = chiefLevel(bot) ? chiefOfStaffSystemPrompt(bot.id, store.bots, true) : peerRosterSystemPrompt(bot);
   const agentsMounted = caps?.agentsMcp === true, appsMounted = caps?.appsMcp === true && bot.composio !== false && appsHost.available();
   const previewPlan = resolveSurface({
-    botId: bot.id, destination: previewComputer,
-    browserOn: caps?.browserMcp === true && builtInBrowserEnabled(cfg) && hasOwnBrowser(bot), engineShell: Boolean(instance && supportsWorkspaceFiles(instance.driverKind)),
+    destination: previewComputer, browserOn: caps?.browserMcp === true && builtInBrowserEnabled(cfg) && hasOwnBrowser(bot),
   });
   const privateWorkspace = instance && supportsWorkspaceFiles(instance.driverKind), previewBrowser = browserToolsFor(bot, instance) && mountsBrowser(previewPlan, parseSurface(previewComputer) ?? null);
   const built = buildSystemPrompt(persona, bot.soul ?? "", [
@@ -2454,7 +2453,7 @@ async function previewSystemPrompt(bot: BotRecord) {
     { id: "plan", label: "Surface", text: previewPlan.computer === undefined ? agentsMounted && caps?.computerMcp ? computersToPick(bot, previewBrowser ? "browser" : null) : "" : surfacePrompt({
       computer: previewPlan.computer && previewPlan.computer !== "off" && computerPromptKind ? previewPlan.computer : null,
       browser: previewPlan.computer !== undefined && previewBrowser,
-    }, { note: previewPlan.note, deviceName: deviceInUse(bot.id, bot.threadId)?.name, browserInComputerTab }) },
+    }, { note: agentsMounted && bot.computer === "off" ? offNote(bot.id, Boolean(privateWorkspace)) : previewPlan.note, deviceName: deviceInUse(bot.id, bot.threadId)?.name, browserInComputerTab }) },
     { id: "apps", label: "Connected apps", text: appsMounted ? connectedAppsPrompt(bot, previewPlan.computer !== undefined && previewBrowser) : "" },
     { id: "email", label: "Email", text: caps?.emailMcp === true ? emailHost.prompt(bot) : "" },
     { id: "mcp", label: "MCP servers", text: caps?.customMcp ? mcpPrompt(bot, engineMcpServers(bot)) : "" }, { id: "to-connect", label: "Connections to make", text: await cloudConnections.prompt(bot) },
@@ -2819,11 +2818,6 @@ function handleDesktopTrustedApprovalMessage(raw: unknown): boolean {
       respond({ ok: false, error: "This provider does not support the selected approval level" });
       return true;
     }
-    if (mode === "auto" && existing.computer === "local" && message.acknowledgeLocalAuto !== true &&
-      [existing, ...store.tasks(botId).map(task => store.projectBotForTask(botId, task.threadId) ?? {})].some(owner => approvalModeFor(owner) !== "auto")) {
-      respond({ ok: false, error: "Auto mode on this computer requires confirming the warning" });
-      return true;
-    }
     store.setAllThreadApprovalMode(botId, mode);
     respond({ ok: true, bot: wireTrustedApprovalBot(store.bot(botId)!) });
     return true;
@@ -2851,10 +2845,6 @@ function handleDesktopTrustedApprovalMessage(raw: unknown): boolean {
       respond({ ok: false, error: "This thread's provider does not support that approval level" });
       return true;
     }
-    if (mode === "auto" && target.computer === "local" && approvalModeFor(target) !== "auto" && message.acknowledgeLocalAuto !== true) {
-      respond({ ok: false, error: "Auto mode on this computer requires confirming the warning" });
-      return true;
-    }
     if (mode === "full" || mode === "custom") {
       store.patchBot(botId, { approvalGrant: { requestId, mode, phase: "prepared", threadId: target.threadId, threadOnly: true, refreshPermissions: true } });
     } else if (!store.refreshTaskPermissions(botId, target.threadId)) {
@@ -2878,10 +2868,6 @@ function handleDesktopTrustedApprovalMessage(raw: unknown): boolean {
     }
     if (!supportsApprovalMode(target.modelSelection, mode)) {
       respond({ ok: false, error: "This thread's provider does not support that approval level" });
-      return true;
-    }
-    if (mode === "auto" && target.computer === "local" && approvalModeFor(target) !== "auto" && message.acknowledgeLocalAuto !== true) {
-      respond({ ok: false, error: "Auto mode on this computer requires confirming the warning" });
       return true;
     }
     if (mode === "full" || mode === "custom") {
@@ -2926,15 +2912,6 @@ function handleDesktopTrustedApprovalMessage(raw: unknown): boolean {
   const emergencyDowngrade = existing.busy && isEmergencyApprovalDowngrade(currentMode, mode);
   if (!supportsApprovalMode(existing.modelSelection, mode)) {
     respond({ ok: false, error: "Custom approval settings are available only for Codex bots" });
-    return true;
-  }
-  if (
-    mode === "auto" &&
-    existing.computer === "local" &&
-    approvalModeFor(existing) !== "auto" &&
-    message.acknowledgeLocalAuto !== true
-  ) {
-    respond({ ok: false, error: "Auto mode on this computer requires confirming the warning" });
     return true;
   }
   const updated = store.patchBot(botId, {
@@ -4581,6 +4558,8 @@ async function computerCallGate(internalCapability: InternalCapability, signal?:
   const deadline = askedAt + COMPUTER_CALL_WAIT_MS;
   let personHeld = false;
   for (;;) {
+    const notAllowed = whyNotAllowedThere(internalCapability);
+    if (notAllowed) return { held: true, helpOpen: false, blockedReason: notAllowed };
     const snapshot = botComputerControlSnapshot(botId, internalCapability.teamComputerId);
     const helpOpen = snapshot.helpReason !== null;
     const slot = onDevice ? undefined : autoVmClaims.get(threadId);
@@ -4805,23 +4784,18 @@ function mountOwnDevice(owner: TurnOwner, botId: string, modelCanUse: boolean) {
 const chosenDevice = (botId: string, threadId: string) => computers.threadComputers.deviceId(botId, threadId);
 const deviceInUse = (botId: string, threadId: string) => deviceLink.devices().find(({ id }) => id === (chosenDevice(botId, threadId) ?? deviceLink.id));
 const placeName = (surface: Surface, botId: string, threadId: string) => (surface === "local" ? deviceInUse(botId, threadId)?.name : surface === "cloud" ? computers.threadComputers.cloudName(botId, threadId) : undefined) ?? surfaceLabel(surface);
-const whereTurnActs = ({ botId, threadId }: InternalCapability): string | null => {
-  const place = turnPlaces.get(threadId)?.place;
-  return place && place !== "browser" ? `This was on ${placeName(place, botId, threadId)}.` : null;
-};
 /** Security: a call is checked against the setting as it is now, whatever its turn started with. */
-const whyNotAllowedThere = (turn: InternalCapability): string | null => {
-  const bot = store.bot(turn.botId)!, own = virtualComputers.host(turn);
+const whyNotAllowedThere = (turn: ComputerTurn): string | null => {
+  const bot = store.projectBotForTask(turn.botId, turn.threadId)!, own = virtualComputers.host(turn);
   const ownId = own !== null && own === vpsSshAliasForBot(cfg, bot) ? onlyComputer(bot.computer)?.id ?? own : own;
-  return computers.threadComputers.refusal(bot.id, deviceComputers.deviceOf(turn) ?? ownId);
+  return computers.threadComputers.refusal(bot.id, turn.threadId, deviceComputers.deviceOf(turn) ?? ownId);
 };
-const pickFirst = (turn: InternalCapability): string => {
-  const bot = store.bot(turn.botId)!;
-  return whyNoComputer(bot) ?? `No computer is picked, so nothing ran. Pick one with select_computer first: ${computers.threadComputers.names(bot.id).map(({ name }) => JSON.stringify(name)).join(", ")}.`;
+const pickFirst = (turn: ComputerTurn): string => {
+  return whyNoComputer(turn) ?? whyNotAllowedThere(turn) ?? `No computer is picked, so nothing ran. Pick one with select_computer first: ${computers.threadComputers.names(turn.botId, turn.threadId).map(({ name }) => JSON.stringify(name)).join(", ")}.`;
 };
 
 const computersToPick = (bot: BotRecord, place: Surface | null): string => {
-  const names = computers.threadComputers.names(bot.id);
+  const names = computers.threadComputers.names(bot.id, bot.threadId);
   return names.length ? pickPrompt(names, { place, hasOwnCloud: Boolean(vpsSshAliasForBot(cfg, bot)) }) : "";
 };
 
@@ -4833,19 +4807,26 @@ function mountedComputerIs(turn: InternalCapability, place: Surface): boolean {
 async function moveTurn(turn: InternalCapability, place: Surface): Promise<string | null> {
   const { botId, threadId } = turn, tools = toolsOfTurn(turn);
   if (!tools || place === "browser") return null;
-  if (place === "local") deviceComputers.open(turn, chosenDevice(botId, threadId) ?? deviceLink.id);
-  else {
+  if (place === "local") {
+    const device = chosenDevice(botId, threadId) ?? deviceLink.id;
+    if (device !== deviceComputers.deviceOf(turn)) computerTools.endScripts(threadId);
+    deviceComputers.open(turn, device);
+  } else {
     const isMounted = mountedComputerIs(turn, place);
     if (isMounted && turnPlaces.get(threadId)?.place === place) return tools.guide(place);
     if (!isMounted && !(place === "cloud" && await tools.mountOwnCloud())) return null;
+    computerTools.endScripts(threadId);
     deviceComputers.leave(turn);
   }
   store.patchTask(botId, threadId, { surface: place, surfaceSource: "auto" });
   recordTurnPlace(botId, threadId, place);
   return tools.guide(place);
 }
-const whyNoComputer = (bot: BotRecord) => bot.computer === "off" ? COMPUTER_OFF_REFUSAL
-  : (cloudPlaceRefusal(cloudEngine(registry.get(bot.modelSelection.instanceId), bot.modelSelection.model), "works-on", bot.name) ?? computerToolsRefusal(bot.toolScope, "works-on", bot.name))?.message;
+const whyNoComputer = ({ botId, threadId }: ComputerTurn) => {
+  const bot = store.projectBotForTask(botId, threadId)!;
+  return bot.computer === "off" ? COMPUTER_OFF_REFUSAL
+    : (cloudPlaceRefusal(cloudEngine(registry.get(bot.modelSelection.instanceId), bot.modelSelection.model), "works-on", bot.name) ?? computerToolsRefusal(bot.toolScope, "works-on", bot.name))?.message;
+};
 
 function announceDesktopBuild(threadId: string): (step: BotDesktopProgress) => void {
   return (step) => { if (step !== "pulling") store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: serverLine(threadLanguage(threadId), ({ building: "server.botDesktop.building", strict: "server.botDesktop.strict", unchanged: "server.botDesktop.unchanged" } as const)[step]) } }); };
@@ -4870,6 +4851,8 @@ async function mountBotVps(
       claim: async () => { await bindTurnComputer(owner, vpsResource, true); opts.onClaimed(vpsCapture); desktopLogin.prewarm(bot.id, () => vps.vpsBoxChrome(targetCfg, bot.id, remote.container_id!)); } };
   };
   const wake = () => prepareVpsTurn(owner, bot.id, alias, async () => {
+    const notAllowed = whyNotAllowedThere({ ...owner, botId: bot.id });
+    if (notAllowed) throw Object.assign(new Error(notAllowed), { status: 409 });
     const refusal = computerPlaceRefusal("vps");
     if (refusal) { opts.onRejected?.(refusal.message); throw new Error(refusal.message); }
     vpsThreadStarted(bot.id, owner.threadId);
@@ -4948,9 +4931,9 @@ function turnSurfacePlan(bot: BotRecord, runOn?: RoutineRunOn, threadId?: string
   const fenced = Boolean(threadId && (proactive.fence.confines(threadId) || lockedThread(threadId)));
   const pin = chosen ? chosenPin(task) : followedPin(task, worksOn, Boolean(vpsSshAliasForBot(cfg, bot)));
   return resolveSurface({
-    botId: bot.id, destination: fenced ? "off" : forcedRemote ? "cloud" : worksOn,
+    destination: fenced ? "off" : forcedRemote ? "cloud" : worksOn,
     pinnedSurface: pin === "local" && !deviceHere() ? null : pin, botOpened: Boolean(threadId && store.taskByThread(bot.id, threadId)?.openedBy),
-    browserOn: !fenced && builtInBrowserEnabled(cfg) && hasOwnBrowser(bot) && instance?.adapter.capabilities.browserMcp === true, engineShell: Boolean(instance && supportsWorkspaceFiles(instance.driverKind)),
+    browserOn: !fenced && builtInBrowserEnabled(cfg) && hasOwnBrowser(bot) && instance?.adapter.capabilities.browserMcp === true,
   });
 }
 
@@ -5074,7 +5057,6 @@ function continueComputerSelection(threadId: string, generation: string | undefi
     if (!bot || bot.computer === "off" || threadBusy(bot.id, threadId)) return;
     if (store.taskByThread(bot.id, threadId)?.surface !== selection.previousSurface) return;
     if (hasQueuedSteeredMessages(bot.id, threadId)) { drainQueuedSends(); return; }
-    if (store.activePath(threadId).findLast(message => message.role === "user" && message.kind === "text")?.id !== selection.source.id) return;
     if (surface !== "follow-setting") store.patchTask(bot.id, threadId, { surface, surfaceSource: "auto" });
     const text = `${surface === "follow-setting" ? "The person let you use a computer" : `The computer selection is now ${placeName(surface, bot.id, threadId)}`}. Continue the user's original request using the tools mounted for this turn; verify the result before claiming success.\n\n${selection.text}`;
     void startTurn(bot.id, text, { threadId, userMessage: selection.source, computerSelectionContinuation: true }).catch(error => {
@@ -6573,7 +6555,7 @@ const browserCall = createBrowserCall<InternalCapability>({
   computerCallGate: (turn, signal) => computerCallGate(turn, signal, true), botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn: (threadId) => liveTurnByThread.get(threadId) ?? null,
   device: (turn) => deviceComputers.target(turn),
   uploadToDevice: ({ botId, threadId, generation, turnStartedAt }, files) => deviceControl.uploadToBrowser(deviceComputers.inUse(threadId)!.deviceId, { bot: botId, chat: threadId, turn: generation }, files, Date.now() - (turnStartedAt ?? Date.now())),
-  computerOfBrowser, whyNotAllowed: whyNotAllowedThere,
+  computerOfBrowser,
   whyNoBrowser: (turn) => onVirtualComputer(turn) || !toolsOfTurn(turn) ? null : pickFirst(turn), messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines: (memoryId, needle, limit) => factsMentioning(botScope(memoryId), needle, limit),
 });
 
@@ -7507,7 +7489,7 @@ async function beginTurn(
       if (mountsHostShell({ engineHasShell: worksInWorkspace, desktopApp: DESKTOP_MANAGED && desktopApp.running(), selfHosted: !DESKTOP_MANAGED && process.env[SELF_HOSTED_ENV] === "1", worksOn: plan.computer, remoteComputer: Boolean(teamComputer) || Boolean(vpsSshAliasForBot(cfg, bot)), thisComputerRefused: Boolean(computerPlaceRefusal("thisComputer")), guest: guestConfined, testRun: routineGuard.dryRun(routines?.runForThread(threadId) ?? null), model: modelPlace(bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd)), platform: process.platform, watched: (requestKind === "person" || requestKind === "continuation") && requestOrigin.kind === "user" })) { const shell = hostShellLaunch(messageFileRootsForThread(bot.id, threadId).find((root) => root !== ATTACHMENTS_DIR), [DATA_DIR, join(homedir(), ".ssh")], agentToolsDir({ botId: bot.id, threadId })); if (shell) integrations.shell = computerKind === "vm" || computerKind === "vps" ? shell : { ...shell, insteadOfVm: true }; }
       const mountedComputer = surfaceOfComputerKind(computerKind);
       const picksComputers = agentsMounted && mountsComputerMcp && !guestConfined && !proactive.fence.confines(threadId) && !lockedThread(threadId) && !computerSkipped && opts?.runOn !== "cloud" &&
-        setting !== "off" && !onlyComputer(bot.computer) && (!teamComputer || teamComputer.scope === "workspace") && computers.threadComputers.names(bot.id).length > 0;
+        setting !== "off" && !onlyComputer(bot.computer) && (!teamComputer || teamComputer.scope === "workspace") && computers.threadComputers.names(bot.id, threadId).length > 0;
       if (picksComputers) integrations.localComputer ??= computerServer(bot.id, resourceOwner);
       if (
         liveBot &&
@@ -7587,7 +7569,7 @@ async function beginTurn(
         { id: "team-computer", label: "Team computer", text: teamComputerPrompt(teamComputer) },
         { id: "route-traffic", label: "Network", text: computerEgress.prompt() },
         { id: "plan", label: "Surface", text: (picksComputers ? computersToPick(bot, startsAt) : "") + (startsOnNone ? vpsUnavailableNote + vmUpdateNote
-          : screenRules(mountedComputer, plan.note + vpsUnavailableNote + vmUpdateNote + (computerSkipped && plan.computer !== "off" ? computerSkippedNote(redactSecretsInText(computerSkipped), answer.incident, computerGone) : ""))) },
+          : screenRules(mountedComputer, plan.note + (bot.computer === "off" && integrations.agents && ownerControl(bot.id, threadId) === null ? offNote(bot.id, worksInWorkspace) : "") + vpsUnavailableNote + vmUpdateNote + (computerSkipped && plan.computer !== "off" ? computerSkippedNote(redactSecretsInText(computerSkipped), answer.incident, computerGone) : ""))) },
         { id: "apps", label: "Connected apps", text: integrations.apps ? connectedAppsPrompt(botWithLimitsHere(bot.id, threadId) ?? bot, Boolean(integrations.browser)) : "" },
         { id: "mcp", label: "MCP servers", text: mcpPrompt(bot, integrations.custom ?? {}) }, { id: "to-connect", label: "Connections to make", text: await cloudConnections.prompt(liveBot ?? bot) },
         { id: "browser", label: "Browser", text: startsOnNone ? "" : integrations.browser ? browserRules(mountedComputer) : browserMissing ? browserMissingPrompt(browserMissing) : "" },
@@ -8393,7 +8375,7 @@ const modelRequests = new ModelRequestService({
 });
 const teamSetupTeams = () => [...new Set(["", ...readSections(), ...store.bots.map((bot) => sectionKey(bot.section))])];
 const teamSetupRequests = new TeamSetupRequestService({
-  store, teams: teamSetupTeams, canPersist: proposalPersistence, maxBots: MAX_WORKSPACE_BOTS, newBotDefaults: () => botMadeDefaults(cfg.newBotDefaults),
+  store, teams: teamSetupTeams, canPersist: proposalPersistence, maxBots: MAX_WORKSPACE_BOTS, newBotDefaults: ({ botId, threadId }) => botMadeDefaults(cfg.newBotDefaults, store.computerSetting(botId, threadId)),
   autoApply: appliesDirectly,
   validateChange: (before, fields, asking) => assertTeamComputerChangeIdle(before, { ...before, ...fields }, asking),
   prepareChange: (before, fields, asking) => prepareTeamComputerChange(before, { ...before, ...fields }, asking),
@@ -8578,7 +8560,7 @@ function undoSkillCard(botId: string, threadId: string, messageId: string): Undo
   return { claimed: true, state: "undone" };
 }
 
-async function undoAppliedChange(res: ServerResponse, threadId: string, requestId: string): Promise<void> {
+async function undoAppliedChange(res: ServerResponse, threadId: string, requestId: string, byPerson: boolean): Promise<void> {
   const message = store.messagesFor(threadId).find((candidate) => candidate.card?.requestId === requestId);
   const card = message?.card;
   if (!message || !card) return json(res, 404, { error: "this change is no longer in the conversation" });
@@ -8609,7 +8591,7 @@ async function undoAppliedChange(res: ServerResponse, threadId: string, requestI
   } else if (card.skillsChange) {
     result = { claimed: true, state: "already_undone" };
   } else if (card.settingsChange && canUndoSettings(card.settingsChange)) {
-    const refused = card.undone ? null : await settingsCards.undo(card.settingsChange);
+    const refused = card.undone ? null : await settingsCards.undo(card.settingsChange, byPerson);
     result = refused ? { claimed: true, state: "invalid", error: refused.error, status: 409, ...(refused.stale ? { stale: true as const } : {}) } : { claimed: true, state: card.undone ? "already_undone" : "undone" };
     if (!refused) store.patchMessage(threadId, message.id, { card: { ...card, undone: true } });
   } else if (card.teamSetupRequest) {
@@ -8762,6 +8744,8 @@ async function saveTurnFile(capability: InternalCapability, botId: string, path:
   } catch (error) {
     const { status, code } = error as { status?: number; code?: string };
     if (!using || (status !== 404 && code !== "outside_workspace")) throw error;
+    const notAllowed = whyNotAllowedThere(capability);
+    if (notAllowed) throw Object.assign(new Error(notAllowed), { status: 403 });
     return deviceControl.saveFile(using.deviceId, { bot: botId, chat: capability.threadId, turn: capability.generation, path, turnMs: Date.now() - (capability.turnStartedAt ?? Date.now()) }, name);
   }
 }
@@ -9703,9 +9687,9 @@ const browserAtCheckout = async (turn: InternalCapability, signal: AbortSignal) 
 const computerTools = createComputerTools<InternalCapability>({
   desktopTools: DESKTOP_TOOL_DEFINITIONS,
   target: (turn) => deviceComputers.target(turn) ?? virtualComputers.target(turn),
-  whyNoTarget: pickFirst, where: whereTurnActs,
+  whyNoTarget: pickFirst,
   browser: async (turn, name, args, signal) => await browserCall({ ...turn, browserSession: browserSessionOf(turn) }, { method: "tools/call", params: { name, arguments: args } }, signal) as ToolResult,
-  refusal: async (turn, _name, args, signal) => { const before = whyNotAllowedThere(turn) ?? await computerPurchases.refusal(turn.threadId, args, () => browserAtCheckout(turn, signal)) ?? (deviceComputers.target(turn) ? null : await virtualComputers.wakeOrSayWhyNot(turn, signal)); if (before) return before; const state = await computerCallGate(turn, signal); return state.held ? controlRefusal(state) : null; },
+  refusal: async (turn, _name, args, signal) => { const before = await computerPurchases.refusal(turn.threadId, args, () => browserAtCheckout(turn, signal)) ?? (deviceComputers.target(turn) ? null : await virtualComputers.wakeOrSayWhyNot(turn, signal)); if (before) return before; const state = await computerCallGate(turn, signal); return state.held ? controlRefusal(state) : null; },
   withSecrets: (turn, args) => vaultPlaceholders.swappedOrRefused(turn, args, () => true),
   masked: maskHeld, requireActive: requireActiveCapability,
   used: (turn, _name, _args, result) => { computerPurchases.seen(turn.threadId, result); noteVpsTurnActivity(turn); },
@@ -9888,9 +9872,9 @@ ROUTES.push(createThreadModelRoutes({
   follow: (botId, threadIds) => store.followBotModel(botId, threadIds),
   reply: (botId) => publicBot(store.bot(botId)!),
 }));
-ROUTES.push(createUndoRoutes({
+ROUTES.push(createUndoRoutes({ desktopManaged: DESKTOP_MANAGED,
   refusal: (auth, threadId, requestId) => cardAnswerRefusal(auth, threadId, requestId, "allow"),
-  undo: (auth, res, threadId, requestId) => withDecisionActor(decisionActorFor(auth), () => undoAppliedChange(res, threadId, requestId)),
+  undo: (auth, res, threadId, requestId, byPerson) => withDecisionActor(decisionActorFor(auth), () => undoAppliedChange(res, threadId, requestId, byPerson)),
 })); ROUTES.push(createBootRoutes((req, res) => handleRequest(req, res)));
 ROUTES.push(createAntigravityLeftoverRoutes({
   isAntigravity: (instanceId) => registry.get(instanceId)?.driverKind === "antigravityAgent",
@@ -9987,7 +9971,8 @@ ROUTES.push(instantEvents.routes);
 const appSettings = createAppSettings({ sync: () => sharedSettings, changed: prefsChanged,
   showChangedSettings: (botId, threadId, change) => { const bot = store.bot(botId); if (bot) showChangedSettings(bot, threadId, randomUUID(), change); },
   refusal: ownerControl }); const answerAs = createAnswerAs(PORT); const takoManage = createTakoManage({ config: () => cfg as unknown as Record<string, unknown> });
-const botDirectory = createBotDirectory({ link: deviceLink, home: () => indexHome(deviceLink, home?.home() ?? null), bots: botsHere, runsCommands: (bot) => runsCommands(bot, registry.get(bot.modelSelection.instanceId)?.driverKind), lastKnown: teammates.elsewhere, skills: (bot) => listBotSkills(bot).filter((skill) => skill.enabled).map((skill) => skill.name), mcpServers: (bot) => Object.keys(engineMcpServers(bot)), approvalMode: approvalModeForTurn, automations: (botId) => listTriggers({ botId, routines: routines!.listRoutines(), webhooks: webhooks.list(), runs: [], timeZone: "UTC", now: Date.now() }).triggers?.length ?? 0, engines: async () => selectableInstances(await registry.describe()) });
+const botRunsCommands = (bot: BotRecord) => runsCommands(computers.threadComputers.names(bot.id, bot.threadId).length > 0, registry.get(bot.modelSelection.instanceId)?.driverKind);
+const botDirectory = createBotDirectory({ link: deviceLink, home: () => indexHome(deviceLink, home?.home() ?? null), bots: botsHere, runsCommands: botRunsCommands, lastKnown: teammates.elsewhere, skills: (bot) => listBotSkills(bot).filter((skill) => skill.enabled).map((skill) => skill.name), mcpServers: (bot) => Object.keys(engineMcpServers(bot)), approvalMode: approvalModeForTurn, automations: (botId) => listTriggers({ botId, routines: routines!.listRoutines(), webhooks: webhooks.list(), runs: [], timeZone: "UTC", now: Date.now() }).triggers?.length ?? 0, engines: async () => selectableInstances(await registry.describe()) });
 const triggerKind = (id: string) => routines!.listRoutines().some((routine) => routine.id === id) ? "schedule" as const : "webhook" as const;
 const automationsAcross = createAutomationsAcross({ link: deviceLink, directory: botDirectory.members, here: { bot: (id) => (runsHere(id) ? store.bot(id) ?? undefined : undefined), listing: triggerInfo.listing, usage: triggerInfo.usageParts, change: changeHere({ mainThread: (botId) => botMainThread(botId)!, kindOf: triggerKind,
   chainRefusal: (bot, proposal) => chainRefusal(requestedChain(proposal), { from: bot, owner: bot.id, routineId: proposal.routineId, routines: routines!.listRoutines(), bot: (id) => store.bot(id), confined: false }),
@@ -10012,11 +9997,8 @@ const withStoredAvatar = createAvatarFile({
   chatImages: (threadId) => store.activePath(threadId).flatMap(messageImageNames),
 });
 const takoActions = createTakoActions({ refusal: ownerControl, answer: answerAs.answer, settings: settingsCards, showChangedSettings, nameOf: nameOnDevices,
-  actingAs() { return { auth: OWNER, person: false }; }, continueWithComputers,
-  cardInWords(threadId, requestId) {
-    const card = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId)?.card;
-    return card && `${card.title}\n${card.subtitle}`;
-  },
+  actingAs() { return { auth: OWNER, person: false }; }, continueWithComputers, computerSetting: (botId, threadId) => store.computerSetting(botId, threadId),
+  card: (threadId, requestId) => store.messagesFor(threadId).find((message) => message.card?.requestId === requestId)?.card,
   device: (wanted) => deviceLink.devices().find((device) => device.id === wanted || device.name.toLowerCase() === wanted.toLowerCase()),
   decided: logDecided }); const botSkillManage = createBotSkillManage({ link: deviceLink, home: () => home?.home() ?? null, botsHere, everyBot: botDirectory.members, ownerControl, imports: skillImport, skills: skillsHost,
   requestMessageId: (threadId) => directRequestOwners.get(threadId)?.messageId ?? activeRoutineRunForThread(threadId)?.id, personsWords: (threadId) => personsOwnWords(store.activePath(threadId)),
@@ -10554,7 +10536,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         try { requireActiveInternalCapability(); return opened; }
         catch (error) { await opened.handle.close(); throw error; }
       };
-      if (await internalToolRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment }) !== PASS || await checklistRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await computers.choice({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, whyNoComputer: whyNoComputer(internalSender), hasTools: toolsOfTurn(internalCapability) !== undefined, moveNow: (surface) => moveTurn(internalCapability, surface), moveAfterTurn: (surface) => selectTurnPlace(internalCapability, surface) }) !== PASS || await takoManage.internal({ method, path, res, json, readBody: readInternalBody }) !== PASS || await takoActions.internal({ method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, generation: internalCapability.generation, readBody: readInternalBody, ask: askPerson, withStoredAvatar: (auth, input) => withStoredAvatar(auth, { threadId: internalCapability.threadId, saveFile: (file) => saveTurnFile(internalCapability, internalSender.id, file) }, input) }) !== PASS || await botReactions({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await purchaseRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, browserSession: internalCapability.browserSession, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await documentRoutes.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await designs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment, active: () => internalCapabilityIsActive(internalCapability), authored: (id) => handoffs.authored(internalCapability.threadId, internalCapability.generation, id), ask: askPerson }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await jobs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, turn: () => jobTurn(internalCapability, internalSender), folders: async () => (await botFolders()).roots, started: (jobId) => turnWorkers.started(internalCapability.threadId, internalCapability.generation, { kind: "job", botId: internalSender.id, jobId }) }) !== PASS || await messagePerson(placeInbox, { method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS ||await appSettings.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await botSkillManage.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await messengerHost.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS) return;
+      if (await internalToolRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment }) !== PASS || await checklistRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await computers.choice({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, whyNoComputer: whyNoComputer(internalCapability), hasTools: toolsOfTurn(internalCapability) !== undefined, moveNow: (surface) => moveTurn(internalCapability, surface), moveAfterTurn: (surface) => selectTurnPlace(internalCapability, surface) }) !== PASS || await takoManage.internal({ method, path, res, json, readBody: readInternalBody }) !== PASS || await takoActions.internal({ method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, generation: internalCapability.generation, readBody: readInternalBody, ask: askPerson, withStoredAvatar: (auth, input) => withStoredAvatar(auth, { threadId: internalCapability.threadId, saveFile: (file) => saveTurnFile(internalCapability, internalSender.id, file) }, input) }) !== PASS || await botReactions({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await purchaseRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, browserSession: internalCapability.browserSession, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await documentRoutes.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await designs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment, active: () => internalCapabilityIsActive(internalCapability), authored: (id) => handoffs.authored(internalCapability.threadId, internalCapability.generation, id), ask: askPerson }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await jobs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, turn: () => jobTurn(internalCapability, internalSender), folders: async () => (await botFolders()).roots, started: (jobId) => turnWorkers.started(internalCapability.threadId, internalCapability.generation, { kind: "job", botId: internalSender.id, jobId }) }) !== PASS || await messagePerson(placeInbox, { method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS ||await appSettings.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await botSkillManage.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await messengerHost.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS) return;
       if (path === "/api/internal/computer/select" && (method === "GET" || method === "POST")) {
         const source = computerSelectionTurns.get(internalCapability.threadId);
         const bot = store.projectBotForTask(internalSender.id, internalCapability.threadId);
@@ -10663,8 +10645,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       if (method === "POST" && path === "/api/internal/browser/mcp") {
         const frame = await readInternalBody(), abort = new AbortController();
         res.once("close", () => { if (!res.writableEnded) abort.abort(); });
-        const where = frame.method === "tools/call" ? whereTurnActs(internalCapability) : null, result = await browserCall(internalCapability, frame, abort.signal);
-        return json(res, 200, { result: where ? sayWhere(result as ToolResult, where) : result });
+        return json(res, 200, { result: await browserCall(internalCapability, frame, abort.signal) });
       }
       // The CRM tokens stay here; the agent process holds only the turn's capability, and every call gets the live bot's verdict.
       if (method === "POST" && path === EMAIL_INTERNAL_MCP_PATH) { return json(res, 200, { result: await emailHost.handle(await readInternalBody(), internalCapability, requireActiveInternalCapability) }); }
@@ -11109,7 +11090,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       }
       if (await dispatchRoutes([createCoordinateBotsRoute({ turn: requestingTurn, jobs: botJobs, coordinator, readBody: readInternalBody, row: shape,
         settled: (named, status) => refusedHandoffs.settled(internalCapability.threadId, internalSender, named, status),
-        withoutComputer: (ids) => ids.map((id) => store.bot(id)).filter((bot) => bot && !runsCommands(bot, registry.get(bot.modelSelection.instanceId)?.driverKind)).map((bot) => bot!.name) }),
+        withoutComputer: (ids) => ids.map((id) => store.bot(id)).filter((bot) => bot && !botRunsCommands(bot)).map((bot) => bot!.name) }),
         createSubmitOutputRoutes({ readBody: readInternalBody, assignmentId: internalCapability.handoffId, submit: (id, text) => coordinator.submitOutput(id, text) })], { req, res, url, path, method, auth, json, readBody })) return;
       if (method === "POST" && path === "/api/internal/retry-thread") {
         const body = await readInternalBody();
@@ -11305,7 +11286,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           ...proposed,
           greeted: greets,
           ...(template ? { template: template.id, suggestedRoutines: templateRoutineHints(template), apps: template.apps } : {}),
-          color: created.color, runsCommands: runsCommands(created, registry.get(created.modelSelection.instanceId)?.driverKind),
+          color: created.color, runsCommands: botRunsCommands(created),
           id: created.id,
           name: created.name,
           title: created.title,

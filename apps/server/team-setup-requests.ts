@@ -16,7 +16,7 @@ import type { TeamSetupFields, TeamSetupOperation, TeamSetupRequest, TeamSetupRe
 const section = (value?: string) => value?.trim() || "";
 const teamName = z.string().trim().min(1).max(60).refine(fitsOnOneLine).refine((value) => redactSecretsInText(value) === value, "Team names cannot contain credentials");
 const FIELD_LABELS: Record<string, string> = { name: "Name", title: "Title", description: "Description", section: "Sidebar section", cwd: "Working folder", mcpServers: "MCP servers",
-  computer: "Use computer (your New bot default)", autoStartVps: "Auto may start its cloud computer (your New bot default)" };
+  computer: "Use computer", autoStartVps: "Auto may start its cloud computer (your New bot default)" };
 const modelSelectionText = (selection: ModelSelection) =>
   `${selection.instanceId}/${selection.model}${selection.variant ? ` (variant ${selection.variant})` : " (no variant)"}${selection.effort ? ` (effort ${selection.effort})` : ""}`;
 const fieldsSchema = z.object({
@@ -99,7 +99,7 @@ interface Options {
   ownsThread(botId: string, threadId: string): boolean;
   /** `request` only for a reviewed deletion; Undo of a creation deletes without one. */
   deleteBot(botId: string, revalidate: () => void, request?: TeamSetupRequest): Promise<void>;
-  newBotDefaults(): Pick<TeamSetupFields, "computer" | "autoStartVps">;
+  newBotDefaults(maker: { botId: string; threadId: string }): Pick<TeamSetupFields, "computer" | "autoStartVps">;
 }
 
 /** What a bot that is not a Chief may do when its person asks it for a new bot: make exactly that one, in its own
@@ -231,7 +231,7 @@ export class TeamSetupRequestService {
     if (combined.size > 8) throw new TeamSetupError("Review at most eight bots in one setup");
     const operations: TeamSetupOperation[] = [...combined.values()].map((operation) => {
       const target = operation.action === "update" ? this.options.store.bot(operation.botId) : undefined;
-      const fields = this.fields({ ...(operation.action === "create" ? this.options.newBotDefaults() : {}), ...operation.fields, section: operation.fields.section ?? target?.section ?? chief.section ?? "" }, target ?? undefined);
+      const fields = this.fields({ ...(operation.action === "create" ? this.options.newBotDefaults(args) : {}), ...operation.fields, section: operation.fields.section ?? target?.section ?? chief.section ?? "" }, target ?? undefined);
       return { action: operation.action, botId: operation.action === "create" ? newId() : operation.botId,
         ...(operation.action === "create" ? { threadId: newId() } : {}),
         fields,

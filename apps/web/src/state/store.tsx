@@ -360,7 +360,6 @@ export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
 }
 
 export type TaskUpdatePatch = Partial<Pick<Task, "modelSelection" | "approvalMode" | "autoApprove" | "pinnedMessageId">> & {
-  acknowledgeLocalAuto?: boolean;
   updateBotDefault?: boolean;
   resetApprovalToAsk?: boolean;
   /** with modelSelection: the pick lands while the thread works, for its next message */
@@ -374,7 +373,7 @@ export type TaskUpdatePatch = Partial<Pick<Task, "modelSelection" | "approvalMod
 };
 
 function taskPatchFields(patch: TaskUpdatePatch): Partial<Task> {
-  const { acknowledgeLocalAuto: _localAck, updateBotDefault: _modelDefault, nextTurn: _nextTurn, resetApprovalToAsk, projectId, archivedAt, snoozedUntil, surface, pinned, link, fallback, ...fields } = patch;
+  const { updateBotDefault: _modelDefault, nextTurn: _nextTurn, resetApprovalToAsk, projectId, archivedAt, snoozedUntil, surface, pinned, link, fallback, ...fields } = patch;
   return { ...fields, ...(resetApprovalToAsk ? { approvalMode: "ask", autoApprove: false, alwaysAllow: [] } : {}),
     ...(projectId === undefined ? {} : { projectId: projectId ?? undefined }),
     ...(archivedAt === undefined ? {} : { archivedAt: archivedAt ?? undefined }),
@@ -618,7 +617,7 @@ export type Action =
       choices?: { name: string; color: TakoColor; look: TakoLookId; body: TakoBodyId } }
   | { type: "botCreationPending"; on: boolean }
   | { type: "updateTask"; botId: string; threadId: string; patch: TaskUpdatePatch }
-  | { type: "refreshTaskPermissions"; botId: string; threadId: string; acknowledgeLocalAuto?: boolean }
+  | { type: "refreshTaskPermissions"; botId: string; threadId: string }
   | { type: "followBotModel"; botId: string; onSettled?: (result: { busy: number }) => void }
   | { type: "createProject"; botId: string; name: string; emoji?: string | null; onCreated?: (project: BotProject) => void; onError?: (message: string) => void }
   | { type: "updateProject"; botId: string; projectId: string; patch: ProjectUpdatePatch; onSaved?: () => void; onError?: (message: string) => void }
@@ -1627,7 +1626,7 @@ type TrustedApprovalBridge = {
   setMode(
     botId: string,
     mode: ApprovalMode,
-    options?: { acknowledgeLocalAuto?: boolean; threadId?: string; threadOnly?: boolean; allThreads?: boolean; refreshPermissions?: boolean },
+    options?: { threadId?: string; threadOnly?: boolean; allThreads?: boolean; refreshPermissions?: boolean },
   ): Promise<BotAnnouncement>;
 };
 
@@ -1641,14 +1640,14 @@ export async function persistTaskApproval(
   bridge: TrustedApprovalBridge | undefined,
   request: (path: string, init?: RequestInit) => Promise<{ bot: BotAnnouncement }> = api,
 ): Promise<BotAnnouncement> {
-  const { approvalMode, autoApprove, acknowledgeLocalAuto, ...ordinary } = patch;
+  const { approvalMode, autoApprove, ...ordinary } = patch;
   const mode = approvalMode ?? (autoApprove === undefined ? undefined : autoApprove ? "auto" : "ask");
   if (mode === "custom" && !bridge) throw new Error("This approval change requires the packaged desktop app");
   if (mode && bridge) {
     if (Object.keys(ordinary).length) await request(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify(ordinary) });
-    return bridge.setMode(botId, mode, { threadId, threadOnly: true, acknowledgeLocalAuto: acknowledgeLocalAuto === true });
+    return bridge.setMode(botId, mode, { threadId, threadOnly: true });
   }
-  const result = await request(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify({ ...ordinary, approvalMode, autoApprove, acknowledgeLocalAuto }) });
+  const result = await request(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify({ ...ordinary, approvalMode, autoApprove }) });
   return result.bot;
 }
 
@@ -1689,17 +1688,14 @@ export async function persistBotUpdate(
     throw new Error("This approval-level change requires the packaged desktop app");
   }
 
-  const trustedOptions = {
-    acknowledgeLocalAuto: ordinaryPatch.acknowledgeLocalAuto === true,
-    ...(applyToAllThreads ? { allThreads: true } : {}),
-  };
+  const trustedOptions = applyToAllThreads ? { allThreads: true } : {};
 
   const rejectCancelledTrustedGrant = async () => {
     if (!signal.aborted) return;
     // IPC cannot cancel a grant already at the embedded server: revoke an aborted Full/Custom grant before reporting cancellation.
     if (approvalMode === "full" || approvalMode === "custom") {
       try {
-        await trustedApprovals.setMode(botId, "ask", { acknowledgeLocalAuto: false, ...(applyToAllThreads ? { allThreads: true } : {}) });
+        await trustedApprovals.setMode(botId, "ask", trustedOptions);
       } catch (error) {
         throw new Error(
           `The cancelled ${approvalMode === "full" ? "“Just do it”" : "Custom approval"} grant could not be revoked: ${
@@ -2357,18 +2353,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
           const mode = approvalModeFor(bot);
           const current = approvalModeFor(currentTaskBot(bot, action.threadId));
-          const acknowledgeLocalAuto = action.acknowledgeLocalAuto === true;
           const bridge = desktopApprovalBridge();
           const viaBridge = mode === "custom" || current === "custom" || (mode === "full" && bridge !== undefined);
           const refreshed = viaBridge
             ? bridge
               ? bridge.setMode(action.botId, mode, {
-                threadId: action.threadId, threadOnly: true, refreshPermissions: true, acknowledgeLocalAuto,
+                threadId: action.threadId, threadOnly: true, refreshPermissions: true,
               })
               : Promise.reject(new Error("This approval change requires the packaged desktop app"))
             : api<{ bot: BotAnnouncement }>(`/api/bots/${action.botId}/tasks/${action.threadId}`, {
               method: "PATCH",
-              body: JSON.stringify({ refreshPermissions: true, ...(acknowledgeLocalAuto ? { acknowledgeLocalAuto: true } : {}) }),
+              body: JSON.stringify({ refreshPermissions: true }),
             }).then((result) => result.bot);
           void refreshed.then((updated) => {
             if (updated) rawDispatch({ type: "botPatched", bot: withTaskWrites(updated) });

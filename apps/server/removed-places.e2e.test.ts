@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { availableTools, catalogProfileFromEnv } from "./drivers/agents-catalog.ts";
@@ -16,17 +17,15 @@ const send = async (url: string, method: string, path: string, body?: unknown) =
 it("reads a bot saved on a place instead of a computer as free to use all, with one line in the chat where that place is gone", async () => {
   const server = await launchRestartableServer();
   try {
-    const make = async (name: string, computer: string) => {
-      const bot = (await send(server.url, "POST", "/api/bots", { name })).body.bot as Bot;
-      expect((await send(server.url, "PATCH", `/api/bots/${bot.id}`, { computer })).body.bot.computer).toBe(computer);
-      return bot;
-    };
-    const desktop = await make("Desk", "vm");
-    const browser = await make("Surfer", "browser");
-    const local = await make("Homebody", "local");
+    const make = async (name: string) => (await send(server.url, "POST", "/api/bots", { name })).body.bot as Bot;
+    const [desktop, browser, local] = [await make("Desk"), await make("Surfer"), await make("Homebody")];
+    const savedPlace: Record<string, string> = { [desktop.id]: "vm", [browser.id]: "browser", [local.id]: "local" };
     expect((await send(server.url, "PATCH", `/api/bots/${local.id}/tasks/${local.threadId}`, { surface: "vm" })).status).toBe(200);
 
     await server.stop();
+    const botsFile = join(server.dataDir, "bots.json");
+    const saved = JSON.parse(readFileSync(botsFile, "utf8")) as Bot[];
+    writeFileSync(botsFile, JSON.stringify(saved.map((bot) => ({ ...bot, computer: savedPlace[bot.id] ?? bot.computer }))));
     await server.start();
 
     const bots = (await send(server.url, "GET", "/api/bots?messages=0")).body.bots as Bot[];

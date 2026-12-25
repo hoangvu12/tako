@@ -68,7 +68,6 @@ export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
   appliedCompactionId?: string;
   contextFloor?: number;
   lastContextModel?: string;
-  /** Absent (legacy) may be a person's choice: only an "auto" pin yields to a Works on change. */
   surfaceSource?: "user" | "auto";
   /** Epoch ms a person last wrote here: never a teammate, routine, webhook, the bot itself or somebody in a chat-app group. */
   askedAt?: number;
@@ -150,7 +149,7 @@ export const botWireProjectionIsExact: BotWireProjectionIsExact = true;
 export interface HostedThreads {
   bot(id: string): BotRecord | undefined;
   botByThread(threadId: string): BotRecord | undefined;
-  computerAllowed(threadId: string): boolean | undefined;
+  limitsOf(bot: BotRecord, threadId: string): Pick<BotRecord, "computer">;
   save(): void;
 }
 
@@ -1603,10 +1602,14 @@ export class Store {
       pinnedMessageId: task.pinnedMessageId,
       activity: task.activity ?? "idle",
       busy: Boolean(task.busy),
+      computer: this.computerSetting(botId, threadId),
     };
-    const hostedHere = !this.ownBot(botId)?.tasks?.some((t) => t.threadId === threadId);
-    if (hostedHere && this.hosted?.computerAllowed(threadId) === false) projected.computer = "off";
     return projected;
+  }
+
+  computerSetting(botId: string, threadId: string): string | undefined {
+    const bot = this.bot(botId);
+    return bot ? (this.hosted?.limitsOf(bot, threadId) ?? bot).computer : undefined;
   }
 
   patchTask(botId: string, threadId: string, patch: TaskPatch): TaskRecord | null {

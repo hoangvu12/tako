@@ -210,7 +210,7 @@ it.skipIf(process.platform === "win32")("withdraws a cancelled shared setup befo
   try {
     expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared" } })).status).toBe(200);
     const bot = (await h.api("POST", "/api/bots", { name: "Cancelled shared setup" })).body.bot;
-    expect((await h.api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" })).status).toBe(200);
+    expect((await h.api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" })).status).toBe(200);
     writeFileSync(h.vps.hold, "hold");
     const before = readFileSync(h.vps.calls, "utf8").length;
     expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Start work, then stop while the VPS is being inspected" })).status).toBe(202);
@@ -341,7 +341,7 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
     for (let i = 0; i < 4; i++) {
       const bot = (await h.api("POST", "/api/bots", { name: `Independent ${i + 1}` })).body.bot;
       bots.push(bot);
-      expect((await h.api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" })).status).toBe(200);
+      expect((await h.api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" })).status).toBe(200);
       expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: `Work on independent screen ${i + 1}` })).status).toBe(202);
       const turn = await h.launched(bot.threadId);
       const computer = turn.mcpConfig.mcpServers.computer;
@@ -358,6 +358,7 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
       expect(screen.runtimeDir).toBe(`/run/user/1000/tako-screens/${screen.display}`);
     }
     const sameTask = (await h.api("POST", `/api/bots/${bots[0].id}/tasks`, { title: "Same bot next turn", select: false })).body.task.threadId;
+    expect((await h.api("PATCH", `/api/bots/${bots[0].id}/tasks/${sameTask}`, { surface: "cloud" })).status).toBe(200);
     expect((await h.api("POST", `/api/bots/${bots[0].id}/messages`, { text: "Wait for this bot's own screen", threadId: sameTask })).status).toBe(202);
     const same = (await h.launched(sameTask)).mcpConfig.mcpServers.computer;
     const waiting = look(same); void waiting.catch(() => {});
@@ -379,7 +380,7 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
     viewer.once("close", () => { viewerClosed = true; });
 
     const fifth = (await h.api("POST", "/api/bots", { name: "Cancelled fifth screen" })).body.bot;
-    await h.api("PATCH", `/api/bots/${fifth.id}`, { computer: "cloud" });
+    await h.api("PATCH", `/api/bots/${fifth.id}/tasks/${fifth.threadId}`, { surface: "cloud" });
     const probes = calls().filter(args => args.includes("tako-probe")).length;
     expect((await h.api("POST", `/api/bots/${fifth.id}/messages`, { text: "Queue behind the four occupied screens" })).status).toBe(202);
     await expect.poll(() => calls().filter(args => args.includes("tako-probe")).length, { timeout: 10_000, interval: 30 }).toBeGreaterThan(probes);
@@ -392,7 +393,7 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
     expect(lastScreen()).toEqual(screens[0]);
     expect(refused(await look(mounted[0]))).toBe(true);
     const sixth = (await h.api("POST", "/api/bots", { name: "Reclaimed screen" })).body.bot;
-    await h.api("PATCH", `/api/bots/${sixth.id}`, { computer: "cloud" });
+    await h.api("PATCH", `/api/bots/${sixth.id}/tasks/${sixth.threadId}`, { surface: "cloud" });
     expect((await h.api("POST", `/api/bots/${sixth.id}/messages`, { text: "Take the next free independent screen" })).status).toBe(202);
     await h.stop(watched.id, watched.threadId);
     const replacement = (await h.launched(sixth.threadId)).mcpConfig.mcpServers.computer;
@@ -427,7 +428,6 @@ it.skipIf(process.platform === "win32")("defaults to twenty independent screens 
     for (let i = 0; i < 20; i++) {
       const bot = (await h.api("POST", "/api/bots", { name: `Twenty screens ${i + 1}` })).body.bot;
       bots.push(bot);
-      expect((await h.api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" })).status).toBe(200);
       const awake = await h.api("POST", `/api/bots/${bot.id}/computer/provision`, {});
       expect(awake.status, JSON.stringify(awake.body)).toBe(200);
       wakes.push(awake.body);
@@ -439,7 +439,6 @@ it.skipIf(process.platform === "win32")("defaults to twenty independent screens 
     expect(stream.frames.some(frame => frame.kind === "computer-state" && frame.botId === untouched.id && ["starting", "ready"].includes(frame.state))).toBe(false);
     expect((await h.api("PATCH", "/api/config", { vps: { maxScreens: 15 } })).status).toBe(409);
     const overflow = (await h.api("POST", "/api/bots", { name: "Twenty-first screen" })).body.bot;
-    await h.api("PATCH", `/api/bots/${overflow.id}`, { computer: "cloud" });
     const probes = readFileSync(h.vps.calls, "utf8").split("\n").filter(line => line.includes("tako-probe")).length;
     const cancel = new AbortController();
     const pending = fetch(`${h.fixture.info.url}/api/bots/${overflow.id}/computer/provision`, {

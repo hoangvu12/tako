@@ -68,7 +68,7 @@ describe.skipIf(process.platform === "win32")("The Vault by reference", () => {
     expect((await api(home, "/api/logins", { method: "POST", body: { site: "example.com", username: USERNAME, password: PASSWORD, bots: "all" } })).status).toBe(201);
     expect((await api(laptopC, "/api/config", { method: "PATCH", body: { features: { browser: true, smartSetupChoices: false, llmThreadTitles: false } } })).status).toBe(200);
     const bot = (await api(laptopC, "/api/bots", { method: "POST", body: { name: "Filler" } })).body.bot;
-    expect((await api(laptopC, `/api/bots/${bot.id}`, { method: "PATCH", body: { computer: "browser", browserProfile: "guest" } })).status).toBe(200);
+    expect((await api(laptopC, `/api/bots/${bot.id}`, { method: "PATCH", body: { browserProfile: "guest" } })).status).toBe(200);
     writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { turns: [{ steps: [{ tool: "fill_login", arguments: { submit: false } }], reply: "Filled." }] } }));
 
     await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Sign in to example.com.", "--url", laptopC.url]);
@@ -86,7 +86,7 @@ describe.skipIf(process.platform === "win32")("The Vault by reference", () => {
   it("types a saved password into the browser by placeholder: the field gets it, and the bot's result shows it masked", async () => {
     browser.page.field("#password").value = "";
     const bot = (await api(laptopC, "/api/bots", { method: "POST", body: { name: "Typist" } })).body.bot;
-    expect((await api(laptopC, `/api/bots/${bot.id}`, { method: "PATCH", body: { computer: "browser", browserProfile: "guest" } })).status).toBe(200);
+    expect((await api(laptopC, `/api/bots/${bot.id}`, { method: "PATCH", body: { browserProfile: "guest" } })).status).toBe(200);
     writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { turns: [{ steps: [
       { tool: "use_secret", arguments: { name: "example.com", field: "password" }, capture: { password: "(⟦tako:[A-Z0-9_]+:[0-9a-f]{16}⟧)" } },
       { server: "browser", tool: "agent_browser_eval", arguments: { script: "document.querySelector('#password').value = '{{password}}'" } },

@@ -87,7 +87,7 @@ describe("surface pin provenance against the real server", () => {
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
         TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui, TAKO_TEST_VM_STATE: stateFile, TAKO_TEST_VPS_STATE: vpsStateFile,
-        TAKO_TEST_DESKTOP_COMPUTER_USE: "1",
+        TAKO_TEST_DESKTOP_COMPUTER_USE: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
       }, stdio: ["ignore", "pipe", "pipe"],
     });
     child = proc;
@@ -161,7 +161,7 @@ describe("surface pin provenance against the real server", () => {
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Work slowly.", threadId: task.threadId });
     await busy(bot.id, task.threadId);
-    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }, { text: "This was on the cloud computer." }] });
+    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }] });
     await until(() => savedTask(bot.id, task.threadId)?.surface === "cloud", Boolean);
     const refused = await api("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
     expect(refused.status).toBe(409);
@@ -175,7 +175,7 @@ describe("surface pin provenance against the real server", () => {
     await stop();
   });
 
-  it("sweeps only conflicting auto pins when Works on is set, and nothing when it returns to Auto", async () => {
+  it("sweeps only conflicting auto pins when the bot is limited to one computer, and nothing when it may use all again", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Sweep Bot" });
     const [autoMismatch, personMismatch, autoMatch] = (await Promise.all([
@@ -183,28 +183,30 @@ describe("surface pin provenance against the real server", () => {
       apiOk("POST", `/api/bots/${bot.id}/tasks`, {}),
       apiOk("POST", `/api/bots/${bot.id}/tasks`, {}),
     ])).map(({ task }) => task);
-    await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${personMismatch.threadId}`, { surface: "local" });
+    await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${personMismatch.threadId}`, { surface: "cloud" });
     await stop();
     editSavedBot(bot.id, saved => {
-      Object.assign(saved.tasks.find((task: any) => task.threadId === autoMismatch.threadId), { surface: "local", surfaceSource: "auto" });
-      Object.assign(saved.tasks.find((task: any) => task.threadId === autoMatch.threadId), { surface: "cloud", surfaceSource: "auto" });
+      Object.assign(saved.tasks.find((task: any) => task.threadId === autoMismatch.threadId), { surface: "cloud", surfaceSource: "auto" });
+      Object.assign(saved.tasks.find((task: any) => task.threadId === autoMatch.threadId), { surface: "local", surfaceSource: "auto" });
     });
     await start();
     expect(output).not.toContain("auto-pinned");
-    expect(savedTask(bot.id, autoMismatch.threadId)?.surface).toBe("local");
-    await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
+    expect(savedTask(bot.id, autoMismatch.threadId)?.surface).toBe("cloud");
+    const { devices } = await apiOk("GET", "/api/devices");
+    await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: devices.find((device: any) => device.self).id });
     expect(savedTask(bot.id, autoMismatch.threadId)?.surface).toBeUndefined();
-    expect(savedTask(bot.id, personMismatch.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
-    expect(savedTask(bot.id, autoMatch.threadId)?.surface).toBe("cloud");
-    await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: null });
-    expect(savedTask(bot.id, personMismatch.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
-    expect(savedTask(bot.id, autoMatch.threadId)?.surface).toBe("cloud");
+    expect(savedTask(bot.id, personMismatch.threadId)).toMatchObject({ surface: "cloud", surfaceSource: "user" });
+    expect(savedTask(bot.id, autoMatch.threadId)?.surface).toBe("local");
+    const inTheApp = await fetch(`${base}/api/bots/${bot.id}`, { method: "PATCH", headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" }, body: JSON.stringify({ computer: null }) });
+    expect(inTheApp.status).toBe(200);
+    expect(savedTask(bot.id, personMismatch.threadId)).toMatchObject({ surface: "cloud", surfaceSource: "user" });
+    expect(savedTask(bot.id, autoMatch.threadId)?.surface).toBe("local");
     expect(savedTask(bot.id, autoMismatch.threadId)?.surface).toBeUndefined();
     await apiOk("DELETE", `/api/bots/${bot.id}`);
     await stop();
   });
 
-  it("preserves pre-provenance user pins at boot and after Works on changes", async () => {
+  it("preserves pre-provenance user pins at boot and after the bot's computers change", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Repair Bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
@@ -222,7 +224,7 @@ describe("surface pin provenance against the real server", () => {
     expect(savedTask(bot.id, task.threadId)?.surfaceSource).toBeUndefined();
     const place = await apiOk("GET", `/api/bots/${bot.id}/computer?threadId=${task.threadId}`);
     expect(place.surface).toBe("local");
-    await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "browser" });
+    await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "off" });
     expect(savedTask(bot.id, task.threadId)?.surface).toBe("local");
     await stop();
     await start();
@@ -252,7 +254,7 @@ describe("surface pin provenance against the real server", () => {
     await stop();
   });
 
-  it("records future auto pins and moves them when Works on changes", async () => {
+  it("records future auto pins and clears them when the bot is set to Off", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "New Auto Pin Bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
@@ -260,7 +262,7 @@ describe("surface pin provenance against the real server", () => {
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Use the available computer.", threadId: task.threadId });
     expect(savedTask(bot.id, task.threadId)).not.toHaveProperty("surface");
-    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }, { text: "This was on the cloud computer." }] });
+    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }] });
     await until(() => savedTask(bot.id, task.threadId)?.surface === "cloud", Boolean);
     expect(savedTask(bot.id, task.threadId)).toMatchObject({ surface: "cloud", surfaceSource: "auto" });
     expect(await threadState(bot.id, task.threadId)).not.toHaveProperty("surfaceSource");
@@ -284,7 +286,7 @@ describe("surface pin provenance against the real server", () => {
     await stop();
   });
 
-  it("keeps a person's pin when Works on changes under it", async () => {
+  it("keeps a person's pin when an old saved place is read as all computers", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Person Pin Bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
@@ -338,10 +340,10 @@ describe("surface pin provenance against the real server", () => {
 
   it("answers when the computer it works on is unreachable, its first call saying so in plain words, with no error card", async () => {
     await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Works on cloud bot" });
+    const { bot } = await apiOk("POST", "/api/bots", { name: "Cloud bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
     await apiOk("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
-    await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
+    await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "cloud" });
     vpsState({ unreachable: 'error during connect: Get "http://%2Frun%2Ftako-docker%2Fdocker.sock/v1.56/images/x/json": EOF' });
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Review this paragraph for me.", threadId: task.threadId });

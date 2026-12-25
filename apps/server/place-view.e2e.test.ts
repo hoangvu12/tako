@@ -113,10 +113,10 @@ describe("a cloud computer that can't start, against the real server", () => {
 
   const NO_VPS = "The VPS computer is unavailable; connect a VPS in Settings and retry.";
 
-  it("Works on Cloud with no VPS goes on without a computer, with no place card (6c14850881)", async () => {
+  it("a chat set to the cloud with no VPS goes on without a computer, with no place card (6c14850881)", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Cloud Bot" });
-    await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
+    await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
     await send(bot.id, bot.threadId, "Open the desktop.");
     const answered = (rows: any[]) => rows.slice(rows.findIndex((row) => row.text === "Open the desktop.") + 1).some((row) => row.role === "bot" && row.kind === "text");
     await until(async () => answered(await messages(bot.threadId)), Boolean, "the turn's answer");

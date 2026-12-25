@@ -95,7 +95,7 @@ export interface ComputersDeps {
   homeStore: Pick<SavedSecretStore, "adopt" | "find" | "list" | "remove">;
   home: HomeVault;
   homeSync(): Pick<ReturnType<typeof startHome>, "state" | "reachable" | "chosenAt" | "versionOnHome"> | undefined;
-  store: Pick<Store, "bots" | "bot" | "tasks" | "patchBot" | "patchTask" | "appendMessage">;
+  store: Pick<Store, "bots" | "bot" | "computerSetting" | "tasks" | "patchBot" | "appendMessage">;
   devices: ComputerChoiceDeps["devices"];
   movedAway(botId: string): boolean;
   language(): string | undefined;
@@ -150,12 +150,8 @@ export function startComputers(deps: ComputersDeps) {
 
   function moveBotsOffRemoved(list: List): void {
     for (const bot of deps.store.bots) {
-      const gone = list.removed.find((one) => bot.vpsAlias === aliasOf(one));
-      if (!gone) continue;
-      const wasThere = bot.computer === "cloud";
-      if (wasThere) for (const task of deps.store.tasks(bot.id)) if (task.surface === "cloud") deps.store.patchTask(bot.id, task.threadId, { surface: undefined, surfaceSource: undefined });
-      const next = deps.store.patchBot(bot.id, { vpsAlias: undefined, ...(wasThere ? { computer: undefined } : {}) });
-      if (wasThere) deps.store.appendMessage(bot.threadId, { role: "bot", kind: "activity", tool: { name: serverLine(deps.language(), "server.computers.removed", { name: gone.name }), ok: true } });
+      if (!list.removed.some((one) => bot.vpsAlias === aliasOf(one))) continue;
+      const next = deps.store.patchBot(bot.id, { vpsAlias: undefined });
       if (next) deps.botChanged(next);
     }
   }
@@ -224,7 +220,7 @@ export function startComputers(deps: ComputersDeps) {
     },
     hostsChanged: () => writeSshHosts(current()),
   });
-  const choice = createComputerChoice({ dataDir: deps.dataDir, setting: (botId) => deps.store.bot(botId)?.computer, computers: () => current().computers.map(wire), devices: deps.devices });
+  const choice = createComputerChoice({ dataDir: deps.dataDir, setting: (botId, threadId) => deps.store.computerSetting(botId, threadId), computers: () => current().computers.map(wire), devices: deps.devices });
   serveSshLogins(sshLogin);
   serveComputerHosts({
     async wake(computerId, botId) {

@@ -95,7 +95,7 @@ describe("buildBotOverview", () => {
   });
 
   it("does not advertise a browser disabled globally or unsupported by the engine", () => {
-    const facts = baseFacts({ bot: { ...baseFacts().bot, computer: "browser" }, browserEnabled: true, engine: { browserMcp: false } });
+    const facts = baseFacts({ bot: { ...baseFacts().bot, computer: undefined }, browserEnabled: true, engine: { browserMcp: false } });
     expect(buildBotOverview(facts).reaches).not.toContain("Has the built-in browser.");
     facts.engine = { browserMcp: true };
     facts.browserEnabled = false;
@@ -166,7 +166,7 @@ describe("buildBotOverview", () => {
 
   it("shows two connected services in reaches", () => {
     const facts = baseFacts({
-      bot: { ...baseFacts().bot, composio: true, computer: "local" },
+      bot: { ...baseFacts().bot, composio: true },
       engine: { appsMcp: true },
       connectedApps: { available: true, authoritative: true, services: ["gmail", "linear"] },
     });
@@ -177,7 +177,7 @@ describe("buildBotOverview", () => {
 
   it("reports connected apps could not be checked when unauthoritative, without also claiming none connected", () => {
     const facts = baseFacts({
-      bot: { ...baseFacts().bot, composio: true, computer: "local" },
+      bot: { ...baseFacts().bot, composio: true },
       engine: { appsMcp: true },
       connectedApps: { available: true, authoritative: false, services: [] },
     });
@@ -191,7 +191,7 @@ describe("buildBotOverview", () => {
     // Apps off is a definite negative that needs no inventory, saying
     // "could not be checked" here would imply the bot might have apps.
     const facts = baseFacts({
-      bot: { ...baseFacts().bot, composio: false, computer: "local" },
+      bot: { ...baseFacts().bot, composio: false },
       engine: { appsMcp: true },
       connectedApps: { available: true, authoritative: false, services: [] },
     });
@@ -202,7 +202,7 @@ describe("buildBotOverview", () => {
 
   it("stays silent about apps in reaches when the engine cannot mount them", () => {
     const facts = baseFacts({
-      bot: { ...baseFacts().bot, composio: true, computer: "local" },
+      bot: { ...baseFacts().bot, composio: true },
       engine: { appsMcp: false },
       connectedApps: { available: true, authoritative: false, services: ["gmail"] },
     });
@@ -213,7 +213,7 @@ describe("buildBotOverview", () => {
 
   it("uses the singular for one connected app", () => {
     const facts = baseFacts({
-      bot: { ...baseFacts().bot, composio: true, computer: "local" },
+      bot: { ...baseFacts().bot, composio: true },
       engine: { appsMcp: true },
       connectedApps: { available: true, authoritative: true, services: ["gmail"] },
     });
@@ -244,17 +244,14 @@ describe("buildBotOverview", () => {
       bot: { ...baseFacts().bot, computer: undefined, peers: undefined, approvePeerComms: false },
     });
     const overview = buildBotOverview(facts);
-    expect(overview.reaches).toContain("Computer preference: Auto; availability is checked when a task starts.");
+    expect(overview.reaches).toContain("May use all of the person's computers.");
     expect(overview.wont).not.toContain("Can't use a computer.");
   });
 
-  it("names the bot's computer preference", () => {
+  it("names the computers the bot may use", () => {
     const reach = (computer: OverviewFacts["bot"]["computer"]) => buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, computer } })).reaches[0];
-    expect(reach("local")).toBe("Computer preference: this computer.");
-    expect(reach("vm")).toBe("Computer preference: Local VM.");
-    expect(reach("cloud")).toBe("Computer preference: cloud computer.");
-    expect(reach("browser")).toBe("Computer preference: browser only.");
-    expect(reach(undefined)).toBe("Computer preference: Auto; availability is checked when a task starts.");
+    expect(reach("0123456789ab")).toBe("Uses one computer only.");
+    expect(reach(undefined)).toBe("May use all of the person's computers.");
   });
 });
 
