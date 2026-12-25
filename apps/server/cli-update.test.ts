@@ -221,8 +221,8 @@ describe("tako update for each install", () => {
     const env = probes({ serverRoot: root.serverRoot, env: { TAKO_AUTO_UPDATE: "0" } });
     expect(await runUpdate(args({ command: "version" }), env.value)).toBe(0);
     expect(env.out).toEqual([`Tako 0.2.31 (npm, ${root.prefix}, automatic updates off)`]);
-    const docker = probes({ markers: ["/.dockerenv"] });
-    expect(await runUpdate({ ...args(), auto: false }, docker.value)).toBe(1);
+    const other = probes();
+    expect(await runUpdate({ ...args(), auto: false }, other.value)).toBe(1);
     expect(p.value.fetch).not.toHaveBeenCalled();
   });
 
@@ -296,9 +296,6 @@ describe("tako update for each install", () => {
   });
 
   it.each([
-    ["docker", ["/.dockerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: docker compose pull tako && docker compose up -d"],
-    ["docker", ["/.dockerenv"], { TAKO_COMPOSE_IMAGE: "ghcr.io/hoangvu12/tako:v0.2.31" }, "This server runs in a container pinned to ghcr.io/hoangvu12/tako:v0.2.31. On the host, set TAKO_IMAGE to ghcr.io/hoangvu12/tako:v0.2.33, then run: docker compose up -d"],
-    ["podman", ["/run/.containerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: podman compose pull tako && podman compose up -d"],
     ["desktop", [], { TAKO_DESKTOP_PARENT: "1" }, "The Tako app runs this server and updates it. Update the app, or get it from https://github.com/hoangvu12/tako/releases"],
     ["git", [join(["", "srv", "tako", "dist-server"].join(sep), "..", ".git")], {}, `This server runs from a git checkout. In ${["", "srv", "tako"].join(sep)}, run: git pull && pnpm install && pnpm build:server, then restart the server.`],
     ["unknown", [], {}, "Get the server package from https://github.com/hoangvu12/tako/releases/tag/v0.2.33 and follow https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md"],
@@ -313,12 +310,12 @@ describe("tako update for each install", () => {
   });
 
   it("--json prints one document; a missing changelog only links the page", async () => {
-    const p = probes({ fetch: feed({ changelog: "nope" }) as unknown as typeof fetch, markers: ["/.dockerenv"] });
+    const p = probes({ fetch: feed({ changelog: "nope" }) as unknown as typeof fetch });
     expect(await runUpdate(args({ check: true, json: true }), p.value)).toBe(EXIT_UPDATE_AVAILABLE);
     expect(p.out).toHaveLength(1);
     expect(JSON.parse(p.out[0]!)).toEqual({
-      current: "0.2.31", latest: "0.2.33", available: true, install: "docker", changes: [], changelog: "https://github.com/hoangvu12/tako/releases",
-      action: { kind: "command", command: "docker compose pull tako && docker compose up -d", message: expect.stringContaining("docker compose pull tako") },
+      current: "0.2.31", latest: "0.2.33", available: true, install: "unknown", changes: [], changelog: "https://github.com/hoangvu12/tako/releases",
+      action: { kind: "manual", message: expect.stringContaining("releases/tag/v0.2.33") },
     });
   });
 

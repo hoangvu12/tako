@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { setLocale } from "./i18n";
-import { followServerUpdate, serverCheckPhase, serverUpdateRow, type ServerUpdateCheck } from "./server-update";
+import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck } from "./server-update";
 
 const check = (patch: Partial<ServerUpdateCheck> = {}): ServerUpdateCheck => ({
   current: "0.1.92",
-  install: "docker",
+  install: "npm",
   available: false,
   ...patch,
 });
@@ -17,13 +17,11 @@ describe("self-hosted update row", () => {
   });
 
   it("names the new version and how this install is updated", () => {
-    const docker = check({ available: true, latest: "0.1.93", command: "docker compose pull tako && docker compose up -d", restart: false });
-    expect(serverUpdateRow("available", docker)).toEqual({
+    const npm = check({ available: true, latest: "0.1.93", command: "tako update", restart: true });
+    expect(serverUpdateRow("available", npm)).toEqual({
       label: "Version 0.1.93 available (release notes)",
-      subtitle: "Update with: docker compose pull tako && docker compose up -d",
+      subtitle: "Update with: tako update, then restart the app",
     });
-    const npm = check({ install: "npm", available: true, latest: "0.1.93", command: "tako update", restart: true });
-    expect(serverUpdateRow("available", npm).subtitle).toBe("Update with: tako update, then restart the app");
     // an install it cannot recognise still learns there is a new version
     expect(serverUpdateRow("available", check({ install: "unknown", available: true, latest: "0.1.93" }))).toEqual({
       label: "Version 0.1.93 available (release notes)",
@@ -82,10 +80,6 @@ describe("the update row for another server the app shows", () => {
       label: "Office Mac can update to 0.1.127",
       subtitle: "Whoever runs that server updates it with: tako update, then restarts it",
     });
-    const docker = check({ available: true, latest: "0.1.127", command: "docker compose pull tako && docker compose up -d", restart: false });
-    expect(serverUpdateRow("available", docker, "0.1.116", "Office Mac").subtitle).toBe(
-      "Whoever runs that server updates it with: docker compose pull tako && docker compose up -d",
-    );
     expect(serverUpdateRow("up-to-date", check({ current: "0.1.127" }), "0.1.127", "Office Mac")).toEqual({
       label: "Office Mac is up to date",
       subtitle: "v0.1.127",
@@ -109,40 +103,6 @@ describe("the update row for another server the app shows", () => {
     } finally {
       setLocale("en");
     }
-  });
-});
-
-describe("following a server that updates itself", () => {
-  const compose = { supported: true, automatic: false, phase: "updating" as const };
-  const target = check({ current: "0.2.29", latest: "0.2.31", available: true, compose });
-  const answers = (...replies: Array<object | null>) => vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => {
-    const reply = replies.length > 1 ? replies.shift()! : replies[0];
-    if (!reply) throw new TypeError("Failed to fetch");
-    return new Response(JSON.stringify(reply));
-  }));
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
-
-  it("waits through the restart and ends with the version it runs now", async () => {
-    answers({ current: "0.2.29", compose }, null, { current: "0.2.31", compose: { ...compose, phase: "updated" } });
-    const ended = vi.fn();
-    followServerUpdate(target, ended);
-    await vi.advanceTimersByTimeAsync(8_500);
-    expect(ended).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(4_000);
-    expect(ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ current: "0.2.31", available: false }));
-  });
-
-  it("gives up on a server that stays silent, and says nothing once stopped", async () => {
-    answers(null);
-    const ended = vi.fn(), stopped = vi.fn();
-    followServerUpdate(target, ended);
-    followServerUpdate(target, stopped)();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(ended).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(90_000);
-    expect(ended).toHaveBeenCalledExactlyOnceWith(null);
-    expect(stopped).not.toHaveBeenCalled();
   });
 });
 

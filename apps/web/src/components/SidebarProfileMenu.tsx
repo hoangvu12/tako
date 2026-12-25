@@ -32,7 +32,7 @@ import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { ShortcutHint } from "./ShortcutHint";
 import { useSidebarPhoneStatus } from "./SidebarPhoneButton";
 import { api, useStore } from "@/state/store";
-import { followServerUpdate, serverCheckPhase, serverUpdateRow, type ServerUpdateCheck, type ServerUpdatePhase } from "@/lib/server-update";
+import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck, type ServerUpdatePhase } from "@/lib/server-update";
 import type { SyncedAccountFace } from "../../../../packages/shared/user-avatar";
 import { cloudColor } from "@/lib/cloud-look";
 import { cn } from "@/lib/cn";
@@ -111,35 +111,29 @@ export function profileLabel(profile?: { name?: string; email?: string }): strin
 
 type UpdatePhase = ServerUpdatePhase;
 
-function updateBusy(phase: UpdatePhase, pending = false): boolean {
-  return pending || phase === "checking";
-}
-
-function UpdateIcon({ phase, pending, size = 18 }: { phase: UpdatePhase; pending: boolean; size?: number }) {
-  if (updateBusy(phase, pending)) return <Loader2 size={size} className="animate-spin" />;
+function UpdateIcon({ phase, size = 18 }: { phase: UpdatePhase; size?: number }) {
+  if (phase === "checking") return <Loader2 size={size} className="animate-spin" />;
   if (phase === "up-to-date") return <Check size={size} />;
   return <RefreshCw size={size} />;
 }
 
-export function updateNoteworthy(phase: UpdatePhase, pending = false): boolean {
-  return pending || (phase !== "idle" && phase !== "up-to-date" && phase !== "checking");
+export function updateNoteworthy(phase: UpdatePhase): boolean {
+  return phase !== "idle" && phase !== "up-to-date" && phase !== "checking";
 }
 
 interface UpdateEntry {
   item: SidebarMenuItem;
   phase: UpdatePhase;
-  pending: boolean;
   label: string;
   source?: "server";
   check?: ServerUpdateCheck | null;
-  toggleAutomatic?: () => void;
 }
 
 /** The update a Simple account menu raises to its top row: one waiting to be installed, or one that failed. */
-export function simpleUpdateTop(entry: Pick<UpdateEntry, "phase" | "source" | "check"> | null): { label: string; action: string } | null {
+export function simpleUpdateTop(entry: Pick<UpdateEntry, "phase" | "source"> | null): { label: string; action: string } | null {
   const ready = () => t("sidebar.update.readyShort");
   if (entry?.source === "server") {
-    if (entry.phase === "available") return { label: ready(), action: t(entry.check?.install === "docker" && !entry.check.compose?.supported ? "settings.simple.updates.seeRelease" : "sidebar.update.installAction") };
+    if (entry.phase === "available") return { label: ready(), action: t("sidebar.update.installAction") };
     if (entry.phase === "reload") return { label: ready(), action: t("sidebar.update.restartAction") };
   }
   return null;
@@ -162,56 +156,29 @@ export function useServerUpdateItem(enabled: boolean): UpdateEntry | null {
   const otherServer = useOtherServerName(enabled);
 
   const [error, setError] = useState("");
-  const updating = check?.compose?.phase === "updating";
   useEffect(() => {
-    if (phase !== "up-to-date" || check?.compose) return;
+    if (phase !== "up-to-date") return;
     const timer = setTimeout(() => setPhase("idle"), 3000);
     return () => clearTimeout(timer);
-  }, [phase, check]);
-
-  useEffect(() => {
-    if (!updating || !check) return;
-    return followServerUpdate(check, (next) => {
-      setCheck(next);
-      if (next) return setPhase(serverCheckPhase(next));
-      setError(t("settings.updates.hostUnreachable"));
-      setPhase("error");
-    });
-  }, [updating, check]);
+  }, [phase]);
 
   if (!enabled) return null;
   const fail = (cause: unknown) => {
     setError(friendlyError(cause));
     setPhase("error");
   };
-  const mutate = async (path: string, body: object) => {
-    if (!check) return;
-    setPhase("checking");
-    setError("");
-    try {
-      const compose = await api<NonNullable<ServerUpdateCheck["compose"]>>(path, { method: "POST", body: JSON.stringify(body), timeoutMs: 30_000 });
-      setCheck({ ...check, compose });
-      setPhase(serverCheckPhase(check));
-    } catch (cause) { fail(cause); }
-  };
   const row = serverUpdateRow(phase, check, appVersion(), otherServer);
-  const supported = check?.compose?.supported;
-  const install = phase === "available" && supported;
-  const label = updating ? t("settings.updates.updatingServer") : install
-    ? t("settings.updates.installServer", { name: otherServer ?? t("settings.updates.thisServer"), version: check!.latest! }) : row.label;
   return {
-    phase, check, pending: updating, label, source: "server",
-    toggleAutomatic: supported ? () => void mutate("/api/updates/automatic", { enabled: !check.compose?.automatic }) : undefined,
+    phase, check, label: row.label, source: "server",
     item: {
-      key: "update", label,
-      subtitle: error || [check?.compose?.message, supported ? undefined : row.subtitle].filter(Boolean).join(" ") || undefined,
-      icon: <UpdateIcon phase={phase} pending={updating} />,
-      disabled: phase === "checking" || updating,
+      key: "update", label: row.label,
+      subtitle: error || row.subtitle,
+      icon: <UpdateIcon phase={phase} />,
+      disabled: phase === "checking",
       keepOpen: true,
       attention: phase === "available" || phase === "reload" || phase === "error",
-      attentionTone: phase === "error" || check?.compose?.phase === "failed" ? "danger" : "accent",
+      attentionTone: phase === "error" ? "danger" : "accent",
       onSelect: () => {
-        if (install) return void mutate("/api/updates/apply", {});
         if (phase === "available" && check?.releaseUrl) return void openExternalLink(check.releaseUrl);
         if (phase === "reload") return window.location.reload();
         setPhase("checking");
@@ -536,7 +503,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
     },
     onAbout: () => setAboutOpen(true),
   });
-  const noteworthy = update && updateNoteworthy(update.phase, update.pending);
+  const noteworthy = update && updateNoteworthy(update.phase);
   const needsYou = account?.automationsNeedYou === true;
   const initials = computer ? computer[0]!.toUpperCase() : profileInitials(profile);
   const nameless = simple && initials === "?" ? <UserRound size={18} strokeWidth={1.75} aria-hidden /> : undefined;
@@ -597,7 +564,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
                   update.phase === "error" ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent",
                 )}
               >
-                <UpdateIcon phase={update.phase} pending={update.pending} size={14} />
+                <UpdateIcon phase={update.phase} size={14} />
               </span>
             )}
           </span>
