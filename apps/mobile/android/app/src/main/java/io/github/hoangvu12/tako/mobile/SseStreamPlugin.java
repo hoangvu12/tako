@@ -36,11 +36,6 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "TakoStream")
 public class SseStreamPlugin extends Plugin {
 
-    private static final class ActiveCall {
-        volatile HttpURLConnection conn;
-        volatile Thread thread;
-    }
-
     private final ConcurrentHashMap<String, ActiveCall> connections = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
@@ -131,9 +126,7 @@ public class SseStreamPlugin extends Plugin {
                 }
 
                 conn = openConnectionForUrl(url);
-                opening.thread = Thread.currentThread();
-                opening.conn = conn;
-                if (connections.get(id) != opening) {
+                if (!opening.startReading(conn)) {
                     call.reject("closed");
                     return;
                 }
@@ -273,6 +266,7 @@ public class SseStreamPlugin extends Plugin {
                     notifyListeners("end", end);
                 }
             } finally {
+                opening.doneReading();
                 connections.remove(id, opening);
                 if (conn != null) {
                     try {
@@ -286,35 +280,18 @@ public class SseStreamPlugin extends Plugin {
     @PluginMethod
     public void close(PluginCall call) {
         final String id = call.getString("id");
-        final ActiveCall active = id != null ? connections.remove(id) : null;
-        if (active != null) {
-            try {
-                active.thread.interrupt();
-            } catch (Exception ignored) {}
-            executor.execute(() -> {
-                try {
-                    active.conn.disconnect();
-                } catch (Exception ignored) {}
-            });
-        }
+        cancel(id != null ? connections.remove(id) : null);
         call.resolve();
+    }
+
+    private void cancel(ActiveCall active) {
+        final HttpURLConnection conn = active != null ? active.cancel() : null;
+        if (conn != null) executor.execute(conn::disconnect);
     }
 
     @Override
     protected void handleOnDestroy() {
-        for (Map.Entry<String, ActiveCall> entry : connections.entrySet()) {
-            final ActiveCall active = connections.remove(entry.getKey());
-            if (active != null) {
-                try {
-                    active.thread.interrupt();
-                } catch (Exception ignored) {}
-                executor.execute(() -> {
-                    try {
-                        active.conn.disconnect();
-                    } catch (Exception ignored) {}
-                });
-            }
-        }
+        for (String id : connections.keySet()) cancel(connections.remove(id));
         executor.shutdown();
         super.handleOnDestroy();
     }
