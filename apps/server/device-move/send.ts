@@ -232,7 +232,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       journal.set(bot, { ...move, told: true });
       return save();
     }
-    if (!move.into) asideNotNeeded(deps.dataDir, move.aside);
+    asideNotNeeded(deps.dataDir, move.aside);
     settle({ state: "moved", device: team });
     if (move.told) say("server.moves.leftConfirmed");
   }
