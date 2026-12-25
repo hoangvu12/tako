@@ -122,8 +122,7 @@ export class VoiceCallSession {
   /** The bot's voice in the voice account set up in Settings, for the "account" choice. */
   accountVoiceId: string | undefined;
   private readonly language: string | undefined;
-  /** Who turns a turn's words into text: the built-in hearer, or a key on the server. */
-  private readonly hearing: "built-in" | "server" | null;
+  private readonly transcriber: "built-in" | "server-key" | null;
   private readonly builtInSpeaks: boolean;
   private readonly accountVoice: boolean;
   private readonly vocabulary: readonly VocabTerm[];
@@ -145,7 +144,7 @@ export class VoiceCallSession {
     this.vocabulary = opts.vocabulary ?? [];
     this.language = opts.language;
     const knows = builtInVoiceKnows(opts.language);
-    this.hearing = knows ? "built-in" : opts.serverHears ? "server" : null;
+    this.transcriber = knows ? "built-in" : opts.serverHears ? "server-key" : null;
     this.builtInSpeaks = knows;
     this.accountVoice = opts.accountVoice === true;
     this.io = { ...defaultIo(), ...opts.io };
@@ -271,8 +270,8 @@ export class VoiceCallSession {
   }
 
   private async whatIsMissing(): Promise<CallErrorKind | null> {
-    if (!this.hearing || !(this.builtInSpeaks || this.accountVoice)) return "unsupported";
-    if (this.hearing !== "built-in" && !this.builtInSpeaks) return null;
+    if (!this.transcriber || !(this.builtInSpeaks || this.accountVoice)) return "unsupported";
+    if (this.transcriber !== "built-in" && !this.builtInSpeaks) return null;
     try {
       const { available, model } = await this.io.fetch("/api/voice/local").then((res) => res.json()) as { available: boolean; model: { phase: string } };
       return !available ? "unsupported" : model.phase === "ready" ? null : "voice-missing";
@@ -396,7 +395,7 @@ export class VoiceCallSession {
   }
 
   private async partial(): Promise<void> {
-    if (this.partialBusy || !this.utterance || this.hearing !== "built-in") return;
+    if (this.partialBusy || !this.utterance || this.transcriber !== "built-in") return;
     this.partialBusy = true;
     const id = this.utteranceId;
     try {
@@ -409,7 +408,7 @@ export class VoiceCallSession {
   }
 
   private async transcribe(samples: Float32Array, partial = false): Promise<string> {
-    const url = this.hearing === "server"
+    const url = this.transcriber === "server-key"
       ? `/api/tts/transcribe?language=${encodeURIComponent(this.language ?? "")}`
       : `/api/voice/local/transcribe${partial ? "?partial=1" : ""}`;
     const res = await this.io.fetch(url, { method: "POST", headers: { "content-type": "audio/wav" }, body: wavBytes(samples, CAPTURE_RATE) });

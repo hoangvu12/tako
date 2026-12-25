@@ -28,7 +28,7 @@ async function fixture(voiceFiles: readonly ModelFile[] = [], held?: Promise<voi
   dirs.push(dir);
   const calls: string[] = [];
   const engine: VoiceProcess = {
-    usable: () => true,
+    neverCrashedOnThisVersion: () => true,
     warm: async () => { calls.push("warm"); },
     speak: async () => new Float32Array(0),
     transcribe: async (_samples, model) => { calls.push(`transcribe:${model}`); return "olá"; },

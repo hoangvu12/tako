@@ -19,8 +19,7 @@ export interface ModelFile {
   url: string;
   bytes: number;
   sha256: string;
-  /** An archive: only these of its files are kept, and the archive itself is not. */
-  unpack?: readonly { from: string; path: string; bytes: number }[];
+  keepFromArchive?: readonly { from: string; path: string; bytes: number }[];
 }
 
 const RUNTIME = "https://github.com/microsoft/onnxruntime/releases/download/v1.31.1";
@@ -33,21 +32,21 @@ const cppLibrary = (name: string, bytes: number) => ({ from: `Contents/VC/Redist
 
 const RUNTIMES: Readonly<Record<string, readonly ModelFile[]>> = {
   "linux-x64": [
-    { path: "runtime/onnxruntime-linux-x64-1.31.1.tgz", url: `${RUNTIME}/onnxruntime-linux-x64-1.31.1.tgz`, bytes: 11413655, sha256: "c849e36a1ef3e22d4ff217b9d1ce4a3cf5b9467b975610913ae959ad5b16bdc9", unpack: [{ from: "onnxruntime-linux-x64-1.31.1/lib/libonnxruntime.so.1.31.1", path: "runtime/libonnxruntime.so.1", bytes: 29345384 }] },
+    { path: "runtime/onnxruntime-linux-x64-1.31.1.tgz", url: `${RUNTIME}/onnxruntime-linux-x64-1.31.1.tgz`, bytes: 11413655, sha256: "c849e36a1ef3e22d4ff217b9d1ce4a3cf5b9467b975610913ae959ad5b16bdc9", keepFromArchive: [{ from: "onnxruntime-linux-x64-1.31.1/lib/libonnxruntime.so.1.31.1", path: "runtime/libonnxruntime.so.1", bytes: 29345384 }] },
     { path: RUNTIME_ADDON, url: `${ADDON}/linux/x64/onnxruntime_binding.node`, bytes: 519712, sha256: "e3a108803b8bd33c8e9691b52921c37bede7a6886251aa41219f053d268ee231" },
   ],
   "linux-arm64": [
-    { path: "runtime/onnxruntime-linux-aarch64-1.31.1.tgz", url: `${RUNTIME}/onnxruntime-linux-aarch64-1.31.1.tgz`, bytes: 10332381, sha256: "5317505e2da99be65f8e2775ba3c2afd6d2961fd78aba1bd8f56159f48820c78", unpack: [{ from: "onnxruntime-linux-aarch64-1.31.1/lib/libonnxruntime.so.1.31.1", path: "runtime/libonnxruntime.so.1", bytes: 25266408 }] },
+    { path: "runtime/onnxruntime-linux-aarch64-1.31.1.tgz", url: `${RUNTIME}/onnxruntime-linux-aarch64-1.31.1.tgz`, bytes: 10332381, sha256: "5317505e2da99be65f8e2775ba3c2afd6d2961fd78aba1bd8f56159f48820c78", keepFromArchive: [{ from: "onnxruntime-linux-aarch64-1.31.1/lib/libonnxruntime.so.1.31.1", path: "runtime/libonnxruntime.so.1", bytes: 25266408 }] },
     { path: RUNTIME_ADDON, url: `${ADDON}/linux/arm64/onnxruntime_binding.node`, bytes: 551752, sha256: "5d943f6bf8f65c40213bac636f19bcb227ee1d188417c4b6a6f70062579cfb84" },
   ],
   "darwin-arm64": [
-    { path: "runtime/onnxruntime-osx-arm64-1.31.1.tgz", url: `${RUNTIME}/onnxruntime-osx-arm64-1.31.1.tgz`, bytes: 36936435, sha256: "2e1344a1926ee50eb25b38153cb6992c3567515aef0e677a1a520a1798896d6f", unpack: [{ from: "onnxruntime-osx-arm64-1.31.1/lib/libonnxruntime.1.31.1.dylib", path: "runtime/libonnxruntime.1.dylib", bytes: 44797256 }] },
+    { path: "runtime/onnxruntime-osx-arm64-1.31.1.tgz", url: `${RUNTIME}/onnxruntime-osx-arm64-1.31.1.tgz`, bytes: 36936435, sha256: "2e1344a1926ee50eb25b38153cb6992c3567515aef0e677a1a520a1798896d6f", keepFromArchive: [{ from: "onnxruntime-osx-arm64-1.31.1/lib/libonnxruntime.1.31.1.dylib", path: "runtime/libonnxruntime.1.dylib", bytes: 44797256 }] },
     { path: RUNTIME_ADDON, url: `${ADDON}/darwin/arm64/onnxruntime_binding.node`, bytes: 323512, sha256: "95ab5698fbcb34d035ea98266156ad5a06b76d0ee739ea42d660df6901df390a" },
   ],
   "win32-x64": [
     {
       path: "runtime/cpp-runtime.vsix", url: CPP_RUNTIME, bytes: 3224191, sha256: "4aaf54db0bfc9435f7c3660e1a00237a4b556042bfeea64bde44c2e0194e6ee5",
-      unpack: [cppLibrary("msvcp140.dll", 557728), cppLibrary("msvcp140_1.dll", 35952), cppLibrary("msvcp140_atomic_wait.dll", 50304), cppLibrary("vcruntime140.dll", 124544), cppLibrary("vcruntime140_1.dll", 49792)],
+      keepFromArchive: [cppLibrary("msvcp140.dll", 557728), cppLibrary("msvcp140_1.dll", 35952), cppLibrary("msvcp140_atomic_wait.dll", 50304), cppLibrary("vcruntime140.dll", 124544), cppLibrary("vcruntime140_1.dll", 49792)],
     },
     { path: "runtime/onnxruntime.dll", url: `${ADDON}/win32/x64/onnxruntime.dll`, bytes: 31736672, sha256: "beb6e1edba0e74c132453fe4df113da2ea2b99ef8ea7dfc25696a872efd11c45" },
     { path: RUNTIME_ADDON, url: `${ADDON}/win32/x64/onnxruntime_binding.node`, bytes: 358200, sha256: "8d9f996ff7dcc60c4899aa87aa7abe07d806f9c314882f44a001d0fd8a23d16f" },
@@ -150,7 +149,7 @@ function sizeOf(file: string): number {
 class Unreachable extends Error {}
 export class DownloadCancelled extends Error {}
 
-const installed = (file: ModelFile) => file.unpack ?? [file];
+const installed = (file: ModelFile) => file.keepFromArchive ?? [file];
 
 /** Windows' own tar reads zip archives too; a tar from elsewhere on PATH may not. */
 const TAR = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
@@ -300,8 +299,8 @@ export class ModelStore {
   }
 
   private async keep(file: ModelFile, part: string, target: string): Promise<void> {
-    if (!file.unpack) return renameSync(part, target);
-    for (const { from, path: kept, bytes } of file.unpack) {
+    if (!file.keepFromArchive) return renameSync(part, target);
+    for (const { from, path: kept, bytes } of file.keepFromArchive) {
       const { stdout } = await run(TAR, ["-xOf", part, from], { encoding: "buffer", maxBuffer: bytes + 1 });
       const unpacked = `${this.file(kept)}.unpacked`;
       await writeFile(unpacked, stdout);
@@ -310,8 +309,7 @@ export class ModelStore {
     rmSync(part, { force: true });
   }
 
-  /** Stops the download and deletes what it brought. */
-  async cancel({ keepRuntime }: { keepRuntime: boolean }): Promise<void> {
+  async cancelAndDeleteDownloaded({ keepRuntime }: { keepRuntime: boolean }): Promise<void> {
     if (!this.running) return;
     this.stopping.abort();
     await this.running.catch(() => undefined);
@@ -323,8 +321,7 @@ export class ModelStore {
     this.delete(this.files, keepRuntime);
   }
 
-  /** Whether this store still needs the runtime it shares with other stores. */
-  usesRuntime(): boolean {
+  needsSharedRuntime(): boolean {
     return this.running !== null || this.files.some((file) => groupOf(file) !== "runtime" && this.present(file));
   }
 

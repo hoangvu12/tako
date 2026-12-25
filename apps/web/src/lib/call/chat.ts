@@ -13,8 +13,7 @@ export function watchCallChat(changed: () => void): () => void {
   return () => watchers.delete(changed);
 }
 
-/** A call goes on whichever screen is open, so it reads the chats here rather than from a component. */
-export function useCallChat(store: StoreRef, state: AppState): void {
+export function usePublishChatToCall(store: StoreRef, state: AppState): void {
   useEffect(() => {
     chat = store;
     return () => { chat = null; };

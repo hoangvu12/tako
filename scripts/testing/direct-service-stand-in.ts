@@ -1,17 +1,13 @@
 export interface DirectStandIn {
   asked: Array<{ path: string; offer: boolean }>;
   told: string[];
-  /** What reached the service: packets so far, and the loudness of the sound in them, added up ten times a second. */
-  heard(): Promise<{ packets: number; sound: number }>;
+  heard(): Promise<{ packets: number; loudnessSum: number }>;
   say(who: "person" | "bot", words: string): void;
   speak(on: boolean): void;
   hangUp(): void;
 }
 
-/** Runs in the page before any of its scripts, so it is sent as source and can use nothing outside itself. It answers
- * a call's start as the home server does for a service with direct sound, and is that service: the far end of a real
- * WebRTC connection, with a tone for a voice. */
-function standIn(): void {
+function selfContainedPageScript(): void {
   const serverFetch = window.fetch.bind(window);
   const asked: DirectStandIn["asked"] = [];
   const told: string[] = [];
@@ -19,7 +15,7 @@ function standIn(): void {
   let far: RTCPeerConnection;
   let channel: RTCDataChannel;
   let loudness: GainNode;
-  let sound = 0;
+  let loudnessSum = 0;
   const tell = (event: object) => channel.send(JSON.stringify(event));
 
   async function answer(offer: string): Promise<string> {
@@ -41,7 +37,7 @@ function standIn(): void {
       audio.createMediaStreamSource(stream).connect(meter);
       setInterval(() => {
         meter.getFloatTimeDomainData(samples);
-        sound += Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
+        loudnessSum += Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
       }, 100);
     };
     far.ondatachannel = (event) => {
@@ -67,7 +63,7 @@ function standIn(): void {
     asked, told,
     heard: async () => {
       const stats = [...(await far.getStats()).values()].find(({ type }) => type === "inbound-rtp");
-      return { packets: stats.packetsReceived, sound };
+      return { packets: stats.packetsReceived, loudnessSum };
     },
     say: (who, words) => tell({ type: `session.${who === "person" ? "input" : "output"}_transcript.delta`, delta: words }),
     speak: (on) => { loudness.gain.value = on ? 0.3 : 0; },
@@ -76,4 +72,4 @@ function standIn(): void {
   Object.assign(window, { directService: service });
 }
 
-export const directServiceStandIn = `(${standIn.toString()})();`;
+export const directServiceStandIn = `(${selfContainedPageScript.toString()})();`;

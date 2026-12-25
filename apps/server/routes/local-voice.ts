@@ -27,14 +27,11 @@ export interface HearModelInfo {
 
 export interface LocalVoiceDeps {
   available(): Promise<boolean>;
-  /** The whole download, in bytes. */
-  size: number;
+  downloadBytes: number;
   status(): DownloadState;
   /** Starts the download if needed, then loads the models. */
   prepare(): Promise<void>;
-  /** Stops the download and deletes what it brought. */
-  cancel(): Promise<void>;
-  /** Deletes the downloaded voice. */
+  cancelAndDeleteDownloaded(): Promise<void>;
   remove(): Promise<void>;
   speak(text: string, voice: string, speed: number): Promise<Float32Array>;
   transcribe(samples: Float32Array, model: HearModel): Promise<string>;
@@ -117,7 +114,7 @@ export function createLocalVoiceRoutes(deps: LocalVoiceDeps): RouteHandler {
       const available = await deps.available();
       return json(res, 200, {
         available,
-        size: deps.size,
+        size: deps.downloadBytes,
         model: available ? deps.status() : { phase: "missing", hear: false, speak: false },
         voices: BUILT_IN_VOICES,
         speeds: BUILT_IN_SPEEDS,
@@ -139,7 +136,7 @@ export function createLocalVoiceRoutes(deps: LocalVoiceDeps): RouteHandler {
       return json(res, 202, { model: deps.status() });
     }
     if (method === "POST" && path === "/api/voice/local/cancel") {
-      await deps.cancel();
+      await deps.cancelAndDeleteDownloaded();
       return json(res, 200, { model: deps.status() });
     }
     if (method === "DELETE" && path === "/api/voice/local") {

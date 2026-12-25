@@ -6,5 +6,5 @@ export const SOUND_PATHS: Record<"relay" | "direct" | "offer" | "turns", OpenSou
   relay: openRelaySound,
   offer: openDirectSound,
   direct: openDirectSound,
-  turns: async (...call) => (await import("./turns")).openTurnsSound(...call),
+  turns: async (...call) => (await import("./turns")).openBuiltInVoiceSound(...call),
 };

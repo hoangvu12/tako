@@ -53,7 +53,7 @@ import { sameModelSelection } from "../../../../packages/shared/thread-model";
 import type { StoredBodyId } from "../../../../packages/shared/bot-body"; import type { TakoBodyId, TakoLookId } from "../../../../packages/shared/tako-looks";
 import { openCreateBot } from "@/lib/create-bot-request";
 import { publishBotPointer } from "@/lib/bot-pointer";
-import { StoreRefContext } from "./store-ref-context"; import { useCallChat } from "@/lib/call/chat";
+import { StoreRefContext } from "./store-ref-context"; import { usePublishChatToCall } from "@/lib/call/chat";
 import type { QuestionRequestCardData } from "../../../../packages/shared/ask-question";
 import type { ProfileRequestCardData } from "../../../../packages/shared/profile-request";
 import type { ModelRequestCardData } from "../../../../packages/shared/model-request";
@@ -2961,7 +2961,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => ({ state: withStartedWorkWaits(withoutOfflineWork(state)), dispatch, flushBotPatches, refreshInstances, refreshModels }),
     [state, dispatch, flushBotPatches, refreshInstances, refreshModels],
   );
-  const ref = useMemo(() => ({ dispatch, state: () => stateRef.current }), [dispatch]); useCallChat(ref, state);
+  const ref = useMemo(() => ({ dispatch, state: () => stateRef.current }), [dispatch]); usePublishChatToCall(ref, state);
   return <StoreRefContext value={ref}><StoreContext.Provider value={value}>{children}</StoreContext.Provider></StoreRefContext>;
 }
 

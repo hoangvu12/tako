@@ -14,8 +14,7 @@ export type VoiceRequest =
 type Reply = { id: number; ok: true; value: unknown } | { id: number; ok: false; error: string };
 
 export interface VoiceProcess {
-  /** False once ONNX Runtime has crashed on this computer with this app version. */
-  usable(): boolean;
+  neverCrashedOnThisVersion(): boolean;
   warm(halves: { hear: boolean; speak: boolean }): Promise<void>;
   speak(text: string, voice: string, speed: number): Promise<Float32Array>;
   transcribe(samples: Float32Array, model?: HearModel): Promise<string>;
@@ -141,7 +140,7 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
   };
 
   return {
-    usable: () => !crashed,
+    neverCrashedOnThisVersion: () => !crashed,
     warm: (halves) => request({ op: "warm", halves }),
     speak: (text, voice, speed) => request({ op: "speak", text, voice, speed }),
     transcribe: (samples, model) => request({ op: "transcribe", samples, ...(model ? { model } : {}) }),

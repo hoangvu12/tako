@@ -15,7 +15,6 @@ const LATE_WORDS_MS = 2_500;
 
 type Speaker = "person" | "bot";
 
-/** What the service says on its data channel, and how loud both sides are, as the phases and turns of a call. */
 export class DirectTalk {
   private readonly vad = new Vad();
   private readonly turns: Partial<Record<Speaker, { id: string; text: string; wordsAt: number }>> = {};

@@ -26,14 +26,13 @@ const PRESET = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "t
 const work = mkdtempSync(join(tmpdir(), "tako-voice-sound-"));
 const HEADSET = "module-null-source source_name=headset";
 
-/** One line at `at` seconds, then, with `chatter`, the person talking without a pause from `chatter` on. */
-function recording(name: string, { at, chatter }: { at: number; chatter?: number }): string {
+function recording(name: string, { questionAtSecond, chatterFromSecond }: { questionAtSecond: number; chatterFromSecond?: number }): string {
   const say = (words: string) => {
     const wav = execFileSync("espeak-ng", ["-v", "en-us", "-s", "150", "--stdout", words], { maxBuffer: 1 << 26 });
     return { rate: wav.readUInt32LE(24), samples: wav.subarray(wav.indexOf("data") + 8) };
   };
   const line = say(QUESTION), talk = say("one two three four five six seven eight nine ten ".repeat(12));
-  const end = chatter ? chatter * line.rate * 2 + talk.samples.length : (at + 60) * line.rate * 2;
+  const end = chatterFromSecond ? chatterFromSecond * line.rate * 2 + talk.samples.length : (questionAtSecond + 60) * line.rate * 2;
   const wav = Buffer.alloc(44 + end);
   wav.write("RIFF", 0);
   wav.writeUInt32LE(wav.length - 8, 4);
@@ -47,8 +46,8 @@ function recording(name: string, { at, chatter }: { at: number; chatter?: number
   wav.writeUInt16LE(16, 34);
   wav.write("data", 36);
   wav.writeUInt32LE(end, 40);
-  line.samples.copy(wav, 44 + at * line.rate * 2);
-  if (chatter) talk.samples.copy(wav, 44 + chatter * line.rate * 2);
+  line.samples.copy(wav, 44 + questionAtSecond * line.rate * 2);
+  if (chatterFromSecond) talk.samples.copy(wav, 44 + chatterFromSecond * line.rate * 2);
   const file = join(work, `${name}.wav`);
   writeFileSync(file, wav);
   return file;
@@ -111,7 +110,7 @@ const phase = (name: string) => `document.querySelector("[data-call-phase]")?.da
 
 const SITUATIONS: Record<string, Situation> = {
   "relayed sound, muted, then the microphone's permission taken away": {
-    chromeArgs: fakeMic(recording("relay", { at: 2, chatter: 5 })),
+    chromeArgs: fakeMic(recording("relay", { questionAtSecond: 2, chatterFromSecond: 5 })),
     run: async ({ chrome, url, evaluate, until, press }) => {
       await until("the person's sound going out", "sent.loud > 20", 20);
       await press("Mute");
@@ -159,7 +158,7 @@ const SITUATIONS: Record<string, Situation> = {
     after: async () => { execFileSync("pulseaudio", ["--kill"]); },
   },
   "direct sound": {
-    chromeArgs: fakeMic(recording("direct", { at: 2, chatter: 12 })),
+    chromeArgs: fakeMic(recording("direct", { questionAtSecond: 2, chatterFromSecond: 12 })),
     beforeLoad: directServiceStandIn,
     run: async ({ evaluate, until, press, phases }) => {
       await until("the person talking", phase("person"), 20);
@@ -172,7 +171,7 @@ const SITUATIONS: Record<string, Situation> = {
       await evaluate("directService.speak(false)");
       await until("quiet again", phase("quiet"), 5);
       await until("the person talking on", phase("person"), 15);
-      const heard = () => evaluate<{ packets: number; sound: number }>("directService.heard()");
+      const heard = () => evaluate<{ packets: number; loudnessSum: number }>("directService.heard()");
       await press("Mute");
       await sleep(1_000);
       const before = await heard();
@@ -190,14 +189,14 @@ const SITUATIONS: Record<string, Situation> = {
         [`phases: ${all.join(" ")}`, inOrder(all, ["connecting", "quiet", "person", "quiet", "bot", "quiet", "person"])],
         ["the phase follows the voice's own sound", level],
         ["the words of both", ["What is the weather like?", "Mild and dry."].every((words) => shown.some((moment) => moment.words === words))],
-        [`muted for 2 s: ${muted.packets - before.packets} packets arrived, loudness ${(muted.sound - before.sound).toFixed(4)}`, muted.packets - before.packets > 40 && muted.sound - before.sound < 0.001],
-        [`unmuted for 2 s: loudness ${(unmuted.sound - muted.sound).toFixed(4)}`, unmuted.sound - muted.sound > 0.1],
+        [`muted for 2 s: ${muted.packets - before.packets} packets arrived, loudness ${(muted.loudnessSum - before.loudnessSum).toFixed(4)}`, muted.packets - before.packets > 40 && muted.loudnessSum - before.loudnessSum < 0.001],
+        [`unmuted for 2 s: loudness ${(unmuted.loudnessSum - muted.loudnessSum).toFixed(4)}`, unmuted.loudnessSum - muted.loudnessSum > 0.1],
         ["hanging up tells the service and the home computer", told.includes("session.close") && asked.some(({ path }) => path === "/api/voice/call/end")],
       ];
     },
   },
   "the voice on this computer, not downloaded yet": {
-    chromeArgs: fakeMic(recording("missing", { at: 1 })),
+    chromeArgs: fakeMic(recording("missing", { questionAtSecond: 1 })),
     onThisComputer: "not downloaded",
     run: async ({ url, until }) => {
       await until("nothing set up", trouble("nothing-set-up"), 15);
@@ -206,7 +205,7 @@ const SITUATIONS: Record<string, Situation> = {
     },
   },
   "the voice on this computer, turn by turn": {
-    chromeArgs: fakeMic(recording("turns", { at: 5 })),
+    chromeArgs: fakeMic(recording("turns", { questionAtSecond: 5 })),
     onThisComputer: "downloaded",
     run: async ({ url, evaluate, until, phases }) => {
       await until("the answer read out", phase("bot"), 40);

@@ -26,7 +26,6 @@ const SHOWN_AS: Record<Exclude<CallPhase, "connecting" | "error">, Parameters<Ca
   speaking: "bot",
 };
 
-/** What is heard and what is read out, as the turns of a call. */
 function turnsOf(host: CallHost) {
   let count = 0;
   let person: string | null = null;
@@ -58,8 +57,7 @@ const voiceOf = (botId: string) => {
   return voice === ACCOUNT_VOICE ? "af_heart" : voice;
 };
 
-/** The voice on this computer: it hears a turn, the bot answers in the chat, the answer is read out. */
-export const openTurnsSound: OpenSound = async (host, _started, muted) => {
+export const openBuiltInVoiceSound: OpenSound = async (host, _started, muted) => {
   const store = callChat();
   const { botId, threadId } = host.target;
   const botNow = (): Bot | undefined => {

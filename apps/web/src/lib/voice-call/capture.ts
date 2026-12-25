@@ -22,7 +22,6 @@ async function lossReason(): Promise<MicError["reason"]> {
   return !permission || permission.state === "granted" ? "microphone-missing" : "microphone-blocked";
 }
 
-/** `onLost`: the microphone was unplugged, or its permission taken away, while it was open. */
 export async function openCallMic(onFrame: (frame: Float32Array) => void, onLost: (reason: MicError["reason"]) => void): Promise<CallMic> {
   let stream: MediaStream | undefined;
   try {

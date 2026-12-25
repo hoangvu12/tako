@@ -111,7 +111,7 @@ describe("ModelStore", () => {
     writeFileSync(path.join(dir, "release", "readme"), "not kept");
     execFileSync("tar", ["-czf", "release.tgz", "release"], { cwd: dir });
     const archive = readFileSync(path.join(dir, "release.tgz"));
-    const packed: ModelFile = { path: "runtime/release.tgz", url: "https://models.example/release.tgz", bytes: archive.length, sha256: createHash("sha256").update(archive).digest("hex"), unpack: [{ from: "release/lib/lib.so.1.31.1", path: "runtime/lib.so.1", bytes: library.length }] };
+    const packed: ModelFile = { path: "runtime/release.tgz", url: "https://models.example/release.tgz", bytes: archive.length, sha256: createHash("sha256").update(archive).digest("hex"), keepFromArchive: [{ from: "release/lib/lib.so.1.31.1", path: "runtime/lib.so.1", bytes: library.length }] };
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => { release = resolve; });
     const store = new ModelStore({ dir, files: [packed, file], fetchImpl: async (url) => {

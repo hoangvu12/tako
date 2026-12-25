@@ -25,10 +25,10 @@ async function fixture(over: Partial<LocalVoiceDeps> = {}) {
   };
   const deps: LocalVoiceDeps = {
     available: async () => true,
-    size: 184_800_000,
+    downloadBytes: 184_800_000,
     status: () => state.model,
     prepare: async () => { state.prepared += 1; },
-    cancel: async () => {},
+    cancelAndDeleteDownloaded: async () => {},
     remove: async () => {},
     speak: async (text, voice, speed) => {
       state.spoken.push([text, voice, speed]);

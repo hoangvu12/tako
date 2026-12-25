@@ -42,6 +42,7 @@ function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: 
   const io: Partial<CallIo> = {
     fetch: fetchImpl as unknown as typeof fetch,
     openMic: async (onFrame, onLost) => {
+      requests.push("microphone");
       if (opts.micError) throw opts.micError;
       feed = onFrame;
       loseMic = onLost;
@@ -332,11 +333,10 @@ describe("VoiceCallSession", () => {
   });
 
   it("says the voice has to be downloaded first, without downloading it or opening the microphone", async () => {
-    const { session, requests, mic } = harness({ model: "missing", micError: new MicError("microphone-blocked") });
+    const { session, requests } = harness({ model: "missing" });
     await session.start();
     expect(session.state.error).toEqual({ kind: "voice-missing" });
     expect(requests).toEqual(["GET /api/voice/local"]);
-    expect(mic.close).not.toHaveBeenCalled();
   });
 
   it("ends when the microphone is lost during the call, and says why", async () => {

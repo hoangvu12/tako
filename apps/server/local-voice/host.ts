@@ -29,17 +29,17 @@ export function localVoiceRoutes({ models = new ModelStore(), parakeet = new Mod
     { id: "parakeet-v3", bytes: PARAKEET_BYTES, languages: PARAKEET_LANGUAGES, state: hearStateOf(parakeet.status(), parakeet.ready("hear"), PARAKEET_BYTES) },
   ];
   return createLocalVoiceRoutes({
-    available: async () => runtimeAvailable && engine.usable(),
-    size: TOTAL_BYTES,
+    available: async () => runtimeAvailable && engine.neverCrashedOnThisVersion(),
+    downloadBytes: TOTAL_BYTES,
     status: () => models.status(),
     prepare: async () => {
       await models.ensure();
       await engine.warm({ hear: true, speak: true });
     },
-    cancel: () => models.cancel({ keepRuntime: parakeet.usesRuntime() }),
+    cancelAndDeleteDownloaded: () => models.cancelAndDeleteDownloaded({ keepRuntime: parakeet.needsSharedRuntime() }),
     remove: async () => {
       await engine.stop();
-      models.remove({ keepRuntime: parakeet.usesRuntime() });
+      models.remove({ keepRuntime: parakeet.needsSharedRuntime() });
     },
     speak: (text, voice, speed) => engine.speak(text, isBuiltInVoice(voice) ? voice : DEFAULT_VOICE, speed),
     transcribe: (samples, model) => engine.transcribe(samples, model),
