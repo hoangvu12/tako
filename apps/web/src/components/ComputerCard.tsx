@@ -18,15 +18,17 @@ export const ComputerCardContext = createContext<ComputerAtWork | null>(null);
 
 const CARD_MOTION_MS = 240;
 
-export function useIsThisPc({ device }: ComputerAtWork): boolean {
-  const thisDevice = useThisDeviceId();
-  return canWatchScreens() && device !== null && device.deviceId === thisDevice;
+function workTitle({ device, surface }: ComputerAtWork, isThisPc: boolean): string {
+  if (!device) return t(surface === "browser" ? "computerCard.ownBrowser" : "computerCard.ownComputer");
+  return isThisPc ? t("computerCard.thisPc") : t("computerCard.device", { computer: device.name });
 }
 
-export function useWorkTitle(work: ComputerAtWork): string {
-  const isThisPc = useIsThisPc(work);
-  if (!work.device) return t(work.surface === "browser" ? "computerCard.ownBrowser" : "computerCard.ownComputer");
-  return isThisPc ? t("computerCard.thisPc") : t("computerCard.device", { computer: work.device.name });
+export function useWorkInView(work: ComputerAtWork): Pick<ComputerAtWork, "opens" | "liveIsShown"> & { title: string } {
+  const { device, opens, liveIsShown } = work;
+  const thisDevice = useThisDeviceId();
+  const isThisPc = canWatchScreens() && device !== null && device.deviceId === thisDevice;
+  const isScreenInFront = isThisPc && device.watch !== "tab";
+  return { title: workTitle(work, isThisPc), ...(isScreenInFront ? { opens: undefined, liveIsShown: false } : { opens, liveIsShown }) };
 }
 
 const STEP_LINE = {
@@ -39,19 +41,19 @@ export function StopSquare({ pulses }: { pulses: boolean }) {
   return <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-[2px] bg-current", pulses && "motion-safe:animate-pulse")} />;
 }
 
-function useSeen(onSeen: (seen: boolean) => void) {
+function useSeen() {
   const card = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     const scroller = card.current!.closest<HTMLElement>(".glass-scroller");
-    const observer = new IntersectionObserver(([entry]) => { setSeen(entry!.isIntersecting); onSeen(entry!.isIntersecting); }, {
+    const observer = new IntersectionObserver(([entry]) => setSeen(entry!.isIntersecting), {
       root: scroller,
       rootMargin: `0px 0px -${scroller ? parseFloat(getComputedStyle(scroller).scrollPaddingBottom) || 0 : 0}px 0px`,
       threshold: 0.5,
     });
     observer.observe(card.current!);
     return () => observer.disconnect();
-  }, [onSeen]);
+  }, []);
   return { card, seen };
 }
 
@@ -67,13 +69,11 @@ function Still({ picture }: { picture: string | null }) {
 
 export function ComputerWorkCard({ work }: { work: ComputerAtWork }) {
   const { bot, state } = work;
-  const isThisPc = useIsThisPc(work);
-  const opens = isThisPc ? undefined : work.opens, liveIsShown = work.liveIsShown && !isThisPc;
-  const { card, seen } = useSeen(work.onSeen);
+  const { title, opens, liveIsShown } = useWorkInView(work);
+  const { card, seen } = useSeen();
   const pageShown = usePageVisible();
-  const picture = useComputerStill(bot, { wanted: seen && pageShown && !liveIsShown && state === "working", change: work.change, running: work.stepRuns });
+  const picture = useComputerStill(bot, { wanted: seen && pageShown && state === "working", change: work.change, running: work.stepRuns, pageIsShown: work.liveIsShown && work.surface === "browser" });
   const { slot, grow } = usePictureFlight(picture, liveIsShown);
-  const title = useWorkTitle(work);
   const line = state === "working" ? { words: work.step, tone: "text-ink-secondary" } : { words: t(STEP_LINE[state].words), tone: STEP_LINE[state].tone };
   const slotClass = "relative flex h-[99px] w-44 shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-(--card-fill) text-ink-tertiary @max-[440px]/computer:h-[63px] @max-[440px]/computer:w-28";
   return (

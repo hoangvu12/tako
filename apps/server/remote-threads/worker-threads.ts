@@ -49,6 +49,7 @@ export interface WorkerThreadsDeps {
   link: DeviceLink;
   store: Pick<Store, "botByThread" | "taskByThread" | "activePath" | "appendMessage">;
   families: WorkerFamilies;
+  whyNotAgainHere(botId: string, threadId: string): string | null;
   state(botId: string, threadId: string): "running" | "queued" | "waiting-on-you" | "idle";
   answerableQuestion(threadId: string): { requestId: string; question: string } | undefined;
   answer(botId: string, threadId: string, requestId: string, text: string, by: { name: string }, passedOn: PassedOnMessage[]): Promise<boolean>;
@@ -196,6 +197,8 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
   async function message(bot: BotRecord, input: Request, where: string): Promise<string> {
     const { from } = input;
     const text = input.text!;
+    const state = deps.state(bot.id, input.threadId), refused = state === "idle" ? deps.whyNotAgainHere(bot.id, input.threadId) : null;
+    if (refused) throw new DeviceLinkError(409, `${where} is not running, and this would start it again. ${refused}`);
     const passedOn = newSinceLastHandOver(store.activePath(input.threadId), passedOnFrom(input.origin, input.passedOn));
     const asked = deps.answerableQuestion(input.threadId);
     if (asked && !personOnly(asked.question)) {
@@ -205,7 +208,6 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     const line = `From ${direct ? "your parent thread" : "thread"} ${from.label} on ${from.device} [thread id: ${from.threadId}]:\n\n${text}`;
     const prompt = `${line}\n\n(This comes from a thread above yours in the same work, not the person's words. Your result reaches it when your turn ends.)`;
     const peerAsk = { botId: from.botId, name: from.name };
-    const state = deps.state(bot.id, input.threadId);
     const waits = state === "waiting-on-you" ? " It waits on the person to answer a card there first." : "";
     const queue = (rowId?: string) => deps.queue(bot.id, input.threadId, line, { peerAsk, passedOn, ...(input.origin ? { origin: input.origin } : {}), prompt, rowId });
     let row: Message | undefined;

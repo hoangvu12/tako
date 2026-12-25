@@ -45,16 +45,6 @@ export function routineNextLabel(routine: Routine): string {
   return routine.nextRunAt == null ? t("routines.noNextRun") : t("routines.nextRun", { time: routineDateTime(routine.nextRunAt) });
 }
 
-export function routineRunsOn({ runOn, computer }: {
-  runOn?: string; computer?: string | null;
-}): { label: string; hint: string } {
-  const hint = t("routines.runsOn.localHint");
-  if (runOn === "cloud") return { label: t("routines.runsOn.cloudDesktop"), hint: t("routines.runsOn.cloudDesktopHint") };
-  if (computer === "cloud") return { label: t("routines.runsOn.botCloud"), hint };
-  if (computer === "vm") return { label: t("routines.runsOn.botVm"), hint };
-  return { label: t("routines.runsOn.local"), hint };
-}
-
 export const clockText = (time: string) => {
   const [hour, minute] = time.split(":").map(Number);
   return new Date(2026, 0, 1, hour ?? 0, minute ?? 0).toLocaleTimeString(activeLocale(), { hour: "numeric", minute: "2-digit", hourCycle: deviceHourCycle() });

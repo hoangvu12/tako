@@ -43,6 +43,7 @@ function appThatShowsComputerUse(post) {
   told("state", () => ({ unavailable: locked() ? "locked" : null }));
   const defaultBrowser = join(folder, "default-browser");
   commands.add("computer-use/default-browser", () => ({ program: existsSync(defaultBrowser) ? readFileSync(defaultBrowser, "utf8") : "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" }));
+  commands.add("computer-use/small-picture", ({ picture }) => ({ jpeg: picture }));
   told("begin", ({ chat, targets }) => {
     shown.add(chat);
     if (locked()) return "locked";

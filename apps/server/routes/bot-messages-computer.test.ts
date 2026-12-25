@@ -12,7 +12,7 @@ import { createBotMessageRoutes, type BotMessageRouteDeps } from "./bot-messages
 import { dispatchRoutes } from "./table.ts";
 
 const ownShell = { kind: "loopback", scopes: ["admin"] } as RequestAuth;
-const person = { ...ownShell, relayedPerson: true } as RequestAuth;
+const person = { ...ownShell, fromPerson: true } as RequestAuth;
 const servers: Server[] = [];
 beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
 afterEach(async () => { await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done)))); });

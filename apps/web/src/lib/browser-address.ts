@@ -24,6 +24,19 @@ function webUrl(text: string): string | null {
   }
 }
 
+const BLANK_BRAILLE = "\u{2800}", LOCK_SYMBOLS = "\u{1F50F}\u{1F510}\u{1F512}\u{1F513}";
+const INVISIBLE_OR_MISLEADING = new RegExp(`[\\p{C}\\p{Z}\\p{Default_Ignorable_Code_Point}${BLANK_BRAILLE}${LOCK_SYMBOLS}]`, "gu");
+
+export function readableAddress(url: string): string {
+  return url.replace(/(?:%[89a-f][\da-f])+/gi, (coded) => {
+    try {
+      return decodeURIComponent(coded).replace(INVISIBLE_OR_MISLEADING, (character) => encodeURIComponent(character));
+    } catch {
+      return coded;
+    }
+  });
+}
+
 export function resolveAddressBarInput(input: string): string | null {
   const text = input.trim();
   if (!text) return null;

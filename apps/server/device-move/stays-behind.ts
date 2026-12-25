@@ -120,7 +120,7 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   whole("browser", existsSync(browserProfileDirectory(deps.browserSession(bot), deps.dataDir)));
   whole("browserSteps", chats.some(({ threadId }) => hasRecordedSteps(deps.dataDir, threadId)));
   named("folder", [...new Set([...(bot.cwd ? [bot.cwd] : []), ...chats.flatMap(({ cwd }) => (cwd && folderElsewhere(cwd, deps.dataDir) ? [cwd] : []))])]);
-  whole("computer", bot.computer === "local" || bot.computer === "vm" || chats.some(({ surface, surfaceSource }) => surfaceSource !== "auto" && (surface === "local" || surface === "vm")));
+  whole("computer", chats.some(({ surface, surfaceSource }) => surfaceSource !== "auto" && (surface === "local" || surface === "vm")));
   named("command", deps.commands(bot.id));
   whole("customAccess", [bot, ...chats].some(({ approvalMode }) => approvalMode === "custom"));
   return out.sort((a, b) => SHOWN_IN_ORDER.indexOf(a.kind) - SHOWN_IN_ORDER.indexOf(b.kind));
