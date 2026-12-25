@@ -1,11 +1,11 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { changeDefaultKeepingBots, type DefaultAccountDeps } from "./app-default-account.ts";
-import { createAccountChoiceRoutes, keepDefaultAccount, readAccountChoices, setAccountChoice } from "./connector-account-choice.ts";
+import { accountChoicesOrThrow, createAccountChoiceRoutes, keepDefaultAccount, readAccountChoices, replaceBotAccounts, setAccountChoice } from "./connector-account-choice.ts";
 import { PASS } from "./routes/table.ts";
 
 const dirs: string[] = [];
@@ -16,6 +16,29 @@ describe("account choices", () => {
   const account = (id: string, app = "gmail", patch: Partial<ConnectedAccount> = {}): ConnectedAccount => ({ id, app, label: id, way: "sign-in", connectedAt: 1, ...patch });
   const holding = (given: Partial<DefaultAccountDeps>): DefaultAccountDeps => ({ bots: () => [], accounts: async () => [], servers: () => [], ...given });
   const routesOf = (dir: string) => createAccountChoiceRoutes({ dir, setDefault: (choice) => changeDefaultKeepingBots(choice, holding({}), dir) });
+
+  it.each<[string, (dir: string) => unknown]>([
+    ["one bot's pick", (dir) => setAccountChoice({ slug: "gmail", accountId: "home", botId: "b1" }, dir)],
+    ["a bot's picks at once", (dir) => replaceBotAccounts("b1", { gmail: "home" }, dir)],
+    ["the default", (dir) => changeDefaultKeepingBots({ slug: "gmail", accountId: "home" }, holding({}), dir)],
+  ])("keeps a file of choices it could not read when it saves %s", async (_name, change) => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const dir = fresh();
+    const damaged = '{"defaults":{"slack":"work"},';
+    writeFileSync(join(dir, "connector-accounts.json"), damaged);
+    await change(dir);
+    const aside = readdirSync(dir).filter((name) => name.startsWith("connector-accounts.json.unreadable-"));
+    expect(aside.map((name) => readFileSync(join(dir, name), "utf8"))).toEqual([damaged]);
+    expect(JSON.stringify(readAccountChoices(dir))).toContain("home");
+    quiet.mockRestore();
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("does not take choices it is not allowed to read for none", () => {
+    const dir = fresh();
+    setAccountChoice({ slug: "gmail", accountId: "ca_work" }, dir);
+    chmodSync(dir, 0);
+    try { expect(() => accountChoicesOrThrow(dir)).toThrow("EACCES"); } finally { chmodSync(dir, 0o700); }
+  });
 
   it("clearing a bot's pick leaves the app's default", () => {
     const dir = fresh();

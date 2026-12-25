@@ -115,6 +115,32 @@ describe("buildDiagnosticsReport", () => {
     expect(report).toContain("Groq HTTP 401");
   });
 
+  it.each([
+    ["Stripe", `sk_${"live_"}0123456789abcdefABCD`],
+    ["GitLab", `glp${"at-"}0123456789abcdefABCD`],
+    ["Hugging Face", `hf_${"a1".repeat(17)}`],
+    ["Cerebras", `csk-${"a1".repeat(20)}`],
+    ["Llama", `LLM|1234567890|${"a1".repeat(12)}`],
+    ["SendGrid", `SG.${"a".repeat(22)}.${"b".repeat(43)}`],
+    ["PyPI", `py${"pi-"}AgE${"x".repeat(90)}`],
+    ["Slack app", `xa${"pp-"}1-A0123456789-1234567890123-abcdef`],
+    ["webhook", `whsec_${"a1".repeat(16)}`],
+    ["JWT", `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.${"s".repeat(43)}`],
+    ["device", `omd_${"d".repeat(43)}`],
+    ["session", `tako_sess_${"a".repeat(43)}`],
+    ["stream ticket", `tako_tick_${"b".repeat(32)}`],
+    ["pairing", `tako_pair_${"c".repeat(43)}`],
+  ])("masks a bare %s key in the server log", (_name, key) => {
+    const report = buildDiagnosticsReport({ appInfo, logTail: `upstream refused ${key} with 401` });
+    expect(report).not.toContain(key);
+    expect(report).toMatch(/upstream refused «redacted \d+ chars» with 401/);
+  });
+
+  it("masks the value after a secret command flag, and keeps the next flag", () => {
+    expect(redactSecretsInLine("spawn tool --token abc123 --password 'hunter2' --port 80")).toBe("spawn tool --token «redacted 6 chars» --password «redacted 7 chars» --port 80");
+    expect(redactSecretsInLine("spawn tool --token --verbose")).toBe("spawn tool --token --verbose");
+  });
+
   it("includes privacy-safe desktop crash metadata separately from the server log", () => {
     const desktopLogTail =
       "[2026-08-31T11:00:00.000Z] event=render-process-gone surface=main-window reason=crashed exitCode=5";
@@ -138,6 +164,13 @@ describe("buildDiagnosticsReport", () => {
     });
     expect(report).not.toContain("abcdefghijklmnop");
     expect(report).toContain("token=«redacted");
+  });
+
+  it("strips a phone pairing link's parameters in both log sections", () => {
+    const line = `opened tako://pair?m=${"d".repeat(64)}&c=ABCD1234 on the phone`;
+    const report = buildDiagnosticsReport({ appInfo, configSummary: {}, desktopLogTail: line, logTail: line });
+    expect(report.split("opened tako://pair?«redacted URL parameters» on the phone")).toHaveLength(3);
+    expect(report).not.toContain("ABCD1234");
   });
 
   it("drops strings, non-scalars and credential-shaped summary values", () => {

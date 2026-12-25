@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +46,44 @@ it("plays a FAKE_CLAUDE_SCRIPT turn in order: separate messages, answered calls 
       "text:My pick is the first one.\n---\nNothing was bought.",
     ]);
     expect(frames.at(-1)?.type).toBe("result");
+  } finally {
+    await waitForExit(child, { signal: "SIGTERM" });
+    await removeTempDir(home);
+  }
+});
+
+it("runs a message that came during a scripted turn, and that the turn did not read, as the next turn", async () => {
+  const home = mkdtempSync(join(tmpdir(), "tako-claude-late-message-"));
+  const file = (name: string) => join(home, name);
+  const answerEverything = `require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: JSON.parse(line).id, result: {} }) + "\\n");
+  });`;
+  writeFileSync(file("mcp.json"), JSON.stringify({ mcpServers: { agents: { command: process.execPath, args: ["-e", answerEverything], env: { TAKO_BOT_ID: "desk" } } } }));
+  writeFileSync(file("system.txt"), "Only this disposable test fixture.");
+  writeFileSync(file("plan.json"), JSON.stringify({ desk: { script: [
+    { key: "order", match: ["ORDER"], readyFile: file("runs"), gateFile: file("gate"), reply: "Ordered." },
+    { key: "refusal", match: ["REFUSED"], reply: "Noted." },
+  ] } }));
+  const say = (content: string) => `${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`;
+  let child: ChildProcess | undefined;
+  try {
+    child = spawn(process.execPath, [fileURLToPath(new URL("fake-claude-cli.ts", import.meta.url)), "--output-format", "stream-json", "--mcp-config", file("mcp.json"), "--append-system-prompt-file", file("system.txt")], {
+      cwd: home,
+      env: { ...process.env, HOME: home, USERPROFILE: home, FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_ROOM_PLAN: file("plan.json"), FAKE_CLAUDE_STEER_RECEIVED: file("received") },
+      stdio: ["pipe", "pipe", "inherit"],
+    });
+    let out = "";
+    child.stdout!.on("data", (chunk) => { out += chunk; });
+    const closed = new Promise<void>((resolve) => child!.once("close", () => resolve()));
+    child.stdin!.write(say("ORDER: a table"));
+    await expect.poll(() => existsSync(file("runs")), { timeout: 15_000 }).toBe(true);
+    child.stdin!.end(say("REFUSED: no table"));
+    await expect.poll(() => existsSync(file("received")), { timeout: 15_000 }).toBe(true);
+    writeFileSync(file("gate"), "");
+    await closed;
+    const frames: Frame[] = out.split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    expect(frames.flatMap((frame) => frame.type === "assistant" ? frame.message?.content?.map((block) => block.text) ?? [] : frame.type === "result" ? ["result"] : []))
+      .toEqual(["Ordered.", "result", "Noted.", "result"]);
   } finally {
     await waitForExit(child, { signal: "SIGTERM" });
     await removeTempDir(home);

@@ -17,7 +17,7 @@ it("a bot makes a bot from a template, gives it an automation, the new bot says 
     FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([
       [
         agents("list_team_library", {}),
-        agents("create_bot", { template: "research", name: "Scout", role: "Competitor watcher", color: "purple" }),
+        agents("create_bot", { template: "writer", name: "Scout", role: "Competitor watcher", color: "purple" }),
         agents("trigger", { action: "create", when: "schedule", name: "Competitor watch", instructions: "Check the competitors' sites and send me what changed.",
           schedule: { type: "daily", time: "09:00" }, for_bot_id: "Scout" }),
         agents("session_search", { since: "1d" }),
@@ -42,6 +42,7 @@ it("a bot makes a bot from a template, gives it an automation, the new bot says 
     // the template's look and instructions, with the name and role the bot chose
     expect(scout).toMatchObject({ title: "Competitor watcher", color: "purple" });
     expect(scout.mascotBody).toEqual(expect.any(String));
+    await expect.poll(async () => ((await get(`/api/bots/${scout.id}/library`)).facts as any[]).map((fact) => fact.text), { timeout: 10_000 }).toContain("Words and phrases I avoid:");
 
     // it greets in its own chat at once, with no line from the person
     await expect.poll(async () => (await rows(scout.threadId)).some((row) => row.role === "bot" && row.text === HELLO), { timeout: 60_000 }).toBe(true);

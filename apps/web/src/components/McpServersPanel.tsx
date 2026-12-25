@@ -134,6 +134,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   const [cardFailure, setCardFailure] = useState<{ id: HostedMcpAppId; message: string } | null>(null);
   const [own, setOwn] = useState<OwnMcpServerRow[]>([]);
   const loadGeneration = useRef(0);
+  const lastLoad = useRef(0);
   const mounted = useRef(true);
   const hostedOf = (server: McpServerListing | OwnMcpServerRow) => !("source" in server) && isRemoteMcpListing(server) ? hostedMcpApp(server) : undefined;
   const connections = useMemo(() => servers && hostedConnections(servers), [servers]);
@@ -158,6 +159,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
 
   const load = useCallback(() => {
     const generation = ++loadGeneration.current;
+    const mine = ++lastLoad.current;
     setBusy("load");
     setError(null);
     return request("/api/mcp/servers")
@@ -168,7 +170,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
         if (generation === loadGeneration.current) setError(friendlyError(cause));
       })
       .finally(() => {
-        if (generation === loadGeneration.current) setBusy(null);
+        if (mine === lastLoad.current) setBusy((step) => step === "load" ? null : step);
       });
   }, [request, read]);
 

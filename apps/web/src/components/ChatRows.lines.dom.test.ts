@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
 
 const { ChatView } = await import("./ChatView");
-const { BotEditorStore, initialState } = await import("@/state/store");
+const { BotEditorStore, formatTime, initialState } = await import("@/state/store");
 
 const OTTO = { botId: "otto", name: "Otto" };
 let seq = 0;
@@ -58,6 +58,41 @@ describe("a subagent's result in the chat that opened it", () => {
 
   it("keeps its own line in a chat that has no line of that subagent", () => {
     expect(linesOf([said("Started."), result("Label inboxes", "sub-1", "finished", "All 40 are labelled."), said("Done.")])).toEqual(["Label inboxes finished"]);
+  });
+});
+
+describe("a reply after a long stretch of hidden work", () => {
+  const start = Date.UTC(2026, 11, 23, 12);
+  const minutes = (n: number) => start + n * 60_000;
+  const step = (at: number) => row({ at, kind: "activity", tool: { name: "Bash: pnpm test", ok: true } });
+  const stampsAt = (at: number) => [...screen.querySelectorAll("div")].filter((one) => !one.children.length && one.textContent!.endsWith(formatTime(at))).length;
+
+  it("has its time above it, though the steps in between are not shown", () => {
+    linesOf([row({ at: start, text: "On it." }), step(minutes(10)), step(minutes(20)), row({ at: minutes(21), text: "Done.", turnTerminal: true })]);
+    expect(stampsAt(minutes(21))).toBe(1);
+  });
+
+  it("has none after a short one", () => {
+    linesOf([row({ at: start, text: "On it." }), step(minutes(2)), row({ at: minutes(4), text: "Done.", turnTerminal: true })]);
+    expect(stampsAt(minutes(4))).toBe(0);
+  });
+
+  it("counts from the line you see, not from a later one folded into it", () => {
+    const opened = (at: number, n: number) => row({ at, kind: "activity", opened: { botId: "otto", threadId: `sub-${n}`, title: `Part ${n}`, state: "finished" } });
+    const lines = linesOf([row({ at: start, text: "On it." }), opened(minutes(1), 1), opened(minutes(18), 2), row({ at: minutes(19), text: "Both are back.", turnTerminal: true })]);
+    expect(lines).toHaveLength(1);
+    expect(stampsAt(minutes(19))).toBe(1);
+  });
+
+  it("counts past a notice that only the card above the message box shows", () => {
+    const signedOut = row({ at: minutes(14), kind: "activity", tool: { name: "notice: Claude is signed out on this computer.", ok: true, setup: true } });
+    linesOf([row({ at: start, text: "On it." }), signedOut, row({ at: minutes(16), text: "Done.", turnTerminal: true })]);
+    expect(stampsAt(minutes(16))).toBe(1);
+  });
+
+  it("dates the first message you see, whether or not hidden steps come before it", () => {
+    linesOf([step(start), step(minutes(1)), row({ at: minutes(2), text: "Done.", turnTerminal: true })]);
+    expect(stampsAt(minutes(2))).toBe(1);
   });
 });
 

@@ -2,7 +2,8 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vite-plus/test";
+import { afterAll, expect, it } from "vite-plus/test";
+import { removeTempDir } from "./testing/cleanup.ts";
 import { told, seen, fixture } from "./testing/direct-coordination-fixture.ts";
 
 it("queues a recipient at capacity, preserving its existing task and resuming only the pinned parent", () => fixture(async f => {
@@ -287,8 +288,12 @@ it("tells the Chief a teammate's turn stopped because its engine's settings chan
   expect(seen(resumed)).not.toContain("The coordinated turn was interrupted");
 }), 45_000);
 
+const statusReplyFolders: string[] = [];
+afterAll(async () => { await Promise.all(statusReplyFolders.map(removeTempDir)); });
 const withStatusAnswer = (answer: string) => {
-  const routes = join(mkdtempSync(join(tmpdir(), "tako-status-reply-")), "routes.json");
+  const folder = mkdtempSync(join(tmpdir(), "tako-status-reply-"));
+  statusReplyFolders.push(folder);
+  const routes = join(folder, "routes.json");
   writeFileSync(routes, JSON.stringify({ "<teammate_reply>": answer }));
   return { FAKE_CLAUDE_TEXT_ROUTES: routes };
 };

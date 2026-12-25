@@ -78,6 +78,28 @@ describe("Siri and Shortcuts runs", () => {
     expect(JSON.parse(sessionStorage.getItem("tako.mobile.shortcut.held")!)).toEqual({ kind: "send", place: "env-cloud", botId: "nova", text: "Hi" });
     expect(app.dispatch).not.toHaveBeenCalled();
   });
+
+  it("drops a run whose place can't be opened and says so, instead of sending it on a later launch", async () => {
+    const app = mount({});
+    app.switchTo.mockRejectedValue(new Error("no secret for this place"));
+    await act(async () => fire({ kind: "send", place: "env-cloud", botId: "nova", text: "Hi" }));
+    expect(sessionStorage.getItem("tako.mobile.shortcut.held")).toBeNull();
+    expect(app.dispatch).toHaveBeenCalledWith({ type: "error", message: "Couldn't carry that action to the other place. Open the place first, then try again." });
+  });
+});
+
+it("a run for a second place while the first is still opening is turned down, and the first is kept", async () => {
+  const app = mount({}, [...linked, record("work", "env-work", "Work")]);
+  let opened!: () => void;
+  app.switchTo.mockImplementation(() => new Promise<void>((resolve) => { opened = resolve; }));
+  const held = () => JSON.parse(sessionStorage.getItem("tako.mobile.shortcut.held")!).text;
+  const alert = vi.fn(async () => "confirm" as const);
+  installSystemDialogs({ alert, form: vi.fn() });
+  act(() => fire({ kind: "send", place: "env-cloud", botId: "nova", text: "first" }));
+  act(() => fire({ kind: "send", place: "env-work", botId: "nova", text: "second" }));
+  expect(alert).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't carry that action to the other place. Open the place first, then try again." }));
+  await act(async () => opened());
+  expect(held()).toBe("first");
 });
 
 describe("a share from another app", () => {
