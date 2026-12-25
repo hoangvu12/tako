@@ -804,13 +804,13 @@ describe("ChatMarkdown attachments", () => {
     }
   });
 
-  it("keeps an unscoped legacy file link inert", () => {
+  it("keeps a file link outside a chat message inert, without calling the file unavailable", () => {
     const html = renderToStaticMarkup(createElement(ChatMarkdown, {
       text: "[Download the report](/workspace/final-report.pdf)",
     }));
 
     expect(html).toContain("Download the report");
-    expect(html).toContain("Unavailable legacy file reference");
+    expect(html).not.toContain("Unavailable");
     expect(html).not.toContain("href=\"/workspace/final-report.pdf\"");
     expect(html).not.toContain("type=\"button\"");
   });

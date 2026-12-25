@@ -348,7 +348,7 @@ function LocalFileLink({ filePath, name, children, message }: { filePath: string
   const save = useLocalFileSave(filePath, name, message);
   const preview = useFilePreview(filePath, name ?? fileName(filePath), message);
   if (!message) {
-    return <span title={t("chat.markdown.legacyFile")} className="break-words text-ink-secondary">{children}</span>;
+    return <span className="break-words text-ink-secondary">{children}</span>;
   }
   const label = save.state === "saving"
     ? t("settings.profile.saving")
