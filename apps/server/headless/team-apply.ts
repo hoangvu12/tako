@@ -128,7 +128,7 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
     for (const engine of file.engines) {
       const spec = ENGINE_KINDS[engine.kind]!;
       const status: Rec = config[spec.config] ?? {};
-      const onlyClaudeApi = engine.kind === "claude" && engine.everyClaudeBot === false;
+      const onlyClaudeApi = engine.kind === "claude" && (engine.everyClaudeBot ?? status.everyClaudeBot) === false;
       const needsKey = status.configured !== true || options.rotateSecrets;
       const instanceId = onlyClaudeApi ? spec.apiInstance! : spec.instance;
       const install = engine.install === true && instances.find((instance) => instance.instanceId === instanceId)?.snapshot?.state !== "available";

@@ -127,6 +127,15 @@ describe("team apply", () => {
     expect(writes).toEqual([]);
   });
 
+  it("leaves which Claude bots use the key as it is when the file does not say", async () => {
+    const claude = { kind: "claude", key: { env: "ANTHROPIC_API_KEY" } };
+    const { client, writes, state } = workspace({ config: { anthropic: { configured: true, everyClaudeBot: false } } });
+    await reconcile(client, file({ engines: [claude], teams: [], bots: [] }), options());
+    expect(writes).toEqual([]);
+    await reconcile(client, file({ engines: [{ ...claude, everyClaudeBot: true }], teams: [], bots: [] }), options());
+    expect(state.config.anthropic.everyClaudeBot).toBe(true);
+  });
+
   it("starts a bot the file gives no computer on the person's New bot default", async () => {
     const { client, state } = workspace({ defaults: { profile: { computer: "off", autoStartVps: false }, memory: {}, skills: [], routines: [] } });
     await reconcile(client, file({ bots: [{ ...lead, computer: undefined }, priya] }), options());
