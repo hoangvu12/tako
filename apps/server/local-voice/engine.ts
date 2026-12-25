@@ -137,7 +137,7 @@ export class LocalVoiceEngine {
     const ort = await this.ort();
     const json = async (file: string) => JSON.parse(await readFile(this.models.file(file), "utf8"));
     const [session, tokenizer, gold, silver, extra] = await Promise.all([
-      ort.InferenceSession.create(this.models.file("kokoro/model_q8f16.onnx"), { intraOpNumThreads: THREADS }),
+      ort.InferenceSession.create(this.models.file("kokoro/model_quantized.onnx"), { intraOpNumThreads: THREADS }),
       json("kokoro/tokenizer.json"),
       json("lexicon/us_gold.json") as Promise<LexiconTable>,
       json("lexicon/us_silver.json") as Promise<LexiconTable>,
