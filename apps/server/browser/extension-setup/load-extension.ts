@@ -45,8 +45,8 @@ export class ExtensionLoader {
       if (!await this.#window.isOpen(this.#desktop)) throw new SetupProblem("window-closed", { cause: error });
       throw error instanceof DesktopRefusal ? new SetupProblem("unknown-page", { cause: error }) : error;
     }
-    await this.#window.close(this.#desktop);
-    await this.#desktop.giveFrontBack(this.#front, window);
+    await this.#window.close(this.#desktop).catch(ignoreRefusal);
+    await this.#desktop.giveFrontBack(this.#front, window).catch(ignoreRefusal);
     return connected;
   }
 
