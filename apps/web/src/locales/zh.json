@@ -1665,8 +1665,6 @@
   "permissions.outbound.dailyLimit": "每日发送上限",
   "permissions.outbound.perDay": "每天",
   "permissions.outbound.usedToday": "今天已用 {today}/{cap}",
-  "permissions.localAuto.title": "允许在这台电脑上使用自动模式？",
-  "permissions.localAuto.body": "自动模式会让这个机器人在不先询问的情况下，在这台电脑上点击、输入并运行工具。破坏性操作和敏感操作仍会停下。仅在你全程关注时继续。",
   "rename.aria": "重命名",
   "rename.named": "重命名 {name}",
   "rename.agent": "重命名智能体",

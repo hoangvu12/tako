@@ -53,8 +53,6 @@ export type BotUpdatePatch = Partial<
   peers?: string[] | null;
   /** null: back to the automatic backup. */
   fallback?: Bot["fallback"] | null;
-  /** The server's proof the local-auto warning was shown: wire-only, never folded into bot state. */
-  acknowledgeLocalAuto?: boolean;
   applyToAllThreads?: boolean;
   keepThreadModels?: boolean;
   /** With modelSelection: the thread this client shows. Body only: Bot.threadId is the server's selection. */
@@ -65,7 +63,7 @@ export type BotUpdatePatch = Partial<
 
 export type BotStatePatch = Omit<
   BotUpdatePatch,
-  "computer" | "connectorTools" | "connectorScopes" | "peers" | "fallback" | "acknowledgeLocalAuto" | "applyToAllThreads" | "keepThreadModels" | "threadId" | "mainThreadChoice"
+  "computer" | "connectorTools" | "connectorScopes" | "peers" | "fallback" | "applyToAllThreads" | "keepThreadModels" | "threadId" | "mainThreadChoice"
 > & {
   mainThreadId?: string;
   peers?: string[];
@@ -122,7 +120,6 @@ const isAbortError = (error: unknown): boolean =>
 
 const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
   const {
-    acknowledgeLocalAuto: _localAck,
     applyToAllThreads: _allThreads,
     keepThreadModels: _keepThreadModels,
     threadId: _threadId,

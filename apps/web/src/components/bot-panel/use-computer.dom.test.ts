@@ -4,7 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { noteDevices } from "@/lib/devices";
 import { setLocale } from "@/lib/i18n";
-import { BotEditorStore, initialState, type Bot } from "@/state/store";
+import { BotEditorStore, initialState, StoreProvider, useStore, type Bot } from "@/state/store";
+import { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { SettingsPage } from "./SettingsPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -32,11 +33,13 @@ afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = "";
   noteDevices({ tailnet: true, devices: [] });
+  initialState.bots = [];
   vi.unstubAllGlobals();
 });
 
+const scout: Bot = { id: "scout", threadId: "t", name: "Scout", title: "", description: "", color: "green", notifications: true, unread: false, messages: [], modelSelection: { instanceId: "test", model: "m" } };
 async function draw(computer?: string) {
-  const bot = { id: "scout", threadId: "t", name: "Scout", title: "", description: "", color: "green", notifications: true, unread: false, messages: [], modelSelection: { instanceId: "test", model: "m" }, computer } as Bot;
+  const bot = { ...scout, computer };
   const value = { state: { ...initialState, bots: [bot] }, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   const derived = { patch: (patch: unknown) => patches.push(patch) } as never;
   await act(async () => root.render(createElement(BotEditorStore, { value, children: createElement(SettingsPage, { bot, derived }) })));
@@ -71,4 +74,42 @@ it.each([
 ])("shows the computer a bot is limited to: %s", async (_what, computer, shown) => {
   await draw(computer);
   expect(pill().textContent).toBe(shown);
+});
+
+const REFUSAL = "That computer was removed.";
+function serverThatRefuses(stored: Bot, listed: object) {
+  const others = fetch;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path === "/api/bots/scout" && init?.method === "PATCH") return Response.json({ error: REFUSAL }, { status: 400 });
+    if (path === "/api/bots/scout") return Response.json({ bot: stored });
+    if (path.startsWith("/api/bots?")) return Response.json({ bots: [listed] });
+    return others(input, init);
+  });
+}
+function Panel() {
+  const { state } = useStore(), bot = state.bots[0]!, derived = useBotSettingsDerived(bot);
+  return createElement("div", null, createElement(SettingsPage, { bot, derived }), createElement("p", { role: "alert" }, state.error));
+}
+const onLaptop = { device: { id: LAPTOP, name: "Work laptop" }, deviceOffline: false };
+
+it.each([
+  ["All computers", "a bot on this device", {}, {}, "Build box"],
+  ["Off", "a bot on this device", { computer: "off" }, {}, "All computers"],
+  ["All computers", "a bot on another device", {}, onLaptop, "Build box"],
+  ["Build box", "a bot on another device", { computer: CONNECTED }, onLaptop, "Off"],
+])("goes back to %s, and says why, when the server refuses the change for %s", async (before, _where, setting, elsewhere, picked) => {
+  const stored = { ...scout, ...setting };
+  serverThatRefuses(stored, "device" in elsewhere ? { ...scout, ...elsewhere, fromIndex: true } : stored);
+  initialState.bots = [{ ...stored, ...elsewhere }];
+  await act(async () => root.render(createElement(StoreProvider, null, createElement(Panel))));
+  expect(pill().textContent).toBe(before);
+  await open();
+  await act(async () => choices().find((choice) => choice.textContent === picked)!.click());
+  expect(pill().textContent).toBe(picked);
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(document.querySelector("[role=alert]")!.textContent).toBe(REFUSAL);
+  }, 3_000);
+  expect(pill().textContent).toBe(before);
 });

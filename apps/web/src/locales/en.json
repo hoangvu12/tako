@@ -2326,8 +2326,6 @@
   "permissions.emailReview.title": "Review email before sending",
   "permissions.emailReview.on": "Each email waits until you read and approve it.",
   "permissions.emailReview.off": "Email follows the sending rule above.",
-  "permissions.localAuto.title": "Allow auto mode on this computer?",
-  "permissions.localAuto.body": "Auto mode will let this bot click, type, and run tools on this computer without asking first. Destructive and sensitive actions still stop. Continue only if you are watching.",
   "rename.aria": "Rename",
   "rename.named": "Rename {name}",
   "rename.agent": "Rename agent",

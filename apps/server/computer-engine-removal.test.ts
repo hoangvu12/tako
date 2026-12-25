@@ -195,7 +195,7 @@ describe("moving saved bots off the engine", () => {
     expect(moves.find(move => move.botId === local.id)).toMatchObject({ cloud: false, noComputer: false });
   });
 
-  it("tells a cloud desktop the person chose apart from all computers when the new engine can't use a computer", () => {
+  it("tells a conversation the person moved to its cloud desktop apart from any other when the new engine can't use a computer", () => {
     const store = new Store(newBotDefault);
     const cloud = store.createBot({ modelSelection: { instanceId: "computer", model: "claude-fable-5" } }, { seedMessages: false });
     store.patchBot(cloud.id, { computer: "cloud" });
@@ -206,7 +206,7 @@ describe("moving saved bots off the engine", () => {
 
     const reloaded = new Store(newBotDefault);
     expect(reloaded.bot(cloud.id)?.computer).toBe("cloud");
-    expect(moves.find(move => move.botId === cloud.id)).toMatchObject({ scope: "bot", cloud: false, noComputer: "limited-to-cloud" });
+    expect(moves.find(move => move.botId === cloud.id)).toMatchObject({ scope: "bot", cloud: false, noComputer: "goes-on-without" });
     expect(reloaded.bot(pinned.id)?.computer).toBeUndefined();
     expect(reloaded.taskByThread(pinned.id, pinned.threadId)).toMatchObject({ surface: "cloud", surfaceSource: "user" });
     expect(moves.find(move => move.botId === pinned.id)).toMatchObject({ scope: "bot", cloud: false, noComputer: "pinned-to-cloud" });
@@ -232,7 +232,7 @@ describe("moving saved bots off the engine", () => {
     expect(place(auto.id, auto.threadId)).toEqual({ surface: undefined, surfaceSource: undefined });
     expect(moves.find(move => move.threadId === auto.threadId)).toMatchObject({ cloud: false, noComputer: "goes-on-without" });
     expect(place(cloud.id, cloud.threadId)).toEqual({ surface: undefined, surfaceSource: undefined });
-    expect(moves.find(move => move.threadId === cloud.threadId)).toMatchObject({ cloud: false, noComputer: "limited-to-cloud" });
+    expect(moves.find(move => move.threadId === cloud.threadId)).toMatchObject({ cloud: false, noComputer: "goes-on-without" });
     expect(place(auto.id, kept.threadId)).toEqual({ surface: "cloud", surfaceSource: "auto" });
   });
 
@@ -275,11 +275,7 @@ describe("the line a moved conversation shows", () => {
       "Its permissions are now Ask.");
   });
 
-  it("says turns stop, and the one setting to change, where the person chose the cloud desktop", () => {
-    expect(computerEngineMoveText({ scope: "bot", cloud: false, noComputer: "limited-to-cloud", askNow: false }, "Scout", "Mistral")).toBe(
-      "Scout now uses Mistral. The Computer choice in the model list was removed. Mistral can't use a desktop, " +
-      "so Scout can't reply on Mistral while it may only use its cloud desktop. " +
-      "Choose a model that can use a desktop, or set Use computer to All computers.");
+  it("says turns stop, and what to do, where the person moved the conversation to its cloud desktop", () => {
     expect(computerEngineMoveText({ scope: "conversation", cloud: false, noComputer: "pinned-to-cloud", askNow: false }, "Scout", "Mistral")).toBe(
       "This conversation now uses Mistral. The Computer choice in the model list was removed. Mistral can't use a desktop, " +
       "so Scout can't reply here while this conversation is pinned to its cloud desktop. " +

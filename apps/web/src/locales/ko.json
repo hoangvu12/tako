@@ -1560,8 +1560,6 @@
   "permissions.outbound.dailyLimit": "하루 발신 한도",
   "permissions.outbound.perDay": "하루",
   "permissions.outbound.usedToday": "오늘 {cap} 중 {today} 사용",
-  "permissions.localAuto.title": "이 컴퓨터에서 자동 모드를 허용할까요?",
-  "permissions.localAuto.body": "자동 모드에서는 이 봇이 묻지 않고 이 컴퓨터에서 클릭하고, 입력하고, 도구를 실행해요. 파괴적이거나 민감한 작업에서는 여전히 멈춰요. 지켜보고 있을 때만 계속하세요.",
   "rename.aria": "이름 바꾸기",
   "rename.named": "{name} 이름 바꾸기",
   "rename.agent": "에이전트 이름 바꾸기",

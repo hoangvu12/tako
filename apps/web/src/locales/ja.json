@@ -1462,8 +1462,6 @@
   "permissions.outbound.dailyLimit": "1日の送信上限",
   "permissions.outbound.perDay": "件/日",
   "permissions.outbound.usedToday": "本日 {cap}件中{today}件を使用",
-  "permissions.localAuto.title": "このコンピューターでの自動モードを許可しますか？",
-  "permissions.localAuto.body": "自動モードでは、このボットが事前の確認なしに、このコンピューター上でクリック、入力、ツールの実行を行います。破壊的な操作や機密性の高い操作では、引き続き停止します。画面を見ている場合にのみ続行してください。",
   "rename.aria": "名前を変更",
   "rename.named": "{name} の名前を変更",
   "rename.agent": "エージェントの名前を変更",

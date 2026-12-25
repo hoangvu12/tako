@@ -2010,8 +2010,6 @@
   "permissions.emailReview.title": "Revisar los correos antes de enviarlos",
   "permissions.emailReview.on": "Cada correo espera a que lo leas y lo apruebes.",
   "permissions.emailReview.off": "Los correos siguen la regla de envío de arriba.",
-  "permissions.localAuto.title": "¿Permitir el modo automático en este ordenador?",
-  "permissions.localAuto.body": "El modo automático permitirá que este bot haga clic, escriba y ejecute herramientas en este ordenador sin preguntar antes. Las acciones destructivas y sensibles seguirán deteniéndose. Continúa solo si lo estás supervisando.",
   "rename.aria": "Renombrar",
   "rename.named": "Renombrar {name}",
   "rename.agent": "Renombrar el agente",

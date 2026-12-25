@@ -1407,8 +1407,6 @@
   "permissions.outbound.dailyLimit": "Limite giornaliero di invii",
   "permissions.outbound.perDay": "Al giorno",
   "permissions.outbound.usedToday": "{today} di {cap} usati oggi",
-  "permissions.localAuto.title": "Consentire la modalità Auto su questo computer?",
-  "permissions.localAuto.body": "La modalità Auto lascia che questo bot clicchi, scriva ed esegua strumenti su questo computer senza chiedere prima. Le azioni distruttive e sensibili si fermano comunque. Continua solo se stai guardando.",
   "rename.aria": "Rinomina",
   "rename.named": "Rinomina {name}",
   "rename.agent": "Rinomina agente",

@@ -2113,8 +2113,6 @@
   "permissions.emailReview.title": "E-Mails vor dem Senden prüfen",
   "permissions.emailReview.on": "Jede E-Mail wartet, bis du sie gelesen und freigegeben hast.",
   "permissions.emailReview.off": "Für E-Mails gilt die Senderegel oben.",
-  "permissions.localAuto.title": "Automatikmodus auf diesem Computer erlauben?",
-  "permissions.localAuto.body": "Im Automodus kann dieser Bot auf diesem Computer klicken, tippen und Tools ausführen, ohne vorher zu fragen. Destruktive und sensible Aktionen werden weiterhin angehalten. Fahre nur fort, wenn du zusiehst.",
   "rename.aria": "Umbenennen",
   "rename.named": "{name} umbenennen",
   "rename.agent": "Agent umbenennen",

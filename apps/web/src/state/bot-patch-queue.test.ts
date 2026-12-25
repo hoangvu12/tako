@@ -359,29 +359,6 @@ describe("bot patch queue", () => {
     expect(sent).toEqual([{ mainThreadChoice: "thread-2" }]);
   });
 
-  it("carries acknowledgeLocalAuto to the wire but never into a state overlay", async () => {
-    const sent: BotUpdatePatch[] = [];
-    const overlays: BotUpdatePatch[] = [];
-    const queue = createBotPatchQueue({
-      send: async (_botId, patch) => {
-        sent.push(patch);
-        return bot();
-      },
-      reconcile: async () => bot(),
-      onAuthoritative: (_bot, overlay) => overlays.push(overlay),
-      onError: vi.fn(),
-    });
-
-    queue.enqueue("bot-1", { computer: "local", acknowledgeLocalAuto: true }, bot());
-    queue.enqueue("bot-1", { title: "Ops" }, bot());
-    expect(queue.overlayFor("bot-1")).toEqual({ computer: "local", title: "Ops" });
-    await vi.advanceTimersByTimeAsync(400);
-    await queue.flush("bot-1");
-
-    expect(sent).toEqual([{ computer: "local", acknowledgeLocalAuto: true, title: "Ops" }]);
-    for (const overlay of overlays) expect(overlay).not.toHaveProperty("acknowledgeLocalAuto");
-  });
-
   it("keeps the all-threads scope out of optimistic bot state", async () => {
     const sent: BotUpdatePatch[] = [];
     const overlays: BotUpdatePatch[] = [];
@@ -434,7 +411,7 @@ describe("bot patch queue", () => {
     expect(sent).toEqual([{ title: "Ops" }, { approvalMode: "ask" }]);
   });
 
-  it("sends null to select Auto but normalizes it to an absent state field", async () => {
+  it("sends null to allow all computers but normalizes it to an absent state field", async () => {
     const sent: BotUpdatePatch[] = [];
     const overlays: BotUpdatePatch[] = [];
     const queue = createBotPatchQueue({

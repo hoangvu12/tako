@@ -1358,7 +1358,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         : state;
       const next = action.patch.chiefOfStaff ? { ...animated, bots: withOneChief(animated.bots, action.botId) } : animated;
       const {
-        acknowledgeLocalAuto: _localAck,
         applyToAllThreads: _allThreads,
         keepThreadModels: _keepThreadModels, threadId: _threadId, mainThreadChoice,
         computer,
@@ -1845,7 +1844,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         send: (botId, patch, signal, currentBot, leaving) => persistBotUpdate(botId, patch, signal, (path, init) => api(path, init), desktopApprovalBridge(), currentBot, leaving),
         reconcile: async (botId, signal) => {
           const result: { bots: BotAnnouncement[] } = await api(`/api/bots?messages=${MESSAGE_PAGE_SIZE}`, { signal });
-          return result.bots.find((candidate) => candidate.id === botId) ?? null;
+          const listed = result.bots.find((candidate) => candidate.id === botId) ?? null;
+          return listed?.fromIndex ? (await api<{ bot: BotAnnouncement }>(`/api/bots/${botId}`, { signal })).bot : listed;
         },
         onAuthoritative: (bot, optimisticOverlay) => {
           rawDispatch({ type: "botPatched", bot: withTaskWrites({ ...bot, ...optimisticOverlay }) });

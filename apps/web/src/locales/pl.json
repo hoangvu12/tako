@@ -1438,8 +1438,6 @@
   "permissions.outbound.dailyLimit": "Dzienny limit wysyłania",
   "permissions.outbound.perDay": "Dziennie",
   "permissions.outbound.usedToday": "Wykorzystano dziś: {today} z {cap}",
-  "permissions.localAuto.title": "Zezwolić na tryb Auto na tym komputerze?",
-  "permissions.localAuto.body": "Tryb Auto pozwoli temu botowi klikać, pisać i uruchamiać narzędzia na tym komputerze bez wcześniejszego pytania. Działania destrukcyjne i wrażliwe nadal zostaną zatrzymane. Kontynuuj tylko, jeśli masz to na oku.",
   "rename.aria": "Zmień nazwę",
   "rename.named": "Zmień nazwę: {name}",
   "rename.agent": "Zmień nazwę agenta",

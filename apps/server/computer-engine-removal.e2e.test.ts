@@ -314,7 +314,7 @@ describe("removing the Computer engine", () => {
     await server.stop();
   }, 120_000);
 
-  it("keeps a bot on Auto when the engine it moves to can't use a computer, and says so", async () => {
+  it("leaves a bot saved on its cloud desktop free to use all computers when the engine it moves to can't use one, and says so", async () => {
     const { server } = fresh();
     // An OpenAI-compatible endpoint with tools off: it answers, but has no computer.
     const chat = {
@@ -326,7 +326,7 @@ describe("removing the Computer engine", () => {
     const [starter] = await server.bots();
     await server.stop();
     server.editConfig(config => Object.assign(config, { instances: { chat, computer: { driver: "boxAgent" } } }));
-    server.editSavedBot(starter.id, saved => { savedOnEngine(saved); delete saved.computer; });
+    server.editSavedBot(starter.id, saved => { savedOnEngine(saved); saved.computer = "cloud"; });
 
     await server.start();
     const moved = await server.bot(starter.id);

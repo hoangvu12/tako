@@ -1447,8 +1447,6 @@
   "permissions.outbound.dailyLimit": "Дневной лимит отправки",
   "permissions.outbound.perDay": "В день",
   "permissions.outbound.usedToday": "Использовано сегодня: {today} из {cap}",
-  "permissions.localAuto.title": "Разрешить режим Auto на этом компьютере?",
-  "permissions.localAuto.body": "В режиме Auto этот бот сможет нажимать, вводить текст и запускать инструменты на этом компьютере без предварительного запроса. Разрушительные и чувствительные действия по-прежнему блокируются. Продолжайте, только если вы наблюдаете за работой.",
   "rename.aria": "Переименовать",
   "rename.named": "Переименовать {name}",
   "rename.agent": "Переименовать агента",
