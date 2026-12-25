@@ -57,9 +57,9 @@ the saved setting when it is exactly `1` or `0`.
 
 ## The tools that stay listed
 
-`coordinate_bots`, `list_bots`, `select_computer`, `attach_file`,
-`request_credential`, `request_sign_in`, `fill_login`, `memory_update`, and
-where the bot has them `send_voice_note` and Watcher's `create_options_card`.
+`set_status`, `send_message`, `request_credential`, `use_secret`,
+`list_bots`, `list_devices`, `assignment_status`, `list_threads`,
+`run_tako_script`, `confirm_purchase`, and where the bot has it `send_voice_note`.
 
 One of these can never be reached through `use_tool`:
 `send_voice_note`. Tako recognizes a send by the name of the tool that

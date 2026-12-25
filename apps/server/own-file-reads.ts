@@ -5,8 +5,6 @@
 import { realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
-import { isReadOnlyAgentTool } from "./agent-tool-policy.ts";
-import { TAKO_COMMAND_TOOL_NAMES, toolName } from "./drivers/tako-commands.ts";
 
 /** Commands that only read the files they name, with the flags that keep them that way: none that follows links out
  * (grep -R, rg -L), runs a program (rg --pre), follows a file forever (tail -f) or writes (sed -i). */
@@ -67,14 +65,6 @@ export function readOnlyPaths(command: string): string[] | null {
     paths.push(word);
   }
   return scriptTaken && patternTaken && paths.length ? paths : null;
-}
-
-export function takoReadCommand(command: string): boolean {
-  const parts = words(command);
-  if (!parts || parts[0] !== "tako" || parts[1] === undefined) return false;
-  if (parts[1] === "help" || parts[1] === "find") return true;
-  const tool = toolName(parts[1]);
-  return TAKO_COMMAND_TOOL_NAMES.has(tool) && isReadOnlyAgentTool(tool);
 }
 
 /** The files a read tool's ask names (Claude's Read, Grep, Glob, LS, NotebookRead), or undefined for any other tool or

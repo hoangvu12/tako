@@ -80,7 +80,7 @@ describe("the server updating itself", () => {
     const { deps } = setup();
     const probes = deps.probes!;
     expect(selfUpdateBlocked(deps, probes)).toBeNull();
-    expect(selfUpdateBlocked({ ...deps, install: "docker" }, probes)).toMatch(/updated another way/);
+    expect(selfUpdateBlocked({ ...deps, install: "git" }, probes)).toMatch(/updated another way/);
     expect(selfUpdateBlocked({ ...deps, env: { ...deps.env, TAKO_AUTO_UPDATE: "off" } }, probes)).toMatch(/TAKO_AUTO_UPDATE/);
     expect(selfUpdateBlocked({ ...deps, env: { ...deps.env, TAKO_SERVE_PARENT: undefined } }, probes)).toMatch(/not started by tako serve/);
     expect(selfUpdateBlocked(deps, { ...probes, writable: () => false })).toMatch(/cannot write/);

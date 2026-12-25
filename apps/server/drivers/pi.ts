@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { PROVIDER_CREDENTIAL_ENV, stripWorkspaceCredentialEnv } from "../config.ts";
 import { openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
 import { augmentedPath } from "../env-path.ts";
-import { describeSpawnFailure, execCli, killCliTree, spawnCli } from "../procs.ts"; import { secretRunEnv, takoCliEnv } from "../secret-run-command.ts";
+import { describeSpawnFailure, execCli, killCliTree, spawnCli } from "../procs.ts"; import { secretRunEnv } from "../secret-run-command.ts";
 import { earlyExitReport } from "./acp/exit-report.ts";
 import {
   deletePromptSplitReceipt,
@@ -420,7 +420,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
             env: piEnvironment({
               ...process.env,
               ...input.environment,
-              TAKO_MCP_CONFIG: join(mcpTempDir, "mcp.json"), ...secretRunEnv(turn.integrations?.secretRun), ...takoCliEnv(turn.integrations?.takoCli),
+              TAKO_MCP_CONFIG: join(mcpTempDir, "mcp.json"), ...secretRunEnv(turn.integrations?.secretRun),
             }),
           }, "bot");
         } catch (err) {
@@ -940,7 +940,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           nativeCompact: true,
           // pi core has no MCP client of its own.
           agentsMcp: true,
-          takoCli: true,
           computerMcp: true,
           appsMcp: true,
           customMcp: true,

@@ -44,6 +44,7 @@ const STEP_KEYS: Record<string, LocaleKey> = {
   desktop_observe: "toolStep.lookAtScreen",
   desktop_act: "toolStep.useComputer",
   run_script: "toolStep.runScript",
+  run_tako_script: "toolStep.runScript",
   todowrite: "toolStep.updatePlan",
   update_plan: "toolStep.updatePlan",
   schedule: "toolStep.waitForBackgroundTask",

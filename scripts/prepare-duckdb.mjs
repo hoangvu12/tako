@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { resolveMacArches } from "./mac-arches.mjs";
@@ -96,13 +96,21 @@ export function onnxBinaryDir(platform, arch) {
   return join("bin", "napi-v6", platform, arch);
 }
 
+const LICENSE_TEXT = /^(?:licen[cs]e|notice|copying)/i;
+const DEVELOPER_FILE = /\.(?:map|[cm]?ts|cpp|h|md)$/i;
+
+function copyRuntimeFiles(from, to) {
+  const wanted = (file) => LICENSE_TEXT.test(basename(file)) || !DEVELOPER_FILE.test(file);
+  cpSync(from, to, { recursive: true, dereference: true, filter: wanted });
+}
+
 export function stageOnnxRuntime(nodeModules, modules, platform, arch) {
   const source = installedPackage(nodeModules, ONNX_PACKAGES[0], "", [ONNX_PACKAGES[0]]);
   if (!source || !existsSync(join(source, onnxBinaryDir(platform, arch)))) return null;
   for (const name of ONNX_PACKAGES) {
     const from = installedPackage(nodeModules, name, "", [ONNX_PACKAGES[0]]);
     if (!from) throw new Error(`${name} is not installed; run pnpm install`);
-    cpSync(from, join(modules, name), { recursive: true, dereference: true });
+    copyRuntimeFiles(from, join(modules, name));
   }
   const bins = join(modules, ONNX_PACKAGES[0], "bin", "napi-v6");
   for (const os of ["darwin", "linux", "win32"]) {
@@ -166,14 +174,10 @@ export async function packedPackage(name, version, cache, scope) {
 }
 
 /** The trees to stage on this host: both mac arches on macOS (each app is
- *  single-arch), x64 elsewhere, matching electron-builder.yml. On Linux the
- *  Docker build names the image's CPU in TAKO_DUCKDB_ARCH: it stages on the
- *  build host's CPU for either image. */
+ *  single-arch), x64 elsewhere, matching electron-builder.yml. */
 export function targetsFor(platform = process.platform, env = process.env) {
   if (platform === "darwin") return resolveMacArches(env).map((arch) => ({ platform, arch }));
-  const arch = (platform === "linux" && env.TAKO_DUCKDB_ARCH) || "x64";
-  if (arch !== "x64" && arch !== "arm64") throw new Error(`TAKO_DUCKDB_ARCH must be x64 or arm64; found ${arch}`);
-  return [{ platform, arch }];
+  return [{ platform, arch: "x64" }];
 }
 
 function requireRegularFile(file) {
@@ -271,14 +275,14 @@ export async function stageDuckdb({
       }
       const found = packageVersion(source);
       if (found !== resvgVersion) throw new Error(`${RESVG_SCOPE}/${name} at ${source} is ${found}; package.json pins ${resvgVersion}`);
-      cpSync(source, join(resvgScope, name), { recursive: true, dereference: true });
+      copyRuntimeFiles(source, join(resvgScope, name));
     }
     const onePasswordScope = join(destination, "node_modules", ONEPASSWORD_SCOPE);
     mkdirSync(onePasswordScope, { recursive: true });
     for (const name of ONEPASSWORD_PACKAGES) {
       const source = installedPackage(nodeModules, name, ONEPASSWORD_SCOPE, ["sdk"]);
       if (!source) throw new Error(`${ONEPASSWORD_SCOPE}/${name} is not installed; run pnpm install`);
-      cpSync(source, join(onePasswordScope, name), { recursive: true, dereference: true });
+      copyRuntimeFiles(source, join(onePasswordScope, name));
     }
     const dataChannelNative = dataChannelPlatformPackage(platform, arch);
     if (dataChannelNative) {
@@ -297,7 +301,7 @@ export async function stageDuckdb({
         }
         const found = packageVersion(source);
         if (pinned && found !== dataChannelVersion) throw new Error(`${name} at ${source} is ${found}; package.json pins ${DATACHANNEL_PACKAGE} ${dataChannelVersion}`);
-        cpSync(source, to, { recursive: true, dereference: true });
+        copyRuntimeFiles(source, to);
       }
     }
     const onnx = stageOnnxRuntime(nodeModules, join(destination, "node_modules"), platform, arch);

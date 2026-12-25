@@ -9,7 +9,7 @@ import { join, dirname, isAbsolute, normalize } from "node:path";
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
 import { openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
 import { writeFileAtomicIfChanged } from "../atomic.ts";
-import { secretRunEnv, takoCliEnv } from "../secret-run-command.ts";
+import { secretRunEnv } from "../secret-run-command.ts";
 import { augmentedPath } from "../env-path.ts";
 import { cliVersionReader, describeSpawnFailure, execCli, killCliTree, spawnCli } from "../procs.ts";
 import { claudeAuthStatus, type ClaudeAuthStatus } from "./claude-auth-status.ts";
@@ -1009,8 +1009,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         // in the packaged app process.execPath is Electron, run the helper as node
         if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
       }
-      const secretRun = turn.integrations?.secretRun, takoCli = turn.integrations?.takoCli;
-      Object.assign(env, secretRunEnv(secretRun), takoCliEnv(takoCli));
+      const secretRun = turn.integrations?.secretRun;
+      Object.assign(env, secretRunEnv(secretRun));
       const cwd = turn.cwd ?? homedir();
       // Every MCP server without alwaysLoad loads on demand behind ToolSearch (claude-tool-search.ts).
       const toolSearch = claudeToolSearchSetting(cwd, env);
@@ -1057,7 +1057,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         base: env.ANTHROPIC_BASE_URL ?? null,
         configDir: env.CLAUDE_CONFIG_DIR ?? null,
         hooks: Boolean(hooks),
-        secretRun: Boolean(secretRun), takoCli: Boolean(takoCli),
+        secretRun: Boolean(secretRun),
         toolSearch,
         botSettings: createHash("sha256").update(JSON.stringify(botSettings)).digest("hex"),
         skillsOff,
@@ -2033,7 +2033,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             return cliVersionChecked && cliVersion !== null && claudeCliSupports(cliVersion, "--system-prompt-snapshot");
           },
           localComputerMcp: true,
-          hooks: true, takoCli: true, askTool: { kind: "mcp", server: "tako", name: "ask_user" },
+          hooks: true, askTool: { kind: "mcp", server: "tako", name: "ask_user" },
           nativeCompact: true,
         },
         sendTurn: (turn) => authRecovery.send(turn, sendTurn),

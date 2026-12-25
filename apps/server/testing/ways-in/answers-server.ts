@@ -165,8 +165,7 @@ export const API_ANSWERS = answers(
   [no("the app, when the person opens a run or the list of runs"), ["POST /api/routine-runs/seen-all", String.raw`POST /api/routine-runs/([\w-]+)/seen`]],
   [no("the updater on the server, not a person"), each(String.raw`
     GET /api/updates/busy
-    POST /api/updates/busy
-    POST /api/updates/compose/host`)],
+    POST /api/updates/busy`)],
   [no("another service's address, called by the server"), each(String.raw`
     ANY /api/opencode/run
     ANY /api/v1/key

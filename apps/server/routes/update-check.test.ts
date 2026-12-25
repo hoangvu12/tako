@@ -35,7 +35,7 @@ describe("update check route", () => {
   });
 
   it("answers with the check, and leaves other requests to the next handler", async () => {
-    const result: UpdateCheck = { current: "0.1.92", install: "docker", latest: "0.1.93", available: true };
+    const result: UpdateCheck = { current: "0.1.92", install: "npm", latest: "0.1.93", available: true };
     const base = await serve(async () => result);
     const response = await fetch(`${base}/api/updates/check`);
     expect(response.status).toBe(200);
@@ -54,9 +54,9 @@ describe("update check route", () => {
   it("hands any client the changelog, and an empty list when there is none", async () => {
     expect(requiredScope("GET", "/api/updates/changelog")).toBe("client");
     const releases: Release[] = [{ version: "0.2.32", items: [{ text: "Check for updates on the phone", area: "phone" }] }];
-    const withList = await serve(async () => ({ current: "0.2.31", install: "docker", available: false }), async () => releases);
+    const withList = await serve(async () => ({ current: "0.2.31", install: "npm", available: false }), async () => releases);
     expect(await (await fetch(`${withList}/api/updates/changelog`)).json()).toEqual({ v: 1, releases });
-    const without = await serve(async () => ({ current: "0.2.31", install: "docker", available: false }));
+    const without = await serve(async () => ({ current: "0.2.31", install: "npm", available: false }));
     expect(await (await fetch(`${without}/api/updates/changelog`)).json()).toEqual({ v: 1, releases: [] });
   });
 });

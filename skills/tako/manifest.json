@@ -1,9 +1,0 @@
-{
-  "id": "tako",
-  "name": "tako command",
-  "version": "1.0.0",
-  "description": "How to run the Tako app's command tools from the shell with tako: the commands, chaining, exit codes, and what stays a tool.",
-  "defaultEnabled": true,
-  "triggerTerms": [],
-  "requiredCapabilities": []
-}

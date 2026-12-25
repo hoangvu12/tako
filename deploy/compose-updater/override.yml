@@ -1,4 +1,0 @@
-services:
-  tako:
-    volumes:
-      - ./.tako-updater/socket:/run/tako-compose-updater:ro
