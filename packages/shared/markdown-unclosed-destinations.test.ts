@@ -24,8 +24,8 @@ describe("unclosed file link destinations", () => {
     ]) expect(closed(text)).toBe(text);
   });
 
-  it("leaves a long line of [ as it is, quickly", () => {
-    const brackets = "[".repeat(200_000);
+  it("leaves a long line of [ after a broken link as it is, quickly", () => {
+    const brackets = `[rel](<notes/a.md) ${"[".repeat(200_000)}`;
     const started = performance.now();
     expect(closeUnclosedFileLinks(brackets)).toEqual({ markdown: brackets, inserted: [] });
     expect(performance.now() - started).toBeLessThan(50);
