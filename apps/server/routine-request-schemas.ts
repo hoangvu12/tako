@@ -23,7 +23,7 @@ export const toolIntervalWindowSchema = z.object({
 }).strict();
 
 export const routineToolScheduleSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("cron"), expression: z.string().max(256), timeZone: z.string().max(128), exact: z.boolean().optional() }).strict(),
+  z.object({ type: z.literal("cron"), expression: z.string().max(256), timeZone: z.string().max(128) }).strict(),
   z.object({ type: z.literal("limit_reset"), engine: z.string().max(128).optional(), repeat: z.enum(["once", "every_reset"]).optional() }).strict(),
   z.object({ type: z.literal("once"), at: z.string().max(64) }).strict(),
   z.object({
@@ -31,7 +31,6 @@ export const routineToolScheduleSchema = z.discriminatedUnion("type", [
     time: z.string().max(5),
     weekdays: z.array(z.string().max(9)).min(1).max(7),
     timeZone: z.string().max(128).optional(),
-    exact: z.boolean().optional(),
   }).strict(),
   z.object({
     type: z.literal("interval"),
@@ -58,10 +57,6 @@ export function cronRule(schedule: Extract<ToolSchedule, { type: "cron" | "weekl
   const [hour, minute] = schedule.time.split(":").map(Number);
   return { type: "cron", expression: `${minute} ${hour} * * ${days.length === 7 ? "*" : days.join(",")}`, timeZone: schedule.timeZone };
 }
-
-/** A time the person named stays to the minute; only one the bot picked moves off the hour. */
-export const namedTime = (schedule: ToolSchedule | undefined): boolean =>
-  schedule?.type === "cron" ? schedule.exact === true : schedule?.type === "weekly" && (schedule.exact === true || schedule.timeZone !== undefined);
 
 const eventSchema = z.object({
   app: z.string().max(120),

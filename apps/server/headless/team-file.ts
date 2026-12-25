@@ -10,7 +10,6 @@ import { parseSkillMd } from "../../../packages/shared/skill-md.ts";
 import { parseToolScope, type ToolScope } from "../../../packages/shared/tool-scope.ts";
 import { usageError } from "./args.ts";
 
-export const TEAM_BRIEF_MAX_BYTES = 24_000;
 export const SKILL_MAX_BYTES = 262_144;
 
 const secret = z.union([
@@ -57,7 +56,6 @@ const teamFileSchema = z.object({
   defaults: z.object(botFields).strict().optional(),
   teams: z.array(z.object({
     name: z.string().trim().min(1).max(60),
-    brief: textOrFile.optional(),
     prune: z.boolean().optional(),
   }).strict()).optional(),
   bots: z.array(z.object({
@@ -93,7 +91,7 @@ export interface DesiredBot {
   tools?: ToolScope | null;
   skills: DesiredSkill[];
 }
-export interface DesiredTeam { name: string; brief?: string; prune: boolean }
+export interface DesiredTeam { name: string; prune: boolean }
 export interface DesiredEngine { kind: string; key: Secret; baseUrl?: string | Secret; everyClaudeBot?: boolean; install?: boolean }
 
 export interface TeamFile {
@@ -176,13 +174,7 @@ export function checkTeamFile(input: TeamFileInput, file: string, dir: string): 
     if (seen.has(key(bot.name))) throw usageError(`bots: "${bot.name}" is listed twice (names are compared without case)`);
     seen.set(key(bot.name), bot.name);
   }
-  const teams: DesiredTeam[] = (input.teams ?? []).map((team) => {
-    const brief = kept(text(dir, team.brief, `team "${team.name}" brief`), `team "${team.name}": its brief`);
-    if (brief !== undefined && Buffer.byteLength(brief.trimEnd(), "utf8") > TEAM_BRIEF_MAX_BYTES) {
-      throw usageError(`team "${team.name}": brief is over ${TEAM_BRIEF_MAX_BYTES} bytes`);
-    }
-    return { name: team.name, ...(brief !== undefined ? { brief } : {}), prune: team.prune === true };
-  });
+  const teams: DesiredTeam[] = (input.teams ?? []).map((team) => ({ name: team.name, prune: team.prune === true }));
   const teamSeen = new Set<string>();
   for (const team of teams) {
     if (teamSeen.has(key(team.name))) throw usageError(`teams: "${team.name}" is listed twice`);

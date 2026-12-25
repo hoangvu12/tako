@@ -88,7 +88,6 @@ describe("the line a message is drawn as", () => {
       ["Stopped routine Morning summary", "", "quiet"],
       ["Routine Tickets for Friday is done", "", "quiet"],
       ["Routine Price of the kettle couldn't check", "", "quiet"],
-      ["Checking again at …", "", "quiet"],
       ["Shares a name with Sam", "", "quiet"],
       ["Answered Juno for you", "", "quiet"],
     ]);
@@ -142,5 +141,12 @@ describe("a turn whose reply came back but a step failed", () => {
     const row = (more: object): Message => ({ id: "m1", role: "bot", kind: "activity", at: 1, tool: { name: `error: ${cause}`, ok: false, partial: true, ...more } });
     expect(eventOf(row({}), { botId: "fox" })).toMatchObject({ words: "Partly done", tone: "quiet", opens: { kind: "text", text: cause } });
     expect(eventOf(row({ owned: true }), { botId: "fox" })).toBeNull();
+  });
+  it("leaves a saved row whose routine state no longer exists to its own text", () => {
+    const saved = {
+      id: "saved", role: "bot", kind: "activity", at: NOW, tool: { name: "Not there yet. Checking again at 9:15 AM.", ok: true },
+      event: { kind: "routine", state: "checking-again", name: "Invoice check", at: NOW },
+    } as unknown as Message;
+    expect(eventOf(saved, { botId: "otto" })).toBeNull();
   });
 });
