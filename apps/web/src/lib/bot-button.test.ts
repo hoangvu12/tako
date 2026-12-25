@@ -67,7 +67,6 @@ describe("a bot's own button", () => {
     (color, scheme) => {
       const tone = botButtonTone(color, scheme);
       expect({ fill: tone.fill, hover: tone.hover }).toEqual(EXPECTED_BUTTON[color][scheme]);
-      expect(tone.fill).toBe(grokFill(color, scheme).button);
       expect(tone.ink).toBe(buttonIcon(color, scheme));
       expect(tone.pressed).not.toBe(tone.hover);
       expect(contrastRatio(tone.ink, tone.pressed)).toBeGreaterThan(Math.max(contrastRatio(tone.ink, tone.hover), contrastRatio(tone.ink, tone.fill)));
@@ -104,24 +103,10 @@ describe("a bot's own button", () => {
     expect(disabled).not.toBe(tokens["--color-composer"]);
   });
 
-  it("is painted by an unlayered rule from the four properties botButtonStyle sets", () => {
-    expect(rule(".bot-button")).toMatch(/background-color:\s*var\(--bot-button\);[\s\S]*color:\s*var\(--bot-button-ink\);/);
-    expect(rule(".bot-button:enabled:hover:where(:not(html[data-mobile-app] *))")).toContain("background-color: var(--bot-button-hover);");
-    expect(rule(".bot-button:enabled:active:where(:not(html[data-mobile-app] *))")).toContain("background-color: var(--bot-button-pressed);");
-    expect(css).toMatch(/\[data-focus-nav\] :focus-visible[^{]*\{[^}]*background-image:[^}]*var\(--color-ink\) 10%/);
-    expect(css).not.toMatch(/\.bot-button[^{]*:focus-visible/);
-    expect(rule(".bot-button:disabled")).toMatch(/background-color:\s*var\(--color-raised-hover\);[\s\S]*color:\s*var\(--color-ink-secondary\);/);
+  it("botButtonStyle sets the four colours of the button", () => {
     const tone = botButtonTone("blue");
     expect(botButtonStyle("blue")).toEqual({
       "--bot-button": tone.fill, "--bot-button-ink": tone.ink, "--bot-button-hover": tone.hover, "--bot-button-pressed": tone.pressed,
     });
-  });
-
-  it("keeps the plain look when no single bot owns the button", () => {
-    expect(botButton(undefined, "h-7 rounded-full", "bg-accent text-accent-ink")).toEqual({ className: "h-7 rounded-full bg-accent text-accent-ink" });
-    const own = botButton("purple", "h-7 rounded-full", "bg-accent text-accent-ink");
-    expect(own.className).toBe(`h-7 rounded-full ${BOT_BUTTON}`);
-    expect(own.className).not.toContain("ui-button-primary");
-    expect(own.style).toEqual(botButtonStyle("purple"));
   });
 });

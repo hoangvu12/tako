@@ -26,9 +26,9 @@ export function botButtonTone(color: TakoColor, scheme?: Scheme): BotButtonTone 
   return { fill: button, ink: buttonInk, hover, pressed: mixSrgb(away, base, PRESSED_MIX) };
 }
 
-export function botCommandText(color: TakoColor, min = 3): string {
+export function botCommandText(color: TakoColor): string {
   return bothSchemes(
-    toneForSurface(botButtonTone(color, "light").fill, "#ffffff", min),
+    toneForSurface(botButtonTone(color, "light").fill, "#ffffff", 3),
     toneForSurface(botButtonTone(color, "dark").fill, "#1f1f1f", min),
   );
 }
@@ -44,10 +44,3 @@ export function botButtonStyle(color: TakoColor): CSSProperties {
 }
 
 export type BotButton = { className: string; style?: CSSProperties };
-
-/** A primary action that belongs to one bot. `shape` sizes it either way; `plain` is its look when no single bot owns
- * it, as for a teammate's line. */
-export function botButton(color: TakoColor | undefined, shape: string, plain: string): BotButton {
-  const classes = (look: string) => [shape, look].filter(Boolean).join(" ");
-  return color ? { className: classes(BOT_BUTTON), style: botButtonStyle(color) } : { className: classes(plain) };
-}

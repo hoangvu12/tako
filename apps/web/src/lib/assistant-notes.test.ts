@@ -8,7 +8,7 @@ vi.mock("./own-profile", () => ({ saveTeamProfile: vi.fn() }));
 import { setLocale } from "@/lib/i18n";
 import type { Action } from "@/state/store";
 import { NOTES_FORMAT } from "../../../../packages/shared/assistant-notes";
-import { GrokImportError } from "../../../../packages/shared/grok-import";
+import { GrokImportError, grokMovePlan, readBot } from "../../../../packages/shared/grok-import";
 import {
   aboutMeSaver, bringOfferedNotesIn, copyNotesPrompt, dismissNotesOffer, importNotes, notesOffer, looksLikeNotes, notesErrorLine, notesInFiles, notesOutcomeLine, notesWaiting, notesWatch, REMIND_AFTER_MS, scheduleNotesReminder, stopWaiting,
   takeNotesFromDownloads, WATCH_FOR_MS,

@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { hasHiddenCharacters } from "../../../../packages/shared/hidden-characters";
 import { ArrowUp, Check, Clock3, LoaderCircle, Square, X } from "../icons";
-import { botButton, type BotButton } from "@/lib/bot-button";
+import type { BotButton } from "@/lib/bot-button";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { TakoColor } from "@/lib/mascot";
@@ -392,7 +392,7 @@ export const ASK_PRIMARY_BUTTON = `${ASK_SHAPE} ${ASK_PRIMARY_LOOK}`;
 
 /** The answer a card waits for: grok's ink pill whoever asks; a bot's colour stays in its face and its answered letter. */
 export function askPrimary(_color: TakoColor | undefined, shape = ASK_BUTTON_SHAPE): BotButton {
-  return botButton(undefined, shape, ASK_PRIMARY_LOOK);
+  return { className: `${shape} ${ASK_PRIMARY_LOOK}` };
 }
 
 /**
@@ -402,7 +402,7 @@ export function askPrimary(_color: TakoColor | undefined, shape = ASK_BUTTON_SHA
 const CARD_BUTTON = "tako-press inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full text-[14px] leading-5 [&>svg]:shrink-0 disabled:cursor-not-allowed pointer-coarse:h-11";
 export const CARD_BUTTON_LG = `${CARD_BUTTON} h-9 px-4`;
 export const CARD_BUTTON_MD = `${CARD_BUTTON} h-8 px-3.5`;
-export const cardPrimary = (size: string = CARD_BUTTON_LG): BotButton => botButton(undefined, `${size} font-medium`, ASK_PRIMARY_LOOK);
+export const cardPrimary = (size: string = CARD_BUTTON_LG): BotButton => ({ className: `${size} font-medium ${ASK_PRIMARY_LOOK}` });
 export const cardSecondary = (size: string = CARD_BUTTON_LG) => `${size} ${ASK_LOOK} font-medium bg-(--card-fill) text-ink enabled:hover:bg-ink/[0.1] enabled:active:bg-ink/[0.14]`;
 export const cardTertiary = (size: string = CARD_BUTTON_LG) => `${size} ${ASK_LOOK} font-normal text-ink-secondary enabled:hover:bg-ink/[0.06] enabled:hover:text-ink enabled:active:bg-ink/[0.1]`;
 

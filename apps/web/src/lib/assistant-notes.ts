@@ -8,7 +8,7 @@ import {
 import { notesNoteFacts, postImportNote } from "./import-note";
 import { arrivalFailed, noteArrival, setNotesWork, type NotesVia } from "./notes-arrival";
 import { distillChunks, distillLines } from "../../../../packages/shared/memory-distill";
-import { GrokImportError } from "../../../../packages/shared/grok-import";
+import { GrokImportError, grokMovePlan, notesRoutineSchedule, notesSkillTemplate } from "../../../../packages/shared/grok-import";
 import { copyText } from "./copy-text";
 import type { SaveFacts } from "./grok-move";
 import { savedHereIfAllowed } from "@/lib/saved";
