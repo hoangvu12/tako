@@ -11,7 +11,7 @@ import { createJobsHost, JOB_NOTIFY_PATH, JOBS_PATH, type JobTurn } from "./host
 
 export const PERSON_TURN: JobTurn = { owned: true, guest: false, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, asksFirst: false };
 
-export async function jobsFixture(options: { root?: string; dataDir?: string; secrets?: Record<string, string>; port?: number } = {}) {
+export async function jobsFixture(options: { root?: string; dataDir?: string; secrets?: Record<string, string>; port?: number; threadBusy?: () => boolean; now?: () => number } = {}) {
   const root = options.root ?? mkdtempSync(join(tmpdir(), "tako-jobs-host-"));
   const dataDir = options.dataDir ?? join(root, "data");
   const workspace = join(dataDir, "workspaces", "bot-a");
@@ -44,7 +44,8 @@ export async function jobsFixture(options: { root?: string; dataDir?: string; se
     },
     directChat: (_botId, threadId) => threadId === "t-1",
     mainThread: () => "t-main",
-    threadBusy: () => false,
+    threadBusy: options.threadBusy ?? (() => false),
+    now: options.now,
     wrote: () => {},
     notify: () => {},
     routines: () => ({

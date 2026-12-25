@@ -41,7 +41,6 @@ export function stackByOwner(entries: readonly NotificationLogEntry[]): Notifica
 export const NotificationsSheet: ComponentType<SheetPageProps<"notifications">> = ({ open, onClose, onOpenChat }) => {
   const { state, dispatch } = useStore();
   const [reading, setReading] = useState(false);
-  const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<"read" | "missing" | null>(null);
   const groups = useMemo(() => groupNotifications(state.notifications), [state.notifications]);
   const unread = state.notifications.some((entry) => !entry.read);
@@ -62,25 +61,16 @@ export const NotificationsSheet: ComponentType<SheetPageProps<"notifications">> 
     }
   };
 
-  const openEntry = async (stack: NotificationStack) => {
+  const openEntry = (stack: NotificationStack) => {
     const entry = stack.latest;
-    if (opening) return;
-    setOpening(entry.id);
     setError(null);
-    try {
-      const unreadIds = stack.entries.filter((item) => !item.read || item.id === entry.id).map((item) => item.id);
-      await Promise.all(unreadIds.map((id) => api(`/api/notifications/${encodeURIComponent(id)}/read`, { method: "POST" })));
-      for (const id of unreadIds) dispatch({ type: "notificationRead", id });
-      const bot = state.bots.find((candidate) => candidate.id === entry.botId);
-      if (!bot) { setError("missing"); haptic("error"); return; }
-      onOpenChat(bot.id);
-      openBotThread(dispatch, bot, entry.threadId, true);
-    } catch {
-      setError("read");
-      haptic("error");
-    } finally {
-      setOpening(null);
+    for (const { id, read } of stack.entries) {
+      if (!read) void api(`/api/notifications/${encodeURIComponent(id)}/read`, { method: "POST" }).then(() => dispatch({ type: "notificationRead", id }), () => {});
     }
+    const bot = state.bots.find((candidate) => candidate.id === entry.botId);
+    if (!bot) { setError("missing"); haptic("error"); return; }
+    onOpenChat(bot.id);
+    openBotThread(dispatch, bot, entry.threadId, true);
   };
 
   return (
@@ -89,7 +79,7 @@ export const NotificationsSheet: ComponentType<SheetPageProps<"notifications">> 
       {state.notifications.length === 0 ? (
         <EmptyState tako={{ look: "halo", state: "happy" }} title={t("mobile.notifications.emptyTitle")} body={t("mobile.notifications.emptyBody")} className="pt-20" />
       ) : (
-        <div className="px-2 pt-2" aria-busy={reading || Boolean(opening)}>
+        <div className="px-2 pt-2" aria-busy={reading}>
           {(["today", "yesterday", "earlier"] as const).map((day) => groups[day].length > 0 && (
             <SettingsSection key={day} title={t(`mobile.notifications.${day}`)}>
               <ul>
@@ -99,7 +89,7 @@ export const NotificationsSheet: ComponentType<SheetPageProps<"notifications">> 
                   const more = stack.entries.length - 1;
                   return (
                     <li key={stack.key}>
-                      <button type="button" disabled={Boolean(opening)} onClick={() => { void openEntry(stack); }} aria-label={stack.unread ? t("mobile.notifications.unread", { title: entry.title }) : undefined} className="mobile-row flex min-h-[76px] w-full items-start gap-3 rounded-2xl px-4 py-3 text-left disabled:opacity-60">
+                      <button type="button" onClick={() => openEntry(stack)} aria-label={stack.unread ? t("mobile.notifications.unread", { title: entry.title }) : undefined} className="mobile-row flex min-h-[76px] w-full items-start gap-3 rounded-2xl px-4 py-3 text-left">
                         <span className="shrink-0 pt-0.5">{bot ? <BotAvatar bot={bot} size={40} animated={false} label="" /> : <TakoAvatar color="blue" size={40} animated={false} label="" />}</span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">

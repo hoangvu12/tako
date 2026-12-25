@@ -19,6 +19,7 @@ describe("arguments as agent-browser 0.45.1 takes them", () => {
     ["agent_browser_eval", { expression: "document.title" }, { script: "document.title" }],
     ["agent_browser_wait_ms", { ms: "1500" }, { ms: 1500 }],
     ["agent_browser_wait_ms", { seconds: 2 }, { ms: 2000 }],
+    ["agent_browser_wait_ms", { seconds: "0.4" }, { ms: 400 }],
     ["agent_browser_tab_switch", { tab: 2 }, { tab: "t2" }],
     ["agent_browser_press", { keys: "Enter" }, { key: "Enter" }],
     ["agent_browser_tab_new", { url: "https://nodejs.org", label: "Node.js" }, { url: "https://nodejs.org", label: "Node-js" }],

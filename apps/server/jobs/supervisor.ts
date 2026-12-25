@@ -64,7 +64,8 @@ export interface SupervisorOptions {
    * `secrets`: the values it handed over, which the log and notes never carry. */
   launch(job: JobRecord, token: string): Launched | Promise<Launched>;
   /** What the job reported, already rate-limited and size-checked. */
-  deliver(job: JobRecord, note: JobNote): void;
+  /** Answers why the note cannot be taken now, or nothing once it was. */
+  deliver(job: JobRecord, note: JobNote): string | undefined;
   /** The job kept failing (CRASH_STREAK exits in a row): told once per streak. */
   crashing(job: JobRecord, tail: string): void;
   /** Ends a job's whole process group. */
@@ -258,9 +259,10 @@ export class JobSupervisor {
       this.notes.set(job.id, recent);
       return { ok: false, status: 429, error: `Too many notifications: at most ${this.limits.notifiesPerHour} an hour. Send fewer, each with more in it.` };
     }
+    const refusal = this.options.deliver({ ...job }, { text: redact(text, this.live.get(job.id)?.secrets ?? []), tell: note.tell });
+    if (refusal) return { ok: false, status: 429, error: refusal };
     recent.push(at);
     this.notes.set(job.id, recent);
-    this.options.deliver({ ...job }, { text: redact(text, this.live.get(job.id)?.secrets ?? []), tell: note.tell });
     return { ok: true };
   }
 

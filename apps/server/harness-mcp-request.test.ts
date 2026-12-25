@@ -19,3 +19,19 @@ it("tells a bot whose browser is still starting to call it again, not to look fo
   expect(text).toContain("make the same call again in a moment");
   expect(text).not.toContain("select_computer");
 });
+
+it("says a send may have gone out only when the call reached the server", async () => {
+  server = createServer((req) => { req.socket.destroy(); });
+  await new Promise<void>((done) => server!.listen(0, "127.0.0.1", done));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  const send = async () => {
+    const reply = await harnessMcpRequest({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "EMAIL_SEND_MESSAGE", arguments: {} } }, { url, token: "t", kind: "email" });
+    return (reply as { result: { content: Array<{ text: string }> } }).result.content[0]!.text;
+  };
+  expect(await send()).toContain("A send may or may not have gone");
+  await new Promise((done) => server!.close(done));
+  server = undefined;
+  const refused = await send();
+  expect(refused).toContain("did not run");
+  expect(refused).not.toContain("may or may not");
+});
