@@ -39,11 +39,11 @@ async function owner(harness: string, method: string, path: string, body?: unkno
 
 function phoneClient(origin: string, token: () => string | null) {
   const headers = (extra: Record<string, string> = {}) => ({ ...(token() ? { authorization: `Bearer ${token()}` } : {}), ...extra });
-  const raw = (method: string, path: string, body?: Buffer | string, extra: Record<string, string> = {}) => new Promise<{ status: number; body: Buffer; headers: Record<string, unknown> }>((resolve, reject) => {
+  const raw = (method: string, path: string, body?: Buffer | string, extra: Record<string, string> = {}) => new Promise<{ status: number; body: Buffer }>((resolve, reject) => {
     const req = httpRequest(`${origin}${path}`, { method, headers: headers({ ...(body !== undefined ? { "content-length": String(Buffer.byteLength(body)) } : {}), ...extra }) }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk) => chunks.push(chunk));
-      res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks), headers: res.headers }));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks) }));
       res.on("error", reject);
     });
     req.on("error", reject);

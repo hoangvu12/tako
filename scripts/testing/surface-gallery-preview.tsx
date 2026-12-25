@@ -72,7 +72,6 @@ const localBrowser = params.get("card");
 if (localBrowser === "local-browser-working") setLocalBrowserFixture({ open: true, closed: null, tabs: GALLERY_TABS, working: true });
 if (localBrowser === "local-browser-open") setLocalBrowserFixture({ open: true, closed: null, tabs: GALLERY_TABS });
 if (localBrowser === "local-browser-closed") setLocalBrowserFixture({ open: false, closed: { at: Date.now() - 4 * 60_000, tabs: GALLERY_TABS.slice(0, 3) }, tabs: GALLERY_TABS });
-if (localBrowser === "local-browser-offer") setLocalBrowserFixture({ open: false, closed: null });
 
 Object.assign(window, { __galleryAudit: auditLayout });
 createRoot(document.getElementById("root")!).render(<App><Probe /><Cards /></App>);

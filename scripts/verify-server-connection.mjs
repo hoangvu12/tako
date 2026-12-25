@@ -169,6 +169,6 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
   } finally {
     await ui.close();
     await fixture.close();
-    for (const dir of ["home", "user-data", "native-profile", "shared-folder"]) rmSync(join(output, dir), { recursive: true, force: true });
+    for (const dir of ["home", "user-data"]) rmSync(join(output, dir), { recursive: true, force: true });
   }
 }

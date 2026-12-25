@@ -1,6 +1,6 @@
 import { LATEST_URL } from "../../packages/shared/release-notes";
 
-export const SAMPLE_CHANGELOG = {
+const SAMPLE_CHANGELOG = {
   v: 1,
   releases: [
     { version: "0.2.32", date: "2026-11-27", items: [

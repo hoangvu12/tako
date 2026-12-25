@@ -136,7 +136,6 @@ const SURFACES: Surface[] = [
   { id: "panel:local-browser-open", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-open", scope: "[data-local-browser]" },
   { id: "panel:local-browser-confirm", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-open", run: CLICK("[data-local-browser-action=close]"), scope: "[data-local-browser]" },
   { id: "panel:local-browser-closed", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-closed", scope: "[data-local-browser]" },
-  { id: "panel:local-browser-offer", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-offer", scope: "[data-cloud-cta]" },
 ].filter((surface) => !ONLY || ONLY.includes(surface.id));
 
 (enabled ? it : it.skip)("draws every settings page, panel tab, dialog and first-run step without overlap or clipping", async () => {

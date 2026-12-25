@@ -7,7 +7,6 @@ export interface ChromeTab {
   evaluate<T = unknown>(expression: string): Promise<T>;
   navigate(url: string, ready: string, timeoutMs?: number): Promise<void>;
   viewport(width: number, height: number): Promise<void>;
-  errors: string[];
   dialogs: string[];
   close(): Promise<void>;
 }
@@ -27,7 +26,6 @@ export async function openChrome(binary: string, home: string): Promise<ChromeTa
   const [port, endpoint] = readFileSync(portFile, "utf8").trim().split("\n");
   const socket = new WebSocket(`ws://127.0.0.1:${port}${endpoint}`);
   const pending = new Map<number, { resolve(value: any): void; reject(error: Error): void }>();
-  const errors: string[] = [];
   const dialogs: string[] = [];
   let next = 0;
   let sessionId: string | undefined;
@@ -36,7 +34,6 @@ export async function openChrome(binary: string, home: string): Promise<ChromeTa
     // a native dialog blocks the page until answered (Chrome DevTools Protocol); cancel it, as a person backing out would
     if (value.method === "Page.javascriptDialogOpening") dialogs.push(String(value.params?.message ?? "").slice(0, 120));
     if (value.method === "Page.javascriptDialogOpening") socket.send(JSON.stringify({ id: ++next, method: "Page.handleJavaScriptDialog", params: { accept: false }, ...(sessionId ? { sessionId } : {}) }));
-    if (value.method === "Runtime.exceptionThrown") errors.push(String(value.params?.exceptionDetails?.exception?.description ?? value.params?.exceptionDetails?.text).split("\n")[0]!);
     const waiting = pending.get(value.id);
     if (!waiting) return;
     pending.delete(value.id);
@@ -68,7 +65,6 @@ export async function openChrome(binary: string, home: string): Promise<ChromeTa
   };
   return {
     evaluate,
-    errors,
     dialogs,
     async viewport(width, height) { await request("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); },
     async navigate(url, ready, timeoutMs = 60_000) {

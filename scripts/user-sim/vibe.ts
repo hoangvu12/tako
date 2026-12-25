@@ -54,11 +54,6 @@ export function storyLines(s: Story): Array<{ who: "bot" | "person"; text: strin
   return out;
 }
 
-/** What the bot itself wrote, line by line, from the story. */
-export function botLines(s: Story): string[] {
-  return storyLines(s).filter((l) => l.who === "bot").map((l) => l.text);
-}
-
 /** Lines that report the bot's own diligence or open with blame instead of the news. */
 export const BANNED = /\bI verified\b|\bI (?:double-)?checked:|\bConfirmed:|\bright here\b|\bhere in chat\b|that['’]s on me|that one['’]s on me|\bno duplicate\b|\bI'?m checking how to\b/i;
 const STATUS = /^(?:i['’]m (?:checking|looking|setting|drafting|noting|moving|putting|pulling|finding|sorting)|i['’]ll (?:check|look|set|move|draft)|checking |looking (?:at|into|up))/i;

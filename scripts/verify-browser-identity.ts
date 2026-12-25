@@ -19,7 +19,7 @@ import { DATA_DIR } from "../apps/server/config.ts";
 import { removeTempDir } from "../apps/server/testing/cleanup.ts";
 import { expectedUserAgent, startIdentityProbe, type ProbeReports, type ReportedIdentity } from "./testing/browser-identity-probe.ts";
 
-export const PUBLIC_PAGES = [
+const PUBLIC_PAGES = [
   {
     name: "sannysoft", url: "https://bot.sannysoft.com", waitMs: 8_000,
     extract: `(() => { const rows = [...document.querySelectorAll('table tr')].map((tr) => { const c = tr.cells; if (!c || c.length < 2) return null; return { test: c[0].innerText.trim().replace(/\\s+/g, ' '), cls: c[c.length - 1].className }; }).filter(Boolean); return { failed: rows.filter((r) => /failed/.test(r.cls)).map((r) => r.test), warn: rows.filter((r) => /warn/.test(r.cls)).map((r) => r.test), passed: rows.filter((r) => /passed/.test(r.cls)).length, total: rows.length }; })()`,
@@ -64,14 +64,14 @@ export const PUBLIC_PAGES = [
   },
 ] as const;
 
-export interface IdentityReadout {
+interface IdentityReadout {
   chrome: string;
   expectedUserAgent: string;
   reports: ProbeReports;
   checks: Array<{ check: string; pass: boolean; detail: string }>;
 }
 
-export interface PublicVerdict { name: string; pass: boolean; detail: string; screenshot?: string }
+interface PublicVerdict { name: string; pass: boolean; detail: string; screenshot?: string }
 
 /** A desktop Chrome reports every high-entropy hint. `model` is empty on desktops, and Chrome on Linux reports no platform
  * version (an empty Sec-CH-UA-Platform-Version), headed or not. */
@@ -126,7 +126,7 @@ export function headerLanguages(header: string | undefined): string {
   return (header ?? "").split(",").map((part) => part.split(";")[0]!.trim()).filter(Boolean).join(",");
 }
 
-export function identityChecks(reports: ProbeReports, expected: string): IdentityReadout["checks"] {
+function identityChecks(reports: ProbeReports, expected: string): IdentityReadout["checks"] {
   const places: Array<[string, ReportedIdentity | undefined]> = [["page", reports.page], ["dedicated worker", reports.worker], ["service worker", reports.serviceworker], ["cross-site frame", reports.frame]];
   const page = reports.page;
   const sameHints = (report: ReportedIdentity | undefined) => JSON.stringify(report?.high) === JSON.stringify(page?.high);
