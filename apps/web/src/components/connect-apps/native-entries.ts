@@ -34,7 +34,6 @@ export function listingEntry(listing: AppListing): AppEntry {
   };
 }
 
-/** Our bundled logo when we have one, else the vendor site's icon. */
 export function remoteIcon(app: DirectoryApp): AppEntry["icon"] {
   const known = logoIcon(app.id, app.label);
   return known.image ? known : { domain: app.domain };

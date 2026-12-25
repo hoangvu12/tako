@@ -7,7 +7,6 @@ export interface DirectoryApp {
   description: string;
   /** The maker's own category words; the window maps them onto its categories. */
   categories: string[];
-  /** The app's site, for its icon and its Website fact. */
   domain: string | null;
   logo: string | null;
   /** The maker's streamable HTTP endpoint. */
