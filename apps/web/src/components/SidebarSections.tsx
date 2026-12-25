@@ -3,6 +3,7 @@ import { FOLDER_DRAG_TYPE } from "@/lib/folder-order";
 import { pushSyncedPrefsSoon } from "@/lib/synced-prefs";
 import { t } from "@/lib/i18n";
 import {
+  collapsedSidebarSections,
   mergeSectionOrder,
   moveSection,
   orderedSidebarSections,
@@ -87,7 +88,7 @@ export function useSidebarSections({ simple, rail, density, query, label, sideba
     arrange(natural: string[]) {
       const orderedIds = orderedSidebarSections(natural, savedOrder);
       const ownOrder = simple || rail;
-      const sectionIds = ownOrder ? simpleOrderedSections(orderedIds, simpleOrder) : orderedIds;
+      const sectionIds = rail ? collapsedSidebarSections(natural, savedOrder, simpleOrder) : simple ? simpleOrderedSections(orderedIds, simpleOrder) : orderedIds;
       const reorder = (id: string, next: string[]) => {
         if (sameSectionOrder(next, sectionIds)) return;
         const saved = ownOrder ? simpleOrder : savedOrder;
