@@ -140,6 +140,18 @@ describe("mobile session registry", () => {
 });
 
 describe("mobile HTTP forwarding", () => {
+  it("hands the phone its pairing even when this computer cannot save its own note of it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const paired = { token: TOKEN, device: { id: "phone-1" } };
+    const app = await fixture((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(paired));
+    }, { mobile: { ...createMobileSessions({ file: null }), remember: () => { throw new Error("ENOSPC"); } } });
+    const response = await fetch(`${app.url}/api/mobile/redeem`, { method: "POST", body: "{}" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(paired);
+  });
+
   it("redeems without sidecar authority, remembers only a hash and returns verbatim bytes", async () => {
     const file = stateFile();
     const mobile = createMobileSessions({ file });
