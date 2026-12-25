@@ -90,7 +90,7 @@ function LinkTile({ link, noteLines }: { link: Link; noteLines: number }) {
       <Picture page={page} site={site} icon={{ size: 32, globe: 20, className: "rounded-[8px]" }} className="h-[126px] w-full" />
       <span className="flex min-h-0 w-full flex-1 flex-col pb-[11px] pe-4 ps-3 pt-2.5">
         <span dir="auto" title={title} className="truncate text-[14px] font-medium leading-5">{title}</span>
-        {noteLines > 0 && <span dir="auto" style={{ WebkitLineClamp: noteLines }} className="mt-0.5 [display:-webkit-box] overflow-hidden text-[14px] leading-5 text-ink-secondary [-webkit-box-orient:vertical]">{link.note}</span>}
+        {noteLines > 0 && <span dir="auto" style={{ WebkitLineClamp: noteLines }} className="mt-1 [display:-webkit-box] overflow-hidden text-[14px] leading-5 text-ink-secondary [-webkit-box-orient:vertical]">{link.note}</span>}
         <span className="mt-auto flex min-w-0 items-center gap-1.5 text-[13px] leading-[18px] text-ink-tertiary">
           {noteLines > 0 && <SiteIcon site={site} size={16} globe={16} className="rounded-full" />}
           <span dir="auto" className="min-w-0 flex-1 truncate">{site}</span>
@@ -124,9 +124,9 @@ function Rows({ links, unfolded, unfold }: { links: Link[]; unfolded: boolean; u
         {(unfolded ? links : links.slice(0, ROWS.folded)).map((link, index) => <Row key={link.id} link={link} focused={unfolded && index === ROWS.folded} />)}
       </ul>
       {!unfolded && (
-        <button type="button" aria-expanded={false} onClick={unfold} style={{ height: ROWS.more }} className={cn("flex w-full cursor-pointer items-center gap-3 rounded-[24px] pe-[18px] ps-3.5 text-start text-[13px] leading-[18px] text-ink-secondary outline-none", HOVER, BOX_SURFACE)}>
+        <button type="button" aria-expanded={false} onClick={unfold} style={{ height: ROWS.more }} className={cn("relative flex w-full cursor-pointer items-center gap-3 rounded-[24px] touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-[3px] pe-[18px] ps-3.5 text-start text-[13px] leading-[18px] text-ink-secondary outline-none", HOVER, BOX_SURFACE)}>
           <span className="flex shrink-0 [&>*+*]:-ms-1.5">
-            {hidden.slice(0, 3).map((link) => <SiteIcon key={link.id} site={siteOf(link.url)} size={16} globe={16} className="rounded-full ring-2 ring-card" />)}
+            {hidden.slice(0, 3).map((link) => <span key={link.id} className="relative flex size-4 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-ink)_12%,var(--color-card))] ring-2 ring-card"><SiteIcon site={siteOf(link.url)} size={16} globe={10} className="rounded-full" /></span>)}
           </span>
           <span className="min-w-0 flex-1 truncate">{t("cards.links.more", { count: new Intl.NumberFormat(activeLocale()).format(hidden.length) })}</span>
           <ChevronDown size={14} aria-hidden="true" className="shrink-0" />
