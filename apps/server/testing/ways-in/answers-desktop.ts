@@ -250,8 +250,11 @@ export const LIVE_ANSWERS = answers(
   [person({ spot: "device-screens" }, "only the person may watch or control another device's screen"), each(`
     RTCPeerConnection opened in apps/desktop/screens/capture.js
     RTCPeerConnection opened in apps/web/src/components/device-screen/screen-stream.ts`)],
-  [person({ spot: "call-button" }, "a call needs the person's microphone"), ["RTCPeerConnection opened in apps/web/src/lib/live-call-media.ts"]],
-  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs"]],
+  [person({ spot: "call-button" }, "a call needs the person's microphone"), each(`
+    RTCPeerConnection opened in apps/web/src/lib/live-call-media.ts
+    WebSocket opened in apps/web/src/lib/call/relay.ts
+    WebSocket taken in apps/server/voice/sound-socket.ts`)],
+  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs", "WebSocket taken in apps/server/voice/dictation/route.ts"]],
   [no("a shorter road for the browser and desktop pictures above, not a way in of its own"), each(`
     WebSocket taken in apps/server/routes/upgrades.ts`)],
   [no("a bot's own programs reaching their browser or the network, never a person"), each(`
