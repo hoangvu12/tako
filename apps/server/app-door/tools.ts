@@ -138,8 +138,8 @@ export function createAppTools(deps: AppToolsDeps) {
   }
 
   function requestOf(args: Args): AppRequest | null {
-    let input = args.input ?? {};
-    if (typeof input === "string") try { input = JSON.parse(input.trim() || "{}"); } catch { return null; }
+    let input = args.input === undefined ? {} : args.input;
+    if (typeof input === "string") try { input = JSON.parse(input); } catch { return null; }
     if (!isRecord(input)) return null;
     return { app: word(args.app), action: word(args.action), ...(word(args.account) ? { account: word(args.account) } : {}), input };
   }

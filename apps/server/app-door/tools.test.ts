@@ -85,6 +85,7 @@ describe("finding and reading about actions", () => {
       expect(found).toContainEqual({ app: "stand-in", event: "new_note", about: "A note was added.", told: "Tako asks the app every minute", connected: true });
       expect(JSON.parse((await call("read_app_action", { app: "stand-in", event: "new_note" })).text).input.properties).toHaveProperty("word");
       expect((await call("read_app_action", { app: "stand-in", event: "note_added", field: "list" })).text).toContain('"Groceries"');
+      for (const input of [null, "  ", "{"]) expect(await call("read_app_action", { app: "stand-in", event: "note_added", field: "list", input }), String(input)).toMatchObject({ failed: true, text: expect.stringContaining("not a valid JSON object") });
       expect(await call("read_app_action", { app: "stand-in", event: "add_note" })).toMatchObject({ failed: true });
     } finally {
       await app.close();
@@ -96,6 +97,7 @@ describe("finding and reading about actions", () => {
     const { call } = world({ accounts: [account("s1", "slack")] });
     expect(JSON.parse((await call("read_app_action", { app: "slack", action: "send_channel_message" })).text).input.properties).toHaveProperty("slack-send_channel_message");
     expect((await call("read_app_action", { app: "slack", action: "send_channel_message", field: "channel" })).text).toContain('"General"');
+    for (const input of [null, "  ", "{"]) expect(await call("read_app_action", { app: "slack", action: "send_channel_message", field: "channel", input }), String(input)).toMatchObject({ failed: true, text: expect.stringContaining("not a valid JSON object") });
   });
 });
 
@@ -111,7 +113,7 @@ describe("running an action", () => {
 
   it("runs nothing when the input can't be read, and takes an object written as text", async () => {
     const { call, apps } = world({ accounts: [account("n1", "notes")] });
-    for (const input of ['{"query": "plan', '["plan"]']) {
+    for (const input of ['{"query": "plan', '["plan"]', "null", null, "", "  "]) {
       expect(await call("run_app_action", { app: "notes", action: "find_note", input })).toMatchObject({ failed: true, text: expect.stringContaining("Nothing ran") });
     }
     expect(apps.ran).toEqual([]);
