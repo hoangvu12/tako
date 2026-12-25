@@ -42,6 +42,12 @@ describe("nearSameLine", () => {
     expect(nearSameLine("Asking Pepper to draft the post now.", "Asking Pepper to draft the post.")).toBe(true);
   });
 
+  it("keeps lines that differ in one name, one extra fact, or done against doing", () => {
+    expect(nearSameLine("Sent the signed contract to Anna for review today.", "Sent the signed contract to Peter for review today.")).toBe(false);
+    expect(nearSameLine("Booked a dinner table for Anna.", "Booked a dinner table for Anna and Peter.")).toBe(false);
+    expect(nearSameLine("I'm booking the table for Friday.", "I booked the table for Friday.")).toBe(false);
+  });
+
   it("keeps lines that differ in a number, a negation or their point, and very short ones", () => {
     expect(nearSameLine("Scout says Friday works for the launch.", "Scout says Friday doesn't work for the launch.")).toBe(false);
     expect(nearSameLine("Found 3 flights to Lisbon on Friday.", "Found 4 flights to Lisbon on Friday.")).toBe(false);

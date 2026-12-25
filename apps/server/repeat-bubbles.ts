@@ -5,18 +5,15 @@ const NEAR_SAME = 0.75;
 const NEAR_MAX_WORDS = 40;
 
 const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const NEGATION = /^(?:not|no|never|none|nothing|nobody|cannot|t|nt|without)$/;
-const stem = (word: string) => word.length > 4 ? word.replace(/(?:ing|ed|es|s)$/, "") : word;
+const FILLER = new Set(["i", "ll", "will", "m", "am", "now", "just", "the", "a", "an"]);
+const stem = (word: string) => word.length > 4 ? word.replace(/(?:ing|es|s)$/, "") : word;
 const wordsOf = (text: string) => new Set(plain(text).split(" ").filter(Boolean).map(stem));
-const picked = (words: Set<string>, keep: (word: string) => boolean) => [...words].filter(keep).sort().join(" ");
+const onlyFillerBeyond = (words: Set<string>, other: Set<string>) => [...words].every((word) => other.has(word) || FILLER.has(word));
 
-/** Two short lines saying the same thing in other words ("On it, I'll check with Scout now." and "On it, checking with
- * Scout now."); a different number or a negation on one side only always differs. */
 export function nearSameLine(a: string, b: string): boolean {
   const x = wordsOf(a), y = wordsOf(b);
   if (x.size < 3 || y.size < 3 || x.size > NEAR_MAX_WORDS || y.size > NEAR_MAX_WORDS) return false;
-  const digits = (word: string) => /\p{N}/u.test(word), negation = (word: string) => NEGATION.test(word);
-  if (picked(x, digits) !== picked(y, digits) || picked(x, negation) !== picked(y, negation)) return false;
+  if (!onlyFillerBeyond(x, y) || !onlyFillerBeyond(y, x)) return false;
   let shared = 0;
   for (const word of x) if (y.has(word)) shared++;
   return shared / (x.size + y.size - shared) >= NEAR_SAME;
