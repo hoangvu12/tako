@@ -114,7 +114,7 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
       if (watch?.enabled && watchExpired(watch, now())) {
         deps.pause(watch.id);
         const thread = resultsThread(watch);
-        deps.tell(watch.botId, thread, translatedLine({ kind: "routine", state: "done", name: watch.name }, deps.language(thread), "server.routine.watchExpired", { routine: watch.name, days: WATCH_MAX_DAYS }));
+        deps.tell(watch.botId, thread, translatedLine({ kind: "routine", state: "done", name: watch.name }, deps.language(thread), "server.routine.watchOver", { routine: watch.name, days: WATCH_MAX_DAYS }));
         return `Not started: this watch ended after ${WATCH_MAX_DAYS} days`;
       }
       const hit = deps.spendOver(run.botId, run.routineId);

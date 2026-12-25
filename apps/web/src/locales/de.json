@@ -312,7 +312,7 @@
   "server.routine.signedOut": "„{routine}“ pausiert: {app} ist abgemeldet, daher konnten die letzten {count} Läufe es nicht nutzen. Verbinde es erneut, dann startet die Routine wieder.",
   "server.routine.stopped": "„{routine}“ pausiert. Ich schicke dir das nicht mehr, außer du bittest darum.",
   "server.routine.watchDone": "Ich beobachte „{routine}“ nicht mehr: Es hat dir gesagt, worum du gebeten hast. Schalte es unter Automationen wieder ein, um weiter zu beobachten.",
-  "server.routine.watchExpired": "Ich beobachte „{routine}“ nach {days} Tagen nicht mehr. Schalte es unter Automationen wieder ein, wenn du es noch willst.",
+  "server.routine.watchOver": "Ich beobachte „{routine}“ nach {days} Tagen nicht mehr. Schalte es unter Automationen wieder ein, wenn du es noch willst.",
   "server.routine.fatigue": "„{routine}“ pausiert, nachdem {count} Ausführungen auf dieselbe Weise fehlgeschlagen sind: {error}. Schalte die Routine wieder ein, sobald das behoben ist.",
   "server.routine.eventStuck": "„{routine}“ konnte {app} {count}-mal nacheinander nicht prüfen. {reason} Ich versuche es weiter, seltener.",
   "server.routine.probeStuck": "“{routine}” konnte seine Prüfung {count}-mal nacheinander nicht machen. {reason} Prüf, ob die Adresse stimmt und sich ohne Anmeldung öffnet, oder bitte mich, sie stattdessen in meinem Browser zu beobachten. Ich versuche es weiter, seltener.",
