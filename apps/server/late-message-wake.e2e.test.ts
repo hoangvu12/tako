@@ -5,7 +5,6 @@ import { launchScriptedBots, soon, type ScriptedBot, type ScriptedBots } from ".
 
 const LATE = { FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_LATE_STEER_GATE: "unused" };
 const NEVER_STARTS = { FAKE_CLAUDE_LATE_STEER_INIT_GATE: "/never" };
-const TOO_SLOW = { ...NEVER_STARTS, FAKE_CLAUDE_STEER_GRACE_SCALE: "0.05" };
 
 let bots: ScriptedBots;
 afterEach(async () => { await bots.close(); }, 60_000);
@@ -43,17 +42,42 @@ async function helperActsOnce(helper: ScriptedBot): Promise<void> {
 
 describe("a lead's message that reaches a helper as its turn ends", () => {
   it("is acted on when the helper's Claude is too slow to start it", async () => {
-    const { helper } = await leadWritesToWorkingHelper(TOO_SLOW);
+    const { helper } = await leadWritesToWorkingHelper(NEVER_STARTS);
     bots.open("counted");
     await helperActsOnce(helper);
   }, hostTimeout(150_000));
 
   it("is acted on when the helper's Claude dies before it starts it", async () => {
-    const { helper } = await leadWritesToWorkingHelper({ ...NEVER_STARTS, FAKE_CLAUDE_STEER_GRACE_SCALE: "100" });
+    const { helper } = await leadWritesToWorkingHelper({ FAKE_CLAUDE_LATE_STEER_DIES: "1" });
     bots.open("counted");
-    await soon(() => saidIn(helper)).toEqual(["Forty boxes."]);
-    process.kill(bots.turns().find((turn) => turn.planKey === "helper-count")!.pid!, "SIGKILL");
     await helperActsOnce(helper);
+  }, hostTimeout(150_000));
+
+  it("is not acted on again when the helper's Claude starts it while it is being stopped", async () => {
+    const { helper } = await leadWritesToWorkingHelper({ ...NEVER_STARTS, FAKE_CLAUDE_LATE_STEER_ON_STOP: "1" });
+    bots.open("lids-counted");
+    bots.open("counted");
+    await helperActsOnce(helper);
+  }, hostTimeout(150_000));
+
+  it("is acted on when the helper's Claude crashes and starts again", async () => {
+    const { helper } = await leadWritesToWorkingHelper({ FAKE_CLAUDE_STEER_CRASH: "crashed", FAKE_CLAUDE_RETRY_SCALE: "0" });
+    bots.open("counted");
+    await helperActsOnce(helper);
+  }, hostTimeout(150_000));
+
+  it("starts no turn when the person stops the helper while its crashed Claude waits to start again", async () => {
+    const { helper } = await leadWritesToWorkingHelper({ FAKE_CLAUDE_STEER_CRASH: "crashed", FAKE_CLAUDE_RETRY_SCALE: "1000" });
+    bots.script(helper, { key: "helper-next", match: ["HELPER-NEXT"], reply: "Listening." });
+    await soon(async () => (await bots.messages(helper.server, helper.threadId)).some((row) => row.tool?.name.includes("attempt 2"))).toEqual(true);
+    expect((await bots.api(helper.server, "POST", `bots/${helper.id}/interrupt`, { threadId: helper.threadId })).status).toBe(200);
+    await bots.settledThread(helper, helper.threadId);
+    await bots.say(helper, "HELPER-NEXT");
+    await soon(() => bots.ran("helper-next")).toEqual(1);
+    await bots.settled(helper);
+    expect(await saidIn(helper)).toEqual(["Listening."]);
+    expect([bots.ran("helper-count"), bots.ran("helper-lids")]).toEqual([0, 0]);
+    expect(bots.unplanned(helper)).toEqual([]);
   }, hostTimeout(150_000));
 
   it("is acted on when it came around the last reply, and only what the bot says on its own after that reply is stopped", async () => {
@@ -75,7 +99,7 @@ describe("a lead's message that reaches a helper as its turn ends", () => {
   }, hostTimeout(150_000));
 
   it("changes a running job when the working bot's Claude never started the change", async () => {
-    bots = await launchScriptedBots(["desktop-d"], { env: { ...LATE, ...TOO_SLOW } });
+    bots = await launchScriptedBots(["desktop-d"], { env: { ...LATE, ...NEVER_STARTS } });
     const desk = await bots.bot(bots.servers[0]!, "Desk"), press = await bots.bot(bots.servers[0]!, "Press");
     bots.script(press,
       { key: "menu", match: ["JOB-MENU"], readyFile: bots.gate("menu-runs"), gateFile: bots.gate("menu"), reply: "Menu printed." },
@@ -89,6 +113,8 @@ describe("a lead's message that reaches a helper as its turn ends", () => {
     await soon(() => bots.ran("change")).toEqual(1);
     bots.open("menu");
     await soon(() => bots.answers(desk)).toEqual(["Menu printed on blue paper."]);
+    await bots.settled(press);
+    expect([bots.ran("menu"), bots.ran("blue")]).toEqual([1, 1]);
     expect(bots.unplanned(desk, press)).toEqual([]);
   }, hostTimeout(150_000));
 });

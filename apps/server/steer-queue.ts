@@ -202,7 +202,7 @@ export function drainSteeredMessages(
     const bot = store.projectBotForTask
       ? store.projectBotForTask(entry.botId, threadId)
       : store.bot(entry.botId);
-    if (!bot) {
+    if (!bot || bot.movedTo?.state === "moved") {
       settleChatFollowups(entry.items.map((item) => item.messageId), "cancelled");
       queues.delete(threadId);
       changed();
