@@ -138,10 +138,13 @@ apt-get update && apt-get install -y runsc
 
 Register it in `/etc/docker/daemon.json` (merge with what is there) and restart Docker. `--overlay2=none` makes
 writes land in Docker's own container layer, so what a bot installs survives a restart (gVisor's default overlay
-keeps the root filesystem in sandbox memory and drops it when the box stops):
+keeps the root filesystem in sandbox memory and drops it when the box stops). `--allow-suid` makes `sudo` work inside
+the box: with gVisor release-20261225.0 it fails without it (`effective uid is not 0`). gVisor leaves it off by
+default, and it applies to every container started with this runtime: a program in one can then become root inside its
+own sandbox through a set-uid file such as `sudo`, unless the container runs with `no-new-privileges`:
 
 ```json
-{ "runtimes": { "runsc": { "path": "/usr/bin/runsc", "runtimeArgs": ["--overlay2=none"] } } }
+{ "runtimes": { "runsc": { "path": "/usr/bin/runsc", "runtimeArgs": ["--overlay2=none", "--allow-suid"] } } }
 ```
 
 `docker info --format '{{json .Runtimes}}'` must then list `runsc`.

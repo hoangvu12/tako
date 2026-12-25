@@ -47,7 +47,7 @@ export const PHONE_NEEDS_ADDRESS = [
   "The phone app cannot pair with this server yet, so it could not get notifications.",
   "A phone needs to reach the server over HTTPS. Give it an address, then run tako pair --phone again:",
   "  tako serve --public-url https://your.host   (your own proxy or Cloudflare tunnel)",
-  "  tako serve --tailscale                       (or --tunnel, or --domain your.host)",
+  "  tako serve --tailscale                       (or --domain your.host)",
   "  or pass the address once: tako pair --phone ios --public-url https://your.host",
 ].join("\n");
 

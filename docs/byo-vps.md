@@ -18,7 +18,7 @@ passphrase, and never runs an agent remotely.
 - Interactive **Take control** locally or from a paired phone: the Computer panel's picture becomes the
   live desktop. The host binds noVNC only to a random `127.0.0.1` port, closes the tunnel soon after you hand control
   back, and never publishes VNC on the VPS. A paired client
-  receives a short-lived, device-scoped relay through managed HTTPS or Tailscale only after **Cloud desktop
+  receives a short-lived, device-scoped relay through HTTPS or Tailscale only after **Cloud desktop
   access** is enabled for that device on the host.
 
 ## Prerequisites
