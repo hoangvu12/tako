@@ -12,8 +12,7 @@ const HOVER_LIGHTNESS_STEP = 0.05;
 
 export const BUBBLE_TOKEN_MIN = 3;
 
-export const MENTION_CHIP_MIX = 0.22;
-export const SELECTION_BLACK_MIX = 0.35;
+const SELECTION_BLACK_MIX = 0.35;
 
 export type Scheme = "light" | "dark";
 
@@ -121,14 +120,14 @@ export type UserBubbleTone = {
 /** Grok's faint top gloss over the fill. */
 export const BUBBLE_GLOSS = "linear-gradient(rgb(255 255 255 / 0.06), transparent)";
 
-function lightEnough(hue: string, on: string, min: number): string {
-  if (contrastRatio(hue, on) >= min) return hue;
+function mixUntil(weak: string, strong: string, on: string, min: number): string {
+  if (contrastRatio(weak, on) >= min) return weak;
   let lo = 0;
   let hi = 1;
-  let best = WHITE;
+  let best = strong;
   for (let step = 0; step < 22; step += 1) {
     const mid = (lo + hi) / 2;
-    const candidate = mixSrgb(WHITE, hue, mid);
+    const candidate = mixSrgb(strong, weak, mid);
     if (contrastRatio(candidate, on) >= min) {
       best = candidate;
       hi = mid;
@@ -137,20 +136,8 @@ function lightEnough(hue: string, on: string, min: number): string {
   return best;
 }
 
-function quiet(ink: string, background: string, min: number): string {
-  let lo = 0;
-  let hi = 1;
-  let best = ink;
-  for (let step = 0; step < 22; step += 1) {
-    const mid = (lo + hi) / 2;
-    const candidate = mixSrgb(ink, background, mid);
-    if (contrastRatio(candidate, background) >= min) {
-      best = candidate;
-      hi = mid;
-    } else lo = mid;
-  }
-  return best;
-}
+const lightEnough = (hue: string, on: string, min: number): string => mixUntil(hue, WHITE, on, min);
+const quiet = (ink: string, background: string, min: number): string => mixUntil(background, ink, background, min);
 
 function darkInkOn(fill: string): string {
   return contrastRatio(INK, fill) >= contrastRatio(WHITE, fill) ? INK : WHITE;
@@ -188,7 +175,7 @@ function toneOn(color: TakoColor, { bubble: background, ink }: GrokFill): UserBu
     dangerInk: darkInkOn(danger),
     success,
     successInk: darkInkOn(success),
-    selection: dim ? mixSrgb(WHITE, background, 0.25) : selectionBackground(background),
+    selection: dim ? mixSrgb(WHITE, background, 0.25) : mixSrgb(BLACK, background, SELECTION_BLACK_MIX),
     selectionInk: ink,
   };
 }
@@ -200,18 +187,6 @@ export function userBubbleTone(color: TakoColor, scheme?: Scheme): UserBubbleTon
   return Object.fromEntries(
     Object.entries(light).map(([key, value]) => [key, bothSchemes(value, dark[key as keyof UserBubbleTone])]),
   ) as UserBubbleTone;
-}
-
-export function mentionChipBackground(mention: string, inset: string): string {
-  return mixSrgb(mention, inset, MENTION_CHIP_MIX);
-}
-
-export function selectionBackground(background: string): string {
-  return mixSrgb(BLACK, background, SELECTION_BLACK_MIX);
-}
-
-export function quoteSurface(inset: string, background: string): string {
-  return mixSrgb(inset, background, 0.7);
 }
 
 /** `flat`: Simple mode's one even fill, the tone's background with no gloss over it. */

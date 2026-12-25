@@ -3,11 +3,12 @@ import { DEFAULT_SPOKEN_PROGRESS, spokenProgressLine, type ProgressLineKey, type
 import { t } from "../i18n";
 import { claimCallReplies } from "../spoken-reply-stream";
 import type { SpeechStream } from "../tts";
-import { MicError } from "../voice-input/mic-capture";
+import { MIC_SAMPLE_RATE, MicError, openMic, type MicCapture } from "../voice-input/mic-capture";
 import { deviceKnownWord, mendTranscript, vocabularyHints, type VocabTerm } from "../voice-input/vocabulary";
-import { CAPTURE_RATE, FRAME_MS, FrameRing, joinFrames, openCallMic, wavBytes, type CallMic } from "./capture";
+import { FRAME_MS, FrameRing, joinFrames, wavBytes } from "./capture";
 import { playChime, type ChimeKind } from "./chime";
-import { SYSTEM_ENDPOINT_MS, SystemListener, systemListenerAvailable, systemSpeak, systemVoiceAvailable } from "./fallback";
+import { deviceVoiceAvailable } from "../device-voice";
+import { SYSTEM_ENDPOINT_MS, SystemListener, systemListenerAvailable, systemSpeak } from "./fallback";
 import { builtInVoiceKnows } from "./language";
 import { CallPlayer, type PlayerEvents, type Prepare, type Render, type SystemVoice } from "./player";
 import { turnQuietMs } from "./turn-end";
@@ -59,7 +60,7 @@ export interface FallbackListener {
 
 export interface CallIo {
   fetch: typeof fetch;
-  openMic: (onFrame: (frame: Float32Array) => void) => Promise<CallMic>;
+  openMic: (onFrame: (frame: Float32Array) => void) => Promise<MicCapture>;
   player: (render: Render, prepare: Prepare, events: PlayerEvents, system: SystemVoice | null) => CallPlayer;
   now: () => number;
   systemVoice: (speed: () => number, language?: string) => SystemVoice | null;
@@ -79,10 +80,10 @@ const FAILED_DOWNLOAD_RETRY_MS = 60_000;
 
 const defaultIo = (): CallIo => ({
   fetch: (...args) => globalThis.fetch(...args),
-  openMic: openCallMic,
+  openMic,
   player: (render, prepare, events, system) => new CallPlayer(render, prepare, events, system),
   now: () => performance.now(),
-  systemVoice: (speed, language) => (systemVoiceAvailable() ? { use: () => true, speak: (text, signal) => systemSpeak(text, { speed: speed(), signal, language }) } : null),
+  systemVoice: (speed, language) => (deviceVoiceAvailable() ? { use: () => true, speak: (text, signal) => systemSpeak(text, { speed: speed(), signal, language }) } : null),
   systemListener: (onSaid, language, vocabulary) => (systemListenerAvailable() ? new SystemListener(onSaid, language, vocabulary) : null),
   pollMs: 1_500,
   chime: (kind) => playChime(kind),
@@ -96,7 +97,7 @@ export class VoiceCallSession {
   private readonly vad = new Vad();
   private readonly ring = new FrameRing(PRE_ROLL_FRAMES);
   private readonly player: CallPlayer;
-  private mic: CallMic | null = null;
+  private mic: MicCapture | null = null;
   private release: (() => void) | null = null;
   private closed = false;
   private ready = false;
@@ -484,7 +485,7 @@ export class VoiceCallSession {
     const url = this.hearing === "server"
       ? `/api/tts/transcribe?language=${encodeURIComponent(this.language ?? "")}`
       : `/api/voice/local/transcribe${partial ? "?partial=1" : ""}`;
-    const res = await this.io.fetch(url, { method: "POST", headers: { "content-type": "audio/wav" }, body: wavBytes(samples, CAPTURE_RATE) });
+    const res = await this.io.fetch(url, { method: "POST", headers: { "content-type": "audio/wav" }, body: wavBytes(samples, MIC_SAMPLE_RATE) });
     if (!res.ok) throw new Error(`transcription answered ${res.status}`);
     return this.mend(String(((await res.json()) as { text?: string }).text ?? "").trim());
   }

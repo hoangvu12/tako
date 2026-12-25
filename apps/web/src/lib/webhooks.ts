@@ -4,8 +4,6 @@ import type { WebhookAttempt } from "../../../../packages/shared/webhooks";
 export type {
   WebhookTrigger,
   WebhookTriggerInput,
-  WebhookVerificationSample,
-  WebhookAttemptOutcome,
   WebhookAttempt,
   WebhookIngressStatus,
 } from "../../../../packages/shared/webhooks";

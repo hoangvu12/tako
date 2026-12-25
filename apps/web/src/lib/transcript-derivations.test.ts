@@ -1,8 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { Message } from "@/state/store";
-import { formatTime } from "@/state/store";
-import { activeLocale, setLocale, t } from "./i18n";
-import { deviceHourCycle } from "./format-time";
+import { setLocale, t } from "./i18n";
 import { dayLabel, localDay, settledUnderYes, transcriptLookups } from "./transcript-derivations";
 
 function dayLabelBefore(at: number, locale: string): string {

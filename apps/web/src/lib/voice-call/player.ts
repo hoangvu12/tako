@@ -96,12 +96,7 @@ export class CallPlayer {
       gain.gain.cancelScheduledValues(now);
       gain.gain.setValueAtTime(gain.gain.value, now);
       gain.gain.linearRampToValueAtTime(0, now + FADE_S);
-      for (const source of this.sources) {
-        try {
-          source.stop(now + FADE_S + 0.01);
-        } catch {
-        }
-      }
+      for (const source of this.sources) source.stop(now + FADE_S + 0.01);
       gain.gain.setValueAtTime(1, now + FADE_S + 0.02);
     }
     this.sources.clear();

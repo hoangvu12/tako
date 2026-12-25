@@ -52,6 +52,3 @@ export function systemEngineWhere(device: VoiceDevice): "mac" | "windows" | "lin
 }
 
 /** Whether this engine runs on the device itself, so the first-run sheet can say so. */
-export function isSystemEngine(engine: ResolvedEngine): engine is Extract<ResolvedEngine, { kind: "system" }> {
-  return engine.kind === "system";
-}

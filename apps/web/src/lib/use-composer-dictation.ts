@@ -25,7 +25,6 @@ export const TRANSCRIBE_WAIT_MS = 30_000;
 export type DictationPhase = "idle" | "listening" | "finishing";
 
 type Session = {
-  gen: number;
   draftId: string;
   base: string;
   heard: string;
@@ -57,21 +56,15 @@ export function NoRecognizerNote() {
   return t("composer.voice.noRecognizer");
 }
 
-/** Nothing on this device can listen: say so plainly, with the way to pick a service. */
-export function noRecognizer(): ReactNode {
-  return createElement(NoRecognizerNote);
-}
-
 export function dictationError(info: VoiceEnd, engine: ResolvedEngine, where: ReturnType<typeof systemEngineWhere>): ReactNode {
   if (info.message) return info.message;
   const reason = info.reason ?? "";
   const service = serviceName(engine);
   if (reason === "unsupported-locale") return t("composer.dictation.language");
-  if (info.code === 2) return engine.kind === "none" ? noRecognizer() : t("composer.dictation.unavailable");
+  if (info.code === 2) return engine.kind === "none" ? createElement(NoRecognizerNote) : t("composer.dictation.unavailable");
   if (reason === "mic-denied") return withOpenSettings(t("composer.voice.micDenied"), "mic");
   if (reason === "speech-not-authorized") return withOpenSettings(t("composer.dictation.permission"), "speech");
   if (reason === "dictation-disabled") return t("composer.dictation.disabled");
-  if (reason === "mic-failed" && where === "mac") return withOpenSettings(t("composer.dictation.micFailed"), "mic");
   if (reason === "mic-failed" || reason === "microphone-blocked") {
     if (where === "iphone" || where === "android") return t("composer.voice.micBlocked.phone");
     if (where === "browser") return t("composer.voice.micBlocked.browser");
@@ -80,7 +73,7 @@ export function dictationError(info: VoiceEnd, engine: ResolvedEngine, where: Re
   }
   if (reason === "microphone-missing") return t("composer.voice.micMissing");
   if (reason === "recognizer-unavailable") {
-    return where === "windows" ? withVoiceSettings(t("composer.voice.windowsRecognizer"), "composer.voice.chooseService") : noRecognizer();
+    return where === "windows" ? withVoiceSettings(t("composer.voice.windowsRecognizer"), "composer.voice.chooseService") : createElement(NoRecognizerNote);
   }
   if (reason === "service-bad-key") return withVoiceSettings(t("composer.voice.serviceKey", { service }), "composer.voice.checkKey");
   if (reason === "service-rate-limited") return t("composer.voice.serviceBusy", { service });
@@ -115,7 +108,6 @@ export function useComposerDictation({ draftId, text, onText }: {
   const draft = useRef({ id: draftId, text });
   draft.current = { id: draftId, text };
   const session = useRef<Session | null>(null);
-  const generation = useRef(0);
   const tidy = useRef<AbortController | null>(null);
   const latest = useRef({ engine, where, prefs, onText, bots, person: config?.profile?.name });
   latest.current = { engine, where, prefs, onText, bots, person: config?.profile?.name };
@@ -212,7 +204,7 @@ export function useComposerDictation({ draftId, text, onText }: {
     if (previous) drop(previous);
     tidy.current?.abort();
     const s: Session = {
-      gen: ++generation.current, draftId, base: draft.current.text, heard: "", bridge, offs: [], committed: null, timer: null,
+      draftId, base: draft.current.text, heard: "", bridge, offs: [], committed: null, timer: null,
     };
     session.current = s;
     setSpeechError(null);
@@ -311,7 +303,7 @@ export function useComposerDictation({ draftId, text, onText }: {
 
   const toggle = () => {
     if (!ready) {
-      setSpeechError(engine.kind === "none" ? noRecognizer() : t("composer.dictation.unavailable"));
+      setSpeechError(engine.kind === "none" ? createElement(NoRecognizerNote) : t("composer.dictation.unavailable"));
       return;
     }
     if (session.current && phase !== "idle") return finish();

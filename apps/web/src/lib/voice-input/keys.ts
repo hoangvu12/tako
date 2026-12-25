@@ -40,10 +40,6 @@ export async function refreshVoiceKeys(): Promise<KeyState> {
   return known;
 }
 
-export function voiceKeysNow(): KeyState {
-  return known;
-}
-
 export function useVoiceKeys(): KeyState {
   const [state, setState] = useState<KeyState>(known);
   useEffect(() => {

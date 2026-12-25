@@ -1,12 +1,6 @@
 // Neither goes through the page's echo canceller, so while they are in use the call takes turns.
-import { bestSystemVoice, deviceSpeaker, deviceVoiceAvailable, speakableChunks } from "../device-voice";
+import { deviceSpeaker, speakableChunks } from "../device-voice";
 import { speechBridge } from "../speech";
-
-export { bestSystemVoice };
-
-export function systemVoiceAvailable(): boolean {
-  return deviceVoiceAvailable();
-}
 
 export async function systemSpeak(text: string, { speed, signal, onStart, language }: { speed: number; signal: AbortSignal; onStart?: () => void; language?: string }): Promise<void> {
   const device = deviceSpeaker();

@@ -1,60 +1,6 @@
-import { MicError, micFailureReason } from "../voice-input/mic-capture";
+import { FRAME_SAMPLES, MIC_SAMPLE_RATE, toPcm16 } from "../voice-input/mic-capture";
 
-export const CAPTURE_RATE = 16_000;
-export const FRAME_SAMPLES = 512;
-export const FRAME_MS = (FRAME_SAMPLES / CAPTURE_RATE) * 1000;
-
-export interface CallMic {
-  setMuted(muted: boolean): void;
-  close(): void;
-}
-
-/** Chromium's echo canceller hears everything the app plays (Chrome-wide echo cancellation, on by default on macOS,
- * Windows and Linux), so the bot's voice is taken out of the microphone and the person can talk over it. Plain `true`:
- * `echoCancellation: "all"` delivered only silence in headless Chromium 151. */
-const CONSTRAINTS: MediaStreamConstraints = {
-  audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-};
-
-export async function openCallMic(onFrame: (frame: Float32Array) => void): Promise<CallMic> {
-  let stream: MediaStream | undefined;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia(CONSTRAINTS);
-    const context = new AudioContext({ sampleRate: CAPTURE_RATE });
-    const source = context.createMediaStreamSource(stream);
-    // ScriptProcessor rather than an AudioWorklet: no extra module to load, and 32 ms frames are plenty for turn-taking.
-    const processor = context.createScriptProcessor(FRAME_SAMPLES, 1, 1);
-    let open = true;
-    let muted = false;
-    processor.onaudioprocess = (event) => {
-      if (!open) return;
-      const frame = new Float32Array(event.inputBuffer.getChannelData(0));
-      onFrame(muted ? frame.fill(0) : frame);
-    };
-    source.connect(processor);
-    processor.connect(context.destination);
-    void context.resume().catch(() => {});
-    const tracks = stream.getTracks();
-    return {
-      setMuted(next) {
-        muted = next;
-        for (const track of tracks) track.enabled = !next;
-      },
-      close() {
-        if (!open) return;
-        open = false;
-        processor.onaudioprocess = null;
-        source.disconnect();
-        processor.disconnect();
-        for (const track of tracks) track.stop();
-        void context.close().catch(() => {});
-      },
-    };
-  } catch (error) {
-    stream?.getTracks().forEach((track) => track.stop());
-    throw error instanceof MicError ? error : new MicError(micFailureReason(error));
-  }
-}
+export const FRAME_MS = (FRAME_SAMPLES / MIC_SAMPLE_RATE) * 1000;
 
 export class FrameRing {
   private readonly frames: Float32Array[] = [];
@@ -84,7 +30,7 @@ export function joinFrames(frames: readonly Float32Array[]): Float32Array {
   return out;
 }
 
-export function wavBytes(samples: Float32Array, rate = CAPTURE_RATE): ArrayBuffer {
+export function wavBytes(samples: Float32Array, rate = MIC_SAMPLE_RATE): ArrayBuffer {
   const buffer = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(buffer);
   const text = (at: number, value: string) => {
@@ -102,9 +48,6 @@ export function wavBytes(samples: Float32Array, rate = CAPTURE_RATE): ArrayBuffe
   view.setUint16(34, 16, true);
   text(36, "data");
   view.setUint32(40, samples.length * 2, true);
-  for (let i = 0; i < samples.length; i += 1) {
-    const s = Math.max(-1, Math.min(1, samples[i]!));
-    view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-  }
+  new Int16Array(buffer, 44).set(toPcm16(samples));
   return buffer;
 }

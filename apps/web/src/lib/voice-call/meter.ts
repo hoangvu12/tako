@@ -1,6 +1,5 @@
 export function followLevel(current: number, target: number, dtMs: number, attackMs = 40, releaseMs = 180): number {
-  const tau = target > current ? attackMs : releaseMs;
-  return current + (target - current) * (1 - Math.exp(-Math.max(0, dtMs) / tau));
+  return ease(current, target, dtMs, target > current ? attackMs : releaseMs);
 }
 
 export function ease(current: number, target: number, dtMs: number, ms: number): number {

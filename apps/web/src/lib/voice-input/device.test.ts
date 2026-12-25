@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 describe("where voice input runs", () => {
-  it("offers speech services on a Tako cloud the person chose, whose page has the voice bridge", () => {
+  it("offers speech services on a remote page that has the voice bridge", () => {
     capabilities.remote = true;
     vi.stubGlobal("window", { takoDesktop: { platform: "win32", voiceInput: {} } });
     expect(currentVoiceDevice()).toEqual({ kind: "desktop", os: "windows", system: "windows-speech", providers: true, ownServer: false });

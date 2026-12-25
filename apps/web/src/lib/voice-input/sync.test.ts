@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { pageStorage } from "@/testing/page-storage";
 import type { SyncedVoiceInput } from "../../../../../packages/shared/voice-input-sync";
 
 const sent = vi.hoisted(() => [] as Array<{ path: string; body: unknown }>);
@@ -8,18 +9,6 @@ vi.mock("@/state/api", () => ({
     return {};
   }),
 }));
-
-function pageStorage(seed: Record<string, string> = {}): Storage {
-  const items = new Map(Object.entries(seed));
-  return {
-    get length() { return items.size; },
-    clear: () => items.clear(),
-    getItem: (key) => items.get(key) ?? null,
-    key: (index) => [...items.keys()][index] ?? null,
-    removeItem: (key) => { items.delete(key); },
-    setItem: (key, value) => { items.set(key, String(value)); },
-  };
-}
 
 async function device(seed: Record<string, unknown> | null = null) {
   vi.resetModules();

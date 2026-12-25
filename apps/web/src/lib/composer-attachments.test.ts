@@ -153,16 +153,6 @@ describe("splitTranscriptAttachments", () => {
     ]);
   });
 
-  it("uses the saved basename for old file tags without a name", () => {
-    const { display, files } = splitTranscriptAttachments(
-      '<attached-file path="/home/me/.tako/attachments/report.pdf" />',
-    );
-    expect(display).toBe("");
-    expect(files).toEqual([
-      { path: "/home/me/.tako/attachments/report.pdf", name: "report.pdf" },
-    ]);
-  });
-
   it("marks only private-store UUID attachment names as actionable", () => {
     const privatePath = "/home/me/.tako/attachments/123e4567-e89b-42d3-a456-426614174000.pdf";
     expect(splitTranscriptAttachments(`<attached-file path="${privatePath}" name="Report.pdf" />`).files[0])

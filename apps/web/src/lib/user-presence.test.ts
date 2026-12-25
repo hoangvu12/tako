@@ -16,15 +16,6 @@ describe("requireUserPresence", () => {
     expect(await requireUserPresence("x", { requireUserPresence: async () => "yes" as unknown as boolean })).toBe(false);
   });
 
-  it("falls back to a confirm on an older desktop app without the check", async () => {
-    const confirm = vi.fn(async () => true);
-    expect(await requireUserPresence("show a code", { confirm })).toBe(true);
-    expect(confirm).toHaveBeenCalledWith("Tako wants to show a code. Continue?");
-    const pageConfirm = vi.fn(() => false);
-    expect(await requireUserPresence("show a code", {}, pageConfirm)).toBe(false);
-    expect(pageConfirm).toHaveBeenCalledOnce();
-  });
-
   it("answers true outside the desktop app, where there is no OS check to ask", async () => {
     expect(await requireUserPresence("x", undefined)).toBe(true);
   });

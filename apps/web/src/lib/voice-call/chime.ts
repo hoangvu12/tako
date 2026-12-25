@@ -28,8 +28,8 @@ function note(ctx: AudioContext, frequency: number, at: number, peak: number): v
   }
 }
 
-export function playChime(kind: ChimeKind, { force = false }: { force?: boolean } = {}): Promise<void> {
-  if ((!force && !notificationSoundsEnabled()) || typeof globalThis.AudioContext !== "function") return Promise.resolve();
+export function playChime(kind: ChimeKind): Promise<void> {
+  if (!notificationSoundsEnabled() || typeof globalThis.AudioContext !== "function") return Promise.resolve();
   try {
     context ??= new AudioContext();
     const ctx = context;
@@ -43,5 +43,3 @@ export function playChime(kind: ChimeKind, { force = false }: { force?: boolean 
     return Promise.resolve();
   }
 }
-
-export const CHIME_MS = Math.round((0.02 + SECOND_AT_S + NOTE_S) * 1000 + 20);

@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import { contrastRatio, toOklch } from "./color-contrast";
-import { MASCOT_INK, TAKO_COLORS, TAKO_COLOR_NAMES, type TakoColor } from "./mascot";
+import { MASCOT_INK, TAKO_COLOR_NAMES, type TakoColor } from "./mascot";
 import {
   BUBBLE_TOKEN_MIN,
   bothSchemes,
-  grokFill,
   grokFills,
-  mentionChipBackground,
-  quoteSurface,
   userBubbleStyle,
   userBubbleTone,
   type Scheme,
@@ -42,7 +39,6 @@ describe("user bubble tone", () => {
   it.each(cases)("fills %s in %s from the mascot palette under white text", (color, scheme) => {
     const tone = userBubbleTone(color, scheme);
     expect(tone.background).toBe(EXPECTED_BUBBLE[color][scheme]);
-    expect(grokFill(color, scheme).bubble).toBe(EXPECTED_BUBBLE[color][scheme]);
     expect(tone.ink).toBe(BUBBLE_INK[scheme]);
     expect(tone.focus).toBe(BUBBLE_INK[scheme]);
     expect(tone.selectionInk).toBe(BUBBLE_INK[scheme]);
@@ -92,7 +88,6 @@ describe("user bubble tone", () => {
     const tone = userBubbleTone(color, scheme);
     const fill = tone.background;
     const min = BUBBLE_TOKEN_MIN;
-    expect(min).toBe(3);
     expect(contrastRatio(tone.ink, fill), "body").toBeGreaterThanOrEqual(min);
     expect(contrastRatio(tone.secondary, fill), "secondary").toBeGreaterThanOrEqual(min);
     expect(contrastRatio(tone.tertiary, fill), "tertiary").toBeGreaterThanOrEqual(min);
@@ -103,9 +98,6 @@ describe("user bubble tone", () => {
     expect(contrastRatio(tone.success, fill), "success").toBeGreaterThanOrEqual(min);
     expect(contrastRatio(tone.hairline, fill), "hairline").toBeGreaterThanOrEqual(min);
     expect(contrastRatio(tone.focus, fill), "focus").toBeGreaterThanOrEqual(min);
-    const quote = quoteSurface(tone.inset, fill);
-    expect(contrastRatio(tone.accent, quote), "quote name").toBeGreaterThanOrEqual(min);
-    expect(contrastRatio(tone.secondary, quote), "quote snippet").toBeGreaterThanOrEqual(min);
     expect(contrastRatio(tone.ink, tone.inset), "code").toBeGreaterThanOrEqual(contrastRatio(tone.ink, fill));
     expect(contrastRatio(tone.secondary, tone.inset), "code secondary").toBeGreaterThanOrEqual(min);
     expect(contrastRatio(tone.ink, tone.raised), "hover").toBeGreaterThanOrEqual(min);
@@ -117,9 +109,5 @@ describe("user bubble tone", () => {
     expect(contrastRatio(tone.successInk, tone.success), "success fill").toBeGreaterThanOrEqual(min);
     expect(tone.selection).not.toBe(fill);
     expect(contrastRatio(tone.selectionInk, tone.selection), "selection").toBeGreaterThanOrEqual(min);
-    for (const mention of TAKO_COLOR_NAMES) {
-      const chip = mentionChipBackground(TAKO_COLORS[mention], tone.inset);
-      expect(contrastRatio(tone.ink, chip), `mention ${mention}`).toBeGreaterThanOrEqual(min);
-    }
   });
 });

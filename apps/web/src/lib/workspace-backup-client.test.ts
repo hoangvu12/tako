@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import { applyWorkspaceClientState, collectWorkspaceClientState } from "./workspace-backup-client";
-import { SEND_KEY_KEY } from "./send-key";
 
 function memory(values: Record<string, string>) {
   const entries = new Map(Object.entries(values));
@@ -19,36 +18,13 @@ describe("full-backup browser state", () => {
     expect(Object.fromEntries(storage.entries)).toEqual({ "tako-drafts": "restored", "tako-show-threads": "false", "auth-token": "keep", "tako-webhook-credentials": "destination URL" });
   });
 
-  it("carries the run card visibility choice in a workspace backup", () => {
-    const storage = memory({ "tako-show-run-card": "0" });
-    expect(collectWorkspaceClientState(storage)).toEqual({ "tako-show-run-card": "0" });
-    applyWorkspaceClientState({ "tako-show-run-card": "1" }, storage);
-    expect(storage.getItem("tako-show-run-card")).toBe("1");
-  });
-
-  it("carries the send key choice in a workspace backup", () => {
-    const storage = memory({ [SEND_KEY_KEY]: "mod-enter" });
-    expect(collectWorkspaceClientState(storage)).toEqual({ "tako-send-key": "mod-enter" });
-    applyWorkspaceClientState({ "tako-send-key": "enter" }, storage);
-    expect(storage.getItem(SEND_KEY_KEY)).toBe("enter");
-  });
-
-  it("carries the message color choice and leaves older backups opted out", () => {
-    const storage = memory({ "tako-color-user-bubbles": "1" });
-    expect(collectWorkspaceClientState(storage)).toEqual({ "tako-color-user-bubbles": "1" });
-    applyWorkspaceClientState({ "tako-color-user-bubbles": "0" }, storage);
-    expect(storage.getItem("tako-color-user-bubbles")).toBe("0");
+  it.each(["tako-show-run-card", "tako-send-key", "tako-color-user-bubbles", "tako-chat-width"] as const)("carries %s, and clears it for a backup without it", (key) => {
+    const storage = memory({ [key]: "here" });
+    expect(collectWorkspaceClientState(storage)).toEqual({ [key]: "here" });
+    applyWorkspaceClientState({ [key]: "backed up" }, storage);
+    expect(storage.getItem(key)).toBe("backed up");
     applyWorkspaceClientState({}, storage);
-    expect(storage.getItem("tako-color-user-bubbles")).toBeNull();
-  });
-
-  it("carries the chat width choice and clears it for older backups", () => {
-    const storage = memory({ "tako-chat-width": "full" });
-    expect(collectWorkspaceClientState(storage)).toEqual({ "tako-chat-width": "full" });
-    applyWorkspaceClientState({ "tako-chat-width": "wide" }, storage);
-    expect(storage.getItem("tako-chat-width")).toBe("wide");
-    applyWorkspaceClientState({}, storage);
-    expect(storage.getItem("tako-chat-width")).toBeNull();
+    expect(storage.getItem(key)).toBeNull();
   });
 
   it.each([null, [], { "auth-token": "injected" }, { "tako-webhook-credentials": "source URL" }, { "tako-drafts": 1 }])("rejects invalid client state before clearing anything (%j)", (value) => {
