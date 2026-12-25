@@ -24,10 +24,11 @@ describe("web_search_many on the agents server", () => {
   });
 });
 
-it("hands on a long X answer whole", async () => {
-  const context: ToolCallContext = { botId: "bot", threadId: "thread", depth: 0, externalRuntime: false,
-    client: { api: vi.fn(), apiResponse: async () => ({ ok: true, status: 200, body: { posts: ["x".repeat(60_000), "the last post"] } }) } };
-  expect((await callTool("x_search", { query: "tako" }, context)).text).toContain("the last post");
+it("hands on a long X answer whole, and only the start of an endless one", async () => {
+  const answering = (posts: string[]): ToolCallContext => ({ botId: "bot", threadId: "thread", depth: 0, externalRuntime: false,
+    client: { api: vi.fn(), apiResponse: async () => ({ ok: true, status: 200, body: { posts } }) } });
+  expect((await callTool("x_search", { query: "tako" }, answering(["x".repeat(60_000), "the last post"]))).text).toContain("the last post");
+  expect((await callTool("x_search", { query: "tako" }, answering(["x".repeat(2_000_000)]))).text.length).toBeLessThan(201_000);
 });
 
 describe("web_search_many results as text", () => {

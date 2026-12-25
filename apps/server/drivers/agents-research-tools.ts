@@ -41,11 +41,13 @@ export async function callResearchTool(name: string, args: Json, context: ToolCa
 
 const OWN_FIELDS: ReadonlySet<string> = new Set(["newestId", "more", "moreReplies", "freshness", "note", "cost", "callId", "upstreamFailed"]);
 
+const LONGEST_ANSWER = 200_000;
+
 function fencedAnswer(source: string, body: Json): string {
   const entries = Object.entries(body);
   const own = entries.filter(([key]) => OWN_FIELDS.has(key));
   const outside = JSON.stringify(Object.fromEntries(entries.filter(([key]) => !OWN_FIELDS.has(key))));
-  return [own.length ? JSON.stringify(Object.fromEntries(own)) : "", recordsText(source, outside, Infinity)].filter(Boolean).join("\n");
+  return [own.length ? JSON.stringify(Object.fromEntries(own)) : "", recordsText(source, outside, LONGEST_ANSWER)].filter(Boolean).join("\n");
 }
 
 const pageKey = (url: string) => url.replace(/^https?:\/\/(?:www\.)?/i, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
