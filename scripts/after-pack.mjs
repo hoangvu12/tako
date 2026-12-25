@@ -1,5 +1,6 @@
-import { chmod, lstat, readdir, readFile } from "node:fs/promises";
+import { chmod, lstat, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import {
   executableTarget,
   verifyCloudflaredExecutable,
@@ -95,6 +96,12 @@ async function validateDuckdb(resources, platform, arch, required) {
   await verifyDuckdbTree(duckdb, platform, arch, pinnedDuckdbVersion(root), pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
 }
 
+async function compressChromiumLicenses(appOutDir) {
+  const licenses = path.join(appOutDir, "LICENSES.chromium.html");
+  await writeFile(`${licenses}.gz`, gzipSync(await readFile(licenses), { level: 9 }));
+  await rm(licenses);
+}
+
 // electron-builder normalizes copied resource directories to 0775. That is
 // unsafe for a root-owned executable path after DEB/AppImage installation, so
 // repair and revalidate the exact tree after resources are copied and before
@@ -107,6 +114,8 @@ export default async function afterPack(context) {
   );
   if (context.electronPlatformName === "win32") await trimWindowsPackage(resources, Boolean(context.packager));
   else await validateCloudflared(resources, context.electronPlatformName, Boolean(context.packager));
+  // electron-builder itself deletes the page from a Mac app (app-builder-lib electronMac.js)
+  if (context.electronPlatformName !== "darwin") await compressChromiumLicenses(context.appOutDir);
   const browserRoot = path.join(resources, "browser-engine");
   const hasBrowser = await lstat(browserRoot).then(() => true, (error) => {
     if (error?.code === "ENOENT") return false;

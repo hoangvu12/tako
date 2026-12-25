@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import afterPack from "./after-pack.mjs";
 
@@ -11,6 +12,7 @@ function fixture() {
   temporaryDirectories.push(appOutDir);
   const resources = path.join(appOutDir, "resources");
   fs.mkdirSync(resources, { mode: 0o775 });
+  fs.writeFileSync(path.join(appOutDir, "LICENSES.chromium.html"), "Chromium's notices");
   for (const directory of [appOutDir, resources]) fs.chmodSync(directory, 0o775);
   return { appOutDir, resources };
 }
@@ -45,6 +47,15 @@ describe.skipIf(process.platform === "win32")("Linux afterPack permissions", () 
     const { appOutDir, resources } = fixture();
     await afterPack({ electronPlatformName: "darwin", appOutDir });
     expect(fs.lstatSync(resources).mode & 0o777).toBe(0o775);
+  });
+});
+
+describe("Chromium's licence page", () => {
+  it.each(["linux", "win32"])("travels compressed on %s", async (electronPlatformName) => {
+    const { appOutDir } = fixture();
+    await afterPack({ electronPlatformName, appOutDir });
+    expect(fs.readdirSync(appOutDir).sort()).toEqual(["LICENSES.chromium.html.gz", "resources"]);
+    expect(gunzipSync(fs.readFileSync(path.join(appOutDir, "LICENSES.chromium.html.gz"))).toString()).toBe("Chromium's notices");
   });
 });
 

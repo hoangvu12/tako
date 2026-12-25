@@ -26,6 +26,7 @@ function windowsApp() {
     fs.mkdirSync(path.dirname(path.join(resources, file)), { recursive: true });
     fs.writeFileSync(path.join(resources, file), "fixture");
   }
+  fs.writeFileSync(path.join(appOutDir, "LICENSES.chromium.html"), "fixture");
   return { appOutDir, resources };
 }
 
