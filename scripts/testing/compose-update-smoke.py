@@ -96,6 +96,8 @@ ENV NODE_OPTIONS=--import=/app/release.mjs
         updater = importlib.util.module_from_spec(module)
         module.loader.exec_module(updater)
         updater.OFFICIAL = repo
+        with updater.Updater().connection() as conn:
+            conn.execute("UPDATE updater SET automatic=0 WHERE id=1")
         socket = Path(".dusk-updater/socket/control.sock")
         host = multiprocessing.get_context("fork").Process(target=updater.serve)
         host.start()
