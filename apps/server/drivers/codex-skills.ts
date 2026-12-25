@@ -26,10 +26,6 @@ function skillFiles(root: string): string[] {
   return files;
 }
 
-function realFile(file: string): string[] {
-  try { return [realpathSync(file)]; } catch { return []; }
-}
-
 const isPersonOnly = (file: string) => Boolean(personOnlyMark(readFileSync(file, "utf8")).personOnly);
 
 /** Codex (0.180.0) lists a skill marked `disable-model-invocation` like any other. */
@@ -37,7 +33,9 @@ export function codexSkillsOff(env: Record<string, string | undefined>, { projec
   const home = env.HOME || homedir(), codexHome = env.CODEX_HOME && isAbsolute(env.CODEX_HOME) ? env.CODEX_HOME : join(home, ".codex");
   const off = [...new Set([
     ...[join(codexHome, "skills"), join(home, ".agents", "skills")].flatMap(skillFiles).filter((file) => !ownEngineSetup || isPersonOnly(file)),
-    ...projectSkills.filter((skill) => !skill.on).flatMap((skill) => realFile(skill.file)),
+    ...projectSkills.filter((skill) => !skill.on).flatMap(({ file }) => {
+      try { return [realpathSync(file)]; } catch (error) { return (error as NodeJS.ErrnoException).code === "ENOENT" ? [] : [file]; }
+    }),
   ])].sort();
   return off.length ? { skills: { config: off.map((path) => ({ path, enabled: false })) } } : {};
 }
