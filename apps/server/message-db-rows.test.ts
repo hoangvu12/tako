@@ -30,7 +30,7 @@ describe("bounded sidebar database rows", () => {
     ]);
     const parse = vi.spyOn(JSON, "parse");
     expect(preview().map((message) => message.id)).toEqual(["person", "reply"]);
-    expect(parse).toHaveBeenCalledTimes(3);
+    expect(Math.max(...parse.mock.calls.map(([json]) => json.length))).toBeLessThan(1_000);
   });
 
   it("skips a trailing auto-approval chip of every reason, the same chips the sidebar skips", () => {
@@ -137,6 +137,16 @@ describe("preview picks across card, skipped and branched rows", () => {
       ...AUTO_APPROVAL_REASONS.map((reason) => ({ id: `chip-${reason}`, kind: "activity" as const, tool: { name: `${autoApprovalChip("Bash", reason)}: ls`, ok: true } })),
     ]);
     expect(ids(preview())).toEqual(["person", "reply"]);
+  });
+
+  it("finds an open question and a branch that lie many rows back", () => {
+    const steps = Array.from({ length: 40 }, (_, index) => ({ id: `step-${index}`, kind: "activity" as const, tool: { name: "Read", ok: true } }));
+    const rows: Array<Partial<Message> & { id: string }> = [
+      { id: "first", role: "user", text: "Go" }, { id: "question", kind: "options", card: option({}) }, ...steps,
+      { id: "person", role: "user", text: "And the other one?" }, { id: "reply", text: "Done." },
+    ];
+    expect(ids(fixture(rows)())).toEqual(["question", "person", "reply"]);
+    expect(ids(fixture(rows.filter(({ id }) => id !== "question"), "first")())).toEqual(["first"]);
   });
 
   it("follows the branch the leaf is on, not the newest rows", () => {

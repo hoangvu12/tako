@@ -33,7 +33,6 @@ vi.mock("react", async (importOriginal) => {
   return { ...react, useEffect: vi.fn(react.useEffect) };
 });
 
-// The highlighter is created once per page, so tests replace what that instance calls rather than swapping the module.
 const shiki = vi.hoisted(() => ({
   codeToHtml: vi.fn(async (_code: string, _options: unknown) => "<pre></pre>"),
   loadLanguage: vi.fn(async (_grammar: unknown) => undefined),
@@ -47,6 +46,23 @@ vi.mock("shiki/core", () => ({
 vi.mock("shiki/engine/javascript", () => ({
   createJavaScriptRegexEngine: () => ({}),
 }));
+
+// happy-dom has no Worker: this one runs the app's worker file in the page and passes messages both ways.
+beforeAll(async () => {
+  type Listener = (event: { data: unknown }) => void;
+  let toWorker: Listener = () => {};
+  const page: { onmessage?: Listener; postMessage: (data: unknown) => void; terminate: () => void } = {
+    postMessage: (data) => toWorker({ data }),
+    terminate: () => {},
+  };
+  vi.stubGlobal("Worker", function Worker() { return page; });
+  vi.stubGlobal("self", {
+    location,
+    addEventListener: (_type: string, listener: Listener) => { toWorker = listener; },
+    postMessage: (data: unknown) => page.onmessage?.({ data }),
+  });
+  await import("./shiki-worker");
+});
 
 describe("soft line breaks", () => {
   it("keeps a reply's single line breaks as line breaks, outside code", () => {

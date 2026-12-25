@@ -4,7 +4,7 @@ The browser UI can be added to your phone's Home Screen. It opens in its own
 window and uses the same workspace, conversations and pairing as the browser.
 
 1. Open your workspace's **HTTPS web link** in Safari on iPhone or Chrome on
-   Android. Use an existing hosted address, Tailscale HTTPS address or your own
+   Android. Use a Tailscale HTTPS address, your own domain or your own
    HTTPS reverse proxy. A phone cannot reach the computer through a localhost
    link. See [self-hosting](self-hosting.md) for remote access and pairing.
 2. Pair the browser with that workspace using its normal pairing flow.

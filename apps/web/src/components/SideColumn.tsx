@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { cn } from "@/lib/cn";
 import { sideWidth } from "@/lib/column-widths";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
@@ -66,8 +67,8 @@ export function SideColumn({ glidesWithin, open, width, coversChat = false, chil
             column={column}
             onResize={(next) => place.current?.style.setProperty("--side-w", sideWidth(next))}
             onResized={(next) => {
+              flushSync(() => dispatch({ type: "resizeSide", width: next }));
               place.current?.style.removeProperty("--side-w");
-              dispatch({ type: "resizeSide", width: next });
             }}
           />
         )}
