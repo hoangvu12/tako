@@ -1,14 +1,14 @@
-// The v1 live view (server-sent events, one POST per action) behind the v2 stream client's interface, so one panel
-// speaks both: v1 is what agent-browser serves, and what an older server or companion still offers.
 import type { ControlTransport } from "./browser-control";
 import { t } from "./i18n";
 import { withBrowserScope } from "./team-browser";
-import type { PreviewStreamClient, PreviewStreamControl, PreviewStreamEvents, PreviewStreamInput } from "./browser-stream-client";
+import type { PreviewStreamControl, PreviewStreamEvents, PreviewStreamInput } from "./browser-stream-client";
 
 type Body = Record<string, unknown>;
 export type LivePost = (body: Body, viewerId: string) => Promise<unknown>;
 
-export interface LiveStreamClient extends PreviewStreamClient {
+export interface LiveStreamClient {
+  readonly send: (input: PreviewStreamInput) => boolean;
+  readonly stop: () => void;
   readonly transport: ControlTransport;
 }
 
@@ -19,7 +19,7 @@ const RECONNECT_DELAYS = [1_000, 2_000, 4_000, 8_000, 15_000];
 // The server sends a heartbeat every 10 s: a view that heard nothing for longer lost its stream without an error.
 const SILENT_MS = 25_000;
 const SILENCE_CHECK_MS = 5_000;
-const QUEUE_LIMIT = 32;
+export const QUEUE_LIMIT = 32;
 const CHAR_LIMIT = 4_096;
 /** Under the 32 KB the server reads of one action's body. */
 const BATCH_BYTES = 24_000;
@@ -43,7 +43,6 @@ export function jpegSize(bytes: Uint8Array): { width: number; height: number } |
   return null;
 }
 
-/** A v2 message as the v1 action it stands for; null for what v1 has no action for. */
 export function liveAction(input: PreviewStreamInput): Body | Body[] | null {
   switch (input.type) {
     case "mouse":
@@ -162,7 +161,6 @@ export function createLiveInputQueue(send: (body: Body) => Promise<unknown>, onE
   };
 }
 
-/** v1's {held, owned, controlling, dialog} in v2's words. */
 export function liveControl(value: { held?: unknown; owned?: unknown; controlling?: unknown; dialog?: unknown }, generation: number): PreviewStreamControl {
   const controller = value.owned === true ? (value.controlling === true ? "you" : "agent") : value.held === true ? "another-viewer" : "unclaimed";
   const dialog = value.dialog as { type?: unknown; message?: unknown; defaultValue?: unknown } | null | undefined;
@@ -171,13 +169,6 @@ export function liveControl(value: { held?: unknown; owned?: unknown; controllin
   return { canOperate: true, controller, generation, dialog: shown, ...(value.owned === true ? { owned: true } : {}) };
 }
 
-/**
- * Opens the v1 view of a bot's browser. Frames come as base64 JPEG and wait for an acknowledgement each; the view
- * reconnects a few times after a dropped connection, never replaying input, and asks the server for the hold its last
- * view had. It reconnects at once when the window is focused, shown or back online, also after its retries ran out.
- * The panel's size (`initialSize`, then each resize) goes with every connection and to the open view, so the page fills
- * the panel; a server without resizing refuses the action and its page keeps its own size.
- */
 export function createLiveStreamClient(botId: string, events: PreviewStreamEvents, post: LivePost, resume: LiveResume = { viewer: "" }, scope: Readonly<Record<string, string>> = {}, initialSize: { width: number; height: number } | null = null): LiveStreamClient {
   let stopped = false;
   /** Stopped because its retries ran out, not refused for good: coming back to the window tries again. */
@@ -350,7 +341,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
       return true;
     }
     if (!viewerId || !control?.canOperate) return false;
-    if (input.type !== "takeControl" && control.controller !== "you") return false;
+    if (control.controller !== "you") return false;
     const action = liveAction(input);
     if (!action) return false;
     // The page's question holds the input queued behind it, so its answer goes straight to the server.

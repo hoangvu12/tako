@@ -28,7 +28,7 @@ export interface BrowserTurn extends TurnOwner { botId: string; depth: number; t
 /** One request of the browser's tool server, as the engine's proxy sends it. */
 export interface BrowserFrame { method?: unknown; params?: { name?: unknown; arguments?: Record<string, unknown> } }
 
-type BrowserHost = Pick<ReturnType<typeof createBrowserHost>, "browserRuntime" | "browserIntegration" | "currentBrowserSession" | "uploadPaths">;
+type BrowserHost = Pick<ReturnType<typeof createBrowserHost>, "browserToolCall" | "browserIntegration" | "currentBrowserSession" | "uploadPaths">;
 
 export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   cfg: AppConfig;
@@ -58,7 +58,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 }
 
 export function createBrowserCall<Turn extends BrowserTurn>({
-  cfg, store, browserRuntime, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
+  cfg, store, browserToolCall, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
   withSecrets, requireActive, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
   device, uploadToDevice, computerOfBrowser, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
@@ -103,7 +103,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     return withPasskeyNotice(result, "device") as ToolResult;
   }
 
-  async function uploadsAtHome(turn: Turn, browser: NonNullable<Awaited<ReturnType<typeof browserIntegration>>>, files: unknown, signal: AbortSignal): Promise<string[]> {
+  async function uploadsAtHome(turn: Turn, files: unknown, signal: AbortSignal): Promise<string[]> {
     const allowed = <File>(upload: { files: File[] } | { error: string }): File[] => {
       if ("error" in upload) throw new BrowserUploadRefusal(upload.error);
       return upload.files;
@@ -111,7 +111,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     const computer = await computerOfBrowser(turn);
     return computer
       ? uploadsOnComputer(allowed(uploadsInDevice(turn, files)), join(DATA_DIR, "browser-uploads"), computer, signal)
-      : uploadPaths(allowed(askedUploads(turn, files)), browser.session, browser.spec);
+      : uploadPaths(allowed(askedUploads(turn, files)));
   }
 
   async function atHome(turn: Turn, bot: BotRecord, frame: { method: "tools/list" | "tools/call"; params: BrowserFrame["params"] }, signal: AbortSignal): Promise<unknown> {
@@ -125,10 +125,10 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     let params = frame.params;
     if (frame.method === "tools/call" && params?.name === BROWSER_UPLOAD_TOOL) {
       try {
-        params = { ...params, arguments: { ...params.arguments, files: await uploadsAtHome(turn, browser, params.arguments?.files, signal) } };
+        params = { ...params, arguments: { ...params.arguments, files: await uploadsAtHome(turn, params.arguments?.files, signal) } };
       } catch (error) { requireActive(turn); if (!(error instanceof BrowserUploadRefusal)) throw error; return refused(error.message); }
     }
-    const result = await browserRuntime.agentRpc(browser.session, browser.spec, frame.method, params, () => {
+    const result = await browserToolCall(browser.session, browser.spec, frame.method, params, () => {
       requireActive(turn);
       const current = store.bot(bot.id);
       if (!current || current.browser === false || current.computer === "off" || !browserToolsEnabled(cfg) ||

@@ -318,7 +318,7 @@ it.each<[string, () => ReactNode, string]>([
   expect(text()).toContain("Couldn't load routines");
   expect(text()).not.toContain(empty);
   const at = Date.now() + 3_600_000;
-  answers["GET /api/waits"] = { waits: [{ id: "w1", botId: juniper.id, label: "Friday report", at, until: at }] };
+  answers["GET /api/waits"] = { waits: [{ id: "w1", botId: juniper.id, label: "Friday report", threadId: "thread", waitsFor: { kind: "time", at }, until: at }] };
   answers["GET /api/routines"] = { routines: [], runs: [] };
   await press("Try again");
   expect(text()).toContain("Friday report");

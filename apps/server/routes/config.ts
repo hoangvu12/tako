@@ -1,6 +1,5 @@
 import { liveSavePatch } from "../live-config.ts";
 import { browserSessionId } from "../browser-engine.ts";
-import { browserEngineKind } from "../browser/config.ts";
 import type { BrowserCleanupCoordinator, BrowserCleanupRequest } from "../browser-lifecycle-cleanup.ts";
 import { finalizeBrowserCleanupMutation, requireBrowserCleanupAcknowledged } from "../browser-lifecycle-cleanup.ts";
 import type { BrowserLive } from "../browser-live.ts";
@@ -55,8 +54,6 @@ export interface ConfigRouteDeps {
   browserCleanup: Pick<BrowserCleanupCoordinator, "hasPendingProfile" | "prepare" | "abort" | "commit" | "ensure">;
   browserLive: Pick<BrowserLive, "closeAll" | "closeForSession">;
   browserRuntime: Pick<BrowserRuntime, "heldBy">;
-  /** After browserEngine.engine changed: closes the viewers and the browsers the other engine ran. */
-  browserEngineSwitched(): void;
   providerConfigs(): InstanceConfigMap;
   localVmIdleMs(): number;
   localVmIdles: { values(): Iterable<Pick<ComputerIdleTimer, "setIdleMs">> };
@@ -85,7 +82,7 @@ export interface ConfigRouteDeps {
 export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
   const {
     store, cfg, registry, browserCleanup, browserLive, browserRuntime,
-    browserEngineSwitched, providerConfigs,
+    providerConfigs,
     localVmIdleMs, localVmIdles, localVmActiveThreads, localVmLifecycleBusy, localVmImageBusy, localVmModeChangeBusy,
     providerConfigBusy, computerProviderConfigTransitions, managedVpsOwners, providerOperationConflict, vpsSharingChanged,
     perBotLocalVmCountForModeChange, checkedModelSelection, configStatus, computerName,
@@ -137,7 +134,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         }
       }
       const disablingBuiltInBrowser = patch.features?.browser === false && builtInBrowserEnabled(cfg);
-      const switchingBrowserEngine = patch.browserEngine?.engine !== undefined && patch.browserEngine.engine !== browserEngineKind(cfg);
       const removedBrowserProfileIds = patch.browserProfiles === undefined
         ? []
         : (cfg.browserProfiles ?? [])
@@ -254,8 +250,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           });
         }
       }
-      const browsing = switchingBrowserEngine ? store.bots.find((bot) => bot.busy && bot.browser !== false) : undefined;
-      if (browsing) return json(res, 409, { error: `stop ${browsing.name}'s turn before switching the browser` });
       // Observed again after the awaits: catches an operation that already held a claim.
       for (const provider of transitioningProviders) {
         const conflict = providerOperationConflict(provider);
@@ -335,7 +329,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       }
       let browserReferenceCleanupError: unknown = null;
       if (disablingBuiltInBrowser) browserLive.closeAll();
-      if (switchingBrowserEngine) browserEngineSwitched();
       for (const request of browserCleanupRequests) {
         if (request.kind === "profile") browserLive.closeForSession(browserSessionId("", request.partitionId));
       }

@@ -886,6 +886,20 @@ and age out the same way. Admins can read it back:
 curl -H "Authorization: Bearer $TOKEN" "https://maus.example.com/api/decisions?limit=200"
 ```
 
+### Thread logs
+
+Each thread has two debug logs in the data directory: `events/<thread>.ndjson`
+(what the server recorded) and `native/<thread>.ndjson` (the raw messages to
+and from the engine). They hold no chat history, and no page shows them. When
+the server starts, and once a day after that, a log over 64 MiB is cut to its
+newest 32 MiB; its oldest lines are gone for good. A thread that is running or
+wrote to that log in the last hour is left for the next pass.
+
+Set `threads.eventLogMaxBytes` in `config.json` (or through
+`PUT /api/config`) for another limit in bytes, from 262144 (256 KiB) to
+4294967296 (4 GiB). A log over it keeps its newest half of that. `0` switches
+the limit off.
+
 ### The safety floor
 
 Full access answers every permission request for a bot, and a saved command

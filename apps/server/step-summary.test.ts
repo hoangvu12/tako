@@ -106,8 +106,8 @@ describe("toolStep", () => {
       .toEqual({ activity: "command", target: "make_report.py", detail: "API_KEY=… python3 make_report.py && ls -l report.pdf" });
     expect(toolStep({ title: "mcp__browser__agent_browser_open", input: toolDetailPreview({ url: "https://www.amazon.in/s?k=keyboard" }) }))
       .toEqual({ activity: "fetch", target: "amazon.in", detail: "amazon.in/s" });
-    expect(toolStep({ title: "browser_agent_browser_navigate", input: toolDetailPreview({ url: "https://example.org/" }) })).toEqual({ activity: "fetch", target: "example.org" });
-    expect(toolStep({ title: "browser_agent_browser_navigate", input: toolDetailPreview({ action: "back" }) })).toBeUndefined();
+    expect(toolStep({ title: "browser_agent_browser_open", input: toolDetailPreview({ url: "https://example.org/" }) })).toEqual({ activity: "fetch", target: "example.org" });
+    expect(toolStep({ title: "browser_agent_browser_open", input: toolDetailPreview({ tab: "new" }) })).toBeUndefined();
     expect(toolStep({ title: "mcp__agents__vm_exec", input: toolDetailPreview({ timeout_seconds: 5 }) })).toBeUndefined();
   });
 

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, useStore, type ConfigStatus } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
 import { compactIdleChatsEnabled, quickUpdatesEnabled, skillAuthoringEnabled } from "@/lib/feature-flags";
 import { localeChoices } from "@/locales";
 import { activeLocale, t, tOptional, tPreferred } from "@/lib/i18n";
@@ -264,6 +265,7 @@ export function FollowUpRow({ simple = false }: { simple?: boolean }) {
 
 export function ExperimentalFeaturesRow({ lead }: { lead?: ReactNode }) {
   const { state, dispatch } = useStore();
+  const api = useDeviceApi();
   const skillAuthoring = skillAuthoringEnabled(state.config);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");

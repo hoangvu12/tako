@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { Check, CircleAlert, ExternalLink, Eye, EyeOff, Loader2, TriangleAlert } from "../../icons";
-import { api, useStore } from "@/state/store";
+import { useStore } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
 import { installsHere } from "@/state/engine-install";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -176,6 +177,7 @@ export function KeyRow({
   children?: ReactNode;
 }) {
   const { state, dispatch, refreshInstances } = useStore();
+  const api = useDeviceApi();
   const askConfirm = useAskOnBotDevice();
   const titleId = useId();
   const [draft, setDraft] = useState("");
@@ -250,7 +252,7 @@ export function KeyRow({
     const mine = ++generation.current;
     setBusy("checking");
     try {
-      const answer = await checkKey(target.test);
+      const answer = await checkKey(target.test, undefined, api);
       if (mine === generation.current) {
         if (providerTest) showCheck(answer.answer);
         else {
@@ -285,7 +287,7 @@ export function KeyRow({
     try {
       if (providerTest && !confirmed) {
         setBusy("checking");
-        const answer = await checkKey(providerTest, { key: value });
+        const answer = await checkKey(providerTest, { key: value }, api);
         if (mine !== generation.current) return;
         checked = answer.answer;
         const view = keyCheckView(answer.answer, checkName);
@@ -296,7 +298,7 @@ export function KeyRow({
         }
       }
       setBusy("saving");
-      const status = await saveKey(target, value, !saved.configured);
+      const status = await saveKey(target, value, !saved.configured, api);
       dispatch({ type: "configStatus", config: status });
       const now = target.saved(status);
       setDraft("");
@@ -357,7 +359,7 @@ export function KeyRow({
     setUnsure(null);
     setWorks(false);
     try {
-      const status = await saveKey(target, "", false);
+      const status = await saveKey(target, "", false, api);
       dispatch({ type: "configStatus", config: status });
       setReplacing(false);
       setDraft("");

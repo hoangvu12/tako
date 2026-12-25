@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { Loader2 } from "../../icons";
 import { PROVIDER_SECTIONS, type ProviderSection } from "../../../../../packages/shared/model-providers";
@@ -6,7 +6,7 @@ import { searchTokens, type SearchHit } from "../../../../../packages/shared/mod
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import { cachedProviders, loadProviders, placeLine, useModelSearch, type ProviderInfo, type ProvidersAnswer } from "@/lib/model-providers";
+import { placeLine, useModelSearch, useProviders, type ProviderInfo, type ProvidersAnswer } from "@/lib/model-providers";
 import { Card, ItemRow, NavRow } from "../ListRows";
 import { SearchField } from "../ui/SearchField";
 import { ConnectProviderDialog } from "./ConnectProviderDialog";
@@ -28,20 +28,12 @@ export function providerStatus(provider: ProviderInfo): { text: string; tone?: "
 
 export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) {
   const { state } = useStore();
-  const [answer, setAnswer] = useState<ProvidersAnswer | null>(cachedProviders);
-  const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const { answer, failed } = useProviders([state.instances, attempt]);
   const [query, setQuery] = useState("");
   const [showMore, setShowMore] = useState(false);
   const [connecting, setConnecting] = useState<{ provider: ProviderInfo; model?: string } | null>(null);
   const hits = useModelSearch(query, answer !== null);
-
-  useEffect(() => {
-    let live = true;
-    setFailed(false);
-    loadProviders().then((next) => { if (live) setAnswer(next); }, () => { if (live) setFailed(true); });
-    return () => { live = false; };
-  }, [state.instances, attempt]);
 
   if (!answer) {
     return (

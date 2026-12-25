@@ -8,7 +8,7 @@ import { writeSampleFiles } from "../../../../packages/shared/design-drawing/tes
 import { designOf, SAMPLES, type SampleNode } from "../../../../packages/shared/design-drawing/testing/samples.ts";
 import { CHROME_PATH, openHeadlessChrome, type HeadlessPage } from "../../../../scripts/testing/headless-chrome.ts";
 import { decodePng, shareOfMisplacedPixels, type DecodedPng } from "../../../../scripts/testing/png.ts";
-import { listProcesses, userDataDirOf } from "../../browser/chrome/processes.ts";
+import { listProcesses, userDataDirOf } from "../../testing/chrome-processes.ts";
 import { filesFolder } from "../kept-files.ts";
 import { createExporter } from "./exporter.ts";
 import { saveIn } from "./saving.ts";

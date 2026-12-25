@@ -9,6 +9,7 @@ vi.mock("react", async (original) => {
   const react = await original<typeof import("react")>();
   return {
     ...react,
+    useContext: <T,>(context: Parameters<typeof react.useContext<T>>[0]) => fixture.counting ? null : react.useContext(context),
     useState: (initial: unknown) => {
       if (!fixture.counting) return react.useState(initial);
       const index = fixture.index++;

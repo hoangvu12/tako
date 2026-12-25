@@ -14,6 +14,7 @@ vi.mock("react", async (original) => ({
   },
   useEffect: () => {},
   useRef: (current: unknown) => ({ current }),
+  useContext: () => null,
 }));
 vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(), api: fixture.api,

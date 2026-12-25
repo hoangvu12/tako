@@ -13,7 +13,7 @@ const f = vi.hoisted(() => ({
 }));
 vi.mock("@/state/store", () => ({
   api: async (path: string, init?: { method?: string }) => {
-    if (f.fail) { f.fail = false; throw new Error("503"); }
+    if (f.fail && path.startsWith("/api/instances")) { f.fail = false; throw new Error("503"); }
     // an install that keeps running, part way through its download
     if (path.endsWith("/install")) return init?.method === "POST" ? new Promise(() => {}) : { progress: { phase: "download", received: 68 * 2 ** 20, total: 82 * 2 ** 20 } };
     if (path === "/api/instances/hidden") return { instances: [] };

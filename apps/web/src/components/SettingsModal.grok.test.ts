@@ -15,7 +15,7 @@ const fixture = vi.hoisted(() => ({
   advancedMode: false,
 }));
 
-vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: { host: { platform: "linux" } } }) }));
+vi.mock("./DesktopCapabilities", async (original) => ({ ...await original<typeof import("./DesktopCapabilities")>(), useDesktopCapabilities: () => ({ capabilities: { host: { platform: "linux" } } }) }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   api: vi.fn(async () => ({})),

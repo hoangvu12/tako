@@ -79,10 +79,10 @@ describe.skipIf(!hasGnuTools)("files for a web page in the browser of a virtual 
       computerCallGate: async () => ({ held: false, helpOpen: false }),
       computerOfBrowser: async () => onComputer,
       browserIntegration: async () => ({ profile: "", session: SESSION, spec: { command: "agent-browser", args: [], env: {} }, integration: { command: "agent-browser", args: [], env: {} } }),
-      browserRuntime: { agentRpc: async (_session: string, _spec: unknown, _method: string, params: { arguments: { files: string[] } }) => {
+      browserToolCall: (async (_session: string, _spec: unknown, _method: string, params: { arguments: { files: string[] } }) => {
         received.push(params.arguments.files);
         return { content: [{ type: "text", text: "uploaded" }] };
-      } } as unknown as BrowserCallDeps<BrowserTurn>["browserRuntime"],
+      }) as unknown as BrowserCallDeps<BrowserTurn>["browserToolCall"],
       browserChat: { used() {}, screenshot() {} } as unknown as BrowserCallDeps<BrowserTurn>["browserChat"],
       messageFileRootsForThread: () => [attachments],
       attachmentNameInThread: () => "Invoice March.pdf",
