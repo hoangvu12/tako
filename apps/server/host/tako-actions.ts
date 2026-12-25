@@ -17,7 +17,7 @@ import { conversationLanguage } from "../server-lines.ts";
 import { finishingAfterTheirAnswerLast, groupedByPlace, changesWhatTheBotMayDo, isAlreadySo, same, settingsInWords, type SettingsCards, type SettingStep } from "./settings-card.ts";
 import type { RequestAuth } from "../request-auth.ts";
 
-const MAX_ANSWER = 6_000;
+const MAX_ANSWER = 12_000;
 const HIDDEN_FIELDS: ReadonlySet<string> = new Set(["secret", "base64", "pairingLink"]);
 
 export type NamedKind = "bot" | "conversation" | "computer" | "device" | "engine account";
