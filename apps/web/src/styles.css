@@ -2542,10 +2542,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
 .turn-now-toggle:hover:where(:not(html[data-mobile-app] *)), .turn-now-toggle[aria-expanded="true"] {
   background: color-mix(in srgb, var(--color-ink) 5%, transparent);
 }
-.turn-now-toggle:focus-visible {
-  outline: none;
-  outline-offset: 1px;
-}
 .turn-now-chevron {
   flex-shrink: 0;
   color: var(--color-ink-tertiary);
