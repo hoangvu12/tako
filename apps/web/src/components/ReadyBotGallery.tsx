@@ -5,7 +5,6 @@ import { createConfiguredBot } from "@/lib/create-configured-bot";
 import { announceNewBot, startingTemplate } from "@/lib/new-bot";
 import { prefetchBotDefaults, readBotDefaults } from "@/lib/bot-defaults-prefetch";
 import { TakoAvatar } from "./Avatar";
-import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 import { READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate, type ReadyBotCategory } from "@/lib/ready-bots";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -18,20 +17,17 @@ const CATEGORY_KEYS: Record<ReadyBotCategory, LocaleKey> = {
   design: "readyBots.category.design", sales: "readyBots.category.sales", personal: "readyBots.category.personal",
 };
 
-export function ReadyBotGallery({ search, onDialog, onAdded }: {
+export function ReadyBotGallery({ search, onAdded }: {
   search: string;
-  onDialog: (open: boolean) => void;
   onAdded: (bot: Bot) => void;
 }) {
   const [category, setCategory] = useState<ReadyBotCategory | null>(null);
   const { state, dispatch } = useStore();
-  const [confirming, setConfirming] = useState<string | null>(null);
   const [making, setMaking] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ id: string; reason: string } | null>(null);
   useEffect(() => prefetchBotDefaults(), []);
   const fail = (id: string, reason: string) => { setFailure({ id, reason }); dispatch({ type: "error", message: reason }); };
-  const ask = (id: string | null) => { setConfirming(id); onDialog(id !== null); };
-  const add = async (id: string, allowLocalAuto = false) => {
+  const add = async (id: string) => {
     const ready = readyBot(id);
     if (!ready || making || state.botCreationPending) return;
     setFailure(null);
@@ -40,10 +36,6 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
     try {
       const defaults = startingTemplate(await readBotDefaults(), true);
       const draft = new BotCreationDraft(readyBotTemplate(defaults, ready), () => {});
-      if (draft.bot.approvalMode === "auto" && draft.bot.computer === "local") {
-        if (!allowLocalAuto) { ask(id); return; }
-        draft.consent.acknowledgeLocalAuto = true;
-      }
       const { bot, warnings } = await createConfiguredBot(draft);
       announceNewBot(dispatch, bot, warnings, { template: ready.id });
       onAdded(bot);
@@ -84,6 +76,5 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
         </button>
       </article>)}
     </div>
-    <LocalComputerAutoWarning open={confirming !== null} onCancel={() => ask(null)} onConfirm={() => { const id = confirming; ask(null); if (id) void add(id, true); }} />
   </section>;
 }

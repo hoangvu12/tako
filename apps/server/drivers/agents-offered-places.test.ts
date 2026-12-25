@@ -8,19 +8,21 @@ const conversation: AgentsConversation = {
   host: { skillAuthoring: false, voiceNotes: false, x: false, research: false },
 };
 
-function places(browser: boolean) {
+function picker(browser: boolean) {
   const env = agentsServerEnv({ ...conversation, host: { ...conversation.host, browser } },
     { generation: "turn", depth: 0, skillAuthoring: false }, () => "fixture-capability", "http://127.0.0.1:9");
-  const picker = availableTools(catalogProfileFromEnv(env)).find((tool) => tool.name === "select_computer")!;
-  return (picker.inputSchema as unknown as { properties: { surface: { enum: string[]; description: string } } }).properties.surface;
+  const { description, inputSchema } = availableTools(catalogProfileFromEnv(env)).find((tool) => tool.name === "select_computer")!;
+  return { description, surface: (inputSchema as unknown as { properties: { surface: { enum: string[]; description: string } } }).properties.surface };
 }
 
 describe("select_computer's places", () => {
   it("offers the built-in browser only when the server has it on", () => {
-    expect(places(true).enum).toEqual(["auto", "cloud", "browser"]);
-    expect(places(true).description).toContain("browser = built-in browser");
-    expect(places(false).enum).toEqual(["auto", "cloud"]);
-    expect(places(false).description).not.toContain("browser");
+    expect(picker(true).surface.enum).toEqual(["auto", "cloud", "browser"]);
+    expect(picker(true).surface.description).toContain("browser = built-in browser");
+    expect(picker(true).description).toContain("web pages alone need only the browser");
+    expect(picker(false).surface.enum).toEqual(["auto", "cloud"]);
+    expect(picker(false).surface.description).not.toContain("browser");
+    expect(picker(false).description).not.toContain("need only the browser");
     expect(AGENTS_MCP_ENV).toContain("TAKO_BUILT_IN_BROWSER");
   });
 });

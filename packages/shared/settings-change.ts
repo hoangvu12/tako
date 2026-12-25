@@ -1,4 +1,5 @@
 import { appSetting, type AppSetting, type SettingLabel } from "./app-settings-list.ts";
+import { onlyComputer } from "./computers.ts";
 
 export const SETTINGS_ALLOW_KEY = "tako:settings";
 
@@ -31,6 +32,11 @@ export interface SettingWords {
 
 export const settingLabel = (row: SettingChange, words: SettingWords): string =>
   words.label(appSetting(row.setting)!.label as SettingLabel, { device: row.otherDevice?.name ?? words.label("vpsLink.device.computer") });
+
+export function settingInTitle(row: SettingChange, words: SettingWords): string | undefined {
+  const { inTitle } = appSetting(row.setting)!;
+  return inTitle && words.label(inTitle as SettingLabel);
+}
 
 export function settingGroup(row: SettingChange, words: SettingWords): string {
   const settingsPage = appSetting(row.setting)?.settingsPage;
@@ -65,7 +71,7 @@ function valueInWords(row: SettingChange, side: "from" | "to", words: SettingWor
   if (shows === "language") return words.language?.(String(value)) ?? String(value);
   if (shows === "capitalized") return capital(String(value));
   if (typeof shows !== "object") return typeof value === "string" ? value : JSON.stringify(value);
-  const label = shows[String(value)];
+  const label = shows[String(value)] ?? (onlyComputer(String(value)) ? "botPanel.useComputer.removed" : undefined);
   return label ? words.label(label as SettingLabel) : capital(String(value));
 }
 

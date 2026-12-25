@@ -53,6 +53,8 @@ import { recallLink } from "./recall-link.ts"; import { callEngineList } from ".
 import { callTrackedTaskTool, TRACKED_TASK_TOOL_NAMES } from "./agents-tracked-tasks.ts";
 import { callRemoteThread, remoteThreadLines, threadExists, threadState } from "./agents-remote-threads.ts"; import { callMessageThread, callWorkerThread, MESSAGE_THREAD_TOOL, READ_THREAD_TOOL, STOP_THREAD_TOOL } from "./agents-thread-messages.ts";
 
+const pickAnswer = ({ guide, ...answer }: Record<string, unknown>) => JSON.stringify(answer) + (typeof guide === "string" ? `\n\n${guide}` : "");
+
 /** What a turn with no computer still does: most "use your computer" asks are reads a page fetch answers. */
 export const NO_COMPUTER_NOTE = "\nNo computer is available here, but reading pages and searching the web need none: do every part of the task you can with those and your other tools, and say in one line only what setup would let you do the rest.";
 
@@ -367,7 +369,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === "select_computer") {
     if (args.computer !== undefined) {
       const chosen = typeof args.computer === "string" && args.computer.trim() ? await api("/api/internal/computer/choice", { method: "POST", body: JSON.stringify({ name: args.computer }) }) : { error: "Name a listed computer; omit computer to list them." };
-      return chosen.error ? { text: String(chosen.error), isError: true } : { text: JSON.stringify(chosen) };
+      return chosen.error ? { text: String(chosen.error), isError: true } : { text: pickAnswer(chosen) };
     }
     if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "vm", "browser"].includes(args.surface))) {
       return { text: "Choose auto, cloud, vm or browser; omit surface to inspect connected choices.", isError: true };
@@ -381,7 +383,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const computers = Array.isArray(owned.computers) ? owned.computers.filter(jsonRecord) : [];
     const note = noneOffered && !computers.some((computer) => computer.state === "on") ? NO_COMPUTER_NOTE : "";
     if (!ok) return { text: String(result.error ?? `HTTP ${status}`) + note, isError: true };
-    return { text: JSON.stringify(computers.length ? { ...result, computers, chosenComputer: owned.chosen } : result) + note };
+    return { text: pickAnswer(computers.length ? { ...result, computers, chosenComputer: owned.chosen } : result) + note };
   }
   if (name === "list_threads") {
     const query = new URLSearchParams({ fromBotId: BOT_ID, fromThreadId: THREAD_ID });

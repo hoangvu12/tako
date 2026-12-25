@@ -68,11 +68,9 @@ export function opensBrowserTakeoverDirectly(
   state: { config?: { vps?: { configured?: boolean } } | null; computerControl?: Record<string, { help?: { place?: string } | null } | undefined> },
 ): boolean {
   if (bot.browser === false) return false;
-  const current = bot.computer ?? "auto";
   const helpBrowser = state.computerControl?.[bot.id]?.help?.place === "browser";
-  if (current === "off" && !helpBrowser) return false;
-  const ownScreen = current === "vm" || ownsCloudDesktop(bot, state.config);
-  return !ownScreen || helpBrowser;
+  if (bot.computer === "off" && !helpBrowser) return false;
+  return !ownsCloudDesktop(bot, state.config) || helpBrowser;
 }
 
 /** Fullscreen pure-black built-in browser takeover on phones, matching the remote desktop viewer's controls. */
@@ -163,14 +161,14 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
         transport: client.transport,
         owned: () => controlRef.current?.controller === "you",
         mine: () => controlRef.current?.owned === true,
-        onTakeStatus: () => {},
+        onTakeStatus: (status) => { if (status === "stale") showToast(t("browser.control.stale", { name: bot.name })); },
         onError: setError,
         onHalted: () => setError(t("browser.input.tooSlow")),
       });
       created.keep(true);
       browserControl.current = created;
     }
-  }, []);
+  }, [bot.name, showToast]);
 
   useEffect(() => {
     if (!connected) return;

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { COMPUTER_MAY, COMPUTER_STOPS, type ComputerStop, type ComputerUseView } from "../../../../packages/shared/computer-use.ts";
 import type { PersonsDesktop } from "../../browser/extension-setup/extension-setup.ts";
 import { deviceUploads } from "../../browser/open-browser/device-uploads.ts";
+import { TAB_ADDRESSES_TOOL } from "../../browser/open-browser/tab-addresses.ts";
 import { scrubBrowserResult } from "../../browser-tool-shape.ts";
 import { isBrowserTool } from "../../browser/tools.ts";
 import { whyNotOnline, type DeviceLink } from "../../device-link/link.ts";
@@ -19,6 +20,7 @@ import { inWords, openDesktopSession, type DesktopAnswer, type DesktopProgram, t
 import { DESKTOP_TOOLS, programCall, programTool, type ProgramCall } from "./desktop-tools.ts";
 import { keptSessions } from "./kept-sessions.ts";
 import { computerPermissions } from "./permissions.ts";
+import { screenshotInWindowXy } from "./window-photo.ts";
 
 const CALL_LIMIT_MS = HARNESS_CALL_BUDGET_MS - 20_000;
 const CANCEL_LIMIT_MS = 5_000;
@@ -30,6 +32,7 @@ const TAKES_THE_WINDOW_IN_FRONT = ["press", "minimize", "maximize", "restore", "
 const SHOWS_A_SECRET = "A filled password or one-time code stands on a page in this computer's browser, so no picture of the screen is taken now. Send the form there first, or try again in a minute: what was not sent is cleared by then.";
 const NAME_A_WINDOW = `On this computer that command needs window_id or app: without one it goes to the window the person has in front. Nothing happened. desktop_observe {command: "list-windows"} lists the windows.`;
 const SENT_TO_A_WINDOW = ["press", "mouse-click"].map(programTool);
+const PRIMARY_SCREEN = 0;
 const WINDOW_ID = /^w-\d{1,18}$/;
 const NAME_THE_WINDOW = `In the background that command needs the window_id that desktop_observe {command: "list-windows"} gives, not only app. Nothing happened.`;
 const OWN_WINDOW = "That went to one of Tako's own windows, where only the person presses and types. It had no effect there. Ask them to do this step.";
@@ -134,6 +137,8 @@ function shownAfter(before: Shown | undefined, { name, arguments: { window_id, a
   if (!window || screen !== undefined) return before;
   return { in: "window", window, unchangedPicture: name === programTool("screenshot") ? imageIn(answer) : undefined };
 }
+
+const showsOneWindow = ({ name, arguments: { window_id, app } }: ProgramCall) => name === programTool("screenshot") && Boolean(window_id ?? app);
 
 const inTheLog = (error: unknown) => { console.warn(`[device-control] ${error instanceof Error ? error.message : String(error)}`); };
 
@@ -245,7 +250,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     ];
   }
 
-  async function onDesktop(call: CallHere): Promise<Answer | DeviceRefusal> {
+  async function onDesktop(call: CallHere, forTheBot = true): Promise<Answer | DeviceRefusal> {
     const tool = DESKTOP_TOOLS.find((one) => one === call.tool);
     if (!tool) return { refused: "older-version" };
     if (!program) return { refused: await unavailable() ?? "unsupported" };
@@ -265,6 +270,10 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
       try {
         const answer = await desktop.call(asked, signal);
         if (!answer.isError) use.shows = shownAfter(use.shows, asked, answer);
+        if (forTheBot && !answer.isError && showsOneWindow(asked)) {
+          const listed = await desktop.call({ name: programTool("list-windows"), arguments: window_id === undefined ? { app: asked.arguments.app } : {}, headed: false }, signal);
+          return await screenshotInWindowXy(answer, listed, window_id);
+        }
         return isOfAnAdministrator(answer) ? inWords("That window belongs to a program with administrator rights, which Windows lets no other program read or control. Nothing happened. Ask the person to do this step.") : answer;
       } catch (error) {
         if (!signal.aborted && use.desktop === desktop) closeDesktop(use);
@@ -279,7 +288,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     const refused = setUp && await guarded({ ...call, id: `${call.id}:setup` }, { real: true, stays: false }, (_use, signal) => setUp(signal));
     if (refused) return refused;
     return guarded(call, { real: false, stays: false }, (use, signal) => {
-      use.shows = { in: "browser" };
+      if (call.tool !== TAB_ADDRESSES_TOOL) use.shows = { in: "browser" };
       return browser.call(call, call.tool, call.arguments, signal);
     });
   }
@@ -298,15 +307,15 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
 
   async function pictureHere(turn: z.infer<typeof pictureOfTurn>, from: string): Promise<string | null> {
     const use = uses.get(`${from}:${turn.chat}`);
-    if (use?.turn !== turn.turn || !use.shows) return null;
+    if (use?.turn !== turn.turn) return null;
     const { shows } = use;
     const call = { ...turn, id: randomUUID() };
     const seen = (look: () => Promise<string>) => runHere({ ...call, tool: "agent_browser_screenshot", arguments: {} }, from, looking(look));
-    const answer = await (shows.in === "browser" ? seen(() => browser!.picture(turn.chat))
-      : shows.unchangedPicture ? seen(async () => shows.unchangedPicture!)
-      : runHere({ ...call, tool: "desktop_observe", arguments: { command: "screenshot", ...shows.window } }, from));
+    const answer = await (shows?.in === "browser" ? seen(() => browser!.picture(turn.chat))
+      : shows?.unchangedPicture ? seen(async () => shows.unchangedPicture!)
+      : runHere({ ...call, tool: "desktop_observe", arguments: { command: "screenshot", ...shows?.window ?? { screen: PRIMARY_SCREEN } } }, from, (still) => onDesktop(still, false)));
     const picture = "refused" in answer || answer.isError ? undefined : imageIn(answer);
-    if (use.shows.in === "window" && use.shows.unchangedPicture === picture) use.shows = { in: "window", window: use.shows.window };
+    if (use.shows?.in === "window" && use.shows.unchangedPicture === picture) use.shows = { in: "window", window: use.shows.window };
     return picture ? app.smallPicture(picture) : null;
   }
 

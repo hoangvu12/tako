@@ -23,8 +23,7 @@ describe("one implicit personal workspace computer", () => {
     const named = registry.create("Named desktop");
     registry.assign(named.id, "Research");
     expect(registry.joinsWorkspaceComputer({})).toBe(true);
-    expect(registry.joinsWorkspaceComputer({ computer: "cloud", section: "Research" })).toBe(true);
-    for (const bot of [{ section: "Research" }, { computer: "local" }, { vpsAlias: "private-host" }]) {
+    for (const bot of [{ section: "Research" }, { computer: "off" }, { computer: randomUUID() }, { vpsAlias: "private-host" }]) {
       expect(registry.joinsWorkspaceComputer(bot), JSON.stringify(bot)).toBe(false);
     }
     expect(registry.hasWorkspaceComputer()).toBe(false);
@@ -44,29 +43,23 @@ describe("one implicit personal workspace computer", () => {
     const first = registry.forBot({ section: "Research" }, enabled)!;
     expect(first).toMatchObject({ id: workspaceComputerId(environmentId), scope: "workspace", section: null });
     const saved = readFileSync(file, "utf8");
-    expect(registry.forBot({ section: "Other", computer: "cloud" }, enabled)).toEqual(first);
+    expect(registry.forBot({ section: "Other" }, enabled)).toEqual(first);
     expect(readFileSync(file, "utf8")).toBe(saved);
     const restarted = new TeamComputers(file, environmentId);
     expect(restarted.forBot({}, enabled)).toEqual(first);
     expect(restarted.list()).toHaveLength(1);
     expect(workspaceComputerId(randomUUID())).not.toBe(first.id);
   });
-  it("shares Auto and cloud locations but preserves every explicit local or disabled destination", () => {
+  it("shares it with a bot that may use all computers, never with one that is Off, limited to one computer or on its own host", () => {
     const { registry } = fixture();
-    const shared = registry.forBot({}, enabled)!;
-    expect(registry.forBot({ computer: "cloud" }, enabled)?.id).toBe(shared.id);
-    for (const computer of ["off", "local", "vm", "browser"]) expect(registry.forBot({ computer }, enabled)).toBeUndefined();
-    expect(registry.forBot({ vpsAlias: "private-host" }, enabled)).toBeUndefined();
-    expect(registry.forBot({ computer: "cloud", vpsAlias: "private-host" }, enabled)).toBeUndefined();
+    expect(registry.forBot({}, enabled)).toMatchObject({ scope: "workspace" });
+    for (const bot of [{ computer: "off" }, { computer: randomUUID() }, { vpsAlias: "private-host" }]) expect(registry.forBot(bot, enabled)).toBeUndefined();
   });
-  it("preserves acknowledged named-team assignment priority for Auto only", () => {
+  it("puts a team's named computer before the shared one and before a bot's own host", () => {
     const { registry } = fixture();
     const named = registry.create("Named desktop");
     registry.assign(named.id, "Research");
     expect(registry.forBot({ section: "Research", vpsAlias: "member-host" }, enabled)?.id).toBe(named.id);
-    const shared = registry.forBot({ section: "Research", computer: "cloud" }, enabled)!;
-    expect(shared.scope).toBe("workspace");
-    expect(shared.id).not.toBe(named.id);
     expect(registry.forBot({ section: "Research" }, { workspaceShared: false })?.id).toBe(named.id);
   });
   it("does not convert, merge or delete old named identities when the default is introduced", () => {

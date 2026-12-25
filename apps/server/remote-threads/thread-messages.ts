@@ -39,10 +39,11 @@ export interface ThreadMessagesDeps {
   store: Pick<Store, "bot" | "taskByThread" | "activePath" | "appendMessage">;
   families: ThreadFamilies;
   threadBusy(botId: string, threadId: string): boolean;
+  whyNotAgainHere(botId: string, threadId: string): string | null;
   drainQueue(): void;
 }
 
-export function createThreadMessages({ link, store, families, threadBusy, drainQueue }: ThreadMessagesDeps) {
+export function createThreadMessages({ link, store, families, threadBusy, whyNotAgainHere, drainQueue }: ThreadMessagesDeps) {
   const label = (botId: string, threadId: string) => {
     const task = store.taskByThread(botId, threadId);
     return task ? `#${task.title}` : `@${store.bot(botId)?.name ?? botId}`;
@@ -53,7 +54,8 @@ export function createThreadMessages({ link, store, families, threadBusy, drainQ
     if (!bot || (!store.taskByThread(botId, threadId) && bot.threadId !== threadId)) throw new DeviceLinkError(404, `Thread ${threadId} was deleted.`);
     const { from } = input;
     const text = `From ${FROM[relation]} ${from.label} on ${from.device} [thread id: ${from.threadId}]:\n\n${input.text}`;
-    const running = threadBusy(botId, threadId);
+    const running = threadBusy(botId, threadId), refused = running || relation === "child" ? null : whyNotAgainHere(botId, threadId);
+    if (refused) throw new DeviceLinkError(409, refused);
     queueSteeredMessage(botId, threadId, text, {
       peerAsk: { botId: from.botId, name: from.botName },
       origin: input.origin,
