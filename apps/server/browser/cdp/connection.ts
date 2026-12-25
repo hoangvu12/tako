@@ -174,6 +174,8 @@ export class CdpSession {
 
   /** The next `method` event that `match` accepts; rejects on timeout or when the session goes. */
   waitFor(method: string, { match = () => true, timeoutMs = 30_000 }: { match?: (params: Params) => boolean; timeoutMs?: number } = {}): Promise<Params> {
+    const closed = () => new DriverError("closed", `The ${this.kind} closed while waiting for ${method}.`);
+    if (this.#detached) return Promise.reject(closed());
     return new Promise<Params>((resolve, reject) => {
       const done = () => {
         off();
@@ -187,7 +189,7 @@ export class CdpSession {
       });
       const offDetach = this.onDetach(() => {
         done();
-        reject(new DriverError("closed", `The ${this.kind} closed while waiting for ${method}.`));
+        reject(closed());
       });
       const timer = setTimeout(() => {
         done();

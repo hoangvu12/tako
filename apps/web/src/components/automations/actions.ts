@@ -85,7 +85,7 @@ export function useAutomationActions() {
       dispatch({ type: "webhookPatched", webhook: response.webhook });
       saveWebhookCredential(webhookCredentialStore(), webhookId, credential);
     }
-    if (await copyText(credential.url) !== "copied") throw new Error("Couldn't copy the address");
+    if (await copyText(credential.url) !== "copied") throw new Error(t("common.copyFailed"));
     setCopied(webhookId);
     setTimeout(() => setCopied((current) => (current === webhookId ? null : current)), 1_800);
   });
@@ -98,7 +98,7 @@ export function useAutomationActions() {
       const credential = response.credential as WebhookCredential;
       dispatch({ type: "webhookPatched", webhook: response.webhook });
       saveWebhookCredential(webhookCredentialStore(), response.webhook.id, credential);
-      if (await copyText(credential.url) !== "copied") throw new Error("Couldn't copy the address");
+      if (await copyText(credential.url) !== "copied") throw new Error(t("common.copyFailed"));
       setCopied(automation.id);
       setTimeout(() => setCopied((current) => (current === automation.id ? null : current)), 1_800);
     });

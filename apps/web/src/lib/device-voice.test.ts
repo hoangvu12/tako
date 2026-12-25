@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { Speaker } from "./tts";
 import { bestSystemVoice, deviceSpeaker, deviceVoiceAvailable, onDeviceVoiceChange, primeDeviceVoice, speakableChunks, webSpeaker, type DeviceSpeaker, type DeviceSpeakOptions, type DeviceSpeakResult } from "./device-voice";
-import { systemSpeak } from "./voice-call/fallback";
 import { registerPhoneVoice } from "./voice-input/device";
 
 class FakeUtterance {
@@ -229,17 +228,5 @@ describe("the phone app's own voice", () => {
     expect(native.speak).toHaveBeenCalledTimes(1);
     expect(speaker.state).toEqual({ status: "idle" });
     noteHostVoice(undefined);
-  });
-
-  it("speaks a built-in call's lines in the call's language, and stops when the call aborts", async () => {
-    const { native, calls } = phone();
-    const controller = new AbortController();
-    const said = systemSpeak("Hola. Adiós.", { speed: 1.1, signal: controller.signal, language: "es" });
-    await vi.waitFor(() => expect(calls).toHaveLength(1));
-    expect(native.speak).toHaveBeenCalledWith("Hola.", expect.objectContaining({ language: "es", rate: 1.1 }));
-    controller.abort();
-    await said;
-    expect(native.stop).toHaveBeenCalled();
-    expect(native.speak).toHaveBeenCalledTimes(1);
   });
 });

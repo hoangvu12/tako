@@ -93,20 +93,20 @@ export function serveWithWindow(origin: string, model: string, fetchImpl: typeof
   if (isContextName(model)) return Promise.resolve({ model });
   const key = cacheKey(origin, model);
   const known = decided.get(key);
-  if (known && (known.model === model || Date.now() - (checkedAt.get(key) ?? 0) < RECHECK_AFTER_MS)) return Promise.resolve(known);
+  if (known && Date.now() - (checkedAt.get(key) ?? 0) < RECHECK_AFTER_MS) return Promise.resolve(known);
   const running = deciding.get(key);
   if (running) return running;
   // Someone tidying `ollama list` may have removed our name. Only a clear "not found" counts: a busy server is still fine.
-  const stillThere = known
+  const stillThere = known && known.model !== model
     ? fetchImpl(`${origin}/api/show`, { ...post({ model: known.model }), signal: AbortSignal.timeout(3_000) }).then((response) => response.status !== 404, () => true)
     : Promise.resolve(false);
   const attempt = stillThere
     .then((there) => there ? known! : decide(origin, model, fetchImpl, memoryBytes))
     .then((served) => { decided.set(key, served); checkedAt.set(key, Date.now()); return served; })
     .catch(() => {
-      const unchanged = { model };
+      const unchanged = known?.model === model ? known : { model };
       decided.set(key, unchanged);
-      forgetLater(() => { if (decided.get(key) === unchanged) decided.delete(key); });
+      checkedAt.set(key, Date.now());
       return unchanged;
     })
     .finally(() => { deciding.delete(key); });

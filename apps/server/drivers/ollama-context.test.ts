@@ -131,6 +131,20 @@ describe("serveWithWindow", () => {
     expect(lab.created).toEqual([]);
   });
 
+  it("looks again after a minute at a model it left alone, since Ollama may have loaded it small", async () => {
+    const running = [{ name: "qwen3.5:4b", context_length: 262_144 }];
+    const lab = ollama({ running });
+    await serveWithWindow(ORIGIN, "qwen3.5:4b", lab.server, 24 * GB);
+    running[0]!.context_length = 4_096;
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
+    try {
+      expect(await serveWithWindow(ORIGIN, "qwen3.5:4b", lab.server, 24 * GB)).toEqual({ model: "qwen3.5:4b-tako-64k", window: 65_536 });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("replaces a model running on the small default", async () => {
     const lab = ollama({ running: [{ name: "qwen3.5:4b", context_length: 4_096 }] });
     expect((await serveWithWindow(ORIGIN, "qwen3.5:4b", lab.server, 24 * GB)).window).toBe(65_536);

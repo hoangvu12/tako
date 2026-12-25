@@ -13,8 +13,8 @@ import { friendlyError, plainErrorLine } from "@/lib/plain-error";
 import { ASK_QUIET_BUTTON, AskCard, CARD_FIELD, CardSettledRow, cardPrimary, returnFocusToComposer } from "./AskCard";
 import { EmailServerInputs } from "./EmailCard";
 import type { EmailServerFields } from "../../../../packages/shared/email";
-import { productName } from "@/lib/brand";
 import { sealCardSecret, SealTrustError } from "@/lib/card-seal";
+import { sealPinOf } from "@/lib/sealed-send";
 import type { CardSealKey } from "../../../../packages/shared/saved-secrets";
 import { Icon } from "./Icon";
 import { Toggle } from "./ui/Toggle";
@@ -108,16 +108,14 @@ function SecretRequestCardBody({
   const declined = outcome === "dismissed";
   const superseded = secret.superseded === true;
   const stopped = secret.stopped === true;
+  const resumeFailed = Boolean(error) && !secret.resumed && !stopped;
+  const carriesOn = resumeFailed ? "Your bot could not continue yet." : secret.resumed ? "Your bot is continuing the task." : "Your bot will continue when its current turn settles.";
   const description = superseded
     ? "This request was replaced by a newer one for the same key. Use the newest card to provide it."
     : provided
-    ? stopped
-      ? "Saved securely."
-      : secret.resumed
-      ? "Saved securely. Your bot is continuing the task."
-      : "Saved securely. Your bot will continue when its current turn settles."
+    ? `Saved securely.${stopped ? "" : ` ${carriesOn}`}`
     : declined
-      ? `You chose not to provide this credential. ${productName()} could not resume the bot yet.`
+      ? `You chose not to provide this credential. ${carriesOn}`
       : custom && secret.reason ? secret.reason : secret.description;
   if (!custom && !isCredentialTargetId(secret.target)) return <SecretSettledRow label={secret.label} tone="off" status="This credential request is no longer supported." />;
 
@@ -156,7 +154,7 @@ function SecretRequestCardBody({
       const typed = login ? JSON.stringify({ password: value, totp: totp.trim() }) : email || backup ? value : value.trim();
       const keep = !email && !backup && remember;
       const send = async (key: CardSealKey) => {
-        const sealed = await sealCardSecret(typed, key, { botId, threadId, messageId: message.id, requestKey: secret.requestKey, remember: keep });
+        const sealed = await sealCardSecret(typed, key, { botId, threadId, messageId: message.id, requestKey: secret.requestKey, remember: keep }, sealPinOf(request));
         return api(`${endpoint}/save`, { method: "POST", body: JSON.stringify(email ? { threadId, sealed, address: address.trim(), ...server }
           : login ? { threadId, sealed, remember: keep, username: username.trim() } : { threadId, sealed, remember: keep }) });
       };
@@ -234,7 +232,7 @@ function SecretRequestCardBody({
   }
 
   if (provided || declined) {
-    const retry = !secret.resumed && !stopped && error ? (
+    const retry = resumeFailed ? (
       <button type="button" onClick={() => void retryResume()} disabled={saving} className={cn(ASK_QUIET_BUTTON, "text-accent-text")}>
         {saving ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
         {t("secretCard.tryAgain")}
@@ -246,11 +244,11 @@ function SecretRequestCardBody({
     return (
       <SecretSettledRow
         label={secret.label}
-        tone={error && !secret.resumed && !stopped ? "failed" : declined ? "off" : "done"}
+        tone={resumeFailed ? "failed" : declined ? "off" : "done"}
         title={description}
         status={status}
         action={retry}
-        detail={error && <span role="alert" className="mt-1 block text-[13px] leading-[18px] text-danger">{t("secretCard.resumeFailed")}: {error}</span>}
+        detail={error && <span role="alert" className="mt-1 block text-[13px] leading-[18px] text-danger">{declined ? error : `${t("secretCard.resumeFailed")}: ${error}`}</span>}
       />
     );
   }

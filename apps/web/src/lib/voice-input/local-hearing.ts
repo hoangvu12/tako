@@ -23,6 +23,8 @@ export interface HearList {
   models: HearModel[];
 }
 
+export const NO_HEARING: HearList = { available: false, models: [] };
+
 type Fetch = typeof globalThis.fetch;
 
 const phase = (value: unknown): HearState => {
@@ -37,7 +39,8 @@ export const isHearModel = (id: unknown): id is HearModelId => id === "parakeet-
 
 export async function listHearModels(fetchImpl: Fetch = globalThis.fetch): Promise<HearList> {
   const res = await fetchImpl("/api/voice/local/hear");
-  if (!res.ok) return { available: false, models: [] };
+  if (res.status === 404) return NO_HEARING;
+  if (!res.ok) throw new Error(`the speech models answered ${res.status}`);
   const body = (await res.json().catch(() => ({}))) as { available?: unknown; models?: unknown };
   const models = Array.isArray(body.models)
     ? (body.models as HearModel[]).filter((model) => isHearModel(model?.id)).map((model) => ({

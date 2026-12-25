@@ -8,6 +8,7 @@ export const STILL_EVERY_MS = 5_000;
  * works on by itself is running. */
 export function useComputerStill({ id, threadId }: Pick<Bot, "id" | "threadId">, { wanted, change, running }: { wanted: boolean; change: string; running: boolean }): string | null {
   const [still, setStill] = useState<string | null>(null);
+  const [missed, setMissed] = useState(0);
   const last = useRef<{ at: number; change?: string }>({ at: -Infinity });
   useEffect(() => {
     if (!wanted) return;
@@ -18,15 +19,19 @@ export function useComputerStill({ id, threadId }: Pick<Bot, "id" | "threadId">,
       timer = setTimeout(take, Math.max(0, last.current.at + STILL_EVERY_MS - Date.now()));
     };
     const take = async () => {
-      last.current = { at: Date.now(), change };
+      const mine = { at: Date.now(), change };
+      last.current = mine;
       const { picture } = await api(`/api/bots/${encodeURIComponent(id)}/computer-use/picture?threadId=${encodeURIComponent(threadId)}`, { method: "POST", background: true })
         .catch(() => ({ picture: null })) as { picture: string | null };
       if (picture) setStill(picture);
-      else last.current.change = undefined;
+      else if (last.current === mine) {
+        last.current = { at: mine.at };
+        if (over) setMissed((count) => count + 1);
+      }
       if (!over) next();
     };
     next();
     return () => { over = true; clearTimeout(timer); };
-  }, [id, threadId, wanted, change, running]);
+  }, [id, threadId, wanted, change, running, missed]);
   return still;
 }

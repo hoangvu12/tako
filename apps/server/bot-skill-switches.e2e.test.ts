@@ -55,7 +55,7 @@ async function openedThreadSkills(title: string) {
     ({ threadId } = await api("POST", "/api/internal/threads", { fromBotId: chief.id, fromThreadId: chief.threadId, title, message: `Do ${title}.`, skills: [OFFERED] }, 201, token));
   });
   type Dump = { argv: string[]; cwd: string; systemPrompt: string };
-  const ofThread = () => readdirSync(gates).filter((name) => name.startsWith("dump-")).map((name) => JSON.parse(readFileSync(join(gates, name), "utf8")) as Dump).find((dump) => dump.cwd.includes(threadId));
+  const ofThread = () => readdirSync(gates).filter((name) => /^dump-\d+\.json$/u.test(name)).map((name) => JSON.parse(readFileSync(join(gates, name), "utf8")) as Dump).find((dump) => dump.cwd.includes(threadId));
   await expect.poll(ofThread, { timeout: 60_000 }).toBeDefined();
   const dump = ofThread()!, { systemPrompt } = dump, loads = skillFoldersOf(dump);
   await runControlTako(["wait", "--bot", chief.id, "--task", threadId, "--timeout", "60", "--url", fixture.info.url]);

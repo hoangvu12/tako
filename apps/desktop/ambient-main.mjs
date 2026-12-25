@@ -48,6 +48,14 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
 
   let pointSurface = null, pointWantsBots = false;
   const views = { island: null, dock: null, point: null };
+  const setView = (surface, view) => {
+    views[surface] = view;
+    sendToApp("ambient:viewing", view ?? Object.values(views).find(Boolean) ?? null);
+  };
+  const closeSurface = (surface) => {
+    surface.close();
+    if (views[surface.surface]) setView(surface.surface, null);
+  };
   const onMessage = surface => (channel, payload) => {
     if (channel === "ambient:ready") return tellAll();
     if (channel === "ambient:open") {
@@ -67,8 +75,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
       const botId = typeof payload?.botId === "string" && /^[\w.:-]{1,128}$/.test(payload.botId) ? payload.botId : null;
       const limit = Number.isFinite(payload?.limit) ? Math.max(1, Math.min(120, Math.floor(payload.limit))) : 40;
       // each surface's own: the island closing its chat never takes the dock's card's away, and the other way round
-      views[surface] = botId ? { botId, limit, ...(payload.written === true ? { written: true } : {}) } : null;
-      sendToApp("ambient:viewing", views[surface] ?? Object.values(views).find(Boolean) ?? null);
+      setView(surface, botId ? { botId, limit, ...(payload.written === true ? { written: true } : {}) } : null);
       return;
     }
     if (channel === "ambient:seen") {
@@ -125,10 +132,10 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
     target = started && origin() && hasBots() ? display() : null;
     note("relayout", `${reason} bots=${snapshot?.bots.length ?? "none"} island=${Boolean(on.island && target)} dock=${Boolean(on.dock && target)} display=${target?.id ?? "none"}`);
     displayId = target?.id ?? null;
-    if (on.island && target) island.layout(target, { size: on.size }); else island.close();
+    if (on.island && target) island.layout(target, { size: on.size }); else closeSurface(island);
     dockCount = dockBots();
     const others = target && screen ? screen.getAllDisplays().filter(entry => entry.id !== target.id) : [];
-    if (on.dock && target) dock.layout(target, { count: dockCount, order: on.order, others }); else dock.close();
+    if (on.dock && target) dock.layout(target, { count: dockCount, order: on.order, others }); else closeSurface(dock);
     tellAll();
     tellWanted();
     followPointer();

@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, posix } from "node:path";
 
+import { DATA_DIR } from "./config.ts";
 import { whichOnPath } from "./which-on-path.ts";
 import type { Routine } from "./routines.ts";
 
@@ -32,26 +33,30 @@ export function wakeAsked(output: string): boolean | undefined {
 }
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
-/** Under HOME: what a script check may never read. */
-const PRIVATE_READS = [".ssh", ".gnupg", ".aws", ".config/tako", ".tako", ".netrc", "Library/Keychains", "Library/Cookies"];
+const PRIVATE_PATHS_UNDER_HOME = [
+  ".ssh", ".gnupg", ".aws", ".config/tako", ".tako", ".netrc", ".npmrc", ".kube", ".docker", ".config/tako-link", "Library/Keychains", "Library/Cookies",
+  ".claude/.credentials.json", ".codex/auth.json", ".gemini/oauth_creds.json", ".grok/auth.json", ".cursor/auth.json", ".config/cursor/auth.json",
+  ".config/muse/auth.json", ".local/share/opencode/auth.json",
+];
+const privatePaths = (home: string, dataDir: string) => [...new Set([...PRIVATE_PATHS_UNDER_HOME.map((part) => posix.join(home, part)), dataDir])];
 const quoted = (path: string) => JSON.stringify(path);
 
 /** The macOS sandbox profile (sandbox-exec, Seatbelt SBPL): everything allowed but writes outside `scratch` and reads
  * of the person's keys. Network stays open: a check reads pages and APIs. */
-export function sandboxProfile(scratch: string, home: string): string {
+export function sandboxProfile(scratch: string, home: string, dataDir: string): string {
   return [
     "(version 1)", "(allow default)",
     "(deny file-write*)",
     `(allow file-write* (subpath ${quoted(scratch)}) (literal "/dev/null") (literal "/dev/zero") (regex #"^/dev/(fd/|tty|stdout|stderr)"))`,
-    `(deny file-read* ${PRIVATE_READS.map((part) => `(subpath ${quoted(posix.join(home, part))})`).join(" ")})`,
+    `(deny file-read* ${privatePaths(home, dataDir).map((path) => `(subpath ${quoted(path)})`).join(" ")})`,
   ].join("\n");
 }
 
 /** bubblewrap arguments for the same fence on Linux: the whole filesystem read-only, `scratch` writable, the person's
  * key folders hidden behind empty ones (key files behind /dev/null), its own pid namespace, the network shared. */
-export function bwrapArgs(scratch: string, home: string, command: string, exists: (path: string) => "dir" | "file" | null = kindOf): string[] {
-  const hidden = PRIVATE_READS.flatMap((part) => {
-    const path = posix.join(home, part), kind = exists(path);
+export function bwrapArgs(scratch: string, home: string, dataDir: string, command: string, exists: (path: string) => "dir" | "file" | null = kindOf): string[] {
+  const hidden = privatePaths(home, dataDir).flatMap((path) => {
+    const kind = exists(path);
     return kind === "dir" ? ["--tmpfs", path] : kind === "file" ? ["--ro-bind", "/dev/null", path] : [];
   });
   return ["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", scratch, scratch, ...hidden,
@@ -99,10 +104,10 @@ export function runCheckScript(command: string, options: { env?: NodeJS.ProcessE
     scratch = realpathSync(scratch);
     env.TMPDIR = scratch;
   }
-  const home = existsSync(env.HOME!) ? realpathSync(env.HOME!) : env.HOME!;
+  const [home, dataDir] = [env.HOME!, DATA_DIR].map((path) => existsSync(path) ? realpathSync(path) : path) as [string, string];
   const [file, args] = windows ? ["cmd.exe", ["/d", "/s", "/c", `"${command}"`]]
-    : seatbelt ? [SANDBOX_EXEC, ["-p", sandboxProfile(scratch!, home), "/bin/sh", "-c", command]]
-      : bwrap ? [bwrap, bwrapArgs(scratch!, home, command)]
+    : seatbelt ? [SANDBOX_EXEC, ["-p", sandboxProfile(scratch!, home, dataDir), "/bin/sh", "-c", command]]
+      : bwrap ? [bwrap, bwrapArgs(scratch!, home, dataDir, command)]
         : ["/bin/sh", ["-c", command]];
   return collect(() => spawn(file, args, {
     cwd: options.cwd ?? scratch ?? env.HOME, env, stdio: ["ignore", "pipe", "pipe"], detached: !windows, windowsHide: true, windowsVerbatimArguments: true,

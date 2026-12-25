@@ -149,9 +149,8 @@ export function VoiceSettings({
     api(`/api/tts/voices${query ? `?${query}` : ""}`)
       .then((r: { voices?: typeof voices; error?: string }) => {
         if (!alive) return;
-        setListError(null);
+        setListError(r.error ?? null);
         setVoices(r.voices ?? []);
-        if (r.error) setError(r.error);
       })
       .catch((e: unknown) => {
         if (!alive) return;
@@ -378,7 +377,11 @@ export function VoiceSettings({
             <SettingRow
               title={t("voice.title")}
               subtitle={voiceHint}
-              message={(listError || addError) && <div role="alert" className="text-danger">{listError ?? addError}</div>}
+              message={(listError || addError) && (
+                <div role="alert" className="text-danger">
+                  {[addError, listError].filter(Boolean).map((line) => <p key={line} className="m-0">{line}</p>)}
+                </div>
+              )}
             >
               <div className="flex items-center gap-2">
                 {searchable ? (

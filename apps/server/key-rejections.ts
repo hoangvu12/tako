@@ -15,18 +15,15 @@ const changed = () => { for (const listener of listeners) listener(); };
 
 export function keyRejected(url: string, key: string, now = Date.now()): boolean {
   if (rejected.size === 0) return false;
-  const mark = markOf(url, key);
-  const until = rejected.get(mark);
-  if (until === undefined) return false;
-  if (until > now) return true;
-  rejected.delete(mark);
-  return false;
+  return (rejected.get(markOf(url, key)) ?? 0) > now;
 }
 
 export function noteKeyRejected(url: string, key: string, now = Date.now()): void {
   const mark = markOf(url, key);
   const fresh = !keyRejected(url, key, now);
-  rejected.set(mark, now + KEY_REJECTION_HOLD_MS);
+  const until = now + KEY_REJECTION_HOLD_MS;
+  rejected.set(mark, until);
+  setTimeout(() => { if (rejected.get(mark) === until && rejected.delete(mark)) changed(); }, KEY_REJECTION_HOLD_MS).unref();
   if (fresh) changed();
 }
 
