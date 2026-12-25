@@ -83,10 +83,19 @@ describe("a page question a bot call brought up", () => {
       return { send: async (method: string) => {
         sent.push(method);
         if (method === "Target.setAutoAttach") given.event?.({ method: "Target.attachedToTarget", params: { sessionId: "page-1", targetInfo: { type: "page" } } });
+        if (method === "Page.handleJavaScriptDialog") {
+          given.event?.({ method: "Page.javascriptDialogClosed", sessionId: "page-1", params: {} });
+          closed();
+        }
         return {};
       }, close: () => {} } as unknown as Cdp;
     };
-    const asks = (type: string, message: string) => listeners.event?.({ method: "Page.javascriptDialogOpening", sessionId: "page-1", params: { type, message, defaultPrompt: "" } });
+    let closed = () => {};
+    /** Resolves once the page's question is answered. */
+    const asks = (type: string, message: string) => new Promise<void>((resolve) => {
+      closed = resolve;
+      listeners.event?.({ method: "Page.javascriptDialogOpening", sessionId: "page-1", params: { type, message, defaultPrompt: "" } });
+    });
     return { dialogs: new BotDialogs(() => false, connect), devTools: async () => "ws://127.0.0.1:9222/devtools/browser/x", sent, asks };
   }
 
@@ -94,7 +103,7 @@ describe("a page question a bot call brought up", () => {
     const { dialogs, devTools, sent, asks } = page();
     const done = { content: [{ type: "text", text: "ok" }] };
     await dialogs.during("s", { name: "agent_browser_snapshot", arguments: {} }, devTools, async () => done);
-    asks("prompt", "Your name?");
+    void asks("prompt", "Your name?");
     const answer = { name: "agent_browser_dialog", arguments: { accept: true, promptText: "Ada" } };
     await expect(dialogs.during("s", answer, devTools, async () => done)).resolves.toBe(done);
     expect(sent).not.toContain("Page.handleJavaScriptDialog");
@@ -104,10 +113,7 @@ describe("a page question a bot call brought up", () => {
   it("is told to the bot for each question one click brought up", async () => {
     const { dialogs, devTools, asks } = page();
     const result = await dialogs.during("s", { name: "agent_browser_click", arguments: { selector: "#go" } }, devTools, async () => {
-      for (const message of ["Delete it?", "Really?"]) {
-        asks("confirm", message);
-        await new Promise((resolve) => setTimeout(resolve));
-      }
+      for (const message of ["Delete it?", "Really?"]) await asks("confirm", message);
       return { content: [{ type: "text", text: "Clicked #go" }] };
     }) as { content: Array<{ text: string }> };
     expect(result.content[1]!.text).toContain('The page asked "Delete it?"');
