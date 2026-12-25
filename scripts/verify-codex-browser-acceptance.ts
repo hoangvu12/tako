@@ -72,7 +72,7 @@ try {
   await api("PATCH", "/api/instances/codex", { cli });
   for (const model of models) {
     const { bot } = await api("POST", "/api/bots", { name: `Browser test ${model}`, description: "A helpful assistant.", modelSelection: { instanceId: "codex", model } });
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true });
+    await api("PATCH", `/api/bots/${bot.id}`, { browser: true });
     const prompts = [
       "Open Google Calendar in your own browser.",
       "Open the GitHub page for hoangvu12/tako in your browser and tell me how the project is described there.",

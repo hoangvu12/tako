@@ -53,7 +53,7 @@ const COMPUTER = `(() => {
       }
       const instances = Array.isArray(data) ? data : Array.isArray(data.instances) ? data.instances : [];
       if (path === "/api/instances") for (const one of instances) one.capabilities = { ...(one.capabilities ?? {}), computerMcp: true, browserMcp: true };
-      if (path === "/api/bots") for (const bot of Array.isArray(data.bots) ? data.bots : []) if (bot.name === "Nova") bot.computer = "cloud";
+      if (path === "/api/bots") for (const bot of Array.isArray(data.bots) ? data.bots : []) if (bot.name === "Nova") for (const task of bot.tasks) Object.assign(task, { surface: "cloud", surfaceSource: "user" });
       return json(data, answer.status);
     }
     return answer;

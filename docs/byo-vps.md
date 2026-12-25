@@ -35,12 +35,14 @@ Anyone who can talk to the daemon can mount the host filesystem into a container
 trusting the VPS — and whoever else can reach its Docker daemon — completely. Give bots a dedicated server,
 not one that also holds things you would not hand to the agent.
 
-## The required SSH config alias
+## The SSH config alias
 
-Tako connects only through a named alias in your `~/.ssh/config`. You type the alias into a bot's
-own settings (the bot's panel → Advanced → Access → **Where {bot} works** → **Server (SSH alias)**), then pick
-**Cloud desktop** in the same list; that is the whole setup, and it needs no full Tako server on the VPS and no
-moving of bots. Every bot action becomes a `docker exec` over SSH, so the app
+In the app, add the server once under Settings → Computer → **Add a computer**, with its address and a key, token or
+password. No alias is needed, and **Use computer** (the bot's panel → Advanced → Access) can limit a bot to it.
+
+The rest of this page is for a server Tako reaches through a named alias in your `~/.ssh/config`: the app-wide default
+(a managed install or the server's own config), or one bot's own, set with `PATCH /api/bots/:id` and `vpsAlias`. It
+needs no full Tako server on the VPS and no moving of bots. Every bot action becomes a `docker exec` over SSH, so the app
 supplies connection sharing and fail-fast timeouts itself: it runs each VPS command through its own
 `ssh_config` (under `~/.tako/ssh/`) that includes your file first and fills in `ControlMaster`,
 `ControlPersist`, keepalives and a connect timeout wherever your alias leaves them unset. Anything your
@@ -70,12 +72,10 @@ Host my-vps
 
 ### One server per bot
 
-Each bot names its own server in its panel under Advanced → Access → **Where {bot} works** → **Server (SSH alias)**,
-whatever place the bot works in now. **Cloud desktop** in that list can be
-chosen once the bot has a server. Bots that share a Docker host each get the same alias. The desktop app
-has no separate field for an app-wide default alias, and **Add your own server** at the top of Settings → Computer is the other, full-server
+A bot's `vpsAlias` names its own server. Bots that share a Docker host each get the same alias. The desktop app
+has no field for an app-wide default alias, and **Add your own server** at the top of Settings → Computer is the other, full-server
 flow: it installs Tako on the VPS and moves bots there, so skip it for desktop-only use. If an app-wide
-default alias is set (a managed install or the server's own config), an empty field means "use the default".
+default alias is set, a bot without its own uses it.
 The bot's own server then wins for everything
 that matters to that bot — provisioning, status checks, previews, screenshots, watched desktop sessions, its
 computer tools, and deletion cleanup. The Settings inventory spans every server in play and tags each
@@ -87,8 +87,7 @@ cannot change while any computer it manages still exists: remove the computer fi
 that cannot be reached never traps a bot: moving the bot to another server, switching its computer, or deleting
 it goes ahead, and the app says what may be left on that server and the command that removes it once the server
 is back. (Changing the default alias still waits until its server can be listed.) Any alias from your
-`~/.ssh/config`, host key already verified by hand, is all it takes. The field is in a saved bot's settings; a new
-bot starts on the default server.
+`~/.ssh/config`, host key already verified by hand, is all it takes. A new bot starts on the default server.
 
 **Host key first, by hand.** Connect once manually before pointing Tako at the alias:
 
@@ -123,10 +122,10 @@ when it has one.
 
 A bot can never take its own VPS down:
 
-- **Lazy wake.** On Auto (and on a computer the bot picked itself earlier), a chat turn never wakes a
+- **Lazy wake.** With all computers allowed (and on a computer the bot picked itself earlier), a chat turn never wakes a
   sleeping desktop or takes a shared-computer screen: the bot gets `select_computer` and wakes it only
   when the task needs the screen. An awake desktop is mounted as usual. A computer the person chose
-  (Works on, their own pin, a routine) and turns that cannot pick (schedules, handoffs) start it as before.
+  (the only one the bot may use, their own pin, a routine) and turns that cannot pick start it as before.
 - **Idle sleep by default.** Browsers close and desktops sleep after 10 idle minutes, a shared computer
   after 15. A legacy `vps.idleTimeoutMinutes: 0` no longer disables sleep; set
   `vps.lifecycle.{browser,screen,computer}IdleMinutes` to `0` to keep a stage awake on purpose.

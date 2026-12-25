@@ -357,7 +357,9 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     if (targetIndex < 0) return;
     appliedFocus.current = focus.nonce;
     const range = focusWindowRange(viewportMessages.length, targetIndex, windowSize);
-    setBottomFollow(false);
+    const scroller = scrollRef.current;
+    const isAllInView = scroller !== null && scroller.scrollHeight <= scroller.clientHeight;
+    if (!isAllInView) setBottomFollow(false);
     setTranscriptWindow({ key: transcriptKey, start: range.start, end: range.end < viewportMessages.length ? range.end : null });
   }, [threadId, messages, viewportMessages, visibleIndices, setBottomFollow, state.focusMessage, transcriptKey, windowSize]);
   useFocusMessage(threadId, messages.length > 0);

@@ -26,7 +26,7 @@ export function slotColors(color: Bot["color"] | undefined): { fill: string; ink
   return { fill: grok ? `var(--grok-cta, ${tone.fill})` : tone.fill, ink: tone.ink, button: { className: cn(BOT_BUTTON, grok && "grok-cta"), style: { ...botButtonStyle(own), ...vars } }, vars };
 }
 
-export function composerPlaceholder({ approval, attaching, attached = false, listening, replying, busy, goal, botName, invitation, setupHint, question = false, narrow = false }: {
+export function composerPlaceholder({ approval, attaching, attached = false, listening, transcribing = false, replying, busy, goal, botName, invitation, setupHint, question = false, narrow = false }: {
   /** A question card waits for the person's answer: grok says the field answers it, or talks past it. */
   question?: boolean;
   /** A phone's field: too narrow for the longer hints, so it keeps to the short ones. */
@@ -35,6 +35,7 @@ export function composerPlaceholder({ approval, attaching, attached = false, lis
   attaching: boolean;
   attached?: boolean;
   listening: boolean;
+  transcribing?: boolean;
   replying: boolean;
   busy: boolean;
   goal: boolean;
@@ -45,6 +46,7 @@ export function composerPlaceholder({ approval, attaching, attached = false, lis
   if (approval) return t(narrow ? "mobile.composer.approval" : "composer.placeholder.approval");
   if (attaching) return t("composer.placeholder.attaching");
   if (listening) return t("composer.placeholder.listening");
+  if (transcribing) return t("composer.voice.transcribing");
   if (replying && !busy) return t("composer.placeholder.reply");
   if (question) return t(narrow ? "question.answerPlaceholder" : "composer.placeholder.question");
   if (attached && !narrow) return t("composer.placeholder.attached");
