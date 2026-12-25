@@ -20,14 +20,7 @@ function normalizeOrigin(input) {
 function parsePairingLink(input) {
   const origin = normalizeOrigin(input);
   if (!origin) return null;
-  let url;
-  try {
-    url = new URL(input.trim());
-  } catch {
-    return null;
-  }
-  // A code travels in the hash only: a query string reaches server logs.
-  if (url.searchParams.has("code")) return null;
+  const url = new URL(input.trim());
   const code = /(?:^|[#&])code=([^&]+)/.exec(url.hash)?.[1] ?? null;
   const isPairPage = url.pathname === "/pair" || url.pathname === "/pair/";
   if (code && !isPairPage) return null;
@@ -130,39 +123,31 @@ function cleanName(value, fallback) {
   return name || fallback;
 }
 
-function nameFromOrigin(origin) {
-  try {
-    return new URL(origin).host;
-  } catch {
-    return origin;
-  }
-}
-
 function cleanId(entry) {
   return typeof entry?.id === "string" && /^[\w-]{1,64}$/.test(entry.id) && entry.id !== LOCAL_ID ? entry.id : null;
 }
 
+/** Null for a file this version cannot read. */
 function parseEnvironments(raw) {
   let value;
   try {
     value = typeof raw === "string" ? JSON.parse(raw) : raw;
   } catch {
-    return { environments: [], activeId: LOCAL_ID };
+    return null;
   }
-  const version = value?.version ?? 1;
-  if (version !== 1 && version !== 2) return { environments: [], activeId: LOCAL_ID };
-  const list = Array.isArray(value?.environments) ? value.environments : [];
+  if (value?.version !== 2) return null;
+  const list = Array.isArray(value.environments) ? value.environments : [];
   const seen = new Set();
   const environments = [];
   for (const entry of list) {
     const id = cleanId(entry);
     if (!id || seen.has(id)) continue;
     const origin = normalizeOrigin(entry?.origin);
-    if (!origin || (entry?.kind !== undefined && entry.kind !== "remote") || entry.home || entry.cloud || entry.team || seen.has(origin)) continue;
+    if (!origin || seen.has(origin)) continue;
     seen.add(id);
     seen.add(origin);
     const color = cleanColor(entry?.color);
-    environments.push({ id, kind: "remote", name: cleanName(entry?.name, nameFromOrigin(origin)), origin, ...(entry?.microphone === true ? { microphone: true } : {}), ...(color ? { color } : {}) });
+    environments.push({ id, kind: "remote", name: cleanName(entry?.name, new URL(origin).host), origin, ...(entry?.microphone === true ? { microphone: true } : {}), ...(color ? { color } : {}) });
   }
   const activeId = typeof value?.activeId === "string" && environments.some((e) => e.id === value.activeId) ? value.activeId : LOCAL_ID;
   const localColor = cleanColor(value?.localColor);
@@ -180,11 +165,11 @@ function withEnvironment(state, input, makeId) {
   const existing = state.environments.find((e) => e.origin === origin);
   if (existing) {
     const name = cleanName(input?.name, existing.name);
-    const environments = state.environments.map((e) => (e === existing ? { ...e, kind: "remote", name } : e));
+    const environments = state.environments.map((e) => (e === existing ? { ...e, name } : e));
     return { ...state, environments };
   }
   const id = makeId();
-  const environments = [...state.environments, { id, kind: "remote", name: cleanName(input?.name, nameFromOrigin(origin)), origin }];
+  const environments = [...state.environments, { id, kind: "remote", name: cleanName(input?.name, new URL(origin).host), origin }];
   return { ...state, environments };
 }
 

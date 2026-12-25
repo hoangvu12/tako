@@ -1,16 +1,12 @@
-const { desktopViewerUrl, sameDesktopViewerOrigin } = require("./desktop-viewer.cjs");
+const { LOOPBACK_HOSTS, desktopViewerUrl, sameDesktopViewerOrigin } = require("./desktop-viewer.cjs");
 
 const MAX_WORKSPACE_VIEWS = 2;
 const CONTEXT_ID = /^[A-Za-z0-9:_-]{1,120}$/;
 
-function isLoopbackHostname(hostname) {
-  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
-}
-
 /** The noVNC endpoint must stay on this host. view_only sits in noVNC's hash beside its short-lived password: change only that bit. */
 function desktopWorkspaceUrl(rawUrl, interactive = false) {
   const url = desktopViewerUrl(rawUrl);
-  if (!isLoopbackHostname(url.hostname)) {
+  if (!LOOPBACK_HOSTS.has(url.hostname)) {
     throw new Error("Local VM desktops must use a loopback address");
   }
   const fragment = new URLSearchParams(url.hash.slice(1));
@@ -59,9 +55,6 @@ function normalizeDesktopWorkspaceBounds(rawBounds, contentSize) {
 }
 
 function createDesktopWorkspaceManager({ owner, createView, notify, partitionPrefix }) {
-  if (!owner || owner.isDestroyed?.()) throw new Error("The Tako window is unavailable");
-  if (createView?.constructor !== Function) throw new Error("The desktop workspace viewer is unavailable");
-  const emit = notify?.constructor === Function ? notify : () => {};
   const entries = new Map();
   let partitionCounter = 0;
   let interactiveOperation = Promise.resolve();
@@ -102,7 +95,7 @@ function createDesktopWorkspaceManager({ owner, createView, notify, partitionPre
     } catch {}
     const terminalState = stateFor(entry, status, code);
     entry.terminalState = terminalState;
-    emit(terminalState);
+    notify(terminalState);
     return terminalState;
   };
 
@@ -132,14 +125,14 @@ function createDesktopWorkspaceManager({ owner, createView, notify, partitionPre
       const current = entry.view.webContents.getURL();
       const next = desktopWorkspaceUrl(current, interactive);
       entry.interactive = interactive;
-      emit(stateFor(entry, "opening"));
+      notify(stateFor(entry, "opening"));
       await entry.view.webContents.loadURL(next.toString());
     } catch {
         // A failed demotion must never leave an old interactive noVNC document receiving input: fail closed.
       removeEntry(entry, "error", "load-failed");
       throw new Error("The Local VM desktop did not load");
     }
-    if (entries.get(entry.contextId) === entry) emit(stateFor(entry, "ready"));
+    if (entries.get(entry.contextId) === entry) notify(stateFor(entry, "ready"));
   };
 
   return {
@@ -177,7 +170,7 @@ function createDesktopWorkspaceManager({ owner, createView, notify, partitionPre
       view.setBounds(bounds);
       view.setVisible(false);
       owner.contentView.addChildView(view);
-      emit(stateFor(entry, "opening"));
+      notify(stateFor(entry, "opening"));
       try {
         await view.webContents.loadURL(url.toString());
       } catch {
@@ -186,7 +179,7 @@ function createDesktopWorkspaceManager({ owner, createView, notify, partitionPre
       }
       if (entries.get(contextId) === entry) {
         const readyState = stateFor(entry, "ready");
-        emit(readyState);
+        notify(readyState);
         return readyState;
       }
       return entry.terminalState ?? stateFor(entry, "closed");
@@ -254,17 +247,11 @@ function createDesktopWorkspaceManager({ owner, createView, notify, partitionPre
     closeAll() {
       for (const entry of entries.values()) removeEntry(entry);
     },
-
-    size() {
-      return entries.size;
-    },
   };
 }
 
 module.exports = {
-  MAX_WORKSPACE_VIEWS,
   createDesktopWorkspaceManager,
-  desktopWorkspaceContextId,
   desktopWorkspaceUrl,
   normalizeDesktopWorkspaceBounds,
 };

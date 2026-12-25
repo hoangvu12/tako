@@ -4,15 +4,6 @@ import { writeFileDurably } from "./desktop-prefs.mjs";
 
 const { LOCAL_ID, parseEnvironments, serializeEnvironments } = environmentsModule;
 
-function readableEnvironments(raw) {
-  try {
-    const version = JSON.parse(raw)?.version ?? 1;
-    return version === 1 || version === 2;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * @param {{ file(): string, fs: typeof import("node:fs"), path: typeof import("node:path"), log?(line: string): void }} deps
  */
@@ -33,8 +24,9 @@ export function createEnvironmentsFile({ file, fs, path, log = () => {}, now = D
     read() {
       try {
         const raw = fs.readFileSync(file(), "utf8");
-        if (!readableEnvironments(raw)) keepAside(raw);
-        return parseEnvironments(raw);
+        const state = parseEnvironments(raw);
+        if (!state) keepAside(raw);
+        return state ?? { environments: [], activeId: LOCAL_ID };
       } catch {
         return { environments: [], activeId: LOCAL_ID };
       }

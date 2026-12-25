@@ -33,4 +33,4 @@ function sameDesktopViewerOrigin(rawUrl, origin) {
   }
 }
 
-module.exports = { desktopViewerUrl, sameDesktopViewerOrigin };
+module.exports = { LOOPBACK_HOSTS, desktopViewerUrl, sameDesktopViewerOrigin };

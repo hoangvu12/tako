@@ -116,7 +116,6 @@ test("manager keeps two isolated watch-only views and rejects duplicates or a th
   const { children, manager, open, views } = managerFixture();
   await open("left", 6080);
   await open("right", 6081);
-  assert.equal(manager.size(), 2);
   assert.equal(children.length, 2);
   assert.notEqual(
     views[0].options.webPreferences.partition,
@@ -264,12 +263,11 @@ test("manager fails closed when an interactive reload derives from an invalid UR
     manager.setInteractive("left"),
     (error) => error instanceof Error && !error.message.includes("never-print-this"),
   );
-  assert.equal(manager.size(), 0);
   assert.equal(views[0].webContents.closed, true);
 });
 
 test("manager does not report a pane ready after it closes during open", async () => {
-  const { manager, notifications, open } = managerFixture();
+  const { children, manager, notifications, open } = managerFixture();
   const pending = open("left", 6080);
   manager.close("left");
 
@@ -281,7 +279,7 @@ test("manager does not report a pane ready after it closes during open", async (
     interactive: false,
   });
   assert.equal(notifications.at(-1)?.status, "closed");
-  assert.equal(manager.size(), 0);
+  assert.equal(children.length, 0);
 });
 
 test("manager closes panes independently and emits no viewer URL", async () => {

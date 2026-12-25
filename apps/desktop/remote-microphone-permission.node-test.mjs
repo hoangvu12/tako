@@ -119,7 +119,7 @@ test("the answer is saved with the server and survives a restart, only as true",
   const restored = environments.parseEnvironments(environments.serializeEnvironments(allowed));
   assert.equal(environments.activeEnvironment(restored).microphone, true);
   assert.equal(restored.environments.find((e) => e.id === "other").microphone, undefined);
-  const damaged = environments.parseEnvironments({ environments: [{ id: "vps", origin: VPS, microphone: "yes" }], activeId: "vps" });
+  const damaged = environments.parseEnvironments({ version: 2, environments: [{ id: "vps", origin: VPS, microphone: "yes" }], activeId: "vps" });
   assert.equal(environments.activeEnvironment(damaged).microphone, undefined, "anything but true is no");
   assert.equal(environments.withMicrophone(allowed, "missing"), allowed, "unknown id changes nothing");
 });

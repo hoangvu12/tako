@@ -3,7 +3,8 @@
 // Secrets travel only between this app's main process and the person's own places: this computer's over its private
 // port, a server's over this window's own sign-in there. Nothing here logs one.
 
-const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+import { record } from "./cloud-send-parts.mjs";
+
 const RANK = { server: 0, local: 1 };
 /** A lent token with less than this left is topped up; the holder lends one with at least 15 minutes left. */
 export const TOPUP_MS = 10 * 60_000;
@@ -36,15 +37,14 @@ async function answer(response) {
 }
 
 function must(result, what) {
-  if (!result.ok) throw Object.assign(new Error(`${what} answered ${result.status}`), { status: result.status, code: typeof result.body?.code === "string" ? result.body.code : undefined });
+  if (!result.ok) throw Object.assign(new Error(`${what} answered ${result.status}`), { status: result.status });
   return result.body ?? {};
 }
 
-const enc = encodeURIComponent;
+const route = (name, rest = "") => `/api/connector-sync/servers/${encodeURIComponent(name)}${rest}`;
 
 /** The writes every place takes the same way: over HTTP, `call(method, route, body?)` answering { ok, status, body }. */
-export function writes(call) {
-  const route = (name, rest = "") => `/api/connector-sync/servers/${enc(name)}${rest}`;
+function writes(call) {
   return {
     list: async () => parseListing(must(await call("GET", "/api/connector-sync"), "list")),
     put: async (name, server, addedAt, editedAt = 0) => must(await call("PUT", route(name), { server, addedAt, ...(editedAt > 0 ? { editedAt } : {}) }), "put"),
@@ -56,7 +56,6 @@ export function writes(call) {
 }
 
 export function remotePlace(call) {
-  const route = (name, rest) => `/api/connector-sync/servers/${enc(name)}${rest}`;
   return {
     ...writes(call),
     definition: async (name) => must(await call("GET", route(name, "/definition")), "definition"),

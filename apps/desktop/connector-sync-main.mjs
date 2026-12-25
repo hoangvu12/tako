@@ -13,25 +13,18 @@ export function installConnectorSyncMain({ localRequest, handoff, fetch: fetchIm
     { key: "local", kind: "local", label: "This computer", client: localPlace(localRequest, handoff) },
     ...ownRemotePlaces({ fetch: fetchImpl, environments, ownServers }).map(({ call, ...place }) => ({ ...place, client: remotePlace(call) })),
   ];
-  let running = null, again = false;
+  let running = false, again = false;
   const pass = async () => {
-    if (running) { again = true; return running; }
-    running = (async () => {
-      try {
-        const done = await syncConnectors(places(), { log });
-        const changed = ["added", "removed", "edited", "signedOut", "moved"].filter((key) => done[key].length).map((key) => `${key} ${done[key].length}`);
-        if (changed.length) log(`connector sync: ${changed.join(", ")}`);
-        return done;
-      } catch { return null; }
-      finally { running = null; }
-    })();
-    const done = await running;
+    if (running) { again = true; return; }
+    running = true;
+    try {
+      const done = await syncConnectors(places(), { log });
+      const changed = ["added", "removed", "edited", "signedOut", "moved"].filter((key) => done[key].length).map((key) => `${key} ${done[key].length}`);
+      if (changed.length) log(`connector sync: ${changed.join(", ")}`);
+    } catch {}
+    finally { running = false; }
     if (again) { again = false; void pass(); }
-    return done;
   };
-  const timer = setInterval(() => void pass(), EVERY_MS);
-  timer.unref?.();
-  const first = setTimeout(() => void pass(), 20_000);
-  first.unref?.();
-  return { pass, close: () => { clearInterval(timer); clearTimeout(first); } };
+  setInterval(() => void pass(), EVERY_MS).unref();
+  setTimeout(() => void pass(), 20_000).unref();
 }

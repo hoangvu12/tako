@@ -29,7 +29,7 @@ export function createCompanionWakeHold({ blocker, platform = process.platform, 
       return evaluate();
     },
     watchPower(powerMonitor) {
-      if (watched || stopped || platform !== "win32" || !powerMonitor?.on) return;
+      if (stopped || platform !== "win32") return;
       watched = powerMonitor;
       powerMonitor.on("on-ac", evaluate);
       powerMonitor.on("on-battery", evaluate);
@@ -37,11 +37,10 @@ export function createCompanionWakeHold({ blocker, platform = process.platform, 
     },
     stop() {
       stopped = true;
-      watched?.removeListener?.("on-ac", evaluate);
-      watched?.removeListener?.("on-battery", evaluate);
+      watched?.removeListener("on-ac", evaluate);
+      watched?.removeListener("on-battery", evaluate);
       watched = null;
       evaluate();
     },
-    type: () => type,
   };
 }
