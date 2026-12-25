@@ -214,6 +214,29 @@ describe("trace recorder", () => {
     expect(live.spans.find((span) => span.kind === "step")).toMatchObject({ running: true, tokens: { input: 800, output: 60, cachedInput: 700, reasoning: 20 } });
   });
 
+  it("gives a new Codex thread's first call its tokens, and books nothing for a thread whose earlier total is unknown", () => {
+    const recorder = createTraceRecorder({ dataDir: dataDir(), now: () => T0 + 3_000 });
+    recorder.observe(started("new", "t1", 0, "codex"));
+    recorder.observe(usage("new", "t1", 500, { input: 1_000, output: 100, reasoning: 30, contextTokens: 1_000 }, "codex"));
+    recorder.observe(started("old", "t9", 0, "codex"));
+    recorder.observe(usage("old", "t9", 500, { input: 50_000, output: 900, contextTokens: 2_000 }, "codex"));
+    const step = (threadId: string) => recorder.liveTurns().find((turn) => turn.threadId === threadId)!.spans.find((span) => span.kind === "step");
+    expect(step("new")).toMatchObject({ tokens: { input: 1_000, output: 100, reasoning: 30 } });
+    expect(step("old")).not.toHaveProperty("tokens");
+  });
+
+  it("gives a Codex chat's first call after its count started over that call's own tokens", () => {
+    const recorder = createTraceRecorder({ dataDir: dataDir(), now: () => T0 + 3_000 });
+    const tokensOfTurn = (turnId: string, ms: number, input: number, output: number) => {
+      recorder.observe(started("codex", turnId, ms, "codex"));
+      recorder.observe(usage("codex", turnId, ms + 100, { input, output, contextTokens: input }, "codex"));
+      return recorder.liveTurns().find((turn) => turn.turnId === turnId)!.spans.find((span) => span.kind === "step");
+    };
+    tokensOfTurn("t1", 0, 5_000, 100);
+    expect(tokensOfTurn("t2", 1_000, 1_200, 40)).toMatchObject({ tokens: { input: 1_200, output: 40 } });
+    expect(tokensOfTurn("t3", 2_000, 9_000, 60)).toMatchObject({ tokens: { input: 9_000, output: 60 } });
+  });
+
   it("records 2,000 tool calls in one turn without holding up the event loop", async () => {
     const dir = dataDir();
     const recorder = createTraceRecorder({ dataDir: dir });
