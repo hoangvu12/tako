@@ -110,7 +110,7 @@ export function CallElsewhere({ bot }: { bot: Bot }) {
     <CallShape seat="pill" foldingAway={shown.foldingAway} className="relative flex shrink-0" shapeClassName="h-10" data-flat="">
       <button type="button" data-call-back="" aria-label={label} title={label} onClick={() => openThread(dispatch, { botId: shown.call.botId, threadId: shown.call.threadId }, state)}
         className="flex h-10 items-center gap-2 rounded-full pl-2 pr-3.5 text-[13px] font-medium leading-[18px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-        <Icon name="waveform" variant="filled" size={13} className="shrink-0" style={{ color: botColorOf(onCall) }} />
+        <span className="flex shrink-0" style={{ color: botColorOf(onCall) }}><Icon name="waveform" variant="filled" size={13} /></span>
         <CallFace bot={onCall} size={24} />
         {clock && <span className="relative top-[0.5px] tabular-nums">{clock}</span>}
       </button>
