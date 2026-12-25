@@ -33,7 +33,7 @@ const detail: TraceDetail = {
 const value = { state: initialState, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
 
 it("names apps again in the next trace after the list of apps failed once", async () => {
-  const listing = { id: "gcal", label: "Google Calendar", about: "", categories: [], ways: [], actions: 1 };
+  const listing = { id: "gcal", label: "Google Calendar", about: "", categories: [], ways: [], actions: 1, logo: "https://logos.example/google-calendar.png" };
   let isDown = true, asked = 0;
   vi.stubGlobal("fetch", async () => {
     asked += 1;
@@ -47,5 +47,5 @@ it("names apps again in the next trace after the list of apps failed once", asyn
   isDown = false;
   await open("second");
   await see(() => expect(host.textContent).toContain("Google Calendar"));
-  expect(new URL(host.querySelector("img")!.src, "http://app").search).toBe("?app=gcal");
+  expect(host.querySelector("img")?.src).toBe(listing.logo);
 });
