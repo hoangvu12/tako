@@ -49,20 +49,6 @@ public class SseStreamPlugin extends Plugin {
     private final ConcurrentHashMap<String, ActiveCall> connections = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
-    private static boolean isStreamingUrl(String urlString) {
-        if (urlString == null) return false;
-        int q = urlString.indexOf('?');
-        String path = (q >= 0 ? urlString.substring(0, q) : urlString).toLowerCase(Locale.ROOT);
-        if (path.endsWith("/api/events") || path.endsWith("/stream")) return true;
-        if (q >= 0) {
-            String query = urlString.substring(q + 1);
-            for (String part : query.split("&")) {
-                if ("stream=1".equals(part)) return true;
-            }
-        }
-        return false;
-    }
-
     private static boolean isLanHost(String host) {
         if (host == null || host.isEmpty()) return false;
         String lower = host.toLowerCase(Locale.ROOT);
@@ -84,16 +70,11 @@ public class SseStreamPlugin extends Plugin {
     private HttpURLConnection openConnectionForUrl(URL url) throws IOException {
         if (isLanHost(url.getHost())) {
             try {
-                Context ctx = getContext();
-                if (ctx != null) {
-                    ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
-                    if (cm != null) {
-                        for (Network net : cm.getAllNetworks()) {
-                            NetworkCapabilities caps = cm.getNetworkCapabilities(net);
-                            if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                                return (HttpURLConnection) net.openConnection(url);
-                            }
-                        }
+                ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+                for (Network net : cm.getAllNetworks()) {
+                    NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                    if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                        return (HttpURLConnection) net.openConnection(url);
                     }
                 }
             } catch (Exception ignored) {}
@@ -109,8 +90,7 @@ public class SseStreamPlugin extends Plugin {
         final JSObject headers = call.getObject("headers");
         final String bodyBase64 = call.getString("body");
         final Integer reqConnectTimeout = call.getInt("connectTimeout");
-        final Integer reqReadTimeout = call.getInt("readTimeout");
-        final Boolean reqStream = call.getBoolean("stream");
+        final boolean wantStream = Boolean.TRUE.equals(call.getBoolean("stream"));
         final Boolean reqFollowRedirects = call.getBoolean("followRedirects");
 
         if (id == null || id.isEmpty() || urlString == null || urlString.isEmpty()) {
@@ -124,7 +104,6 @@ public class SseStreamPlugin extends Plugin {
         executor.execute(() -> {
             HttpURLConnection conn = null;
             boolean resolved = false;
-            boolean wantStream = Boolean.TRUE.equals(reqStream) || isStreamingUrl(urlString);
             try {
                 URL url = new URL(urlString);
                 String protocol = url.getProtocol();
@@ -136,7 +115,7 @@ public class SseStreamPlugin extends Plugin {
                 conn = openConnectionForUrl(url);
                 connections.put(id, new ActiveCall(conn, Thread.currentThread()));
 
-                String reqMethod = method != null ? method.toUpperCase(Locale.ROOT) : "GET";
+                String reqMethod = method.toUpperCase(Locale.ROOT);
                 conn.setRequestMethod(reqMethod);
                 conn.setInstanceFollowRedirects(followRedirects);
                 conn.setConnectTimeout(connectTimeout);
@@ -151,19 +130,12 @@ public class SseStreamPlugin extends Plugin {
                         if ("origin".equals(lower) || "accept-encoding".equals(lower)) continue;
                         String val = headers.getString(key);
                         if (val != null) {
-                            if ("accept".equals(lower)) {
-                                String lowerVal = val.toLowerCase(Locale.ROOT);
-                                if (lowerVal.contains("text/event-stream") || lowerVal.contains("application/x-ndjson")) {
-                                    wantStream = true;
-                                }
-                            }
                             conn.setRequestProperty(key, val);
                         }
                     }
                 }
 
-                int defaultReadTimeout = wantStream ? 0 : Math.max(connectTimeout + 4_000, 15_000);
-                conn.setReadTimeout(reqReadTimeout != null && reqReadTimeout >= 0 ? reqReadTimeout : defaultReadTimeout);
+                conn.setReadTimeout(wantStream ? 0 : Math.max(connectTimeout + 4_000, 15_000));
 
                 if (bodyBase64 != null && !bodyBase64.isEmpty() && !"GET".equals(reqMethod) && !"HEAD".equals(reqMethod)) {
                     byte[] payload = Base64.decode(bodyBase64, Base64.DEFAULT);
@@ -228,11 +200,7 @@ public class SseStreamPlugin extends Plugin {
                     return;
                 }
 
-                if (reqReadTimeout == null) {
-                    try {
-                        conn.setReadTimeout(0);
-                    } catch (Exception ignored) {}
-                }
+                conn.setReadTimeout(0);
 
                 JSObject head = new JSObject();
                 head.put("status", status);
@@ -284,33 +252,24 @@ public class SseStreamPlugin extends Plugin {
     public void close(PluginCall call) {
         final String id = call.getString("id");
         final ActiveCall active = id != null ? connections.remove(id) : null;
-        if (active != null) {
-            try {
-                active.thread.interrupt();
-            } catch (Exception ignored) {}
-            executor.execute(() -> {
-                try {
-                    active.conn.disconnect();
-                } catch (Exception ignored) {}
-            });
-        }
+        if (active != null) stop(active);
         call.resolve();
+    }
+
+    private void stop(ActiveCall active) {
+        active.thread.interrupt();
+        executor.execute(() -> {
+            try {
+                active.conn.disconnect();
+            } catch (Exception ignored) {}
+        });
     }
 
     @Override
     protected void handleOnDestroy() {
         for (Map.Entry<String, ActiveCall> entry : connections.entrySet()) {
             final ActiveCall active = connections.remove(entry.getKey());
-            if (active != null) {
-                try {
-                    active.thread.interrupt();
-                } catch (Exception ignored) {}
-                executor.execute(() -> {
-                    try {
-                        active.conn.disconnect();
-                    } catch (Exception ignored) {}
-                });
-            }
+            if (active != null) stop(active);
         }
         executor.shutdown();
         super.handleOnDestroy();

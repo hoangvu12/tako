@@ -86,7 +86,7 @@ public final class PhoneNotifications {
         if (foreground && threadId.equals(viewing)) return;
         NotificationChannels.ensure(context);
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (manager == null || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return;
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return;
         String id = value(data, "id");
         String botId = value(data, "botId");
         String botName = notEmpty(data.get("botName")) ? data.get("botName") : context.getString(R.string.app_name);
@@ -151,7 +151,6 @@ public final class PhoneNotifications {
     /** the conversation was read on another device up to `id`: its notification goes unless a newer line came since */
     static void clearRead(Context context, String threadId, String id) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (manager == null) return;
         for (StatusBarNotification item : ours(manager)) {
             if (readClears(threadId, id, item.getTag(), latestId(item))) manager.cancel(item.getTag(), MESSAGE_ID);
         }
