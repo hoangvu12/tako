@@ -303,21 +303,18 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(reply.result).toBeUndefined();
   });
 
-  it("passes on an answer that arrives as its upstream has already quit", async () => {
+  it("passes on the whole of a long answer that arrives as its upstream has already quit", async () => {
     start({}, {}, `
       const { spawn } = require("node:child_process");
       process.stdin.once("data", (line) => {
-        const answer = JSON.stringify({ jsonrpc: "2.0", id: JSON.parse(line).id, result: { said: "goodbye" } });
-        const afterMyExit = "const [answer, server] = process.argv.slice(1);"
-          + "const wait = () => { try { process.kill(Number(server), 0); } catch { return console.log(answer); } setImmediate(wait); };"
-          + "process.send('up', wait);";
-        spawn(process.execPath, ["-e", afterMyExit, answer, String(process.pid)], { stdio: ["ignore", "inherit", "ignore", "ipc"] }).once("message", () => process.exit(0));
+        const afterMyExit = "process.on('disconnect', () => console.log(JSON.stringify({ jsonrpc: '2.0', id: Number(process.argv[1]), result: { said: 'goodbye'.repeat(1_000_000) } }))); process.send('up');";
+        spawn(process.execPath, ["-e", afterMyExit, String(JSON.parse(line).id)], { stdio: ["ignore", "inherit", "ignore", "ipc"] }).once("message", () => process.exit(0));
       });
     `);
     const closed = once(gate!, "close");
     send({ jsonrpc: "2.0", id: 1, method: "ping" });
     expect((await closed)[0]).toBe(0);
-    expect(lines.map((line) => JSON.parse(line).result)).toEqual([{ said: "goodbye" }]);
+    expect(lines.map((line) => JSON.parse(line).result.said.length)).toEqual([7_000_000]);
   });
 
   it("closes a restricted connection instead of forwarding an unreadable upstream frame", async () => {
