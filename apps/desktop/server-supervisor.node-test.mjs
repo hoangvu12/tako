@@ -193,7 +193,7 @@ test("repeated quit requests join the exact same child cleanup", async (t) => {
 
 function runForget(state) {
   const start = MAIN_SOURCE.indexOf("async function forgetEnvironment(");
-  const end = MAIN_SOURCE.indexOf("function showContextMenu(", start);
+  const end = MAIN_SOURCE.indexOf("async function showContextMenu(", start);
   assert.ok(start > 0 && end > start, "the forget helper exists");
   const calls = { dialogs: [], persisted: [], navigated: [] };
   const ctx = {

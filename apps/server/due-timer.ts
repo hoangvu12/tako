@@ -1,5 +1,5 @@
 /** Runs `run` when `next()` says work is due, with no fixed polling. `poke()` after any change that may bring work sooner.
- * A time already past after a run means work is waiting on something outside (a busy bot, a refused start): it is
+ * Work that was due before a run and still is after it waits on something outside (a busy bot, a refused start): it is
  * retried every `retryMs`. */
 export interface DueTimer {
   poke(): void;
@@ -75,6 +75,7 @@ export function startDueTimer(options: DueTimerOptions): DueTimer {
     disarm();
     if (stopped) return;
     running = true;
+    const startedBeforeDue = dueIn() !== 0;
     pokedWhileRunning = false;
     let done: Promise<void> | void;
     try {
@@ -86,7 +87,7 @@ export function startDueTimer(options: DueTimerOptions): DueTimer {
       running = false;
       if (stopped) return;
       const wait = dueIn();
-      if (wait === 0) arm(pokedWhileRunning ? 0 : retryMs);
+      if (wait === 0) arm(pokedWhileRunning || startedBeforeDue ? 0 : retryMs);
       else if (wait !== null && wait <= DUE_CLOCK_MS) arm(wait);
     });
   };

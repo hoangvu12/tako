@@ -16,7 +16,6 @@ import { AppMessageRate, appContextBlock, prepareAppMessage } from "../chat-apps
 import { prepareWidgetPress, reopenCancelledPress } from "../chat-widgets.ts";
 import { prepareUiCardTap, writeUiCardInput } from "../ui-cards.ts";
 import type { ModelSelection, RequestOutcome, SteerOutcome } from "../contracts.ts";
-import { parseDataContext, type DataContext } from "../data-context.ts";
 import { preparePointed } from "../pointed.ts";
 import type { DesignPicks } from "../designs/picks.ts";
 import { checkRefs, type ReferenceSources } from "../references.ts";
@@ -81,7 +80,7 @@ export interface BotMessageRouteDeps {
   directSendRefusal(botId: string, threadId: string): { status: number; body: Record<string, unknown> } | null;
   startTurn(botId: string, text: string, opts?: {
     threadId?: string; replyTo?: Message; sendId?: string; sender?: ResolvedSender; trigger?: UsageTrigger;
-    dataContext?: DataContext; cardContinuation?: boolean; editedMessageId?: string; refs?: Message["refs"];
+    cardContinuation?: boolean; editedMessageId?: string; refs?: Message["refs"];
   }): Promise<Message>;
   usageTriggerFor(auth: RequestAuth): UsageTrigger;
   /** A bot just made writes its first message; `template` is the ready-made bot it came from. */
@@ -270,7 +269,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (pressKey && sendIdOfPressInFlight.has(pressKey) && !(sendId && sendIdOfPressInFlight.get(pressKey) === sendId)) {
         return json(res, 409, { error: "That answer is already on its way." });
       }
-      const dataContext = onCard || appSent ? undefined : parseDataContext(body.dataContext);
       const retried = Boolean(sendId && (store.messagesFor(threadId).some((message) => message.sendId === sendId) || queuedSteeredMessage(bot.id, threadId, sendId)));
       const slot = appSent ? appMessageRate.reserve(`${threadId}:${appSent.messageId}`, sendId) : null;
       if (appSent && !slot) return json(res, 429, { error: "This app has sent too many messages. Wait a while, or type your message." });
@@ -288,7 +286,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (pressKey) sendIdOfPressInFlight.set(pressKey, sendId);
       try {
         const receipt = await acceptDirectSend({
-          botId: bot.id, threadId, text, sendId, replyTo, sender, trigger, dataContext, ...(app ? { app } : {}),
+          botId: bot.id, threadId, text, sendId, replyTo, sender, trigger, ...(app ? { app } : {}),
           personPresent, ...(followUp ? { followUp } : {}), ...(voiceCall ? { via: "call" as const, callId: voiceCall.callId } : {}),
           ...(mentions?.length && !onCard && !appSent ? { mentions } : {}), ...(referred?.ok ? { refs: referred.refs } : {}),
         });
@@ -367,7 +365,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           text: item.text,
           replyToId: item.replyToId,
           sendId: item.sendId,
-          ...(item.dataContext ? { dataContext: item.dataContext } : {}),
           queueId: item.messageId,
           peerAsk: item.peerAsk,
           ...(item.passedOn ? { passedOn: item.passedOn } : {}),
@@ -521,8 +518,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       }
       const quoted = source.replyToId ? resolveReplyTarget(bot.threadId, source.replyToId) : undefined;
       const replyTo: ReplyTarget | undefined = quoted && source.reaction && text === source.text ? { ...quoted, reactedWith: source.reaction } : quoted;
-      const dataContext = parseDataContext(body.dataContext) ?? (text === source.text ? source.dataContext : undefined);
-      const message = await startTurn(bot.id, text, { threadId: bot.threadId, editedMessageId: messageId, replyTo, sendId, trigger: usageTriggerFor(auth), dataContext, ...(recarried?.ok ? { refs: recarried.refs } : {}) });
+      const message = await startTurn(bot.id, text, { threadId: bot.threadId, editedMessageId: messageId, replyTo, sendId, trigger: usageTriggerFor(auth), ...(recarried?.ok ? { refs: recarried.refs } : {}) });
       return json(res, 202, { ok: true, message });
     }
 

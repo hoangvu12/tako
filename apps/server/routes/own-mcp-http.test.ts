@@ -75,7 +75,7 @@ describe("Tako's own MCP servers over HTTP", () => {
     expect((await post("browser", { jsonrpc: "2.0", id: 1, method: "tools/list" }, {})).status).toBe(401);
     expect((await post("browser", { jsonrpc: "2.0", id: 1, method: "tools/list" }, { authorization: "Bearer stolen" })).status).toBe(401);
     expect((await post("agents", { jsonrpc: "2.0", id: 1, method: "tools/list" }, { authorization: "Bearer turn-capability" })).status).toBe(401);
-    expect((await post("data", { jsonrpc: "2.0", id: 1, method: "tools/list" }, { authorization: "Bearer agents-capability" })).status).toBe(401);
+    expect((await post("email", { jsonrpc: "2.0", id: 1, method: "tools/list" }, { authorization: "Bearer agents-capability" })).status).toBe(401);
     expect((await post(SESSION_MCP_SERVER, { jsonrpc: "2.0", id: 1, method: "tools/list" }, { authorization: "Bearer agents-capability" })).status).toBe(401);
     expect(internalCalls).toEqual([]);
     expect((await fetch(`${base}${OWN_MCP_HTTP_PATH}browser`, { headers: { authorization: "Bearer turn-capability" } })).status).toBe(405);

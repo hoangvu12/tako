@@ -77,7 +77,7 @@ export function OwnComputer({ bot, wakeOnOpen, quiet = false, onHasComputer }: {
         {noComputer ? <NoComputerHere bot={bot} /> : <div className="mt-[5px] flex min-h-6 items-center justify-center">
           <span data-panel-screen-of="" className="min-w-0 truncate text-[12px] leading-4 tracking-normal text-ink/[0.56]">{t("computer.screenOf", { name: bot.name })}</span>
         </div>}
-        {report?.detail && <Card><NoteRow data-sheet-row="problem-detail">{report.detail}</NoteRow></Card>}
+        {report?.detail && <Card><NoteRow data-selectable="" data-sheet-row="problem-detail">{report.detail}</NoteRow></Card>}
       </>}
     </>
   );

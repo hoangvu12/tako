@@ -1520,9 +1520,8 @@ describe("Store", () => {
       if (change.type === "thread") changes.push({ type: "thread", activeLeafId: change.activeLeafId });
     });
 
-    const edited = store.branchMessage(bot.threadId, original.id, "v2", "edit-send-id", undefined, { cardId: "c_1", draftSql: "select 1" })!;
+    const edited = store.branchMessage(bot.threadId, original.id, "v2", "edit-send-id")!;
     expect(edited.sendId).toBe("edit-send-id");
-    expect(edited.dataContext).toEqual({ cardId: "c_1", draftSql: "select 1" });
     expect(edited.text).toBe("v2");
     expect(changes).toEqual([
       { type: "message", messageId: edited.id },
@@ -2028,15 +2027,10 @@ describe("Store redacts bot-authored secrets on write", () => {
       role: "bot",
       kind: "activity",
       tool: { name: `Bash: export TOKEN=${key}`, ok: true, summary: `export TOKEN=${key}` },
-      dataResult: { botId: bot.id, cardId: "c_1", title: `Revenue ${key}`, kind: "table", sql: `SELECT '${key}' AS token` },
     });
     expect(chip.tool?.name).not.toContain(key);
     expect(chip.tool?.summary).not.toContain(key);
     expect(chip.tool?.summary).toContain("«redacted");
-    expect(chip.dataResult?.title).not.toContain(key);
-    expect(chip.dataResult?.title).toContain("«redacted");
-    expect(chip.dataResult?.sql).not.toContain(key);
-    expect(chip.dataResult?.sql).toContain("«redacted");
     const card = store.appendMessage(bot.threadId, {
       role: "bot",
       kind: "options",

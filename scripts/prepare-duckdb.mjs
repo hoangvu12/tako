@@ -1,23 +1,12 @@
-// Stage the Data engine's native modules outside ASAR, one tree per platform
-// and CPU (dist-native/duckdb/<platform>-<arch>/node_modules/): DuckDB, resvg,
-// and the 1Password SDK, which reads its WebAssembly core from beside itself so
-// cannot be bundled either. Every tree also carries node-datachannel: the Linux
-// servers answer direct screen offers with it (apps/server/screen-direct.ts) and the
-// desktop apps carry the linked server's link over it. Each tree holds exactly the pinned DuckDB version: a
-// binding and its libduckdb must come from the same release. Each single-arch
-// mac app keeps only its slice of the universal libduckdb.dylib and re-signs it.
 import { execFile } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { resolveMacArches } from "./mac-arches.mjs";
-import { LIPO_ARCH, isMachO, machOArchs, writeThinMachO } from "./mac-thin.mjs";
+import { LIPO_ARCH, isMachO, machOArchs } from "./mac-thin.mjs";
 
 const run = promisify(execFile);
-const SCOPE = "@duckdb";
-export const DUCKDB_PACKAGES = ["node-api", "node-bindings"];
-export const LIBRARY_FILE = { darwin: "libduckdb.dylib", linux: "libduckdb.so", win32: "duckdb.dll" };
 
 /** The 1Password SDK and the core it requires, pinned together. */
 export const ONEPASSWORD_SCOPE = "@1password";
@@ -30,10 +19,6 @@ export function pinnedOnePasswordVersion(root) {
     throw new Error(`package.json must pin ${ONEPASSWORD_SCOPE}/sdk to an exact x.y.z version; found ${pin ?? "nothing"}`);
   }
   return pin;
-}
-
-export function platformPackage(platform, arch) {
-  return `node-bindings-${platform}-${arch}`;
 }
 
 /** resvg (napi-rs) names its platform packages by target triple, not by
@@ -103,56 +88,12 @@ export function pinnedDataChannelVersion(root) {
   return pin;
 }
 
-/** The exact `x.y.z-r.n` package.json pins; a range would let the binding
- *  and the pre-baked extensions drift apart. */
-/** The built-in voice's runtime (apps/server/local-voice). Only its own platform's binaries are kept; a target with none
- *  (an Intel Mac since 1.24) ships without it and the voice says it cannot run there. */
-export const ONNX_PACKAGES = ["onnxruntime-node", "onnxruntime-common"];
-
-export function onnxBinaryDir(platform, arch) {
-  return join("bin", "napi-v6", platform, arch);
-}
-
 const LICENSE_TEXT = /^(?:licen[cs]e|notice|copying)/i;
 const DEVELOPER_FILE = /\.(?:map|[cm]?ts|cpp|h|md)$/i;
 
 function copyRuntimeFiles(from, to) {
   const wanted = (file) => LICENSE_TEXT.test(basename(file)) || !DEVELOPER_FILE.test(file);
   cpSync(from, to, { recursive: true, dereference: true, filter: wanted });
-}
-
-export function stageOnnxRuntime(nodeModules, modules, platform, arch) {
-  const source = installedPackage(nodeModules, ONNX_PACKAGES[0], "", [ONNX_PACKAGES[0]]);
-  if (!source || !existsSync(join(source, onnxBinaryDir(platform, arch)))) return null;
-  for (const name of ONNX_PACKAGES) {
-    const from = installedPackage(nodeModules, name, "", [ONNX_PACKAGES[0]]);
-    if (!from) throw new Error(`${name} is not installed; run pnpm install`);
-    copyRuntimeFiles(from, join(modules, name));
-  }
-  const bins = join(modules, ONNX_PACKAGES[0], "bin", "napi-v6");
-  for (const os of ["darwin", "linux", "win32"]) {
-    for (const cpu of ["arm64", "x64"]) {
-      if (os !== platform || cpu !== arch) rmSync(join(bins, os, cpu), { recursive: true, force: true });
-    }
-  }
-  const kept = join(modules, ONNX_PACKAGES[0], onnxBinaryDir(platform, arch));
-  // onnxruntime.dll (1.31.1) only delay-loads DirectML.dll, for the DirectML provider the voice never asks for, and
-  // imports no dxcompiler.dll: about 37 MB the Windows app need not carry.
-  for (const unused of ONNX_WINDOWS_GPU_ONLY) rmSync(join(kept, unused), { force: true });
-  // the mac package carries the library twice; the addon links @rpath/libonnxruntime.1.dylib
-  for (const file of readdirSync(kept)) if (/^libonnxruntime\.\d+\.\d+\.\d+\.dylib$/.test(file)) rmSync(join(kept, file), { force: true });
-  return kept;
-}
-
-export const ONNX_WINDOWS_GPU_ONLY = ["DirectML.dll", "dxcompiler.dll"];
-
-export function pinnedDuckdbVersion(root) {
-  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  const pin = manifest.dependencies?.[`${SCOPE}/node-api`];
-  if (!pin || !/^\d+\.\d+\.\d+-r\.\d+$/.test(pin)) {
-    throw new Error(`package.json must pin ${SCOPE}/node-api to an exact x.y.z-r.n version; found ${pin ?? "nothing"}`);
-  }
-  return pin;
 }
 
 function packageVersion(directory) {
@@ -162,7 +103,7 @@ function packageVersion(directory) {
 /** pnpm links only the package the app depends on at the top of node_modules;
  *  its dependencies sit beside it in the store, and the platform packages
  *  beside those. */
-export function installedPackage(nodeModules, name, scope = SCOPE, anchors = ["node-api", "node-bindings"]) {
+export function installedPackage(nodeModules, name, scope, anchors) {
   const candidates = [join(nodeModules, scope, name)];
   try {
     let beside = realpathSync(join(nodeModules, scope, anchors[0]));
@@ -185,7 +126,7 @@ export function installedPackage(nodeModules, name, scope = SCOPE, anchors = ["n
 
 /** Fetch the exact platform package the host never installs (the other mac
  *  arch) into the cache, once per version. */
-export async function packedPackage(name, version, cache, scope = SCOPE) {
+export async function packedPackage(name, version, cache, scope) {
   const directory = join(cache, `${name}-${version}`);
   if (existsSync(join(directory, "package.json")) && packageVersion(directory) === version) return directory;
   rmSync(directory, { recursive: true, force: true });
@@ -211,30 +152,14 @@ function requireRegularFile(file) {
   try {
     details = lstatSync(file);
   } catch {
-    throw new Error(`DuckDB resource is missing: ${file}`);
+    throw new Error(`Native module is missing: ${file}`);
   }
-  if (!details.isFile() || details.isSymbolicLink()) throw new Error(`DuckDB resource must be a regular file: ${file}`);
+  if (!details.isFile() || details.isSymbolicLink()) throw new Error(`Native module must be a regular file: ${file}`);
 }
 
 /** A staged or packaged tree is complete, pinned, and holds only this
  *  platform's and arch's native code. */
-export async function verifyDuckdbTree(directory, platform, arch, version, resvgVersion = null, onePasswordVersion = null, dataChannelVersion = null) {
-  const scope = join(directory, "node_modules", SCOPE);
-  const native = platformPackage(platform, arch);
-  for (const name of [...DUCKDB_PACKAGES, native]) {
-    requireRegularFile(join(scope, name, "package.json"));
-    const found = packageVersion(join(scope, name));
-    if (version && found !== version) throw new Error(`${SCOPE}/${name} in ${directory} is ${found}; package.json pins ${version}`);
-  }
-  requireRegularFile(join(scope, "node-api", "lib", "index.js"));
-  requireRegularFile(join(scope, "node-bindings", "duckdb.js"));
-  const library = LIBRARY_FILE[platform];
-  if (!library) throw new Error(`No DuckDB library name for platform ${platform}`);
-  const binary = join(scope, native, "duckdb.node");
-  const shared = join(scope, native, library);
-  requireRegularFile(binary);
-  requireRegularFile(shared);
-  // Without resvg a chart PNG fails only when someone exports or a phone asks.
+export async function verifyDuckdbTree(directory, platform, arch, resvgVersion = null, onePasswordVersion = null, dataChannelVersion = null) {
   const resvg = join(directory, "node_modules", RESVG_SCOPE);
   const resvgNative = resvgPlatformPackage(platform, arch);
   for (const name of [RESVG_PACKAGE, resvgNative.name]) {
@@ -282,12 +207,10 @@ export async function verifyDuckdbTree(directory, platform, arch, version, resvg
   }
   if (platform === "darwin") {
     const wanted = LIPO_ARCH[arch];
-    if (!wanted) throw new Error(`Unsupported macOS architecture for DuckDB: ${arch}`);
-    for (const file of [binary, shared, resvgBinary]) {
-      if (!(await isMachO(file))) throw new Error(`${file} is not a Mach-O file`);
-      const archs = await machOArchs(file);
-      if (archs.join(" ") !== wanted) throw new Error(`${file} is [${archs.join(" ")}], must be exactly ${wanted}`);
-    }
+    if (!wanted) throw new Error(`Unsupported macOS architecture: ${arch}`);
+    if (!(await isMachO(resvgBinary))) throw new Error(`${resvgBinary} is not a Mach-O file`);
+    const archs = await machOArchs(resvgBinary);
+    if (archs.join(" ") !== wanted) throw new Error(`${resvgBinary} is [${archs.join(" ")}], must be exactly ${wanted}`);
   }
 }
 
@@ -301,7 +224,6 @@ export async function stageDuckdb({
   sign = process.platform === "darwin",
   log = console.log,
 }) {
-  const version = pinnedDuckdbVersion(root);
   const resvgVersion = pinnedResvgVersion(root);
   const onePasswordVersion = pinnedOnePasswordVersion(root);
   const dataChannelVersion = targets.some(({ platform, arch }) => dataChannelPlatformPackage(platform, arch)) ? pinnedDataChannelVersion(root) : null;
@@ -309,18 +231,6 @@ export async function stageDuckdb({
   for (const { platform, arch } of targets) {
     const destination = join(stage, `${platform}-${arch}`);
     rmSync(destination, { recursive: true, force: true });
-    const scope = join(destination, "node_modules", SCOPE);
-    mkdirSync(scope, { recursive: true });
-    for (const name of [...DUCKDB_PACKAGES, platformPackage(platform, arch)]) {
-      let source = installedPackage(nodeModules, name);
-      if (!source) {
-        if (!name.startsWith("node-bindings-")) throw new Error(`${SCOPE}/${name} is not installed; run pnpm install`);
-        source = await pack(name, version, cache);
-      }
-      const found = packageVersion(source);
-      if (found !== version) throw new Error(`${SCOPE}/${name} at ${source} is ${found}; package.json pins ${version}`);
-      cpSync(source, join(scope, name), { recursive: true, dereference: true });
-    }
     const resvgScope = join(destination, "node_modules", RESVG_SCOPE);
     mkdirSync(resvgScope, { recursive: true });
     const resvgNative = resvgPlatformPackage(platform, arch);
@@ -361,27 +271,15 @@ export async function stageDuckdb({
         copyRuntimeFiles(source, to);
       }
     }
-    const onnx = stageOnnxRuntime(nodeModules, join(destination, "node_modules"), platform, arch);
-    if (!onnx) log?.(`No ONNX Runtime for ${platform}-${arch}: the built-in voice will not run there`);
     if (platform === "darwin") {
-      // The npm package's dylib and addon carry Microsoft's signature; re-signed ad hoc like the others for dev runs.
-      if (sign && onnx) for (const file of readdirSync(onnx)) await run("/usr/bin/codesign", ["--force", "--sign", "-", join(onnx, file)]);
-      const native = join(scope, platformPackage(platform, arch));
-      for (const file of ["duckdb.node", LIBRARY_FILE.darwin]) {
-        const path = join(native, file);
-        await writeThinMachO(path, path, LIPO_ARCH[arch]);
-        // Apple's signature covered the universal file; the slice needs its
-        // own or dlopen refuses it. electron-builder re-signs with the app's identity.
-        if (sign) await run("/usr/bin/codesign", ["--force", "--sign", "-", path]);
-      }
       // resvg ships one single-arch binary per package; only the signature is ours to add.
       if (sign) await run("/usr/bin/codesign", ["--force", "--sign", "-", join(resvgScope, resvgNative.name, resvgNative.binary)]);
       // node-datachannel's mac addons are thin too, and the x64 one ships unsigned.
       if (sign && dataChannelNative) await run("/usr/bin/codesign", ["--force", "--sign", "-", join(destination, "node_modules", DATACHANNEL_SCOPE, dataChannelNative.name, "node_datachannel.node")]);
     }
-    await verifyDuckdbTree(destination, platform, arch, version, resvgVersion, onePasswordVersion, dataChannelVersion);
+    await verifyDuckdbTree(destination, platform, arch, resvgVersion, onePasswordVersion, dataChannelVersion);
     staged.push(destination);
-    log?.(`Staged DuckDB ${version}${dataChannelNative ? ` and ${DATACHANNEL_PACKAGE} ${dataChannelVersion}` : ""}${onnx ? " and ONNX Runtime" : ""} for ${platform}-${arch} at ${destination}`);
+    log?.(`Staged resvg ${resvgVersion}, 1Password ${onePasswordVersion}${dataChannelNative ? ` and ${DATACHANNEL_PACKAGE} ${dataChannelVersion}` : ""} for ${platform}-${arch} at ${destination}`);
   }
   return staged;
 }

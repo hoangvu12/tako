@@ -13,7 +13,11 @@ directories:
   buildResources: build
   output: release
 
+afterExtract: ./scripts/after-extract.mjs
 afterPack: ./scripts/after-pack.mjs
+
+# electron-builder does not match pt-BR with pt_BR: Windows and Linux name the files one way, the Mac the other
+electronLanguages: [en-US, en-GB, en_GB, de, es, fr, hi, it, ja, ko, pl, pt-BR, pt_BR, ru, tr, uk, vi, zh-CN, zh_CN, zh-TW, zh_TW]
 
 files:
   - apps/desktop/**
@@ -105,10 +109,7 @@ mac:
     # and pins its size and SHA-256 here; the app downloads and checks it on its first open (apps/server/app-parts.ts).
     - from: dist-native/parts/darwin-${arch}/parts.json
       to: parts.json
-    # The Data engine's native modules (DuckDB, resvg; apps/server/data/engine.ts)
-    # as a node_modules tree the server requires at runtime; prepare-duckdb
-    # stages this arch's slice. The copy names the node_modules directory
-    # itself: electron-builder's resource filter drops a root-level
+    # electron-builder's resource filter drops a root-level
     # node_modules entry of any tree it copies (app-builder-lib util/filter).
     - from: dist-native/duckdb/darwin-${arch}/node_modules
       to: duckdb/node_modules
@@ -152,7 +153,6 @@ win:
     - target: zip
       arch: x64
   icon: build/icon.ico
-  electronLanguages: [en-US, en-GB, de, es, fr, hi, it, ja, ko, pl, pt-BR, ru, tr, uk, vi, zh-CN, zh-TW]
   extraResources:
     # built-in dictation: Windows PowerShell 5.1 + System.Speech, run by apps/desktop/speech.mjs
     - from: apps/desktop/resources/windows-speech.ps1

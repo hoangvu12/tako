@@ -57,11 +57,11 @@ describe("mcpStartupTracker", () => {
 
   it("treats failed and cancelled as settled", async () => {
     const tracker = mcpStartupTracker(new EventEmitter());
-    const wait = tracking(tracker.settled(["agents", "data"], live(), 60_000));
+    const wait = tracking(tracker.settled(["agents", "email"], live(), 60_000));
     tracker.record({ name: "agents", status: "failed", error: "MCP client for `agents` timed out after 30 seconds." });
     await flush();
     expect(wait.result).toBeUndefined();
-    tracker.record({ name: "data", status: "cancelled" });
+    tracker.record({ name: "email", status: "cancelled" });
     await flush();
     expect(wait.result).toBe(true);
   });

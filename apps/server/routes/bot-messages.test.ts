@@ -291,7 +291,7 @@ describe("POST /api/bots/:id/messages with widgetAction", () => {
     const widgetId = show("routineForm");
     // Words, a reply target or a Data context sent beside a press are not the client's to choose.
     const body = {
-      threadId, sendId: SEND, text: "words the client must not get to choose", replyToId: "some-other-message", dataContext: { nonsense: true },
+      threadId, sendId: SEND, text: "words the client must not get to choose", replyToId: "some-other-message",
       widgetAction: { messageId: widgetId, ref: "confirm", values: { days: "mon,tue,wed,thu,fri,sat,sun", report: "discord:releases" } },
     };
 
@@ -301,7 +301,6 @@ describe("POST /api/bots/:id/messages with widgetAction", () => {
     expect(first.body).toMatchObject({ ok: true, threadId, message: { role: "user", kind: "text", text, replyToId: widgetId, sendId: SEND } });
     expect(state.accepted).toHaveLength(1);
     expect(state.accepted[0]).toMatchObject({ text, sendId: SEND, replyTo: { id: widgetId, kind: "widget" } });
-    expect(state.accepted[0].dataContext).toBeUndefined();
     expect(state.accepted[0].replyTo).toMatchObject({ widgetPress: { label: "Create routine", action: { type: "routine.create", payload: { name: "release-check" } } } });
     expect(row(widgetId)).not.toHaveProperty("widgetPress");
     expect(state.prompts[0].split("\n").slice(4)).toEqual([

@@ -5,6 +5,10 @@ import { t } from "@/lib/i18n";
 
 const STEP = 16;
 
+function keepThirdClickFromSelecting() {
+  window.addEventListener("mousedown", (event) => { if (event.detail > 2) event.preventDefault(); }, { capture: true, once: true });
+}
+
 export function PanelResizeEdge({ column, onResize, onResized }: {
   column: RefObject<HTMLElement | null>;
   onResize: (width: number) => void;
@@ -38,8 +42,8 @@ export function PanelResizeEdge({ column, onResize, onResized }: {
         aria-valuenow={spoken}
         tabIndex={0}
         data-panel-resize={dragging ? "dragging" : ""}
-        className={cn("absolute inset-y-0 left-0 z-20 hidden w-2 cursor-col-resize touch-none outline-none md:block",
-          "after:absolute after:inset-y-0 after:left-0 after:w-0.5 after:transition-[background-color] after:duration-150 after:ease-[ease]",
+        className={cn("absolute inset-y-0 -left-1.5 z-20 hidden w-4 cursor-col-resize touch-none outline-none md:block",
+          "after:absolute after:inset-y-0 after:left-1.5 after:w-0.5 after:transition-[background-color] after:duration-150 after:ease-[ease]",
           "hover:after:bg-ink/15 data-[panel-resize=dragging]:after:bg-ink/25 focus-visible:after:bg-focus")}
         onFocus={() => setSpoken(widthNow())}
         onPointerDown={(event) => {
@@ -60,7 +64,7 @@ export function PanelResizeEdge({ column, onResize, onResized }: {
           });
         }}
         onLostPointerCapture={end}
-        onDoubleClick={() => onResized(null)}
+        onDoubleClick={() => { onResized(null); keepThirdClickFromSelecting(); }}
         onKeyDown={(event) => {
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
