@@ -69,10 +69,6 @@ const ENTRY_POINTS = [
   "drivers/dweb-proxy.ts",
   // the built-in voice's ONNX Runtime, apart from the harness
   "local-voice/voice-worker.ts",
-  // the bot box (apps/server/bot-box): the in-box bridge, the probe the self-check runs inside a box, and the check by hand
-  "bot-box/box-bridge.ts",
-  "bot-box/box-probe.ts",
-  "bot-box/box-check.ts",
   // background jobs (apps/server/jobs): the notify helper and the Telegram watcher run as programs of their own
   "jobs/dusk-notify.ts",
   "jobs/telegram-watch.ts",

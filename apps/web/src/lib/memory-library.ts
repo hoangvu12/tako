@@ -1,11 +1,10 @@
 import { api } from "@/state/store";
-import type { DigestView, LibraryFactView, LibraryImportReport, LibraryView } from "../../../../packages/shared/memory-library";
+import type { LibraryFactView, LibraryImportReport, LibraryView } from "../../../../packages/shared/memory-library";
 
-export type { DigestView, LibraryFactView, LibraryImportReport, LibraryView };
+export type { LibraryFactView, LibraryImportReport, LibraryView };
 
 export type WritableFactType = "behavior" | "world" | "workstream" | "user_profile";
 export type WorldKind = "person" | "place" | "organization";
-export type DigestPeriod = DigestView["period"];
 
 export interface NewFact {
   type: WritableFactType;
@@ -32,9 +31,6 @@ export const undoForget = (botId: string, undo: string) =>
 
 export const keepFact = (botId: string, id: string) =>
   api<{ fact: LibraryFactView }>(`${library(botId)}/facts/${encodeURIComponent(id)}/keep`, post);
-
-export const fetchDigests = (botId: string, period: DigestPeriod) =>
-  api<{ digests: DigestView[] }>(`${library(botId)}/digests?period=${period}`);
 
 export const rollBackLibrary = (botId: string) => api(`${library(botId)}/rollback`, post);
 

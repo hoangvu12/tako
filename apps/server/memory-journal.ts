@@ -12,7 +12,7 @@ import { type MemoryDoc, hashMemoryText, writeMemoryDoc } from "./memory-store.t
 import { redactSecretsInText } from "./redact.ts";
 import { memoryFilesOnDisk, readMemoryText, workspaceDir } from "./workspace.ts";
 
-export type MemoryActor = "bot" | "person" | "import" | "upkeep";
+export type MemoryActor = "bot" | "person" | "import";
 export type MemoryChangeKind = "created" | "edited" | "deleted";
 
 export interface MemoryJournalEntry {

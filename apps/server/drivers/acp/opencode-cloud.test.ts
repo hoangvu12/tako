@@ -2,17 +2,12 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { BOX_DENY_ENV } from "../../bot-box/boot.ts";
-import { botBox, BoxRunner, BOX_EGRESS_PORT } from "../../bot-box/box.ts";
-import type { BoxRequest } from "../../bot-box/plan.ts";
 import type { ProviderInstance } from "../../contracts.ts";
-import { engineInstallRoots } from "../../engine-roots.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../../testing/events.ts";
 import { forgetToolCountLimits } from "../../tool-count-limit.ts";
-import { GrokAgentDriver } from "./grok.ts";
 import { createOpenCodeDriver, resetOpenCodeModelCache } from "./opencode-go.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -21,7 +16,6 @@ const FAKE_MCP = join(HERE, "..", "..", "testing", "fake-mcp-server.ts");
 
 const fixtures: Array<{ scratch: string; instance: ProviderInstance; recorder: EventRecorder }> = [];
 afterEach(async () => {
-  vi.restoreAllMocks();
   for (const entry of fixtures.splice(0)) {
     entry.recorder.stop();
     await entry.instance.dispose();
@@ -47,54 +41,6 @@ async function open(driver: ReturnType<typeof createOpenCodeDriver>, instanceId:
   };
   return { scratch, run };
 }
-
-describe("the keys saved for OpenCode inside the Cloud bot box", () => {
-  const setup = {
-    dataDir: "/data/.duskbot", home: "/data", codeRoots: ["/app"], engineRoots: engineInstallRoots("/data/.duskbot"),
-    bridges: [{ name: "egress", port: BOX_EGRESS_PORT, socket: "/data/.duskbot/box/egress.sock" }],
-  };
-  const runner = new BoxRunner({ bwrap: "/usr/bin/bwrap", bridge: { socat: null, bridgeScript: "/app/box-bridge.js", node: "/usr/bin/node" }, setup, denyEnv: BOX_DENY_ENV });
-
-  /** Each bot spawn's box request as production builds it; the box itself is skipped so the fake engine still runs. */
-  const boxRequests = () => {
-    const requests: BoxRequest[] = [];
-    vi.spyOn(botBox, "wrap").mockImplementation((request) => { requests.push(request); return null; });
-    return requests;
-  };
-
-  it("passes an unlisted provider key and the OpenCode key to OpenCode's box, and neither to another engine's", async () => {
-    const requests = boxRequests();
-    const savedForOpenCode = { NANO_GPT_API_KEY: "nano-secret", OPENCODE_API_KEY: "go-secret" };
-    const opencode = await open(createOpenCodeDriver(async () => ({ default: "", options: [] })), "opencodeGo", () => savedForOpenCode);
-    expect((await opencode.run("t-nano")).done).toMatchObject({ ok: true });
-    const boxed = runner.wrap(requests.at(-1)!).env;
-    expect(boxed).toMatchObject(savedForOpenCode);
-
-    const riding = { NANO_GPT_API_KEY: process.env.NANO_GPT_API_KEY, OPENCODE_API_KEY: process.env.OPENCODE_API_KEY };
-    Object.assign(process.env, savedForOpenCode);
-    try {
-      const grok = await open(GrokAgentDriver as unknown as ReturnType<typeof createOpenCodeDriver>, "grok", () => ({}));
-      expect((await grok.run("t-grok")).done).toMatchObject({ ok: true });
-      const other = runner.wrap(requests.at(-1)!);
-      expect(other.env.NANO_GPT_API_KEY).toBeUndefined();
-      expect(other.env.OPENCODE_API_KEY).toBeUndefined();
-    } finally {
-      for (const [name, value] of Object.entries(riding)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
-    }
-  });
-
-  it("leaves the OpenCode key raw, the form OpenCode reads, and names both keys among the unbrokered", async () => {
-    const requests = boxRequests();
-    await (await open(createOpenCodeDriver(async () => ({ default: "", options: [] })), "opencodeGo", () => ({
-      NANO_GPT_API_KEY: "nano-secret", OPENCODE_API_KEY: "go-secret",
-    }))).run("t-raw");
-    const broker = { port: 18080, mintForProcess: () => ({ token: "dusk_t0_token" }), revoke: () => {} };
-    const brokered = new BoxRunner({ bwrap: "/usr/bin/bwrap", bridge: { socat: null, bridgeScript: "/app/box-bridge.js", node: "/usr/bin/node" }, setup, denyEnv: BOX_DENY_ENV, broker })
-      .wrap(requests.at(-1)!);
-    expect(brokered.env).toMatchObject({ OPENCODE_API_KEY: "go-secret", NANO_GPT_API_KEY: "nano-secret" });
-    expect(brokered.unbrokered).toEqual(expect.arrayContaining(["OPENCODE_API_KEY", "NANO_GPT_API_KEY"]));
-  });
-});
 
 describe("a model that takes a limited number of tools", () => {
   const toolsFile = (scratch: string, name: string, count: number) => {

@@ -161,13 +161,13 @@ export function stripTeamPrivate(snapshot: { messages: string; runtime: string }
     // A tool's saved answer, kept only so a retried call repeats it: nothing says whose chat it came from.
     if (hasTable(db, "command_receipts")) db.exec("DELETE FROM command_receipts");
     if (hasTable(db, "library_scopes")) {
-      const scopes = db.prepare("SELECT scope FROM library_scopes UNION SELECT scope FROM library_files UNION SELECT scope FROM library_digests").all().map((row) => String(row.scope));
+      const scopes = db.prepare("SELECT scope FROM library_scopes UNION SELECT scope FROM library_files").all().map((row) => String(row.scope));
       const layers = [...scopes.filter((scope) => scope.startsWith("bot:")).map((scope) => scope.slice("bot:".length)), ...privacy.bots,
         ...(hasTable(db, "memory_files") ? db.prepare("SELECT DISTINCT bot_id AS id FROM memory_files").all().map((row) => String(row.id)) : [])]
         .filter((layer) => memberLayer(layer) || privacy.bots.has(layer));
       const own = [...new Set(layers.flatMap((layer) => [`bot:${layer}`, `user:${aboutOwner(layer)}`]))];
       deleteWhereIn(db, "library_facts", "file_id", selectWhereIn(db, "library_files", "id", "scope", own));
-      for (const table of ["library_files", "library_ledger", "library_scopes", "library_digests"]) deleteWhereIn(db, table, "scope", own);
+      for (const table of ["library_files", "library_ledger", "library_scopes"]) deleteWhereIn(db, table, "scope", own);
     }
     if (!hasTable(db, "memory_files")) return;
     const indexed = db.prepare("SELECT DISTINCT bot_id AS id FROM memory_files").all().map((row) => String(row.id));

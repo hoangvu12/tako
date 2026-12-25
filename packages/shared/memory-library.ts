@@ -40,15 +40,6 @@ export interface LibraryView {
   rolledBack: boolean;
 }
 
-/** One overnight update: what got done in a day, week or month, each line with the conversation it came from. */
-export interface DigestView {
-  period: "day" | "week" | "month";
-  start: string;
-  end: string;
-  spans: Array<{ text: string; threadId?: string; messageId?: string }>;
-  writtenAt: number;
-}
-
 /** One fact as a move or a team backup carries it, without its id, file or scope on the side it came from. */
 export const carriedFactSchema = z.object({
   type: z.enum(["world", "user_profile", "behavior", "workstream", "profile", "journal"]),

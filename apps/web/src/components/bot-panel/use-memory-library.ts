@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { useRereadOn } from "@/lib/list-changes";
 import { t } from "@/lib/i18n";
 import {
-  fetchDigests, fetchLibrary, forgetFact, importLibrary, keepFact, libraryGroups, rollBackLibrary, saveFact, searchLibrary, undoForget,
-  type DigestPeriod, type DigestView, type LibraryFactView, type LibraryView, type NewFact,
+  fetchLibrary, forgetFact, importLibrary, keepFact, libraryGroups, rollBackLibrary, saveFact, searchLibrary, undoForget,
+  type LibraryFactView, type LibraryView, type NewFact,
 } from "@/lib/memory-library";
 import { friendlyError } from "@/lib/plain-error";
 import type { Bot } from "@/state/store";
@@ -98,20 +98,6 @@ export function useLibrarySearch(botId: string, query: string, revision: unknown
     return () => { cancelled = true; clearTimeout(timer); };
   }, [botId, asked, revision]);
   return { facts: asked ? found.facts : null, failed: Boolean(asked) && found.failed };
-}
-
-export function useDigests(botId: string, period: DigestPeriod) {
-  const [read, setRead] = useState<{ key: string; digests: DigestView[] | null; failed: boolean }>({ key: "", digests: null, failed: false });
-  const key = `${botId}:${period}`;
-  useEffect(() => {
-    let cancelled = false;
-    fetchDigests(botId, period)
-      .then((result) => { if (!cancelled) setRead({ key, digests: result.digests, failed: false }); })
-      .catch(() => { if (!cancelled) setRead({ key, digests: null, failed: true }); });
-    return () => { cancelled = true; };
-  }, [botId, period, key]);
-  const current = read.key === key;
-  return { digests: current ? read.digests : null, failed: current && read.failed };
 }
 
 export function useMemoryCount(bot: Pick<Bot, "id" | "memoryEnabled" | "busy">): number | null {

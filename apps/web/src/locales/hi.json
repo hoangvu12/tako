@@ -493,7 +493,6 @@
   "chat.line.appAdded": "ऐप {name} जोड़ा",
   "chat.line.appUpdated": "ऐप {name} अपडेट किया",
   "chat.line.appRemoved": "ऐप {name} हटाया",
-  "chat.line.appOffline": "{name} कनेक्ट नहीं हुआ",
   "chat.line.deviceOff": "{name} बंद या स्लीप में है",
   "chat.line.deviceLost": "{name} से संपर्क टूट गया",
   "chat.line.deviceLocked": "{name} लॉक है",

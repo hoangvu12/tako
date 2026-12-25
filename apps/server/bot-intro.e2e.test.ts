@@ -119,7 +119,7 @@ describe("a new bot's intro", { timeout: 60_000 }, () => {
       name: "ledger", title: "Bookkeeper", greeting: false, useDefaults: false,
       modelSelection: { instanceId: "intro", model: "claude-sonnet-5" }, requireAvailableModel: true,
     })).body;
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { soul: "You keep the person's books.", memoryUpkeep: false, browser: false, computer: "off" })).status).toBe(200);
+    expect((await api("PATCH", `/api/bots/${bot.id}`, { soul: "You keep the person's books.", browser: false, computer: "off" })).status).toBe(200);
     expect(await messages(bot.threadId)).toEqual([]);
 
     const [first, second] = await Promise.all([
@@ -149,7 +149,7 @@ describe("a new bot's intro", { timeout: 60_000 }, () => {
       name: "edie", title: "Writer", greeting: false, useDefaults: false,
       modelSelection: { instanceId: "broken", model: "claude-sonnet-5" },
     })).body;
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { memoryUpkeep: false, browser: false, computer: "off" })).status).toBe(200);
+    expect((await api("PATCH", `/api/bots/${bot.id}`, { browser: false, computer: "off" })).status).toBe(200);
     const started = await api("POST", `/api/bots/${bot.id}/intro`);
     expect([201, 202]).toContain(started.status);
     const thread = await waitFor(() => messages(bot.threadId), (rows) => rows.some((message) => message.role === "bot" && message.kind === "text"));
@@ -165,7 +165,7 @@ describe("a new bot's intro", { timeout: 60_000 }, () => {
       name: "pace", title: "Namer", greeting: false, useDefaults: false,
       modelSelection: { instanceId: "slow", model: "claude-sonnet-5" },
     })).body;
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { memoryUpkeep: false, browser: false, computer: "off" })).status).toBe(200);
+    expect((await api("PATCH", `/api/bots/${bot.id}`, { browser: false, computer: "off" })).status).toBe(200);
     expect((await api("POST", `/api/bots/${bot.id}/intro`)).status).toBe(202);
     await waitFor(() => api("GET", "/api/bots?messages=0"), (state) => state.body.bots.find((one: { id: string }) => one.id === bot.id)?.busy === true);
     expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "name my bakery" })).status).toBeLessThan(300);

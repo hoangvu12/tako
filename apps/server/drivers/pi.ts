@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { PROVIDER_CREDENTIAL_ENV, stripWorkspaceCredentialEnv } from "../config.ts";
 import { openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
 import { augmentedPath } from "../env-path.ts";
-import { describeSpawnFailure, execCli, killCliTree, spawnCli } from "../procs.ts"; import { secretRunEnv, shellCommandFolders, takoCliEnv } from "../secret-run-command.ts";
+import { describeSpawnFailure, execCli, killCliTree, spawnCli } from "../procs.ts"; import { secretRunEnv, takoCliEnv } from "../secret-run-command.ts";
 import { earlyExitReport } from "./acp/exit-report.ts";
 import {
   deletePromptSplitReceipt,
@@ -422,7 +422,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
               ...input.environment,
               DUSK_MCP_CONFIG: join(mcpTempDir, "mcp.json"), ...secretRunEnv(turn.integrations?.secretRun), ...takoCliEnv(turn.integrations?.takoCli),
             }),
-            box: { rw: [mcpTempDir], ro: shellCommandFolders(turn.integrations?.secretRun, turn.integrations?.takoCli) },
           }, "bot");
         } catch (err) {
           try {

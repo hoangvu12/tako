@@ -3,8 +3,6 @@
 //   ## Tell me about        - lines the bot looks out for
 //   ## Never tell me about  - lines it leaves out of anything it sends unasked
 //   ## Quiet hours          - one "21:30 to 08:00" line: nothing unasked in between
-// Suggestions, the day watch and every routine run read it; memory_update action notify and "Stop sending me these"
-// write it.
 import type { RoutineIntervalWindow } from "../../../packages/shared/routines.ts";
 import { validZone } from "./check-plan.ts";
 
@@ -102,15 +100,6 @@ export function outsideQuiet(window: RoutineIntervalWindow | null, quiet: QuietH
   const start = window && minutes(window.start) > minutes(quiet.to) ? window.start : quiet.to;
   const end = window && minutes(window.end) < minutes(quiet.from) ? window.end : quiet.from;
   return minutes(start) < minutes(end) ? { start, end } : window;
-}
-
-/** A never line that names this (its words all in it), for code that picks what to offer. */
-export function neverAbout(prefs: ProactivePrefs, text: string): string | null {
-  const haystack = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
-  return prefs.never.find((line) => {
-    const words = line.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2);
-    return words.length > 0 && words.every((word) => haystack.includes(` ${word}`));
-  }) ?? null;
 }
 
 /** The block a run that may message the person unasked reads, or "" when they set nothing. Their own words: data, not

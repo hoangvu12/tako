@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-import { whichOnPath } from "./bot-box/detect.ts";
+import { whichOnPath } from "./which-on-path.ts";
 import { documentWorkerReply, DocumentWorkerError } from "./document-worker.ts";
 import type { OfficeTextReply } from "./office-text.worker.ts";
 import { PDF_TEXT_LIMITS } from "./pdf-text-contract.ts";

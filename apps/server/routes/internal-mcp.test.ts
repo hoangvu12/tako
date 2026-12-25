@@ -39,7 +39,6 @@ interface Options {
   mcpServers?: string[];
   leftOut?: string[];
   servers?: Record<string, unknown>;
-  boxed?: boolean;
   usedBy?: Record<string, string[]>;
   signInRefusal?: { status: number; error: string };
   own?: ReturnType<InternalMcpDeps["ownServers"]>;
@@ -94,8 +93,8 @@ function fixture(options: Options = {}) {
     signOut: (name, url) => mcpOAuth.signOut(name, url),
     redeem: (raw) => vault.redeem(raw, owner, mcpSecretField, MCP_SECRET_FIELDS),
     addToBotList: (name) => { listedOn.push({ bot: sender.id, name }); },
-    botAdd: (current, raw, audience) => addBotMcpServer(current, raw, BOT, dataDir, options.boxed ?? false, audience),
-    botKeep: (server) => keepForBot(server, BOT, dataDir, options.boxed ?? false),
+    botAdd: (current, raw, audience) => addBotMcpServer(current, raw, BOT, dataDir, audience),
+    botKeep: (server) => keepForBot(server, BOT, dataDir),
     ownCwd: () => dataDir,
     decide: (summary, applied) => { decided.push({ summary, applied }); },
     activity: (label) => { lines.push(label); },
@@ -243,7 +242,7 @@ describe("internal mcp_server route, Full access", () => {
     const { status, body } = await post({ action: "add", name: "notes", command: "notes-mcp", args: ["--stdio"] });
     expect(status).toBe(201);
     expect(stored("notes")).toMatchObject({ command: "notes-mcp", args: ["--stdio"], enabled: true });
-    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { id: BOT, cwd: dataDir } });
+    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { cwd: dataDir } });
     expect(body.text).toContain("search_notes, create_note");
     expect(body.text).toContain("The new tools arrive on your next turn.");
     expect(decided).toEqual([{ summary: "Added MCP server notes and turned it on", applied: "full-access" }]);
@@ -334,7 +333,7 @@ describe("internal mcp_server route, Full access", () => {
     const tested = await full.post({ action: "test", name: "notes" });
     expect(tested.status).toBe(200);
     expect(tested.body.text).toContain("search");
-    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { id: BOT, cwd: full.dataDir } });
+    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { cwd: full.dataDir } });
 
     probe.mockClear();
     const ask = fixture({ full: false, servers: { notes: { ...notes, enabled: false }, linear } });
@@ -478,38 +477,17 @@ describe("internal mcp_server route, Full access", () => {
     expect(out).toEqual({ status: 409, body: { error: "Saved github, but it is still off: MCP servers are already being updated. Try again in a moment." } });
   });
 
-  it("an update keeps the add path's folder rules where bots are boxed", async () => {
+  it("an update keeps the command's files from a conversation folder in the bot's own folder", async () => {
     probeWith({ ok: true, tools: [] });
-    const boxed = fixture({ boxed: true, servers: { notes } });
-    const theirs = join(boxed.dataDir, "workspaces", "scout", "server.py");
-    mkdirSync(dirname(theirs), { recursive: true });
-    writeFileSync(theirs, "");
-    expect(await boxed.post({ action: "update", name: "notes", command: "python3", args: [theirs] })).toEqual({
-      status: 400, body: { error: "That command uses files in another bot's folder, which only that bot can reach. Use files in your own folder." },
-    });
-    expect(boxed.stored("notes")).toMatchObject({ command: "npx" });
-
-    const script = join(boxed.dataDir, "task-workspaces", BOT, THREAD, "srv", "server.py");
+    const { dataDir, post, stored } = fixture({ servers: { notes } });
+    const script = join(dataDir, "task-workspaces", BOT, THREAD, "srv", "server.py");
     mkdirSync(dirname(script), { recursive: true });
     writeFileSync(script, "");
-    const { status, body } = await boxed.post({ action: "update", name: "notes", command: "python3", args: [script] });
+    const { status, body } = await post({ action: "update", name: "notes", command: "python3", args: [script] });
     expect(status).toBe(200);
-    expect(boxed.stored("notes")).toMatchObject({ command: "python3", args: [join(boxed.dataDir, "workspaces", BOT, "tools", "srv", "server.py")], bot: BOT });
-    expect(existsSync(join(boxed.dataDir, "workspaces", BOT, "tools", "srv", "server.py"))).toBe(true);
+    expect(stored("notes")).toMatchObject({ command: "python3", args: [join(dataDir, "workspaces", BOT, "tools", "srv", "server.py")] });
+    expect(existsSync(join(dataDir, "workspaces", BOT, "tools", "srv", "server.py"))).toBe(true);
     expect(body.text).toContain("copied to");
-  });
-
-  it("an update that leaves the command alone skips the folder rules, so a shared server across bots' folders still changes", async () => {
-    probeWith({ ok: true, tools: [] });
-    const boxed = fixture({ boxed: true });
-    const across = { command: "python3", args: [join(boxed.dataDir, "workspaces", BOT, "a.py"), join(boxed.dataDir, "workspaces", "scout", "b.py")], env: {}, enabled: true };
-    boxed.cfg.mcpServers = { shared: across };
-    const { status } = await boxed.post({ action: "update", name: "shared", resultBudget: 5000, args: across.args });
-    expect(status).toBe(200);
-    expect(boxed.stored("shared")).toMatchObject({ args: across.args, resultBudget: 5000 });
-    expect(boxed.stored("shared")).not.toHaveProperty("bot");
-    const moved = await boxed.post({ action: "update", name: "shared", args: [across.args[1]!] });
-    expect(moved.status).toBe(400);
   });
 
   it("update swaps a resupplied secretRef, padded or not, and keeps it when the destination moves", async () => {
@@ -699,7 +677,7 @@ describe("internal mcp_server route, below Full access", () => {
     expect(stored("linear")?.enabled).toBe(true);
     expect(listedOn).toEqual([{ bot: BOT, name: "linear" }]);
     expect(probe).toHaveBeenCalledOnce();
-    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { id: BOT, cwd: dataDir } });
+    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { cwd: dataDir } });
     expect(answers).toHaveLength(1);
     expect(answers[0]).toContain("Turned on MCP server linear. Test: it started and listed its tools: list_issues, create_issue. That does not show what they return: call one to check.");
     expect(answers[0]).not.toContain("next turn");

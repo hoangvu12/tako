@@ -40,12 +40,7 @@ const UNAUTHORIZED = /unauthori[sz]ed|forbidden|not authenticated|authentication
 export interface McpProbeOptions {
   extension?: boolean;
   observe?(info: { tools: unknown[]; uiExtension: "ok" | "refused" | "unknown" }): void;
-  /** Start a command server as a bot's turn would: in the bot box where turns are boxed, its configured environment
-   * passing the box's allow-list, from the bot's own folder when the server is one bot's (`id`). */
-  asBot?: { id?: string; cwd?: string };
-  /** Reach a URL server as a bot's turn does: at `url` with `fetch` and no headers of its own (the credential broker adds
-   * them, apps/server/bot-box/broker-probe.ts). A sign-in is still looked for at the server's own address. */
-  via?: { url: string; fetch: typeof fetch };
+  asBot?: { cwd?: string };
 }
 
 const MAX_STDOUT_BYTES = MAX_REMOTE_MCP_BYTES;
@@ -106,8 +101,6 @@ function observeProbe(options: McpProbeOptions, tools: unknown[], uiExtension: "
   try { options.observe?.({ tools, uiExtension }); } catch {}
 }
 
-/** True when the probe carries any header value. On the `via` path the broker adds exactly these headers. Personal entries
- * store "" placeholders, so an empty value is no credential. */
 export function sendsCredentials(server: Pick<StoredRemoteMcpServer, "headers">): boolean {
   return Object.values(server.headers).some((value) => value !== "");
 }
@@ -117,8 +110,7 @@ type RefusedAt = "connect" | "call";
 
 /** Whether a 401 asks for a sign-in rather than for keys. `connect`: any OAuth metadata counts (a server that refuses
  * initialize is unusable without a sign-in). `call`: only metadata an RFC 9728 protected-resource document led to, since
- * discovery's origin fallback would flag any host that merely serves openid-configuration. `url` is the server's own
- * address, never the broker's. */
+ * discovery's origin fallback would flag any host that merely serves openid-configuration. */
 async function asksForSignIn(url: string, refusal: McpHttpError, at: RefusedAt, signal?: AbortSignal): Promise<boolean> {
   const bound = AbortSignal.timeout(DISCOVERY_MS);
   const meta = await discoverMcpAuth(url, refusal.wwwAuthenticate ?? null, { signal: signal ? AbortSignal.any([signal, bound]) : bound })
@@ -150,9 +142,7 @@ async function probeRemoteMcpServer(
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), timeoutMs);
   const combined = signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal;
-  const client = options.via
-    ? new RemoteMcpClient({ ...server, url: options.via.url, headers: {} }, { maxBytes: MAX_REMOTE_MCP_BYTES, fetch: options.via.fetch })
-    : new RemoteMcpClient(server, { maxBytes: MAX_REMOTE_MCP_BYTES });
+  const client = new RemoteMcpClient(server, { maxBytes: MAX_REMOTE_MCP_BYTES });
   try {
     await client.initialize("Tako", combined, options.extension ? { extensions: { [APP_EXTENSION_KEY]: UI_EXTENSION } } : {});
     const result = await client.request("tools/list", {}, combined);
@@ -210,7 +200,6 @@ function probeStdioMcpServer(
         ...(options.asBot ? (options.asBot.cwd ? { cwd: options.asBot.cwd } : {}) : { cwd: process.cwd() }),
         env: probeEnvironment(server),
         stdio: ["pipe", "pipe", "pipe"],
-        ...(options.asBot ? { box: { ...(options.asBot.id ? { botId: options.asBot.id } : {}), allowEnv: Object.keys(server.env) } } : {}),
       });
     } catch {
       resolve({ ok: false, error: publicProbeError("spawn") });

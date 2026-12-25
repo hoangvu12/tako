@@ -42,8 +42,6 @@ const EXCLUDED = new Set([
   "cloud-owner.json",
   "sync",
   "set-aside-bots",
-  // The bot box's live sockets and seccomp filter (bot-box/box.ts), made again each time the server starts.
-  "box",
   // A Team Cloud's engine homes (engine-homes/layout.ts): CLI login homes, each audience's own transcripts and the held
   // folder, which no admin reads.
   "engine-homes",

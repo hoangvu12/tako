@@ -1,13 +1,9 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { createServer, request as httpRequest, type RequestOptions, type Server } from "node:http";
+import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { openCredentialBroker, type CredentialBroker } from "../bot-box/broker.ts";
-import type { BrokerPath } from "../bot-box/broker-probe.ts";
 import { DATA_DIR, type AppConfig } from "../config.ts";
 import { json, readBody } from "../harness/http.ts";
 import { McpOAuthManager } from "../mcp-oauth.ts";
@@ -28,7 +24,7 @@ afterEach(async () => {
 
 type Bot = { id: string; mcpServers?: string[] };
 
-async function serve(options: { botsPath?: () => BrokerPath | null; bots?: Bot[]; listed?: Record<string, Record<string, unknown>>; probeAs?: (server: { bot?: string }) => { id?: string; cwd?: string } } = {}) {
+async function serve(options: { bots?: Bot[]; listed?: Record<string, Record<string, unknown>>; probeAs?: (server: { bot?: string }) => { cwd?: string } } = {}) {
   const cfg: Pick<AppConfig, "mcpServers"> = { mcpServers: {} };
   let busy = false;
   const mcpOAuth = new McpOAuthManager({ file: join(DATA_DIR, "mcp-route-oauth.json") });
@@ -42,7 +38,6 @@ async function serve(options: { botsPath?: () => BrokerPath | null; bots?: Bot[]
     persistMcpServers: (next) => { cfg.mcpServers = next; },
     savedCustomDomain: () => null,
     changed: () => {},
-    ...(options.botsPath ? { botsPath: options.botsPath } : {}),
     ...(options.probeAs ? { probeAs: options.probeAs } : {}),
   });
   const route = createMcpServerRoutes({
@@ -188,66 +183,45 @@ describe("a bot's MCP servers, as a phone reads them", () => {
   });
 });
 
-// The broker listens on a unix socket, which Windows refuses at a file path; the box runs only on a Linux Cloud home.
-describe.skipIf(process.platform === "win32")("Test, where bots reach URL servers through the credential broker", () => {
+describe("Test of a URL server", () => {
   const HEADERS = { Authorization: "Bearer team-orders", "CF-Access-Client-Id": "5c1d0e9a.access", "CF-Access-Client-Secret": "0f9e8d7c6b5a4938271605" };
-  let dir = "", broker: CredentialBroker | undefined, mcp: FakeHttpMcp | undefined;
+  let mcp: FakeHttpMcp | undefined;
   afterEach(async () => {
-    await broker?.close();
     await mcp?.close();
-    broker = undefined; mcp = undefined;
-    if (dir) rmSync(dir, { recursive: true, force: true });
+    mcp = undefined;
   });
-  /** A broker; `slash` forwards a request for the server's own address with a slash added, as the broker once did. */
-  async function brokerPath(slash = false): Promise<BrokerPath> {
-    dir = mkdtempSync(join(tmpdir(), "dusk-mcp-test-route-"));
-    const request = ((target: RequestOptions, callback: Parameters<typeof httpRequest>[1]) =>
-      httpRequest({ ...target, path: slash ? String(target.path).replace(/^\/mcp(?=\?|$)/, "/mcp/") : target.path }, callback as never)) as typeof httpRequest;
-    broker = await openCredentialBroker({ socketPath: join(dir, "b.sock"), request });
-    return { broker: { port: 18080, mintForThread: broker.mintForThread, revokeThread: broker.revokeThread }, socketPath: broker.socketPath };
-  }
-  async function tested(path: BrokerPath, url: string) {
-    const route = await serve({ botsPath: () => path });
+  async function tested(url: string) {
+    const route = await serve();
     expect((await route.post("/api/mcp/servers", { name: "orders", type: "http", url, headers: HEADERS })).status).toBe(201);
     return await (await route.post("/api/mcp/servers/orders/test", {})).json() as Record<string, unknown>;
   }
 
-  it("connects through the broker, which adds the server's headers, as a bot's turn does", async () => {
+  it("connects with the server's saved headers", async () => {
     mcp = await startFakeHttpMcp({ exactPath: true, tools: [{ name: "lookup_order" }], requireHeaders: HEADERS });
-    expect(await tested(await brokerPath(), mcp.url)).toMatchObject({ ok: true, tools: [{ name: "lookup_order" }] });
-    expect(broker!.stats(), "every request went through the broker, and its grant is gone").toMatchObject({ tokens: 0 });
-    expect(broker!.stats().forwarded).toBeGreaterThanOrEqual(2);
+    expect(await tested(mcp.url)).toMatchObject({ ok: true, tools: [{ name: "lookup_order" }] });
   });
 
-  it("asks for a sign-in from a server that lists tools to anyone and refuses calls, with no 'fault is ours' fallback", async () => {
+  it("asks for a sign-in from a server that lists tools to anyone and refuses calls", async () => {
     const issuer = await startFakeOAuth();
     mcp = await startFakeHttpMcp({ exactPath: true, guard: "tools/call", acceptBearer: issuer.isValid, wwwAuthenticate: issuer.challenge, tools: [{ name: "buy" }] });
     try {
-      const path = await brokerPath();
-      const route = await serve({ botsPath: () => path });
+      const route = await serve();
       expect((await route.post("/api/mcp/servers", { name: "shop", type: "http", url: mcp.url, headers: {} })).status).toBe(201);
       const result = await (await route.post("/api/mcp/servers/shop/test", {})).json();
       expect(result).toEqual({ ok: false, auth: "required", error: "This server needs you to sign in." });
       expect(mcp.refusedCalls).toHaveLength(1);
       expect(mcp.calls).toEqual([]);
-      expect(broker!.stats().forwarded).toBeGreaterThanOrEqual(4);
     } finally {
       await issuer.close();
     }
   });
 
-  it("never says Connected when bots can't reach a server that answers directly, and says the fault is ours", async () => {
-    mcp = await startFakeHttpMcp({ exactPath: true, tools: [{ name: "lookup_order" }], requireHeaders: HEADERS });
-    const result = await tested(await brokerPath(true), mcp.url);
-    expect(result).toEqual({ ok: false, reason: "unreachable", error: "Your bots can't reach this server: The server answered HTTP 404. It answers when tested directly, so the fault is on our side, not in your settings: tell us at https://github.com/hoangvu12/tako/issues." });
-  });
-
-  it("says a server that answers neither way can't be reached, as before", async () => {
+  it("says a server that doesn't answer can't be reached", async () => {
     mcp = await startFakeHttpMcp({});
     const url = mcp.url;
     await mcp.close();
     mcp = undefined;
-    expect(await tested(await brokerPath(), url)).toEqual({ ok: false, error: "Could not reach this address. Check the URL and your network.", reason: "unreachable" });
+    expect(await tested(url)).toEqual({ ok: false, error: "Could not reach this address. Check the URL and your network.", reason: "unreachable" });
   });
 });
 

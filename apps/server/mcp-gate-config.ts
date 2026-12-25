@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { parseToolScope, type ToolScope } from "../../packages/shared/tool-scope.ts";
 
-import { REMOTE_MCP_CACHE_ENV, REMOTE_MCP_CACHE_ID_ENV, remoteMcpCacheIdentity } from "./mcp-remote-proxy-cache.ts";
+import { REMOTE_MCP_CACHE_ENV } from "./mcp-remote-proxy-cache.ts";
 import { DATA_DIR } from "./config.ts";
 import type { SendTurnInput } from "./contracts.ts";
 import { unbridgedServer } from "./drivers/agents-bridge.ts";
@@ -117,9 +117,7 @@ export function mcpStdioServer(server: unknown, options: StdioServerOptions = {}
     if (!/^[a-z][a-z0-9_-]{0,31}$/.test(options.directory.name) || !scope.ok) throw new Error("Invalid MCP tool search configuration.");
     directory = JSON.stringify({ name: options.directory.name, ...(scope.scope ? { toolScope: scope.scope } : {}) });
   }
-  const identity = (server as { [remoteMcpCacheIdentity]?: string })[remoteMcpCacheIdentity];
   const settings = {
-    ...(identity ? { [REMOTE_MCP_CACHE_ID_ENV]: identity } : {}),
     DUSK_REMOTE_MCP_SERVER: JSON.stringify(remote),
     [REMOTE_MCP_CACHE_ENV]: join(DATA_DIR, "remote-mcp-cache"),
     ...(directory ? { DUSK_REMOTE_MCP_DIRECTORY: directory } : {}),

@@ -4,12 +4,12 @@
 // of the person's keys; it runs bare only where neither exists, and a bwrap the kernel refuses fails the check instead.
 // With `access: "full"` (set only through the person's card) it runs with no fence at all, as the server's user, able
 // to read and write whatever that user can; a test run (dry run) still runs it inside the fence.
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, posix } from "node:path";
 
-import { probeBwrap, whichOnPath } from "./bot-box/detect.ts";
+import { whichOnPath } from "./which-on-path.ts";
 import type { Routine } from "./routines.ts";
 
 export const SCRIPT_TIMEOUT_MS = 60_000;
@@ -60,6 +60,15 @@ export function bwrapArgs(scratch: string, home: string, command: string, exists
 
 function kindOf(path: string): "dir" | "file" | null {
   try { return statSync(path).isDirectory() ? "dir" : "file"; } catch { return null; }
+}
+
+function probeBwrap(bwrap: string): boolean {
+  const result = spawnSync(bwrap, [
+    "--unshare-user", "--unshare-pid", "--unshare-net", "--unshare-ipc", "--unshare-uts", "--die-with-parent",
+    "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+    "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "/bin/true",
+  ], { timeout: 5_000, stdio: "ignore" });
+  return result.status === 0;
 }
 
 let linuxBox: { bwrap: string; works: boolean } | null | undefined;

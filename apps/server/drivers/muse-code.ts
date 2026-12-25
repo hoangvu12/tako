@@ -10,7 +10,6 @@ import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { Connection, MspError, type DuplexTransport } from "@muse-code/sdk";
 import { z } from "zod";
-import { instanceEnvNames } from "../bot-box/env.ts";
 import { PROVIDER_CREDENTIAL_ENV, stripControlPlaneEnv, WORKSPACE_CREDENTIAL_ENV } from "../config.ts";
 import type {
   ModelCatalog, ProviderDriver, ProviderInstance, ProviderSnapshot, RequestOutcome, RuntimeEvent,
@@ -252,8 +251,8 @@ async function museSessionWorkspace(result: Record<string, unknown>): Promise<st
   throw new Error("Muse Code's saved session workspace is unavailable. Restore its working folder or start a new conversation.");
 }
 
-/** Security: @muse-code/sdk 1.4.6's spawnMspConnection starts `muse serve` with its own child_process.spawn, outside
- * the bot box and the conversation's engine home. MSP runs over the stdio of a spawnCli process instead. */
+/** @muse-code/sdk 1.4.6's spawnMspConnection starts `muse serve` with its own child_process.spawn, outside spawnCli's
+ * tracking, so MSP runs over the stdio of a spawnCli process instead. */
 function stdioTransport(child: ReturnType<typeof spawnCli>, exited: Promise<void>): DuplexTransport {
   child.stdout.setEncoding("utf8");
   child.stderr.resume();
@@ -319,8 +318,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
     const startHost = async (args: string[], cwd: string, key: string, requestMcp: boolean, owner: CliOwner): Promise<Host> => {
       const { command, args: argv } = launch(args);
       const env = childEnv();
-      const child = spawnCli(command, argv, { cwd, env, stdio: ["pipe", "pipe", "pipe"],
-        ...(owner === "bot" ? { box: { allowEnv: instanceEnvNames(input.environment, env) } } : {}) }, owner);
+      const child = spawnCli(command, argv, { cwd, env, stdio: ["pipe", "pipe", "pipe"] }, owner);
       let spawnError: NodeJS.ErrnoException | undefined;
       child.once("error", (error) => { spawnError = error; });
       const exited = new Promise<void>((resolve) => child.once("close", () => resolve()));

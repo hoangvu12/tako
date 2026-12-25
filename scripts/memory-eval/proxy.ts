@@ -6,7 +6,7 @@ import type { Gateway } from "./sandbox.ts";
 
 export type ProxyMode = "echo" | "forward" | "script";
 
-export type CallKind = "chat" | string;
+export type CallKind = "chat" | "oneshot";
 
 export interface Recorded {
   at: number;
@@ -54,24 +54,11 @@ const text = (content: unknown): string => {
   return "";
 };
 
-const STEP = /You are the ([A-Z][A-Z -]+?) step of a memory system/;
-const UPDATE = /^You write .+?'s update for (?:the (week|month) |\d{4}-\d{2}-\d{2}:)/;
 
 export function callKind(body: { messages?: Message[]; tools?: unknown[] }): CallKind {
   const messages = body.messages ?? [];
-  const first = text(messages.find((m) => m.role === "user")?.content);
-  const step = STEP.exec(first);
-  if (step) return step[1]!.toLowerCase().trim();
-  const update = UPDATE.exec(first);
-  if (update) return `${update[1] ?? "day"} update`;
   if ((body.tools?.length ?? 0) > 0 || messages.some((m) => m.role === "system")) return "chat";
   return "oneshot";
-}
-
-function oneshotAnswer(kind: CallKind): string {
-  if (kind === "dream") return '{"ideas": []}';
-  if (kind.endsWith(" update")) return '{"spans": []}';
-  return "Chat";
 }
 
 const completion = (model: string, message: Record<string, unknown>, finish: string) => ({
@@ -190,7 +177,7 @@ export async function startProxy(opts: { mode: ProxyMode; gateway?: Gateway; por
     }
     const model = body.model ?? "eval-model";
     if (kind !== "chat") {
-      rec.reply = oneshotAnswer(kind);
+      rec.reply = "Chat";
       send(200, completion(model, { content: rec.reply }, "stop"));
       return;
     }
