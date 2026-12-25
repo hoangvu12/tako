@@ -47,7 +47,23 @@ const CREDENTIAL_TOKEN_FORMATS = [
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\bAIza[0-9A-Za-z_-]{30,}/g,
   /\bnpm_[A-Za-z0-9]{20,}/g,
+  /\bom[dg]_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
+  /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g,
+  /\bcsk-[A-Za-z0-9]{32,}/g,
+  /\bLLM\|\d{6,}\|[A-Za-z0-9_-]{16,}/g,
+  /\bhf_[A-Za-z0-9]{30,}/g,
+  /\bpypi-AgE[A-Za-z0-9_-]{82,}/g,
+  /\bgl(?:pat|dt|rtr?)-[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)*/g,
+  /\bxapp-\d-[A-Za-z0-9-]{20,}/g,
+  /\bxoxe-\d-[A-Za-z0-9-]{20,}/g,
+  /\bwhsec_[A-Za-z0-9_-]{20,}/g,
+  /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+  /\btako_(?:sess|pair)_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
+  /\btako_tick_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])/g,
 ];
+const SECRET_FLAG =
+  /(--(?:token|password|passwd|api-key|apikey|secret|access-key|auth-token)\s+)("[^"]*"|'[^']*'|[^\s"',;)\]}«-][^\s"',;)\]}]*)/gi;
 const KEY_VALUE_PAIR =
   /\b([A-Za-z0-9_.-]*(?:api[_-]?key|apikey|secret|token|password|passwd|authorization|auth[_-]?token|access[_-]?key|private[_-]?key)s?)["']?\s*[:=]\s*("[^"]*"|'[^']*'|[^\s"',;)\]}]+)/gi;
 const AUTHORIZATION =
@@ -86,6 +102,7 @@ export function redactSecretsInLine(line) {
   out = out.replace(KEY_VALUE_PAIR, (_match, key, value) =>
     alreadyMasked(value) ? _match : `${key}=${mask(unquote(value))}`,
   );
+  out = out.replace(SECRET_FLAG, (_match, flag, value) => `${flag}${mask(unquote(value))}`);
   for (const format of CREDENTIAL_TOKEN_FORMATS) out = out.replace(format, (found) => mask(found));
   return out;
 }
