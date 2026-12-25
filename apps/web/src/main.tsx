@@ -17,7 +17,6 @@ import { applyMotionSpeed } from "./lib/motion-speed";
 import { applyDesktopMotion } from "./lib/desktop-motion";
 import { applyFont, readFont } from "./lib/fonts";
 import { forgetComposio } from "./lib/composio-clean-up";
-import { startKeptValues } from "./lib/kept-values";
 import { startSyncedPrefs } from "./lib/synced-prefs";
 import { watchKeysForElsewhere } from "./lib/keys-elsewhere";
 import { watchFocusNav } from "./lib/focus-nav";
@@ -82,7 +81,6 @@ async function chooseRoot(): Promise<React.ReactNode> {
     return <DesktopViewer />;
   }
   startSyncedPrefs();
-  startKeptValues();
   const { default: App } = await (appPage ?? loadApp());
   return <App />;
 }

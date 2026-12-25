@@ -1,6 +1,6 @@
-import { useContext, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
-import { api, StoreContext } from "@/state/store";
+import { api } from "@/state/store";
 import { appSetting } from "../../../../packages/shared/app-settings-list";
 import type { KeptValue } from "../../../../packages/shared/kept-values";
 import { settingLabel, settingValue } from "../../../../packages/shared/settings-change";
@@ -24,9 +24,9 @@ const show = (answer: { kept: KeptValue[] }) => {
 };
 const load = () => api<{ kept: KeptValue[] }>(ROUTE, { background: true }).then(show, () => {});
 
-export function startKeptValues(): void {
+export function startKeptValues(): () => void {
   void load();
-  listenLiveFrames({
+  return listenLiveFrames({
     onFrame: (frame) => { if (MAY_CHANGE.has(frame.kind === "list.changed" ? frame.list : frame.kind)) void load(); },
     onMissedFrames: () => void load(),
   });
@@ -47,7 +47,7 @@ export interface KeptChoice { ids: string[]; label: string; from: string; at: nu
 
 export function useKeptChoices(): KeptChoice[] {
   const all = useKept();
-  const words = settingWords(useContext(StoreContext)?.state.instances ?? []);
+  const words = settingWords([]);
   const choices = new Map<string, KeptChoice>();
   for (const { id, of, name, value, from, at } of all) {
     if (of !== "setting") continue;

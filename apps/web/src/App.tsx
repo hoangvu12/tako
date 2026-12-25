@@ -27,6 +27,7 @@ import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useEdgeSwipeOpen } from "@/components/SidebarDrawer";
 import { usePhoneViewport } from "@/lib/phone-viewport";
 import { preloadConnectedApps } from "@/lib/connected-apps";
+import { startKeptValues } from "@/lib/kept-values";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
 import {
   KeyboardShortcutsModal, preloadScreens, SettingsModal,
@@ -81,6 +82,7 @@ const BotsElsewhere = lazyScreen("BotsElsewhere", async () => (await import("@/c
 function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
   useEffect(() => forgetMarkedPictures, []);
+  useEffect(startKeptValues, []);
   useDesktopOutbox();
   useTeamChats(state.config);
   const needsYou = needsYouVersion(state.bots, state.notifications);
