@@ -235,7 +235,6 @@ export const API_ANSWERS = answers(
 export const OTHER_ANSWERS = answers(
   [no("a connected app telling of an event, at the secret address one routine gave it"), [String.raw`^/hooks/([0-9a-f]{64})$ in instant-events/receiver.ts`]],
   [action("webhook.test"), [String.raw`^/hooks/(wh_[A-Za-z0-9_-]+)(?:/([^/]+))?$ in webhook-ingress.ts`]],
-  [no("another program's message to a bot, let in by bot.bot-api-set"), [String.raw`^/hooks/api/bots/([\w-]{1,128})/messages$ in bot-api-host.ts`]],
   [no("the last step of a sign-in, in the browser page it opened"), each(`
     / in drivers/chatgpt-plan-auth.ts
     /auth/callback in drivers/chatgpt-plan-auth.ts

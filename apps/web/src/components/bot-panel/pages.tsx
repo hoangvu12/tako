@@ -8,7 +8,7 @@ import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { useWorkingFolder } from "../bot-settings/AccessSection";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { BotRoutines } from "../routines/BotRoutines";
-import { ApiPage, BackupsPage, InstructionsPage, SettingsPage, ThreadsPage } from "./SettingsPage";
+import { BackupsPage, InstructionsPage, SettingsPage, ThreadsPage } from "./SettingsPage";
 import { LibraryPage } from "./LibraryTab";
 import { FilesPage } from "../documents/FilesSection";
 import { useOpenDocument } from "../documents/document-data";
@@ -135,8 +135,6 @@ export function PageBody({ page, onOpen, editingInstructions: _editing, onEditIn
       return <BackupsPage {...context} />;
     case "threads":
       return <ThreadsPage {...context} />;
-    case "api":
-      return <ApiPage {...context} />;
     case "library":
       return <LibraryPage bot={context.bot} />;
     case "files":

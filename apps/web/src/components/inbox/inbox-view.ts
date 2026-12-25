@@ -4,7 +4,6 @@ import type { NeedsYouItem } from "../../../../../packages/shared/today";
 import { liveCardKind } from "../../../../../packages/shared/live-approval";
 import { t } from "@/lib/i18n";
 import { dismissResponse, type CardResponse } from "@/lib/card-answer";
-import { accessRequestWords, cardAnswerFor } from "../bot-access/access-card";
 
 /** The Needs you lines the inbox's card in the chat shows, the newest first. */
 export const CARD_ROWS = 3;
@@ -58,16 +57,13 @@ export const choicesOf = (row: InboxRow): string[] => {
   const card = row.card;
   if (askOf(row) !== "question" || !card) return [];
   if (card.questionRequest) return questionChoices(card.questionRequest.questions) ?? [];
-  return accessRequestWords(card)?.options ?? card.options;
+  return card.options;
 };
-
-/** What a line says: an ask for access in this person's language, anything else as it came. */
-export const textOf = (row: InboxRow): string => accessRequestWords(row.card)?.question ?? row.text;
 
 /** What a tap on one of a question's choices sends. */
 export function choiceResponse(row: InboxRow, label: string): CardResponse {
   const questions = row.card?.questionRequest?.questions;
-  return { behavior: "answer", message: questions ? formatQuestionAnswers(questions, [[label]]) : cardAnswerFor(row.card, label) };
+  return { behavior: "answer", message: questions ? formatQuestionAnswers(questions, [[label]]) : label };
 }
 
 /** What closing a question without an answer sends; an approval closes as a deny. */

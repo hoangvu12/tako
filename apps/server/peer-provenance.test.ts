@@ -121,7 +121,6 @@ describe("workOrigin: only the user's own request is the user's", () => {
     ["a line the person spoke on a call", { ...typed, via: "call" as const }, true],
     ["another bot's line", { ...typed, peerAsk: { botId: "b", name: "Scout" } }, false],
     ["a line an external interface relayed", { ...typed, relayed: true }, false],
-    ["a line a script sent through the local API", { ...typed, via: "api" as const }, false],
     ["a peer aside", { ...typed, aside: true }, false],
     ["a bot's own line", { ...typed, role: "bot" as const }, false],
     ["a card, not a request", { ...typed, kind: "options" as const }, false],

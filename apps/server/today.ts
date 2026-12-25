@@ -94,7 +94,6 @@ function plainTitle(text: string): string {
 function starter(sender: { role: string; peer: number; via: string | null; relayed: number } | undefined): TodayStarter | undefined {
   if (!sender || sender.role !== "user") return undefined;
   if (sender.peer) return "bot";
-  if (sender.via === "api") return "api";
   if (sender.relayed) return "relay";
   return "person";
 }

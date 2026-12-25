@@ -51,7 +51,7 @@ export function questionOf(visible: Message[]): { card: NonNullable<Message["car
   const card = message && openQuestion(message);
   if (!card) return null;
   const questions = cardQuestions(card);
-  const only = questions.length === 1 && !questions[0]!.multiSelect && !card.accessRequest ? questions[0]! : null;
+  const only = questions.length === 1 && !questions[0]!.multiSelect ? questions[0]! : null;
   const choices = only && answersInOneTap(questions) ? only.options.map((option) => option.label) : null;
   // what main lets through unchanged (apps/desktop/ambient-state.mjs), so a tap answers with the very same words
   const fits = choices && choices.length <= ISLAND_CHOICES && choices.every((label) => label.length <= 60 && label === label.replace(/\s+/g, " ").trim());

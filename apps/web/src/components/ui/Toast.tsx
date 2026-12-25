@@ -28,7 +28,6 @@ export function Toast({ text, tone = "done", action, onDone, timeoutMs, classNam
   timeoutMs?: number;
   className?: string;
   "data-notice-toast"?: string;
-  "data-access-toast"?: string;
 }) {
   const glass = useContext(PlatformContext)?.glass;
   const uid = useId();

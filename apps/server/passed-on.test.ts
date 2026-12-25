@@ -17,14 +17,13 @@ describe("the person's words that go along with work", () => {
     expect(texts(path)).toEqual(["two", "three", "four\n  indented", "five", "six"]);
   });
 
-  it("leave out what a bot, a routine, another app, the API or another person wrote, and everything before a Reset", () => {
+  it("leave out what a bot, a routine, another app or another person wrote, and everything before a Reset", () => {
     expect(texts([
       row("old", 1, "before the reset"),
       { id: "cut", at: 2, role: "bot", kind: "compaction", compaction: { cleared: true } } as unknown as WireMessage,
       row("bot", 3, "from a bot", { peerAsk: { botId: "b", name: "B" } }),
       row("routine", 4, "check the inbox", { routineStart: { name: "Inbox" } as WireMessage["routineStart"] }),
       row("relay", 5, "relayed", { relayed: true }),
-      row("api", 6, "from the API", { via: "api" }),
       row("guest", 7, "from somebody else", { sender: { name: "Ada" } as WireMessage["sender"] }),
       row("member", 7, "from a member", { sender: { id: "p_ada", name: "Ada", member: true } }),
       row("page", 7, "from a page", { fromApp: { messageId: "page-1", title: "Form" } }),

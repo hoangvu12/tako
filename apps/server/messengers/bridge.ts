@@ -111,7 +111,7 @@ const sendIdOf = (message: InboundMessage): string => `${message.platform}:${mes
 const messageIdIn = (sendId: string | undefined): string | undefined => sendId?.split(":")[2];
 const groupKey = (platform: MessengerPlatform, botId: string, chatId: string): string => `${platform}:${botId}:${chatId}`;
 
-const fromPerson = (line: Message): boolean => line.role === "user" && line.kind === "text" && !line.peerAsk && !line.aside && !line.routineStart && line.via !== "api";
+const fromPerson = (line: Message): boolean => line.role === "user" && line.kind === "text" && !line.peerAsk && !line.aside && !line.routineStart;
 
 const letIn = (link: MessengerLink, chatId: string): boolean => link.allowed.some((one) => one.kind === "chat" && one.id === chatId);
 

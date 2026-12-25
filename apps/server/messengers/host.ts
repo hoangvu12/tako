@@ -1,6 +1,6 @@
 // Security: tokens stay in this process and the encrypted store. Only the owner, who sent the pairing code, writes to the
 // bot directly; a group reaches it only once the owner added the bot there or said yes in the app, and its conversation
-// is locked like a Bot API call's (bot-api-fence.ts).
+// is locked (group-fence.ts).
 import { randomBytes } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { z } from "zod";

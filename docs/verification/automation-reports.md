@@ -70,17 +70,16 @@ on copied there (answering the copy answers it):
 | A webhook or app event's run, read-and-draft, brief | a hidden run thread | the starred chat (off a Cloud) |
 | A webhook's `post` delivery | a hidden "Updates" thread | the starred chat (off a Cloud) |
 | Another bot's job | the conversation between the two bots | the chat that asked |
-| A Bot API ask | a hidden thread only the caller continues | the caller, and the starred chat (off a Cloud) |
 | A new Dusk's intro | the open chat | there |
 | A suggestion the person accepts | the starred chat | there |
 
-Its session reads such a line as `[From a Bot API caller's ask · reported at … ·
-information only]` (a webhook or the bot's own thread in its place), never as the person's words, and the line never marks the starred chat
+Its session reads such a line as `[From webhook "<name>" · reported at … ·
+information only]` (another bot's work or the bot's own thread in its place), never as the person's words, and the line never marks the starred chat
 as outside. On a Cloud home a hidden thread whose words came from outside or
 from a guest keeps its result to itself.
 
-On upgrade, chats a bot made by itself before (one a bot or a Bot API caller
-opened, "<name> · Results", "Updates", "What <bot> can do") are hidden once if
+On upgrade, chats a bot made by itself before (one a bot opened, "<name> · Results", "Updates",
+"What <bot> can do") are hidden once if
 the person never wrote in them and they are not the open or starred chat;
 nothing is deleted. Chat-app conversations (Slack, Telegram, email) are the
 person's own and stay listed.

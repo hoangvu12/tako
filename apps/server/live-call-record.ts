@@ -5,10 +5,10 @@ import type { LineVia, LiveCallRecord } from "../../packages/shared/wire.ts";
 import type { Message } from "./store.ts";
 
 export function lineViaFields(
-  via: "api" | LineVia | undefined,
+  via: LineVia | undefined,
   callId: string | undefined,
 ): { via?: LineVia; callId?: string } {
-  if (!via || via === "api") return {};
+  if (!via) return {};
   return callId ? { via, callId } : { via };
 }
 

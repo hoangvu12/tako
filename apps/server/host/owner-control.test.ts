@@ -18,9 +18,8 @@ describe("who may change dusk through a bot", () => {
     }
   });
 
-  it("refuses webhook, API and app-event runs, guests, locked conversations and work another bot handed on", () => {
+  it("refuses webhook and app-event runs, guests, locked conversations and work another bot handed on", () => {
     expect(ownerControlRefusal(turn({ personStarted: false, routineRun: { triggerSource: "webhook" } }))).toBe(CONTROL_REFUSALS.notOwner);
-    expect(ownerControlRefusal(turn({ personStarted: false, routineRun: { triggerSource: "api" } }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ outsideDriven: true }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ guest: true }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ locked: true }))).toBe(CONTROL_REFUSALS.notOwner);

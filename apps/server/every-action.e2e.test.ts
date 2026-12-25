@@ -74,7 +74,6 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
     const { rows, revision } = await read(`/api/bots/${bot}/history`);
     return { id: rows.find((row: { field: string }) => row.field === "soul").id, expectedRevision: revision };
   },
-  "bot.bot-api-new-key": async ({ bot }) => { await send("POST", `/api/bots/${bot}/bot-api`, JSON.stringify({ enabled: true })); return {}; },
   "memory.search": { query: "tea" },
   "memory.add": { type: "world", fact: "The Tea room opens at four.", meta: { kind: "place", name: "Tea room" } },
   "memory.notes": { path: "MEMORY.md", text: "Tea is at four." },
@@ -202,7 +201,7 @@ const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: read
   { because: "needs a server reached by its address, with a sign-in", says: /reached by URL/, actions: "mcp.sign-in mcp.sign-in-status mcp.sign-in-finish mcp.sign-in-cancel mcp.sign-in-cancel-flow mcp.sign-out".split(" ") },
   { because: "needs something a bot or a person made while working", says: /[a-z]/, actions: "preset.delete bot.soul-apply-file bot.soul-discard-file memory.keep memory.forget memory.undo memory.rollback doc.read doc.update doc.restore doc.delete design.read design.rename design.delete msg.truncate queue.cancel queue.steer command.output card.mark connector-card.status connector-card.dismiss setup-card.pick thread.compact tracked-task.finish msg.tool-output msg.image msg.file msg.file-preview request.status request.interrupt thread.undo proactive.stop watch-suggestion.answer waits.cancel routine-run.cancel notification.read storage.clean-chat evidence.step limits.after-reset usage.trace offer.answer kept.use kept.remove inbox.read inbox.done live.end".split(" ") },
   { because: "needs the browser or a voice to be installed", says: /agent-browser is not installed|no longer kept|profile|getting ready|downloaded hearing model/, actions: "bot.set-browser-profile browser.recent-picture browser-sites browser-sites.sign-out voice.local-speak voice.hear-remove".split(" ") },
-  { because: "takes a choice this server doesn't have", says: /Only your helper|backup model|link|turned off/, actions: "bot.set-sidebar-hidden config.set-automatic-recovery team-library.grok team.share-setup".split(" ") },
+  { because: "takes a choice this server doesn't have", says: /Only your helper|backup model|link|turned off/, actions: "bot.set-sidebar-hidden config.set-automatic-recovery team-library.grok".split(" ") },
 ];
 
 const NOT_CALLED: Readonly<Record<string, string>> = {

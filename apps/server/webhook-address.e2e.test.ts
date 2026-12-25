@@ -9,7 +9,7 @@ import { launchVerificationServer, runControlDusk } from "../../scripts/control-
 type Entry = { step?: { tool: string }; response: any };
 
 it("gives the address to the owning bot and its Chief, never to a teammate, another audience or an outside event's run", async () => {
-  const fixture = await launchVerificationServer({ DUSK_BOT_SHARING: "on" }, undefined, undefined, undefined, { scripted: true });
+  const fixture = await launchVerificationServer({}, undefined, undefined, undefined, { scripted: true });
   const planPath = join(fixture.info.dataDir, "room-plan.json");
   const turns = () => existsSync(`${planPath}.evidence.jsonl`)
     ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
@@ -45,7 +45,7 @@ it("gives the address to the owning bot and its Chief, never to a teammate, anot
     await api("PATCH", `/api/bots/${clive.id}`, { chiefOfStaff: true });
     // A bot in another sidebar section, shown to a different audience.
     const vera = (await cli("new-bot", "--name", "Vera", "--section", "Finance")).bot;
-    await api("PATCH", `/api/bots/${vera.id}`, { visibility: { people: ["ada@example.test"] } });
+    await api("PATCH", `/api/bots/${vera.id}`, { visibility: "admins" });
     // One Chief for the workspace: crowning Clive took the role from the fixture's starter.
     const roster = (await api("GET", "/api/bots")).bots as any[];
     expect(roster.filter((bot) => bot.chiefOfStaff).map((bot) => bot.name)).toEqual(["Clive"]);
