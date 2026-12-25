@@ -443,6 +443,33 @@ describe("Runtime: one tree, one lane", () => {
     invariants(w);
   });
 
+  it("wakes the requester for the answer to a change sent while the teammate only acknowledged", async () => {
+    const w = world((a, input) => a.assignee.botId !== "builder" ? undefined : input.turn === "first" ? "hold" : { kind: "completed", text: "The total is 12." });
+    const root = w.runtime.begin(beginReq());
+    const child = ok(w.runtime.enqueue(toBot("builder", root.id)));
+    w.runtime.end(root.id, { ok: true, text: "I told the builder." });
+    w.runtime.tick();
+    w.runtime.change(child.id, { id: "c1", text: "Count the totals too" });
+    await w.runner.release(child.id, { kind: "completed", text: "Noted.", statusOnly: true });
+    w.runtime.tick(); await flush(); w.runtime.tick(); await flush();
+    expect(w.store.get(child.id)).toMatchObject({ status: "completed", result: "The total is 12." });
+    expect(w.runner.runs.map(r => r.a.id)).toEqual([child.id, child.id, root.id]);
+  });
+
+  it("wakes the requester for an answer given from another chat after the teammate only acknowledged", async () => {
+    const w = world(a => a.assignee.botId === "builder" ? "hold" : undefined);
+    const root = w.runtime.begin(beginReq());
+    const child = ok(w.runtime.enqueue(toBot("builder", root.id)));
+    w.runtime.end(root.id, { ok: true, text: "I told the builder." });
+    w.runtime.tick();
+    w.runtime.change(child.id, { id: "c1", text: "Count the totals too" });
+    await w.runner.release(child.id, { kind: "completed", text: "Noted.", statusOnly: true });
+    w.runtime.tick();
+    expect(w.runtime.answerFromOtherChat(child.id, "The total is 12.")).toBe(true);
+    w.runtime.tick(); await flush();
+    expect(w.runner.runs.map(r => r.a.id)).toEqual([child.id, child.id, root.id]);
+  });
+
   it("takes no turn for results its running turn already got, and still resumes for one it did not", async () => {
     const w = world();
     const root = w.runtime.begin(beginReq());

@@ -445,7 +445,7 @@ export class Runtime {
       return;
     }
     n.result = clip(result.text, RESULT_MAX);
-    if (result.kind === "completed" && result.statusOnly) n.statusOnly = true;
+    if (result.kind === "completed" && result.statusOnly) n.statusOnly = true; else delete n.statusOnly;
     const children = this.store.children(n.id);
     const unread = new Set(this.unread(n, children).map(i => i.assignmentId));
     if (helping(n).length || hasNews(n)
@@ -515,7 +515,7 @@ export class Runtime {
   answerFromOtherChat(id: string, text: string): boolean {
     const n = this.store.get(id);
     if (!n || isTerminal(n)) return false;
-    n.result = clip(text, RESULT_MAX);
+    n.result = clip(text, RESULT_MAX); delete n.statusOnly;
     this.withBatch(() => this.settle(n, "completed", "done"));
     return true;
   }
