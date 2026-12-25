@@ -29,7 +29,7 @@ export function botButtonTone(color: TakoColor, scheme?: Scheme): BotButtonTone 
 export function botCommandText(color: TakoColor): string {
   return bothSchemes(
     toneForSurface(botButtonTone(color, "light").fill, "#ffffff", 3),
-    toneForSurface(botButtonTone(color, "dark").fill, "#1f1f1f", min),
+    toneForSurface(botButtonTone(color, "dark").fill, "#1f1f1f", 3),
   );
 }
 

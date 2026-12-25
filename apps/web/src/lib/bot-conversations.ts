@@ -39,11 +39,6 @@ export function botConversations(bot: Pick<Bot, "threadId" | "mainThreadId" | "t
     .sort((a, b) => Number(b.main) - Number(a.main) || b.at - a.at);
 }
 
-/** Only a bot with a second conversation grows a breadcrumb and a list; one conversation looks as it always has. */
-export function hasSideConversations(bot: Pick<Bot, "threadId" | "mainThreadId" | "tasks">): boolean {
-  return botConversations(bot).length > 1;
-}
-
 export function conversationLabel(conversation: Pick<BotConversation, "main" | "title">): string {
   if (conversation.main) return t("chat.conversations.main");
   return !conversation.title || conversation.title === "New thread" ? t("task.untitledConversation") : localizedTaskTitle(conversation.title);
@@ -59,7 +54,7 @@ export function filterConversations<C extends Pick<BotConversation, "main" | "ti
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [...conversations];
   return conversations.filter((conversation) => {
-    const haystack = `${conversationLabel(conversation)} ${conversation.title ?? ""}`.toLocaleLowerCase();
+    const haystack = `${conversationLabel(conversation)} ${conversation.title}`.toLocaleLowerCase();
     return words.every((word) => haystack.includes(word));
   });
 }

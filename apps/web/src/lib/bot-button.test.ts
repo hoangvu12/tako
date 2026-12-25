@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
-import { BOT_BUTTON, botButton, botButtonStyle, botButtonTone } from "./bot-button";
+import { botButtonStyle, botButtonTone } from "./bot-button";
 import { contrastRatio, mixSrgb } from "./color-contrast";
 import { TAKO_COLOR_NAMES, type TakoColor } from "./mascot";
 import { SKIN_IDS } from "./skins";

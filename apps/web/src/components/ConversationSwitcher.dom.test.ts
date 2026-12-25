@@ -13,7 +13,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 
 const { ChatHeadPill } = await import("./ChatHeadPill");
-const { botConversations, hasSideConversations } = await import("@/lib/bot-conversations");
+const { botConversations } = await import("@/lib/bot-conversations");
 const { ConversationsCard } = await import("./bot-panel/ConversationsCard");
 
 const now = Date.now();
@@ -53,8 +53,6 @@ const click = (element: Element | null) => flushSync(() => (element as HTMLEleme
 describe("a bot's conversations", () => {
   it("lists the main one first, then the rest newest first, never a routine run or an archived one", () => {
     expect(botConversations(bot("main", two)).map((entry) => entry.threadId)).toEqual(["main", "fresh", "older"]);
-    expect(hasSideConversations(bot("main", two))).toBe(true);
-    expect(hasSideConversations(bot("main", one))).toBe(false);
   });
 
   it("leaves the header exactly as it was for a bot with one conversation", () => {
