@@ -43,7 +43,7 @@ export function onThisNetwork(url: string): boolean {
   return /^fd[0-9a-f]{2}:/i.test(host);
 }
 
-const VISION_NAME = /vision|(?:^|[^a-z])vl|llava|bakllava|pixtral|moondream|minicpm-v|gemma-?3|llama-?4|llama3\.2-vision|qwen.*vl|internvl|gpt-4o|gpt-4\.1|gpt-[5-9]|claude|gemini|grok-4|kimi-k2\.5|mistral-(?:small|medium)/i;
+const VISION_NAME = /vision|(?:^|[^a-z])vl|llava|bakllava|pixtral|moondream|minicpm-v|gemma-?[34]|llama-?4|llama3\.2-vision|qwen.*vl|internvl|gpt-4o|gpt-4\.1|gpt-[5-9]|claude|gemini|grok-4|kimi-k2\.5|mistral-(?:small|medium)/i;
 const TEXT_ONLY_NAME = /deepseek|gpt-oss|coder|codestral|-r1\b|reasoner|qwq|embed|whisper/i;
 
 /** Pictures go only to a model that can see them: a model on this machine or network by a vision name, since most local

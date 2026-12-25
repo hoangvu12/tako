@@ -31,6 +31,7 @@ describe("OpenAICompatDriver", () => {
     expect(compatSeesImages("llava:13b", true)).toBe(true);
     expect(compatSeesImages("qwen2.5vl:7b", true)).toBe(true);
     expect(compatSeesImages("gemma3:12b", true)).toBe(true);
+    expect(compatSeesImages("gemma4:12b", true)).toBe(true);
     expect(compatSeesImages("minicpm-v", true)).toBe(true);
     expect(compatSeesImages("openai/gpt-4o", false)).toBe(true);
     expect(compatSeesImages("deepseek/deepseek-chat", false)).toBe(false);
