@@ -91,8 +91,9 @@ describe("composeEnvelope: assignment with person lineage", () => {
     expect(composeEnvelope(assignment({ brief: "Make the page with /print-poster" }), names)).toContain(line);
     expect(composeEnvelope(assignment({ brief: "Use the print-poster skill" }), names)).toContain(line);
     expect(composeEnvelope(assignment({ brief: "Copy /home/m/site and/or the logs" }), names)).not.toContain(line);
-    for (const folder of ["/tmp", "/Users", "/Applications"]) expect(composeEnvelope(assignment({ brief: `Look in ${folder} and tell me` }), names), folder).not.toContain(line);
+    for (const folder of ["/tmp", "/Users", "/Applications", "/data", "/workspace", "/projects"]) expect(composeEnvelope(assignment({ brief: `Look in ${folder} and tell me` }), names), folder).not.toContain(line);
     expect(composeEnvelope(assignment({ brief: "Skill: print-poster" }), names)).toContain(line);
+    expect(composeEnvelope(assignment({ brief: "Make the page with /Print-Poster" }), names)).toContain(line);
   });
 
   it("carries the brief after the harness part, labelled with its author", () => {
