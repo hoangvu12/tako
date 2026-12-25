@@ -2,7 +2,7 @@ import type { ApiKeysStatus } from "../../../packages/shared/api-keys.ts";
 import type { BusyFlag } from "../routes/config.ts";
 import { changedInstanceIds, configFileProblem, configFromFile, engineLaunches, forgetKeysInFile, instanceConfigs, loadConfig, operatorGives, useSealedKeys, type AppConfig } from "../config.ts";
 import { createSharedKeys, itemsIn, type SharedKeysDeps } from "../home/keys.ts";
-import { keyIn, keyPath, withKeys, type KeyItem } from "../key-items.ts";
+import { connectionId, isConnection, keyIn, keyPath, withKeys, type KeyItem } from "../key-items.ts";
 
 const DESKTOP_KEYS = "duskbot:api-keys-to-seal";
 const TRY_AGAIN_MS = 60_000;
@@ -27,12 +27,17 @@ export function createApiKeys(deps: ApiKeysDeps) {
   const launches = () => engineLaunches(instanceConfigs(cfg));
   const keys = createSharedKeys({ ...deps, changedOnHome: deps.syncSoon, changed: () => apply() });
   let fromDesktop: Record<string, string> = {};
-  let inUse = new Set<string>();
+  let notSealed: KeyItem[] = [];
+  let inUse = new Set<string>(), sealed = false, used = "[]";
 
-  function use(items: readonly KeyItem[] = keys.inUse()): void {
-    useSealedKeys(items);
+  /** Answers whether these are other keys than the ones in use. */
+  function use(): boolean {
+    const items = [...notSealed, ...keys.inUse()], all = [...items, ...keys.withKeyAway()], before = used;
+    used = JSON.stringify(all.map(({ id, values }) => [id, values]));
+    useSealedKeys(all);
     inUse = new Set(items.map(({ id }) => id));
     Object.assign(cfg, loadConfig());
+    return used !== before;
   }
 
   let applying = Promise.resolve();
@@ -44,8 +49,7 @@ export function createApiKeys(deps: ApiKeysDeps) {
     deps.busy.set(true);
     try {
       const before = launches();
-      use();
-      deps.registry.forgetSnapshots();
+      if (use()) deps.registry.forgetSnapshots();
       if (changedInstanceIds(before, launches()).length) await deps.reloadProviders(before);
     } finally {
       deps.busy.set(false);
@@ -66,10 +70,13 @@ export function createApiKeys(deps: ApiKeysDeps) {
       if (!configFileProblem()) forgetKeysInFile();
       if (Object.keys(fromDesktop).length) deps.sealed();
       fromDesktop = {};
+      notSealed = [];
+      sealed = true;
+      apply();
     } catch (error) {
       console.warn(`api keys: not sealed yet, so they stay where they were: ${(error as Error).message}`);
       setTimeout(seal, TRY_AGAIN_MS).unref();
-      useSealedKeys(itemsIn(inTheOpen(), {}, ""));
+      notSealed = itemsIn(inTheOpen(), {}, "");
       apply();
     }
   }
@@ -98,6 +105,7 @@ export function createApiKeys(deps: ApiKeysDeps) {
     doc: keys.doc,
     kept: keys.kept,
     save: keys.save,
+    saveConnections: keys.saveConnections,
     use,
 
     start(): void {
@@ -116,9 +124,14 @@ export function createApiKeys(deps: ApiKeysDeps) {
       void readAgain().catch((error: unknown) => console.warn(`api keys: could not read Home's: ${(error as Error).message}`));
     },
 
+    /** False until the sealed keys were read once: a connection missing from the engines may still be among them. */
+    known: () => sealed,
+
     /** This engine runs on a key only Home can give out, and Home can't be reached. */
     engineWaits(instanceId: string): boolean {
-      const gone = away().map((id): KeyItem => ({ id, values: { [keyPath(id)]: "on-home" }, at: 0, from: "" })).filter((item) => !operatorGives(item));
+      const onHome = away();
+      if (onHome.includes(connectionId(instanceId))) return true;
+      const gone = onHome.filter((id) => !isConnection(id)).map((id): KeyItem => ({ id, values: { [keyPath(id)]: "on-home" }, at: 0, from: "" })).filter((item) => !operatorGives(item));
       if (!gone.length) return false;
       const given = engineLaunches(instanceConfigs(withKeys(cfg, gone))), without = engineLaunches(instanceConfigs(withKeys(cfg, gone.map((item) => ({ ...item, values: { [keyPath(item.id)]: "" } })))));
       return changedInstanceIds(given, without).includes(instanceId);

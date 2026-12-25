@@ -8,6 +8,7 @@ import { needsSignIn } from "@/lib/engine-needs";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { SteadyLabel } from "../ui/SteadyLabel";
+import { KeptVersions } from "../KeptRows";
 import { KeyCheckNote } from "./KeyCheckNote";
 import { KeyInput, KeyStatusChip, MaskedKey } from "./KeyRow";
 import { keyCheckView, type KeyCheckAnswer, type KeyCheckView } from "./key-check-view";
@@ -117,6 +118,7 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
           <KeyCheckNote view={check} keyHref={providerOfInstance(instance)?.keyUrl} busy={busy} onSaveAnyway={() => void save(draft, { saveKeyAnyway: true })} />
         </div>
       )}
+      <KeptVersions of="key" entry={`instances.${instance.instanceId}`} />
     </div>
   );
 }

@@ -194,8 +194,8 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (isAbsolute(parentEnv.DUSK_TAILSCALE_CLI ?? "") && !relative(tmpdir(), parentEnv.DUSK_TAILSCALE_CLI!).startsWith("..")) childEnv.DUSK_TAILSCALE_CLI = parentEnv.DUSK_TAILSCALE_CLI;
   if (/^\d{1,5}$/.test(parentEnv.DUSK_LINK_PORT ?? "")) childEnv.DUSK_LINK_PORT = parentEnv.DUSK_LINK_PORT;
   if (parentEnv.DUSK_APP_CATALOG_DIR) childEnv.DUSK_APP_CATALOG_DIR = parentEnv.DUSK_APP_CATALOG_DIR;
-  // A fixture's home is its data folder, and the server refuses a sealing key inside that. removeTempDir takes this file along.
-  childEnv.DUSK_SAVED_SECRETS_KEY_FILE = `${dataDir}.key`;
+  // A fixture's home is its data folder, and the server refuses a sealing key inside that or in a folder of another user. removeTempDir takes this one along.
+  childEnv.DUSK_SAVED_SECRETS_KEY_FILE = join(`${dataDir}.keys`, "saved-secrets.key");
   const keyFile = parentEnv.DUSK_SAVED_SECRETS_KEY_FILE?.trim() ?? "";
   if (isAbsolute(keyFile) && relative(dataDir, keyFile).startsWith("..")) childEnv.DUSK_SAVED_SECRETS_KEY_FILE = keyFile;
   // Routine probe checks may read this one loopback page server (apps/server/host/routine-quiet-host.ts), and nothing else local.

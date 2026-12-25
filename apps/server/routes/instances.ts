@@ -9,7 +9,7 @@ import {
 } from "../claude-accounts.ts";
 import type { CardSealer } from "../card-seal.ts";
 import { updateClaudeCli } from "../claude-update.ts";
-import { persistableInstanceConfigs, saveConfig, withInstanceCli, type AppConfig } from "../config.ts";
+import { persistableInstanceConfigs, withInstanceCli, type AppConfig } from "../config.ts";
 import { addEndpoint, addEndpointSchema, isAddedEndpoint } from "../openai-compat-endpoints.ts";
 import { addedConnection, setConnectionKey, withAddedConnections } from "../connection-key.ts";
 import type { InstanceConfigMap, ModelSelection, ProviderInstance } from "../contracts.ts";
@@ -45,6 +45,7 @@ export interface InstanceRouteDeps {
   providerInstancesChanging: Pick<Set<string>, "add" | "delete">;
   describeInstances(): Promise<ReadonlyArray<{ instanceId: string }>>;
   persistProviderInstance(instanceId: string, instances: InstanceConfigMap): Promise<void>;
+  saveInstances(instances: InstanceConfigMap): Promise<void>;
   configStatus(): ConfigStatus;
   broadcast(payload: Record<string, unknown>): void;
   testCliBinary(cli: string, driver: (typeof BUILT_IN_DRIVERS)[number] | undefined): Promise<unknown>;
@@ -75,7 +76,7 @@ function removableInstance(instanceId: string, entry: InstanceConfigMap[string])
 export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
   const {
     store, cfg, registry, sessions, providerAuthSessions, providerConfigBusy, providerInstancesChanging,
-    persistProviderInstance, configStatus, broadcast, testCliBinary, cliProbeEnvironment, threadBusy,
+    persistProviderInstance, saveInstances, configStatus, broadcast, testCliBinary, cliProbeEnvironment, threadBusy,
     botForThread,
   } = deps;
   const describeInstances = async () => withAddedConnections(await deps.describeInstances(), cfg.instances ?? {});
@@ -162,8 +163,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       try {
         const changed = withInstanceIcon(cfg, instanceIconPatch[1], parsed.data.icon);
         if (!changed.ok) return json(res, 404, { error: `unknown instance "${instanceIconPatch[1]}"` });
-        saveConfig({ instances: changed.instances }, { replaceInstances: true });
-        cfg.instances = changed.instances;
+        await saveInstances(changed.instances);
         broadcast({ kind: "config", ...configStatus() });
         return json(res, 200, { instances: await describeInstances() });
       } finally { providerConfigBusy.set(false); }

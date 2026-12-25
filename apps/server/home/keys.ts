@@ -1,11 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 import { readSavedStateOrEmpty, writeFileAtomic, writeFileAtomicIfChanged } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
 import { addressHere } from "../cloud-connections.ts";
-import { addressOf, filled, idsIn, keyItemSchema, keyName, pathsOf, valuesIn, withoutKeys, type KeyItem } from "../key-items.ts";
+import type { InstanceConfigMap } from "../contracts.ts";
+import { addressOf, filled, idsIn, isConnection, keyItemSchema, keyName, pathsOf, valuesIn, withoutItsKey, withoutKeys, type KeyItem } from "../key-items.ts";
 import { SavedSecretsUnavailable, type SavedSecretsKey } from "../saved-secrets.ts";
 import { fileStamp, mergeEntries, seenOf, type Entries, type SharedDoc } from "./docs.ts";
 import { forgetKept, keep, keptSchema, mergeKept, seenKept, type Kept, type KeptIn } from "./kept-values.ts";
@@ -59,9 +61,10 @@ const versions = {
   version: ({ values, at }: KeyItem) => JSON.stringify([values, at]),
   at: ({ values, at }: KeyItem) => at + (Object.keys(values).length ? 0.5 : 0),
 };
+const sameConnection = (a: string | undefined, b: string | undefined) => isDeepStrictEqual(a && JSON.parse(a), b && JSON.parse(b));
 const sameValues = (a: KeyItem, b: KeyItem) => pathsOf(a.id).every((path) => a.values[path] === b.values[path]);
 
-const heldSchema = z.object({ stamp: z.string(), items: z.array(keyItemSchema), kept: z.array(z.object({ id: z.string(), item: z.string(), from: z.string(), at: z.number() })) });
+const heldSchema = z.object({ stamp: z.string(), items: z.array(keyItemSchema), kept: z.array(z.object({ id: z.string(), item: z.string(), name: z.string(), from: z.string(), at: z.number() })) });
 type Held = z.infer<typeof heldSchema>;
 
 export const itemsIn = (config: unknown, times: Record<string, number>, from: string): KeyItem[] => idsIn(config).flatMap((id): KeyItem[] => {
@@ -99,7 +102,7 @@ export function createSharedKeys(deps: SharedKeysDeps) {
   const put = (file: KeysFile, items: readonly KeyItem[]): KeysFile => ({ ...file, items: [...file.items.filter(({ id }) => !items.some((item) => item.id === id)), ...items] });
   const answer = (): Held => {
     const { items, kept } = shared.read();
-    return { stamp: shared.stamp(), items, kept: kept.map(({ id, value, from, at }) => ({ id, item: value.id, from, at })) };
+    return { stamp: shared.stamp(), items, kept: kept.map(({ id, value, from, at }) => ({ id, item: value.id, name: keyName(value), from, at })) };
   };
   const saved = (file: KeysFile): Held => {
     shared.write(file);
@@ -121,10 +124,10 @@ export function createSharedKeys(deps: SharedKeysDeps) {
 
   const inUse = (): KeyItem[] => [...new Map([...notHandedOver, ...held.items, ...own].map((item) => [item.id, item])).values()];
   const idsFile = join(deps.dataDir, KEYS_ON_HOME_FILE);
-  let onHomeIds = readSavedStateOrEmpty(idsFile, z.array(z.string()), []);
-  function rememberIds(ids: string[]): void {
-    onHomeIds = ids;
-    writeFileAtomicIfChanged(idsFile, JSON.stringify(ids));
+  let keptOnHome = readSavedStateOrEmpty(idsFile, z.array(keyItemSchema.pick({ id: true, values: true })), []);
+  function rememberWithoutKeys(items: readonly KeyItem[]): void {
+    keptOnHome = items.map((item) => ({ id: item.id, values: withoutItsKey(item) }));
+    writeFileAtomicIfChanged(idsFile, JSON.stringify(keptOnHome));
   }
   function hold(next: Held): void {
     const before = JSON.stringify([inUse(), held.kept]);
@@ -135,7 +138,7 @@ export function createSharedKeys(deps: SharedKeysDeps) {
   }
 
   function holdFromHome(next: Held): void {
-    rememberIds(next.items.filter(({ values }) => Object.keys(values).length).map(({ id }) => id));
+    rememberWithoutKeys(next.items.filter(({ values }) => Object.keys(values).length));
     hold(next);
   }
 
@@ -167,10 +170,27 @@ export function createSharedKeys(deps: SharedKeysDeps) {
   };
 
   const kept: KeptIn = {
-    list: () => held.kept.map(({ id, item, from, at }) => ({ id, of: "key", name: keyName(item), entry: item, from, at })),
+    list: () => held.kept.map(({ id, item, name, from, at }) => ({ id, of: "key", name, entry: item, from, at })),
     use: async (id) => holdFromHome(await onHome.useKeptApiKey(id, deps.self().name)),
     remove: async (id) => holdFromHome(await onHome.removeKeptApiKey(id)),
   };
+
+  /** Connections known without Home, whose key it has. */
+  const withKeyAway = (): KeyItem[] => {
+    const here = new Set(inUse().map(({ id }) => id));
+    return homeElsewhere() ? keptOnHome.filter(({ id }) => isConnection(id) && !here.has(id)).map((item) => ({ ...item, at: 0, from: "" })) : [];
+  };
+
+  async function saveItems(changes: ReadonlyArray<Pick<KeyItem, "id" | "values">>): Promise<void> {
+    const at = now(), from = deps.self().name, touched = changes.map((change): KeyItem => ({ ...change, at, from }));
+    const mine = ofThisDevice.read();
+    const isMine = ({ id }: KeyItem) => mine.items.some((item) => item.id === id), cleared = ({ values }: KeyItem) => !Object.keys(values).length;
+    const here = touched.filter(reachedOnlyHere), toHome = touched.filter((item) => !reachedOnlyHere(item) && !(isMine(item) && cleared(item)));
+    if (toHome.length) holdFromHome(await onHome.saveApiKeys(toHome));
+    const nowElsewhere = touched.filter((item) => isMine(item) && !reachedOnlyHere(item));
+    if (here.length || nowElsewhere.length) ofThisDevice.write(put({ ...mine, items: mine.items.filter(({ id }) => !nowElsewhere.some((item) => item.id === id)) }, here));
+    hold(held);
+  }
 
   function timesBefore(): Record<string, number> {
     const file = join(deps.dataDir, TIMES_BEFORE_SHARING);
@@ -198,18 +218,20 @@ export function createSharedKeys(deps: SharedKeysDeps) {
 
     /** Saves the keys and addresses in a settings patch, and answers what else is in it. Throws HomeOffline. */
     async save<T extends object>(patch: T): Promise<T> {
-      const at = now(), from = deps.self().name;
-      const touched = idsIn(patch).filter((id) => Object.keys(valuesIn(patch, id)).length).map((id): KeyItem =>
-        ({ id, values: filled({ ...inUse().find((item) => item.id === id)?.values, ...valuesIn(patch, id) }), at, from }));
+      const touched = idsIn(patch).filter((id) => Object.keys(valuesIn(patch, id)).length)
+        .map((id) => ({ id, values: filled({ ...inUse().find((item) => item.id === id)?.values, ...valuesIn(patch, id) }) }));
       if (!touched.length) return patch;
-      const mine = ofThisDevice.read();
-      const isMine = ({ id }: KeyItem) => mine.items.some((item) => item.id === id), cleared = ({ values }: KeyItem) => !Object.keys(values).length;
-      const here = touched.filter(reachedOnlyHere), toHome = touched.filter((item) => !reachedOnlyHere(item) && !(isMine(item) && cleared(item)));
-      if (toHome.length) holdFromHome(await onHome.saveApiKeys(toHome));
-      const nowElsewhere = touched.filter((item) => isMine(item) && !reachedOnlyHere(item));
-      if (here.length || nowElsewhere.length) ofThisDevice.write(put({ ...mine, items: mine.items.filter(({ id }) => !nowElsewhere.some((item) => item.id === id)) }, here));
-      hold(held);
+      await saveItems(touched);
       return withoutKeys(patch);
+    },
+
+    /** Saves the added connections in `instances` that are new or changed, and removes those no longer in it. Throws HomeOffline. */
+    async saveConnections(instances: InstanceConfigMap): Promise<void> {
+      const before = new Map([...inUse(), ...withKeyAway()].filter(({ id }) => isConnection(id)).map(({ id, values }) => [id, values[id]]));
+      const after = new Map(idsIn({ instances }).filter(isConnection).map((id) => [id, valuesIn({ instances }, id)[id]!]));
+      const touched = [...new Set([...before.keys(), ...after.keys()])].filter((id) => !sameConnection(before.get(id), after.get(id)))
+        .map((id) => ({ id, values: after.has(id) ? { [id]: after.get(id)! } : {} }));
+      if (touched.length) await saveItems(touched);
     },
 
     async refresh(): Promise<void> {
@@ -222,8 +244,9 @@ export function createSharedKeys(deps: SharedKeysDeps) {
     onlyFromHome(): string[] {
       if (!homeElsewhere()) return [];
       const here = new Set([...own, ...(shared.exists() ? notHandedOver : [])].map(({ id }) => id));
-      return onHomeIds.filter((id) => !here.has(id));
+      return keptOnHome.map(({ id }) => id).filter((id) => !here.has(id));
     },
+    withKeyAway,
     ofThisDevice: (): string[] => own.map(({ id }) => id),
   };
 }

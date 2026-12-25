@@ -31,7 +31,7 @@ import { moveComputerNameToDevices } from "./computer-name-moved.ts";
 import { settledFileStamp } from "./settled-file.ts";
 import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer } from "./mcp-registry.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
-import { withKeys, withoutKeys, type KeyItem } from "./key-items.ts";
+import { connectionId, isConnection, withKeys, withoutKeys, type KeyItem } from "./key-items.ts";
 import { liveConfigSchema, liveConfigWithEnv, liveSettingEnv, type LiveConfig } from "./live-config.ts";
 import { browserEngineConfigSchema, type BrowserEngineConfig } from "./browser/config.ts";
 import { MAX_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MAX_LOCAL_VM_MAX_INSTANCES, MIN_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MIN_LOCAL_VM_MAX_INSTANCES } from "./local-vm-settings.ts";
@@ -647,7 +647,9 @@ export const configFromFile = (): AppConfig => structuredClone(storedConfig.read
 let sealedKeys: readonly KeyItem[] = [];
 
 export function loadConfig(): AppConfig {
-  const cfg: AppConfig = withKeys(structuredClone(storedConfig.read() ?? {}), sealedKeys);
+  const file: AppConfig = structuredClone(storedConfig.read() ?? {});
+  if (sealedKeys.some(({ id }) => isConnection(id)) && !Object.keys(file.instances ?? {}).length) file.instances = persistableInstanceConfigs({});
+  const cfg = withKeys(file, sealedKeys);
   // Env wins over the file for every credential: the desktop shell injects them as env at spawn.
   for (const [name, env] of [["mistral", "MISTRAL_API_KEY"], ["cerebras", "CEREBRAS_API_KEY"], ["groq", "DUSK_GROQ_API_KEY"], ["meta", "DUSK_META_API_KEY"],
     ["deepseek", "DUSK_DEEPSEEK_API_KEY"], ["greenference", "DUSK_GREENFERENCE_API_KEY"], ["xai", "XAI_API_KEY"]] as const) {
@@ -901,6 +903,7 @@ export function saveConfig(
     const storedInstances: JsonObject = currentInstances.success ? currentInstances.data : {};
     const diskInstances: JsonObject = options.replaceInstances ? {} : storedInstances;
     for (const [instanceId, entry] of Object.entries(checkedPatch.instances)) {
+      if (!Object.hasOwn(storedInstances, instanceId) && sealedKeys.some(({ id }) => id === connectionId(instanceId))) continue;
       const current = jsonObjectSchema.safeParse(storedInstances[instanceId]);
       const merged: JsonObject = current.success ? { ...current.data } : {};
       // Shadow entries keep fields only a newer app or driver understands.
