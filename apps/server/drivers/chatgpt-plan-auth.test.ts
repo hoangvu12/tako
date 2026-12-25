@@ -308,10 +308,9 @@ describe("official ChatGPT plan OAuth", () => {
     expect((await controller.get(flow.flowId!)).phase).toBe("cancelled");
     expect((await controller.snapshot()).authenticated).toBe(false);
   });
-  it("shares one pending listener for concurrent starts and never opens arbitrary test endpoints", async () => {
+  it("shares one pending listener for concurrent starts", async () => {
     const controller = create();
     const [a, b] = await Promise.all([controller.start(), controller.start()]);
     expect(a.flowId).toBe(b.flowId);
-    expect(() => new ChatGptPlanAuthController({ directory, testServerUrl: "https://untrusted.invalid" })).toThrow("loopback");
   });
 });

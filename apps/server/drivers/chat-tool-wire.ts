@@ -20,10 +20,6 @@ export function wantsStrictToolSchemas(url: string, model: string): boolean {
   return host !== "openrouter.ai" && /^(?:models\/|google\/)?gemini-/i.test(model);
 }
 
-/** Keywords Gemini's Schema has a field for; anything else is left out. */
-const KEPT = new Set(["type", "format", "title", "description", "nullable", "enum", "maxItems", "minItems", "properties", "required",
-  "minProperties", "maxProperties", "minLength", "maxLength", "pattern", "default", "anyOf", "propertyOrdering", "items",
-  "minimum", "maximum"]);
 const TYPES = new Set(["string", "number", "integer", "boolean", "object", "array"]);
 const STRING_FORMATS = new Set(["enum", "date-time"]);
 const NUMBER_FORMATS = new Set(["float", "double", "int32", "int64"]);
@@ -83,7 +79,7 @@ function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<stri
   if (type) out.type = type;
 
   for (const key of ["title", "description", "minItems", "maxItems", "minProperties", "maxProperties", "minLength", "maxLength", "minimum", "maximum"]) {
-    if (KEPT.has(key) && source[key] !== undefined && (typeof source[key] === "string" || typeof source[key] === "number")) out[key] = source[key];
+    if (source[key] !== undefined && (typeof source[key] === "string" || typeof source[key] === "number")) out[key] = source[key];
   }
   if (typeof source.pattern === "string" && type === "string") out.pattern = source.pattern;
   if (typeof source.format === "string" && ((type === "string" && STRING_FORMATS.has(source.format)) || ((type === "number" || type === "integer") && NUMBER_FORMATS.has(source.format)))) out.format = source.format;
