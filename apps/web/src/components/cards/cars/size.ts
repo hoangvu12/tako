@@ -1,9 +1,10 @@
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import type { Car } from "../../../../../../packages/shared/cards/cars";
-import { moneyText } from "../../../../../../packages/shared/cards/read";
 import { layoutByCount, ordinaryWidth, PAIR_GAP, pairColumn, type CountLayout } from "../frame/layout";
 import { siteOf } from "../frame/SiteLine";
 import { ITEM_ROW, itemRowPhoto } from "../travel/ItemRow";
+import { BOOK_ROW } from "../travel/BookButton";
+import { shortMoney } from "../travel/money";
 import { arePricesOld, REFRESH_ROOM } from "../travel/prices";
 import type { CardLayout, CardSize } from "../view";
 
@@ -21,7 +22,6 @@ const STRIP_TILE = 200;
 const BOX = 560;
 const PHOTO_PER_WIDTH = { single: 210 / 280, pair: 120 / 156, strip: 150 / 200 };
 const BODY = { withCompany: 115, bare: 85 };
-const RENT_ROW = 58;
 export const GAP = PAIR_GAP;
 export const ROWS = { width: 440, top: 4, row: 64, more: 52, folded: 5 };
 export const COUNTERS = { edge: 6, row: 96 };
@@ -29,8 +29,8 @@ export const COUNTERS = { edge: 6, row: 96 };
 export const companyOf = ({ company, url }: Car): string => company ?? siteOf(url);
 
 export function priceText({ perDay, total }: Car): string | undefined {
-  if (perDay) return t("cards.cars.perDay", { price: moneyText(perDay, activeLocale()) });
-  return total && t("cards.cars.total", { price: moneyText(total, activeLocale()) });
+  if (perDay) return t("cards.cars.perDay", { price: shortMoney(perDay) });
+  return total && t("cards.cars.total", { price: shortMoney(total) });
 }
 
 export const size: CardSize<"cars", CarsLayout> = (card, room) => {
@@ -50,6 +50,6 @@ export const size: CardSize<"cars", CarsLayout> = (card, room) => {
   const photo = Math.round(tile * PHOTO_PER_WIDTH[form]);
   const body = companyShown ? BODY.withCompany : BODY.bare;
   const layout = { form, tile, photo, body, companyShown, pricesOld };
-  if (form === "single") return { ...layout, width: tile, height: photo + body + RENT_ROW + below };
+  if (form === "single") return { ...layout, width: tile, height: photo + body + BOOK_ROW + below };
   return { ...layout, width: form === "pair" ? 2 * tile + GAP : room, height: photo + body + below };
 };

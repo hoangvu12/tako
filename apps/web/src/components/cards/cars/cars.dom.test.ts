@@ -105,7 +105,7 @@ it("opens a counter beside the chat, and shows its phone and hours in the card w
 it("lists every car in the tab, opens the one picked with what is known about it, and goes back", () => {
   act(() => root.render(createElement(Detail, { card: cardOf(12, 0, { pick_up: "2027-01-10T10:00" }), itemId: "all" })));
   act(() => button("Car 7").click());
-  expect(document.body.textContent).toContain("$37.00/day");
+  expect(document.body.textContent).toContain("$37/day");
   expect(document.body.textContent).toContain("Sun, Jan 10, 10:00 AM");
   act(() => button("Back to all cars").click());
   expect(document.body.textContent).toContain("Car 11");

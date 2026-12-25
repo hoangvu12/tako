@@ -47,8 +47,8 @@ const card = (offers: Offer[], readAt = justNow, more: { compact?: true } = {}):
 
 const reviews = { name: "openstreetmap.org", url: "https://www.openstreetmap.org/", readAt: justNow };
 const COUNTERS: Omit<Counter, "id">[] = [
-  { name: "Sixt Lisbon Airport Shuttle", address: "Rua C, Edifício 124, Aeroporto de Lisboa", url: SIXT, phone: "+351 255 788 199", hours: ["Mon to Sun: 7 AM to midnight"], photo: "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f6/Lisbon_Airport_%2814178693097%29.jpg/640px-Lisbon_Airport_%2814178693097%29.jpg", rating: { value: 4.1, count: 2316, source: reviews } },
-  { name: "Europcar Lisbon Airport", address: "Aeroporto de Lisboa, Terminal 1, Arrivals", url: EUROPCAR.url, rating: { value: 3.8, source: reviews }, photo: "https://upload.wikimedia.org/no-such-photo.jpg" },
+  { name: "Sixt Lisbon Airport Shuttle", address: "Rua C, Edifício 124, Aeroporto de Lisboa", url: SIXT, phone: "+351 255 788 199", hours: ["Mon to Sun: 7 AM to midnight"], photo: "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Lobby_of_the_Moxy_hotel_in_Lisbon%2C_Portugal.jpg/960px-Lobby_of_the_Moxy_hotel_in_Lisbon%2C_Portugal.jpg", rating: { value: 4.1, count: 2316, source: reviews } },
+  { name: "Europcar Lisbon Airport", address: "Aeroporto de Lisboa, Terminal 1, Arrivals", url: EUROPCAR.url, rating: { value: 3.8, source: reviews }, photo: "https://thumb.wikimedia.org/wikipedia/commons/no-such-photo.jpg" },
   { name: "Hertz Lisbon Airport, in the car park opposite the arrivals hall of Terminal 1", address: "Alameda das Comunidades Portuguesas, Aeroporto de Lisboa, 1700-007 Lisboa, Portugal" },
 ];
 const counters = (list: Omit<Counter, "id">[]): CarsCard => ({ kind: "cars", v: 1, sentAt: justNow, ...TRIP, counters: list.map((counter, index) => ({ id: String(index), ...counter })) });

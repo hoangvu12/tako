@@ -1,3 +1,59 @@
-import type { CardSize } from "../view";
+import { t } from "@/lib/i18n";
+import type { Hotel, HotelsCard } from "../../../../../../packages/shared/cards/hotels";
+import { ordinaryWidth, PAIR_GAP } from "../frame/layout";
+import { BOOK_ROW } from "../travel/BookButton";
+import { ITEM_ROW, itemRowPhoto } from "../travel/ItemRow";
+import { shortMoney } from "../travel/money";
+import { arePricesOld, REFRESH_ROOM } from "../travel/prices";
+import type { CardLayout, CardSize } from "../view";
 
-export const size: CardSize<"hotels"> = (_card, room) => ({ width: room, height: 320 });
+export interface HotelsLayout extends CardLayout {
+  form: "grid" | "row";
+  columns: number;
+  tile: number;
+  body: number;
+  headed: boolean;
+  placeHeads: boolean;
+  bookable: boolean;
+  pricesOld: boolean;
+}
+
+const WIDEST = 708;
+const FOUR_ACROSS_FROM = 660;
+const NARROW_TILE = 179;
+const ROW = 560;
+export const GAP = PAIR_GAP;
+export const PHOTO = 126;
+export const HEADER = { height: 24, gap: 4 };
+const BODY = { withPlace: 118, bare: 86 };
+export const SHOWN = 4;
+
+export const priceText = ({ perNight, soldOut }: Hotel): string | undefined =>
+  soldOut ? t("cards.hotels.notAvailable") : perNight && t("cards.hotels.perNight", { price: shortMoney(perNight) });
+
+export const placeUnder = (hotel: Hotel, card: HotelsCard): string | undefined => hotel.place === card.place ? undefined : hotel.place;
+
+export const hasStay = ({ checkIn, adults, children, rooms }: HotelsCard): boolean => [checkIn, adults, children, rooms].some((fact) => fact !== undefined);
+
+export const size: CardSize<"hotels", HotelsLayout> = (card, room) => {
+  const pricesOld = arePricesOld(card.hotels.flatMap(({ perNight, total }) => [perNight, total]));
+  const none = { columns: 1, tile: 0, body: 0, headed: false, placeHeads: false, bookable: false };
+  if (card.compact) {
+    const width = Math.min(ROW, ordinaryWidth(room));
+    return { ...none, form: "row", tile: itemRowPhoto(width), pricesOld, width, height: ITEM_ROW.height };
+  }
+  const fourAcross = room >= FOUR_ACROSS_FROM;
+  const columns = fourAcross ? 4 : 2;
+  const tile = fourAcross ? (Math.min(WIDEST, room) - 3 * GAP) / 4 : Math.max(0, Math.floor(Math.min(NARROW_TILE, (room - GAP) / 2)));
+  const shown = card.hotels.slice(0, SHOWN);
+  const rows = Math.ceil(shown.length / columns);
+  const bookable = card.hotels.length === 1 && !card.hotels[0]!.soldOut;
+  const body = shown.some((hotel) => placeUnder(hotel, card)) ? BODY.withPlace : BODY.bare;
+  const placeHeads = fourAcross && card.place !== undefined;
+  const headed = placeHeads || hasStay(card) || card.hotels.length > SHOWN;
+  return {
+    form: "grid", columns, tile, body, headed, placeHeads, bookable, pricesOld,
+    width: columns * tile + (columns - 1) * GAP,
+    height: (headed ? HEADER.height + HEADER.gap : 0) + rows * (PHOTO + body + (bookable ? BOOK_ROW : 0)) + (rows - 1) * GAP + (pricesOld ? REFRESH_ROOM : 0),
+  };
+};
