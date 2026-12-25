@@ -1,10 +1,8 @@
-import { chmod, lstat, readdir, readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { chmod, lstat, readFile } from "node:fs/promises";
 import path from "node:path";
-import {
-  executableTarget,
-  verifyCloudflaredExecutable,
-} from "./prepare-cloudflared.mjs";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { parsePartsManifest } from "../apps/server/app-parts.ts";
 import { pinnedDuckdbVersion, pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
 import { trimWindowsPackage } from "./windows-package-trim.mjs";
@@ -19,15 +17,6 @@ async function requireRealDirectory(directory, mode = 0o755) {
   if (mode !== undefined) await chmod(directory, mode);
 }
 
-async function requireRegularFile(file, mode) {
-  const details = await lstat(file);
-  if (!details.isFile() || details.isSymbolicLink()) {
-    throw new Error(`Package resource must be a regular file: ${file}`);
-  }
-  if (mode !== undefined) await chmod(file, mode);
-}
-
-/** A Mac app must pin the downloadable browser for its own architecture. */
 export async function validateBrowserPart(resources, target, required) {
   const text = await readFile(path.join(resources, "parts.json"), "utf8").catch((error) => {
     if (error?.code === "ENOENT" && !required) return null;
@@ -36,45 +25,6 @@ export async function validateBrowserPart(resources, target, required) {
   if (text === null) return;
   const browser = parsePartsManifest(JSON.parse(text)).parts.find((part) => part.name === "browser");
   if (!browser || browser.target !== target) throw new Error(`parts.json pins no browser for ${target}`);
-}
-
-async function validateCloudflared(resources, platform, required) {
-  const root = path.join(resources, "cloudflared");
-  try {
-    await lstat(root);
-  } catch (error) {
-    if (error?.code === "ENOENT" && !required) return;
-    throw error;
-  }
-
-  const unixMode = platform === "win32" ? undefined : 0o755;
-  await requireRealDirectory(root, unixMode);
-  const executable = path.join(root, platform === "win32" ? "cloudflared.exe" : "cloudflared");
-  if (JSON.stringify(await readdir(root)) !== JSON.stringify([path.basename(executable)])) {
-    throw new Error(`Unexpected entries in packaged cloudflared resource: ${root}`);
-  }
-  await requireRegularFile(executable, unixMode);
-  const target = executableTarget(await readFile(executable));
-  const allowed = {
-    darwin: new Set(["darwin-arm64", "darwin-x64"]),
-    linux: new Set(["linux-x64"]),
-    win32: new Set(["win32-x64"]),
-  }[platform];
-  if (!allowed?.has(target)) {
-    throw new Error(`Packaged ${platform} app contains the wrong cloudflared target: ${target}`);
-  }
-  verifyCloudflaredExecutable(executable, target);
-
-  const licenses = path.join(resources, "licenses");
-  await requireRealDirectory(licenses, unixMode);
-  await requireRegularFile(
-    path.join(licenses, "cloudflared-LICENSE.txt"),
-    platform === "win32" ? undefined : 0o644,
-  );
-  await requireRegularFile(
-    path.join(licenses, "cloudflared-README.md"),
-    platform === "win32" ? undefined : 0o644,
-  );
 }
 
 // The DuckDB binding the server requires at runtime (apps/server/data/engine.ts):
@@ -94,6 +44,15 @@ async function validateDuckdb(resources, platform, arch, required) {
   await verifyDuckdbTree(duckdb, platform, arch, pinnedDuckdbVersion(root), pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
 }
 
+async function stripLinuxAddons(resources) {
+  const modules = path.join(resources, "duckdb", "node_modules");
+  await promisify(execFile)("strip", [
+    "--strip-unneeded",
+    path.join(modules, "@node-datachannel", "linux-x64-gnu", "node_datachannel.node"),
+    path.join(modules, "onnxruntime-node", "bin", "napi-v6", "linux", "x64", "onnxruntime_binding.node"),
+  ]);
+}
+
 // electron-builder normalizes copied resource directories to 0775. That is
 // unsafe for a root-owned executable path after DEB/AppImage installation, so
 // repair and revalidate the exact tree after resources are copied and before
@@ -105,10 +64,10 @@ export default async function afterPack(context) {
       : path.join(context.appOutDir, "resources")
   );
   if (context.electronPlatformName === "win32") await trimWindowsPackage(resources, Boolean(context.packager));
-  else await validateCloudflared(resources, context.electronPlatformName, Boolean(context.packager));
   const arch = { 1: "x64", 3: "arm64" }[context.arch];
   // electron-builder only warns about a missing extraResources file.
   if (context.electronPlatformName === "darwin") await validateBrowserPart(resources, `darwin-${arch}`, Boolean(context.packager));
+  if (context.packager && context.electronPlatformName === "linux") await stripLinuxAddons(resources);
   await validateDuckdb(resources, context.electronPlatformName, arch, Boolean(context.packager));
 
   if (context.electronPlatformName !== "linux") return;

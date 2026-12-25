@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vite-plus/test";
 import { AZURE_CREDENTIAL_VARIABLES, AZURE_SIGNING_VARIABLES, winSigningArgs } from "./package-win.mjs";
-import { CLOUDFLARED_ASSETS } from "./prepare-cloudflared.mjs";
 
 const builder = createRequire(createRequire(import.meta.url).resolve("electron-builder/package.json"));
 builder("app-builder-lib");
@@ -28,11 +27,9 @@ describe("windows signing", () => {
     expect(() => winSigningArgs({ ...azure, AZURE_CLIENT_SECRET: "" })).toThrow(/missing AZURE_CLIENT_SECRET/);
   });
 
-  it("signs the app, installer and uninstaller, never the pinned cloudflared", () => {
+  it("signs the app, installer and uninstaller", () => {
     for (const file of ["Tako.exe", "Tako-0.2.25-setup.exe", "__uninstaller-nsis-tako.exe", "elevate.exe"]) {
       expect(signs(file), file).toBe(true);
     }
-    expect(signs("C:\\r\\resources\\cloudflared\\cloudflared.exe")).toBe(false);
-    expect(CLOUDFLARED_ASSETS["win32-x64"].binarySha256).toMatch(/^[0-9a-f]{64}$/);
   });
 });

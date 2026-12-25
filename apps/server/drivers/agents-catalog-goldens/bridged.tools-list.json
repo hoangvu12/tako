@@ -89,6 +89,29 @@
       }
     },
     {
+      "name": "run_tako_script",
+      "description": "Run JavaScript that calls Tako's tools. Worth using for many similar calls, or a chain where one result feeds the next: only what the script returns or logs comes back to you. `await tako(tool, args)` calls one tool of this server by its name with that tool's own arguments, e.g. `await tako(\"list_bots\", {})`. It returns the tool's data, an object where the tool has one and its text otherwise, and throws when the call fails. Lookups, searches and quiet changes work in a script; sends, secrets, cards and tako_action changes stay direct calls. A call that is refused or needs the person's approval ends the script; what already ran stays done. Also there: `await sleep(ms)` and console.log; no files, network or shell. Limits: 500 calls, 120 seconds, 20000 characters of output.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "script": {
+            "type": "string",
+            "description": "The body of an async function."
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 120000,
+            "description": "Default 30000."
+          }
+        },
+        "required": [
+          "script"
+        ]
+      }
+    },
+    {
       "name": "list_threads",
       "description": "Your own threads, newest first (title, state: running, waiting on the person, queued, idle, closed; unread for the person), then the open jobs between you and other bots, by job id, with their state and the threads at work on them. Check it before reporting how your work is going. Write a thread's title as #Title. A Chief of Staff also sees each question a bot it manages waits on the person for, with since when.",
       "inputSchema": {

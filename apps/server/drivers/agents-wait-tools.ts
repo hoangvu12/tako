@@ -10,7 +10,7 @@ export async function callWaitTool(name: string, args: Json, context: ToolCallCo
     name === "list_waits"
       ? await context.client.apiResponse(WAITS)
       : await context.client.apiResponse(name === "cancel_wait" ? `${WAITS}/cancel` : WAITS, { method: "POST", body: JSON.stringify(args) });
-  return ok ? { text: String(body.text ?? "") } : { text: String(body.error ?? "The wait did not go through. Try again shortly."), isError: true };
+  return ok ? { text: String(body.text ?? ""), structured: body.data as Json | undefined } : { text: String(body.error ?? "The wait did not go through. Try again shortly."), isError: true };
 }
 
 export const WAIT_TOOL_DEFINITIONS = [

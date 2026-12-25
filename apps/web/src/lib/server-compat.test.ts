@@ -75,9 +75,9 @@ describe("a page on an older server", () => {
 describe("the update hint", () => {
   it("offers the server's own update command, and says nothing where the app updates it", () => {
     const copy = vi.fn();
-    const hint = serverBehindHint({ current: "0.1.141", install: "docker", available: true, command: "docker compose pull && docker compose up -d" }, copy);
+    const hint = serverBehindHint({ current: "0.1.141", install: "npm", available: true, command: "tako update" }, copy);
     hint!.action!.onClick();
-    expect(copy).toHaveBeenCalledWith("docker compose pull && docker compose up -d");
+    expect(copy).toHaveBeenCalledWith("tako update");
     expect(serverBehindHint({ current: "1", install: "unknown", available: false }, copy)?.action).toBeUndefined();
     expect(serverBehindHint(null, copy)?.text).toBeTruthy();
     expect(serverBehindHint({ current: "1", install: "desktop", available: false }, copy)).toBeNull();

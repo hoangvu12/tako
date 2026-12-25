@@ -147,30 +147,23 @@ it("a test run, then a real run, still reports the new item and keeps the notes"
   }
 }, 180_000);
 
-it.skipIf(process.platform === "win32")("a scheduled run opens the skill its instructions name, on Claude Code, Codex and Pi", async () => {
+it("a scheduled run opens the skill its instructions name", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "tako-names-skill-"));
-  const file = (name: string) => join(scratch, name);
-  const server = await launchRestartableServer({ env: { TAKO_BOT_CLI: "1" }, instances: {
-    claude: { driver: "claudeAgent", config: { cli: join(TESTING, "fake-claude-cli.ts") }, environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: file("claude.json"), FAKE_CLAUDE_RUN_BASH: "1" } },
-    codex: { driver: "codex", config: { cli: join(TESTING, "fake-codex-app-server.ts"), fullAuto: true }, environment: { FAKE_CODEX_COMMAND_FILE: file("codex.sh"), FAKE_CODEX_RUN_COMMAND: "1" } },
-    pi: { driver: "piAgent", config: { cli: join(TESTING, "fake-pi-cli.ts"), fullAuto: true }, environment: { FAKE_PI_MODE: "command", FAKE_PI_COMMAND_FILE: file("pi.sh") } },
+  const calls = join(scratch, "calls.json"), results = join(scratch, "results.jsonl");
+  const server = await launchRestartableServer({ instances: {
+    claude: { driver: "claudeAgent", config: { cli: join(TESTING, "fake-claude-cli.ts") }, environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: calls, FAKE_CLAUDE_TOOL_RESULTS: results } },
   } });
   const { api, finished } = client(server.url);
-  const opens = (engine: string) => `tako read-skill --name supplier-price-check > '${file(`${engine}.md`)}' 2>&1`;
-  writeFileSync(file("claude.json"), JSON.stringify([{ name: "Bash", input: { command: opens("claude") } }]));
-  writeFileSync(file("codex.sh"), opens("codex"));
-  writeFileSync(file("pi.sh"), opens("pi"));
+  writeFileSync(calls, JSON.stringify([{ server: "agents", name: "read_skill", input: { name: "supplier-price-check" } }]));
   try {
     await api("/api/app-skills", "POST", { text: "---\nname: supplier-price-check\ndescription: Checks supplier prices and flags the rises.\n---\n\n- Skip lines that say promo.\n" });
-    for (const [engine, model] of [["claude", "claude-sonnet-5"], ["codex", "fake-model"], ["pi", "ollama-cloud/glm-5.2"]] as const) {
-      const { bot } = await api<{ bot: WireBot }>("/api/bots", "POST", { name: `Buyer ${engine}`, modelSelection: { instanceId: engine, model } });
-      const { routine } = await api<{ routine: { id: string } }>("/api/routines", "POST", { name: "Supplier price check", botId: bot.id,
-        prompt: "Use the supplier-price-check skill for the bakery account.", schedule: { type: "once", at: Date.now() + 2_000 } });
-      expect(await finished(routine.id), engine).toMatchObject({ status: "completed", triggerSource: "schedule" });
-      expect(readFileSync(file(`${engine}.md`), "utf8"), engine).toContain("Skip lines that say promo.");
-    }
+    const { bot } = await api<{ bot: WireBot }>("/api/bots", "POST", { name: "Buyer" });
+    const { routine } = await api<{ routine: { id: string } }>("/api/routines", "POST", { name: "Supplier price check", botId: bot.id,
+      prompt: "Use the supplier-price-check skill for the bakery account.", schedule: { type: "once", at: Date.now() + 2_000 } });
+    expect(await finished(routine.id)).toMatchObject({ status: "completed", triggerSource: "schedule" });
+    expect(readFileSync(results, "utf8")).toContain("Skip lines that say promo.");
   } finally {
     await server.close();
     await removeTempDir(scratch);
   }
-}, 180_000);
+}, 90_000);

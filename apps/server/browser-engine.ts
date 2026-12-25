@@ -394,7 +394,6 @@ function browserAlreadyHere(env: NodeJS.ProcessEnv): boolean {
   return resolveChromePlan(host, { managed: true }).kind === "chrome";
 }
 
-/** The packaged app needs its downloaded browser, and it is still on its way: a turn waits for it. */
 export function browserPartPending(env: NodeJS.ProcessEnv = process.env): boolean {
   if (!env.TAKO_RESOURCES_PATH || env.TAKO_AGENT_BROWSER_PATH?.trim()) return false;
   if (existsSync(join(resolve(env.TAKO_RESOURCES_PATH), "browser-engine"))) return false;

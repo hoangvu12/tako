@@ -26,8 +26,7 @@ name, size, or digest is absent or inconsistent.
 that built none carries the last one forward), the **server and CLI package** `tako-<version>.tgz` plus its stable
 copy `tako.tgz` (the npm package `scripts/build-npm-package.mjs` assembles; `npm install -g <url>` works with Node
 24+ on any OS), a block map `<file>.blocks` beside each file the apps update from, `SHA256SUMS` and the signed
-`latest.json`. The Docker image is `ghcr.io/hoangvu12/tako:v<version>`
-(release.yml). Upstream's release workflow, `publish-downloads.sh` and `release-all.ts` all refuse a release that
+`latest.json`. Upstream's release workflow, `publish-downloads.sh` and `release-all.ts` all refuse a release that
 lacks one. For a release assembled by hand:
 
 ```sh
@@ -41,7 +40,7 @@ It writes `SHA256SUMS` and `latest.json` (signed with
 ### What latest.json says
 
 `{ v, version, sha256sums, signature }` as before, plus fields the apps and `tako update` read:
-`android: { version, code, url, sha256 }`, `cli: { version, url, sha256 }` and `docker`. Each `sha256` is that file's
+`android: { version, code, url, sha256 }` and `cli: { version, url, sha256 }`. Each `sha256` is that file's
 line in SHA256SUMS, whose own hash the signature vouches for.
 
 ### Block maps and delta updates
@@ -240,7 +239,7 @@ files, ship an app with it, and only then switch the secret.
 ### Entitlements
 
 `build/entitlements.mac.plist` covers the app and, through `entitlementsInherit`, every nested executable
-(Electron helpers, the speech helper, cloudflared, the headless browser, native modules):
+(Electron helpers, the speech helper, the headless browser, native modules):
 
 | Entitlement | Why |
 |---|---|

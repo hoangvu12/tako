@@ -1,7 +1,4 @@
-// Which browser the bots run. The person's installed Google Chrome comes first, then a Chrome for Testing that is already
-// here, then another installed browser of the Chrome family; one is downloaded only when none of them is. An installed
-// browser an organization manages is passed over: its policies can switch off remote debugging or force extensions in.
-// Nothing switches browsers mid-session.
+// A browser an organization manages is passed over: its policies can switch off remote debugging or force extensions in.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -122,7 +119,6 @@ function usableBrowser(host: ChromeHost, browsers: readonly InstallableBrowser[]
   return null;
 }
 
-/** Machine policies only: a managed browser is passed over for one in profiles of Tako's own. */
 function policyManaged(host: ChromeHost, { mac, windows, linux }: InstallableBrowser): boolean {
   const { basename, join } = paths(host.platform);
   if (host.platform === "darwin") {
