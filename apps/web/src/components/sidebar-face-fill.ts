@@ -20,25 +20,34 @@ const nearWindow = (slot: Element) => {
 
 export function createFaceFill(): FaceFill {
   const waiting = new Map<Element, Draw>();
-  const asked = new Set<Draw>();
   let drawnAtOnce = 0;
   let started = false;
+  let painted = false;
   let finished = false;
+  let lastStep: Element[] = [];
 
-  const drawScrolledTo = ({ target }: Event) => {
+  const drawScrolledToThenRest = ({ target }: Event) => {
     const list = target as Node;
-    const near = [...waiting].filter(([slot]) => list.contains(slot) && nearWindow(slot));
-    if (near.length > 0) flushSync(() => near.forEach(([, draw]) => draw()));
+    const scrolled = [...waiting].filter(([slot]) => list.contains(slot));
+    if (scrolled.length === 0) return;
+    const near = scrolled.filter(([slot]) => nearWindow(slot));
+    flushSync(() => near.forEach(([, draw]) => draw()));
+    setTimeout(() => waiting.forEach((draw) => draw()));
   };
   const afterPaint = (work: () => void) => requestAnimationFrame(() => setTimeout(work));
   const step = () => {
+    painted = true;
     if (waiting.size === 0) {
       finished = true;
-      document.removeEventListener("scroll", drawScrolledTo, true);
+      document.removeEventListener("scroll", drawScrolledToThenRest, true);
       return;
     }
-    const next = [...waiting.values()].filter((draw) => !asked.has(draw)).slice(0, FACES_PER_STEP);
-    startTransition(() => next.forEach((draw) => { asked.add(draw); draw(); }));
+    const lastStepShown = !lastStep.some((slot) => waiting.has(slot));
+    if (lastStepShown) {
+      const next = [...waiting].slice(0, FACES_PER_STEP);
+      lastStep = next.map(([slot]) => slot);
+      startTransition(() => next.forEach(([, draw]) => draw()));
+    }
     afterPaint(step);
   };
 
@@ -47,10 +56,10 @@ export function createFaceFill(): FaceFill {
     add(slot, draw) {
       if (!started) {
         started = true;
-        document.addEventListener("scroll", drawScrolledTo, { capture: true, passive: true });
+        document.addEventListener("scroll", drawScrolledToThenRest, { capture: true, passive: true });
         afterPaint(step);
       }
-      if (finished || drawnAtOnce < rowsPerWindow()) {
+      if (finished || drawnAtOnce < rowsPerWindow() || (painted && nearWindow(slot))) {
         drawnAtOnce += 1;
         draw();
         return () => {};
