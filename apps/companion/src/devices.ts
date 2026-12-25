@@ -14,11 +14,11 @@ export interface DeviceRecord {
   tokenHash: string;
   createdAt: number;
   lastSeenAt: number;
-  /** Off on every new and migrated device until the computer owner enables it. */
+  /** Off on every new device until the computer owner enables it. */
   cloudDesktopAccess: boolean;
   /** A separate grant from cloudDesktopAccess: a browser signed into the
    * person's real accounts is a different risk from a disposable VM. Off on
-   * every new and migrated device until the computer owner enables it. */
+   * every new device until the computer owner enables it. */
   browserControlAccess: boolean;
 }
 
@@ -50,7 +50,7 @@ export const MAX_PAIRING_ATTEMPTS = 5;
 export const MAX_DEVICES = 20;
 const LAST_SEEN_WRITE_MS = 60_000;
 
-const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+export const sha256 = (value: string): string => createHash("sha256").update(value).digest("hex");
 
 /** Constant-time: a plain === leaks a prefix through timing. */
 function sameDigest(a: string, b: string): boolean {
@@ -79,22 +79,6 @@ export function cleanDeviceName(raw: unknown): string {
   return name || "Companion";
 }
 
-const timestamp = (value: unknown, fallback: number): number =>
-  typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
-
-function normalizeDevice(record: Partial<DeviceRecord> & { id: string; tokenHash: string }): DeviceRecord {
-  const createdAt = timestamp(record.createdAt, Date.now());
-  return {
-    id: record.id,
-    tokenHash: record.tokenHash,
-    name: cleanDeviceName(record.name),
-    createdAt,
-    lastSeenAt: timestamp(record.lastSeenAt, createdAt),
-    cloudDesktopAccess: record.cloudDesktopAccess === true,
-    browserControlAccess: record.browserControlAccess === true,
-  };
-}
-
 export class DeviceRegistry {
   private devices: DeviceRecord[] = [];
   private window: PairingWindow | null = null;
@@ -108,13 +92,9 @@ export class DeviceRegistry {
     try {
       const parsed = JSON.parse(readFileSync(DEVICES_FILE, "utf8"));
       if (Array.isArray(parsed?.devices)) {
-        this.devices = parsed.devices
-          .filter(
-            (d: unknown): d is Partial<DeviceRecord> & { id: string; tokenHash: string } =>
-              typeof (d as DeviceRecord)?.id === "string" &&
-              typeof (d as DeviceRecord)?.tokenHash === "string",
-          )
-          .map(normalizeDevice);
+        this.devices = parsed.devices.filter(
+          (d: DeviceRecord | null) => typeof d?.id === "string" && typeof d.tokenHash === "string",
+        );
       } else {
         this.unreadable = true;
       }
@@ -136,10 +116,6 @@ export class DeviceRegistry {
 
   devicesUnreadable(): boolean {
     return this.unreadable;
-  }
-
-  count(): number {
-    return this.devices.length;
   }
 
   pairing(): PairingWindow | null {
@@ -181,7 +157,6 @@ export class DeviceRegistry {
     name: unknown,
     pairRequestId?: unknown,
   ): { device: PublicDevice; token: string } | { error: string } {
-    const presented = String(credential ?? "");
     const requestId =
       typeof pairRequestId === "string" && /^[A-Za-z0-9._-]{16,128}$/.test(pairRequestId)
         ? pairRequestId
@@ -192,14 +167,14 @@ export class DeviceRegistry {
       requestId &&
       this.replay &&
       sameCredential(this.replay.requestId, requestId) &&
-      sameDigest(this.replay.credentialHash, sha256(presented))
+      sameDigest(this.replay.credentialHash, sha256(credential))
     ) {
       return this.replay.result;
     }
 
     const window = this.pairing();
     if (!window) return { error: "no pairing is in progress: open Phone settings on your computer" };
-    if (!sameCredential(window.code, presented) && !sameCredential(window.token, presented)) {
+    if (!sameCredential(window.code, credential) && !sameCredential(window.token, credential)) {
       window.attemptsLeft -= 1;
       // Without burning the window, six digits is seconds of guessing.
       if (window.attemptsLeft <= 0) {
@@ -235,7 +210,7 @@ export class DeviceRegistry {
     if (requestId) {
       this.replay = {
         requestId,
-        credentialHash: sha256(presented),
+        credentialHash: sha256(credential),
         expiresAt: window.expiresAt,
         result,
       };
@@ -243,7 +218,7 @@ export class DeviceRegistry {
         () => this.clearReplay(),
         Math.max(0, window.expiresAt - Date.now()),
       );
-      this.replayExpiryTimer.unref?.();
+      this.replayExpiryTimer.unref();
     }
     return result;
   }
@@ -280,29 +255,15 @@ export class DeviceRegistry {
     return true;
   }
 
-  setCloudDesktopAccess(id: string, allowed: boolean): boolean {
+  setAccess(id: string, grant: "cloudDesktopAccess" | "browserControlAccess", allowed: boolean): boolean {
     const device = this.devices.find((candidate) => candidate.id === id);
     if (!device) return false;
-    const previous = device.cloudDesktopAccess;
-    device.cloudDesktopAccess = allowed;
+    const previous = device[grant];
+    device[grant] = allowed;
     try {
       this.persist();
     } catch (error) {
-      device.cloudDesktopAccess = previous;
-      throw error;
-    }
-    return true;
-  }
-
-  setBrowserControlAccess(id: string, allowed: boolean): boolean {
-    const device = this.devices.find((candidate) => candidate.id === id);
-    if (!device) return false;
-    const previous = device.browserControlAccess;
-    device.browserControlAccess = allowed;
-    try {
-      this.persist();
-    } catch (error) {
-      device.browserControlAccess = previous;
+      device[grant] = previous;
       throw error;
     }
     return true;

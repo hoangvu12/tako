@@ -4,8 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 // (default androidScheme), iOS from capacitor://localhost (default iosScheme).
 const PHONE_APP_ORIGINS = new Set(["https://localhost", "capacitor://localhost"]);
 const METHODS = new Set(["GET", "HEAD"]);
-// cache-control: phone builds up to 1.0.1 send it on the live stream
-const HEADERS = ["Accept", "Authorization", "Cache-Control", "Last-Event-ID"];
+const HEADERS = ["Accept", "Authorization", "Last-Event-ID"];
 
 export const isPhoneAppOrigin = (origin: string | undefined): origin is string =>
   typeof origin === "string" && PHONE_APP_ORIGINS.has(origin);

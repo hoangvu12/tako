@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, request, type IncomingMessage, type RequestListener, type Server } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
@@ -39,7 +39,8 @@ const listen = async (server: Server): Promise<number> => {
 const fixture = async (listener: RequestListener, overrides: Partial<ProxyOptions> = {}) => {
   const harness = createServer(listener);
   const harnessPort = await listen(harness);
-  const mobile = createMobileSessions({ file: null });
+  const file = stateFile();
+  const mobile = createMobileSessions({ file });
   const authenticate = vi.fn((token: string | undefined) => token === "companion-token"
     ? { id: "regular-device", cloudDesktopAccess: false, browserControlAccess: false }
     : null);
@@ -55,7 +56,7 @@ const fixture = async (listener: RequestListener, overrides: Partial<ProxyOption
   const sidecar = createServer(handler);
   sidecar.on("upgrade", handler.upgrade);
   const port = await listen(sidecar);
-  return { harness, handler, mobile, authenticate, port, url: `http://127.0.0.1:${port}` };
+  return { harness, mobile, file, authenticate, port, url: `http://127.0.0.1:${port}` };
 };
 
 const bodyOf = async (req: IncomingMessage): Promise<Buffer> => {
@@ -105,35 +106,35 @@ describe("mobile session registry", () => {
     if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
     const loaded = createMobileSessions({ file });
     expect(loaded.has(TOKEN)).toBe(true);
-    expect(loaded.list()).toEqual([{ deviceId: "phone-1", createdAt: expect.any(Number) }]);
     loaded.forget(TOKEN);
     expect(createMobileSessions({ file }).has(TOKEN)).toBe(false);
   });
 
   it("rejects malformed tokens, keeps duplicates stable and caps the oldest entries", () => {
-    const mobile = createMobileSessions({ file: null });
+    const file = stateFile();
+    const saved = (): { deviceId: string }[] => JSON.parse(readFileSync(file, "utf8")).sessions;
+    const mobile = createMobileSessions({ file });
     for (const token of ["tako_token", "tako_sess_short", `tako_sess_${"x".repeat(201)}`, `tako_sess_${"!".repeat(20)}`]) {
       mobile.remember(token, "invalid");
       expect(mobile.has(token)).toBe(false);
     }
-    expect(mobile.list()).toEqual([]);
+    expect(existsSync(file)).toBe(false);
     mobile.remember(TOKEN, "first");
     mobile.remember(TOKEN, "duplicate");
-    expect(mobile.list()).toHaveLength(1);
-    expect(mobile.list()[0].deviceId).toBe("first");
+    expect(saved()).toEqual([expect.objectContaining({ deviceId: "first" })]);
     for (let i = 0; i < 64; i++) mobile.remember(`tako_sess_${String(i).padStart(20, "0")}`, `phone-${i}`);
-    expect(mobile.list()).toHaveLength(64);
+    expect(saved()).toHaveLength(64);
     expect(mobile.has(TOKEN)).toBe(false);
-    expect(mobile.list()[0].deviceId).toBe("phone-0");
+    expect(saved()[0].deviceId).toBe("phone-0");
   });
 
   it("ignores missing state and warns without disclosing corrupt contents", () => {
     const file = stateFile();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(createMobileSessions({ file }).list()).toEqual([]);
+    expect(createMobileSessions({ file }).has(TOKEN)).toBe(false);
     expect(warn).not.toHaveBeenCalled();
     writeFileSync(file, TOKEN);
-    expect(createMobileSessions({ file }).list()).toEqual([]);
+    expect(createMobileSessions({ file }).has(TOKEN)).toBe(false);
     expect(warn).toHaveBeenCalledWith("companion: could not load mobile sessions");
   });
 });
@@ -175,7 +176,7 @@ describe("mobile HTTP forwarding", () => {
   it.each([401, 200])("does not remember unsuccessful or malformed redemption (%s)", async (status) => {
     const app = await fixture((_req, res) => res.writeHead(status).end(JSON.stringify({ token: status === 401 ? TOKEN : "invalid", device: { id: "phone" } })));
     expect((await fetch(`${app.url}/api/mobile/redeem`, { method: "POST", body: "{}" })).status).toBe(status);
-    expect(app.mobile.list()).toEqual([]);
+    expect(existsSync(app.file)).toBe(false);
   });
 
   it.each(["GET", "POST"])("passes %s outside the companion allowlist with the phone's authority", async (method) => {
@@ -339,13 +340,6 @@ describe("mobile HTTP forwarding", () => {
     expect(app.authenticate).not.toHaveBeenCalled();
   });
 
-  it("denies redemption when mobile sessions are not configured", async () => {
-    const reached = vi.fn((_req: IncomingMessage, res: Parameters<RequestListener>[1]) => res.end());
-    const app = await fixture(reached, { mobile: undefined });
-    expect((await fetch(`${app.url}/api/mobile/redeem`, { method: "POST" })).status).toBe(401);
-    expect(reached).not.toHaveBeenCalled();
-  });
-
   it("streams the first SSE event while the harness response is still open", async () => {
     let ended = false;
     let finish: () => void = () => {};
@@ -381,7 +375,7 @@ describe("mobile HTTP forwarding", () => {
   it("bounds redemption replies and never remembers their token on overflow", async () => {
     const app = await fixture((_req, res) => res.end(JSON.stringify({ token: TOKEN, device: { id: "phone" }, padding: "x".repeat(256 * 1024) })));
     expect((await fetch(`${app.url}/api/mobile/redeem`, { method: "POST" })).status).toBe(502);
-    expect(app.mobile.list()).toEqual([]);
+    expect(existsSync(app.file)).toBe(false);
   });
 
   it("keeps the headers deadline for remembered sessions", async () => {
@@ -458,7 +452,7 @@ describe("mobile WebSocket forwarding", () => {
       req.on("error", (error: NodeJS.ErrnoException) => error.code === "ECONNRESET" ? resolve(null) : reject(error));
       req.end();
     });
-    expect(status === null || status === 401).toBe(true);
+    expect(status).toBeNull();
     expect(reached).not.toHaveBeenCalled();
   });
 });

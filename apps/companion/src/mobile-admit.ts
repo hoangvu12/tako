@@ -1,6 +1,6 @@
-// A phone paired through this computer's relay (electron/phone-relay.mjs) holds a harness session the sidecar never saw
-// redeemed. When the relay is down it falls back to its Wi-Fi or Tailscale address here, and apps 1.2 and 1.2.1 unpair
-// themselves on a 401 from /api/auth/session, so an unknown session is asked about at the harness instead of refused.
+// A phone paired through this computer's relay holds a harness session the sidecar never saw redeemed. When the relay is
+// down it falls back to its Wi-Fi or Tailscale address here, and a 401 would unpair it, so an unknown session is asked
+// about at the harness instead of refused.
 //
 // Security invariants:
 // - a session is admitted only when the harness itself says it is a live paired phone (`/api/mobile/device` 200, which
@@ -8,9 +8,10 @@
 // - lookups are capped per minute and refusals remembered, so a LAN client cannot use the sidecar to test tokens at speed;
 //   the harness sees the phone's own address (x-forwarded-for), never loopback trust.
 // - a 401 reaches the phone only for a session this workspace really ended: a session the running workspace has never
-//   known (another local workspace is open) answers 503, which every app version reads as "try again later".
-import { createHash } from "node:crypto";
+//   known (another local workspace is open) answers 503, which the app reads as "try again later".
 import { request as httpRequest } from "node:http";
+
+import { sha256 } from "./devices.ts";
 
 const LOOKUPS_PER_MINUTE = 30;
 /** one address's share of the lookups, so one LAN client cannot spend them all */
@@ -27,13 +28,11 @@ export type Admission =
 
 interface Answer { status: number; body: unknown }
 
-/** a phone told it may try later; not 401 (unpairs every app version) and not 403/404 (Android 1.2.1 took those as ok) */
+/** a phone told it may try later; a 401 would unpair it */
 export const NOT_HERE = {
   status: 503,
   body: { error: "This phone is paired with a workspace that is not open on this computer.", code: "not_here" },
 } as const;
-
-const hashOf = (token: string): string => createHash("sha256").update(token).digest("hex");
 
 function ask(port: number, path: string, headers: Record<string, string>): Promise<Answer> {
   return new Promise((resolve, reject) => {
@@ -63,15 +62,36 @@ const environmentIdOf = (body: unknown): string | null => {
   return typeof value === "string" && value.length <= 200 ? value : null;
 };
 
-export function createMobileAdmission({ harnessPort, now = Date.now }: { harnessPort: number; now?: () => number }) {
+export function createMobileAdmission({ harnessPort }: { harnessPort: number }) {
   const lookups: Array<{ at: number; from: string }> = [];
   const refused = new Map<string, number>();
   const asking = new Map<string, Promise<Admission>>();
 
+  const lookup = async (hash: string, token: string, remote: Record<string, string>): Promise<Admission> => {
+    const t = Date.now();
+    const headers = { ...remote, authorization: `Bearer ${token}` };
+    let device: Answer, session: Answer;
+    try {
+      [device, session] = await Promise.all([ask(harnessPort, "/api/mobile/device", headers), ask(harnessPort, "/api/auth/session", headers)]);
+    } catch {
+      return { kind: "down" };
+    }
+    if (device.status === 401 || session.status === 401) {
+      if (refused.size >= REFUSED_MAX) refused.delete(refused.keys().next().value!);
+      refused.set(hash, t + REFUSED_MS);
+      return { kind: "unknown" };
+    }
+    const deviceId = (device.body as { device?: { id?: unknown } } | null)?.device?.id;
+    if (device.status === 200 && session.status === 200 && typeof deviceId === "string" && /^[\w-]{1,128}$/.test(deviceId)) {
+      return { kind: "phone", deviceId, environmentId: environmentIdOf(session.body) };
+    }
+    return device.status === 404 && session.status === 200 ? { kind: "not-phone" } : { kind: "down" };
+  };
+
   return {
     admit(token: string, remote: Record<string, string>, from: string): Promise<Admission> {
-      const hash = hashOf(token);
-      const t = now();
+      const hash = sha256(token);
+      const t = Date.now();
       for (const [key, until] of refused) if (until <= t) refused.delete(key);
       if ((refused.get(hash) ?? 0) > t) return Promise.resolve({ kind: "unknown" });
       const pending = asking.get(hash);
@@ -79,29 +99,9 @@ export function createMobileAdmission({ harnessPort, now = Date.now }: { harness
       while (lookups.length && lookups[0].at <= t - 60_000) lookups.shift();
       if (lookups.length >= LOOKUPS_PER_MINUTE || lookups.filter((one) => one.from === from).length >= LOOKUPS_PER_ADDRESS) return Promise.resolve({ kind: "limited" });
       lookups.push({ at: t, from });
-      const lookup = this.lookup(hash, token, remote).finally(() => asking.delete(hash));
-      asking.set(hash, lookup);
-      return lookup;
-    },
-    async lookup(hash: string, token: string, remote: Record<string, string>): Promise<Admission> {
-      const t = now();
-      const headers = { ...remote, authorization: `Bearer ${token}` };
-      let device: Answer, session: Answer;
-      try {
-        [device, session] = await Promise.all([ask(harnessPort, "/api/mobile/device", headers), ask(harnessPort, "/api/auth/session", headers)]);
-      } catch {
-        return { kind: "down" };
-      }
-      if (device.status === 401 || session.status === 401) {
-        if (refused.size >= REFUSED_MAX) refused.delete(refused.keys().next().value!);
-        refused.set(hash, t + REFUSED_MS);
-        return { kind: "unknown" };
-      }
-      const deviceId = (device.body as { device?: { id?: unknown } } | null)?.device?.id;
-      if (device.status === 200 && session.status === 200 && typeof deviceId === "string" && /^[\w-]{1,128}$/.test(deviceId)) {
-        return { kind: "phone", deviceId, environmentId: environmentIdOf(session.body) };
-      }
-      return device.status === 404 && session.status === 200 ? { kind: "not-phone" } : { kind: "down" };
+      const answer = lookup(hash, token, remote).finally(() => asking.delete(hash));
+      asking.set(hash, answer);
+      return answer;
     },
     async environment(): Promise<string | null> {
       try {

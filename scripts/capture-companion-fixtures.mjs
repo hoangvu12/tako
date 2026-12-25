@@ -171,7 +171,7 @@ async function main() {
     body: JSON.stringify({ code: "000000", deviceName: "Ada's iPhone" }),
   })).body);
 
-  const { code } = (await json(`${CONTROL}/pairing`, { method: "POST", headers: controlHeaders })).body;
+  const { code } = (await json(`${CONTROL}/pairing`, { method: "POST", headers: controlHeaders })).body.pairing;
   const paired = await json(`${SIDECAR}/api/pair`, {
     method: "POST",
     headers: { "content-type": "application/json" },

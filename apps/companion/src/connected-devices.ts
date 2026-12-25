@@ -1,21 +1,13 @@
 export function createConnectedDeviceTracker() {
-  interface ConnectedStream {
-    closed: boolean;
-    terminate: () => void;
-  }
+  const streams = new Map<string, Set<() => void>>();
 
-  const streams = new Map<string, Set<ConnectedStream>>();
-
-  const open = (deviceId: string, terminate: () => void = () => {}): (() => void) => {
-    const active = streams.get(deviceId) ?? new Set<ConnectedStream>();
-    const stream = { closed: false, terminate };
-    active.add(stream);
+  const open = (deviceId: string, terminate: () => void): (() => void) => {
+    const active = streams.get(deviceId) ?? new Set<() => void>();
+    active.add(terminate);
     streams.set(deviceId, active);
     return () => {
-      if (stream.closed) return;
-      stream.closed = true;
       const current = streams.get(deviceId);
-      current?.delete(stream);
+      current?.delete(terminate);
       if (current?.size === 0) streams.delete(deviceId);
     };
   };
@@ -26,14 +18,7 @@ export function createConnectedDeviceTracker() {
     const active = streams.get(deviceId);
     if (!active) return false;
     streams.delete(deviceId);
-    for (const stream of active) {
-      if (stream.closed) continue;
-      stream.closed = true;
-      try {
-        stream.terminate();
-      } catch {
-      }
-    }
+    for (const terminate of active) terminate();
     return true;
   };
 

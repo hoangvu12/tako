@@ -32,7 +32,7 @@ export interface ControlOptions {
 
 /** A bracketed IPv6 literal has colons of its own. A malformed authority comes
  * back unchanged, so it fails the allowlist instead of skipping it. */
-export function hostOf(authority: string): string {
+function hostOf(authority: string): string {
   if (!authority.startsWith("[")) return authority.split(":")[0].toLowerCase();
   const end = authority.indexOf("]");
   // Only a port may follow the bracket, or `[::1].evil.example` unwraps to `::1`.
@@ -167,42 +167,25 @@ export function createControlServer(options: ControlOptions): Server {
       return;
     }
     if (method === "POST" && path === "/pairing") {
-      const window = options.devices.openPairing();
-      // Credentials at the top level too, for native clients that do not poll.
-      return json(res, 201, {
-        ...companionState(options),
-        code: window.code,
-        token: window.token,
-      });
+      options.devices.openPairing();
+      return json(res, 201, companionState(options));
     }
     if (method === "DELETE" && path === "/pairing") {
       const expectedToken = requestUrl.searchParams.get("expectedToken") ?? undefined;
       options.devices.closePairing(expectedToken);
       return json(res, 200, companionState(options));
     }
-    const cloudDesktop = path.match(/^\/devices\/([\w-]+)\/cloud-desktop$/);
-    if (cloudDesktop && (method === "POST" || method === "DELETE")) {
+    const access = path.match(/^\/devices\/([\w-]+)\/(cloud-desktop|browser-control)$/);
+    if (access && (method === "POST" || method === "DELETE")) {
+      const [, id, name] = access;
+      const grant = name === "cloud-desktop" ? "cloudDesktopAccess" : "browserControlAccess";
       try {
-        if (!options.devices.setCloudDesktopAccess(cloudDesktop[1], method === "POST")) {
-          return json(res, 404, { error: "no such device" });
-        }
+        if (!options.devices.setAccess(id, grant, method === "POST")) return json(res, 404, { error: "no such device" });
       } catch {
-        return json(res, 500, { error: "could not save cloud desktop access" });
-      }
-      options.disconnectDevice?.(cloudDesktop[1]);
-      return json(res, 200, companionState(options));
-    }
-    const browserControl = path.match(/^\/devices\/([\w-]+)\/browser-control$/);
-    if (browserControl && (method === "POST" || method === "DELETE")) {
-      try {
-        if (!options.devices.setBrowserControlAccess(browserControl[1], method === "POST")) {
-          return json(res, 404, { error: "no such device" });
-        }
-      } catch {
-        return json(res, 500, { error: "could not save browser control access" });
+        return json(res, 500, { error: `could not save ${name.replace("-", " ")} access` });
       }
       // Revoking must reach the streams this device already holds open.
-      options.disconnectDevice?.(browserControl[1]);
+      options.disconnectDevice?.(id);
       return json(res, 200, companionState(options));
     }
     const revoke = path.match(/^\/devices\/([\w-]+)$/);
@@ -341,14 +324,7 @@ function render(s) {
       b.dataset.browserAllowed === "1" ? "DELETE" : "POST"
     )));
   }
-  if (s.pairing) {
-    const tick = () => {
-      const left = Math.max(0, Math.round((s.pairing.expiresAt - Date.now()) / 1000));
-      const node = el("left");
-      if (node) node.textContent = left;
-    };
-    tick();
-  }
+  if (s.pairing) el("left").textContent = Math.max(0, Math.round((s.pairing.expiresAt - Date.now()) / 1000));
 }
 
 render(await api("/state"));
