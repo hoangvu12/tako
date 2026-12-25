@@ -3,7 +3,7 @@ export const TWICE_MS = 500;
 
 /** ⌘Q on macOS, Ctrl+Q elsewhere, without Shift or Option (⌘⇧Q is the system's Log Out). */
 export function isQuitKey(input, platform = process.platform) {
-  if (!input || typeof input.key !== "string" || input.key.toLowerCase() !== "q" || input.shift || input.alt) return false;
+  if (input.key.toLowerCase() !== "q" || input.shift || input.alt) return false;
   return platform === "darwin" ? input.meta === true && !input.control : input.control === true && !input.meta;
 }
 
@@ -40,7 +40,6 @@ export function createQuitGuard({ busy, hint, quit, platform = process.platform,
     },
     /** A window's before-input-event. While a bot works the menu never sees ⌘Q: the guard times it instead. */
     input(event, input) {
-      if (!input) return;
       if (isQuitKey(input, platform)) {
         if (input.type === "keyUp") return stopHold();
         if (input.type !== "keyDown" || !busy().length) return;

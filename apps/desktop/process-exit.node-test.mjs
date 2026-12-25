@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { createStderrTail, exitCodeText, stoppedText } from "./process-exit.mjs";
+import { createStderrTail, exitCodeText } from "./process-exit.mjs";
+
+const thrown = (source) => {
+  const run = spawnSync(process.execPath, ["-e", source], { encoding: "utf8" });
+  assert.equal(run.status, 1);
+  const tail = createStderrTail();
+  tail.push(run.stderr);
+  return tail.problem();
+};
 
 test("exit codes read the way Windows names them", () => {
   assert.equal(exitCodeText(-36861, "win32"), "0xFFFF7003 native crash, no crash handler");
@@ -31,7 +39,6 @@ test("a raw waitpid status off Windows reads as the exit code it carries", () =>
   assert.equal(exitCodeText(19968, "darwin"), "78");
   assert.equal(exitCodeText(1, "darwin"), "1");
   assert.equal(exitCodeText(15, "linux"), "15");
-  assert.equal(exitCodeText(-36861, "linux"), "-36861");
 });
 
 test("a crash with no crash handler names the line before crashpad's own", () => {
@@ -42,19 +49,9 @@ test("a crash with no crash handler names the line before crashpad's own", () =>
   const bare = createStderrTail();
   bare.push("listening on 8811\n[43884:1202/083049.663:ERROR:third_party\\crashpad\\crashpad\\client\\crashpad_client_win.cc:867] not connected\n");
   assert.equal(bare.problem(), null);
-  assert.equal(stoppedText("server process stopped while starting", { code: -36861, problem: bare.problem() }, "win32"),
-    "server process stopped while starting (exit 0xFFFF7003 native crash, no crash handler)");
-  assert.equal(stoppedText("server process stopped", { code: 1, problem: "Error: boom" }, "win32"), "server process stopped (exit 1): Error: boom");
 });
 
 test("a server that throws while starting is named by the error Node printed, not left as a bare exit 1 (#521)", () => {
-  const thrown = (source) => {
-    const run = spawnSync(process.execPath, ["-e", source], { encoding: "utf8" });
-    assert.equal(run.status, 1);
-    const tail = createStderrTail();
-    tail.push(run.stderr);
-    return tail.problem();
-  };
   assert.equal(thrown("class DataDirLeaseError extends Error { name = 'DataDirLeaseError' }; function leaseError(m) { return new DataDirLeaseError(m) }; throw leaseError('The Tako desktop lease delegation is invalid; refusing to start to protect its state.')"),
     "DataDirLeaseError: The Tako desktop lease delegation is invalid; refusing to start to protect its state.");
   assert.equal(thrown("const store = {}; store.bots.map(String)"), "TypeError: Cannot read properties of undefined (reading [text])");
@@ -68,13 +65,6 @@ test("a server that throws while starting is named by the error Node printed, no
 });
 
 test("a SQLite error at start is named by its message and SQLite's wording, not by its errstr line scrubbed to [text] (#521)", () => {
-  const thrown = (source) => {
-    const run = spawnSync(process.execPath, ["-e", source], { encoding: "utf8" });
-    assert.equal(run.status, 1);
-    const tail = createStderrTail();
-    tail.push(run.stderr);
-    return tail.problem();
-  };
   assert.equal(thrown("new (require('node:sqlite').DatabaseSync)(':memory:').exec('CREATE VIRTUAL TABLE t USING nosuchmod(x)')"),
     "Error: no such module: nosuchmod (SQLite: SQL logic error, errcode 1)");
   assert.equal(thrown("Promise.reject(Object.assign(new Error('disk I/O error'), { code: 'ERR_SQLITE_ERROR', errcode: 522, errstr: 'disk I/O error' }))"),

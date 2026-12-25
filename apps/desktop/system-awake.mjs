@@ -50,6 +50,5 @@ export function createSystemAwake({ platform = process.platform, parentPid = pro
       try { running.kill(); } catch {}
       log?.("system awake: released");
     },
-    holding: () => child !== null,
   };
 }
