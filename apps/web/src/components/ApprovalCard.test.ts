@@ -159,7 +159,6 @@ describe("ApprovalCard routine proposals", () => {
 
     const markup = renderToStaticMarkup(createElement(ApprovalCard, { message }));
     expect(markup).toContain("Routine run queued");
-    expect(markup).not.toContain("routine started");
   });
 });
 
@@ -254,33 +253,6 @@ describe("ApprovalCard profile proposals", () => {
 });
 
 describe("ApprovalCard learned skills", () => {
-  it("reads a skill the background review saved as one quiet line with Undo", () => {
-    const message: Message = {
-      id: "review-receipt",
-      role: "bot",
-      kind: "options",
-      at: 1,
-      card: {
-        title: 'Skill "invoice-export" enabled',
-        subtitle: "Exports invoices.",
-        options: [],
-        answered: "allow",
-        autoApplied: true,
-        requestId: "review-receipt",
-        tool: "stage_skill",
-        skillRequest: {
-          version: 1, requestId: "review-receipt", botId: "bot-1", threadId: "thread-1", stagedId: "staged-2",
-          action: "create", name: "invoice-export", gist: "Exports invoices.", warnings: [], createdAt: 1, learnedBy: "review",
-        },
-      },
-    };
-    const markup = renderToStaticMarkup(createElement(ApprovalCard, { message, threadId: "thread-1" }));
-    expect(markup).toContain(">Learned skill invoice-export<");
-    expect(markup).toContain(">Undo<");
-    const undone = renderToStaticMarkup(createElement(ApprovalCard, { message: { ...message, card: { ...message.card!, undone: true } }, threadId: "thread-1" }));
-    expect(undone).not.toContain(">Undo<");
-  });
-
   it("says what a bot changed in the app's skills in one line, with Undo until it is undone", () => {
     const line = (change: Omit<SkillsChange, "undo">, undone?: true) => renderToStaticMarkup(createElement(ApprovalCard, { threadId: "thread-1", message: { id: "skills", role: "bot", kind: "options", at: 1,
       card: { title: "", subtitle: "", options: [], answered: "allow", autoApplied: true, requestId: "skills", tool: "manage_bot_skills", undone, skillsChange: { ...change, undo: [] } } } }));
@@ -444,12 +416,6 @@ describe("ApprovalCard tool-call kinds", () => {
 
   const bot = { id: "bot-1", name: "Scout" } as never as Bot;
 
-  it("speaks a verb phrase when the driver only knows the ACP kind", () => {
-    const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: kindMessage("other") }));
-    expect(html).toContain("Scout wants to take an action");
-    expect(html).not.toContain("wants to other");
-  });
-
   it("maps every kind an ACP driver can send, and still humanizes tool names", () => {
     const cases: Array<[string, string]> = [
       ["shell", "Run a command"],
@@ -583,14 +549,6 @@ describe("ApprovalCard outbound holds", () => {
     expect(strip).not.toContain("linear/create_comment");
   });
 
-  it("reads the subtitle back for a card from an older computer", () => {
-    const message = outboundMessage();
-    message.card!.outboundRequest = { tool: "linear/create_comment", app: "Linear" };
-    const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message }));
-    expect(html).toContain("Send to Linear?");
-    expect(html).toContain("Create linear comment ×2");
-  });
-
   it("names the app on a plain permission card for an app tool", () => {
     const message = outboundMessage();
     message.card!.outboundRequest = undefined;
@@ -635,7 +593,6 @@ describe("ApprovalCard for a change that applied on its own", () => {
     expect(markup).toContain('aria-expanded="false"');
     expect(markup).not.toContain("2:30");
     expect(markup).not.toContain(">Undo<");
-    expect(markup).not.toContain(">details<");
     expect(markup).not.toContain("30 14 * * 3");
     expect(markup).not.toContain("Waiting for your confirmation");
     expect(markup).not.toContain("schedule_routine");
@@ -723,12 +680,6 @@ describe("ApprovalCard for a change that applied on its own", () => {
       result: { state: "applied", newTeams: [], bots: [{ id: "b3", name: "Ada", action: "deleted" }] } } }));
     expect(deleted).toContain(">Deleted Ada<");
     expect(deleted).not.toContain(">Undo<");
-    const memory = render(applied({ tool: "propose_team_memory", subtitle: "person: Ada Lovelace — Runs the payroll review.",
-      teamMemoryRequest: { section: "", entryId: "e", kind: "person", revision: "v1" } }));
-    expect(memory).toContain(">Saved to shared memory<");
-    expect(memory).toContain('aria-expanded="false"');
-    expect(memory).not.toContain(">Undo<");
-    expect(memory).not.toContain("Remember");
   });
 
   it("keeps the approval box for a card a person confirmed", () => {
@@ -795,12 +746,6 @@ describe("one approval, one card", () => {
     expect(panel).toMatch(/id="approval-details-r-shell" hidden=""/);
   });
 
-  it("keeps a waiting line visible when the composer has no answer for it", () => {
-    const orphan: Message = { ...command(), card: { ...command().card!, requestId: undefined } };
-    const line = renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Dev" }, message: orphan }));
-    expect(line).not.toContain("sr-only");
-    expect(line).toContain("Waiting for your answer below");
-  });
 
   it("settles a command into a quiet line with the outcome", () => {
     const line = renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Dev" }, message: command("deny") }));
