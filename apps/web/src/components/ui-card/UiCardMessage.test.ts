@@ -70,7 +70,6 @@ afterEach(async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   host.remove();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 describe("a UI card in the chat", () => {
@@ -776,5 +775,6 @@ describe("functions on a UI card", () => {
     await tap("root");
     expect(opened).toHaveBeenCalledWith("https://example.com/menu", "_blank", "noopener,noreferrer");
     expect(fetchMock).not.toHaveBeenCalled();
+    opened.mockRestore();
   });
 });
