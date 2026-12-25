@@ -76,7 +76,7 @@ describe("Settings → Logins", () => {
     expect(rows[0]).toContain("alice@example.com");
     expect(rows[0]).toContain("Also signs in on login.microsoftonline.com");
     expect(rows[0]).toContain("2FA");
-    expect(rows[0]).toContain("Saved from a chat · Pepper · Used 2 min ago");
+    expect(rows[0]).toContain("Saved from a chat · Pepper · Used 2 minutes ago");
     expect(rows[1]).toContain("Added here · All bots · Not used yet");
     expect(rows[1]).toContain("Also signs in on crm.example.org");
     expect(rows[2]).toContain("Only on acme.okta.com");
