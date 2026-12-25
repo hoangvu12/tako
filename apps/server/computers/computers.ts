@@ -13,7 +13,7 @@ import { createComputerChoice, type ComputerChoiceDeps } from "./computer-choice
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import type { SharedDoc } from "../home/docs.ts";
 import type { startHome } from "../home/home.ts";
-import type { HomeVault } from "../home/vault.ts";
+import { HomeOffline, type HomeVault } from "../home/vault.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { SavedSecretsUnavailable, type SavedSecretStore } from "../saved-secrets.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
@@ -106,18 +106,6 @@ export interface ComputersDeps {
 const FELL_BACK: Record<Trouble, ServerLineKey> = {
   unreachable: "server.computers.autoUnreachable", cooldown: "server.computers.autoCooldown", full: "server.computers.autoFull", e2bUnusable: "server.computers.autoE2bUnusable",
 };
-
-function createWarning() {
-  let lastSaid: string | null = null;
-  return {
-    warn(error: unknown): void {
-      const { message } = error as Error;
-      if (message !== lastSaid) console.warn(`computers: ${message}`);
-      lastSaid = message;
-    },
-    over(): void { lastSaid = null; },
-  };
-}
 
 export function startComputers(deps: ComputersDeps) {
   const file = join(deps.dataDir, "computers.json");
@@ -265,8 +253,7 @@ export function startComputers(deps: ComputersDeps) {
   }
 
   let settling: Promise<void> | null = null;
-  const listWarning = createWarning();
-  const sandboxWarning = createWarning();
+  let saidOffline = false;
   let offered = current().computers.length > 0;
   const sandboxPlan = (computerId: string, botId: string): SandboxPlan => {
     const bot = deps.store.bot(botId);
@@ -314,7 +301,7 @@ export function startComputers(deps: ComputersDeps) {
       deps.hasComputersChanged();
     }
     settling ??= e2b.settleBots(sandboxPlan, e2bIds(list))
-      .then(sandboxWarning.over, sandboxWarning.warn)
+      .catch((error: unknown) => console.warn(`computers: ${(error as Error).message}`))
       .finally(() => { settling = null; });
   }
   const apply = async () => follow(await readAfterOthers());
@@ -323,7 +310,11 @@ export function startComputers(deps: ComputersDeps) {
     if (known && version !== null && version === knownVersion) follow(known);
     else await apply();
   }
-  const orWarn = (round: Promise<void>) => round.then(listWarning.over, listWarning.warn);
+  const orWarn = (round: Promise<void>) => round.then(() => { saidOffline = false; }, (error: unknown) => {
+    const offline = error instanceof HomeOffline;
+    if (!offline || !saidOffline) console.warn(`computers: ${(error as Error).message}`);
+    saidOffline = offline;
+  });
   const applied = () => orWarn(apply());
   const nextRound = () => { if (!reading) void orWarn(keepUp()); };
 

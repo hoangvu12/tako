@@ -1,3 +1,6 @@
+import { subscribe, unsubscribe } from "node:diagnostics_channel";
+import type { IncomingMessage } from "node:http";
+
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { homeVault } from "../home/vault.ts";
@@ -37,6 +40,19 @@ async function addOn({ computers }: Device, name: string): Promise<string> {
   return answer!.body.computer.id;
 }
 
+async function requestsTo({ device }: Device, pulls: number): Promise<string[]> {
+  const received: string[] = [];
+  const note = (message: unknown) => {
+    const { request } = message as { request: IncomingMessage };
+    if (request.socket.localAddress === device.address.host) received.push(request.url!);
+  };
+  subscribe("http.server.request.start", note);
+  try {
+    await vi.waitFor(() => expect(received.filter((url) => url === "/link/home-pull").length).toBeGreaterThanOrEqual(pulls), SHOWS);
+  } finally { unsubscribe("http.server.request.start", note); }
+  return received;
+}
+
 it("shows Home's computers on another device, and again after an outage in which nothing changed", async () => {
   const [server, laptop] = devices as [Device, Device];
   const first = await addOn(server, "Studio box");
@@ -50,3 +66,11 @@ it("shows Home's computers on another device, and again after an outage in which
   await vi.waitFor(() => expect(laptop.computers.computerName(first)).toBe("Studio box"), SHOWS);
   expect(laptop.toldPages, "an outage is not a list without computers").toEqual([true]);
 }, 90_000);
+
+it("sends Home no sealed calls while its computers stay the same", async () => {
+  const [server, laptop] = devices as [Device, Device];
+  const id = await addOn(server, "Quiet box");
+  await vi.waitFor(() => expect(laptop.computers.computerName(id)).toBe("Quiet box"), SHOWS);
+  await requestsTo(server, 3);
+  expect(await requestsTo(server, 3)).not.toContain("/link/home-vault");
+}, 60_000);
