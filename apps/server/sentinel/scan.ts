@@ -10,7 +10,7 @@ import type { DetectorConfig, Issue, Observation, SentinelRecord } from "./types
 export const DEFAULT_QUEUE_WAIT_MS = 300_000;
 export const DEFAULT_COST_USD = 5;
 /** Activity rows are rewritten when their tool finishes; reread this much. */
-export const RESCAN_WINDOW_MS = 30 * 60_000;
+export const RESCAN_WINDOW_MS = 24 * 60 * 60_000;
 export const FIRST_SCAN_LOOKBACK_MS = 7 * 24 * 60 * 60_000;
 
 export interface ScanOptions {
