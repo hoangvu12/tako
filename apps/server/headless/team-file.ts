@@ -6,6 +6,7 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
 import { BOT_PROFILE_LIMITS, fitsOnOneLine } from "../../../packages/shared/bot-profile.ts";
+import { onlyComputer } from "../../../packages/shared/computers.ts";
 import { parseSkillMd } from "../../../packages/shared/skill-md.ts";
 import { parseToolScope, type ToolScope } from "../../../packages/shared/tool-scope.ts";
 import { usageError } from "./args.ts";
@@ -43,7 +44,7 @@ const botFields = {
   model: z.string().regex(/^[\w.-]+\/\S.*$/, "must be INSTANCE/MODEL, such as claude/claude-sonnet-5-5").optional(),
   effort: z.enum(["none", "low", "medium", "high", "xhigh", "max"]).optional(),
   approval: z.enum(["ask", "edits", "auto", "full"], { error: "must be ask, edits, auto or full (custom is set in the desktop app)" }).optional(),
-  computer: z.enum(["auto", "off", "browser", "local", "vm", "cloud"]).optional(),
+  computer: z.string().refine((value) => value === "auto" || value === "off" || onlyComputer(value) !== null, "must be auto (all computers), off, or the id of one device or computer").optional(),
   cwd: z.string().min(1).optional(),
   browser: z.union([z.boolean(), z.object({ enabled: z.boolean(), profile: z.string().trim().min(1).max(100).optional() }).strict()]).optional(),
   tools: z.object({ allow: z.array(z.string()).optional(), deny: z.array(z.string()).optional() }).strict().optional(),
@@ -84,7 +85,7 @@ export interface DesiredBot {
   model?: { instanceId: string; model: string };
   effort?: string;
   approval?: "ask" | "edits" | "auto" | "full";
-  computer?: "auto" | "off" | "browser" | "local" | "vm" | "cloud";
+  computer?: string;
   cwd?: string;
   browser?: { enabled: boolean; profile?: string };
   /** null: no selection, so every tool (a file's `tools: {}` or `{ deny: [] }`). */
@@ -209,7 +210,7 @@ export function checkTeamFile(input: TeamFileInput, file: string, dir: string): 
       return [{ name: parsed.name, description: parsed.description, text: body, enabled: skill.enabled !== false, file: skill.file }];
     });
     if (new Set(skills.map((skill) => skill.name)).size !== skills.length) throw usageError(`${where}: two skills share a name`);
-    if (bot.computer === undefined) warnings.push(`${where} has no computer set: on auto it may ask which computer to use, and nobody answers a headless run`);
+    if (bot.computer === undefined) warnings.push(`${where} has no computer set: with all computers Tako may ask before it uses one of your devices, and nobody answers a headless run`);
     const slash = bot.model?.indexOf("/") ?? -1;
     const browser = bot.browser === undefined ? undefined : typeof bot.browser === "boolean" ? { enabled: bot.browser } : bot.browser;
     return {

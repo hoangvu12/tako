@@ -138,7 +138,7 @@ pnpm control:tako ui snapshot --ui $H --interactive
 
 Expected: six tabs (Details, Memory, Library, Skills, Routines, Vault), and on
 Details one row each for Look, Name and job, Instructions, Default model,
-Thinking, Before Pepper acts, Where Pepper works, Uses, Phone and Email. Each row's
+Thinking, Before Pepper acts, Uses, Phone and Email. Each row's
 button says what it acts on (`Edit: Instructions`, `Open: Vault`), so every
 name in the snapshot is unique.
 
@@ -152,9 +152,10 @@ Check these user paths:
 2. Pick a Thinking step, then `GET /api/bots` on the printed fixture URL: the
    bot's `modelSelection.effort` is that step. Expand Default model: the
    picker shows no second copy of the steps.
-3. Where Pepper works offers Auto, this computer and Cloud computer. Pick
-   one and read the bot back: `computer` is that place, and Auto clears it.
-   A place that cannot be used is held, with its reason on hover. Open the
+3. Use computer, on the Advanced tab under Access, offers Off, All computers
+   and each computer the bot could be limited to, by name. Pick one and read
+   the bot back: `computer` is that computer's id, `off`, or absent for All
+   computers. Open the
    Computer panel at its narrowest (360px) and widest: its tabs stay on one
    row, without their icons while the panel is narrow.
 4. Create a routine for the bot (`POST /api/routines`), then click its

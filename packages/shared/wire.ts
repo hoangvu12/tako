@@ -190,7 +190,7 @@ export interface WireTask extends TaskCompactionFields {
   /** Where this conversation works when pinned; absent = follow the bot. */
   surface?: Surface;
   /** The pin above was set by the machine (an Auto turn or the bot's
-   * select_computer), not a person, so the next Works on change moves it.
+   * select_computer), not a person.
    * Derived at projection, never stored. */
   surfaceAuto?: true;
   usage?: TaskUsage;
@@ -321,8 +321,8 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   /** The bot's model: every thread without a model of its own runs on it
    * and moves with it. Navigating tasks never changes this value. */
   modelSelection: ModelSelection;
-  /** where the bot works ("Works on"). Unset = auto. */
-  computer?: Surface | "off";
+  /** "Use computer": "off", or the id of the one Device or connected computer it may use. Unset = all of them. */
+  computer?: string;
   /** The remote computer backend. Legacy "box" input is normalized to the user's VPS. */
   cloudBackend?: CloudBackend;
   /** Auto mode may prepare/start this bot's managed VPS container. */

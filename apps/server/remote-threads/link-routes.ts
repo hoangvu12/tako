@@ -32,7 +32,7 @@ export const startRemoteThread = linkRoute("remote-thread-start",
     approvalMode: z.enum(APPROVAL_MODES),
     toolScope: remoteScope.optional(),
     apps: botApps.optional(),
-    computerAllowed: z.boolean(),
+    computer: z.string().optional(),
     depth: z.number().int().min(1).default(1),
     outside: z.boolean().default(false),
     worksInBotChat: z.boolean().default(false),
@@ -42,6 +42,10 @@ export const startRemoteThread = linkRoute("remote-thread-start",
 export const registerRemoteThread = linkRoute("remote-thread-register",
   z.object({ startId: z.string(), threadId: z.string().min(1), title: z.string() }),
   z.object({ registered: z.boolean() }));
+
+export const limitRemoteThreads = linkRoute("remote-thread-computers",
+  z.object({ computers: z.record(z.string(), z.string().nullable()) }),
+  z.object({}));
 
 export const reportRemoteThread = linkRoute("remote-thread-report",
   z.object({ threadId: z.string().min(1), parentThreadId: z.string().min(1), messageId: z.string().optional(), ok: z.boolean(), result: z.string(),

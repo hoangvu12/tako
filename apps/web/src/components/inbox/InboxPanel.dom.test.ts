@@ -76,6 +76,16 @@ describe("the inbox panel", () => {
   });
 });
 
+it.each([
+  ["a command", {}, "Allow once"],
+  ["a changed setting, which stays changed", { settingsChange: { rows: [{ setting: "computer", from: "off", to: undefined }], byBotId: "reporter" } }, "Allow"],
+  ["one of the person's computers", { computer: { deviceId: "d1", name: "Workshop" } }, "Allow for this chat"],
+])("says on the row what a yes to %s gives", async (_what, asked, label) => {
+  shown(inboxView([{ ...approvalRow, card: { ...approvalRow.card!, ...asked } }]));
+  await mount(createElement(InboxPanel));
+  expect(document.querySelector('[data-inbox-action="allow"]')?.getAttribute("aria-label")).toBe(label);
+});
+
 describe("answer buttons on an ask", () => {
   const reporter = { id: "reporter", name: "Reporter", color: "orange" } as Bot;
   /** The answer under a line, not the quick action on the row itself. */

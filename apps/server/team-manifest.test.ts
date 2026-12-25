@@ -153,7 +153,7 @@ describe("team manifests", () => {
             chiefOfStaff: true,
             approvePeerComms: false,
             composio: true,
-            computer: "local",
+            computer: "off",
             cloudBackend: "vps",
             cwd: "/",
             hidden: false,
