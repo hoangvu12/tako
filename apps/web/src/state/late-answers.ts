@@ -7,7 +7,6 @@ let framesReceived = 0;
 export const botFramesReceived = () => framesReceived;
 export const countBotFrame = () => ++framesReceived;
 
-/** Marks every bot an HTTP answer carries with how many bot frames the page had received when it asked. */
 export function markAsked<T>(answer: T, askedAt: number): T {
   const { bot, bots } = (answer ?? {}) as { bot?: unknown; bots?: unknown };
   for (const one of Array.isArray(bots) ? [bot, ...bots] : [bot]) {
