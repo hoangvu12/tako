@@ -2667,6 +2667,7 @@
   "signIn.takeOverComputer": "Take over the computer",
   "signIn.skipped": "Skipped",
   "signIn.status.saved": "Login saved",
+  "browser.control.stale": "{name} was busy, so that wasn’t sent. Try again.",
   "browser.input.tooSlow": "The browser stopped keeping up with your typing. Reconnect the view, or restart the browser if it stays stuck.",
   "settings.adminOnly.change": "Only an admin of this installation can change this.",
   "settings.adminOnly.usage": "Only an admin of this installation can see usage.",

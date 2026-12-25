@@ -1598,6 +1598,7 @@
   "signIn.takeOverComputer": "Взять управление компьютером",
   "signIn.skipped": "Пропущено",
   "signIn.status.saved": "Вход сохранён",
+  "browser.control.stale": "{name} был занят, поэтому это не отправлено. Попробуйте ещё раз.",
   "browser.input.tooSlow": "Браузер перестал успевать за вашим вводом. Подключитесь к просмотру заново, а если браузер по-прежнему не отвечает, перезапустите его.",
   "logins.site": "Адрес страницы входа",
   "logins.sitePlaceholder": "accounts.example.com",

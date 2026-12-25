@@ -1623,6 +1623,7 @@
   "signIn.takeOverComputer": "コンピューターの操作を代わる",
   "signIn.skipped": "スキップしました",
   "signIn.status.saved": "ログインを保存しました",
+  "browser.control.stale": "{name} が操作中のため、送信できませんでした。もう一度お試しください。",
   "browser.input.tooSlow": "ブラウザーが入力に追いつかなくなりました。ビューを再接続してください。応答しないままの場合は、ブラウザーを再起動してください。",
   "logins.site": "ログインページのアドレス",
   "logins.sitePlaceholder": "accounts.example.com",

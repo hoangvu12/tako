@@ -1871,6 +1871,7 @@
   "signIn.takeOverComputer": "接管电脑",
   "signIn.skipped": "已跳过",
   "signIn.status.saved": "登录信息已保存",
+  "browser.control.stale": "{name} 正忙，因此未发送。请重试。",
   "browser.input.tooSlow": "浏览器无法跟上你的输入。请重新连接视图；如果仍然卡住，请重启浏览器。",
   "settings.adminOnly.change": "只有此安装的管理员才能更改此项。",
   "settings.adminOnly.usage": "只有此安装的管理员才能查看看板用量。",

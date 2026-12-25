@@ -1599,6 +1599,7 @@
   "signIn.takeOverComputer": "Przejmij komputer",
   "signIn.skipped": "Pominięto",
   "signIn.status.saved": "Dane logowania zapisane",
+  "browser.control.stale": "Nie wysłano tego, bo {name} jest zajęty. Spróbuj ponownie.",
   "browser.input.tooSlow": "Przeglądarka przestała nadążać za wpisywaniem. Połącz ponownie widok, a jeśli nadal nie odpowiada, uruchom ją ponownie.",
   "logins.site": "Adres strony logowania",
   "logins.sitePlaceholder": "accounts.example.com",

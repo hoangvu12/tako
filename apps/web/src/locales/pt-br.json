@@ -1598,6 +1598,7 @@
   "signIn.takeOverComputer": "Assumir o computador",
   "signIn.skipped": "Pulado",
   "signIn.status.saved": "Login salvo",
+  "browser.control.stale": "{name} estava ocupado, então isso não foi enviado. Tente novamente.",
   "browser.input.tooSlow": "O navegador parou de acompanhar sua digitação. Reconecte a visualização ou reinicie o navegador se ele continuar travado.",
   "logins.site": "Endereço da página de login",
   "logins.sitePlaceholder": "accounts.example.com",

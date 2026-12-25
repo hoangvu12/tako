@@ -167,14 +167,14 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
         transport: client.transport,
         owned: () => controlRef.current?.controller === "you",
         mine: () => controlRef.current?.owned === true,
-        onTakeStatus: () => {},
+        onTakeStatus: (status) => { if (status === "stale") surfaceRef.current?.showNotice(t("browser.control.stale", { name: bot.name })); },
         onError: setError,
         onHalted: () => setError(t("browser.input.tooSlow")),
       });
       created.keep(keepNow.current);
       browserControl.current = created;
     }
-  }, []);
+  }, [bot.name]);
   useEffect(() => { browserControl.current?.keep(signInOpen || Boolean(signIn)); }, [signInOpen, signIn]);
   useEffect(() => {
     if (!signIn || !connected || signInHandled.current === signIn.nonce) return;

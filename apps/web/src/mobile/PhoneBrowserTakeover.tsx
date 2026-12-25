@@ -163,14 +163,14 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
         transport: client.transport,
         owned: () => controlRef.current?.controller === "you",
         mine: () => controlRef.current?.owned === true,
-        onTakeStatus: () => {},
+        onTakeStatus: (status) => { if (status === "stale") showToast(t("browser.control.stale", { name: bot.name })); },
         onError: setError,
         onHalted: () => setError(t("browser.input.tooSlow")),
       });
       created.keep(true);
       browserControl.current = created;
     }
-  }, []);
+  }, [bot.name, showToast]);
 
   useEffect(() => {
     if (!connected) return;

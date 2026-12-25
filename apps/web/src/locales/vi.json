@@ -1486,6 +1486,7 @@
   "signIn.takeOverComputer": "Tiếp quản máy tính",
   "signIn.skipped": "Đã bỏ qua",
   "signIn.status.saved": "Đã lưu đăng nhập",
+  "browser.control.stale": "{name} đang bận nên yêu cầu chưa được gửi. Vui lòng thử lại.",
   "browser.input.tooSlow": "Trình duyệt không còn theo kịp thao tác nhập của bạn. Hãy kết nối lại chế độ xem hoặc khởi động lại trình duyệt nếu vẫn bị kẹt.",
   "logins.site": "Địa chỉ trang đăng nhập",
   "logins.sitePlaceholder": "accounts.example.com",

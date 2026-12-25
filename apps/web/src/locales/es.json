@@ -2327,6 +2327,7 @@
   "signIn.takeOverComputer": "Tomar el control del ordenador",
   "signIn.skipped": "Omitido",
   "signIn.status.saved": "Inicio de sesión guardado",
+  "browser.control.stale": "{name} estaba ocupado, así que no se envió. Inténtalo de nuevo.",
   "browser.input.tooSlow": "El navegador dejó de seguir el ritmo de tu escritura. Vuelve a conectar la vista o reinicia el navegador si sigue bloqueado.",
   "settings.adminOnly.change": "Solo un administrador de esta instalación puede cambiar esto.",
   "settings.adminOnly.usage": "Solo un administrador de esta instalación puede ver el uso.",

@@ -1486,6 +1486,7 @@
   "signIn.takeOverComputer": "Bilgisayarın kontrolünü al",
   "signIn.skipped": "Atlandı",
   "signIn.status.saved": "Giriş kaydedildi",
+  "browser.control.stale": "{name} meşguldü, bu yüzden gönderilmedi. Tekrar deneyin.",
   "browser.input.tooSlow": "Tarayıcı yazma hızınıza yetişemiyor. Görünümü yeniden bağlayın veya takılı kalmaya devam ederse tarayıcıyı yeniden başlatın.",
   "logins.site": "Giriş sayfası adresi",
   "logins.sitePlaceholder": "accounts.example.com",

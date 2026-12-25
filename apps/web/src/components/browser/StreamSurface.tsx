@@ -32,6 +32,7 @@ export interface StreamSurfaceHandle {
   readonly canvas: () => HTMLCanvasElement | null;
   readonly viewport: () => PreviewStreamViewport | null;
   readonly focusPage: () => void;
+  readonly showNotice: (message: string) => void;
 }
 
 export type SurfaceConnect = (size: { width: number; height: number }, events: PreviewStreamEvents) => LiveStreamClient;
@@ -47,6 +48,7 @@ const MULTI_CLICK_MS = 500;
 const MULTI_CLICK_SLOP_PX = 4;
 const WHEEL_LINE_PX = 16;
 const NOTICE_LIMIT = 3;
+const ERROR_NOTICE_MS = 6_000;
 
 type MouseInput = Extract<PreviewStreamInput, { type: "mouse" }>;
 type WheelInput = Extract<PreviewStreamInput, { type: "wheel" }>;
@@ -167,11 +169,12 @@ export function StreamSurface(props: {
   const touchRef = useRef<TouchGesture | null>(null);
   const [sized, setSized] = useState(false);
 
+  const dismiss = useCallback((id: number) => setNotices((current) => current.filter((notice) => notice.id !== id)), []);
   const notify = useCallback((notice: NoticeInput) => {
     const id = ++noticeId.current;
     setNotices((current) => [...current.slice(-(NOTICE_LIMIT - 1)), { ...notice, id }]);
-  }, []);
-  const dismiss = (id: number) => setNotices((current) => current.filter((notice) => notice.id !== id));
+    if (notice.kind === "error") setTimeout(() => dismiss(id), ERROR_NOTICE_MS);
+  }, [dismiss]);
 
   const send = useCallback((message: PreviewStreamInput) => {
     propsRef.current.input(message);
@@ -231,7 +234,8 @@ export function StreamSurface(props: {
     canvas: () => (hasFrameRef.current ? canvasRef.current : null),
     viewport: () => viewportRef.current,
     focusPage: focusInput,
-  }), []);
+    showNotice: (message) => notify({ kind: "error", message }),
+  }), [notify]);
 
   useEffect(() => {
     const element = canvasRef.current?.parentElement;

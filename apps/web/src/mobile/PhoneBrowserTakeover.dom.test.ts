@@ -21,6 +21,7 @@ let surfaceProps: {
   onControl?: (control: PreviewStreamControl | null) => void;
   onMessage?: (message: Readonly<Record<string, unknown>>) => void;
   onConnectedChange?: (connected: boolean) => void;
+  input?: (input: PreviewStreamInput) => void;
 } = {};
 
 vi.mock("@/state/store", () => ({
@@ -41,9 +42,9 @@ vi.mock("./ScreenTrackpad", () => ({
 
 let shellProps: { onExit?: () => void } = {};
 vi.mock("./PhoneTakeoverViewer", () => ({
-  PhoneTakeoverShell: (props: { onExit?: () => void; frame?: unknown }) => {
+  PhoneTakeoverShell: (props: { onExit?: () => void; frame?: unknown; toast?: string | null }) => {
     shellProps = props;
-    return createElement("div", { "data-testid": "stub-takeover-shell" }, props.frame as never);
+    return createElement("div", { "data-testid": "stub-takeover-shell" }, props.frame as never, props.toast);
   },
 }));
 
@@ -147,6 +148,28 @@ describe("PhoneBrowserTakeover direct launch", () => {
       flushSync(() => { surfaceProps.onMessage?.({ type: "tabs", tabs: [{ tabId: "tab-1", url: "about:blank", title: "", active: true }] }); });
       await vi.waitFor(() => expect(take).toHaveBeenCalledOnce());
       expect(sent).toEqual([]);
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it.each([
+    ["while a step of the bot runs says that the press wasn't sent", true, [], "Micro was busy, so that wasn’t sent. Try again."],
+    ["between two steps passes the press on without a word", false, [{ type: "reload" }], ""],
+  ])("pressed %s", async (_when, waited, passedOn, says) => {
+    take.mockResolvedValueOnce({ waited });
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    try {
+      flushSync(() => root.render(createElement(
+        PlatformContext.Provider,
+        { value: stubPlatform },
+        createElement(PhoneBrowserTakeover, { bot: stubBot, signIn: null, onClose: () => {} }),
+      )));
+      flushSync(() => {
+        surfaceProps.onClient?.(client);
+        surfaceProps.input?.({ type: "reload" });
+      });
+      await vi.waitFor(() => expect([sent, document.body.textContent]).toEqual([passedOn, says]));
     } finally {
       root.unmount();
     }

@@ -1739,6 +1739,7 @@
   "signIn.takeOverComputer": "컴퓨터 직접 조작",
   "signIn.skipped": "건너뜀",
   "signIn.status.saved": "로그인 저장됨",
+  "browser.control.stale": "{name}이(가) 바빠서 보내지 못했어요. 다시 시도하세요.",
   "browser.input.tooSlow": "브라우저가 입력 속도를 따라가지 못하고 있어요. 화면을 다시 연결하고, 계속 멈춰 있으면 브라우저를 다시 시작하세요.",
   "logins.site": "로그인 페이지 주소",
   "logins.sitePlaceholder": "accounts.example.com",

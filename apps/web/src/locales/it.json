@@ -1553,6 +1553,7 @@
   "signIn.takeOverComputer": "Prendi il controllo del computer",
   "signIn.skipped": "Saltato",
   "signIn.status.saved": "Accesso salvato",
+  "browser.control.stale": "{name} era occupato, quindi non è stato inviato. Riprova.",
   "browser.input.tooSlow": "Il browser non riesce più a stare al passo con la digitazione. Riconnetti la vista o riavvia il browser se resta bloccato.",
   "logins.site": "Indirizzo della pagina di accesso",
   "logins.siteHint": "L'indirizzo della pagina con il campo password. L'accesso si compila ovunque su quel sito (accounts.example.com e www.example.com sono entrambi example.com), mai su un altro sito.",

@@ -2430,6 +2430,7 @@
   "signIn.takeOverComputer": "Den Computer übernehmen",
   "signIn.skipped": "Übersprungen",
   "signIn.status.saved": "Login gespeichert",
+  "browser.control.stale": "{name} war beschäftigt, daher wurde das nicht gesendet. Versuch es erneut.",
   "browser.input.tooSlow": "Der Browser kommt mit deiner Eingabe nicht mehr hinterher. Verbinde die Ansicht neu oder starte den Browser neu, wenn er hängen bleibt.",
   "settings.adminOnly.change": "Nur ein Admin dieser Installation kann dies ändern.",
   "settings.adminOnly.usage": "Nur ein Admin dieser Installation kann die Nutzung sehen.",

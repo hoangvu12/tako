@@ -1560,6 +1560,7 @@
   "signIn.takeOverComputer": "接管電腦",
   "signIn.skipped": "已略過",
   "signIn.status.saved": "登入資訊已儲存",
+  "browser.control.stale": "{name} 正忙，因此未傳送。請再試一次。",
   "browser.input.tooSlow": "瀏覽器已無法跟上你的輸入速度。請重新連接畫面；如果仍然卡住，請重新啟動瀏覽器。",
   "settings.adminOnly.change": "只有此安裝的管理員才能變更此項。",
   "settings.adminOnly.usage": "只有此安裝的管理員才能查看用量。",
