@@ -17,7 +17,7 @@ const ONE_DEADLINE_MS = 5_000;
 const MANAGED_BOT_FIELDS = [
   "name", "title", "description", "soul", "color", "replyStyle", "voice", "speakReplies", "voiceNotes", "notifications",
   "modelSelection", "fallback", "helperModel", "limitMode", "threadsUse", "cacheKeepWarm",
-  "memoryEnabled", "memoryUpkeep", "suggestions", "browser", "xResearch", "recordBrowserSteps", "cwd", "section", "pinned", "hidden",
+  "memoryEnabled", "browser", "xResearch", "recordBrowserSteps", "cwd", "section", "pinned", "hidden",
 ] as const;
 
 const now = z.object({

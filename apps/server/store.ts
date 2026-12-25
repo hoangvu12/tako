@@ -156,6 +156,7 @@ export interface HostedThreads {
 }
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
+const RETIRED_BOT_FIELDS = ["managedSections", "suggestions", "memoryUpkeep"] as const;
 /** Task fields every turn rewrites (store.saveBotsLater). */
 const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt", "usage", "lastContextModel"]);
 const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");
@@ -246,9 +247,9 @@ export class Store {
         delete b.autoStartVps;
         botsMigrated = true;
       }
-      // departments are gone: the Chief of Staff oversees every bot, so an old "also in charge of" list is dropped
-      if ("managedSections" in b) {
-        delete (b as { managedSections?: unknown }).managedSections;
+      for (const field of RETIRED_BOT_FIELDS) {
+        if (!(field in b)) continue;
+        Reflect.deleteProperty(b, field);
         botsMigrated = true;
       }
       if (b.approvalMode !== undefined && !isApprovalMode(b.approvalMode)) {

@@ -1,6 +1,3 @@
-// Senders, subjects, invites, questions, errors and ideas are untrusted, so every visible piece is escaped and can
-// never become a link, image, heading or math. The only links are the server's own: a chat in this app or a Gmail
-// thread by id.
 import { clockTime, gmailUrl, type OpenTarget } from "./brief-cards.ts";
 import { briefWords, type BriefWords } from "./brief-words.ts";
 import { oneLine } from "./text-clip.ts";
@@ -24,8 +21,6 @@ export interface BriefFacts {
   /** New emails that wait for the next sort, or true when there were more than one check reads. */
   waiting?: number | true;
   routines: BriefRow[];
-  /** From the nightly dream: suggestions, never news, so they are left out of what notifies. */
-  ideas?: BriefRow[];
 }
 
 export interface BuiltMessage {
@@ -92,7 +87,6 @@ function emailItem(email: BriefEmail, w: BriefWords): string {
 function routineItem(row: BriefRow, w: BriefWords): string {
   return item(row.text, row.note, w, row.open ? threadUrl(row.open) : undefined);
 }
-const ideaItem = (row: BriefRow, w: BriefWords): string => `- ${plain(w.idea(oneLine(row.text, TEXT.note)))}`;
 
 function capped(lines: string[], max: number, w: BriefWords): string[] {
   const shown = lines.slice(0, max);
@@ -111,7 +105,7 @@ export function briefMessage(facts: BriefFacts): BuiltMessage {
   const important = facts.emails.filter((email) => !email.needsReply);
   const needs = [...replies.map((email) => replyItem(email, w)), ...facts.needs.map((row) => needItem(row, w))];
   const meetings = [...(facts.meetings ?? [])].sort((a, b) => a.start - b.start);
-  const also = [...important.map((email) => emailItem(email, w)), ...facts.routines.map((row) => routineItem(row, w)), ...(facts.ideas ?? []).map((row) => ideaItem(row, w))];
+  const also = [...important.map((email) => emailItem(email, w)), ...facts.routines.map((row) => routineItem(row, w))];
   const waiting = facts.waiting === true ? w.waitingMany : facts.waiting ? w.waitingCount(facts.waiting) : undefined;
   const day = dayLine(meetings, facts, w);
   const blocks = [
@@ -126,7 +120,6 @@ export function briefMessage(facts: BriefFacts): BuiltMessage {
     meetings.length && w.summary.meetings(meetings.length),
     important.length && w.summary.emails(important.length),
     facts.routines.length && w.summary.routines(facts.routines.length),
-    facts.ideas?.length && w.summary.ideas(facts.ideas.length),
   ].filter(Boolean);
   return { text: blocks.join("\n\n"), summary: oneLine(`${w.title}: ${parts.length ? parts.join(", ") : w.summary.nothing}`, SUMMARY_MAX) };
 }

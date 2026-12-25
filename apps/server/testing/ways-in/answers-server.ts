@@ -194,7 +194,6 @@ export const API_ANSWERS = answers(
     DELETE /api/app-tokens/([a-z]{2,20})/device
     DELETE /api/app-tokens/device/([a-f0-9]{32})
     DELETE /api/attachments
-    DELETE /api/bots/([\w-]+)/library(?:/digests(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/bots/([\w-]+)/library(?:/held(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/bots/([\w-]+)/library(?:/import(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/bots/([\w-]+)/library(?:/notes(?:/([\w-]+)(?:/(keep))?)?)?
@@ -213,7 +212,6 @@ export const API_ANSWERS = answers(
     POST /api/bots/([\w-]+)/browser/live
     POST /api/bots/([\w-]+)/computer/exec
     POST /api/bots/([\w-]+)/connector-cards/([\w-]+)/status
-    POST /api/bots/([\w-]+)/library(?:/digests(?:/([\w-]+)(?:/(keep))?)?)?
     POST /api/bots/([\w-]+)/library(?:/search(?:/([\w-]+)(?:/(keep))?)?)?
     POST /api/bots/([^/]+)/devices
     POST /api/connectors/account-choices

@@ -826,7 +826,7 @@ const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess = new Map<string,
   resolveCommand: (env, config) => openCodeCommand(config.cli, env.PATH),
   statusLog: { path: openCodeLogPath, parse: parseOpenCodeLogLine, shared: true },
   // A folder outside git files its session under OpenCode's global project, which every non-git folder of the person's
-  // shares: a connection check or memory upkeep would show up in their history there.
+  // shares: a connection check or a background text would show up in their history there.
   oneShotFolder: discoveryDirectory,
   shareProcess: true,
   credentialEnv: ["OPENCODE_API_KEY", ...OPENCODE_PROVIDER_ENV],

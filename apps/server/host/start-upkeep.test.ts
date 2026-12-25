@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { memoryStoreDb } from "../message-db.ts";
 import type { TaskRecord } from "../store.ts";
-import { startUpkeep, THREAD_LOG_RETENTION_SWEEP_MS } from "./start-upkeep.ts";
+import { RETIRED_FACTS_KEEP_MS, startUpkeep, DAILY_SWEEP_MS } from "./start-upkeep.ts";
 
 const task = (threadId: string, extra: Partial<TaskRecord> = {}) => ({ threadId, closedBy: { at: 1 }, archivedAt: null, unread: false, ...extra }) as TaskRecord;
 
@@ -29,7 +30,7 @@ describe("start-up upkeep", () => {
     await vi.advanceTimersByTimeAsync(0);
     const pass = "logs 30: quiet handoff, working busy, handed unread";
     expect(calls).toEqual(["partials", pass]);
-    await vi.advanceTimersByTimeAsync(THREAD_LOG_RETENTION_SWEEP_MS - 1);
+    await vi.advanceTimersByTimeAsync(DAILY_SWEEP_MS - 1);
     expect(calls).toEqual(["partials", pass]);
     await vi.advanceTimersByTimeAsync(1);
     expect(calls).toEqual(["partials", pass, pass]);
@@ -52,7 +53,25 @@ describe("start-up upkeep", () => {
     expect(warn).toHaveBeenCalledWith("attachments: startup partial cleanup failed: disk gone");
     expect(swept).toEqual([7]);
     retention = null;
-    await vi.advanceTimersByTimeAsync(THREAD_LOG_RETENTION_SWEEP_MS);
+    await vi.advanceTimersByTimeAsync(DAILY_SWEEP_MS);
     expect(swept).toEqual([7]);
+  });
+
+  it("drops a fact deleted by hand 180 days after it went, at the first pass and once a day, and no other fact", async () => {
+    vi.useFakeTimers();
+    const DAY = 24 * 60 * 60_000;
+    const insert = memoryStoreDb().prepare("INSERT INTO memory_facts (id, owner, file, ident, text, learned_at, retired_at, status, source, trust) VALUES (?, 'bot-upkeep', 'MEMORY.md', ?, ?, 0, ?, ?, 'typed', 'high')");
+    const fact = (id: string, status: string, retiredAt: number | null) => insert.run(id, id, id, retiredAt, status);
+    fact("long-gone", "suppressed", Date.now() - RETIRED_FACTS_KEEP_MS - 1);
+    fact("gone-tomorrow", "suppressed", Date.now() - RETIRED_FACTS_KEEP_MS + DAY / 2);
+    fact("just-deleted", "suppressed", Date.now());
+    fact("replaced", "superseded", 0);
+    fact("known", "active", null);
+    const left = () => memoryStoreDb().prepare("SELECT id FROM memory_facts WHERE owner = 'bot-upkeep' ORDER BY id").all().map((row) => row.id);
+    startUpkeep({ bots: () => [], retentionDays: () => null, busy: () => false, openDirectHandoff: () => false, cleanupPartials: () => 0 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(left()).toEqual(["gone-tomorrow", "just-deleted", "known", "replaced"]);
+    await vi.advanceTimersByTimeAsync(DAY);
+    expect(left()).toEqual(["just-deleted", "known", "replaced"]);
   });
 });

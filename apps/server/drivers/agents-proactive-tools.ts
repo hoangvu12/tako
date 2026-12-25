@@ -11,7 +11,7 @@ export async function callProactiveTool(name: string, args: Json, context: ToolC
 export const PROACTIVE_TOOL_DEFINITIONS = [
   {
     name: "tell_me_about",
-    description: "Save what the person wants to hear about without asking, in their words: rule tell (bring it up), never (don't), or quiet (hours with no messages, two times in text, \"21:30 to 08:00\"). Suggestions, the day watch and every routine read it. Only from the person's own message.",
+    description: "Save what the person wants to hear about without asking, in their words: rule tell (bring it up), never (don't), or quiet (hours with no messages, two times in text, \"21:30 to 08:00\"). The day watch and every routine read it. Only from the person's own message.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

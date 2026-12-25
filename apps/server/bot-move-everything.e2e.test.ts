@@ -142,7 +142,7 @@ it("carries a bot with something in every field of its record, its chats and its
     look: "hat", takoBody: "tall", mascotFaceColor: "white", avatarUrl: `/api/attachments/${basename(avatar.path)}`, avatarCrop: "circle", avatarZoom: 1.5, avatarFocusX: 0.25, avatarFocusY: 0.75,
     unread: true, rewound: true, pinnedMessageId: "m1", modelSelection: bot.modelSelection, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], limitMode: "ask", helperModel: false, cacheKeepWarm: false,
     cloudBackend: "vps", autoStartVps: false, autoApprove: false, approvalMode: "ask", alwaysAllow: ["read_file"], approvePeerComms: true, peers: [friend.id], speakReplies: true, replyStyle: "conversational", voice: "voice-1", voiceSpeed: "1.25", voiceLanguage: "de", voiceNotes: false,
-    xResearch: true, suggestions: false, memoryEnabled: true, memoryUpkeep: false, parkDirectMessages: true, pinned: true, hidden: false, sidebarHidden: true, section: "Birds", chiefOfStaff: false,
+    xResearch: true, memoryEnabled: true, parkDirectMessages: true, pinned: true, hidden: false, sidebarHidden: true, section: "Birds", chiefOfStaff: false,
     createdBy: "sam@example.com", reportsTo: "alex@example.com", visibility: "admins", access: { everyone: "view", people: {} } as unknown as NonNullable<BotRecord["access"]>, onlyPeopleAdded: true,
     composio: true, connectorTools: { gmail: { tools: ["GMAIL_FETCH"] } }, connectorScopes: { apps: { gmail: "read" } }, outbound: { policy: "ask", dailyCap: 7 }, emailReview: false, browser: false, recordBrowserSteps: true, readsOtherChats: false,
     mcpServers: ["garden"], mcpServersOff: ["greenhouse"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
@@ -329,7 +329,6 @@ it("knows every place that holds something of a bot, and brings along what goes 
   put(`task-workspaces/${bot.id}/${bot.threadId}/beds.txt`, "beds");
   put(`box-uploads/${bot.id}/${bot.threadId}/seeds.pdf`, "seeds");
   put("thread-starters.json", JSON.stringify({ [bot.threadId]: "person-1" }));
-  put("memory-upkeep.json", JSON.stringify({ bots: { [bot.id]: { dreamedTo: AT } } }));
   put("skill-curator.json", JSON.stringify({ version: 2, bots: { [bot.id]: { digging: { seenAt: AT, usedAt: AT, uses: 3, pinned: true } } } }));
   write(laptopC, bot.id, "skills/digging/SKILL.md", "---\nname: digging\ndescription: How to dig.\n---\n\nDig.\n");
   put(`memory-journal/${bot.id}.ndjson`, `${JSON.stringify({ id: "1", at: AT, botId: bot.id, path: "MEMORY.md", actor: "person", via: "editor", before: null, after: "Basil likes sun." })}\n`);
@@ -345,7 +344,6 @@ it("knows every place that holds something of a bot, and brings along what goes 
   designFiles.save(bot.id, image, PNG);
   designFiles.save(bot.id, font, Buffer.from("a font"));
   const db = new DatabaseSync(join(laptopC.dataDir, "messages.db"));
-  db.prepare("INSERT INTO library_digests (scope, period, start, end, version, spans, written_at) VALUES (?, 'day', '2026-11-02', '2026-11-02', 1, ?, ?)").run(`bot:${bot.id}`, JSON.stringify([{ text: "Planned the beds.", threadId: bot.threadId }]), AT);
   const notice = db.prepare("INSERT INTO notification_log (id, at, kind, bot_id, bot_name, thread_id, title, body, for_person, read) VALUES (?, ?, 'done', ?, 'Linnet', ?, 'Linnet', 'The beds are ready.', 'person-1', 1)");
   notice.run("notice-read", AT, bot.id, bot.threadId);
   notice.run("notice-of-another-bot", AT, "another-bot", "another-chat");
@@ -368,11 +366,10 @@ it("knows every place that holds something of a bot, and brings along what goes 
       chart: (await fetch(`${server.url}/api/bots/${bot.id}/data/cards/${chart.id}/image?format=svg`)).status,
       skillUse: JSON.parse(readFileSync(join(server.dataDir, "skill-curator.json"), "utf8")).bots[bot.id],
       history: (await ok(server, "GET", `bots/${bot.id}/history?full=1`)).rows,
-      digests: (await ok(server, "GET", `bots/${bot.id}/library/digests?period=day`)).digests,
     };
   };
   const before = await shows(laptopC);
-  expect(before).toMatchObject({ document: { content: "Water at dawn.", by: "person", versions: [{ version: 1, by: "bot" }] }, page: true, design, designFiles: [PNG, PNG, Buffer.from("a font")], data: { tables: [{ name: "sales", rowCount: 2 }], sheet: { cards: [{ title: "By region" }] } }, chart: 200, skillUse: { digging: { uses: 3, pinned: true } }, digests: [{ spans: [{ text: "Planned the beds." }] }] });
+  expect(before).toMatchObject({ document: { content: "Water at dawn.", by: "person", versions: [{ version: 1, by: "bot" }] }, page: true, design, designFiles: [PNG, PNG, Buffer.from("a font")], data: { tables: [{ name: "sales", rowCount: 2 }], sheet: { cards: [{ title: "By region" }] } }, chart: 200, skillUse: { digging: { uses: 3, pinned: true } } });
   expect(before.history).toEqual(expect.arrayContaining([expect.objectContaining({ field: "soul", before: "Water the beds.", canRestore: true })]));
   expect(before.rows).toHaveLength(2);
 

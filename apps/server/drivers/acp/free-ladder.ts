@@ -185,7 +185,7 @@ export async function probeFreeLadder(
   return null;
 }
 
-/** A one-shot call (a connection check, memory upkeep) on free models: each rung is named, since an engine's own default
+/** A one-shot call (a connection check, a background text) on free models: each rung is named, since an engine's own default
  * can be a model of a provider it has no access to (OpenCode 1.19 answers "Authentication required"), and a rung that
  * fails hands over to the next, up to `maxRungs` or the free limit every free model shares. */
 export async function freeOneShot<T>(ladder: readonly FreeRung[], run: (rung: FreeRung) => Promise<T>, signal: AbortSignal | undefined, name: string, maxRungs = 3): Promise<T> {

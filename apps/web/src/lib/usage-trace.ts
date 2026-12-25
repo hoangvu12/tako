@@ -38,7 +38,7 @@ export function fetchTrace(id: string, at?: number): Promise<TraceDetail> {
   return api(`/api/usage/traces/${encodeURIComponent(id)}${at ? `?at=${Math.round(at)}` : ""}`);
 }
 
-const JOB_TITLES = { memory: "trace.job.memory", "skill-review": "trace.job.skillReview", compaction: "trace.job.compaction" } as const;
+const JOB_TITLES = { "skill-review": "trace.job.skillReview", compaction: "trace.job.compaction" } as const;
 
 /** A run's title: what was asked, else the background job it was, else where it came from. */
 export function traceRootTitle(root: Pick<TraceRootSummary, "title" | "source" | "job" | "bots">): string {

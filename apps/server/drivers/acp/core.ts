@@ -148,7 +148,6 @@ export interface AcpSupport {
    * or question reached the person runs once more on a new process, unseen; a second failure shows as usual. */
   retryUntouchedFailureOnce?: boolean;
   /** Plain words for a failure the shared engine wording does not know (undefined keeps the engine's text), and what it carries beyond its words, read before it is reworded. */ describeFailure?(message: string): string | undefined; failureDetails?(message: string): Pick<Extract<RuntimeEvent, { type: "runtime.error" }>, "accountCheck">;
-  /** False when this engine cannot run memory upkeep's one-shot text call cleanly; oneShotFolder holds a one-shot's folder. */
   backgroundText?: false; oneShotFolder?(): Promise<string>;
   /** Mutate the child env in place. `instanceEnvironment` tells a key put there on purpose from one
    *  riding along in the server's own env. */
@@ -1735,8 +1734,6 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         return { state: "available", version: probe.version, authenticated: await support.isAuthenticated(env, config, instanceId) };
       };
 
-    /** Memory upkeep's one-shot: a fresh process and session, no MCP servers, an empty folder, and
-     * every tool, file or permission request refused. */
       const generateMemoryText = (prompt: string, options: TextGenerationOptions = {}): Promise<string> => {
         if (options.toolFree) return Promise.reject(new Error(`${support.displayName} cannot prove a call has no tools.`));
         const asked = catalog.models.default, order = asked && support.selectModel ? support.freeModelOrder?.(asked, childEnv(), catalog.models) : null;
