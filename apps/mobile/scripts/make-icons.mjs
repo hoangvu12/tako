@@ -7,7 +7,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { Resvg } from "@resvg/resvg-js";
 
 import { FONT_FILES } from "../../../build/art/pixel-scene.mjs";
-import { INK, PLUM, logoTako, logoTile, markPath, svg } from "../../../build/logo.mjs";
+import { GOLD, INK, PLUM, logoTako, logoTile, markPath, svg } from "../../../build/logo.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -65,7 +65,7 @@ const ios = join(root, "apps/mobile/ios/App/App/Assets.xcassets");
 write(join(ios, "AppIcon.appiconset/AppIcon-512@2x.png"), png(iosIcon, 1024));
 /** xcode's asset catalog wants the dark icon on a transparent background, which the system fills in, and the tinted icon
  * as a greyscale image; the white tako alone is both */
-const iosMark = png(svg(1024, 1024, `<path fill="${INK}" d="${logoTako({ unit: 8 })}"/>`), 1024, true);
+const iosMark = png(svg(1024, 1024, `<path fill="${INK}" d="${markPath({ cx: 512, cy: 512, width: 620 })}"/>`), 1024, true);
 write(join(ios, "AppIcon.appiconset/AppIcon-dark.png"), iosMark);
 write(join(ios, "AppIcon.appiconset/AppIcon-tinted.png"), iosMark);
 write(join(ios, "Splash.imageset/splash-light.png"), png(splash(LIGHT), 2732));
@@ -80,9 +80,13 @@ writeFileSync(join(ios, "Splash.imageset/Contents.json"), `${JSON.stringify({
 
 const android = join(root, "apps/mobile/android/app/src/main/res");
 const legacy = svg(1024, 1024, logoTile({ radius: 180 }));
-const round = svg(1024, 1024, logoTile({ radius: 512 }));
-const foreground = svg(1024, 1024, `<path fill="${INK}" d="${markPath({ cx: 512, cy: 512, width: 1024 * 0.46 })}"/>`);
-const background = svg(1024, 1024, `<rect width="1024" height="1024" fill="${PLUM}"/>`);
+/** a launcher may cut its icon to a circle: the tako's frame is drawn this much of the circle wide, so its ears stay inside */
+const FRAME_IN_CIRCLE = 0.86;
+const takoInCircle = (circle) => logoTako({ size: circle * FRAME_IN_CIRCLE, x: (1024 - circle * FRAME_IN_CIRCLE) / 2, y: (1024 - circle * FRAME_IN_CIRCLE) / 2 });
+const round = svg(1024, 1024, `<clipPath id="round"><circle cx="512" cy="512" r="512"/></clipPath><g clip-path="url(#round)"><rect width="1024" height="1024" fill="${GOLD}"/>${takoInCircle(1024)}</g>`);
+// an adaptive icon shows the middle 72 of its 108 dp
+const foreground = svg(1024, 1024, takoInCircle((1024 * 72) / 108));
+const background = svg(1024, 1024, `<rect width="1024" height="1024" fill="${GOLD}"/>`);
 /** android's launch images come in each screen shape; the logo is a fifth of the short side */
 const launch = (width, height) => {
   const side = Math.min(width, height) / 5;
