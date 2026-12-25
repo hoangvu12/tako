@@ -199,6 +199,8 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
   const menuRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
   const hidden = useRef<HTMLElement | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const reduced = prefersReducedMotion();
   const barCount = reactions?.length ?? 0;
 
@@ -217,11 +219,11 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
   useEffect(() => {
     if (!open) return;
     (menuRef.current?.parentElement?.querySelector<HTMLButtonElement>("[role='toolbar'] button, [role='menu'] button:not(:disabled)"))?.focus({ preventScroll: true });
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); closeRef.current(); } };
     window.addEventListener("keydown", onKey);
-    const unback = closesOnBack(onClose);
+    const unback = closesOnBack(() => closeRef.current());
     return () => { window.removeEventListener("keydown", onKey); unback(); };
-  }, [open, onClose, layout]);
+  }, [open, layout]);
 
   const fadeOut = { duration: feel.exit.fade, ease: ease.out };
   const item = {

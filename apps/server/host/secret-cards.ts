@@ -582,7 +582,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
     const target = normalizeSignInSite(body.site);
     if (!target) return { status: 400, body: { error: "site must be the login page's address or the site's domain, such as example.com" } };
     const host = new URL(target.url).hostname.toLowerCase();
-    const pasted = typeof body.pastedAs === "string" && body.pastedAs.trim() ? pastedLogin(store.activePath(threadId), personsAsk) : null;
+    const pasted = typeof body.pastedAs === "string" && body.pastedAs.trim() ? pastedLogin(store.activePath(threadId), personsAsk, host) : null;
     if (pasted) return keepPastedLogin(deps.logins, from.id, target.site, host, pasted);
     if (await deps.logins.has(from.id, host)) {
       return { status: 200, body: { site: target.site, text: `A saved login for ${target.site} is already yours to use, so no card was needed. Open its login page where you work and call fill_login.` } };

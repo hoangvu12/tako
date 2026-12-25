@@ -129,6 +129,8 @@ describe("buildTurnDigest", () => {
     expect(d.reply).toBe("Raised the staging retry limit to 5.");
     const long = buildTurnDigest({ ...base, reply: "x".repeat(500), activities: [], memory: [] });
     expect(long.reply).toHaveLength(200);
+    const emoji = buildTurnDigest({ ...base, reply: `${"x".repeat(199)}🎉🎉 done`, activities: [], memory: [] });
+    expect(emoji.reply).not.toMatch(/\p{Surrogate}/u);
   });
 
   it("masks a credential the reply repeats, as the stored reply is masked", () => {

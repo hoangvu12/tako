@@ -24,7 +24,7 @@ function harness(patch: Partial<SupervisorOptions> = {}, root = mkdtempSync(join
       tokens.push(token);
       return { process: spawn("sh", ["-c", job.command], { cwd: job.cwd, env: { PATH: process.env.PATH, ...job.env, SECRET: "s3cr3t-value" }, stdio: ["ignore", "pipe", "pipe"], detached: true }), secrets: ["s3cr3t-value"] };
     },
-    deliver: (job, note) => delivered.push({ job, note }),
+    deliver: (job, note) => { delivered.push({ job, note }); return undefined; },
     crashing: (job, tail) => crashing.push({ job, tail }),
     limits: { restartBaseMs: 20 },
     ...patch,

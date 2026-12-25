@@ -36,6 +36,9 @@ describe("what a step says it did", () => {
     expect(stepLabel("agent_browser_tab_switch", { tab: "t2" })).toBe('Switched to tab "t2"');
     expect(stepLabel("agent_browser_tab_close", {})).toBe("Closed the tab");
     expect(stepLabel("agent_browser_eval", { script: "document.cookie" })).toBe("Ran a script on the page");
+    expect(stepLabel("agent_browser_upload", { selector: "#cv", files: ["/home/sam/cv.pdf"] })).toBe('Uploaded "cv.pdf" to the element "#cv"');
+    expect(stepLabel("agent_browser_hover", { selector: "@e2" }, button)).toBe('Hovered over the "Start free trial" button');
+    expect(stepLabel("agent_browser_dialog", { accept: true })).toBe("Answered OK to the page's question");
     expect(stepLabel("agent_browser_close", {})).toBe("Closed the browser");
   });
 
@@ -95,6 +98,10 @@ describe("what the geometry script reads from a page", () => {
     const shadow = document.getElementById("host")!.attachShadow({ mode: "open" });
     shadow.innerHTML = '<input name="otp-code" value="123456">';
     expect(read().unmasked).toBe(1);
+  });
+
+  it.each(["PIN", "SSN", "API token", "Client secret"])("counts a %s shown in a plain text field", (name) => {
+    expect(page(`<label>${name} <input type="text" value="0000"></label>`).read().unmasked).toBe(1);
   });
 
   it("follows the focus into an open shadow root, and stops at a frame no page script can see into", () => {
@@ -203,6 +210,14 @@ describe("around every bot's browser call", () => {
     expect(JSON.stringify(record)).not.toContain("hunter2");
   });
 
+  it("records an upload, a hover and an answered page question like any other action", async () => {
+    const { evidence, run } = await setup({ record: true });
+    await run("upload", { selector: "#cv", files: ["/home/sam/cv.pdf"] });
+    await run("hover", { selector: "#menu" });
+    await run("dialog", { accept: false });
+    expect(evidence.list("thread-1").steps.map((step) => step.kind)).toEqual(["upload", "hover", "dialog"]);
+  });
+
   it("takes no screenshot while a secret shows on the page, or once a person takes the browser", async () => {
     const { daemon, evidence, run } = await setup({ record: true });
     daemon.geometry = { ...daemon.geometry, unmasked: 1 };
@@ -267,6 +282,14 @@ describe("around every bot's browser call", () => {
     expect(kept.at(-1)!.verify).toMatchObject({ landed: null });
     expect(JSON.stringify(kept.map(step => ({ ...step, at: 0 })))).not.toContain("4242");
   });
+
+  it.each([["account_pin", true], ["pin_code", true], ["cardPin", true], ["PIN", true], ["PINCODE", true], ["Shipping address", false], ["Opinion", false], ["Pinterest link", false], ["PINTEREST", false]])(
+    "hides what was typed into a field named %s: %s", async (name, hidden) => {
+      const { evidence, run } = await setup({ record: true });
+      await run("snapshot", {}, undefined, { content: [{ type: "text", text: `- textbox "${name}" [ref=e1]` }] });
+      await run("fill", { selector: "@e1", text: "4821" });
+      expect(evidence.list("thread-1").steps.at(-1)!.action).toBe(`Filled the "${name}" textbox with ${hidden ? "••••" : '"4821"'}`);
+    });
 
   it("records closing the browser without a screenshot, and forgets its page", async () => {
     const { daemon, evidence, run } = await setup({ record: true });

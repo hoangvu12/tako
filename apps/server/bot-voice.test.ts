@@ -55,6 +55,10 @@ describe("the voice safety net on what a bot wrote", () => {
     expect(clean(`Done. ${EM} next`)).toBe("Done. next");
   });
 
+  it("keeps a range written with a spaced en dash, and a dash that is a table cell", () => {
+    for (const kept of ["Open 9 am – 5 pm.", "10 – 20 people", "It costs $5 – $10.", `| Plan | Price |\n| --- | --- |\n| Free | ${EM} |`]) expect(clean(kept)).toBe(kept);
+  });
+
   it("never touches code, links, emails or teammates' tags", () => {
     const code = "Run this:\n```\necho a — b @you\n```\nand `x — y`.";
     expect(clean(code)).toBe(code);

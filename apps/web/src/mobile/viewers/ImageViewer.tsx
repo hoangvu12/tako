@@ -156,7 +156,15 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     stopAll();
-    if (pointers.current.size === 2) gesture.current = pinchStart();
+    if (pointers.current.size === 2) {
+      if (gesture.current?.kind === "page" || gesture.current?.kind === "dismiss") {
+        setChrome(true);
+        to(track, -index * stage.w);
+        spring(dragX, 0);
+        spring(dragY, 0);
+      }
+      gesture.current = pinchStart();
+    }
     else if (pointers.current.size === 1) {
       gesture.current = { kind: "pending", start: { x: event.clientX, y: event.clientY }, at: performance.now() };
       tracker.current.reset(event.clientX, event.clientY);

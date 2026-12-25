@@ -44,6 +44,16 @@ describe("the headless command line", () => {
     expect(human.out.join("\n")).not.toContain("sk-ant-abcdefghijklmnopqrstuv0123");
   });
 
+  it("edits a message in the conversation --thread names, with the text as the only word", async () => {
+    const { io } = capture();
+    const callTool = vi.fn(async () => ({ success: true }));
+    const request = vi.fn(async () => ({ bots: [{ id: "b1", name: "Room Lead", threadId: "t0", tasks: [{ threadId: "t1" }] }] }));
+    const code = await runHeadless(["edit", "--thread", "t1", "--message", "m1", "Shorter, please", "--json"],
+      { io, env: { TAKO_URL: "http://127.0.0.1:19999" }, callTool: callTool as any, request: request as any });
+    expect(code).toBe(0);
+    expect(callTool.mock.calls[0]!.slice(0, 2)).toEqual(["edit_bot_message", { bot_id: "b1", message_id: "m1", text: "Shorter, please", task_id: "t1" }]);
+  });
+
   it("has plain help for every verb, and the main usage names them", async () => {
     for (const verb of HEADLESS_VERBS) expect(VERB_HELP[verb], verb).toBeTruthy();
     const { io, out } = capture();
