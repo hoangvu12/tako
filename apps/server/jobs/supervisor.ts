@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { z } from "zod";
 
 import { writeFileAtomic } from "../atomic.ts";
@@ -345,9 +346,11 @@ export class JobSupervisor {
       const stamp = this.options.stamp?.(child.pid);
       if (stamp) job.pidStamp = stamp; else delete job.pidStamp;
     }
-    const write = (chunk: Buffer | string) => this.appendLog(job, redact(chunk.toString(), live.secrets));
-    child.stdout?.on("data", write);
-    child.stderr?.on("data", write);
+    for (const output of [child.stdout, child.stderr]) {
+      const redactor = chunkRedactor(live.secrets);
+      output?.on("data", (chunk: Buffer | string) => this.appendLog(job, redactor.next(chunk)));
+      output?.once("end", () => this.appendLog(job, redactor.rest()));
+    }
     let ended = false;
     const exited = (code: number | null, signal: NodeJS.Signals | null, error?: Error) => {
       if (ended) return;
@@ -480,4 +483,22 @@ export function redact(text: string, secrets: readonly string[]): string {
   let out = text;
   for (const secret of secrets) if (secret) out = out.split(secret).join("[secret]");
   return out;
+}
+
+/** `redact` for output that arrives in pieces: an ending that may be the start of a secret waits for the next piece. */
+function chunkRedactor(secrets: readonly string[]): { next(chunk: Buffer | string): string; rest(): string } {
+  const decoder = new StringDecoder("utf8");
+  let waiting = "";
+  const startsSecret = (ending: string) => secrets.some((secret) => secret.length > ending.length && secret.startsWith(ending));
+  const longest = Math.max(0, ...secrets.map((secret) => secret.length - 1));
+  return {
+    next(chunk) {
+      const text = redact(waiting + (typeof chunk === "string" ? chunk : decoder.write(chunk)), secrets);
+      let from = Math.max(0, text.length - longest);
+      while (from < text.length && !startsSecret(text.slice(from))) from += 1;
+      waiting = text.slice(from);
+      return text.slice(0, from);
+    },
+    rest: () => waiting + decoder.end(),
+  };
 }
