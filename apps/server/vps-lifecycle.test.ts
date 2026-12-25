@@ -233,7 +233,7 @@ describe("durable staged computer lifecycle", () => {
     const f = fixture({ save }); await f.manager.ready;
     f.manager.activity(resource, descriptor); await vi.advanceTimersByTimeAsync(minute);
     expect(f.perform).not.toHaveBeenCalled();
-    failing = false; await f.manager.flush(); await tick();
+    failing = false; await vi.advanceTimersByTimeAsync(1_000);
     expect(f.perform).toHaveBeenCalledOnce();
     await f.manager.close();
   });

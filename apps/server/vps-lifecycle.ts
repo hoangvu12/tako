@@ -85,11 +85,14 @@ export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
   const active = new Set<Promise<void>>();
   const snapshot = (): VpsLifecycleState => ({ version: 1, entries: [...entries.values()].map(({ observed: _observed, pending: _pending, abort: _abort, ...entry }) => clone(entry)) });
   const policy = () => vpsLifecyclePolicy({ lifecycle: deps.policy() });
+  const saveIn = (ms: number) => {
+    if (saveTimer || closed || blocked) return;
+    saveTimer = setTimeout(() => { saveTimer = undefined; void flush().then(schedule, () => {}); }, ms);
+    saveTimer.unref?.();
+  };
   const dirty = () => {
     revision += 1;
-    if (saveTimer || closed || blocked) return;
-    saveTimer = setTimeout(() => { saveTimer = undefined; void flush().then(schedule, () => {}); }, coalesceMs);
-    saveTimer.unref?.();
+    saveIn(coalesceMs);
   };
   async function flush(): Promise<void> {
     await ready;
@@ -104,7 +107,7 @@ export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
           saved = checkpoint;
         }
         durable = true;
-      } catch (error) { durable = false; deps.failed?.(undefined, error, null); throw error; }
+      } catch (error) { durable = false; deps.failed?.(undefined, error, null); saveIn(busyRetryMs); throw error; }
     };
     saving = write().finally(() => { saving = undefined; });
     return saving;
