@@ -1,7 +1,6 @@
 # Preset bots
 
-What it covers: making a preset file from the saved New bot defaults (skills
-and presets, no team), adding it back through **Templates → Import**, and
+What it covers: adding a preset file through **Templates → Import**, and
 making bots from file and organization presets over the API. The product
 behaviour is described in [../presets.md](../presets.md).
 
@@ -13,18 +12,9 @@ pnpm exec vp test run apps/server/presets.e2e.test.ts --silent=false
 
 This launches and cleans its own fake-engine fixture through
 `launchVerificationServer` (no live URL, no user data). Through the public API
-it saves New bot defaults that carry things a preset must never hold (Auto
-approval, connected apps, a command allowlist, a routine) plus a password in
-the standing instructions, then checks:
+it saves New bot defaults, then checks:
 
-- `POST /api/teams/export` with `kind: "library"`: a dry run counts one
-  preset and one skill and writes no `published-library.json`; saving writes
-  `support-agent-1.0.0.dusk.json` with the preset (name, look, picture,
-  standing instructions, skill, starter notes), reports the redacted
-  instructions, contains no password, approval, connected-app, model or
-  routine field, and the next save suggests `1.0.1`;
-- a team export includes the defaults preset only with
-  `includeDefaultsPreset: true`;
+- sharing a section answers `410`;
 - importing the preset file (the body claims organization trust) adds a
   file preset and no bot or team, and `GET /api/bot-presets` lists it with
   `skillsEnabled: false`;
@@ -44,7 +34,7 @@ The printed JSON line names the fixture's data directory and server log.
 ## Units
 
 ```sh
-pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets.test.ts apps/server/package-import.test.ts apps/server/package-export.test.ts packages/shared/package-format.test.ts
+pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets.test.ts apps/server/package-import.test.ts packages/shared/package-format.test.ts
 ```
 
 - `apps/server/presets.test.ts` imports into a real store, skill store and memory
@@ -56,9 +46,7 @@ pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets
   daily log is refused; bots made from file and organization presets get
   their skills off and on respectively, and only the organization preset's
   skill carries the install's stamp (release, `r` and `w` hashes of the
-  stored `SKILL.md`, `via: "preset"`); the defaults preset keeps only the
-  allowlist; a team file's preset never pushes out a team skill of the same
-  name; the preset file round-trips.
+  stored `SKILL.md`, `via: "preset"`).
 - `apps/server/routes/bot-presets.test.ts` drives the two routes through the
   route table.
 
@@ -73,8 +61,7 @@ The first command covers the Starting role grouping, the draft fields a preset
 fills (never the model, computer, approval or connected apps), the picture,
 the summary lines, creation passing the preset and leaving its skills and
 notes to the server, and the preset file's import preview. The second owns a
-disposable `control-dusk ui` app: the server's own export makes
-`sky-1.0.0.dusk.json`, **Templates → Import** of that file shows "Preset bots
+disposable `control-dusk ui` app: **Templates → Import** of a preset file shows "Preset bots
 and skills · no section", and **Add presets** adds it. Screenshots go to
 `.dusk-scratch/verify-evidence/presets-*.png`. CI runs it in the advisory
 renderer smoke job next to the Share team recipe.

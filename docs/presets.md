@@ -7,9 +7,9 @@ name, title, description, standing instructions and look, and when you press
 **Create bot** it also brings the preset's skills, playbooks and starter
 notes. You can change every field before creating the bot.
 
-Presets come from a shared file (a team file or a preset file someone sent
-you). In that review's **Starting role** list, **Imported presets** come
-first, then the built-in roles.
+Presets come from a team file or a preset file someone sent you. In that
+review's **Starting role** list, **Imported presets** come first, then the
+built-in roles.
 
 ## What a preset holds
 
@@ -50,14 +50,7 @@ the same name. The bot records where it came from (`installedPackage` with
 An imported preset can be removed with **Remove from New bot** under the
 Starting role list (no confirmation step).
 
-## Sharing presets
-
-`POST /api/teams/export` with `kind: "library"` (the Action `team.share-setup`)
-makes a preset file from your saved New bot defaults: the preset and its
-skills, no team, no bots, in the file format of
-[team-sharing.md](team-sharing.md). It goes through the allowlist above, and
-every text part passes through the same secret redaction as a team file; the
-answer names what was removed or left out. No page offers it.
+## Adding a preset file
 
 A preset file is added in **Templates → Import** like a team file. The
 preview shows the preset bots and any skills the file only offers; **Add
@@ -71,9 +64,7 @@ sentence. Adding the same file twice offers its presets once.
 came from, which install it belongs to, the package name and version, and the
 preset exactly as the file carried it), plus the skill and playbook
 definitions those presets use, so a bot can be made from a preset after the
-file or the organization's release is gone. What this installation last
-shared as a preset file (its package id and version) is kept in
-`published-library.json`, so the next share suggests the next version.
+file or the organization's release is gone.
 
 ## HTTP
 
@@ -87,11 +78,6 @@ All admin scope.
 - `POST /api/bots` with `preset: "<id>"` adds the preset's playbooks, skills
   and starter notes to the new bot and stamps it. Name, look and instructions
   are the request's own fields, as for any bot.
-- `POST /api/teams/export` with `includeDefaultsPreset: true` (and optionally
-  `presetName`, `presetDescription`, `presetAvatar` as a data URL) adds the
-  New bot defaults preset to a team file. With `kind: "library"` instead of
-  `team`, it saves a preset file (`name`, `release`, `notes`, `includeMemory`,
-  `dryRun` as for a team).
 - `POST /api/teams/import` adds a preset file's presets and answers
   `{presets: [{id, key, name}], offeredSkills, bots: [], section: ""}`.
 

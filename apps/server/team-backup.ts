@@ -81,7 +81,7 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
           threadId: i === 0 ? bot.threadId : newId(), title: task.title, createdAt: task.createdAt, resumeCursors: {},
           activity: "idle" as const, busy: false, unread: false,
           ...(task.titleFromFirstMessage ? { titleFromFirstMessage: true } : {}), ...(task.outside ? { outside: true } : {}),
-          ...(task.botApi ? { botApi: true } : {}), ...(task.chatGroup ? { chatGroup: task.chatGroup } : {}),
+          ...(task.chatGroup ? { chatGroup: task.chatGroup } : {}),
         };
         const opener = task.openedBy && botIds.get(task.openedBy.botId);
         if (task.openedBy && opener) record.openedBy = { botId: opener, name: task.openedBy.name, at: task.openedBy.at, ...(task.openedBy.kind ? { kind: task.openedBy.kind } : {}) };

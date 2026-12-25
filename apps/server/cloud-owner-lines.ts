@@ -14,7 +14,7 @@ export interface CloudOwner { person: string; name: string }
  * script or an outside interface relayed, and a routine's, webhook's or app event's own prompt are never the owner's,
  * however they arrive; a webhook's post is a bot's line. */
 export function ownersOwnLine(row: Message): boolean {
-  if (row.role !== "user" || row.sender || row.peerAsk || row.aside || row.relayed || row.via === "api") return false;
+  if (row.role !== "user" || row.sender || row.peerAsk || row.aside || row.relayed) return false;
   const text = typeof row.text === "string" ? row.text : "";
   return !routinePrompt(text) && !text.includes(WEBHOOK_EVENT_DATA) && !text.includes(APP_EVENT_DATA);
 }

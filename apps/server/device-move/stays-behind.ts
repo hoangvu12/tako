@@ -35,7 +35,6 @@ export interface StaysBehindDeps {
   goalRoutines(botId: string): readonly Named[];
   jobs(botId: string): readonly string[];
   messengers(botId: string): readonly MessengerPlatform[];
-  botApi(botId: string): boolean;
   toolServers(): Record<string, unknown>;
   commands(botId: string): readonly string[];
   enginesReady(deviceId: string): Promise<ReadonlySet<string>>;
@@ -120,7 +119,6 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   } else {
     named("model", [...new Map([bot, ...chats].flatMap((one) => [...(one.modelSelection ? [one.modelSelection] : []), ...(one.fallback ?? [])]).map((model) => [`${model.instanceId} ${model.model}`, model])).values()].filter(({ instanceId }) => !ready.has(instanceId)).map(({ model }) => model));
   }
-  whole("botApi", deps.botApi(bot.id));
   whole("browser", existsSync(browserProfileDirectory(deps.browserSession(bot), deps.dataDir)));
   whole("browserSteps", chats.some(({ threadId }) => hasRecordedSteps(deps.dataDir, threadId)));
   named("folder", [...new Set([...(bot.cwd ? [bot.cwd] : []), ...chats.flatMap(({ cwd }) => (cwd && folderElsewhere(cwd, deps.dataDir) ? [cwd] : []))])]);
@@ -155,7 +153,6 @@ const LINE: Record<StaysBehindKind, ServerLineKey> = {
   waitingEmail: "server.moves.stays.waitingEmail",
   toolServer: "server.moves.stays.toolServer",
   model: "server.moves.stays.model",
-  botApi: "server.moves.stays.botApi",
   browser: "server.moves.stays.browser",
   folder: "server.moves.stays.folder",
   signInFile: "server.moves.stays.signInFile",

@@ -12,22 +12,10 @@ pnpm exec vp test run packages/shared/package-format.test.ts apps/server/package
 ```
 
 - `packages/shared/package-format.test.ts` parses every file in
-  `packages/shared/package-fixtures/` to the sha256, keys, summary, secret findings and
+  `packages/shared/package-fixtures/` to the sha256, keys, secret findings and
   v1 downgrade recorded in `manifest.json` (Admin reads the same files), and
   covers the 4 MiB boundary, stripped authority fields, the publisher rule,
   each refusal sentence, redaction and the canonical form.
-- `apps/server/package-export.test.ts` covers team scoping, starter-note caps,
-  redaction, picture and connection skips, key stability across renames,
-  what "all" leaves out (100 per bot with switched-on skills first, 128 per
-  team, conflicting names), exact choices refused with `TeamExportError`,
-  the dialog's starting ticks always being a choice that fits (and still
-  fitting with any one box unticked), and connection addresses: one table of
-  keys that must not travel (sign-in part, fragment, query and matrix values,
-  a key in a subdomain, short hex keys, 24 letters or digits in a row, a key
-  after `: @ ! $ ' ( ) * ,` inside a segment, a key as a query or matrix
-  name, a percent-escaped key) and one of plain addresses that must stay
-  byte for byte (`github-mcp-server-2024`, `acme-corp-2025-sales`,
-  `path%20with%20spaces`, localhost).
 - `apps/server/package-import.test.ts` imports into a real store, routine manager,
   skill store and memory in a throwaway home: every part, repeat imports,
   MCP policy refusal, full rollback when the last step fails, the library

@@ -65,10 +65,6 @@ export function departmentOwner(bots: ReadonlyArray<{ createdBy?: string; report
   return first && owners.every((owner) => owner?.email === first.email) ? first : null;
 }
 
-export function mayChangeOwner(bot: { createdBy?: string; reportsTo?: string; defaultBot?: { person?: string } }, team: TeamPeople | null): boolean {
-  return Boolean(team && !bot.defaultBot?.person && (team.admin || (team.me && botOwner(bot) === team.me.email)));
-}
-
 /** Who a card in this conversation is asking: the bot's owner in a shared chat; nobody named in a private one, which is
  * the person's own. */
 export function askingWhom(bot: { createdBy?: string; reportsTo?: string }, task: { private?: boolean } | undefined, team: TeamPeople | null): TeamPerson | null {
@@ -128,9 +124,4 @@ export function useTeamPeopleLoader(config: unknown, botsVersion: unknown) {
   }, [teamId]);
   useEffect(() => { if (teamId) refreshNeedsYou(); }, [teamId, botsVersion]);
   useEffect(() => { if (teamId) refreshPeople(); }, [teamId, config]);
-}
-
-/** After an owner changed here: the people list stays, Needs you catches up. */
-export function ownerChanged(): void {
-  refreshNeedsYou();
 }

@@ -16,7 +16,6 @@ describe("lineViaFields", () => {
     expect(lineViaFields("call", "call-1")).toEqual({ via: "call", callId: "call-1" });
     expect(lineViaFields("call", undefined)).toEqual({ via: "call" });
     expect(lineViaFields("call", "")).toEqual({ via: "call" });
-    expect(lineViaFields("api", "call-1")).toEqual({});
     expect(lineViaFields(undefined, "call-1")).toEqual({});
   });
 });

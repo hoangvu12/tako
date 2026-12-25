@@ -6,10 +6,9 @@ import { ChatMarkdown } from "../ChatMarkdown";
 import { InboxSender } from "../InboxLine";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "../SidebarPopoverMenu";
 import { threadUpdatedLabel } from "../SidebarThreadRow";
-import { accessRequestWords } from "../bot-access/access-card";
 import { InboxAnswer } from "./InboxAnswer";
 import { answerKindOf, headlineOf, singleQuestion } from "./inbox-answer";
-import { askOf, closeResponse, senderLabel, textOf } from "./inbox-view";
+import { askOf, closeResponse, senderLabel } from "./inbox-view";
 import { useAskContext } from "./use-ask-context";
 import { useInboxActions } from "./use-inbox-actions";
 
@@ -29,10 +28,10 @@ function settledLabel(row: InboxRow): string {
  * a password or a sign-in says it on its own card. */
 function ownWords(row: InboxRow): string | null {
   if (row.secret || row.signIn || row.connector) return null;
-  if (row.kind !== "ask") return textOf(row);
+  if (row.kind !== "ask") return row.text;
   if (row.card?.tool) return null;
   const question = singleQuestion(row);
-  return question ? accessRequestWords(row.card)?.question ?? question.question : row.card?.questionRequest ? null : row.card?.subtitle || row.text;
+  return question ? question.question : row.card?.questionRequest ? null : row.card?.subtitle || row.text;
 }
 
 export function InboxReading({ view, row, now, position, onStep }: {

@@ -282,7 +282,7 @@ export function mountsHostShell(input: {
   /** Where the model runs (agents-bridge-switch modelPlace). */
   model: "hosted" | "loopback" | "network";
   platform: NodeJS.Platform;
-  /** A person's own request or its continuation: not a routine, webhook, Bot API call or a teammate's hand-off. */
+  /** A person's own request or its continuation: not a routine, webhook or a teammate's hand-off. */
   watched: boolean;
   /** The server lets people other than its owner in (a sign-in allow list or a team). */
   shared?: boolean;

@@ -1,18 +1,27 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
-import { parsePackageDocument } from "../../packages/shared/package-format.ts";
 import { NO_PRESETS_MESSAGE } from "./package-import.ts";
 import { ORG_PRESET_REMOVE_MESSAGE, PRESET_UNAVAILABLE_MESSAGE } from "./presets.ts";
 
 const FIXTURES = join(import.meta.dirname, "..", "..", "packages", "shared", "package-fixtures");
-const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const skill = (name: string) => `---\nname: ${name}\ndescription: ${name} steps.\n---\n\n# ${name}\n`;
+const PRESET_FILE = {
+  format: "openmaus.package", version: 2,
+  package: {
+    id: "support-agent", release: "1.0.0", name: "Support agent", tagline: "A support bot.", summary: "Adds a preset bot to New bot.",
+    category: "Community", author: { name: "Mira" }, license: "Unspecified", outcomes: ["Start new bots from a preset."], setupMinutes: 2,
+    requirements: { apps: [], capabilities: [] }, agents: [],
+    presets: [{ key: "support", name: "Support agent", bot: { name: "Sky", title: "Support", soul: "Be kind.\n", appearance: { color: "blue" } },
+      skills: ["follow-up"], seed: { memory: { "MEMORY.md": "- Customers first.\n", "memory/tone.md": "Warm.\n" } } }],
+    skills: { version: 1, entries: [{ name: "follow-up", description: "follow-up steps.", instructions: skill("follow-up") }] },
+  },
+};
 
-it("shares New bot defaults as a preset, imports it, and creates bots from file and organization presets", async () => {
-  const fixture = await launchVerificationServer({ ...process.env, DUSK_BOT_SHARING: "on" });
+it("imports a preset file and creates bots from file and organization presets", async () => {
+  const fixture = await launchVerificationServer(process.env);
   console.log(JSON.stringify({ fixture: fixture.info }));
   const url = fixture.info.url;
   const call = async (method: string, path: string, body?: unknown) => {
@@ -37,35 +46,15 @@ it("shares New bot defaults as a preset, imports it, and creates bots from file 
       routines: [{ name: "Daily", prompt: "Check the inbox.", schedule: { type: "daily", time: "09:00", weekdays: [1] } }],
     } });
 
-    const body = { format: "package", version: 2, kind: "library", presetName: "Support agent", includeMemory: true, presetAvatar: `data:image/png;base64,${PNG}` };
-    const published = join(fixture.info.dataDir, "published-library.json");
-    const preview = await ok("POST", "/api/teams/export", { ...body, dryRun: true });
-    expect(existsSync(published)).toBe(false);
-    expect(preview.summary).toMatchObject({ kind: "library", counts: { bots: 0, skills: 1, presets: 1 }, presetNames: ["Support agent"] });
-    const saved = await ok("POST", "/api/teams/export", body);
-    expect(saved.filename).toBe("support-agent-1.0.0.dusk.json");
-    expect(saved.redacted).toEqual(["presets[new-bot-defaults].bot.soul"]);
-    expect(existsSync(published)).toBe(true);
-    const preset = saved.document.package.presets[0];
-    expect(preset).toMatchObject({ key: "new-bot-defaults", name: "Support agent", skills: ["follow-up"],
-      bot: { name: "Sky", title: "Support", appearance: { color: "blue", avatar: { mime: "image/png", crop: "circle" } } },
-      seed: { memory: { "MEMORY.md": "- Customers first.\n", "memory/tone.md": "Warm.\n" } } });
-    expect(JSON.stringify(saved.document)).not.toMatch(/Presets-Fixture-77|"approvalMode"|"composio"|"browser"|"alwaysAllow"|Bash\(|"modelSelection"|Check the inbox|"enabled"/);
-    expect(saved.document.package.agents).toEqual([]);
-    expect(() => parsePackageDocument(saved.document)).not.toThrow();
-    expect((await ok("POST", "/api/teams/export", body)).document.package.release).toBe("1.0.1");
-
     const lead = (await ok("POST", "/api/bots", { name: "Morgan", section: "Sales desk", useDefaults: false })).bot;
-    // sharing a department is gone; only the library kind above still exports
     const gone = { status: 410, body: { error: "Sharing a section is no longer available." } };
     expect(await call("POST", "/api/teams/export", { format: "package", version: 2, team: "Sales desk", dryRun: true })).toEqual(gone);
-    expect(await call("POST", "/api/teams/export", { format: "package", version: 2, team: "Sales desk", includeDefaultsPreset: true, presetName: "Support agent", dryRun: true })).toEqual(gone);
     expect(lead.name).toBe("Morgan");
 
-    const imported = await call("POST", "/api/teams/import", { ...saved.document, trust: "org", org: { installId: "x" } });
+    const imported = await call("POST", "/api/teams/import", { ...PRESET_FILE, trust: "org", org: { installId: "x" } });
     expect(imported.status).toBe(201);
     expect(imported.body).toMatchObject({ name: "Support agent", section: "", bots: [], routines: [], offeredSkills: ["follow-up"],
-      presets: [{ id: expect.any(String), key: "new-bot-defaults", name: "Support agent" }] });
+      presets: [{ id: expect.any(String), key: "support", name: "Support agent" }] });
     const fileId = imported.body.presets[0].id as string;
     const listed = (await ok("GET", "/api/bot-presets")).presets;
     expect(listed).toEqual([expect.objectContaining({ id: fileId, source: "file", name: "Support agent", packageName: "Support agent", release: "1.0.0",
@@ -78,7 +67,7 @@ it("shares New bot defaults as a preset, imports it, and creates bots from file 
     expect(JSON.stringify(await ok("GET", `/api/bots/${fromFile.bot.id}/library`))).toContain("Warm.");
     const bots = (await ok("GET", "/api/bots")).bots as Array<{ id: string; installedPackage?: Record<string, unknown>; approvalMode?: string }>;
     const created = bots.find((bot) => bot.id === fromFile.bot.id)!;
-    expect(created.installedPackage).toMatchObject({ id: "support-agent", source: "file", presetKey: "new-bot-defaults" });
+    expect(created.installedPackage).toMatchObject({ id: "support-agent", source: "file", presetKey: "support" });
     expect(created.approvalMode).toBe("full");
     const withDefaults = await ok("POST", "/api/bots", { name: "Sky 3", preset: fileId });
     expect((await ok("GET", `/api/bots/${withDefaults.bot.id}/skills`)).skills).toEqual([expect.objectContaining({ name: "follow-up", enabled: false })]);

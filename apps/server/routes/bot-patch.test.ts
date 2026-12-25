@@ -317,14 +317,14 @@ describe("PATCH /api/bots/:id mainThreadChoice", () => {
   });
 });
 
-describe("PATCH /api/bots/:id visibility with bot sharing off", () => {
+describe("PATCH /api/bots/:id visibility", () => {
   it("refuses to show a bot to more people, and still lets it be narrowed", async () => {
     const { store, bot, patch } = fixture();
     store.patchBot(bot.id, { visibility: "admins" });
 
     const opened = await patch(bot.id, { visibility: "everyone" });
     expect(opened.status).toBe(403);
-    expect(opened.body.code).toBe("bot_sharing_off");
+    expect(opened.body.code).toBe("audience_only_narrows");
     expect((await patch(bot.id, { visibility: { people: ["bob@acme.test"] } })).status).toBe(403);
     expect(store.bot(bot.id)!.visibility).toBe("admins");
 

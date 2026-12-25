@@ -6,34 +6,24 @@ import { z } from "zod";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
-import type { NewBotDefaults } from "./new-bot-defaults.ts";
-import type { ExportablePackageSkill, TeamExportSkip } from "./package-export.ts";
 import type { OrgImportContext } from "./package-import.ts";
 import { pair } from "./package-parts.ts";
 import type { AppSkillsHost } from "./host/app-skills.ts";
 import type { BotRecord, InstalledPackageMetadata, Store } from "./store.ts";
 import {
-  AGENT_MAX_SKILLS,
   canonicalJson,
   PACKAGE_FORMAT,
   PACKAGE_VERSION,
   parsePackageDocument,
-  SEED_FILE_MAX_BYTES,
-  SEED_MAX_BYTES,
-  SEED_MAX_FILES,
-  utf8Bytes,
   type PackageDocument,
   type PackagePlaybook,
   type PackagePreset,
   type PackageSkill,
 } from "../../packages/shared/package-format.ts";
-import { parseSkillMd } from "../../packages/shared/skill-md.ts";
 
 export const PRESETS_FILE = join(DATA_DIR, "org-library", "presets.json");
-export const PUBLISHED_LIBRARY_FILE = join(DATA_DIR, "published-library.json");
 
 export const MAX_STORED_PRESETS = 200;
-export const DEFAULTS_PRESET_KEY = "new-bot-defaults";
 export const PRESET_UNAVAILABLE_MESSAGE = "That preset is no longer available. Choose another starting role.";
 export const ORG_PRESET_REMOVE_MESSAGE = "Presets from your organization are managed in Admin.";
 
@@ -378,119 +368,4 @@ export function applyPresetToBot(bot: BotRecord, resolved: ResolvedPreset, deps:
     notes += 1;
   }
   return { skills, notes };
-}
-
-export interface DefaultsPreset {
-  preset: PackagePreset;
-  skills: ExportablePackageSkill[];
-}
-
-function isPortableSource(value: string): boolean {
-  return !/^(?:[a-z]:[\\/]|[\\/]|\\\\|file:)/i.test(value);
-}
-
-/** The defaults reduced to the preset allowlist: never the model, folder, computer, approval level, apps, MCP servers, browser, peers, Chief or routines. */
-export function presetFromDefaults(defaults: NewBotDefaults | undefined, options: {
-  name?: string;
-  description?: string;
-  includeNotes: boolean;
-  avatar?: { mime: "image/png" | "image/jpeg" | "image/webp"; data: string } | null;
-}): { value: DefaultsPreset | null; skipped: TeamExportSkip[] } {
-  const skipped: TeamExportSkip[] = [];
-  const profile = defaults?.profile ?? {};
-  const part = `presets[${DEFAULTS_PRESET_KEY}]`;
-  const trimmed = (value: string | null | undefined) => (value?.trim() ? value : undefined);
-  const bot: PackagePreset["bot"] = {
-    ...(trimmed(profile.name) ? { name: profile.name!.trim() } : {}),
-    ...(trimmed(profile.title) ? { title: profile.title!.trim() } : {}),
-    ...(trimmed(profile.description) ? { description: profile.description!.trim() } : {}),
-    ...(trimmed(profile.soul) ? { soul: profile.soul! } : {}),
-  };
-  const mascotExpression = profile.mascotExpression?.trim() || undefined;
-  const mascotBody = profile.mascotBody?.trim() || undefined;
-  if (profile.color || mascotExpression || mascotBody || options.avatar) {
-    const crop = profile.avatarCrop === "rounded" || profile.avatarCrop === "square" ? profile.avatarCrop : "circle";
-    bot.appearance = {
-      color: profile.color ?? "green",
-      ...(mascotExpression ? { mascotExpression } : {}),
-      ...(mascotBody ? { mascotBody } : {}),
-      ...(options.avatar ? { avatar: { ...options.avatar, crop } } : {}),
-    };
-  }
-  const skills: ExportablePackageSkill[] = [];
-  for (const template of defaults?.skills ?? []) {
-    const parsed = parseSkillMd(template.text);
-    if ("error" in parsed || parsed.name !== template.name) {
-      skipped.push({ part: `${part}.skills[${template.name}]`, reason: "skill_changed" });
-      continue;
-    }
-    if (skills.length >= AGENT_MAX_SKILLS) {
-      skipped.push({ part: `${part}.skills[${template.name}]`, reason: "bot_skill_limit" });
-      continue;
-    }
-    skills.push({
-      name: parsed.name,
-      description: parsed.description,
-      ...(template.source && isPortableSource(template.source) ? { source: template.source } : {}),
-      ...(parsed.license ? { license: parsed.license } : {}),
-      ...(parsed.compatibility ? { compatibility: parsed.compatibility } : {}),
-      instructions: template.text,
-      enabled: template.enabled,
-    });
-  }
-  const memory: Record<string, string> = {};
-  if (options.includeNotes) {
-    let files = 0;
-    let total = 0;
-    for (const path of Object.keys(defaults?.memory ?? {}).sort((a, b) => (a === "MEMORY.md" ? -1 : b === "MEMORY.md" ? 1 : a.localeCompare(b)))) {
-      const value = defaults!.memory[path]!;
-      if (!value.trim()) continue;
-      const bytes = utf8Bytes(value);
-      if (bytes > SEED_FILE_MAX_BYTES || files >= SEED_MAX_FILES || total + bytes > SEED_MAX_BYTES) {
-        skipped.push({ part: `${part}.seed.memory[${JSON.stringify(path)}]`, reason: "notes_too_large" });
-        continue;
-      }
-      memory[path] = value;
-      files += 1;
-      total += bytes;
-    }
-  }
-  const hasContent = Object.keys(bot).length > 0 || skills.length > 0 || Object.keys(memory).length > 0;
-  if (!hasContent) {
-    skipped.push({ part, reason: "preset_empty" });
-    return { value: null, skipped };
-  }
-  const name = (options.name?.trim() || profile.name?.trim() || "New bot").slice(0, 100).trim();
-  const description = options.description?.trim().slice(0, 300) || undefined;
-  return {
-    value: {
-      preset: {
-        key: DEFAULTS_PRESET_KEY,
-        name,
-        ...(description ? { description } : {}),
-        bot,
-        ...(skills.length ? { skills: skills.map((skill) => skill.name) } : {}),
-        ...(Object.keys(memory).length ? { seed: { memory } } : {}),
-      },
-      skills,
-    },
-    skipped,
-  };
-}
-
-const publishedLibrarySchema = z.object({ version: z.literal(1), packageId: z.string().regex(/^[a-z0-9][a-z0-9-]*$/).max(80), lastRelease: z.string().min(1).max(30) });
-export interface PublishedLibrary { packageId: string; lastRelease: string }
-
-export function readPublishedLibrary(file: string = PUBLISHED_LIBRARY_FILE): PublishedLibrary | null {
-  try {
-    const parsed = publishedLibrarySchema.parse(JSON.parse(readFileSync(file, "utf8")));
-    return { packageId: parsed.packageId, lastRelease: parsed.lastRelease };
-  } catch {
-    return null;
-  }
-}
-
-export function writePublishedLibrary(entry: PublishedLibrary, file: string = PUBLISHED_LIBRARY_FILE): void {
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  writeFileAtomic(file, JSON.stringify({ version: 1, ...entry }, null, 2), { mode: 0o600 });
 }

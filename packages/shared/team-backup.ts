@@ -21,7 +21,7 @@ const message = z.object({
   from: z.object({ botId: key, name, color: z.string().max(40) }).optional(),
   /** A card the server built from records: it replays to a bot as records, never as the bot's own words. */
   serverCard: z.literal(true).optional(),
-  via: z.enum(["api", "call", ...MESSENGER_PLATFORMS]).optional().catch(undefined),
+  via: z.enum(["call", ...MESSENGER_PLATFORMS]).optional().catch(undefined),
   relayed: z.literal(true).optional(),
   writer: name.optional().catch(undefined),
 });
@@ -34,7 +34,6 @@ const task = z.object({
   titleFromFirstMessage: z.literal(true).optional(),
   /** Work from outside reached this conversation: it stays confined after a restore. */
   outside: z.literal(true).optional(),
-  botApi: z.literal(true).optional(),
   chatGroup: z.object({ app: z.enum(MESSENGER_PLATFORMS), chatId: key }).optional(),
   openedBy: z.object({ botId: key, name, at: timestamp, kind: z.enum(["pair", "work"]).optional() }).optional(),
   closedBy: z.object({ botId: key, name, at: timestamp }).optional(),

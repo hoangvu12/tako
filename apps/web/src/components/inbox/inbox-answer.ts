@@ -4,8 +4,7 @@ import { personWait, type PersonWaitKind } from "../../../../../packages/shared/
 import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cardQuestions } from "../QuestionCard";
-import { accessRequestWords } from "../bot-access/access-card";
-import { senderLabel, subjectOf, textOf } from "./inbox-view";
+import { senderLabel, subjectOf } from "./inbox-view";
 
 /** How a line is answered: by what it waits on the person for, else a reply to news that waits on one, or nothing but Done. */
 export type InboxAnswerKind = PersonWaitKind | "reply" | "none";
@@ -62,17 +61,17 @@ export function headlineOf(row: InboxRow): string {
   if (row.connector) return t("inbox.headline.connect", { app: row.connector.label });
   if (row.kind === "ask") {
     const question = row.card && !row.card.tool ? singleQuestion(row) : null;
-    if (question) return question.header ?? firstLine(accessRequestWords(row.card)?.question ?? question.question);
+    if (question) return question.header ?? firstLine(question.question);
     if (row.card?.questionRequest) return row.card.questionRequest.questions[0]?.header ?? subjectOf(row);
     if (row.card?.settingsChange) return row.card.title;
     return firstLine(row.card?.subtitle || row.card?.title || row.text) || subjectOf(row);
   }
-  return firstLine(textOf(row)) || subjectOf(row);
+  return firstLine(row.text) || subjectOf(row);
 }
 
 /** The muted line under the headline when there is more to say and no choices to show. */
 export function snippetOf(row: InboxRow): string | null {
-  const text = textOf(row).replace(/\s+/g, " ").trim();
+  const text = row.text.replace(/\s+/g, " ").trim();
   const headline = headlineOf(row);
   if (!text || text === headline) return null;
   return text.startsWith(headline) ? text.slice(headline.length).trim() || null : text;
@@ -82,7 +81,7 @@ export function snippetOf(row: InboxRow): string | null {
 export function matchesSearch(row: InboxRow, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = [senderLabel(row), row.origin?.title ?? "", headlineOf(row), textOf(row), choicesLine(row) ?? ""].join(" ").toLowerCase();
+  const hay = [senderLabel(row), row.origin?.title ?? "", headlineOf(row), row.text, choicesLine(row) ?? ""].join(" ").toLowerCase();
   return words.every((word) => hay.includes(word));
 }
 

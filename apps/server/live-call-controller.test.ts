@@ -975,7 +975,6 @@ describe("LiveCallController relay", () => {
     const lines: Array<Partial<Message>> = [
       { sendId: "s1", sender: { name: "sam@example.test", id: "p_sam" } },
       {},
-      { sendId: "s3", via: "api" },
     ];
     lines.forEach((line, index) => t.message({ id: `u${index}`, role: "user", kind: "text", text: `line ${index}`, ...line }));
     await vi.advanceTimersByTimeAsync(0);

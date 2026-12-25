@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { SessionRegistry } from "./sessions.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
+import { openSse } from "./testing/sse.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLI = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
@@ -43,7 +44,7 @@ async function start() {
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home, USERPROFILE: home, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1),
-      DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY, DUSK_BOT_SHARING: "on",
+      DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -205,6 +206,25 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     expect((await api("GET", "/api/bots?messages=0")).body.bots).toHaveLength(bobBots.length + 2);
   });
 
+  it("sends a non-admin who asks for changed threads only the whole bots they may see", async () => {
+    const [boss, bob] = await Promise.all([BOSS, BOB].map((as) => openSse(`${BASE}/api/events?threads=changed`, headers(as, false))));
+    try {
+      const made: Record<string, string> = {};
+      for (const [botId, title] of [[ids.hr, "Pay run"], [ids.pub, "Opening hours"]]) {
+        made[botId!] = (await api("POST", `/api/bots/${botId}/tasks`, { title, select: false }, BOSS)).body.task.threadId;
+        expect(await status("PATCH", `/api/bots/${botId}/tasks/${made[botId!]}`, BOSS, { title: `${title} 2` })).toBe(200);
+      }
+      const renamed = (frame: any) => frame.bot?.tasks.some((task: any) => task.title === "Opening hours 2");
+      expect(await boss!.until(renamed)).toMatchObject({ kind: "bot.threads", bot: { id: ids.pub, tasks: [{ threadId: made[ids.pub] }] } });
+      expect((await bob!.until(renamed)).bot.tasks.map((task: any) => task.threadId).sort()).toEqual([ids.pubThread, made[ids.pub]].sort());
+      expect(bob!.frames.map((frame) => frame.kind)).not.toContain("bot.threads");
+      for (const hidden of [ids.hr, made[ids.hr]!, "Pay run"]) expect(JSON.stringify(bob!.frames)).not.toContain(hidden);
+    } finally {
+      boss!.close();
+      bob!.close();
+    }
+  });
+
   it("answers a non-admin's every route to a hidden bot or thread as not found", async () => {
     const hrMessage = (await api("GET", `/api/threads/${ids.hrThread}/messages`, undefined, BOSS)).body.messages[0].id;
     const refused: Array<[string, string, unknown?]> = [
@@ -311,20 +331,22 @@ posixOnly("per-bot visibility on a shared workspace", () => {
   it("withdraws real scan results when an audience changes before the response", async () => {
     const hold = join(home, ".duskbot", "hold-search-result");
     let pending: Promise<{ status: number; body: any }> | undefined;
+    const open = await makeBot("Archive Okapi", "Ops");
     try {
-      expect((await api("PATCH", `/api/bots/${ids.hr}`, { visibility: "everyone" }, BOSS)).status).toBe(200);
-      expect((await api("GET", "/api/search?q=Zebra", undefined, BOB)).body.hits).toEqual(expect.arrayContaining([
-        expect.objectContaining({ threadId: ids.hrThread }),
+      expect((await api("POST", `/api/bots/${open.id}/messages`, { text: "Okapi ledger", threadId: open.threadId }, BOSS)).status).toBe(202);
+      expect(await settledReply(open.threadId, "Okapi ledger"), log.slice(-2_000)).not.toBeNull();
+      expect((await api("GET", "/api/search?q=Okapi", undefined, BOB)).body.hits).toEqual(expect.arrayContaining([
+        expect.objectContaining({ threadId: open.threadId }),
       ]));
       writeFileSync(hold, "fixture only");
       let finished = false;
-      pending = api("GET", "/api/search?q=Zebra", undefined, BOB).finally(() => { finished = true; });
+      pending = api("GET", "/api/search?q=Okapi", undefined, BOB).finally(() => { finished = true; });
       expect(await waitFor(() => existsSync(`${hold}.ready`), 5000)).toBe(true);
       // The worker already found the private row; pause only delivery, so this cannot pass because revocation beat admission.
       expect(JSON.parse(readFileSync(`${hold}.ready`, "utf8"))).toEqual(expect.arrayContaining([
-        expect.objectContaining({ threadId: ids.hrThread }),
+        expect.objectContaining({ threadId: open.threadId }),
       ]));
-      expect((await api("PATCH", `/api/bots/${ids.hr}`, { visibility: "admins" }, BOSS)).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${open.id}`, { visibility: "admins" }, BOSS)).status).toBe(200);
       expect(finished).toBe(false);
       rmSync(hold);
       const result = await pending;
@@ -334,7 +356,7 @@ posixOnly("per-bot visibility on a shared workspace", () => {
       rmSync(hold, { force: true });
       rmSync(`${hold}.ready`, { force: true });
       await pending;
-      await api("PATCH", `/api/bots/${ids.hr}`, { visibility: "admins" }, BOSS);
+      await api("DELETE", `/api/bots/${open.id}`, undefined, BOSS);
     }
   }, 20_000);
 
@@ -350,6 +372,7 @@ posixOnly("per-bot visibility on a shared workspace", () => {
   it("streams a non-admin only what they may see, and hands a fresh snapshot to every non-admin stream when an audience changes", async () => {
     let bob = openStream(BOB);
     const admin = openStream(BOSS);
+    let openId = "";
     try {
       expect(await bob.ready()).toBeTruthy();
       expect(await admin.ready()).toBeTruthy();
@@ -361,38 +384,33 @@ posixOnly("per-bot visibility on a shared workspace", () => {
       expect(await waitFor(() => bob.frames.some((f) => f.kind === "message" && f.threadId === ids.pubThread))).toBe(true);
       for (const hidden of [ids.hr, ids.hrThread, ids.board, "Quarterly bonus plan", "Payroll Zebra"]) expect(JSON.stringify(bob.frames)).not.toContain(hidden);
 
-      expect((await api("PATCH", `/api/bots/${ids.hr}`, { visibility: "everyone" }, BOSS)).status).toBe(200);
-      const arrived = await waitFor(() => bob.frames.find((f) => f.kind === "bot" && f.bot?.id === ids.hr));
-      expect(arrived?.bot.name).toBe("Payroll Zebra");
-      expect(arrived?.bot.visibility).toBeUndefined();
+      const open = await makeBot("Reception Ibis", "Ops");
+      openId = open.id;
+      const arrived = await waitFor(() => bob.frames.find((f) => f.kind === "bot" && f.bot?.id === open.id));
+      expect(arrived?.bot.name).toBe("Reception Ibis");
+      expect((await api("PATCH", `/api/bots/${open.id}`, { visibility: "admins" }, BOSS)).status).toBe(200);
       expect(await waitFor(() => bob.state.ended)).toBe(true);
       await new Promise((r) => setTimeout(r, 300));
       expect(admin.state.ended).toBe(false);
       admin.close();
       bob = openStream(BOB, bob.state.cursor);
       expect((await bob.ready())?.resumed).toBe(false);
-
-      const away = bob.state.cursor;
-      bob.close();
-      expect((await api("PATCH", `/api/bots/${ids.hr}`, { visibility: "admins" }, BOSS)).status).toBe(200);
-      bob = openStream(BOB, away);
-      expect((await bob.ready())?.resumed).toBe(false);
       const bobNow = (await api("GET", "/api/bots?messages=5", undefined, BOB)).body;
-      expect(bobNow.bots.map((b: any) => b.id)).not.toContain(ids.hr);
-      expect(await status("GET", `/api/threads/${ids.hrThread}/messages`, BOB)).toBe(404);
+      expect(bobNow.bots.map((b: any) => b.id)).not.toContain(open.id);
+      expect(await status("GET", `/api/threads/${open.threadId}/messages`, BOB)).toBe(404);
       expect((await api("PATCH", `/api/bots/${ids.pub}`, { color: "green" }, BOSS)).status).toBe(200);
       expect(await waitFor(() => bob.frames.some((f) => f.kind === "bot" && f.bot?.id === ids.pub))).toBe(true);
       const settled = openStream(BOB, bob.state.cursor);
       expect((await settled.ready())?.resumed).toBe(true);
       settled.close();
       const before = bob.frames.length;
-      expect((await api("PATCH", `/api/bots/${ids.hr}`, { color: "purple" }, BOSS)).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${open.id}`, { color: "purple" }, BOSS)).status).toBe(200);
       await new Promise((r) => setTimeout(r, 500));
-      expect(bob.frames.slice(before).some((f) => JSON.stringify(f).includes(ids.hr))).toBe(false);
+      expect(bob.frames.slice(before).some((f) => JSON.stringify(f).includes(open.id))).toBe(false);
     } finally {
       bob.close();
       admin.close();
-      await api("PATCH", `/api/bots/${ids.hr}`, { visibility: "admins" }, BOSS);
+      if (openId) await api("DELETE", `/api/bots/${openId}`, undefined, BOSS);
     }
   }, 90_000);
 
@@ -440,6 +458,9 @@ posixOnly("per-bot visibility on a shared workspace", () => {
       expect(created.status, JSON.stringify(created.body)).toBe(201);
       expect(created.body.bot.visibility).toBe("admins");
       expect((await api("POST", "/api/bots", { name: "Bad", visibility: { people: ["nope"] } }, BOSS)).status).toBe(400);
+      for (const visibility of ["everyone", { people: ["bob@acme.test"] }]) {
+        expect(await api("POST", "/api/bots", { name: "Opened", visibility }, BOSS)).toMatchObject({ status: 403, body: { code: "audience_only_narrows" } });
+      }
       const manifest = await api("POST", "/api/teams/export", { name: "Copy" }, BOSS);
       expect(manifest.status, JSON.stringify(manifest.body)).toBe(200);
       const imported = await fetch(`${BASE}/api/teams/import?visibility=admins`, {
@@ -538,10 +559,13 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     const pub = await roster(ids.pub);
     expect(pub).not.toContain("Payroll Zebra");
     expect(pub).not.toContain("Board Heron");
-    expect((await api("PATCH", `/api/bots/${ids.board}`, { visibility: "everyone" }, BOSS)).status).toBe(200);
-    expect(await roster(ids.hr)).not.toContain("Board Heron");
-    expect(await roster(ids.pub)).toContain("Board Heron");
-    expect((await api("PATCH", `/api/bots/${ids.board}`, { visibility: "admins" }, BOSS)).status).toBe(200);
+    const finch = await makeBot("Counter Finch");
+    expect(await roster(ids.hr)).not.toContain("Counter Finch");
+    expect(await roster(ids.pub)).toContain("Counter Finch");
+    expect((await api("PATCH", `/api/bots/${finch.id}`, { visibility: "admins" }, BOSS)).status).toBe(200);
+    expect(await roster(ids.hr)).toContain("Counter Finch");
+    expect(await roster(ids.pub)).not.toContain("Counter Finch");
+    await api("DELETE", `/api/bots/${finch.id}`, undefined, BOSS);
   });
 
 });

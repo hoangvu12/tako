@@ -1,77 +1,24 @@
-# Sharing a whole department
+# Team files
 
-The sidebar groups bots into departments. **Share department…** saves one department as a single file (`<team>-<version>.dusk.json`).
-Someone else adds it in **Templates → Import**. Open it from the department's menu in the sidebar (right-click
-the department name), or from **Templates → Share**.
+A team file (`<team>-<version>.dusk.json`) holds a set of bots for someone
+else to add in **Templates → Import**. Nothing in Tako writes one any more.
 
-## What goes in the file
+## What a file can hold
 
-- **Bots.** Each bot's name, title and description, its standing instructions,
-  its colour and mascot, and its picture (downscaled to at most 256 × 256 and
-  64 KB; the dialog stops adding pictures after about 2 MB of them).
-- **Skills.** All skills on the team's bots by default, or the ones you tick.
-  Only the `SKILL.md` text travels, never scripts or other files. A file
-  holds at most 100 skills per bot and 128 per team, and one skill per name.
-  When you have not chosen, the dialog puts in what fits (switched-on skills
-  first) and lists the rest under **Left out**, including a name two bots
-  hold with different content. The skill boxes then start ticked on what
-  went in, less any skill a bot had to leave out over its 100 (even when
-  another bot's copy went in), so unticking any box is always a choice that
-  fits. When you tick more than fits, it says why and keeps every skill box
-  so you can change the choice.
-- **Playbooks** and the team's **shared instructions**.
-- **Routines**. They always arrive paused.
-- **The Chief of Staff.**
-- **Connections.** For each remote MCP server a bot uses: its address and the
-  names of the values it needs (for example `Authorization`). The values
-  themselves never travel. Hosted servers often keep their key in the address
-  itself, so an address loses any sign-in part and `#fragment`, and keeps its
-  query and `;matrix` parameter names with the values emptied (`?key=`,
-  `;key=`, and `key=` inside a path segment). Any path segment, parameter
-  name or subdomain label (anything left of the last two host labels) that
-  looks like a key is replaced with `redacted`. A part looks like a key when,
-  after `%XX` escapes are decoded, it holds a run of 16 or more letters,
-  digits, `-` or `_` that mixes letters and digits, or 24 or more letters or
-  digits in a row, such as a token, a hex key or a server id. Words joined by
-  hyphens with a short number, such as `github-mcp-server-2024`, stay as
-  they are. The rule is deliberately broad, so the dialog lists each
-  connection's full address before you save and names any address it
-  changed.
-- **Starter notes.** Each bot's `MEMORY.md` and topic notes. **Include
-  starter notes** is ticked, because a team is shared whole; untick it if the
-  notes hold private details about you. Daily logs never go in.
-- **Connector requirements** (which connected apps the team expects), as
-  labels only.
-- **Your New bot defaults as a preset**, only when you tick **Include my New
-  bot defaults as a preset**: their name, look, standing instructions, skills
-  and (with starter notes) notes, never their model, folder, computer,
-  approval level or connected apps. See [presets.md](presets.md).
+- **Bots:** name, title, description, standing instructions, colour, mascot
+  and picture (at most 64 KB).
+- **Skills:** the `SKILL.md` text only, never scripts or other files, at most
+  100 per bot and 128 per file.
+- **Playbooks**, the team's **shared instructions**, **routines** and the
+  **Chief of Staff**.
+- **Connections:** a remote MCP server's address and the names of the values
+  it needs, never the values.
+- **Starter notes:** each bot's `MEMORY.md` and topic notes.
+- **Connector requirements**, as labels only.
+- **Preset bots** ([presets.md](presets.md)).
 
-## What never goes in the file
-
-Chat history, keys and passwords, model choices, computers, and who can see
-each bot. The file format has no field for any of them. Local MCP servers
-that run a command on this computer are left out, as are routine attachments.
-
-Text can still contain a secret someone typed into it. Before the file is
-written, every text part is checked with the same detectors the app uses for
-its logs. Anything that looks like a key or password is replaced with a
-marker, and the dialog lists which parts were changed. The Admin upload runs
-the same check again and refuses a file that still contains one.
-
-The dialog shows, before you save, exactly what the file holds (counted by the
-server from the same export), and afterwards what was removed or left out.
-There is no confirmation step: **Save file** is the decision.
-
-## Versions and identity
-
-The first time a team is shared it gets a package id (from its name) and each
-bot and routine gets a key. Later shares of the same team reuse
-them, even after renaming the team or anything in it, and suggest the next
-version (1.0.0, then 1.0.1, …). A team first added from a shared file keeps
-that file's package id and bot keys, so "import the published release, edit,
-share again" produces the next release of the same package. The record lives
-in `published-teams.json` in the data folder.
+The format has no field for chat history, keys and passwords, model choices,
+computers, or who can see each bot.
 
 ## Adding a shared team
 
@@ -166,17 +113,6 @@ refuse version 2 files with their existing "not supported" message; Admin can
 produce a version 1 download for them. A file is at most 4 MB. Example files
 and their expected hashes live in `packages/shared/package-fixtures/`.
 
-The HTTP route is `POST /api/teams/export` with
-`{"format":"package","version":2,"team":"Sales desk"}` (admin scope). Optional
-fields: `name`, `tagline`, `summary`, `release`, `notes`, `skills` (`"all"` or
-names), `includeMemory` (default `false` over the API), `avatars` (data URLs
-by bot id) and `dryRun` (count without recording keys). The response is
-`{document, filename, redacted, skipped, summary, choices}`. With
-`skills: "all"` the export puts in the skills that fit and lists the rest in
-`skipped`; a list of names is shared exactly or refused. Every `400` from a
-version 2 body also carries `choices: {skills}` (every skill name on the
-team's bots), so a client can offer a different choice. `includeDefaultsPreset:
-true` adds the New bot defaults preset, and `kind: "library"` (instead of
-`team`) saves a preset file; both are described in [presets.md](presets.md).
-A body without `version: 2` keeps the original whole-installation Markdown
-export.
+`POST /api/teams/export` (admin scope) writes the whole installation, or the
+bots named in `botIds`, as a team manifest, or as Markdown with
+`"format":"package"`.

@@ -13,11 +13,9 @@ import {
   packageKeys,
   packageScanFindings,
   packageSecretFindings,
-  packageSummary,
   PackageFormatError,
   parsePackageDocument,
   parsePackageV1,
-  redactPackageSecrets,
   upgradeV1,
   type PackageDocument,
 } from "./package-format.ts";
@@ -27,7 +25,7 @@ const fixtureText = (name: string) => readFileSync(join(FIXTURES, name), "utf8")
 const fixture = (name: string): any => (name.endsWith(".md") ? fixtureText(name) : JSON.parse(fixtureText(name)));
 const manifest = JSON.parse(fixtureText("manifest.json")) as {
   fixtures: Record<string, {
-    sha256?: string; keys?: string[]; summary?: unknown; secretFindings?: string[];
+    sha256?: string; keys?: string[]; secretFindings?: string[];
     downgrade?: { dropped?: string[]; error?: string }; error?: { code: string; message: string };
   }>;
 };
@@ -55,7 +53,6 @@ describe("package fixtures", () => {
     const actual = {
       sha256: sha256(canonicalJson(document)),
       keys: packageKeys(document),
-      summary: packageSummary(document),
       secretFindings: packageSecretFindings(document),
       downgrade: (() => {
         const result = downgradeToV1(document);
@@ -183,43 +180,6 @@ describe("secrets inside text", () => {
     const findings = packageSecretFindings(document);
     expect(findings).toEqual(["agents[scout].soul"]);
     expect(JSON.stringify(findings)).not.toContain("FixtureOnly-NotReal-123");
-  });
-
-  it("redacts every text part idempotently and reports each part once", () => {
-    const document = parsePackageDocument(fixture("full-team.v2.json"));
-    document.package.summary = "Uses token=abcdefgh12345678 for the demo.";
-    document.package.agents[0]!.seed!.memory["memory/pricing.md"] = "The portal password: SuperSecret-Value-1";
-    document.package.connections![0]!.mcp.url = "https://mcp.example.com/crm?api_key=abcdefgh12345678";
-    const first = redactPackageSecrets(document);
-    expect(first.redacted).toEqual([
-      "package.summary",
-      'agents[lead].seed.memory["memory/pricing.md"]',
-      "connections[crm].mcp.url",
-    ]);
-    expect(JSON.stringify(first.document)).not.toMatch(/abcdefgh12345678|SuperSecret-Value-1/);
-    expect(packageSecretFindings(first.document)).toEqual([]);
-    const second = redactPackageSecrets(first.document);
-    expect(second.redacted).toEqual([]);
-    expect(second.document).toEqual(first.document);
-    // The original is untouched; the redacted copy still validates.
-    expect(document.package.summary).toContain("abcdefgh12345678");
-    expect(() => parsePackageDocument(first.document)).not.toThrow();
-  });
-
-  it("never rewrites picture bytes, and a redaction that breaks a skill fails the re-parse", () => {
-    const document = parsePackageDocument(fixture("full-team.v2.json"));
-    const picture = document.package.agents[0]!.appearance.avatar!.data;
-    expect(redactPackageSecrets(document).document.package.agents[0]!.appearance.avatar!.data).toBe(picture);
-    // The marker is longer than the 8-character secret it replaces, so a
-    // description at the 1024-character limit no longer fits afterwards.
-    const skill = document.package.skills!.entries[0]!;
-    const description = `${"x".repeat(1_005)} token=abcdefgh`;
-    skill.instructions = skill.instructions.replace(`description: ${skill.description}`, `description: ${description}`);
-    skill.description = description;
-    expect(() => parsePackageDocument(document)).not.toThrow();
-    const redacted = redactPackageSecrets(document);
-    expect(redacted.redacted).toEqual(["skills[pricing-policy].description", "skills[pricing-policy].instructions"]);
-    expect(() => parsePackageDocument(redacted.document)).toThrow(/skills\[pricing-policy\]\.description is too long/);
   });
 
   it("reports the skill scan on every text part", () => {

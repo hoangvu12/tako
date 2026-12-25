@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { accessFromVisibility, atLeast, sharedLevel, visibilityFromAccess } from "../../packages/shared/bot-access.ts";
-import { accessOf, memberBot, memberLevel, parseBotAccess, VisibleSet } from "./bot-visibility.ts";
+import { accessOf, memberBot, memberLevel, parseBotAccess, VisibleSet, widensAccess } from "./bot-visibility.ts";
 import { levelNeeded } from "./host/bot-access-gate.ts";
 import { memberBotPatchViolation } from "./request-auth.ts";
 import type { BotVisibility } from "../../packages/shared/wire.ts";
@@ -23,6 +23,15 @@ describe("moving visibility to levels", () => {
     expect(visibilityFromAccess({ everyone: "view", people: {} }, null)).toBe("everyone");
     expect(visibilityFromAccess({ everyone: "none", people: {} }, DAN)).toEqual({ people: [DAN] });
   });
+});
+
+it("counts a wider audience as widening and taking access away as not", () => {
+  const none = { everyone: "none" as const, people: {} };
+  expect(widensAccess(none, { everyone: "chat", people: {} })).toBe(true);
+  expect(widensAccess(none, { everyone: "none", people: { [BOB]: "view" } })).toBe(true);
+  expect(widensAccess({ everyone: "none", people: { [BOB]: "view" } }, { everyone: "none", people: { [BOB]: "edit" } })).toBe(true);
+  expect(widensAccess({ everyone: "chat", people: { [BOB]: "edit" } }, { everyone: "view", people: {} })).toBe(false);
+  expect(widensAccess(none, none)).toBe(false);
 });
 
 describe("a member's level", () => {
@@ -71,9 +80,6 @@ describe("what a request needs", () => {
     expect(levelNeeded("POST", "/api/bots/b1/read")).toBe("view");
     for (const [method, path] of [["POST", "exports"], ["DELETE", "exports/e1"]]) expect(levelNeeded(method!, `/api/bots/b1/designs/dsg_1/${path}`)).toBe("view");
     expect(levelNeeded("DELETE", "/api/bots/b1/designs/dsg_1")).toBe("chat");
-    expect(levelNeeded("POST", "/api/bots/b1/bot-api")).toBe("edit");
-    expect(levelNeeded("POST", "/api/bots/b1/bot-api/new-key")).toBe("edit");
-    expect(levelNeeded("GET", "/api/bots/b1/bot-api")).toBe("view");
     expect(levelNeeded("POST", "/api/bots/b1/tasks/t1")).toBe("view");
     expect(levelNeeded("POST", "/api/bots/b1/tasks/delete")).toBe("chat");
     expect(levelNeeded("POST", "/api/bots/b1/tasks")).toBe("chat");

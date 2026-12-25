@@ -5,7 +5,7 @@
 // people who cannot see it.
 import { z } from "zod";
 
-import { accessFromVisibility, entryMatches, higherLevel, sharedLevel, type BotAccess, type BotAccessLevel } from "../../packages/shared/bot-access.ts";
+import { accessFromVisibility, entryMatches, higherLevel, levelRank, sharedLevel, type BotAccess, type BotAccessLevel } from "../../packages/shared/bot-access.ts";
 import { botOwner, type OwnedBot } from "../../packages/shared/bot-owner.ts";
 import type { BotVisibility } from "../../packages/shared/wire.ts";
 import { audienceIncludes, type Audience } from "./audience.ts";
@@ -116,6 +116,13 @@ export function sameAudience(a: unknown, b: unknown): boolean {
   if (left.people.length !== right.people.length) return false;
   const set = new Set(left.people);
   return right.people.every((entry) => set.has(entry));
+}
+
+export const AUDIENCE_ONLY_NARROWS = { error: "A bot can't be opened to more people. Nothing was changed.", code: "audience_only_narrows" };
+
+export function widensAccess(before: BotAccess, next: BotAccess): boolean {
+  if (levelRank(next.everyone) > levelRank(before.everyone)) return true;
+  return Object.entries(next.people).some(([entry, level]) => levelRank(level) > levelRank(before.people[entry]));
 }
 
 export function audienceWithin(inner: unknown, outer: unknown): boolean {

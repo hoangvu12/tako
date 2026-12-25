@@ -79,13 +79,13 @@ describe("a thread a bot works in apart", () => {
   });
 
   it("copies a card it waits on, keeps the copy in step, and names a sign-in", () => {
-    const f = fixture([{ threadId: "main" }, { threadId: "api", title: "ask", background: true, botApi: true }]);
-    const card = f.store.appendMessage("api", { role: "bot", kind: "options", card: { title: "Send it?", subtitle: "", options: ["Allow", "Deny"], requestId: "req-1" } } as Omit<Message, "id" | "at">);
+    const f = fixture([{ threadId: "main" }, teammateWork]);
+    const card = f.store.appendMessage("work", { role: "bot", kind: "options", card: { title: "Send it?", subtitle: "", options: ["Allow", "Deny"], requestId: "req-1" } } as Omit<Message, "id" | "at">);
     const copy = f.lines("main")[0]!;
-    expect(copy).toMatchObject({ kind: "options", card: { requestId: "req-1" }, automation: { copyOf: card.id, needsYou: true, trigger: "api", executionThreadId: "api" } });
-    f.store.patchMessage("api", card.id, { card: { ...card.card!, answered: "Allow" } });
+    expect(copy).toMatchObject({ kind: "options", card: { requestId: "req-1" }, automation: { copyOf: card.id, needsYou: true, trigger: "teammate", executionThreadId: "work" } });
+    f.store.patchMessage("work", card.id, { card: { ...card.card!, answered: "Allow" } });
     expect(f.lines("main")[0]!.card?.answered).toBe("Allow");
-    f.store.appendMessage("api", { role: "bot", kind: "signin" } as Omit<Message, "id" | "at">);
+    f.store.appendMessage("work", { role: "bot", kind: "signin" } as Omit<Message, "id" | "at">);
     expect(f.lines("main")[1]).toMatchObject({ kind: "text", text: "I need you to sign in to example.com.", automation: { needsYou: true } });
   });
 
@@ -115,9 +115,8 @@ describe("a thread a bot works in apart", () => {
 describe("chats a bot made by itself before", () => {
   const made = (task: Partial<TaskRecord>) => ({ threadId: "x", title: "Chat", createdAt: 1, ...task }) as TaskRecord;
 
-  it("are the ones a bot or a caller opened and the automatic ones, while the person never wrote there", () => {
+  it("are the ones a bot opened and the automatic ones, while the person never wrote there", () => {
     expect(botMadeChat(made({ openedBy: { botId: "b", name: "B", at: 1 } }))).toBe(true);
-    expect(botMadeChat(made({ botApi: true }))).toBe(true);
     for (const title of ["Daily · Results", "Updates", "What Pepper can do"]) expect(botMadeChat(made({ title }))).toBe(true);
     expect(botMadeChat(made({ title: "Daily · Results", askedAt: 5 }))).toBe(false);
     expect(botMadeChat(made({ title: "Planning" }))).toBe(false);

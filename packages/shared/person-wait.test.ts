@@ -87,9 +87,9 @@ describe("a conversation's visible branch", () => {
     expect(openPersonWait([{ ...signIn(), id: "old" }, said, approval])?.messageId).toBe("approval");
   });
 
-  it("still waits when the only newer line answers the card, came from another bot, an api or a relay", () => {
+  it("still waits when the only newer line answers the card, came from another bot or a relay", () => {
     const card = signIn();
-    for (const line of [{ replyToId: "m" }, { peerAsk: { botId: "b", name: "Mira" } }, { via: "api" as const }, { relayed: true }, { aside: true }]) {
+    for (const line of [{ replyToId: "m" }, { peerAsk: { botId: "b", name: "Mira" } }, { relayed: true }, { aside: true }]) {
       expect(restingOnPerson([card, row({ id: "line", role: "user", text: "x", ...line })])?.messageId).toBe("m");
     }
   });
