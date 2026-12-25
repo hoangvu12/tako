@@ -79,10 +79,8 @@ describe("bundled verification skill", () => {
   it("ships one reviewed authoring adapter", () => {
     const ids = skills.map((skill) => skill.manifest.id);
     expect(ids).toContain("create-verification-skill");
-    expect(ids).not.toContain("maintain-verification-skill");
     expect(instructions).toContain("skill_manage");
     expect(instructions).not.toContain("~/.tako");
-    expect(instructions).not.toContain("propose_routine");
   });
 
   it("requires skill authoring and an explicit creation request", () => {

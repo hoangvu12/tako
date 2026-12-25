@@ -1,29 +1,10 @@
-import type { Bot, TaskUsage } from "@/state/store";
+import type { TaskUsage } from "@/state/store";
 import { t } from "./i18n";
 
-export const EMPTY_USAGE: TaskUsage = { input: 0, output: 0, costUsd: null, turns: 0 };
 type TokenUsage = Pick<TaskUsage, "input" | "output"> & Partial<TaskUsage>;
 
 export function hasFiniteCost(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
-}
-
-export function sumUsage(items: Array<TaskUsage | undefined>): TaskUsage {
-  const out: TaskUsage = { ...EMPTY_USAGE };
-  for (const u of items) {
-    if (!u) continue;
-    out.input += u.input;
-    out.output += u.output;
-    out.turns += u.turns;
-    if (hasFiniteCost(u.cachedInput)) out.cachedInput = (out.cachedInput ?? 0) + u.cachedInput;
-    if (hasFiniteCost(u.costUsd)) out.costUsd = (out.costUsd ?? 0) + u.costUsd;
-  }
-  if (items.some((u) => u && u.input > 0 && !cachedKnown(u))) delete out.cachedInput;
-  return out;
-}
-
-export function botUsage(bot: Pick<Bot, "tasks">): TaskUsage {
-  return sumUsage((bot.tasks ?? []).map((t) => t.usage));
 }
 
 export function formatTokens(n: number): string {
@@ -81,19 +62,6 @@ export function headlineTokens(u: TaskUsage): number {
 
 export function cachedKnown(u: Pick<TaskUsage, "cachedInput">): boolean {
   return hasFiniteCost(u.cachedInput);
-}
-
-export function tokensColumnLabel(total: TaskUsage): string {
-  return t(cachedKnown(total) ? "usage.colNewTokens" : "usage.colTokens");
-}
-
-export function cachedUsageNote(total: TaskUsage): string | null {
-  const cached = cachedInput(total);
-  if (cached <= 0) return null;
-  return t("usage.cachedNote", {
-    cached: formatTokens(cached),
-    total: formatTokens(total.input + total.output),
-  });
 }
 
 export type ContextTone = "quiet" | "warning" | "danger";

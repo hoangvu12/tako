@@ -42,7 +42,6 @@ import { effortLevelsFor, useRefocusAfterPick, variantChoices } from "./model-pi
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 
 import { t } from "@/lib/i18n";
-import { useAiSwitch } from "@/lib/ai-switch";
 import { threadsOnOwnModel } from "../../../../packages/shared/thread-model";
 import { ThreadModelsLine } from "./ThreadModelsLine";
 import { UsageBars } from "./EngineUsage";
@@ -59,76 +58,6 @@ function modelProvider(instance: InstanceInfo | undefined, model: string): strin
 
 export function effortLabel(level: EffortLevel): string {
   return t(`model.effort.${level}` as Parameters<typeof t>[0]);
-}
-
-/**
- * Default (undefined) sends nothing and lets the engine decide; `none` is a level the engine is told to use. Only pi
- * offers both.
- */
-export function EffortRow({
-  bot,
-  threadId,
-  updateBotDefault,
-  className,
-  label,
-  compact = false,
-}: {
-  bot: Bot;
-  threadId?: string;
-  updateBotDefault?: boolean;
-  className?: string;
-  label?: ReactNode;
-  compact?: boolean;
-}) {
-  const { state, dispatch } = useStore();
-  const selection = bot.modelSelection;
-  const instance = state.instances.find((candidate) => candidate.instanceId === selection.instanceId);
-  if (instance?.capabilities?.modelVariants) {
-    return <ModelVariantRow bot={bot} threadId={threadId} updateBotDefault={updateBotDefault} className={className} label={label} compact={compact} quiet={compact} />;
-  }
-  const levels = effortLevelsFor(instance, selection.model);
-  if (!levels?.length) return null;
-
-  if (compact) return (
-    <label className={cn("flex items-center justify-between gap-3", className)}>
-      {label}
-      <Select size="sm" variant="quiet" className="max-w-[65%]" aria-label={t("model.effort.label")} value={selection.effort ?? ""}
-        onChange={(event) => dispatch({ type: "setModel", botId: bot.id, threadId, ...(updateBotDefault ? { updateBotDefault: true } : {}),
-          selection: { ...selection, effort: levels.find((level) => level === event.target.value) } })}>
-        <option value="">{t("model.effort.default")}</option>
-        {levels.map((level) => <option key={level} value={level}>{effortLabel(level)}</option>)}
-      </Select>
-    </label>
-  );
-
-  return (
-    <div className={className}>
-      {label}
-      <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label={t("model.effort.label")}>
-        {[undefined, ...levels].map((level) => (
-          <button
-            key={level ?? "default"}
-            type="button"
-            aria-pressed={selection.effort === level}
-            title={
-              level === undefined
-                ? t("model.effort.noLevel")
-                : t("model.effort.ask", { level: effortLabel(level) })
-            }
-            onClick={() => dispatch({ type: "setModel", botId: bot.id, threadId, ...(updateBotDefault ? { updateBotDefault: true } : {}), selection: { ...selection, effort: level } })}
-            className={cn(
-              "rounded-full border px-2.5 py-1 text-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-              selection.effort === level
-                ? "border-accent/60 bg-control text-ink"
-                : "border-transparent text-ink-secondary hover:bg-control/60 hover:text-ink",
-            )}
-          >
-            {level === undefined ? t("model.effort.default") : effortLabel(level)}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 const variantLabel = (option: ModelVariantOption, driverKind?: string): string =>
@@ -219,7 +148,7 @@ export const SIMPLE_POPOVER_WIDTH = 320;
 const MENU_ITSELF = ":scope";
 
 export function ModelPicker({
-  bot: shown,
+  bot,
   threadId,
   className,
   contained = false,
@@ -240,9 +169,8 @@ export function ModelPicker({
   withThinking?: boolean;
 }) {
   const ownThinking = !contained || withThinking;
-  const { state, dispatch: storeDispatch, refreshInstances, refreshModels: refreshInstanceModels } = useStore();
+  const { state, dispatch, refreshInstances, refreshModels: refreshInstanceModels } = useStore();
   const [open, setOpen] = useState(false);
-  const { bot, dispatch } = useAiSwitch({ bot: shown, threadId, contained, dispatch: storeDispatch, setOpen: (next) => (next ? openMenu() : setOpen(false)) });
   const motion = useMenuMotion(open);
   // a pick while the reply streams lands for the next message; the running turn keeps the model it started on
   const working = Boolean(bot.busy);
@@ -281,13 +209,11 @@ export function ModelPicker({
   const storeRef = useContext(StoreRefContext);
   const latestBots = useRef(() => state.bots);
   latestBots.current = () => storeRef?.state().bots ?? state.bots;
-  const latestDispatch = useRef(dispatch);
-  latestDispatch.current = dispatch;
   const runForAll = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (shown.deviceOffline) runForAll.current?.abort();
+    if (bot.deviceOffline) runForAll.current?.abort();
     return () => runForAll.current?.abort();
-  }, [shown.id, shown.deviceOffline]);
+  }, [bot.id, bot.deviceOffline]);
   const [handoff, setHandoff] = useState<{ tile: AiTileId; scope: PickerScope } | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: "done" | "error" } | null>(null);
   const [disconnecting, setDisconnecting] = useState<{ instance: InstanceInfo; provider: string; busy?: boolean } | null>(null);
@@ -487,7 +413,7 @@ export function ModelPicker({
       bots: () => latestBots.current(),
       modelsOf: readModels,
       save: ({ bot: one, threadId: thread, selection: next, resetsApproval }) => new Promise((onSettled) => {
-        (one.id === bot.id ? latestDispatch.current : storeDispatch)({ type: "setModel", botId: one.id, threadId: thread, updateBotDefault: true, selection: next, onSettled,
+        dispatch({ type: "setModel", botId: one.id, threadId: thread, updateBotDefault: true, selection: next, onSettled,
           ...(resetsApproval ? { resetApprovalToAsk: true } : {}), ...(one.busy ? { nextTurn: true } : {}) });
       }),
       saveForNewBots: (device, defaultModelSelection) => apiOf(device)("/api/config", { method: "PATCH", body: JSON.stringify({ defaultModelSelection }) })
@@ -504,7 +430,7 @@ export function ModelPicker({
       setToast({ text: outcome.text, tone: "error" });
       return done("asked");
     }
-    if (run.signal.aborted && !outcome.allSaved) storeDispatch({ type: "error", message: outcome.text });
+    if (run.signal.aborted && !outcome.allSaved) dispatch({ type: "error", message: outcome.text });
     else setToast({ text: outcome.text, tone: outcome.anySaved ? "done" : "error" });
     if (!run.signal.aborted) done(outcome.anySaved ? "applied" : "asked");
   };
@@ -580,15 +506,15 @@ export function ModelPicker({
     if (effort !== selection.effort) writeEffort(effort);
     close(true);
   };
+  const levelAppliesToNextMessage = !working || Boolean(threadId);
   const thinking: SimpleThinking | null = !ownThinking ? null
     : variantChoices(state, selection, threadId ?? bot.threadId) ? {
       variants: (
-        <ModelVariantRow compact quiet onChosen={() => close(true)} bot={shown} threadId={threadId} updateBotDefault={Boolean(threadId) && updatesBotDefault} className="px-2 py-1"
+        <ModelVariantRow compact quiet onChosen={() => close(true)} bot={bot} threadId={threadId} updateBotDefault={Boolean(threadId) && updatesBotDefault} className="px-2 py-1"
           label={<span className="shrink-0 text-[12px] font-medium leading-4 text-ink-tertiary">{t("botSettings.simple.thinking")}</span>} />
       ),
     }
-    // mid-reply a level lands for the next message; under Switch AI the turn is about to stop, so none is offered
-    : levels.length > 0 && (!shown.busy || (working && threadId)) ? { levels, current: selection.effort, onPick: pickEffort, onReset: () => pickEffort(undefined) }
+    : levels.length > 0 && levelAppliesToNextMessage ? { levels, current: selection.effort, onPick: pickEffort, onReset: () => pickEffort(undefined) }
     : null;
 
   const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {

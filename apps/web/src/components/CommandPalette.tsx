@@ -10,9 +10,9 @@ import { applySkinChoice, THEME_SKINS } from "@/lib/skins";
 import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
 import { MissingDevicesLine } from "./MissingDevicesLine";
 import { t } from "@/lib/i18n";
-import { BotAvatar } from "./Avatar";
 import { openCreateBot } from "./CreateBotDialog";
 import { Icon, type IconName } from "./Icon";
+import { LazyMenuAvatar } from "./LazyMenuAvatar";
 import { botMatches, botPreview } from "./sidebar-preview";
 import { openBotSettingsPage } from "./bot-panel/panel-link";
 import { openServerMenu } from "./DesktopWorkspaceSwitcher";
@@ -28,6 +28,8 @@ const FORMER_PLACE_WORD = "workspace";
 
 /** A row's 49px and the 2px gap under it. */
 const ROW_STEP = 51;
+
+const DRAWN_PREVIEW_LETTERS = 500;
 
 /** What a row does once picked: what it opens, or what it changes. */
 type Command = { id: string; name: string; detail?: string; also?: string; icon: IconName; run: () => void };
@@ -329,8 +331,8 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                   const { bot } = entry;
                   const unread = botShowsUnread(bot);
                   const key = slot.get(bot.id);
-                  return row(`bot:${bot.id}`, index, entry, <BotAvatar bot={bot} size={24} animated={false} trackPointer={false} />,
-                    <Marked text={bot.name} query={q} />, botPreview(bot, visibleMessages(bot), state.instances), t("botPanel.section.bot"),
+                  return row(`bot:${bot.id}`, index, entry, <LazyMenuAvatar row={index} selected={index === selected} bot={bot} size={24} animated={false} trackPointer={false} />,
+                    <Marked text={bot.name} query={q} />, botPreview(bot, visibleMessages(bot), state.instances).slice(0, DRAWN_PREVIEW_LETTERS), t("botPanel.section.bot"),
                     <>
                       {unread && <span role="img" aria-label={t("sidebar.grok.unreadActivity")} className="flex size-2 shrink-0 items-center"><span className="size-2 rounded-full bg-accent-text" /></span>}
                       {/* grok's rows carry no keycap; the shortcut stays, read out only */}
@@ -339,7 +341,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                 }
                 if (entry.kind === "archived") {
                   const { bot } = entry;
-                  return row(`archived:${bot.id}`, index, entry, <BotAvatar bot={bot} size={24} animated={false} trackPointer={false} />,
+                  return row(`archived:${bot.id}`, index, entry, <LazyMenuAvatar row={index} selected={index === selected} bot={bot} size={24} animated={false} trackPointer={false} />,
                     <Marked text={bot.name} query={q} />, t("search.archivedBot"), t("sidebar.archived.restore"),
                     <span className="shrink-0 rounded-full bg-ink/6 px-2 py-0.5 text-[12px] text-ink-secondary">{t("sidebar.archived.restore")}</span>);
                 }

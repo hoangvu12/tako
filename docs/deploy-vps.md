@@ -13,7 +13,7 @@ Whichever you pick, the login is the same: you **pair** each device once with a 
 
 ## Hetzner launch check (2026-09-07)
 
-The `serve --tunnel` path (unavailable today) was exercised on a blank Hetzner CX43 (x86-64, Ubuntu 24.04), using
+This check ran on a blank Hetzner CX43 (x86-64, Ubuntu 24.04), reached through a managed tunnel that Tako no longer has, using
 Node 24.20.0 and Codex 0.153.4. The published 0.1.60 baseline was followed by
 local candidate fixes from this change; these results do not certify the
 unmodified published 0.1.60 package.
@@ -21,7 +21,7 @@ unmodified published 0.1.60 package.
 The paired web UI completed a real GPT-6-Astra chat, two automatically
 scheduled routine runs, and a browser title/screenshot test. The browser
 needed the Ubuntu sandbox setup below. A full reboot restored the service
-and managed tunnel automatically; the existing paired device, bots, chats,
+automatically; the existing paired device, bots, chats,
 and paused schedule remained available. A new real chat turn also succeeded.
 
 A stopped application-data backup restored with matching file hashes and
@@ -87,8 +87,6 @@ export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
    what it printed.
 
 Tailscale terminates HTTPS with its own certificate and the pairing link uses the server's MagicDNS name (`https://tako.tail1234.ts.net`). Only devices on your tailnet can reach it, which is a very good property for a server that can run tools.
-
-Older guides used `tako login` and `tako serve --tunnel`. Those sign in to a secure access service that dusk.bot does not run today, so they fail; use path A or B.
 
 ## Path B: your own domain
 
@@ -235,8 +233,8 @@ process, or `sudo systemctl stop tako` from the administrator shell for
 the service above. Stop any engine processes and managed desktops still writing
 files you intend to back up.
 
-This backs up application state (bots, chats, routines, tunnel
-credentials, and paired sessions). Run it from the service account's shell:
+This backs up application state (bots, chats, routines
+and paired sessions). Run it from the service account's shell:
 
 ```sh
 umask 077
@@ -260,15 +258,13 @@ service with `sudo systemctl start tako`.
 
 Read this before putting anything else in front of the server.
 
-- The server only ever listens on loopback (`127.0.0.1:8799`). Never publish that port yourself. The tunnel, Caddy and Tailscale each reach it from the same machine.
-- A request that arrives through a proxy or the tunnel is treated as remote and needs a session, whatever headers it carries. A proxy of your own (nginx, Traefik, Cloudflare Tunnel) must forward the real `Host` and add `X-Forwarded-For` and `X-Forwarded-Proto`, must not buffer the event stream, and must **not** rewrite `Host` to `127.0.0.1`.
+- The server only ever listens on loopback (`127.0.0.1:8799`). Never publish that port yourself. Caddy and Tailscale each reach it from the same machine.
+- A request that arrives through a proxy is treated as remote and needs a session, whatever headers it carries. A proxy of your own (nginx, Traefik, Cloudflare Tunnel) must forward the real `Host` and add `X-Forwarded-For` and `X-Forwarded-Proto`, must not buffer the event stream, and must **not** rewrite `Host` to `127.0.0.1`.
 - Pairing is the login.
 - The session cookie is marked `Secure`; do not serve this over plain HTTP on the public internet.
 - The one thing a stranger can read is `/.well-known/tako/environment` (the server's id, label, version, capabilities) and `/api/health` (only the app name). Everything else answers "pair this device".
 
 ## Troubleshooting
-
-**`tako login` or `serve --tunnel` fails with "Secure access is not available" or "the service behind `tako login`".** dusk.bot does not run that service today. Serve it with `--tailscale` (path A) or your own domain (path B).
 
 **Path B: the page never loads or shows a certificate error.** Caddy could not get a certificate. Check that the name resolves to the server and that ports 80 and 443 are open; the server's log (`journalctl -u tako`) shows the reason in its `caddy:` lines.
 

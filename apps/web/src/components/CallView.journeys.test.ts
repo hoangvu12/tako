@@ -179,7 +179,6 @@ async function firstLiveCall() {
   expect(liveMedia()).toMatchObject({ phase: "starting", botId: "ada", threadId: "thread-ada" });
   await vi.waitFor(() => expect(text()).toContain("Live with Ada"));
   expect(text()).not.toContain(KEY_NEEDED);
-  expect(text()).not.toContain("Choose This computer");
   expect(requests.filter(({ path }) => path === "/api/config")).toEqual([]);
   expect(invoked.map(({ channel }) => channel)).not.toContain("credential:set");
 }
@@ -194,7 +193,6 @@ function expectTurnsDisabled(reason: string) {
   expect(live?.textContent).toContain("Live");
   expect(live?.hasAttribute("aria-disabled")).toBe(false);
   expect(live?.getAttribute("aria-checked")).toBe("true");
-  expect(text()).not.toContain("Choose This computer");
   expect(document.activeElement).toBe(live);
   const key = (name: string) => flushSync(() => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })));
   key("ArrowUp");

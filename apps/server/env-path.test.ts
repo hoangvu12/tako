@@ -16,8 +16,6 @@ import {
   splitCliString,
   throwawayWorkspace,
   userHome,
-  SYSTEM_PATH,
-  withSystemPath,
 } from "./env-path.ts";
 import { resolveCli } from "./procs.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
@@ -307,15 +305,6 @@ describe("augmentedPath", () => {
       resetPathCacheForTests();
       rmSync(programFiles, { recursive: true, force: true });
     }
-  });
-});
-
-describe("withSystemPath", () => {
-  it("gives a process spawned with no PATH the system directories, and leaves a PATH it was given alone", () => {
-    expect(withSystemPath({ HOME: "/data" }, "linux").PATH).toBe(SYSTEM_PATH);
-    expect(SYSTEM_PATH.split(":")).toContain("/usr/bin");
-    expect(withSystemPath({ PATH: "/opt/x/bin" }, "linux").PATH).toBe("/opt/x/bin");
-    expect(withSystemPath({}, "win32").PATH).toBeUndefined();
   });
 });
 

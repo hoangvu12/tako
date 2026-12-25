@@ -11,8 +11,6 @@ import { themeOptions } from "./ThemeRow";
 
 const fixture = vi.hoisted(() => ({
   section: "appearance" as AppSettingsSection,
-  showRunCard: true,
-  setShowRunCard: vi.fn(),
   toolsLayout: "rows" as "rows" | "toolbar",
   setSidebarToolsLayout: vi.fn(),
   sendKey: "enter" as SendKey,
@@ -31,10 +29,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   api: fixture.api,
   useStore: () => ({ state: { appSettingsSection: fixture.section, instances: [], bots: [] }, dispatch: fixture.dispatch }),
-}));
-vi.mock("@/lib/run-card-preferences", () => ({
-  useShowRunCard: () => fixture.showRunCard,
-  setShowRunCard: fixture.setShowRunCard,
 }));
 vi.mock("@/lib/sidebar-preferences", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/sidebar-preferences")>(),
@@ -64,7 +58,6 @@ vi.mock("./SettingsPrimitives", async (importOriginal) => {
 beforeEach(() => {
   vi.clearAllMocks();
   fixture.section = "appearance";
-  fixture.showRunCard = true;
   fixture.toolsLayout = "rows";
   fixture.sendKey = "enter";
   fixture.colorUserBubbles = false;
@@ -198,7 +191,6 @@ describe("Settings → General → Appearance", () => {
     vi.stubGlobal("window", { takoDesktop: { environments: {} } });
     const local = render();
     expect(local).toContain('data-settings-block="remote"');
-    expect(local).not.toContain("Your servers");
     fixture.section = "computer";
     vi.stubGlobal("window", { location: { hostname: "localhost" }, takoDesktop: { workspaces: {} } });
     expect(render()).not.toContain('data-settings-block="desktopWorkspaces"');

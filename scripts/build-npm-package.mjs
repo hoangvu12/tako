@@ -89,11 +89,8 @@ or Claude CLI. The saved model applies only to new bots; existing bots and
 conversations keep their settings.
 
 One optional step connects your phone, defaulting to Skip for now. Choose
-an explicitly approved managed public HTTPS endpoint protected by pairing,
-existing Tailscale, or an HTTPS reverse proxy you already configured.
-Managed access uses a separate Tako account and asks permission for
-the public endpoint and possible connector download. Setup shows it only
-when that service answers; nobody runs it today. The pairing page and
+existing Tailscale or an HTTPS reverse proxy you already configured.
+The pairing page and
 basic server identity are public; chat and settings require pairing.
 Tailscale must already be installed and signed in on both devices.
 
@@ -137,9 +134,9 @@ endpoints.
 API connections currently support chat only. Setup asks before a short,
 potentially billable API test; native setup confirms sign-in, with model
 access checked when you send a message. API billing is separate from
-ChatGPT/Claude subscriptions. New API keys in config.json and managed
-account credentials in tunnel-account.json are plaintext, not encrypted,
-with owner-only permissions (0600 on Unix). Keep these files private.
+ChatGPT/Claude subscriptions. New API keys in config.json
+are plaintext, not encrypted, with owner-only permissions (0600 on Unix).
+Keep that file private.
 
 Ctrl-C before saving AI setup leaves its pending Tako changes unapplied.
 During the later phone step, it keeps the AI setup already saved and exits
@@ -148,10 +145,6 @@ without starting a server. Completed installs and sign-ins remain; run
 
 For a service, use \`serve --tailscale\` for your tailnet,
 \`serve --domain HOST\` for your own domain, or your own reverse proxy.
-For a server with no address of its own, paste the one line from the
-Tako app's Add a cloud or your own server sheet instead: it links the
-server through the Tako relay. \`login\` and \`serve --tunnel\` need
-a secure access service nobody runs today.
 
 Scripts, CI and other agents can drive a running workspace without a screen:
 set a team up from a file, give a bot one job and wait until it and every

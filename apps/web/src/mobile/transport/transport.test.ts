@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { answersWithBytes, ASLEEP_PROBE_GAP_MS, asleepProbe, BearerEventSource, createSseParser, installTransport, mediaUrl, rewriteApiUrl } from "./transport";
+import { answersWithBytes, ASLEEP_PROBE_GAP_MS, asleepProbe, BearerEventSource, createSseParser, installTransport, rewriteApiUrl } from "./transport";
 import { cloudAsleep, noteCloudPageActivity, resetCloudPowerForTests } from "@/lib/cloud-power";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -186,10 +186,8 @@ describe("installed adapters", () => {
       const external = new Request("https://other.test/api/data");
       await browser.fetch(external);
       expect(fetcher.mock.calls[2]).toEqual([external, undefined]);
-      expect(mediaUrl("/api/attachments/image")).toBe("https://workspace.test/api/attachments/image");
     } finally { restore(); }
     expect(browser.fetch).toBe(fetcher);
-    expect(mediaUrl("/api/attachments/image")).toBe("/api/attachments/image");
   });
 
   it("hands native http image bytes as a File, so none above 0x7F turn into U+FFFD", async () => {

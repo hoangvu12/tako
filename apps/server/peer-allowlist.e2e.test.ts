@@ -225,8 +225,6 @@ describe("peer allow-list", () => {
       expect(systemPrompt).toContain("that needs no extra OK, even for several bots");
       expect(systemPrompt).toContain("Other bots are peers with their own permissions");
       expect(systemPrompt).toContain("you can't grant them your access");
-      expect(systemPrompt).not.toContain("Use delegate_bot");
-      expect(systemPrompt).not.toContain("use ask_bot");
       // an ordinary bot makes a bot only on its person's ask; changing teams stays a Chief's
       expect(systemPrompt).not.toContain("propose_team_setup");
 
