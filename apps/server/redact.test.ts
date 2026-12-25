@@ -291,6 +291,38 @@ describe("redactSecretsInText", () => {
     expect(redactSecretsInText("export xai-key='abc.def'")).toBe("export xai-key='«redacted 7 chars»'");
   });
 
+  it.each([
+    ["my-app_auth-token: abcdefgh", "my-app_auth-token: «redacted 8 chars»"],
+    ["-_-api_keys='abcdefgh'", "-_-api_keys='«redacted 8 chars»'"],
+    ["mytoken=abcdefgh", "mytoken=abcdefgh"],
+    ["prod-db_password=hunter2!", "prod-db_password=«redacted 8 chars»"],
+    ["nopassword=hunter2!", "nopassword=hunter2!"],
+    ["1-a-key=v", "1-a-key=«redacted 1 chars»"],
+    ["1a_key=v", "1a_key=v"],
+    ["_a_key=v", "_a_key=v"],
+    ["x_a.git+ssh://milo:s3cret@host", "x_a.git+ssh://milo:«redacted 6 chars»@host"],
+    ["x_ssh://milo:s3cret@host", "x_ssh://milo:s3cret@host"],
+  ])("masks by where a secret's name starts: %s", (text, masked) => {
+    expect(redactSecretsInText(text)).toBe(masked);
+  });
+
+  it("masks a JWT whole when its own text holds the start of another", () => {
+    const jwt = "eyJhbGci-eyJhbGciOiJI.eyJzdWIiOiIx.SflKxwRJSM";
+    expect(redactSecretsInText(`got ${jwt}, done`)).toBe(`got «redacted ${jwt.length} chars», done`);
+  });
+
+  it("leaves a private key block that never ends as it is, and masks the secrets after it", () => {
+    expect(redactSecretsInText("-----BEGIN PRIVATE KEY-----\nabc\ntoken=abcdefgh")).toBe("-----BEGIN PRIVATE KEY-----\nabc\ntoken=«redacted 8 chars»");
+  });
+
+  it("masks a very long text in seconds, whatever it repeats", () => {
+    const started = performance.now();
+    for (const piece of ["a-", "eyJaaaaaaaa-"]) {
+      expect(redactSecretsInText(`${piece.repeat(Math.ceil(400_000 / piece.length))} token=abcdefgh`).endsWith(" token=«redacted 8 chars»")).toBe(true);
+    }
+    expect(performance.now() - started).toBeLessThan(10_000);
+  });
+
   it("masks the password in a URL's userinfo, keeping the user and the host", () => {
     expect(redactSecretsInText("psql postgres://milo:s3cret@db.internal:5432/app")).toBe("psql postgres://milo:«redacted 6 chars»@db.internal:5432/app");
     expect(redactSecretsInText("curl https://user:p%40ss@host/path")).toBe("curl https://user:«redacted 6 chars»@host/path");
