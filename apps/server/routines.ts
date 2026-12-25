@@ -89,6 +89,9 @@ export interface RoutinePackageStamp {
   parts: Record<RoutinePart, PartPair>;
 }
 
+/** Why a run may not start. */
+export interface RunHold { error: string; weeklyLimit?: true }
+
 export interface RoutineRun {
   id: string;
   routineId: string;
@@ -107,6 +110,8 @@ export interface RoutineRun {
   deferredAt?: number;
   deferredNoticeAt?: number;
   stoppedByPerson?: true;
+  /** The account's weekly limit skipped it. */
+  weeklyLimit?: true;
   /** A queued run starts no earlier than this. */
   retryAt?: number;
   retried?: RoutineRetryCause;
@@ -235,7 +240,7 @@ export interface RoutineManagerOptions {
   /** Where a routine's report goes on to (RoutineChain.handTo). */
   chainHost?: ChainHost;
   /** The computer woke and is not back on the network yet (apps/server/wake-gate.ts): due runs wait, then each runs once. */
-  heldAfterWake?: () => boolean; held?: (run: RoutineRun) => string | null; decorate?: (routine: Routine) => Partial<Routine>;
+  heldAfterWake?: () => boolean; held?: (run: RoutineRun) => RunHold | string | null; decorate?: (routine: Routine) => Partial<Routine>;
 }
 
 export const WAKE_HORIZON_MS = 60 * 60_000;
@@ -1093,7 +1098,7 @@ export class RoutineManager {
           this.failRun(run, missingTargetMessage(run.target));
           continue;
         }
-        const held = this.options.held?.(run); if (held) { this.failRun(run, held, "missed", null, "held"); continue; }
+        const held = this.options.held?.(run); if (held) { const { error, ...marks } = typeof held === "string" ? { error: held } : held; this.failRun(Object.assign(run, marks), error, "missed", null, "held"); continue; }
         const startedAt = this.now();
         const suffix = ` · ${new Date(startedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
         const title = `${run.routineName.slice(0, 80 - suffix.length).trimEnd()}${suffix}`;

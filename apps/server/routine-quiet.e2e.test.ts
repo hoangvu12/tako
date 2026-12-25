@@ -128,7 +128,7 @@ describe("the weekly allowance", () => {
 
     // a routine run is skipped: no card, no alert, only "skipped" on its strip
     const held = await f.runNow(daily.body.routine.id);
-    expect(held).toMatchObject({ status: "missed" });
+    expect(held).toMatchObject({ status: "missed", weeklyLimit: true });
     expect(held.error).toMatch(/^Skipped: weekly limit reached\./);
     await expect.poll(async () => (await f.routineOf(daily.body.routine.id)).strip.map((entry: any) => entry.outcome), { timeout: 10_000 }).toEqual(["skipped"]);
     expect((await f.runsOf(daily.body.routine.id))[0].seenAt).toBeTypeOf("number");

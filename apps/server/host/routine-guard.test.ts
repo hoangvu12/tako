@@ -103,6 +103,7 @@ describe("routine guard", () => {
     await h.advance(31 * MINUTE);
     const missed = h.manager.listRuns().find((run) => !run.manual)!;
     expect(missed).toMatchObject({ status: "missed", error: "Not started: this routine reached its weekly cap" });
+    expect(missed.weeklyLimit).toBeUndefined();
     expect(h.started).toEqual([]);
     expect(h.manager.listRoutines()[0]).toMatchObject({ enabled: false, pausedFor: { by: "cap", capUsd: 2 } });
 
