@@ -1,5 +1,6 @@
 // A document's text as plain blocks every file format can lay out: headings, paragraphs, list items and tables.
 import { parseSheet, type DocumentKind } from "../../../packages/shared/documents.ts";
+import { decodeEntities } from "../page-reader.ts";
 
 export type Block =
   | { type: "heading"; level: 1 | 2 | 3; text: string }
@@ -55,13 +56,13 @@ export function markdownBlocks(markdown: string): Block[] {
 }
 
 function htmlText(html: string): string {
-  return html
+  const text = html
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
     .replace(/<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/gi, (_, level, text) => `\n\n${"#".repeat(Number(level))} ${text}\n\n`)
     .replace(/<li[^>]*>/gi, "\n- ")
     .replace(/<(br|\/p|\/div|\/tr|\/h\d)[^>]*>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'");
+    .replace(/<[^>]+>/g, "");
+  return decodeEntities(text);
 }
 
 export function documentBlocks(kind: DocumentKind, title: string, content: string): Block[] {

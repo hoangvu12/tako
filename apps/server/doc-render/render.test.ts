@@ -43,4 +43,10 @@ describe("a document as a file", () => {
     expect(body).toContain("•\tGross: $3,735");
     expect(body).toContain("<w:tbl>");
   });
+
+  it("shows the codes a web page about HTML explains, instead of the signs they stand for", async () => {
+    const made = await renderDocument({ title: "Escaping", kind: "html", content: "<p>Write &amp;lt; for a less-than sign, as in 1 &lt; 2 &ndash; always.</p>" }, "docx", PRINTER);
+    if ("error" in made) throw new Error(made.error);
+    expect(unzip(made.bytes).get("word/document.xml")).toContain("Write &amp;lt; for a less-than sign, as in 1 &lt; 2 \u2013 always.");
+  });
 });
