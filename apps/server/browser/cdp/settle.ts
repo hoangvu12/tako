@@ -1,23 +1,20 @@
 // Before a page is read: a bot-check interstitial that clears by itself is waited out, and loading skeletons and spinners
 // get a moment to turn into content, so a read does not come back as a placeholder.
-import { isUnanswered } from "./errors.ts";
-import { valueInWorld } from "./evaluate.ts";
-import type { FrameTree } from "./frames.ts";
 
-export const CHALLENGE_WAIT_MS = 15_000;
+const CHALLENGE_WAIT_MS = 15_000;
 /** A site whose check already cleared in this browser: its cookie usually lets the next page straight through. */
-export const CHALLENGE_REPEAT_WAIT_MS = 3_000;
+const CHALLENGE_REPEAT_WAIT_MS = 3_000;
 export const BUSY_WAIT_MS = 2_000;
 /** A fresh document with no controls yet is usually an app still drawing itself. */
-export const EMPTY_WAIT_MS = 1_000;
+const EMPTY_WAIT_MS = 1_000;
 const CHALLENGE_POLL_MS = 1_000;
 const BUSY_POLL_MS = 100;
 const QUIET_MS = 150;
 
 /** "Site" is a block with no vendor's markers: a 403 or 429 page, an "unusual traffic" or "are you a robot" page. */
-export type ChallengeVendor = "Cloudflare" | "DataDome" | "PerimeterX" | "Imperva" | "Akamai" | "AWS WAF" | "Vercel" | "DDoS-Guard" | "Site";
-export type ChallengeState = "checking" | "needs-user" | "blocked";
-export interface Challenge { vendor: ChallengeVendor; state: ChallengeState }
+type ChallengeVendor = "Cloudflare" | "DataDome" | "PerimeterX" | "Imperva" | "Akamai" | "AWS WAF" | "Vercel" | "DDoS-Guard" | "Site";
+type ChallengeState = "checking" | "needs-user" | "blocked";
+interface Challenge { vendor: ChallengeVendor; state: ChallengeState }
 
 /** What the isolated world sees of the document, enough to tell an interstitial and a loading page apart. */
 export interface PageProbe {
@@ -127,13 +124,6 @@ export function classifyChallenge(probe: PageProbe, frameUrls: readonly string[]
   return null;
 }
 
-export interface SettleTarget {
-  readonly frames: FrameTree;
-  /** Resolves once the current document reached load, or rejects after `timeoutMs`. */
-  loaded(timeoutMs: number): Promise<void>;
-}
-
-/** Any engine's page, as the settle loop reads it. */
 export interface PageReader {
   /** Null while the page is between documents, as it is the moment a check clears and the site loads. */
   probe(): Promise<PageProbe | null>;
@@ -143,7 +133,7 @@ export interface PageReader {
   stopped?(): boolean;
 }
 
-export interface SettleReport {
+interface SettleReport {
   /** The interstitial met first, how it ended, and how long it was waited out. */
   challenge?: Challenge & { cleared: boolean; waitedMs: number };
   /** Skeletons or spinners were still showing when the wait ran out. */
@@ -152,7 +142,7 @@ export interface SettleReport {
   checkbox?: { vendor: string; answered: boolean };
 }
 
-export interface SettleOptions {
+interface SettleOptions {
   deadline: number;
   fresh?: boolean;
   now?: () => number;
@@ -160,25 +150,10 @@ export interface SettleOptions {
 }
 
 /** Turnstile often ticks itself within a few seconds of showing. */
-export const CHECKBOX_TOKEN_WAIT_MS = 3_000;
+const CHECKBOX_TOKEN_WAIT_MS = 3_000;
 const TOKEN_POLL_MS = 500;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function cdpReader(target: SettleTarget): PageReader {
-  return {
-    probe: async () => {
-      try {
-        return await valueInWorld<PageProbe>(target.frames, target.frames.mainFrameId, PROBE_EXPRESSION);
-      } catch (error) {
-        if (isUnanswered(error)) throw error;
-        return null;
-      }
-    },
-    frameUrls: () => target.frames.all().map((frame) => frame.url),
-    loaded: (timeoutMs) => target.loaded(timeoutMs),
-  };
-}
 
 const turnstileShown = (reader: PageReader, probe: PageProbe | null) => [...reader.frameUrls(), ...probe?.iframes ?? []].some((url) => url.startsWith("https://challenges.cloudflare.com/"));
 /** A nearly empty document with nothing to act on: an app that has not drawn itself yet. */
@@ -189,8 +164,7 @@ const unpainted = (probe: PageProbe) => probe.controls === 0 && probe.textLength
  * still waiting on someone gets a moment to answer itself. `cleared`: the hosts whose check already cleared in this
  * browser; a check there is waited out briefly, then reported.
  */
-export async function settlePage(target: SettleTarget | PageReader, options: SettleOptions): Promise<SettleReport> {
-  const reader = "probe" in target ? target : cdpReader(target);
+export async function settlePage(reader: PageReader, options: SettleOptions): Promise<SettleReport> {
   const { report, probe } = await waitOut(reader, options);
   const check = report.challenge;
   if (!probe || reader.stopped?.() === true || (check && (check.cleared || check.state !== "needs-user"))) return report;
@@ -260,14 +234,14 @@ async function waitOut(reader: PageReader, { deadline, fresh = false, now = Date
 }
 
 /** What a bot does about a check or block that did not clear: never solve it, let dusk bot's recovery run, ask last. */
-export const BLOCKED_NEXT = "Never click it, solve it or try to hide that you are a bot. Do not wait or reload yourself: call request_sign_in with the site and human_check true now. " +
+const BLOCKED_NEXT = "Never click it, solve it or try to hide that you are a bot. Do not wait or reload yourself: call request_sign_in with the site and human_check true now. " +
   "Tako waits it out, reloads once and tries the person's own connection before anyone is asked, and tells you what to do next.";
 
 /** Where a page's bot check stands, as every page read reports it. */
-export type CheckStatus = "cleared" | "checking" | "needs one click" | "needs you" | "blocked";
+type CheckStatus = "cleared" | "checking" | "needs one click" | "needs you" | "blocked";
 
 /** The centre of a "verify you are human" checkbox in the page's viewport, in the CSS pixels the click tool takes. */
-export interface CheckboxPoint {
+interface CheckboxPoint {
   x: number;
   y: number;
 }

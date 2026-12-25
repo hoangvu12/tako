@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Hand, Loader2 } from "../../icons";
+import { Loader2 } from "../../icons";
 
 import { resolveAddressBarInput } from "@/lib/browser-address";
 import { createBrowserControl, type BrowserControl } from "@/lib/browser-control";
-import { browserStreamAccess, createPreviewStreamClient, type PreviewStreamClient, type PreviewStreamControl, type PreviewStreamInput } from "@/lib/browser-stream-client";
+import type { PreviewStreamControl, PreviewStreamInput } from "@/lib/browser-stream-client";
 import { createLiveStreamClient, type LiveResume, type LiveStreamClient } from "@/lib/browser-stream-v1";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -19,8 +19,7 @@ import type { ComputerInUse } from "../../../../../packages/shared/computer-use"
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "../browser/StreamSurface";
 import { SignInBanner } from "../SignInRequestCard";
 import { COMPUTER_SCREEN_ASPECT } from "./ComputerScreenMascot";
-import { BrowserHeader, BrowserToolbar, FRAME_TONE, StartPill, TabStrip, tabName, type BrowserNav, type StripTab } from "./browser-strip";
-import { buttonCls } from "./rows";
+import { BrowserHeader, BrowserToolbar, FRAME_TONE, StartPill, TabStrip, type BrowserNav, type StripTab } from "./browser-strip";
 
 const NO_NAV: BrowserNav = { url: "", loading: false, canGoBack: false, canGoForward: false };
 /** What a new browser and a new tab open on. */
@@ -37,7 +36,7 @@ const canAnimate = () => typeof Element !== "undefined" && typeof Element.protot
 function tabsOf(value: unknown): StripTab[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((tab) => tab && typeof tab === "object" && typeof tab.tabId === "string"
-    ? [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title : "", url: typeof tab.url === "string" ? tab.url : "", active: tab.active === true, ...(tab.held === true ? { held: true } : {}) }]
+    ? [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title : "", url: typeof tab.url === "string" ? tab.url : "", active: tab.active === true }]
     : []);
 }
 
@@ -49,9 +48,8 @@ function snapshot(box: HTMLElement | null): string | null {
 }
 
 function fixtureTabs(): StripTab[] | null {
-  const fixture = localBrowserFixture();
-  const tabs = fixture?.tabs;
-  return tabs ? tabs.map((tab, at) => ({ tabId: `t${at + 1}`, title: tab.title, url: tab.url, active: at === 0, ...(fixture?.held === at ? { held: true } : {}) })) : null;
+  const tabs = localBrowserFixture()?.tabs;
+  return tabs ? tabs.map((tab, at) => ({ tabId: `t${at + 1}`, title: tab.title, url: tab.url, active: at === 0 })) : null;
 }
 
 /** The gallery's stand-in for the browser: tab changes apply to its own list, as the server's next tabs message would. */
@@ -67,7 +65,6 @@ function fixtureInput(tabs: readonly StripTab[], input: PreviewStreamInput): Str
     return rest.map((tab) => ({ ...tab, active: tab.tabId === next.tabId }));
   }
   if (input.type === "navigate") return tabs.map((tab) => (tab.active ? { ...tab, url: input.url, title: "" } : tab));
-  if (input.type === "releaseControl") return tabs.map(({ held: _held, ...tab }) => tab);
   return [...tabs];
 }
 
@@ -99,16 +96,12 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   onEnded: () => void;
 }) {
   const { state, dispatch } = useStore();
-  const [fallback, setFallback] = useState(false);
-  const stream = state.config?.browserEngine?.engine === "chrome" && !fallback;
   const scopedThread = computerInUse ? bot.threadId : browserScope(state.config?.team, bot.threadId).threadId;
   const key = keptKey(bot.id, bot.threadId);
   const fixture = localBrowserFixture();
-  const [attempt, setAttempt] = useState(0);
   const [connected, setConnected] = useState(false);
   const [painted, setPainted] = useState(false);
   const [ownShape, setOwnShape] = useState(COMPUTER_SCREEN_ASPECT);
-  const [control, setControl] = useState<PreviewStreamControl | null>(null);
   const [tabs, setTabs] = useState<readonly StripTab[]>(() => fixtureTabs() ?? (from ? [] : keptView(key).tabs ?? []));
   // the tabs this connection's browser announced: until then a tab id may be the last session's, which it refuses
   const [heard, setHeard] = useState(false);
@@ -126,7 +119,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const signInHelp = state.computerControl?.[bot.id]?.help?.place === "browser" ? state.computerControl[bot.id]!.help! : null;
   const signInOpen = Boolean(signInHelp);
   const surfaceRef = useRef<StreamSurfaceHandle | null>(null);
-  const clientRef = useRef<PreviewStreamClient | null>(null);
+  const clientRef = useRef<LiveStreamClient | null>(null);
   const browserControl = useRef<BrowserControl | null>(null);
   const controlRef = useRef<PreviewStreamControl | null>(null);
   const screenRef = useRef<HTMLDivElement | null>(null);
@@ -147,49 +140,38 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
 
   useEffect(() => () => { browserControl.current?.close(); }, []);
 
-  const connect = useCallback<SurfaceConnect>((target, events) => {
+  const connect = useCallback<SurfaceConnect>((size, events) => {
     // together: the person's input runs beside the bot's work, taking no hold
     const scope: Record<string, string> = scopedThread ? { threadId: scopedThread } : {};
     const together = { ...scope, together: "1" };
-    if (stream) return createPreviewStreamClient({ access: browserStreamAccess(bot.id, window.location, together), ...target }, events);
     const resumeKey = `${bot.id}\n${bot.browserProfile ?? ""}${scopedThread ? `\n${scopedThread}` : ""}`;
     if (resume.current.key !== resumeKey) resume.current = { key: resumeKey, viewer: "" };
     return createLiveStreamClient(bot.id, events, (body, viewerId) => api(withBrowserScope(`/api/bots/${encodeURIComponent(bot.id)}/browser/action`, scope), {
       method: "POST", body: JSON.stringify({ ...body, viewerId }), timeoutMs: 120_000,
-    }), resume.current, together, { width: target.width, height: target.height });
-  }, [bot.id, bot.browserProfile, scopedThread, stream]);
+    }), resume.current, together, size);
+  }, [bot.id, bot.browserProfile, scopedThread]);
 
   const send = useCallback((input: PreviewStreamInput) => {
     personAt.current = Date.now();
     if (fixture) { setTabs((current) => fixtureInput(current, input)); return true; }
-    if (browserControl.current) {
-      if (controlRef.current?.controller === "another-viewer") { setError(BROWSER_HELD_ELSEWHERE); return false; }
-      setError("");
-      if (input.type === "releaseControl") { browserControl.current.handBack(); return true; }
-      if (input.type === "takeControl") { browserControl.current.takeControl(); return true; }
-      if (input.type === "dialog") return clientRef.current?.send(input) ?? false;
-      browserControl.current.interact(input);
-      return true;
-    }
-    if (clientRef.current?.send(input)) { setError(""); return true; }
-    if (controlRef.current?.controller === "another-viewer") setError(BROWSER_HELD_ELSEWHERE);
-    return false;
+    if (!browserControl.current) return false;
+    if (controlRef.current?.controller === "another-viewer") { setError(BROWSER_HELD_ELSEWHERE); return false; }
+    setError("");
+    if (input.type === "dialog") return clientRef.current?.send(input) ?? false;
+    browserControl.current.interact(input);
+    return true;
   }, [fixture]);
   const onControl = useCallback((next: PreviewStreamControl | null) => {
     controlRef.current = next;
-    setControl(next);
     browserControl.current?.observe();
-    if (!browserControl.current && next?.canOperate && next.controller === "unclaimed" && keepNow.current) {
-      clientRef.current?.send({ type: "takeControl" });
-    }
   }, []);
-  const onClient = useCallback((client: PreviewStreamClient | null) => {
+  const onClient = useCallback((client: LiveStreamClient | null) => {
     clientRef.current = client;
     browserControl.current?.close();
     browserControl.current = null;
-    if (client && "transport" in client) {
+    if (client) {
       const created = createBrowserControl({
-        transport: (client as LiveStreamClient).transport,
+        transport: client.transport,
         owned: () => controlRef.current?.controller === "you",
         mine: () => controlRef.current?.owned === true,
         onTakeStatus: () => {},
@@ -207,9 +189,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
     signInUrl.current = signIn.url;
     browserControl.current?.keep(true);
     browserControl.current?.takeControl();
-    if (!browserControl.current && controlRef.current?.canOperate && controlRef.current.controller === "unclaimed") {
-      clientRef.current?.send({ type: "takeControl" });
-    }
   }, [signIn, connected]);
   useEffect(() => {
     const url = signInUrl.current;
@@ -229,10 +208,9 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
       setTabs(next);
       setHeard(true);
       // a browser with nothing open yet shows the start page, once; a failure there is the view's own, never a toast
-      if (!opening.current.done && next.length > 0 && next.every((tab) => blankPage(tab.url)) && clientRef.current) {
+      if (!opening.current.done && next.length > 0 && next.every((tab) => blankPage(tab.url)) && browserControl.current) {
         opening.current = { quiet: true, done: true };
-        if (browserControl.current) browserControl.current.interact({ type: "navigate", url: START_PAGE });
-        else clientRef.current.send({ type: "navigate", url: START_PAGE });
+        browserControl.current.interact({ type: "navigate", url: START_PAGE });
         setTimeout(() => { opening.current.quiet = false; }, 15_000);
       } else if (next.some((tab) => !blankPage(tab.url))) opening.current.done = true;
       keepView(key, { tabs: next });
@@ -241,13 +219,8 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
       setPicked((chosen) => (chosen === null || chosen === active?.tabId || !next.some((tab) => tab.tabId === chosen) ? null : chosen));
       setClosingTabs((hidden) => (hidden.size && [...hidden].some((id) => !next.some((tab) => tab.tabId === id)) ? new Set([...hidden].filter((id) => next.some((tab) => tab.tabId === id))) : hidden));
       botActed();
-    } else if (message.type === "nav" && typeof message.url === "string") {
-      setNav({ url: message.url, loading: message.loading === true, canGoBack: message.canGoBack === true, canGoForward: message.canGoForward === true });
-      botActed();
     } else if (message.type === "url" && typeof message.url === "string") {
       setNav((current) => ({ ...current, url: message.url as string }));
-    } else if (message.type === "pointer") {
-      setActedAt(Date.now());
     } else if (message.type === "asleep") {
       latest.current.onEnded();
     }
@@ -290,10 +263,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const active = shown.find((tab) => tab.active) ?? shown[0] ?? null;
   const selected = picked ?? active?.tabId ?? null;
   const ready = fixture !== null || (connected && heard);
-  const heldIds = new Set([...(control?.heldTabs ?? []), ...shown.filter((tab) => tab.held).map((tab) => tab.tabId)]);
-  const strip = shown.map((tab) => (heldIds.has(tab.tabId) && !tab.held ? { ...tab, held: true } : tab));
-  const heldTab = strip.find((tab) => tab.tabId === selected && tab.held) ?? strip.find((tab) => tab.held) ?? null;
-  const shownNav = fixture ? { url: strip.find((tab) => tab.tabId === selected)?.url ?? "", loading: false, canGoBack: true, canGoForward: false } : nav;
+  const shownNav = fixture ? { url: shown.find((tab) => tab.tabId === selected)?.url ?? "", loading: false, canGoBack: true, canGoForward: false } : nav;
   const headline = browserHeadline({ busy: bot.busy === true, turnStartedAt: bot.turnStartedAt ?? undefined, actedAt, working: fixture?.working });
   const words = computerInUse ? t("computer.botUsing", { name: bot.name, computer: computerInUse.name })
     : headline === "browsing" ? t("localBrowser.browsing", { name: bot.name }) : t("localBrowser.open");
@@ -318,7 +288,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
         onKeyboard={phone ? () => surfaceRef.current?.focusPage() : undefined} />}
       <div ref={frameRef} data-local-browser-frame="" className={cn("relative flex w-full flex-col overflow-hidden rounded-[16px] p-1", FRAME_TONE)}>
         <div ref={insideRef} className="flex min-w-0 flex-col">
-          {interactive && <TabStrip bot={bot} tabs={strip} selected={selected} wide={wide} ready={ready} onSelect={select} onClose={closeTab} onNew={() => send({ type: "tabNew", url: START_PAGE })} />}
+          {interactive && <TabStrip bot={bot} tabs={shown} selected={selected} wide={wide} ready={ready} onSelect={select} onClose={closeTab} onNew={() => send({ type: "tabNew", url: START_PAGE })} />}
           <BrowserToolbar nav={shownNav} ready={ready}
             onHistory={(delta) => send({ type: "history", delta })}
             onReload={() => send({ type: "reload" })}
@@ -329,14 +299,13 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
             }} />
           <div ref={screenRef} data-local-browser-page="" style={computerInUse && { aspectRatio: String(ownShape) }}
             className={cn("relative m-1 overflow-hidden rounded-[12px] bg-composer", computerInUse ? "max-h-[70dvh]" : phone ? "h-[46dvh] min-h-[300px] max-h-[480px]" : "aspect-[16/10]")}>
-            {fixture ? <FixturePage tab={strip.find((tab) => tab.tabId === selected) ?? null} /> : pageVisible ? (
+            {fixture ? <FixturePage tab={shown.find((tab) => tab.tabId === selected) ?? null} /> : pageVisible ? (
               <div data-local-browser-surface={painted ? "painted" : "waiting"} className={cn("absolute inset-0 flex flex-col transition-opacity duration-150 ease-out", !interactive && "pointer-events-none", !painted && "opacity-0")} inert={!interactive || undefined}>
                 <StreamSurface
-                  key={`${attempt}:${stream ? "stream" : "live"}:${bot.browserProfile ?? ""}`}
+                  key={bot.browserProfile ?? ""}
                   ref={surfaceRef}
                   connect={connect}
                   input={send}
-                  together
                   label={t("localBrowser.page", { name: bot.name })}
                   onClient={onClient}
                   onControl={onControl}
@@ -345,7 +314,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
                   onFirstFrame={() => setPainted(true)}
                   onViewport={({ width, height }) => setOwnShape(width / height)}
                   onConnectedChange={(next) => { setConnected(next); if (!next) { setHeard(false); setPainted(false); } if (next) { connectedAt.current = Date.now(); setError(""); } }}
-                  onUnauthorized={() => { if (stream) setFallback(true); else setAttempt((n) => n + 1); }}
                   onGone={() => { setConnected(false); latest.current.onEnded(); }}
                 />
               </div>
@@ -372,15 +340,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
           onError={(message) => setError(message ?? "")}
           onSettled={phone ? () => dispatch?.({ type: "toggleSettings", open: false }) : undefined}
         />
-      )}
-      {heldTab && (
-        <div data-local-browser-held-line="" className="flex min-h-8 items-center gap-2 ps-1">
-          <Hand size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-          <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-ink-secondary">
-            {heldTab.tabId === selected ? t("localBrowser.heldHere") : t("localBrowser.heldThere", { title: tabName(heldTab) })}
-          </span>
-          <button type="button" data-local-browser-action="hand-back" className={buttonCls} onClick={() => send({ type: "releaseControl" })}>{t("browser.control.handBack")}</button>
-        </div>
       )}
       {error && <p role="alert" className="m-0 ps-1 text-[12px] leading-4 text-danger">{error}</p>}
     </section>

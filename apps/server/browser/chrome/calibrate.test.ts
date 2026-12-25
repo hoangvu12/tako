@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
-import { CdpBrowser } from "../cdp/browser.ts";
-import { FakeChrome } from "../testing/fake-chrome.ts";
+import { CdpConnection } from "../cdp/connection.ts";
+import type { CdpTransport } from "../cdp/transport.ts";
 import { calibrateIdentity, identityFile, loadOrCalibrateIdentity, openOwnPage, type CalibratedIdentity } from "./calibrate.ts";
 import { FIRST_START_MS } from "./launch.ts";
 
@@ -29,58 +29,56 @@ const READ: CalibratedIdentity = {
   calibratedAt: "2026-10-16T00:00:00.000Z",
 };
 
-/** A Chrome whose pages commit but never finish loading. */
-class NeverLoads extends FakeChrome {
-  override event(method: string, params: Record<string, unknown>, sessionId?: string): void {
-    if (method === "Page.loadEventFired" || (method === "Page.lifecycleEvent" && params.name === "load")) return;
-    super.event(method, params, sessionId);
-  }
-}
+type NavigationAnswer = "commits" | "stays blank" | "silence" | `net::${string}`;
 
-async function firstTab(chrome: FakeChrome) {
-  const browser = await CdpBrowser.connect(chrome, { identity: null, headless: true, permissions: false });
-  return browser.waitForPage();
+function tabThat(...answers: NavigationAnswer[]) {
+  let hear = (_message: string) => {};
+  const say = (message: object) => queueMicrotask(() => hear(JSON.stringify(message)));
+  const chrome = { url: "about:blank", navigations: 0 };
+  const transport: CdpTransport = {
+    onMessage: (listener) => { hear = listener; },
+    onClose: () => {},
+    close: () => {},
+    send: (text) => {
+      const { id, params, sessionId } = JSON.parse(text) as { id: number; params: { url: string }; sessionId: string };
+      const answer = answers[chrome.navigations++];
+      if (answer === "silence") return;
+      say({ id, sessionId, result: answer?.startsWith("net::") ? { errorText: answer } : {} });
+      if (answer !== "commits") return;
+      chrome.url = params.url;
+      say({ method: "Page.frameNavigated", params: { frame: { url: params.url } }, sessionId });
+    },
+  };
+  const connection = new CdpConnection(transport);
+  hear(JSON.stringify({ method: "Target.attachedToTarget", params: { sessionId: "tab" } }));
+  return { chrome, tab: connection.session("tab")! };
 }
 
 describe("opening a page of our own", () => {
   const url = "http://127.0.0.1:9/";
-  const navigations = (chrome: FakeChrome) => chrome.sent.filter((sent) => sent.method === "Page.navigate").length;
 
-  it("opens it again when Chrome cancels the first navigation", async () => {
-    const chrome = new FakeChrome({ navigationErrors: ["net::ERR_ABORTED"] });
-    const tab = await firstTab(chrome);
-    await openOwnPage(tab, url, 5_000);
-    expect(tab.url()).toBe(url);
-    expect(navigations(chrome)).toBe(2);
-  });
-
-  it("opens it again when Chrome never answers the first navigation", async () => {
-    const chrome = new FakeChrome();
-    let lost = 1;
-    chrome.hang = (method) => method === "Page.navigate" && lost-- > 0;
-    const tab = await firstTab(chrome);
+  it.each(["net::ERR_ABORTED", "silence"] as const)("opens it again when the first navigation meets %s", async (lost) => {
+    const { chrome, tab } = tabThat(lost, "commits");
     await openOwnPage(tab, url, 200);
-    expect(tab.url()).toBe(url);
-    expect(navigations(chrome)).toBe(2);
+    expect(chrome).toEqual({ url, navigations: 2 });
   });
 
-  it("gives up when the second navigation goes unanswered too, and never repeats a page that was slow to load", async () => {
-    const silent = new FakeChrome();
-    silent.hang = (method) => method === "Page.navigate";
-    await expect(openOwnPage(await firstTab(silent), url, 200)).rejects.toThrow(/Page.navigate got no answer/);
-    expect(navigations(silent)).toBe(2);
-    const slow = new NeverLoads();
-    await expect(openOwnPage(await firstTab(slow), url, 200)).rejects.toMatchObject({ code: "timeout", detail: undefined });
-    expect(navigations(slow)).toBe(1);
+  it.each([
+    ["silence", /Page.navigate got no answer/],
+    ["net::ERR_ABORTED", /failed: net::ERR_ABORTED/],
+  ] as const)("gives up when the second navigation meets %s too", async (lost, error) => {
+    const { chrome, tab } = tabThat(lost, lost, "commits");
+    await expect(openOwnPage(tab, url, 200)).rejects.toThrow(error);
+    expect(chrome.navigations).toBe(2);
   });
 
-  it("gives up when the second navigation is cancelled too, and never repeats another failure", async () => {
-    const twice = new FakeChrome({ navigationErrors: ["net::ERR_ABORTED", "net::ERR_ABORTED"] });
-    await expect(openOwnPage(await firstTab(twice), url, 5_000)).rejects.toThrow(/failed: ERR_ABORTED/);
-    expect(navigations(twice)).toBe(2);
-    const refused = new FakeChrome({ navigationErrors: ["net::ERR_CONNECTION_REFUSED"] });
-    await expect(openOwnPage(await firstTab(refused), url, 5_000)).rejects.toThrow(/failed: ERR_CONNECTION_REFUSED/);
-    expect(navigations(refused)).toBe(1);
+  it.each([
+    ["net::ERR_CONNECTION_REFUSED", /failed: net::ERR_CONNECTION_REFUSED/],
+    ["stays blank", /Page.frameNavigated did not happen/],
+  ] as const)("never repeats a navigation that meets %s", async (answer, error) => {
+    const { chrome, tab } = tabThat(answer, "commits");
+    await expect(openOwnPage(tab, url, 100)).rejects.toThrow(error);
+    expect(chrome.navigations).toBe(1);
   });
 });
 

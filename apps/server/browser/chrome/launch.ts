@@ -3,17 +3,15 @@ import type { Readable, Writable } from "node:stream";
 
 import { spawnBotWork } from "../../oom-score.ts";
 import { pipeTransport, type CdpTransport } from "../cdp/transport.ts";
-import { chromeArgs, chromeEnv, type ChromeEnvInput, type ChromeFlagsInput } from "./flags.ts";
+import { chromeArgs, chromeEnv, type ChromeFlagsInput } from "./flags.ts";
 import { diagnoseLaunchFailure } from "./host-setup.ts";
-import type { ProcessRegistry } from "./processes.ts";
 
-export interface LaunchOptions extends ChromeFlagsInput, Omit<ChromeEnvInput, "host"> {
+export interface LaunchOptions extends ChromeFlagsInput {
   /** A resolved Chrome or Chrome for Testing executable. */
   executablePath: string;
   env?: NodeJS.ProcessEnv;
   /** A first launch on a fresh machine can take half a minute (font caches, a virus scan of the binary). */
   handshakeTimeoutMs?: number;
-  registry?: ProcessRegistry | null;
 }
 
 export interface BrowserVersion {
@@ -29,17 +27,11 @@ export interface ChromeExit {
 }
 
 export interface ChromeProcess {
-  readonly pid: number;
-  readonly argv: readonly string[];
   /** The pipe; nothing else can reach this Chrome's DevTools. */
   readonly transport: CdpTransport;
   readonly version: BrowserVersion;
-  readonly exited: Promise<ChromeExit>;
-  /** The last part of what Chrome printed. */
-  output(): string;
   /** Waits for Chrome to exit (after Browser.close), then terminates and finally kills it. */
-  close(graceMs?: number): Promise<ChromeExit>;
-  kill(): Promise<ChromeExit>;
+  close(graceMs: number): Promise<ChromeExit>;
 }
 
 export class ChromeLaunchError extends Error {
@@ -98,12 +90,7 @@ function handshake(transport: CdpTransport, exited: Promise<ChromeExit>, timeout
 /** Starts Chrome on --remote-debugging-pipe (fd 3 to Chrome, fd 4 back) and waits until it answers. */
 export async function launchChrome(options: LaunchOptions): Promise<ChromeProcess> {
   const argv = chromeArgs(options);
-  const env = chromeEnv(options.env ?? process.env, {
-    host: options.host,
-    timezone: options.timezone ?? null,
-    sandboxHelper: options.sandboxHelper ?? null,
-    profileMarker: options.profileMarker ?? null,
-  });
+  const env = chromeEnv(options.env ?? process.env);
   const child = spawnBotWork(() => spawn(options.executablePath, argv, { stdio: ["ignore", "pipe", "pipe", "pipe", "pipe"], env, windowsHide: true }));
   let output = "";
   const keep = (chunk: Buffer) => {
@@ -118,12 +105,9 @@ export async function launchChrome(options: LaunchOptions): Promise<ChromeProces
       resolve({ code: null, signal: null });
     });
   });
-  const pid = child.pid;
-  if (pid !== undefined) void exited.then(() => options.registry?.remove(pid));
   const transport = pipeTransport(child.stdio[3] as Writable, child.stdio[4] as Readable);
   let version: BrowserVersion;
   try {
-    if (pid !== undefined) options.registry?.add({ pid, startTime: null, userDataDir: options.userDataDir, ownerPid: process.pid, launchedAt: new Date().toISOString() });
     version = await handshake(transport, exited, options.handshakeTimeoutMs ?? 60_000);
   } catch (error) {
     killTree(child, "SIGKILL");
@@ -132,7 +116,7 @@ export async function launchChrome(options: LaunchOptions): Promise<ChromeProces
     throw new ChromeLaunchError(diagnosis?.message ?? (error instanceof Error ? error.message : String(error)), output);
   }
   const wait = (ms: number) => Promise.race([exited, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
-  const stop = async (graceMs: number): Promise<ChromeExit> => {
+  const close = async (graceMs: number): Promise<ChromeExit> => {
     const polite = await wait(graceMs);
     if (polite) return polite;
     // Chrome quits when its pipe closes.
@@ -145,18 +129,5 @@ export async function launchChrome(options: LaunchOptions): Promise<ChromeProces
     killTree(child, "SIGKILL");
     return exited;
   };
-  const kill = async (): Promise<ChromeExit> => {
-    killTree(child, "SIGKILL");
-    return exited;
-  };
-  return {
-    pid: pid!,
-    argv,
-    transport,
-    version,
-    exited,
-    output: () => output,
-    close: (graceMs = 5_000) => stop(graceMs),
-    kill,
-  };
+  return { transport, version, close };
 }

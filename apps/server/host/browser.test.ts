@@ -1,20 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { BUILT_IN_BROWSER_SYSTEM_PROMPT, browserEngineStatus, clearBrowserSessionState, closeBrowserSession, runningBrowserSessionNames } from "../browser-engine.ts";
-import { CHROME_BROWSER_SYSTEM_PROMPT, LOCAL_MODEL_BROWSER_PROMPT } from "../browser/prompt.ts";
-import { TOOL_LIST } from "../browser/tools.ts";
+import { LOCAL_MODEL_BROWSER_PROMPT } from "../browser/prompt.ts";
 import { browserEgress } from "../browser/egress/registry.ts";
-import { DATA_DIR, type AppConfig } from "../config.ts";
+import type { AppConfig } from "../config.ts";
 import type { Store } from "../store.ts";
 import { TurnResources, type TurnOwner } from "../turn-resources.ts";
-import { chromeLauncher } from "../browser/chrome/launcher.ts";
-import { ChromeEngine } from "../browser/engines.ts";
-import type { CdpSession, Params } from "../browser/cdp/connection.ts";
-import { FileChoosers } from "../browser/cdp/files.ts";
-import { uploadableFiles } from "../browser-upload.ts";
 import { relayAddressForAgentBrowser } from "../vps-local.ts";
 import { createBrowserHost, type BrowserHostDeps } from "./browser.ts";
 
@@ -25,6 +19,7 @@ vi.mock("../browser-engine.ts", async (original) => {
     browserEngineStatus: vi.fn(actual.browserEngineStatus),
     clearBrowserSessionState: vi.fn(async () => true),
     closeBrowserSession: vi.fn(async () => true),
+    prepareBrowserSessionState: vi.fn(async () => {}),
     runningBrowserSessionNames: vi.fn(async () => []),
   };
 });
@@ -35,24 +30,18 @@ vi.mock("../browser-processes.ts", async (original) => ({
 
 type Host = ReturnType<typeof createBrowserHost>;
 const hosts: Host[] = [];
-// The new engine counts as able to run here whatever this machine has installed: these check the host's routing, and
-// a runner whose Chrome is missing or policy-managed (the Windows runner) would otherwise answer every call with null.
-beforeEach(() => {
-  vi.stubEnv("DUSK_AGENT_BROWSER_PATH", "/opt/agent-browser");
-  vi.spyOn(ChromeEngine.prototype, "summary").mockReturnValue({ kind: "engine", version: "dusk-cdp", chrome: "fixture Chrome" });
-});
-afterEach(async () => { vi.unstubAllEnvs(); vi.mocked(ChromeEngine.prototype.summary).mockRestore(); await Promise.all(hosts.splice(0).map((host) => host.browserRuntime.closeAll())); });
+beforeEach(() => { vi.stubEnv("DUSK_AGENT_BROWSER_PATH", "/opt/agent-browser"); });
+afterEach(async () => { vi.unstubAllEnvs(); await Promise.all(hosts.splice(0).map((host) => host.browserRuntime.closeAll())); });
 
 const turn = { threadId: "thread-1", generation: "gen-1" };
 
-function setup(engine: "chrome" | "agent-browser" | undefined, { server = false, holder, bots: botIds = ["scout"], browserBox, turnResources, boxChrome, generations }: {
+function setup({ server = false, holder, bots: botIds = ["scout"], turnResources, boxChrome, generations }: {
   server?: boolean; holder?: (resource: string) => TurnOwner | undefined;
-  bots?: string[]; browserBox?: BrowserHostDeps["browserBox"];
+  bots?: string[];
   turnResources?: BrowserHostDeps["turnResources"]; boxChrome?: BrowserHostDeps["boxChrome"]; generations?: Map<string, string>;
 } = {}) {
   const cfg = {
     features: { browser: true },
-    ...(engine ? { browserEngine: { engine } } : {}),
     browserProfiles: [{ id: "work", name: "Work", partitionId: "p-work" }],
   } as unknown as AppConfig;
   const bots = botIds.map((id) => ({ id, name: id, browser: true }));
@@ -66,10 +55,19 @@ function setup(engine: "chrome" | "agent-browser" | undefined, { server = false,
     rememberSecret: () => {}, DESKTOP_MANAGED: !server,
     PORT: 4100,
     webAddresses: () => ({ ports: [], hosts: [] }),
-    browserBox, boxChrome,
+    boxChrome,
   });
   hosts.push(host);
   return { cfg, host, minted, bots };
+}
+
+function withAgentBrowser() {
+  let previousStatus: typeof browserEngineStatus | undefined;
+  beforeEach(() => {
+    previousStatus = vi.mocked(browserEngineStatus).getMockImplementation();
+    vi.mocked(browserEngineStatus).mockReturnValue({ kind: "ready", binaryPath: "/fixture/agent-browser", version: "0.37.0", managed: true });
+  });
+  afterEach(() => { vi.mocked(browserEngineStatus).mockImplementation(previousStatus!); });
 }
 
 describe("the bots' browser host and the engine memory guard", () => {
@@ -91,86 +89,47 @@ describe("the bots' browser host and the engine memory guard", () => {
   });
 });
 
-describe("the bots' browser host with browserEngine.engine set to chrome", () => {
-  it("gives a bot's turn the browser MCP server over its own profile on the new engine", async () => {
-    const { host, minted } = setup("chrome");
+describe("the bots' browser host", () => {
+  withAgentBrowser();
+
+  it("gives a bot's turn the browser MCP server over its own browser", async () => {
+    const { host, minted } = setup();
     const browser = await host.browserIntegration("scout", undefined, turn);
-    expect(browser?.spec).toEqual({ command: "dusk-cdp", args: ["bot:scout"], env: {} });
+    expect(browser).toMatchObject({ session: "bot-scout", spec: { command: "/fixture/agent-browser" } });
     expect(browser?.integration).toMatchObject({ command: process.execPath, env: { DUSK_HARNESS_URL: "http://127.0.0.1:4100" } });
-    expect(minted).toEqual([expect.objectContaining({ botId: "scout", browserSession: browser?.session, kind: "browser", ...turn })]);
-    expect(host.usedBrowserSessions.get(browser!.session)).toEqual(browser?.spec);
-  });
-
-  it("puts a shared profile's bots on one profile and a temporary browser on its own", async () => {
-    const { host } = setup("chrome");
-    expect((await host.browserIntegration("scout", "work"))?.spec.args).toEqual(["shared:p-work"]);
-    const guest = await host.browserIntegration("scout", "guest");
-    expect(guest?.spec.args).toEqual([`temp:${guest?.session}`]);
-  });
-
-  it("lists the new browser's tools without starting Chrome", async () => {
-    const { host } = setup("chrome");
-    const browser = await host.browserIntegration("scout", undefined, turn);
-    const listed = await host.browserRuntime.agentRpc(browser!.session, browser!.spec as never, "tools/list", {}) as { tools: Array<{ name: string }> };
-    expect(listed.tools.map((tool) => tool.name)).toEqual(TOOL_LIST.map((tool) => tool.name));
-  });
-
-  it("gives its own prompt, and no list of signed-in sites", () => {
-    const { host } = setup("chrome");
-    expect(host.browserSystemPrompt()).toBe(CHROME_BROWSER_SYSTEM_PROMPT);
-    expect(host.signedInSitesRefusal()).toContain("does not list signed-in sites yet");
+    expect(minted).toEqual([expect.objectContaining({ botId: "scout", browserSession: "bot-scout", kind: "browser", ...turn })]);
+    expect(host.usedBrowserSessions.get("bot-scout")).toEqual(browser?.spec);
   });
 
   it("gives a model on this computer or network the short browser guide", () => {
-    const { host } = setup("chrome");
+    const { host } = setup();
     expect(host.browserSystemPrompt({ localModel: true })).toBe(LOCAL_MODEL_BROWSER_PROMPT);
     expect(LOCAL_MODEL_BROWSER_PROMPT.length).toBeLessThan(1_600);
-    expect(CHROME_BROWSER_SYSTEM_PROMPT.length).toBeGreaterThan(8_000);
+    expect(host.browserSystemPrompt()).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
     for (const kept of ["untrusted", "refs", "never repeat", "human_check true", "fill_login", "request_credential", "request_sign_in", "once"]) {
       expect(LOCAL_MODEL_BROWSER_PROMPT, kept).toContain(kept);
     }
   });
 
-  it("says in the status which engine runs the bots' browsers", () => {
-    const { cfg, host } = setup("chrome");
-    expect(host.engineSummary({ kind: "unavailable", reason: "agent-browser is not installed" })).toMatchObject({ engine: "chrome" });
-    cfg.browserEngine = { engine: "agent-browser" };
-    expect(host.engineSummary({ kind: "unavailable", reason: "agent-browser is not installed" })).toEqual({ kind: "unavailable", reason: "agent-browser is not installed", engine: "agent-browser" });
-  });
-
   it("offers the owner's local-sites switch on a self-hosted server", () => {
     const unavailable = { kind: "unavailable" as const, reason: "agent-browser is not installed" };
     {
-      const { cfg, host } = setup("agent-browser", { server: true });
-      cfg.browserEngine = { engine: "agent-browser", egress: { localNetwork: true, allow: ["10.0.0.5"] } };
+      const { cfg, host } = setup({ server: true });
+      cfg.browserEngine = { egress: { localNetwork: true, allow: ["10.0.0.5"] } };
       expect(host.engineSummary(unavailable).serverSites).toBe(true);
       expect(browserEgress.rules().localNetwork).toBe(true);
       expect(browserEgress.rules().allowed("10.0.0.5", 80)).toBe(true);
     }
-    const desktop = setup("agent-browser");
-    desktop.cfg.browserEngine = { engine: "agent-browser", egress: { allow: ["10.0.0.5"] } };
+    const desktop = setup();
+    desktop.cfg.browserEngine = { egress: { allow: ["10.0.0.5"] } };
     expect(desktop.host.engineSummary(unavailable).serverSites).toBeUndefined();
     // The desktop's own default stays: its browsers reach the local network unless egress.localNetwork is false.
     expect(browserEgress.rules().localNetwork).toBe(true);
   });
-
-  it("forgets the new engine's sessions when the engine is switched back", async () => {
-    const { cfg, host } = setup("chrome");
-    const browser = await host.browserIntegration("scout", undefined, turn);
-    cfg.browserEngine = { engine: "agent-browser" };
-    host.browserEngineSwitched();
-    expect(host.usedBrowserSessions.has(browser!.session)).toBe(false);
-    expect(host.browserSystemPrompt()).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
-  });
 });
 
 describe("the browser on an assigned VPS computer", () => {
-  let previousStatus: typeof browserEngineStatus | undefined;
-  beforeEach(() => {
-    previousStatus = vi.mocked(browserEngineStatus).getMockImplementation();
-    vi.mocked(browserEngineStatus).mockReturnValue({ kind: "ready", binaryPath: "/fixture/agent-browser", version: "0.37.0", managed: true });
-  });
-  afterEach(() => { vi.mocked(browserEngineStatus).mockImplementation(previousStatus!); });
+  withAgentBrowser();
 
   it("resolves both bots through one real shared-computer lease, retaining their own capability identities", async () => {
     const resources = new TurnResources();
@@ -178,7 +137,7 @@ describe("the browser on an assigned VPS computer", () => {
     const generations = new Map([[turn.threadId, turn.generation], [second.threadId, second.generation]]);
     const resource = "computer:cloud:shared-fixture";
     const endpoint = "http://127.0.0.1:49222";
-    const { host, minted } = setup("chrome", { bots: ["scout", "quill"], turnResources: resources, generations,
+    const { host, minted } = setup({ bots: ["scout", "quill"], turnResources: resources, generations,
       boxChrome: async (_botId, owner) => {
         if (!owner || !resources.claim(resource, owner)) throw new Error("The assigned computer is in use.");
         return endpoint;
@@ -206,7 +165,7 @@ describe("the browser on an assigned VPS computer", () => {
     const resource = "computer:cloud:shared-fixture";
     const person = { threadId: "person-control", generation: "person-control-1" };
     expect(resources.claim(resource, person)).toBe(true);
-    const { host, minted } = setup("chrome", { turnResources: resources, boxChrome: async (_botId, owner) => {
+    const { host, minted } = setup({ turnResources: resources, boxChrome: async (_botId, owner) => {
       if (!owner || !resources.claim(resource, owner)) throw new Error("The person is controlling this computer.");
       return "http://127.0.0.1:49222";
     } });
@@ -217,16 +176,16 @@ describe("the browser on an assigned VPS computer", () => {
   });
 
   it("propagates unavailable assigned-computer errors, while an intentional no-box selection keeps the Mac fallback", async () => {
-    const unavailable = setup("chrome", { boxChrome: async () => { throw new Error("The assigned VPS computer is unavailable."); } });
+    const unavailable = setup({ boxChrome: async () => { throw new Error("The assigned VPS computer is unavailable."); } });
     await expect(unavailable.host.browserIntegration("scout", undefined, turn)).rejects.toThrow("VPS computer is unavailable");
     expect(unavailable.host.usedBrowserSessions.size).toBe(0);
     expect(unavailable.minted).toEqual([]);
-    const fallback = setup("chrome", { boxChrome: async () => null });
-    expect((await fallback.host.browserIntegration("scout", undefined, turn))?.spec.command).toBe("dusk-cdp");
+    const fallback = setup({ boxChrome: async () => null });
+    expect((await fallback.host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBeUndefined();
   });
 
   it("omits structured browsing on a selected VPS image without CDP instead of using a host browser", async () => {
-    const { host, minted } = setup("chrome", { boxChrome: async () => false });
+    const { host, minted } = setup({ boxChrome: async () => false });
     expect(await host.browserIntegration("scout", undefined, turn)).toBeNull();
     expect(await host.currentBrowserSpec("scout", undefined)).toBeNull();
     expect(host.usedBrowserSessions.size).toBe(0);
@@ -237,7 +196,7 @@ describe("the browser on an assigned VPS computer", () => {
     let finish!: (url: string) => void;
     const pending = new Promise<string>((resolve) => { finish = resolve; });
     const generations = new Map([[turn.threadId, turn.generation]]);
-    const { host, minted, bots } = setup("chrome", { generations, boxChrome: async () => pending });
+    const { host, minted, bots } = setup({ generations, boxChrome: async () => pending });
     const connecting = host.browserIntegration("scout", undefined, turn);
     if (change === "generation") generations.set(turn.threadId, "replacement");
     if (change === "profile") (bots[0] as { browserProfile?: string }).browserProfile = "work";
@@ -251,7 +210,7 @@ describe("the browser on an assigned VPS computer", () => {
 
   it("does not reuse an obsolete VPS CDP endpoint once the VPS is gone", async () => {
     let endpoint: string | null = "http://127.0.0.1:49222";
-    const { host } = setup("agent-browser", { boxChrome: async () => endpoint });
+    const { host } = setup({ boxChrome: async () => endpoint });
     const remote = await host.browserIntegration("scout", "work", turn);
     expect(remote?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
     endpoint = null;
@@ -262,7 +221,7 @@ describe("the browser on an assigned VPS computer", () => {
 
 describe("what the memory guard sees of a bot's browser", () => {
   it("counts a browser a bot's turn may start, but not one it can't use", () => {
-    const { host, bots } = setup(undefined, { server: true });
+    const { host, bots } = setup({ server: true });
     const bot = bots[0] as { browser: boolean; browserProfile?: string };
     expect(host.engineBrowsers.starts("thread-1")).toBe(true);
     bot.browser = false;
@@ -270,28 +229,19 @@ describe("what the memory guard sees of a bot's browser", () => {
   });
 
   it("counts a temporary browser before its first call without making its session", () => {
-    const { host, bots } = setup(undefined, { server: true });
+    const { host, bots } = setup({ server: true });
     (bots[0] as { browserProfile?: string }).browserProfile = "guest";
     expect(host.engineBrowsers.starts("thread-1")).toBe(true);
     expect(host.temporaryBrowserSessions.size).toBe(0);
   });
 
   it("closes nothing for a stopped turn whose bot's browser is not running", async () => {
-    const { host } = setup(undefined, { server: true });
+    const { host } = setup({ server: true });
     await host.browserIntegration("scout", undefined, turn);
     vi.mocked(closeBrowserSession).mockClear();
     host.engineBrowsers.stopped("thread-1");
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(closeBrowserSession).not.toHaveBeenCalled();
-  });
-});
-
-describe("the bots' browser host by default", () => {
-  it("keeps agent-browser's prompt and status", () => {
-    const { host } = setup(undefined);
-    expect(host.browserSystemPrompt()).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
-    expect(host.signedInSitesRefusal()).toBeNull();
-    expect(host.engineSummary({ kind: "engine", version: "0.45.1" })).toEqual({ kind: "engine", version: "0.45.1", engine: "agent-browser" });
   });
 });
 
@@ -324,7 +274,7 @@ describe("a deleted bot's browser", () => {
 
   it("elsewhere, is erased only with the agent-browser dusk bot installed, and otherwise just closed", async () => {
     engines();
-    const { host } = setup(undefined);
+    const { host } = setup();
     expect(await host.eraseDeletedBrowser(deleted)).toBe(true);
     expect(clearBrowserSessionState).not.toHaveBeenCalled();
     expect(closed()).toEqual([`${PATH_ENGINE} bot-gone`]);
@@ -336,7 +286,7 @@ describe("a deleted bot's browser", () => {
   it("is left to the deletion, as anything else under the same HOME", async () => {
     engines();
     daemons(["bot-gone", "default"]);
-    const { host } = setup(undefined);
+    const { host } = setup();
     host.browserSweep.start();
     await vi.waitFor(() => expect(runningBrowserSessionNames).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -346,12 +296,14 @@ describe("a deleted bot's browser", () => {
 });
 
 describe("one browser per bot", () => {
+  withAgentBrowser();
+
   it("is the same browser in every conversation of the bot, for its own profile, a shared one and a temporary one", async () => {
-    const { host } = setup("chrome");
+    const { host } = setup();
     const side = { threadId: "side-chat", generation: "gen-1" };
-    for (const [profile, args] of [[undefined, ["bot:scout"]], ["work", ["shared:p-work"]]] as const) {
-      expect((await host.browserIntegration("scout", profile, turn))?.spec.args).toEqual(args);
-      expect((await host.browserIntegration("scout", profile, side))?.spec.args).toEqual(args);
+    for (const [profile, session] of [[undefined, "bot-scout"], ["work", "p-work"]] as const) {
+      expect((await host.browserIntegration("scout", profile, turn))?.session).toBe(session);
+      expect((await host.browserIntegration("scout", profile, side))?.session).toBe(session);
     }
     expect(host.browserSessionsOf("scout", undefined)).toEqual(["bot-scout"]);
     expect(host.browserSessionsOf("scout", "work")).toEqual(["p-work"]);
@@ -360,76 +312,5 @@ describe("one browser per bot", () => {
     expect(host.browserSessionsOf("scout", "guest")).toEqual([temporary!.session]);
     await host.forgetTemporaryBrowser("scout");
     expect(host.browserSessionsOf("scout", "guest")).toEqual([]);
-  });
-});
-
-describe("boxed browsers and the files a turn uploads", () => {
-  afterEach(() => chromeLauncher.boxWith(() => null));
-
-  it.each([null, "report.txt", "Report.txt"])("gives Chrome on Windows a private copy of a workspace file (name: %s)", async (name) => {
-    const work = realpathSync(mkdtempSync(join(tmpdir(), "dusk-host-upload-windows-")));
-    try {
-      const file = join(work, "report.txt");
-      writeFileSync(file, "report");
-      const { host } = setup("chrome");
-      vi.stubGlobal("process", { ...process, platform: "win32" });
-      const [staged] = await host.uploadPaths([{ file, name }], "bot-scout", { command: "dusk-cdp", args: ["bot:scout"], env: {} });
-      vi.unstubAllGlobals();
-      expect(staged!.startsWith(join(DATA_DIR, "browser-uploads"))).toBe(true);
-      expect(readFileSync(staged!, "utf8")).toBe("report");
-    } finally {
-      vi.unstubAllGlobals();
-      rmSync(work, { recursive: true, force: true });
-    }
-  });
-
-  it.skipIf(process.platform === "win32").each([false, true])("keeps workspace bytes through a symlink swap while Chrome waits for a picker (boxed: %s)", async (boxed) => {
-    const work = realpathSync(mkdtempSync(join(tmpdir(), "dusk-host-upload-")));
-    try {
-      const secret = join(work, "secret.txt");
-      const workspace = join(work, "workspace");
-      mkdirSync(workspace);
-      const source = join(workspace, "report.txt");
-      writeFileSync(source, "report");
-      writeFileSync(secret, "outside secret");
-      const checked = uploadableFiles([source], [workspace]);
-      if ("error" in checked) throw new Error(checked.error);
-      const box = { bwrap: "/usr/bin/bwrap", options: ["--unshare-pid"], seccomp: null };
-      const { host } = setup("chrome", { server: true, ...(boxed ? { browserBox: () => box } : {}) });
-      const paths = await host.uploadPaths(checked.files.map((file) => ({ file, name: null })), "bot-scout", { command: "dusk-cdp", args: ["bot:scout"], env: {} });
-      const choosers = new FileChoosers();
-      let opened!: (params: Params) => void;
-      const uploaded: Array<{ method: string; files: unknown; bytes: string[] }> = [];
-      const session = {
-        on: (_method: string, listener: (params: Params) => void) => { opened = listener; return () => {}; },
-        send: async (method: string, params: Params) => { uploaded.push({ method, files: params.files, bytes: (params.files as string[]).map((path) => readFileSync(path, "utf8")) }); return {}; },
-      } as unknown as CdpSession;
-      choosers.watch(session);
-      const answering = choosers.answer(paths);
-      rmSync(source);
-      symlinkSync(secret, source);
-      opened({ frameId: "F", backendNodeId: 7, mode: "selectSingle" });
-      await answering;
-      expect(uploaded).toEqual([{ method: "DOM.setFileInputFiles", files: [expect.stringMatching(/browser-uploads/)], bytes: ["report"] }]);
-      expect(paths[0]).not.toBe(source);
-      expect(readFileSync(paths[0]!, "utf8")).toBe("report");
-    } finally {
-      rmSync(work, { recursive: true, force: true });
-    }
-  });
-
-  it("are copied into that browser's own profile, the one folder of the disk its box shows Chrome", async () => {
-    const work = realpathSync(mkdtempSync(join(tmpdir(), "dusk-host-upload-")));
-    const file = join(work, "report.txt");
-    writeFileSync(file, "report");
-    const box = { bwrap: "/usr/bin/bwrap", options: ["--unshare-pid"], seccomp: null };
-    const boxed = setup(undefined, { server: true, browserBox: () => box }).host;
-    const session = "bot-scout";
-    const [linked] = await boxed.uploadPaths([{ file, name: null }], session, { command: "agent-browser", env: {} });
-    expect(linked!.startsWith(join(DATA_DIR, "agent-browser-profiles"))).toBe(true);
-    expect(readFileSync(linked!, "utf8")).toBe("report");
-    const plain = setup(undefined, { server: true }).host;
-    expect(await plain.uploadPaths([{ file, name: null }], session, { command: "agent-browser", env: {} }), "unboxed, the file is given as it is").toEqual([file]);
-    rmSync(work, { recursive: true, force: true });
   });
 });

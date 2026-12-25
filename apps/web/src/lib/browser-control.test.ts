@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { BROWSER_HAND_BACK_MS, BROWSER_TAKE_NOTICE_MS, createBrowserControl, streamTransport } from "./browser-control";
-import type { PreviewStreamControl, PreviewStreamInput } from "./browser-stream-client";
+import { BROWSER_HAND_BACK_MS, BROWSER_TAKE_NOTICE_MS, createBrowserControl } from "./browser-control";
+import type { PreviewStreamInput } from "./browser-stream-client";
 
 const deferred = () => {
   let resolve!: () => void;
@@ -168,36 +168,6 @@ describe("taking browser control implicitly", () => {
     h.interact(back, back, press, lift, { type: "tabNew" });
     take.resolve(); await settle();
     expect(h.sent).toEqual([back, press, lift]);
-  });
-
-  it("sends input straight behind a take the server queues it behind, without waiting a round trip for the grant", async () => {
-    const h = harness();
-    const take = deferred();
-    const order: string[] = [];
-    h.transport.take.mockImplementationOnce(() => { order.push("take"); return take.promise; });
-    h.transport.send.mockImplementation((input: PreviewStreamInput) => { order.push(input.type === "mouse" ? input.action : input.type); h.sent.push(input); });
-    Object.assign(h.transport, { pipelines: () => true });
-    h.interact(press);
-    await settle();
-    h.interact(lift, back, back);
-    expect(order).toEqual(["take", "down", "up", "history"]);
-    take.resolve(); await settle();
-    expect(h.sent).toEqual([press, lift, back]);
-    expect(h.options.onTakeStatus).toHaveBeenLastCalledWith("");
-    h.control.dropped();
-    expect(h.options.onTakeStatus).toHaveBeenLastCalledWith("stale");
-  });
-
-  it("buffers as before when the server cannot queue input behind a take", async () => {
-    const h = harness();
-    const take = deferred();
-    h.transport.take.mockImplementationOnce(() => take.promise);
-    Object.assign(h.transport, { pipelines: () => false });
-    h.interact(press, lift);
-    await settle();
-    expect(h.sent).toEqual([]);
-    take.resolve(); await settle();
-    expect(h.sent).toEqual([press, lift]);
   });
 
   it("does not take control for page input after the input queue halted", async () => {
@@ -481,71 +451,3 @@ describe("holding the browser on purpose", () => {
     expect(h.transport.take).toHaveBeenCalledOnce();
   });
 });
-
-describe("the v2 stream as a control transport", () => {
-  const control = (controller: PreviewStreamControl["controller"]): PreviewStreamControl => ({ canOperate: true, controller, generation: 1, dialog: null });
-  function stream(initial: PreviewStreamControl | null, connected = true) {
-    let current = initial;
-    const listeners = new Set<(next: PreviewStreamControl | null) => void>();
-    const client = { send: vi.fn((_input: PreviewStreamInput) => connected), stop: vi.fn() };
-    const transport = streamTransport(client, {
-      current: () => current,
-      watch: (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    }, "held elsewhere");
-    const set = (next: PreviewStreamControl | null) => { current = next; for (const listener of listeners) listener(next); };
-    return { client, transport, set, listeners };
-  }
-
-  it("takes control once the server says this viewer has it, and reports that the bot was busy", async () => {
-    const h = stream(control("agent"));
-    const taking = h.transport.take();
-    expect(h.client.send).toHaveBeenCalledWith({ type: "takeControl" });
-    h.set(control("agent"));
-    h.set(control("you"));
-    await expect(taking).resolves.toEqual({ waited: true });
-    expect(h.listeners.size).toBe(0);
-    const quiet = stream(control("unclaimed"));
-    const free = quiet.transport.take();
-    quiet.set(control("you"));
-    await expect(free).resolves.toEqual({ waited: false });
-  });
-
-  it("fails a take that another viewer won, or that a closed view cannot send", async () => {
-    const h = stream(control("unclaimed"));
-    const taking = h.transport.take();
-    h.set(control("another-viewer"));
-    await expect(taking).rejects.toThrow("held elsewhere");
-    const dropped = stream(control("unclaimed"));
-    const lost = dropped.transport.take();
-    dropped.set(null);
-    await expect(lost).rejects.toThrow("disconnected");
-    await expect(stream(control("unclaimed"), false).transport.take()).rejects.toThrow("not connected");
-  });
-
-  it("gives up on a take the server never grants", async () => {
-    vi.useFakeTimers();
-    const h = stream(control("agent"));
-    const taking = h.transport.take();
-    const failed = expect(taking).rejects.toThrow("Could not take control");
-    vi.advanceTimersByTime(20_000);
-    await failed;
-  });
-
-  it("lets input go behind a take only when the server queues it and the bot is idle", () => {
-    expect(stream({ ...control("unclaimed"), pipelinedTake: true }).transport.pipelines?.()).toBe(true);
-    // the bot is working: the server would drop it, so it waits for the grant as before
-    expect(stream({ ...control("agent"), pipelinedTake: true }).transport.pipelines?.()).toBe(false);
-    // a server that predates queueing drops input sent before its grant
-    expect(stream(control("unclaimed")).transport.pipelines?.()).toBe(false);
-  });
-
-  it("sends input at once and lets go with a release", async () => {
-    const h = stream(control("you"));
-    const click: PreviewStreamInput = { type: "mouse", action: "down", x: 1, y: 2, button: "left", buttons: 1, clickCount: 1, modifiers: 0 };
-    h.transport.send(click);
-    await h.transport.release();
-    expect(h.client.send.mock.calls.map(([input]) => input)).toEqual([click, { type: "releaseControl" }]);
-    await expect(h.transport.take()).resolves.toEqual({ waited: false });
-  });
-});
-

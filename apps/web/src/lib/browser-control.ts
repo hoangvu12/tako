@@ -1,29 +1,23 @@
-import type { PreviewStreamClient, PreviewStreamControl, PreviewStreamInput } from "./browser-stream-client";
+import type { PreviewStreamInput } from "./browser-stream-client";
+import { QUEUE_LIMIT } from "./browser-stream-v1";
 
 export type BrowserTakeStatus = "" | "pending" | "slow" | "stale";
 
-/** How a viewer's input reaches the browser: v2 sends at once, v1 one request at a time. */
 export interface ControlTransport {
   send(input: PreviewStreamInput): void;
   /** Drops queued movement and waits for the rest. */
   drain(): Promise<void>;
   settle(): Promise<void>;
   size(): number;
-  /** v1 stops taking input once the browser falls behind it. */
   stopped(): boolean;
   /** Resolves once this viewer holds the browser; `waited` when bot work was running then. */
   take(): Promise<{ waited: boolean } | void>;
-  /** The take about to be asked for lets input go behind it at once: the server queues it, and drops it if bot work ran first. */
-  pipelines?(): boolean;
   release(): Promise<void>;
 }
 
 export const BROWSER_HAND_BACK_MS = 8_000;
 export const BROWSER_TAKE_NOTICE_MS = 300;
-/** The server drains bot work for up to 15 s before a person's takeover. */
-const TAKE_TIMEOUT_MS = 20_000;
-// The v1 queue halts beyond 32 unsent inputs, and a slow take can buffer more.
-const FLUSH_BATCH = 16;
+const FLUSH_BATCH = QUEUE_LIMIT / 2;
 const MODIFIER_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
 const DISCRETE_KEYS = new Set(["Backspace", "Enter", "Tab", "Escape", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
 const COMMANDS = new Set<PreviewStreamInput["type"]>(["navigate", "history", "reload", "tabSelect", "tabNew", "tabClose"]);
@@ -71,9 +65,6 @@ export function createBrowserControl(options: {
   let kept = false;
   let soon = false;
   let ownedBefore = false;
-  /** Input goes straight behind the take being asked for. */
-  let streaming = false;
-  let streamedCommand = false;
   let activity = 0;
   let chain: Promise<unknown> = Promise.resolve();
   let idle: ReturnType<typeof setTimeout> | undefined;
@@ -130,18 +121,10 @@ export function createBrowserControl(options: {
     notice = setTimeout(() => { if (!closed && state === "taking") report("slow"); }, BROWSER_TAKE_NOTICE_MS);
     chain = chain.then(async () => {
       if (closed) return;
-      const pipelined = transport.pipelines?.() === true;
-      const asking = transport.take();
-      if (pipelined) {
-        streaming = true;
-        streamedCommand = buffer.some((input) => COMMANDS.has(input.type));
-        for (const input of buffer.splice(0)) transport.send(input);
-      }
-      const grant = await asking.then((reply) => ({ reply }), (cause: unknown) => {
+      const grant = await transport.take().then((reply) => ({ reply }), (cause: unknown) => {
         if (!closed) options.onError(cause instanceof Error ? cause.message : String(cause));
         return null;
       });
-      streaming = false;
       clearTimeout(notice);
       if (closed) return;
       if (grant) {
@@ -164,7 +147,7 @@ export function createBrowserControl(options: {
         if (!startsInteraction(input)) return;
         if (transport.stopped() && !COMMANDS.has(input.type)) { options.onHalted(); return; }
       }
-      if (COMMANDS.has(input.type) && waiting && (streaming ? streamedCommand : buffer.some((queued) => COMMANDS.has(queued.type)))) return;
+      if (COMMANDS.has(input.type) && waiting && buffer.some((queued) => COMMANDS.has(queued.type))) return;
       if (startsInteraction(input)) {
         soon = false;
         if (status === "stale") report("");
@@ -172,8 +155,7 @@ export function createBrowserControl(options: {
       track(input);
       activity++;
       arm();
-      if ((state === "held" && !waiting) || (streaming && !flushing)) {
-        if (COMMANDS.has(input.type)) streamedCommand = true;
+      if (state === "held" && !waiting) {
         transport.send(input);
         return;
       }
@@ -188,10 +170,6 @@ export function createBrowserControl(options: {
       }
       ownedBefore = owned;
       if (idle === undefined && owned) arm();
-    },
-    /** The server dropped input sent behind the take: bot work ran first. */
-    dropped() {
-      if (!closed) report("stale");
     },
     takeControl() {
       if (closed || state === "held" || state === "taking" || flushing) return;
@@ -220,39 +198,3 @@ export function createBrowserControl(options: {
 }
 
 export type BrowserControl = ReturnType<typeof createBrowserControl>;
-
-/**
- * The v2 stream as a control transport: input goes out at once, and a take resolves when the server says this viewer
- * controls the browser, which happens only once any running bot work has drained.
- */
-export function streamTransport(client: PreviewStreamClient, control: {
-  current(): PreviewStreamControl | null;
-  /** Calls `listener` with every control message until the returned function is called. */
-  watch(listener: (control: PreviewStreamControl | null) => void): () => void;
-}, heldElsewhere: string): ControlTransport {
-  return {
-    send: (input) => { client.send(input); },
-    drain: async () => {},
-    settle: async () => {},
-    size: () => 0,
-    stopped: () => false,
-    pipelines: () => {
-      const now = control.current();
-      return now?.pipelinedTake === true && now.controller === "unclaimed";
-    },
-    take: () => new Promise((resolve, reject) => {
-      const before = control.current();
-      if (before?.controller === "you") { resolve({ waited: false }); return; }
-      if (!client.send({ type: "takeControl" })) { reject(new Error("The browser view is not connected. Reconnect it, then try again.")); return; }
-      const waited = before?.controller === "agent";
-      const done = (outcome: () => void) => { clearTimeout(timer); unwatch(); outcome(); };
-      const timer = setTimeout(() => done(() => reject(new Error("Could not take control of the browser. Try again shortly."))), TAKE_TIMEOUT_MS);
-      const unwatch = control.watch((next) => {
-        if (next?.controller === "you") done(() => resolve({ waited }));
-        else if (next?.controller === "another-viewer") done(() => reject(new Error(heldElsewhere)));
-        else if (next === null) done(() => reject(new Error("The browser view disconnected.")));
-      });
-    }),
-    release: async () => { client.send({ type: "releaseControl" }); },
-  };
-}

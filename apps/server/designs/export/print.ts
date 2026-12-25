@@ -45,7 +45,7 @@ async function* withChancesToLeave<Result>(work: Promise<Result>, progress: Expo
 export async function* printed(executablePath: string, page: string, folder: string, progress: ExportProgress): AsyncGenerator<ExportProgress, Buffer> {
   const gate = await openGate({ refuseName: () => NOWHERE, decide: async () => NOWHERE });
   const launching = launchChrome({
-    executablePath, userDataDir: join(folder, "browser"), mode: "headless", forPaper: true, host: existsSync("/.dockerenv") ? "container" : "desktop",
+    executablePath, userDataDir: join(folder, "browser"), forPaper: true, host: existsSync("/.dockerenv") ? "container" : "desktop",
     sandbox: !needsNoSandbox() && !sandboxDisabled(process.env), egressPort: gate.port, handshakeTimeoutMs: FIRST_START_MS,
   }).catch((error: Error) => { throw new Error(`The browser that prints a PDF didn't start. ${error.message}`); });
   try {

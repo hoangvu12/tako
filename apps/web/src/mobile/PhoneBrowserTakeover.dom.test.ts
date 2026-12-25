@@ -9,6 +9,13 @@ import { opensBrowserTakeoverDirectly, PhoneBrowserTakeover } from "./PhoneBrows
 import { PlatformContext, type MobilePlatform } from "./platform";
 
 const sent: PreviewStreamInput[] = [];
+const take = vi.fn(async () => ({ waited: false }));
+const release = vi.fn(async () => {});
+const client = {
+  send: () => true,
+  stop: () => {},
+  transport: { send: (input: PreviewStreamInput) => { sent.push(input); }, drain: async () => {}, settle: async () => {}, size: () => 0, stopped: () => false, take, release },
+};
 let surfaceProps: {
   onClient?: (client: unknown) => void;
   onControl?: (control: PreviewStreamControl | null) => void;
@@ -18,7 +25,7 @@ let surfaceProps: {
 
 vi.mock("@/state/store", () => ({
   api: vi.fn(),
-  useStore: () => ({ state: { config: { browserEngine: { engine: "chrome" } }, computerControl: {} } }),
+  useStore: () => ({ state: { config: {}, computerControl: {} } }),
 }));
 
 vi.mock("@/components/browser/StreamSurface", () => ({
@@ -42,6 +49,7 @@ vi.mock("./PhoneTakeoverViewer", () => ({
 
 afterEach(() => {
   sent.length = 0;
+  vi.clearAllMocks();
   surfaceProps = {};
   shellProps = {};
   document.body.innerHTML = "";
@@ -88,7 +96,7 @@ describe("opensBrowserTakeoverDirectly", () => {
 });
 
 describe("PhoneBrowserTakeover direct launch", () => {
-  it("takes control, opens the start page when the browser starts blank, and releases control on exit", () => {
+  it("takes control, opens the start page when the browser starts blank, and releases control on exit", async () => {
     const onClose = vi.fn();
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -100,30 +108,27 @@ describe("PhoneBrowserTakeover direct launch", () => {
         createElement(PhoneBrowserTakeover, { bot: stubBot, signIn: null, onClose }),
       )));
 
-      const client = {
-        send: (input: PreviewStreamInput) => { sent.push(input); return true; },
-      };
       flushSync(() => {
         surfaceProps.onClient?.(client);
         surfaceProps.onControl?.({ canOperate: true, controller: "unclaimed", owned: false } as PreviewStreamControl);
         surfaceProps.onConnectedChange?.(true);
       });
-      expect(sent).toContainEqual({ type: "takeControl" });
+      await vi.waitFor(() => expect(take).toHaveBeenCalledOnce());
 
       flushSync(() => {
         surfaceProps.onMessage?.({ type: "tabs", tabs: [{ tabId: "tab-1", url: "about:blank", title: "", active: true }] });
       });
-      expect(sent).toContainEqual({ type: "navigate", url: START_PAGE });
+      await vi.waitFor(() => expect(sent).toContainEqual({ type: "navigate", url: START_PAGE }));
 
       flushSync(() => shellProps.onExit?.());
-      expect(sent).toContainEqual({ type: "releaseControl" });
+      await vi.waitFor(() => expect(release).toHaveBeenCalledOnce());
       expect(onClose).toHaveBeenCalledTimes(1);
     } finally {
       root.unmount();
     }
   });
 
-  it("keeps the existing page when the browser already has a real tab open", () => {
+  it("keeps the existing page when the browser already has a real tab open", async () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const root = createRoot(host);
@@ -134,15 +139,14 @@ describe("PhoneBrowserTakeover direct launch", () => {
         createElement(PhoneBrowserTakeover, { bot: stubBot, signIn: null, onClose: () => {} }),
       )));
 
-      const client = {
-        send: (input: PreviewStreamInput) => { sent.push(input); return true; },
-      };
       flushSync(() => {
         surfaceProps.onClient?.(client);
         surfaceProps.onConnectedChange?.(true);
         surfaceProps.onMessage?.({ type: "tabs", tabs: [{ tabId: "tab-1", url: "https://example.com", title: "Example", active: true }] });
       });
-      expect(sent.some((input) => input.type === "navigate")).toBe(false);
+      flushSync(() => { surfaceProps.onMessage?.({ type: "tabs", tabs: [{ tabId: "tab-1", url: "about:blank", title: "", active: true }] }); });
+      await vi.waitFor(() => expect(take).toHaveBeenCalledOnce());
+      expect(sent).toEqual([]);
     } finally {
       root.unmount();
     }

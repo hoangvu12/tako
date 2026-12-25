@@ -183,8 +183,7 @@ same rules hold on the desktop, a server and Cloud:
   holding it or using it through a Browser panel (opening the panel, a
   click, a key, an address, taking or handing back control). A panel that
   only watches does not keep it open: the panel says the browser closed
-  after it sat unused and offers to open it again, and on the new engine
-  it shows the browser again by itself once the bot's next call starts it.
+  after it sat unused and offers to open it again.
   It never reconnects on its own, which would start the browser again.
   Saved sign-ins stay, and the bot's next browser call opens it again and is
   told its pages are gone. A temporary browser saves nothing, so it starts
@@ -237,25 +236,6 @@ Recording requires `ffmpeg` on the server's PATH, with `libvpx` for WebM or
 They are not bundled or required for normal browsing. Higher frame rates use
 more CPU and disk space; the actual distinct frames depend on page repaints.
 There is no recording control in dusk bot's browser panel.
-
-## Live view as video
-
-The browser panel's live view (the v2 stream) is sent as H.264 when the app
-can decode it (WebCodecs) and the server has an `ffmpeg` with `libx264` (or
-`libopenh264`), the multipart JPEG demuxer and the FLV muxer: one `ffmpeg` per
-open view re-encodes the screencast, which cuts the stream's bytes by roughly
-80 to 99 percent. Without such an `ffmpeg`, the view sends JPEG frames as
-before. `DUSK_FFMPEG` names the `ffmpeg` to use (default: the one on PATH);
-`DUSK_BROWSER_VIDEO=off` turns video off. `ffmpeg` is never bundled: `libx264`
-is GPL, so dusk bot only runs one the machine's owner installed. The VPS
-installer adds Debian/Ubuntu's `ffmpeg` when it can and carries on without it,
-and the dusk cloud image carries Debian's `ffmpeg` for its bots' shells, so a
-dusk cloud's view is video too.
-
-Video is encoded at 1x (at most 1280 wide and 1.2 megapixels): a 2x screen asks
-the screencast for 1x pictures too. On a machine with two cores or fewer the
-encoder uses `-preset superfast` and takes at most 20 pictures a second, which
-keeps one open view under about 15% of a core.
 
 ## Linux sandbox
 
