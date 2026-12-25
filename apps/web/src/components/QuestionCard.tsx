@@ -35,8 +35,6 @@ import { GROK_BOT_FILLS } from "./chat-bubble";
 import { botButtonTone } from "@/lib/bot-button";
 import type { TakoColor } from "@/lib/mascot";
 
-export { isQuestionCard } from "@/lib/question-card";
-
 interface Draft {
   picked: string[];
   custom: string;
@@ -103,7 +101,7 @@ export function QuestionCard({
   const questions = useMemo(() => (card ? cardQuestions(card) : []), [card]);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [active, setActive] = useState(0);
-  const [sent, setSent] = useState<{ answer: string; label?: string } | null>(null);
+  const [sent, setSent] = useState<{ label?: string } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
   if (!card?.requestId || !questions.length) return null;
@@ -131,7 +129,7 @@ export function QuestionCard({
     const message = card.questionRequest ? formatQuestionAnswers(questions, answers) : answers[0]![0]!;
     if (!message) return;
     setFailed(null);
-    setSent({ answer: message, ...(label ? { label } : {}) });
+    setSent({ label });
     returnFocusToComposer();
     dispatch({ type: "decideRequest", threadId, requestId: card.requestId, behavior: "answer", message,
       onError: (reason) => answerFailed({ name: asker?.name, threadId, messageId: requestMessage }, () => setFailed(answerFailure(reason))) });
@@ -159,14 +157,12 @@ export function QuestionCard({
     if (questions.every((_, index) => answersOf(next[index] ?? EMPTY).length > 0)) send(next);
   };
 
-  const needsSubmit = !oneTap || multi || questions.length > 1;
-
   return (
     <AskCard
       ariaLabel={t("question.aria.card")}
       title={title ?? (asker ? t("question.card.named", { name: asker.name }) : t("question.card.title"))}
       meta={!single ? t("question.progress", { answered: answered.filter(Boolean).length, count: questions.length }) : undefined}
-      footer={needsSubmit && current.options.length > 0 ? (
+      footer={!oneTap && current.options.length > 0 ? (
         <button type="button" onClick={() => send(drafts)} disabled={!complete || sending} className={askPrimary()}>
           {multi && single ? t("question.done") : questions.length > 1 ? t("question.submitAll") : t("question.submit")}
         </button>

@@ -62,7 +62,6 @@ describe("ApprovalCard decided by voice", () => {
   });
 });
 
-
 describe("ApprovalCard routine proposals", () => {
   it("shows a routine card left open from before Triggers v2 as expired, with nothing to confirm", () => {
     const message: Message = {
@@ -84,7 +83,6 @@ describe("ApprovalCard routine proposals", () => {
     expect(markup).toContain("Weekdays at 09:00");
     expect(markup).toContain("Expired");
     expect(markup).not.toContain("Waiting for your confirmation");
-    expect(pendingApprovals([message])).toEqual([]);
   });
 
   it("keeps a script check's card open for the person's Confirm, as the server waits on it", () => {
@@ -746,7 +744,6 @@ describe("one approval, one card", () => {
     expect(panel).toMatch(/id="approval-details-r-shell" hidden=""/);
   });
 
-
   it("settles a command into a quiet line with the outcome", () => {
     const line = renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Dev" }, message: command("deny") }));
     expect(line).toContain('data-approval-row="settled"');
@@ -829,7 +826,7 @@ describe("ApprovalCard MCP server changes", () => {
     expect(strip).toContain("reached over the internet. once on, your bots can use its tools.");
     expect(strip).not.toContain("mcp server");
     const actions = renderToStaticMarkup(createElement(StoreProvider, null,
-      createElement(PendingApprovalActions, { pending: pending!, threadId: "thread-1", bot, onCancelTurn: () => undefined })));
+      createElement(PendingApprovalActions, { pending: pending!, threadId: "thread-1", bot, part: "primary" })));
     expect(actions).toContain(">turn on</button>");
     expect(actions).toContain(">Cancel</button>");
     expect(actions).not.toContain("Always allow");

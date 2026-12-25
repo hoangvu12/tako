@@ -177,15 +177,6 @@ export function blockerDetail(blocker: BrowserBlocker): string {
   return t(blocker.kind === "credentials" ? "chat.blocker.credentials" : blocker.kind === "credit" ? "chat.blocker.credit" : "chat.blocker.blocked", { site: site || t("chat.blocker.theSite") });
 }
 
-/** "Bot failed to respond" in a direct chat; in a group, who: "Echo couldn't respond", "Echo, Quill and 2 more couldn't respond". */
-export function failedReplyTitle(names: readonly string[], group: boolean): string {
-  const unique = [...new Set(names.filter(Boolean))];
-  if (!group || unique.length === 0) return t("failedReply.title");
-  if (unique.length === 1) return t("failedReply.titleOne", { name: unique[0]! });
-  if (unique.length === 2) return t("failedReply.titleTwo", { first: unique[0]!, second: unique[1]! });
-  return t("failedReply.titleMore", { first: unique[0]!, second: unique[1]!, count: unique.length - 2 });
-}
-
 /** A sign-in the app can open for this engine. */
 export function canOfferSignIn(kind: FailedReplyKind, engine: InstanceInfo | undefined): boolean {
   return kind === "signed_out" && offersSignIn(engine);

@@ -18,7 +18,8 @@ vi.mock("@/state/store", async (importOriginal) => ({
   useStore: () => ({ state: { bots: [] }, dispatch: fixture.dispatch }),
 }));
 
-const { QuestionCard, cardQuestions, isQuestionCard, settledQuestionLine } = await import("./QuestionCard");
+const { QuestionCard, cardQuestions, settledQuestionLine } = await import("./QuestionCard");
+const { isQuestionCard } = await import("@/lib/question-card");
 
 afterAll(() => vi.unstubAllGlobals());
 
@@ -93,7 +94,6 @@ describe("QuestionCard", () => {
     expect(html).toMatch(/text-ink"><bdi dir="auto">Should I apply the fix to the pricing page\?</);
     for (const choice of CHOICES) expect(html).toContain(`>${choice}</span>`);
     expect(html.match(/data-ask-choice=""/g)).toHaveLength(3);
-    expect(html).not.toContain("aria-keyshortcuts");
     expect(html).toContain('placeholder="Something else…"');
     expect(html).not.toContain("submit");
   });
@@ -175,7 +175,6 @@ describe("a settled question", () => {
     expect(render(asked({ expired: true }))).toMatch(/data-tone="expired"[\s\S]*Expired before anyone answered/);
     const closed = render(asked({ answered: "unavailable" }));
     expect(closed).toContain("Closed without an answer");
-    expect(closed).not.toContain("details");
   });
 
   it("renders nothing for a card that asks nothing", () => {

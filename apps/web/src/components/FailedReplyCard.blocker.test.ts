@@ -1,44 +1,29 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { fixture, showFailedReply, unmount } from "@/testing/failed-reply-card";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 
-const fixture = vi.hoisted(() => {
-  vi.stubGlobal("fetch", () => new Promise(() => {}));
-  return { dispatch: vi.fn(), bots: [] as Bot[], instances: [] as InstanceInfo[] };
-});
-vi.mock("@/state/store", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/state/store")>();
-  return { ...original, useStore: () => ({ state: { ...original.initialState, config: {}, instances: fixture.instances, bots: fixture.bots }, dispatch: fixture.dispatch }) };
-});
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "darwin" } }, ready: true }),
 }));
 
-const { FailedReplyCard } = await import("./FailedReplyCard");
-const { trailingRows } = await import("@/lib/failed-reply");
 const { failedTurnTool } = await import("../../../../packages/shared/failed-turn");
 
 const T0 = Date.now();
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 fixture.instances = [{ instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", snapshot: { state: "available", authenticated: true } } as InstanceInfo];
 fixture.bots = [{ id: "echo", name: "Echo", modelSelection: { instanceId: "claude", model: "sonnet" } } as Bot];
 
 const ask: Message = { id: "ask", role: "user", kind: "text", at: T0 + 1, text: "book it" };
-let root: ReturnType<typeof createRoot> | null = null;
 const show = async (tool: NonNullable<Message["tool"]>) => {
-  document.body.innerHTML = "";
-  root = createRoot(document.body.appendChild(document.createElement("div")));
   const row: Message = { id: `row-${Math.random()}`, role: "bot", kind: "activity", at: T0 + 2, tool };
-  await act(async () => { root!.render(createElement(FailedReplyCard, { rows: trailingRows([ask, row]), botId: "echo", threadId: "main", onRetry: vi.fn() })); });
-  return [...document.querySelectorAll<HTMLButtonElement>("[data-chat-error] button:not([aria-label])")];
+  return showFailedReply([ask, row], { onRetry: vi.fn() });
 };
 
 beforeEach(() => fixture.dispatch.mockClear());
-afterEach(async () => { await act(async () => root?.unmount()); root = null; });
+afterEach(unmount);
 
 describe("the browser blocker card", () => {
   it("says what stuck and offers Take over, Skip and Stop", async () => {

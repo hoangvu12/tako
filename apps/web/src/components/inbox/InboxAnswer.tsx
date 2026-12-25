@@ -43,12 +43,12 @@ function ReviewAnswer(props: AnswerProps) {
 }
 
 function PasswordAnswer({ row, threadId, asker }: AnswerProps) {
-  return asker ? <SecretRequestCard botId={asker.id} color={asker.color} threadId={threadId} message={asMessage(row)} /> : null;
+  return asker ? <SecretRequestCard botId={asker.id} threadId={threadId} message={asMessage(row)} /> : null;
 }
 
-function ConnectAnswer({ row, threadId, asker }: AnswerProps) {
+function ConnectAnswer({ row, threadId }: AnswerProps) {
   const botId = row.from.botId;
-  return botId ? <ConnectorCard botId={botId} color={asker?.color} threadId={threadId} message={asMessage(row)} /> : null;
+  return botId ? <ConnectorCard botId={botId} threadId={threadId} message={asMessage(row)} /> : null;
 }
 
 function SignInAnswer({ row, threadId, asker }: AnswerProps) {

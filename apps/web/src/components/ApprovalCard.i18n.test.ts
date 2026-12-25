@@ -99,11 +99,10 @@ describe("German approval cards", () => {
         pending,
         threadId: "thread-1",
         bot: { id: "bot-1", name: "Mochi" } as Bot,
-        onCancelTurn: () => undefined,
+        part: "primary",
       }),
     ));
 
-    expect(markup).toContain("Ausführung abbrechen");
     expect(markup).toContain("Ablehnen");
     expect(markup).toContain("Immer erlauben");
     expect(markup).toContain("Einmal erlauben");

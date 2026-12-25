@@ -15,7 +15,6 @@ import { AllowAllMenu, type AllowAll } from "./AllowAllMenu";
 import { BotAvatar } from "./Avatar";
 import { outboundSummary } from "@/lib/approval-summary";
 import { reviewedSkillSha256 } from "../../../../packages/shared/skill-request";
-import { routineSetsScript } from "../../../../packages/shared/routine-request";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { EmailApprovalMenu } from "./EmailApprovalMenu";
 import { yourComputerAsk } from "@/lib/your-computer";
@@ -57,8 +56,7 @@ export function isProfileApproval(pending: Pending): boolean {
   return Boolean(pending.message.card?.profileRequest);
 }
 
-const isOpen = (m: Message): boolean => Boolean(m.kind === "options" && m.card?.requestId && m.card.tool && !m.card.answered && !m.card.dismissed && !m.card.expired
-  && (!m.card.routineRequest || routineSetsScript(m.card.routineRequest.operation)));
+const isOpen = (m: Message): boolean => Boolean(m.kind === "options" && m.card?.requestId && m.card.tool && !m.card.answered && !m.card.dismissed && !m.card.expired);
 
 export function pendingApprovals(messages: Message[]): Pending[] {
   return messages.flatMap((message) => (message.card?.waits ? [] : openApproval(message) ?? []));
@@ -150,14 +148,6 @@ function isDurable(pending: Pending): boolean {
     titledCard(card) || Boolean(card?.modelRequest);
 }
 
-/** A cloud bot's Mac card ends its subtitle with why it asks: that line reads as words, not as part of the command. */
-function macReason(tool: string, detail: string): { what: string; reason: string } | undefined {
-  if (!tool.startsWith("mac_")) return undefined;
-  const lines = detail.split("\n");
-  if (lines.length < 2) return undefined;
-  return { what: lines.slice(0, -1).join("\n"), reason: lines.at(-1)! };
-}
-
 function approvalWords(pending: Pending, botName?: string): { line: string; summary?: string; inline?: string; detail: string } {
   const card = pending.message.card;
   const outbound = card ? outboundSummary(card) : undefined;
@@ -178,8 +168,6 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   if (card?.mcpRequest) return { line: card.title, inline: detail, detail };
   if (isDurable(pending)) return { line: label(pending), detail };
   const action = COMMAND_TOOLS.has(pending.tool) ? t("approval.tool.runCommand") : toolLabel(pending.tool);
-  const mac = macReason(pending.tool, detail);
-  if (mac && botName) return { line: t("approval.card.namedWantsTo", { name: botName, action: lowerFirst(action) }), summary: mac.reason, inline: mac.what, detail: mac.what };
   return { line: botName ? t("approval.card.namedWantsTo", { name: botName, action: lowerFirst(action) }) : label(pending), inline: detail, detail };
 }
 
@@ -318,8 +306,8 @@ export function PendingApprovalActions({
   pending: Pending;
   threadId: string;
   bot?: Bot;
-  onCancelTurn: () => void;
-  part?: "primary" | "more";
+  onCancelTurn?: () => void;
+  part: "primary" | "more";
   tag?: string;
   allowAll?: AllowAll;
   arrowSpace?: "inside" | "beside";
@@ -360,8 +348,6 @@ export function PendingApprovalActions({
 
   const allow = cardPrimary(CARD_BUTTON_MD);
   const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
-  const showPrimary = part !== "more";
-  const showMore = part !== "primary";
   const always = (durableRequest && !(titled && pending.allowTask)) || purchase || email || message || (computer && ownerOrAdmin === false) ? null
     : computer ? { name: t("approval.action.alwaysAllow"), hint: t("approval.computer.alwaysHint"), run: () => decide("allow", true) }
     : bot && pending.allowKey && settings
@@ -375,15 +361,16 @@ export function PendingApprovalActions({
         : !pending.allowKey && pending.allowSession
           ? { name: t("approval.action.alwaysAllowSession"), hint: t("approval.action.alwaysAllowSessionHint"), run: () => decide("allow", true) }
           : null;
-  if ((purchase || email || message || waits) && part !== "more") return <ReviewActions key={pending.requestId} editKey={draftKey(pending.requestId, pending.message.card)} canSaveEdits={waits} purchase={Boolean(purchase)} email={email} message={message} marked={marked} decide={decide} />;
-  const more = showMore && !durableRequest ? [
-    <button key="cancel" type="button" onClick={onCancelTurn} className={cardTertiary(CARD_BUTTON_MD)}>
-      {t("approval.action.cancelTurn")}
-    </button>,
-  ] : [];
+  if ((purchase || email || message || waits) && part === "primary") return <ReviewActions key={pending.requestId} editKey={draftKey(pending.requestId, pending.message.card)} canSaveEdits={waits} purchase={Boolean(purchase)} email={email} message={message} marked={marked} decide={decide} />;
+  if (part === "more") return durableRequest ? null : (
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" onClick={onCancelTurn} className={cardTertiary(CARD_BUTTON_MD)}>
+        {t("approval.action.cancelTurn")}
+      </button>
+    </div>
+  );
   const alwaysButton = always && (
     <button
-      key="always"
       type="button"
       onClick={always.run}
       aria-label={always.name}
@@ -393,47 +380,41 @@ export function PendingApprovalActions({
       {settings ? always.name : pending.allowTask && !pending.allowKey ? t("approval.action.allowTask") : t("approval.action.alwaysAllow")}
     </button>
   );
-  const primary = showPrimary ? [
-    !computer && alwaysButton,
-    <span key="decision" data-approval-column={computer ? "" : undefined} className="flex flex-wrap items-center justify-end gap-2">
-      <button
-        {...marked("deny")}
-        data-approval-deny=""
-        type="button"
-        onClick={() => decide("deny")}
-        className={cardTertiary(CARD_BUTTON_MD)}
-      >
-        {isRoutineRequest || isProfileRequest || titled ? t("approval.action.cancel") : t("approval.action.deny")}
-      </button>
-      {computer && alwaysButton}
-      <span className={cn("inline-flex shrink-0", arrowSpace === "beside" && "ps-5 pointer-coarse:ps-[38px]")}>
-        <button
-          {...marked("allow")}
-          data-approval-allow=""
-          type="button"
-          onClick={() => decide("allow")}
-          disabled={isSkillRequest && !reviewedSha256}
-          className={cn(allow, allowAll ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
-        >
-          {titled ? pending.message.card?.options[0] : isSkillRequest
-            ? pending.message.card?.skillRequest?.action === "update"
-              ? t("approval.action.update")
-              : t("approval.action.enable")
-            : isRoutineRequest || isProfileRequest
-              ? t("approval.action.confirm")
-              : t(computer ? "approval.action.allowChat" : "approval.action.allowOnce")}
-        </button>
-        {allowAll && <AllowAllMenu {...allowAll} />}
-      </span>
-    </span>,
-  ].filter(Boolean) : [];
-  if (part === "primary") return <Fragment key={pending.requestId}>{primary}</Fragment>;
-  if (part === "more") return more.length ? <div className="flex flex-wrap items-center gap-2">{more}</div> : null;
   return (
-    <div key={pending.requestId} className="flex flex-wrap items-center justify-end gap-2">
-      {more}
-      {primary}
-    </div>
+    <Fragment key={pending.requestId}>
+      {!computer && alwaysButton}
+      <span data-approval-column={computer ? "" : undefined} className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          {...marked("deny")}
+          data-approval-deny=""
+          type="button"
+          onClick={() => decide("deny")}
+          className={cardTertiary(CARD_BUTTON_MD)}
+        >
+          {isRoutineRequest || isProfileRequest || titled ? t("approval.action.cancel") : t("approval.action.deny")}
+        </button>
+        {computer && alwaysButton}
+        <span className={cn("inline-flex shrink-0", arrowSpace === "beside" && "ps-5 pointer-coarse:ps-[38px]")}>
+          <button
+            {...marked("allow")}
+            data-approval-allow=""
+            type="button"
+            onClick={() => decide("allow")}
+            disabled={isSkillRequest && !reviewedSha256}
+            className={cn(allow, allowAll ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
+          >
+            {titled ? pending.message.card?.options[0] : isSkillRequest
+              ? pending.message.card?.skillRequest?.action === "update"
+                ? t("approval.action.update")
+                : t("approval.action.enable")
+              : isRoutineRequest || isProfileRequest
+                ? t("approval.action.confirm")
+                : t(computer ? "approval.action.allowChat" : "approval.action.allowOnce")}
+          </button>
+          {allowAll && <AllowAllMenu {...allowAll} />}
+        </span>
+      </span>
+    </Fragment>
   );
 }
 
