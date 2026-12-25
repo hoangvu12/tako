@@ -11,8 +11,8 @@ export interface FoundPlace {
 const SEARCH = "https://photon.komoot.io/api/";
 const WITHIN_MS = 2_500;
 
-/** Where OpenStreetMap has a place or an address written in words, like "Lisbon" or "Largo da Sé, Lisbon". The public
- * service refuses a caller after a few requests in a row: ask once for a card, never once for each thing on it. */
+/** photon.komoot.io answers 503 after about eight requests in two seconds and then refuses the caller for a while
+ * (seen December 2026): ask once for a card, never once for each thing on it. */
 export async function findPlace(help: FillHelp, words: string): Promise<FoundPlace | undefined> {
   const url = new URL(SEARCH);
   url.searchParams.set("q", words);

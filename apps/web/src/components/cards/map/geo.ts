@@ -2,7 +2,6 @@ export interface LatLon { lat: number; lon: number }
 export interface Camera { centre: LatLon; zoom: number }
 export interface Point { x: number; y: number }
 export interface Size { width: number; height: number }
-/** The part of the map that must stay clear of controls and tiles, as distances from each edge. */
 export interface Insets { top: number; right: number; bottom: number; left: number }
 
 const TILE = 512;
@@ -25,13 +24,11 @@ function fromWorld({ x, y }: Point, zoom: number): LatLon {
 
 export const leastZoom = (width: number): number => Math.max(1, Math.log2(width / 256));
 
-/** Where a position lands inside a map of `size` looking through `camera`, in px from its top left. */
 export function onScreen(position: LatLon, { centre, zoom }: Camera, { width, height }: Size): Point {
   const [at, middle] = [onWorld(position, zoom), onWorld(centre, zoom)];
   return { x: at.x - middle.x + width / 2, y: at.y - middle.y + height / 2 };
 }
 
-/** The camera that shows every position inside the map's clear part, as close as that allows. */
 export function cameraFitting(positions: readonly LatLon[], size: Size, clear: Insets): Camera {
   const flat = positions.map((position) => onWorld(position, 0));
   const [left, right] = [Math.min(...flat.map(({ x }) => x)), Math.max(...flat.map(({ x }) => x))];
@@ -46,7 +43,6 @@ export function cameraFitting(positions: readonly LatLon[], size: Size, clear: I
 
 export interface Placed<Pin> { pins: Pin[]; at: Point }
 
-/** Pins closer than a pin's width share one spot, in the order given. */
 export function grouped<Pin>(pins: readonly Pin[], spotOf: (pin: Pin) => Point): Placed<Pin>[] {
   const groups: Placed<Pin>[] = [];
   for (const pin of pins) {

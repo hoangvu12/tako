@@ -3,7 +3,6 @@ import type { FillHelp } from "../cards/maker.ts";
 const CLIENT = "chat-cards/1.0";
 const MOST_BYTES = 512_000;
 
-/** The JSON an open-data service answers with, or nothing when it fails, refuses or takes longer than `withinMs`. */
 export async function getJson(help: FillHelp, url: URL, withinMs: number): Promise<unknown> {
   let late: ReturnType<typeof setTimeout> | undefined;
   const got = await Promise.race([

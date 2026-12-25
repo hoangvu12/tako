@@ -125,9 +125,9 @@ function OnMap({ card, layout, shown }: { card: PlacesCard; layout: PlacesLayout
     setPicked(id);
   };
   return (
-    <CardMap size={layout} pins={pins} label={countText(card.places.length)} tint={tint ? `var(--identity-${tint})` : NEUTRAL_PIN} clear={MAP_CLEAR} activeId={active} onPick={pick}>
+    <CardMap inChatSize={layout} pins={pins} countLabel={countText(card.places.length)} tint={tint ? `var(--identity-${tint})` : NEUTRAL_PIN} clear={MAP_CLEAR} activeId={active} onPick={pick}>
       <ul ref={tiles} role="list" aria-label={t("cards.places.label")} className="absolute inset-x-0 bottom-0 flex gap-3 overflow-x-auto scroll-smooth p-3 [scrollbar-width:none] motion-reduce:scroll-auto">
-        {card.places.map((place) => <MapTile key={place.id} {...shown(place)} width={layout.tile} picked={picked === place.id} onActive={(on) => setActive(on ? place.id : undefined)} />)}
+        {card.places.map((place) => <MapTile key={place.id} {...shown(place)} width={layout.tileWidth} picked={picked === place.id} onActive={(on) => setActive(on ? place.id : undefined)} />)}
       </ul>
     </CardMap>
   );
@@ -147,7 +147,7 @@ export function Card({ card, openItem, layout }: CardProps<"places", PlacesLayou
       )}
       {layout.form === "strip" && (
         <Strip label={t("cards.places.label")} scrollStep={Math.round(layout.width * 0.8)} arrows="compact" arrowCentreY={layout.height / 2} fade={{ clear: 0, solid: 40 }}>
-          {card.places.map((place) => <StripTile key={place.id} {...shown(place)} width={layout.tile} height={layout.height} />)}
+          {card.places.map((place) => <StripTile key={place.id} {...shown(place)} width={layout.tileWidth} height={layout.height} />)}
         </Strip>
       )}
     </CardRoot>

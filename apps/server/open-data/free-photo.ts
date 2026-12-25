@@ -9,11 +9,9 @@ const WITHIN_MS = 2_500;
 const PHOTO_WIDTH = 480;
 const PHOTO_FILE = /\.(jpe?g|png|webp)$/iu;
 
-/** For each Wikidata entry (like "Q243") that shows a picture, the name of that file on Wikimedia Commons. One request for
- * all of them: the service refuses a caller that asks entry by entry. */
-export async function picturesOnWikidata(help: FillHelp, entries: readonly string[]): Promise<Map<string, string>> {
+export async function commonsFileByWikidataId(help: FillHelp, wikidataIds: readonly string[]): Promise<Map<string, string>> {
   const files = new Map<string, string>();
-  const asked = [...new Set(entries)].filter((entry) => /^Q\d+$/u.test(entry));
+  const asked = [...new Set(wikidataIds)].filter((entry) => /^Q\d+$/u.test(entry));
   if (!asked.length) return files;
   const url = new URL(WIKIDATA);
   url.search = new URLSearchParams({ format: "json", query: `SELECT ?item ?image WHERE { VALUES ?item { ${asked.map((entry) => `wd:${entry}`).join(" ")} } ?item wdt:P18 ?image }` }).toString();
@@ -30,7 +28,6 @@ const plain = (html: string): string => html.replace(/<[^>]*>/gu, "").replace(/&
 
 const sameFile = (a: string, b: string): boolean => a.replaceAll("_", " ") === b.replaceAll("_", " ");
 
-/** A photo address and its credit for each of these Wikimedia Commons file names, by the name asked for, in one request. */
 export async function commonsPhotos(help: FillHelp, files: readonly string[]): Promise<Map<string, PlacePhoto>> {
   const photos = new Map<string, PlacePhoto>();
   const asked = [...new Set(files)].filter((file) => PHOTO_FILE.test(file));

@@ -1,7 +1,7 @@
 import { places, type Place, type PlaceCategory, type PlacesCard } from "../../../packages/shared/cards/places.ts";
 import { readOpeningHours } from "../../../packages/shared/cards/places-hours.ts";
 import { findPlace } from "../open-data/find-place.ts";
-import { commonsPhotos, picturesOnWikidata } from "../open-data/free-photo.ts";
+import { commonsPhotos, commonsFileByWikidataId } from "../open-data/free-photo.ts";
 import { findNamedPlaces, type OsmTags } from "../open-data/osm-places.ts";
 import { cardFilledByApp, type FillHelp } from "./maker.ts";
 
@@ -38,7 +38,7 @@ export async function fillPlaces(asked: PlacesCard, help: FillHelp): Promise<Pla
   const around = asked.places.find(({ position }) => position)?.position ?? (await findPlace(help, asked.places[0]!.address!))?.position;
   const onMap = around ? await findNamedPlaces(help, asked.places, around) : [];
   const tagsOf = (index: number): OsmTags => onMap[index]?.tags ?? {};
-  const pictures = await picturesOnWikidata(help, asked.places.flatMap(({ photo }, index) => photo || !tagsOf(index).wikidata ? [] : [tagsOf(index).wikidata!]));
+  const pictures = await commonsFileByWikidataId(help, asked.places.flatMap(({ photo }, index) => photo || !tagsOf(index).wikidata ? [] : [tagsOf(index).wikidata!]));
   const files = asked.places.map(({ photo }, index) => {
     const { wikimedia_commons: onCommons, wikidata } = tagsOf(index);
     return photo ? undefined : onCommons?.startsWith("File:") ? onCommons.slice(5) : wikidata && pictures.get(wikidata);

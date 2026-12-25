@@ -13,9 +13,7 @@ export interface MapPin {
   position: LatLon;
   name: string;
   photo?: string;
-  /** Drawn in the open pin when there is no photo. */
   icon: GlyphIcon;
-  /** A few characters shown in place of the dot, like a price. */
   badge?: string;
 }
 
@@ -101,23 +99,18 @@ function OpenPin({ pin: { photo, icon: Icon }, tint }: { pin: MapPin; tint: stri
   );
 }
 
-export function CardMap({ size: inChat, pins, label, tint, clear, activeId, onPick, children }: {
-  /** In the chat. Full screen takes the window. */
-  size: Size;
+export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, onPick, children }: {
+  inChatSize: Size;
   pins: MapPin[];
-  /** The count pill, like "7 places". */
-  label: string;
-  /** A CSS colour for pins and groups. */
+  countLabel: string;
   tint: string;
   clear: Insets;
-  /** A pin to open from outside, as when its tile is hovered. */
   activeId?: string;
   onPick(id: string): void;
-  /** Drawn over the map's lower edge. */
   children?: ReactNode;
 }) {
   const [full, setFull] = useState(false);
-  const size = useWindowSize(full) ?? inChat;
+  const size = useWindowSize(full) ?? inChatSize;
   const fit = useMemo(() => cameraFitting(pins.map(({ position }) => position), size, clear), [pins, size, clear]);
   const [moved, setMoved] = useState<Camera>();
   const camera = moved ?? fit;
@@ -191,7 +184,7 @@ export function CardMap({ size: inChat, pins, label, tint, clear, activeId, onPi
   );
 
   const map = (
-    <div ref={root} role="group" aria-label={label} style={full ? undefined : size}
+    <div ref={root} role="group" aria-label={countLabel} style={full ? undefined : size}
       className={cn("isolate overflow-hidden", full ? "fixed inset-0 z-[70] tracking-normal text-ink" : cn("relative rounded-[22px]", TILE_SURFACE), dark ? "bg-[#2a2a2a]" : "bg-[#f2f3f0]")}>
       <div ref={host} className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-0">
@@ -230,8 +223,8 @@ export function CardMap({ size: inChat, pins, label, tint, clear, activeId, onPi
       </div>
       <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
         {hasMoved
-          ? <button type="button" onClick={() => goTo(fit)} className={cn(PILL, PRESSABLE, "shrink-0 whitespace-nowrap px-3")}>{label}</button>
-          : <span className={cn(PILL, "shrink-0 whitespace-nowrap px-3")}>{label}</span>}
+          ? <button type="button" onClick={() => goTo(fit)} className={cn(PILL, PRESSABLE, "shrink-0 whitespace-nowrap px-3")}>{countLabel}</button>
+          : <span className={cn(PILL, "shrink-0 whitespace-nowrap px-3")}>{countLabel}</span>}
         <div className="flex min-w-0 items-start gap-2">
           <div className="relative flex min-w-0 flex-col items-end gap-1">
             <span className={cn(PILL, "min-w-0 gap-1 pe-1 ps-2.5 text-[12px] font-normal leading-4 text-ink-secondary")}>
@@ -258,5 +251,5 @@ export function CardMap({ size: inChat, pins, label, tint, clear, activeId, onPi
       {children}
     </div>
   );
-  return full ? <>{createPortal(map, document.body)}<div style={inChat} /></> : map;
+  return full ? <>{createPortal(map, document.body)}<div style={inChatSize} /></> : map;
 }

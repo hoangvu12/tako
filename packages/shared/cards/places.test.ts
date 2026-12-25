@@ -49,21 +49,21 @@ describe("opening times", () => {
   const stateOf = (words: string, at = NOW, zone = "Europe/Lisbon") => openStateAt(readOpeningHours(words)!, zone, at);
 
   it("says open until the closing time, in the place's own zone", () => {
-    expect(stateOf("Mo-Su 09:00-21:00")).toEqual({ open: true, next: { inDays: 0, minute: 21 * 60 } });
-    expect(stateOf("Mo-Su 09:00-21:00", NOW, "Asia/Tokyo")).toEqual({ open: false, next: { inDays: 0, minute: 9 * 60 } });
+    expect(stateOf("Mo-Su 09:00-21:00")).toEqual({ open: true, nextChange: { inDays: 0, minuteOfDay: 21 * 60 } });
+    expect(stateOf("Mo-Su 09:00-21:00", NOW, "Asia/Tokyo")).toEqual({ open: false, nextChange: { inDays: 0, minuteOfDay: 9 * 60 } });
   });
 
   it("is shut on a day of the year the place names, until it opens again", () => {
-    expect(stateOf("Tu-Su 10:00-18:00; Jan 1,May 1,Dec 25 off", Date.UTC(2026, 11, 25, 12))).toEqual({ open: false, next: { inDays: 1, minute: 600 } });
+    expect(stateOf("Tu-Su 10:00-18:00; Jan 1,May 1,Dec 25 off", Date.UTC(2026, 11, 25, 12))).toEqual({ open: false, nextChange: { inDays: 1, minuteOfDay: 600 } });
   });
 
   it("stays open past midnight from the evening before", () => {
-    expect(stateOf("Mo-Sa 20:00-02:00", Date.UTC(2026, 11, 26, 1))).toEqual({ open: true, next: { inDays: 0, minute: 120 } });
-    expect(stateOf("Mo-Sa 20:00-02:00", Date.UTC(2026, 11, 28, 1))).toEqual({ open: false, next: { inDays: 0, minute: 1_200 } });
+    expect(stateOf("Mo-Sa 20:00-02:00", Date.UTC(2026, 11, 26, 1))).toEqual({ open: true, nextChange: { inDays: 0, minuteOfDay: 120 } });
+    expect(stateOf("Mo-Sa 20:00-02:00", Date.UTC(2026, 11, 28, 1))).toEqual({ open: false, nextChange: { inDays: 0, minuteOfDay: 1_200 } });
   });
 
   it("names the later day a shut place opens again, and no time for a place that never shuts", () => {
-    expect(stateOf("Mo-Fr 09:00-17:00")).toEqual({ open: false, next: { inDays: 3, minute: 540 } });
+    expect(stateOf("Mo-Fr 09:00-17:00")).toEqual({ open: false, nextChange: { inDays: 3, minuteOfDay: 540 } });
     expect(stateOf("24/7")).toEqual({ open: true });
   });
 

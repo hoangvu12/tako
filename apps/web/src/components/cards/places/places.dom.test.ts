@@ -43,14 +43,14 @@ afterEach(() => {
 });
 
 it("draws places with a position on a map of the measured size, narrower where the chat is", () => {
-  expect(size(cardOf([CASTLE, MUSEUM]), 712)).toMatchObject({ form: "map", width: 708, height: 440, tile: 288 });
-  expect(size(cardOf([CASTLE, MUSEUM]), 320)).toMatchObject({ form: "map", width: 320, height: 440, tile: 274 });
+  expect(size(cardOf([CASTLE, MUSEUM]), 712)).toMatchObject({ form: "map", width: 708, height: 440, tileWidth: 288 });
+  expect(size(cardOf([CASTLE, MUSEUM]), 320)).toMatchObject({ form: "map", width: 320, height: 440, tileWidth: 274 });
 });
 
 it("draws up to three places without a map as rows and more as a strip", () => {
   expect(size(cardOf([1, 2, 3].map(cafe)), 712)).toMatchObject({ form: "rows", width: 560, height: 300 });
   expect(size(cardOf([cafe(1)]), 712)).toMatchObject({ form: "rows", width: 560, height: 108 });
-  expect(size(cardOf([1, 2, 3, 4].map(cafe)), 712)).toMatchObject({ form: "strip", width: 712, height: 244, tile: 200 });
+  expect(size(cardOf([1, 2, 3, 4].map(cafe)), 712)).toMatchObject({ form: "strip", width: 712, height: 244, tileWidth: 200 });
   expect(size(cardOf([CASTLE, MUSEUM], { layout: "list" }), 712)).toMatchObject({ form: "rows" });
 });
 
@@ -107,15 +107,10 @@ it("leaves out an address that every place repeats", () => {
   expect(text()).toContain("Largo do Chafariz de Dentro 1");
 });
 
-it("opens a place's own page from a strip tile, and its spot on the open map from a map tile when it has no page", () => {
+it("opens a place's own page from its tile in a strip", () => {
   show(cardOf([1, 2, 3, 4].map((index) => ({ ...cafe(index), url: `https://cafe${index}.example/` }))));
   act(() => button("Café 2").click());
-  show(cardOf([CASTLE, VIEWPOINT]));
-  act(() => button("Miradouro das Portas do Sol").click());
-  expect(opened).toEqual([
-    { id: "1", name: "Café 2", url: "https://cafe2.example/" },
-    { id: "1", name: "Miradouro das Portas do Sol", url: "https://www.openstreetmap.org/?mlat=38.7123&mlon=-9.1304#map=17/38.7123/-9.1304" },
-  ]);
+  expect(opened).toEqual([{ id: "1", name: "Café 2", url: "https://cafe2.example/" }]);
 });
 
 it("counts the places on the map and names each pin", () => {

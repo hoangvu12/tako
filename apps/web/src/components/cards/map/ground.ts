@@ -21,7 +21,6 @@ const DARK_COLOURS: Record<string, string> = {
   railway_transit: "#3b3b3b", railway_transit_dashline: LAND, railway_minor: "#3b3b3b", railway_minor_dashline: LAND, railway: "#3b3b3b", railway_dashline: LAND,
 };
 
-/** OpenFreeMap's dark style draws land near black; land has to stand clearly lighter than the chat behind the card. */
 function lighterLand(style: StyleSpecification): StyleSpecification {
   for (const layer of style.layers) {
     const paint = (layer.paint ??= {}) as Record<string, unknown>;
@@ -50,29 +49,34 @@ setWorkerUrl(workerUrl);
 export interface GroundOptions {
   scheme: keyof typeof STYLES;
   camera: Camera;
-  /** Shown by MapLibre when someone scrolls or drags with one finger over the map. */
   hints: { wheel: string; wheelOnMac: string; touch: string };
   onMove(camera: Camera): void;
-  /** Called once, after the ground has removed itself, when the map cannot be drawn here or its first tiles cannot be had. */
   onFail(error: unknown): void;
 }
 
-/** Draws the streets under a map card. Rejects when the style cannot be fetched. */
+function drawnIn(canvas: HTMLElement, draw: () => MapLibre): MapLibre {
+  try {
+    return draw();
+  } catch (error) {
+    canvas.remove();
+    throw error;
+  }
+}
+
 export async function mountGround(host: HTMLElement, { scheme, camera, hints, onMove, onFail }: GroundOptions): Promise<Ground> {
   const style = await styleFor(scheme);
   const canvas = host.appendChild(document.createElement("div"));
   Object.assign(canvas.style, { position: "absolute", inset: "0", opacity: "0", transition: `opacity ${FADE_MS}ms ease-out` });
-  const map = new MapLibre({
+  const map = drawnIn(canvas, () => new MapLibre({
     container: canvas, style, center: [camera.centre.lon, camera.centre.lat], zoom: camera.zoom,
     minZoom: leastZoom(host.clientWidth), maxZoom: MOST_ZOOM,
     attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, cooperativeGestures: true,
     locale: { "CooperativeGesturesHandler.WindowsHelpText": hints.wheel, "CooperativeGesturesHandler.MacHelpText": hints.wheelOnMac, "CooperativeGesturesHandler.MobileHelpText": hints.touch },
-  });
+  }));
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
   map.on("move", () => { const { lng, lat } = map.getCenter(); onMove({ centre: { lat, lon: lng }, zoom: map.getZoom() }); });
   const remove = () => { map.remove(); canvas.remove(); };
-  // maplibre-gl 6 reports a missing WebGL2 context, a worker that will not start and a failed tile all through "error".
   const failed = map.on("error", ({ error }) => { failed.unsubscribe(); remove(); onFail(error); });
   map.once("load", () => { failed.unsubscribe(); canvas.style.opacity = "1"; });
   const still = matchMedia("(prefers-reduced-motion: reduce)");

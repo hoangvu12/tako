@@ -6,7 +6,6 @@ import { getJson } from "./get.ts";
 export type OsmTags = Record<string, string>;
 
 export interface OsmPlace {
-  /** Its page on openstreetmap.org. */
   page: string;
   position: Position;
   tags: OsmTags;
@@ -43,9 +42,6 @@ export interface NamedPlace { name: string; position?: Position }
 
 const named = (metres: number, { lat, lon }: Position, pattern: string): string => `nwr(around:${metres},${lat},${lon})["name"~"${pattern}",i];`;
 
-/** For each name, the place OpenStreetMap has under it, with what its mappers wrote on it (opening_hours, wikidata,
- * website and so on): looked for at its own position when it has one, otherwise within 25 km of `around`. One request
- * for all of them; a name nothing matches gets nothing. */
 export async function findNamedPlaces(help: FillHelp, wanted: readonly NamedPlace[], around: Position): Promise<(OsmPlace | undefined)[]> {
   const names = wanted.map(({ name }) => name);
   const placed = wanted.filter(({ name, position }) => position && patternFor(name)).map(({ name, position }) => named(AT_ITS_POSITION_METRES, position!, patternFor(name)));

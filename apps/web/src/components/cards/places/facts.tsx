@@ -24,13 +24,12 @@ export const openStateOf = ({ hours }: Place, timeZone: string | undefined, now:
 export const clockText = (minute: number): string =>
   new Intl.DateTimeFormat(activeLocale(), { hour: "numeric", ...(minute % 60 ? { minute: "2-digit" } : {}), timeZone: "UTC" }).format(minute * MINUTE_MS);
 
-/** "Closes 9 PM", "Opens 10 AM", or "Opens Sat 10 AM" when that is on a later day. */
-export function nextChangeText({ open, next }: OpenState, timeZone: string, now: number): string | undefined {
-  if (!next) return undefined;
-  const time = clockText(next.minute);
+export function nextChangeText({ open, nextChange }: OpenState, timeZone: string, now: number): string | undefined {
+  if (!nextChange) return undefined;
+  const time = clockText(nextChange.minuteOfDay);
   if (open) return t("cards.places.closes", { time });
-  if (next.inDays === 0) return t("cards.places.opens", { time });
-  return t("cards.places.opensOn", { day: new Intl.DateTimeFormat(activeLocale(), { weekday: "short", timeZone }).format(now + next.inDays * DAY_MS), time });
+  if (nextChange.inDays === 0) return t("cards.places.opens", { time });
+  return t("cards.places.opensOn", { day: new Intl.DateTimeFormat(activeLocale(), { weekday: "short", timeZone }).format(now + nextChange.inDays * DAY_MS), time });
 }
 
 export function OpenWord({ state }: { state: OpenState }) {
