@@ -107,7 +107,8 @@ function SecretRequestCardBody({
   const declined = outcome === "dismissed";
   const superseded = secret.superseded === true;
   const stopped = secret.stopped === true;
-  const carriesOn = secret.resumed ? "Your bot is continuing the task." : "Your bot will continue when its current turn settles.";
+  const resumeFailed = Boolean(error) && !secret.resumed && !stopped;
+  const carriesOn = resumeFailed ? "Your bot could not continue yet." : secret.resumed ? "Your bot is continuing the task." : "Your bot will continue when its current turn settles.";
   const description = superseded
     ? "This request was replaced by a newer one for the same key. Use the newest card to provide it."
     : provided
@@ -230,7 +231,7 @@ function SecretRequestCardBody({
   }
 
   if (provided || declined) {
-    const retry = !secret.resumed && !stopped && error ? (
+    const retry = resumeFailed ? (
       <button type="button" onClick={() => void retryResume()} disabled={saving} className={cn(ASK_QUIET_BUTTON, "text-accent-text")}>
         {saving ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
         {t("secretCard.tryAgain")}
@@ -242,11 +243,11 @@ function SecretRequestCardBody({
     return (
       <SecretSettledRow
         label={secret.label}
-        tone={error && !secret.resumed && !stopped ? "failed" : declined ? "off" : "done"}
+        tone={resumeFailed ? "failed" : declined ? "off" : "done"}
         title={description}
         status={status}
         action={retry}
-        detail={error && <span role="alert" className="mt-1 block text-[13px] leading-[18px] text-danger">{t("secretCard.resumeFailed")}: {error}</span>}
+        detail={error && <span role="alert" className="mt-1 block text-[13px] leading-[18px] text-danger">{declined ? error : `${t("secretCard.resumeFailed")}: ${error}`}</span>}
       />
     );
   }
