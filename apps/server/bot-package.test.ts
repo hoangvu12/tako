@@ -286,5 +286,10 @@ describe("bot packages", () => {
         agents: [{ ...validPackage.package.agents[0], playbooks: ["missing"] }],
       },
     })).toThrow("unknown playbook");
+    expect(() => parseBotPackage({
+      ...validPackage,
+      package: { ...validPackage.package, routines: [{ key: "morning-brief", name: "Morning brief", agent: "missing", prompt: "Summarize the queue.", runOn: "here",
+        schedule: { type: "daily", time: "09:00", weekdays: [1] }, durationMinutes: 5, enabledAfterInstall: false }] },
+    })).toThrow("unknown agent: missing");
   });
 });

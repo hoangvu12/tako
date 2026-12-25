@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { soon } from "../../testing/scripted-bots.ts";
@@ -119,12 +119,22 @@ describe("a bot's own computer", () => {
     expect(textOf(await again)).toBe(DONE);
   });
 
-  it("answers in time while a slow computer still starts, and the next call goes on with that start", async () => {
-    const { act, wakes } = cloudComputer({ budgetMs: 50 });
-    expect(textOf(await act(CLICK))).toBe("The computer is still starting. Call the tool again in a moment; nothing ran yet.");
-    wakes[0]!.woken();
-    expect(textOf(await act(CLICK))).toBe(DONE);
-    expect(wakes).toHaveLength(1);
+  it("answers in time while a slow computer still starts, and the next call waits for that same start", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      const { act, wakes } = cloudComputer({ budgetMs: 1_000 });
+      const first = act(CLICK);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(textOf(await first)).toBe("The computer is still starting. Call the tool again in a moment; nothing ran yet.");
+      const next = act(CLICK);
+      await vi.advanceTimersByTimeAsync(999);
+      vi.useRealTimers();
+      wakes[0]!.woken();
+      expect(textOf(await next)).toBe(DONE);
+      expect(wakes).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("clicks in a web page, where the mouse is refused, and never calls a click undone that may have happened", async () => {
