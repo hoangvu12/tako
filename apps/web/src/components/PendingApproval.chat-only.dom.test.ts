@@ -23,7 +23,7 @@ it("offers a sign-in that may only chat no yes for good to a bot using a compute
   await act(async () => {
     root.render(createElement(BotEditorStore, {
       value: { state: initialState, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} },
-      children: createElement(PendingApprovalActions, { part: "primary", pending: pendingApprovals([question])[0]!, threadId: "t1", onCancelTurn: () => {} }),
+      children: createElement(PendingApprovalActions, { part: "primary", pending: pendingApprovals([question])[0]!, threadId: "t1" }),
     }));
   });
   await vi.waitFor(() => expect([...document.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Deny", "Allow for this chat"]));

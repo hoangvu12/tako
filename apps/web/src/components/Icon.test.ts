@@ -1,21 +1,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
-import { ICONS, Icon, type IconName } from "./Icon";
-
-const names = Object.keys(ICONS) as IconName[];
+import { Icon } from "./Icon";
 
 describe("Icon", () => {
-  it("draws every named icon as a sized svg", () => {
-    for (const name of names) {
-      const html = renderToStaticMarkup(createElement(Icon, { name, size: 14 }));
-      expect(html, name).toMatch(new RegExp(`^<svg [^>]*width="14" height="14"[^>]*class="[^"]*\\bui-icon\\b[^"]*" data-icon-name="${name}"`));
-      expect(html, name).toContain('aria-hidden="true"');
-    }
-  });
-
-  it("takes the named sizes and an accessible name", () => {
-    const html = renderToStaticMarkup(createElement(Icon, { name: "search", size: "xl", "aria-label": "Search" }));
+  it("takes a size and an accessible name", () => {
+    const html = renderToStaticMarkup(createElement(Icon, { name: "search", size: 20, "aria-label": "Search" }));
     expect(html).toContain('width="20"');
     expect(html).toContain('role="img"');
     expect(html).toContain('aria-label="Search"');

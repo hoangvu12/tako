@@ -8,8 +8,6 @@ export function ComposerMenuRow({
   description,
   kind,
   selected = false,
-  className,
-  type = "button",
   ...rest
 }: {
   icon: ReactNode;
@@ -17,15 +15,14 @@ export function ComposerMenuRow({
   description?: string;
   kind: string;
   selected?: boolean;
-} & ButtonHTMLAttributes<HTMLButtonElement>) {
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "type">) {
   return (
     <button
-      type={type}
+      type="button"
       {...rest}
       className={cn(
         "flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-start",
         selected && "bg-menu-hover",
-        className,
       )}
     >
       <span className="shrink-0">{icon}</span>

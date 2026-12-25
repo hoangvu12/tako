@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { typeInto } from "@/testing/type-into";
 import type { Bot } from "@/state/store";
 import "@/testing/quiet-canceled-animations";
 
@@ -43,14 +44,6 @@ function open() {
   return document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
 }
 
-function type(input: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-  flushSync(() => {
-    setter.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-
 function press(input: HTMLInputElement, key: string, init: KeyboardEventInit = {}) {
   flushSync(() => input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })));
 }
@@ -63,7 +56,7 @@ describe("Command palette with an input method", () => {
     { name: "IME key code", init: { keyCode: 229 } },
   ])("does not open the top match on the Enter that belongs to the $name", ({ init }) => {
     const input = open();
-    type(input, "she");
+    typeInto(input, "she");
     press(input, "Enter", init);
     expect(fixture.dispatch).not.toHaveBeenCalled();
     expect(dialog()).not.toBeNull();
@@ -73,7 +66,7 @@ describe("Command palette with an input method", () => {
     const input = open();
     const onDocumentKey = vi.fn();
     document.addEventListener("keydown", onDocumentKey);
-    type(input, "sheji");
+    typeInto(input, "sheji");
     press(input, "Escape", { isComposing: true });
     document.removeEventListener("keydown", onDocumentKey);
     expect(dialog()).not.toBeNull();
@@ -82,7 +75,7 @@ describe("Command palette with an input method", () => {
 
   it("opens the match on the Enter after the text is committed", () => {
     const input = open();
-    type(input, "设计");
+    typeInto(input, "设计");
     press(input, "Enter");
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "select", id: bot.id });
     expect(dialog()).toBeNull();

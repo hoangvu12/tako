@@ -36,8 +36,6 @@ export function NowCard({ steps, tail }: { steps: readonly NowStep[]; tail?: rea
   );
 }
 
-/** Everything the working line of a bot's chat shows: what is happening now, in friendly words, how a long step is
- * doing, and the card it unfolds. */
 export function useTurnNow(bot: Pick<Bot, "id" | "name" | "threadId">, messages: readonly Message[], lastMessage: Message | undefined, live: TurnLive) {
   const status = live.status;
   const exact = turnNowPhrases(status, lastMessage);

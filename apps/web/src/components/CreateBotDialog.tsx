@@ -55,13 +55,10 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
   const [gaze, setGaze] = useState<{ x: number; y: number }>(FACING);
   const titleId = useId();
   const pending = state.botCreationPending === true;
-  // the dialog stays until the bot exists, and keeps the draft when it could not be made
   const [creating, setCreating] = useState(false);
-  // once Create is pressed the new bot joins the list while this closes: it is not a clash with itself
   const sameName = creating ? undefined : state.bots.find((bot) => bot.name.trim().toLowerCase() === name.trim().toLowerCase() && name.trim())?.name;
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
-  // the defaults the bot is made from are read while the name is typed, so Create goes straight to making it
   useEffect(() => prefetchBotDefaults(), []);
   const canCreate = name.trim().length > 0 && !pending && !creating;
   useEffect(() => {
@@ -95,14 +92,12 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
     setError(null);
     setCreating(true);
     dispatch({ type: "newBot", section, device, choices: { name: name.trim(), color, look: lookId, body: bodyId },
-      // the new chat's box takes the keyboard from this closing dialog, however long the bot took to make
       onCreated: () => { if (dialog.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); onClose(); focusComposerWhenShown(); }, onError: (message) => { setCreating(false); setError(message); } });
   };
 
   const busy = useRef(false);
   busy.current = creating;
   const leave = () => { if (!busy.current) onClose(); };
-  // focus goes back to what had it when the dialog opened; taken once, as the key effect below re-runs on each render
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return () => { if (opener?.isConnected && !dialog.current?.contains(opener)) opener.focus(); };
@@ -116,7 +111,6 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
       const controls = [...root.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])")];
       const first = controls[0], last = controls.at(-1);
       if (!first || !last) return;
-      // The page behind is out of reach while the dialog is up.
       if (!root.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); return; }
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }

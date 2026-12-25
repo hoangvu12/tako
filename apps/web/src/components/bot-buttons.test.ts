@@ -48,7 +48,7 @@ const approval = (bot?: Bot) => {
     id: "approval-1", at: 1, role: "bot", kind: "options",
     card: { title: "Approval needed", subtitle: "rm -rf ./build", options: ["Allow", "Deny"], tool: "Bash", requestId: "request-1", allowSession: true },
   };
-  return renderToStaticMarkup(createElement(PendingApprovalActions, { pending: pendingApprovals([message])[0]!, bot, threadId: "thread-1", onCancelTurn: vi.fn() }));
+  return renderToStaticMarkup(createElement(PendingApprovalActions, { pending: pendingApprovals([message])[0]!, bot, threadId: "thread-1", part: "primary" }));
 };
 
 const question: Message = {
@@ -89,7 +89,7 @@ describe("a bot's cards answer in grok's ink", () => {
       id: "secret-1", role: "bot", kind: "secret", at: 1, text: "",
       secret: { target: "fishAudioKey", label: "OpenAI API key", description: "", placeholder: "sk-…", requestKey: "key-1" } as Message["secret"],
     };
-    expectInk(button(renderToStaticMarkup(createElement(SecretRequestCard, { botId: "scout", color: "blue", threadId: "t", message: secret })), "Save securely"));
+    expectInk(button(renderToStaticMarkup(createElement(SecretRequestCard, { botId: "scout", threadId: "t", message: secret })), "Save securely"));
 
     const signIn: Message = {
       id: "signin-1", role: "bot", kind: "signin", at: 1, text: "",
@@ -104,11 +104,8 @@ describe("a bot's cards answer in grok's ink", () => {
       id: "connector-1", role: "bot", kind: "connector", at: 1,
       connector: { slug: "github", label: "GitHub", description: "", status: "required", resumeKey: "resume-1" },
     };
-    // grok's connector card keeps its action in ink whatever the bot's colour
-    for (const color of ["silver", undefined] as const) {
-      const action = button(renderToStaticMarkup(createElement(ConnectorCard, { botId: "scout", color, threadId: "t", message: connector })), t("connectors.card.connect"));
-      expectPlain(action);
-      expect(classes(action)).toContain("bg-ink");
-    }
+    const action = button(renderToStaticMarkup(createElement(ConnectorCard, { botId: "scout", threadId: "t", message: connector })), t("connectors.card.connect"));
+    expectPlain(action);
+    expect(classes(action)).toContain("bg-ink");
   });
 });

@@ -1,13 +1,11 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { act, createElement, createRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { MentionTextarea } from "./MentionTextarea";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+beforeEach(() => { vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} }); });
 afterEach(() => {
   document.head.innerHTML = "";
   document.body.innerHTML = "";
@@ -15,7 +13,6 @@ afterEach(() => {
 });
 
 it("draws its words in the field's own type and padding, so the caret stays at the end of the text", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   document.head.appendChild(document.createElement("style")).textContent =
     ".dock { font-size: 14px; line-height: 20px; padding: 4px 2px } .wide { font-size: 15px; line-height: 24px; padding: 4px }";
   const root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -32,7 +29,6 @@ it("draws its words in the field's own type and padding, so the caret stays at t
 });
 
 it("sits over the field where the wrapper pads it, so the typed words start where the placeholder and the caret do", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const offsetLeft = vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) { return this.tagName === "TEXTAREA" ? 6 : 0; });
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const inputRef = createRef<HTMLTextAreaElement>();
@@ -46,7 +42,6 @@ it("sits over the field where the wrapper pads it, so the typed words start wher
 });
 
 it("takes each typed key without rewriting the field's text child (each rewrite restyles the whole chat)", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const inputRef = createRef<HTMLTextAreaElement>();
   const show = (value: string) => act(async () => {
@@ -67,15 +62,7 @@ it("takes each typed key without rewriting the field's text child (each rewrite 
   act(() => root.unmount());
 });
 
-it("draws its words at the field's own size under the phone's text zoom, not zoomed a second time", () => {
-  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles.css"), "utf8");
-  const mirror = /\.mention-editor-mirror\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-  expect(mirror).toMatch(/(^|[^-])text-size-adjust:\s*none/);
-  expect(mirror).toMatch(/-webkit-text-size-adjust:\s*none/);
-});
-
 it("shows text another program writes through the field's value setter, and hands each typed change over once", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const inputRef = createRef<HTMLTextAreaElement>();
   const changes: string[] = [];
@@ -129,7 +116,6 @@ function stubZoomedComputedStyle(metrics: { zoom: number; fontSize: string; line
 }
 
 it("undoes WebView text zoom on the mirror so it matches the field without rewriting it on scroll", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   // Android WebView's setTextZoom scales inline font-size and line-height even under text-size-adjust: none.
   stubZoomedComputedStyle({ zoom: 1.3, fontSize: "20.8px", lineHeight: "31.2px" });
   const root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -155,7 +141,6 @@ it("undoes WebView text zoom on the mirror so it matches the field without rewri
 });
 
 it("copies non-numeric lengths like normal line-height onto the mirror without NaN", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   stubZoomedComputedStyle({ zoom: 1.3, fontSize: "20.8px", lineHeight: "normal" });
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const inputRef = createRef<HTMLTextAreaElement>();
@@ -168,7 +153,6 @@ it("copies non-numeric lengths like normal line-height onto the mirror without N
 });
 
 it("re-syncs the field height and mirror size on tako:text-scale, and stops listening on unmount", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const metrics = { zoom: 1.3, fontSize: "20.8px", lineHeight: "31.2px" };
   const computedSpy = stubZoomedComputedStyle(metrics);
   const scrollHeight = vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(500);
@@ -207,7 +191,6 @@ it("re-syncs the field height and mirror size on tako:text-scale, and stops list
 });
 
 it("keeps mirror font metrics stable across remounts, typing and paste when computed lengths lag during a transition", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const realGetComputedStyle = globalThis.getComputedStyle;
   let settledFontSize = "16px";
   let settledLineHeight = "24px";

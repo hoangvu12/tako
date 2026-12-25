@@ -7,9 +7,7 @@ import { cachedLinkPreview, loadLinkPreview, type LoadedPreview } from "@/lib/li
 import { siteIconUrl } from "@/lib/site-icon";
 
 export const HOVER_OPEN_DELAY_MS = 350;
-/** How long an open card waits for the page's own preview before it shows the address alone. */
 export const PREVIEW_WAIT_MS = 1200;
-/** Matches the out transition in styles/overlays.css. */
 export const CARD_EXIT_MS = 80;
 export const HOVER_CLOSE_GRACE_MS = 150;
 export const LONG_PRESS_MS = 500;
@@ -70,7 +68,6 @@ function AddressLine({ host, path, github }: { host: string; path: string; githu
   );
 }
 
-/** A picture's box keeps the page's own shape within reason; a video is always 16:9, which also crops letterboxing. */
 export function imageRatio(image: { width: number | null; height: number | null }, video: boolean): number {
   if (video) return 16 / 9;
   if (!image.width || !image.height) return 1.91;
@@ -88,7 +85,6 @@ function parsed(address: string | undefined): URL | null {
   }
 }
 
-/** Where a redirect ended, when that is another site than the link names; null when it stays on the link's own host. */
 export function landedHost(href: string, final: string | undefined): string | null {
   const own = parsed(href), landed = parsed(final);
   if (!own || !landed || !/^https?:$/.test(landed.protocol)) return null;
@@ -173,7 +169,6 @@ export function LinkHoverCard({ href, github, readyCard, children }: {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<LoadedPreview | undefined>(() => cachedLinkPreview(href));
   const [waited, setWaited] = useState(false);
-  // the card on screen and what it shows; it keeps that content until it closes, so it never changes size while open
   const [card, setCard] = useState<{ preview: LoadedPreview; readyCard: ReactNode; closing: boolean } | null>(null);
   const id = useId();
   const anchorRef = useRef<HTMLElement | null>(null);
@@ -243,7 +238,6 @@ export function LinkHoverCard({ href, github, readyCard, children }: {
       const spot = placeCard(box, { width: node.offsetWidth, height: node.offsetHeight }, { width: window.innerWidth, height: window.innerHeight });
       node.style.left = `${spot.left}px`;
       node.style.top = `${spot.top}px`;
-      // grows out of the link it describes
       const originX = Math.min(node.offsetWidth, Math.max(0, box.left + box.width / 2 - spot.left));
       node.style.transformOrigin = `${originX}px ${spot.side === "above" ? "100%" : "0"}`;
       node.dataset.side = spot.side;
@@ -278,7 +272,6 @@ export function LinkHoverCard({ href, github, readyCard, children }: {
     "aria-describedby": shown ? id : undefined,
     onPointerEnter: (event) => {
       if (event.pointerType === "touch") return;
-      // coming back while the card is still leaving: no second wait
       if (card?.closing) {
         clear();
         setOpen(true);
