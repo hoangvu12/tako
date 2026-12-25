@@ -16,7 +16,6 @@ export function useSlotHandoff(on: boolean) {
     buttons.current = now;
     const before = was.current;
     if (!before) {
-      // nothing to hand over yet: the first colours are read once the page has drawn, when they cost nothing
       setTimeout(() => { was.current ??= resting(buttons.current); });
       return;
     }

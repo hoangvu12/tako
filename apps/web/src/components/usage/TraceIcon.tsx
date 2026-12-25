@@ -18,7 +18,6 @@ const ICONS: Record<Exclude<TraceToolIcon, "app">, GlyphIcon> = {
 
 const BOX = "flex size-6 shrink-0 items-center justify-center rounded-md border border-transparent bg-raised";
 
-/** The connected-app catalog's cards. */
 export function useAppCards(): ReadonlyMap<string, AppCard> {
   const [loaded, setLoaded] = useState<ReadonlyMap<string, AppCard>>(new Map());
   useEffect(() => {

@@ -49,8 +49,6 @@ export function openCommandPalette() {
   window.dispatchEvent(new Event(OPEN_EVENT));
 }
 
-/** Grok Bot's search ranking, roughly: a name that starts with the query, then one with a word that does, then the query
- * anywhere in it, then its letters in order. Nothing that lacks them shows. The words in `also` count only when whole. */
 function matchRank(name: string, query: string, also = ""): number {
   if (!query) return 0;
   const text = name.toLowerCase();
@@ -58,9 +56,13 @@ function matchRank(name: string, query: string, also = ""): number {
   const all = also ? `${text} ${also.toLowerCase()}` : text;
   if (all.split(/[\s:._-]+/).some((word) => word.startsWith(query))) return 1;
   if (all.includes(query)) return 2;
+  return hasLettersInOrder(text, query) ? 3 : -1;
+}
+
+function hasLettersInOrder(text: string, letters: string): boolean {
   let at = 0;
-  for (const letter of text) if (letter === query[at]) at++;
-  return at === query.length ? 3 : -1;
+  for (const letter of text) if (letter === letters[at]) at++;
+  return at === letters.length;
 }
 
 function ranked<T>(items: readonly T[], name: (item: T) => string, query: string, also?: (item: T) => string | undefined): T[] {
@@ -189,11 +191,9 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     { id: "theme-light", name: t("palette.theme", { theme: t("settings.theme.light") }), detail: appearance, also: t("palette.also.theme"), icon: "sun", run: () => applySkinChoice(THEME_SKINS.light) },
     ...(currentBot ? botPageCommands(currentBot.name).map(({ page, ...command }): Command => ({ ...command, run: () => openBotSettingsPage(dispatch, currentBot.id, page) })) : []),
   ];
-  // With nothing typed: the bots, those with news first, then grok's short list; the rest wait for a query.
   const shownCommands = q ? ranked(commands, (command) => command.name, q, (command) => command.also) : commands.filter((command) => IDLE_COMMANDS.has(command.id));
-  // The sidebar's order, as ⌘1 to ⌘9 count it, so each row names the shortcut that opens it from anywhere.
   const liveBots = shortcutBots(state.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")));
-  const slot = new Map(shortcutTargets(liveBots, shownBotIds(document.querySelector("[data-sidebar-root]")))
+  const shortcutNumberOf = new Map(shortcutTargets(liveBots, shownBotIds(document.querySelector("[data-sidebar-root]")))
     .map((bot, index) => [bot.id, index + 1]));
   const named = ranked(liveBots, (bot) => bot.name, q);
   const bots = q ? [...named, ...liveBots.filter((bot) => !named.includes(bot) && botMatches(bot, visibleMessages(bot), state.instances, q))] : liveBots;
@@ -337,13 +337,12 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                 if (entry.kind === "bot") {
                   const { bot } = entry;
                   const unread = botShowsUnread(bot);
-                  const key = slot.get(bot.id);
+                  const shortcutNumber = shortcutNumberOf.get(bot.id);
                   return row(`bot:${bot.id}`, index, entry, <LazyMenuAvatar row={index} selected={index === selected} bot={bot} size={24} animated={false} trackPointer={false} />,
                     <Marked text={bot.name} query={q} />, botPreview(bot, visibleMessages(bot), state.instances).slice(0, DRAWN_PREVIEW_LETTERS), t("botPanel.section.bot"),
                     <>
                       {unread && <span role="img" aria-label={t("sidebar.grok.unreadActivity")} className="flex size-2 shrink-0 items-center"><span className="size-2 rounded-full bg-accent-text" /></span>}
-                      {/* grok's rows carry no keycap; the shortcut stays, read out only */}
-                      {key && <span className="sr-only">{isMacPlatform() ? "⌘" : "Ctrl"} {key}</span>}
+                      {shortcutNumber && <span className="sr-only">{isMacPlatform() ? "⌘" : "Ctrl"} {shortcutNumber}</span>}
                     </>);
                 }
                 if (entry.kind === "archived") {

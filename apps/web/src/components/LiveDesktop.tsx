@@ -131,7 +131,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
           sized.current?.(width, height);
         },
         disconnected: lost,
-        // in control, what the person copies on the desktop reaches their own clipboard, so pasting it back works too
         clipboard: (copied) => {
           if (copyFallback.current !== null) {
             clearTimeout(copyFallback.current);
