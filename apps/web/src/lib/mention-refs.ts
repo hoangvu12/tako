@@ -119,7 +119,7 @@ export function enterTakesRow(choice: { ref?: RefChoice } | undefined, gate: Ent
   return choice?.ref?.section !== "files" || gate.moved || gate.rowsWhenTyped;
 }
 
-/** What this server reads with @: nothing on an older server, or drawn outside any store; files only for its owner
+/** What this server reads with @: nothing when drawn outside any store; files only for its owner
  * or an admin. */
 export function useRefsOffered(): { refs: boolean; files: boolean } {
   const references = useContext(StoreContext)?.state.config?.references;

@@ -1,6 +1,6 @@
 import { MENTION_PICKS_MAX, resolveMentions } from "../../../../packages/shared/bot-mentions";
-import { isMentionBoundary, isMentionNameContinuation } from "../../../../packages/shared/mention-boundary";
 import { MESSAGE_REFS_MAX, messageRefKey, type MessageRef, type MessageRefInput } from "../../../../packages/shared/references";
+import { mentionRanges } from "./mentions";
 
 type Picked = { id: string; name: string };
 
@@ -36,15 +36,6 @@ export function restoreMentionPicks(draftId: string, ids: readonly string[] | un
 
 const refsByDraft = new Map<string, MessageRef[]>();
 
-function tagged(text: string, label: string): boolean {
-  const lower = text.toLowerCase();
-  const tag = `@${label}`.toLowerCase();
-  for (let at = lower.indexOf(tag); at !== -1; at = lower.indexOf(tag, at + 1)) {
-    if (isMentionBoundary(text, at) && !isMentionNameContinuation(text.slice(at + tag.length))) return true;
-  }
-  return false;
-}
-
 export function refPicksFor(draftId: string) {
   const picked = () => refsByDraft.get(draftId) ?? [];
   return {
@@ -55,7 +46,7 @@ export function refPicksFor(draftId: string) {
       return picked().map((one) => one.label);
     },
     refs(text: string): MessageRef[] {
-      return picked().filter((one) => tagged(text, one.label)).slice(-MESSAGE_REFS_MAX);
+      return picked().filter((one) => mentionRanges(text, [{ name: one.label }]).length > 0).slice(-MESSAGE_REFS_MAX);
     },
     clear(): void {
       refsByDraft.delete(draftId);

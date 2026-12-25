@@ -4,42 +4,14 @@ import { MOTION, pacedSeconds, pacedSpring } from "./motion-speed";
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 /** seconds, as motion takes them */
-export const DURATION = { fast: 0.12, base: 0.2, slow: 0.3 } as const;
+export const DURATION = { fast: 0.12, base: 0.2 } as const;
 
 export const REDUCED = { duration: 0.12, ease: "easeOut" } as const;
 
 export const EASE = {
-  /** --ease-sharp: popups, tooltips, dialogs, small swaps */
-  sharp: [0.165, 0.84, 0.44, 1],
-  /** --ease-heavy: segmented control thumb */
-  heavy: [0.645, 0.045, 0.355, 1],
   /** --ease-drawer */
   drawer: [0.32, 0.72, 0, 1],
   out: [0.22, 1, 0.36, 1],
-  /** layout moves: pills, reactions, hover tray, footer */
-  standard: [0.2, 0, 0, 1],
-  /** hover cards, offers, popIn, reactions entering */
-  quint: [0.23, 1, 0.32, 1],
-  /** small panels and badges */
-  expo: [0.16, 1, 0.3, 1],
-  /** status swap text */
-  swift: [0.1, 0.9, 0.2, 1],
-  /** the activity mark pop */
-  back: [0.34, 1.56, 0.64, 1],
-  /** exit: chip leaving */
-  accelerate: [0.4, 0, 1, 1],
-  /** dragged row dropping home, with a little overshoot */
-  drop: [0.25, 1.15, 0.4, 1],
-} as const;
-
-/** the Anysphere ui kit duration tokens Grok uses, in seconds */
-export const GROK_DURATION = {
-  instant: 0.05,
-  fast: 0.1,
-  normal: 0.15,
-  slow: 0.2,
-  slower: 0.3,
-  drawer: 0.5,
 } as const;
 
 export const SHEET_EXIT = { duration: pacedSeconds(0.12), ease: MOTION.easeOut } as const;
@@ -51,18 +23,12 @@ export const PANEL_PUSH = { duration: 0.25, ease: EASE_OUT, pushFrom: "100%", un
 export const TOOLTIP = { openDelay: 400, closeDelay: 140, exit: 100, warm: 300 } as const;
 
 export const BENCHO = {
-  dur: { fast: 0.16, base: 0.22, slow: 0.42, long: 0.6 },
+  dur: { fast: 0.16, base: 0.22 },
   ease: {
     out: [0.22, 1, 0.36, 1],
-    pop: [0.24, 1.34, 0.38, 1],
-    release: [0.28, 1.4, 0.36, 1],
-    menuIn: [0.16, 1, 0.3, 1],
   },
   spring: {
     settle: { type: "spring", stiffness: 380, damping: 34 },
-    lively: { type: "spring", stiffness: 500, damping: 18 },
-    modal: { type: "spring", stiffness: 340, damping: 30, mass: 0.8 },
-    popover: { type: "spring", stiffness: 420, damping: 34, mass: 0.7 },
     panel: { type: "spring", stiffness: 320, damping: 32, mass: 0.7 },
   },
 } as const;
@@ -79,9 +45,6 @@ export const DRAWER = {
 } as const;
 
 export const SPRING_SETTLE = { ...BENCHO.spring.settle, mass: 1 } as const;
-
-/** a message's own fade while it settles (bencho msg-in), and the blur that masks a swap of one thing for another */
-export const MSG_FADE = { duration: BENCHO.dur.fast, ease: EASE_OUT } as const;
 
 export function dialogMotion(reduced: boolean, picked: DesktopMotion = desktopMotion()) {
   const ease = MOTION.easeOut;
