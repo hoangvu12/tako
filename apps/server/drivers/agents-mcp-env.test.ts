@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { catalogProfileFromEnv } from "./agents-catalog-profile.ts";
-import { BRIDGE_HOT_TOOL_NAMES } from "./agents-bridge.ts";
 import { AGENTS_DEFER_ENV, AGENTS_MCP_ENV } from "./agents-mcp-env.ts";
 import { agentsMcp, agentsToolList } from "./agents-mcp.ts";
 import { TOOL_SCHEMA_PROFILE_ENV } from "../tool-schema-profile.ts";
@@ -14,7 +13,7 @@ describe("the agents server's settings", () => {
     for (const key of read) expect(AGENTS_MCP_ENV, key).toContain(key);
   });
 
-  it("defer: only the hot tools stay always loaded for Claude, the rest are marked for tool search", () => {
+  it("defer: only the tools most turns need stay always loaded for Claude, the rest are marked for tool search", () => {
     const env = { TAKO_BOT_ID: "b", TAKO_THREAD_ID: "t", TAKO_MEMORY_ENABLED: "1" };
     const meta = (tool: object) => (tool as { _meta?: Record<string, unknown> })._meta?.["anthropic/alwaysLoad"];
     const plain = agentsToolList(env).listed;
@@ -22,8 +21,7 @@ describe("the agents server's settings", () => {
     const deferred = agentsToolList({ ...env, [AGENTS_DEFER_ENV]: "1" }).listed;
     expect(deferred.map((tool) => tool.name)).toEqual(plain.map((tool) => tool.name));
     const up = deferred.filter((tool) => meta(tool) !== false).map((tool) => tool.name);
-    expect(up).toEqual(["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "request_credential", "use_secret", "list_devices"]);
-    for (const name of up) expect(BRIDGE_HOT_TOOL_NAMES.has(name), name).toBe(true);
+    expect(up).toEqual(["set_status", "send_message", "assignment_status", "list_bots", "react", "list_threads", "request_credential", "use_secret", "list_devices"]);
     expect(meta(deferred.find((tool) => tool.name === "trigger")!), "a reminder loads through tool search").toBe(false);
     expect(meta(deferred.find((tool) => tool.name === "cancel_wait")!), "cancelling a wait loads through tool search").toBe(false);
   });
