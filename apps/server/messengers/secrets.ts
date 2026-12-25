@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { mkdirSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { listChanged } from "../list-changes.ts";
 import { MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform } from "../../../packages/shared/messengers.ts";
-import { writeFileAtomic } from "../atomic.ts";
+import { readFileIfPresent, writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
 import type { SavedSecretsKey } from "../saved-secrets.ts";
 
@@ -50,8 +50,13 @@ export class MessengerSecretStore {
     try { return this.key.get(); } catch { return null; }
   }
 
-  ready(): boolean {
+  hasKey(): boolean {
     return this.keyValue() !== null;
+  }
+
+  ready(): boolean {
+    if (!this.hasKey()) return false;
+    try { this.read(); return true; } catch { return false; }
   }
 
   private read(): StoreFile {
@@ -59,9 +64,11 @@ export class MessengerSecretStore {
     const key = this.keyValue();
     if (key === null) return empty();
     let data = empty();
-    if (existsSync(this.file)) {
+    let sealed: Buffer | null;
+    try { sealed = readFileIfPresent(this.file); } catch { throw new MessengerSecretsUnavailable(); }
+    if (sealed) {
       try {
-        data = fileSchema.parse(withKnownPlatforms(JSON.parse(decryptBrowserState(readFileSync(this.file), key))));
+        data = fileSchema.parse(withKnownPlatforms(JSON.parse(decryptBrowserState(sealed, key))));
       } catch {
         try { renameSync(this.file, `${this.file}.unreadable-${Date.now()}`); } catch {}
         console.warn("Chat apps: the saved tokens file could not be opened; it was set aside and a new one started.");

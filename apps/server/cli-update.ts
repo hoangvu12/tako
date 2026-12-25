@@ -432,7 +432,12 @@ export function rollbackNpm(where: { packageDir: string; modules: string }): boo
   const failed = join(where.modules, ".tako-failed");
   rmSync(failed, { recursive: true, force: true });
   renameSync(where.packageDir, failed);
-  renameSync(previous, where.packageDir);
+  try {
+    renameSync(previous, where.packageDir);
+  } catch (error) {
+    renameSync(failed, where.packageDir);
+    throw error;
+  }
   rmSync(failed, { recursive: true, force: true });
   return true;
 }

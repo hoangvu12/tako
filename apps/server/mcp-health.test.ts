@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -41,6 +41,44 @@ describe("checking that command servers start", () => {
     await health.prepare("iris", ["notes", "blender"]);
     await health.prepare("iris", ["notes", "blender"]);
     expect(starts).toEqual(["notes:paul", "blender:iris"]);
+  });
+
+  it("checks a corrected command while the check of the old one still runs", async () => {
+    const { deps, servers } = fixture();
+    const commands: string[] = [];
+    const finish: Array<() => void> = [];
+    const health = createMcpHealth({ ...deps, start: async (_name, server) => {
+      commands.push((server as StdioMcpSpec).command);
+      await new Promise<void>((resolve) => finish.push(resolve));
+      return { ok: true };
+    } });
+    const before = health.prepare("paul", ["notes"]);
+    servers.notes = { ...notes, command: "bunx" };
+    const after = health.prepare("paul", ["notes"]);
+    expect(commands).toEqual(["npx", "bunx"]);
+    for (const done of finish) done();
+    await Promise.all([before, after]);
+  });
+
+  it.each(["command", "script file"])("says nothing about a server whose %s was corrected before the old check failed", async (corrected) => {
+    const { deps, servers, told } = fixture();
+    const script = join(dirs.at(-1)!, "notes.py");
+    writeFileSync(script, "broken");
+    servers.notes = { ...notes, args: [script] };
+    const finish: Array<(result: { ok: true } | { ok: false; error: string }) => void> = [];
+    const health = createMcpHealth({ ...deps, start: () => new Promise((resolve) => finish.push(resolve)) });
+    const before = health.prepare("paul", ["notes"]);
+    if (corrected === "command") servers.notes = { ...servers.notes, command: "bunx" };
+    else writeFileSync(script, "corrected");
+    const after = health.prepare("paul", ["notes"]);
+    finish[1]!({ ok: true });
+    await after;
+    finish[0]!({ ok: false, error: "The server did not answer in time." });
+    await before;
+    expect(told).toEqual([]);
+    expect(health.off("paul", ["notes"])).toEqual([]);
+    await health.prepare("paul", ["notes"]);
+    expect(finish).toHaveLength(2);
   });
 
   it("leaves a server that does not start out of every turn that would start it, and says so once", async () => {

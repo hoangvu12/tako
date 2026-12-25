@@ -334,9 +334,9 @@ export function tregErrorFor(status: number, body: unknown, headers?: Headers): 
 }
 
 /** Read the body in chunks and give up the moment it crosses the cap. */
-export async function readCapped(response: Response): Promise<string> {
+export async function readCapped(response: Response, maxBytes = MAX_BODY_BYTES): Promise<string> {
   const announced = Number(response.headers.get("content-length") ?? 0);
-  if (announced > MAX_BODY_BYTES) throw unavailable();
+  if (announced > maxBytes) throw unavailable();
   if (!response.body) return "";
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -345,13 +345,13 @@ export async function readCapped(response: Response): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > MAX_BODY_BYTES) {
+    if (total > maxBytes) {
       await reader.cancel().catch(() => {});
       throw unavailable();
     }
     chunks.push(value);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
 /** The cheapest scraper first; only an outage (not a bad token, an empty
