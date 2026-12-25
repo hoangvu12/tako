@@ -19,6 +19,8 @@ interface Deps {
 
 const POLL_MS = 1_500;
 
+const refusedForGood = (status: number | undefined) => status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
+
 // Same rule as the server's isAllowedAuthUrl: a sign-in page on this machine may be plain http.
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -83,7 +85,9 @@ export async function runMcpSignIn(name: string, deps: Deps): Promise<McpSignInS
         if (deps.signal?.aborted) return cancelledStatus;
       } catch (error) {
         if (deps.signal?.aborted) return cancelledStatus;
-        if ((error as { status?: number }).status === 404) return { ...status, phase: "expired", authorizationUrl: null };
+        const refusal = (error as { status?: number }).status;
+        if (refusal === 404 || Date.now() >= Date.parse(started.expiresAt ?? "")) return { ...status, phase: "expired", authorizationUrl: null };
+        if (refusedForGood(refusal)) return { ...status, phase: "failed", authorizationUrl: null, message: error instanceof Error ? error.message : undefined };
       }
     }
     return status;

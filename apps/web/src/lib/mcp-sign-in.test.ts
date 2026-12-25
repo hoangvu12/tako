@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { ApiError } from "@/state/api";
 import { completeMcpSignIn, mcpSignInLink, runMcpSignIn } from "./mcp-sign-in";
 
-const waiting = { phase: "waiting", flowId: "11111111-2222-3333-4444-555555555555", authorizationUrl: "https://clerk.higgsfield.ai/oauth/authorize?client_id=x", expiresAt: "2026-09-30T12:00:00Z" };
+const waiting = { phase: "waiting", flowId: "11111111-2222-3333-4444-555555555555", authorizationUrl: "https://clerk.higgsfield.ai/oauth/authorize?client_id=x", expiresAt: "2126-09-30T12:00:00Z" };
 
 function stubApi(statuses: unknown[]) {
   const calls: Array<[string, string]> = [];
@@ -97,6 +97,22 @@ describe("runMcpSignIn", () => {
     const { api } = stubApi([new TypeError("fetch failed"), new ApiError("down", 502), { ...waiting, phase: "succeeded", authorizationUrl: null }]);
     const result = await runMcpSignIn("hf", { api, open: async () => {}, sleep: async () => {} });
     expect(result.phase).toBe("succeeded");
+  });
+
+  it("stops and says why when the server refuses for good", async () => {
+    const { api } = stubApi([new ApiError("Only an admin can sign in here.", 403), { ...waiting, phase: "succeeded", authorizationUrl: null }]);
+    const result = await runMcpSignIn("hf", { api, open: async () => {}, sleep: async () => {} });
+    expect(result).toMatchObject({ phase: "failed", message: "Only an admin can sign in here." });
+  });
+
+  it("stops at the sign-in's end when the server stays away", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(waiting.expiresAt) - 60_000 });
+    try {
+      const { api } = stubApi([...Array.from({ length: 200 }, () => new TypeError("fetch failed")), { ...waiting, phase: "succeeded", authorizationUrl: null }]);
+      const result = await runMcpSignIn("hf", { api, open: async () => {}, sleep: async (ms) => { vi.setSystemTime(Date.now() + ms); } });
+      expect(result.phase).toBe("expired");
+      expect(Date.now()).toBeLessThan(Date.parse(waiting.expiresAt) + 5_000);
+    } finally { vi.useRealTimers(); }
   });
 
   it("treats a vanished flow as expired", async () => {
