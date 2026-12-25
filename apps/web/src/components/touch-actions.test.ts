@@ -14,7 +14,6 @@ const styles = readFileSync(stylesPath, "utf8");
 
 // Keyed by file and a class-string snippet, so a stale entry fails instead of silently widening.
 const notActions: Array<{ file: string; snippet: string; why: string }> = [
-  { file: "components/ChatView.tsx", snippet: "-ml-2.5 w-0 shrink-0 text-ink-secondary", why: "decorative chevron in the Simple bot pill; the whole pill is the tap target" },
   { file: "components/SidebarArchived.tsx", snippet: "shrink-0 opacity-60 transition-opacity", why: "an archived bot's avatar, dimmed until hovered; the whole row is the tap target and already visible" },
   { file: "components/SidebarArchived.tsx", snippet: "pr-7 opacity-60 transition-opacity", why: "an archived bot's name and preview, dimmed until hovered; the whole row is the tap target and already visible" },
   { file: "components/ComposerResizeEdge.tsx", snippet: "group-hover/edge:opacity-100", why: "aria-hidden grip hint on the composer's resize strip; the strip is the drag target and the arrow keys work on it, and the hint shows while it is dragged or focused" },
