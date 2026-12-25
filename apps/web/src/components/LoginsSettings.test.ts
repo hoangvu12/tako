@@ -20,6 +20,7 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admi
 // the Vault's saved secrets load on their own (SavedSecretsSettings.tsx); these tests count the logins calls only
 vi.mock("./SavedSecretsSettings", () => ({ useSavedSecrets: () => ({ secrets: [], error: null, load: async () => {}, remove: async () => {} }), SavedSecretDialog: () => null }));
 const { LoginsSettings, VaultNewItem } = await import("./LoginsSettings");
+const { loadLocale, setLocale } = await import("@/lib/i18n");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement;
@@ -76,11 +77,20 @@ describe("Settings → Logins", () => {
     expect(rows[0]).toContain("alice@example.com");
     expect(rows[0]).toContain("Also signs in on login.microsoftonline.com");
     expect(rows[0]).toContain("2FA");
-    expect(rows[0]).toContain("Saved from a chat · Pepper · Used 2 min ago");
+    expect(rows[0]).toContain("Saved from a chat · Pepper · Used 2 minutes ago");
     expect(rows[1]).toContain("Added here · All bots · Not used yet");
     expect(rows[1]).toContain("Also signs in on crm.example.org");
     expect(rows[2]).toContain("Only on acme.okta.com");
     expect(document.body.querySelector("[data-logins-list]")!.querySelectorAll("input")).toHaveLength(0);
+  });
+
+  it("says in the app's language when a login was last used", async () => {
+    await loadLocale("de");
+    try {
+      fixture.api.mockResolvedValueOnce({ logins: [CARD_LOGIN], onePassword: OFF });
+      await render();
+      expect(document.body.querySelector("[data-login-row]")!.getAttribute("data-login-detail")).toContain("vor 2 Minuten");
+    } finally { setLocale("en"); }
   });
 
   it("adds a login for the bots chosen, and keeps nothing it was typed once saved", async () => {
