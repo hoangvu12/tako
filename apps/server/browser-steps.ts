@@ -82,9 +82,11 @@ const FRESH_IMAGE_MS = 2_000;
 
 const RELAUNCHED = "The browser had stopped and was started again during this call: pages, refs and form input from before are gone. Take a snapshot before acting on refs.";
 
+const SECRET_FIELD = String.raw`pass|pwd|otp|one.?time|2fa|mfa|security.?code|verif\w*.?code|cvc|cvv|card.?num|cc.?num|\bpin\b|ssn|secret|token`;
+
 /** Read-only; reports how much the focused element holds, never its value. A cross-origin frame stops the focus walk. */
 export const GEOMETRY_SCRIPT = `(() => {
-  const SECRET = /pass|pwd|otp|one.?time|2fa|mfa|security.?code|verif\\w*.?code|cvc|cvv|card.?num|cc.?num/i;
+  const SECRET = /${SECRET_FIELD}/i;
   const AUTO = /(?:^|\\s)(?:current-password|new-password|one-time-code|cc-number|cc-csc)(?:\\s|$)/i;
   const tag = (el) => String(el.tagName || "").toLowerCase();
   const attr = (el, name) => (el.getAttribute && el.getAttribute(name)) || "";
@@ -216,7 +218,7 @@ export class RefIndex {
   }
 }
 
-const SECRET_TARGET = /pass|pwd|otp|one.?time|2fa|mfa|security.?code|verif\w*.?code|cvc|cvv|card.?num|cc.?num|\bpin\b|ssn|secret|token/iu;
+const SECRET_TARGET = new RegExp(SECRET_FIELD, "iu");
 
 /** Typed text is scrubbed of held secrets and masked outright for any field that looks secret. */
 export function stepLabel(tool: string, args: Record<string, unknown>, ref?: { role: string; name: string }, focus?: Focus | null): string {

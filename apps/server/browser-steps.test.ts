@@ -97,6 +97,10 @@ describe("what the geometry script reads from a page", () => {
     expect(read().unmasked).toBe(1);
   });
 
+  it.each(["PIN", "SSN", "API token", "Client secret"])("counts a %s shown in a plain text field", (name) => {
+    expect(page(`<label>${name} <input type="text" value="0000"></label>`).read().unmasked).toBe(1);
+  });
+
   it("follows the focus into an open shadow root, and stops at a frame no page script can see into", () => {
     const { document, read } = page('<div id="host"></div><iframe id="card" title="Secure card number input frame"></iframe>');
     const shadow = document.getElementById("host")!.attachShadow({ mode: "open" });
