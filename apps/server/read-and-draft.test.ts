@@ -84,11 +84,14 @@ describe("the fence around a read-and-draft run", () => {
     expect(gate.refusesRoute(bot, "main-chat", "POST", "/api/internal/memory")).toBe(false);
   });
 
-  it("counts an allowed reply draft, so the same thread is never drafted twice", () => {
+  it("counts a reply draft once it starts, so the same thread is never drafted twice and a call that never started may be made again", () => {
     const { gate, drafted } = fence();
     const draft = (thread: string) => call("gmail/gmail_create_draft", { thread_id: thread, receiver: ["ada@x.test"] }, "write");
     expect(gate.refusesAppCall(bot, "run-thread", draft("t-ada"))).toBe(false);
+    expect(gate.refusesAppCall(bot, "run-thread", draft("t-ada"))).toBe(false);
+    expect(gate.claimDraft("run-thread", draft("t-ada"))).toBe(true);
     expect(drafted).toEqual(["t-ada"]);
+    expect(gate.claimDraft("run-thread", draft("t-ada"))).toBe(false);
     expect(gate.refusesAppCall(bot, "run-thread", draft("t-ada"))).toBe(true);
     expect(gate.refusesAppCall(bot, "run-thread", draft("t-other"))).toBe(true);
     expect(gate.refusesAppCall(bot, "main-chat", call("gmail/gmail_send_email", {}, "write"))).toBe(false);
