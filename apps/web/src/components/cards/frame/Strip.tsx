@@ -6,7 +6,6 @@ import { BOX_SURFACE } from "./Shell";
 
 const ARROWS = {
   flush: { size: 36, icon: 16, inset: 0 },
-  normal: { size: 36, icon: 20, inset: 4 },
   compact: { size: 32, icon: 20, inset: 4 },
 };
 const DRAG_STARTS_AFTER = 4;
