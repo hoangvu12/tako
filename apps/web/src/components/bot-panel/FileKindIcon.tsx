@@ -23,16 +23,15 @@ export function fileKind(name: string): FileKind {
 
 export function FileKindIcon({ name }: { name: string }) {
   const kind = fileKind(name);
-  const glyph = FILE_KIND_SVG[kind];
   return (
     <svg
       aria-hidden="true"
       data-file-kind-icon={kind}
       width="24"
       height="24"
-      viewBox={glyph.viewBox}
+      viewBox="0 0 24 24"
       className="shrink-0"
-      dangerouslySetInnerHTML={{ __html: glyph.body }}
+      dangerouslySetInnerHTML={{ __html: FILE_KIND_SVG[kind] }}
     />
   );
 }

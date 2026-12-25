@@ -64,7 +64,6 @@ export function useBotSettingsDerived(bot: Bot) {
   const { capabilities } = useDesktopCapabilities();
   const patch = (p: BotPatch) => dispatch({ type: "updateBot", botId: bot.id, patch: p });
   const activeState = stateForBot(bot);
-  const mascotMotion = state.mascotMotion?.botId === bot.id ? state.mascotMotion : null;
   const engine = state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId);
   const approvalMode = approvalModeFor(bot);
   const trustedModesAvailable = Boolean(window.takoDesktop?.approvals && capabilities.host.packaged);
@@ -74,8 +73,6 @@ export function useBotSettingsDerived(bot: Bot) {
   const connectorGrantState: ConnectorGrantsState = connectorGrantsState(bot);
   // one Chief of Staff for the whole workspace, whatever sidebar section a bot is in
   const currentChief = state.bots.find((candidate) => candidate.chiefOfStaff);
-  const botRoutines = state.routines.filter((routine) => routine.botId === bot.id);
-  const activeBotRoutines = botRoutines.filter((routine) => routine.enabled).length;
 
   return {
     patch,
@@ -87,9 +84,6 @@ export function useBotSettingsDerived(bot: Bot) {
     connectedAppsEnabled,
     connectorGrantState,
     currentChief,
-    botRoutines,
-    activeBotRoutines,
     activeState,
-    mascotMotion,
   };
 }

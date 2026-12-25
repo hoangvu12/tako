@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type 
 import { cn } from "@/lib/cn";
 import { clipboardImageFiles } from "@/lib/composer-attachments";
 import { t } from "@/lib/i18n";
-import { TAKO_COLOR_LABEL, PICKER_COLORS, colorSwatch, type TakoState } from "@/lib/mascot";
+import { TAKO_COLOR_LABEL, PICKER_COLORS, colorSwatch } from "@/lib/mascot";
 import { phoneApp } from "@/lib/store-app";
 import type { LocaleKey } from "@/locales";
 import type { Bot } from "@/state/store";
@@ -20,7 +20,6 @@ type TakoPick = Pick<AvatarPatch, "takoBody" | "look">;
 
 export function AvatarEditorCard({ bot, onPatch, onClose }: {
   bot: Bot;
-  activeState: TakoState;
   onPatch: (patch: AvatarPatch) => void;
   onClose: () => void;
 }) {
@@ -32,7 +31,7 @@ export function AvatarEditorCard({ bot, onPatch, onClose }: {
   const cardRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const card = cardRef.current;
-    if (!card || typeof card.querySelector !== "function") return;
+    if (!card) return;
     (card.querySelector<HTMLElement>('[aria-pressed="true"]') ?? card.querySelector<HTMLElement>("button"))?.focus();
   }, []);
   const opened = photo?.picture.src;

@@ -76,9 +76,6 @@
   --chat-wash: 6%;
   --chat-gloss: 0.16;
   --chat-gloss-own: 0.06;
-  --chat-edge: 0.16;
-  --chat-ring: color-mix(in srgb, var(--color-ink) 6%, transparent);
-  --chat-ring-own: rgb(28 28 28 / 0.06);
   --chat-code-wash: 4%;
   --chat-quote-bar: 24%;
   --chat-rule: 12%;
@@ -88,9 +85,6 @@
   --chat-wash: 4%;
   --chat-gloss: 0.03;
   --chat-gloss-own: 0.01;
-  --chat-edge: 0.03;
-  --chat-ring: color-mix(in srgb, var(--color-ink) 4%, transparent);
-  --chat-ring-own: color-mix(in srgb, var(--color-ink) 4%, transparent);
   --chat-code-wash: 2%;
   --chat-quote-bar: 22%;
   --chat-rule: 10%;
@@ -112,17 +106,6 @@
 :root:is([data-skin="grok"], [data-skin="grok-dark"]) [data-unread-divider] {
   --grok-new: var(--grok-new-fill);
 }
-/* grok in the dark: a 4% wash, the gloss and its hairlines down to 3% white, the edge to 4% ink */
-:root[data-skin="grok-dark"] [data-chat-bubble="simple"].chat-bubble-bot {
-  background-color: color-mix(in srgb, var(--color-ink) 4%, transparent);
-  background-image: linear-gradient(rgb(255 255 255 / 0.03), transparent);
-}
-:root[data-skin="grok-dark"] [data-chat-bubble="simple"]:is(.chat-bubble-bot, .chat-bubble-user) {
-  box-shadow: none;
-}
-:root[data-skin="grok-dark"] [data-chat-bubble="simple"].chat-bubble-user {
-  background-image: linear-gradient(rgb(255 255 255 / 0.01), transparent);
-}
 
 :where([data-chat-bubble="simple"], [data-chat-bubble="simple"] *, [data-ask-card], [data-ask-card] *, [data-chathead-pill], [data-chathead-pill] *, [data-day-stamp]) {
   letter-spacing: 0.01em;
@@ -139,8 +122,7 @@
   font-size: 15px;
   line-height: 22px;
 }
-[data-chat-bubble="simple"] .chat-md > [data-md-h] + *,
-[data-chat-bubble="simple"] .chat-md > * + [data-md-h] {
+[data-chat-bubble="simple"] .chat-md > [data-md-h] + * {
   margin-top: 10px;
 }
 [data-chat-bubble="simple"] .chat-md > * + [data-md-h] {
@@ -383,32 +365,8 @@
   transform: none;
 }
 
-/* the working line: the row grows from its leading edge, the mark grows in, the label rises after it; it leaves in 140ms */
-@keyframes turn-status-in {
-  from { opacity: 0; transform: scale(0.96); }
-}
-@keyframes turn-status-out {
-  to { opacity: 0; transform: scale(0.92); }
-}
-@keyframes turn-mark-pop {
-  from { opacity: 0; transform: scale(0.8); }
-}
 @keyframes turn-label-rise {
   from { opacity: 0; transform: translateY(3px); }
-}
-.turn-status-in {
-  transform-origin: 0 18px;
-  animation: turn-status-in 260ms var(--tako-ease-out) backwards;
-}
-.turn-status-in .turn-status-mark {
-  animation: turn-mark-pop 360ms var(--tako-ease-out) backwards;
-}
-.turn-status-in .turn-label-slot {
-  animation: turn-label-rise 260ms var(--tako-ease-out) 40ms backwards;
-}
-.turn-status-out {
-  transform-origin: 0 18px;
-  animation: turn-status-out 140ms var(--tako-ease-out) forwards;
 }
 .turn-label-in {
   animation: turn-label-rise 180ms var(--tako-ease-out) backwards;
@@ -429,8 +387,7 @@
   50% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .turn-status-in, .turn-status-in .turn-status-mark, .turn-status-in .turn-label-slot, .turn-label-in { animation-name: chat-row-fade; }
-  .turn-status-out { animation-name: tako-fade-out; }
+  .turn-label-in { animation-name: chat-row-fade; }
   .status-shimmer { animation: none; opacity: 1; }
 }
 
@@ -459,33 +416,7 @@
   100% { background-position: -200% 0; }
 }
 @keyframes working-line-rise { from { opacity: 0; transform: translateY(var(--rise, 3px)); } }
-@keyframes working-line-grow { from { opacity: 0; transform: scale(var(--from-scale, 0.9)); } }
-@keyframes working-line-blur-in { from { opacity: 0; filter: blur(4px); } }
-@keyframes working-line-blur-out { to { opacity: 0; filter: blur(3px); } }
 @keyframes working-line-fade-out { to { opacity: 0; transform: scale(0.97); } }
-@keyframes working-line-drop {
-  0% { opacity: 0; transform: translateY(-5px) scale(0.96, 1.05); }
-  55% { opacity: 1; transform: translateY(0) scale(1.06, 0.93); }
-  80% { transform: translateY(0) scale(0.98, 1.02); }
-}
-[data-working-line].turn-status-in, [data-working-line].turn-status-in .turn-status-mark, [data-working-line].turn-status-in .turn-label-slot { animation: none; }
-[data-working-line="restore"] { --sheen-ms: 3.4s; }
-[data-working-line="restore"].turn-status-in { --from-scale: 0.96; animation: working-line-grow calc(320 * var(--line-ms)) var(--tako-ease-out) backwards; }
-[data-working-line="restore"].turn-status-in .turn-status-mark { --from-scale: 0.86; animation: working-line-grow calc(420 * var(--line-ms)) var(--tako-ease-out) backwards; }
-[data-working-line="restore"].turn-status-in .turn-label-slot { animation: working-line-rise calc(320 * var(--line-ms)) var(--tako-ease-out) calc(40 * var(--line-ms)) backwards; }
-[data-working-line="restore"].turn-status-out, [data-working-line="ponder"].turn-status-out, [data-working-line="rock"].turn-status-out {
-  transform-origin: 0 18px;
-  animation: working-line-fade-out calc(200 * var(--line-ms)) var(--tako-ease-out) forwards;
-}
-[data-working-line="drift"] { --sheen-ms: 4.4s; }
-[data-working-line="drift"].turn-status-in { --rise: 4px; animation: working-line-rise calc(480 * var(--line-ms)) var(--tako-ease-out) backwards; }
-[data-working-line="drift"].turn-status-out, [data-working-line="ellipsis"].turn-status-out { animation: working-line-blur-out calc(240 * var(--line-ms)) var(--tako-ease-out) forwards; }
-[data-working-line="ponder"] { --sheen-ms: 3.4s; }
-[data-working-line="ponder"].turn-status-in .turn-status-mark { --from-scale: 0.88; animation: working-line-grow calc(360 * var(--line-ms)) var(--tako-ease-out) backwards; }
-[data-working-line="ponder"].turn-status-in .turn-label-slot { animation: working-line-rise calc(360 * var(--line-ms)) var(--tako-ease-out) calc(120 * var(--line-ms)) backwards; }
-[data-working-line="rock"] { --sheen-ms: 4.34s; }
-[data-working-line="rock"].turn-status-in .turn-status-mark { transform-origin: 50% 100%; animation: working-line-drop calc(520 * var(--line-ms)) var(--tako-ease-out) backwards; }
-[data-working-line="rock"].turn-status-in .turn-label-slot { animation: working-line-rise calc(320 * var(--line-ms)) var(--tako-ease-out) calc(80 * var(--line-ms)) backwards; }
 [data-working-line="glance"] { --sheen-ms: 4.34s; }
 [data-working-line="glance"].turn-status-in .turn-status-mark { animation: working-line-glance-in calc(340 * var(--line-ms)) var(--tako-ease-out) backwards; }
 [data-working-line="glance"].turn-status-in .turn-label-slot { animation: working-line-rise calc(320 * var(--line-ms)) var(--tako-ease-out) calc(80 * var(--line-ms)) backwards; }
@@ -494,18 +425,10 @@
   animation: working-line-fade-out calc(200 * var(--line-ms)) var(--tako-ease-out) forwards;
 }
 @keyframes working-line-glance-in { from { opacity: 0; transform: translateY(15%); } 60% { opacity: 1; } }
-[data-working-line="ellipsis"] { --sheen-ms: 4s; }
-[data-working-line="ellipsis"].turn-status-in { animation: working-line-blur-in calc(440 * var(--line-ms)) var(--tako-ease-out) backwards; }
-.working-ellipsis { display: inline-flex; margin-inline-start: -4px; color: var(--color-ink-secondary); }
-.working-ellipsis > span { animation: working-ellipsis 1.6s ease-in-out infinite; }
-.working-ellipsis > span:nth-child(2) { animation-delay: 0.2s; }
-.working-ellipsis > span:nth-child(3) { animation-delay: 0.4s; }
-@keyframes working-ellipsis { 0%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   [data-working-line].turn-status-in, [data-working-line].turn-status-in .turn-status-mark, [data-working-line].turn-status-in .turn-label-slot { animation: chat-row-fade 200ms ease-out backwards; }
   [data-working-line].turn-status-out { animation: tako-fade-out 200ms ease-out forwards; }
   [data-working-line] .status-shimmer { animation: none; color: var(--color-ink-secondary); background-image: none; }
-  .working-ellipsis > span { animation: none; opacity: 0.6; }
 }
 @media (forced-colors: active) {
   [data-working-line] .status-shimmer { color: CanvasText; background-image: none; }
@@ -519,7 +442,4 @@
 }
 .chat-column-dock[data-grok-inset] [data-composer-backdrop] {
   inset-inline: -1rem;
-}
-@media (forced-colors: active) {
-  .status-shimmer { color: CanvasText; background-image: none; }
 }

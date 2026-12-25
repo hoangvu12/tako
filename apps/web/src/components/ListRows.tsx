@@ -34,7 +34,7 @@ export const roundButtonCls = "flex size-9 shrink-0 cursor-pointer items-center 
 export const pillCls = rowButtonCls;
 export const pillPrimaryCls = rowPrimaryCls;
 
-export const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
+const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
 
 export function CardLabel({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   const spot = useSpot(children);

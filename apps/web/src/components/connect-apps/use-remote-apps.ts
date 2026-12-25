@@ -21,7 +21,7 @@ const serverLists = new Map<string, McpServerListing[]>();
 
 function loadRemoteApps(): Promise<DirectoryApp[]> {
   directory ??= whenServerHas("connectorDirectory", () => api("/api/connectors/directory") as Promise<DirectoryAnswer>)
-    .then((answer) => (directoryApps = (answer?.apps ?? []).filter((app) => app.source === "remote-mcp" && typeof app.url === "string")))
+    .then((answer) => (directoryApps = (answer?.apps ?? []).filter((app) => typeof app.url === "string")))
     .catch((cause) => { directory = null; directoryFailed = true; throw cause; });
   return directory;
 }
@@ -190,25 +190,21 @@ export function useRemoteApps(): RemoteApps {
   };
 
   const byId = new Map(apps.map((app) => [app.id, app]));
+  const accounts = (id: string): RemoteAccount[] => {
+    const app = byId.get(id);
+    return app ? serversOf(app).map((server) => ({
+      name: server.name, ...(server.account ? { account: server.account } : {}),
+      signedIn: remoteConnection(app, server) === "connected", stale: needsReconnect(app, server),
+    })) : [];
+  };
   return {
     apps, error, stalled,
     busy: Object.keys(stalled).length ? Object.fromEntries(Object.entries(busy).filter(([id]) => !stalled[id])) : busy,
     settled: (appsSettled || directoryFailed) && servers !== null,
     clearError: () => setError(null),
     connection: (id) => { const app = byId.get(id); return app && servers ? remoteConnection(app, serverOf(app)) : "unknown"; },
-    accounts: (id) => {
-      const app = byId.get(id);
-      return app ? serversOf(app).map((server) => ({
-        name: server.name, ...(server.account ? { account: server.account } : {}),
-        signedIn: remoteConnection(app, server) === "connected", stale: needsReconnect(app, server),
-      })) : [];
-    },
-    toReconnect: (id) => {
-      const app = byId.get(id);
-      if (!app || !servers || remoteConnection(app, serverOf(app)) === "connected") return undefined;
-      const stale = serversOf(app).find((server) => needsReconnect(app, server));
-      return stale ? { name: stale.name, ...(stale.account ? { account: stale.account } : {}), signedIn: false, stale: true } : undefined;
-    },
+    accounts,
+    toReconnect: (id) => { const all = accounts(id); return all.some((account) => account.signedIn) ? undefined : all.find((account) => account.stale); },
     appServerNames,
     connect,
     disconnect,

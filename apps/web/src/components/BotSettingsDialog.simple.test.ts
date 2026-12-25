@@ -102,9 +102,9 @@ const { LibraryPage, LibrarySection, libraryEmptyLine } = await import("./bot-pa
 const { ComputerTab } = await import("./bot-panel/ComputerTab");
 const { OwnComputer } = await import("./bot-panel/OwnComputer");
 const { WhereModal } = await import("./bot-panel/modals/WhereModal");
-const { PageBody, RoutinesPage, MemoryPage, FolderPage } = await import("./bot-panel/pages");
-const { PAGES, sectionTarget } = await import("./bot-panel/page-registry");
-const { isModalPage, pendingPanelModal, takePanelModalRequest } = await import("./bot-panel/modals/panel-modal");
+const { PageBody } = await import("./bot-panel/pages");
+const { SECTION_TARGET } = await import("./bot-panel/page-registry");
+const { pendingPanelModal, takePanelModalRequest } = await import("./bot-panel/modals/panel-modal");
 const { openBotSettings } = await import("./bot-panel/panel-link");
 const { SegmentedTabs } = await import("./ui/SegmentedTabs");
 const { VOICE_LANGUAGES, VOICE_SPEEDS } = await import("../../../../packages/shared/voice-chat");
@@ -160,7 +160,7 @@ const dialog = (bot: Bot) => capture(() => {
   const panel = BotSettingsDialog({ bot }).props.children as ReactElement<{ bot: Bot }>;
   return (panel.type as (props: { bot: Bot }) => ReactNode)(panel.props);
 });
-const botTab = (bot: Bot) => capture(() => DetailsTab({ bot, derived: derived(), onOpen }));
+const botTab = (bot: Bot) => capture(() => DetailsTab({ bot }));
 const connected = (instanceId: string, driverKind: string, model: string) =>
   ({ instanceId, driverKind, displayName: instanceId, snapshot: { state: "available", authenticated: true }, models: { default: model, options: [{ id: model, label: model }] } });
 const settingsPage = (bot: Bot) =>
@@ -186,7 +186,7 @@ const click = (node: Node, detail = 1) => (node.props.onClick as (event: { detai
 const change = (node: Node, value: string) => (node.props.onChange as (event: unknown) => void)({ target: { value } });
 const submit = (node: Node) => (node.props.onSubmit as (event: unknown) => void)({ preventDefault: () => {} });
 const key = (node: Node, name: string) => {
-  const event = { key: name, defaultPrevented: false, target: null, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+  const event = { key: name, defaultPrevented: false, target: { closest: () => null }, preventDefault: vi.fn(), stopPropagation: vi.fn() };
   (node.props.onKeyDown as (event: unknown) => void)(event);
   return event;
 };
@@ -197,8 +197,7 @@ const shown = (rendered: Rendered) => ({
 const selectTab = (rendered: Rendered, tab: string) => (ofType(rendered, SegmentedTabs)!.props.onChange as (tab: string) => void)(tab);
 // Bot settings is an alias of the Advanced tab now, as Grok keeps only Share and Close on top.
 const openSettings = (bot: Bot) => {
-  selectTab(panel(bot), "details");
-  (ofType(panel(bot), DetailsTab)!.props.onOpen as (page: string) => void)("settings");
+  selectTab(panel(bot), "advanced");
 };
 const header = (rendered: Rendered) => ({
   back: find(rendered, "data-panel-back").props.title as string,
@@ -232,7 +231,7 @@ beforeEach(() => {
   onClose.mockReset();
   fixture.derived = {
     patch, approvalMode: "ask", engine: engine(), trustedModesAvailable: false, activeState: "idle",
-    botRoutines: [], canCoordinate: true, sectionName: "general", mascotMotion: null,
+    canCoordinate: true, sectionName: "general",
     canUseConnectedApps: true, connectedAppsConfigured: true, connectedAppsEnabled: true, browserEnabled: true,
   };
   fixture.places = {
@@ -312,25 +311,18 @@ describe("the bot panel in Simple mode", () => {
 
   it("drills into a page and back, naming where Back goes", () => {
     const bot = makeBot();
-    (ofType(panel(bot), DetailsTab)!.props.onOpen as (page: string) => void)("routines");
-    const page = panel(bot);
+    const page = panel(bot, "routines");
     expect(shown(page)).toEqual({ tab: undefined, page: "routines" });
     expect(has(page, "role", "tablist")).toBe(false);
     expect(header(page)).toEqual({ back: "Details", title: "Routines" });
     expect(page.html).toContain('id="bot-settings-title"');
     goBack(page);
     expect(shown(panel(bot))).toEqual({ tab: "details", page: undefined });
-
-    selectTab(panel(bot), "advanced");
-    (ofType(panel(bot), AdvancedTab)!.props.onOpen as (page: string) => void)("memory");
-    expect(header(panel(bot))).toEqual({ back: "Advanced", title: "What it remembers" });
-    goBack(panel(bot));
   });
 
   it("goes back on Escape from a page, and leaves Escape to the dialog on a tab", () => {
     const bot = makeBot();
-    (ofType(panel(bot), DetailsTab)!.props.onOpen as (page: string) => void)("routines");
-    const event = key(panel(bot).nodes[0]!, "Escape");
+    const event = key(panel(bot, "routines").nodes[0]!, "Escape");
     expect(event.stopPropagation).toHaveBeenCalled();
     expect(shown(panel(bot)).page).toBeUndefined();
     const onTab = key(panel(bot).nodes[0]!, "Escape");
@@ -351,25 +343,14 @@ describe("the bot panel in Simple mode", () => {
 
   it.each([
     ["overview", "details", undefined], ["identity", "advanced", undefined],
-    ["soul", "details", "instructions"], ["skills", "advanced", undefined], ["memory", "advanced", "memory"],
+    ["soul", "advanced", undefined], ["skills", "advanced", undefined], ["memory", "advanced", undefined],
     ["routines", "details", "routines"], ["access", "advanced", undefined], ["model", "details", undefined],
     ["permissions", "advanced", undefined], ["voice", "advanced", undefined],
     ["history", "details", undefined], ["usage", "details", undefined], ["library", "advanced", undefined],
   ] as const)("lands a deep link to %s on %s › %s", (section, tab, page) => {
-    expect([sectionTarget(section).tab, sectionTarget(section).page]).toEqual([tab, page]);
     askedModal();
-    const rendered = panel(makeBot(), section);
-    // a page that is a dialog now opens over the Advanced tab, which holds its row
-    if (isModalPage(page)) {
-      expect(shown(rendered)).toEqual({ tab: "advanced", page: undefined });
-      expect(askedModal()).toBe(page);
-    } else if (sectionTarget(section).sheet) {
-      // the bot's identity, Slack and permissions open their page of the settings sheet over the Advanced tab
-      expect(shown(rendered)).toEqual({ tab: "advanced", page: undefined });
-      expect(askedModal()).toBe(sectionTarget(section).sheet);
-    } else if (page) expect(shown(rendered).page).toBe(page);
-    else expect(shown(rendered)).toEqual({ tab, page: undefined });
-    if (page) expect(PAGES[page].home).toBe(tab);
+    expect(shown(panel(makeBot(), section))).toEqual({ tab: page ? undefined : tab, page });
+    expect(askedModal()).toBe(SECTION_TARGET[section].sheet);
   });
 
   it("opens the Instructions dialog for a soul link, lands model and usage links on Details' Model card, and library on Advanced's Library", () => {
@@ -377,9 +358,9 @@ describe("the bot panel in Simple mode", () => {
     const soul = panel(makeBot(), "soul");
     expect(ofType(soul, PageBody)).toBeUndefined();
     expect(askedModal()).toBe("instructions");
-    expect(sectionTarget("model")).toEqual({ tab: "details", anchor: "model" });
-    expect(sectionTarget("usage")).toEqual({ tab: "details", anchor: "model" });
-    expect(sectionTarget("library")).toEqual({ tab: "advanced", anchor: "library" });
+    expect(SECTION_TARGET["model"]).toEqual({ tab: "details", anchor: "model" });
+    expect(SECTION_TARGET["usage"]).toEqual({ tab: "details", anchor: "model" });
+    expect(SECTION_TARGET["library"]).toEqual({ tab: "advanced", anchor: "library" });
   });
 
   it.each([["library", "library"], ["folder", "folder"], ["mcp", "tools"], ["tools", "tools"]] as const)("lands an Access link naming %s on %s", (page, landing) => {
@@ -387,7 +368,7 @@ describe("the bot panel in Simple mode", () => {
     try {
       openBotSettings(fixture.dispatch, "access", { page });
       const rendered = shown(panel(makeBot(), "access"));
-      if (landing === "tools" || isModalPage(landing)) {
+      if (landing !== "library") {
         expect(rendered).toEqual({ tab: "advanced", page: undefined });
         expect(askedModal()).toBe(landing);
       } else expect(rendered).toEqual({ tab: undefined, page: landing });
@@ -468,7 +449,7 @@ describe("the hero", () => {
 });
 
 describe("the avatar editor", () => {
-  const editor = (bot: Bot) => capture(() => AvatarEditorCard({ bot, activeState: "idle", onPatch: patch, onClose }));
+  const editor = (bot: Bot) => capture(() => AvatarEditorCard({ bot, onPatch: patch, onClose }));
   const pickLook = (rendered: Rendered, look: TakoLookId) => (ofType(rendered, LookGrid)!.props.onPick as (id: TakoLookId) => void)(look);
 
   it("shows every look under its heading and the colours by name", () => {
@@ -876,63 +857,16 @@ describe("the Where it works sheet", () => {
 });
 
 
-describe("the drill-in pages", () => {
-  const PAGE = {
-    settings: SettingsPage, routines: RoutinesPage, memory: MemoryPage, folder: FolderPage,
-  } as const;
-  // The walker reads only what a component returns, so each page is called as the function PageBody picks.
-  const body = (page: keyof typeof PAGE, bot = makeBot()) => capture(() => PAGE[page]({ bot, derived: derived() }) as ReactNode);
-
-  it("draws one component per Simple page", () => {
-    for (const page of Object.keys(PAGE) as Array<keyof typeof PAGE>) {
-      const picked = ofType(capture(() => PageBody({ page, bot: makeBot(), derived: derived() }) as ReactNode), PAGE[page])!;
-      expect(picked.props.bot, page).toMatchObject({ id: "scout" });
-    }
-  });
-
+describe("the Routines page", () => {
   it("draws the same routines list as the Details tab, with no logs page and no schedules link", () => {
     fixture.storeState = { ...fixture.storeState, routines: [routine()] };
-    const rendered = body("routines");
+    const rendered = capture(() => PageBody({ page: "routines", bot: makeBot(), onOpen }));
     expect(ofType(rendered, BotRoutines)!.props).toMatchObject({ label: false });
     expect(rendered.html).toMatch(/aria-label="Pause Morning brief, every weekday at 9 AM"[^>]*role="switch" aria-checked="true"/);
     expect(has(rendered, "data-panel-action", "routine-logs")).toBe(false);
     expect(rendered.html).not.toContain('data-panel-action="new-routine"');
   });
 
-  it("keeps the bot's own private folder, or a folder chosen with the native picker, saved through the bot route", async () => {
-    const pickFolder = vi.fn(() => Promise.resolve("/Users/omkar/Projects/site"));
-    (window as unknown as { takoDesktop: unknown }).takoDesktop = { pickFolder };
-    const rendered = body("folder");
-    expect(find(rendered, "data-panel-choice", "private").props.checked).toBe(true);
-    expect(find(rendered, "data-panel-choice", "pick").props.checked).toBe(false);
-    expect(has(rendered, "data-panel-action", "pick-folder")).toBe(false);
-    expect(rendered.html).not.toContain("Changed in this chat");
-    click(find(rendered, "data-panel-choice", "pick"));
-    await Promise.resolve();
-    expect(pickFolder).toHaveBeenCalledWith(undefined);
-    await Promise.resolve();
-    expect(fixture.api).toHaveBeenCalledWith("/api/bots/scout", { method: "PATCH", body: JSON.stringify({ cwd: "/Users/omkar/Projects/site" }) });
-
-    fresh();
-    const chosen = body("folder", makeBot({ cwd: "/Users/omkar/Projects/site" }));
-    expect(find(chosen, "data-panel-choice", "pick").props.checked).toBe(true);
-    expect(chosen.html).toContain("/Users/omkar/Projects/site");
-    click(find(chosen, "data-panel-action", "pick-folder"));
-    expect(pickFolder).toHaveBeenLastCalledWith("/Users/omkar/Projects/site");
-    click(find(chosen, "data-panel-choice", "private"));
-    expect(fixture.api).toHaveBeenLastCalledWith("/api/bots/scout", { method: "PATCH", body: JSON.stringify({ cwd: null }) });
-  });
-
-  it("takes a typed path where there is no native picker", () => {
-    const rendered = body("folder");
-    click(find(rendered, "data-panel-choice", "pick"));
-    const typed = body("folder");
-    expect(find(typed, "data-panel-choice", "pick").props.checked).toBe(true);
-    const form = find(typed, "data-panel-form", "folder-path");
-    change(nodes(form.props.children).find((node) => node.type === "input")!, "/tmp/work");
-    submit(find(body("folder"), "data-panel-form", "folder-path"));
-    expect(fixture.api).toHaveBeenLastCalledWith("/api/bots/scout", { method: "PATCH", body: JSON.stringify({ cwd: "/tmp/work" }) });
-  });
 });
 
 describe("the bot settings dialog", () => {
@@ -963,7 +897,7 @@ describe("the bot settings dialog", () => {
 describe("the panel's switches", () => {
   it("are the shared Grok toggle, in the switch blue rather than the bot's own color", () => {
     fixture.storeState = { ...fixture.storeState, routines: [routine()] };
-    const html = capture(() => PageBody({ page: "routines", bot: makeBot({ color: "blue" }), derived: derived() }) as ReactNode).html;
+    const html = capture(() => PageBody({ page: "routines", bot: makeBot({ color: "blue" }), onOpen })).html;
     expect(html.match(/role="switch"/g)).toHaveLength(1);
     expect(html).toContain("data-ui-toggle");
     expect(html).not.toContain("background-color:#286ef9");

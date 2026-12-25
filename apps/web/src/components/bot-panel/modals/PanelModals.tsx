@@ -18,24 +18,24 @@ export function PanelModal({ page, bot, derived, onClose }: {
 }) {
   switch (page) {
     case "instructions":
-      return <InstructionsModal bot={bot} derived={derived} onClose={onClose} />;
+      return <InstructionsModal bot={bot} derived={derived} />;
     case "memory":
       return <MemoryModal bot={bot} derived={derived} />;
     case "skills":
       return <SkillsSheet botId={bot.id} />;
     case "identity":
-      return <IdentityModal bot={bot} derived={derived} onClose={onClose} />;
+      return <IdentityModal bot={bot} derived={derived} />;
     case "tools":
-      return <ToolsModal bot={bot} derived={derived} onClose={onClose} />;
+      return <ToolsModal bot={bot} derived={derived} />;
     case "permissions":
-      return <PermissionsModal bot={bot} derived={derived} onClose={onClose} />;
+      return <PermissionsModal bot={bot} derived={derived} />;
     case "chatApps":
       return <ChatAppsModal bot={bot} />;
     case "folder":
-      return <FolderModal bot={bot} onClose={onClose} />;
+      return <FolderModal bot={bot} />;
     case "where":
       return <WhereModal bot={bot} derived={derived} onClose={onClose} />;
     case "backups":
-      return <BackupsModal bot={bot} derived={derived} onClose={onClose} />;
+      return <BackupsModal bot={bot} derived={derived} />;
   }
 }

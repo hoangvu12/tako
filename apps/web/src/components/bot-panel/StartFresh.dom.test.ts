@@ -19,7 +19,6 @@ const done: StartFreshView = { phase: "done", steps: pending.steps.map((step) =>
 function fakeBridge(runs: StartFreshView = partial) {
   const listeners: Array<(view: StartFreshView) => void> = [];
   return {
-    available: vi.fn(async () => true),
     preview: vi.fn(async () => pending),
     run: vi.fn(async (_typed: string) => runs),
     retry: vi.fn(async () => done),

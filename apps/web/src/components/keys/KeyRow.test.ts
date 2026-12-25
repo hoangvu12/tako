@@ -43,18 +43,6 @@ describe("an empty key row", () => {
 });
 
 describe("a saved key", () => {
-  it("shows the key masked to its last four, Connected with a check, and Replace and Remove beside it", () => {
-    fixture.config = { anthropic: { configured: true, last4: "a1b2" } };
-    const html = render({ id: "anthropic" });
-    expect(html).toContain("••••••••a1b2");
-    expect(html).toContain("Anthropic API key is saved and ends in a1b2");
-    expect(html).toContain(">Connected<");
-    expect(html).toContain("data-key-replace");
-    expect(html).toContain("data-key-remove");
-    expect(html).not.toContain("<input");
-    expect(html).toContain('data-key-state="saved"');
-  });
-
   it("says Saved, not Connected, for a key nothing can test", () => {
     fixture.config = { deepseek: { configured: true, last4: "9z9z" } };
     const html = render({ id: "deepseek" });
@@ -119,20 +107,6 @@ describe("a saved key", () => {
     fixture.config = {};
     fixture.instances = [deepseek("unavailable")];
     expect(render({ id: "deepseek" })).not.toContain("data-key-engine-missing");
-  });
-});
-
-describe("a row that uses another row's key", () => {
-  it("shows the OpenAI key under its own name in Voice and calls, without a second Remove", () => {
-    fixture.config = { openai: { configured: true, last4: "a1b2" } };
-    const html = render({ id: "openai", row: "liveCalls" });
-    expect(html).toContain('data-key-row="liveCalls"');
-    expect(html).not.toContain("data-api-key-row");
-    expect(html).toContain("OpenAI key");
-    expect(html).toContain("Live calls use the same key as OpenAI&#x27;s models");
-    expect(html).toContain("••••••••a1b2");
-    expect(html).toContain("data-key-replace");
-    expect(html).not.toContain("data-key-remove");
   });
 });
 

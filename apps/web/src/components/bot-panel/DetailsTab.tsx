@@ -4,7 +4,6 @@ import { t } from "@/lib/i18n";
 import { api, useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { SelectPill } from "../ui/SelectPill";
-import type { SimplePageId } from "./page-registry";
 import { BotRoutines } from "../routines/BotRoutines";
 import { BotDmsCard } from "../BotDms";
 import { OffWhileOffline } from "../OfflineDevice";
@@ -111,11 +110,7 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
   );
 }
 
-export function DetailsTab({ bot }: {
-  bot: Bot;
-  derived: Derived;
-  onOpen: (page: SimplePageId) => void;
-}) {
+export function DetailsTab({ bot }: { bot: Bot }) {
   return (
     <PanelSections data-panel-tabpanel="details">
       <BotRoutines bot={bot} />

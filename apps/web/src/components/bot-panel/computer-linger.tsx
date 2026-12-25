@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "r
 import { createPortal } from "react-dom";
 
 export const COMPUTER_LINGER_MS = 2 * 60_000;
-export const COMPUTER_LINGER_MAX = 2;
+const COMPUTER_LINGER_MAX = 2;
 
 interface Lingering {
   botId: string;
@@ -18,7 +18,6 @@ const screens = new Map<string, Lingering>();
 const listeners = new Set<() => void>();
 let snapshot: readonly Lingering[] = [];
 let parking: HTMLElement | null = null;
-let hosts = 0;
 const publish = () => { snapshot = [...screens.values()]; for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 
@@ -84,10 +83,8 @@ export function ComputerLingerHost() {
   const park = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     parking = park.current;
-    hosts += 1;
     publish();
     return () => {
-      hosts -= 1;
       parking = null;
       forgetLingeringComputers();
     };
@@ -101,7 +98,7 @@ export function ComputerLingerHost() {
   );
 }
 
-const hosted = () => hosts > 0;
+const hosted = () => parking !== null;
 
 export function LingeringScreen({ botId, releaseNow, children }: { botId: string; releaseNow: boolean; children: ReactNode }) {
   const withHost = useSyncExternalStore(subscribe, hosted, () => false);

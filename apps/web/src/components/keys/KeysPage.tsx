@@ -81,11 +81,7 @@ export function KeyCatalogRow({ entry }: { entry: KeyEntry }) {
   if (entry.kind === "uses" && entry.uses) return <KeyRow id={entry.uses} row={entry.id} quiet={quiet(entry)} compact />;
   if (entry.kind === "panel") return <PanelRow entry={entry} />;
   if (entry.kind === "elsewhere") return <ElsewhereRow entry={entry} />;
-  return (
-    <>
-      <KeyRow id={entry.id} quiet={quiet(entry)} compact setUp={SET_UP.has(entry.id)}>{EXTRAS[entry.id]?.()}</KeyRow>
-    </>
-  );
+  return <KeyRow id={entry.id} quiet={quiet(entry)} compact setUp={SET_UP.has(entry.id)}>{EXTRAS[entry.id]?.()}</KeyRow>;
 }
 
 function KeySection({ id, rows, open, onToggle }: { id: KeySectionId; rows: KeyEntry[]; open: boolean; onToggle: () => void }) {

@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { ChatDocumentCard, DocumentWithContent } from "../../../../../packages/shared/documents";
 
 const dispatch = vi.fn();
-const openPage = vi.fn();
 const calls: Array<{ path: string; init?: RequestInit }> = [];
 let answer: (path: string, init?: RequestInit) => unknown = () => ({});
 
@@ -21,7 +20,6 @@ vi.mock("@/state/api", () => ({
   ApiError,
   api: async (path: string, init?: RequestInit) => { calls.push({ path, init }); return answer(path, init); },
 }));
-vi.mock("../bot-panel/panel-link", () => ({ openBotSettingsPage: (...args: unknown[]) => openPage(...args) }));
 
 const { DocumentCard } = await import("./DocumentCard");
 const { DocumentPage } = await import("./DocumentPage");
@@ -42,7 +40,7 @@ function mount(element: ReturnType<typeof createElement>) {
 }
 const flush = () => act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
 
-beforeEach(() => { calls.length = 0; dispatch.mockReset(); openPage.mockReset(); });
+beforeEach(() => { calls.length = 0; dispatch.mockReset(); });
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
 
 const sheetCard: ChatDocumentCard = {
@@ -83,7 +81,6 @@ describe("the chat's file card download", () => {
     await flush();
     expect(calls.map((call) => call.path)).toEqual(["/api/bots/b1/documents/d_0123456789ab"]);
     expect(clicked).toEqual(["Leads.csv"]);
-    expect(openPage).not.toHaveBeenCalled();
     click.mockRestore();
   });
 
@@ -109,7 +106,6 @@ describe("the chat's file card in the phone app", () => {
     const host = card();
     act(() => host.querySelector<HTMLButtonElement>("button[data-document-card]")!.click());
     expect(view).toHaveBeenCalledWith(expect.objectContaining({ kind: "page", title: "Leads" }));
-    expect(openPage).not.toHaveBeenCalled();
     release();
   });
 
@@ -142,6 +138,11 @@ describe("the chat's file card in the phone app", () => {
   });
 });
 
+const type = (field: HTMLInputElement | HTMLTextAreaElement, value: string) => act(() => {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, value);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
 describe("the sheet grid", () => {
   it("edits a cell, adds a row and a column, and moves down on Enter", () => {
     const onChange = vi.fn();
@@ -149,11 +150,7 @@ describe("the sheet grid", () => {
     const host = mount(createElement(SheetGrid, { grid, editing: true, title: "Leads", onChange }));
     const cell = host.querySelector<HTMLInputElement>('[data-cell="1:1"]')!;
     expect(cell.getAttribute("aria-label")).toBe("Cell B1");
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      setter.call(cell, "Lost");
-      cell.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    type(cell, "Lost");
     expect(onChange).toHaveBeenLastCalledWith([["Name", "Stage"], ["Ada", "Lost"], ["Lin", "Won"]]);
     act(() => host.querySelector<HTMLButtonElement>("[data-sheet-add=row]")!.click());
     expect(onChange).toHaveBeenLastCalledWith([...grid, ["", ""]]);
@@ -165,7 +162,7 @@ describe("the sheet grid", () => {
   });
 
   it("reads as plain cells when not editing", () => {
-    const host = mount(createElement(SheetGrid, { grid: [["Name"], ["Ada"]], editing: false, title: "Leads" }));
+    const host = mount(createElement(SheetGrid, { grid: [["Name"], ["Ada"]], editing: false, title: "Leads", onChange: vi.fn() }));
     expect(host.querySelector("input")).toBeNull();
     expect(host.querySelector("table")!.getAttribute("aria-label")).toBe("Leads");
   });
@@ -187,10 +184,7 @@ describe("the file page", () => {
     const save = host.querySelector<HTMLButtonElement>("[data-document-save]")!;
     expect(save.disabled).toBe(true);
     const cell = host.querySelector<HTMLInputElement>('[data-cell="1:1"]')!;
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(cell, "Won");
-      cell.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    type(cell, "Won");
     act(() => host.querySelector<HTMLButtonElement>("[data-document-save]")!.click());
     await flush();
     const patch = calls.find((call) => call.init?.method === "PATCH")!;
@@ -205,10 +199,7 @@ describe("the file page", () => {
     await flush();
     act(() => host.querySelector<HTMLButtonElement>("[data-document-edit]")!.click());
     const cell = host.querySelector<HTMLInputElement>('[data-cell="1:0"]')!;
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(cell, "Bea");
-      cell.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    type(cell, "Bea");
     act(() => host.querySelector<HTMLButtonElement>("[data-document-save]")!.click());
     await flush();
     expect(host.querySelector("[role=alert]")!.textContent).toContain("Tally changed this file while you were editing");
@@ -225,10 +216,7 @@ describe("the file page", () => {
     await flush();
     const edit = (shown: HTMLElement) => {
       act(() => shown.querySelector<HTMLButtonElement>("[data-document-edit]")!.click());
-      act(() => {
-        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field(shown), "New words");
-        field(shown)!.dispatchEvent(new Event("input", { bubbles: true }));
-      });
+      type(field(shown)!, "New words");
     };
     edit(host);
     act(() => root!.unmount());

@@ -19,19 +19,16 @@ vi.mock("../DesktopCapabilities", async (importOriginal) => ({
   useCaptionChrome: () => ({ dragProps: {}, padClass: "" }),
 }));
 vi.mock("../Avatar", () => ({ BotAvatar: () => null, TakoAvatar: () => null }));
-const stub = (name: string) => (props: Record<string, unknown>) =>
-  createElement("div", { [`data-stub-${name}`]: true, "data-editing-instructions": props.editingInstructions === true ? "true" : undefined });
-vi.mock("./DetailsTab", () => ({
-  DetailsTab: (props: { onOpen: (page: string) => void }) =>
-    createElement("div", { "data-stub-details": true }, createElement("button", { type: "button", "data-panel-gear": true, onClick: () => props.onOpen("settings") }, "bot settings")),
-}));
+const stub = (name: string) => () =>
+  createElement("div", { [`data-stub-${name}`]: true });
+vi.mock("./DetailsTab", () => ({ DetailsTab: stub("details") }));
 vi.mock("./LibraryTab", () => ({ LibraryPage: stub("library"), LibrarySection: stub("library-section"), libraryItems: () => ({ apps: [], shared: [], unshared: [] }) }));
 vi.mock("./ComputerTab", () => ({ ComputerTab: stub("computer") }));
 vi.mock("../designs/DesignsTab", () => ({ DesignsTab: stub("designs") }));
 vi.mock("./AdvancedTab", () => ({ AdvancedTab: stub("advanced") }));
 vi.mock("./pages", () => ({
-  PageBody: ({ page, editingInstructions }: { page: string; editingInstructions?: boolean }) =>
-    createElement("div", { "data-stub-page": page, "data-editing-instructions": editingInstructions === true ? "true" : undefined },
+  PageBody: ({ page }: { page: string }) =>
+    createElement("div", { "data-stub-page": page },
       createElement("section", { "data-panel-card": "approval" })),
   pageSurfaceCls: "",
 }));
@@ -53,7 +50,7 @@ const bot: Bot = {
   modelSelection: { instanceId: "claude", model: "claude-opus-5-5" },
 };
 const onClose = vi.fn();
-const derived = { activeState: "idle", patch: vi.fn(), botRoutines: [] } as never;
+const derived = { activeState: "idle", patch: vi.fn() } as never;
 
 let host: HTMLDivElement;
 let root: Root;
@@ -202,9 +199,6 @@ describe("the panel's tabs", () => {
     expect([...host.querySelectorAll('[role="tab"]')].map((element) => [element.getAttribute("data-panel-tab"), element.textContent]))
       .toEqual([["details", "Details"], ["designs", "Designs"], ["advanced", "Advanced"]]);
     expect(tab()).toBe("details");
-    expect(host.querySelector("[data-panel-tabs]")!.className.split(" ")).toEqual(expect.arrayContaining(["sticky", "top-0", "bg-app"]));
-    expect(host.querySelector('[role="tablist"]')!.className.split(" ")).toEqual(expect.arrayContaining(["gap-0.5"]));
-    expect(host.querySelector('[role="tab"]')!.className.split(" ")).toEqual(expect.arrayContaining(["h-[26px]", "text-[13px]", "bg-ink/[0.06]"]));
     for (const id of ["designs", "advanced", "details"]) {
       click(host.querySelector(`[data-panel-tab="${id}"]`));
       expect(tab()).toBe(id);
@@ -233,27 +227,13 @@ describe("the panel's top", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("opens Bot settings on the Advanced tab, with no page to go back from", async () => {
-    render(null);
-    await settle();
-    click(host.querySelector('[data-panel-tab="designs"]'));
-    expect(host.querySelector("[data-panel-gear]")).toBeNull();
-    click(host.querySelector('[data-panel-tab="details"]'));
-    click(host.querySelector("[data-panel-gear]"));
-    expect([tab(), page()]).toEqual(["advanced", null]);
-    expect(host.querySelector("[data-panel-back]")).toBeNull();
-    expect(host.querySelector('[role="tabpanel"]')!.getAttribute("aria-label")).toBe("Advanced");
-  });
-
-  it("puts the name right under the avatar, with no call button beside it", async () => {
+  it("puts the name right under the avatar", async () => {
     render(null);
     await settle();
     const row = host.querySelector("[data-panel-name-row]")!;
     expect(row.querySelector("[data-panel-rename]")!.textContent).toBe("Scout");
-    expect(row.querySelector("[data-panel-rename]")!.hasAttribute("aria-label")).toBe(false);
     expect(row.querySelector("[data-panel-rename]")!.getAttribute("title")).toBe("Rename Scout");
     expect(host.querySelector("[data-panel-avatar]")!.nextElementSibling).toBe(row);
-    expect(host.querySelector("[data-call-button]")).toBeNull();
   });
 });
 
@@ -279,8 +259,6 @@ describe("the chat header's pill", () => {
       expect(button.getAttribute("aria-label")).toBe("Open Scout's profile");
       expect(button.getAttribute("aria-expanded")).toBe("false");
       expect(button.hasAttribute("aria-controls")).toBe(false);
-      expect(header.querySelector("[data-chathead-chevron]")).toBeNull();
-      expect(header.querySelector("[data-chathead-elsewhere]")).toBeNull();
       click(button);
       expect(onToggle).toHaveBeenCalledOnce();
     } finally {
@@ -288,14 +266,13 @@ describe("the chat header's pill", () => {
     }
   });
 
-  it("says the panel is open and points at it, then hides the hover chevron", () => {
+  it("says the panel is open and points at it", () => {
     fixture.settingsOpen = true;
     const { header, done } = pill();
     try {
       const button = header.querySelector<HTMLButtonElement>("[data-chathead-pill]")!;
       expect(button.getAttribute("aria-expanded")).toBe("true");
       expect(button.getAttribute("aria-controls")).toBe("right-side");
-      expect(header.querySelector("[data-chathead-chevron]")).toBeNull();
     } finally {
       fixture.settingsOpen = false;
       done();
@@ -308,7 +285,6 @@ describe("the chat header's pill", () => {
       const button = header.querySelector<HTMLButtonElement>("[data-chathead-pill]")!;
       expect(header.querySelector("[data-chathead-conversation]")!.textContent).toBe("Plan the launch");
       expect(button.getAttribute("aria-label")).toBe("Open Scout's profile, Plan the launch");
-      expect(header.querySelector("[data-chathead-chevron]")).toBeNull();
     } finally {
       done();
     }

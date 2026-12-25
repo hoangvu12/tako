@@ -24,7 +24,7 @@ export function matchKeys(entry: AppEntry): string[] {
   return [...new Set(keys.filter(Boolean))];
 }
 
-const OWN: ReadonlySet<AppEntry["kind"]> = new Set(["native", "hosted", "logins", "token"]);
+export const OWN_KINDS: ReadonlySet<AppEntry["kind"]> = new Set(["native", "hosted", "logins", "token"]);
 const variant = (entry: AppEntry) => VARIANT.test(entry.id);
 
 export function mergeEntries(entries: readonly AppEntry[]): AppEntry[] {
@@ -53,7 +53,7 @@ export function mergeEntries(entries: readonly AppEntry[]): AppEntry[] {
   });
   return [...groups.values()].map((members) => {
     if (members.length === 1) return members[0]!;
-    const own = members.find((entry) => OWN.has(entry.kind));
+    const own = members.find((entry) => OWN_KINDS.has(entry.kind));
     const listed = members.filter((entry) => entry.kind === "app").sort((a, b) => Number(variant(a)) - Number(variant(b)));
     const remote = members.find((entry) => entry.kind === "remote");
     const row = own ?? listed[0] ?? remote!;

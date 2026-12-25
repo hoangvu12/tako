@@ -81,5 +81,5 @@ export function nextAfter(ids: readonly string[], id: string): string | null {
   const rest = ids.filter((one) => one !== id);
   if (!rest.length) return null;
   if (at < 0) return rest[0]!;
-  return rest[at] ?? rest[at - 1] ?? rest[0]!;
+  return rest[at] ?? rest[at - 1]!;
 }

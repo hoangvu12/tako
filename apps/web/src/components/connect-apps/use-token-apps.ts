@@ -26,8 +26,6 @@ export interface TokenApps {
   stopDevice: () => void;
 }
 
-const message = (cause: unknown) => (friendlyError(cause));
-
 export function useTokenApps(): TokenApps {
   const here = useOtherDevice()?.id ?? THIS_DEVICE;
   const request = useDeviceApi();
@@ -59,7 +57,7 @@ export function useTokenApps(): TokenApps {
       save(await request(`/api/app-tokens/${app}`, { method: "POST", body: JSON.stringify({ fields, ...(replaces ? { replaces } : {}) }) }) as TokenAppsStatus);
       return null;
     } catch (cause) {
-      return message(cause);
+      return friendlyError(cause);
     }
   }, [request, save]);
 
@@ -75,7 +73,7 @@ export function useTokenApps(): TokenApps {
     try {
       start = await request(`/api/app-tokens/${app}/device`, { method: "POST", ...(replaces ? { body: JSON.stringify({ replaces }) } : {}) }) as DeviceStart;
     } catch (cause) {
-      return message(cause);
+      return friendlyError(cause);
     }
     setDevice({ app, start, state: "waiting" });
     if (!start.userCode) void openExternalLink(start.verificationUrl);

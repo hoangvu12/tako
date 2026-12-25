@@ -2,7 +2,7 @@ import type { AppSettingsSection } from "@/state/store";
 import { en, type LocaleKey } from "@/locales";
 import { activeLocale, t, tOptional } from "@/lib/i18n";
 import { SETTINGS_PANES, type AdvancedPage, type SettingsPane } from "@/lib/open-settings";
-import type { SimplePageId } from "./bot-panel/page-registry";
+import type { PageId } from "./bot-panel/page-registry";
 import type { IconName } from "./Icon";
 
 export type SettingsTarget = SettingsPane | AdvancedPage | AppSettingsSection;
@@ -20,9 +20,9 @@ const SETTING_ROWS: readonly SettingRow[] = [
 ];
 const POINT_ROW: SettingRow = { id: "point", titleKey: "settings.point.title", paneKey: "settings.section.general", icon: "window-pointer-arrow", target: "general" };
 
-export type BotPageCommand = { id: string; name: string; detail: string; also?: string; icon: IconName; page: SimplePageId };
+export type BotPageCommand = { id: string; name: string; detail: string; also?: string; icon: IconName; page: PageId };
 
-type BotPageRow = { page: SimplePageId; titleKey: LocaleKey; icon: IconName };
+type BotPageRow = { page: PageId; titleKey: LocaleKey; icon: IconName };
 
 const BOT_PAGE_ROWS: readonly BotPageRow[] = [
   { page: "routines", titleKey: "botPanel.ui.botSettingsSimpleRoutines", icon: "alarm-clock" },

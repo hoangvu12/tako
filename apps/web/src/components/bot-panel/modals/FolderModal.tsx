@@ -9,7 +9,7 @@ import { useWorkingFolder } from "../../bot-settings/AccessSection";
 import { Card, CheckRow, FormDialog, FormField, NoteRow, SheetPane } from "../../ListRows";
 import { textFieldCls } from "../../ui/GrokDialog";
 
-export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
+export function FolderModal({ bot }: { bot: Bot }) {
   const { capabilities } = useDesktopCapabilities();
   const home = capabilities.host?.homeDir;
   const { error, saving, canPick, save, pick } = useWorkingFolder(bot);
@@ -46,7 +46,7 @@ export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
           initial={bot.cwd ?? ""}
           saving={saving}
           error={error}
-          onSave={(path) => save(path)}
+          onSave={save}
           onClose={() => setTyping(false)}
         />
       )}</AnimatePresence>
@@ -59,7 +59,7 @@ export function FolderPathDialog({ title, initial, saving, error, onSave, onClos
   initial: string;
   saving: boolean;
   error: string | null;
-  onSave: (path: string) => Promise<unknown>;
+  onSave: (path: string) => Promise<string | null>;
   onClose: () => void;
 }) {
   const [path, setPath] = useState(initial);
@@ -90,8 +90,7 @@ export function FolderPathDialog({ title, initial, saving, error, onSave, onClos
         onSubmit: async (values) => {
           const trimmed = (values.path ?? "").trim();
           if (!trimmed || trimmed === initial) return null;
-          const result = await onSave(trimmed);
-          return typeof result === "string" ? result : null;
+          return onSave(trimmed);
         },
       }}
     >

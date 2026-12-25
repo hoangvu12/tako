@@ -68,7 +68,7 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
 
 export function DocumentCard({ message, threadId }: { message: Message; threadId?: string }) {
   const { dispatch, state } = useStore();
-  const refsOffered = Boolean(state?.config?.references);
+  const refsOffered = Boolean(state.config?.references);
   const mentionable = Boolean(threadId) && refsOffered;
   const card = message.document;
   if (!card) return null;

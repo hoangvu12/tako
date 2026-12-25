@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import type { DesignCardPayload } from "../../../../../packages/shared/design/card";
 import type { Design } from "../../../../../packages/shared/design/design";
 import { useMotionReduced } from "../ui/SheetMotion";
-import { around, cameraOn, follow, isGliding, showsAll, viewAt, type Camera, type StageSize } from "./camera";
+import { cameraOn, follow, isGliding, showsAll, viewAt, type Camera } from "./camera";
 import { useNow, usePlayedDesign } from "./use-played-design";
 import { useRenderer } from "./use-renderer";
 import { nextWord, wantedWord, type HeldWord, type Word } from "./word";
@@ -30,8 +30,8 @@ function onlyScreensOf(design: Design, card: DesignCardPayload): Design {
   return { ...design, screens: design.screens.filter((id) => named.has(id)) };
 }
 
-function useSize(ref: RefObject<HTMLElement | null>): StageSize | null {
-  const [size, setSize] = useState<StageSize | null>(null);
+function useSize(ref: RefObject<HTMLElement | null>): Size | null {
+  const [size, setSize] = useState<Size | null>(null);
   useLayoutEffect(() => {
     const watch = new ResizeObserver(([entry]) => {
       const { width, height } = entry!.contentRect;

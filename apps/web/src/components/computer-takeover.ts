@@ -20,6 +20,9 @@ function post(path: string, body: unknown, cid?: string): void {
     .catch(() => {});
 }
 
+const trailEnd = (bot: string, lease: { cid: string; at: number } | null, how: string) =>
+  trail("takeover.end", { bot, cid: lease?.cid, how, heldMs: lease ? Math.round(performance.now() - lease.at) : undefined });
+
 export function useComputerTakeover({ botId, session, held, request }: {
   botId: string;
   session: string;
@@ -29,7 +32,7 @@ export function useComputerTakeover({ botId, session, held, request }: {
   const [here, setHere] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [handingBack, setHandingBack] = useState(false);
-  const lease = useRef<{ id: string; cid?: string; at?: number } | null>(null);
+  const lease = useRef<{ id: string; cid: string; at: number } | null>(null);
   const target = useRef(session);
   target.current = session;
   const generation = useRef(0);
@@ -45,7 +48,7 @@ export function useComputerTakeover({ botId, session, held, request }: {
     lease.current = null;
     end();
     if (!mine) return;
-    trail("takeover.end", { bot: botId, cid: mine.cid, how: "left", heldMs: mine.at ? Math.round(performance.now() - mine.at) : undefined });
+    trailEnd(botId, mine, "left");
     post(`/api/bots/${botId}/computer/control`, { action: "release", controlLeaseId: mine.id }, mine.cid);
   }, [botId, end]);
 
@@ -74,7 +77,7 @@ export function useComputerTakeover({ botId, session, held, request }: {
     lease.current = null;
     if (keepExpanded) setHere(false); else end();
     setHandingBack(true);
-    trail("takeover.end", { bot: botId, cid: mine?.cid, how: "hand-back", heldMs: mine?.at ? Math.round(performance.now() - mine.at) : undefined });
+    trailEnd(botId, mine, "hand-back");
     try {
       await request("release", undefined, mine?.cid);
     } finally {
@@ -100,7 +103,7 @@ export function useComputerTakeover({ botId, session, held, request }: {
     const timer = setTimeout(() => {
       const mine = lease.current;
       lease.current = null;
-      if (mine) trail("takeover.end", { bot: botId, cid: mine.cid, how: "released-elsewhere", heldMs: mine.at ? Math.round(performance.now() - mine.at) : undefined });
+      if (mine) trailEnd(botId, mine, "released-elsewhere");
       end();
     }, RELEASE_SETTLE_MS);
     return () => clearTimeout(timer);

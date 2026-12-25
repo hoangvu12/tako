@@ -15,7 +15,7 @@ import { ToolsSheet } from "./ToolsSheet";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
-export function ToolsModal({ bot, derived }: { bot: Bot; derived: Derived; onClose: () => void }) {
+export function ToolsModal({ bot, derived }: { bot: Bot; derived: Derived }) {
   return (
     <SheetPane data-panel-modal="tools" title={t("botPanel.page.tools")}>
       <ToolsSheet bot={bot} derived={derived} />
@@ -23,7 +23,7 @@ export function ToolsModal({ bot, derived }: { bot: Bot; derived: Derived; onClo
   );
 }
 
-export function PermissionsModal({ bot, derived }: { bot: Bot; derived: Derived; onClose: () => void }) {
+export function PermissionsModal({ bot, derived }: { bot: Bot; derived: Derived }) {
   return (
     <SheetPane data-panel-modal="permissions" title={t("botPanel.ui.botSettingsSectionsPermissions")}>
       <PermissionsSheet bot={bot} derived={derived} />
@@ -34,7 +34,7 @@ export function PermissionsModal({ bot, derived }: { bot: Bot; derived: Derived;
 const PROFILE_FIELDS = ["name", "title", "description"] as const;
 type ProfileField = (typeof PROFILE_FIELDS)[number];
 
-export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived; onClose: () => void }) {
+export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived }) {
   const { state, dispatch } = useStore();
   const helper = myDefaultBot(state.bots)?.id === bot.id;
   const [editing, setEditing] = useState<ProfileField | null>(null);

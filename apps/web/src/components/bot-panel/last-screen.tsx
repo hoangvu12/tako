@@ -27,8 +27,7 @@ export function SteadyImage({ src, alt, className, draggable }: { src: string; a
     const next = new Image();
     next.src = src;
     const swap = () => { if (live) setShown(src); };
-    if (typeof next.decode === "function") next.decode().then(swap, swap);
-    else swap();
+    next.decode().then(swap, swap);
     return () => { live = false; };
   }, [src, shown]);
   return <img src={shown} alt={alt} draggable={draggable} className={className} />;

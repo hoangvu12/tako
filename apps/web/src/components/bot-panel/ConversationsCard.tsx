@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { hasChildThreads } from "@/lib/child-threads"; import { botConversations, CONVERSATION_SEARCH_FROM, filterConversations, setMainConversation, type BotConversation } from "@/lib/bot-conversations";
+import { hasChildThreads } from "@/lib/child-threads"; import { botConversations, CONVERSATION_SEARCH_FROM, filterConversations, setMainConversation } from "@/lib/bot-conversations";
 import { t } from "@/lib/i18n";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { useStore, type Bot } from "@/state/store";
@@ -12,19 +12,16 @@ import { Card, LabelAction } from "./rows";
 
 const SHOWN = 5;
 
-export interface ConversationsListProps {
-  botId: string;
-  name: string;
-  conversations: readonly BotConversation[];
-  onOpen: (threadId: string) => void;
-  onSetMain?: (threadId: string) => void;
-  onRename?: (threadId: string, title: string) => void;
-  onArchive?: (threadId: string) => void;
-  onDelete?: (conversation: BotConversation) => void;
-}
-
-export function ConversationsList({ botId, name, conversations, onOpen, onSetMain, onRename, onArchive, onDelete }: ConversationsListProps) {
-  const { state } = useStore();
+export function ConversationsCard({ bot }: { bot: Bot }) {
+  const { state, dispatch } = useStore();
+  const askConfirm = useAskOnBotDevice();
+  const phone = usePhoneLayout();
+  const readOnly = bot.deviceOffline;
+  const conversations = botConversations(bot);
+  const onOpen = (threadId: string) => {
+    if (threadId !== bot.threadId) openBotThread(dispatch, bot, threadId);
+    if (phone) dispatch({ type: "toggleSettings", open: false });
+  };
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
   if (conversations.length < 2 && !hasChildThreads(state.bots, conversations.map((entry) => entry.threadId))) return null;
@@ -53,7 +50,7 @@ export function ConversationsList({ botId, name, conversations, onOpen, onSetMai
             onKeyDown={(event) => {
               if (event.key === "Enter" && needle && listed.length === 1) { event.preventDefault(); onOpen(listed[0]!.threadId); }
             }}
-            label={t("botPanel.conversations.searchPlaceholder", { name })}
+            label={t("botPanel.conversations.searchPlaceholder", { name: bot.name })}
             placeholder={t("botPanel.conversations.search")}
           />
         </div>
@@ -62,39 +59,17 @@ export function ConversationsList({ botId, name, conversations, onOpen, onSetMai
       <div role="list" aria-label={t("botPanel.conversations.title")} className="flex flex-col gap-0.5">
         <ConversationRows
           kind="list"
-          botId={botId}
+          botId={bot.id}
           conversations={listed}
           onOpen={onOpen}
-          onSetMain={onSetMain}
-          onRename={onRename}
-          onArchive={onArchive}
-          onDelete={onDelete}
+          onSetMain={readOnly ? undefined : (threadId) => setMainConversation(dispatch, bot.id, threadId)}
+          onRename={readOnly ? undefined : (threadId, title) => dispatch({ type: "renameTask", botId: bot.id, threadId, title })}
+          onArchive={readOnly ? undefined : (threadId) => dispatch({ type: "updateTask", botId: bot.id, threadId, patch: { archivedAt: Date.now() } })}
+          onDelete={readOnly ? undefined : (conversation) => void confirmConversationDelete(askConfirm, conversation).then((confirmed) => {
+            if (confirmed) dispatch({ type: "deleteTask", botId: bot.id, threadId: conversation.threadId });
+          })}
         />
       </div>
     </Card>
-  );
-}
-
-export function ConversationsCard({ bot }: { bot: Bot }) {
-  const { dispatch } = useStore();
-  const askConfirm = useAskOnBotDevice();
-  const phone = usePhoneLayout();
-  const readOnly = bot.deviceOffline;
-  return (
-    <ConversationsList
-      botId={bot.id}
-      name={bot.name}
-      conversations={botConversations(bot)}
-      onOpen={(threadId) => {
-        if (threadId !== bot.threadId) openBotThread(dispatch, bot, threadId);
-        if (phone) dispatch({ type: "toggleSettings", open: false });
-      }}
-      onSetMain={readOnly ? undefined : (threadId) => setMainConversation(dispatch, bot.id, threadId)}
-      onRename={readOnly ? undefined : (threadId, title) => dispatch({ type: "renameTask", botId: bot.id, threadId, title })}
-      onArchive={readOnly ? undefined : (threadId) => dispatch({ type: "updateTask", botId: bot.id, threadId, patch: { archivedAt: Date.now() } })}
-      onDelete={readOnly ? undefined : (conversation) => void confirmConversationDelete(askConfirm, conversation).then((confirmed) => {
-        if (confirmed) dispatch({ type: "deleteTask", botId: bot.id, threadId: conversation.threadId });
-      })}
-    />
   );
 }

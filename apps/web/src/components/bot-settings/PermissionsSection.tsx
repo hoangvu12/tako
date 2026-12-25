@@ -14,7 +14,6 @@ import { LocalComputerAutoWarning } from "../LocalComputerAutoWarning";
 import { Switch } from "../SettingsPrimitives";
 import { ProposalStatus } from "./ProposalStatus";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
-import { useBotEditor } from "./BotEditorContext";
 
 export type PermissionsPart = "chief" | "peers" | "approval" | "outbound";
 
@@ -30,7 +29,6 @@ export function PermissionsSection({
   const { patch, engine, canCoordinate, approvalMode, trustedModesAvailable, currentChief } = derived;
   const { state, dispatch } = useStore();
   const ownerOrAdmin = useOwnerOrAdmin();
-  const { draft } = useBotEditor();
   const [localAutoWarning, setLocalAutoWarning] = useState<string | null>(null);
   const [commandAllowlistTarget, setCommandAllowlistTarget] = useState<{ botId: string; botName: string } | null>(null);
   const shows = (part: PermissionsPart) => !parts || parts.includes(part);
@@ -134,7 +132,7 @@ export function PermissionsSection({
       {shows("approval") && <div className="rounded-xl bg-card p-4">
         <div className="text-[15px] font-medium text-ink">{t("permissions.approval.title")}</div>
         <div className="mt-0.5 text-[13px] text-ink-secondary">
-          {draft ? t("permissions.approval.draftHanded") : t("permissions.approval.helpHanded")}
+          {t("permissions.approval.helpHanded")}
         </div>
         <ProposalStatus bot={bot} kind="owner" />
         <div className="mt-3">
@@ -148,15 +146,15 @@ export function PermissionsSection({
             wide
             busy={Boolean(bot.busy)}
             trustedModesAvailable={trustedModesAvailable}
-            onManageCommandAllowlist={!draft && ownerOrAdmin === true ? () => setCommandAllowlistTarget({ botId: bot.id, botName: bot.name }) : undefined}
+            onManageCommandAllowlist={ownerOrAdmin === true ? () => setCommandAllowlistTarget({ botId: bot.id, botName: bot.name }) : undefined}
           />
         </div>
-        {!draft && approvalMode === "full" && <button
+        {approvalMode === "full" && <button
           type="button"
           className="mt-3 text-[13px] text-accent hover:underline disabled:opacity-40"
           onClick={applyFullEverywhere}
         >{t("botPanel.sheet.fullEverywhere")}</button>}
-        {!draft && ownerOrAdmin === true && <button
+        {ownerOrAdmin === true && <button
           type="button"
           className="mt-3 block text-[13px] text-accent hover:underline"
           onClick={() => setCommandAllowlistTarget({ botId: bot.id, botName: bot.name })}
@@ -168,7 +166,7 @@ export function PermissionsSection({
         {...commandAllowlistTarget}
         onClose={() => setCommandAllowlistTarget(null)}
       />}
-      {!draft && shows("outbound") && <OutboundControl key={bot.id} bot={bot} fullAccess={approvalMode === "full"} onChange={(outbound) => patch({ outbound })} onReviewEmail={(emailReview) => patch({ emailReview })} />}
+      {shows("outbound") && <OutboundControl key={bot.id} bot={bot} fullAccess={approvalMode === "full"} onChange={(outbound) => patch({ outbound })} onReviewEmail={(emailReview) => patch({ emailReview })} />}
       <LocalComputerAutoWarning
         open={localAutoWarning !== null}
         onCancel={() => setLocalAutoWarning(null)}

@@ -19,7 +19,6 @@ import { SecretRequestCard } from "./SecretRequestCard";
 import { SignInRequestCard } from "./SignInRequestCard";
 import { BotContextMenu } from "./SidebarBotMenu";
 import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
-import { SidebarThreadRow } from "./SidebarThreadRow";
 import { VoicePicker } from "./VoicePicker";
 import { PanelHero } from "./bot-panel/PanelHero";
 import { FolderPathDialog } from "./bot-panel/modals/FolderModal";
@@ -197,9 +196,7 @@ describe("what was open in a bot's screen when its device went offline", () => {
     await vi.waitFor(async () => { await settle(50); expect(document.querySelector("[role=listbox]")).toBeNull(); });
   });
 
-  const thread = { threadId: "thread", title: "Plans", createdAt: 1 };
   it.each<[string, () => ReactNode, string]>([
-    ["a thread's menu", () => createElement(SidebarThreadRow, { task: thread, ownerId: juniper.id, current: true, now: "", locale: "en", onSelect() {}, onRename() {}, onDelete() {} } as unknown as Parameters<typeof SidebarThreadRow>[0]), "[data-thread-overlay]"],
     ["a … menu", () => createElement(SidebarPopoverMenu, { items: [{ key: "a", label: "Remove", onSelect() {} }], ariaLabel: "More", renderTrigger: () => "More" }), "[role=menu]"],
     ["a list of voices", () => createElement(VoicePicker, { value: "a", voices: [{ id: "a", label: "First" }, { id: "b", label: "Second" }], loading: false, query: "", onQuery() {}, onPick() {}, defaultLabel: "Default", ariaLabel: "Voice" }), "[role=listbox]"],
   ])("%s closes", async (_name, menu, opened) => {

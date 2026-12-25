@@ -2,20 +2,12 @@ import { useSyncExternalStore } from "react";
 
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
-import { BOT_SETTINGS_LABELS } from "../../../../../../packages/shared/app-places";
+import { BOT_SETTINGS_LABELS, type BotSettingsRow } from "../../../../../../packages/shared/app-places";
 
-export const MODAL_PAGES = ["instructions", "memory", "folder", "backups"] as const;
-export type ModalPage = (typeof MODAL_PAGES)[number];
-
-export const SHEET_PAGES = ["instructions", "memory", "skills", "identity", "tools", "permissions", "chatApps", "folder", "where", "backups"] as const;
-export type SheetPage = (typeof SHEET_PAGES)[number];
+export type SheetPage = BotSettingsRow;
 
 export function sheetLabel(page: SheetPage, bot: Pick<Bot, "name">): string {
   return t(BOT_SETTINGS_LABELS[page], { name: bot.name });
-}
-
-export function isModalPage(page: string | undefined): page is ModalPage {
-  return page !== undefined && (MODAL_PAGES as readonly string[]).includes(page);
 }
 
 export interface ModalRequest {

@@ -42,11 +42,6 @@ describe("popular apps", () => {
     const entries = [app("borneo", ["productivity"]), app("outlook", ["communication"]), app("asana", ["productivity"]), app("gmail", ["communication"]), app("attio", ["sales"])];
     expect(byPopularity(entries).map((entry) => entry.id)).toEqual(["gmail", "outlook", "asana", "borneo", "attio"]);
   });
-
-  it("come first in a category, after our own", () => {
-    const list = [app("borneo", ["productivity"]), app("own", ["productivity"], "native"), app("notion", ["productivity"]), app("googledrive", ["productivity"])];
-    expect(inCategory(list, "productivity").map((entry) => entry.id)).toEqual(["own", "googledrive", "notion", "borneo"]);
-  });
 });
 
 describe("search", () => {

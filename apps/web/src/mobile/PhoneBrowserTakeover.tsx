@@ -16,7 +16,7 @@ import { ownsCloudDesktop } from "@/lib/place";
 import { api, useStore, type Bot } from "@/state/store";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "@/components/browser/StreamSurface";
 import { START_PAGE } from "@/components/bot-panel/LocalBrowser";
-import { tabName, type BrowserNav, type StripTab } from "@/components/bot-panel/browser-strip";
+import { tabName, tabsOf, type BrowserNav, type StripTab } from "@/components/bot-panel/browser-strip";
 import { BROWSER_HELD_ELSEWHERE } from "../../../../packages/shared/browser-held";
 import { haptic } from "./haptics";
 import { usePlatform } from "./platform";
@@ -24,7 +24,7 @@ import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";
 import { WHEEL_MASK } from "./screen-trackpad";
 import { PhoneTakeoverShell, type TakeoverMenuItem } from "./PhoneTakeoverViewer";
 
-const NO_NAV: BrowserNav = { url: "", loading: false, canGoBack: false, canGoForward: false };
+const NO_NAV: BrowserNav = { url: "", canGoBack: false, canGoForward: false };
 const DESKTOP_VIEWPORT = { width: 1280, height: 800 } as const;
 const WHEEL_ALL = WHEEL_MASK.up | WHEEL_MASK.down | WHEEL_MASK.left | WHEEL_MASK.right;
 const WHEEL_PX = 80;
@@ -44,13 +44,6 @@ const KEY_CODES: Record<string, { key: string; code: string; keyCode: number; te
   Home: { key: "Home", code: "Home", keyCode: 36 },
   End: { key: "End", code: "End", keyCode: 35 },
 };
-
-function tabsOf(value: unknown): StripTab[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((tab) => tab && typeof tab === "object" && typeof tab.tabId === "string"
-    ? [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title : "", url: typeof tab.url === "string" ? tab.url : "", active: tab.active === true }]
-    : []);
-}
 
 const landscapeQuery = () => typeof matchMedia === "function" ? matchMedia("(orientation: landscape)") : null;
 const subscribeLandscape = (listener: () => void) => {
@@ -163,7 +156,6 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
         transport: client.transport,
         owned: () => controlRef.current?.controller === "you",
         mine: () => controlRef.current?.owned === true,
-        onTakeStatus: () => {},
         onError: setError,
         onHalted: () => setError(t("browser.input.tooSlow")),
       });

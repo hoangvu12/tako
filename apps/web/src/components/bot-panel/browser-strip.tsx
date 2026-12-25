@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ArrowLeft, ArrowRight, Globe, Keyboard, Loader2, Lock, Maximize, Plus, RotateCw, X } from "../../icons";
 
 import { cn } from "@/lib/cn";
@@ -13,7 +13,6 @@ import { confirmCancelCls, mdPrimaryCls } from "../ui/GrokDialog";
 
 export interface BrowserNav {
   url: string;
-  loading: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
 }
@@ -25,6 +24,13 @@ export interface StripTab {
   active: boolean;
 }
 
+export function tabsOf(value: unknown): StripTab[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((tab) => tab && typeof tab === "object" && typeof tab.tabId === "string"
+    ? [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title : "", url: typeof tab.url === "string" ? tab.url : "", active: tab.active === true }]
+    : []);
+}
+
 export const FRAME_TONE = "bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 const ICON_BUTTON = cn("flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-ink-secondary transition-[background-color,color] duration-[120ms] ease-[ease]",
@@ -34,7 +40,7 @@ const SLIDE = "cubic-bezier(0.2, 0, 0, 1)";
 export const TAB_WIDTH = { narrow: 84, wide: 160 } as const;
 export const TAB_GAP = 2;
 
-const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function tabName(tab: { title: string; url: string }): string {
   return blankPage(tab.url) ? t("browser.panel.newTab") : pageTitle(tab.title, tab.url) || siteOf(tab.url) || t("browser.panel.newTab");
@@ -151,9 +157,9 @@ export function addressText(url: string): string {
   return url.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 }
 
-export const BrowserToolbar = forwardRef<HTMLInputElement, {
+export function BrowserToolbar({ nav, ready, onHistory, onReload, onAddress }: {
   nav: BrowserNav; ready: boolean; onHistory: (delta: -1 | 1) => void; onReload: () => void; onAddress: (text: string) => void;
-}>(function BrowserToolbar({ nav, ready, onHistory, onReload, onAddress }, ref) {
+}) {
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState(false);
   const secure = nav.url.startsWith("https://");
@@ -165,12 +171,12 @@ export const BrowserToolbar = forwardRef<HTMLInputElement, {
     }}>
       <button type="button" data-local-browser-action="back" className={ICON_BUTTON} disabled={!ready || !nav.canGoBack} aria-label={t("browser.panel.back")} title={t("browser.panel.back")} onClick={() => onHistory(-1)}><ArrowLeft size={16} aria-hidden="true" /></button>
       <button type="button" data-local-browser-action="forward" className={ICON_BUTTON} disabled={!ready || !nav.canGoForward} aria-label={t("browser.panel.forward")} title={t("browser.panel.forward")} onClick={() => onHistory(1)}><ArrowRight size={16} aria-hidden="true" /></button>
-      <button type="button" data-local-browser-action="reload" className={ICON_BUTTON} disabled={!ready} aria-label={nav.loading ? t("browser.panel.loadingReload") : t("browser.panel.reload")} title={t("screenLoad.reload")} onClick={onReload}>
-        {nav.loading ? <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <RotateCw size={16} aria-hidden="true" />}
+      <button type="button" data-local-browser-action="reload" className={ICON_BUTTON} disabled={!ready} aria-label={t("browser.panel.reload")} title={t("screenLoad.reload")} onClick={onReload}>
+        <RotateCw size={16} aria-hidden="true" />
       </button>
       <label className="ms-0.5 flex h-8 min-w-0 flex-1 cursor-text items-center gap-1.5 rounded-[10px] bg-composer px-2.5">
         {secure && !editing && <Lock size={12} aria-hidden="true" className="shrink-0 text-ink/40" />}
-        <input ref={ref} data-local-browser-address="" aria-label={t("browser.panel.address")} readOnly={!ready} spellCheck={false} autoComplete="off"
+        <input data-local-browser-address="" aria-label={t("browser.panel.address")} readOnly={!ready} spellCheck={false} autoComplete="off"
           value={editing ? draft : addressText(nav.url)}
           placeholder={t("browser.panel.searchAddress")}
           onChange={(event) => setDraft(event.target.value)}
@@ -181,7 +187,7 @@ export const BrowserToolbar = forwardRef<HTMLInputElement, {
       </label>
     </form>
   );
-});
+}
 
 export const BotLine = ({ bot, children }: { bot: Bot; children: ReactNode }) => (
   <span className="flex min-w-0 flex-1 items-center gap-2 ps-1">
@@ -190,8 +196,8 @@ export const BotLine = ({ bot, children }: { bot: Bot; children: ReactNode }) =>
   </span>
 );
 
-export function BrowserHeader({ bot, words, closing, failed, ready = true, onExpand, onClose, onKeyboard }: {
-  bot: Bot; words: string; closing: boolean; failed: boolean; ready?: boolean;
+export function BrowserHeader({ bot, words, closing, failed, ready, onExpand, onClose, onKeyboard }: {
+  bot: Bot; words: string; closing: boolean; failed: boolean; ready: boolean;
   onExpand: () => void; onClose?: () => void; onKeyboard?: () => void;
 }) {
   return (

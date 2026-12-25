@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { motionReduced } from "@/lib/ghost-exit";
 
 export function usePillHeight(shellRef: RefObject<HTMLDivElement | null>, contentRef: RefObject<HTMLDivElement | null>, on: boolean, expanded: boolean, composing = false): number | undefined {
   const [height, setHeight] = useState<number | undefined>(undefined);
@@ -10,7 +11,7 @@ export function usePillHeight(shellRef: RefObject<HTMLDivElement | null>, conten
   useLayoutEffect(() => {
     const shell = shellRef.current;
     const content = contentRef.current;
-    if (!on || !shell || !content || typeof ResizeObserver === "undefined") {
+    if (!on || !shell || !content) {
       measureRef.current = null;
       setHeight(undefined);
       return;
@@ -73,7 +74,7 @@ export function useStackedField(inputRef: RefObject<HTMLTextAreaElement | null>,
   if (holds !== held) setHeld(holds);
   useLayoutEffect(() => {
     const input = inputRef.current;
-    if (!on || stacked || !input || typeof ResizeObserver === "undefined") return;
+    if (!on || stacked || !input) return;
     const measure = () => {
       // An empty field's height is its placeholder's, which may wrap; that is not a message. The next message measures afresh.
       if (!input.value) return setWrapAt(null);
@@ -90,11 +91,6 @@ export function useStackedField(inputRef: RefObject<HTMLTextAreaElement | null>,
   return stacked;
 }
 
-export function movesLess(): boolean {
-  if (document.documentElement.dataset.reducedMotion === "true") return true;
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-}
-
 export function useSlideOnChange(target: () => HTMLElement | null | undefined, key: unknown, on: boolean): void {
   const lastKey = useRef(key);
   const before = useRef<DOMRect | null>(null);
@@ -102,7 +98,7 @@ export function useSlideOnChange(target: () => HTMLElement | null | undefined, k
   element.current = target;
   if (lastKey.current !== key) {
     lastKey.current = key;
-    before.current = on && typeof document !== "undefined" && !movesLess() ? target()?.getBoundingClientRect() ?? null : null;
+    before.current = on && !motionReduced() ? target()?.getBoundingClientRect() ?? null : null;
   }
   useLayoutEffect(() => {
     const from = before.current;

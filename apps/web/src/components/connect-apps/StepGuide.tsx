@@ -7,8 +7,6 @@ export interface GuideStep {
   text: string;
   done?: boolean;
   action?: ReactNode;
-  /** Data attributes a caller marks the step with. */
-  attrs?: Record<`data-${string}`, string>;
 }
 
 export function StepGuide({ steps, label }: { steps: readonly GuideStep[]; label: string }) {
@@ -19,7 +17,7 @@ export function StepGuide({ steps, label }: { steps: readonly GuideStep[]; label
         {steps.map((step, index) => {
           const state = step.done ? "done" : index === current ? "current" : "next";
           return (
-            <li key={step.key} {...step.attrs} className="ca-guide-step" data-guide-step={step.key} data-state={state} aria-current={state === "current" ? "step" : undefined}>
+            <li key={step.key} className="ca-guide-step" data-guide-step={step.key} data-state={state} aria-current={state === "current" ? "step" : undefined}>
               <span className="ca-guide-number" aria-hidden="true">{step.done ? <Icon name="check" size={11} /> : index + 1}</span>
               <span className="ca-guide-body">
                 <span className="ca-guide-text">{step.text}</span>

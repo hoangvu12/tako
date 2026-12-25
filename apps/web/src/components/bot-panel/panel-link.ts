@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { Action, BotSettingsSection } from "@/state/store";
-import { isSimplePage, PAGES, resolveTarget, sectionTarget, type PageId, type PanelTarget, type SimplePageId } from "./page-registry";
+import { PAGES, SECTION_TARGET, type PageId, type PanelTarget } from "./page-registry";
 
 export interface PanelLink {
   section: BotSettingsSection;
@@ -38,11 +38,14 @@ export function usePanelLink(): PanelLink | null {
 
 export function linkTarget(section: BotSettingsSection, link: PanelLink | null): PanelTarget {
   const ours = link?.section === section ? link : null;
-  if (ours?.page === "mcp" || ours?.page === "tools") return { tab: "advanced", sheet: "tools" };
-  if (ours?.page && isSimplePage(ours.page)) return resolveTarget({ tab: PAGES[ours.page].home, page: ours.page });
-  return ours?.anchor ? { ...sectionTarget(section), anchor: ours.anchor } : sectionTarget(section);
+  const page = ours?.page;
+  if (page === "settings") return { tab: "advanced" };
+  if (page === "mcp" || page === "tools") return { tab: "advanced", sheet: "tools" };
+  if (page === "memory" || page === "folder") return { tab: "advanced", sheet: page };
+  if (page && page !== "where") return { tab: PAGES[page].home, page };
+  return ours?.anchor ? { ...SECTION_TARGET[section], anchor: ours.anchor } : SECTION_TARGET[section];
 }
 
-export function openBotSettingsPage(dispatch: (action: Action) => void, botId: string, page: SimplePageId = "settings"): void {
+export function openBotSettingsPage(dispatch: (action: Action) => void, botId: string, page: PageId = "settings"): void {
   openBotSettings(dispatch, "overview", { botId, page });
 }

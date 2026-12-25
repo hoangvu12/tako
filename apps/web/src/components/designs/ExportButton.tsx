@@ -8,7 +8,6 @@ import { forgetExportResult, useDesignExport, type ShownExport } from "./design-
 import { ALL_SCREENS, ExportMenu, exportingWords, type ExportChoice } from "./ExportMenu";
 import type { PlayedDesign } from "./use-played-design";
 
-const FADES = "transition-opacity duration-150 ease-out motion-reduce:transition-none";
 
 export function ExportButton({ botId, designId, played: { play, problem } }: { botId: string; designId: string; played: PlayedDesign }) {
   const design = play?.design;

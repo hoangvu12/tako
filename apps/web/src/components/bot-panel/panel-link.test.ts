@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { BOT_SETTINGS_SECTION_IDS } from "@/lib/last-bot-section";
-import { resolveTarget, sectionTarget } from "./page-registry";
+import { resolveTarget, SECTION_TARGET } from "./page-registry";
 import { pendingPanelModal, takePanelModalRequest } from "./modals/panel-modal";
 import { linkTarget, openBotSettings, openBotSettingsPage, usePanelLink, type PanelLink } from "./panel-link";
 
@@ -28,8 +28,7 @@ describe("named links into a bot's settings", () => {
 
   it("lands the access callers on the page or dialog that holds what they are about, else on Where it works", () => {
     expect(linkTarget("access", link({ section: "access", page: "library" }))).toEqual({ tab: "advanced", page: "library" });
-    expect(linkTarget("access", link({ section: "access", page: "folder" }))).toEqual({ tab: "advanced" });
-    expect(asked()).toBe("folder");
+    expect(linkTarget("access", link({ section: "access", page: "folder" }))).toEqual({ tab: "advanced", sheet: "folder" });
     expect(linkTarget("access", link({ section: "access", page: "mcp" }))).toEqual({ tab: "advanced", sheet: "tools" });
     expect(linkTarget("access", link({ section: "access", page: "tools" }))).toEqual({ tab: "advanced", sheet: "tools" });
     expect(resolveTarget(linkTarget("access", link({ section: "access" })))).toEqual({ tab: "advanced" });
@@ -39,13 +38,13 @@ describe("named links into a bot's settings", () => {
   it("lands a link that names a card on that card, on its section's tab, and on no other section", () => {
     expect(linkTarget("overview", link({ section: "overview", anchor: "conversations" }))).toEqual({ tab: "details", anchor: "conversations" });
     expect(linkTarget("access", link({ section: "access", anchor: "conversations" }))).toEqual({ tab: "advanced", sheet: "where", anchor: "conversations" });
-    expect(linkTarget("usage", link({ section: "overview", anchor: "conversations" }))).toEqual(sectionTarget("usage"));
+    expect(linkTarget("usage", link({ section: "overview", anchor: "conversations" }))).toEqual(SECTION_TARGET["usage"]);
   });
 
   it("never applies a link's page to another section, and falls back to the section's own place", () => {
     for (const id of BOT_SETTINGS_SECTION_IDS) {
-      expect(linkTarget(id, null)).toEqual(sectionTarget(id));
-      if (id !== "access") expect(linkTarget(id, link({ section: "access", page: "library" }))).toEqual(sectionTarget(id));
+      expect(linkTarget(id, null)).toEqual(SECTION_TARGET[id]);
+      if (id !== "access") expect(linkTarget(id, link({ section: "access", page: "library" }))).toEqual(SECTION_TARGET[id]);
     }
   });
 

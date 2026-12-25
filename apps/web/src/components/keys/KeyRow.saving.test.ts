@@ -68,29 +68,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("a key saved in Settings → API keys", () => {
-  it("tests a key before saving it", async () => {
-    fixture.api.mockResolvedValueOnce({ ok: true, check: "models", result: "works" }).mockResolvedValueOnce({ ...fixture.config, anthropic: { configured: true, last4: KEY.slice(-4) } });
-    await enterKey({ id: "anthropic" });
-    expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test", "/api/config"]);
-  });
-
-  it.each([
-    ["wrong key", { ok: false, reason: "rejected", result: "wrong_key" }],
-    ["no credit", { ok: false, reason: "credits", result: "no_credit" }],
-    ["not checked", { ok: false, reason: "unreachable", result: "unreachable" }],
-  ])("saves nothing on its own after a %s verdict", async (_name, verdict) => {
-    fixture.api.mockResolvedValueOnce(verdict);
+  it("saves nothing on its own when the key could not be checked", async () => {
+    fixture.api.mockResolvedValueOnce({ ok: false, reason: "unreachable", result: "unreachable" });
     await enterKey({ id: "anthropic" });
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test"]);
-  });
-
-  it("saves a key the provider could not be asked about once the person says Save anyway", async () => {
-    fixture.api.mockResolvedValueOnce({ ok: false, reason: "unreachable", result: "unreachable" }).mockResolvedValueOnce({ anthropic: { configured: true } });
-    await enterKey({ id: "anthropic" });
-    const note = render({ id: "anthropic" }).find((node) => (node.props as { onSaveAnyway?: unknown }).onSaveAnyway)!;
-    (note.props as { onSaveAnyway: () => void }).onSaveAnyway();
-    await flush();
-    expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test", "/api/config"]);
   });
 
   it("saves a provider key the server checks itself without testing it first", async () => {

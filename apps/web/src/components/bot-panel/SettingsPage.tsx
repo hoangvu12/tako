@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 import { automaticBackupList } from "@/lib/automatic-backups";
 import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
@@ -7,11 +5,9 @@ import { useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { useDeleteAllThreads } from "../BotMenuDelete";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
-import { SoulField } from "../SoulField";
 import { LIMIT_MODES, THREADS_USE } from "../../../../../packages/shared/wire";
-import { BackupAis, MAX_BACKUPS } from "./BackupAis";
+import { MAX_BACKUPS } from "./BackupAis";
 import { radioArrows, CheckRow, PillRow } from "./rows";
-import { BotConversations } from "./Conversations";
 import type { SheetPage } from "./modals/panel-modal";
 import { Card, NavRow } from "../ListRows";
 import { SelectPill } from "../ui/SelectPill";
@@ -30,12 +26,10 @@ function useMemoryLine(bot: Bot): string {
   return notes === 0 ? t("botPanel.memory.nothingYet") : notes === 1 ? t("botPanel.memory.note") : t("botPanel.memory.notes", { count: notes });
 }
 
-export function SettingsPage({ bot, derived, onOpen, more }: {
+export function SettingsPage({ bot, derived, onOpen }: {
   bot: Bot;
   derived: Derived;
   onOpen?: (page: SheetPage) => void;
-  /** rows that join the rest under More settings */
-  more?: ReactNode;
 }) {
   const { state, dispatch } = useStore();
   const skillsLine = useSkillsOnLine(bot, { on: "botPanel.skills.on", none: "botPanel.none" });
@@ -76,25 +70,8 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
           <NavRow data-panel-row="duplicate" drill={false} title={t("botPanel.actions.duplicate")} onClick={() => dispatch({ type: "duplicateBot", botId: bot.id })} />
           <NavRow data-panel-row="delete-all" drill={false} danger title={t("botPanel.ui.taskDeleteAllConversations")} onClick={() => clearThreads.ask(bot.id)} />
         </Card>
-        {more}
       {clearThreads.dialog}
     </div>
-  );
-}
-
-/** Instructions on their own page: the bot's soul, saved as it is typed. */
-export function InstructionsPage({ bot, derived }: { bot: Bot; derived: Derived }) {
-  return (
-    <Card>
-      <div className="px-2 py-1.5">
-        <SoulField
-          bot={bot}
-          onPatch={derived.patch}
-          label={t("botPanel.ui.botSettingsSimpleInstructions")}
-          placeholder={t("botPanel.ui.botSettingsSimpleInstructionsPlaceholder", { name: bot.name })}
-        />
-      </div>
-    </Card>
   );
 }
 
@@ -124,17 +101,4 @@ export function LimitModeCard({ bot, derived }: { bot: Bot; derived: Derived }) 
       </div>
     </Card>
   );
-}
-
-export function BackupsPage({ bot, derived }: { bot: Bot; derived: Derived }) {
-  return (
-    <>
-      <BackupAis bot={bot} onChange={(fallback) => derived.patch({ fallback: fallback.length ? fallback : null })} />
-      <LimitModeCard bot={bot} derived={derived} />
-    </>
-  );
-}
-
-export function ThreadsPage({ bot }: { bot: Bot }) {
-  return <BotConversations bot={bot} />;
 }

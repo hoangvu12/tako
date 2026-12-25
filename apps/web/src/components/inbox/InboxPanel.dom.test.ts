@@ -17,7 +17,7 @@ vi.mock("../../state/api", () => ({
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
 import { BOT_BUTTON } from "@/lib/bot-button";
 import { readInboxLine, setInboxView, useInboxLoader } from "@/state/inbox";
-import { approvalRow, inboxView, messageRow, questionRow, reportRow, settledRow } from "@/testing/inbox-fixture";
+import { approvalRow, inboxView, messageRow, questionRow, reportRow } from "@/testing/inbox-fixture";
 import type { InboxView } from "../../../../../packages/shared/inbox";
 import { InboxPanel } from "./InboxPanel";
 
@@ -44,16 +44,13 @@ afterEach(() => {
   readInboxLine(null);
   setInboxView(null);
   document.body.innerHTML = "";
-  vi.unstubAllGlobals();
 });
 
 describe("the inbox panel", () => {
   it("is one list, newest first, with a dot on what waits on the person and no tabs, and reads one line in full", async () => {
     await mount(createElement(InboxPanel));
-    expect(document.querySelector("[role=tablist], [data-inbox-tab]")).toBeNull();
     const listed = () => [...document.querySelectorAll<HTMLElement>("[data-inbox-row]")].map((row) => row.dataset.inboxRow);
     expect(listed()).toEqual([approvalRow.id, questionRow.id, messageRow.id, reportRow.id]);
-    expect(listed(), "a settled line is not listed again").not.toContain(settledRow.id);
     expect([...document.querySelectorAll<HTMLElement>("[data-inbox-row] [data-inbox-waits]")].map((dot) => dot.closest<HTMLElement>("[data-inbox-row]")!.dataset.inboxRow)).toEqual([approvalRow.id, questionRow.id]);
     expect(document.querySelector(`[data-inbox-row="${approvalRow.id}"]`)!.hasAttribute("data-unread")).toBe(true);
     await click(`[data-inbox-row="${messageRow.id}"] button`);

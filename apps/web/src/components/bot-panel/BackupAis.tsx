@@ -1,15 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, ChevronUp, LifeBuoy, Plus } from "../../icons";
+import { Check } from "../../icons";
 
-import { automaticBackupList } from "@/lib/automatic-backups";
 import { cn } from "@/lib/cn";
 import { configuredModelInstances } from "@/lib/engine-rail";
 import { t } from "@/lib/i18n";
 import type { Typeahead } from "@/lib/menu-keys";
 import { pickerPlacement, type PickerPlacement } from "@/lib/picker-placement";
-import { shortModelLabel } from "@/lib/model-friendly";
-import { modelName, providerName, simpleModelMenu } from "@/lib/simple-model-menu";
+import { simpleModelMenu } from "@/lib/simple-model-menu";
 import { phoneApp } from "@/lib/store-app";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { SheetPush } from "@/mobile/SheetPush";
@@ -17,9 +15,7 @@ import { useStore, type Bot, type InstanceInfo } from "@/state/store";
 import { useMenuMotion } from "../MenuMotion";
 import { modelMenuKey, modelMenuPointerMove } from "../model-menu-keys";
 import { SIMPLE_POPOVER_WIDTH } from "../ModelPicker";
-import { InstanceProviderMark } from "../ProviderIcons";
 import { SimpleModelMenu } from "../SimpleModelMenu";
-import { buttonCls, Card, ColRow, RowIcon, RowText, TrashButton } from "./rows";
 import { useCloseWhenOff } from "../OfflineDevice";
 
 export type Backup = NonNullable<Bot["fallback"]>[number];
@@ -141,6 +137,31 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
     else close(true);
   };
 
+  const choices = () => (
+    <SimpleModelMenu
+      menu={menuFor()}
+      query={query}
+      bot={bot}
+      botModel={{ label: "", title: "" }}
+      idPrefix={menuId}
+      onQuery={setQuery}
+      onPick={(instance, model) => {
+        onPick({ instanceId: instance.instanceId, model });
+        close(!phone);
+      }}
+      onPickCurrent={() => close(!phone)}
+      onFollowBot={() => close(!phone)}
+      onToggle={(instance) => setExpanded((shown) => {
+        const next = new Set(shown);
+        if (!next.delete(instance.instanceId)) next.add(instance.instanceId);
+        return next;
+      })}
+      onSetUp={phone ? undefined : manage}
+      onCheckAgain={checkAgain}
+      onMore={phone ? undefined : manage}
+    />
+  );
+
   return (
     <>
       <button
@@ -172,26 +193,7 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
       {phone ? (
         <SheetPush open={open} onClose={() => close(false)} title={menuLabel ?? t("botPanel.backups.choose")} flush>
           <div data-model-picker-content="" data-presented="" className="flex min-h-0 flex-1 flex-col">
-            <SimpleModelMenu
-              menu={menuFor()}
-              query={query}
-              bot={bot}
-              botModel={{ label: "", title: "" }}
-              idPrefix={menuId}
-              onQuery={setQuery}
-              onPick={(instance, model) => {
-                onPick({ instanceId: instance.instanceId, model });
-                close(false);
-              }}
-              onPickCurrent={() => close(false)}
-              onFollowBot={() => close(false)}
-              onToggle={(instance) => setExpanded((shown) => {
-                const next = new Set(shown);
-                if (!next.delete(instance.instanceId)) next.add(instance.instanceId);
-                return next;
-              })}
-              onCheckAgain={checkAgain}
-            />
+            {choices()}
           </div>
         </SheetPush>
       ) : motion.shown && createPortal(
@@ -233,134 +235,10 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
               ))}
             </div>
           )}
-          <SimpleModelMenu
-            menu={menuFor()}
-            query={query}
-            bot={bot}
-            botModel={{ label: "", title: "" }}
-            idPrefix={menuId}
-            onQuery={setQuery}
-            onPick={(instance, model) => {
-              onPick({ instanceId: instance.instanceId, model });
-              close(true);
-            }}
-            onPickCurrent={() => close(true)}
-            onFollowBot={() => close(true)}
-            onToggle={(instance) => setExpanded((shown) => {
-              const next = new Set(shown);
-              if (!next.delete(instance.instanceId)) next.add(instance.instanceId);
-              return next;
-            })}
-            onSetUp={manage}
-            onCheckAgain={checkAgain}
-            onMore={manage}
-          />
+          {choices()}
         </div>,
         document.body,
       )}
     </>
-  );
-}
-
-const MOVE_BUTTON = "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink/[0.56] hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-0";
-
-/** A bot's backups in the order they are tried. Set to Automatic it shows the order the server uses; moving, changing or
- * removing one saves that list as the bot's own. */
-export function BackupAis({ bot, onChange }: { bot: Bot; onChange: (fallback: Backup[]) => void }) {
-  const { state } = useStore();
-  const automatic = bot.fallback === undefined;
-  const chain = bot.fallback ?? automaticBackupList(bot, state.instances, MAX_BACKUPS);
-  const move = (index: number, by: -1 | 1) => {
-    const next = [...chain];
-    [next[index], next[index + by]] = [next[index + by]!, next[index]!];
-    onChange(next);
-  };
-  const addRef = useRef<HTMLButtonElement>(null);
-  const others = (except: number | null) => new Set([bot.modelSelection, ...chain.filter((_, index) => index !== except)]
-    .map((entry) => modelKey(entry.instanceId, entry.model)));
-  const describe = (entry: Backup) => {
-    const instance = state.instances.find((candidate) => candidate.instanceId === entry.instanceId);
-    const option = instance?.models.options.find((candidate) => candidate.id === entry.model);
-    const name = modelName(instance, entry.model);
-    return { instance, name, short: instance && option ? shortModelLabel(option.label, providerName(instance)) : name };
-  };
-
-  return (
-    <Card anchor="backups">
-      <ColRow data-panel-row="backups">
-        <div className="flex items-center gap-2.5">
-          <RowIcon icon={LifeBuoy} />
-          <RowText title={t("botPanel.backups.title")} />
-        </div>
-        <p className="-mt-1 pl-[38px] text-[13px] leading-[1.35] text-ink-secondary">{t("botPanel.backups.hint", { name: bot.name })}</p>
-        {automatic && chain.length > 0 && <p data-backups-automatic="" className="pl-[38px] text-[12px] leading-[1.35] text-ink-tertiary">{t("botPanel.backups.automaticOrder")}</p>}
-        {chain.length > 0 && (
-          <ol aria-label={t("botPanel.backups.title")} className="flex flex-col gap-1 pl-[38px]">
-            {chain.map((entry, index) => {
-              const { instance, name, short } = describe(entry);
-              return (
-                <li key={index} data-backup={entry.instanceId} className="flex min-w-0 items-center gap-1.5">
-                  <span className="w-3 shrink-0 text-[12px] tabular-nums text-ink-tertiary" aria-hidden="true">{index + 1}</span>
-                  <BackupChooser
-                    bot={bot}
-                    current={entry}
-                    exclude={others(index)}
-                    onPick={(picked) => onChange(chain.map((candidate, at) => (at === index ? picked : candidate)))}
-                    label={t("botPanel.backups.row", { position: index + 1, model: name })}
-                    title={instance ? `${instance.displayName} · ${name}` : name}
-                    data-panel-action="backup-change"
-                    className="group flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[9px] bg-ink/[0.04] pl-2.5 pr-2 text-left text-[13px] text-ink hover:bg-ink/[0.07] aria-expanded:bg-ink/[0.08]"
-                  >
-                    {instance
-                      ? <InstanceProviderMark instance={instance} size={14} subtle />
-                      : <span className="size-3.5 shrink-0 rounded-full bg-ink/[0.08]" aria-hidden="true" />}
-                    <span className="min-w-0 flex-1 truncate">{short}</span>
-                    {!instance && <span className="shrink-0 text-[12px] text-warning">{t("botPanel.ui.modelSimpleUnavailable")}</span>}
-                    <ChevronDown size={12} strokeWidth={2} aria-hidden="true" className="shrink-0 text-ink-tertiary group-hover:text-ink-secondary" />
-                  </BackupChooser>
-                  {chain.length > 1 && (
-                    <span className="flex shrink-0 items-center">
-                      <button type="button" data-panel-action="backup-up" disabled={index === 0} aria-label={t("botPanel.backups.moveUp", { model: name })}
-                        title={t("botPanel.backups.moveUp", { model: name })} onClick={() => move(index, -1)} className={MOVE_BUTTON}>
-                        <ChevronUp size={14} aria-hidden="true" />
-                      </button>
-                      <button type="button" data-panel-action="backup-down" disabled={index === chain.length - 1} aria-label={t("botPanel.backups.moveDown", { model: name })}
-                        title={t("botPanel.backups.moveDown", { model: name })} onClick={() => move(index, 1)} className={MOVE_BUTTON}>
-                        <ChevronDown size={14} aria-hidden="true" />
-                      </button>
-                    </span>
-                  )}
-                  <TrashButton
-                    data-panel-action="backup-remove"
-                    label={t("botPanel.backups.remove", { model: name })}
-                    onClick={() => {
-                      onChange(chain.filter((_, at) => at !== index));
-                      addRef.current?.focus({ preventScroll: true });
-                    }}
-                  />
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        {chain.length < MAX_BACKUPS && (
-          <div className="pl-[38px]">
-            <BackupChooser
-              bot={bot}
-              current={null}
-              exclude={others(null)}
-              onPick={(picked) => onChange([...chain, picked])}
-              label={t("botPanel.ui.modelFallbackAdd")}
-              buttonRef={addRef}
-              data-panel-action="backup-add"
-              className={cn(buttonCls, "aria-expanded:bg-raised-hover")}
-            >
-              <Plus size={14} aria-hidden="true" />
-              {t("botPanel.ui.modelFallbackAdd")}
-            </BackupChooser>
-          </div>
-        )}
-      </ColRow>
-    </Card>
   );
 }

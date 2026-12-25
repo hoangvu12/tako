@@ -3,8 +3,6 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { api, type Action, type AppState, type Bot } from "@/state/store";
 import { friendlyError } from "@/lib/plain-error";
 
-const failure = (cause: unknown) => (friendlyError(cause));
-
 export function useMayMoveBots(): boolean {
   return useOwnerOrAdmin() !== false;
 }
@@ -26,7 +24,7 @@ export function saveBotOrder(dispatch: Dispatch<Action>, bots: readonly Pick<Bot
   dispatch({ type: "botsOrdered", botIds });
   void api("/api/bots/order", { method: "PUT", body: JSON.stringify({ botIds }) }).catch((cause) => {
     dispatch({ type: "botsOrdered", botIds: before });
-    dispatch({ type: "error", message: failure(cause) });
+    dispatch({ type: "error", message: friendlyError(cause) });
   });
 }
 

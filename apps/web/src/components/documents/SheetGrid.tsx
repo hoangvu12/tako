@@ -18,16 +18,16 @@ export function SheetGrid({ grid, editing, title, onChange }: {
   grid: string[][];
   editing: boolean;
   title: string;
-  onChange?: (next: string[][]) => void;
+  onChange: (next: string[][]) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const shown = grid.slice(0, SHEET_ROWS_SHOWN + 1);
   const width = grid[0]?.length ?? 0;
   const set = (row: number, column: number, value: string) => {
-    onChange?.(grid.map((cells, at) => (at === row ? cells.map((cell, index) => (index === column ? value : cell)) : cells)));
+    onChange(grid.map((cells, at) => (at === row ? cells.map((cell, index) => (index === column ? value : cell)) : cells)));
   };
-  const addRow = () => onChange?.([...grid, Array.from({ length: width }, () => "")]);
-  const addColumn = () => onChange?.(grid.map((cells, at) => [...cells, at === 0 ? columnName(width) : ""]));
+  const addRow = () => onChange([...grid, Array.from({ length: width }, () => "")]);
+  const addColumn = () => onChange(grid.map((cells, at) => [...cells, at === 0 ? columnName(width) : ""]));
   const move = (event: KeyboardEvent<HTMLInputElement>, row: number, column: number) => {
     if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); return; }
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;

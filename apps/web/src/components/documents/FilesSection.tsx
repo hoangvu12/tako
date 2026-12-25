@@ -166,7 +166,7 @@ function FileRowMenu({ open, anchorRef, label, items, onClose }: {
     if (open && placed) menuRows(menuRef.current)[0]?.focus({ preventScroll: true });
   }, [open, placed]);
 
-  if (!motion.shown || typeof document === "undefined") return null;
+  if (!motion.shown) return null;
   return createPortal(
     <div
       ref={menuRef}

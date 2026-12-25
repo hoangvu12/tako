@@ -1,67 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import en from "@/locales/en.json";
 import { BOT_SETTINGS_SECTION_IDS } from "@/lib/last-bot-section";
-import { MODAL_PAGES, pendingPanelModal, takePanelModalRequest } from "./modals/panel-modal";
-import { isSimplePage, PAGE_IDS, PAGES, PANEL_TABS, resolveTarget, sectionTarget, SIMPLE_PAGES, TAB_LABEL } from "./page-registry";
+import { PAGES, PANEL_TABS, SECTION_TARGET } from "./page-registry";
 
 describe("the bot panel's page registry", () => {
-  it("lands every settings section on a tab, and on a Simple page that lives on that tab", () => {
+  it("lands every settings section on a tab, and on a page that lives on that tab", () => {
     for (const id of BOT_SETTINGS_SECTION_IDS) {
-      const target = sectionTarget(id);
+      const target = SECTION_TARGET[id];
       expect(PANEL_TABS).toContain(target.tab);
-      if (target.page) {
-        expect(isSimplePage(target.page), id).toBe(true);
-        expect(PAGES[target.page].home, id).toBe(target.tab);
-      }
-    }
-  });
-
-  it.each([
-    ["overview", { tab: "details" }], ["identity", { tab: "advanced", sheet: "identity" }],
-    ["soul", { tab: "details", page: "instructions" }],
-    ["skills", { tab: "advanced", sheet: "skills" }], ["memory", { tab: "advanced", page: "memory" }], ["routines", { tab: "details", page: "routines" }],
-    ["access", { tab: "advanced", sheet: "where" }], ["model", { tab: "details", anchor: "model" }], ["permissions", { tab: "advanced", sheet: "permissions" }],
-    ["voice", { tab: "advanced", anchor: "call" }], ["history", { tab: "details" }], ["usage", { tab: "details", anchor: "model" }],
-    ["library", { tab: "advanced", anchor: "library" }],
-  ] as const)("sends a %s link to %o", (section, target) => {
-    expect(sectionTarget(section)).toEqual(target);
-  });
-
-  it("draws the Simple pages on their tabs: settings, what it keeps and its Library on Advanced", () => {
-    expect(SIMPLE_PAGES).toEqual(["settings", "routines", "memory", "folder", "instructions", "backups", "threads", "library", "files", "document"]);
-    const home = Object.fromEntries(SIMPLE_PAGES.map((page) => [page, PAGES[page].home]));
-    expect(home).toEqual({
-      settings: "advanced", routines: "details",
-      memory: "advanced", folder: "advanced", library: "advanced", files: "advanced", document: "advanced",
-      instructions: "details", backups: "details", threads: "details",
-    });
-    expect(isSimplePage("mcp")).toBe(false);
-  });
-
-  it("names every page, its intro and every tab in English copy", () => {
-    const keys = en as Record<string, string>;
-    for (const id of PAGE_IDS) {
-      expect(keys[PAGES[id].title], id).toBeTruthy();
-      if (PAGES[id].intro) expect(keys[PAGES[id].intro], id).toBeTruthy();
-    }
-    for (const tab of PANEL_TABS) expect(keys[TAB_LABEL[tab]]).toBeTruthy();
-    expect(PANEL_TABS.map((tab) => keys[TAB_LABEL[tab]])).toEqual(["Details", "Computer", "Designs", "Advanced"]);
-    expect(keys[PAGES.settings.title]).toBe("Bot settings");
-  });
-
-  it("lands the Bot settings page, now an alias, on the Advanced tab", () => {
-    expect(resolveTarget({ tab: "details", page: "settings" })).toEqual({ tab: "advanced" });
-    expect(resolveTarget({ tab: "details", page: "settings", anchor: "model" })).toEqual({ tab: "advanced", anchor: "model" });
-    expect(resolveTarget({ tab: "details", page: "routines" })).toEqual({ tab: "details", page: "routines" });
-  });
-
-  it("lands a page that is a dialog on the Advanced tab and asks for its dialog", () => {
-    for (const page of MODAL_PAGES) {
-      expect(resolveTarget({ tab: PAGES[page].home, page }), page).toEqual({ tab: "advanced" });
-      const request = pendingPanelModal();
-      expect(request?.page).toBe(page);
-      takePanelModalRequest(request!);
+      if (target.page) expect(PAGES[target.page].home, id).toBe(target.tab);
     }
   });
 });

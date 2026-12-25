@@ -23,7 +23,7 @@ function QuestionAnswer({ row, threadId, asker }: AnswerProps) {
   const question = singleQuestion(row);
   if (!question) return <QuestionCard threadId={threadId} asker={asker} message={asMessage(row)} />;
   return <InboxQuestionAnswer row={row} question={question} asker={asker}
-    onAnswer={(response, note) => answer(row, response, { note })} />;
+    onAnswer={(response, note) => answer(row, response, note)} />;
 }
 
 function ApprovalAnswer({ row, threadId, asker }: AnswerProps) {

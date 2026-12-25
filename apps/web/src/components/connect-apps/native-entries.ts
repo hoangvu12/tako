@@ -33,7 +33,7 @@ export function listingEntry(listing: AppListing): AppEntry {
   };
 }
 
-export function remoteIcon(app: DirectoryApp): AppEntry["icon"] {
+export function remoteIcon(app: Pick<DirectoryApp, "id" | "label" | "domain">): AppEntry["icon"] {
   const known = logoIcon(app.id, app.label);
   return known.image ? known : { domain: app.domain };
 }
@@ -52,7 +52,7 @@ export function nativeEntries(): AppEntry[] {
     { id: GMAIL, kind: "native", label: "Gmail", description: t("tokenApps.gmail.description"), categories: ["communication"], icon: logoIcon("gmail"), website: "mail.google.com", keywords: "gmail google email mail app password imap" },
     ...TOKEN_APPS.map((app): AppEntry => ({
       id: app.id, kind: "token", label: app.label, description: t(`tokenApps.description.${app.id}` as LocaleKey), categories: grokCategories([TOKEN_CATEGORY[app.id]]),
-      icon: logoIcon(app.id, app.label).image ? logoIcon(app.id, app.label) : { domain: app.domain }, website: app.domain, keywords: `${app.id} token api key`,
+      icon: remoteIcon(app), website: app.domain, keywords: `${app.id} token api key`,
       ...(NATIVE_CONNECTORS.some((one) => one.id === app.id && one.flow !== "device") ? { ownCardInOneClick: true } : {}),
     })),
     { id: CUSTOM_MCP, kind: "native", label: t("connectApps.ownServer"), description: t("connectApps.ownServer.about"), categories: ["code"], icon: OWN_SERVER_ICON, keywords: "custom mcp server url remote http headers oauth" },

@@ -19,23 +19,15 @@ import type { ComputerInUse } from "../../../../../packages/shared/computer-use"
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "../browser/StreamSurface";
 import { SignInBanner } from "../SignInRequestCard";
 import { COMPUTER_SCREEN_ASPECT } from "./ComputerScreenMascot";
-import { BrowserHeader, BrowserToolbar, FRAME_TONE, StartPill, TabStrip, type BrowserNav, type StripTab } from "./browser-strip";
+import { BrowserHeader, BrowserToolbar, FRAME_TONE, reduced, StartPill, TabStrip, tabsOf, type BrowserNav, type StripTab } from "./browser-strip";
 
-const NO_NAV: BrowserNav = { url: "", loading: false, canGoBack: false, canGoForward: false };
+const NO_NAV: BrowserNav = { url: "", canGoBack: false, canGoForward: false };
 export const START_PAGE = "https://www.google.com/";
 const MORPH_MS = 350;
 const MORPH_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 const PERSON_ECHO_MS = 2_500;
 
-const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canAnimate = () => typeof Element !== "undefined" && typeof Element.prototype.animate === "function";
-
-function tabsOf(value: unknown): StripTab[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((tab) => tab && typeof tab === "object" && typeof tab.tabId === "string"
-    ? [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title : "", url: typeof tab.url === "string" ? tab.url : "", active: tab.active === true }]
-    : []);
-}
 
 function snapshot(box: HTMLElement | null): string | null {
   const canvas = box?.querySelector("canvas");
@@ -46,22 +38,6 @@ function snapshot(box: HTMLElement | null): string | null {
 function fixtureTabs(): StripTab[] | null {
   const tabs = localBrowserFixture()?.tabs;
   return tabs ? tabs.map((tab, at) => ({ tabId: `t${at + 1}`, title: tab.title, url: tab.url, active: at === 0 })) : null;
-}
-
-/** The gallery's stand-in for the browser: tab changes apply to its own list, as the server's next tabs message would. */
-function fixtureInput(tabs: readonly StripTab[], input: PreviewStreamInput): StripTab[] {
-  const front = (id: string) => tabs.map((tab) => ({ ...tab, active: tab.tabId === id }));
-  if (input.type === "tabSelect") return front(input.tabId);
-  if (input.type === "tabNew") return [...tabs.map((tab) => ({ ...tab, active: false })), { tabId: `n${Date.now().toString(36)}`, title: "", url: input.url ?? "about:blank", active: true }];
-  if (input.type === "tabClose") {
-    const at = tabs.findIndex((tab) => tab.tabId === input.tabId);
-    const rest = tabs.filter((tab) => tab.tabId !== input.tabId);
-    if (!tabs[at]?.active || rest.length === 0) return rest;
-    const next = rest[Math.min(at, rest.length - 1)]!;
-    return rest.map((tab) => ({ ...tab, active: tab.tabId === next.tabId }));
-  }
-  if (input.type === "navigate") return tabs.map((tab) => (tab.active ? { ...tab, url: input.url, title: "" } : tab));
-  return [...tabs];
 }
 
 /** The gallery's page: its tab's own last screen, as the server would stream it. */
@@ -93,14 +69,13 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const [nav, setNav] = useState<BrowserNav>(NO_NAV);
   const [picked, setPicked] = useState<string | null>(null);
   const [closingTabs, setClosingTabs] = useState<ReadonlySet<string>>(() => new Set());
-  const [frame] = useState(() => keptView(key).frame ?? null);
   const [error, setError] = useState("");
   const [closing, setClosing] = useState(false);
   const [actedAt, setActedAt] = useState<number | null>(null);
   const phone = phoneApp();
   const interactive = wide || phone;
   const pageVisible = usePageVisible();
-  const signInHelp = state.computerControl?.[bot.id]?.help?.place === "browser" ? state.computerControl[bot.id]!.help! : null;
+  const signInHelp = state.computerControl[bot.id]?.help?.place === "browser" ? state.computerControl[bot.id]!.help! : null;
   const signInOpen = Boolean(signInHelp);
   const surfaceRef = useRef<StreamSurfaceHandle | null>(null);
   const clientRef = useRef<LiveStreamClient | null>(null);
@@ -136,14 +111,13 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
 
   const send = useCallback((input: PreviewStreamInput) => {
     personAt.current = Date.now();
-    if (fixture) { setTabs((current) => fixtureInput(current, input)); return true; }
     if (!browserControl.current) return false;
     if (controlRef.current?.controller === "another-viewer") { setError(BROWSER_HELD_ELSEWHERE); return false; }
     setError("");
     if (input.type === "dialog") return clientRef.current?.send(input) ?? false;
     browserControl.current.interact(input);
     return true;
-  }, [fixture]);
+  }, []);
   const onControl = useCallback((next: PreviewStreamControl | null) => {
     controlRef.current = next;
     browserControl.current?.observe();
@@ -157,7 +131,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
         transport: client.transport,
         owned: () => controlRef.current?.controller === "you",
         mine: () => controlRef.current?.owned === true,
-        onTakeStatus: () => {},
         onError: setError,
         onHalted: () => setError(t("browser.input.tooSlow")),
       });
@@ -245,20 +218,18 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const active = shown.find((tab) => tab.active) ?? shown[0] ?? null;
   const selected = picked ?? active?.tabId ?? null;
   const ready = fixture !== null || (connected && heard);
-  const shownNav = fixture ? { url: shown.find((tab) => tab.tabId === selected)?.url ?? "", loading: false, canGoBack: true, canGoForward: false } : nav;
+  const shownNav = fixture ? { url: shown.find((tab) => tab.tabId === selected)?.url ?? "", canGoBack: true, canGoForward: false } : nav;
   const headline = browserHeadline({ busy: bot.busy === true, turnStartedAt: bot.turnStartedAt ?? undefined, actedAt, working: fixture?.working });
   const words = computerInUse ? t("computer.botUsing", { name: bot.name, computer: computerInUse.name })
     : headline === "browsing" ? t("localBrowser.browsing", { name: bot.name }) : t("localBrowser.open");
-  const lastFrame = keptView(key).frame ?? frame;
+  const lastFrame = keptView(key).frame;
 
   const select = (tab: StripTab) => { setPicked(tab.tabId); if (!send({ type: "tabSelect", tabId: tab.tabId })) setPicked(null); };
   const closeTab = (tab: StripTab) => {
-    if (fixture) { send({ type: "tabClose", tabId: tab.tabId }); return; }
     if (send({ type: "tabClose", tabId: tab.tabId })) setClosingTabs((hidden) => new Set(hidden).add(tab.tabId));
   };
   const openTab = () => dispatch({ type: "openTab", tab: { kind: "browser", botId: bot.id } });
   const closeBrowser = () => {
-    if (fixture) { latest.current.onClosed?.(); return; }
     setClosing(true);
     setError("");
     closeLocalBrowser(bot.id, bot.threadId).then(() => latest.current.onClosed?.(), () => { setClosing(false); setError(t("localBrowser.closeFailed")); });
@@ -320,7 +291,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
           help={signInHelp}
           askerName={bot.name}
           onError={(message) => setError(message ?? "")}
-          onSettled={phone ? () => dispatch?.({ type: "toggleSettings", open: false }) : undefined}
+          onSettled={phone ? () => dispatch({ type: "toggleSettings", open: false }) : undefined}
         />
       )}
       {error && <p role="alert" className="m-0 ps-1 text-[12px] leading-4 text-danger">{error}</p>}
@@ -366,7 +337,7 @@ export function LocalBrowserSection({ bot, wide = false, onBrowserClosed, onlyWh
     consumedSignIn.current = requestedSignIn.requestId;
     setOverride({ kind: "started", from: null, startPage: false });
     setSignIn({ url: requestedSignIn.url, site: requestedSignIn.site, nonce: requestedSignIn.requestId });
-    dispatch?.({ type: "signInFocusConsumed", requestId: requestedSignIn.requestId });
+    dispatch({ type: "signInFocusConsumed", requestId: requestedSignIn.requestId });
   }, [requestedSignIn, dispatch]);
   useEffect(() => {
     if (override?.kind === "started" && open) setOverride(null);

@@ -110,9 +110,8 @@ afterAll(() => {
 });
 
 describe("sidebar rows", () => {
-  it("draws every bot row, and no thread list for a bot with several conversations", () => {
+  it("draws every bot row, and no thread arrow for a bot with several conversations", () => {
     for (const id of ["atlas", "scout", "pepper"]) expect(document.querySelector(`[data-sidebar-bot-row="${id}"]`)).not.toBeNull();
-    expect(document.querySelector("[data-sidebar-thread-row]")).toBeNull();
     expect(document.querySelector(`button[aria-label="${t("task.expandNamed", { name: "Atlas" })}"]`)).toBeNull();
   });
 

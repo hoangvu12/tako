@@ -14,13 +14,13 @@ export const SIMPLE_COMPOSER = "composer-pill flex flex-col justify-end bg-compo
 
 export const SIMPLE_CONTROL = "composer-press size-7 rounded-full bg-ink/[0.06] inset-ring-[0.5px] inset-ring-ink/[0.08] text-ink/[0.56] hover:bg-ink/10 hover:text-ink";
 
-export function slotColors(color: Bot["color"] | undefined): { fill: string; ink: string; button: BotButton; vars?: CSSProperties } {
+export function slotColors(color: Bot["color"] | undefined): { fill: string; ink: string; button: BotButton; vars: CSSProperties } {
   const own = color ?? "green";
   const tone = botButtonTone(own);
   const grok = GROK_BOT_FILLS[own];
   // on the grok skins the round button wears grok's own colour for the bot, with grok's hover shade (chat.css)
-  const vars = grok ? { "--grok-cta-fill": grok.button, "--grok-cta-hover": grok.hover } as CSSProperties : undefined;
-  return { fill: grok ? `var(--grok-cta, ${tone.fill})` : tone.fill, ink: tone.ink, button: { className: cn(BOT_BUTTON, grok && "grok-cta"), style: { ...botButtonStyle(own), ...vars } }, vars };
+  const vars = { "--grok-cta-fill": grok.button, "--grok-cta-hover": grok.hover } as CSSProperties;
+  return { fill: `var(--grok-cta, ${tone.fill})`, ink: tone.ink, button: { className: cn(BOT_BUTTON, "grok-cta"), style: { ...botButtonStyle(own), ...vars } }, vars };
 }
 
 export function composerPlaceholder({ approval, attaching, attached = false, listening, replying, busy, goal, botName, invitation, setupHint, question = false, narrow = false }: {

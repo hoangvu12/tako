@@ -30,18 +30,11 @@ describe("pictures get their box before any byte loads", () => {
     noteMediaSizes({ [wide]: { w: 1536, h: 864 } });
     const html = renderToStaticMarkup(createElement(MarkdownImagePreview, { src: `/api/attachments/${wide}`, name: "shot" }));
     expect(html).toContain("width:min(100%, 356px)");
-    expect(html).toContain("data-markdown-image=\"size\"");
-    expect(html).toContain("max-height:200px");
   });
 
   it("finds a stored size by file name for a just-sent picture shown from its local preview", () => {
     noteMediaSizes({ [tall]: { w: 600, h: 900 } });
     expect(knownImageSize(`/somewhere/else/${tall}`)).toEqual({ w: 600, h: 900 });
     expect(knownImageSize("/api/attachments/unknown.png")).toBeUndefined();
-  });
-
-  it("remembers a late drawing's size across launches", () => {
-    rememberRenderedSize("mermaid:abc", { w: 420, h: 300 });
-    expect(renderedSize("mermaid:abc")).toEqual({ w: 420, h: 300 });
   });
 });

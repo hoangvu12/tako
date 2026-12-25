@@ -18,7 +18,7 @@ export const REPLY_GROW_FROM = 0.94;
 
 const STALE_MS = 2_000;
 const HOLD_PAST_MS = 32;
-export const SEND_HOLD_MS = SEND_LANDED_MS + HOLD_PAST_MS;
+const SEND_HOLD_MS = SEND_LANDED_MS + HOLD_PAST_MS;
 /** Where the person's words sat as they sent: the field's text box, its text size and ink, and the composer's bottom. */
 type Field = { text: Box; fontSize: number; ink: string; bottom: number };
 let launch: { sendId: string; at: number; field: Field | null } | null = null;

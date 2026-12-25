@@ -7,7 +7,7 @@ type Rect = FlightTarget["bubble"];
 const OWN_BUBBLE = "[role=log] [data-own-row] > [data-chat-bubble].chat-bubble-user";
 
 const gapKey = () =>
-  globalThis.document?.querySelector<HTMLElement>("[data-keyboard]")?.dataset.keyboard === "open" ? "tako.sendRestGapBelow.keyboard" : "tako.sendRestGapBelow";
+  document.querySelector<HTMLElement>("[data-keyboard]")?.dataset.keyboard === "open" ? "tako.sendRestGapBelow.keyboard" : "tako.sendRestGapBelow";
 
 const restGaps = new Map<string, number>();
 
@@ -16,7 +16,7 @@ function storedGap(): number | null {
   const known = restGaps.get(key);
   if (known !== undefined) return known;
   try {
-    const stored = Number(savedHere()?.getItem(key));
+    const stored = Number(savedHere().getItem(key));
     return Number.isFinite(stored) && stored > 0 ? stored : null;
   } catch {
     return null;
@@ -24,7 +24,7 @@ function storedGap(): number | null {
 }
 
 const composerBottom = (): number | null => {
-  const box = globalThis.document?.querySelector<HTMLElement>("[data-tour=composer]")?.getBoundingClientRect();
+  const box = document.querySelector<HTMLElement>("[data-tour=composer]")?.getBoundingClientRect();
   return box && box.height > 0 ? box.bottom : null;
 };
 
@@ -35,7 +35,7 @@ export function noteRestingBubble(bubble: Rect): void {
   const key = gapKey();
   if (!(gap > 0) || gap > 600 || gap === restGaps.get(key)) return;
   restGaps.set(key, gap);
-  try { savedHere()?.setItem(key, String(Math.round(gap * 10) / 10)); } catch {}
+  try { savedHere().setItem(key, String(Math.round(gap * 10) / 10)); } catch {}
 }
 
 /** How far the list holding `log` still has to scroll to show its end. Its own scroller, never the wrapper that clips the
@@ -85,13 +85,11 @@ function pathTo(root: Element, el: Element): number[] {
   return path;
 }
 
-export function planFlight(text: string, duration: number, reduced: boolean): FlightTarget | null {
-  const doc = globalThis.document;
-  const bubbles = doc?.querySelectorAll<HTMLElement>(OWN_BUBBLE);
-  const last = bubbles?.[bubbles.length - 1];
+function planFlight(text: string): FlightTarget | null {
+  const last = [...document.querySelectorAll<HTMLElement>(OWN_BUBBLE)].at(-1);
   const row = last?.parentElement;
   const bottom = composerBottom();
-  if (!doc || !last || !row || bottom === null || !text.trim()) return null;
+  if (!last || !row || bottom === null || !text.trim()) return null;
   const gap = storedGap() ?? gapFromList(last, bottom);
   if (gap === null) return null;
   const host = probeHost(last);
@@ -121,7 +119,7 @@ export function planFlight(text: string, duration: number, reduced: boolean): Fl
     radii: ["border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius"].map(n),
     ground: probeStyle.backgroundColor, ink: probeStyle.color,
     fontSize: parseFloat(probeStyle.fontSize) || 17, lineHeight: parseFloat(probeStyle.lineHeight) || 24,
-    duration, spring: SEND_MOTION.rise, across: SEND_MOTION.across, reduced,
+    duration: SEND_FLIGHT_MS, spring: SEND_MOTION.rise, across: SEND_MOTION.across, reduced: false,
   };
   if (box.width > 0 && box.height > 0) noteShape(probe, probeStyle);
   host.replaceChildren();
@@ -147,7 +145,7 @@ function noteShape(probe: HTMLElement, style: CSSStyleDeclaration): void {
 
 export function wordsShape(text: string): string | null {
   if (!shape || shape.maxText <= 0) return null;
-  if (ruler === undefined) ruler = globalThis.document?.createElement("canvas").getContext("2d") ?? null;
+  if (ruler === undefined) ruler = document.createElement("canvas").getContext("2d") ?? null;
   if (!ruler) return null;
   ruler.font = shape.font;
   const widths = text.split("\n").map((part) => ruler!.measureText(part).width + part.length * shape!.spacing);
@@ -167,8 +165,8 @@ function planLatest(): void {
   waiting = null;
   const flyer = sendFlyer();
   if (!flyer || planned?.text === latest) return;
-  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  flyer.plan(reduced ? null : planFlight(latest, SEND_FLIGHT_MS, false));
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  flyer.plan(reduced ? null : planFlight(latest));
   planned = { text: latest, shape: wordsShape(latest) };
 }
 
@@ -177,7 +175,7 @@ export function forgetFlightPlan(): void {
 }
 
 export function planSendFlight(text: string): void {
-  if (!sendFlyer() || typeof requestAnimationFrame !== "function") return;
+  if (!sendFlyer()) return;
   latest = text;
   const soon = planned === null || wordsShape(text) !== planned.shape;
   if (waiting?.soon) return;

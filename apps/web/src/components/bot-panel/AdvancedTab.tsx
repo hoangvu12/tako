@@ -42,8 +42,7 @@ export function AdvancedTab({ bot, derived, onOpen }: {
     const linkNonce = link?.nonce ?? 0;
     if (linkNonce !== 0 && linkNonce === openedForLink) return;
     openedForLink = linkNonce;
-    if (phoneApp()) openOnPhone(request.page);
-    else dispatch(openBotSettings({ id: bot.id, row: request.page }));
+    openPage(request.page);
   }, [request, link, bot.id, dispatch]);
 
   const shownPage = phonePage ?? lastPhonePage.current;

@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronRight, Trash2, type GlyphIcon } from "../../icons";
+import { ChevronRight } from "../../icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -7,11 +7,11 @@ import { TAKO_COLOR_NAMES, type TakoColor } from "@/lib/mascot";
 import { useSystemControl } from "@/lib/system-control";
 import { systemMenu } from "@/lib/system-menu";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
-import { rowCls, RowText, SwitchRow as ListSwitchRow } from "../ListRows";
+import { rowCls, RowText } from "../ListRows";
 import { Toggle } from "../ui/Toggle";
 
 export {
-  Card, CardLabel, CheckRow, ItemRow, LabelAction, NavRow, NoteRow, PanelEmpty, PanelSections, RowIcon, RowText, roundButtonCls, rowCls, sectionGapCls,
+  Card, CheckRow, LabelAction, NavRow, NoteRow, PanelEmpty, PanelSections, RowText, roundButtonCls, rowCls,
 } from "../ListRows";
 
 export const buttonCls =
@@ -23,17 +23,13 @@ const SWITCH_TONE: Partial<Record<TakoColor, { on: string; hover: string }>> = O
   TAKO_COLOR_NAMES
     .filter((color) => color !== "silver" && color !== "chrome")
     .map((color) => {
-      const fill = GROK_BOT_FILLS[color]!;
+      const fill = GROK_BOT_FILLS[color];
       return [color, { on: fill.button, hover: fill.hover }];
     }),
 );
 
 export function BotSwitch({ color, ...props }: Parameters<typeof Toggle>[0] & { color: TakoColor }) {
   return <Toggle {...props} tone={SWITCH_TONE[color]} />;
-}
-
-export function SwitchRow({ color, ...props }: Omit<Parameters<typeof ListSwitchRow>[0], "tone"> & { color: TakoColor }) {
-  return <ListSwitchRow {...props} tone={SWITCH_TONE[color]} />;
 }
 
 export function PillRow({ label, children, row }: { label: string; children: ReactNode; row: string }) {
@@ -54,20 +50,15 @@ export function PillRow({ label, children, row }: { label: string; children: Rea
   );
 }
 
-export function ColRow({ children, ...rest }: { children: ReactNode; "data-panel-row"?: string }) {
-  return <div {...rest} className={cn(rowCls, "flex-col items-stretch gap-[9px]")}>{children}</div>;
-}
-
-export function LinkRow({ children, onClick, icon: Icon = ChevronRight, ...rest }: {
+export function LinkRow({ children, onClick, ...rest }: {
   children: ReactNode;
   onClick: () => void;
-  icon?: GlyphIcon;
   "data-panel-link"?: string;
 }) {
   return (
     <button type="button" {...rest} onClick={onClick} className="flex min-h-[30px] w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary outline-none hover:bg-ink/[0.035] hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
       <span className="min-w-0 flex-1">{children}</span>
-      <Icon size={14} className="shrink-0" aria-hidden="true" />
+      <ChevronRight size={14} className="shrink-0" aria-hidden="true" />
     </button>
   );
 }
@@ -176,46 +167,6 @@ export function Segmented<V extends string>({ options, value, onChange, label, a
         </button>
       ))}
     </div>
-  );
-}
-
-export function RowIconButton({ icon: Icon, label, onClick, disabled, ...rest }: {
-  icon: GlyphIcon;
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  "data-panel-action"?: string;
-}) {
-  return (
-    <button
-      type="button"
-      {...rest}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink/[0.56] hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      <Icon size={14} aria-hidden="true" />
-    </button>
-  );
-}
-
-export function TrashButton(props: Omit<Parameters<typeof RowIconButton>[0], "icon">) {
-  return <RowIconButton icon={Trash2} {...props} />;
-}
-
-/** One small closed disclosure under a tab's everyday rows, for what a person rarely needs. Native details: Enter and
- * Space open it, and it stays put (no motion). */
-export function Disclosure({ label, children, ...rest }: { label: string; children: ReactNode; "data-panel-advanced"?: string }) {
-  return (
-    <details {...rest} className="group mt-3">
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md px-1 py-0.5 text-[12px] leading-4 text-ink/[0.56] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
-        <ChevronRight size={12} aria-hidden="true" className="group-open:rotate-90" />
-        {label}
-      </summary>
-      <div className="mt-2 flex flex-col gap-3">{children}</div>
-    </details>
   );
 }
 

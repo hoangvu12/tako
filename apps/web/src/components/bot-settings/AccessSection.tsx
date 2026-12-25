@@ -15,7 +15,6 @@ import { useThisComputerFolderPicker } from "@/lib/other-device";
  */
 export function useWorkingFolder(bot: Pick<Bot, "id" | "cwd">) {
   const { request: api } = useBotEditor();
-  const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const pickFolder = useThisComputerFolderPicker();
@@ -26,7 +25,6 @@ export function useWorkingFolder(bot: Pick<Bot, "id" | "cwd">) {
     setError(null);
     try {
       await api(`/api/bots/${bot.id}`, { method: "PATCH", body: JSON.stringify({ cwd }) });
-      setDraft(null);
       return null;
     } catch (e) {
       const message = friendlyError(e);
@@ -40,14 +38,14 @@ export function useWorkingFolder(bot: Pick<Bot, "id" | "cwd">) {
     const chosen = await pickFolder?.(bot.cwd);
     if (chosen) void save(chosen);
   };
-  return { draft, setDraft, error, saving, canPick, save, pick };
+  return { error, saving, canPick, save, pick };
 }
 
 /**
  * A bot's own VPS server. PATCHed directly, not via updateBot: the server refuses
  * a move while the bot's computer still lives on the old host.
  */
-function VpsAliasField({ bot }: { bot: Bot }) {
+export function BotServerField({ bot }: { bot: Bot }) {
   const { request: api } = useBotEditor();
   const { state } = useStore();
   const defaultAlias = state.config?.vps?.sshAlias ?? "";
@@ -97,10 +95,4 @@ function VpsAliasField({ bot }: { bot: Bot }) {
       {notice && <div role="status" className={cn(rowCls, "text-[13px] leading-[18px] text-ink-secondary [overflow-wrap:anywhere]")}>{notice}</div>}
     </Card>
   );
-}
-
-export function BotServerField({ bot }: { bot: Bot }) {
-  const { draft } = useBotEditor();
-  if (draft) return null;
-  return <VpsAliasField bot={bot} />;
 }

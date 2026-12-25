@@ -5,9 +5,6 @@ import { dismissResponse, type CardResponse } from "@/lib/card-answer";
 
 export const listedRows = (view: InboxView | null): InboxRow[] => (view?.rows ?? []).filter((row) => row.tab !== "done").sort((a, b) => b.at - a.at);
 
-/** What the Inbox row counts: every line waiting on the person, and news they have not read. */
-export const waitingCount = (view: InboxView | null): number => (view?.rows ?? []).filter((row) => row.tab === "needs-you" || (row.tab === "info" && row.unread)).length;
-
 /** Who a line is from, and for whom when a bot was working for another. */
 export function senderLabel(row: Pick<InboxRow, "from" | "workingFor">): string {
   const name = row.from.name;

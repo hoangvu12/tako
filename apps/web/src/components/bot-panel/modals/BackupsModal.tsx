@@ -22,7 +22,6 @@ const providerCls = "min-w-0 max-w-[45%] shrink-0 truncate text-[13px] leading-[
 export function BackupsModal({ bot, derived }: {
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
-  onClose: () => void;
 }) {
   const { state } = useStore();
   const automatic = bot.fallback === undefined;

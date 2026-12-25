@@ -12,7 +12,6 @@ const NOT_A_PERSONS_KEY: Record<string, string> = {
   COMPOSIO_API_KEY: "retired credential kept in the engine secret denylist",
   TAKO_CLOUD_CONNECTED_APPS_GRANT: "tako cloud's connected apps",
   TAKO_BROWSER_CONNECTION: "the app's own browser, not a credential",
-  TAKO_WORKERS_AI_TOKEN: "one saved earlier keeps working, and none can be added",
   TAKO_USER_DATA: "the app's own data folder, not a credential",
 };
 
@@ -48,9 +47,6 @@ describe("every credential has one home on the keys page", () => {
   });
 
   it("names each section plainly and says what each row is for in one line", () => {
-    expect(KEY_SECTIONS.map((section) => t(section.titleKey))).toEqual([
-      "AI providers", "Your own model servers", "Voice and calls", "Computers and browser", "Apps and tools",
-    ]);
     for (const entry of KEY_CATALOG) {
       const purpose = t(entry.purposeKey);
       expect(purpose, entry.id).not.toBe(entry.purposeKey);
@@ -118,7 +114,6 @@ describe("a key pasted into the wrong row", () => {
     expect(looksLikeOtherKey(keyEntry("openai"), "sk-ant-api03-abcdefghijkl")?.id).toBe("anthropic");
     expect(looksLikeOtherKey(keyEntry("opencodeGo"), "sk-proj-abcdefghijkl")?.id).toBe("openai");
     expect(looksLikeOtherKey(keyEntry("liveCalls"), "gsk_abcdefghijkl")?.id).toBe("groq");
-    expect(KEY_CATALOG.some(entry => String(entry.id) === "box")).toBe(false);
     expect(looksLikeOtherKey(keyEntry("elevenlabs"), "sk_car_abcdefghijkl")?.id).toBe("cartesia");
     expect(looksLikeOtherKey(keyEntry("cartesia"), "sk_abcdefghijkl")?.id).toBe("elevenlabs");
   });

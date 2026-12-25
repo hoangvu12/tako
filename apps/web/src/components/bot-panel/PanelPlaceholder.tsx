@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import { Card } from "./rows";
-import { PanelAdvancedTab, PanelComputerTab, PanelDetailsTab } from "./PanelShell";
+import { PanelAdvancedTab, PanelDetailsTab } from "./PanelShell";
 import { PANEL_TABS } from "./page-registry";
 import { SIDE_PANEL_CLS } from "./side-panel";
 
@@ -11,7 +11,6 @@ export function PanelPlaceholder() {
   useEffect(() => {
     void PanelDetailsTab.preload().catch(() => {});
     void PanelAdvancedTab.preload().catch(() => {});
-    void PanelComputerTab.preload().catch(() => {});
   }, []);
   return (
     <aside data-panel-placeholder aria-busy="true" className={SIDE_PANEL_CLS}>

@@ -83,7 +83,7 @@ export function AccountRow({ name, hint, tone, leaving, tip = "", disconnectLabe
   );
 }
 
-export function AddRow({ name, hint, value, inputLabel, maxLength = 60, busy = false, onAdd }: { name: string; hint?: string; value?: string; inputLabel?: string; maxLength?: number; busy?: boolean; onAdd: (label: string) => void }) {
+export function AddRow({ name, hint, inputLabel, maxLength = 60, busy = false, onAdd }: { name: string; hint?: string; inputLabel?: string; maxLength?: number; busy?: boolean; onAdd: (label: string) => void }) {
   const [naming, setNaming] = useState(false);
   const [label, setLabel] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -104,7 +104,6 @@ export function AddRow({ name, hint, value, inputLabel, maxLength = 60, busy = f
         <button type="button" className="ca-row ca-row-link" disabled={busy} data-add-account="" data-one={hint ? undefined : ""} onClick={start}>
           <AccountMark add />
           <RowWords name={name} hint={hint} />
-          {value && <span className="ca-row-value">{value}</span>}
         </button>
         {phone && inputLabel && <NamePage open={naming} title={name} label={inputLabel} placeholder={placeholder} maxLength={maxLength} action={t("connectors.action.continue")} onSave={async (given) => { setNaming(false); onAdd(given); return "saved"; }} onCancel={() => setNaming(false)} />}
       </>

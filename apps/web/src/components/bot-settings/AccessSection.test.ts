@@ -38,12 +38,9 @@ function makeBot(overrides: Partial<Bot> = {}): Bot {
 }
 
 describe("a bot's own server where it works", () => {
-  const renderField = async (bot: Bot, draft = false) => {
+  const renderField = async (bot: Bot) => {
     const { BotServerField } = await import("./AccessSection");
-    const { BotEditorContext } = await import("./BotEditorContext");
-    const { api } = await import("@/state/store");
-    return renderToStaticMarkup(createElement(StoreProvider, null,
-      createElement(BotEditorContext.Provider, { value: { request: api, draft } }, createElement(BotServerField, { bot }))));
+    return renderToStaticMarkup(createElement(StoreProvider, null, createElement(BotServerField, { bot })));
   };
 
   it("is offered on a saved desktop bot that works on this computer and no server is set up yet", async () => {
@@ -52,10 +49,6 @@ describe("a bot's own server where it works", () => {
     expect(html).toContain("Server (SSH alias)");
     expect(html).toContain("Type an SSH alias from your SSH config. Only this bot uses it.");
     expect(await renderField(makeBot({ computer: "local", vpsAlias: "nas-vm" }))).toContain('value="nas-vm"');
-  });
-
-  it("is not offered in a draft", async () => {
-    expect(await renderField(makeBot(), true)).toBe("");
   });
 
   it("lets the cloud desktop be chosen once the bot has its own server", async () => {

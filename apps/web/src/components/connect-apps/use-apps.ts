@@ -18,7 +18,7 @@ import type { DirectoryApp } from "../../../../../packages/shared/connector-dire
 import type { OnePasswordStatus } from "../../../../../packages/shared/logins";
 import type { PillAction, RowState } from "./AppRow";
 import { grokCategories, type AppEntry, type Connection } from "./catalog";
-import { idsOf, mergeEntries } from "./merge";
+import { idsOf, mergeEntries, OWN_KINDS } from "./merge";
 import { CUSTOM_MCP, EMAIL, GMAIL, listingEntry, nativeEntries, OWN_SERVER_ICON, remoteIcon } from "./native-entries";
 import { connectsInOneClick, keyWay, needsNothing, signInWay, useAppConnections, type AppConnections } from "./use-app-connections";
 import { gmailBoxes, useMailboxes, type Mailboxes } from "./use-mailboxes";
@@ -29,14 +29,13 @@ import { formatCount } from "./window-parts";
 export type WayKey = "own" | "remote" | "sign-in" | "key" | "none";
 
 const MAX_WAIT_BEFORE_DRAWING_MS = 1_200;
-const OWN_KINDS: ReadonlySet<AppEntry["kind"]> = new Set(["native", "hosted", "logins", "token"]);
 
 const lastKnownByDevice = { hosted: new Map<string, HostedConnections>(), onePassword: new Map<string, OnePasswordStatus>() };
 const sessionRowOrder = new Map<string, number>();
 
-export function stableOrder(entries: readonly AppEntry[], order: Map<string, number> = sessionRowOrder): AppEntry[] {
-  for (const entry of entries) if (!order.has(entry.id)) order.set(entry.id, order.size);
-  return [...entries].sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+function stableOrder(entries: readonly AppEntry[]): AppEntry[] {
+  for (const entry of entries) if (!sessionRowOrder.has(entry.id)) sessionRowOrder.set(entry.id, sessionRowOrder.size);
+  return [...entries].sort((a, b) => sessionRowOrder.get(a.id)! - sessionRowOrder.get(b.id)!);
 }
 
 function decodeImage(src: string): Promise<void> {

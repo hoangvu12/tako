@@ -20,7 +20,7 @@ export function useAutomationActions() {
 
   const inFlight = useRef(false);
   const attempt = async (key: string, work: () => Promise<unknown>) => {
-    if (busy || inFlight.current) return;
+    if (inFlight.current) return;
     inFlight.current = true;
     setBusy(key);
     setError("");
@@ -71,21 +71,21 @@ export function useAutomationActions() {
 
   /** The address another app sends to, as the server keeps it: the owning bot may already have given it to an app, so
    * copying never replaces it. Only one from before addresses were kept, and not copied here before, gets a new one. */
-  const copyAddress = (webhookId: string, replace = false) => attempt(`copy:${webhookId}`, async () => {
-    let credential: WebhookCredential | undefined;
-    if (!replace) {
-      credential = await keptWebhookAddress(() => api(`/api/webhooks/${webhookId}/address`), loadWebhookCredentials(webhookCredentialStore())[webhookId]);
-      if (credential) saveWebhookCredential(webhookCredentialStore(), webhookId, credential);
-    }
+  const copyCredential = async (id: string, credential: WebhookCredential) => {
+    if (await copyText(credential.url) !== "copied") throw new Error("Couldn't copy the address");
+    setCopied(id);
+    setTimeout(() => setCopied((current) => (current === id ? null : current)), 1_800);
+  };
+
+  const copyAddress = (webhookId: string) => attempt(`copy:${webhookId}`, async () => {
+    let credential = await keptWebhookAddress(() => api(`/api/webhooks/${webhookId}/address`), loadWebhookCredentials(webhookCredentialStore())[webhookId]);
     if (!credential) {
       const response = await api(`/api/webhooks/${webhookId}/rotate`, { method: "POST" });
       credential = response.credential as WebhookCredential;
       dispatch({ type: "webhookPatched", webhook: response.webhook });
-      saveWebhookCredential(webhookCredentialStore(), webhookId, credential);
     }
-    if (await copyText(credential.url) !== "copied") throw new Error("Couldn't copy the address");
-    setCopied(webhookId);
-    setTimeout(() => setCopied((current) => (current === webhookId ? null : current)), 1_800);
+    saveWebhookCredential(webhookCredentialStore(), webhookId, credential);
+    await copyCredential(webhookId, credential);
   });
 
   const copyRoutineAddress = (automation: Automation) => automation.addressId
@@ -95,9 +95,7 @@ export function useAutomationActions() {
       const credential = response.credential as WebhookCredential;
       dispatch({ type: "webhookPatched", webhook: response.webhook });
       saveWebhookCredential(webhookCredentialStore(), response.webhook.id, credential);
-      if (await copyText(credential.url) !== "copied") throw new Error("Couldn't copy the address");
-      setCopied(automation.id);
-      setTimeout(() => setCopied((current) => (current === automation.id ? null : current)), 1_800);
+      await copyCredential(automation.id, credential);
     });
 
   const runChat = (bot: Bot | undefined, run: RoutineRun | null | undefined) => {

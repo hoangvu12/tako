@@ -18,7 +18,7 @@ import {
 import { FileGlyph, previewImage } from "./AttachmentPreview";
 import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
 import type { ViewerImage } from "./MessageImages";
-import { movesLess } from "./composer-wrap";
+import { motionReduced } from "@/lib/ghost-exit";
 import { rememberImageSize } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
 import { notesInFiles } from "@/lib/assistant-notes";
@@ -172,7 +172,7 @@ function useLitAttachments(items: readonly Attachment[], flash: { id: string; at
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setLit((now) => ({ ids: new Set(), added: now.added })), GLOW_MS);
     const last = row.current?.querySelector<HTMLElement>(`[data-attachment-id="${CSS.escape(ids.at(-1)!)}"]`);
-    last?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: movesLess() ? "auto" : "smooth" });
+    last?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: motionReduced() ? "auto" : "smooth" });
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useLayoutEffect(() => {
@@ -242,7 +242,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
     const strip = ref.current;
     const content = strip?.parentElement;
     const shell = content?.parentElement;
-    if (!shown || !strip || !content || !shell || shell.dataset.snap !== undefined || movesLess() || typeof strip.animate !== "function") return;
+    if (!shown || !strip || !content || !shell || shell.dataset.snap !== undefined || motionReduced() || typeof strip.animate !== "function") return;
     const style = getComputedStyle(shell);
     const grow = content.offsetHeight + (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0) - shell.offsetHeight;
     if (grow <= 0) return;

@@ -16,12 +16,10 @@ const SIMPLE_BUBBLE_SHAPE = `min-w-9 rounded-[18px] px-3 py-[7px] ${SIMPLE_BUBBL
 
 export const SIMPLE_BOT_BUBBLE = `${SIMPLE_BUBBLE_SHAPE} chat-bubble-bot text-ink`;
 
-export const SIMPLE_USER_BUBBLE = `min-w-9 rounded-[18px] px-3 py-[7px] text-[15px] leading-5 chat-bubble-user bg-bubble-user font-normal`;
-
-export { GROK_BOT_FILLS };
+export const SIMPLE_USER_BUBBLE = `${SIMPLE_BUBBLE_SHAPE} chat-bubble-user bg-bubble-user font-normal`;
 
 export function grokUserBubbleFill(color: TakoColor | undefined): string | undefined {
-  return color ? GROK_BOT_FILLS[color]?.bubble : undefined;
+  return color ? GROK_BOT_FILLS[color].bubble : undefined;
 }
 
 // oxlint-disable-next-line no-misleading-character-class -- zwj, vs16 and keycap are matched one code point at a time on purpose

@@ -1,6 +1,6 @@
 import type { LocaleKey } from "@/locales";
 import type { BotSettingsSection } from "@/state/store";
-import { isModalPage, requestPanelModal, type SheetPage } from "./modals/panel-modal";
+import { requestPanelModal, type SheetPage } from "./modals/panel-modal";
 
 export const PANEL_TABS = ["details", "computer", "designs", "advanced"] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
@@ -12,73 +12,28 @@ export const TAB_LABEL: Record<PanelTab, LocaleKey> = {
   advanced: "botPanel.tab.advanced",
 };
 
-export type PageId =
-  | "settings" | "where"
-  | "setup" | "model" | "instructions" | "approvals" | "always" | "routines"
-  | "memory"
-  | "folder" | "android"
-  | "voice" | "blurb" | "team" | "mcp" | "tools" | "webhooks"
-  | "overview" | "prompt" | "history"
-  | "backups" | "threads" | "library" | "files" | "document";
-
-export const SIMPLE_PAGES = ["settings", "routines", "memory", "folder", "instructions", "backups", "threads", "library", "files", "document"] as const satisfies readonly PageId[];
-export type SimplePageId = (typeof SIMPLE_PAGES)[number];
-
-export function isSimplePage(page: PageId): page is SimplePageId {
-  return (SIMPLE_PAGES as readonly PageId[]).includes(page);
-}
-
-export interface PageMeta {
-  title: LocaleKey;
-  home: PanelTab;
-  intro?: LocaleKey;
-}
-
-export const PAGES: Record<PageId, PageMeta> = {
-  settings: { title: "botPanel.page.settings", home: "advanced" },
-  where: { title: "botPanel.ui.computerSimpleWhereWorks", home: "advanced" },
-  setup: { title: "botPanel.page.setup", home: "details" },
-  model: { title: "botPanel.page.model", home: "details" },
-  instructions: { title: "botPanel.ui.botSettingsSimpleInstructions", home: "details" },
-  approvals: { title: "botPanel.page.approvals", home: "details" },
+export const PAGES = {
   routines: { title: "botPanel.ui.botSettingsSimpleRoutines", home: "details" },
-  memory: { title: "botPanel.memoryRow", home: "advanced", intro: "botPanel.memory.intro" },
-  folder: { title: "botPanel.page.folder", home: "advanced", intro: "botPanel.folder.intro" },
-  android: { title: "botPanel.page.android", home: "advanced" },
-  voice: { title: "botPanel.page.voice", home: "details" },
-  blurb: { title: "botPanel.page.blurb", home: "details" },
-  team: { title: "botPanel.page.team", home: "details" },
-  mcp: { title: "connectors.tab.mcp", home: "details" },
-  tools: { title: "botPanel.ui.botAccessToolsTitle", home: "details" },
-  webhooks: { title: "botPanel.page.webhooks", home: "details" },
-  always: { title: "botPanel.page.always", home: "details" },
-  overview: { title: "botPanel.page.overview", home: "details" },
-  prompt: { title: "botPanel.page.prompt", home: "details" },
-  history: { title: "botPanel.page.history", home: "details" },
-  backups: { title: "botPanel.page.backups", home: "details" },
-  threads: { title: "botPanel.conversations.title", home: "details" },
   library: { title: "botPanel.tab.library", home: "advanced" },
   files: { title: "documents.files", home: "advanced" },
   document: { title: "documents.page", home: "advanced" },
-};
-
-export const PAGE_IDS = Object.keys(PAGES) as PageId[];
+} as const satisfies Record<string, { title: LocaleKey; home: PanelTab }>;
+export type SimplePageId = keyof typeof PAGES;
+export type PageId = SimplePageId | "settings" | "where" | "mcp" | "tools" | "memory" | "folder";
 
 export interface PanelTarget {
   tab: PanelTab;
   page?: SimplePageId;
   anchor?: string;
-  /** Opens the Instructions editor in place on the Bot settings page. */
-  editInstructions?: boolean;
   sheet?: SheetPage;
 }
 
-const SECTION_TARGET: Record<BotSettingsSection, PanelTarget> = {
+export const SECTION_TARGET: Record<BotSettingsSection, PanelTarget> = {
   overview: { tab: "details" },
   identity: { tab: "advanced", sheet: "identity" },
-  soul: { tab: "details", page: "instructions" },
+  soul: { tab: "advanced", sheet: "instructions" },
   skills: { tab: "advanced", sheet: "skills" },
-  memory: { tab: "advanced", page: "memory" },
+  memory: { tab: "advanced", sheet: "memory" },
   library: { tab: "advanced", anchor: "library" },
   routines: { tab: "details", page: "routines" },
   access: { tab: "advanced", sheet: "where" },
@@ -90,13 +45,8 @@ const SECTION_TARGET: Record<BotSettingsSection, PanelTarget> = {
   computer: { tab: "computer" },
 };
 
-export function sectionTarget(section: BotSettingsSection): PanelTarget {
-  return SECTION_TARGET[section];
-}
-
 export function resolveTarget(target: PanelTarget): PanelTarget {
-  if (target.sheet) requestPanelModal(target.sheet);
-  else if (isModalPage(target.page)) requestPanelModal(target.page);
-  else if (target.page !== "settings") return target;
+  if (!target.sheet) return target;
+  requestPanelModal(target.sheet);
   return { tab: "advanced", ...(target.anchor ? { anchor: target.anchor } : {}) };
 }

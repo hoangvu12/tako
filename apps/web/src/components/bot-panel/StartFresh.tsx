@@ -19,7 +19,7 @@ export const START_FRESH_PHRASE = "start fresh";
 export const startFreshTyped = (typed: string) => typed.trim().toLowerCase() === START_FRESH_PHRASE;
 
 type Bridge = NonNullable<NonNullable<Window["takoDesktop"]>["startFresh"]>;
-const bridge = (): Bridge | null => (typeof window === "undefined" ? null : window.takoDesktop?.startFresh ?? null);
+const bridge = (): Bridge | null => window.takoDesktop?.startFresh ?? null;
 
 const OPEN_EVENT = "tako:start-fresh";
 export const openStartFresh = () => window.dispatchEvent(new Event(OPEN_EVENT));

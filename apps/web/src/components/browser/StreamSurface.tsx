@@ -128,7 +128,6 @@ export function StreamSurface(props: {
   readonly fixedViewport?: { readonly width: number; readonly height: number };
   readonly onClipboard?: (text: string) => void;
   readonly suppressConnectingSpinner?: boolean;
-  readonly className?: string;
   readonly ref?: Ref<StreamSurfaceHandle>;
 }) {
   const { connect, ref } = props;
@@ -334,10 +333,6 @@ export function StreamSurface(props: {
     return () => canvas.removeEventListener("wheel", onWheel);
   }, [pagePoint, queueWheel]);
 
-  useEffect(() => () => {
-    if (inputFrameRef.current !== null) cancelAnimationFrame(inputFrameRef.current);
-  }, []);
-
   const handlePointer = (event: PointerEvent<HTMLCanvasElement>) => {
     if (!operable(controlRef.current)) return;
     const { type, pointerId, clientX, clientY } = event;
@@ -474,7 +469,7 @@ export function StreamSurface(props: {
   const you = control?.controller === "you";
 
   return (
-    <div className={`relative flex min-h-0 flex-1 flex-col overflow-hidden ${props.className ?? ""}`} data-browser-surface>
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" data-browser-surface>
       <div className="relative min-h-0 flex-1">
         <canvas
           ref={canvasRef}
