@@ -78,6 +78,7 @@ export function createVpsDesktopUpdater<T extends VpsUpdateTarget>(deps: {
       running ??= pass().finally(() => { running = null; });
       return running;
     },
+    failedAt: (ownerId: string) => failures.get(ownerId),
   };
 }
 

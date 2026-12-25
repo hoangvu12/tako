@@ -1,3 +1,9 @@
+/** Admission failures that can resume once a slot frees; never matched on error wording. */
+export function isTurnAdmissionBlocked(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error &&
+    (error.code === "thread_busy" || error.code === "thread_limit");
+}
+
 export class InactiveTurnError extends Error {
   constructor() { super("cannot mint an integration capability for an inactive turn"); }
 }

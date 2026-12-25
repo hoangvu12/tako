@@ -105,6 +105,12 @@ export class BrowserEvidence {
     return this;
   }
 
+  detach(): void {
+    clearInterval(this.timer);
+    this.unsubscribe?.();
+    this.deps = null;
+  }
+
   private ensureDir(path: string): void { mkdirSync(path, { recursive: true, mode: 0o700 }); }
 
   nextStep(): number {

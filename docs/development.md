@@ -250,7 +250,7 @@ See [CI](ci.md) for the workflows and how to reproduce a failing test job.
 
 A `pre-push` hook refuses a push that leaves a conflict marker, a missing German server line, a source file over its size or source hashes recorded before a release (`scripts/guards.mjs`). It needs no installed packages. `git push --no-verify` skips it once.
 
-Provider fakes under `apps/server/testing/fake-*.ts` must stay dependency-free: they run as bare subprocesses and at least one is copied out of the repo by a test, so a relative import from the repo dies at link time.
+Provider fakes under `apps/server/testing/fake-*.ts` must stay dependency-free: they run as bare subprocesses and at least one is copied out of the repo by a test, so a relative import from the repo dies at link time. `apps/server/testing/fakes-self-contained.test.ts` enforces it.
 
 ## Before you open the PR
 

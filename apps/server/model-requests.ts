@@ -131,15 +131,6 @@ export function modelCardCopy(args: {
   return { title, summary: title + " · default AI and model", detail: lines.join("\n") };
 }
 
-type ModelRequestArgs = {
-  botId: string;
-  threadId: string;
-  targetBotId?: string;
-  selection: unknown;
-  reason: unknown;
-  from?: { botId: string; name: string; color: string };
-};
-
 export class ModelRequestService {
   private readonly store: ModelRequestStore;
   private readonly now: () => number;
@@ -161,12 +152,23 @@ export class ModelRequestService {
     this.resolveInstance = options.resolveInstance;
   }
 
-  submit(args: ModelRequestArgs) {
-    const proposal = this.prepare(args);
+  propose(args: {
+    botId: string;
+    threadId: string;
+    targetBotId?: string;
+    selection: unknown;
+    reason: unknown;
+    from?: { botId: string; name: string; color: string };
+  }): { requestId: string; messageId: string; title: string; summary: string; detail: string } {
+    return this.prepare(args);
+  }
+
+  submit(args: Parameters<ModelRequestService["propose"]>[0]) {
+    const proposal = this.prepare(args, true);
     return { ...proposal, state: proposal.result ? "applied" as const : "pending" as const };
   }
 
-  private prepare(args: ModelRequestArgs): {
+  private prepare(args: Parameters<ModelRequestService["propose"]>[0], submitted = false): {
     requestId: string; messageId: string; title: string; summary: string; detail: string;
     result?: Extract<ResolveModelRequestResult, { state: "applied" }>;
     appliedBy?: DirectApply;
@@ -208,7 +210,7 @@ export class ModelRequestService {
       before,
     };
     const copy = modelCardCopy({ targetName, crossBot, before, selection, reason, capabilityLines });
-    const grant = this.autoApply?.(args.botId, args.threadId, targetBotId) ?? null;
+    const grant = submitted ? this.autoApply?.(args.botId, args.threadId, targetBotId) ?? null : null;
     const automatic = grant !== null;
     const persistence = this.canPersist?.(args.botId, args.threadId, !automatic);
     if (persistence && !persistence.ok) throw new ModelRequestError(persistence.error, persistence.status);

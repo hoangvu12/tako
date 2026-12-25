@@ -380,6 +380,11 @@ export function createLimitHold(deps: LimitHoldDeps) {
         arm(turn);
       }
     },
+
+    stop(): void {
+      started = false;
+      for (const threadId of timers.keys()) disarm(threadId);
+    },
   };
 }
 

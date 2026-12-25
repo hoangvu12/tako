@@ -43,6 +43,10 @@ export class ThreadCache {
     this.entries.delete(threadId);
   }
 
+  get size(): number {
+    return this.entries.size;
+  }
+
   private sweep(now: number): void {
     if (now - this.sweptAt < SWEEP_EVERY_MS) return;
     this.sweptAt = now;

@@ -51,6 +51,8 @@ export interface LineLabels {
   name(line: Pick<Message, "sender">): string;
 }
 
+export const PRIVATE_CHAT: LineLabels = { name: (line) => line.sender?.name ?? "" };
+
 /** The note a person-role line carries, or undefined for the person's own typed line in a one-on-one chat. Bot lines
  * (`peerAsk`) carry their own notes and are not this function's. */
 export function lineNote(line: ProvenanceLine, labels: LineLabels): string | undefined {

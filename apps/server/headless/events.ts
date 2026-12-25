@@ -8,7 +8,7 @@ type Frame = Record<string, any>;
 export const DEFAULT_EVENT_KINDS = ["message", "message.patch", "thread", "bot"];
 const FINAL = new Set(["needs-input", "completed", "failed", "stalled", "idle"]);
 
-function frameThreads(frame: Frame): string[] {
+export function frameThreads(frame: Frame): string[] {
   const own = (record: Frame | undefined) => [record?.threadId, ...(Array.isArray(record?.tasks) ? record.tasks.map((task: Frame) => task.threadId) : [])];
   switch (frame.kind) {
     case "message": case "message.patch": case "thread": return [frame.threadId];

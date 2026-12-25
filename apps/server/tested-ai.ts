@@ -308,6 +308,7 @@ export function createTestedAi(deps: TestedAiDeps) {
       save();
     },
     answered,
+    state,
     /** The app's own pick for a bot that still follows it, for its turns to carry on with when its AI is signed out. */
     appPick(botId: string): ModelSelection | undefined {
       if (saved.follower?.botId !== botId || fixed() || !lastSelection || empty(lastSelection)) return undefined;

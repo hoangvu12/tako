@@ -157,6 +157,11 @@ export class ProviderAuthSessions {
     }
   }
 
+  clear(): void {
+    for (const flow of this.flows.values()) flow.revoked = true;
+    this.flows.clear();
+  }
+
   clearInstance(instanceId: string): void {
     const flow = this.flows.get(instanceId);
     if (flow) flow.revoked = true;

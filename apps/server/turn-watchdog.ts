@@ -121,6 +121,10 @@ export class TurnWatchdog {
     timer.unref?.();
   }
 
+  watching(threadId: string): boolean {
+    return this.turns.has(threadId);
+  }
+
   waiting(threadId: string): boolean {
     const turn = this.turns.get(threadId);
     return turn !== undefined && parked(turn);
@@ -129,6 +133,13 @@ export class TurnWatchdog {
   /** Some turn waits on a person's answer: that is not wedged work, however long it waits. */
   anyWaitingOnHuman(): boolean {
     for (const turn of this.turns.values()) if (turn.waitingOnHuman) return true;
+    return false;
+  }
+
+  /** A turn of this bot is answering now: running and not parked on a person or a computer. One that goes silent is
+   * stopped by the sweep, and a tool's signs of life keep one at most TOOL_LIFE_CEILING tool limits, so this is bounded. */
+  answering(botId: string): boolean {
+    for (const turn of this.turns.values()) if (turn.botId === botId && !parked(turn)) return true;
     return false;
   }
 

@@ -49,6 +49,13 @@ export class TurnResources {
     else this.waiters.delete(resource);
   }
 
+  waitPosition(resource: string, owner: TurnOwner): number | undefined {
+    const queue = this.waiters.get(resource);
+    if (!queue) return undefined;
+    const index = queue.findIndex(waiting => sameOwner(waiting, owner));
+    return index < 0 ? undefined : index + 1;
+  }
+
   noteWait(resource: string, waitedMs: number): void {
     if (!Number.isFinite(waitedMs) || waitedMs < 0) return;
     const sample = Math.min(waitedMs, 24 * 60 * 60_000);
