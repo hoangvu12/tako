@@ -144,7 +144,6 @@ export default defineConfig({
         "./src/components/bot-panel/pages.tsx",
         "./src/components/KeyboardShortcutsModal.tsx",
         "./src/components/ComputerPanel.tsx",
-        "./src/components/RemoteAgentSettingsPanel.tsx",
       ],
     },
     // packager output lands inside the repo — its HTML files must never

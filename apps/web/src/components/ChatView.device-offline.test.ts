@@ -60,12 +60,3 @@ it.each([[true, false], [false, true]])("offline %s: the question in a bot's cha
   expect(controls(host).some(usable)).toBe(answerable);
   expect(acts(host, "said").length > 0).toBe(answerable);
 });
-
-it.each([[false, true], [true, false]])("in a paired desktop's chat header, offline %s: the model can be changed and the reply stopped: %s", async (deviceOffline, works) => {
-  vi.stubGlobal("duskDesktop", { remoteClient: { active: true } });
-  const bot: Bot = { id: "bot", threadId: "thread", name: "Juniper", title: "", description: "", color: "green", ...away, deviceOffline, busy: true,
-    modelSelection: { instanceId: "fake", model: "fake" }, notifications: true, unread: false, messages: [] };
-  const host = await draw(createElement(OnBotDevice, { of: bot, children: createElement(ChatView, { bot }) }), { bots: [bot], selectedId: bot.id });
-  expect(usable(host.querySelector<HTMLButtonElement>("[data-tour=model]")!)).toBe(works);
-  expect(host.querySelector('[title="Stop this turn"]') !== null).toBe(works);
-});

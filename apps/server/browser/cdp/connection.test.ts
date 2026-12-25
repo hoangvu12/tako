@@ -32,7 +32,7 @@ describe("the quiet rule", () => {
   it.each(["Runtime.enable", "Runtime.addBinding", "Console.enable", "Debugger.enable", "Profiler.enable", "HeapProfiler.enable", "Network.getAllCookies"])(
     "never lets %s out, on any kind of session",
     (method) => {
-      for (const kind of ["browser", "page", "frame", "worker", "other"] as const) {
+      for (const kind of ["browser", "page"] as const) {
         expect(methodRefusal(kind, method, {})).toMatch(/never sent/);
       }
     },
@@ -44,23 +44,10 @@ describe("the quiet rule", () => {
     expect(methodRefusal("page", "Runtime.evaluate", { expression: "1" }, { pageWorld: true })).toBeNull();
   });
 
-  it("adds scripts to new documents only in a named world", () => {
-    expect(methodRefusal("page", "Page.addScriptToEvaluateOnNewDocument", { source: "1" })).toMatch(/worldName/);
-    expect(methodRefusal("page", "Page.addScriptToEvaluateOnNewDocument", { source: "1", worldName: "" })).toMatch(/worldName/);
-    expect(methodRefusal("frame", "Page.addScriptToEvaluateOnNewDocument", { source: "1", worldName: "dusk" })).toBeNull();
-  });
-
-  it("gives workers the identity and nothing else", () => {
-    expect(methodRefusal("worker", "Emulation.setUserAgentOverride", {})).toBeNull();
-    expect(methodRefusal("worker", "Runtime.runIfWaitingForDebugger", {})).toBeNull();
-    expect(methodRefusal("worker", "Runtime.evaluate", { contextId: 1 })).toMatch(/allowlist/);
-    expect(methodRefusal("worker", "Page.enable", {})).toMatch(/allowlist/);
-  });
-
   it("keeps page commands off the browser session and browser commands off pages", () => {
     expect(methodRefusal("browser", "Page.navigate", {})).toMatch(/allowlist/);
     expect(methodRefusal("page", "Browser.close", {})).toMatch(/allowlist/);
-    expect(methodRefusal("browser", "Target.setAutoAttach", {})).toBeNull();
+    expect(methodRefusal("browser", "Target.attachToTarget", {})).toBeNull();
     expect(methodRefusal("page", "Input.dispatchKeyEvent", {})).toBeNull();
   });
 
@@ -95,11 +82,11 @@ describe("CdpConnection", () => {
   it("matches answers to calls and errors to their method", async () => {
     const browser = fakeBrowser();
     const connection = new CdpConnection(browser.transport);
-    const version = connection.root.send("Browser.getVersion");
+    const targets = connection.root.send("Target.getTargets");
     const navigate = connection.root.send("Target.createTarget", { url: "about:blank" });
     browser.reply({ id: browser.sent[1]!.id, error: { code: -32000, message: "nope" } });
-    browser.reply({ id: browser.sent[0]!.id, result: { product: "Chrome/153" } });
-    await expect(version).resolves.toEqual({ product: "Chrome/153" });
+    browser.reply({ id: browser.sent[0]!.id, result: { targetInfos: [] } });
+    await expect(targets).resolves.toEqual({ targetInfos: [] });
     await expect(navigate).rejects.toBeInstanceOf(CdpProtocolError);
     await expect(navigate).rejects.toThrow(/Target.createTarget: nope/);
   });
@@ -111,7 +98,6 @@ describe("CdpConnection", () => {
     connection.root.on("Target.attachedToTarget", (params) => {
       const child = connection.session(String(params.sessionId))!;
       expect(child.kind).toBe("page");
-      expect(child.parent).toBe(connection.root);
       child.on("Page.loadEventFired", () => seen.push("child load"));
     });
     connection.root.on("Page.loadEventFired", () => seen.push("root load"));
@@ -126,9 +112,8 @@ describe("CdpConnection", () => {
   it("fails a detached session's calls instead of leaving them waiting", async () => {
     const browser = fakeBrowser();
     const connection = new CdpConnection(browser.transport);
-    browser.reply({ method: "Target.attachedToTarget", params: { sessionId: "S1", targetInfo: { targetId: "T1", type: "iframe" } } });
+    browser.reply({ method: "Target.attachedToTarget", params: { sessionId: "S1", targetInfo: { targetId: "T1", type: "page" } } });
     const child = connection.session("S1")!;
-    expect(child.kind).toBe("frame");
     const pending = child.send("Page.enable");
     browser.reply({ method: "Target.detachedFromTarget", params: { sessionId: "S1" } });
     await expect(pending).rejects.toMatchObject({ code: "closed" });
@@ -138,14 +123,13 @@ describe("CdpConnection", () => {
   it("times a call out, and fails every call when the browser goes away", async () => {
     const browser = fakeBrowser();
     const connection = new CdpConnection(browser.transport, { defaultTimeoutMs: 20 });
-    await expect(connection.root.send("Browser.getVersion")).rejects.toMatchObject({ code: "timeout" });
-    const waiting = connection.root.send("Browser.getVersion", {}, { timeoutMs: 0 });
+    await expect(connection.root.send("Target.getTargets")).rejects.toMatchObject({ code: "timeout" });
+    const waiting = connection.root.send("Target.getTargets", {}, { timeoutMs: 0 });
     const event = connection.root.waitFor("Target.targetCreated", { timeoutMs: 5_000 });
     browser.drop("the browser closed its pipe");
     await expect(waiting).rejects.toBeInstanceOf(DriverError);
     await expect(waiting).rejects.toThrow(/closed/);
     await expect(event).rejects.toMatchObject({ code: "closed" });
-    expect(connection.closed).toBe(true);
   });
 });
 

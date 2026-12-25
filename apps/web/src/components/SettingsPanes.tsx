@@ -64,7 +64,7 @@ import {
 } from "./AppSettingsRows";
 
 export type Has = (id: AppSettingsSection) => boolean;
-export type RemoteAccessCards = Record<"client" | "phones" | "elsewhere", ReactNode>;
+export type RemoteAccessCards = Record<"phones" | "elsewhere", ReactNode>;
 
 /** A row that opens one of its pane's pages. */
 function PageRow({ page, title, value, hint, ...rest }: { page: string; title: string; value?: ReactNode; hint?: ReactNode; "data-settings-open"?: string }) {
@@ -119,7 +119,7 @@ function DressUpRow() {
   return <SwitchRow title={t("settings.skin.dressUp.title")} checked={dressed} onChange={() => setDressUp(!dressed)} />;
 }
 
-export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boolean }) {
+export function GeneralPane({ has }: { has: Has }) {
   const { at } = useSubPage();
   const { state } = useStore();
   if (at === "import") return <AdminOnly><ImportSettings /></AdminOnly>;
@@ -132,7 +132,7 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
   return (
     <>
       {lead && bring}
-      {!remoteActive && has("general") && (
+      {has("general") && (
         <SettingsGroup label={tPreferred("settings.docs.you", "settings.group.account")} block="general">
           <SettingsRows>
             <AccountRows />
@@ -153,31 +153,27 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
       <SettingsGroup label={t("settings.docs.botsBehave")} block="bots-behave">
         <SettingsRows>
           <TalkingStyleRow />
-          {!remoteActive && <QuickUpdatesRow />}
-          {!remoteActive && <CompactIdleChatsRow />}
+          <QuickUpdatesRow />
+          <CompactIdleChatsRow />
         </SettingsRows>
       </SettingsGroup>
-      {!remoteActive && (
-        <SettingsGroup label={tPreferred("settings.docs.typing", "settings.simple.group.system")} block="system">
-          <SettingsRows>
-            <TalkShortcutRow />
-            <PointSettingsRows />
-            <SendKeyRow simple />
-            <FollowUpRow simple />
-          </SettingsRows>
-        </SettingsGroup>
-      )}
+      <SettingsGroup label={tPreferred("settings.docs.typing", "settings.simple.group.system")} block="system">
+        <SettingsRows>
+          <TalkShortcutRow />
+          <PointSettingsRows />
+          <SendKeyRow simple />
+          <FollowUpRow simple />
+        </SettingsRows>
+      </SettingsGroup>
       <SettingsGroup label={tPreferred("settings.docs.notifications", "notifications.title")} block="notifications">
         <SettingsRows><NotificationRows /></SettingsRows>
       </SettingsGroup>
-      {!remoteActive && (
-        <SettingsGroup label={t("rail.thisComputer")} block="this-computer">
-          <SettingsRows>
-            <OpenAtLoginRow simple />
-            <AppMenuEntryRow />
-          </SettingsRows>
-        </SettingsGroup>
-      )}
+      <SettingsGroup label={t("rail.thisComputer")} block="this-computer">
+        <SettingsRows>
+          <OpenAtLoginRow simple />
+          <AppMenuEntryRow />
+        </SettingsRows>
+      </SettingsGroup>
       {!lead && bring}
     </>
   );
@@ -220,7 +216,7 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
   const elsewhere = has("companion") || has("desktopWorkspaces");
   return (
     <>
-      {remoteAccess.client ?? <WorkspacesGroup onAdd={() => sub.open(PLACE_SERVER_PAGE, t("placeSetup.server"))} />}
+      <WorkspacesGroup onAdd={() => sub.open(PLACE_SERVER_PAGE, t("placeSetup.server"))} />
       <DevicesGroup />
       <HomeGroup />
       <ComputersGroup />
@@ -230,7 +226,7 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
             <PageRow page="elsewhere" title={t("settings.simple.computer.elsewhere")} hint={t("settings.hint.elsewhere")} />
           </SettingsRows>
         )}
-        <KeepAwakeGroup phones={phoneAppEnabled() && !remoteAccess.client} />
+        <KeepAwakeGroup phones={phoneAppEnabled()} />
         {has("computer") && <BrowserGroup />}
       </SettingsFold>
     </>
@@ -318,14 +314,14 @@ const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
 
 /** The first screen of Advanced: its switches (off is normal mode), then the rarer pages and the archived bots while
  * there are any. */
-export function AdvancedIndex({ pages, remoteActive, onOpen }: { pages: readonly AdvancedPage[]; remoteActive: boolean; onOpen: (page: AdvancedPage) => void }) {
+export function AdvancedIndex({ pages, onOpen }: { pages: readonly AdvancedPage[]; onOpen: (page: AdvancedPage) => void }) {
   const { state } = useStore();
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [archivedDone, setArchivedDone] = useState("");
-  const archived = remoteActive ? [] : state.bots.filter((bot) => bot.hidden && !bot.movedTo);
+  const archived = state.bots.filter((bot) => bot.hidden && !bot.movedTo);
   return (
     <>
-      {!remoteActive && <AdvancedSwitches />}
+      <AdvancedSwitches />
       <RowsCard label={t("settings.docs.everythingElse")} data-settings-block="advanced-pages">
         {ADVANCED_PAGES.filter((page) => pages.includes(page.id)).map((page) => (
           <NavRow key={page.id} data-settings-advanced={page.id} title={advancedTitle(page.id)} hint={t(ADVANCED_HINTS[page.id])} onClick={() => onOpen(page.id)} />

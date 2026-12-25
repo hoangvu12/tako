@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { BrowserRuntime } from "../browser-runtime.ts";
-import { CHROME_ENGINE, RuntimeRouter, type ChromeEngine } from "./engines.ts";
+import { gatedAgentRpc } from "./gated-calls.ts";
 import { passkeyAnnotation, passkeyNotice, withPasskeyNotice } from "./passkey-notice.ts";
 
 const page = (text: string) => ({ content: [{ type: "text", text }] });
@@ -37,20 +36,17 @@ describe("the passkey notice a bot gets", () => {
   });
 });
 
-describe("the runtime router annotates tool answers from either engine", () => {
-  const annotate = passkeyAnnotation("cloud");
-  const old = { agentRpc: vi.fn(async () => page(PASSKEY_PAGE)) } as unknown as BrowserRuntime;
-  const chrome = { service: { agentRpc: vi.fn(async () => page(PASSKEY_PAGE)) } } as unknown as ChromeEngine;
-  const router = new RuntimeRouter(old, chrome, { annotate });
+describe("a browser call's answer gains the notice", () => {
+  const agentRpc = gatedAgentRpc({ agentRpc: vi.fn(async () => page(PASSKEY_PAGE)) }, { annotate: passkeyAnnotation("cloud") });
+  const spec = { command: "agent-browser", args: [], env: {} };
   const call = { name: "agent_browser_snapshot", arguments: {} };
 
-  it("on agent-browser and on the Chrome engine, for calls but not the tool list", async () => {
-    expect(texts(await router.agentRpc("s1", { command: "agent-browser", args: [], env: {} }, "tools/call", call)).at(-1)).toBe(passkeyNotice("google", "cloud"));
-    expect(texts(await router.agentRpc("s2", { command: CHROME_ENGINE, args: ["bot:b"], env: {} }, "tools/call", call)).at(-1)).toBe(passkeyNotice("google", "cloud"));
-    expect(texts(await router.agentRpc("s1", { command: "agent-browser", args: [], env: {} }, "tools/list", {}))).toEqual([PASSKEY_PAGE]);
+  it("for calls but not the tool list", async () => {
+    expect(texts(await agentRpc("s1", spec, "tools/call", call)).at(-1)).toBe(passkeyNotice("google", "cloud"));
+    expect(texts(await agentRpc("s1", spec, "tools/list", {}))).toEqual([PASSKEY_PAGE]);
   });
 
   it("not in a browser it is only attached to, where the person's passkey works", async () => {
-    expect(texts(await router.agentRpc("s3", { command: "agent-browser", args: [], env: { AGENT_BROWSER_CDP: "http://127.0.0.1:9333" } }, "tools/call", call))).toEqual([PASSKEY_PAGE]);
+    expect(texts(await agentRpc("s3", { ...spec, env: { AGENT_BROWSER_CDP: "http://127.0.0.1:9333" } }, "tools/call", call))).toEqual([PASSKEY_PAGE]);
   });
 });

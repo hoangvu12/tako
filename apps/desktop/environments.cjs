@@ -76,8 +76,7 @@ function workspaceSummary(state) {
   return { local: false, name: active.name, origin: active.origin, ...(cleanColor(active.color) ? { color: active.color } : {}) };
 }
 
-function workspaceWindowTitle(state, companion) {
-  if (companion) return `Tako · Connected to: ${companion.serverName} (${new URL(companion.endpoint).host})`;
+function workspaceWindowTitle(state) {
   const remote = activeEnvironment(state);
   return remote ? `Tako · Hosted: ${remote.name} (${new URL(remote.origin).host})` : "Tako";
 }

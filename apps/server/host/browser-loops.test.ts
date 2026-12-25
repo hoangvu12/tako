@@ -8,7 +8,7 @@ const UNCHANGED = text("Clicked e12. The visible text of the page did not change
 function harness() {
   const stops: BrowserStop[] = [];
   const loops = createBrowserLoops({ stop: (stop) => stops.push(stop) });
-  return { stops, loops, open: (url: string) => loops.answer("t1", "agent_browser_navigate", { url }, text(`Opened ${url}`)) };
+  return { stops, loops, open: (url: string) => loops.answer("t1", "agent_browser_open", { url }, text(`Opened ${url}`)) };
 }
 
 describe("browser loop breaker", () => {
@@ -79,6 +79,6 @@ describe("a site that says to slow down", () => {
   it("does not read a long page that merely mentions a rate limit as one", () => {
     const h = harness();
     const article = text(`Opened https://blog.example.com/post. ${"How API rate limits work and why you should slow down. ".repeat(100)}`);
-    expect(h.loops.answer("t1", "agent_browser_navigate", { url: "https://blog.example.com/post" }, article)).toBe(article);
+    expect(h.loops.answer("t1", "agent_browser_open", { url: "https://blog.example.com/post" }, article)).toBe(article);
   });
 });

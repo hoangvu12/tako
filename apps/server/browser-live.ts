@@ -4,8 +4,8 @@ import type { ServerResponse } from "node:http";
 import { promisify } from "node:util";
 import type { PageSize } from "./browser-page-size.ts";
 import { browserRuntimeEnv, type BrowserRuntime } from "./browser-runtime.ts";
+import { SELECTED_TEXT } from "./browser/viewers/selected-text.ts";
 import { requestedSize } from "./browser/viewers/viewport.ts";
-import { SELECTED_TEXT } from "./browser/viewers/popups.ts";
 import { threadOfTabLabel } from "./browser-thread-tabs.ts";
 import { readFileSync } from "node:fs";
 import { browserDaemonFile, closeBrowserSession } from "./browser-engine.ts";
@@ -16,6 +16,7 @@ import { HOLD_LIMITS, HoldClock, type HoldLimits } from "./browser/hold.ts";
 import { BROWSER_HELD_ELSEWHERE } from "../../packages/shared/browser-held.ts";
 
 const execute = promisify(execFile);
+
 /** A frame of the largest page the view sizes (MAX_PAGE_PIXELS) is up to about 2.8 MB of base64 for a page of noise, and two
  * may be on their way to a view at once. */
 const MAX_FRAME = 4 * 1024 * 1024;
@@ -37,11 +38,11 @@ const FRAME_WINDOW = 2;
 export const INPUT_BATCH_LIMIT = 64;
 const ENDED_PROBE = { timeoutMs: 5_000, maxBytes: 65_536 };
 /** What a view hears when its browser closed unused: it stops, where reconnecting would start the browser again. */
-export const BROWSER_ASLEEP_ERROR = { type: "error", retryable: false, asleep: true, message: "This browser closed after it sat unused, to save memory. Reconnect to open it again." };
+const BROWSER_ASLEEP_ERROR = { type: "error", retryable: false, asleep: true, message: "This browser closed after it sat unused, to save memory. Reconnect to open it again." };
 /** What a view hears while its browser cannot show it yet; it keeps waiting. */
-export const BROWSER_WAITING = { type: "waiting", reason: "busy" };
+const BROWSER_WAITING = { type: "waiting", reason: "busy" };
 
-export class BrowserLiveError extends Error {
+class BrowserLiveError extends Error {
   readonly status: number;
   constructor(message: string, status = 400) { super(message); this.name = "BrowserLiveError"; this.status = status; }
 }

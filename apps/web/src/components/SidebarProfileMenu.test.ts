@@ -128,7 +128,7 @@ describe("the Connect your phone dialog", () => {
     vi.stubGlobal("window", { addEventListener: () => {}, removeEventListener: () => {}, location: { href: "http://127.0.0.1/", origin: "http://127.0.0.1" } });
     vi.stubGlobal("document", { body: {} });
     try {
-      return renderToStaticMarkup(createElement(PhoneAppDialog, { open, onClose: () => {}, remote: false }));
+      return renderToStaticMarkup(createElement(PhoneAppDialog, { open, onClose: () => {} }));
     } finally {
       vi.unstubAllGlobals();
     }
@@ -151,7 +151,6 @@ describe("profileMenuItems", () => {
   const noop = () => {};
   const build = (patch: Partial<Parameters<typeof profileMenuItems>[0]> = {}) => profileMenuItems({
     phone: [{ key: "phone-app", label: "Get the phone app", onSelect: noop }],
-    usage: true,
     update: null,
     onUsage: noop, onSettings: noop, onShortcuts: noop, onAbout: noop,
     ...patch,
@@ -172,10 +171,6 @@ describe("profileMenuItems", () => {
     } finally {
       vi.stubEnv("VITE_DUSK_DEV_TOOLS", "0");
     }
-  });
-
-  it("has no usage row on a remote server", () => {
-    expect(build({ usage: false }).map((item) => item.key)).toEqual(["phone-app", "shortcuts", "about", "settings"]);
   });
 
   it("keeps the update entry beside settings", () => {
@@ -202,7 +197,6 @@ describe("Simple mode's account menu", () => {
   });
   const build = (patch: Partial<Parameters<typeof profileMenuItems>[0]> = {}) => profileMenuItems({
     phone: simplePhoneItems({ connected: false, onGetApp: noop }),
-    usage: true,
     update: { key: "update", label: "check for updates", onSelect: noop },
     simple: { tools, places: placeMenuItems(place()) },
     onUsage: noop, onSettings: noop, onShortcuts: noop, onAbout: noop,

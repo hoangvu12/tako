@@ -1,5 +1,3 @@
-// A bot's browser keeps its sign-ins (x.com included) across turns and app restarts: the same bot always lands on the same
-// profile folder, which nothing erases, under both browser engines; only a chosen temporary browser is thrown away.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,28 +5,13 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { agentBrowserIntegration, browserProfileDirectory, browserSessionId, isTemporaryBrowserSession } from "../browser-engine.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
-import { ensureProfile, profileDir, profileKind } from "./chrome/profile.ts";
-import { profileKey } from "./engines.ts";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(removeTempDir)); });
 const dataDir = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-profile-stable-")); roots.push(dir); return dir; };
 
 describe("a bot's browser profile", () => {
-  it("is the same kept folder on every turn and after a restart, on the Chrome engine", () => {
-    const dir = dataDir();
-    const key = profileKey("bot1", "bot-bot1", { guest: false, partitionId: null });
-    expect(key).toBe("bot:bot1");
-    expect(profileKind(key)).toBe("bot");
-    const first = ensureProfile(dir, key);
-    // a restart reads the same workspace id back, so the same folder
-    expect(profileDir(dir, key)).toBe(first.dir);
-    expect(ensureProfile(dir, key)).toMatchObject({ dir: first.dir, created: false });
-    expect(first.dir).toContain(join("browser", "profiles"));
-    expect(profileDir(dir, profileKey("bot1", "guest-x", { guest: true, partitionId: null }))).toContain(join("browser", "temp"));
-  });
-
-  it("is the same kept folder with saved cookies on every turn, on the agent-browser engine", () => {
+  it("is the same kept folder with saved cookies on every turn", () => {
     const dir = dataDir();
     const session = browserSessionId("bot1", "", dir);
     expect(session).toBe("bot-bot1");

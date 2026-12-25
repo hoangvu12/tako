@@ -31,8 +31,6 @@ const CHANNEL_LOW = 256 * 1024;
 export interface ScreenChannel {
   /** a byte stream: split into pieces, boundaries not kept */
   send(bytes: Buffer): boolean;
-  /** one data-channel message, boundaries kept (at most SCREEN_DIRECT_MESSAGE * 4 bytes) */
-  sendMessage(bytes: Buffer): boolean;
   buffered(): number;
   onDrain(callback: () => void): void;
   onMessage(callback: (bytes: Buffer) => void): void;
@@ -125,7 +123,7 @@ export function createScreenDirect(options: {
    * Answers one offer. `onChannel` runs once, when the app's "screen" channel opens; any other channel is closed.
    * Throws DirectRefused when this server has no direct path, is full, or the offer is not one.
    */
-  async function answer(offer: unknown, onChannel: (channel: ScreenChannel) => void, label: string = SCREEN_CHANNEL): Promise<DirectPeer> {
+  async function answer(offer: unknown, onChannel: (channel: ScreenChannel) => void): Promise<DirectPeer> {
     const ndc = lib();
     if (!ndc) throw new DirectRefused(503, "direct path is off");
     if (peers.size >= (options.maxPeers ?? DEFAULT_MAX_PEERS)) throw new DirectRefused(503, "direct path is busy");
@@ -150,7 +148,7 @@ export function createScreenDirect(options: {
     deadline.unref();
     pc.onStateChange((state) => { if (state === "failed" || state === "closed") end(); });
     pc.onDataChannel((dc) => {
-      if (ended || channel || dc.getLabel() !== label) { dc.close(); return; }
+      if (ended || channel || dc.getLabel() !== SCREEN_CHANNEL) { dc.close(); return; }
       channel = dc;
       const open = () => {
         if (ended || opened) return;
@@ -190,12 +188,6 @@ export function createScreenDirect(options: {
             stats.direct.bytesSent += bytes.length;
             return true;
           },
-          sendMessage: (bytes) => {
-            if (ended || !dc.isOpen() || bytes.length > SCREEN_DIRECT_MESSAGE * 4) return false;
-            dc.sendMessageBinary(bytes);
-            stats.direct.bytesSent += bytes.length;
-            return true;
-          },
           buffered: () => (ended ? 0 : dc.bufferedAmount()),
           onDrain: (callback) => { drains.push(callback); },
           onMessage: (callback) => {
@@ -224,17 +216,6 @@ export function createScreenDirect(options: {
     }
   }
 
-  /** a relay screen counted by path and reason only: its bytes are not followed (the bot browser's stream) */
-  const relayCounted = (reason: ScreenFallbackReason | null) => {
-    stats.relay.sessions++;
-    // a screen on a link that already goes direct is direct, though it came through the link agent
-    const path: ScreenPath = reason === "link-direct" ? "direct" : "our-relay";
-    stats.paths[path]++;
-    stats.relay.reasons[reason ?? "none"]++;
-    options.log?.(`screen: ${path} (${reason ?? "not asked"})`);
-    trail("screen.path", { path, reason: reason ?? "not-asked" });
-  };
-
 
   return {
     available: () => lib() !== null,
@@ -242,9 +223,13 @@ export function createScreenDirect(options: {
     /** A relay screen opened; `reason` is why the app did not go direct, as it said. */
     relayOpened(reason: ScreenFallbackReason | null) {
       stats.relay.open++;
-      relayCounted(reason);
+      stats.relay.sessions++;
+      const path: ScreenPath = reason === "link-direct" ? "direct" : "our-relay";
+      stats.paths[path]++;
+      stats.relay.reasons[reason ?? "none"]++;
+      options.log?.(`screen: ${path} (${reason ?? "not asked"})`);
+      trail("screen.path", { path, reason: reason ?? "not-asked" });
     },
-    relayCounted,
     relayClosed(bytesSent: number, bytesReceived: number) {
       stats.relay.open--;
       stats.relay.bytesSent += bytesSent;

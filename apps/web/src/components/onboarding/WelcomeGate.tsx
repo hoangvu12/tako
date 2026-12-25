@@ -12,12 +12,8 @@ import { savedHere } from "@/lib/saved";
 
 export const WelcomeFlowScreen = lazyScreen("WelcomeFlow", async () => (await import("./WelcomeFlow")).WelcomeFlow);
 
-/**
- * Security: a remote page the desktop app loads gets a reduced but truthy window.duskDesktop without remoteClient, and is no
- * more the owner than a browser.
- */
 export function localDesktopPage(): boolean {
-  return window.duskDesktop?.remoteClient !== undefined;
+  return window.duskDesktop?.app?.ownPage === true;
 }
 
 export function useWelcomeViewer(): WelcomeViewer | null {
@@ -43,7 +39,6 @@ export function useWelcomeViewer(): WelcomeViewer | null {
 const panelDocks = () => !window.matchMedia?.(PHONE_LAYOUT).matches && window.matchMedia?.(ALL_COLUMNS_FIT).matches === true;
 
 const welcomeDueFor = (config: Parameters<typeof welcomeDue>[0], viewer: WelcomeViewer | null) => welcomeDue(config, {
-  remoteClient: window.duskDesktop?.remoteClient?.active === true,
   legacyDone: emailGateDone(),
   canSave: viewer?.canSave,
 });

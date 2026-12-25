@@ -80,7 +80,6 @@ export function BotContextMenu({
   const admin = useOwnerOrAdmin();
   const member = admin === false;
   const mayMove = useMayMoveBots();
-  const remoteClient = window.duskDesktop?.remoteClient?.active === true;
   const bot = shown ? state.bots.find((b) => b.id === shown.botId) : undefined;
   const devices = useMoveTargets(menu && mayMove ? bot : undefined);
   const [movingId, setMovingId] = useState<string | null>(null);
@@ -279,7 +278,7 @@ export function BotContextMenu({
   };
   const groups = [
     [bot.deviceOffline && <OfflineInMenu key="offline" of={bot} />],
-    whileOnline("place", [remoteClient ? null : grokItem(bot.pinned ? "pin-slash" : "pin", bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"), () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } })), moveTo, moveToDevice, readState]),
+    whileOnline("place", [grokItem(bot.pinned ? "pin-slash" : "pin", bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"), () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } })), moveTo, moveToDevice, readState]),
     whileOnline("name", [rename, newOnDevice && !member ? grokItem("pencil-square", t("deviceMenu.newThread"), () => newOnDevice(bot.id)) : null]),
     [copyId],
     [settings],

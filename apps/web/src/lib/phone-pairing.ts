@@ -1,5 +1,6 @@
 import type { LocaleKey } from "@/locales";
 import type { Action } from "@/state/store";
+import { companionBridge } from "./companion-bridge";
 import { isOwnerOrAdmin, readSessionState, type SessionState } from "./session";
 import { PHONE_PAIRING_ACTION as PHONE_PAIRING_WIDGET_ACTION, type WidgetNode, type WidgetRoot } from "../../../../packages/shared/widget";
 
@@ -12,8 +13,7 @@ export const phonePairingSettingsAction = (): Extract<Action, { type: "toggleApp
 });
 
 export function currentPhonePairingTarget(): PhonePairingTarget {
-  const duskDesktop = typeof window === "undefined" ? undefined : (window.duskDesktop as { companion?: unknown; remoteClient?: { active?: boolean } } | undefined);
-  return duskDesktop?.companion && !duskDesktop.remoteClient?.active ? "computer" : "server";
+  return companionBridge() ? "computer" : "server";
 }
 
 export interface PhonePairingAccess {

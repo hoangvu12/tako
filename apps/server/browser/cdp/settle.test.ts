@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { FrameTree } from "./frames.ts";
-import { checkboxVendor, classifyChallenge, settleNote, settlePage, type PageProbe, type SettleTarget } from "./settle.ts";
+import { checkboxVendor, classifyChallenge, settleNote, settlePage, type PageProbe, type PageReader } from "./settle.ts";
 
 const page = (over: Partial<PageProbe> = {}): PageProbe => ({
   title: "Shop", text: "Welcome to the shop", textLength: 2_500, nodes: 120, controls: 14, busy: false, scripts: [], iframes: [], selectors: [], ...over,
@@ -50,25 +49,24 @@ describe("bot-check interstitials", () => {
 });
 
 /** A page whose probe answers come from `script`, one per read, the last repeated. */
-function fakePage(script: Array<PageProbe | "between">, frames: string[] = []): SettleTarget & { reads: number } {
+function fakePage(script: Array<PageProbe | "between">, frames: string[] = []): PageReader & { reads: number } {
   let reads = 0;
-  const tree = {
-    mainFrameId: "main",
-    all: () => frames.map((url) => ({ url })),
-    inWorld: async (_frameId: string, work: (session: unknown, contextId: number) => Promise<unknown>) => {
+  return {
+    probe: async () => {
       const step = script[Math.min(reads++, script.length - 1)]!;
-      if (step === "between") throw new Error("Execution context was destroyed.");
-      return work({ send: async () => ({ result: { type: "object", value: step } }) }, 1);
+      return step === "between" ? null : step;
     },
-  } as unknown as FrameTree;
-  return { frames: tree, loaded: async () => {}, get reads() { return reads; } };
+    frameUrls: () => frames,
+    loaded: async () => {},
+    get reads() { return reads; },
+  };
 }
 
 describe("settling a page before it is read", () => {
   beforeEach(() => { vi.useFakeTimers({ now: 0 }); });
   afterEach(() => { vi.useRealTimers(); });
 
-  async function settle(target: SettleTarget, options: { deadline?: number; fresh?: boolean } = {}) {
+  async function settle(target: PageReader, options: { deadline?: number; fresh?: boolean } = {}) {
     const done = settlePage(target, { deadline: options.deadline ?? 100_000, ...(options.fresh !== undefined ? { fresh: options.fresh } : {}) });
     await vi.advanceTimersByTimeAsync(30_000);
     return done;

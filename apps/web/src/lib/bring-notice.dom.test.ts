@@ -30,7 +30,7 @@ let root: Root | null = null;
 let switching: ((on: boolean) => void) | null = null;
 const desktop = (arrived: boolean) => {
   (window as unknown as { duskDesktop: unknown }).duskDesktop = {
-    remoteClient: { active: false },
+    app: { ownPage: true },
     workspaces: { arrived: () => arrived, onSwitching: (callback: (on: boolean) => void) => { switching = callback; return () => { switching = null; }; } },
   };
 };

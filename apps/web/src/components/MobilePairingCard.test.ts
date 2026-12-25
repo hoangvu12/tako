@@ -14,10 +14,9 @@ describe("mobile workspace pairing", () => {
     const page = globalThis as { window?: unknown };
     try {
       page.window = { duskDesktop: { app: { ownPage: false } } };
-      expect(noRouteFix(false)).toBe("server");
+      expect(noRouteFix()).toBe("server");
       page.window = { duskDesktop: { app: { ownPage: true } } };
-      expect(noRouteFix(false)).toBe("computer");
-      expect(noRouteFix(true)).toBe("server");
+      expect(noRouteFix()).toBe("computer");
     } finally { delete page.window; }
   });
 
@@ -60,12 +59,5 @@ describe("mobile workspace pairing", () => {
     // duskbot isn't on npm: the installer puts it on the server's PATH, so npx would only 404
     expect(source).toContain('const PHONE_ACCESS_COMMAND = "tako setup";');
     expect((en as Record<string, string>)["settings.phone.unreachable"]).toMatch(/run this and pick phone access/);
-  });
-
-  it("keeps the Mac companion out of remote workspace pairing", () => {
-    const source = readFileSync(new URL("./MobilePairingCard.tsx", import.meta.url), "utf8");
-    expect(source).toContain("const companion = remote ? null : companionBridge()");
-    expect(source).toContain("request.companion = (await companion.start()).endpoints");
-    expect(source).toContain('method: "POST", body: JSON.stringify(request)');
   });
 });

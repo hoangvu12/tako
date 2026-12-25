@@ -91,7 +91,7 @@ describe("the browser's purchase gate", () => {
     expect(await withPointNames("agent_browser_click", { ref: "e2" }, answer("Buy now"))).toEqual({ ref: "e2" });
   });
 
-  it("reads the name the page script returned through either engine's eval result", () => {
+  it("reads the name the page script returned through an eval result", () => {
     expect(pointName({ content: [{ type: "text", text: "DUSK_HIT:Place%20order:END" }] })).toBe("Place order");
     expect(pointName({ content: [{ type: "text", text: JSON.stringify({ result: "DUSK_HIT:Pay%20%2445:END" }) }] })).toBe("Pay $45");
     expect(pointName({ content: [{ type: "text", text: JSON.stringify({ result: "DUSK_HIT:Buy%20Ann's%20kettle:END" }) }] })).toBe("Buy Ann's kettle");

@@ -374,9 +374,7 @@ on the server page. The app stays signed in across restarts. The workspace
 dropdown switches between **This computer** and saved hosted workspaces, without
 moving bots or chats. The **Server** menu and **Add Server from Copied Pairing
 Link…** remain available there too (on Windows and Linux press Alt to show
-the menu bar). The separate **Desktop companion** option in Settings is for
-the six-digit code from another desktop app, not a self-hosted server's
-12-character code. Older hosted UIs may not show the dropdown; use the native
+the menu bar). Older hosted UIs may not show the dropdown; use the native
 Server menu to switch back until the server is updated.
 
 After pairing, **Share this computer?** offers **Choose access** or **Not now**.
@@ -885,6 +883,20 @@ and age out the same way. Admins can read it back:
 ```sh
 curl -H "Authorization: Bearer $TOKEN" "https://maus.example.com/api/decisions?limit=200"
 ```
+
+### Thread logs
+
+Each thread has two debug logs in the data directory: `events/<thread>.ndjson`
+(what the server recorded) and `native/<thread>.ndjson` (the raw messages to
+and from the engine). They hold no chat history, and no page shows them. When
+the server starts, and once a day after that, a log over 64 MiB is cut to its
+newest 32 MiB; its oldest lines are gone for good. A thread that is running or
+wrote to that log in the last hour is left for the next pass.
+
+Set `threads.eventLogMaxBytes` in `config.json` (or through
+`PUT /api/config`) for another limit in bytes, from 262144 (256 KiB) to
+4294967296 (4 GiB). A log over it keeps its newest half of that. `0` switches
+the limit off.
 
 ### The safety floor
 

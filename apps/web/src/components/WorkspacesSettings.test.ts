@@ -43,7 +43,7 @@ it("always lists This computer on the desktop app, so a window showing a server 
   expect(listed[0]!.name).toBe("This computer");
   const here = [{ ...server, name: "This computer", kind: "computer" as const }];
   expect(withThisComputer(here, true), "this computer's own page already has it, once").toBe(here);
-  expect(withThisComputer([server], false), "a browser, or an app that is only another computer's remote client").toEqual([server]);
+  expect(withThisComputer([server], false), "a browser").toEqual([server]);
 });
 
 it("names a server by its kind when all it has is a machine id, and keeps every real name", () => {

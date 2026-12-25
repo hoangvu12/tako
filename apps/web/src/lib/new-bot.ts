@@ -51,16 +51,8 @@ export function announceNewBot(dispatch: (action: Action) => void, bot: Bot, war
   if (warnings.length) dispatch({ type: "error", message: warnings.join("\n") });
 }
 
-/** A paired device may not read the host's New bot defaults: the host applies them to an empty request. Auto on this
- * computer needs the person's own OK, so a bot whose defaults ask for it starts on Ask. */
 async function createNewBot(section: string | undefined, bots: readonly Bot[], team: TeamPeople | null, request: typeof api,
   choices?: Extract<Action, { type: "newBot" }>["choices"]) {
-  if (typeof window !== "undefined" && window.duskDesktop?.remoteClient?.active) {
-    // the look rides in the create itself: a second request that failed would leave a default-looking bot behind
-    const named = choices ? { name: choices.name, look: choices.look, takoBody: choices.body, settings: { color: choices.color } } : {};
-    const { bot } = await request<{ bot: Bot }>("/api/bots", { method: "POST", body: JSON.stringify({ greeting: false, ...(section === undefined ? {} : { section }), ...named }) });
-    return { bot, warnings: [] as string[], startsOnAsk: false };
-  }
   const template = startingTemplate(await readBotDefaults(request), true);
   if (choices) Object.assign(template.profile, { name: choices.name, color: choices.color });
   template.profile.name = freeName(template.profile.name!.trim(), bots);

@@ -1,15 +1,12 @@
-import { createElement, type ComponentProps } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, InstanceInfo } from "@/state/store";
-import type { ApprovalModeSelector } from "./ApprovalModeSelector";
-import type { ModelPicker } from "./ModelPicker";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
-  return { menus: [] as { ariaLabel: string; items: { key: string; disabled?: boolean; heading?: string; active?: boolean }[] }[], dispatch: vi.fn(), showToolCalls: false, platform: "other", model: null as ComponentProps<typeof ModelPicker> | null,
-    approval: null as ComponentProps<typeof ApprovalModeSelector> | null };
+  return { menus: [] as { ariaLabel: string; items: { key: string; disabled?: boolean; heading?: string; active?: boolean }[] }[], dispatch: vi.fn(), showToolCalls: false, platform: "other" };
 });
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
@@ -33,24 +30,11 @@ vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   },
 }));
 vi.mock("@/lib/cloud-guest", () => ({ useReactor: () => "user" }));
-vi.mock("./ModelPicker", () => ({ ModelPicker: (props: ComponentProps<typeof ModelPicker>) => {
-  fixture.model = props;
-  return createElement("span", { "data-test-model-control": true });
-} }));
-vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (props: ComponentProps<typeof ApprovalModeSelector>) => {
-  fixture.approval = props;
-  return createElement("span", { "data-test-approval-control": true });
-} }));
+vi.mock("./ModelPicker", () => ({ ModelPicker: () => createElement("span", { "data-test-model-control": true }) }));
 
 const { ChatView } = await import("./ChatView");
 const { claudeUpdateTarget } = await import("@/lib/failed-turn");
 afterAll(() => vi.unstubAllGlobals());
-
-/** A remote client keeps the full header: the model, the computer, Stop, the role and ⋯. */
-function asRemote<T>(run: () => T): T {
-  window.duskDesktop = { remoteClient: { active: true } } as NonNullable<Window["duskDesktop"]>;
-  try { return run(); } finally { delete window.duskDesktop; }
-}
 
 const bot: Bot = {
   id: "bot", threadId: "selected", name: "Pepper", title: "", description: "", color: "green",
@@ -63,7 +47,6 @@ const bot: Bot = {
 describe("the header's right side", () => {
   const header = (of: Bot = bot) => {
     fixture.menus = [];
-    fixture.model = null;
     const markup = renderToStaticMarkup(createElement(ChatView, { bot: of }));
     return { markup, controls: markup.slice(markup.indexOf("data-chathead-controls"), markup.indexOf("role=\"log\"")) };
   };
@@ -75,22 +58,6 @@ describe("the header's right side", () => {
     expect(markup).not.toContain('data-testid="chat-more"');
     expect(fixture.menus.find((menu) => menu.ariaLabel === "More")).toBeUndefined();
     expect(markup).toContain("data-chathead-pill");
-  });
-
-  it("keeps the model, the computer and ⋯ in a remote client's header, whose settings panel has no room for them", () => {
-    window.duskDesktop = { remoteClient: { active: true } } as NonNullable<Window["duskDesktop"]>;
-    try {
-      const { markup } = header();
-      // The host checks the model against its own catalog, so a paired desktop can change it like the phone can.
-      expect(markup).toContain("data-test-model-control");
-      expect(fixture.model).toMatchObject({ bot: { id: "bot" }, threadId: "selected" });
-      expect(markup).toContain('data-tour="computer"');
-      expect(markup).toContain('data-testid="chat-more"');
-      const more = fixture.menus.find((menu) => menu.ariaLabel === "More")!;
-      expect(more.items.map((item) => item.key)).toEqual(["find", "copy", "download"]);
-    } finally {
-      delete window.duskDesktop;
-    }
   });
 
   it("shows no Stop in the header or the composer while a turn runs: only send and voice", () => {
@@ -106,11 +73,6 @@ describe("the header's right side", () => {
         .not.toContain("data-composer-stop");
     }
     vi.unstubAllEnvs();
-  });
-
-  it("keeps Stop in a remote client's header while a turn runs", () => {
-    const { controls } = asRemote(() => header({ ...bot, busy: true, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: true })) }));
-    expect(controls).toContain('title="Stop this turn"');
   });
 
 });
@@ -136,16 +98,6 @@ describe("the Simple header", () => {
       for (const gone of ["data-chathead-role", "data-background-activity", "data-chathead-back", 'data-testid="chat-more"']) {
         expect(simple, gone).not.toContain(gone);
       }
-      window.duskDesktop = { remoteClient: { active: true } } as NonNullable<Window["duskDesktop"]>;
-      try {
-        const remote = renderToStaticMarkup(createElement(ChatView, { bot: busyElsewhere }));
-        expect(remote).not.toContain("data-chathead-elsewhere");
-        expect(remote).not.toContain("data-background-activity");
-        expect(remote).toContain("data-chathead-back");
-        expect(remote).toContain("data-chathead-role");
-      } finally {
-        delete window.duskDesktop;
-      }
     }
   });
 
@@ -166,57 +118,19 @@ describe("header name", () => {
     expect(pill?.[0]).toContain("rounded-full");
   });
 
-  it("shows the bot's role beside a remote client's pill, taking only the room the name leaves, and leaves it to the bot panel here", () => {
-    expect(renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, title: " Research " } }))).not.toContain("data-chathead-role");
-    const markup = asRemote(() => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, title: " Research " } })));
-    const identity = markup.slice(markup.indexOf("data-chathead-identity"), markup.indexOf("data-chathead-controls"));
-    const role = identity.match(/<span data-chathead-role="true" class="([^"]*)"><span title="Research" class="([^"]*)">Research<\/span><\/span>/);
-    expect(role).toBeTruthy();
-    expect(role![1].split(" ")).toEqual(expect.arrayContaining(["min-w-0", "max-w-fit", "grow", "basis-0"]));
-    expect(role![2].split(" ")).toEqual(expect.arrayContaining(["truncate", "text-[13px]", "text-ink-secondary"]));
-    expect(identity.indexOf("data-chathead-role")).toBeGreaterThan(identity.indexOf("data-chathead-pill"));
-    expect(asRemote(() => renderToStaticMarkup(createElement(ChatView, { bot })))).not.toContain("data-chathead-role");
-  });
-
-  it("leaves a Chief's role out of the header when it only repeats the Chief of Staff badge", () => {
-    const header = (title: string) => asRemote(() => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, chiefOfStaff: true, title } })));
-    expect(header("chief of staff ")).not.toContain("data-chathead-role");
-    expect(header("Operations lead")).toContain('<span title="Operations lead"');
-    expect(asRemote(() => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, title: "chief of staff" } })))).toContain("data-chathead-role");
-  });
-
   it("draws no working dots in the header pill, keeping one width, while a status still tells a screen reader", () => {
-    for (const remote of [true, false]) {
-      const render = (shown: Bot) => remote ? asRemote(() => renderToStaticMarkup(createElement(ChatView, { bot: shown }))) : renderToStaticMarkup(createElement(ChatView, { bot: shown }));
-      const busyMarkup = render({ ...bot, busy: true, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: true })) });
-      const idleMarkup = render({ ...bot, busy: false });
-      const pillOf = (markup: string) => {
-        const start = markup.indexOf("data-chathead-pill");
-        return markup.slice(start, markup.indexOf("data-chathead-status", start));
-      };
-      expect(pillOf(busyMarkup)).not.toContain("animate-status-pulse");
-      expect(pillOf(busyMarkup)).toBe(pillOf(idleMarkup));
-      expect(busyMarkup).toMatch(/<span role="status" class="sr-only" data-chathead-status="true">Working<\/span>/);
-      expect(idleMarkup).toMatch(/<span role="status" class="sr-only" data-chathead-status="true"><\/span>/);
-      if (remote) expect(busyMarkup).toContain('title="Stop this turn"');
-      else expect(busyMarkup).not.toContain("Stop this turn");
-    }
-  });
-
-  it("marks the computer button live while a turn works in the browser, so a closed panel still shows it", () => {
-    const working = (computer: Bot["computer"], busy: boolean) => asRemote(() => renderToStaticMarkup(createElement(ChatView, {
-      bot: { ...bot, computer, busy, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy })) },
-    })));
-    const button = (markup: string) => markup.match(/<button[^>]*data-tour="computer"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
-    expect(button(working("browser", true))).toContain('data-testid="computer-button-live"');
-    expect(button(working("browser", true))).toContain('aria-label="Bot&#x27;s screen, in use now"');
-    expect(button(working("browser", false))).toContain('aria-label="Bot&#x27;s screen"');
-    expect(button(working("browser", false))).not.toContain("computer-button-live");
-    expect(button(working("local", true))).not.toContain("computer-button-live");
-    const pinned = asRemote(() => renderToStaticMarkup(createElement(ChatView, {
-      bot: { ...bot, computer: undefined, busy: true, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: true, surface: "browser" as const })) },
-    })));
-    expect(button(pinned)).toContain('data-testid="computer-button-live"');
+    const render = (shown: Bot) => renderToStaticMarkup(createElement(ChatView, { bot: shown }));
+    const busyMarkup = render({ ...bot, busy: true, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: true })) });
+    const idleMarkup = render({ ...bot, busy: false });
+    const pillOf = (markup: string) => {
+      const start = markup.indexOf("data-chathead-pill");
+      return markup.slice(start, markup.indexOf("data-chathead-status", start));
+    };
+    expect(pillOf(busyMarkup)).not.toContain("animate-status-pulse");
+    expect(pillOf(busyMarkup)).toBe(pillOf(idleMarkup));
+    expect(busyMarkup).toMatch(/<span role="status" class="sr-only" data-chathead-status="true">Working<\/span>/);
+    expect(idleMarkup).toMatch(/<span role="status" class="sr-only" data-chathead-status="true"><\/span>/);
+    expect(busyMarkup).not.toContain("Stop this turn");
   });
 
   it("centres the bot in the header's middle column, with the controls in the last", () => {
@@ -261,10 +175,9 @@ describe("glass header", () => {
 });
 
 describe("thread control placement", () => {
-  it.each([true, false])("leaves All threads out of the header (remote client: %s)", (remote) => {
-    const markup = remote ? asRemote(() => renderToStaticMarkup(createElement(ChatView, { bot }))) : renderToStaticMarkup(createElement(ChatView, { bot }));
+  it("leaves All threads out of the header", () => {
+    const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     expect(markup).not.toContain('aria-label="all threads"');
-    expect(markup.includes('data-testid="chat-more"')).toBe(remote);
   });
 
   it("with calls off, offers no call anywhere and keeps the mic in the composer", () => {
@@ -382,26 +295,6 @@ describe("thread control placement", () => {
     expect(markup).not.toMatch(/class="[^"]*chat-text[^"\n]*bg-bubble-user/);
   });
 
-  it("keeps the Chief of Staff badge on one line instead of stacking a word per line", () => {
-    const markup = asRemote(() => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, chiefOfStaff: true } })));
-    const badge = /<span title="Chief of staff" class="([^"]*)"><svg[^>]*gi-crown[^]*?<\/svg> <span class="([^"]*)">Chief of staff<\/span>/.exec(markup)!;
-    expect(badge[1].split(" ")).toEqual(expect.arrayContaining(["shrink-0", "whitespace-nowrap"]));
-    expect(badge[2].split(" ")).toContain("@max-4xl/chathead:sr-only");
-  });
-
-  it("offers remote clients the model picker but keeps approval changes on the host", () => {
-    window.duskDesktop = { remoteClient: { active: true } } as NonNullable<Window["duskDesktop"]>;
-    try {
-      fixture.model = null;
-      const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
-      expect(markup).toContain("data-test-model-control");
-      expect(fixture.model).toMatchObject({ bot: { id: "bot" }, threadId: "selected" });
-      expect(markup).not.toContain("data-test-approval-control");
-    } finally {
-      delete window.duskDesktop;
-    }
-  });
-
 });
 
 describe("screen reader announcements", () => {
@@ -460,19 +353,16 @@ describe("the way back to the bot's own conversation", () => {
       { threadId: "side", title: "routine report", createdAt: 2, busy: false, activity: "idle" },
     ],
   };
-  const header = (of: Bot) => asRemote(() => renderToStaticMarkup(createElement(ChatView, { bot: of })));
 
-  it("offers it with threads hidden while a side thread is open, and opens the main thread", () => {
-    expect(header(visiting)).toContain("data-chathead-back");
-    expect(header(visiting)).toContain("Back to your chat");
+  it("opens the main thread from a side thread", () => {
     expect(awayFromMainThread(visiting)).toBe(true);
     fixture.dispatch.mockReset();
     openBot(fixture.dispatch, visiting);
     expect(fixture.dispatch.mock.calls.map(([action]) => action)).toContainEqual(expect.objectContaining({ threadId: "main" }));
   });
 
-  it("never in the main thread itself", () => {
-    expect(header({ ...visiting, threadId: "main" })).not.toContain("data-chathead-back");
-    expect(header({ ...visiting, mainThreadId: "unknown" })).not.toContain("data-chathead-back");
+  it("is not away in the main thread itself, or when that thread is unknown", () => {
+    expect(awayFromMainThread({ ...visiting, threadId: "main" })).toBe(false);
+    expect(awayFromMainThread({ ...visiting, mainThreadId: "unknown" })).toBe(false);
   });
 });

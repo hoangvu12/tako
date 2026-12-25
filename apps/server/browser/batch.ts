@@ -1,12 +1,8 @@
 // agent_browser_batch: a list of browser steps run in one tool call, each through the same tool code a single call uses.
 import { CHECKOUT_PAGE } from "../../../packages/shared/purchase.ts";
 import { couldFinishPurchaseOnUnreadCheckout } from "../purchase-gate.ts";
-import { isUnanswered } from "./cdp/errors.ts";
-import { PersonHoldAnswer } from "../browser-refusals.ts";
-import { BROWSER_CONTROL_REFUSAL } from "./control.ts";
-import type { ToolContext } from "./dispatch.ts";
+import { BROWSER_CONTROL_REFUSAL, PersonHoldAnswer } from "../browser-refusals.ts";
 import { errorResult, type Content, type ToolResult } from "./shape.ts";
-import { batchStepCall, MAX_BATCH_MS, type BATCH_TOOL, type BatchStep, type ToolCall, type ToolInput } from "./tools.ts";
 
 /** The whole answer's text, so 200 steps cannot fill the conversation. */
 export const BATCH_TEXT_CHARS = 60_000;
@@ -14,12 +10,6 @@ const ACTION_TEXT_CHARS = 2_000;
 const READ_TEXT_CHARS = 22_000;
 /** A step is not started with less than this left: it would only time out. */
 const STEP_FLOOR_MS = 1_000;
-
-export interface BatchDeps {
-  execute(context: ToolContext, call: ToolCall): Promise<ToolResult>;
-  /** A thrown error as the step's answer; null for one the service must handle itself. */
-  failure(error: unknown): ToolResult | null;
-}
 
 /** What a batch needs of an engine: each step through that engine's own single-call path. */
 export interface StepRunner<Call> {
@@ -68,21 +58,6 @@ function headline(ending: Ending, total: number, elapsedMs: number, limitMs: num
   }
 }
 
-export function runBatch(context: ToolContext, input: ToolInput<typeof BATCH_TOOL>, deps: BatchDeps): Promise<ToolResult> {
-  const limitMs = input.timeoutMs ?? MAX_BATCH_MS;
-  const deadline = Math.min(context.deadline, Date.now() + limitMs);
-  const stepContext: ToolContext = { ...context, deadline, inBatch: true };
-  return runSteps(input.steps, {
-    deadline, limitMs,
-    parse: (step) => batchStepCall(step as BatchStep),
-    execute: (call) => deps.execute(stepContext, call),
-    failure: deps.failure,
-    pageAddress: () => deps.execute(stepContext, { name: "agent_browser_status", input: {}, as: "url" }),
-    pageAfter: () => deps.execute(context, { name: "agent_browser_snapshot", input: {} }),
-    ...(context.checkpoint ? { checkpoint: () => context.checkpoint?.() } : {}),
-  });
-}
-
 const textOf = (result: ToolResult) => result.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
 
 export async function runSteps<Call>(steps: readonly BatchStepOf[], runner: StepRunner<Call>): Promise<ToolResult> {
@@ -108,7 +83,6 @@ export async function runSteps<Call>(steps: readonly BatchStepOf[], runner: Step
         if (page && !page.isError && CHECKOUT_PAGE.test(textOf(page))) { ending = { kind: "purchase", step: number }; break; }
         result = page?.isError ? page : await runner.execute(parsed.call, deadline);
       } catch (error) {
-        if (isUnanswered(error)) throw error;
         if (error instanceof PersonHoldAnswer || (error instanceof Error && error.message === BROWSER_CONTROL_REFUSAL)) { ending = { kind: "person", step: number, answer: error.message }; break; }
         const failure = runner.failure(error);
         if (!failure) throw error;
@@ -141,8 +115,7 @@ async function pageAfter(runner: StepRunner<unknown>): Promise<Content[]> {
     const snapshot = await runner.pageAfter();
     if (!snapshot || snapshot.isError) return [];
     return [{ type: "text", text: `The page now:\n${clip(textOf(snapshot), READ_TEXT_CHARS)}` }];
-  } catch (error) {
-    if (isUnanswered(error)) throw error;
+  } catch {
     return [];
   }
 }

@@ -5,16 +5,20 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CdpBrowser } from "../cdp/browser.ts";
-import { DriverError, isUnanswered } from "../cdp/errors.ts";
-import { IDENTITY_PROBE, type Identity, type IdentityProbe } from "../cdp/identity.ts";
-import type { CdpPage } from "../cdp/page.ts";
+import { CdpConnection, type CdpSession } from "../cdp/connection.ts";
+import { DriverError } from "../cdp/errors.ts";
 import type { HostKind } from "./flags.ts";
-import { headedIdentity, isChromeIdentity } from "./identity.ts";
+import { headedIdentity, HIGH_ENTROPY_HINTS, isChromeIdentity, type ChromeIdentity } from "./identity.ts";
 import { FIRST_START_MS, launchChrome } from "./launch.ts";
-import { browserRoot } from "./profile.ts";
 
-export interface CalibratedIdentity extends Identity {
+/** userAgentData exists only in a secure context, such as a loopback page. */
+const IDENTITY_PROBE = `(async () => ({
+  userAgent: navigator.userAgent,
+  hints: await navigator.userAgentData.getHighEntropyValues(${JSON.stringify(HIGH_ENTROPY_HINTS)}),
+}))()`;
+
+export interface CalibratedIdentity extends ChromeIdentity {
+  product: string;
   /** The binary's fingerprint when it was read. */
   fingerprint: string;
   calibratedAt: string;
@@ -29,12 +33,14 @@ export function chromeFingerprint(path: string): string {
   return createHash("sha256").update(`${real}\0${stat.size}\0${stat.mtimeMs}`).digest("hex").slice(0, 24);
 }
 
+const identityFolder = (dataDir: string) => join(dataDir, "browser", "identity");
+
 export function identityFile(dataDir: string, executablePath: string): string {
-  return join(browserRoot(dataDir), "identity", `${chromeFingerprint(executablePath)}.json`);
+  return join(identityFolder(dataDir), `${chromeFingerprint(executablePath)}.json`);
 }
 
 /** A blank page on an ephemeral loopback port: loopback is a secure context, where navigator.userAgentData exists. */
-export async function loopbackPage(): Promise<{ url: string; close: () => void }> {
+async function loopbackPage(): Promise<{ url: string; close: () => void }> {
   const server = createServer((_request, response) => {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
     response.end("<!doctype html><title>calibration</title>");
@@ -52,19 +58,36 @@ export async function loopbackPage(): Promise<{ url: string; close: () => void }
  * about:blank; that tab's next navigation went through. A second request went through every time, so a page of our own,
  * which has no side effects, is opened once more.
  */
-export async function openOwnPage(tab: CdpPage, url: string, timeoutMs: number): Promise<void> {
+export async function openOwnPage(tab: CdpSession, url: string, timeoutMs: number): Promise<void> {
+  const committed = tab.waitFor("Page.frameNavigated", { match: ({ frame }) => (frame as { url?: string }).url === url, timeoutMs: 3 * timeoutMs });
+  committed.catch(() => undefined);
   try {
-    await tab.navigate(url, { timeoutMs });
+    await navigate(tab, url, timeoutMs);
   } catch (error) {
     if (!lostFirstNavigation(error)) throw error;
-    await tab.navigate(url, { timeoutMs });
+    await navigate(tab, url, timeoutMs);
   }
+  await committed;
+}
+
+async function navigate(tab: CdpSession, url: string, timeoutMs: number): Promise<void> {
+  const { errorText } = await tab.send<{ errorText?: string }>("Page.navigate", { url }, { timeoutMs });
+  if (errorText) throw new DriverError("navigation", `Opening ${url} failed: ${errorText}`, { errorText });
 }
 
 function lostFirstNavigation(error: unknown): boolean {
-  if (!(error instanceof DriverError)) return false;
-  return error.detail?.netError === "ERR_ABORTED" || (isUnanswered(error) && error.detail?.method === "Page.navigate");
+  return error instanceof DriverError && (error.detail?.errorText === "net::ERR_ABORTED" || error.detail?.unanswered === true);
 }
+
+async function newTab(browser: CdpConnection): Promise<CdpSession> {
+  const { targetId } = await browser.root.send<{ targetId: string }>("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await browser.root.send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true });
+  const tab = browser.session(sessionId)!;
+  await tab.send("Page.enable");
+  return tab;
+}
+
+const NAVIGATION_MS = 15_000;
 
 export interface CalibrateOptions {
   executablePath: string;
@@ -74,16 +97,9 @@ export interface CalibrateOptions {
   /** Where the throwaway profile goes. */
   tmpRoot?: string;
   sandbox?: boolean;
-  timeoutMs?: number;
   handshakeTimeoutMs?: number;
 }
 
-/**
- * Reads what this binary reports about itself, headless, with no override and
- * no gate: the user agent with "HeadlessChrome" made "Chrome" (what it sends
- * headed) and its own client-hint metadata, read in the isolated world. A build
- * that names itself headless anywhere else, such as the headless shell, is refused.
- */
 export async function calibrateIdentity(options: CalibrateOptions): Promise<CalibratedIdentity> {
   const fingerprint = chromeFingerprint(options.executablePath);
   const userDataDir = mkdtempSync(join(options.tmpRoot ?? tmpdir(), "dusk-calibrate-"));
@@ -91,7 +107,6 @@ export async function calibrateIdentity(options: CalibrateOptions): Promise<Cali
   const chrome = await launchChrome({
     executablePath: options.executablePath,
     userDataDir,
-    mode: "headless",
     host: options.host,
     ...(options.env ? { env: options.env } : {}),
     ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
@@ -102,12 +117,13 @@ export async function calibrateIdentity(options: CalibrateOptions): Promise<Cali
     throw error;
   });
   try {
-    const browser = await CdpBrowser.connect(chrome.transport, { identity: null, headless: true, permissions: false });
-    const tab = await browser.waitForPage(() => true, options.timeoutMs ?? 15_000);
-    await openOwnPage(tab, page.url, options.timeoutMs ?? 15_000);
-    const probe = await tab.evaluate(IDENTITY_PROBE) as IdentityProbe;
-    const identity = headedIdentity({ userAgent: probe.userAgent, hints: probe.high });
-    await browser.close();
+    const browser = new CdpConnection(chrome.transport, { firstId: 1 });
+    const tab = await newTab(browser);
+    await openOwnPage(tab, page.url, NAVIGATION_MS);
+    const { result } = await tab.send<{ result: { value?: { userAgent: unknown; hints: Record<string, unknown> } } }>("Runtime.evaluate", { expression: IDENTITY_PROBE, awaitPromise: true, returnByValue: true }, { pageWorld: true });
+    if (!result.value) throw new Error("the browser did not say what it is");
+    const identity = headedIdentity(result.value);
+    await browser.root.send("Browser.close", {}, { timeoutMs: 5_000 }).catch(() => undefined);
     return { ...identity, product: chrome.version.product.replace("HeadlessChrome/", "Chrome/"), fingerprint, calibratedAt: new Date().toISOString() };
   } finally {
     await chrome.close(3_000);
@@ -138,7 +154,7 @@ export async function loadOrCalibrateIdentity(
   const stored = readCalibration(file, fingerprint);
   if (stored) return { identity: stored, file, calibrated: false };
   const identity = { ...await calibrate(options), fingerprint };
-  mkdirSync(join(browserRoot(dataDir), "identity"), { recursive: true, mode: 0o700 });
+  mkdirSync(identityFolder(dataDir), { recursive: true, mode: 0o700 });
   const temporary = `${file}.${process.pid}.tmp`;
   writeFileSync(temporary, `${JSON.stringify(identity, null, 2)}\n`, { mode: 0o600 });
   renameSync(temporary, file);

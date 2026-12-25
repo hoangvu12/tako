@@ -47,6 +47,7 @@ export type FishTtsModel = (typeof FISH_TTS_MODELS)[number];
 export const DEFAULT_MCP_CALL_TIMEOUT_MINUTES = 10;
 export const MIN_MCP_CALL_TIMEOUT_MINUTES = 1;
 export const MAX_MCP_CALL_TIMEOUT_MINUTES = 60;
+export const DEFAULT_THREAD_EVENT_LOG_BYTES = 64 * 1024 * 1024;
 /** The floor keeps a log tail large enough for the event inspector's recent-line window. */
 export const MIN_THREAD_EVENT_LOG_BYTES = 256 * 1024;
 export const MAX_THREAD_EVENT_LOG_BYTES = 4 * 1024 * 1024 * 1024;
@@ -259,8 +260,8 @@ const automaticRecoverySchema = z.object({
   { message: "Choose a backup model before enabling automatic recovery", path: ["backup"] });
 const threadsConfigSchema = z.object({
   maxConcurrentPerBot: z.number().int().min(1).max(MAX_CONCURRENT_BOT_THREADS),
-  /** Byte cap for each thread's events/ and native/ log; absent means unbounded. */
-  eventLogMaxBytes: z.number().int().min(MIN_THREAD_EVENT_LOG_BYTES).max(MAX_THREAD_EVENT_LOG_BYTES).optional(),
+  /** Bytes each thread's events/ and native/ log may reach before it is cut to its newest half of that; 64 MiB when absent, 0 for no limit. */
+  eventLogMaxBytes: z.union([z.literal(0), z.number().int().min(MIN_THREAD_EVENT_LOG_BYTES).max(MAX_THREAD_EVENT_LOG_BYTES)]).optional(),
   /** Days a closed or archived thread's event logs survive; absent keeps them forever. */
   eventLogRetentionDays: z.number().int().min(1).max(3650).optional(),
 }).strict();
@@ -539,8 +540,8 @@ export function compactIdleChatsEnabled(cfg: Pick<AppConfig, "features">): boole
 }
 
 export function threadEventLogMaxBytes(cfg: AppConfig): number | null {
-  const cap = cfg.threads?.eventLogMaxBytes;
-  return typeof cap === "number" && Number.isFinite(cap) && cap > 0 ? cap : null;
+  const limit = cfg.threads?.eventLogMaxBytes ?? DEFAULT_THREAD_EVENT_LOG_BYTES;
+  return limit === 0 ? null : limit;
 }
 
 export function threadEventLogRetentionDays(cfg: AppConfig): number | null {

@@ -12,8 +12,6 @@ export const DESKTOP_ANSWERS = answers(
   [action("desktop.set-phone-keep-awake"), ["companion.keepAwake"]],
   [person({ place: "updates" }, "the Mac asks the person itself before an app moves to Applications"), ["appUpdate.move"]],
   [person({ place: "import-backup" }, "it ends a restore, which the person confirms"), ["relaunch"]],
-  [person({ place: "remote" }, "a code read on the other computer"), ["remoteClient.pair"]],
-  [person({ place: "remote" }, "the page then belongs to the other computer, whose bots can't reach this app"), ["remoteClient.disconnect"]],
   [person({ spot: "places-page" }, "it shows only while this computer has no bots to ask"), ["elsewhere.stay"]],
   [person({ place: "save-logs" }, "a report for support, which the person reads before they send it"), ["exportDiagnostics", "openLogsFolder"]],
   [person({ place: "voice" }, "voice settings are the person's to choose"), ["voiceInput.keys.clear", "voiceInput.prefs.write"]],
@@ -77,7 +75,6 @@ export const DESKTOP_ANSWERS = answers(
     rail.drawsFrame
     rail.state
     reconnect.state
-    remoteClient.state
     routines.wakeState
     spellingKnows
     startFresh.available
@@ -237,25 +234,19 @@ export const SHELL_ANSWERS = answers(
 export const LIVE_ANSWERS = answers(
   [person({ spot: "browser-take-control" }, "live screen control is the person's"), each(`
     EventSource opened in apps/web/src/lib/browser-stream-v1.ts
-    WebSocket opened in apps/web/src/lib/browser-stream-client.ts
-    WebSocket taken in apps/server/routes/browser-viewers.ts
-    browser stream authAnswer
     browser stream copy
     browser stream dialog
     browser stream history
     browser stream key
     browser stream mouse
     browser stream navigate
-    browser stream releaseControl
     browser stream reload
-    browser stream selectChoose
     browser stream tabClose
     browser stream tabNew
     browser stream tabSelect
-    browser stream takeControl
     browser stream text
     browser stream wheel`)],
-  [no("the browser panel telling how large it is drawn and what is under the finger"), ["browser stream frameCap", "browser stream probe", "browser stream resize"]],
+  [no("the browser panel telling how large it is drawn"), ["browser stream resize"]],
   [person({ spot: "computer-live-desktop" }, "live screen control is the person's"), ["WebSocket taken in apps/server/routes/desktop-viewer.ts"]],
   [person({ spot: "device-screens" }, "only the person may watch or control another device's screen"), each(`
     RTCPeerConnection opened in apps/desktop/screens/capture.js
@@ -263,8 +254,6 @@ export const LIVE_ANSWERS = answers(
   [person({ spot: "call-button" }, "a call needs the person's microphone"), ["RTCPeerConnection opened in apps/web/src/lib/live-call-media.ts"]],
   [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs"]],
   [no("a shorter road for the browser and desktop pictures above, not a way in of its own"), each(`
-    WebSocket opened in apps/web/src/lib/direct-socket.ts
-    WebSocket taken in apps/desktop/desktop-companion-client.mjs
     WebSocket taken in apps/server/routes/upgrades.ts`)],
   [no("a bot's own programs reaching their browser or the network, never a person"), each(`
     WebSocket taken in apps/server/browser/open-browser/relay.ts`)],

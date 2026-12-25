@@ -62,7 +62,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
   // the defaults the bot is made from are read while the name is typed, so Create goes straight to making it
-  useEffect(() => { if (!window.duskDesktop?.remoteClient?.active) prefetchBotDefaults(); }, []);
+  useEffect(() => prefetchBotDefaults(), []);
   const canCreate = name.trim().length > 0 && !pending && !creating;
   useEffect(() => {
     if (pending) started.current = true;

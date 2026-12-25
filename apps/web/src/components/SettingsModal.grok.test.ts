@@ -25,7 +25,6 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.owne
 const { marker } = vi.hoisted(() => ({ marker: (name: string) => () => `MARKER:${name};` }));
 vi.mock("./EnginesSettings", () => ({ EnginesSettings: marker("engines") }));
 vi.mock("./keys/KeysPage", () => ({ KeysPage: marker("apiKeys"), KeyCatalogRow: marker("keyRow") }));
-vi.mock("./RemoteComputerSection", () => ({ RemoteComputerSection: marker("remoteClient") }));
 vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: marker("pairing") }));
 vi.mock("./UsageSection", () => ({ UsageSection: marker("usage") }));
 vi.mock("./McpServersPanel", () => ({ McpServersPanel: marker("mcp") }));
@@ -167,7 +166,7 @@ describe("Settings, drawn as Grok Bot's", () => {
   });
 
   it("draws Computer's connect from elsewhere as its one simple page, without the phones", () => {
-    const remoteAccess = { phones: "PHONES", client: "CLIENT", elsewhere: "ELSEWHERE" };
+    const remoteAccess = { phones: "PHONES", elsewhere: "ELSEWHERE" };
     const elsewhere = renderToStaticMarkup(createElement(SubPageContext.Provider, { value: { at: "elsewhere", open: () => {}, back: () => {} } },
       createElement(ComputerPane, { has: () => true, remoteAccess })));
     expect(elsewhere).toContain("ELSEWHERE");
@@ -184,7 +183,7 @@ describe("Settings, drawn as Grok Bot's", () => {
   });
 
   it("draws the phones on the pane itself, and nothing when there is no phone to pair", () => {
-    const remoteAccess = { phones: "PHONES", client: null, elsewhere: "ELSEWHERE" };
+    const remoteAccess = { phones: "PHONES", elsewhere: "ELSEWHERE" };
     const without = renderToStaticMarkup(createElement(TextingPane, { has: (id) => id !== "companion", remoteAccess }));
     expect(without).toBe("");
     const paired = renderToStaticMarkup(createElement(TextingPane, { has: () => true, remoteAccess }));
@@ -192,30 +191,11 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(paired).not.toContain("data-panel-page");
   });
 
-  it("shows a paired remote client General, Computer and Updates (Texting while the phone app is offered), with its look in General", () => {
-    vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
-    expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "updates"]);
-    expect(groups(open("general"))).toEqual(["How it looks", "How your bots behave", "Notifications"]);
-    expect(current(open("looks"))).toBe("general");
-    expect(current(open("engines"))).toBe("general");
-  });
-
-  it("shows a paired remote client the computer it is connected to, in place of where its own bots live", () => {
-    expect(groups(open("computer"))).toContain("Where your bots live");
-    expect(markers(open("computer"))).not.toContain("remoteClient");
-    vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
-    expect(current(open("desktopWorkspaces"))).toBe("computer");
-    expect(markers(open("desktopWorkspaces"))).toContain("remoteClient");
-    expect(groups(open("desktopWorkspaces"))).not.toContain("Where your bots live");
-  });
-
   it("keeps the built-in browser's switch on Computer while it is off, where this server has one", () => {
     expect(groups(open("computer"))).not.toContain("Browser");
     fixture.config = { features: { browser: false }, browserEngine: { kind: "unavailable", offered: true } };
     expect(groups(open("computer"))).toContain("Browser");
   });
-
-
 });
 
 describe("where every section lives now", () => {

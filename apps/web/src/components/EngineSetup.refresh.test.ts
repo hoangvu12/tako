@@ -72,14 +72,6 @@ it("uses the verified install response instead of relying on another status requ
   expect(host.textContent).toContain("Installation verified. Sign in if requested.");
 });
 
-it("never opens a local terminal to install on a paired remote server", () => {
-  vi.stubGlobal("window", Object.assign(window, { duskDesktop: { platform: "win32", openInstallTerminal: vi.fn(), remoteClient: { active: true } } }));
-  mount(createElement(EngineSetup, { instance: engine }));
-  expect(host.textContent).not.toContain("Open install in Terminal");
-  expect(host.textContent).not.toContain("fixture-install");
-  expect(button("Install Kimi here")).toBeTruthy();
-});
-
 it("says plainly when the engine now runs the copy the app installed", async () => {
   const opencode: InstanceInfo = {
     ...engine, instanceId: "opencode", driverKind: "opencodeGo", displayName: "OpenCode",

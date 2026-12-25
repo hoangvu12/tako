@@ -59,12 +59,9 @@ describe("looking for another AI tool's setup without holding up the welcome flo
   });
 
   it("looks only from the desktop app's own window on its own server", () => {
-    vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: false } } });
+    vi.stubGlobal("window", { duskDesktop: { app: { ownPage: true } } });
     expect(localSetupImport()).toBe(true);
-    vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: true } } });
-    expect(localSetupImport()).toBe(false);
-    // A server page the desktop app opened gets a bridge without remoteClient, like a browser.
-    vi.stubGlobal("window", { duskDesktop: {} });
+    vi.stubGlobal("window", { duskDesktop: { app: { ownPage: false } } });
     expect(localSetupImport()).toBe(false);
     vi.stubGlobal("window", {});
     expect(localSetupImport()).toBe(false);

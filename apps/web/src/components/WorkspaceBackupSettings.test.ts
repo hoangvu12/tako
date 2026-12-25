@@ -186,8 +186,8 @@ describe("Settings full backups", () => {
     expect(window.location.reload).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, { relaunch: vi.fn(), remoteClient: { active: true } }])("never restarts the local app for a browser or remote workspace", bridge => {
-    window.duskDesktop = bridge as Window["duskDesktop"];
+  it("never restarts the local app from a browser", () => {
+    delete window.duskDesktop;
     const view = render("restart");
     expect(view.html).toContain("restart the server process");
     expect(view.html).not.toContain("Restart and restore");

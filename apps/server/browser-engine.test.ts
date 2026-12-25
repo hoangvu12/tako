@@ -7,9 +7,7 @@ import { delimiter, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { credentialStoreFlags } from "./browser/egress/gate.ts";
-import { browserRoot } from "./browser/chrome/profile.ts";
 import { chromeHost } from "./browser/chrome/resolve.ts";
-import { strays } from "./browser/chrome/processes.ts";
 import {
   agentBrowserDevToolsPorts,
   agentBrowserIntegration,
@@ -852,12 +850,6 @@ describe("what a bot gets", () => {
       expect(env.AGENT_BROWSER_ARGS ?? "").not.toContain(cacheArg);
     }
     expect(() => browserProfileDirectory("../escape", dataDir)).toThrow();
-  });
-
-  it("keeps a saved session's profile out of the new engine's folder, whose sweep stops every Chrome there it did not start", () => {
-    const dataDir = join(tmpdir(), "dusk-profile-fixture");
-    const chrome = { pid: 4242, ppid: 4241, startTime: null, args: `/opt/chrome --remote-debugging-port=0 --user-data-dir=${browserProfileDirectory("bot-1", dataDir)} about:blank` };
-    expect(strays({ processes: [chrome], registered: [], root: browserRoot(dataDir), alive: () => true })).toEqual([]);
   });
 
   it("counts a saved session's own Chrome among the DevTools ports no page may reach", () => {

@@ -312,14 +312,7 @@ describe("bringing skills", () => {
 });
 
 describe("on the desktop app", () => {
-  const desktop = (extra: Record<string, unknown> = {}) => vi.stubGlobal("duskDesktop", { remoteClient: { active: false }, requireUserPresence: async () => true, ...extra });
-
-  it("opens a server from the app on its AI, without the hello the person already saw", async () => {
-    desktop({ remoteClient: { active: true } });
-    await show();
-    expect(step()).toBe("ai");
-    expect(document.body.querySelector("[data-funnel-progress]"), "one screen has no progress to show").toBeNull();
-  });
+  const desktop = (extra: Record<string, unknown> = {}) => vi.stubGlobal("duskDesktop", { app: { ownPage: true }, requireUserPresence: async () => true, ...extra });
 
   it("with nothing of the person's own here, is two screens: the hello, then connecting an AI, then the chat; never where bots live, bringing in or the phone", async () => {
     vi.stubEnv("VITE_DUSK_PHONE_APP", "1");

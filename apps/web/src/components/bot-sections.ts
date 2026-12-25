@@ -19,17 +19,8 @@ export function departmentNames(state: Pick<AppState, "sections" | "bots">): str
   ])];
 }
 
-/** Puts bots in a department, a new one too; `""` takes them out. A remote client's profile patches don't reach the
- * workspace, so it asks for the move in one request. */
 export function moveBotsToSection(dispatch: Dispatch<Action>, botIds: string[], section: string): void {
-  if (!botIds.length) return;
-  if (typeof window === "undefined" || window.duskDesktop?.remoteClient?.active !== true) {
-    for (const botId of botIds) dispatch({ type: "updateBot", botId, patch: { section } });
-    return;
-  }
-  void api("/api/sidebar-sections", { method: "POST", body: JSON.stringify({ name: section, botIds }) })
-    .then(({ bots }) => bots.forEach((bot: Bot) => dispatch({ type: "botPatched", bot })))
-    .catch((cause) => dispatch({ type: "error", message: failure(cause) }));
+  for (const botId of botIds) dispatch({ type: "updateBot", botId, patch: { section } });
 }
 
 /** Shows `botIds` in this order at once and saves it; every other bot keeps its place in the fleet. */

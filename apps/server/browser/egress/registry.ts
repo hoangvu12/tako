@@ -13,7 +13,6 @@ import { opensReddit, REDDIT_REFUSAL, refusesReddit } from "./reddit.ts";
 const DEFAULT_PORTS = Object.values({
   server: [8799, 18799, 28799],
   webhooks: [8800],
-  clientRelay: [8798, 18798, 28798],
   companion: [8810],
   companionControlPage: [8811],
   companionPrivateOrigin: [8812],
@@ -153,11 +152,6 @@ export class BrowserEgress {
       localNetwork: setup.host === "server" ? config?.localNetwork === true : config?.localNetwork !== false,
       allowed: allowList(setup.host === "server" ? config?.allow : undefined),
     };
-  }
-
-  /** The rules, or null before `configure`. */
-  rulesIfSet(): EgressRules | null {
-    return this.setup ? this.rules() : null;
   }
 
   /** The gate port for `session`'s Chrome, opened on first use. */
