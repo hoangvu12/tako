@@ -13,7 +13,6 @@ import { friendlyError, plainErrorLine } from "@/lib/plain-error";
 import { ASK_QUIET_BUTTON, AskCard, CARD_FIELD, CardSettledRow, cardPrimary, returnFocusToComposer } from "./AskCard";
 import { EmailServerInputs } from "./EmailCard";
 import type { EmailServerFields } from "../../../../packages/shared/email";
-import { productName } from "@/lib/brand";
 import { sealCardSecret, SealTrustError } from "@/lib/card-seal";
 import type { CardSealKey } from "../../../../packages/shared/saved-secrets";
 import { Icon } from "./Icon";
@@ -108,16 +107,13 @@ function SecretRequestCardBody({
   const declined = outcome === "dismissed";
   const superseded = secret.superseded === true;
   const stopped = secret.stopped === true;
+  const carriesOn = secret.resumed ? "Your bot is continuing the task." : "Your bot will continue when its current turn settles.";
   const description = superseded
     ? "This request was replaced by a newer one for the same key. Use the newest card to provide it."
     : provided
-    ? stopped
-      ? "Saved securely."
-      : secret.resumed
-      ? "Saved securely. Your bot is continuing the task."
-      : "Saved securely. Your bot will continue when its current turn settles."
+    ? `Saved securely.${stopped ? "" : ` ${carriesOn}`}`
     : declined
-      ? `You chose not to provide this credential. ${productName()} could not resume the bot yet.`
+      ? `You chose not to provide this credential. ${carriesOn}`
       : custom && secret.reason ? secret.reason : secret.description;
   if (!custom && !isCredentialTargetId(secret.target)) return <SecretSettledRow label={secret.label} tone="off" status="This credential request is no longer supported." />;
 

@@ -246,6 +246,12 @@ describe("SecretRequestCard key analytics", () => {
     expect(button().disabled).toBe(false);
   });
 
+  it("says the bot carries on after a declined request", async () => {
+    await show("fishAudioKey", { dismissed: true, resumed: true });
+    await act(async () => { document.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click(); });
+    expect(document.body.textContent).toContain("You chose not to provide this credential. Your bot is continuing the task.");
+  });
+
   it("cancels a backup that waits for the bots", async () => {
     fixture.api.mockResolvedValueOnce({ dismissed: true });
     await show("customSecret", { delivery: "backup", provided: true, resumed: true, backup: "waiting" });
