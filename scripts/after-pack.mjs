@@ -1,9 +1,8 @@
 import { execFile } from "node:child_process";
-import { chmod, lstat, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, lstat, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { gzipSync } from "node:zlib";
 import { verifyBrowserBundle } from "./prepare-browser.mjs";
 import { parsePartsManifest } from "../apps/server/app-parts.ts";
 import { pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
@@ -46,12 +45,6 @@ async function validateDuckdb(resources, platform, arch, required) {
   await verifyDuckdbTree(duckdb, platform, arch, pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
 }
 
-async function compressChromiumLicenses(appOutDir) {
-  const licenses = path.join(appOutDir, "LICENSES.chromium.html");
-  await writeFile(`${licenses}.gz`, gzipSync(await readFile(licenses), { level: 9 }));
-  await rm(licenses);
-}
-
 async function stripLinuxAddon(resources) {
   const modules = path.join(resources, "duckdb", "node_modules");
   await promisify(execFile)("strip", [
@@ -90,7 +83,6 @@ export default async function afterPack(context) {
 
   if (context.electronPlatformName !== "linux") return;
 
-  await compressChromiumLicenses(context.appOutDir);
   for (const file of LINUX_LEFT_OUT) await rm(path.join(context.appOutDir, file));
   for (const directory of [context.appOutDir, resources]) await requireRealDirectory(directory);
 }
